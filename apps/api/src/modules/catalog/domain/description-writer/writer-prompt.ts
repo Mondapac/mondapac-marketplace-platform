@@ -1,15 +1,21 @@
 import type { WriterLength, WriterRequest, WriterTone } from './writer-request';
 
 /**
- * The version of the writer's instructions. A real-model evaluation is bound to it (ADR-0019
- * decision 9): changing the text below means a new version and a new recorded evaluation before
- * the capability is switched on again.
+ * The version of the writer's instructions and request settings. A real-model evaluation is bound
+ * to it (ADR-0019 decision 9): changing the text below, or a setting that changes how the model
+ * answers (such as WRITER_MAX_OUTPUT_TOKENS), means a new version and a new recorded evaluation
+ * before the capability is switched on again. Version 2: the output cap went from 700 to 2000.
  */
-export const WRITER_PROMPT_VERSION = 'description-writer-1';
+export const WRITER_PROMPT_VERSION = 'description-writer-2';
 /** A provider that has not answered by then is cut (the modal shows "We couldn't write a draft."). */
 export const WRITER_TIMEOUT_MS = 25_000;
-/** Enough for about 150 words and a margin; the guard cuts the kept text at its own bound. */
-export const WRITER_MAX_OUTPUT_TOKENS = 700;
+/**
+ * About 150 words need some 250 tokens, but the current models think before they answer (adaptive
+ * thinking is on by default, and its tokens count against this cap): at 700, claude-haiku-5-5 wrote
+ * no text on 20 of 64 evaluation cases (run 48507850561), most likely because thinking used the
+ * cap. The guard cuts the kept text at its own bound, so a higher cap never makes a draft longer.
+ */
+export const WRITER_MAX_OUTPUT_TOKENS = 2_000;
 /** The facts, instructions and system text of one request stay well under this (G2 enforces it). */
 export const WRITER_MAX_INPUT_TOKENS = 8_000;
 

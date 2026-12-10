@@ -7,6 +7,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { WRITER_EVALUATION_SET } from '../../domain/description-writer/evaluation-set';
+import { WRITER_PROMPT_VERSION } from '../../domain/description-writer/writer-prompt';
 import type { RateReservation } from '../../domain/rate-limits';
 import type { IdGenerator } from '@mondapac/shared-kernel';
 import type { Product } from '../../domain/product';
@@ -224,7 +225,7 @@ describe.each(['AU', 'ZZ'] as const)('description writer in market %s', (code) =
       ok({
         text: 'Tilda Sella basmati cooks in 15 minutes.\n\nGood for biryani.',
         leftOut: { certification: 0, other: 0 },
-        promptVersion: 'description-writer-1',
+        promptVersion: WRITER_PROMPT_VERSION,
       }),
     );
     expect(requests).toHaveLength(1);
@@ -438,7 +439,7 @@ describe.each(['AU', 'ZZ'] as const)('description writer in market %s', (code) =
       const [kept] = issued;
       expect(kept?.productId).toBe(OWN_PRODUCT);
       expect(kept?.field).toBe('description');
-      expect(kept?.promptVersion).toBe('description-writer-1');
+      expect(kept?.promptVersion).toBe(WRITER_PROMPT_VERSION);
       expect(kept?.fingerprint).toEqual(fingerprintOf(result.ok ? result.value.text : ''));
       expect(JSON.stringify(kept)).not.toContain('basmati');
     });

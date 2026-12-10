@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { WRITER_MAX_OUTPUT_TOKENS } from '../domain/description-writer/writer-prompt';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -141,7 +142,8 @@ describe('GatewayDescriptionWriterModel on the real AiGateway (AIS-03; ADR-0019 
       text: 'A sturdy pan.',
     });
     expect(requests).toHaveLength(1);
-    expect(requests[0]!.maxOutputTokens).toBe(700);
+    // The capability's cap, not the larger one the request asked for.
+    expect(requests[0]!.maxOutputTokens).toBe(WRITER_MAX_OUTPUT_TOKENS);
     expect(requests[0]!.messages[0]!.blocks[0]).toEqual({
       type: 'text',
       text: `Pan, call ${MASKED}`,
