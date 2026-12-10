@@ -81,15 +81,17 @@ function stepUpFailure(refusal: StepUpRefusal): PhotoStudioReprocessFailure {
   return { code: refusal.code === 'access.unavailable' ? 'access.unavailable' : 'access.denied' };
 }
 
+/** The view; `legacy` false skips the legacy count (the start never shows it, Hassan). */
 async function readView(
   deps: PhotoStudioReprocessDependencies,
   context: CallContext,
+  { legacy = true }: { readonly legacy?: boolean } = {},
 ): Promise<PhotoStudioReprocessView> {
   const { market } = context;
   const settings = (await deps.photoStudio.currentSettings(market)) ?? DEFAULT_STUDIO_SETTINGS;
   const counted = settings.enabled
     ? await deps.photoStudio.countReprocessCandidates(market, currentWork(settings.version), {
-        legacy: true,
+        legacy,
       })
     : { photos: 0, legacy: 0 };
   return {
@@ -165,7 +167,7 @@ export async function startPhotoStudioReprocess(
   const looked = await deps.unitOfWork.run<PhotoStudioReprocessView, PhotoStudioReprocessFailure>(
     market,
     async () => {
-      const view = await readView(deps, context);
+      const view = await readView(deps, context, { legacy: false });
       if (!view.studioEnabled) return err({ code: 'studio.off' });
       if (view.version !== expectedVersion) return err({ code: 'conflict.stale' });
       return ok(view);
@@ -180,7 +182,7 @@ export async function startPhotoStudioReprocess(
     { readonly view: PhotoStudioReprocessView; readonly verifiedAt: Temporal.Instant | null },
     PhotoStudioReprocessFailure
   >(market, async () => {
-    const view = await readView(deps, context);
+    const view = await readView(deps, context, { legacy: false });
     if (!view.studioEnabled) return err({ code: 'studio.off' });
     if (view.version !== expectedVersion) return err({ code: 'conflict.stale' });
     if (view.waiting === 0) return ok({ view, verifiedAt: null });

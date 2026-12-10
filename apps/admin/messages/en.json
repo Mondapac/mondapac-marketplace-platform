@@ -23566,7 +23566,7 @@
       "button": "Re-process all photos",
       "reading": "Counting photos\u2026",
       "note": "Save your settings first: photos are processed with the saved settings. You confirm the number of photos and a two-step code next.",
-      "queued": "{count, plural, one {1 photo is queued.} other {# photos are queued.}} The shop shows each new version when it is ready.",
+      "queued": "{count, plural, =0 {No photos needed queuing.} one {1 photo is queued. The shop shows its new version when it is ready.} other {# photos are queued. The shop shows each new version when it is ready.}}",
       "queued-more": "{count, plural, one {1 photo is queued.} other {# photos are queued.}} {remaining, plural, one {1 is left: press Re-process all photos again for it.} other {# are left: press Re-process all photos again for them.}}",
       "load-failed": "The number of photos waiting could not be read, so Re-process all is not available. Reload the page to try again.",
       "dialog": {

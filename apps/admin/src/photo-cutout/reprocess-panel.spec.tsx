@@ -76,10 +76,10 @@ describe('re-process answers', () => {
     expect(studioReprocessStartedOf({ queued: 'x' })).toBeNull();
   });
 
-  it('rounds the time as an estimate: five minutes below two hours, whole hours above', () => {
+  it('rounds the time up: five minutes below two hours, whole hours above', () => {
     expect(durationOf(0)).toEqual({ hours: 0, minutes: 0 });
     expect(durationOf(20)).toEqual({ hours: 0, minutes: 5 });
-    expect(durationOf(1_000)).toEqual({ hours: 0, minutes: 15 });
+    expect(durationOf(1_000)).toEqual({ hours: 0, minutes: 20 });
     expect(durationOf(5_700)).toEqual({ hours: 1, minutes: 35 });
     expect(durationOf(7_200)).toEqual({ hours: 2, minutes: 0 });
     expect(durationOf(125_000)).toEqual({ hours: 35, minutes: 0 });
@@ -114,7 +114,7 @@ describe('ReprocessPanel', () => {
     await screen.findByText(
       'This queues 120 photos for a new studio version, including 20 uploaded before the studio.',
     );
-    expect(screen.getByText('This takes up to about 5 minutes of photo processing.')).toBeTruthy();
+    expect(screen.getByText('This takes up to about 10 minutes of photo processing.')).toBeTruthy();
     expect(screen.getByText('You will be asked for a two-step code.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Re-process 120 photos' }));
     await waitFor(() => expect(toasts.success).toHaveBeenCalled());
