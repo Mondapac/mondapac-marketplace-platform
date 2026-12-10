@@ -5,6 +5,10 @@ import { LockContendedError } from '../application/ports/promotion.repository';
 import type { FirstOrderSettings } from '../application/ports/promotions-policy';
 import type {
   FirstOrderSettingsRepository,
+  FreeShippingMode,
+  FreeShippingModeRecord,
+  FreeShippingModeRepository,
+  SellerShippingThresholdRecord,
   ShippingThresholdRecord,
   ShippingThresholdRepository,
 } from '../application/ports/settings.repository';
@@ -141,6 +145,137 @@ export class PrismaShippingThresholdRepository implements ShippingThresholdRepos
   async remove(market: MarketContext, zoneCode: string): Promise<void> {
     await this.prisma.tx(market).promotionsFreeShippingThreshold.deleteMany({
       where: { marketId: market.marketId, zoneCode },
+    });
+  }
+}
+
+const toMode = (row: {
+  readonly mode: string;
+  readonly sellerDefaultMinor: bigint;
+}): FreeShippingModeRecord => ({
+  mode: row.mode as FreeShippingMode,
+  sellerDefaultMinor: row.sellerDefaultMinor,
+});
+
+const toSellerThreshold = (row: {
+  readonly id: string;
+  readonly sellerId: string;
+  readonly thresholdMinor: bigint;
+}): SellerShippingThresholdRecord => ({
+  id: row.id as Id<'SellerShippingThreshold'>,
+  sellerId: row.sellerId as Id<'Seller'>,
+  thresholdMinor: row.thresholdMinor,
+});
+
+/**
+ * {@link FreeShippingModeRepository} on `promotions.free_shipping_modes` and
+ * `promotions.seller_free_shipping_thresholds`, scoped by `marketId`.
+ */
+export class PrismaFreeShippingModeRepository implements FreeShippingModeRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async find(market: MarketContext): Promise<FreeShippingModeRecord | null> {
+    const row = await this.prisma
+      .tx(market)
+      .promotionsFreeShippingMode.findFirst({ where: { marketId: market.marketId } });
+    return row === null ? null : toMode(row);
+  }
+
+  async findForUpdate(market: MarketContext): Promise<FreeShippingModeRecord | null> {
+    const tx = this.prisma.tx(market);
+    // As for the first-order settings: an update that changes nothing holds the row lock.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const row = await tx.promotionsFreeShippingMode.findFirst({
+        where: { marketId: market.marketId },
+      });
+      if (row === null) return null;
+      const locked = await tx.promotionsFreeShippingMode.updateMany({
+        where: { marketId: market.marketId, updatedAt: row.updatedAt },
+        data: { updatedAt: row.updatedAt },
+      });
+      if (locked.count !== 1) continue;
+      const held = await tx.promotionsFreeShippingMode.findFirst({
+        where: { marketId: market.marketId },
+      });
+      return held === null ? null : toMode(held);
+    }
+    throw new LockContendedError('promotions.free-shipping-mode');
+  }
+
+  async save(
+    market: MarketContext,
+    record: FreeShippingModeRecord,
+    at: Temporal.Instant,
+    by: Id<'Account'>,
+  ): Promise<void> {
+    const tx = this.prisma.tx(market);
+    const data = {
+      mode: record.mode,
+      sellerDefaultMinor: record.sellerDefaultMinor,
+      updatedAt: toDate(at),
+      updatedByAccountId: by,
+    };
+    await tx.promotionsFreeShippingMode.createMany({
+      data: [{ ...data, marketId: market.marketId, tenantId: market.tenantId }],
+      skipDuplicates: true,
+    });
+    await tx.promotionsFreeShippingMode.updateMany({ where: { marketId: market.marketId }, data });
+  }
+
+  async listSellers(market: MarketContext): Promise<readonly SellerShippingThresholdRecord[]> {
+    const rows = await this.prisma.tx(market).promotionsSellerFreeShippingThreshold.findMany({
+      where: { marketId: market.marketId },
+      orderBy: { sellerId: 'asc' },
+    });
+    return rows.map(toSellerThreshold);
+  }
+
+  async sellersOf(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, bigint>> {
+    if (sellerIds.length === 0) return new Map();
+    const rows = await this.prisma.tx(market).promotionsSellerFreeShippingThreshold.findMany({
+      where: { marketId: market.marketId, sellerId: { in: [...new Set(sellerIds)] } },
+    });
+    return new Map(rows.map((row) => [row.sellerId as Id<'Seller'>, row.thresholdMinor]));
+  }
+
+  async findSeller(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<SellerShippingThresholdRecord | null> {
+    const row = await this.prisma.tx(market).promotionsSellerFreeShippingThreshold.findFirst({
+      where: { marketId: market.marketId, sellerId },
+    });
+    return row === null ? null : toSellerThreshold(row);
+  }
+
+  async saveSeller(
+    market: MarketContext,
+    newId: Id<'SellerShippingThreshold'>,
+    sellerId: Id<'Seller'>,
+    thresholdMinor: bigint,
+    at: Temporal.Instant,
+    by: Id<'Account'>,
+  ): Promise<void> {
+    const tx = this.prisma.tx(market);
+    const data = { thresholdMinor, updatedAt: toDate(at), updatedByAccountId: by };
+    await tx.promotionsSellerFreeShippingThreshold.createMany({
+      data: [
+        { ...data, id: newId, marketId: market.marketId, tenantId: market.tenantId, sellerId },
+      ],
+      skipDuplicates: true,
+    });
+    await tx.promotionsSellerFreeShippingThreshold.updateMany({
+      where: { marketId: market.marketId, sellerId },
+      data,
+    });
+  }
+
+  async removeSeller(market: MarketContext, sellerId: Id<'Seller'>): Promise<void> {
+    await this.prisma.tx(market).promotionsSellerFreeShippingThreshold.deleteMany({
+      where: { marketId: market.marketId, sellerId },
     });
   }
 }

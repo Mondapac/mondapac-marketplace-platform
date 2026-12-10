@@ -120,7 +120,10 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     return this.offer.execute(context, ref).then(outward);
   }
 
-  freeShippingThreshold(context: CallContext, zoneCode: string) {
-    return this.freeShipping.execute(context, { zoneCode }).then(outward);
+  freeShippingTerms(
+    context: CallContext,
+    ask: { readonly zoneCode: string; readonly sellerIds: readonly Id<'Seller'>[] },
+  ) {
+    return this.freeShipping.execute(context, ask).then(outward);
   }
 }

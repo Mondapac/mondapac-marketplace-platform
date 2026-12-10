@@ -221,7 +221,7 @@ export class OrdersController {
       }
       throw refusal(result.error, context, this.#logger);
     }
-    const { lines, freeDelivery, ...totals } = result.value;
+    const { lines, freeDelivery, sellerFreeDelivery, ...totals } = result.value;
     return {
       items: moneyBody(totals.items),
       itemDiscount: moneyBody(totals.itemDiscount),
@@ -242,6 +242,15 @@ export class OrdersController {
               remaining: moneyBody(freeDelivery.remaining),
               reached: freeDelivery.reached,
             },
+      sellerFreeDelivery:
+        sellerFreeDelivery === null
+          ? null
+          : sellerFreeDelivery.map((seller) => ({
+              sellerId: seller.sellerId,
+              threshold: moneyBody(seller.threshold),
+              remaining: moneyBody(seller.remaining),
+              reached: seller.reached,
+            })),
     };
   }
 

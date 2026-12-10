@@ -38,6 +38,7 @@ import { PrismaReviewQueueRepository } from '../../src/modules/promotions/infras
 import {
   PrismaFirstOrderSettingsRepository,
   PrismaShippingThresholdRepository,
+  PrismaFreeShippingModeRepository,
 } from '../../src/modules/promotions/infrastructure/prisma-settings.repository';
 import { RedemptionFlashSales } from '../../src/modules/promotions/infrastructure/redemption-flash-sales';
 import { PromotionsFacadeImplementation } from '../../src/modules/promotions/presentation/promotions.facade';
@@ -148,6 +149,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
       settings: new PrismaMarketSettingRepository(db.service),
       firstOrder: new PrismaFirstOrderSettingsRepository(db.service),
       thresholds: new PrismaShippingThresholdRepository(db.service),
+      freeShipping: new PrismaFreeShippingModeRepository(db.service),
       policy,
       batchCodes: new PrismaBatchCodeRepository(db.service),
       codeCrypto: new CryptoBatchCodeCrypto(TEST_CODE_PEPPER),

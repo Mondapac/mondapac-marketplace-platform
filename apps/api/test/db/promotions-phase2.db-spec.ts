@@ -23,6 +23,7 @@ import { PrismaReviewQueueRepository } from '../../src/modules/promotions/infras
 import {
   PrismaFirstOrderSettingsRepository,
   PrismaShippingThresholdRepository,
+  PrismaFreeShippingModeRepository,
 } from '../../src/modules/promotions/infrastructure/prisma-settings.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -104,6 +105,7 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
       settings: new PrismaMarketSettingRepository(db.service),
       firstOrder: new PrismaFirstOrderSettingsRepository(db.service),
       thresholds: new PrismaShippingThresholdRepository(db.service),
+      freeShipping: new PrismaFreeShippingModeRepository(db.service),
       policy,
       batchCodes: new PrismaBatchCodeRepository(db.service),
       codeCrypto: new CryptoBatchCodeCrypto(TEST_CODE_PEPPER),
