@@ -373,6 +373,7 @@ import {
   PHOTO_STUDIO_REPOSITORY,
   STUDIO_PRIORITY,
 } from './application/ports/photo-studio.repository';
+import { CUTOUT_ENGINE } from '../../platform/images/cutout-engine';
 import {
   PHOTO_STUDIO_JOB_STORE,
   PHOTO_STUDIO_RUN_LIMITS,
@@ -806,6 +807,7 @@ const PORT = {
   studioPriority: STUDIO_PRIORITY,
   studioJobs: PHOTO_STUDIO_JOB_STORE,
   studioRunLimits: PHOTO_STUDIO_RUN_LIMITS,
+  cutoutEngine: CUTOUT_ENGINE,
   objectStore: OBJECT_STORE,
   requests: TAG_REEVALUATION_REQUESTS,
   tagSelection: TAG_SELECTION_READER,
@@ -3437,6 +3439,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
       ids: true,
       studioRunLimits: true,
+      cutoutEngine: true,
     }),
     useCaseProvider(SweepOrphanImageFiles, {
       unitOfWork: true,
