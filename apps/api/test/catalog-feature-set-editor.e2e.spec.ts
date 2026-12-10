@@ -108,6 +108,7 @@ describe('feature-set editor over HTTP (integration)', () => {
     const select = { dataType: 'select' as const, values: [], ...{} };
     reader.seedDefinition(code, definitionRecord(dId(1), 'brand', names('Brand')));
     reader.seedDefinition(code, definitionRecord(dId(2), 'country-of-origin', names('Country')));
+    reader.seedDefinition(code, definitionRecord(dId(11), 'manufacturer', names('Maker')));
     reader.seedDefinition(
       code,
       definitionRecord(dId(3), 'pack-size', { ...select, ...names('Pack'), isVariantOption: true }),
@@ -249,6 +250,7 @@ describe('feature-set editor over HTTP (integration)', () => {
       attributes: [
         { code: 'brand', level: 'required' },
         { code: 'country-of-origin', level },
+        { code: 'manufacturer', level: 'optional' },
       ],
     });
     const body = (overrides: Record<string, unknown> = {}) => ({

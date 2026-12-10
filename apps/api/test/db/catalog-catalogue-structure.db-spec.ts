@@ -1015,7 +1015,7 @@ describe.each(TEST_MARKETS)('catalogue structure requests in market %s (database
 
     /** The Core attributes a feature set needs, active in the Market (another spec may make them). */
     async function coreAttributes(): Promise<void> {
-      for (const code of ['brand', 'country-of-origin']) {
+      for (const code of ['brand', 'country-of-origin', 'manufacturer']) {
         const found = await sql.query<{ status: string }>(
           'SELECT status FROM catalog.attribute_definitions WHERE market_id = $1 AND code = $2',
           [market.marketId, code],
@@ -1052,6 +1052,7 @@ describe.each(TEST_MARKETS)('catalogue structure requests in market %s (database
             attributes: [
               { code: 'brand', level: 'required' },
               { code: 'country-of-origin', level: 'recommended' },
+              { code: 'manufacturer', level: 'optional' },
             ],
           },
         ],

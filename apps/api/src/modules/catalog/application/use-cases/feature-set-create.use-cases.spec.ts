@@ -137,6 +137,7 @@ describe.each(['AU', 'ZZ'] as const)(
           attributes: [
             { code: 'brand', level: 'required' },
             { code: 'country-of-origin', level: 'recommended' },
+            { code: 'manufacturer', level: 'optional' },
           ],
         },
         { names: { [locale]: 'Details' }, attributes: [{ code: 'pack', level: 'optional' }] },
@@ -158,6 +159,7 @@ describe.each(['AU', 'ZZ'] as const)(
         [1, 'brand'],
         [2, 'country-of-origin'],
         [3, 'pack'],
+        [4, 'manufacturer'],
       ] as const) {
         reader.seedDefinition(
           code,
@@ -188,6 +190,7 @@ describe.each(['AU', 'ZZ'] as const)(
           entries: [
             { group: 0, code: 'brand', level: 'required' },
             { group: 0, code: 'country-of-origin', level: 'recommended' },
+            { group: 0, code: 'manufacturer', level: 'optional' },
             { group: 1, code: 'pack', level: 'optional' },
           ],
         },
@@ -200,7 +203,7 @@ describe.each(['AU', 'ZZ'] as const)(
       const created = [...store.rows.values()][0]!.state;
       expect(created).toMatchObject({ code: 'pantry-goods' });
       expect(created.groups.map((g) => g.attributes.map((a) => a.code))).toEqual([
-        ['brand', 'country-of-origin'],
+        ['brand', 'country-of-origin', 'manufacturer'],
         ['pack'],
       ]);
       expect(store.authors.map((a) => a.author)).toEqual([ID(0xb1)]);

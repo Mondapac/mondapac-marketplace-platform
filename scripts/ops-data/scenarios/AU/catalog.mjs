@@ -174,6 +174,12 @@ const ATTRIBUTES = [
     bounds: { maxLength: 80 },
   },
   {
+    code: 'manufacturer',
+    dataType: 'text',
+    name: 'Manufacturer or responsible party',
+    bounds: { maxLength: 120 },
+  },
+  {
     code: 'pack-size',
     dataType: 'select',
     name: 'Pack size',
@@ -226,7 +232,8 @@ const ATTRIBUTES = [
 }));
 
 /**
- * Feature sets. The first group is Core (brand and country of origin), as the editor requires.
+ * Feature sets. The first group is Core (brand, country of origin and manufacturer), as the editor
+ * requires.
  * Levels: required, recommended or optional.
  */
 const CORE = {
@@ -235,6 +242,7 @@ const CORE = {
   attributes: [
     ['brand', 'required'],
     ['country-of-origin', 'recommended'],
+    ['manufacturer', 'optional'],
   ],
 };
 const FEATURE_SETS = [

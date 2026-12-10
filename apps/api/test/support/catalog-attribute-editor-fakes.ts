@@ -173,6 +173,10 @@ export class MemoryFeatureSetStore implements FeatureSetStore {
     this.rows.set(family.state.id, family);
     return Promise.resolve();
   }
+
+  saveSystemRevision(m: MarketContext, family: AttributeFamily) {
+    return this.saveRevision(m, family, 'seed' as Id<'Account'>);
+  }
 }
 
 /** Relaxation requests in memory, with the SQL store's one-open and from-open-at-version rules. */

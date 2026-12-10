@@ -163,6 +163,20 @@
         "options": []
       },
       {
+        "code": "manufacturer",
+        "dataType": "text",
+        "localizable": false,
+        "material": true,
+        "isVariantOption": false,
+        "bounds": {
+          "maxLength": 120
+        },
+        "names": {
+          "en": "Manufacturer or responsible party"
+        },
+        "options": []
+      },
+      {
         "code": "pack-size",
         "dataType": "select",
         "localizable": false,

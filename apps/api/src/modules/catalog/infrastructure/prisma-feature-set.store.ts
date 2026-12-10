@@ -19,6 +19,10 @@ const toDate = (instant: { readonly epochMilliseconds: number }): Date =>
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
+/** Who wrote a revision: an administrator, or the system (author kind `seed`, no account). */
+type RevisionAuthor =
+  { readonly kind: 'admin'; readonly accountId: Id<'Account'> } | { readonly kind: 'seed' };
+
 const CODE_KEY = 'attribute_families_market_id_code_key';
 
 /**
@@ -95,7 +99,7 @@ export class PrismaFeatureSetStore implements FeatureSetStore {
       if (isCodeViolation(error)) throw new FeatureSetCodeTakenError();
       throw error;
     }
-    await this.#insertRevision(market, state, authorAccountId);
+    await this.#insertRevision(market, state, { kind: 'admin', accountId: authorAccountId });
     const { count } = await tx.catalogAttributeFamily.updateMany({
       where: { marketId: market.marketId, id: state.id, version: state.version },
       data: { publishedRevisionId: state.revisionId },
@@ -108,9 +112,21 @@ export class PrismaFeatureSetStore implements FeatureSetStore {
     family: AttributeFamily,
     authorAccountId: Id<'Account'>,
   ): Promise<void> {
+    await this.#save(market, family, { kind: 'admin', accountId: authorAccountId });
+  }
+
+  async saveSystemRevision(market: MarketContext, family: AttributeFamily): Promise<void> {
+    await this.#save(market, family, { kind: 'seed' });
+  }
+
+  async #save(
+    market: MarketContext,
+    family: AttributeFamily,
+    author: RevisionAuthor,
+  ): Promise<void> {
     const state = family.state;
     this.#sameMarket(market, state);
-    await this.#insertRevision(market, state, authorAccountId);
+    await this.#insertRevision(market, state, author);
     const { count } = await this.prisma.tx(market).catalogAttributeFamily.updateMany({
       where: { marketId: market.marketId, id: state.id, version: state.version - 1 },
       data: { publishedRevisionId: state.revisionId, version: state.version },
@@ -121,7 +137,7 @@ export class PrismaFeatureSetStore implements FeatureSetStore {
   async #insertRevision(
     market: MarketContext,
     state: AttributeFamilyState,
-    authorAccountId: Id<'Account'>,
+    author: RevisionAuthor,
   ): Promise<void> {
     // A racing save of the same revision number fails on the unique (family, revision_no) key
     // before the version check: both read as a stale write.
@@ -139,8 +155,8 @@ export class PrismaFeatureSetStore implements FeatureSetStore {
             names: { ...(group.names ?? {}) },
             attributes: group.attributes.map((entry) => ({ ...entry })),
           })),
-          authorKind: 'admin',
-          authorAccountId,
+          authorKind: author.kind,
+          authorAccountId: author.kind === 'admin' ? author.accountId : null,
           relaxationRequestId: null,
           createdAt: toDate(state.createdAt),
         },
