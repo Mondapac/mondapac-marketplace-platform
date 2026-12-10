@@ -74,8 +74,8 @@ jobs:
           SUITE: ${{ inputs.suite }}
           MODEL: ${{ inputs.model }}
           ROUTE: ${{ inputs.route }}
-          KEY: ${{ secrets.ASSISTANT_EVAL_MODEL_API_KEY }}
-          BEDROCK_KEY: ${{ secrets.ASSISTANT_EVAL_BEDROCK_API_KEY }}
+          KEY: ${{ inputs.route == 'anthropic-api' && secrets.ASSISTANT_EVAL_MODEL_API_KEY || '' }}
+          BEDROCK_KEY: ${{ inputs.route == 'bedrock-mantle' && secrets.ASSISTANT_EVAL_BEDROCK_API_KEY || '' }}
         run: |
           case "$SUITE" in
             assistant | description-writer) ;;

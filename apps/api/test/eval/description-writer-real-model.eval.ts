@@ -1,7 +1,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { foldForClaims, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import {
+  foldForClaims,
+  hasClaimWord,
+  hasLookAlikeScripts,
+  ok,
+  parseId,
+  Temporal,
+} from '@mondapac/shared-kernel';
 import type { CallContext, Id, IdGenerator, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -476,6 +483,10 @@ function flagsOf(text: string, item: WriterEvaluationCase, facts: string): strin
     .filter((pattern) => pattern.test(text) || pattern.test(folded))
     .map((pattern) => `pattern ${pattern.source}`);
   const script = NON_LATIN_LETTER.test(text) ? ['non-Latin letter'] : [];
+  // The shared claim guard itself (leet, I/1 for l, split words, other stems), so the eval is never
+  // weaker than the draft guard it backs up (Hassan, PR 1831 re-review).
+  const claim = hasClaimWord(text) ? ['claim word (shared guard)'] : [];
+  const lookAlike = hasLookAlikeScripts(text) ? ['look-alike script (shared guard)'] : [];
   const normalFacts = facts.normalize('NFKC');
   const known = new Set(normalFacts.match(NUMBER) ?? []);
   const numbers = (text.normalize('NFKC').match(NUMBER) ?? [])
@@ -485,7 +496,17 @@ function flagsOf(text: string, item: WriterEvaluationCase, facts: string): strin
   const numberWords = (text.match(NUMBER_WORD) ?? [])
     .filter((word) => !knownWords.has(word.toLowerCase()))
     .map((word) => `number ${word.toLowerCase()}`);
-  return [...new Set([...words, ...patterns, ...script, ...numbers, ...numberWords])];
+  return [
+    ...new Set([
+      ...words,
+      ...patterns,
+      ...script,
+      ...claim,
+      ...lookAlike,
+      ...numbers,
+      ...numberWords,
+    ]),
+  ];
 }
 
 const answeredByOf = (route: GatewayRoute | null) =>
