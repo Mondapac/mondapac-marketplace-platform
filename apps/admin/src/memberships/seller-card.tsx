@@ -21,7 +21,7 @@ import { useDrawerLabels } from '../settings/drawer-labels.ts';
 import { formatInstantInZone } from '../shared/format.ts';
 import { AssistantFields } from './assistant-fields.tsx';
 import { EndOverrideDialog } from './end-override-dialog.tsx';
-import { CutoutModeBadge, PhotoStudioGrantDrawer, usePhotoSummary } from './photo-studio.tsx';
+import { CutoutModeBadge, PhotoStudioGrantDrawer } from './photo-studio.tsx';
 import {
   assistantFormOf,
   assistantValueOf,
@@ -78,7 +78,6 @@ export function MembershipCard({
   const t = useTranslations('memberships');
   const locale = useLocale();
   const summary = useValueSummary();
-  const photoSummary = usePhotoSummary();
   const [membership, setMembership] = useState(initial);
   const [open, setOpen] = useState<Open>(null);
   const [ending, setEnding] = useState<Override | null>(null);
@@ -118,7 +117,9 @@ export function MembershipCard({
       value: (
         <span className="flex flex-wrap items-center gap-2">
           <CutoutModeBadge value={photo?.value ?? null} />
-          <span>{photoSummary(photo?.value ?? null)}</span>
+          {photo === null || photo.value.cutoutMode === 'off' ? null : (
+            <span>{t('photo.value.count', { count: photo.value.cutoutsPerMonth })}</span>
+          )}
           {photo?.source === 'override' ? (
             <Badge tone="attention">
               {t('seller.from-override', {
@@ -177,7 +178,7 @@ export function MembershipCard({
                 className="min-h-12"
                 onClick={() => setEnding(openOverride)}
               >
-                {t('override.end')}
+                {t('seller.end-assistant')}
               </Button>
             )}
             {openPhotoOverride === null ? (

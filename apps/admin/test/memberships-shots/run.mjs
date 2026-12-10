@@ -64,7 +64,7 @@ const views = [
     'grant',
     'card',
     async (page) => {
-      await page.getByRole('button', { name: 'Give override' }).click();
+      await page.getByRole('button', { name: 'Give seller assistant override' }).click();
       await page.getByRole('dialog').waitFor();
     },
   ],

@@ -412,9 +412,11 @@ describe('Membership card on the seller page', () => {
       }),
     );
     expect(screen.getByText(/Override until/)).toBeTruthy();
-    expect(screen.getByText(/An override is open until .*Pilot seller/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Give override' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'End now' })).toBeTruthy();
+    expect(
+      screen.getByText(/A seller assistant override is open until .*Pilot seller/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Give seller assistant override' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'End seller assistant override' })).toBeTruthy();
   });
 
   it('is read-only without the manage key', () => {
@@ -470,7 +472,7 @@ describe('Membership card on the seller page', () => {
 
   it('gives an override with an end date and reason, then reads the membership again', async () => {
     card();
-    fireEvent.click(screen.getByRole('button', { name: 'Give override' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Give seller assistant override' }));
     const drawer = screen.getByRole('dialog', { name: 'Give this seller an override' });
     const submit = () =>
       fireEvent.click(within(drawer).getByRole('button', { name: 'Give override' }));
@@ -505,7 +507,9 @@ describe('Membership card on the seller page', () => {
       'csrf',
     ]);
     expect(call).toHaveBeenNthCalledWith(2, 'GET', `memberships/admin/sellers/${SELLER}`);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'End now' })).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'End seller assistant override' })).toBeTruthy(),
+    );
   });
 });
 
@@ -544,14 +548,14 @@ describe('Photo studio by plan (phase 2d)', () => {
     const table = screen.getByRole('table', { name: 'Photo studio' });
     const rows = within(table).getAllByRole('row');
     expect(within(rows[1]!).getByText('Starter')).toBeTruthy();
-    expect(within(rows[1]!).getByText('Default')).toBeTruthy();
+    expect(within(rows[1]!).getByText('Preset')).toBeTruthy();
     expect(within(rows[1]!).getByText('Manual')).toBeTruthy();
     expect(within(rows[1]!).getByText('30')).toBeTruthy();
-    expect(within(rows[2]!).queryByText('Default')).toBeNull();
+    expect(within(rows[2]!).queryByText('Preset')).toBeNull();
     expect(within(rows[2]!).getByText('Off')).toBeTruthy();
     expect(within(rows[2]!).getByText('-')).toBeTruthy();
     expect(within(rows[3]!).getByText('Automatic')).toBeTruthy();
-    expect(within(rows[3]!).getByText('1500')).toBeTruthy();
+    expect(within(rows[3]!).getByText('1,500')).toBeTruthy();
   });
 
   it('hides Edit without the manage key', () => {
@@ -572,7 +576,7 @@ describe('Photo studio by plan (phase 2d)', () => {
     });
     fireEvent.click(within(drawer).getByRole('button', { name: 'Save plan' }));
     expect(call).not.toHaveBeenCalled();
-    expect(within(drawer).getByText('Enter a whole number from 0 to 100000.')).toBeTruthy();
+    expect(within(drawer).getByText('Enter a whole number from 0 to 100,000.')).toBeTruthy();
 
     fireEvent.change(within(drawer).getByLabelText('Background removal'), {
       target: { value: 'automatic' },
@@ -596,7 +600,7 @@ describe('Photo studio by plan (phase 2d)', () => {
     ]);
     const rows = within(screen.getByRole('table', { name: 'Photo studio' })).getAllByRole('row');
     expect(within(rows[1]!).getByText('60')).toBeTruthy();
-    expect(within(rows[1]!).queryByText('Default')).toBeNull();
+    expect(within(rows[1]!).queryByText('Preset')).toBeNull();
   });
 
   it('names what each open override is for', () => {
@@ -609,19 +613,20 @@ describe('Photo studio by plan (phase 2d)', () => {
   it('shows the photo studio on the seller page, from the plan', () => {
     card();
     expect(screen.getByText('Manual')).toBeTruthy();
-    expect(screen.getByText('Manual, 30 photos a month')).toBeTruthy();
+    expect(screen.getByText('30 photos a month')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Give photo studio override' })).toBeTruthy();
   });
 
   it('gives a photo studio override with the photo key, then reads the membership again', async () => {
     card();
     fireEvent.click(screen.getByRole('button', { name: 'Give photo studio override' }));
-    const drawer = screen.getByRole('dialog', { name: 'Give this seller its own photo studio' });
+    const drawer = screen.getByRole('dialog', { name: 'Give photo studio override' });
     expect(within(drawer).getByLabelText<HTMLInputElement>('Photos a month').value).toBe('30');
     fireEvent.change(within(drawer).getByLabelText('Background removal'), {
       target: { value: 'off' },
     });
-    fireEvent.change(within(drawer).getByLabelText('Photos a month'), { target: { value: '0' } });
+    // Off needs no count: the field shows 0 and cannot be typed in.
+    expect(within(drawer).getByLabelText<HTMLInputElement>('Photos a month').disabled).toBe(true);
     fireEvent.change(within(drawer).getByLabelText('Ends on'), { target: { value: '2027-01-07' } });
     fireEvent.change(within(drawer).getByLabelText('Reason'), {
       target: { value: 'Paused while photos are checked' },
@@ -659,8 +664,8 @@ describe('Photo studio by plan (phase 2d)', () => {
       expect(screen.getByRole('button', { name: 'End photo studio override' })).toBeTruthy(),
     );
     expect(screen.getByText(/A photo studio override is open until/)).toBeTruthy();
-    // The assistant override is separate: Give override stays.
-    expect(screen.getByRole('button', { name: 'Give override' })).toBeTruthy();
+    // The assistant override is separate: its Give stays.
+    expect(screen.getByRole('button', { name: 'Give seller assistant override' })).toBeTruthy();
   });
 
   it('ends the open photo studio override', async () => {

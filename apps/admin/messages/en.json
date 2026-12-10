@@ -16099,16 +16099,17 @@
       "from-override": "Override until {when}",
       "plan-changed": "Plan changed",
       "plan-changed-value": "{when}: {reason}",
-      "override-open": "An override is open until {when}. Reason: {reason}",
+      "override-open": "A seller assistant override is open until {when}. Reason: {reason}",
       "change-plan": "Change plan",
       "change-plan-title": "Change this seller's plan",
       "change-plan-yes": "Change plan",
       "plan-saved": "Plan changed.",
-      "grant": "Give override",
+      "grant": "Give seller assistant override",
       "photo": "Background removal",
       "photo-override-open": "A photo studio override is open until {when}. Reason: {reason}",
       "grant-photo": "Give photo studio override",
-      "end-photo": "End photo studio override"
+      "end-photo": "End photo studio override",
+      "end-assistant": "End seller assistant override"
     },
     "field": {
       "enabled": "Seller assistant on",
@@ -16163,12 +16164,12 @@
     },
     "photo": {
       "section": "Photo studio",
-      "intro": "How the photo studio removes the background of each plan's photos. Retouch, the white frame and the photo sizes are for every seller. The Photo studio switch in Settings comes first: while it is off, no plan gets background removal.",
-      "default-value": "Default",
+      "intro": "How the photo studio removes the background of each plan's photos. A plan marked Preset still has the platform's starting value. Retouch, the white frame and the photo sizes are for every seller. Settings › Photo studio comes first: while background removal is off there, no plan gets it.",
+      "default-value": "Preset",
       "edit-label": "Edit the photo studio of the {plan} plan",
       "edit-title": "Photo studio of the {plan} plan",
       "edit-intro": "Saving asks for your two-step code. It applies to every seller on this plan from their next photo.",
-      "grant-title": "Give this seller its own photo studio",
+      "grant-title": "Give photo studio override",
       "col": {
         "plan": "Plan",
         "mode": "Background removal",
@@ -16187,15 +16188,16 @@
       "field": {
         "mode": "Background removal",
         "count": "Photos a month",
-        "count-help": "For the whole seller, 0 to {max}. A photo counts once, even when it is processed again."
+        "count-help": "For the whole seller, 0 to {max, number}. A photo counts once, even when it is processed again."
       },
       "limit-reached": "When the month's photos are used, new photos stay on the white frame without background removal until the next month.",
       "value": {
         "none": "No background removal",
-        "summary": "{mode}, {count} photos a month"
+        "summary": "{mode}, {count, number} photos a month",
+        "count": "{count, number} photos a month"
       },
       "error": {
-        "count": "Enter a whole number from 0 to {max}."
+        "count": "Enter a whole number from 0 to {max, number}."
       }
     }
   },

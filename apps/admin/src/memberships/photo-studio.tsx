@@ -11,7 +11,7 @@ import {
   TextAreaField,
   TextField,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { useDrawerLabels } from '../settings/drawer-labels.ts';
 import { endsAtOf } from './form.ts';
@@ -100,7 +100,8 @@ export function PhotoStudioFields({
   readonly onChange: (next: PhotoStudioForm) => void;
 }) {
   const t = useTranslations('memberships');
-  const max = String(limits.cutoutsPerMonth);
+  const max = limits.cutoutsPerMonth;
+  const off = form.cutoutMode === 'off';
   return (
     <div className="flex flex-col gap-4">
       <Select
@@ -109,7 +110,14 @@ export function PhotoStudioFields({
         value={form.cutoutMode}
         disabled={disabled}
         options={CUTOUT_MODES.map((mode) => ({ value: mode, label: t(`photo.mode.${mode}`) }))}
-        onChange={(event) => onChange({ ...form, cutoutMode: event.target.value as CutoutMode })}
+        onChange={(event) => {
+          const mode = event.target.value as CutoutMode;
+          onChange({
+            ...form,
+            cutoutMode: mode,
+            cutoutsPerMonth: mode === 'off' ? '0' : form.cutoutsPerMonth,
+          });
+        }}
       />
       <TextField
         name="cutoutsPerMonth"
@@ -118,8 +126,8 @@ export function PhotoStudioFields({
         inputMode="numeric"
         autoComplete="off"
         dir="ltr"
-        disabled={disabled}
-        value={form.cutoutsPerMonth}
+        disabled={disabled === true || off}
+        value={off ? '0' : form.cutoutsPerMonth}
         error={countError ? t('photo.error.count', { max }) : undefined}
         onChange={(event) => onChange({ ...form, cutoutsPerMonth: event.target.value })}
       />
@@ -142,6 +150,7 @@ export function PhotoStudioPlansSection({
   readonly onEdit: (plan: Plan) => void;
 }) {
   const t = useTranslations('memberships');
+  const format = useFormatter();
   return (
     <SettingsSection title={t('photo.section')} description={t('photo.intro')}>
       <div className="relative overflow-x-auto">
@@ -181,7 +190,7 @@ export function PhotoStudioPlansSection({
                   <td className={CARD_TABLE.labelled} data-label={t('photo.col.count')}>
                     {value === null || value.cutoutMode === 'off'
                       ? '-'
-                      : String(value.cutoutsPerMonth)}
+                      : format.number(value.cutoutsPerMonth)}
                   </td>
                   {canManage ? (
                     <td className={`${CARD_TABLE.actions} whitespace-nowrap lg:w-auto!`}>
@@ -331,6 +340,12 @@ export function PhotoStudioGrantDrawer({
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [failures, setFailures] = useState(0);
+  const alertRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (failures > 0) alertRef.current?.focus();
+  }, [failures]);
 
   function close() {
     setForm(begin);
@@ -368,6 +383,7 @@ export function PhotoStudioGrantDrawer({
     }
     if (outcome.kind === 'cancelled') return;
     setProblem(outcome.problem);
+    setFailures((n) => n + 1);
     if (outcome.problem === 'override-open') await onStale();
   }
 
@@ -382,7 +398,11 @@ export function PhotoStudioGrantDrawer({
       dirty={!samePhotoForm(form, begin) || endsOn !== '' || reason !== ''}
       labels={labels}
       notice={
-        problem === null ? undefined : <Banner tone="critical">{t(`error.${problem}`)}</Banner>
+        problem === null ? undefined : (
+          <div ref={alertRef} tabIndex={-1} className="outline-none">
+            <Banner tone="critical">{t(`error.${problem}`)}</Banner>
+          </div>
+        )
       }
     >
       <PhotoStudioFields
