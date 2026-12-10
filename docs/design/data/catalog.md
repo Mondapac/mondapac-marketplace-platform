@@ -471,6 +471,14 @@ retired id (D 4.2 row 6; D 17.1 item 2).
 `sellerSku`) finds the Offer, the option values find the variant of the product's working copy or
 published revision. **There is no per-variant SKU column** (Hadi; D 2.1).
 
+**Net quantity** (core group phase 2, migrations `20261210050000_catalog_variant_net_quantity` and
+`20261210050100_catalog_variant_net_quantity_validate`): `net_quantity_amount numeric(10,3)` and
+`net_quantity_unit text`, both NULL or both set (CHECK `product_revision_variants_net_quantity_check`:
+amount > 0 and ≤ 1,000,000, unit in `g`, `kg`, `ml`, `l`, `each`, a whole amount for `each`). The
+check is added NOT VALID and validated in the second migration, so the scan does not hold the
+ACCESS EXCLUSIVE lock of ADD COLUMN. Rows stored before are NULL and never rewritten; the value joins
+the content hash only when set. No index (nothing filters on it yet); no grant change.
+
 ### 3.11 `product_revision_images` (slice 13)
 
 PK `(market_id, revision_id, position)`; FK to the revision; `image_id` with FK `(market_id,

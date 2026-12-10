@@ -156,6 +156,26 @@ describe.each(FIXTURES)('draft texts in market $code', ({ supported, defaultLoca
     }
   });
 
+  it('accepts a variant net quantity of the closed shape, null as unset, and refuses anything else', () => {
+    const withNet = (netQuantity: unknown) =>
+      draftTextsOf({ variants: [{ variantId: 'v1', netQuantity }] }, supported, defaultLocale).ok;
+    expect(withNet({ amount: 1.5, unit: 'l' })).toBe(true);
+    expect(withNet(null)).toBe(true);
+    // The range and the unit list are the freeze's to judge; the walk checks the shape only.
+    expect(withNet({ amount: 0, unit: 'oz' })).toBe(true);
+    for (const bad of [
+      '500 g',
+      500,
+      ['500', 'g'],
+      { amount: '500', unit: 'g' },
+      { amount: 500, unit: 5 },
+      { amount: 500, unit: 'g', note: 'free text' },
+      { amount: 500, unit: 'two words' },
+    ]) {
+      expect(withNet(bad)).toBe(false);
+    }
+  });
+
   it('accepts an empty draft', () => {
     expect(read({})).toEqual({ ok: true, value: [] });
   });

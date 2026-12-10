@@ -84,6 +84,8 @@ export function workingContentOfRevision(content: RevisionContent): Record<strin
       shippingLengthMm: variant.shippingLengthMm,
       shippingWidthMm: variant.shippingWidthMm,
       shippingHeightMm: variant.shippingHeightMm,
+      // Net quantity (core group phase 2): carried when the revision has one.
+      ...(variant.netQuantity == null ? {} : { netQuantity: { ...variant.netQuantity } }),
       imageIds: [...variant.imageIds],
     })),
     imageIds: [...content.imageIds],

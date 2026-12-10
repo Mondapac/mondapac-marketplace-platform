@@ -87,6 +87,7 @@ const variantKey = (variant: RevisionVariant) =>
     variant.shippingLengthMm,
     variant.shippingWidthMm,
     variant.shippingHeightMm,
+    variant.netQuantity ?? null,
     variant.imageIds,
   ]);
 

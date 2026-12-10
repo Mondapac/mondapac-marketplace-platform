@@ -55,6 +55,7 @@ const VARIANT_DRAFT_KEYS = [
   'shippingLengthMm',
   'shippingWidthMm',
   'shippingHeightMm',
+  'netQuantity',
   'imageIds',
 ];
 /** A typed GTIN is at most this long (digits, spaces, hyphens); the value is checked at freeze. */
@@ -88,6 +89,14 @@ function variantFieldsFit(variant: Record<string, unknown>): boolean {
   ]) {
     const value = variant[key];
     if (value !== undefined && value !== null && typeof value !== 'number') return false;
+  }
+  // Net quantity (core group phase 2): `{ amount, unit }` and nothing else; the freeze checks the
+  // range and the unit list.
+  const net = variant['netQuantity'];
+  if (net !== undefined && net !== null) {
+    if (!isObject(net) || !closedKeys(net, ['amount', 'unit'])) return false;
+    if (typeof net['amount'] !== 'number' || typeof net['unit'] !== 'string') return false;
+    if (!isKey(net['unit'])) return false;
   }
   const images = variant['imageIds'];
   return images === undefined || images === null || idList(images);

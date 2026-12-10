@@ -63,6 +63,7 @@ function mergeVariantFields(variant: Draft, plan: SellerVariantPlan): Draft {
   if (plan.shippingLengthMm !== null) next['shippingLengthMm'] = plan.shippingLengthMm;
   if (plan.shippingWidthMm !== null) next['shippingWidthMm'] = plan.shippingWidthMm;
   if (plan.shippingHeightMm !== null) next['shippingHeightMm'] = plan.shippingHeightMm;
+  if (plan.netQuantity !== null) next['netQuantity'] = { ...plan.netQuantity };
   return next;
 }
 
@@ -196,6 +197,7 @@ export function draftContentOfRevision(revision: RevisionContent): Draft {
     if (variant.shippingLengthMm !== null) out['shippingLengthMm'] = variant.shippingLengthMm;
     if (variant.shippingWidthMm !== null) out['shippingWidthMm'] = variant.shippingWidthMm;
     if (variant.shippingHeightMm !== null) out['shippingHeightMm'] = variant.shippingHeightMm;
+    if (variant.netQuantity != null) out['netQuantity'] = { ...variant.netQuantity };
     if (variant.imageIds.length > 0) out['imageIds'] = [...variant.imageIds];
     return out;
   });

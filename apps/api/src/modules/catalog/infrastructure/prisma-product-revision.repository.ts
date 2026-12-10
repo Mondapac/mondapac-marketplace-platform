@@ -1,5 +1,10 @@
-import { isDangerousGoodsClass, isStorageTemperature, Temporal } from '@mondapac/shared-kernel';
-import type { ContentHash, Id, MarketContext } from '@mondapac/shared-kernel';
+import {
+  isDangerousGoodsClass,
+  isNetQuantityUnit,
+  isStorageTemperature,
+  Temporal,
+} from '@mondapac/shared-kernel';
+import type { ContentHash, Id, MarketContext, NetQuantity } from '@mondapac/shared-kernel';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
@@ -142,6 +147,9 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
         shippingLengthMm: variant.shippingLengthMm,
         shippingWidthMm: variant.shippingWidthMm,
         shippingHeightMm: variant.shippingHeightMm,
+        // Written as decimal text, so the column stores exactly the amount typed.
+        netQuantityAmount: variant.netQuantity == null ? null : String(variant.netQuantity.amount),
+        netQuantityUnit: variant.netQuantity?.unit ?? null,
         imageIds: [...variant.imageIds],
       })),
     });
@@ -222,6 +230,7 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
         shippingLengthMm: variant.shippingLengthMm,
         shippingWidthMm: variant.shippingWidthMm,
         shippingHeightMm: variant.shippingHeightMm,
+        ...netQuantityOfRow(variant),
         imageIds: [...variant.imageIds],
       })),
       imageIds: row.images.map((image) => image.imageId),
@@ -345,4 +354,19 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
             },
     }));
   }
+}
+
+/**
+ * The net quantity of a stored variant row (core group phase 2), or nothing when the row has none:
+ * a variant without one keeps the shape it had before the field. The CHECK keeps both columns set
+ * or both NULL, the unit in the kernel's list and the amount in range.
+ */
+function netQuantityOfRow(row: {
+  readonly netQuantityAmount: { toString(): string } | null;
+  readonly netQuantityUnit: string | null;
+}): { netQuantity?: NetQuantity } {
+  if (row.netQuantityAmount === null || !isNetQuantityUnit(row.netQuantityUnit)) return {};
+  return {
+    netQuantity: { amount: Number(row.netQuantityAmount.toString()), unit: row.netQuantityUnit },
+  };
 }

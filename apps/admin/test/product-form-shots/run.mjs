@@ -43,6 +43,7 @@ const views = [
   ['admin-edit-inactive', 'inactive', 'This product is inactive', null, null],
   ['admin-edit-turn-off-dialog', 'dialog', 'Sella basmati rice', 'turn-off', null],
   ['admin-edit-variant-details', 'variants', 'Tick the combinations you sell', null, null],
+  ['admin-edit-simple-net-quantity', 'simple', 'Net quantity', null, null],
   ['admin-edit-sellers-selling-it', 'sellers', 'Sellers selling it', null, 'sellers'],
 ];
 const only = process.env.ONLY;

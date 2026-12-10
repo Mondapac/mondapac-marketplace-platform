@@ -419,6 +419,12 @@ function VariantFacts({
       variant.shippingWeightGrams === null
         ? null
         : t('weight', { grams: variant.shippingWeightGrams }),
+      variant.netQuantity == null
+        ? null
+        : t('net-quantity', {
+            amount: variant.netQuantity.amount,
+            unit: variant.netQuantity.unit === 'l' ? 'L' : variant.netQuantity.unit,
+          }),
       variant.imageIds.length === 0 ? null : t('photos', { count: variant.imageIds.length }),
     ].filter((fact): fact is string => fact !== null);
   const now = facts(after).join(' · ');

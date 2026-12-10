@@ -1,4 +1,4 @@
-import type { DangerousGoodsClass, StorageTemperature } from '@mondapac/shared-kernel';
+import type { DangerousGoodsClass, NetQuantity, StorageTemperature } from '@mondapac/shared-kernel';
 
 /**
  * The frozen content of a product revision (catalog design 2.3 M-2, data design 3.7 to 3.10):
@@ -26,6 +26,13 @@ export interface RevisionVariantContent {
   readonly shippingLengthMm: number | null;
   readonly shippingWidthMm: number | null;
   readonly shippingHeightMm: number | null;
+  /**
+   * How much product the pack holds (core group plan, phase 2): a number and a unit from the
+   * kernel's list. Optional; absent or null on a revision frozen before the field or when the
+   * author left it empty. It joins the content hash only when set, so an older revision keeps its
+   * hash. A single-variant product carries it on its one variant.
+   */
+  readonly netQuantity?: NetQuantity | null;
   /** Ordered subset of the revision's `imageIds`; the first is the variant's primary image (V4). */
   readonly imageIds: readonly string[];
 }

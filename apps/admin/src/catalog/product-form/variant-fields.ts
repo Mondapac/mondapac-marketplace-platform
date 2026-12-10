@@ -1,11 +1,45 @@
 // The per-variant fields of the variants editor (variants V4): GTIN, shipping weight and box,
-// and the photos a variant picks from the product gallery. Pure checks that mirror the API's
+// net quantity (core group phase 2) and the photos a variant picks from the product gallery. Pure checks that mirror the API's
 // (apps/api catalog domain variant-fields.ts and variant-gtin.ts) so a seller sees a problem
 // before saving; the server stays the judge.
 
 export const WEIGHT_GRAMS_MAX = 1_000_000;
 export const DIMENSION_MM_MAX = 100_000;
 export const VARIANT_IMAGES_MAX = 20;
+
+/**
+ * Net quantity (core group plan, phase 2): how much product the pack holds, a number and a unit.
+ * The units are the shared kernel's `NET_QUANTITY_UNITS` (the API refuses any other); the panel
+ * keeps its own copy because it does not import the kernel. `l` is litres, shown as `L`.
+ */
+export const NET_QUANTITY_UNITS = ['g', 'kg', 'ml', 'l', 'each'] as const;
+export const NET_QUANTITY_AMOUNT_MAX = 1_000_000;
+const NET_AMOUNT_TEXT = /^(0|[1-9]\d{0,6})(\.\d{1,3})?$/;
+
+/**
+ * The problem of a typed net quantity: `invalid` for an amount that is not a number above 0 and at
+ * most 1,000,000 with up to three places (whole for `each`), `required` for an amount without a
+ * unit or a unit without an amount. Both empty is fine: the field is optional.
+ */
+export function netQuantityProblem(amount: string, unit: string): 'invalid' | 'required' | null {
+  const text = amount.trim();
+  if (text === '' && unit === '') return null;
+  if (text === '' || unit === '') return 'required';
+  if (!(NET_QUANTITY_UNITS as readonly string[]).includes(unit)) return 'invalid';
+  if (!NET_AMOUNT_TEXT.test(text)) return 'invalid';
+  const number = Number(text);
+  if (number <= 0 || number > NET_QUANTITY_AMOUNT_MAX) return 'invalid';
+  return unit === 'each' && !Number.isInteger(number) ? 'invalid' : null;
+}
+
+/** The draft value of a typed net quantity, or null when it is empty or not valid. */
+export function netQuantityValue(
+  amount: string,
+  unit: string,
+): { readonly amount: number; readonly unit: string } | null {
+  if (amount.trim() === '' || netQuantityProblem(amount, unit) !== null) return null;
+  return { amount: Number(amount.trim()), unit };
+}
 
 export const SIZE_KEYS = ['weightGrams', 'lengthMm', 'widthMm', 'heightMm'] as const;
 export type SizeKey = (typeof SIZE_KEYS)[number];
@@ -66,11 +100,17 @@ export interface VariantFieldValues {
   readonly lengthMm: string;
   readonly widthMm: string;
   readonly heightMm: string;
+  /** Net quantity as typed: the amount, and the unit code picked ('' for none). */
+  readonly netAmount: string;
+  readonly netUnit: string;
   readonly imageIds: readonly string[];
 }
 
 export type FieldProblems = Partial<
-  Record<'gtin' | SizeKey | 'imageIds', 'invalid' | 'required' | 'duplicate' | 'too-many'>
+  Record<
+    'gtin' | SizeKey | 'netQuantity' | 'imageIds',
+    'invalid' | 'required' | 'duplicate' | 'too-many'
+  >
 >;
 
 /**
@@ -98,6 +138,8 @@ export function problemsOf(
       if (values[key].trim() === '') problems[key] = 'required';
     }
   }
+  const net = netQuantityProblem(values.netAmount, values.netUnit);
+  if (net !== null) problems.netQuantity = net;
   if (values.imageIds.length > VARIANT_IMAGES_MAX) problems.imageIds = 'too-many';
   return problems;
 }
