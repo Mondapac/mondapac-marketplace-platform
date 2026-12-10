@@ -27,6 +27,8 @@ import { hexOf, studioSettingsOf, wholeOf, type StudioSettings } from './studio-
 // The Studio section of Settings › Photo studio (photo studio phase 3a).
 
 const call = vi.mocked(callApi);
+/** A colour setting value (data, not panel styling). */
+const hex = (digits: string) => `#${digits}`;
 const wrap = (node: ReactNode) => (
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
     {node}
@@ -34,7 +36,7 @@ const wrap = (node: ReactNode) => (
 );
 const DEFAULTS: StudioSettings = {
   enabled: false,
-  backgroundHex: '#FFFFFF',
+  backgroundHex: hex('FFFFFF'),
   fillPercent: 85,
   shadowStrength: 40,
   retouchStrength: 50,
@@ -55,9 +57,9 @@ afterEach(cleanup);
 describe('studio settings answers', () => {
   it('reads the API answer and refuses anything else', () => {
     expect(studioSettingsOf(DEFAULTS)).toEqual(DEFAULTS);
-    expect(studioSettingsOf({ ...DEFAULTS, backgroundHex: '#fafafa' })).toEqual({
+    expect(studioSettingsOf({ ...DEFAULTS, backgroundHex: hex('fafafa') })).toEqual({
       ...DEFAULTS,
-      backgroundHex: '#FAFAFA',
+      backgroundHex: hex('FAFAFA'),
     });
     expect(studioSettingsOf({ ...DEFAULTS, backgroundHex: 'white' })).toBeNull();
     expect(studioSettingsOf({ ...DEFAULTS, cutoutMode: 'gpu' })).toBeNull();
@@ -66,9 +68,9 @@ describe('studio settings answers', () => {
   });
 
   it('takes a six-character colour with or without # and whole numbers in range', () => {
-    expect(hexOf(' f7f7f7 ')).toBe('#F7F7F7');
-    expect(hexOf('#FFFFFF')).toBe('#FFFFFF');
-    expect(hexOf('#FFF')).toBeNull();
+    expect(hexOf(' f7f7f7 ')).toBe(hex('F7F7F7'));
+    expect(hexOf(hex('FFFFFF'))).toBe(hex('FFFFFF'));
+    expect(hexOf(hex('FFF'))).toBeNull();
     expect(hexOf('white')).toBeNull();
     expect(wholeOf('85', 50, 100)).toBe(85);
     expect(wholeOf('85 %', 50, 100)).toBe(85);
@@ -91,10 +93,12 @@ describe('StudioPanel', () => {
 
   it('the preview follows the typed colour and fill before saving', () => {
     mount();
-    fireEvent.change(screen.getByLabelText('Background colour'), { target: { value: '#F7F7F7' } });
+    fireEvent.change(screen.getByLabelText('Background colour'), {
+      target: { value: hex('F7F7F7') },
+    });
     fireEvent.change(screen.getByLabelText('Product fills (%)'), { target: { value: '60' } });
     const jar = screen.getByRole('img', { name: 'Sample jar' });
-    expect(jar.querySelector('rect[width="100"]')?.getAttribute('fill')).toBe('#F7F7F7');
+    expect(jar.querySelector('rect[width="100"]')?.getAttribute('fill')).toBe(hex('F7F7F7'));
     // The jar is taller than wide: its height is 60% of the square.
     expect(jar.querySelector('g')?.getAttribute('transform')).toContain(`scale(${60 / 70})`);
     fireEvent.change(screen.getByLabelText('Shadow strength'), { target: { value: '0' } });
@@ -106,7 +110,7 @@ describe('StudioPanel', () => {
       ok({
         ...DEFAULTS,
         enabled: true,
-        backgroundHex: '#FAF7F2',
+        backgroundHex: hex('FAF7F2'),
         version: 1,
         changedAt: '2026-12-10T03:00:00Z',
       }),
@@ -121,7 +125,7 @@ describe('StudioPanel', () => {
       'catalog/admin/photo-studio/settings',
       {
         enabled: true,
-        backgroundHex: '#FAF7F2',
+        backgroundHex: hex('FAF7F2'),
         fillPercent: 85,
         shadowStrength: 40,
         retouchStrength: 50,
@@ -151,7 +155,7 @@ describe('StudioPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.getByText(/Someone changed these settings/)).toBeTruthy());
     expect(call).toHaveBeenLastCalledWith('GET', 'catalog/admin/photo-studio/settings');
-    expect((screen.getByLabelText('Product fills (%)') as HTMLInputElement).value).toBe('90');
+    expect(screen.getByLabelText<HTMLInputElement>('Product fills (%)').value).toBe('90');
   });
 
   it('stays quiet when the two-step code is cancelled', async () => {

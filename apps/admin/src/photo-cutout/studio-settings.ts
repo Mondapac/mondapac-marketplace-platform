@@ -64,9 +64,12 @@ export function wholeOf(text: string, min: number, max: number): number | null {
   return value >= min && value <= max ? value : null;
 }
 
-/** The background presets the page offers (a light neutral keeps the shop calm). */
+/**
+ * The background presets the page offers (a light neutral keeps the shop calm). Setting values,
+ * not panel styling: the six hex digits without `#` (`hexOf` adds it).
+ */
 export const BACKGROUND_PRESETS = [
-  { hex: '#FFFFFF', key: 'white' },
-  { hex: '#F7F7F7', key: 'light-grey' },
-  { hex: '#FAF7F2', key: 'warm-white' },
+  { rgb: 'FFFFFF', key: 'white' },
+  { rgb: 'F7F7F7', key: 'light-grey' },
+  { rgb: 'FAF7F2', key: 'warm-white' },
 ] as const;

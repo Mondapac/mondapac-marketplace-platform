@@ -31,7 +31,7 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
-import { CUTOUT_MODES } from '../application/ports/photo-studio.repository';
+import { CUTOUT_MODES } from '../application/use-cases/set-photo-cutout.use-case';
 import {
   PHOTO_STUDIO_SETTINGS_BODY_KEYS,
   STUDIO_FILL_PERCENT_MAX,

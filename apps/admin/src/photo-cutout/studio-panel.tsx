@@ -33,28 +33,32 @@ const SHAPE: Readonly<Record<Sample, { readonly w: number; readonly h: number }>
 };
 
 function SampleShape({ sample }: { readonly sample: Sample }) {
+  // Token colours (ADR-0033): the samples stand in for any product; only the layout matters.
   if (sample === 'jar') {
     return (
       <>
-        <rect x="8" y="0" width="44" height="12" rx="3" fill="#8A5A2B" />
-        <rect x="0" y="10" width="60" height="60" rx="10" fill="#E2A33B" />
-        <rect x="6" y="28" width="48" height="24" rx="2" fill="#FFF4DE" />
+        <rect x="8" y="0" width="44" height="12" rx="3" className="fill-chart-cat-4" />
+        <rect x="0" y="10" width="60" height="60" rx="10" className="fill-chart-cat-5" />
+        <rect x="6" y="28" width="48" height="24" rx="2" className="fill-on-accent" />
       </>
     );
   }
   if (sample === 'bottle') {
     return (
       <>
-        <rect x="11" y="0" width="8" height="14" rx="2" fill="#2F5D3A" />
-        <path d="M11 14 h8 l9 18 v54 a4 4 0 0 1 -4 4 h-18 a4 4 0 0 1 -4 -4 v-54 z" fill="#4E8F5E" />
-        <rect x="4" y="46" width="22" height="22" rx="1" fill="#F2F2EA" />
+        <rect x="11" y="0" width="8" height="14" rx="2" className="fill-chart-cat-4" />
+        <path
+          d="M11 14 h8 l9 18 v54 a4 4 0 0 1 -4 4 h-18 a4 4 0 0 1 -4 -4 v-54 z"
+          className="fill-chart-cat-2"
+        />
+        <rect x="4" y="46" width="22" height="22" rx="1" className="fill-on-accent" />
       </>
     );
   }
   return (
     <>
-      <rect x="0" y="0" width="80" height="56" rx="3" fill="#B5462F" />
-      <rect x="10" y="14" width="60" height="28" rx="2" fill="#FBE9E2" />
+      <rect x="0" y="0" width="80" height="56" rx="3" className="fill-chart-cat-3" />
+      <rect x="10" y="14" width="60" height="28" rx="2" className="fill-on-accent" />
     </>
   );
 }
@@ -91,7 +95,7 @@ function PreviewTile({
         viewBox="0 0 100 100"
         role="img"
         aria-label={label}
-        className="h-auto w-full max-w-40 rounded-md border border-border"
+        className="h-auto w-full max-w-40 rounded-md border border-line"
       >
         <defs>
           <filter id={blur} x="-50%" y="-200%" width="200%" height="500%">
@@ -105,8 +109,8 @@ function PreviewTile({
             cy={y + height}
             rx={width * 0.45}
             ry={Math.max(1.2, height * 0.04)}
-            fill="#000"
-            opacity={(shadow / 100) * 0.55}
+            className="fill-scrim"
+            opacity={shadow / 100}
             filter={`url(#${blur})`}
           />
         ) : null}
@@ -276,7 +280,7 @@ export function StudioPanel({
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="size-6 shrink-0 rounded border border-border"
+                  className="size-6 shrink-0 rounded border border-line"
                   style={{ backgroundColor: swatch }}
                 />
                 {BACKGROUND_PRESETS.map((preset) => (
@@ -285,9 +289,9 @@ export function StudioPanel({
                     variant="secondary"
                     size="sm"
                     disabled={busy}
-                    aria-pressed={parsed.backgroundHex === preset.hex}
+                    aria-pressed={parsed.backgroundHex === hexOf(preset.rgb)}
                     onClick={() => {
-                      setBackground(preset.hex);
+                      setBackground(hexOf(preset.rgb) ?? state.backgroundHex);
                       clear('background');
                     }}
                   >

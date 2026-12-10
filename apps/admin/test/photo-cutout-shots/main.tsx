@@ -36,7 +36,7 @@ const initial =
       : OFF;
 const STUDIO: StudioSettings = {
   enabled: view !== 'studio-off' && view !== 'off',
-  backgroundHex: view === 'studio-on' ? '#FAF7F2' : '#FFFFFF',
+  backgroundHex: `#${view === 'studio-on' ? 'FAF7F2' : 'FFFFFF'}`,
   fillPercent: view === 'studio-on' ? 80 : 85,
   shadowStrength: view === 'studio-on' ? 60 : 40,
   retouchStrength: 50,

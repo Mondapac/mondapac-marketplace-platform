@@ -261,19 +261,14 @@ describe('photo studio settings over HTTP (integration, photo studio 3a)', () =>
         changedAt: START.toString(),
         changed: true,
       });
-      expect(audits.filter((a) => a.action.startsWith('catalog.'))).toEqual([
-        expect.objectContaining({
-          action: 'catalog.photo-studio.settings-changed',
-          targetId: 'market',
-          before: expect.objectContaining({ version: 0, enabled: false, backgroundRgb: 0xffffff }),
-          after: expect.objectContaining({
-            version: 1,
-            enabled: true,
-            backgroundRgb: 0xf7f7f7,
-            stepUpVerifiedAt: START,
-          }),
-        }),
-      ]);
+      const changes = audits.filter((a) => a.action.startsWith('catalog.'));
+      expect(changes).toHaveLength(1);
+      expect(changes[0]).toMatchObject({
+        action: 'catalog.photo-studio.settings-changed',
+        targetId: 'market',
+        before: { version: 0, enabled: false, backgroundRgb: 0xffffff },
+        after: { version: 1, enabled: true, backgroundRgb: 0xf7f7f7, stepUpVerifiedAt: START },
+      });
 
       const off = await put(code, sessionHeaders(code, ROOT, 4, { proved: false }), {
         ...LOOK,
