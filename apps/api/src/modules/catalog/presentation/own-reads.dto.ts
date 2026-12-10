@@ -106,8 +106,14 @@ export class OwnRevisionViewDto {
 export class ValueSuggestionView {
   @ApiProperty({ description: 'The attribute code, e.g. `country-of-origin`.' }) code!: string;
   @ApiProperty({ description: 'The stored text the suggestion was made from.' }) from!: string;
-  @ApiProperty({ description: "The value of the field's list it stands for, e.g. `au`." })
-  value!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "The value of the field's list it stands for, e.g. `au`; null when the text names none " +
+      '(the form clears the field, as a value off the list is refused at submit).',
+  })
+  value!: string | null;
 }
 
 export class OwnWorkingCopyView {

@@ -48,7 +48,11 @@ describe.each(TEST_MARKETS)('UpgradeCoreGroups in market %s', (code) => {
 
   function build(
     definitions: readonly string[] = ['brand', 'country-of-origin', 'manufacturer'],
-    options: { readonly originText?: boolean; readonly claimWord?: string } = {},
+    options: {
+      readonly originText?: boolean;
+      readonly originMaterial?: boolean;
+      readonly claimWord?: string;
+    } = {},
   ) {
     const reader = new MemoryAttributeAdminReader();
     const store = new MemoryFeatureSetStore();
@@ -73,7 +77,7 @@ describe.each(TEST_MARKETS)('UpgradeCoreGroups in market %s', (code) => {
         code: 'country-of-origin',
         dataType: 'text',
         localizable: false,
-        material: false,
+        material: options.originMaterial === true,
         isVariantOption: false,
         bounds: { maxLength: 80 },
         names: { [locales.default]: 'Country of origin' },
@@ -291,6 +295,30 @@ describe.each(TEST_MARKETS)('UpgradeCoreGroups in market %s', (code) => {
     });
     const answer = await s.useCase.execute(system(), {});
     expect(answer).toMatchObject({ ok: false, error: { code: 'seed.claim-text-refused' } });
+    expect(s.attributeStore.rows.get(ORIGIN_ID)!.state.dataType).toBe('text');
+  });
+
+  it('upgrades the feature sets even when the country list is refused', async () => {
+    const s = build(['brand', 'country-of-origin', 'manufacturer'], {
+      originText: true,
+      claimWord: 'Multiple',
+    });
+    s.addFamily(DEFAULT, 'default', seeded);
+    const answer = await s.useCase.execute(system(), {});
+    expect(answer.ok).toBe(false);
+    expect(s.store.rows.get(DEFAULT)!.state.groups[0]!.groupCode).toBe('core');
+  });
+
+  it('tells a conversion it would refuse before sending any label to the claim check', async () => {
+    const s = build(['brand', 'country-of-origin', 'manufacturer'], {
+      originText: true,
+      originMaterial: true,
+    });
+    expect(await s.useCase.execute(system(), {})).toMatchObject({
+      ok: true,
+      value: { origin: 'refused' },
+    });
+    expect(s.checked).toEqual([]);
     expect(s.attributeStore.rows.get(ORIGIN_ID)!.state.dataType).toBe('text');
   });
 });

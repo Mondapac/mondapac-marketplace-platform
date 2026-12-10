@@ -85,10 +85,12 @@ export class UpgradeCoreGroups extends UseCase<
     context: CallContext,
   ): Promise<Result<UpgradeCoreGroupsOutput, UpgradeCoreGroupsFailure>> {
     if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
-    const origin = await this.#originToCountryList(context);
-    if (!origin.ok) return origin;
+    // The feature sets first: admin saves need the current Core, and that must not wait on the
+    // claim check the country list conversion needs (review A1 on PR 1833).
     const families = await this.#families(context);
     if (!families.ok) return families;
+    const origin = await this.#originToCountryList(context);
+    if (!origin.ok) return origin;
     return ok({ origin: origin.value, ...families.value });
   }
 
@@ -119,6 +121,28 @@ export class UpgradeCoreGroups extends UseCase<
       return err({ code: 'seed.claim-text-unavailable', places: [] });
     }
     const options = countryListOptions(locales);
+    // A definition the conversion would refuse (made material, say) is told before the claim
+    // check, so an hourly run does not send every label again for nothing (review A2 on PR 1833).
+    const current = await unitOfWork.run(
+      market,
+      async () => ok(await attributeStore.findById(market, record.id)),
+      { readOnly: true },
+    );
+    if (!current.ok || current.value === null) return ok('current');
+    const trial = current.value.convertTextToSelect({
+      revisionId: ids.next<'AttributeDefinitionRevision'>(),
+      options,
+      now: clock.now(),
+    });
+    if (!trial.ok) {
+      this.#logger.warn({
+        msg: 'catalog.upgrade-core-groups.origin-refused',
+        code: trial.error.code,
+        marketId: market.marketId,
+        correlationId: context.correlationId,
+      });
+      return ok('refused');
+    }
     // Outside any unit: the check is a facade call (P 3.1 row 5).
     const checked = await checkSeedTexts(
       check,

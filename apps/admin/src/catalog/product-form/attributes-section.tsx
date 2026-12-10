@@ -142,14 +142,20 @@ export function AttributesSection({
             onChange={(option) => onChange(field.code, option === null ? undefined : option.value)}
           />
         );
-        const offered = matched.find((item) => item.code === field.code && item.value === chosen);
+        const offered = matched.find(
+          (item) =>
+            item.code === field.code &&
+            (item.value === null ? chosen === '' : item.value === chosen),
+        );
         return offered === undefined ? (
           select
         ) : (
           <div key={field.code} className="flex flex-col gap-2">
             {select}
             <p className="text-sm text-fg-muted">
-              {t('attribute.matched', { from: offered.from })}
+              {offered.value === null
+                ? t('attribute.unmatched', { from: offered.from })
+                : t('attribute.matched', { from: offered.from })}
             </p>
           </div>
         );

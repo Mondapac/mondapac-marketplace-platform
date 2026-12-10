@@ -19,6 +19,12 @@ import type {
   ValueSuggestion,
 } from './types.ts';
 
+/**
+ * Lists no seller can add a value to: the country of origin is the ISO country list (core group
+ * phase 3), so it offers no "Suggest a value" (review R1 on PR 1833).
+ */
+const CLOSED_LISTS: ReadonlySet<string> = new Set(['country-of-origin']);
+
 const INPUT_TYPE: Readonly<Record<string, string>> = {
   integer: 'text',
   decimal: 'text',
@@ -62,10 +68,16 @@ export function AttributesSection({
 
   /** Shown under a select while the value offered for its old text is the one chosen. */
   function matchedHint(code: string, current: unknown) {
-    const offered = matched.find((item) => item.code === code && item.value === current);
-    return offered === undefined ? null : (
+    const empty = current === undefined || current === '';
+    const offered = matched.find(
+      (item) => item.code === code && (item.value === null ? empty : item.value === current),
+    );
+    if (offered === undefined) return null;
+    return (
       <p className="text-sm text-fg-muted">
-        {t('catalog.edit.attribute.matched', { from: offered.from })}
+        {offered.value === null
+          ? t('catalog.edit.attribute.unmatched', { from: offered.from })
+          : t('catalog.edit.attribute.matched', { from: offered.from })}
       </p>
     );
   }
@@ -216,7 +228,7 @@ export function AttributesSection({
               }
             />
             {matchedHint(field.code, current)}
-            {suggest(field.code)}
+            {CLOSED_LISTS.has(field.code) ? null : suggest(field.code)}
           </div>
         );
       case 'multi-select': {

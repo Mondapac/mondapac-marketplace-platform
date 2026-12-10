@@ -6,8 +6,11 @@ export interface ValueSuggestion {
   readonly code: string;
   /** The stored text the suggestion was made from. */
   readonly from: string;
-  /** The value of the field's list it stands for. */
-  readonly value: string;
+  /**
+   * The value of the field's list it stands for, or null when the text names none: the form then
+   * clears the field (a value off the list would be refused at submit) and says why.
+   */
+  readonly value: string | null;
 }
 
 /** What the suggestion needs of a form field. */
@@ -22,8 +25,9 @@ export interface SuggestionField {
  * free text before the field became the country list, and that names a value of that list
  * (`countryListValueOf`), is offered as that value. Nothing is written: the form shows the value
  * chosen with the text it came from, and it takes effect only when the seller (or the admin, on a
- * platform product) saves and submits. A text that names no value, or a value already on the
- * list, gives none.
+ * platform product) saves and submits. A text that names no value of the list gives a suggestion
+ * with no value, so the form clears the field instead of sending a value the submit refuses (review
+ * S1 on PR 1833). A value already on the list gives none.
  */
 export function countryListSuggestions(
   fields: readonly SuggestionField[],
@@ -38,6 +42,7 @@ export function countryListSuggestions(
   const codes = new Set(field.options.map((option) => option.code));
   if (codes.has(raw)) return [];
   const value = countryListValueOf(raw);
-  if (value === null || !codes.has(value)) return [];
-  return [{ code: ORIGIN_ATTRIBUTE, from: raw, value }];
+  return [
+    { code: ORIGIN_ATTRIBUTE, from: raw, value: value !== null && codes.has(value) ? value : null },
+  ];
 }

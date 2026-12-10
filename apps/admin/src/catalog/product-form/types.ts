@@ -197,5 +197,6 @@ export interface BulkAnswer {
 export interface ListValueSuggestion {
   readonly code: string;
   readonly from: string;
-  readonly value: string;
+  /** Null when the text names no value of the list: the form clears the field. */
+  readonly value: string | null;
 }

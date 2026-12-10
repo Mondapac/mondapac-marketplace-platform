@@ -17,4 +17,13 @@ describe('the country list suggestion in the form (core group phase 3)', () => {
     expect(withListSuggestions(changed, [suggestion])).toBe(changed);
     expect(withListSuggestions(changed, [])).toBe(changed);
   });
+
+  it('clears a stored text that names no value of the list', () => {
+    const inputs = { 'country-of-origin': 'Made on a farm', brand: 'Acme' };
+    expect(
+      withListSuggestions(inputs, [
+        { code: 'country-of-origin', from: 'Made on a farm', value: null },
+      ]),
+    ).toEqual({ 'country-of-origin': undefined, brand: 'Acme' });
+  });
 });

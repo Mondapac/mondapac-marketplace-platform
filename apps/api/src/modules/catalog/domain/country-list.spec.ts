@@ -69,15 +69,20 @@ describe('countryListSuggestions', () => {
     ]);
   });
 
-  it('offers nothing for a value already on the list, an unknown text or no value', () => {
+  it('offers no value for a text that names no country, so the form clears it', () => {
+    expect(countryListSuggestions([field], content('Made on a farm'))).toEqual([
+      { code: ORIGIN_ATTRIBUTE, from: 'Made on a farm', value: null },
+    ]);
+  });
+
+  it('offers nothing for a value already on the list or no text value', () => {
     expect(countryListSuggestions([field], content('au'))).toEqual([]);
-    expect(countryListSuggestions([field], content('somewhere'))).toEqual([]);
     expect(countryListSuggestions([field], content(['au']))).toEqual([]);
     expect(countryListSuggestions([field], { attributeValues: {} })).toEqual([]);
     expect(countryListSuggestions([field], null)).toEqual([]);
   });
 
-  it('offers nothing while the field is still text, or for a value the list has dropped', () => {
+  it('offers nothing while the field is still text, and no value for one the list has dropped', () => {
     expect(
       countryListSuggestions([{ ...field, dataType: 'text', options: [] }], content('Malaysia')),
     ).toEqual([]);
@@ -86,6 +91,6 @@ describe('countryListSuggestions', () => {
         [{ ...field, options: list.filter((option) => option.code !== 'my') }],
         content('Malaysia'),
       ),
-    ).toEqual([]);
+    ).toEqual([{ code: ORIGIN_ATTRIBUTE, from: 'Malaysia', value: null }]);
   });
 });

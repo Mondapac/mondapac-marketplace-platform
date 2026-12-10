@@ -1,7 +1,8 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
--- Back to the two type changes of attributes A8.
+-- Back to the two type changes of attributes A8. Only the guard changes: a definition already
+-- turned into the country list stays a select (no data is turned back into text).
 CREATE OR REPLACE FUNCTION "catalog"."attribute_definitions_guard"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE old_no integer; new_no integer; current_material boolean; target_type text; target_merged uuid; target_status text; current_variant boolean;

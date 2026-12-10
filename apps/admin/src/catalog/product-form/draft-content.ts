@@ -84,17 +84,24 @@ export function taxCategoryOf(content: Readonly<Record<string, unknown>> | undef
 
 /**
  * The edit state with each offered list value in place of the stored text it was made from (core
- * group phase 3); a field changed since keeps its value.
+ * group phase 3), or the field cleared when the text names none; a field changed since keeps its value.
  */
 export function withListSuggestions(
   inputs: AttributeInputs,
-  suggestions: readonly { readonly code: string; readonly from: string; readonly value: string }[],
+  suggestions: readonly {
+    readonly code: string;
+    readonly from: string;
+    readonly value: string | null;
+  }[],
 ): AttributeInputs {
   const offered = suggestions.filter((suggestion) => inputs[suggestion.code] === suggestion.from);
   if (offered.length === 0) return inputs;
+  // A text that names no value is cleared: a value off the list is refused at submit.
   return {
     ...inputs,
-    ...Object.fromEntries(offered.map((suggestion) => [suggestion.code, suggestion.value])),
+    ...Object.fromEntries(
+      offered.map((suggestion) => [suggestion.code, suggestion.value ?? undefined]),
+    ),
   };
 }
 

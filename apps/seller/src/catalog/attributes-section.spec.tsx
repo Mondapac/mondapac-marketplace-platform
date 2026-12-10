@@ -92,4 +92,33 @@ describe('attributes section suggestions', () => {
     rerender(view('nz'));
     expect(screen.queryByText(/Matched from/)).toBeNull();
   });
+
+  it('says why an old text off the list was cleared, and offers no suggestion on the country list', () => {
+    const origin = {
+      ...field('country-of-origin', 'select'),
+      options: [{ code: 'my', labels: { 'en-AU': 'Malaysia' } }],
+    };
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <AttributesSection
+          fields={[origin]}
+          units={[]}
+          inputs={{}}
+          locales={['en-AU']}
+          defaultLocale="en-AU"
+          refused={[]}
+          onChange={vi.fn()}
+          productId="0190a000-0000-7000-8000-0000000000a1"
+          csrfToken="csrf-1"
+          suggestions={[]}
+          onSuggested={vi.fn()}
+          matched={[{ code: 'country-of-origin', from: 'Made on a farm', value: null }]}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(
+      screen.getByText(/“Made on a farm” is not on this list, so it was cleared/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Suggest a value' })).toBeNull();
+  });
 });
