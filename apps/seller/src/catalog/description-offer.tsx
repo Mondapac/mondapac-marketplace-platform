@@ -40,7 +40,7 @@ export function DescriptionOfferNote({
   return (
     <Banner tone="info" title={t('differs-title')}>
       <p>{t('differs-body')}</p>
-      <p className="mt-2 whitespace-pre-line border-l-2 border-border pl-3 text-fg-muted">
+      <p className="mt-2 whitespace-pre-line border-s-2 border-border ps-3 text-fg-muted">
         {offer.text}
       </p>
     </Banner>

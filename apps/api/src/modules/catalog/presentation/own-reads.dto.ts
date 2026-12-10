@@ -117,7 +117,7 @@ export class ValueSuggestionView {
 }
 
 export class DescriptionOfferView {
-  @ApiProperty({ description: 'The locale of the product description, e.g. `en-AU`.' })
+  @ApiProperty({ description: 'The locale of the product description, one of the Market locales.' })
   locale!: string;
   @ApiProperty({ description: 'The text of the retired `description` attribute in that locale.' })
   text!: string;
