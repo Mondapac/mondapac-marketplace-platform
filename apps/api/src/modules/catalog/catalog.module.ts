@@ -3604,7 +3604,11 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(UpgradeCoreGroups, {
       unitOfWork: true,
       featureSetStore: true,
+      attributeStore: true,
       attributeAdminReader: true,
+      check: true,
+      policy: true,
+      clock: true,
       ids: true,
     }),
     useCaseProvider(ReevaluateTags, {

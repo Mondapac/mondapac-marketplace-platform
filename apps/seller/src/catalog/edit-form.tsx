@@ -29,6 +29,7 @@ import { ShippingSafetySection } from './shipping-safety-section.tsx';
 import { dangerousGoodsOf, storageTemperatureOf, withShippingSafety } from './shipping-safety.ts';
 import {
   attributeInputsOf,
+  withListSuggestions,
   attributeValuesWith,
   categoryIdsOf,
   contentFrom,
@@ -186,7 +187,10 @@ export function EditForm({
   const [maxTags, setMaxTags] = useState(DEFAULT_MAX_TAGS);
   const knownTags = useKnownTags(product.topicRefs ?? [], defaultLocale);
   const [inputs, setInputs] = useState<AttributeInputs>(() =>
-    attributeInputsOf(content, attributeFields),
+    withListSuggestions(
+      attributeInputsOf(content, attributeFields),
+      product.valueSuggestions ?? [],
+    ),
   );
   const [rows, setRows] = useState<VariantRow[]>(() => variantRowsOf(content, product.variants));
   const [axes, setAxes] = useState<string[]>(() => axesOf(content, rows, form.fields));
@@ -199,7 +203,9 @@ export function EditForm({
   );
   const [sellerSku, setSellerSku] = useState('');
   const [offerProblem, setOfferProblem] = useState<CreateProblem | null>(null);
-  const [dirty, setDirty] = useState(false);
+  // A value the form put in for the seller (a matched country; core group phase 3) starts the form
+  // unsaved, so a submit saves it first.
+  const [dirty, setDirty] = useState(() => (product.valueSuggestions ?? []).length > 0);
   const [sizesOpen, setSizesOpen] = useState(false);
   // A new run of the dialog per opening: nothing of an earlier one (an error, a tick) survives.
   const [sizesRun, setSizesRun] = useState(0);
@@ -835,6 +841,7 @@ export function EditForm({
                   productId={product.productId}
                   csrfToken={csrfToken}
                   suggestions={product.suggestions ?? []}
+                  matched={product.valueSuggestions ?? []}
                   onSuggested={() => router.refresh()}
                   onChange={(code: string, value: AttributeInput | undefined) => {
                     setInputs({ ...inputs, [code]: value });

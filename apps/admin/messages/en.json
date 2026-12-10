@@ -6489,6 +6489,7 @@
       "details": "Product details",
       "attribute": {
         "unset": "Not set",
+        "matched": "Matched from “{from}”. Check it before you publish.",
         "yes": "Yes",
         "no": "No",
         "problem": {
@@ -6496,7 +6497,8 @@
           "decimal": "Enter a number, for example 12.5.",
           "range": "This number is outside the allowed range.",
           "length": "At most {length} characters."
-        }
+        },
+        "unmatched": "“{from}” is not on this list, so it was cleared. Pick a value, or leave it empty, before you publish."
       },
       "variants": "Variants",
       "model": {

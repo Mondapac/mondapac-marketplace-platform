@@ -32,6 +32,7 @@ import { dangerousGoodsOf, storageTemperatureOf, withShippingSafety } from './sh
 import { writerCategory, writerDetails } from './writer-inputs.ts';
 import {
   attributeInputsOf,
+  withListSuggestions,
   attributeValuesWith,
   categoryIdsOf,
   contentFrom,
@@ -325,15 +326,22 @@ export function EditForm({
   const [topicIds, setTopicIds] = useState<string[]>(() => topicIdsOf(content));
   const knownTags = useKnownTags(product.topicRefs ?? [], defaultLocale);
   const [inputs, setInputs] = useState<AttributeInputs>(() =>
-    attributeInputsOf(content, attributeFields),
+    withListSuggestions(
+      attributeInputsOf(content, attributeFields),
+      product.valueSuggestions ?? [],
+    ),
   );
   const [rows, setRows] = useState<VariantRow[]>(() => variantRowsOf(content, product.variants));
   const [axes, setAxes] = useState<string[]>(() => axesOf(content, rows, form.fields));
   // A photo deleted while the draft still named it (the draft was not saved after) is dropped
   // here, and the form starts unsaved so the next save or publish writes the shorter list.
   const [imageIds, setImageIds] = useState<string[]>(() => knownImageIds(content, images));
+  // A value the form put in for the admin (a matched country; core group phase 3) also starts the
+  // form unsaved, so a publish saves it first.
   const [dirty, setDirty] = useState(
-    () => knownImageIds(content, images).length !== imageIdsOf(content).length,
+    () =>
+      knownImageIds(content, images).length !== imageIdsOf(content).length ||
+      (product.valueSuggestions ?? []).length > 0,
   );
   const [sizesOpen, setSizesOpen] = useState(false);
   // A new run of the dialog per opening: nothing of an earlier one (an error, a tick) survives.
@@ -1035,6 +1043,7 @@ export function EditForm({
             refused={refused}
             labels={labels}
             categoryChosen={categoryIds.length > 0}
+            matched={product.valueSuggestions ?? []}
             onChange={(code: string, value: AttributeInput | undefined) => {
               setInputs({ ...inputs, [code]: value });
               clearRefused((item) => item.ref === code);

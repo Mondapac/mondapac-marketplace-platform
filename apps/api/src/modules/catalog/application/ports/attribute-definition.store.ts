@@ -66,6 +66,12 @@ export interface AttributeDefinitionStore {
     authorAccountId: Id<'Account'>,
   ): Promise<void>;
 
+  /**
+   * As {@link saveConversion}, for a conversion the system writes (the country list, core group
+   * plan phase 3): the revision is recorded with the author kind `seed` and no account.
+   */
+  saveSystemConversion(market: MarketContext, definition: AttributeDefinition): Promise<void>;
+
   /** Writes the status of `publish` or `discard`, if the stored version is the one before. */
   saveStatus(market: MarketContext, definition: AttributeDefinition): Promise<void>;
 

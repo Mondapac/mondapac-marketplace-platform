@@ -127,6 +127,11 @@ export interface ProductView {
     readonly lastSavedAt: string;
     readonly baseRevisionId: string | null;
   } | null;
+  /**
+   * Values the form offers in place of stored ones its fields no longer read (a country of origin
+   * typed as text before the field became the country list); the admin confirms by saving.
+   */
+  readonly valueSuggestions?: readonly ListValueSuggestion[];
   readonly published: {
     readonly revisionId: string;
     readonly revisionNo: number;
@@ -186,4 +191,12 @@ export interface BulkAnswer {
     readonly outcome: 'done' | 'skipped' | 'failed';
     readonly reason?: string;
   }[];
+}
+
+/** A value of a field's list offered for a stored text the field no longer reads. */
+export interface ListValueSuggestion {
+  readonly code: string;
+  readonly from: string;
+  /** Null when the text names no value of the list: the form clears the field. */
+  readonly value: string | null;
 }

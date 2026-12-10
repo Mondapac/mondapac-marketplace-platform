@@ -8,6 +8,8 @@ import { Client } from 'pg';
 import { SeedCategoryTree } from '../../src/modules/catalog/application/use-cases/seed-category-tree.use-case';
 import { PrismaOwnCatalogReader } from '../../src/modules/catalog/infrastructure/prisma-own-catalog.reader';
 import { SeedAttributes } from '../../src/modules/catalog/application/use-cases/seed-attributes.use-case';
+import { UpgradeCoreGroups } from '../../src/modules/catalog/application/use-cases/upgrade-core-groups.use-case';
+import { countryListOptions } from '../../src/modules/catalog/domain/iso-countries';
 import {
   ZZ_ATTRIBUTE_DEFINITIONS,
   ZZ_ATTRIBUTE_FAMILIES,
@@ -536,5 +538,49 @@ describe.each(TEST_MARKETS)('catalog attributes in market %s (database integrati
       [market.marketId],
     );
     expect(Number(kept.rows[0]!.n)).toBeGreaterThan(0);
+  });
+
+  it('brings the seeded Market to the Core and the country list once, as the system (core group phase 3)', async () => {
+    await app.get(SeedAttributes).execute(seedContext(), {});
+    const upgrade = app.get(UpgradeCoreGroups);
+    const first = await upgrade.execute(seedContext(), {});
+    const second = await upgrade.execute(seedContext(), {});
+    if (!first.ok || !second.ok) throw new Error('upgrade refused');
+    // Families other tests of this file wrote may be refused; a rerun refuses the same ones.
+    expect(second.value).toMatchObject({ origin: 'current', revised: 0 });
+    expect(second.value.refused).toBe(first.value.refused);
+    if (code !== 'ZZ') {
+      expect(first.value).toMatchObject({ revised: 0, raced: false });
+      return;
+    }
+    expect(first.value).toMatchObject({ origin: 'converted', raced: false });
+    expect(first.value.revised).toBeGreaterThanOrEqual(ZZ_ATTRIBUTE_FAMILIES.length);
+    const seeded = await sql.query<{ author_kind: string }>(
+      `SELECT r.author_kind FROM catalog.attribute_families f
+         JOIN catalog.attribute_family_revisions r
+           ON r.market_id = f.market_id AND r.id = f.published_revision_id
+        WHERE f.market_id = $1 AND f.code = ANY($2)`,
+      [market.marketId, ZZ_ATTRIBUTE_FAMILIES.map((entry) => entry.code)],
+    );
+    expect(seeded.rows.map((row) => row.author_kind)).toEqual(
+      ZZ_ATTRIBUTE_FAMILIES.map(() => 'seed'),
+    );
+    const origin = await sql.query<{ data_type: string; author_kind: string; options: string }>(
+      `SELECT d.data_type, r.author_kind,
+              (SELECT count(*) FROM catalog.attribute_definition_revision_options o
+                WHERE o.market_id = d.market_id AND o.revision_id = d.published_revision_id) AS options
+         FROM catalog.attribute_definitions d
+         JOIN catalog.attribute_definition_revisions r
+           ON r.market_id = d.market_id AND r.id = d.published_revision_id
+        WHERE d.market_id = $1 AND d.code = 'country-of-origin'`,
+      [market.marketId],
+    );
+    expect(origin.rows).toEqual([
+      {
+        data_type: 'select',
+        author_kind: 'seed',
+        options: String(countryListOptions(['ja']).length),
+      },
+    ]);
   });
 });

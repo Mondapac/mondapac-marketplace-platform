@@ -11,7 +11,14 @@ import {
   featureSetRecord,
   MemoryAttributeAdminReader,
 } from '../../../../../test/support/catalog-attribute-admin-fakes';
-import { MemoryFeatureSetStore } from '../../../../../test/support/catalog-attribute-editor-fakes';
+import {
+  MemoryAttributeDefinitionStore,
+  MemoryFeatureSetStore,
+} from '../../../../../test/support/catalog-attribute-editor-fakes';
+import { FixedClock } from '@mondapac/shared-kernel/testing';
+import { AttributeDefinition } from '../../domain/attribute-definition';
+import type { CheckClaimText, CheckedText } from '../claim-text/check-claim-text.service';
+import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
@@ -33,18 +40,73 @@ describe.each(TEST_MARKETS)('UpgradeCoreGroups in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const system = () => testCallContext(market, 'system', 'upgrade-core-groups-0001');
 
-  function build(definitions: readonly string[] = ['brand', 'country-of-origin', 'manufacturer']) {
+  const locales =
+    code === 'AU'
+      ? { default: 'en', supported: ['en'] }
+      : { default: 'ja', supported: ['ja', 'en'] };
+  const ORIGIN_ID = '01990000-0000-7000-8000-00000000d0c0';
+
+  function build(
+    definitions: readonly string[] = ['brand', 'country-of-origin', 'manufacturer'],
+    options: {
+      readonly originText?: boolean;
+      readonly originMaterial?: boolean;
+      readonly claimWord?: string;
+    } = {},
+  ) {
     const reader = new MemoryAttributeAdminReader();
     const store = new MemoryFeatureSetStore();
+    const attributeStore = new MemoryAttributeDefinitionStore();
     definitions.forEach((definition, n) =>
       reader.seedDefinition(
         code,
-        definitionRecord(
-          `01990000-0000-7000-8000-${String(n + 1).padStart(8, '0')}d000`,
-          definition,
-        ),
+        definition === 'country-of-origin' && options.originText === true
+          ? definitionRecord(ORIGIN_ID, definition)
+          : definitionRecord(
+              `01990000-0000-7000-8000-${String(n + 1).padStart(8, '0')}d000`,
+              definition,
+              definition === 'country-of-origin' ? { dataType: 'select' } : {},
+            ),
       ),
     );
+    if (options.originText === true) {
+      const origin = AttributeDefinition.create({
+        id: ORIGIN_ID as Id<'AttributeDefinition'>,
+        revisionId: '01990000-0000-7000-8000-00000000d0c1' as Id<'AttributeDefinitionRevision'>,
+        marketId: market.marketId,
+        code: 'country-of-origin',
+        dataType: 'text',
+        localizable: false,
+        material: options.originMaterial === true,
+        isVariantOption: false,
+        bounds: { maxLength: 80 },
+        names: { [locales.default]: 'Country of origin' },
+        options: [],
+        createdByKind: 'seed',
+        now: NOW,
+      });
+      if (!origin.ok) throw new Error(origin.error.code);
+      attributeStore.rows.set(ORIGIN_ID, origin.value);
+    }
+    const checked: CheckedText[] = [];
+    const check = {
+      executeAsSystem: (_c: unknown, texts: readonly CheckedText[]) => {
+        checked.push(...texts);
+        return Promise.resolve({
+          ok: true as const,
+          value: texts.map((item) => ({
+            field: item.field,
+            ref: item.ref,
+            locale: item.locale,
+            code:
+              options.claimWord !== undefined && item.text.includes(options.claimWord)
+                ? ('claim-text.found' as const)
+                : ('clean' as const),
+          })),
+        });
+      },
+    } as unknown as CheckClaimText;
+    const policy = { locales: () => locales } as unknown as CatalogMarketPolicy;
     let sequence = 0;
     let units = 0;
     const unitOfWork = {
@@ -56,7 +118,11 @@ describe.each(TEST_MARKETS)('UpgradeCoreGroups in market %s', (code) => {
     const useCase = new UpgradeCoreGroups(createUseCaseGate(markets, null), {
       unitOfWork,
       featureSetStore: store,
+      attributeStore,
       attributeAdminReader: reader,
+      check,
+      policy,
+      clock: new FixedClock(NOW),
       ids: {
         next: <T extends string>() =>
           `01990000-0000-7000-8000-${String(++sequence).padStart(12, '0')}` as Id<T>,
@@ -85,7 +151,7 @@ describe.each(TEST_MARKETS)('UpgradeCoreGroups in market %s', (code) => {
       store.rows.set(id, stored);
       reader.seedFeatureSet(code, featureSetRecord(id, familyCode, groups, status));
     };
-    return { useCase, store, addFamily, units: () => units };
+    return { useCase, store, attributeStore, checked, addFamily, units: () => units };
   }
 
   const seeded: readonly FamilyGroup[] = [
@@ -129,7 +195,7 @@ describe.each(TEST_MARKETS)('UpgradeCoreGroups in market %s', (code) => {
 
     expect(await s.useCase.execute(system(), {})).toEqual({
       ok: true,
-      value: { revised: 2, refused: 0, missing: [], raced: false },
+      value: { origin: 'current', revised: 2, refused: 0, missing: [], raced: false },
     });
     const codesOf = (id: string) =>
       s.store.rows
@@ -153,7 +219,8 @@ describe.each(TEST_MARKETS)('UpgradeCoreGroups in market %s', (code) => {
     });
     expect(s.store.rows.get(OLD)!.state.revisionNo).toBe(1);
     expect(s.store.authors.map((row) => row.author)).toEqual(['seed', 'seed']);
-    expect(s.units()).toBe(1);
+    // One read of the definitions for the country of origin, one unit for the families.
+    expect(s.units()).toBe(2);
 
     // A second run finds nothing to do.
     s.addFamily(DEFAULT, 'default', s.store.rows.get(DEFAULT)!.state.groups);
@@ -168,7 +235,7 @@ describe.each(TEST_MARKETS)('UpgradeCoreGroups in market %s', (code) => {
     s.addFamily(DEFAULT, 'default', seeded);
     expect(await s.useCase.execute(system(), {})).toEqual({
       ok: true,
-      value: { revised: 0, refused: 0, missing: ['manufacturer'], raced: false },
+      value: { origin: 'current', revised: 0, refused: 0, missing: ['manufacturer'], raced: false },
     });
     expect(s.store.rows.get(DEFAULT)!.state.revisionNo).toBe(1);
   });
@@ -193,12 +260,65 @@ describe.each(TEST_MARKETS)('UpgradeCoreGroups in market %s', (code) => {
       Promise.reject(new StaleAggregateError('attribute-family', DEFAULT));
     expect(await s.useCase.execute(system(), {})).toEqual({
       ok: true,
-      value: { revised: 0, refused: 0, missing: [], raced: true },
+      value: { origin: 'current', revised: 0, refused: 0, missing: [], raced: true },
     });
     s.store.saveSystemRevision = save;
     expect(await s.useCase.execute(system(), {})).toMatchObject({
       ok: true,
       value: { revised: 1 },
     });
+  });
+
+  it('turns a free-text country of origin into the country list as the system, once', async () => {
+    const s = build(['brand', 'country-of-origin', 'manufacturer'], { originText: true });
+    expect(await s.useCase.execute(system(), {})).toMatchObject({
+      ok: true,
+      value: { origin: 'converted' },
+    });
+    const converted = s.attributeStore.rows.get(ORIGIN_ID)!.state;
+    expect(converted).toMatchObject({ dataType: 'select', revisionNo: 2, bounds: {} });
+    expect(converted.options).toHaveLength(250);
+    expect(converted.options.at(-1)).toMatchObject({ code: 'multiple', active: true });
+    const australia = converted.options.find((option) => option.code === 'au')!;
+    expect(Object.keys(australia.labels).sort()).toEqual([...locales.supported].sort());
+    expect(s.attributeStore.authors).toEqual([
+      { revisionId: converted.revisionId, author: 'seed' },
+    ]);
+    // Every label of every locale went through the claim-text check first.
+    expect(s.checked).toHaveLength(250 * locales.supported.length);
+  });
+
+  it('refuses the run and converts nothing when a label meets a claim word', async () => {
+    const s = build(['brand', 'country-of-origin', 'manufacturer'], {
+      originText: true,
+      claimWord: 'Multiple',
+    });
+    const answer = await s.useCase.execute(system(), {});
+    expect(answer).toMatchObject({ ok: false, error: { code: 'seed.claim-text-refused' } });
+    expect(s.attributeStore.rows.get(ORIGIN_ID)!.state.dataType).toBe('text');
+  });
+
+  it('upgrades the feature sets even when the country list is refused', async () => {
+    const s = build(['brand', 'country-of-origin', 'manufacturer'], {
+      originText: true,
+      claimWord: 'Multiple',
+    });
+    s.addFamily(DEFAULT, 'default', seeded);
+    const answer = await s.useCase.execute(system(), {});
+    expect(answer.ok).toBe(false);
+    expect(s.store.rows.get(DEFAULT)!.state.groups[0]!.groupCode).toBe('core');
+  });
+
+  it('tells a conversion it would refuse before sending any label to the claim check', async () => {
+    const s = build(['brand', 'country-of-origin', 'manufacturer'], {
+      originText: true,
+      originMaterial: true,
+    });
+    expect(await s.useCase.execute(system(), {})).toMatchObject({
+      ok: true,
+      value: { origin: 'refused' },
+    });
+    expect(s.checked).toEqual([]);
+    expect(s.attributeStore.rows.get(ORIGIN_ID)!.state.dataType).toBe('text');
   });
 });

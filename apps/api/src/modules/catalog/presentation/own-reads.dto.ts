@@ -102,6 +102,20 @@ export class OwnRevisionViewDto {
   content!: Record<string, unknown>;
 }
 
+/** A value the form offers in place of a stored one its field no longer reads (core group phase 3). */
+export class ValueSuggestionView {
+  @ApiProperty({ description: 'The attribute code, e.g. `country-of-origin`.' }) code!: string;
+  @ApiProperty({ description: 'The stored text the suggestion was made from.' }) from!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "The value of the field's list it stands for, e.g. `au`; null when the text names none " +
+      '(the form clears the field, as a value off the list is refused at submit).',
+  })
+  value!: string | null;
+}
+
 export class OwnWorkingCopyView {
   @ApiProperty({ type: 'object', additionalProperties: true }) content!: Record<string, unknown>;
   @ApiProperty() lastSavedAt!: string;
@@ -251,6 +265,14 @@ export class OwnProductView {
   @ApiProperty({ nullable: true, type: OwnWorkingCopyView })
   workingCopy!: OwnWorkingCopyView | null;
   @ApiProperty({ nullable: true, type: OwnRevisionViewDto }) published!: OwnRevisionViewDto | null;
+  @ApiProperty({
+    type: [ValueSuggestionView],
+    description:
+      'Values the form offers in place of stored ones its fields no longer read (a free-text ' +
+      'country of origin as a value of the country list), from the draft or else the published ' +
+      'revision. Nothing is written until a save.',
+  })
+  valueSuggestions!: ValueSuggestionView[];
   @ApiProperty({ nullable: true, type: OwnRevisionViewDto }) pending!: OwnRevisionViewDto | null;
   @ApiProperty({
     nullable: true,
