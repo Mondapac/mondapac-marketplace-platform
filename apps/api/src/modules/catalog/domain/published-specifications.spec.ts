@@ -179,6 +179,21 @@ describe('buildPublishedSpecifications', () => {
     const out = build({ a: 'hot' }, { a: def({ dataType: 'multi-select', options }) });
     expect(out[0]?.specifications[0]?.value).toEqual({ kind: 'list', items: ['Hot'] });
   });
+  it('reads a country of origin stored as free text as the country list value it names', () => {
+    const options = new Map<string, SpecificationOption>([
+      ['my', { labels: { 'en-AU': 'Malaysia' }, mergedInto: null }],
+      ['multiple', { labels: { 'en-AU': 'Multiple countries' }, mergedInto: null }],
+    ]);
+    const origin = { 'country-of-origin': def({ dataType: 'select', options }) };
+    const shown = (stored: string) =>
+      build({ 'country-of-origin': stored }, origin)[0]?.specifications[0]?.value ?? null;
+    expect(shown('my')).toEqual({ kind: 'text', text: 'Malaysia' });
+    expect(shown('Malaysia')).toEqual({ kind: 'text', text: 'Malaysia' });
+    expect(shown('various countries')).toEqual({ kind: 'text', text: 'Multiple countries' });
+    expect(shown('Made somewhere')).toBeNull();
+    // Only the country of origin: another select never reads a name as a code.
+    expect(build({ a: 'Malaysia' }, { a: def({ dataType: 'select', options }) })).toEqual([]);
+  });
   describe('a merged attribute (attributes A8)', () => {
     const label = (text: string): SpecificationOption => ({
       labels: { 'en-AU': text },

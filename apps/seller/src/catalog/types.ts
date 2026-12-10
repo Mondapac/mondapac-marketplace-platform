@@ -160,6 +160,11 @@ export interface ProductView {
   } | null;
   readonly published: RevisionView | null;
   readonly pending: RevisionView | null;
+  /**
+   * Values the form offers in place of stored ones its fields no longer read (a country of origin
+   * typed as text before the field became the country list); the seller confirms by saving.
+   */
+  readonly valueSuggestions?: readonly ListValueSuggestion[];
   /** Newest first. An open one keeps its field empty. */
   readonly suggestions?: readonly ValueSuggestion[];
   /** The tags named by the draft, the published and the pending version, each once. */
@@ -412,4 +417,11 @@ export interface OwnTopicSuggestionList {
   readonly openCount: number;
   readonly maxOpen: number;
   readonly locales: { readonly default: string; readonly supported: readonly string[] };
+}
+
+/** A value of a field's list offered for a stored text the field no longer reads. */
+export interface ListValueSuggestion {
+  readonly code: string;
+  readonly from: string;
+  readonly value: string;
 }

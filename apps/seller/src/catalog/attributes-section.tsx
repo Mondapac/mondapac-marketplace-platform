@@ -11,7 +11,13 @@ import {
   type AttributeInputs,
 } from './draft-content.ts';
 import { SuggestValue } from './suggest-value.tsx';
-import type { DraftSaved, FormField, FormUnit, ValueSuggestion } from './types.ts';
+import type {
+  DraftSaved,
+  FormField,
+  FormUnit,
+  ListValueSuggestion,
+  ValueSuggestion,
+} from './types.ts';
 
 const INPUT_TYPE: Readonly<Record<string, string>> = {
   integer: 'text',
@@ -32,6 +38,7 @@ export function AttributesSection({
   csrfToken,
   suggestions,
   onSuggested,
+  matched = [],
 }: {
   readonly fields: readonly FormField[];
   /** The Market's units with their labels; a measure field names the ones it offers by code. */
@@ -45,11 +52,23 @@ export function AttributesSection({
   readonly csrfToken: string;
   readonly suggestions: readonly ValueSuggestion[];
   readonly onSuggested: () => void;
+  /** List values offered for stored texts (core group phase 3): a hint while one is chosen. */
+  readonly matched?: readonly ListValueSuggestion[];
 }) {
   const t = useTranslations();
   if (fields.length === 0) return null;
   const refusedAt = (code: string, locale: string): boolean =>
     refused.some((item) => item.ref === code && (item.locale === locale || item.locale === ''));
+
+  /** Shown under a select while the value offered for its old text is the one chosen. */
+  function matchedHint(code: string, current: unknown) {
+    const offered = matched.find((item) => item.code === code && item.value === current);
+    return offered === undefined ? null : (
+      <p className="text-sm text-fg-muted">
+        {t('catalog.edit.attribute.matched', { from: offered.from })}
+      </p>
+    );
+  }
 
   function text(field: FormField, locale: string | null) {
     const label = pickLabel(field.names, defaultLocale, field.code);
@@ -196,6 +215,7 @@ export function AttributesSection({
                 onChange(field.code, event.target.value === '' ? undefined : event.target.value)
               }
             />
+            {matchedHint(field.code, current)}
             {suggest(field.code)}
           </div>
         );

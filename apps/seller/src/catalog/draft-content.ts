@@ -96,6 +96,22 @@ export function taxCategoryOf(content: Readonly<Record<string, unknown>> | undef
   return typeof raw === 'string' ? raw : '';
 }
 
+/**
+ * The edit state with each offered list value in place of the stored text it was made from (core
+ * group phase 3); a field the seller has changed since keeps the seller's value.
+ */
+export function withListSuggestions(
+  inputs: AttributeInputs,
+  suggestions: readonly { readonly code: string; readonly from: string; readonly value: string }[],
+): AttributeInputs {
+  const offered = suggestions.filter((suggestion) => inputs[suggestion.code] === suggestion.from);
+  if (offered.length === 0) return inputs;
+  return {
+    ...inputs,
+    ...Object.fromEntries(offered.map((suggestion) => [suggestion.code, suggestion.value])),
+  };
+}
+
 /** The edit state of the attribute fields (not the variant options) from the saved values. */
 export function attributeInputsOf(
   content: Readonly<Record<string, unknown>> | undefined,

@@ -32,6 +32,7 @@ import { dangerousGoodsOf, storageTemperatureOf, withShippingSafety } from './sh
 import { writerCategory, writerDetails } from './writer-inputs.ts';
 import {
   attributeInputsOf,
+  withListSuggestions,
   attributeValuesWith,
   categoryIdsOf,
   contentFrom,
@@ -325,7 +326,10 @@ export function EditForm({
   const [topicIds, setTopicIds] = useState<string[]>(() => topicIdsOf(content));
   const knownTags = useKnownTags(product.topicRefs ?? [], defaultLocale);
   const [inputs, setInputs] = useState<AttributeInputs>(() =>
-    attributeInputsOf(content, attributeFields),
+    withListSuggestions(
+      attributeInputsOf(content, attributeFields),
+      product.valueSuggestions ?? [],
+    ),
   );
   const [rows, setRows] = useState<VariantRow[]>(() => variantRowsOf(content, product.variants));
   const [axes, setAxes] = useState<string[]>(() => axesOf(content, rows, form.fields));
@@ -1035,6 +1039,7 @@ export function EditForm({
             refused={refused}
             labels={labels}
             categoryChosen={categoryIds.length > 0}
+            matched={product.valueSuggestions ?? []}
             onChange={(code: string, value: AttributeInput | undefined) => {
               setInputs({ ...inputs, [code]: value });
               clearRefused((item) => item.ref === code);

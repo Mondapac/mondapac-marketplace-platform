@@ -1,10 +1,10 @@
 import type { AttributeDataType } from '@mondapac/shared-kernel';
-import { countryCodeOf, countryName } from './iso-countries';
+import { countryCodeOf, countryName, ORIGIN_ATTRIBUTE } from './iso-countries';
 import { mergedValue } from './published-specifications';
 
 /** The attribute codes the index treats specially: the brand (a product column) and the origin. */
 export const BRAND_FACET = 'brand';
-export const ORIGIN_ATTRIBUTE = 'country-of-origin';
+export { ORIGIN_ATTRIBUTE };
 
 /** Limits of what one document carries (the column CHECKs in search say the same). */
 export const MAX_FACET_CODES = 100;

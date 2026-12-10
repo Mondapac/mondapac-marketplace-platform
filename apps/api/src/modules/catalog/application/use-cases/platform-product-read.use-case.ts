@@ -1,5 +1,6 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import { countryListSuggestions, type ValueSuggestion } from '../../domain/country-list-suggestion';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PLATFORM_PRODUCT_EDIT } from '../../contracts/permissions';
@@ -61,6 +62,12 @@ export interface PlatformProductReadOutput {
     readonly baseRevisionId: string | null;
   } | null;
   readonly published: PlatformRevisionView | null;
+  /**
+   * Values the form offers in place of stored ones its fields no longer read (core group plan,
+   * phase 3: a free-text country of origin as a value of the country list), drawn from the draft,
+   * or from the published revision when there is no draft. Nothing is written until a save.
+   */
+  readonly valueSuggestions: readonly ValueSuggestion[];
   /** The topics named by the draft and the published revision (`topicIds`), each once. */
   readonly topicRefs: readonly TopicRef[];
 }
@@ -217,6 +224,10 @@ export class PlatformProductRead extends UseCase<
             },
       published: published === null ? null : viewOf(published),
       topicRefs,
+      valueSuggestions: countryListSuggestions(
+        form.fields,
+        copy?.content ?? (published?.content as Readonly<Record<string, unknown>> | undefined),
+      ),
     });
   }
 }

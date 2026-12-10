@@ -1,6 +1,7 @@
 import { isMeasureValue, measureFromBase } from '@mondapac/shared-kernel';
 import type { AttributeDataType } from '@mondapac/shared-kernel';
 import type { FamilyGroup } from './attribute-family';
+import { countryListValueOf, ORIGIN_ATTRIBUTE } from './iso-countries';
 
 /** The most specification rows a product page lists, and the most values one list row carries. */
 export const MAX_PUBLISHED_SPECIFICATIONS = 60;
@@ -219,6 +220,18 @@ export function buildPublishedSpecifications(input: {
         stored = mapped;
       }
       if (!definition.showOnProductPage || definition.dataType === 'long-text') continue;
+      // A country of origin written as free text before it became the country list (core group
+      // plan, phase 3) reads as the list's value when the text names one; else it is left out.
+      if (
+        code === ORIGIN_ATTRIBUTE &&
+        definition.dataType === 'select' &&
+        typeof stored === 'string' &&
+        !definition.options.has(stored)
+      ) {
+        const country = countryListValueOf(stored);
+        if (country === null) continue;
+        stored = country;
+      }
       const name = pickText(definition.names, input.locales);
       const value = valueOf(definition, stored, input.locales, input.unitLabels);
       if (name === null || value === null) continue;

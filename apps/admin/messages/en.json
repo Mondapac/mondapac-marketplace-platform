@@ -6489,6 +6489,7 @@
       "details": "Product details",
       "attribute": {
         "unset": "Not set",
+        "matched": "Matched from “{from}”. Check it before you publish.",
         "yes": "Yes",
         "no": "No",
         "problem": {

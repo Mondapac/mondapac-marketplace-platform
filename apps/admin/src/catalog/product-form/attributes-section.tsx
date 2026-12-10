@@ -8,7 +8,7 @@ import {
   type AttributeInput,
   type AttributeInputs,
 } from './draft-content.ts';
-import type { DraftSaved, FormField } from './types.ts';
+import type { DraftSaved, FormField, ListValueSuggestion } from './types.ts';
 
 /** The saved map of a localisable text without its empty-locale key, so the default language is not written twice. */
 function mapOf(current: AttributeInput | undefined): Record<string, string> {
@@ -36,6 +36,7 @@ export function AttributesSection({
   labels,
   categoryChosen,
   onChange,
+  matched = [],
 }: {
   readonly fields: readonly FormField[];
   readonly inputs: AttributeInputs;
@@ -45,6 +46,8 @@ export function AttributesSection({
   /** A category is picked: the card is not shown empty while the family has no fields. */
   readonly categoryChosen: boolean;
   readonly onChange: (code: string, value: AttributeInput | undefined) => void;
+  /** List values offered for stored texts (core group phase 3): a hint while one is chosen. */
+  readonly matched?: readonly ListValueSuggestion[];
 }) {
   const t = useTranslations('catalog.productForm');
   if (fields.length === 0) {
@@ -126,7 +129,7 @@ export function AttributesSection({
         );
       case 'select': {
         const chosen = typeof current === 'string' ? current : '';
-        return (
+        const select = (
           <SearchSelect
             key={field.code}
             name={`attribute.${field.code}`}
@@ -138,6 +141,17 @@ export function AttributesSection({
             labels={labels}
             onChange={(option) => onChange(field.code, option === null ? undefined : option.value)}
           />
+        );
+        const offered = matched.find((item) => item.code === field.code && item.value === chosen);
+        return offered === undefined ? (
+          select
+        ) : (
+          <div key={field.code} className="flex flex-col gap-2">
+            {select}
+            <p className="text-sm text-fg-muted">
+              {t('attribute.matched', { from: offered.from })}
+            </p>
+          </div>
         );
       }
       case 'multi-select': {
