@@ -10,6 +10,13 @@ import { AGE_MINIMUMS, API_CATEGORIES, type AgeRulesBody, type DetailBody } from
 
 type Load = 'loading' | 'ready' | 'failed';
 
+/** An answer that is not the shape of the API's is treated as a failed read, never rendered. */
+const isRules = (body: unknown): body is AgeRulesBody =>
+  typeof body === 'object' &&
+  body !== null &&
+  Array.isArray((body as AgeRulesBody).regions) &&
+  Array.isArray((body as AgeRulesBody).effective);
+
 /**
  * The age restriction of a category (core group phase 4): the minimum buyer age the law of a place
  * sets for the goods, for the whole Market or one region (state). Products in the category and its
@@ -41,7 +48,7 @@ export function CategoryAgeRulesSection({
   const read = useCallback(async () => {
     setLoad('loading');
     const answer = await callApi<AgeRulesBody>('GET', path);
-    if (answer.ok) {
+    if (answer.ok && isRules(answer.body)) {
       setRules(answer.body);
       setLoad('ready');
     } else {
@@ -62,7 +69,7 @@ export function CategoryAgeRulesSection({
       regionCode: region === '' ? null : region,
       minimumAge: Number(age),
     });
-    if (answer.ok) {
+    if (answer.ok && isRules(answer.body)) {
       setRules(answer.body);
       setNote(t('note-set'));
     }
@@ -71,7 +78,7 @@ export function CategoryAgeRulesSection({
   async function remove(regionCode: string | null) {
     setNote(null);
     const answer = await call.run<AgeRulesBody>('POST', `${path}/remove`, { regionCode });
-    if (answer.ok) {
+    if (answer.ok && isRules(answer.body)) {
       setRules(answer.body);
       setNote(t('note-removed'));
     }

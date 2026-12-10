@@ -74,8 +74,7 @@ export class PrismaCategoryAgeRuleStore implements CategoryAgeRuleStore {
     const tx = this.prisma.tx(market);
     const regionCode = rule.regionCode ?? WHOLE_MARKET_CODE;
     const key = { marketId: market.marketId, categoryId: rule.categoryId, regionCode };
-    // One statement: two admins setting the same place at once both succeed (the last age wins)
-    // instead of one failing on the key. The age held before is read first, for the audit only.
+    // The age held before is read first, for the audit only; the write below is race-safe.
     const held = await tx.catalogCategoryAgeRule.findFirst({
       where: key,
       select: { minimumAge: true },
@@ -118,8 +117,8 @@ export class PrismaCategoryAgeRuleStore implements CategoryAgeRuleStore {
       categoryId,
       regionCode: regionCode ?? WHOLE_MARKET_CODE,
     };
-    // One DELETE ... RETURNING-style step: deleteMany answers how many rows went, so two admins
-    // removing the same rule never both report a change.
+    // deleteMany answers how many rows went, so two admins removing the same rule never both
+    // report a change.
     const held = await tx.catalogCategoryAgeRule.findFirst({
       where: key,
       select: { minimumAge: true },
