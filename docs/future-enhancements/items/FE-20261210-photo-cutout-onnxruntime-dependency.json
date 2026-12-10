@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261210-photo-cutout-onnxruntime-dependency",
+  "area": "catalog",
+  "title": "Add onnxruntime-node and the pinned weights to the staging image",
+  "desc": "The local-cpu cutout child loads onnxruntime-node by a literal import, but the package is not a dependency yet (native install, large; shared lockfile change). Add it, with the BiRefNet weights licence check and SHA-256 pin, in the staging image before the first real run (phase 2e eval).",
+  "src": "Photo studio phase 2b PR",
+  "date": "2026-12-10",
+  "trig": "before the first real cutout run in staging",
+  "prio": "پایین",
+  "status": "موکول"
+}

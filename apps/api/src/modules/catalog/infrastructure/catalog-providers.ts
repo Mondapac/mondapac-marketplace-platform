@@ -189,7 +189,11 @@ import {
   STUDIO_PRIORITY,
   type PhotoStudioRepository,
 } from '../application/ports/photo-studio.repository';
-import { CUTOUT_ENGINE } from '../../../platform/images/cutout-engine';
+import { CUTOUT_ENGINE, type CutoutEngine } from '../../../platform/images/cutout-engine';
+import {
+  defaultChildScript,
+  LocalCpuCutoutEngine,
+} from '../../../platform/images/local-cpu-cutout';
 import {
   PHOTO_STUDIO_JOB_STORE,
   PHOTO_STUDIO_RUN_LIMITS,
@@ -1165,7 +1169,26 @@ export const catalogProviders: readonly Provider[] = [
   {
     // No engine yet: the photo keeps its own background (phase 2b adds the local-cpu adapter).
     provide: CUTOUT_ENGINE,
-    useValue: null,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): CutoutEngine | null => {
+      // Building the engine starts nothing: a child process exists only while a photo is cut out,
+      // and only the photo worker runs studio jobs.
+      const { photoCutout } = config;
+      if (
+        photoCutout.engine !== 'local-cpu' ||
+        photoCutout.modelPath === null ||
+        photoCutout.modelSha256 === null
+      ) {
+        return null;
+      }
+      return new LocalCpuCutoutEngine({
+        modelPath: photoCutout.modelPath,
+        modelSha256: photoCutout.modelSha256,
+        memoryNeedBytes: photoCutout.memoryNeedBytes,
+        timeoutMs: photoCutout.timeoutMs,
+        child: { command: process.execPath, args: [defaultChildScript()] },
+      });
+    },
   },
   {
     provide: PHOTO_STUDIO_RUN_LIMITS,
