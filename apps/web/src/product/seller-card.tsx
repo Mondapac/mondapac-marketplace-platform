@@ -166,12 +166,7 @@ export function SellerBlock({
           ) : (
             // A click goes to the seller page (the card opens on hover or focus, and "Seller info"
             // opens it on touch layouts); a button here made the name look like a link that did nothing.
-            <Link
-              className="strig"
-              href={href}
-              aria-expanded={isOpen && !modal}
-              aria-controls={cardId}
-            >
+            <Link className="strig" href={href}>
               {name}
             </Link>
           )}
@@ -180,6 +175,8 @@ export function SellerBlock({
             type="button"
             ref={opener}
             aria-haspopup="dialog"
+            aria-expanded={isOpen && !modal}
+            aria-controls={cardId}
             aria-label={t('seller-details', { seller: name })}
             onClick={showModal}
           >

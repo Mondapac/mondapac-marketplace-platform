@@ -4064,11 +4064,16 @@ svg {
   font-weight: 700;
   text-align: start;
   overflow-wrap: anywhere;
-  text-decoration: none;
 }
-.strig:hover {
+.strig:hover,
+.strig:focus-visible {
   color: var(--sf-teal);
   text-decoration: underline;
+}
+a.strig {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding-block: 4px;
 }
 .sinfo {
   display: none;

@@ -56,6 +56,7 @@ import { sampleSellers } from './sample-sellers.ts';
 import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailable.ts';
 import { loadSellerRings } from '../reviews/reviews-source.ts';
 import { SELLER_RATINGS_SHOWN } from './features.ts';
+import { withSellerRings } from './seller-rings.ts';
 import { keepProductAnswer, keepStoreAnswer } from './page-read-cache.ts';
 import { orderReferencesOf } from '../account/customer-api.ts';
 import { isTimeZone } from '../format/instant.ts';
@@ -80,7 +81,6 @@ import type {
   PayAnswer,
   PayRequest,
   ProductDetail,
-  ProductOffer,
   QuoteAddress,
   SellerQuery,
   SellerResults,
@@ -176,36 +176,9 @@ export async function loadProduct(id: string): Promise<ProductDetail | undefined
     departmentsOf(rows),
     rows,
   );
-  return detail === undefined ? detail : withSellerRings(detail);
-}
-
-/**
- * The seller card's ratings: one read per distinct seller of the product, each failing to nothing
- * (reviews off, a seller under the Market minimum, any fault). Never fails the product page.
- */
-async function withSellerRings(detail: ProductDetail): Promise<ProductDetail> {
-  if (!SELLER_RATINGS_SHOWN) return detail;
-  const all = [...detail.offers, ...(detail.variants ?? []).flatMap((v) => v.offers)];
-  const ids = [...new Set(all.map((o) => o.seller.id))];
-  const rings = new Map(
-    await Promise.all(ids.map(async (id) => [id, await loadSellerRings(id)] as const)),
-  );
-  const rate = (o: ProductOffer): ProductOffer => {
-    const r = rings.get(o.seller.id);
-    return r ? { ...o, seller: { ...o.seller, ratings: r } } : o;
-  };
-  return {
-    ...detail,
-    offers: detail.offers.map(rate) as unknown as ProductDetail['offers'],
-    ...(detail.variants === undefined
-      ? {}
-      : {
-          variants: detail.variants.map((v) => ({
-            ...v,
-            offers: v.offers.map(rate),
-          })) as unknown as NonNullable<ProductDetail['variants']>,
-        }),
-  };
+  return detail === undefined
+    ? detail
+    : withSellerRings(detail, SELLER_RATINGS_SHOWN ? loadSellerRings : () => Promise.resolve(null));
 }
 
 /**

@@ -126,7 +126,7 @@ describe('product page', () => {
     vi.useFakeTimers();
     await renderPage();
     const box = screen.getByRole('complementary', { name: 'Buy options' });
-    const name = within(box).getByRole('link', { name: 'Kedron Halal Butchers' });
+    const name = within(box).getByRole('button', { name: 'Details of Kedron Halal Butchers' });
     const card = document.getElementById(name.getAttribute('aria-controls')!)!;
     expect(card.hidden).toBe(true);
     fireEvent.mouseEnter(name.closest('.sw')!);
@@ -146,15 +146,16 @@ describe('product page', () => {
     layout(true);
     await renderPage();
     const box = screen.getByRole('complementary', { name: 'Buy options' });
-    const first = within(box).getByRole('link', { name: 'Kedron Halal Butchers' });
-    const second = screen.getByRole('link', { name: 'Logan Road Meats' });
-    fireEvent.click(first);
-    fireEvent.click(second);
+    const first = within(box).getByRole('button', { name: 'Details of Kedron Halal Butchers' });
+    const second = screen.getByRole('button', { name: 'Details of Logan Road Meats' });
+    // Hovering or clicking the name opens the card; the name itself is a link to the seller page.
+    fireEvent.click(within(box).getByRole('link', { name: 'Kedron Halal Butchers' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Logan Road Meats' }));
     expect(first.getAttribute('aria-expanded')).toBe('false');
     expect(second.getAttribute('aria-expanded')).toBe('true');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(second.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(first);
+    fireEvent.click(within(box).getByRole('link', { name: 'Kedron Halal Butchers' }));
     fireEvent.click(screen.getByRole('heading', { level: 1 }));
     expect(first.getAttribute('aria-expanded')).toBe('false');
   });
