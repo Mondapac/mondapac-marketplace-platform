@@ -490,11 +490,12 @@ export class RunPhotoStudioJob extends UseCase<
     // later job of the photo (Re-process all, a new settings version) keeps the background the
     // seller had removed instead of bringing it back (phase 3b, the gap of 3.19i).
     if (use.counted) return null;
+    // Re-process all never spends the seller's quota (phase 3b): a photo not counted before keeps
+    // its background, or its removed one (deferrable), under any plan; checked before the manual
+    // rule so a manual plan cannot bring back a background removed before quotas (Mohammad).
+    if (job.reprocess) return 'reprocess-uncounted';
     // Manual: only a photo the seller asked for (the seller panel's Remove background).
     if (grant.cutoutMode === 'manual' && !job.cutoutRequested) return 'plan-manual';
-    // Re-process all never spends the seller's quota (phase 3b): a photo not counted before keeps
-    // its background; the seller can still ask for it.
-    if (job.reprocess) return 'reprocess-uncounted';
     if (use.used >= grant.cutoutsPerMonth) return 'monthly-limit';
     await deps.studioJobs.recordSellerCutout(context.market, {
       imageId: job.imageId,

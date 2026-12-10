@@ -1265,7 +1265,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
               [market.marketId, imageId],
             )
           ).rows[0]!.product_id;
-          await inUnit(() =>
+          const added = await inUnit(() =>
             studio.enqueueMany(market, [
               {
                 id: uuid7() as Id<'PhotoStudioJob'>,
@@ -1278,6 +1278,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
               },
             ]),
           );
+          expect(added).toBe(1);
         }
         const upload = await queuedPhoto();
         expect(await runOnce(withEngine({ cutoutMaxQueue: 0 }))).toBe(true);
@@ -1618,16 +1619,42 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             const outage = await inUnit(() => studio.currentSettings(market));
             const grantBefore = sellerGrant;
             sellerGrant = null;
-            await reprocessAgain(first.imageId, first.productId, outage!.version);
+            try {
+              await reprocessAgain(first.imageId, first.productId, outage!.version);
+              expect(await runOnce(withEngine())).toBe(true);
+              const unread = await app.query<{ status: string; failure_code: string }>(
+                `SELECT status, failure_code FROM catalog.photo_studio_jobs
+                  WHERE market_id = $1 AND image_id = $2 AND settings_version = $3`,
+                [market.marketId, first.imageId, outage!.version],
+              );
+              expect(unread.rows).toEqual([{ status: 'failed', failure_code: 'cutout-deferred' }]);
+              expect(await backgroundOf(first.productId, first.imageId)).toBe('removed');
+            } finally {
+              sellerGrant = grantBefore;
+            }
+
+            // A photo whose background was removed before quotas (phase 2c-1) is not counted:
+            // under this manual plan a Re-process all keeps the removed background (Mohammad).
+            const early = await processedPhoto();
+            await app.query(
+              `UPDATE catalog.photo_studio_jobs
+                  SET steps = steps || '[{"step":"cutout","outcome":"ok:local-cpu@seeded"}]'::jsonb
+                WHERE market_id = $1 AND image_id = $2 AND status = 'done'`,
+              [market.marketId, early.imageId],
+            );
+            expect(await backgroundOf(early.productId, early.imageId)).toBe('removed');
+            await switchTo('local-cpu', 5000);
+            const afterEarly = await inUnit(() => studio.currentSettings(market));
+            await reprocessAgain(early.imageId, early.productId, afterEarly!.version);
             expect(await runOnce(withEngine())).toBe(true);
-            const unread = await app.query<{ status: string; failure_code: string }>(
+            const kept = await app.query<{ status: string; failure_code: string }>(
               `SELECT status, failure_code FROM catalog.photo_studio_jobs
                 WHERE market_id = $1 AND image_id = $2 AND settings_version = $3`,
-              [market.marketId, first.imageId, outage!.version],
+              [market.marketId, early.imageId, afterEarly!.version],
             );
-            expect(unread.rows).toEqual([{ status: 'failed', failure_code: 'cutout-deferred' }]);
-            expect(await backgroundOf(first.productId, first.imageId)).toBe('removed');
-            sellerGrant = grantBefore;
+            expect(kept.rows).toEqual([{ status: 'failed', failure_code: 'cutout-deferred' }]);
+            expect(await backgroundOf(early.productId, early.imageId)).toBe('removed');
+            expect(await countRows(early.imageId)).toEqual([]);
 
             // Re-process all never spends the quota: a photo not counted before keeps its
             // background even under an automatic plan with photos left this month.
