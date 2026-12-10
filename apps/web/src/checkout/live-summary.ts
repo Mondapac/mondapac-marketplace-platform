@@ -22,6 +22,11 @@ export function withSummary(view: CartView, summary: CheckoutSummary): CartView 
     total: summary.total,
     includedTax: summary.tax,
     freeDelivery: summary.freeDelivery,
+    // Only the sellers of this cart: an entry for another seller has no group to sit under.
+    sellerFreeDelivery:
+      summary.sellerFreeDelivery?.filter((entry) =>
+        view.groups.some((group) => group.seller.id === entry.sellerId),
+      ) ?? null,
   };
 }
 

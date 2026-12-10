@@ -12524,6 +12524,86 @@ button.login {
   margin-bottom: 4px;
 }
 
+/* The per-seller mode's card: "Free delivery: 1 of 2 sellers" and one dot per seller. */
+.fds p {
+  align-items: center;
+}
+.fds .fdd {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+  flex: none;
+}
+.fds .fdd i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sf-warn-line) 60%, var(--sf-white));
+}
+.fds .fdd i.on {
+  background: var(--sf-teal);
+}
+.fds .fdd i::after {
+  content: none;
+}
+
+/* One seller's thin free-delivery bar under its name (per-seller mode), cart and checkout. */
+.sfb {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0 4px;
+  font-size: calc(13px * var(--fs));
+}
+.cg > .sfb {
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--sf-line);
+}
+.sfb p {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+  font-weight: 700;
+  color: var(--sf-warn-ink-strong);
+}
+.sfb .ico {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+}
+.sfb.on p {
+  color: var(--sf-teal);
+}
+.sfb i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--sf-surface);
+  overflow: hidden;
+}
+.sfb i::after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: var(--v);
+  background: var(--sf-saffron);
+  border-radius: 2px;
+}
+.sfb.on i::after {
+  background: var(--sf-teal);
+}
+/* A delivery the seller's own threshold made free: the fee struck through, then "Free". */
+.sgf dd s {
+  margin-inline-end: 6px;
+  color: var(--sf-slate);
+  font-weight: 400;
+}
+.sgf dd .fr {
+  color: var(--sf-teal);
+  font-weight: 800;
+}
+
 /* A seller's header in the checkout summary as one link (48px), with "Shop more" at its end. */
 .sgh .sgk {
   display: flex;
@@ -12554,6 +12634,15 @@ button.login {
 }
 .sgh .sgk:hover .sgm {
   text-decoration: underline;
+}
+/* On a phone "Shop more" is the only sign the header is a link: a little larger, underlined. */
+@media (max-width: 699.98px) {
+  .sgh .sgm {
+    font-size: calc(14px * var(--fs));
+    font-weight: 800;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 /* "Shop more" / "Add A$x" in the header of a seller's card in the cart (44px). */

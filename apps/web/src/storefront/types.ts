@@ -23,6 +23,14 @@ export interface FreeDelivery {
   readonly reached: boolean;
 }
 
+/**
+ * The per-seller mode: how far one seller's goods (after discounts) are from free delivery of that
+ * seller's own delivery, as the server works it out from the seller's threshold.
+ */
+export interface SellerFreeDelivery extends FreeDelivery {
+  readonly sellerId: string;
+}
+
 /** The structured badge certification builds from evaluateClaim (CLAUDE.md, AI rule R1). */
 export interface CertificationBadge {
   /** The certification type's code; the storefront picks the seal artwork by it. */

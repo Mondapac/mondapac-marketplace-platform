@@ -10,6 +10,7 @@ import type {
   PickupCode,
   SavedAddress,
   SellerDeliveryOptions,
+  SellerFreeDelivery,
 } from '../storefront/types.ts';
 import { isOrderReference, isPartReference } from './order-reference.ts';
 import { pickupCodeOf } from './live-orders.ts';
@@ -939,6 +940,11 @@ export interface CheckoutSummary {
    * never works the amounts out itself.
    */
   readonly freeDelivery: FreeDelivery | null;
+  /**
+   * The per-seller mode: each delivering seller against its own threshold (null: the whole-cart
+   * mode, or nothing to show). Never both this and `freeDelivery`.
+   */
+  readonly sellerFreeDelivery: readonly SellerFreeDelivery[] | null;
   readonly items: Money;
   /** Off the goods and off the delivery. */
   readonly discount: Money;
@@ -960,6 +966,26 @@ function freeDeliveryOf(value: unknown): FreeDelivery | null {
   return { threshold: limit, remaining: left, reached };
 }
 
+/**
+ * The server's per-seller progress in `currency`; null for none. An entry that is not one, or in
+ * another currency, is left out (the card is a hint, never worth refusing the summary for).
+ */
+function sellerFreeDeliveryOf(value: unknown, currency: string): SellerFreeDelivery[] | null {
+  if (!Array.isArray(value)) return null;
+  const out: SellerFreeDelivery[] = [];
+  const seen = new Set<string>();
+  for (const entry of value as unknown[]) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const { sellerId } = entry as Record<string, unknown>;
+    const progress = freeDeliveryOf(entry);
+    if (typeof sellerId !== 'string' || sellerId === '' || seen.has(sellerId)) continue;
+    if (progress === null || progress.threshold.currency !== currency) continue;
+    seen.add(sellerId);
+    out.push({ sellerId, ...progress });
+  }
+  return out.length === 0 ? null : out;
+}
+
 function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | undefined {
   const items = moneyOf(json.items);
   const itemDiscount = moneyOf(json.itemDiscount);
@@ -973,9 +999,13 @@ function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | und
   if ([items, itemDiscount, delivery, deliveryDiscount, tax].some((m) => m.currency !== currency))
     return undefined;
   const freeDelivery = freeDeliveryOf(json.freeDelivery);
+  const whole =
+    freeDelivery !== null && freeDelivery.threshold.currency === currency ? freeDelivery : null;
   return {
-    freeDelivery:
-      freeDelivery !== null && freeDelivery.threshold.currency === currency ? freeDelivery : null,
+    freeDelivery: whole,
+    // One mode at a time: an answer with both shows the whole-cart card only.
+    sellerFreeDelivery:
+      whole === null ? sellerFreeDeliveryOf(json.sellerFreeDelivery, currency) : null,
     items,
     discount: { amount: itemDiscount.amount + deliveryDiscount.amount, currency },
     delivery,

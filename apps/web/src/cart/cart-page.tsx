@@ -10,8 +10,9 @@ import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
 import { sellerHref } from '../storefront/links.ts';
+import type { FreeDelivery } from '../storefront/types.ts';
 import { useStore, type StockChange } from '../shell/store-context.tsx';
-import { type CartGroup, type CartGroupLine, type CartView } from './cart.ts';
+import { sellerFreeOf, type CartGroup, type CartGroupLine, type CartView } from './cart.ts';
 import { useServerPricedView } from './cart-pricing.ts';
 import {
   DiscountBox,
@@ -19,6 +20,7 @@ import {
   ItemThumb,
   LineStepper,
   RemoveLine,
+  SellerFreeBar,
   SummaryTotals,
   TrustLines,
   groupAnchor,
@@ -110,7 +112,12 @@ export function CartPage() {
       <div className="cgrid">
         <div className="clist">
           {view.groups.map((group) => (
-            <SellerGroup key={group.seller.id} group={group} notice={notice} />
+            <SellerGroup
+              key={group.seller.id}
+              group={group}
+              notice={notice}
+              free={sellerFreeOf(view, group.seller.id)}
+            />
           ))}
           <UnavailableLines />
           <SavedForLater />
@@ -183,7 +190,16 @@ function CheckoutAction({
   );
 }
 
-function SellerGroup({ group, notice }: { readonly group: CartGroup; readonly notice: boolean }) {
+function SellerGroup({
+  group,
+  notice,
+  free,
+}: {
+  readonly group: CartGroup;
+  readonly notice: boolean;
+  /** The per-seller mode: this seller's progress to free delivery, if the server sent one. */
+  readonly free?: FreeDelivery | undefined;
+}) {
   const t = useTranslations('cart');
   const locale = useLocale();
   const money = (m: CartGroup['subtotal']) => formatMoney(m, locale);
@@ -199,7 +215,10 @@ function SellerGroup({ group, notice }: { readonly group: CartGroup; readonly no
         </div>
         <ShopMore group={group} />
       </header>
-      {minimum && minimum.amount > 0 ? (
+      {/* One bar at a time: the minimum order until it is met, then free delivery from here. */}
+      {free !== undefined && group.shortfall.amount === 0 ? (
+        <SellerFreeBar free={free} />
+      ) : minimum && minimum.amount > 0 ? (
         <div className={group.shortfall.amount > 0 ? 'cmin warn' : 'cmin ok'}>
           <p>
             <Icon name={group.shortfall.amount > 0 ? 'info' : 'check'} />

@@ -187,7 +187,10 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
 
   // Back from a store page opened from the summary: the prices are asked again (the summary does
   // that on every visit), and if the total moved meanwhile the buyer is told once.
-  const [changedTotal, setChangedTotal] = useState<Money | null>(null);
+  const [changedTotal, setChangedTotal] = useState<{
+    readonly was: Money;
+    readonly now: Money;
+  } | null>(null);
   const total = view?.total ?? null;
   const summaryKind = summary.state.kind;
   useEffect(() => {
@@ -195,7 +198,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     // Live, the server's answer is what counts; before it the total may still be the cart's own.
     if (live && summaryKind !== 'ready' && summaryKind !== 'failed') return;
     if (leftWith.currency === total.currency && leftWith.amount !== total.amount) {
-      setChangedTotal(total);
+      setChangedTotal({ was: leftWith, now: total });
     }
     setLeftWith(null);
   }, [leftWith, total, live, summaryKind, setLeftWith]);
@@ -460,7 +463,13 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       {changedTotal === null ? null : (
         <div className="cnote" role="status">
           <Icon name="info" />
-          <p>{t('total-changed', { total: formatMoney(changedTotal, locale) })}</p>
+          {/* Lower or higher, said plainly: Pay charges the new total either way. */}
+          <p>
+            {t(changedTotal.now.amount < changedTotal.was.amount ? 'total-lower' : 'total-higher', {
+              total: formatMoney(changedTotal.now, locale),
+              was: formatMoney(changedTotal.was, locale),
+            })}
+          </p>
           <button type="button" onClick={() => setChangedTotal(null)}>
             {t('dismiss')}
           </button>
