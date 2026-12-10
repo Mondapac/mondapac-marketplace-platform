@@ -936,6 +936,7 @@
   },
   { "name": "promotions.release-cancelled-redemptions", "rule": "system" },
   { "name": "promotions.settle-redemptions", "rule": "system" },
+  { "name": "promotions.view-free-shipping-threshold", "rule": "anonymous" },
   {
     "name": "promotions.view-my-referral",
     "rule": "own-resources",
