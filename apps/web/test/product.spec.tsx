@@ -126,7 +126,7 @@ describe('product page', () => {
     vi.useFakeTimers();
     await renderPage();
     const box = screen.getByRole('complementary', { name: 'Buy options' });
-    const name = within(box).getByRole('button', { name: 'Kedron Halal Butchers' });
+    const name = within(box).getByRole('link', { name: 'Kedron Halal Butchers' });
     const card = document.getElementById(name.getAttribute('aria-controls')!)!;
     expect(card.hidden).toBe(true);
     fireEvent.mouseEnter(name.closest('.sw')!);
@@ -146,8 +146,8 @@ describe('product page', () => {
     layout(true);
     await renderPage();
     const box = screen.getByRole('complementary', { name: 'Buy options' });
-    const first = within(box).getByRole('button', { name: 'Kedron Halal Butchers' });
-    const second = screen.getByRole('button', { name: 'Logan Road Meats' });
+    const first = within(box).getByRole('link', { name: 'Kedron Halal Butchers' });
+    const second = screen.getByRole('link', { name: 'Logan Road Meats' });
     fireEvent.click(first);
     fireEvent.click(second);
     expect(first.getAttribute('aria-expanded')).toBe('false');

@@ -4064,6 +4064,7 @@ svg {
   font-weight: 700;
   text-align: start;
   overflow-wrap: anywhere;
+  text-decoration: none;
 }
 .strig:hover {
   color: var(--sf-teal);
