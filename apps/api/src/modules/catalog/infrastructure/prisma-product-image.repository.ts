@@ -59,43 +59,54 @@ export class PrismaProductImageRepository implements ProductImageRepository {
     market: MarketContext,
     query: { readonly afterId: string | null; readonly limit: number },
   ): Promise<readonly ImageMissingFormats[]> {
-    const rows = await this.prisma.tx(market).catalogProductImage.findMany({
-      where: {
-        marketId: market.marketId,
-        state: 'clean',
-        ...(query.afterId === null ? {} : { id: { gt: query.afterId } }),
-      },
-      select: {
-        id: true,
-        productId: true,
-        renditions: { select: { sizeCode: true, formatCode: true, objectKey: true } },
-      },
-      orderBy: { id: 'asc' },
-      take: query.limit,
-    });
     const alternates = ['webp', 'avif'] as const;
-    return rows.flatMap((row) => {
-      const jpegs = row.renditions
-        .filter((r) => r.formatCode === 'jpeg')
-        .map((r) => ({ size: r.sizeCode as RenditionSize, objectKey: r.objectKey }));
-      const missing = jpegs.flatMap((jpeg) =>
-        alternates
-          .filter(
-            (format) =>
-              !row.renditions.some((r) => r.sizeCode === jpeg.size && r.formatCode === format),
-          )
-          .map((format) => ({ size: jpeg.size, format })),
-      );
-      if (missing.length === 0) return [];
-      return [
-        {
+    const found: ImageMissingFormats[] = [];
+    // Photos that already have every format are skipped, so one page of rows can hold none that
+    // lack something. Keep reading pages until `limit` photos are found or the photos run out:
+    // a short or empty answer must mean "no more", or the reprocess would stop at the first
+    // page of complete photos and never reach an older photo behind it.
+    let cursor = query.afterId;
+    while (found.length < query.limit) {
+      const rows = await this.prisma.tx(market).catalogProductImage.findMany({
+        where: {
+          marketId: market.marketId,
+          state: 'clean',
+          ...(cursor === null ? {} : { id: { gt: cursor } }),
+        },
+        select: {
+          id: true,
+          productId: true,
+          renditions: { select: { sizeCode: true, formatCode: true, objectKey: true } },
+        },
+        orderBy: { id: 'asc' },
+        take: query.limit,
+      });
+      for (const row of rows) {
+        if (found.length >= query.limit) break;
+        const jpegs = row.renditions
+          .filter((r) => r.formatCode === 'jpeg')
+          .map((r) => ({ size: r.sizeCode as RenditionSize, objectKey: r.objectKey }));
+        const missing = jpegs.flatMap((jpeg) =>
+          alternates
+            .filter(
+              (format) =>
+                !row.renditions.some((r) => r.sizeCode === jpeg.size && r.formatCode === format),
+            )
+            .map((format) => ({ size: jpeg.size, format })),
+        );
+        if (missing.length === 0) continue;
+        found.push({
           id: row.id as Id<'ProductImage'>,
           productId: row.productId as Id<'Product'>,
           jpegs,
           missing,
-        },
-      ];
-    });
+        });
+      }
+      const last = rows[rows.length - 1];
+      if (rows.length < query.limit || last === undefined) break;
+      cursor = last.id;
+    }
+    return found;
   }
 
   async addRenditions(

@@ -16,7 +16,10 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { MemoryObjectStore } from '../../src/platform/storage/disk-object-store';
 import { CheckClaimText } from '../../src/modules/catalog/application/claim-text/check-claim-text.service';
-import { MAX_IMAGES_PER_PRODUCT } from '../../src/modules/catalog/application/images/image-limits';
+import {
+  MAX_IMAGES_PER_PRODUCT,
+  ORPHAN_SWEEP_BATCH,
+} from '../../src/modules/catalog/application/images/image-limits';
 import type { AttributeRepository } from '../../src/modules/catalog/application/ports/attribute.repository';
 import type { CatalogMarketPolicy } from '../../src/modules/catalog/application/ports/catalog-market-policy';
 import { FreezeRevision } from '../../src/modules/catalog/application/revisions/freeze-revision.service';
@@ -38,6 +41,7 @@ import type { SaveWorkingCopy } from '../../src/modules/catalog/application/work
 import { Product } from '../../src/modules/catalog/domain/product';
 import { simpleProductType } from '../../src/modules/catalog/domain/product-types/simple';
 import { HmacRateCounterKeys } from '../../src/modules/catalog/infrastructure/hmac-rate-counter-keys';
+import type { StoredRendition } from '../../src/modules/catalog/application/ports/product-image.repository';
 import { PrismaProductImageRepository } from '../../src/modules/catalog/infrastructure/prisma-product-image.repository';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
 import { PrismaProductRevisionRepository } from '../../src/modules/catalog/infrastructure/prisma-product-revision.repository';
@@ -1150,6 +1154,47 @@ describe.each(TEST_MARKETS)(
         const swept = await sweepFiles.execute(systemContext(), {});
         expect(swept.ok && swept.value.deleted).toBe(0);
         expect(objectsOf(legacyId)).toHaveLength(9);
+      });
+
+      it('reprocess reaches a photo behind more than one page of photos that need nothing', async () => {
+        const product = await draftedProduct();
+        const modern = await uploaded(product.state.id);
+        const found = await inUnit(() =>
+          images.find(market, product.state.id, modern.imageId as Id<'ProductImage'>),
+        );
+        // More complete photos than one page holds, all with a smaller id than the old photo.
+        for (let n = 0; n < ORPHAN_SWEEP_BATCH + 1; n += 1) {
+          const copyId = uuid7() as Id<'ProductImage'>;
+          const renditions: StoredRendition[] = [];
+          for (const r of found!.renditions) {
+            const objectKey = `${product.state.id}/${copyId}/${r.size}-${r.format}`;
+            await store.put(objectKey, (await store.get(r.objectKey))!);
+            renditions.push({ ...r, objectKey });
+          }
+          await inUnit(() => images.add(market, { ...found!, id: copyId, renditions }));
+        }
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        const legacyId = uuid7() as Id<'ProductImage'>;
+        const jpegs = found!.renditions.filter((r) => r.format === 'jpeg');
+        const legacyRenditions: StoredRendition[] = [];
+        for (const r of jpegs) {
+          const objectKey = `${product.state.id}/${legacyId}/${r.size}`;
+          await store.put(objectKey, (await store.get(r.objectKey))!);
+          legacyRenditions.push({ ...r, objectKey });
+        }
+        await inUnit(() =>
+          images.add(market, { ...found!, id: legacyId, renditions: legacyRenditions }),
+        );
+
+        const reprocess = new ReprocessImageFormats(gate, {
+          unitOfWork: persistence.unitOfWork,
+          images,
+          objectStore: store,
+        });
+        const run = await reprocess.execute(systemContext(), {});
+        const now = await inUnit(() => images.find(market, product.state.id, legacyId));
+        expect(now!.renditions).toHaveLength(9);
+        expect(run.ok && run.value.completed).toBeGreaterThanOrEqual(1);
       });
 
       it('reprocess adds nothing to a photo that was taken down after it was listed', async () => {
