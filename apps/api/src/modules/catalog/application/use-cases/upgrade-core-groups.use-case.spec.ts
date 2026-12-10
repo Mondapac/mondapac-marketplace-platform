@@ -205,8 +205,8 @@ describe.each(TEST_MARKETS)('UpgradeCoreGroups in market %s', (code) => {
           group.attributes.map((entry) => `${entry.code}:${entry.level ?? '-'}`),
         ]);
     expect(codesOf(DEFAULT)).toEqual([
+      // The retired description leaves with the group it emptied.
       ['core', ['brand:required', 'country-of-origin:recommended', 'manufacturer:optional']],
-      ['general', ['description:-']],
     ]);
     // An admin's chosen level stays (Required in a food set).
     expect(codesOf(PANTRY)).toEqual([

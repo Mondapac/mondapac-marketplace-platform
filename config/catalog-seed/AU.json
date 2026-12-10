@@ -135,20 +135,6 @@
         "options": []
       },
       {
-        "code": "description",
-        "dataType": "long-text",
-        "localizable": true,
-        "material": false,
-        "isVariantOption": false,
-        "bounds": {
-          "maxLength": 2000
-        },
-        "names": {
-          "en": "Description"
-        },
-        "options": []
-      },
-      {
         "code": "country-of-origin",
         "dataType": "text",
         "localizable": false,
@@ -231,11 +217,6 @@
             "attributes": [
               {
                 "code": "brand",
-                "required": true,
-                "isVariantOption": false
-              },
-              {
-                "code": "description",
                 "required": true,
                 "isVariantOption": false
               }

@@ -7132,6 +7132,11 @@
         "review": "When you publish, every variant gets a new name.",
         "values-help": "Choose the {type} of every variant above. All are required.",
         "remove": "Don't add a second type"
+      },
+      "descriptionOffer": {
+        "moved": "Moved here from the old Description detail, which products no longer have. Check it before you publish.",
+        "differsTitle": "This product also had a separate Description detail",
+        "differsBody": "That detail is being retired and is removed when you publish. Copy anything you want to keep into the description above. Its text:"
       }
     },
     "queue": {
@@ -15460,7 +15465,8 @@
           "refused": "The attribute set could not be saved. Check the names and attributes.",
           "unavailable": "We could not save right now. Try again.",
           "unknown": "The attribute set could not be saved.",
-          "attributes-unavailable": "We could not load the attributes to choose from. Reload the page to try again."
+          "attributes-unavailable": "We could not load the attributes to choose from. Reload the page to try again.",
+          "retired": "Description is no longer an attribute: products use their own description. Remove it from the set and save again."
         }
       }
     },

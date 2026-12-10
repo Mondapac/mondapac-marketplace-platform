@@ -164,6 +164,11 @@ describe('AttributeFamily written by an admin (attributes A4)', () => {
       'attribute-family.core-invalid',
     ],
     [
+      'the retired description attribute',
+      { groups: [core(), group('d', [{ code: 'description', level: 'optional' }])] },
+      'attribute-family.attribute-retired',
+    ],
+    [
       'a code in two groups',
       { groups: [core(), group('d', [{ code: 'brand', level: 'optional' }])] },
       'attribute-family.attribute-repeated',
@@ -227,7 +232,7 @@ describe('the Core upgrade (core group plan, phase 3)', () => {
     },
   ];
 
-  it('gives the seeded family a Core group first, moving brand and country and adding the manufacturer', () => {
+  it('gives the seeded family a Core group first, moving brand and country, adding the manufacturer and retiring the description', () => {
     const result = coreUpgradeOf(seeded);
     if (!result.ok) throw new Error(result.error.code);
     expect(result.value).toEqual([
@@ -239,8 +244,41 @@ describe('the Core upgrade (core group plan, phase 3)', () => {
           levelled('manufacturer', 'optional'),
         ],
       },
-      { groupCode: 'general', attributes: [legacy('description', true)] },
+      // general held brand and the retired description only: it is dropped.
       { groupCode: 'details', attributes: [{ ...legacy('pack-size'), isVariantOption: true }] },
+    ]);
+  });
+
+  it('takes the retired description out of a set whose Core is current already', () => {
+    const groups = [
+      {
+        groupCode: 'core',
+        attributes: [
+          levelled('brand', 'required'),
+          levelled('country-of-origin', 'recommended'),
+          levelled('manufacturer', 'optional'),
+        ],
+      },
+      {
+        groupCode: 'details',
+        names: { en: 'Details' },
+        attributes: [levelled('description', 'required'), levelled('flavour', 'optional')],
+      },
+      {
+        groupCode: 'text',
+        names: { en: 'Text' },
+        attributes: [levelled('description', 'optional')],
+      },
+    ];
+    const result = coreUpgradeOf(groups);
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value).toEqual([
+      groups[0],
+      {
+        groupCode: 'details',
+        names: { en: 'Details' },
+        attributes: [levelled('flavour', 'optional')],
+      },
     ]);
   });
 

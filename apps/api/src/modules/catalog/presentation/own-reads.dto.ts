@@ -116,6 +116,20 @@ export class ValueSuggestionView {
   value!: string | null;
 }
 
+export class DescriptionOfferView {
+  @ApiProperty({ description: 'The locale of the product description, one of the Market locales.' })
+  locale!: string;
+  @ApiProperty({ description: 'The text of the retired `description` attribute in that locale.' })
+  text!: string;
+  @ApiProperty({
+    enum: ['fill', 'differs'],
+    description:
+      '`fill`: the product description is empty and the form puts this text in; `differs`: the ' +
+      'product description holds another text and the form shows this one beside it.',
+  })
+  kind!: 'fill' | 'differs';
+}
+
 export class OwnWorkingCopyView {
   @ApiProperty({ type: 'object', additionalProperties: true }) content!: Record<string, unknown>;
   @ApiProperty() lastSavedAt!: string;
@@ -273,6 +287,14 @@ export class OwnProductView {
       'revision. Nothing is written until a save.',
   })
   valueSuggestions!: ValueSuggestionView[];
+  @ApiProperty({
+    type: [DescriptionOfferView],
+    description:
+      'The retired `description` attribute (core group phase 3): its stored text per locale, ' +
+      'offered for the product description. A submit drops the old value; nothing is written ' +
+      'until a save.',
+  })
+  descriptionOffers!: DescriptionOfferView[];
   @ApiProperty({ nullable: true, type: OwnRevisionViewDto }) pending!: OwnRevisionViewDto | null;
   @ApiProperty({
     nullable: true,

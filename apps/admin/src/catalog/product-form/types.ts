@@ -132,6 +132,11 @@ export interface ProductView {
    * typed as text before the field became the country list); the admin confirms by saving.
    */
   readonly valueSuggestions?: readonly ListValueSuggestion[];
+  /**
+   * The retired Description detail's text per language (core group phase 3): `fill` puts it in an
+   * empty description; `differs` shows it beside a filled one. A publish drops it.
+   */
+  readonly descriptionOffers?: readonly DescriptionOffer[];
   readonly published: {
     readonly revisionId: string;
     readonly revisionNo: number;
@@ -191,6 +196,13 @@ export interface BulkAnswer {
     readonly outcome: 'done' | 'skipped' | 'failed';
     readonly reason?: string;
   }[];
+}
+
+/** The retired Description detail's text offered for the product description in one language. */
+export interface DescriptionOffer {
+  readonly locale: string;
+  readonly text: string;
+  readonly kind: 'fill' | 'differs';
 }
 
 /** A value of a field's list offered for a stored text the field no longer reads. */

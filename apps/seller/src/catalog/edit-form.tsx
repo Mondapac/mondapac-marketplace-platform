@@ -23,6 +23,7 @@ import { LaterCard, YourOfferCard } from './add-offer.tsx';
 import { defaultCondition } from './blank-product.ts';
 import { canAddSizes, maxAxesOf, publishedAxesOf } from './add-sizes.ts';
 import { AttributesSection } from './attributes-section.tsx';
+import { DescriptionOfferNote, withDescriptionOffer } from './description-offer.tsx';
 import { ClassificationSection } from './classification-section.tsx';
 import { PhotosSection } from './photos-section.tsx';
 import { ShippingSafetySection } from './shipping-safety-section.tsx';
@@ -182,7 +183,18 @@ export function EditForm({
   const [content, setContent] = useState(product.workingCopy?.content);
   // Title and description are entered once, in the default language (ADR-0046); the other
   // languages of the draft are sent back as they were.
-  const [texts, setTexts] = useState<Texts>(() => textsOf(content, defaultLocale));
+  const [texts, setTexts] = useState<Texts>(() => {
+    const saved = textsOf(content, defaultLocale);
+    // The retired Description detail's text fills an empty description (core group phase 3).
+    return {
+      ...saved,
+      description: withDescriptionOffer(
+        saved.description,
+        product.descriptionOffers ?? [],
+        defaultLocale,
+      ),
+    };
+  });
   const { form } = product;
   const configurable = product.variantModel === 'options';
   const attributeFields = form.fields.filter((field) => !field.isVariantOption);
@@ -210,9 +222,15 @@ export function EditForm({
   );
   const [sellerSku, setSellerSku] = useState('');
   const [offerProblem, setOfferProblem] = useState<CreateProblem | null>(null);
-  // A value the form put in for the seller (a matched country; core group phase 3) starts the form
-  // unsaved, so a submit saves it first.
-  const [dirty, setDirty] = useState(() => (product.valueSuggestions ?? []).length > 0);
+  // A value the form put in for the seller (a matched country, the retired Description detail's
+  // text; core group phase 3) starts the form unsaved, so a submit saves it first.
+  const [dirty, setDirty] = useState(
+    () =>
+      (product.valueSuggestions ?? []).length > 0 ||
+      (product.descriptionOffers ?? []).some(
+        (offer) => offer.kind === 'fill' && offer.locale === defaultLocale,
+      ),
+  );
   const [sizesOpen, setSizesOpen] = useState(false);
   // A new run of the dialog per opening: nothing of an earlier one (an error, a tick) survives.
   const [sizesRun, setSizesRun] = useState(0);
@@ -664,29 +682,35 @@ export function EditForm({
             <Card title={t('catalog.edit.product-card')}>
               {KEYS.map((key) =>
                 key === 'description' ? (
-                  <TextAreaField
-                    key={key}
-                    name={key}
-                    label={t(`catalog.edit.field.${key}`)}
-                    optionalLabel={t('catalog.create.optional')}
-                    rows={5}
-                    headAction={
-                      <DescriptionWriter
-                        call={callApi}
-                        base="catalog/own/description-writer"
-                        csrfToken={csrfToken}
-                        productId={adding ? null : product.productId}
-                        title={texts.name}
-                        category={writerCategory(form.categories, categoryIds, defaultLocale)}
-                        details={writerDetails(attributeFields, inputs, defaultLocale)}
-                        current={texts.description}
-                        onText={(next) => change('description', next)}
-                      />
-                    }
-                    value={texts[key]}
-                    error={refusedMessage(refusedAt(key))}
-                    onChange={(event) => change(key, event.target.value)}
-                  />
+                  <div key={key} className="flex flex-col gap-2">
+                    <TextAreaField
+                      name={key}
+                      label={t(`catalog.edit.field.${key}`)}
+                      optionalLabel={t('catalog.create.optional')}
+                      rows={5}
+                      headAction={
+                        <DescriptionWriter
+                          call={callApi}
+                          base="catalog/own/description-writer"
+                          csrfToken={csrfToken}
+                          productId={adding ? null : product.productId}
+                          title={texts.name}
+                          category={writerCategory(form.categories, categoryIds, defaultLocale)}
+                          details={writerDetails(attributeFields, inputs, defaultLocale)}
+                          current={texts.description}
+                          onText={(next) => change('description', next)}
+                        />
+                      }
+                      value={texts[key]}
+                      error={refusedMessage(refusedAt(key))}
+                      onChange={(event) => change(key, event.target.value)}
+                    />
+                    <DescriptionOfferNote
+                      offers={product.descriptionOffers ?? []}
+                      locale={defaultLocale}
+                      current={texts.description}
+                    />
+                  </div>
                 ) : (
                   <TextField
                     key={key}

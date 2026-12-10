@@ -1,6 +1,6 @@
 // Pack "products": the platform products the admin makes and the Offers each approved seller lists
 // on them, through the admin and seller panels' APIs. A product gets its texts, category, tax
-// category, attributes (brand, description, country of origin, storage), pack-size or volume
+// category, attributes (brand, country of origin, storage), pack-size or volume
 // variants, and the storefront sample's photo where it had one; then it is submitted (published).
 // Each Offer gets its handling, is submitted, and the admin approves its first publish; a
 // certified seller tags its meat and poultry Offers with the certificate type. Stock goes on the
@@ -9,6 +9,35 @@
 import { findInReviewQueue } from '../lib.mjs';
 import { placeholder } from '../media.mjs';
 import { settle, write } from './requests.mjs';
+
+/**
+ * The ISO 3166-1 code of a scenario's country of origin (core group phase 3): the attribute becomes
+ * the country list, whose values are these codes, and a code is also a valid free text before the
+ * conversion, so the loader works on either side of it.
+ */
+const ORIGIN_CODES = {
+  Australia: 'au',
+  Belgium: 'be',
+  China: 'cn',
+  Egypt: 'eg',
+  Greece: 'gr',
+  Guatemala: 'gt',
+  India: 'in',
+  Iran: 'ir',
+  Italy: 'it',
+  Jordan: 'jo',
+  Lebanon: 'lb',
+  Morocco: 'ma',
+  'Sri Lanka': 'lk',
+  Thailand: 'th',
+  Turkey: 'tr',
+  Vietnam: 'vn',
+};
+function originCode(name) {
+  const code = ORIGIN_CODES[name];
+  if (code === undefined) throw new Error(`No country code for the origin ${name}`);
+  return code;
+}
 
 const DAY = 86_400_000;
 
@@ -68,8 +97,7 @@ async function ensureProduct(admin, product, scenario, categoryIds, state, save)
     dangerousGoods: 'none',
     attributeValues: {
       brand: product.brand,
-      description: { [locale]: product.text },
-      'country-of-origin': product.origin,
+      'country-of-origin': originCode(product.origin),
       storage: product.storage,
     },
     imageIds: created.imageId === null ? [] : [created.imageId],
