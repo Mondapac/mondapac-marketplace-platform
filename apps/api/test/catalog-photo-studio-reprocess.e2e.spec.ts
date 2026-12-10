@@ -1,8 +1,14 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { parseId, Temporal } from '@mondapac/shared-kernel';
+import { ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, Id } from '@mondapac/shared-kernel';
-import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
+import { startPhotoStudioReprocess } from '../src/modules/catalog/application/photo-cutout/studio-reprocess-admin';
 import {
   DEFAULT_STUDIO_SETTINGS,
   PHOTO_STUDIO_REPOSITORY,
@@ -16,6 +22,7 @@ import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { AUDIT_WRITER } from '../src/platform/audit/audit-writer';
+import { AUTHENTICATOR, type Authenticator } from '../src/platform/authz/authenticator';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
@@ -51,6 +58,7 @@ class InMemoryStudio implements PhotoStudioRepository {
   /** Photo ids by Market; every fifth is legacy. */
   readonly photos = new Map<string, string[]>();
   readonly jobs: StudioJobRequest[] = [];
+  readonly #queued = new Set<string>();
   on(market: string, settings: Partial<StudioSettings> = {}) {
     const list = this.versions.get(market) ?? [];
     const version = (list.at(-1)?.settings.version ?? 0) + 1;
@@ -64,9 +72,7 @@ class InMemoryStudio implements PhotoStudioRepository {
   #waiting(market: string, version: number) {
     return (this.photos.get(market) ?? [])
       .map((imageId, index) => ({ imageId, legacy: index % 5 === 0 }))
-      .filter(
-        (p) => !this.jobs.some((j) => j.imageId === p.imageId && j.settingsVersion === version),
-      );
+      .filter((p) => !this.#queued.has(`${p.imageId}|${version}`));
   }
   currentSettings: PhotoStudioRepository['currentSettings'] = (market) =>
     Promise.resolve(this.versions.get(market.marketId)?.at(-1)?.settings ?? null);
@@ -100,6 +106,7 @@ class InMemoryStudio implements PhotoStudioRepository {
   };
   enqueueMany: PhotoStudioRepository['enqueueMany'] = (_market, jobs) => {
     this.jobs.push(...jobs);
+    for (const job of jobs) this.#queued.add(`${job.imageId}|${job.settingsVersion}`);
     return Promise.resolve(jobs.length);
   };
 }
@@ -361,6 +368,100 @@ describe('Re-process all over HTTP (integration, photo studio 3b)', () => {
       expect(viewer.status).toBe(403);
       expect(viewer.body).toMatchObject({ code: 'access.denied' });
       expect((await post(code, null, { expectedVersion: 1 })).status).toBe(401);
+      // No CSRF header: refused before the use case (Hassan).
+      const forged = await post(
+        code,
+        { cookie: sessionHeaders(code, ROOT, 12).cookie },
+        {
+          expectedVersion: 1,
+        },
+      );
+      expect(forged.status).toBe(403);
+      expect(forged.body).toMatchObject({ code: 'request.csrf' });
+      expect(studio.jobs).toEqual([]);
+      expect(audits.filter((a) => a.action.startsWith('catalog.'))).toEqual([]);
+    });
+
+    it('spends the proof on a press: a second press needs a new code (Hassan)', async () => {
+      await boot();
+      await seeded(code);
+      studio.on(code);
+      photosOf(code, 4);
+      const session = sessionHeaders(code, ROOT, 13);
+      expect((await post(code, session, { expectedVersion: 1 })).body).toMatchObject({
+        queued: 4,
+      });
+      // More photos wait (for example a new upload); the same session presses again.
+      studio.photos.get(code)!.push(`01990000-0000-7000-8000-${n12(0xaffff)}`);
+      const second = await post(code, session, { expectedVersion: 1 });
+      expect(second.status).toBe(403);
+      expect(second.body).toMatchObject({
+        code: 'second-factor.required',
+        details: { actionKey: STEP_UP },
+      });
+      expect(studio.jobs).toHaveLength(4);
+      expect(audits.filter((a) => a.action.startsWith('catalog.'))).toHaveLength(1);
+    });
+
+    it('queues at most 5000 photos a press and says how many are left (Hassan)', async () => {
+      await boot();
+      await seeded(code);
+      studio.on(code);
+      photosOf(code, 5003);
+      const started = await post(code, sessionHeaders(code, ROOT, 14), { expectedVersion: 1 });
+      expect(started.status).toBe(200);
+      expect(started.body).toMatchObject({ version: 1, queued: 5000, remaining: 3 });
+      expect(studio.jobs).toHaveLength(5000);
+      const pressed = audits.filter((a) => a.action.startsWith('catalog.'));
+      expect(pressed).toHaveLength(1);
+      expect(pressed[0]).toMatchObject({ after: { requested: 5000 } });
+    });
+
+    it('refuses an acting-as session: no code spent, no audit, no job (Hassan)', async () => {
+      await boot();
+      await seeded(code);
+      studio.on(code);
+      photosOf(code, 3);
+      const session = sessionHeaders(code, ROOT, 15);
+      const proofs = new Map(fakes.stepUpProofs);
+      // The session as Login as Seller would present it: the reserved marker on the actor. No
+      // session carries it yet (SEL-08), so the authenticator adds it; today the actor guard
+      // refuses any actor identity did not mint, so the request never reaches the use case.
+      const authenticator = app.get<Authenticator>(AUTHENTICATOR);
+      const real = authenticator.authenticate.bind(authenticator);
+      const spy = jest.spyOn(authenticator, 'authenticate').mockImplementation(async (m, c) => {
+        const result = await real(m, c);
+        return result.ok
+          ? ok({ ...result.value, actingAs: { sellerId: '01990000-0000-7000-8000-0000000000aa' } })
+          : result;
+      });
+      try {
+        const refused = await post(code, session, { expectedVersion: 1 });
+        expect(refused.status).toBe(401);
+        expect(refused.body).toMatchObject({ code: 'session.invalid' });
+        expect(spy).toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+      }
+      // The use case refuses the marker again, for when SEL-08 mints it: before any read or write.
+      const own = testCallContext(
+        marketOf(code),
+        testAuthenticatedActor(marketOf(code), {
+          population: 'admin',
+          accountId: ROOT,
+          sessionId: id<'Session'>(sessionId(15)),
+          sellerId: null,
+        }),
+        'acts-0002',
+      );
+      const actingAs = Object.assign(
+        Object.create(Object.getPrototypeOf(own) as object) as object,
+        own,
+        { actor: { ...own.actor, actingAs: { sellerId: '01990000-0000-7000-8000-0000000000aa' } } },
+      ) as typeof own;
+      const direct = await startPhotoStudioReprocess({} as never, actingAs, { expectedVersion: 1 });
+      expect(direct).toEqual({ ok: false, error: { code: 'access.denied' } });
+      expect(fakes.stepUpProofs).toEqual(proofs);
       expect(studio.jobs).toEqual([]);
       expect(audits.filter((a) => a.action.startsWith('catalog.'))).toEqual([]);
     });

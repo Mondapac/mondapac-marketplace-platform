@@ -76,11 +76,13 @@ describe('re-process answers', () => {
     expect(studioReprocessStartedOf({ queued: 'x' })).toBeNull();
   });
 
-  it('rounds the time to minutes, at least one', () => {
+  it('rounds the time as an estimate: five minutes below two hours, whole hours above', () => {
     expect(durationOf(0)).toEqual({ hours: 0, minutes: 0 });
-    expect(durationOf(20)).toEqual({ hours: 0, minutes: 1 });
-    expect(durationOf(360)).toEqual({ hours: 0, minutes: 6 });
-    expect(durationOf(125_000)).toEqual({ hours: 34, minutes: 43 });
+    expect(durationOf(20)).toEqual({ hours: 0, minutes: 5 });
+    expect(durationOf(1_000)).toEqual({ hours: 0, minutes: 15 });
+    expect(durationOf(5_700)).toEqual({ hours: 1, minutes: 35 });
+    expect(durationOf(7_200)).toEqual({ hours: 2, minutes: 0 });
+    expect(durationOf(125_000)).toEqual({ hours: 35, minutes: 0 });
   });
 });
 
@@ -112,7 +114,7 @@ describe('ReprocessPanel', () => {
     await screen.findByText(
       'This queues 120 photos for a new studio version, including 20 uploaded before the studio.',
     );
-    expect(screen.getByText('This takes about 6 minutes of photo processing.')).toBeTruthy();
+    expect(screen.getByText('This takes up to about 5 minutes of photo processing.')).toBeTruthy();
     expect(screen.getByText('You will be asked for a two-step code.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Re-process 120 photos' }));
     await waitFor(() => expect(toasts.success).toHaveBeenCalled());
@@ -143,15 +145,43 @@ describe('ReprocessPanel', () => {
     await screen.findByText(
       'One press queues up to 5,000 photos. Press again afterwards for the other 2,000.',
     );
-    expect(
-      screen.getByText('This takes about 34 hours 43 minutes of photo processing.'),
-    ).toBeTruthy();
+    expect(screen.getByText('This takes up to about 35 hours of photo processing.')).toBeTruthy();
     expect(
       screen.getByText(
         "Background removal is on, so each photo takes longer and the daily cutout cap still applies. Only photos whose background was removed before get it removed again; sellers' monthly allowances are not used.",
       ),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Re-process 5,000 photos' })).toBeTruthy();
+  });
+
+  it('says how many photos are left after a press, in the plural it needs', async () => {
+    const many = { ...WAITING, waiting: 5001, legacy: 0 };
+    call
+      .mockResolvedValueOnce(ok(many))
+      .mockResolvedValueOnce(ok({ version: 4, queued: 5000, legacy: 0, remaining: 1 }))
+      .mockResolvedValueOnce(ok({ ...many, waiting: 1 }));
+    mount(many);
+    fireEvent.click(screen.getByRole('button', { name: 'Re-process all photos' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Re-process 5,000 photos' }));
+    await waitFor(() =>
+      expect(toasts.success).toHaveBeenCalledWith(
+        '5,000 photos are queued. 1 is left: press Re-process all photos again for it.',
+      ),
+    );
+  });
+
+  it('shows a failed read in its own section, with no button', () => {
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
+        <ReprocessPanel initial={null} csrfToken="csrf" />
+      </NextIntlClientProvider>,
+    );
+    expect(
+      screen.getByText(
+        'The number of photos waiting could not be read, so Re-process all is not available. Reload the page to try again.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('opens nothing when the fresh read says nothing waits (settings saved meanwhile count)', async () => {

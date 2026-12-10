@@ -60,9 +60,14 @@ export function studioReprocessStartedOf(body: unknown): StudioReprocessStarted 
   return { queued: b.queued, remaining: b.remaining };
 }
 
-/** The rough time as whole hours and minutes (at least one minute when there is any work). */
+/**
+ * The rough time, rounded as an estimate should be (Reza): above two hours to whole hours, below
+ * to five minutes (at least five when there is any work).
+ */
 export function durationOf(seconds: number): { readonly hours: number; readonly minutes: number } {
   if (seconds <= 0) return { hours: 0, minutes: 0 };
-  const total = Math.max(1, Math.round(seconds / 60));
-  return { hours: Math.floor(total / 60), minutes: total % 60 };
+  const minutes = seconds / 60;
+  if (minutes > 120) return { hours: Math.round(minutes / 60), minutes: 0 };
+  const rounded = Math.max(5, Math.round(minutes / 5) * 5);
+  return { hours: Math.floor(rounded / 60), minutes: rounded % 60 };
 }

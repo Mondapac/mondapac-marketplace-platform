@@ -160,6 +160,22 @@ export async function startPhotoStudioReprocess(
   const parsed = parse(body);
   if (!parsed.ok) return parsed;
   const expectedVersion = parsed.value;
+  // A read-only look first (Hassan): a refused press, or one with nothing waiting, opens no
+  // read-write unit. The unit below checks again before it spends the code.
+  const looked = await deps.unitOfWork.run<PhotoStudioReprocessView, PhotoStudioReprocessFailure>(
+    market,
+    async () => {
+      const view = await readView(deps, context);
+      if (!view.studioEnabled) return err({ code: 'studio.off' });
+      if (view.version !== expectedVersion) return err({ code: 'conflict.stale' });
+      return ok(view);
+    },
+    { readOnly: true },
+  );
+  if (!looked.ok) return looked;
+  if (looked.value.waiting === 0) {
+    return ok({ version: looked.value.version, queued: 0, legacy: 0, remaining: 0 });
+  }
   const checked = await deps.unitOfWork.run<
     { readonly view: PhotoStudioReprocessView; readonly verifiedAt: Temporal.Instant | null },
     PhotoStudioReprocessFailure

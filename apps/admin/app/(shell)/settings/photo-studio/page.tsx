@@ -75,7 +75,9 @@ export default async function PhotoStudioPage() {
   const answer = read.kind === 'ok' ? photoCutoutOf(read.body) : null;
   const studio = studioRead.kind === 'ok' ? studioSettingsOf(studioRead.body) : null;
   const reprocess = reprocessRead.kind === 'ok' ? studioReprocessOf(reprocessRead.body) : null;
-  if (answer === null || studio === null || reprocess === null) {
+  // A failed Re-process all read shows in its own section only (Reza): the cutout switch and the
+  // studio settings stay usable.
+  if (answer === null || studio === null) {
     return shell(
       <SettingsPage title={title}>
         <LoadError

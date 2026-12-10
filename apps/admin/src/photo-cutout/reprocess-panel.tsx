@@ -28,6 +28,31 @@ export function ReprocessPanel({
   initial,
   csrfToken,
 }: {
+  /** Null when the read failed: the section says so and the rest of the page still works. */
+  readonly initial: StudioReprocess | null;
+  readonly csrfToken: string;
+}) {
+  if (initial === null) return <ReprocessUnavailable />;
+  return <ReprocessForm initial={initial} csrfToken={csrfToken} />;
+}
+
+function ReprocessUnavailable() {
+  const t = useTranslations('photo-cutout.reprocess');
+  return (
+    <SettingsSection title={t('section')} description={t('intro')}>
+      <div className="px-5 py-4">
+        <Banner tone="critical">
+          <p>{t('load-failed')}</p>
+        </Banner>
+      </div>
+    </SettingsSection>
+  );
+}
+
+function ReprocessForm({
+  initial,
+  csrfToken,
+}: {
   readonly initial: StudioReprocess;
   readonly csrfToken: string;
 }) {
@@ -161,7 +186,13 @@ export function ReprocessPanel({
           <p>
             {t('dialog.count', { count: thisPress, legacy: Math.min(state.legacy, thisPress) })}
           </p>
-          <p>{t('dialog.time', { hours: time.hours, minutes: time.minutes })}</p>
+          <p>
+            {time.hours === 0
+              ? t('dialog.time-minutes', { minutes: time.minutes })
+              : time.minutes === 0
+                ? t('dialog.time-hours', { hours: time.hours })
+                : t('dialog.time-hours-minutes', { hours: time.hours, minutes: time.minutes })}
+          </p>
           {state.waiting > state.pressMax ? (
             <p>{t('dialog.more', { max: state.pressMax, rest: state.waiting - state.pressMax })}</p>
           ) : null}
