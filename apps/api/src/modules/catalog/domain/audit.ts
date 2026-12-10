@@ -533,6 +533,20 @@ export const PlatformCategoryImageChangedAudit = defineAuditAction({
 });
 
 /**
+ * An admin set, changed or removed an age rule of a category (core group phase 4). The audit
+ * vocabulary has no text field, so the region is its place in the Market's region list: 0 is the
+ * whole Market, 1 the first region, and so on. `minimumAge` is absent when there was no rule (before)
+ * or the rule was removed (after).
+ */
+export const PlatformCategoryAgeRuleChangedAudit = defineAuditAction({
+  action: 'catalog.platform-category.age-rule-changed',
+  targetType: CATALOG_PLATFORM_CATEGORY_TARGET,
+  actors: ['authenticated'],
+  before: { regionNo: auditField.integer(), minimumAge: auditField.optional(auditField.integer()) },
+  after: { regionNo: auditField.integer(), minimumAge: auditField.optional(auditField.integer()) },
+});
+
+/**
  * An admin moved a category with its subtree under a new parent (categories C4a; catalog design
  * 4.6, C-8: every move is an audited entry path). Ids, levels and counts only; the reason note is
  * on the category revision (`reasonGiven`), never here.
@@ -1309,6 +1323,7 @@ export const CATALOG_AUDIT_ACTIONS = [
   PlatformCategorySlugChangedAudit,
   PlatformCategoryDiscardedAudit,
   PlatformCategoryImageChangedAudit,
+  PlatformCategoryAgeRuleChangedAudit,
   ProductImageDeletedAudit,
   ProductImageStudioChoiceAudit,
   PlatformCategoryMovedAudit,

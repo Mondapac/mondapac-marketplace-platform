@@ -412,3 +412,48 @@ export class CategoryMoveProductsProgressBody {
   @ApiProperty({ type: [CategoryMoveJobBody], description: 'The newest jobs, newest first.' })
   jobs!: CategoryMoveJobBody[];
 }
+
+export class CategoryAgeRuleSetRequest {
+  @ApiProperty({
+    nullable: true,
+    required: false,
+    description:
+      'The region (state) code the rule is for, one of `regions` of the read answer. Null or ' +
+      'absent: the whole Market.',
+  })
+  regionCode?: string | null;
+  @ApiProperty({ enum: [16, 18, 21], description: 'The minimum buyer age.' }) minimumAge!: number;
+}
+
+export class CategoryAgeRuleRemoveRequest {
+  @ApiProperty({
+    nullable: true,
+    required: false,
+    description: 'The region code of the rule to remove. Null or absent: the whole-Market rule.',
+  })
+  regionCode?: string | null;
+}
+
+export class CategoryAgeRuleBody {
+  @ApiProperty({ nullable: true, description: 'The region code; null is the whole Market.' })
+  regionCode!: string | null;
+  @ApiProperty({ enum: [16, 18, 21] }) minimumAge!: number;
+  @ApiProperty({ format: 'uuid', description: 'The category that carries the rule.' })
+  categoryId!: string;
+  @ApiProperty({ description: 'True when an ancestor of this category carries the rule.' })
+  inherited!: boolean;
+}
+
+export class CategoryAgeRulesBody {
+  @ApiProperty({ format: 'uuid' }) categoryId!: string;
+  @ApiProperty({ type: [String], description: 'The region codes a rule may name.' })
+  regions!: string[];
+  @ApiProperty({ type: [CategoryAgeRuleBody], description: 'The rules the category carries.' })
+  own!: CategoryAgeRuleBody[];
+  @ApiProperty({
+    type: [CategoryAgeRuleBody],
+    description:
+      'The rules a product here is under: own and inherited, the highest age per region.',
+  })
+  effective!: CategoryAgeRuleBody[];
+}

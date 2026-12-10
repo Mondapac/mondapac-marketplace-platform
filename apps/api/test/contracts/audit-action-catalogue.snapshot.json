@@ -5050,6 +5050,20 @@
     }
   },
   {
+    "action": "catalog.platform-category.age-rule-changed",
+    "targetType": "catalog.platform-category",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "regionNo": "integer",
+      "minimumAge": "optional(integer)"
+    },
+    "after": {
+      "regionNo": "integer",
+      "minimumAge": "optional(integer)"
+    }
+  },
+  {
     "action": "catalog.platform-category.archived",
     "targetType": "catalog.platform-category",
     "targetId": "id",

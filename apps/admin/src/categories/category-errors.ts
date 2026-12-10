@@ -31,6 +31,7 @@ const KNOWN = new Set([
   'category.cascade-too-large',
   'category.claim-word',
   'category.locale-uncheckable',
+  'age-rule.region-unknown',
   'claim-text.check-unavailable',
   'conflict.stale',
   'validation.failed',

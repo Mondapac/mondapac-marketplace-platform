@@ -631,9 +631,16 @@ import { ProductsMissingDetailsExport } from './application/use-cases/products-m
 import { ADMIN_CATEGORY_READER } from './application/ports/admin-category.reader';
 import { CATEGORY_EDIT_STORE } from './application/ports/category-edit.store';
 import { CATEGORY_IMAGE_STORE } from './application/ports/category-image.store';
+import {
+  AGE_RULE_REGIONS,
+  CATEGORY_AGE_RULE_STORE,
+} from './application/ports/category-age-rule.store';
 import { CategoryImageRead } from './application/use-cases/category-image-read.use-case';
 import { CategoryImageRemove } from './application/use-cases/category-image-remove.use-case';
 import { CategoryImageSet } from './application/use-cases/category-image-set.use-case';
+import { CategoryAgeRuleRemove } from './application/use-cases/category-age-rule-remove.use-case';
+import { CategoryAgeRuleSet } from './application/use-cases/category-age-rule-set.use-case';
+import { CategoryAgeRulesRead } from './application/use-cases/category-age-rules-read.use-case';
 import { CategoryCreate } from './application/use-cases/category-create.use-case';
 import { CategoryEditDetails } from './application/use-cases/category-edit-details.use-case';
 import { CategoryReorder } from './application/use-cases/category-reorder.use-case';
@@ -897,6 +904,8 @@ const PORT = {
   adminCategoryReader: ADMIN_CATEGORY_READER,
   store: CATEGORY_EDIT_STORE,
   categoryImages: CATEGORY_IMAGE_STORE,
+  ageRules: CATEGORY_AGE_RULE_STORE,
+  ageRuleRegions: AGE_RULE_REGIONS,
   restructure: CATEGORY_RESTRUCTURE_STORE,
   retirement: CATEGORY_RETIREMENT_CHECK,
   categoryProbes: CATEGORY_ACTION_PROBES,
@@ -2318,6 +2327,27 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       outbox: true,
       clock: true,
       ids: true,
+    }),
+    useCaseProvider(CategoryAgeRulesRead, {
+      unitOfWork: true,
+      ageRules: true,
+      ageRuleRegions: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(CategoryAgeRuleSet, {
+      unitOfWork: true,
+      ageRules: true,
+      ageRuleRegions: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(CategoryAgeRuleRemove, {
+      unitOfWork: true,
+      ageRules: true,
+      ageRuleRegions: true,
+      audit: true,
+      clock: true,
     }),
     useCaseProvider(CategoryImageRead, {
       unitOfWork: true,

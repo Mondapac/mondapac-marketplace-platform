@@ -61,7 +61,13 @@ import { CategoryImpact } from '../application/use-cases/category-impact.use-cas
 import { CategoryImageRead } from '../application/use-cases/category-image-read.use-case';
 import { CategoryImageRemove } from '../application/use-cases/category-image-remove.use-case';
 import { CategoryImageSet } from '../application/use-cases/category-image-set.use-case';
+import { CategoryAgeRuleRemove } from '../application/use-cases/category-age-rule-remove.use-case';
+import { CategoryAgeRuleSet } from '../application/use-cases/category-age-rule-set.use-case';
+import { CategoryAgeRulesRead } from '../application/use-cases/category-age-rules-read.use-case';
 import {
+  CategoryAgeRuleRemoveRequest,
+  CategoryAgeRuleSetRequest,
+  CategoryAgeRulesBody,
   CategoryChangeSlugRequest,
   CategoryCreateRequest,
   CategoryDetailBody,
@@ -123,6 +129,7 @@ export const CATEGORY_ADMIN_STATUS: Readonly<Record<string, number>> = Object.fr
   'category.no-products': 409,
   'category.move-in-progress': 409,
   'category.referenced-by-policy': 409,
+  'age-rule.region-unknown': 422,
   'category.check-unavailable': 503,
   'category.depth-exceeded': 422,
   'category.required-locale-missing': 422,
@@ -215,6 +222,9 @@ export class CategoryAdminController {
     private readonly setImage: CategoryImageSet,
     private readonly removeImage: CategoryImageRemove,
     private readonly readImage: CategoryImageRead,
+    private readonly readAgeRules: CategoryAgeRulesRead,
+    private readonly setAgeRule: CategoryAgeRuleSet,
+    private readonly removeAgeRule: CategoryAgeRuleRemove,
     private readonly moveCategory: CategoryMove,
     private readonly mergeCategory: CategoryMerge,
     private readonly archiveCategory: CategoryArchive,
@@ -735,6 +745,121 @@ export class CategoryAdminController {
       optional: [],
       run: (input) => this.removeImage.execute(context, { ...input, categoryId }),
     });
+  }
+
+  @Get(':categoryId/age-rules')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Read the age rules of a category',
+    description:
+      'Needs catalog.category-tree.view. The minimum buyer age the category carries for the whole ' +
+      'Market or a region (state), and the rules a product in it is under (its own and those of ' +
+      'its ancestors, the highest age per region). `regions` lists the codes a rule may name.',
+  })
+  @ApiParam(CATEGORY_PARAM)
+  @ApiOkResponse({ type: CategoryAgeRulesBody })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'category.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async readAgeRulesOf(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('categoryId') categoryId: string,
+  ): Promise<CategoryAgeRulesBody> {
+    const result = await this.readAgeRules.execute(context, { categoryId });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as CategoryAgeRulesBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.category-age-rules-read', context, outcome);
+  }
+
+  @Put(':categoryId/age-rules')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Set the age rule of a category',
+    description:
+      'Needs catalog.category-tree.edit; refused in an acting-as session. Sets the minimum buyer ' +
+      'age (16, 18 or 21) for the whole Market or one region (state); a second set for the same ' +
+      'place replaces the age. Products inherit it. Not structural: the category version does not ' +
+      'change.',
+  })
+  @ApiParam(CATEGORY_PARAM)
+  @ApiHeader(CSRF)
+  @ApiBody({ type: CategoryAgeRuleSetRequest })
+  @ApiOkResponse({ type: CategoryAgeRulesBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'category.not-found' })
+  @ApiConflictResponse({ type: ApiErrorBody, description: 'category.not-editable' })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorBody, description: 'age-rule.region-unknown' })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async putAgeRule(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('categoryId') categoryId: string,
+    @Body() body: unknown,
+  ): Promise<CategoryAgeRulesBody> {
+    return this.write<CategoryAgeRulesBody>(
+      'catalog.category-age-rule-set',
+      context,
+      response,
+      request,
+      jsonOf(body),
+      {
+        keys: ['minimumAge'],
+        optional: ['regionCode'],
+        run: (input) => this.setAgeRule.execute(context, { ...input, categoryId }),
+      },
+    );
+  }
+
+  @Post(':categoryId/age-rules/remove')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Remove the age rule of a category',
+    description:
+      'Needs catalog.category-tree.edit; refused in an acting-as session. Removes the rule the ' +
+      'category itself carries for the whole Market or one region. The rules of its ancestors ' +
+      'still apply. A rule that is not there answers as the category stands.',
+  })
+  @ApiParam(CATEGORY_PARAM)
+  @ApiHeader(CSRF)
+  @ApiBody({ type: CategoryAgeRuleRemoveRequest })
+  @ApiOkResponse({ type: CategoryAgeRulesBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'category.not-found' })
+  @ApiConflictResponse({ type: ApiErrorBody, description: 'category.not-editable' })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorBody, description: 'age-rule.region-unknown' })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async postRemoveAgeRule(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('categoryId') categoryId: string,
+    @Body() body: unknown,
+  ): Promise<CategoryAgeRulesBody> {
+    return this.write<CategoryAgeRulesBody>(
+      'catalog.category-age-rule-remove',
+      context,
+      response,
+      request,
+      body,
+      {
+        keys: [],
+        optional: ['regionCode'],
+        run: (input) => this.removeAgeRule.execute(context, { ...input, categoryId }),
+      },
+    );
   }
 
   @Post(':categoryId/move')
