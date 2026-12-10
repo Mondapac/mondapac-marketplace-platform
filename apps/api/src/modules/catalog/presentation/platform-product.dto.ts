@@ -6,6 +6,7 @@ import {
   OwnProductOptionsLocales,
   OwnVariantView,
   OwnWorkingCopyView,
+  DescriptionOfferView,
   ValueSuggestionView,
 } from './own-reads.dto';
 import { TopicRefBody } from './topic.dto';
@@ -230,6 +231,14 @@ export class PlatformProductView {
       'revision. Nothing is written until a save.',
   })
   valueSuggestions!: ValueSuggestionView[];
+  @ApiProperty({
+    type: [DescriptionOfferView],
+    description:
+      'The retired `description` attribute (core group phase 3): its stored text per locale, ' +
+      'offered for the product description. A submit drops the old value; nothing is written ' +
+      'until a save.',
+  })
+  descriptionOffers!: DescriptionOfferView[];
   @ApiProperty({
     type: [TopicRefBody],
     description:

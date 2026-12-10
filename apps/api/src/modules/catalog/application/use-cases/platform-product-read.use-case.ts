@@ -1,6 +1,7 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { countryListSuggestions, type ValueSuggestion } from '../../domain/country-list-suggestion';
+import { retiredDescriptionOffers, type DescriptionOffer } from '../../domain/retired-description';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PLATFORM_PRODUCT_EDIT } from '../../contracts/permissions';
@@ -68,6 +69,8 @@ export interface PlatformProductReadOutput {
    * or from the published revision when there is no draft. Nothing is written until a save.
    */
   readonly valueSuggestions: readonly ValueSuggestion[];
+  /** The retired `description` attribute's text offered for the product description (phase 3). */
+  readonly descriptionOffers: readonly DescriptionOffer[];
   /** The topics named by the draft and the published revision (`topicIds`), each once. */
   readonly topicRefs: readonly TopicRef[];
 }
@@ -193,6 +196,9 @@ export class PlatformProductRead extends UseCase<
     if (read.value === null) return err({ code: 'product.not-found' });
     const { product, shownFamily, form, copy, published, offers, topicRefs } = read.value;
     const { state } = product;
+    // The draft, or else the published revision, is what the form starts from.
+    const offered =
+      copy?.content ?? (published?.content as Readonly<Record<string, unknown>> | undefined);
     return ok({
       productId: state.id,
       productCode: state.productCode,
@@ -224,9 +230,10 @@ export class PlatformProductRead extends UseCase<
             },
       published: published === null ? null : viewOf(published),
       topicRefs,
-      valueSuggestions: countryListSuggestions(
-        form.fields,
-        copy?.content ?? (published?.content as Readonly<Record<string, unknown>> | undefined),
+      valueSuggestions: countryListSuggestions(form.fields, offered),
+      descriptionOffers: retiredDescriptionOffers(
+        form.fields.map((field) => field.code),
+        offered,
       ),
     });
   }

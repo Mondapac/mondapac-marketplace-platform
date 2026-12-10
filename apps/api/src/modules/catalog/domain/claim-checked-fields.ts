@@ -589,6 +589,10 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
       "an attribute code, a list value code and the seller's own stored text, read back to its form",
   },
   SuggestionField: { noCustomerText: "a form field's code, type and option codes" },
+  DescriptionOffer: {
+    noCustomerText:
+      "a locale, a kind and the product's own stored description detail, read back to its form",
+  },
   CatalogBatchTooLarge: { noCustomerText: 'refusal code' },
   CategoryAttributeLinkState: { noCustomerText: 'ids, attribute codes and counts; no text' },
   EffectiveAttributes: { noCustomerText: 'ids and attribute codes of a resolution; no text' },

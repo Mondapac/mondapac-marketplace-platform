@@ -22,6 +22,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { callApi } from '../../api/client.ts';
+import { DescriptionOfferNote, withDescriptionOffer } from './description-offer.tsx';
 import { AfterSaveCard, ImagesAfterSave } from './pre-creation.tsx';
 import { AddSizesDialog } from './add-sizes-dialog.tsx';
 import { canAddSizes, maxAxesOf, publishedAxesOf } from './add-sizes.ts';
@@ -318,7 +319,18 @@ export function EditForm({
   const configurable = product.variantModel === 'options';
   const attributeFields = form.fields.filter((field) => !field.isVariantOption);
   const [content, setContent] = useState(product.workingCopy?.content);
-  const [texts, setTexts] = useState(() => textsOf(content, defaultLocale));
+  const [texts, setTexts] = useState(() => {
+    const saved = textsOf(content, defaultLocale);
+    // The retired Description detail's text fills an empty description (core group phase 3).
+    return {
+      ...saved,
+      description: withDescriptionOffer(
+        saved.description,
+        product.descriptionOffers ?? [],
+        defaultLocale,
+      ),
+    };
+  });
   const [categoryIds, setCategoryIds] = useState<string[]>(() => categoryIdsOf(content));
   const [taxCategoryCode, setTaxCategoryCode] = useState(() => taxCategoryOf(content));
   const [storageTemperature, setStorageTemperature] = useState(() => storageTemperatureOf(content));
@@ -336,12 +348,15 @@ export function EditForm({
   // A photo deleted while the draft still named it (the draft was not saved after) is dropped
   // here, and the form starts unsaved so the next save or publish writes the shorter list.
   const [imageIds, setImageIds] = useState<string[]>(() => knownImageIds(content, images));
-  // A value the form put in for the admin (a matched country; core group phase 3) also starts the
-  // form unsaved, so a publish saves it first.
+  // A value the form put in for the admin (a matched country, the retired Description detail's
+  // text; core group phase 3) also starts the form unsaved, so a publish saves it first.
   const [dirty, setDirty] = useState(
     () =>
       knownImageIds(content, images).length !== imageIdsOf(content).length ||
-      (product.valueSuggestions ?? []).length > 0,
+      (product.valueSuggestions ?? []).length > 0 ||
+      (product.descriptionOffers ?? []).some(
+        (offer) => offer.kind === 'fill' && offer.locale === defaultLocale,
+      ),
   );
   const [sizesOpen, setSizesOpen] = useState(false);
   // A new run of the dialog per opening: nothing of an earlier one (an error, a tick) survives.
@@ -936,6 +951,11 @@ export function EditForm({
                 clearRefused((item) => item.ref === null && item.field.endsWith('description'));
                 edited();
               }}
+            />
+            <DescriptionOfferNote
+              offers={product.descriptionOffers ?? []}
+              locale={defaultLocale}
+              current={texts.description}
             />
             {creating !== null ? (
               <ImagesAfterSave />

@@ -70,6 +70,7 @@ function errorKey(code: string, status: number): string {
   if (code === 'feature-set.stale') return 'stale';
   if (code === 'feature-set.material-removal-needs-request') return 'material-removal';
   if (code === 'validation.failed') return 'invalid';
+  if (code === 'attribute-family.attribute-retired') return 'retired';
   if (code.startsWith('feature-set.') || code.startsWith('attribute-definition.')) return 'refused';
   return status === 0 || status >= 500 ? 'unavailable' : 'unknown';
 }

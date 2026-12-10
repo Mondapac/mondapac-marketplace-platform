@@ -126,6 +126,7 @@ export const ATTRIBUTE_ADMIN_STATUS: Readonly<Record<string, number>> = Object.f
   'attribute-family.too-many': 422,
   'attribute-family.level-invalid': 422,
   'attribute-family.core-invalid': 422,
+  'attribute-family.attribute-retired': 422,
   'attribute.code-taken': 409,
   'attribute.stale': 409,
   'attribute-definition.archived': 409,

@@ -29,6 +29,14 @@ export const FEATURE_SET_CORE_ATTRIBUTES: readonly string[] = [
 export const FEATURE_SET_CORE_REQUIRED: readonly string[] = ['brand'];
 
 /**
+ * Attributes no feature set holds any more (core group plan, phase 3): `description` repeated the
+ * product's own description text. {@link coreUpgradeOf} takes them out of every set and an admin
+ * save that lists one is refused. The definitions stay, so stored values are still read and
+ * offered to the seller for the product's description (`retiredDescriptionOffers`).
+ */
+export const RETIRED_ATTRIBUTES: readonly string[] = ['description'];
+
+/**
  * The level a Core member gets when {@link coreUpgradeOf} adds it, or when the entry it moves
  * carries no level of its own (a revision written before package A4).
  */
@@ -94,7 +102,8 @@ export type AttributeFamilyRefusal =
   | { readonly code: 'attribute-family.locale-invalid' }
   | { readonly code: 'attribute-family.too-many'; readonly path: string }
   | { readonly code: 'attribute-family.level-invalid'; readonly path: string }
-  | { readonly code: 'attribute-family.core-invalid'; readonly path: string };
+  | { readonly code: 'attribute-family.core-invalid'; readonly path: string }
+  | { readonly code: 'attribute-family.attribute-retired'; readonly path: string };
 
 /** The content an admin writes: names, and the groups in order with their attributes in order. */
 export interface FeatureSetContent {
@@ -158,6 +167,9 @@ export function checkFeatureSetContent(
         return { code: 'attribute-family.attribute-repeated' };
       }
       attributeCodes.add(attribute.code);
+      if (RETIRED_ATTRIBUTES.includes(attribute.code)) {
+        return { code: 'attribute-family.attribute-retired', path: `${at}.attributes[${a}]` };
+      }
       const level = attribute.level;
       if (level === undefined || !REQUIREMENT_LEVELS.includes(level)) {
         return { code: 'attribute-family.level-invalid', path: `${at}.attributes[${a}]` };
@@ -202,7 +214,9 @@ export type CoreUpgradeRefusal =
  * level (country of origin recommended, manufacturer optional). An entry without a level (a
  * revision written before package A4) gets the upgrade level, except a required one, which stays
  * required. The brand is always required. A group left empty by the move is dropped; the other
- * groups keep their names and order. An existing Core group keeps its names. Refused when the Core
+ * groups keep their names and order. An existing Core group keeps its names. A
+ * {@link RETIRED_ATTRIBUTES retired attribute} is taken out of the set, and a group it empties is
+ * dropped too. Refused when the Core
  * group holds an attribute that is not a Core member (the editor never writes one) or when adding
  * the group would pass {@link FEATURE_SET_GROUPS_MAX}.
  */
@@ -228,6 +242,9 @@ export function coreUpgradeOf(
       (entry) =>
         entry.level !== undefined &&
         (!FEATURE_SET_CORE_REQUIRED.includes(entry.code) || entry.level === 'required'),
+    ) &&
+    groups.every((group) =>
+      group.attributes.every((entry) => !RETIRED_ATTRIBUTES.includes(entry.code)),
     )
   ) {
     return ok(null);
@@ -254,12 +271,15 @@ export function coreUpgradeOf(
       level,
     };
   });
-  // A group the move empties is dropped; one that was empty already (an admin may keep one) stays.
+  // A group the move (or a retirement) empties is dropped; one that was empty already (an admin
+  // may keep one) stays.
   const rest = groups
     .filter((group) => group.groupCode !== FEATURE_SET_CORE_GROUP)
     .flatMap((group) => {
       const attributes = group.attributes.filter(
-        (entry) => !FEATURE_SET_CORE_ATTRIBUTES.includes(entry.code),
+        (entry) =>
+          !FEATURE_SET_CORE_ATTRIBUTES.includes(entry.code) &&
+          !RETIRED_ATTRIBUTES.includes(entry.code),
       );
       return attributes.length === 0 && group.attributes.length > 0
         ? []
