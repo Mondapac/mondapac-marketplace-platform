@@ -140,11 +140,11 @@ describe('settings map', () => {
     ]);
     expect(keys('reviews')).toEqual(['settings.reviews.view']);
     expect(keys('blocked-words')).toEqual(['settings.content.view']);
-    expect(keys('photo-studio')).toEqual(['catalog.product.view', 'catalog.photo-cutout.manage']);
+    expect(keys('photo-studio')).toEqual(['catalog.photo-cutout.manage']);
     expect(keys('social-media')).toEqual(['settings.social-media.view']);
     expect(keys('membership-plans')).toEqual(['memberships.plan.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
-    expect(settingsViewKeys).toHaveLength(30);
+    expect(settingsViewKeys).toHaveLength(29);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {

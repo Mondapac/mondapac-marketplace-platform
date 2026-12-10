@@ -5,8 +5,6 @@
 export const PHOTO_CUTOUT_PATH = 'catalog/admin/photo-studio/cutout';
 /** Protected: switching on or changing the cap asks for a fresh two-step code. */
 export const PHOTO_CUTOUT_PERMISSION = 'catalog.photo-cutout.manage';
-/** Holders of this see the page read-only. */
-export const PHOTO_CUTOUT_VIEW_PERMISSION = 'catalog.product.view';
 export const PHOTO_STUDIO_HREF = '/settings/photo-studio';
 /** How often the banner reads the switch while the tab is visible. */
 export const CUTOUT_BANNER_POLL_MS = 60_000;

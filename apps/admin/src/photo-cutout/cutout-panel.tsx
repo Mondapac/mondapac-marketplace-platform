@@ -30,8 +30,8 @@ type Problem = 'cap' | 'conflict' | 'denied' | 'unknown';
  * Settings › Catalogue › Photo studio › Cutout engine (photo studio phase 2c): the Market's switch
  * for the background-removal model on the photo worker's CPU, and its daily cap. Switching on says
  * first what it costs (a warning dialog), then asks for a fresh two-step code; switching off goes
- * straight through, with no code, so it can be stopped at once. A holder of the view key alone sees
- * the state only. The red banner on every admin page shows while it is on.
+ * straight through, with no code, so it can be stopped at once. Without the manage key (a session
+ * that lost it) it shows the state only. The red banner on every admin page shows while it is on.
  */
 export function CutoutPanel({
   initial,

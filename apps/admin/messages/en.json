@@ -23340,7 +23340,7 @@
   "photo-cutout": {
     "page": {
       "title": "Photo studio",
-      "permission-view": "View products",
+      "permission-view": "Manage the photo cutout engine",
       "load-failed": "The photo cutout settings could not be loaded.",
       "section": "Cutout engine",
       "intro": "The cutout engine removes the background of product photos. On this server it runs on the CPU, which is slow and heavy, so it stays off until a separate image service exists.",

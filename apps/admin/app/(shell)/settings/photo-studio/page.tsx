@@ -5,7 +5,6 @@ import { CutoutPanel } from '../../../../src/photo-cutout/cutout-panel.tsx';
 import {
   PHOTO_CUTOUT_PATH,
   PHOTO_CUTOUT_PERMISSION,
-  PHOTO_CUTOUT_VIEW_PERMISSION,
   photoCutoutOf,
 } from '../../../../src/photo-cutout/types.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
@@ -32,8 +31,10 @@ export default async function PhotoStudioPage() {
       {body}
     </SettingsShell>
   );
+  // Only the protected manage key opens the page: a product viewer must not gain the Settings
+  // menu for it. Every admin still sees the red banner while the engine is on.
   const canManage = permissionKeys.includes(PHOTO_CUTOUT_PERMISSION);
-  if (!canManage && !permissionKeys.includes(PHOTO_CUTOUT_VIEW_PERMISSION)) {
+  if (!canManage) {
     return shell(
       <NoAccess
         title={t('settings.no-access-title')}
