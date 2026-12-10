@@ -848,6 +848,11 @@ model CatalogProductRevisionVariant {
   shippingLengthMm    Int?                   @map("shipping_length_mm")
   shippingWidthMm     Int?                   @map("shipping_width_mm")
   shippingHeightMm    Int?                   @map("shipping_height_mm")
+  /// Net quantity (core group phase 2): how much product the pack holds, both set or both NULL
+  /// (CHECK). Amount > 0 and at most 1,000,000 with three places; unit g | kg | ml | l | each (the
+  /// kernel's list; `each` whole). NULL on a variant row stored before the field or left empty.
+  netQuantityAmount   Decimal?               @map("net_quantity_amount") @db.Decimal(10, 3)
+  netQuantityUnit     String?                @map("net_quantity_unit")
   /// Ordered subset of the revision's images; the first is the variant's primary image (V4).
   imageIds            String[]               @default([]) @map("image_ids") @db.Uuid
   revision            CatalogProductRevision @relation(fields: [marketId, productId, revisionId], references: [marketId, productId, id], onDelete: Restrict, onUpdate: Restrict)

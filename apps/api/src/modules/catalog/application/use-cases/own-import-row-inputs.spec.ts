@@ -79,6 +79,7 @@ const variantKeys: Record<keyof SellerVariantPlan, true> = {
   shippingLengthMm: true,
   shippingWidthMm: true,
   shippingHeightMm: true,
+  netQuantity: true,
 };
 const offerKeys: Record<keyof OwnOfferEditInput, true> = {
   offerId: true,

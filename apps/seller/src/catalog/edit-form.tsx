@@ -33,6 +33,7 @@ import {
   categoryIdsOf,
   contentFrom,
   isMeasureInput,
+  singleVariantWith,
   taxCategoryOf,
   topicIdsOf,
   variantRowsOf,
@@ -50,7 +51,13 @@ import { SUGGESTING_STATUSES } from './suggestion-fields.ts';
 import { OrganisationCard, StatusBadge, StatusCard, type Blocker } from './product-side.tsx';
 import { writerCategory, writerDetails } from './writer-inputs.ts';
 import { VariantsSection } from './variants-section.tsx';
-import { hasProblems, problemsOfRows } from './variant-fields.ts';
+import {
+  hasProblems,
+  netQuantityProblem,
+  netQuantityValue,
+  problemsOfRows,
+} from './variant-fields.ts';
+import { NetQuantityField } from './net-quantity-field.tsx';
 import { axesOf } from './variant-grid.ts';
 import type {
   DraftSaved,
@@ -280,12 +287,23 @@ export function EditForm({
     else setProblem(editProblemOf(failure));
   }
 
+  // A product without variants has one fixed variant: its net quantity is edited on the page.
+  const single = configurable ? undefined : rows[0];
+
   function contentOf(list: readonly VariantRow[]): Record<string, unknown> {
     const withTexts = contentWith(content, defaultLocale, texts);
     // `imageIds` stays out of a draft that never had photos, so it is sent back as it was.
     if (imageIds.length > 0 || 'imageIds' in withTexts) withTexts['imageIds'] = imageIds;
+    const withSingle =
+      single?.variantId == null
+        ? withTexts
+        : singleVariantWith(
+            withTexts,
+            single.variantId,
+            netQuantityValue(single.netAmount, single.netUnit),
+          );
     return withShippingSafety(
-      contentFrom(withTexts, {
+      contentFrom(withSingle, {
         categoryIds,
         topicIds,
         taxCategoryCode,
@@ -302,6 +320,10 @@ export function EditForm({
     // Barcode, shipping and photo picks that cannot be saved are fixed first, next to their fields.
     if (configurable && hasProblems(problemsOfRows(rows))) {
       setProblem({ key: 'catalog.edit.grid.problem.blocked', details: [], reload: false });
+      return false;
+    }
+    if (single !== undefined && netQuantityProblem(single.netAmount, single.netUnit) !== null) {
+      setProblem({ key: 'catalog.edit.net-quantity.blocked', details: [], reload: false });
       return false;
     }
     let list = rows;
@@ -736,6 +758,25 @@ export function EditForm({
                 edited();
               }}
             />
+            {single === undefined || adding ? null : (
+              <Card title={t('catalog.edit.net-quantity.title')}>
+                <NetQuantityField
+                  name="netQuantity"
+                  amount={single.netAmount}
+                  unit={single.netUnit}
+                  onChange={(next) => {
+                    setRows((current) =>
+                      current.map((row) =>
+                        row === single
+                          ? { ...row, netAmount: next.amount, netUnit: next.unit }
+                          : row,
+                      ),
+                    );
+                    edited();
+                  }}
+                />
+              </Card>
+            )}
           </div>
           {add === undefined ? null : (
             <div className="lg:col-start-2 lg:row-start-2">

@@ -1895,6 +1895,25 @@
           "other": "Other dangerous goods"
         }
       },
+      "net-quantity": {
+        "title": "Net quantity",
+        "amount": "Net quantity",
+        "amount-help": "Optional. How much product the pack holds, as on the label: for example 500 g, 1.5 L or 6 each.",
+        "unit": "Unit",
+        "unit-placeholder": "Choose a unit",
+        "unit-option": {
+          "g": "g",
+          "kg": "kg",
+          "ml": "ml",
+          "l": "L",
+          "each": "each"
+        },
+        "problem": {
+          "invalid": "Enter a number above 0 and up to 1,000,000, with at most 3 decimal places (whole items for each).",
+          "required": "Enter both the amount and the unit, or leave both empty."
+        },
+        "blocked": "Fix the net quantity before saving."
+      },
       "variants": "Variants",
       "grid": {
         "step-axes": "1. What does this product come in?",
@@ -1922,7 +1941,7 @@
         "labels-code": "Code",
         "labels-code-new": "Assigned when you save",
         "labels-missing": "No label yet",
-        "step-details": "4. Barcode, shipping and photos for each variant",
+        "step-details": "4. Barcode, shipping, net quantity and photos for each variant",
         "details-help": "All optional. Shipping left empty uses the product's own values. Photos come from the product's photos above.",
         "details-none": "Tick a combination first.",
         "gtin": "Barcode (GTIN)",
@@ -1951,7 +1970,7 @@
           "duplicate": "{count, plural, one {A barcode of this draft is already used by another product.} other {# barcodes of this draft are already used by other products.}} This is advice only: you can still save.",
           "sell-on": "Product {code} already carries one of your barcodes. You may sell on it instead of making a new product."
         },
-        "step-details-adding": "3. Barcode, shipping and photos for each variant",
+        "step-details-adding": "3. Barcode, shipping, net quantity and photos for each variant",
         "axis-adding": "{type} (being added)"
       },
       "photos": {
@@ -2857,6 +2876,7 @@
         "length": "Length (mm)",
         "width": "Width (mm)",
         "height": "Height (mm)",
+        "netQuantity": "Net quantity",
         "option": "Option",
         "attribute": "Attribute",
         "row": "Whole row"
@@ -2880,7 +2900,8 @@
         "weight": "Whole grams",
         "length": "Whole millimetres",
         "width": "Whole millimetres",
-        "height": "Whole millimetres"
+        "height": "Whole millimetres",
+        "netQuantity": "A number and a unit: g, kg, ml, L or each, for example 500 g"
       },
       "checking": {
         "title": "Checking your file",
@@ -2941,6 +2962,7 @@
         "condition-unknown": "No condition with this name",
         "gtin-invalid": "Not a valid barcode (8, 12, 13 or 14 digits with a correct check digit)",
         "gtin-duplicate": "Another product already has this barcode",
+        "net-quantity-invalid": "Write a number and a unit (g, kg, ml, L or each), for example 500 g or 1.5 L",
         "image-url-not-fetched": "Image links are not fetched: add the photo in the photo step",
         "column-not-stored": "Checked, not stored: this catalogue has no attribute for it",
         "tax-category-unknown": "No tax category with this code",

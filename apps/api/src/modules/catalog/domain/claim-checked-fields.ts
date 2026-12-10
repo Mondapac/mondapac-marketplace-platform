@@ -97,6 +97,8 @@ export const REVISION_VARIANT_FIELDS: Record<keyof RevisionVariantContent, Field
   shippingLengthMm: exempt('number'),
   shippingWidthMm: exempt('number'),
   shippingHeightMm: exempt('number'),
+  // A number and a unit code from the kernel's fixed list (core group phase 2); no free text.
+  netQuantity: exempt('number'),
   imageIds: exempt('reference'),
 };
 

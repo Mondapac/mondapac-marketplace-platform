@@ -35,6 +35,7 @@ import {
   attributeValuesWith,
   categoryIdsOf,
   contentFrom,
+  singleVariantWith,
   taxCategoryOf,
   topicIdsOf,
   variantRowsOf,
@@ -57,7 +58,13 @@ import {
   StatusBadge,
   StatusCard,
 } from './side-cards.tsx';
-import { hasProblems, problemsOfRows } from './variant-fields.ts';
+import {
+  hasProblems,
+  netQuantityProblem,
+  netQuantityValue,
+  problemsOfRows,
+} from './variant-fields.ts';
+import { NetQuantityField } from './net-quantity-field.tsx';
 import { axesOf } from './variant-grid.ts';
 import { useTaxCategoryOptions } from '../../shared/tax-category-options.ts';
 import { VariantsSection } from './variants-section.tsx';
@@ -426,8 +433,20 @@ export function EditForm({
     else setProblem(problemOf(failure));
   }
 
+  // A product without variants has one fixed variant: its net quantity is edited on the page.
+  const single = configurable || creating !== null ? undefined : rows[0];
+
   function contentOf(list: readonly VariantRow[]): Record<string, unknown> {
-    const classified = contentFrom(contentWithTexts(content, defaultLocale, texts), {
+    const withTexts = contentWithTexts(content, defaultLocale, texts);
+    const withSingle =
+      single?.variantId == null
+        ? withTexts
+        : singleVariantWith(
+            withTexts,
+            single.variantId,
+            netQuantityValue(single.netAmount, single.netUnit),
+          );
+    const classified = contentFrom(withSingle, {
       categoryIds,
       topicIds,
       taxCategoryCode,
@@ -454,6 +473,10 @@ export function EditForm({
     // Barcode, shipping and photo picks that cannot be saved are fixed first, next to their fields.
     if (configurable && hasProblems(problemsOfRows(rows))) {
       setProblem({ key: 'variant-fields', details: [], reload: false });
+      return false;
+    }
+    if (single !== undefined && netQuantityProblem(single.netAmount, single.netUnit) !== null) {
+      setProblem({ key: 'net-quantity', details: [], reload: false });
       return false;
     }
     let list = rows;
@@ -987,6 +1010,23 @@ export function EditForm({
               edited();
             }}
           />
+          {single === undefined ? null : (
+            <Card title={t('net-quantity.title')}>
+              <NetQuantityField
+                name="netQuantity"
+                amount={single.netAmount}
+                unit={single.netUnit}
+                onChange={(next) => {
+                  setRows((current) =>
+                    current.map((row) =>
+                      row === single ? { ...row, netAmount: next.amount, netUnit: next.unit } : row,
+                    ),
+                  );
+                  edited();
+                }}
+              />
+            </Card>
+          )}
           <AttributesSection
             fields={attributeFields}
             inputs={inputs}

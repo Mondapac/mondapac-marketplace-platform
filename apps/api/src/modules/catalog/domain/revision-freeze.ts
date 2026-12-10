@@ -1,5 +1,11 @@
-import { err, isDangerousGoodsClass, isStorageTemperature, ok } from '@mondapac/shared-kernel';
-import type { Id, Result } from '@mondapac/shared-kernel';
+import {
+  err,
+  isDangerousGoodsClass,
+  isStorageTemperature,
+  netQuantityOf,
+  ok,
+} from '@mondapac/shared-kernel';
+import type { Id, NetQuantity, Result } from '@mondapac/shared-kernel';
 import type { RevisionContent, RevisionText, RevisionVariantContent } from './revision-content';
 import { MAX_TOPICS_PER_PRODUCT } from './topic';
 import { normalizeGtin } from './variant-gtin';
@@ -178,6 +184,7 @@ type VariantFields = Pick<
   | 'shippingLengthMm'
   | 'shippingWidthMm'
   | 'shippingHeightMm'
+  | 'netQuantity'
   | 'imageIds'
 >;
 
@@ -223,6 +230,13 @@ function parseVariantFields(
         issues.push({ path: `${path}.${key}`, code: 'required' });
     }
   }
+  // Net quantity (core group phase 2): optional; a number and a unit from the kernel's list.
+  let netQuantity: NetQuantity | null = null;
+  const rawNet = entry['netQuantity'];
+  if (!absent(rawNet)) {
+    netQuantity = netQuantityOf(rawNet);
+    if (netQuantity === null) issues.push({ path: `${path}.netQuantity`, code: 'invalid' });
+  }
   const imageIds: string[] = [];
   const rawImages = entry['imageIds'];
   if (!absent(rawImages)) {
@@ -248,6 +262,8 @@ function parseVariantFields(
     shippingLengthMm,
     shippingWidthMm,
     shippingHeightMm,
+    // Set only when filled, so a variant without one has the shape it had before the field.
+    ...(netQuantity === null ? {} : { netQuantity }),
     imageIds,
   };
 }

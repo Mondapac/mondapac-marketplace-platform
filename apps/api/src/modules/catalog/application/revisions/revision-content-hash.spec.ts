@@ -110,6 +110,25 @@ describe('revisionContentHash', () => {
     });
   });
 
+  describe('net quantity (core group phase 2)', () => {
+    const withNet = (netQuantity: RevisionContent['variants'][number]['netQuantity']) => ({
+      ...content,
+      variants: [{ ...content.variants[0]!, netQuantity }],
+    });
+
+    it('keeps the hash of a variant stored before the field: absent and null hash alike', () => {
+      expect(revisionContentHash(withNet(null))).toBe(revisionContentHash(content));
+    });
+
+    it('changes when set, with the amount and with the unit', () => {
+      const pinned = revisionContentHash(content);
+      const grams = revisionContentHash(withNet({ amount: 500, unit: 'g' }));
+      const more = revisionContentHash(withNet({ amount: 750, unit: 'g' }));
+      const ml = revisionContentHash(withNet({ amount: 500, unit: 'ml' }));
+      expect(new Set([pinned, grams, more, ml]).size).toBe(4);
+    });
+  });
+
   describe('topics (product tags T2)', () => {
     const A = '0197a1b2-0000-7000-8000-000000000001';
     const B = '0197a1b2-0000-7000-8000-000000000002';

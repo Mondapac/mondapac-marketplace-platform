@@ -706,6 +706,7 @@ describe('the edit form', () => {
       'Product',
       'Category and tags',
       'Shipping and safety',
+      'Net quantity',
       'Product details',
       'Variants',
       'Organisation',
@@ -741,6 +742,36 @@ describe('the edit form', () => {
       },
       variantIds: ['0190a000-0000-7000-8000-0000000000e1'],
     });
+  });
+
+  it('saves the net quantity of a product without variants on its one variant', async () => {
+    call.mockResolvedValueOnce(ok(view()));
+    mountEdit();
+    fireEvent.change(await screen.findByLabelText('Net quantity'), { target: { value: '1.5' } });
+    fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'l' } });
+    call.mockResolvedValueOnce(
+      ok({ variantIds: ['0190a000-0000-7000-8000-0000000000e1'], refusedFields: [] }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expectToast('Draft saved.'));
+    expect((lastBody(1)['content'] as Record<string, unknown>)['variants']).toEqual([
+      {
+        variantId: '0190a000-0000-7000-8000-0000000000e1',
+        netQuantity: { amount: 1.5, unit: 'l' },
+      },
+    ]);
+  });
+
+  it('asks for the unit before saving a net quantity without one', async () => {
+    call.mockResolvedValueOnce(ok(view()));
+    mountEdit();
+    fireEvent.change(await screen.findByLabelText('Net quantity'), { target: { value: '500' } });
+    expect(
+      screen.getByText('Enter both the amount and the unit, or leave both empty.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Fix the net quantity before saving.')).toBeTruthy();
+    expect(call).toHaveBeenCalledTimes(1);
   });
 
   it('drops a photo the library no longer holds from the draft and starts unsaved', async () => {

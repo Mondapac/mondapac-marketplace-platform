@@ -245,6 +245,58 @@ describe.each([
     expect(codesOf('Lukewarm')).toContain('storageTemperature:attribute.option-unknown');
   });
 
+  describe('net quantity (core group phase 2)', () => {
+    const header = [...MINE_HEADER, 'Net quantity'];
+    const netMap = mapOf(env, header, 'my-products');
+    const netRow = (n: number, cells: Readonly<Record<string, string>>) => rowOf(header, n, cells);
+
+    it('maps the column, though its header holds "quantity", and puts a value on each variant', () => {
+      expect(netMap.fixed.netQuantity).toBe(header.length - 1);
+      const groups = checkSellerFile(
+        [
+          netRow(2, {
+            'Seller SKU': 'OIL',
+            Title: 'Olive oil',
+            'Main category': 'Meat',
+            'Product type': 'configurable',
+            'Option[size]': 'S',
+            'Net quantity': '500 ml',
+          }),
+          netRow(3, { 'Seller SKU': 'OIL', 'Option[size]': 'L', 'Net quantity': '1.5 L' }),
+        ],
+        netMap,
+        env,
+        EMPTY_FACTS,
+      );
+      expect(groups[0]!.plan!.variants.map((variant) => variant.netQuantity)).toEqual([
+        { amount: 500, unit: 'ml' },
+        { amount: 1.5, unit: 'l' },
+      ]);
+    });
+
+    it('refuses a cell that is not a number and a known unit, and leaves an empty one alone', () => {
+      const check = (cell: string) =>
+        checkSellerFile(
+          [
+            netRow(2, {
+              'Seller SKU': 'NEW-1',
+              Title: 'New',
+              'Main category': 'Meat',
+              'Product type': 'simple',
+              'Net quantity': cell,
+            }),
+          ],
+          netMap,
+          env,
+          EMPTY_FACTS,
+        )[0]!;
+      expect(check('500 pounds').rows[0]!.issues.map((i) => `${i.column}:${i.code}`)).toContain(
+        'netQuantity:net-quantity.invalid',
+      );
+      expect(check('').plan!.variants[0]!.netQuantity).toBeNull();
+    });
+  });
+
   it('fails the whole group when one row is bad, and the other rows say so', () => {
     const groups = checkSellerFile(
       [
@@ -519,5 +571,44 @@ describe('draftContentOfRevision shipping and safety (core group plan, phase 1)'
     });
     expect(Object.hasOwn(draft, 'storageTemperature')).toBe(false);
     expect(Object.hasOwn(draft, 'dangerousGoods')).toBe(false);
+  });
+});
+
+describe('draftContentOfRevision net quantity (core group plan, phase 2)', () => {
+  const variant = {
+    variantId: 'v1',
+    position: 1,
+    optionKey: '',
+    optionValues: {},
+    labels: {},
+    gtin: null,
+    shippingWeightGrams: null,
+    shippingLengthMm: null,
+    shippingWidthMm: null,
+    shippingHeightMm: null,
+    imageIds: [],
+  };
+  const revision = {
+    texts: { 'en-AU': { name: 'Dates', shortDescription: null, description: null } },
+    categoryIds: [],
+    topicIds: [],
+    taxCategoryCode: 'gst',
+    attributeValues: {},
+    imageIds: [],
+  };
+  const draftOf = (netQuantity: unknown) =>
+    draftContentOfRevision({
+      ...revision,
+      variants: [{ ...variant, netQuantity }],
+    } as unknown as Parameters<typeof draftContentOfRevision>[0]);
+
+  it('carries the published net quantity of a variant into the draft', () => {
+    expect(draftOf({ amount: 250, unit: 'g' })['variants']).toEqual([
+      { variantId: 'v1', netQuantity: { amount: 250, unit: 'g' } },
+    ]);
+  });
+
+  it('leaves the key out for a variant without one', () => {
+    expect(draftOf(null)['variants']).toEqual([{ variantId: 'v1' }]);
   });
 });

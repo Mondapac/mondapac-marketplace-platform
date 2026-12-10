@@ -2,6 +2,7 @@ import type {
   CallContext,
   DangerousGoodsClass,
   Id,
+  NetQuantity,
   Result,
   StorageTemperature,
 } from '@mondapac/shared-kernel';
@@ -216,6 +217,12 @@ export interface PublishedProductVariant {
   readonly imageIds: readonly Id<'ProductImage'>[];
   /** What a carrier reads of this variant; a null value takes the product's own (V4). */
   readonly shipping: VariantShipping;
+  /**
+   * How much product the pack holds (core group phase 2), e.g. `{ amount: 500, unit: 'g' }`; null
+   * when the seller gave none. Product data only for now: a unit price built from it waits for a
+   * lawyer's check of the Unit Pricing Code (future item unit-price-from-net-quantity).
+   */
+  readonly netQuantity: NetQuantity | null;
 }
 
 /** Shipping weight (grams) and box (millimetres) of one variant; null = the product's value. */

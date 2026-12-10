@@ -338,6 +338,48 @@ describe.each(TEST_MARKETS)('catalog variant fields in market %s (database)', (c
     );
   });
 
+  describe('net quantity (core group phase 2)', () => {
+    it('stores a net quantity per variant, three places kept, and reads it back', async () => {
+      const p = await product(3);
+      const f = await familyRevision();
+      const c = await category();
+      const stored = revision(p, f, c, [
+        { netQuantity: { amount: 1.125, unit: 'kg' } },
+        { netQuantity: { amount: 6, unit: 'each' } },
+        {},
+      ]);
+      await run(market, () => revisions.add(market, stored));
+      const found = await run(market, () => revisions.find(market, p.state.id, stored.id));
+      expect(found).toEqual(stored);
+      expect(found?.content.variants.map((variant) => variant.netQuantity)).toEqual([
+        { amount: 1.125, unit: 'kg' },
+        { amount: 6, unit: 'each' },
+        undefined,
+      ]);
+    });
+
+    it('refuses an amount out of range, a part of an item and a unit outside the list', async () => {
+      const p = await product(1);
+      const f = await familyRevision();
+      const c = await category();
+      const add = (netQuantity: unknown) =>
+        run(market, () =>
+          revisions.add(
+            market,
+            revision(p, f, c, [{ netQuantity } as Partial<RevisionVariantContent>]),
+          ),
+        );
+      for (const bad of [
+        { amount: 0, unit: 'g' },
+        { amount: 1_000_001, unit: 'g' },
+        { amount: 1.5, unit: 'each' },
+        { amount: 500, unit: 'lb' },
+      ]) {
+        expect(await failure(add(bad))).toBe('23514 product_revision_variants_net_quantity_check');
+      }
+    });
+  });
+
   it('refuses a pick outside the revision gallery and a repeated pick', async () => {
     const p = await product(1);
     const f = await familyRevision();
@@ -439,6 +481,7 @@ describe.each(TEST_MARKETS)('catalog variant fields in market %s (database)', (c
           shippingLengthMm: 10,
           shippingWidthMm: 20,
           shippingHeightMm: 30,
+          netQuantity: { amount: 1.5, unit: 'l' },
           imageIds: ['1'],
         },
         {},
@@ -457,11 +500,13 @@ describe.each(TEST_MARKETS)('catalog variant fields in market %s (database)', (c
       gtin: GTIN,
       imageIds: [live.gallery[1]],
       shipping: { weightGrams: 300, lengthMm: 10, widthMm: 20, heightMm: 30 },
+      netQuantity: { amount: 1.5, unit: 'l' },
     });
     expect(answer?.variants[1]).toMatchObject({
       gtin: null,
       imageIds: [],
       shipping: { weightGrams: null, lengthMm: null, widthMm: null, heightMm: null },
+      netQuantity: null,
     });
   });
 });

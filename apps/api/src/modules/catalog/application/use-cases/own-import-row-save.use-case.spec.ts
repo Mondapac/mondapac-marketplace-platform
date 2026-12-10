@@ -161,6 +161,7 @@ describe.each(['AU', 'ZZ'] as const)('own-import.row-save in market %s', (code) 
             shippingLengthMm: null,
             shippingWidthMm: null,
             shippingHeightMm: null,
+            netQuantity: null,
           },
         ],
       }),
