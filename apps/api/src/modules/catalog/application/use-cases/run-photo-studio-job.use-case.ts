@@ -214,8 +214,13 @@ export class RunPhotoStudioJob extends UseCase<
     }
 
     let timer: NodeJS.Timeout | undefined;
+    // On timeout the engine is told to stop (it frees its memory) before the next job starts.
+    const abort = new AbortController();
     const limit = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(new StudioTimeout()), deps.studioRunLimits.jobTimeoutMs);
+      timer = setTimeout(() => {
+        abort.abort();
+        reject(new StudioTimeout());
+      }, deps.studioRunLimits.jobTimeoutMs);
     });
     let built: Awaited<ReturnType<typeof runStudio>>;
     try {
@@ -228,6 +233,7 @@ export class RunPhotoStudioJob extends UseCase<
             retouchStrength: job.settings.retouchStrength,
           },
           deps.cutoutEngine ?? null,
+          abort.signal,
         ),
         limit,
       ]);

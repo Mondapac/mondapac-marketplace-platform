@@ -195,6 +195,39 @@ export function maskCoverage(mask: CutoutMask): number {
   return mask.data.length === 0 ? 0 : covered / mask.data.length;
 }
 
+/** The box around the mask's product pixels, padded for the shadow, inside the picture. */
+export function maskBox(mask: CutoutMask): {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+} {
+  const { width, height, data } = mask;
+  let minX = width;
+  let minY = height;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (data[y * width + x]! >= 128) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return { left: 0, top: 0, width, height };
+  const padX = Math.round(width * 0.04);
+  const padTop = Math.round(height * 0.02);
+  const padBottom = Math.round(height * 0.06);
+  const left = Math.max(0, minX - padX);
+  const top = Math.max(0, minY - padTop);
+  const right = Math.min(width, maxX + 1 + padX);
+  const bottom = Math.min(height, maxY + 1 + padBottom);
+  return { left, top, width: right - left, height: bottom - top };
+}
+
 /**
  * Puts the product (cut out with the mask, edge softened by one pixel) on the background colour
  * with a soft contact shadow made from the same mask. Returns a PNG of the working size, ready for
@@ -254,6 +287,7 @@ export async function runStudio(
   master: Buffer,
   params: StudioParams,
   cutoutEngine: CutoutEngine | null = null,
+  signal?: AbortSignal,
 ): Promise<Result<StudioResult, { readonly code: 'studio.unreadable' }>> {
   const steps: StudioStep[] = [];
   const timed = async <T>(step: string, work: () => Promise<{ value: T; outcome: string }>) => {
@@ -296,13 +330,23 @@ export async function runStudio(
       steps.push({ step: 'cutout', outcome: 'skipped:engine-off', ms: 0 });
     } else {
       mask = await timed('cutout', async () => {
-        const answer = await cutoutEngine
-          .cutout(working.data, working.width, working.height)
-          .catch(() => null);
-        if (answer === null) return { value: null, outcome: 'skipped:engine-error' };
-        if (!answer.ok) return { value: null, outcome: `skipped:${answer.error.code}` };
+        // Whatever an engine does wrong (throws, rejects, answers a wrong shape) only skips the step.
+        const answer = await (async () =>
+          cutoutEngine.cutout(working.data, working.width, working.height, signal))().catch(
+          () => null,
+        );
+        if (answer === null || typeof answer !== 'object') {
+          return { value: null, outcome: 'skipped:engine-error' };
+        }
+        if (!answer.ok) {
+          return {
+            value: null,
+            outcome: `skipped:${String(answer.error?.code ?? 'engine-error')}`,
+          };
+        }
         const found = answer.value;
         if (
+          !(found?.data instanceof Uint8Array) ||
           found.width !== working.width ||
           found.height !== working.height ||
           found.data.length !== working.width * working.height
@@ -326,13 +370,17 @@ export async function runStudio(
       const cut = mask;
       working = await timed('shadow', async () => {
         const png = await composeCutout(working.data, cut, background);
+        // Crop to the product's box (with room for the shadow) so the layout centres and sizes
+        // the product itself, not the empty space the photo had around it.
+        const box = maskBox(cut);
         const { data, info } = await sharp(png)
+          .extract(box)
           .removeAlpha()
           .raw()
           .toBuffer({ resolveWithObject: true });
         return {
           value: { data, width: info.width, height: info.height },
-          outcome: 'ok:contact-shadow',
+          outcome: `ok:contact-shadow;box=${box.width}x${box.height}`,
         };
       });
     } else {

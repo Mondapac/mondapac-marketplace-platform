@@ -23,10 +23,15 @@ export interface CutoutEngine {
   readonly name: string;
   /** Changes whenever the model or its settings change; part of the job's idempotency key. */
   readonly version: string;
+  /**
+   * `signal` aborts when the job's time is up: the adapter must then stop the work and free its
+   * memory (kill the child process) before it answers, so the next job never starts beside it.
+   */
   cutout(
     rgb: Uint8Array,
     width: number,
     height: number,
+    signal?: AbortSignal,
   ): Promise<Result<CutoutMask, { readonly code: CutoutFailureCode }>>;
 }
 
