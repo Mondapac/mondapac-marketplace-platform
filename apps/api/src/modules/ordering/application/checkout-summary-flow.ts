@@ -48,6 +48,22 @@ export interface FreeDelivery {
   readonly reached: boolean;
 }
 
+/** One seller's progress to free delivery of its own delivery (the per-seller mode). */
+export interface SellerFreeDelivery extends FreeDelivery {
+  readonly sellerId: Id<'Seller'>;
+}
+
+/**
+ * The progress card's facts: the whole order against one threshold (`freeDelivery`), or, in the
+ * per-seller mode, each delivering seller against its own (`sellerFreeDelivery`); never both.
+ */
+export interface FreeDeliveryProgress {
+  readonly freeDelivery: FreeDelivery | null;
+  readonly sellerFreeDelivery: readonly SellerFreeDelivery[] | null;
+}
+
+const NO_PROGRESS: FreeDeliveryProgress = { freeDelivery: null, sellerFreeDelivery: null };
+
 export interface CheckoutSummary {
   /** The goods at their unit prices, before discounts. */
   readonly items: Money;
@@ -67,12 +83,18 @@ export interface CheckoutSummary {
    * yet (the tax ruling), or every seller on pickup.
    */
   readonly freeDelivery: FreeDelivery | null;
+  /**
+   * The per-seller mode: each seller that delivers (not pickup), in the order of the plan, against
+   * its own threshold; a seller with no threshold is left out. Null in the whole-cart mode and
+   * whenever `freeDelivery` would be null for the same reasons.
+   */
+  readonly sellerFreeDelivery: readonly SellerFreeDelivery[] | null;
 }
 
 /** The summary of the prices checkout worked out (pure, so it is tested on its own). */
 export function summaryOf(
   { plan, prices }: PricedCheckout,
-  freeDelivery: FreeDelivery | null = null,
+  progress: FreeDeliveryProgress = NO_PROGRESS,
 ): CheckoutSummary {
   const { currency } = plan;
   const amount = (minor: bigint) => money(minor, currency);
@@ -94,32 +116,54 @@ export function summaryOf(
       variantId: line.variantId,
       discount: amount(lineDiscount(line)),
     })),
-    freeDelivery,
+    freeDelivery: progress.freeDelivery,
+    sellerFreeDelivery: progress.sellerFreeDelivery,
   };
 }
 
-/** The progress to free delivery of a priced checkout (null: nothing to show). */
+/** The progress to free delivery of a priced checkout (nulls: nothing to show). */
 export async function freeDeliveryOf(
   deps: OrderingDependencies,
   context: CallContext,
   priced: PricedCheckout,
-): Promise<FreeDelivery | null> {
-  if (priced.zone === null || priced.allPickup) return null;
-  // A failed or unknown threshold shows nothing: the card is a hint, never a reason to refuse.
-  const asked = await deps.promotions.freeShippingThreshold(context, priced.zone);
-  if (!asked.ok || asked.value === null) return null;
-  const threshold = asked.value;
-  const { currency } = priced.plan;
-  if (threshold.currency !== currency) return null;
-  const goods = priced.plan.sellers.reduce((sum, seller) => sum + seller.subtotal, 0n);
-  const lines = priced.plan.sellers.flatMap((seller) => seller.lines);
-  const off = lines.reduce(
-    (sum, line) => sum + (priced.prices.discounts.lines.get(lineKeyOf(line)) ?? NO_DISCOUNT).amount,
-    0n,
-  );
-  const net = goods - off;
-  const left = threshold.amount > net ? threshold.amount - net : 0n;
-  return { threshold, remaining: money(left, currency), reached: left === 0n };
+): Promise<FreeDeliveryProgress> {
+  if (priced.zone === null || priced.allPickup) return NO_PROGRESS;
+  const { currency, sellers } = priced.plan;
+  // The goods of each seller after their discounts, as the free-shipping offer counts them.
+  const netOf = (seller: (typeof sellers)[number]): bigint =>
+    seller.subtotal -
+    seller.lines.reduce(
+      (sum, line) =>
+        sum + (priced.prices.discounts.lines.get(lineKeyOf(line)) ?? NO_DISCOUNT).amount,
+      0n,
+    );
+  const progressOf = (threshold: Money, net: bigint): FreeDelivery => {
+    const left = threshold.amount > net ? threshold.amount - net : 0n;
+    return { threshold, remaining: money(left, currency), reached: left === 0n };
+  };
+  const delivering = sellers.filter((seller) => !priced.pickupSellers.has(seller.sellerId));
+  // A failed or unknown answer shows nothing: the card is a hint, never a reason to refuse.
+  const asked = await deps.promotions.freeShippingTerms(context, {
+    zoneCode: priced.zone,
+    sellerIds: delivering.map((seller) => seller.sellerId),
+  });
+  if (!asked.ok || asked.value === null) return NO_PROGRESS;
+  const terms = asked.value;
+  if (terms.mode === 'whole-cart') {
+    if (terms.threshold.currency !== currency) return NO_PROGRESS;
+    const net = sellers.reduce((sum, seller) => sum + netOf(seller), 0n);
+    return { freeDelivery: progressOf(terms.threshold, net), sellerFreeDelivery: null };
+  }
+  const perSeller: SellerFreeDelivery[] = [];
+  for (const seller of delivering) {
+    const threshold = terms.sellers.get(seller.sellerId);
+    if (threshold === undefined || threshold.currency !== currency) continue;
+    perSeller.push({ sellerId: seller.sellerId, ...progressOf(threshold, netOf(seller)) });
+  }
+  return {
+    freeDelivery: null,
+    sellerFreeDelivery: perSeller.length === 0 ? null : perSeller,
+  };
 }
 
 /**

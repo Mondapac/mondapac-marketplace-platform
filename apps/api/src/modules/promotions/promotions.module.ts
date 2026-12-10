@@ -62,6 +62,7 @@ import { SELLER_COMMISSION } from './application/ports/seller-commission';
 import {
   FIRST_ORDER_SETTINGS_REPOSITORY,
   SHIPPING_THRESHOLD_REPOSITORY,
+  FREE_SHIPPING_MODE_REPOSITORY,
 } from './application/ports/settings.repository';
 import type { PromotionsDependencies } from './application/promotions-dependencies';
 import { ApplyReferralCode } from './application/use-cases/apply-referral-code.use-case';
@@ -114,6 +115,9 @@ import { PreviewSellerPayout } from './application/use-cases/preview-seller-payo
 import { SetCoFundingOptIn } from './application/use-cases/set-co-funding-opt-in.use-case';
 import { SetFirstOrderSettings } from './application/use-cases/set-first-order-settings.use-case';
 import { SetFreeShippingThreshold } from './application/use-cases/set-free-shipping-threshold.use-case';
+import { SetFreeShippingMode } from './application/use-cases/set-free-shipping-mode.use-case';
+import { SetSellerShippingThreshold } from './application/use-cases/set-seller-shipping-threshold.use-case';
+import { ViewFreeShippingMode } from './application/use-cases/view-free-shipping-mode.use-case';
 import { SetPromotionBudget } from './application/use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from './application/use-cases/set-promotions-status.use-case';
 import { ViewFirstOrderSettings } from './application/use-cases/view-first-order-settings.use-case';
@@ -150,6 +154,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['settings', MARKET_SETTING_REPOSITORY],
   ['firstOrder', FIRST_ORDER_SETTINGS_REPOSITORY],
   ['thresholds', SHIPPING_THRESHOLD_REPOSITORY],
+  ['freeShipping', FREE_SHIPPING_MODE_REPOSITORY],
   ['policy', PROMOTIONS_POLICY],
   ['batchCodes', BATCH_CODE_REPOSITORY],
   ['codeCrypto', BATCH_CODE_CRYPTO],
@@ -257,6 +262,9 @@ const POPUP_OFFERS_REGISTRATION = Symbol('PROMOTIONS_POPUP_OFFERS_REGISTRATION')
       SetFirstOrderSettings,
       ListFreeShippingThresholds,
       SetFreeShippingThreshold,
+      ViewFreeShippingMode,
+      SetFreeShippingMode,
+      SetSellerShippingThreshold,
       PreviewQuote,
       CreateOwnPromotion,
       EditOwnPromotion,

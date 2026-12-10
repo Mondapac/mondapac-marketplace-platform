@@ -1,4 +1,4 @@
-import { money, Temporal } from '@mondapac/shared-kernel';
+import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -20,6 +20,7 @@ import { PausePromotion } from '../../src/modules/promotions/application/use-cas
 import { QuoteDiscounts } from '../../src/modules/promotions/application/use-cases/quote-discounts.use-case';
 import { SetCoFundingOptIn } from '../../src/modules/promotions/application/use-cases/set-co-funding-opt-in.use-case';
 import { SetFreeShippingThreshold } from '../../src/modules/promotions/application/use-cases/set-free-shipping-threshold.use-case';
+import { SetSellerShippingThreshold } from '../../src/modules/promotions/application/use-cases/set-seller-shipping-threshold.use-case';
 import { SetPromotionBudget } from '../../src/modules/promotions/application/use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from '../../src/modules/promotions/application/use-cases/set-promotions-status.use-case';
 import { ViewCampaignMembers } from '../../src/modules/promotions/application/use-cases/view-campaign-members.use-case';
@@ -36,6 +37,7 @@ import { PrismaReviewQueueRepository } from '../../src/modules/promotions/infras
 import {
   PrismaFirstOrderSettingsRepository,
   PrismaShippingThresholdRepository,
+  PrismaFreeShippingModeRepository,
 } from '../../src/modules/promotions/infrastructure/prisma-settings.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -79,6 +81,8 @@ const TABLES = [
   'promotion_reviews',
   'first_order_settings',
   'free_shipping_thresholds',
+  'free_shipping_modes',
+  'seller_free_shipping_thresholds',
   'market_settings',
   'promotion_tiers',
   'promotion_bundle_items',
@@ -162,6 +166,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       settings: new PrismaMarketSettingRepository(db.service),
       firstOrder: new PrismaFirstOrderSettingsRepository(db.service),
       thresholds: new PrismaShippingThresholdRepository(db.service),
+      freeShipping: new PrismaFreeShippingModeRepository(db.service),
       policy,
       batchCodes: new PrismaBatchCodeRepository(db.service),
       codeCrypto: new CryptoBatchCodeCrypto(TEST_CODE_PEPPER),
@@ -360,6 +365,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
           ![
             'promotion_targets',
             'free_shipping_thresholds',
+            'seller_free_shipping_thresholds',
             'promotion_tiers',
             'promotion_bundle_items',
           ].includes(t),
@@ -752,6 +758,81 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
         await rows(`SELECT 1 FROM promotions.free_shipping_thresholds WHERE zone_code = $1`, [
           zone,
         ]),
+      ).toHaveLength(0);
+    });
+
+    it('keeps the free-delivery mode and the per-seller thresholds to their rules', async () => {
+      const fake = `Q${code}${run}`
+        .slice(0, 8)
+        .toUpperCase()
+        .replace(/[^A-Z0-9_]/g, '_');
+      const mode = (market: string, value: string, amount: number) =>
+        state(
+          owner.query(
+            `INSERT INTO promotions.free_shipping_modes (market_id, tenant_id, mode, seller_default_minor, updated_at, updated_by_account_id)
+             VALUES ($1, 'default', $2, $3, now(), $4)`,
+            [market, value, amount, ids.next()],
+          ),
+        );
+      expect(await mode(fake, 'BOTH', 5000)).toBe(CHECK);
+      expect(await mode(fake, 'PER_SELLER', 0)).toBe(CHECK);
+      expect(await mode(fake, 'PER_SELLER', 5000)).toBe('allowed');
+      expect(await mode(fake, 'WHOLE_CART', 5000)).toBe(UNIQUE);
+      // The mode is a setting: changed, never deleted or truncated, whoever asks.
+      expect(
+        await state(
+          owner.query(`DELETE FROM promotions.free_shipping_modes WHERE market_id = $1`, [fake]),
+        ),
+      ).toBe(RESTRICT);
+      const seller = (sellerId: string, amount: number) =>
+        state(
+          sql.query(
+            `INSERT INTO promotions.seller_free_shipping_thresholds (id, market_id, tenant_id, seller_id, threshold_minor, updated_at, updated_by_account_id)
+             VALUES ($1, $2, 'default', $3, $4, now(), $5)`,
+            [ids.next(), mk, sellerId, amount, ids.next()],
+          ),
+        );
+      const sellerId = ids.next();
+      expect(await seller(sellerId, 0)).toBe(CHECK);
+      expect(await seller(sellerId, 4000)).toBe('allowed');
+      expect(await seller(sellerId, 4500)).toBe(UNIQUE);
+      // A seller may return to the default, so its row may go.
+      expect(
+        await state(
+          sql.query(`DELETE FROM promotions.seller_free_shipping_thresholds WHERE seller_id = $1`, [
+            sellerId,
+          ]),
+        ),
+      ).toBe('allowed');
+    });
+
+    it("stores, reads and removes a seller's own free-delivery threshold", async () => {
+      await make(SetPromotionsStatus).execute(admin, { status: 'active' });
+      const repository = new PrismaFreeShippingModeRepository(db.service);
+      const sellerId = ids.next<'Seller'>();
+      const other = ids.next<'Seller'>();
+      expect(
+        await make(SetSellerShippingThreshold).execute(admin, {
+          sellerId,
+          // Far above any default: no two-step code is needed.
+          thresholdMinor: '99999999',
+        }),
+      ).toEqual({ ok: true, value: { sellerId, thresholdMinor: 99999999n } });
+      const read = await db.unitOfWork.run(market, async () =>
+        ok(await repository.sellersOf(market, [sellerId, other])),
+      );
+      expect(read.ok && [...read.value]).toEqual([[sellerId, 99999999n]]);
+      // Clearing a number above the default lowers what the seller needs: a fresh code.
+      stepUp.fresh = true;
+      expect(
+        (await make(SetSellerShippingThreshold).execute(admin, { sellerId, thresholdMinor: null }))
+          .ok,
+      ).toBe(true);
+      expect(
+        await rows(
+          `SELECT 1 FROM promotions.seller_free_shipping_thresholds WHERE seller_id = $1`,
+          [sellerId],
+        ),
       ).toHaveLength(0);
     });
 

@@ -519,16 +519,42 @@ function applyCartLayer(
 
 function applyShippingLayer(
   state: State,
+  lines: readonly CartLine[],
   charges: readonly ShippingCharge[],
   promotions: readonly CalculationPromotion[],
 ): void {
   const goodsNet = [...state.remaining.values()].reduce((sum, value) => sum + value, 0n);
+  // The goods of each seller net of the earlier layers: the base of a per-seller minimum spend.
+  const sellerNet = new Map<string, bigint>();
+  for (const line of lines) {
+    sellerNet.set(
+      line.sellerId,
+      (sellerNet.get(line.sellerId) ?? 0n) + (state.remaining.get(line.id) ?? 0n),
+    );
+  }
+  // What a charge must reach for the promotion: the whole order's goods against `minSpend`, or,
+  // per seller, the charge's seller's goods against that seller's number; null never qualifies.
+  const reachOf = (
+    promotion: CalculationPromotion,
+    charge: ShippingCharge,
+  ): { readonly base: bigint; readonly minimum: bigint | null } | null => {
+    const perSeller = promotion.perSellerMinSpend ?? null;
+    if (perSeller === null) return { base: goodsNet, minimum: promotion.minSpend };
+    if (charge.sellerId === null) return null;
+    return {
+      base: sellerNet.get(charge.sellerId) ?? 0n,
+      minimum: perSeller.get(charge.sellerId) ?? promotion.minSpend,
+    };
+  };
   const chosen = new Map<string, Map<string, bigint>>();
   for (const charge of charges) {
     let best: { amount: bigint; promotion: CalculationPromotion } | null = null;
     for (const promotion of promotions) {
       if (!matchesCharge(promotion, charge)) continue;
-      if (promotion.minSpend !== null && goodsNet < promotion.minSpend) continue;
+      const reach = reachOf(promotion, charge);
+      // A per-seller minimum never applies to a charge of the whole order (fail closed).
+      if (reach === null) continue;
+      if (reach.minimum !== null && reach.base < reach.minimum) continue;
       const wanted =
         promotion.reward.kind === 'PERCENT'
           ? floorShare(charge.amount, promotion.reward.bps)
@@ -565,6 +591,7 @@ function runScenario(input: CalculationInput, promotions: readonly CalculationPr
   state = applyCartLayer(state, lines, layer('PLATFORM_CART'), 'PLATFORM_CART');
   applyShippingLayer(
     state,
+    lines,
     [...input.shipping].sort((a, b) => compareText(a.id, b.id)),
     layer('SHIPPING'),
   );
@@ -717,6 +744,9 @@ function validate(input: CalculationInput): CalculationError | null {
       promotion.minSpend,
     ]) {
       if (limit !== null && limit < 0n) return bad('promotions.limits');
+    }
+    for (const limit of promotion.perSellerMinSpend?.values() ?? []) {
+      if (limit < 0n) return bad('promotions.limits');
     }
   }
   return null;

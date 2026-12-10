@@ -1,3 +1,4 @@
+import type { FreeShippingModeView } from '../application/use-cases/view-free-shipping-mode.use-case';
 import type { UpcomingCashbackView } from '../application/use-cases/view-my-upcoming-cashback.use-case';
 import { ApiProperty } from '@nestjs/swagger';
 import type { CalculationOutput } from '../domain/calculation/types';
@@ -520,6 +521,45 @@ export class ThresholdResultBody {
   @ApiProperty({ type: String, nullable: true }) thresholdMinor!: string | null;
 }
 
+export class SellerShippingThresholdBody {
+  @ApiProperty({ format: 'uuid' }) sellerId!: string;
+  @ApiProperty({ type: String }) thresholdMinor!: string;
+}
+
+export class FreeShippingModeBody {
+  @ApiProperty() currency!: string;
+  @ApiProperty({
+    enum: ['WHOLE_CART', 'PER_SELLER'],
+    description:
+      'WHOLE_CART: the zone threshold against the whole order, every delivery free. PER_SELLER: ' +
+      "each seller's goods against its own threshold, only that delivery free.",
+  })
+  mode!: string;
+  @ApiProperty({
+    type: String,
+    description: 'Per-seller mode: the threshold of a seller with no number of its own.',
+  })
+  sellerDefaultMinor!: string;
+  @ApiProperty({ enum: ['stored', 'config'] }) source!: string;
+  @ApiProperty({ type: [SellerShippingThresholdBody] }) sellers!: SellerShippingThresholdBody[];
+}
+
+export class FreeShippingModeRequest {
+  @ApiProperty({ enum: ['WHOLE_CART', 'PER_SELLER'] }) mode!: string;
+  @ApiProperty({ description: 'Minor units, digits only, at least 1.' })
+  sellerDefaultMinor!: string;
+}
+
+export class FreeShippingModeResultBody {
+  @ApiProperty({ enum: ['WHOLE_CART', 'PER_SELLER'] }) mode!: string;
+  @ApiProperty({ type: String }) sellerDefaultMinor!: string;
+}
+
+export class SellerShippingThresholdResultBody {
+  @ApiProperty({ format: 'uuid' }) sellerId!: string;
+  @ApiProperty({ type: String, nullable: true }) thresholdMinor!: string | null;
+}
+
 export class QuoteRequestBody {
   @ApiProperty({
     type: [Object],
@@ -727,6 +767,17 @@ export const thresholdsBody = (view: ThresholdsView): ThresholdsBody => ({
   zones: view.zones.map((zone) => ({
     zoneCode: zone.zoneCode,
     thresholdMinor: minor(zone.thresholdMinor),
+  })),
+});
+
+export const freeShippingModeBody = (view: FreeShippingModeView): FreeShippingModeBody => ({
+  currency: view.currency,
+  mode: view.mode,
+  sellerDefaultMinor: minor(view.sellerDefaultMinor),
+  source: view.source,
+  sellers: view.sellers.map((row) => ({
+    sellerId: row.sellerId,
+    thresholdMinor: minor(row.thresholdMinor),
   })),
 });
 

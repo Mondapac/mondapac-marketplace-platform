@@ -129,6 +129,13 @@ export interface CalculationPromotion {
   readonly budgetRemaining: bigint | null;
   /** Minimum spend of the eligible goods (shipping: of the goods net of discounts). */
   readonly minSpend: bigint | null;
+  /**
+   * Shipping only, the per-seller free-delivery mode: set, each charge is measured against the
+   * goods (net of discounts) of the charge's own seller instead of the whole order, and its minimum
+   * is the seller's number here, or `minSpend` for a seller the map does not name. A charge of the
+   * whole order (no seller) never gets this promotion. Absent or null: the whole order's goods.
+   */
+  readonly perSellerMinSpend?: ReadonlyMap<string, bigint> | null;
   /** Target products; null is any product, an empty list is none. */
   readonly productIds: readonly string[] | null;
   /** Target sellers; null is any seller, an empty list is none. */

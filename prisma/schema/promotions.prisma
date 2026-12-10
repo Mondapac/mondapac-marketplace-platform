@@ -279,6 +279,42 @@ model PromotionsFreeShippingThreshold {
   @@schema("promotions")
 }
 
+/// How free delivery is earned in a Market (per-seller free delivery, 10 Dec 2026). No row means
+/// WHOLE_CART: the zone's threshold against the whole order's goods, every delivery free.
+/// PER_SELLER: each seller's goods against that seller's threshold, only that delivery free. Set
+/// by an admin; platform money, so a change of mode or a lower default needs a fresh two-step code.
+model PromotionsFreeShippingMode {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  /// WHOLE_CART or PER_SELLER (CHECK).
+  mode               String
+  /// The per-seller threshold of a seller with no row in seller_free_shipping_thresholds (>= 1).
+  sellerDefaultMinor BigInt   @map("seller_default_minor")
+  updatedAt          DateTime @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId String   @map("updated_by_account_id") @db.Uuid
+
+  @@id([marketId])
+  @@map("free_shipping_modes")
+  @@schema("promotions")
+}
+
+/// A seller's own free-delivery threshold in the per-seller mode. A seller without a row uses the
+/// mode's default. The seller id is a plain id (no key to the sellers schema).
+model PromotionsSellerFreeShippingThreshold {
+  id                 String   @id @db.Uuid
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  sellerId           String   @map("seller_id") @db.Uuid
+  thresholdMinor     BigInt   @map("threshold_minor")
+  updatedAt          DateTime @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId String   @map("updated_by_account_id") @db.Uuid
+
+  /// One threshold per seller in a Market; also the lookup of a cart's sellers.
+  @@unique([marketId, sellerId])
+  @@map("seller_free_shipping_thresholds")
+  @@schema("promotions")
+}
+
 /// The runtime switch of promotions in one Market. No row means `off`. Set by an admin.
 model PromotionsMarketSetting {
   marketId           String   @map("market_id") @db.VarChar(8)

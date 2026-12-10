@@ -435,6 +435,70 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
         expect(summary.ok && summary.value.freeDelivery).toBeNull();
       });
 
+      describe('per seller', () => {
+        const perSeller = (own: Record<string, bigint>, fallback: bigint | null) => {
+          promotions.freeShippingCurrency = currency;
+          promotions.freeShippingPerSeller = new Map(Object.entries(own));
+          promotions.freeShippingSellerDefault = fallback;
+          // The delivery address inside the Market's delivery area, so the summary has a zone.
+          (deps.customers as FakeCustomers).addresses.set(ADDRESS, {
+            accountId: ACCOUNT,
+            address: { ...TEST_DELIVERY_ADDRESS, postcode: POSTCODE },
+          });
+        };
+        afterEach(() => {
+          promotions.freeShippingPerSeller = null;
+          promotions.freeShippingSellerDefault = null;
+        });
+
+        it("measures each seller's goods after discounts against its own number", async () => {
+          perSeller({ [SELLER_A as string]: 2000n }, 1000n);
+          sellerDiscountOnOffer1();
+          const summary = await summarise();
+          expect(summary.ok).toBe(true);
+          if (!summary.ok) return;
+          expect(summary.value.freeDelivery).toBeNull();
+          // A: 2 x 10.00 + 0.99 less 1.00 = 19.99 of its own 20.00. B: 7.50 of the default 10.00.
+          expect(summary.value.sellerFreeDelivery).toEqual([
+            {
+              sellerId: SELLER_A,
+              threshold: money(2000n, currency),
+              remaining: money(1n, currency),
+              reached: false,
+            },
+            {
+              sellerId: SELLER_B,
+              threshold: money(1000n, currency),
+              remaining: money(250n, currency),
+              reached: false,
+            },
+          ]);
+        });
+
+        it('leaves out a seller on pickup and a seller with no number', async () => {
+          perSeller({ [SELLER_A as string]: 1500n }, null);
+          const reached = await summarise();
+          expect(reached.ok && reached.value.sellerFreeDelivery).toEqual([
+            {
+              sellerId: SELLER_A,
+              threshold: money(1500n, currency),
+              remaining: money(0n, currency),
+              reached: true,
+            },
+          ]);
+          perSeller({}, 1000n);
+          const pickup = await summarise({
+            deliveryMethods: { [SELLER_A as string]: { method: 'pickup' } },
+          });
+          expect(pickup.ok && pickup.value.sellerFreeDelivery?.map((s) => s.sellerId)).toEqual([
+            SELLER_B,
+          ]);
+          perSeller({}, null);
+          const none = await summarise();
+          expect(none.ok && none.value.sellerFreeDelivery).toBeNull();
+        });
+      });
+
       it("finds a cart's zone from the Deliver-to postcode, and ignores a bad one", async () => {
         withThreshold(5000n);
         const cart = cartAt;
