@@ -207,6 +207,10 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
       Promise.resolve(
         new Map(factsDown ? [] : sellerIds.map((sellerId) => [sellerId, 'Halal Corner'] as const)),
       ),
+    storeSlugs: (_c, sellerIds) =>
+      Promise.resolve(
+        new Map(factsDown ? [] : sellerIds.map((sellerId) => [sellerId, 'halal-corner'] as const)),
+      ),
     offerSellUnits: () => Promise.resolve(factsDown ? null : offerUnits),
   };
 
@@ -363,6 +367,7 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
 
     const group = viewed.ok ? viewed.value.groups[0]! : undefined;
     expect(group?.sellerName).toBe('Halal Corner');
+    expect(group?.storeSlug).toBe('halal-corner');
     expect(group?.lines.map((l) => l.display)).toEqual([DISPLAY, null]);
   });
 
@@ -374,6 +379,7 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
 
     const group = viewed.ok ? viewed.value.groups[0]! : undefined;
     expect(group?.sellerName).toBeNull();
+    expect(group?.storeSlug).toBeNull();
     expect(group?.lines[0]).toMatchObject({ state: 'check-unavailable', display: null });
   });
 

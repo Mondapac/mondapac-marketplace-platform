@@ -208,6 +208,17 @@ export interface PromotionsFacade {
     context: CallContext,
     ref: OfferRef,
   ): Promise<Result<PublicOffer | null, PromotionsFacadeFailure>>;
+
+  /**
+   * The goods amount at which deliveries in a delivery zone are free (the admin's number for the
+   * zone, or the Market default), for the cart's and the checkout summary's progress card (rule
+   * `anonymous`). `null` when the quote would not give free delivery there: promotions off, the
+   * platform's money not yet allowed (the tax ruling), or no threshold. In-process.
+   */
+  freeShippingThreshold(
+    context: CallContext,
+    zoneCode: string,
+  ): Promise<Result<Money | null, PromotionsFacadeFailure>>;
 }
 
 /** Nest token of the {@link PromotionsFacade}, provided and exported by `PromotionsModule`. */

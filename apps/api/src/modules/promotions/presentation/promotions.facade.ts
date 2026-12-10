@@ -1,4 +1,5 @@
 import type { CallContext, Id, Money, Temporal } from '@mondapac/shared-kernel';
+import type { ViewFreeShippingThreshold } from '../application/use-cases/view-free-shipping-threshold.use-case';
 import type { DescribeOffer } from '../application/use-cases/describe-offer.use-case';
 import type { CheckWasPrice } from '../application/use-cases/check-was-price.use-case';
 import type { QuoteDiscounts } from '../application/use-cases/quote-discounts.use-case';
@@ -66,6 +67,7 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     private readonly listStale: ListStaleRedemptions,
     private readonly settle: SettleRedemptions,
     private readonly offer: DescribeOffer,
+    private readonly freeShipping: ViewFreeShippingThreshold,
   ) {}
 
   staleRedemptions(
@@ -116,5 +118,9 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
 
   describeOffer(context: CallContext, ref: OfferRef) {
     return this.offer.execute(context, ref).then(outward);
+  }
+
+  freeShippingThreshold(context: CallContext, zoneCode: string) {
+    return this.freeShipping.execute(context, { zoneCode }).then(outward);
   }
 }

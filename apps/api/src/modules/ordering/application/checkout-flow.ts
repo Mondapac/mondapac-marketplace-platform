@@ -278,6 +278,12 @@ export interface StartCheckoutInput {
   /** The one discount code the buyer typed (package T2); absent, null or empty for none. */
   readonly code?: unknown;
   /**
+   * The checkout summary of a cart (no address) only: the postcode of the buyer's Deliver-to
+   * location, to find the delivery zone whose free-delivery threshold the progress card shows. It
+   * prices nothing and is never stored.
+   */
+  readonly postcode?: unknown;
+  /**
    * Set by the controller, never read from the body: the client origin of the request (the IPv4
    * address or the IPv6 /64 of `clientOriginOf`), which inventory counts on its per-origin hold
    * limit (inventory design 5.4). Absent or `null`, the stock hold fails closed.
@@ -372,10 +378,17 @@ export interface Charged<T> {
   readonly answer: T;
 }
 
+/** The shape of a postcode a cart may state (the zone lookup does the real check). */
+const POSTCODE_SHAPE = /^[0-9A-Za-z -]{3,10}$/;
+
 /** What checkout priced, before anything is reserved: the plan with delivery and its prices. */
 export interface PricedCheckout {
   readonly plan: Plan;
   readonly prices: PricedOrder;
+  /** The delivery zone of the address (or of a cart's Deliver-to postcode); null for none. */
+  readonly zone: string | null;
+  /** Every seller delivers by pickup (a cart with no address never says so): no delivery to pay. */
+  readonly allPickup: boolean;
 }
 
 /** The answer of a step that only wanted the prices (the checkout summary): nothing goes on. */
@@ -735,9 +748,17 @@ export async function placeOrder<T>(
   if (total <= 0n) return err({ code: 'ordering.check-unavailable' });
   // The payment step may refuse now (the total moved, the card is not accepted): nothing is
   // reserved yet, so a refusal here costs nothing.
+  const postcode = typeof input?.postcode === 'string' ? input.postcode : '';
   const turnedDown = await step.precheck(money(total, plan.currency), {
     plan,
     prices: prices.value,
+    zone: !goodsOnly
+      ? pricing.zone
+      : POSTCODE_SHAPE.test(postcode)
+        ? deps.policy.deliveryZone(context.market, postcode)
+        : null,
+    allPickup:
+      !goodsOnly && plan.sellers.every((seller) => choiceOf(seller.sellerId).method === 'pickup'),
   });
   // The summary's step holds the prices itself; it never reads this answer.
   if (turnedDown === PRICED_ONLY) return err({ code: 'ordering.check-unavailable' });

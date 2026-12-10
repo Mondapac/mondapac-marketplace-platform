@@ -145,6 +145,8 @@ describe('cart routes over HTTP', () => {
         ),
       sellerNames: (_c, sellerIds) =>
         Promise.resolve(new Map(sellerIds.map((sellerId) => [sellerId, 'Halal Corner'] as const))),
+      storeSlugs: (_c, sellerIds) =>
+        Promise.resolve(new Map(sellerIds.map((sellerId) => [sellerId, 'halal-corner'] as const))),
       evaluate: (_c, refs) =>
         Promise.resolve(
           new Map(

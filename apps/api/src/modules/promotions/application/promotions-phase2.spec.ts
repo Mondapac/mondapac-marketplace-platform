@@ -45,6 +45,7 @@ import { CryptoBatchCodeCrypto } from '../infrastructure/crypto-batch-code-crypt
 import { PromotionsFacadeImplementation } from '../presentation/promotions.facade';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { DescribeOffer } from './use-cases/describe-offer.use-case';
+import { ViewFreeShippingThreshold } from './use-cases/view-free-shipping-threshold.use-case';
 import { CheckWasPrice } from './use-cases/check-was-price.use-case';
 import { CreateOwnPromotion } from './use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from './use-cases/create-promotion.use-case';
@@ -157,6 +158,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
       make(ListStaleRedemptions),
       make(SettleRedemptions),
       make(DescribeOffer),
+      make(ViewFreeShippingThreshold),
     );
 
   beforeEach(async () => {

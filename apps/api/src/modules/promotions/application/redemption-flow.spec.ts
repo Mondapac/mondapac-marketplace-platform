@@ -44,6 +44,7 @@ import { PromotionsFacadeImplementation } from '../presentation/promotions.facad
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { CheckWasPrice } from './use-cases/check-was-price.use-case';
 import { DescribeOffer } from './use-cases/describe-offer.use-case';
+import { ViewFreeShippingThreshold } from './use-cases/view-free-shipping-threshold.use-case';
 import { ConfirmRedemptions } from './use-cases/confirm-redemptions.use-case';
 import { CreateOwnPromotion } from './use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from './use-cases/create-promotion.use-case';
@@ -139,6 +140,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (
       make(ListStaleRedemptions),
       make(SettleRedemptions),
       make(DescribeOffer),
+      make(ViewFreeShippingThreshold),
     );
   const delivery = (): EventDelivery => ({
     eventId: id<'event'>(0xe000 + ++events),

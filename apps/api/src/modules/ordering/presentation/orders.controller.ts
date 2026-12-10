@@ -202,10 +202,15 @@ export class OrdersController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['addressId', 'deliveryMethods', 'code']);
+    const invalid = closedBody(request, body, ['addressId', 'deliveryMethods', 'code', 'postcode']);
     if (invalid !== null) throw this.refused(invalid, context);
-    const { addressId, deliveryMethods, code } = body as Record<string, unknown>;
-    const result = await this.summary.execute(context, { addressId, deliveryMethods, code });
+    const { addressId, deliveryMethods, code, postcode } = body as Record<string, unknown>;
+    const result = await this.summary.execute(context, {
+      addressId,
+      deliveryMethods,
+      code,
+      postcode,
+    });
     this.log('ordering.checkout-summary-route', context, result.ok ? 'priced' : result.error.code);
     if (!result.ok) {
       if (
@@ -216,7 +221,7 @@ export class OrdersController {
       }
       throw refusal(result.error, context, this.#logger);
     }
-    const { lines, ...totals } = result.value;
+    const { lines, freeDelivery, ...totals } = result.value;
     return {
       items: moneyBody(totals.items),
       itemDiscount: moneyBody(totals.itemDiscount),
@@ -229,6 +234,14 @@ export class OrdersController {
         variantId: line.variantId,
         discount: moneyBody(line.discount),
       })),
+      freeDelivery:
+        freeDelivery === null
+          ? null
+          : {
+              threshold: moneyBody(freeDelivery.threshold),
+              remaining: moneyBody(freeDelivery.remaining),
+              reached: freeDelivery.reached,
+            },
     };
   }
 

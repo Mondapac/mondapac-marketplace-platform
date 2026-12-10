@@ -1,5 +1,5 @@
 import { encodePayload, err, ok, type Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, PendingEvent, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Money, PendingEvent, Result } from '@mondapac/shared-kernel';
 import type { OutboxWriter } from '../../src/platform/events/outbox-writer';
 import { ORDERING_EVENTS } from '../../src/modules/ordering/domain/events';
 import type {
@@ -112,6 +112,20 @@ export class FakePromotions implements PromotionsFacade {
 
   describeOffer(): Promise<Result<null, PromotionsFacadeFailure>> {
     return Promise.resolve(ok(null));
+  }
+
+  /** Zone code to the threshold the fake advertises; an unlisted zone has none. */
+  readonly freeShippingThresholds = new Map<string, bigint>();
+  freeShippingCurrency = 'AUD';
+
+  freeShippingThreshold(
+    _context: CallContext,
+    zoneCode: string,
+  ): Promise<Result<Money | null, PromotionsFacadeFailure>> {
+    const minor = this.freeShippingThresholds.get(zoneCode);
+    return Promise.resolve(
+      ok(minor === undefined ? null : { amount: minor, currency: this.freeShippingCurrency }),
+    );
   }
 
   wasPriceEligible(): Promise<Result<{ readonly eligible: boolean }, PromotionsFacadeFailure>> {
