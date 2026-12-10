@@ -38,7 +38,7 @@ const views = [
   ['edit', '?view=edit', 'text:Edit Packaged food'],
 ];
 for (const scheme of ['light', 'dark']) {
-  for (const width of [1280, 375]) {
+  for (const width of [1280, 1024, 768, 375]) {
     for (const [name, query, region] of views) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },

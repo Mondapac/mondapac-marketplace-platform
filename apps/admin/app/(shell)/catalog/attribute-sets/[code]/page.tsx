@@ -5,6 +5,14 @@ import { EDIT_PERMISSION, VIEW_PERMISSION } from '../../../../../src/attributes/
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { requireSession } from '../../../../../src/server/session.ts';
 
+function decodeCode(code: string): string {
+  try {
+    return decodeURIComponent(code);
+  } catch {
+    return code;
+  }
+}
+
 export async function generateMetadata() {
   const t = await getTranslations();
   return { title: t('attributes.feature-sets.title') };
@@ -31,7 +39,7 @@ export default async function FeatureSetEditPage({
     <AdminShell session={gate.session} activeId="feature-sets" title={title}>
       {permissionKeys.includes(VIEW_PERMISSION) ? (
         <FeatureSetPage
-          code={decodeURIComponent(code)}
+          code={decodeCode(code)}
           canEdit={permissionKeys.includes(EDIT_PERMISSION)}
           csrfToken={csrfToken}
         />

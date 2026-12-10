@@ -7,5 +7,11 @@ export default async function OldFeatureSetPage({
   readonly params: Promise<{ readonly code: string }>;
 }) {
   const { code } = await params;
-  redirect(`/catalog/attribute-sets/${encodeURIComponent(decodeURIComponent(code))}`);
+  let plain = code;
+  try {
+    plain = decodeURIComponent(code);
+  } catch {
+    // A broken escape is passed on as it is.
+  }
+  redirect(`/catalog/attribute-sets/${encodeURIComponent(plain)}`);
 }

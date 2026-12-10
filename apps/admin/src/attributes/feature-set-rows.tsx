@@ -3,6 +3,7 @@
 import {
   Badge,
   BottomSheet,
+  Icon,
   IconButton,
   Menu,
   SegmentedControl,
@@ -12,11 +13,11 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { EditorEntry } from './feature-set-editor-model.ts';
 import type { RequirementLevel } from './types.ts';
-import { usePhone } from './use-phone.ts';
+import { useCompact } from './use-compact.ts';
 
 /** The columns of a group's table: the type column folds into the code line below 1024 px. */
 export const COLUMNS =
-  'grid-cols-[minmax(0,1fr)_21rem_7.5rem] lg:grid-cols-[minmax(0,1fr)_7rem_21rem_7.5rem]';
+  'grid-cols-[minmax(0,1fr)_21rem_8.5rem] xl:grid-cols-[minmax(0,1fr)_7rem_21rem_8.5rem]';
 
 export const LEVELS: readonly RequirementLevel[] = ['required', 'recommended', 'optional'];
 
@@ -70,9 +71,15 @@ export function FeatureSetRow({
 }) {
   const t = useTranslations('attributes.feature-sets.editor');
   const ta = useTranslations('attributes');
-  const phone = usePhone();
+  const phone = useCompact();
   const [sheet, setSheet] = useState(false);
   const levelOptions = LEVELS.map((level) => ({ value: level, label: t(`level.${level}`) }));
+  const lockedNote = levelLocked ? (
+    <span className="flex items-center gap-1 text-sm text-fg-muted">
+      <Icon name="lock" />
+      {t('always-required')}
+    </span>
+  ) : null;
   const type = entry.dataType === null ? '' : ta(`type.${entry.dataType}`);
   const badges = (
     <>
@@ -99,7 +106,7 @@ export function FeatureSetRow({
       </span>
       <span className="truncate text-sm text-fg-muted" title={entry.code}>
         {entry.code}
-        {type === '' ? null : <span className="lg:hidden">{` · ${type}`}</span>}
+        {type === '' ? null : <span className="xl:hidden">{` · ${type}`}</span>}
       </span>
     </span>
   );
@@ -114,7 +121,7 @@ export function FeatureSetRow({
             <IconButton
               icon="more-horizontal"
               label={t('row-actions', { attribute: entry.code })}
-              className="size-10"
+              className="size-11"
               onClick={() => setSheet(true)}
             />
             <BottomSheet
@@ -126,6 +133,7 @@ export function FeatureSetRow({
               <div className="flex flex-col gap-3 p-4">
                 <SegmentedControl
                   className="w-full"
+                  touch
                   disabled={levelLocked}
                   {...(levelLocked ? { hint: t('always-required') } : {})}
                   label={t('level-of', { attribute: entry.code })}
@@ -133,6 +141,7 @@ export function FeatureSetRow({
                   options={levelOptions}
                   onChange={(value) => onLevel(value as RequirementLevel)}
                 />
+                {lockedNote}
                 <ul className="flex flex-col">
                   {actions.map((action) => (
                     <li key={action.id}>
@@ -164,7 +173,7 @@ export function FeatureSetRow({
   return (
     <li data-row={entry.code} className={`grid ${COLUMNS} items-center gap-3 px-3 py-2`}>
       {title}
-      <span className="hidden truncate text-sm text-fg-muted lg:block" title={type}>
+      <span className="hidden truncate text-sm text-fg-muted xl:block" title={type}>
         {type}
       </span>
       {readOnly ? (
@@ -181,6 +190,13 @@ export function FeatureSetRow({
       )}
       {readOnly ? (
         <span />
+      ) : core ? (
+        <span className="flex items-center justify-end gap-1">
+          {lockedNote}
+          {menuItems.length === 0 ? null : (
+            <Menu label={t('row-actions', { attribute: entry.code })} items={menuItems} />
+          )}
+        </span>
       ) : (
         <span className="flex items-center justify-end gap-1">
           {core ? null : (

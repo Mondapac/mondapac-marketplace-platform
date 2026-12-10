@@ -546,10 +546,10 @@ export function FeatureSetEditor({
                     <>
                       <div
                         aria-hidden="true"
-                        className={`hidden ${COLUMNS} gap-3 border-b border-line px-3 py-1 text-sm text-fg-muted sm:grid`}
+                        className={`hidden ${COLUMNS} gap-3 border-b border-line px-3 py-1 text-sm text-fg-muted lg:grid`}
                       >
                         <span>{t('col-attribute')}</span>
-                        <span className="hidden lg:block">{t('col-type')}</span>
+                        <span className="hidden xl:block">{t('col-type')}</span>
                         <span>{t('col-requirement')}</span>
                         <span />
                       </div>

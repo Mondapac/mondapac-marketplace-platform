@@ -267,6 +267,8 @@ describe.each(MARKETS)('attribute set editor in market $name', ({ locales }) => 
     expect(screen.queryByRole('combobox', { name: 'Add attribute to core' })).toBeNull();
     const brand = screen.getByRole('radiogroup', { name: 'Requirement for brand' });
     expect(brand.getAttribute('title')).toBe('Always required');
+    // The reason is also on the page as text, not only in a tooltip.
+    expect(screen.getByText('Always required')).toBeTruthy();
     expect(within(brand).getByRole<HTMLButtonElement>('radio', { name: 'Optional' }).disabled).toBe(
       true,
     );
@@ -274,6 +276,11 @@ describe.each(MARKETS)('attribute set editor in market $name', ({ locales }) => 
     expect(
       within(origin).getByRole<HTMLButtonElement>('radio', { name: 'Optional' }).disabled,
     ).toBe(false);
+    // The origin's level can change.
+    fireEvent.click(within(origin).getByRole('radio', { name: 'Recommended' }));
+    expect(
+      within(origin).getByRole('radio', { name: 'Recommended' }).getAttribute('aria-checked'),
+    ).toBe('true');
     // Another group's row cannot be moved into Core.
     fireEvent.click(screen.getByRole('button', { name: 'Actions for shelf' }));
     expect(screen.queryByRole('menuitem', { name: /Move to group Core/ })).toBeNull();

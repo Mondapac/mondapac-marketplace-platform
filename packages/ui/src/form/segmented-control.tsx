@@ -16,6 +16,8 @@ export interface SegmentedControlProps {
   readonly disabled?: boolean;
   /** Pointer hint on the group, such as why it is disabled. */
   readonly hint?: string;
+  /** Taller segments (44px) for a touch screen. */
+  readonly touch?: boolean;
   /** Extra classes for the group (its width, for example). */
   readonly className?: string;
 }
@@ -32,6 +34,7 @@ export function SegmentedControl({
   onChange,
   disabled = false,
   hint,
+  touch = false,
   className,
 }: SegmentedControlProps) {
   const group = useRef<HTMLDivElement>(null);
@@ -78,8 +81,12 @@ export function SegmentedControl({
               else return;
               event.preventDefault();
             }}
-            className={`min-h-10 flex-1 rounded px-3 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60 ${
-              on ? 'bg-accent text-on-accent' : 'text-fg hover:bg-muted'
+            className={`${touch ? 'min-h-11' : 'min-h-10'} flex-1 rounded px-3 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
+              on
+                ? 'bg-accent text-on-accent'
+                : disabled
+                  ? 'text-fg-muted'
+                  : 'text-fg hover:bg-muted'
             }`}
           >
             {option.label}
