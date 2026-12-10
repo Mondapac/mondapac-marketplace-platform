@@ -6,6 +6,8 @@ export const CATALOG_CATEGORY_REVIEW_STEP_UP = 'catalog.category-review.change';
 export const CATALOG_OFFER_REVIEW_STOP_STEP_UP = 'catalog.offer-review-stop.change';
 /** Switching the photo cutout on or changing its cap (`PUT catalog/admin/photo-studio/cutout`). */
 export const CATALOG_PHOTO_CUTOUT_STEP_UP = 'catalog.photo-cutout.change';
+/** Changing the photo studio settings (`PUT catalog/admin/photo-studio/settings`, phase 3a). */
+export const CATALOG_PHOTO_STUDIO_STEP_UP = 'catalog.photo-studio.change';
 
 /**
  * The step-up actions catalog owns (seller OTP policy): a seller's own rule decides whether each asks
@@ -31,6 +33,14 @@ export const CATALOG_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   // checked on the route, because switching it off alone needs no code.
   {
     key: CATALOG_PHOTO_CUTOUT_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
+  // Photo studio phase 3a: the studio settings (on, background, fill, shadow, retouch). Spent by
+  // the change; switching the studio off alone needs no code.
+  {
+    key: CATALOG_PHOTO_STUDIO_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

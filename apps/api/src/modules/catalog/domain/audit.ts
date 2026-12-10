@@ -1290,6 +1290,31 @@ export const PhotoCutoutChangedAudit = defineAuditAction({
   after: { ...CUTOUT_SNAPSHOT, stepUpVerifiedAt: auditField.optional(auditField.instant()) },
 });
 
+const STUDIO_SNAPSHOT = {
+  /** The studio settings version; 0 is the built-in defaults. */
+  version: auditField.integer(),
+  enabled: auditField.boolean(),
+  /** The background colour as the integer 0xRRGGBB (audit fields hold no free text). */
+  backgroundRgb: auditField.integer(),
+  fillPercent: auditField.integer(),
+  shadowStrength: auditField.integer(),
+  retouchStrength: auditField.integer(),
+};
+
+/**
+ * An admin changed the Market's photo studio settings (photo studio phase 3a): the studio on or
+ * off, the background, the fill, the shadow or the retouch. A change with a two-step code names
+ * when it was verified; switching the studio off alone has none.
+ */
+export const PhotoStudioSettingsChangedAudit = defineAuditAction({
+  action: 'catalog.photo-studio.settings-changed',
+  targetType: CATALOG_PHOTO_STUDIO_TARGET,
+  targetId: auditField.enumOf(['market'] as const),
+  actors: ['authenticated'],
+  before: STUDIO_SNAPSHOT,
+  after: { ...STUDIO_SNAPSHOT, stepUpVerifiedAt: auditField.optional(auditField.instant()) },
+});
+
 export const CATALOG_AUDIT_ACTIONS = [
   ProductPausedAudit,
   ProductResumedAudit,
@@ -1375,4 +1400,5 @@ export const CATALOG_AUDIT_ACTIONS = [
   CategoryOfferReviewChangedAudit,
   CategoryReviewStopChangedAudit,
   PhotoCutoutChangedAudit,
+  PhotoStudioSettingsChangedAudit,
 ] as const;

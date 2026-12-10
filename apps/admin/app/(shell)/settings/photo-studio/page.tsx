@@ -2,6 +2,11 @@ import { LoadError, NoAccess, SettingsPage } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { CutoutPanel } from '../../../../src/photo-cutout/cutout-panel.tsx';
+import { StudioPanel } from '../../../../src/photo-cutout/studio-panel.tsx';
+import {
+  PHOTO_STUDIO_SETTINGS_PATH,
+  studioSettingsOf,
+} from '../../../../src/photo-cutout/studio-settings.ts';
 import {
   PHOTO_CUTOUT_PATH,
   PHOTO_CUTOUT_PERMISSION,
@@ -17,7 +22,10 @@ export async function generateMetadata() {
   return { title: t('photo-cutout.page.title') };
 }
 
-/** Settings › Catalogue › Photo studio: the Market's photo cutout engine switch (phase 2c). */
+/**
+ * Settings › Catalogue › Photo studio: the Market's studio settings with a live preview (phase 3a)
+ * and the photo cutout engine switch (phase 2c).
+ */
 export default async function PhotoStudioPage() {
   const gate = await requireSession();
   const t = await getTranslations();
@@ -47,10 +55,14 @@ export default async function PhotoStudioPage() {
       />,
     );
   }
-  const read = await serverGet<unknown>(PHOTO_CUTOUT_PATH);
-  if (read.kind === 'signed-out') redirect('/session-ended');
+  const [read, studioRead] = await Promise.all([
+    serverGet<unknown>(PHOTO_CUTOUT_PATH),
+    serverGet<unknown>(PHOTO_STUDIO_SETTINGS_PATH),
+  ]);
+  if (read.kind === 'signed-out' || studioRead.kind === 'signed-out') redirect('/session-ended');
   const answer = read.kind === 'ok' ? photoCutoutOf(read.body) : null;
-  if (answer === null) {
+  const studio = studioRead.kind === 'ok' ? studioSettingsOf(studioRead.body) : null;
+  if (answer === null || studio === null) {
     return shell(
       <SettingsPage title={title}>
         <LoadError
@@ -61,12 +73,11 @@ export default async function PhotoStudioPage() {
       </SettingsPage>,
     );
   }
+  const zone = localZone(gate.session.timezone, gate.session.marketTimezone);
   return shell(
-    <CutoutPanel
-      initial={answer}
-      canManage={canManage}
-      csrfToken={csrfToken}
-      zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
-    />,
+    <SettingsPage title={title}>
+      <StudioPanel initial={studio} csrfToken={csrfToken} zone={zone} />
+      <CutoutPanel initial={answer} canManage={canManage} csrfToken={csrfToken} zone={zone} />
+    </SettingsPage>,
   );
 }
