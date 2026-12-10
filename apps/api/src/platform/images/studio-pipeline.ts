@@ -1,6 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import sharp from 'sharp';
+import type { CutoutEngine, CutoutMask } from './cutout-engine';
 
 /** The sizes of the studio version, longest side of a square, in pixels. */
 export const STUDIO_SIZES = [
@@ -179,6 +180,63 @@ export function retouchRgb(
   return log;
 }
 
+/** A mask is believed only when the product fills a plausible part of the picture. */
+const MASK_MIN_FRACTION = 0.03;
+const MASK_MAX_FRACTION = 0.95;
+/** The contact shadow: how dark it is at its core, how far it falls, and how soft it is. */
+const SHADOW_OPACITY = 0.22;
+const SHADOW_BLUR_FRACTION = 0.02;
+const SHADOW_DROP_FRACTION = 0.015;
+
+/** The share of the picture the mask calls product (pixels above the half-way level). */
+export function maskCoverage(mask: CutoutMask): number {
+  let covered = 0;
+  for (let i = 0; i < mask.data.length; i += 1) if (mask.data[i]! >= 128) covered += 1;
+  return mask.data.length === 0 ? 0 : covered / mask.data.length;
+}
+
+/**
+ * Puts the product (cut out with the mask, edge softened by one pixel) on the background colour
+ * with a soft contact shadow made from the same mask. Returns a PNG of the working size, ready for
+ * the layout step. The background is drawn at the given colour; the shadow only darkens it.
+ */
+async function composeCutout(
+  rgb: Uint8Array,
+  mask: CutoutMask,
+  background: { r: number; g: number; b: number },
+): Promise<Buffer> {
+  const { width, height } = mask;
+  const softMask = await sharp(Buffer.from(mask.data), { raw: { width, height, channels: 1 } })
+    .blur(1)
+    .toBuffer();
+  const product = await sharp(Buffer.from(rgb), { raw: { width, height, channels: 3 } })
+    .joinChannel(softMask, { raw: { width, height, channels: 1 } })
+    .png()
+    .toBuffer();
+  const blur = Math.max(1, Math.round(Math.min(width, height) * SHADOW_BLUR_FRACTION));
+  const drop = Math.round(height * SHADOW_DROP_FRACTION);
+  // The shadow: the mask blurred, scaled to the opacity, as the alpha of a black layer.
+  const shadowAlpha = await sharp(Buffer.from(mask.data), {
+    raw: { width, height, channels: 1 },
+  })
+    .blur(blur)
+    .linear(SHADOW_OPACITY, 0)
+    .toBuffer();
+  const shadow = await sharp({
+    create: { width, height, channels: 3, background: { r: 0, g: 0, b: 0 } },
+  })
+    .joinChannel(shadowAlpha, { raw: { width, height, channels: 1 } })
+    .png()
+    .toBuffer();
+  return sharp({ create: { width, height, channels: 3, background } })
+    .composite([
+      { input: shadow, left: 0, top: drop },
+      { input: product, left: 0, top: 0 },
+    ])
+    .png({ compressionLevel: 0 })
+    .toBuffer();
+}
+
 const parseHex = (hex: string): { r: number; g: number; b: number } => ({
   r: parseInt(hex.slice(1, 3), 16),
   g: parseInt(hex.slice(3, 5), 16),
@@ -195,6 +253,7 @@ const parseHex = (hex: string): { r: number; g: number; b: number } => ({
 export async function runStudio(
   master: Buffer,
   params: StudioParams,
+  cutoutEngine: CutoutEngine | null = null,
 ): Promise<Result<StudioResult, { readonly code: 'studio.unreadable' }>> {
   const steps: StudioStep[] = [];
   const timed = async <T>(step: string, work: () => Promise<{ value: T; outcome: string }>) => {
@@ -204,7 +263,7 @@ export async function runStudio(
     return value;
   };
   try {
-    const working = await timed('decode', async () => {
+    let working = await timed('decode', async () => {
       const { data, info } = await sharp(master, {
         failOn: 'error',
         animated: false,
@@ -229,10 +288,57 @@ export async function runStudio(
         outcome: entries.map((entry) => `${entry.step}=${entry.outcome}`).join(' '),
       });
     });
-    steps.push({ step: 'cutout', outcome: 'skipped:engine-off', ms: 0 });
-    steps.push({ step: 'shadow', outcome: 'skipped:no-mask', ms: 0 });
-
     const background = parseHex(params.backgroundHex);
+    // Cutout (phase 2): only with an engine. Any failure, or a mask that does not look like one
+    // product, leaves the photo on its own background (the white frame still applies).
+    let mask: CutoutMask | null = null;
+    if (cutoutEngine === null) {
+      steps.push({ step: 'cutout', outcome: 'skipped:engine-off', ms: 0 });
+    } else {
+      mask = await timed('cutout', async () => {
+        const answer = await cutoutEngine
+          .cutout(working.data, working.width, working.height)
+          .catch(() => null);
+        if (answer === null) return { value: null, outcome: 'skipped:engine-error' };
+        if (!answer.ok) return { value: null, outcome: `skipped:${answer.error.code}` };
+        const found = answer.value;
+        if (
+          found.width !== working.width ||
+          found.height !== working.height ||
+          found.data.length !== working.width * working.height
+        ) {
+          return { value: null, outcome: 'skipped:mask-size' };
+        }
+        const coverage = maskCoverage(found);
+        if (coverage < MASK_MIN_FRACTION || coverage > MASK_MAX_FRACTION) {
+          return {
+            value: null,
+            outcome: `skipped:mask-implausible:${Math.round(coverage * 100)}%`,
+          };
+        }
+        return {
+          value: found,
+          outcome: `ok:${cutoutEngine.name}@${cutoutEngine.version};coverage=${Math.round(coverage * 100)}%`,
+        };
+      });
+    }
+    if (mask !== null) {
+      const cut = mask;
+      working = await timed('shadow', async () => {
+        const png = await composeCutout(working.data, cut, background);
+        const { data, info } = await sharp(png)
+          .removeAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        return {
+          value: { data, width: info.width, height: info.height },
+          outcome: 'ok:contact-shadow',
+        };
+      });
+    } else {
+      steps.push({ step: 'shadow', outcome: 'skipped:no-mask', ms: 0 });
+    }
+
     const renditions: StudioRendition[] = [];
     await timed('layout', async () => {
       const retouched = await sharp(working.data, {
