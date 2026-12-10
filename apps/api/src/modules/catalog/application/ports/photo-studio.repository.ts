@@ -1,4 +1,5 @@
-import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 
 /** The version of the studio engine and its steps; a new engine is new work for every photo. */
 export const STUDIO_ENGINE_VERSION = 'studio-1';
@@ -71,6 +72,12 @@ export interface StudioJobRequest {
   readonly engineVersion: string;
   readonly priority: StudioJobPriority;
   readonly createdAt: Temporal.Instant;
+  /**
+   * The seller account that asked for this photo's background removal (phase 2d, Remove
+   * background): the job is a request, outside the idempotency key of the upload's jobs, and at
+   * most one is open per photo. Absent for the jobs the upload queues.
+   */
+  readonly cutoutRequestedBy?: Id<'Account'>;
 }
 
 /** The photo studio's own rows: settings, masters and the job queue (photo studio phase 1a). */
@@ -101,9 +108,44 @@ export interface PhotoStudioRepository {
   ): Promise<void>;
   /**
    * Queues one job. Idempotent by (photo, settings version, engine version): true when this call
-   * added the job, false when the same work was queued before.
+   * added the job, false when the same work was queued before. A request (`cutoutRequestedBy`) is
+   * refused (false) while another request of the photo is queued or running.
    */
   enqueue(market: MarketContext, job: StudioJobRequest): Promise<boolean>;
+  /**
+   * How many photos of the seller were counted against its background removal quota in the month
+   * starting `month` (the Market's calendar month; phase 2d).
+   */
+  sellerCutoutsInMonth(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    month: Temporal.PlainDate,
+  ): Promise<number>;
+  /** Whether the photo was counted against a seller's quota already (it never counts again). */
+  cutoutCounted(market: MarketContext, imageId: Id<'ProductImage'>): Promise<boolean>;
+  /**
+   * How many Remove background requests were queued since `since`: of one photo, or of all the
+   * photos of one seller's products (the use case's limits; phase 2d).
+   */
+  cutoutRequestsSince(
+    market: MarketContext,
+    of: { readonly imageId: Id<'ProductImage'> } | { readonly sellerId: Id<'Seller'> },
+    since: Temporal.Instant,
+  ): Promise<number>;
+}
+
+/**
+ * The most Remove background requests one seller may queue in 24 hours, whatever its plan: each one
+ * is a whole studio job, even when its cutout is then skipped (phase 2d; Hassan).
+ */
+export const CUTOUT_REQUESTS_PER_SELLER_DAY = 100;
+
+/** The window of the request limits and of the Market's daily cutout cap: the last 24 hours. */
+export const CUTOUT_CAP_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** The first day of the Market calendar month of a `YYYY-MM-DD` Market day (the quota's month). */
+export function monthOfDay(day: string): Temporal.PlainDate {
+  return Temporal.PlainDate.from(day).with({ day: 1 });
 }
 
 export const PHOTO_STUDIO_REPOSITORY = Symbol('PHOTO_STUDIO_REPOSITORY');

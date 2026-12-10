@@ -23,6 +23,8 @@ import {
 import { OwnProductImageDelete } from '../../src/modules/catalog/application/use-cases/own-product-image-delete.use-case';
 import { OwnProductImageList } from '../../src/modules/catalog/application/use-cases/own-product-image-list.use-case';
 import { OwnProductImageStudioChoice } from '../../src/modules/catalog/application/use-cases/own-product-image-studio-choice.use-case';
+import { OwnProductImageRemoveBackground } from '../../src/modules/catalog/application/use-cases/own-product-image-remove-background.use-case';
+import { OwnPhotoStudioQuotaRead } from '../../src/modules/catalog/application/use-cases/own-photo-studio-quota.use-case';
 import { OwnProductImageRead } from '../../src/modules/catalog/application/use-cases/own-product-image-read.use-case';
 import { ProductImageAdminRead } from '../../src/modules/catalog/application/use-cases/product-image-admin-read.use-case';
 import { OwnProductImageUpload } from '../../src/modules/catalog/application/use-cases/own-product-image-upload.use-case';
@@ -186,6 +188,9 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       cutoutRunsSince: (...args) => studio.cutoutRunsSince(...args),
       addMaster: (...args) => studio.addMaster(...args),
       enqueue: (...args) => studio.enqueue(...args),
+      sellerCutoutsInMonth: (...args) => studio.sellerCutoutsInMonth(...args),
+      cutoutCounted: (...args) => studio.cutoutCounted(...args),
+      cutoutRequestsSince: (...args) => studio.cutoutRequestsSince(...args),
     };
     const save = { reserveSaves: () => Promise.resolve(null) } as unknown as SaveWorkingCopy;
     const common = { unitOfWork: persistence.unitOfWork, products, images, objectStore: store };
@@ -440,6 +445,9 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         cutoutRunsSince: (...args) => studio.cutoutRunsSince(...args),
         addMaster: (...args) => studio.addMaster(...args),
         enqueue: (...args) => studio.enqueue(...args),
+        sellerCutoutsInMonth: (...args) => studio.sellerCutoutsInMonth(...args),
+        cutoutCounted: (...args) => studio.cutoutCounted(...args),
+        cutoutRequestsSince: (...args) => studio.cutoutRequestsSince(...args),
       },
     });
     const view = await uploaded(product.state.id, via);
@@ -579,7 +587,12 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       const choose = new OwnProductImageStudioChoice(gate, { ...common, clock });
       const product = await newProduct();
       const view = await uploaded(product.state.id);
-      expect(view.studio).toEqual({ state: 'processing', choice: 'studio', flags: [] });
+      expect(view.studio).toEqual({
+        state: 'processing',
+        choice: 'studio',
+        flags: [],
+        background: 'kept',
+      });
       const stateOf = async () => {
         const result = await list.execute(sellerContext(), { productId: product.state.id });
         if (!result.ok) throw new Error(result.error.code);
@@ -1039,7 +1052,10 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         new RunPhotoStudioJob(gate, {
           unitOfWork: persistence.unitOfWork,
           studioJobs,
-          photoStudioEntitlements: { ofSeller: () => Promise.resolve(sellerGrant) },
+          photoStudioEntitlements: {
+            ofSeller: () => Promise.resolve(sellerGrant),
+            ofOwnSeller: () => Promise.resolve(sellerGrant),
+          },
           calendar,
           objectStore: store,
           clock: workerClock,
@@ -1309,6 +1325,212 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             ),
           );
           await drain();
+        });
+
+        describe('Remove background and the seller quota read (phase 2d, PR 3)', () => {
+          // The real settings with the studio on (this file keeps the Market's stored studio off).
+          const studioOnRepo = (): PrismaPhotoStudioRepository =>
+            Object.assign(Object.create(studio) as PrismaPhotoStudioRepository, {
+              currentSettings: async (...args: Parameters<typeof studio.currentSettings>) => {
+                const current = await studio.currentSettings(...args);
+                return current === null ? null : { ...current, enabled: true };
+              },
+            });
+          const common = () => ({
+            unitOfWork: persistence.unitOfWork,
+            products,
+            images,
+            photoStudio: studioOnRepo(),
+            photoStudioEntitlements: {
+              ofSeller: () => Promise.resolve(sellerGrant),
+              ofOwnSeller: () => Promise.resolve(sellerGrant),
+            },
+            calendar,
+            clock: workerClock,
+          });
+          const ask = (productId: string, imageId: string, context = sellerContext()) =>
+            new OwnProductImageRemoveBackground(gate, {
+              ...common(),
+              // A request comes after the upload's job (the newer set replaces the older one).
+              clock: new FixedClock(T0.add({ minutes: 1 })),
+              ids: { next: <K extends string>() => uuid7() as Id<K> },
+            }).execute(context, { productId, imageId });
+          const codeOf = async (answer: ReturnType<typeof ask>) => {
+            const result = await answer;
+            return result.ok ? 'ok' : result.error.code;
+          };
+          const quota = async () => {
+            const result = await new OwnPhotoStudioQuotaRead(gate, common()).execute(
+              sellerContext(),
+              {},
+            );
+            if (!result.ok) throw new Error(result.error.code);
+            return result.value;
+          };
+          const backgroundOf = async (productId: string, imageId: string) => {
+            const result = await new OwnProductImageList(gate, {
+              unitOfWork: persistence.unitOfWork,
+              products,
+              images,
+            }).execute(sellerContext(), { productId });
+            if (!result.ok) throw new Error(result.error.code);
+            return result.value.find((image) => image.imageId === imageId)!.studio.background;
+          };
+          const newestCutoutStep = async (imageId: string): Promise<string> => {
+            const rows = await app.query<{ steps: { step: string; outcome: string }[] }>(
+              `SELECT steps FROM catalog.photo_studio_jobs WHERE market_id = $1 AND image_id = $2
+                ORDER BY created_at DESC, id DESC LIMIT 1`,
+              [market.marketId, imageId],
+            );
+            return rows.rows[0]?.steps.find((step) => step.step === 'cutout')?.outcome ?? '';
+          };
+          const processedPhoto = async () => {
+            const product = await newProduct();
+            const imageId = (await uploaded(product.state.id)).imageId;
+            expect(await runOnce(withEngine())).toBe(true);
+            return { productId: product.state.id, imageId };
+          };
+
+          it('a manual plan cuts out only the photo the seller asks for, counted once', async () => {
+            await drain();
+            await switchTo('local-cpu', 5000);
+            const used = (await useOf(uuid7())).used;
+            sellerGrant = { cutoutMode: 'manual', cutoutsPerMonth: used + 1 };
+            const first = await processedPhoto();
+            expect(await newestCutoutStep(first.imageId)).toBe('skipped:plan-manual');
+            expect(await backgroundOf(first.productId, first.imageId)).toBe('kept');
+            expect(await quota()).toEqual({
+              available: true,
+              cutoutMode: 'manual',
+              cutoutsPerMonth: used + 1,
+              used,
+              resetsOn: month.add({ months: 1 }).toString(),
+            });
+
+            expect(await codeOf(ask(first.productId, first.imageId))).toBe('ok');
+            expect(await backgroundOf(first.productId, first.imageId)).toBe('requested');
+            // One open request per photo.
+            expect(await codeOf(ask(first.productId, first.imageId))).toBe('cutout.in-progress');
+
+            const before = cutouts;
+            expect(await runOnce(withEngine())).toBe(true);
+            expect(cutouts).toBe(before + 1);
+            expect(await newestCutoutStep(first.imageId)).toMatch(/^ok:local-cpu@fake01/);
+            expect(await countRows(first.imageId)).toEqual([
+              { seller_id: SELLER, month: month.toString() },
+            ]);
+            expect(await backgroundOf(first.productId, first.imageId)).toBe('removed');
+            expect((await quota()).used).toBe(used + 1);
+            expect(await codeOf(ask(first.productId, first.imageId))).toBe(
+              'cutout.already-removed',
+            );
+
+            // The month's photos are used: a new photo is refused before it is queued.
+            const second = await processedPhoto();
+            expect(await codeOf(ask(second.productId, second.imageId))).toBe(
+              'cutout.monthly-limit',
+            );
+            expect(await backgroundOf(second.productId, second.imageId)).toBe('kept');
+          });
+
+          it('refuses for the plan, the Market switch, the daily cap and another seller', async () => {
+            await drain();
+            await switchTo('local-cpu', 5000);
+            sellerGrant = { cutoutMode: 'manual', cutoutsPerMonth: 100_000 };
+            const { productId, imageId } = await processedPhoto();
+
+            sellerGrant = { cutoutMode: 'off', cutoutsPerMonth: 100 };
+            expect(await codeOf(ask(productId, imageId))).toBe('cutout.plan-off');
+            sellerGrant = null;
+            expect(await codeOf(ask(productId, imageId))).toBe('cutout.unavailable');
+            expect(await quota()).toMatchObject({ cutoutMode: 'off', cutoutsPerMonth: 0 });
+
+            sellerGrant = { cutoutMode: 'manual', cutoutsPerMonth: 100_000 };
+            const stranger = testCallContext(
+              market,
+              testAuthenticatedActor(market, {
+                population: 'seller',
+                accountId: uuid7() as Id<'Account'>,
+                sessionId: uuid7() as Id<'Session'>,
+                sellerId: '01990000-0000-7000-8000-00000000d002' as Id<'Seller'>,
+              }),
+            );
+            expect(await codeOf(ask(productId, imageId, stranger))).toBe('image.not-found');
+            expect(await codeOf(ask(productId, uuid7()))).toBe('image.not-found');
+            expect(await codeOf(ask(productId, 'not-an-id'))).toBe('validation.failed');
+
+            await switchTo('local-cpu', Math.max(1, await runsNow()));
+            expect(await codeOf(ask(productId, imageId))).toBe('cutout.daily-cap');
+
+            // A seller never asks for more than half of the Market's daily cap (at most 100) in 24 hours.
+            await switchTo('local-cpu', 5000);
+            const busySeller = Object.assign(
+              Object.create(studioOnRepo()) as PrismaPhotoStudioRepository,
+              {
+                cutoutRequestsSince: (_m: unknown, of: object) =>
+                  Promise.resolve('sellerId' in of ? 100 : 0),
+              },
+            );
+            const limited = await new OwnProductImageRemoveBackground(gate, {
+              ...common(),
+              photoStudio: busySeller,
+              ids: { next: <K extends string>() => uuid7() as Id<K> },
+            }).execute(sellerContext(), { productId, imageId });
+            expect(limited.ok ? 'ok' : limited.error.code).toBe('cutout.retry-later');
+
+            // A photo counted before runs without counting: at most one try in 24 hours.
+            await switchTo('local-cpu', 5000);
+            await inUnit(() =>
+              new PrismaPhotoStudioJobStore(persistence.service).recordSellerCutout(market, {
+                imageId: imageId as Id<'ProductImage'>,
+                sellerId: SELLER,
+                month,
+                countedAt: T0,
+              }),
+            );
+            expect(await codeOf(ask(productId, imageId))).toBe('ok');
+            await switchTo('off', 5000);
+            expect(await runOnce(withEngine())).toBe(true);
+            expect(await newestCutoutStep(imageId)).toBe('skipped:switch-off');
+            await switchTo('local-cpu', 5000);
+            expect(await codeOf(ask(productId, imageId))).toBe('cutout.retry-later');
+
+            await switchTo('off', 5000);
+            expect(await codeOf(ask(productId, imageId))).toBe('cutout.unavailable');
+            expect((await quota()).available).toBe(false);
+            expect(await backgroundOf(productId, imageId)).toBe('kept');
+          });
+
+          it('a photo has at most one open request, and the upload key stays unique', async () => {
+            const { productId, imageId } = await processedPhoto();
+            const version = (
+              await app.query<{ settings_version: number }>(
+                'SELECT settings_version FROM catalog.photo_studio_jobs WHERE market_id = $1 AND image_id = $2',
+                [market.marketId, imageId],
+              )
+            ).rows[0]!.settings_version;
+            const insert = (requestedBy: string | null) =>
+              app.query(
+                `INSERT INTO catalog.photo_studio_jobs
+                   (market_id, tenant_id, id, image_id, product_id, settings_version, engine_version,
+                    status, priority, attempts, steps, created_at, cutout_requested_by)
+                 VALUES ($1, $2, $3, $4, $5, $6, 'studio-1', 'queued', 0, 0, '[]', $7, $8)`,
+                [
+                  market.marketId,
+                  market.tenantId,
+                  uuid7(),
+                  imageId,
+                  productId,
+                  version,
+                  T0.toString(),
+                  requestedBy,
+                ],
+              );
+            await insert(uuid7());
+            await expect(insert(uuid7())).rejects.toThrow(/photo_studio_jobs_open_request_key/);
+            await expect(insert(null)).rejects.toThrow(/photo_studio_jobs_work_key/);
+            await drain();
+          });
         });
 
         it('a count row is written once and its month is a first day', async () => {

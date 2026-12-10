@@ -141,6 +141,7 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
         productId: candidate.productId as Id<'Product'>,
         sellerId: product.scope === 'SELLER' ? (product.ownerSellerId as Id<'Seller'>) : null,
         engineVersion: candidate.engineVersion,
+        cutoutRequested: candidate.cutoutRequestedBy !== null,
         attempts: candidate.attempts + 1,
         masterObjectKey: masterKey,
         settings: studioSettingsOf(settings),

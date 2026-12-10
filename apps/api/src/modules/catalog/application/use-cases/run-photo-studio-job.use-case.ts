@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { availableParallelism, loadavg } from 'node:os';
 import { Logger } from '@nestjs/common';
-import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, IdGenerator, Result, Temporal } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { CutoutEngine } from '../../../../platform/images/cutout-engine';
 import { assessQuality } from '../../../../platform/images/quality-checks';
@@ -21,6 +21,7 @@ import {
   type StudioRenditionRecord,
 } from '../ports/photo-studio-job.store';
 import type { MarketDayCalendar } from '../ports/description-writer';
+import { CUTOUT_CAP_WINDOW_MS, monthOfDay } from '../ports/photo-studio.repository';
 import type {
   PhotoStudioEntitlements,
   SellerCutoutGrant,
@@ -56,8 +57,7 @@ export interface RunPhotoStudioJobDependencies {
   readonly calendar?: MarketDayCalendar;
 }
 
-/** The window of the Market's daily cutout cap: the last 24 hours, whatever the zone. */
-export const CUTOUT_CAP_WINDOW_MS = 24 * 60 * 60 * 1000;
+export { CUTOUT_CAP_WINDOW_MS };
 
 /**
  * Why a photo gets no cutout (the step log's `skipped:<reason>`). The Market's reasons first
@@ -373,7 +373,7 @@ export class RunPhotoStudioJob extends UseCase<
    * the run is recorded in the same unit before it starts (a run that times out still counts).
    * For a seller's product, its membership decides next (phase 2d; the order of design section
    * 15: Market switch, then the seller's override, then its plan): only `automatic` cuts a photo
-   * out by itself, and only while the seller's photos counted this Market month are fewer than
+   * out by itself, `manual` only a photo the seller asked for (Remove background), and only while the seller's photos counted this Market month are fewer than
    * its `cutoutsPerMonth`. The photo is counted in the same unit, once: a photo counted before
    * (a retry, Re-process all) runs without counting again. Platform products have no quota.
    * Otherwise the photo is processed without the cutout and the step log says why. Any failure
@@ -446,11 +446,9 @@ export class RunPhotoStudioJob extends UseCase<
       return 'plan-unavailable';
     }
     if (grant.cutoutMode === 'off') return 'plan-off';
-    // Manual: only a photo the seller asks for (the seller panel's Remove background, next PR).
-    if (grant.cutoutMode === 'manual') return 'plan-manual';
-    const month = Temporal.PlainDate.from(deps.calendar.dayOf(context.market, now)).with({
-      day: 1,
-    });
+    // Manual: only a photo the seller asked for (the seller panel's Remove background).
+    if (grant.cutoutMode === 'manual' && !job.cutoutRequested) return 'plan-manual';
+    const month = monthOfDay(deps.calendar.dayOf(context.market, now));
     const use = await deps.studioJobs.sellerCutoutUse(
       context.market,
       job.sellerId,

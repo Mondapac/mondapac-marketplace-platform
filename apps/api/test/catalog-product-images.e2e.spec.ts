@@ -13,6 +13,16 @@ import type {
   ProductImageRepository,
 } from '../src/modules/catalog/application/ports/product-image.repository';
 import { PRODUCT_REPOSITORY } from '../src/modules/catalog/application/ports/product.repository';
+import {
+  PHOTO_STUDIO_ENTITLEMENTS,
+  type SellerCutoutGrant,
+} from '../src/modules/catalog/application/ports/photo-studio-entitlements';
+import {
+  DEFAULT_STUDIO_SETTINGS,
+  PHOTO_STUDIO_REPOSITORY,
+  type PhotoStudioRepository,
+  type StudioJobRequest,
+} from '../src/modules/catalog/application/ports/photo-studio.repository';
 import { SELLER_ELIGIBILITY_READER } from '../src/modules/catalog/application/ports/seller-eligibility.reader';
 import { SaveWorkingCopy } from '../src/modules/catalog/application/working-copy/save-working-copy.service';
 import { Product, type ProductState } from '../src/modules/catalog/domain/product';
@@ -107,6 +117,35 @@ describe('seller photo routes over HTTP (integration)', () => {
   let store: MemoryObjectStore;
   // When true the picture processor answers busy, as a saturated decode queue does.
   let busy = false;
+  // The photo studio's side of Remove background (phase 2d): the Market's settings, the seller's
+  // membership answer, this month's count and what was queued.
+  let grant: SellerCutoutGrant | null = null;
+  // Off for the upload tests: their photos get no master and no job, as before phase 1.
+  let studioEnabled = false;
+  let usedThisMonth = 0;
+  let queueAccepts = true;
+  let queued: StudioJobRequest[] = [];
+  const studioRepo: PhotoStudioRepository = {
+    currentSettings: () =>
+      Promise.resolve({
+        ...DEFAULT_STUDIO_SETTINGS,
+        version: 1,
+        enabled: studioEnabled,
+        cutoutMode: 'local-cpu',
+      }),
+    currentSettingsRecord: () => Promise.resolve(null),
+    appendSettings: () => Promise.resolve(false),
+    cutoutRunsSince: () => Promise.resolve(0),
+    addMaster: () => Promise.resolve(),
+    enqueue: (_market, job) => {
+      if (job.cutoutRequestedBy === undefined) return Promise.resolve(true);
+      if (queueAccepts) queued.push(job);
+      return Promise.resolve(queueAccepts);
+    },
+    sellerCutoutsInMonth: () => Promise.resolve(usedThisMonth),
+    cutoutCounted: () => Promise.resolve(false),
+    cutoutRequestsSince: () => Promise.resolve(0),
+  };
   const http = () => request(app.getHttpServer());
 
   async function boot() {
@@ -134,7 +173,14 @@ describe('seller photo routes over HTTP (integration)', () => {
           .overrideProvider(SELLER_ELIGIBILITY_READER)
           .useValue({ isEligible: () => Promise.resolve(true) })
           .overrideProvider(SaveWorkingCopy)
-          .useValue({ reserveSaves: () => Promise.resolve(reserve) }),
+          .useValue({ reserveSaves: () => Promise.resolve(reserve) })
+          .overrideProvider(PHOTO_STUDIO_REPOSITORY)
+          .useValue(studioRepo)
+          .overrideProvider(PHOTO_STUDIO_ENTITLEMENTS)
+          .useValue({
+            ofSeller: () => Promise.resolve(grant),
+            ofOwnSeller: () => Promise.resolve(grant),
+          }),
     }));
   }
 
@@ -261,6 +307,11 @@ describe('seller photo routes over HTTP (integration)', () => {
     images = new MemoryImages();
     store = new MemoryObjectStore();
     busy = false;
+    grant = null;
+    studioEnabled = false;
+    usedThisMonth = 0;
+    queueAccepts = true;
+    queued = [];
   });
   afterEach(async () => {
     await app?.close();
@@ -275,6 +326,13 @@ describe('seller photo routes over HTTP (integration)', () => {
       'file.unsupported-type': 415,
       'file.too-many-pixels': 422,
       'file.unreadable': 422,
+      'cutout.unavailable': 409,
+      'cutout.plan-off': 409,
+      'cutout.already-removed': 409,
+      'cutout.in-progress': 409,
+      'cutout.monthly-limit': 409,
+      'cutout.daily-cap': 429,
+      'cutout.retry-later': 429,
     });
   });
 
@@ -388,6 +446,79 @@ describe('seller photo routes over HTTP (integration)', () => {
         .send({ data: Buffer.from('not an image at all').toString('base64') })
         .expect(415);
       expect(store.objects.size).toBe(0);
+    });
+
+    it('queues a Remove background and answers each refusal (phase 2d)', async () => {
+      await boot();
+      await seeded(code);
+      const session = sessionOf(code);
+      const created = await http()
+        .post(base(PRODUCT))
+        .set(headers(code, session))
+        .send({ data: await photo(800, 600) })
+        .expect(201);
+      const imageId = (created.body as { imageId: string }).imageId;
+      // As if the studio had been on for the upload: the photo has a private master.
+      images.rows[0] = { ...images.rows[0]!, masterObjectKey: `${PRODUCT}/${imageId}/master` };
+      studioEnabled = true;
+      const removeBackground = () =>
+        http()
+          .post(`${base(PRODUCT)}/${imageId}/remove-background`)
+          .set(headers(code, session));
+
+      expect((await removeBackground().expect(409)).body).toMatchObject({
+        code: 'cutout.unavailable',
+      });
+      grant = { cutoutMode: 'manual', cutoutsPerMonth: 30 };
+      studioEnabled = false;
+      expect((await removeBackground().expect(409)).body).toMatchObject({
+        code: 'cutout.unavailable',
+      });
+      studioEnabled = true;
+      grant = { cutoutMode: 'off', cutoutsPerMonth: 30 };
+      expect((await removeBackground().expect(409)).body).toMatchObject({
+        code: 'cutout.plan-off',
+      });
+      grant = { cutoutMode: 'manual', cutoutsPerMonth: 30 };
+      usedThisMonth = 30;
+      expect((await removeBackground().expect(409)).body).toMatchObject({
+        code: 'cutout.monthly-limit',
+      });
+      usedThisMonth = 29;
+      expect((await removeBackground().expect(202)).body).toEqual({ background: 'requested' });
+      expect(queued).toEqual([
+        expect.objectContaining({ imageId, productId: PRODUCT, cutoutRequestedBy: OWNER }),
+      ]);
+      queueAccepts = false;
+      expect((await removeBackground().expect(409)).body).toMatchObject({
+        code: 'cutout.in-progress',
+      });
+      // The body is closed: nothing but none or {}.
+      await removeBackground().send({ imageId }).expect(400);
+      queueAccepts = true;
+      await removeBackground().send({}).expect(202);
+      // The CSRF token is needed.
+      await http()
+        .post(`${base(PRODUCT)}/${imageId}/remove-background`)
+        .set(headers(code, { cookie: session.cookie }))
+        .expect(403);
+      // Another seller's product answers as an unknown photo.
+      product = Product.restore({ ...state(code), ownerSellerId: id<'Seller'>(0xb099) });
+      await removeBackground().expect(404);
+
+      const quota = await http()
+        .get('/catalog/seller/photo-studio/quota')
+        .set(headers(code, session))
+        .expect(200);
+      expect(quota.headers['cache-control']).toContain('no-store');
+      const { resetsOn, ...rest } = quota.body as { resetsOn: string };
+      expect(rest).toEqual({
+        available: true,
+        cutoutMode: 'manual',
+        cutoutsPerMonth: 30,
+        used: 29,
+      });
+      expect(resetsOn).toMatch(/^\d{4}-\d{2}-01$/);
     });
 
     it("answers another seller's product as 404 and a throttled account as 429", async () => {

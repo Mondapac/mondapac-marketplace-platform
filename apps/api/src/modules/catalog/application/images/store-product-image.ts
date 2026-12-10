@@ -174,7 +174,12 @@ export async function storeProductImage(
     height: largest.height,
     createdAt: createdAt.toString(),
     // Queued with the upload when the studio is on; nothing to show when it is off.
-    studio: { state: studio === null ? 'none' : 'processing', choice: 'studio', flags: [] },
+    studio: {
+      state: studio === null ? 'none' : 'processing',
+      choice: 'studio',
+      flags: [],
+      background: 'kept',
+    },
   });
 }
 

@@ -141,10 +141,53 @@ export class PrismaPhotoStudioRepository implements PhotoStudioRepository {
           attempts: 0,
           steps: [],
           createdAt: new Date(job.createdAt.epochMilliseconds),
+          cutoutRequestedBy: job.cutoutRequestedBy ?? null,
         },
       ],
+      // The upload's key or the one-open-request key (both partial unique indexes).
       skipDuplicates: true,
     });
     return count === 1;
+  }
+
+  sellerCutoutsInMonth(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    month: Temporal.PlainDate,
+  ): Promise<number> {
+    // The (market, seller, month) index answers this.
+    return this.prisma.tx(market).catalogPhotoStudioSellerCutout.count({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        month: new Date(`${month.toString()}T00:00:00Z`),
+      },
+    });
+  }
+
+  cutoutRequestsSince(
+    market: MarketContext,
+    of: { readonly imageId: Id<'ProductImage'> } | { readonly sellerId: Id<'Seller'> },
+    since: Temporal.Instant,
+  ): Promise<number> {
+    // The partial (market, created_at) index of the requests answers this.
+    return this.prisma.tx(market).catalogPhotoStudioJob.count({
+      where: {
+        marketId: market.marketId,
+        cutoutRequestedBy: { not: null },
+        createdAt: { gte: new Date(since.epochMilliseconds) },
+        ...('imageId' in of
+          ? { imageId: of.imageId }
+          : { image: { product: { ownerSellerId: of.sellerId } } }),
+      },
+    });
+  }
+
+  async cutoutCounted(market: MarketContext, imageId: Id<'ProductImage'>): Promise<boolean> {
+    const row = await this.prisma.tx(market).catalogPhotoStudioSellerCutout.findFirst({
+      where: { marketId: market.marketId, imageId },
+      select: { imageId: true },
+    });
+    return row !== null;
   }
 }

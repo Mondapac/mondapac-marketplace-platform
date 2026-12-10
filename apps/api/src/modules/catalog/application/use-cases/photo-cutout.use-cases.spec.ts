@@ -70,6 +70,15 @@ class InMemoryStudio implements PhotoStudioRepository {
   enqueue(): Promise<boolean> {
     return Promise.reject(new Error('not used'));
   }
+  sellerCutoutsInMonth(): Promise<number> {
+    return Promise.reject(new Error('not used'));
+  }
+  cutoutCounted(): Promise<boolean> {
+    return Promise.reject(new Error('not used'));
+  }
+  cutoutRequestsSince(): Promise<number> {
+    return Promise.reject(new Error('not used'));
+  }
 }
 
 function setUp() {

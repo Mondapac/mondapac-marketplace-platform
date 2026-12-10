@@ -22,6 +22,17 @@ export interface PhotoStudioView {
   readonly choice: StudioChoice;
   /** Quality control warnings (`small | blurry | dark | bright | cut-off | duplicate`); empty when none or not checked. */
   readonly flags: readonly string[];
+  /**
+   * The background removal of the photo (phase 2d): `removed` when the ready studio version had its
+   * background removed, `requested` while the seller's Remove background waits or runs, else `kept`
+   * (the photo sits on the white frame with its own background).
+   */
+  readonly background: 'removed' | 'requested' | 'kept';
+}
+
+export function backgroundOf(image: ProductImage): PhotoStudioView['background'] {
+  if (image.studio?.cutoutRequested === true) return 'requested';
+  return image.studio?.backgroundRemoved === true ? 'removed' : 'kept';
 }
 
 export function studioStateOf(image: ProductImage): PhotoStudioState {
@@ -42,6 +53,7 @@ export function studioViewOf(image: ProductImage): PhotoStudioView {
     state: studioStateOf(image),
     choice: image.studio?.choice ?? 'studio',
     flags: image.qualityFlags ?? [],
+    background: backgroundOf(image),
   };
 }
 

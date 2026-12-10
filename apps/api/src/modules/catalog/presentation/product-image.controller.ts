@@ -16,6 +16,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiBody,
   ApiConflictResponse,
@@ -45,9 +46,10 @@ import {
 import { OwnProductImageDelete } from '../application/use-cases/own-product-image-delete.use-case';
 import { OwnProductImageList } from '../application/use-cases/own-product-image-list.use-case';
 import { OwnProductImageRead } from '../application/use-cases/own-product-image-read.use-case';
+import { OwnProductImageRemoveBackground } from '../application/use-cases/own-product-image-remove-background.use-case';
 import { OwnProductImageStudioChoice } from '../application/use-cases/own-product-image-studio-choice.use-case';
 import { OwnProductImageUpload } from '../application/use-cases/own-product-image-upload.use-case';
-import { closedBody, refusalWith, type Refusal } from './http-answers';
+import { closedBody, optionalClosedBody, refusalWith, type Refusal } from './http-answers';
 import { OWN_PRODUCT_STATUS } from './own-product.controller';
 import { ApiErrorBody } from './platform-product.dto';
 
@@ -62,6 +64,14 @@ export const PRODUCT_IMAGE_STATUS: Readonly<Record<string, number>> = Object.fre
   'file.too-many-pixels': 422,
   'file.too-small': 422,
   'file.unreadable': 422,
+  // Remove background (photo studio phase 2d).
+  'cutout.unavailable': 409,
+  'cutout.plan-off': 409,
+  'cutout.already-removed': 409,
+  'cutout.in-progress': 409,
+  'cutout.monthly-limit': 409,
+  'cutout.daily-cap': 429,
+  'cutout.retry-later': 429,
 });
 
 function refusal(error: Refusal, response: Response, context?: CallContext): HttpException {
@@ -104,14 +114,20 @@ export class ProductImageView {
   @ApiProperty({
     description:
       'What the photo studio did: `state` is none | processing | studio | original-used | unavailable; ' +
-      '`choice` is studio | original (what the shop shows); `flags` are quality warnings.',
+      '`choice` is studio | original (what the shop shows); `flags` are quality warnings; ' +
+      '`background` is removed | requested | kept (background removal, phase 2d).',
   })
-  studio!: { state: string; choice: string; flags: readonly string[] };
+  studio!: { state: string; choice: string; flags: readonly string[]; background: string };
 }
 
 export class ProductImageStudioChoiceRequest {
   @ApiProperty({ enum: ['studio', 'original'], description: 'The version the shop shows.' })
   choice!: 'studio' | 'original';
+}
+
+export class ProductImageRemoveBackgroundAnswer {
+  @ApiProperty({ enum: ['requested'], description: 'The request is queued for the photo worker.' })
+  background!: 'requested';
 }
 
 export class ProductImageList {
@@ -139,6 +155,7 @@ export class ProductImageController {
     private readonly readImage: OwnProductImageRead,
     private readonly deleteImage: OwnProductImageDelete,
     private readonly chooseVersion: OwnProductImageStudioChoice,
+    private readonly removeBackground: OwnProductImageRemoveBackground,
   ) {}
 
   @Get()
@@ -276,6 +293,55 @@ export class ProductImageController {
       outcome = result.ok ? result.value : refusal(result.error, response, context);
     }
     return this.settle('catalog.own-product-image-studio-choice', context, outcome);
+  }
+
+  @Post(':imageId/remove-background')
+  @HttpCode(202)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Ask for the background removal of a photo',
+    description:
+      'Needs catalog.own-product.edit (approved seller). Queues the photo for the photo worker, which ' +
+      'removes its background under the Market switch, the daily cap and the monthly quota of the ' +
+      "seller's membership (catalog.photo-studio). The photo counts once, when its cutout starts, " +
+      'even if that run fails. No body.',
+  })
+  @ApiHeader(CSRF)
+  @ApiAcceptedResponse({ type: ProductImageRemoveBackgroundAnswer })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied, request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'image.not-found' })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description:
+      'cutout.unavailable, cutout.plan-off, cutout.already-removed, cutout.in-progress, cutout.monthly-limit',
+  })
+  @ApiTooManyRequestsResponse({
+    type: ApiErrorBody,
+    description:
+      "cutout.daily-cap (the Market's 24-hour cap), cutout.retry-later (half the daily cap, at most 100, requests a seller in " +
+      '24 hours, or a photo counted before asked again within 24 hours)',
+  })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async requestRemoveBackground(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('productId') productId: string,
+    @Param('imageId') imageId: string,
+    @Body() body: unknown,
+  ): Promise<ProductImageRemoveBackgroundAnswer> {
+    // No body, an empty body or `{}`: nothing else is accepted.
+    const empty = body === undefined || (Buffer.isBuffer(body) && body.length === 0);
+    const input = optionalClosedBody(request, empty ? {} : jsonOf(body), []);
+    let outcome: ProductImageRemoveBackgroundAnswer | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.removeBackground.execute(context, { productId, imageId });
+      outcome = result.ok ? result.value : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.own-product-image-remove-background', context, outcome);
   }
 
   @Delete(':imageId')

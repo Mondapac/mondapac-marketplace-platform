@@ -90,6 +90,9 @@ import { OwnReviewStandingController } from './presentation/own-review-standing.
 import { OwnReviewStanding } from './application/use-cases/own-review-standing.use-case';
 import { CatalogOfferReviewController } from './presentation/offer-review-flags.controller';
 import { PhotoCutoutController } from './presentation/photo-cutout.controller';
+import { OwnPhotoStudioController } from './presentation/own-photo-studio.controller';
+import { OwnPhotoStudioQuotaRead } from './application/use-cases/own-photo-studio-quota.use-case';
+import { OwnProductImageRemoveBackground } from './application/use-cases/own-product-image-remove-background.use-case';
 import { SetPhotoCutout } from './application/use-cases/set-photo-cutout.use-case';
 import { ViewPhotoCutout } from './application/use-cases/view-photo-cutout.use-case';
 import { CLOCK } from '../../platform/clock/clock.module';
@@ -1209,6 +1212,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     OfferPostReviewController,
     CatalogOfferReviewController,
     PhotoCutoutController,
+    OwnPhotoStudioController,
     OwnReviewStandingController,
     AdminProductListController,
     AdminCustomVariantLabelsController,
@@ -3401,6 +3405,23 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       products: true,
       images: true,
+      clock: true,
+    }),
+    useCaseProvider(OwnProductImageRemoveBackground, {
+      unitOfWork: true,
+      products: true,
+      images: true,
+      photoStudio: true,
+      photoStudioEntitlements: true,
+      calendar: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(OwnPhotoStudioQuotaRead, {
+      unitOfWork: true,
+      photoStudio: true,
+      photoStudioEntitlements: true,
+      calendar: true,
       clock: true,
     }),
     useCaseProvider(PlatformProductImageStudioChoice, {

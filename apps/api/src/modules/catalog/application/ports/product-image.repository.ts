@@ -124,6 +124,10 @@ export interface ImageStudio {
   readonly jobStatus: 'queued' | 'running' | 'done' | 'failed' | null;
   /** The studio files of the newest finished job; empty when there are none. */
   readonly files: readonly StudioFile[];
+  /** The newest finished job's set has the background removed (its cutout step ran; phase 2d). */
+  readonly backgroundRemoved?: boolean;
+  /** The newest job is the seller's Remove background request, queued or running (phase 2d). */
+  readonly cutoutRequested?: boolean;
 }
 
 /** One photo of a revision: its place (1 is the primary photo) and what it is now. */

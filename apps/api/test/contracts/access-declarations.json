@@ -108,6 +108,11 @@
   { "name": "catalog.own-offers-export", "rule": "permissions", "whenSellerNotApproved": "allow" },
   { "name": "catalog.own-offers-list", "rule": "permissions", "whenSellerNotApproved": "allow" },
   {
+    "name": "catalog.own-photo-studio-quota",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  {
     "name": "catalog.own-platform-product-search",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
