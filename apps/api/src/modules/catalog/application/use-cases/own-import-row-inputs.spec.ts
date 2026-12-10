@@ -63,6 +63,8 @@ const productKeys: Record<keyof SellerProductPatch, true> = {
   description: true,
   categoryId: true,
   taxCategoryCode: true,
+  storageTemperature: true,
+  dangerousGoods: true,
   attributeValues: true,
   imageNames: true,
   axes: true,

@@ -66,6 +66,7 @@ const FIXED = [
   'Unit size',
   'Image URL',
   'Tax category',
+  'Storage temperature',
 ];
 
 function envOf(locale: string): CheckEnvironment {
@@ -101,7 +102,7 @@ function checkWith(
   if (!mapped.ok) throw new Error('columns');
   const row = {
     rowNumber: 2,
-    cells: ['Lamb', category, 'simple', '', 'Farms', '', '', '', '', ...cells],
+    cells: ['Lamb', category, 'simple', '', 'Farms', '', '', '', '', 'Ambient', ...cells],
   };
   return checkRow(row, mapped.value.map, envOf(locale), mapped.value.attributes);
 }
@@ -312,7 +313,19 @@ describe.each([
     for (let i = 0; i < 5000; i += 1) {
       const row = {
         rowNumber: i + 2,
-        cells: ['Lamb', 'Meat', 'simple', '', 'Farms', '', '', '', '', `Option number ${i % 200}`],
+        cells: [
+          'Lamb',
+          'Meat',
+          'simple',
+          '',
+          'Farms',
+          '',
+          '',
+          '',
+          '',
+          'Ambient',
+          `Option number ${i % 200}`,
+        ],
       };
       const checked = checkRow(
         row,
@@ -355,7 +368,7 @@ describe('a select by label in a Market whose default language is not English', 
     if (!mapped.ok) throw new Error('columns');
     const row = {
       rowNumber: 2,
-      cells: ['Lamb', 'Meat', 'simple', '', 'Farms', '', '', '', '', cell],
+      cells: ['Lamb', 'Meat', 'simple', '', 'Farms', '', '', '', '', 'Ambient', cell],
     };
     return checkRow(row, mapped.value.map, env, mapped.value.attributes);
   };

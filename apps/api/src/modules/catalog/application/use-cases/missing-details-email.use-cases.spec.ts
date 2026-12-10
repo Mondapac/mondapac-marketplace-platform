@@ -282,6 +282,7 @@ describe.each(['AU', 'ZZ'] as const)('Email sellers in market %s', (code) => {
     primaryCategoryId: 'cat:pantry',
     name: `Product ${n}`,
     attributeValues: {},
+    storageTemperature: 'ambient',
     ...over,
   });
 

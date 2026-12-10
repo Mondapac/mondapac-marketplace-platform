@@ -236,6 +236,8 @@ describe.each(TEST_MARKETS)('catalog variant fields in market %s (database)', (c
         categoryIds: [categoryId],
         topicIds: [],
         taxCategoryCode: 'standard',
+        storageTemperature: 'frozen',
+        dangerousGoods: 'none',
         attributeValues: {},
         variants: variants.map((fields, index) => ({
           variantId: p.state.variants[index]!.id,

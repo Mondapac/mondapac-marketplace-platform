@@ -88,6 +88,28 @@ describe('revisionContentHash', () => {
     );
   });
 
+  describe('shipping and safety (core group phase 1)', () => {
+    it('keeps the hash of a revision stored before the fields: absent and null hash alike', () => {
+      const pinned = revisionContentHash(content);
+      expect(
+        revisionContentHash({ ...content, storageTemperature: null, dangerousGoods: null }),
+      ).toBe(pinned);
+    });
+
+    it('changes when the temperature or the class is set, and with each value', () => {
+      const pinned = revisionContentHash(content);
+      const chilled = revisionContentHash({ ...content, storageTemperature: 'chilled' });
+      const frozen = revisionContentHash({ ...content, storageTemperature: 'frozen' });
+      const aerosol = revisionContentHash({
+        ...content,
+        storageTemperature: 'chilled',
+        dangerousGoods: 'aerosol',
+      });
+      expect(new Set([pinned, chilled, frozen, aerosol]).size).toBe(4);
+      expect(revisionContentHash({ ...content, dangerousGoods: 'none' })).not.toBe(pinned);
+    });
+  });
+
   describe('topics (product tags T2)', () => {
     const A = '0197a1b2-0000-7000-8000-000000000001';
     const B = '0197a1b2-0000-7000-8000-000000000002';

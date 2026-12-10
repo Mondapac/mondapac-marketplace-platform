@@ -95,6 +95,8 @@ export function mergeImportRow(
       content['categoryIds'] = [patch.categoryId, ...rest];
     }
     if (patch.taxCategoryCode !== null) content['taxCategoryCode'] = patch.taxCategoryCode;
+    if (patch.storageTemperature !== null) content['storageTemperature'] = patch.storageTemperature;
+    if (patch.dangerousGoods !== null) content['dangerousGoods'] = patch.dangerousGoods;
     if (Object.keys(patch.attributeValues).length > 0) {
       content['attributeValues'] = {
         ...(isObject(content['attributeValues']) ? content['attributeValues'] : {}),
@@ -202,6 +204,11 @@ export function draftContentOfRevision(revision: RevisionContent): Draft {
     categoryIds: [...revision.categoryIds],
     taxCategoryCode: revision.taxCategoryCode,
     attributeValues: structuredClone(revision.attributeValues),
+    // Shipping and safety ride along when the revision has them (core group phase 1).
+    ...(revision.storageTemperature == null
+      ? {}
+      : { storageTemperature: revision.storageTemperature }),
+    ...(revision.dangerousGoods == null ? {} : { dangerousGoods: revision.dangerousGoods }),
     imageIds: [...revision.imageIds],
     variants,
   };

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261210-shipping-quote-uses-product-fields",
+  "area": "orders",
+  "title": "وصل کردن وزن، ابعاد، دما و کالای خطرناک کالا به قیمت ارسال و انتخاب پیک",
+  "desc": "قیمت ارسال امروز وزن و ابعاد پیش‌فرض بازار و دمای Ambient را فرض می‌کند (delivery-quote-flow.ts:149-163). وزن و ابعاد ارسال هر Variant، Storage temperature و Dangerous goods کالا (از offerShippingSafety در facade کاتالوگ) باید به محاسبهٔ قیمت و FleetNeed (temperature و classes) برسند.",
+  "src": "فاز ۱ گروه Core (فیلدهای ارسال و ایمنی کالا)، handoffs/core-group-build.md و design/admin/feature-set-editor/core-group-research-fa.html (بخش ۹)",
+  "date": "2026-12-10",
+  "trig": "پس از ادغام فاز ۱ و پر شدن دمای کالاهای موجود",
+  "prio": "بالا",
+  "status": "موکول"
+}

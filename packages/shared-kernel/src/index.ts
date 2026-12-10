@@ -160,6 +160,14 @@ export {
   pickText,
 } from './language';
 
+export {
+  DANGEROUS_GOODS_CLASSES,
+  STORAGE_TEMPERATURES,
+  isDangerousGoodsClass,
+  isStorageTemperature,
+} from './goods-handling';
+export type { DangerousGoodsClass, StorageTemperature } from './goods-handling';
+
 export { parsePlainText } from './plain-text';
 export type { InvisibleCharacterKind, PlainText, PlainTextError } from './plain-text';
 

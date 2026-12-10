@@ -64,6 +64,7 @@ export class PrismaProductDetailsGapReader implements ProductDetailsGapReader {
             familyRevision: { select: { family: { select: { code: true } } } },
             categories: { where: { isPrimary: true }, select: { categoryId: true }, take: 1 },
             attributeValues: true,
+            storageTemperature: true,
             texts: { where: { locale }, select: { name: true } },
           },
         },
@@ -83,6 +84,7 @@ export class PrismaProductDetailsGapReader implements ProductDetailsGapReader {
               primaryCategoryId: row.publishedRevision.categories[0]?.categoryId ?? null,
               name: row.publishedRevision.texts[0]?.name ?? null,
               attributeValues: row.publishedRevision.attributeValues,
+              storageTemperature: row.publishedRevision.storageTemperature,
             },
           ],
     );

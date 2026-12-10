@@ -1,4 +1,4 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, isDangerousGoodsClass, isStorageTemperature, ok } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
 import type { RevisionContent, RevisionText, RevisionVariantContent } from './revision-content';
 import { MAX_TOPICS_PER_PRODUCT } from './topic';
@@ -10,7 +10,8 @@ import { isPositiveInt, VARIANT_FIELD_LIMITS } from './variant-fields';
  * 1; slice 4c-4): a pure function from the stored draft to the immutable content, or to the
  * list of places that are not ready. It checks shape and completeness that need no schema: the
  * Market's default locale has a name, at least one platform category, a tax category from the
- * Market list, the variants name live variants of the product. What needs the product's
+ * Market list, a storage temperature from the kernel's list (dangerous goods, when set, from its
+ * list too), the variants name live variants of the product. What needs the product's
  * attribute schema (the values, the option attributes) is checked by the service that has the
  * schema, before it calls the aggregate (slice 4c-5).
  */
@@ -362,6 +363,22 @@ export function freezeWorkingCopy(
   } else if (!input.taxCategoryCodes.includes(tax)) {
     issues.push({ path: 'taxCategoryCode', code: 'unknown' });
   }
+  // Shipping and safety (core group phase 1): the storage temperature is required, with no
+  // default (ambient would be unsafe for a chilled product); dangerous goods is recommended.
+  const temperature = content['storageTemperature'];
+  if (temperature === undefined || temperature === null || temperature === '') {
+    issues.push({ path: 'storageTemperature', code: 'required' });
+  } else if (!isStorageTemperature(temperature)) {
+    issues.push({ path: 'storageTemperature', code: 'unknown' });
+  }
+  const rawDangerousGoods = content['dangerousGoods'];
+  const dangerousGoods =
+    rawDangerousGoods === undefined || rawDangerousGoods === null || rawDangerousGoods === ''
+      ? null
+      : rawDangerousGoods;
+  if (dangerousGoods !== null && !isDangerousGoodsClass(dangerousGoods)) {
+    issues.push({ path: 'dangerousGoods', code: 'unknown' });
+  }
   const attributeValues = content['attributeValues'] ?? {};
   if (!isObject(attributeValues)) issues.push({ path: 'attributeValues', code: 'invalid' });
   const imageIds = parseIdList(content['imageIds'], 'imageIds', issues);
@@ -372,6 +389,8 @@ export function freezeWorkingCopy(
     categoryIds,
     topicIds,
     taxCategoryCode: tax as string,
+    storageTemperature: isStorageTemperature(temperature) ? temperature : null,
+    dangerousGoods: isDangerousGoodsClass(dangerousGoods) ? dangerousGoods : null,
     attributeValues: attributeValues as Record<string, unknown>,
     variants,
     imageIds,

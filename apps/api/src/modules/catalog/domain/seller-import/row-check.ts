@@ -1,4 +1,10 @@
-import type { AttributeField, AttributeValues } from '@mondapac/shared-kernel';
+import type {
+  AttributeField,
+  AttributeValues,
+  DangerousGoodsClass,
+  StorageTemperature,
+} from '@mondapac/shared-kernel';
+import { dangerousGoodsOfCell, storageTemperatureOfCell } from '../shipping-safety';
 import { chooseAxes, axisCandidates } from '../variant-axes';
 import { MAX_DESCRIPTION_CHARS } from '../offer';
 import { optionKeyOf } from '../revision-freeze';
@@ -95,6 +101,9 @@ export interface SellerProductPatch {
   readonly description: string | null;
   readonly categoryId: string | null;
   readonly taxCategoryCode: string | null;
+  /** Shipping and safety (core group phase 1); null: leave the stored value (or none on a create). */
+  readonly storageTemperature: StorageTemperature | null;
+  readonly dangerousGoods: DangerousGoodsClass | null;
   /** Attribute code to value, only the attributes the file gave. */
   readonly attributeValues: Readonly<Record<string, unknown>>;
   /** The cleaned photo names; the photo step adds them after the run. */
@@ -200,6 +209,8 @@ const SELLER_KEYS: readonly SellerColumnKey[] = [
   'description',
   'brand',
   'taxCategory',
+  'storageTemperature',
+  'dangerousGoods',
   'images',
   'gtin',
   'weight',
@@ -515,6 +526,8 @@ export function checkProductGroup(
     'description',
     'brand',
     'taxCategory',
+    'storageTemperature',
+    'dangerousGoods',
     'images',
     'condition',
     'offerDescription',
@@ -602,6 +615,31 @@ export function checkProductGroup(
     if (match === undefined) {
       firstIssues.add('error', 'taxCategory', 'tax-category.unknown', text.taxCategory);
     } else taxCategoryCode = match;
+  }
+
+  // Shipping and safety (core group phase 1): a create needs a storage temperature (no default:
+  // ambient would be unsafe for a chilled product); an update leaves an empty cell's value as it is.
+  // Dangerous goods is optional. A cell names a code or its English name.
+  let storageTemperature: StorageTemperature | null = null;
+  if (text.storageTemperature === '') {
+    if (creating) firstIssues.add('error', 'storageTemperature', 'required');
+  } else {
+    storageTemperature = storageTemperatureOfCell(text.storageTemperature);
+    if (storageTemperature === null) {
+      firstIssues.add(
+        'error',
+        'storageTemperature',
+        'attribute.option-unknown',
+        text.storageTemperature,
+      );
+    }
+  }
+  let dangerousGoods: DangerousGoodsClass | null = null;
+  if (text.dangerousGoods !== '') {
+    dangerousGoods = dangerousGoodsOfCell(text.dangerousGoods);
+    if (dangerousGoods === null) {
+      firstIssues.add('error', 'dangerousGoods', 'attribute.option-unknown', text.dangerousGoods);
+    }
   }
 
   // Offer cells.
@@ -863,6 +901,8 @@ export function checkProductGroup(
             description: text.description === '' ? null : text.description,
             categoryId,
             taxCategoryCode,
+            storageTemperature,
+            dangerousGoods,
             attributeValues,
             imageNames,
             axes,

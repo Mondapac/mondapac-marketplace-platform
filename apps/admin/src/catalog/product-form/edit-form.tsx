@@ -27,6 +27,8 @@ import { AddSizesDialog } from './add-sizes-dialog.tsx';
 import { canAddSizes, maxAxesOf, publishedAxesOf } from './add-sizes.ts';
 import { AttributesSection } from './attributes-section.tsx';
 import { CategoriesField } from './categories-field.tsx';
+import { ShippingSafetySection } from './shipping-safety-section.tsx';
+import { dangerousGoodsOf, storageTemperatureOf, withShippingSafety } from './shipping-safety.ts';
 import { writerCategory, writerDetails } from './writer-inputs.ts';
 import {
   attributeInputsOf,
@@ -311,6 +313,8 @@ export function EditForm({
   const [texts, setTexts] = useState(() => textsOf(content, defaultLocale));
   const [categoryIds, setCategoryIds] = useState<string[]>(() => categoryIdsOf(content));
   const [taxCategoryCode, setTaxCategoryCode] = useState(() => taxCategoryOf(content));
+  const [storageTemperature, setStorageTemperature] = useState(() => storageTemperatureOf(content));
+  const [dangerousGoods, setDangerousGoods] = useState(() => dangerousGoodsOf(content));
   const [topicIds, setTopicIds] = useState<string[]>(() => topicIdsOf(content));
   const knownTags = useKnownTags(product.topicRefs ?? [], defaultLocale);
   const [inputs, setInputs] = useState<AttributeInputs>(() =>
@@ -393,9 +397,20 @@ export function EditForm({
     name: texts.name,
     categoryIds,
     taxCategoryCode,
+    storageTemperature,
     fields: attributeFields,
     inputs,
   });
+  /** The last refused save or publish named this field (`storageTemperature: required`, …). */
+  const issueAt = (path: string) =>
+    (problem?.details ?? []).some((line) => line.startsWith(`${path}:`));
+  /** A new value answers the refusal that named this field: its line goes from the problem. */
+  const clearIssue = (path: string) =>
+    setProblem((current) =>
+      current === null || !current.details.some((line) => line.startsWith(`${path}:`))
+        ? current
+        : { ...current, details: current.details.filter((line) => !line.startsWith(`${path}:`)) },
+    );
   // An Add page has nothing to publish yet: saving the draft comes first.
   const blockerItems = [
     ...missing.map((item) => t(`blockers.${item}`)),
@@ -412,7 +427,7 @@ export function EditForm({
   }
 
   function contentOf(list: readonly VariantRow[]): Record<string, unknown> {
-    const next = contentFrom(contentWithTexts(content, defaultLocale, texts), {
+    const classified = contentFrom(contentWithTexts(content, defaultLocale, texts), {
       categoryIds,
       topicIds,
       taxCategoryCode,
@@ -428,6 +443,7 @@ export function EditForm({
         : null,
       variantAxes: configurable ? axes : null,
     });
+    const next = withShippingSafety(classified, { storageTemperature, dangerousGoods });
     if (imageIds.length > 0) next['imageIds'] = [...imageIds];
     else delete next['imageIds'];
     return next;
@@ -951,6 +967,26 @@ export function EditForm({
               }}
             />
           </Card>
+          <ShippingSafetySection
+            storageTemperature={storageTemperature}
+            dangerousGoods={dangerousGoods}
+            temperatureError={
+              issueAt('storageTemperature') ? t('shipping-safety.temperature-error') : undefined
+            }
+            dangerousGoodsError={
+              issueAt('dangerousGoods') ? t('shipping-safety.dangerous-goods-error') : undefined
+            }
+            onTemperature={(code) => {
+              setStorageTemperature(code);
+              clearIssue('storageTemperature');
+              edited();
+            }}
+            onDangerousGoods={(code) => {
+              setDangerousGoods(code);
+              clearIssue('dangerousGoods');
+              edited();
+            }}
+          />
           <AttributesSection
             fields={attributeFields}
             inputs={inputs}

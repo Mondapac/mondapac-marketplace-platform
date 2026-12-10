@@ -70,6 +70,11 @@ export function workingContentOfRevision(content: RevisionContent): Record<strin
     ),
     categoryIds: [...content.categoryIds],
     taxCategoryCode: content.taxCategoryCode,
+    // Shipping and safety (core group phase 1): carried when the revision has them.
+    ...(content.storageTemperature == null
+      ? {}
+      : { storageTemperature: content.storageTemperature }),
+    ...(content.dangerousGoods == null ? {} : { dangerousGoods: content.dangerousGoods }),
     attributeValues: structuredClone(content.attributeValues),
     variants: content.variants.map((variant) => ({
       variantId: variant.variantId,

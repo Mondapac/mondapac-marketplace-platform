@@ -25,7 +25,7 @@ import type {
 } from '../ports/missing-details-email.store';
 import type { ProductDetailsGapReader } from '../ports/product-details-gap.reader';
 import type { SellerNamesReader } from '../ports/seller-names.reader';
-import { missingRequiredCodes } from './products-missing-details-list.use-case';
+import { MISSING_FIELD_LABELS, missingDetailCodes } from './products-missing-details-list.use-case';
 
 export interface MissingDetailsEmailSellersInput {
   readonly productIds?: unknown;
@@ -303,8 +303,7 @@ export class MissingDetailsEmailSellers extends UseCase<
             schemas.set(familyCode, await deps.attributes.loadSchema(market, familyCode));
           }
           const schema = schemas.get(familyCode) ?? null;
-          const missing =
-            schema === null ? [] : missingRequiredCodes(schema, row.attributeValues, ordered);
+          const missing = schema === null ? [] : missingDetailCodes(schema, row, ordered);
           if (missing.length === 0) {
             ignored.push({ productId: row.productId, reason: 'nothing-missing' });
             continue;
@@ -317,7 +316,7 @@ export class MissingDetailsEmailSellers extends UseCase<
             missing,
           });
         }
-        const labelsByCode = new Map<string, string>();
+        const labelsByCode = new Map<string, string>(Object.entries(MISSING_FIELD_LABELS));
         for (const definition of definitions) {
           const label = definition.revision.names[english];
           if (typeof label === 'string' && label !== '') labelsByCode.set(definition.code, label);

@@ -58,7 +58,7 @@ describe.each(['AU', 'ZZ'] as const)('own-import.check in market %s', (code) => 
   const locale = policy.locales(market).default;
   const condition = policy.conditions(market)[0]!;
   const HEADER =
-    'Seller SKU,Condition,Title,Main category,Product type,Price,Stock,Halal certified';
+    'Seller SKU,Condition,Title,Main category,Product type,Storage temperature,Price,Stock,Halal certified';
   const csv = (...rows: string[]): string =>
     Buffer.from([HEADER, ...rows].join('\n')).toString('base64');
 
@@ -186,7 +186,7 @@ describe.each(['AU', 'ZZ'] as const)('own-import.check in market %s', (code) => 
     return { useCase, jobs, rows, files, reserved, discarded, context, sellerId };
   }
   const row = (n: number, over = ''): string =>
-    `SKU-${n},${condition},Lamb ${n},Meat,simple,9.99,5,yes${over}`;
+    `SKU-${n},${condition},Lamb ${n},Meat,simple,Ambient,9.99,5,yes${over}`;
   const mine = (data: string, fileName = 'a.csv'): OwnImportCheckInput => ({
     mode: 'my-products',
     fileName,
@@ -197,7 +197,7 @@ describe.each(['AU', 'ZZ'] as const)('own-import.check in market %s', (code) => 
     const r = rig();
     const result = await r.useCase.execute(
       r.context(),
-      mine(csv(row(1), `SKU-2,${condition},,Meat,simple,1,1,no`), 'C:\\temp\\<new>.csv'),
+      mine(csv(row(1), `SKU-2,${condition},,Meat,simple,Ambient,1,1,no`), 'C:\\temp\\<new>.csv'),
     );
     if (!result.ok) throw new Error(result.error.code);
     expect(result.value).toMatchObject({ rows: 2, ready: 1, errors: 1, state: 'checked' });
@@ -341,9 +341,16 @@ describe.each(['AU', 'ZZ'] as const)('own-import.check in market %s', (code) => 
     it('checks an XLSX like a CSV, stores it as plain CSV and records its format', async () => {
       const r = rig({ parsers: [csvParser, xlsxParser] });
       const bytes = await workbookBytes([
-        ['Seller SKU', 'Condition', 'Title', 'Main category', 'Product type'],
-        ['SKU-1', condition, 'Lamb', 'Meat', 'simple'],
-        ['SKU-2', condition, '', 'Meat', 'simple'],
+        [
+          'Seller SKU',
+          'Condition',
+          'Title',
+          'Main category',
+          'Product type',
+          'Storage temperature',
+        ],
+        ['SKU-1', condition, 'Lamb', 'Meat', 'simple', 'Ambient'],
+        ['SKU-2', condition, '', 'Meat', 'simple', 'Ambient'],
       ]);
       const result = await r.useCase.execute(r.context(), mine(bytes.toString('base64'), 'a.xlsx'));
       if (!result.ok) throw new Error(result.error.code);
@@ -359,7 +366,14 @@ describe.each(['AU', 'ZZ'] as const)('own-import.check in market %s', (code) => 
 
     it('refuses a formula cell, naming the row', async () => {
       const bytes = await workbookBytes([
-        ['Seller SKU', 'Condition', 'Title', 'Main category', 'Product type'],
+        [
+          'Seller SKU',
+          'Condition',
+          'Title',
+          'Main category',
+          'Product type',
+          'Storage temperature',
+        ],
         ['SKU-1', condition, 'Lamb', { formula: '"Meat"', result: 'Meat' }, 'simple'],
       ]);
       expect(await refusal(base64OfZip(bytes))).toEqual({

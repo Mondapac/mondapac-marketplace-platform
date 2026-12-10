@@ -14,6 +14,11 @@ export interface PublishedProductValues {
   readonly name: string | null;
   /** The published revision's attribute values, as stored. */
   readonly attributeValues: unknown;
+  /**
+   * The published revision's storage temperature (core group plan, phase 1); null when the
+   * revision was frozen before the field existed.
+   */
+  readonly storageTemperature: string | null;
 }
 
 export interface PublishedProductsFilter {

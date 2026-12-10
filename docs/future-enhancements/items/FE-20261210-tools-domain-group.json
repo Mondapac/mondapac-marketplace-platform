@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261210-tools-domain-group",
+  "area": "catalog",
+  "title": "گروه قفل‌شدهٔ حوزهٔ ابزار (Condition، Model number، Warranty)",
+  "desc": "گروه مشترک برای Attribute setهای ابزار و کالای فنی، مثل Food facts برای غذا.",
+  "src": "فاز ۱ گروه Core (فیلدهای ارسال و ایمنی کالا)، handoffs/core-group-build.md و design/admin/feature-set-editor/core-group-research-fa.html (بخش ۹)",
+  "date": "2026-12-10",
+  "trig": "شروع حوزهٔ ابزار و کالای فنی",
+  "prio": "پایین",
+  "status": "موکول"
+}

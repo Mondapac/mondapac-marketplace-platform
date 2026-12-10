@@ -252,9 +252,11 @@ import { SearchFiltersQuery } from './application/use-cases/search-filters.use-c
 import { CATALOG_FILTERS_FACADE } from './contracts/catalog-filters.facade';
 import { CatalogFiltersFacadeImplementation } from './presentation/catalog-filters.facade';
 import { OFFER_TAX_CATEGORIES_READER } from './application/ports/offer-tax-categories.reader';
+import { OFFER_SHIPPING_SAFETY_READER } from './application/ports/offer-shipping-safety.reader';
 import { OFFER_PRIMARY_CATEGORIES_READER } from './application/ports/offer-primary-categories.reader';
 import { PENDING_PRODUCT_REVISIONS_READER } from './application/ports/pending-product-revisions.reader';
 import { OfferTaxCategoriesQuery } from './application/use-cases/offer-tax-categories.use-case';
+import { OfferShippingSafetyQuery } from './application/use-cases/offer-shipping-safety.use-case';
 import { OfferPrimaryCategoriesQuery } from './application/use-cases/offer-primary-categories.use-case';
 import { ReadOfferReviewQueue } from './application/use-cases/read-offer-review-queue.use-case';
 import { PendingProductRevisionsQuery } from './application/use-cases/pending-product-revisions.use-case';
@@ -778,6 +780,7 @@ const PORT = {
   labelsReader: SELL_UNIT_LABELS_READER,
   productSellUnitFacts: PRODUCT_SELL_UNIT_FACTS_READER,
   taxCategoriesReader: OFFER_TAX_CATEGORIES_READER,
+  shippingSafetyReader: OFFER_SHIPPING_SAFETY_READER,
   primaryCategoriesReader: OFFER_PRIMARY_CATEGORIES_READER,
   pendingRevisionsReader: PENDING_PRODUCT_REVISIONS_READER,
   productOwnersReader: SELLER_PRODUCT_OWNERS_READER,
@@ -3750,6 +3753,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(OfferNamesSystemQuery, { unitOfWork: true, namesReader: true }),
     useCaseProvider(SellUnitLabelsQuery, { unitOfWork: true, labelsReader: true }),
     useCaseProvider(OfferTaxCategoriesQuery, { unitOfWork: true, taxCategoriesReader: true }),
+    useCaseProvider(OfferShippingSafetyQuery, { unitOfWork: true, shippingSafetyReader: true }),
     useCaseProvider(OfferPrimaryCategoriesQuery, {
       unitOfWork: true,
       primaryCategoriesReader: true,
@@ -3821,6 +3825,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         OfferNamesSystemQuery,
         SellUnitLabelsQuery,
         OfferTaxCategoriesQuery,
+        OfferShippingSafetyQuery,
         OfferPrimaryCategoriesQuery,
         OfferListingsQuery,
         OfferListingsSystemQuery,
@@ -3839,6 +3844,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         offerNamesSystem: OfferNamesSystemQuery,
         sellUnitLabels: SellUnitLabelsQuery,
         offerTaxCategories: OfferTaxCategoriesQuery,
+        offerShippingSafety: OfferShippingSafetyQuery,
         offerPrimaryCategories: OfferPrimaryCategoriesQuery,
         offerListings: OfferListingsQuery,
         offerListingsSystem: OfferListingsSystemQuery,
@@ -3857,6 +3863,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
           offerNamesSystem,
           sellUnitLabels,
           offerTaxCategories,
+          offerShippingSafety,
           offerPrimaryCategories,
           offerListings,
           offerListingsSystem,

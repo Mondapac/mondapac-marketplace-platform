@@ -73,7 +73,7 @@ const field = (code: string, required: boolean): AttributeField => ({
 });
 
 const HEADER =
-  'Title,Main category,Product type,Description,Brand,Barcode (GTIN),Unit size,Image URL';
+  'Title,Main category,Product type,Description,Brand,Barcode (GTIN),Unit size,Image URL,Storage temperature';
 const csv = (...rows: string[]): string =>
   Buffer.from([HEADER, ...rows].join('\n')).toString('base64');
 
@@ -191,9 +191,9 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.check in market %s', (code
     const result = await r.useCase.execute(contextOf('admin', r.ids), {
       fileName: 'C:\\temp\\<new>.csv',
       data: csv(
-        'Lamb,Meat,simple,Shoulder,Farms,,1 kg,',
-        ',Meat,simple,,Farms,,,',
-        'Beef,Nowhere,simple,,Farms,,,',
+        'Lamb,Meat,simple,Shoulder,Farms,,1 kg,,Ambient',
+        ',Meat,simple,,Farms,,,,Ambient',
+        'Beef,Nowhere,simple,,Farms,,,,Ambient',
       ),
     });
     if (!result.ok) throw new Error(result.error.code);
@@ -220,10 +220,10 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.check in market %s', (code
   it('checks an XLSX file like a CSV, with the same rows, and records its format', async () => {
     const r = rig({ parsers: [csvParser, xlsxParser] });
     const bytes = await workbookBytes([
-      ['Title', 'Main category', 'Product type', 'Description', 'Brand'],
-      ['Lamb', 'Meat', 'simple', 'Shoulder', 'Farms'],
-      ['', 'Meat', 'simple', '', 'Farms'],
-      ['Beef', 'Nowhere', 'simple', '', 'Farms'],
+      ['Title', 'Main category', 'Product type', 'Description', 'Brand', 'Storage temperature'],
+      ['Lamb', 'Meat', 'simple', 'Shoulder', 'Farms', 'Ambient'],
+      ['', 'Meat', 'simple', '', 'Farms', 'Ambient'],
+      ['Beef', 'Nowhere', 'simple', '', 'Farms', 'Ambient'],
     ]);
     const result = await r.useCase.execute(contextOf('admin', r.ids), {
       fileName: 'products.xlsx',
@@ -245,15 +245,22 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.check in market %s', (code
     if (!again.ok) throw new Error(again.error.code);
     expect(again.value.format).toBe('csv');
     expect(again.value.rows.map((row) => row.rowNumber)).toEqual([2, 3, 4]);
-    expect(again.value.rows[0]!.cells).toEqual(['Lamb', 'Meat', 'simple', 'Shoulder', 'Farms']);
+    expect(again.value.rows[0]!.cells).toEqual([
+      'Lamb',
+      'Meat',
+      'simple',
+      'Shoulder',
+      'Farms',
+      'Ambient',
+    ]);
   });
 
   it('reads an attr[<code>] column and names it in the problems of a row', async () => {
     const r = rig();
     const csv = [
-      'Title,Main category,Product type,attr[brand],attr[unknown-thing]',
-      'Lamb,Meat,simple,Farms,x',
-      'Beef,Meat,simple,,',
+      'Title,Main category,Product type,attr[brand],attr[unknown-thing],Storage temperature',
+      'Lamb,Meat,simple,Farms,x,Ambient',
+      'Beef,Meat,simple,,,Ambient',
     ].join('\n');
     const result = await r.useCase.execute(contextOf('admin', r.ids), {
       fileName: 'products.csv',
@@ -288,7 +295,7 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.check in market %s', (code
   it('lists a certification column as ignored and stores nothing of it', async () => {
     const r = rig();
     const data = Buffer.from(
-      `${HEADER},Halal certified\nLamb,Meat,simple,,Farms,,,,yes\n`,
+      `${HEADER},Halal certified\nLamb,Meat,simple,,Farms,,,,Ambient,yes\n`,
     ).toString('base64');
     const result = await r.useCase.execute(contextOf('admin', r.ids), { fileName: 'a.csv', data });
     if (!result.ok) throw new Error(result.error.code);
@@ -349,7 +356,7 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.check in market %s', (code
     const r = rig({ counts: 1000 });
     const result = await r.useCase.execute(contextOf('admin', r.ids), {
       fileName: 'a.csv',
-      data: csv('Lamb,Meat,simple,,Farms,,,'),
+      data: csv('Lamb,Meat,simple,,Farms,,,,Ambient'),
     });
     expect(result.ok ? 'ok' : result.error.code).toBe('request.throttled');
     expect(r.jobs).toHaveLength(0);
@@ -359,7 +366,7 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.check in market %s', (code
     const r = rig();
     const result = await r.useCase.execute(contextOf(population, r.ids), {
       fileName: 'a.csv',
-      data: csv('Lamb,Meat,simple,,Farms,,,'),
+      data: csv('Lamb,Meat,simple,,Farms,,,,Ambient'),
     });
     expect(result.ok).toBe(false);
     expect(r.jobs).toHaveLength(0);

@@ -63,6 +63,9 @@ async function ensureProduct(admin, product, scenario, categoryIds, state, save)
     },
     categoryIds: [categoryIds.get(product.category)],
     taxCategoryCode: product.tax,
+    // Shipping and safety (core group phase 1): the storage temperature is required at submit.
+    storageTemperature: product.storage === 'pantry' ? 'ambient' : product.storage,
+    dangerousGoods: 'none',
     attributeValues: {
       brand: product.brand,
       description: { [locale]: product.text },

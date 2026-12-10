@@ -292,6 +292,7 @@ describe.each(TEST_MARKETS)(
             texts: { en: { name: 'Dates', description: 'Sweet and soft' } },
             categoryIds: [categoryId],
             taxCategoryCode: 't1',
+            storageTemperature: 'ambient',
           },
           contentSchemaVersion: 1,
           baseRevisionId: null,
