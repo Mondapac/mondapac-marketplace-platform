@@ -71,6 +71,12 @@ export interface StudioJobRequest {
   readonly engineVersion: string;
   readonly priority: StudioJobPriority;
   readonly createdAt: Temporal.Instant;
+  /**
+   * The seller account that asked for this photo's background removal (phase 2d, Remove
+   * background): the job is a request, outside the idempotency key of the upload's jobs, and at
+   * most one is open per photo. Absent for the jobs the upload queues.
+   */
+  readonly cutoutRequestedBy?: Id<'Account'>;
 }
 
 /** The photo studio's own rows: settings, masters and the job queue (photo studio phase 1a). */
@@ -101,9 +107,21 @@ export interface PhotoStudioRepository {
   ): Promise<void>;
   /**
    * Queues one job. Idempotent by (photo, settings version, engine version): true when this call
-   * added the job, false when the same work was queued before.
+   * added the job, false when the same work was queued before. A request (`cutoutRequestedBy`) is
+   * refused (false) while another request of the photo is queued or running.
    */
   enqueue(market: MarketContext, job: StudioJobRequest): Promise<boolean>;
+  /**
+   * How many photos of the seller were counted against its background removal quota in the month
+   * starting `month` (the Market's calendar month; phase 2d).
+   */
+  sellerCutoutsInMonth(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    month: Temporal.PlainDate,
+  ): Promise<number>;
+  /** Whether the photo was counted against a seller's quota already (it never counts again). */
+  cutoutCounted(market: MarketContext, imageId: Id<'ProductImage'>): Promise<boolean>;
 }
 
 export const PHOTO_STUDIO_REPOSITORY = Symbol('PHOTO_STUDIO_REPOSITORY');

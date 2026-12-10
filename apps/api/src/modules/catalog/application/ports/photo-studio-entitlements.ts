@@ -17,6 +17,11 @@ export interface SellerCutoutGrant {
  */
 export interface PhotoStudioEntitlements {
   ofSeller(context: CallContext, sellerId: Id<'Seller'>): Promise<SellerCutoutGrant | null>;
+  /**
+   * The calling seller account's own seller's background removal (the seller panel's quota and
+   * Remove background; phase 2d). Null when it cannot be read or the caller is no seller.
+   */
+  ofOwnSeller(context: CallContext): Promise<SellerCutoutGrant | null>;
 }
 
 export const PHOTO_STUDIO_ENTITLEMENTS = Symbol('PHOTO_STUDIO_ENTITLEMENTS');

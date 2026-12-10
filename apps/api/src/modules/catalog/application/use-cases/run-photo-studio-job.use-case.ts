@@ -373,7 +373,7 @@ export class RunPhotoStudioJob extends UseCase<
    * the run is recorded in the same unit before it starts (a run that times out still counts).
    * For a seller's product, its membership decides next (phase 2d; the order of design section
    * 15: Market switch, then the seller's override, then its plan): only `automatic` cuts a photo
-   * out by itself, and only while the seller's photos counted this Market month are fewer than
+   * out by itself, `manual` only a photo the seller asked for (Remove background), and only while the seller's photos counted this Market month are fewer than
    * its `cutoutsPerMonth`. The photo is counted in the same unit, once: a photo counted before
    * (a retry, Re-process all) runs without counting again. Platform products have no quota.
    * Otherwise the photo is processed without the cutout and the step log says why. Any failure
@@ -446,8 +446,8 @@ export class RunPhotoStudioJob extends UseCase<
       return 'plan-unavailable';
     }
     if (grant.cutoutMode === 'off') return 'plan-off';
-    // Manual: only a photo the seller asks for (the seller panel's Remove background, next PR).
-    if (grant.cutoutMode === 'manual') return 'plan-manual';
+    // Manual: only a photo the seller asked for (the seller panel's Remove background).
+    if (grant.cutoutMode === 'manual' && !job.cutoutRequested) return 'plan-manual';
     const month = Temporal.PlainDate.from(deps.calendar.dayOf(context.market, now)).with({
       day: 1,
     });

@@ -15,6 +15,11 @@ export interface ClaimedStudioJob {
    */
   readonly sellerId: Id<'Seller'> | null;
   readonly engineVersion: string;
+  /**
+   * The seller asked for this photo's background removal (phase 2d, Remove background): a plan in
+   * `manual` mode lets the cutout run for it.
+   */
+  readonly cutoutRequested: boolean;
   /** Claims so far, this one included. */
   readonly attempts: number;
   /** The private master to process. */

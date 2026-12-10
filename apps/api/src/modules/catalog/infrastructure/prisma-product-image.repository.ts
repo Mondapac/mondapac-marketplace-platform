@@ -138,7 +138,7 @@ export class PrismaProductImageRepository implements ProductImageRepository {
         masters: { select: { objectKey: true } },
         studioRenditions: STUDIO_FILES_SELECT,
         studioJobs: {
-          select: { status: true },
+          select: { status: true, cutoutRequestedBy: true },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: 1,
         },
@@ -163,7 +163,7 @@ export class PrismaProductImageRepository implements ProductImageRepository {
         masters: { select: { objectKey: true } },
         studioRenditions: STUDIO_FILES_SELECT,
         studioJobs: {
-          select: { status: true },
+          select: { status: true, cutoutRequestedBy: true },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: 1,
         },
@@ -369,7 +369,7 @@ const STUDIO_FILES_SELECT = {
     objectKey: true,
     pixelWidth: true,
     pixelHeight: true,
-    job: { select: { status: true, createdAt: true } },
+    job: { select: { status: true, createdAt: true, steps: true } },
   },
 } as const;
 
@@ -380,12 +380,27 @@ interface StudioFileRow {
   objectKey: string;
   pixelWidth?: number;
   pixelHeight?: number;
-  job?: { status: string; createdAt: Date };
+  job?: { status: string; createdAt: Date; steps?: unknown };
+}
+
+/** Whether a job's step log holds a cutout that ran (`cutout` with an `ok:` outcome). */
+function cutoutRan(steps: unknown): boolean {
+  return (
+    Array.isArray(steps) &&
+    steps.some(
+      (entry: unknown) =>
+        typeof entry === 'object' &&
+        entry !== null &&
+        (entry as { step?: unknown }).step === 'cutout' &&
+        typeof (entry as { outcome?: unknown }).outcome === 'string' &&
+        (entry as { outcome: string }).outcome.startsWith('ok:'),
+    )
+  );
 }
 
 function studioOf(row: {
   studioRenditions?: readonly StudioFileRow[];
-  studioJobs?: readonly { status: string }[];
+  studioJobs?: readonly { status: string; cutoutRequestedBy?: string | null }[];
   studioChoices?: readonly { choice: string }[];
 }): ImageStudio {
   const finished = (row.studioRenditions ?? []).filter(
@@ -410,7 +425,9 @@ function studioOf(row: {
       width: file.pixelWidth ?? 0,
       height: file.pixelHeight ?? 0,
     }));
-  const status = row.studioJobs?.[0]?.status;
+  const newestJob = row.studioJobs?.[0];
+  const status = newestJob?.status;
+  const newestSet = finished.find((file) => (file.job?.createdAt.getTime() ?? 0) === newest);
   return {
     choice: row.studioChoices?.[0]?.choice === 'original' ? 'original' : 'studio',
     jobStatus:
@@ -418,6 +435,11 @@ function studioOf(row: {
         ? status
         : null,
     files,
+    backgroundRemoved: files.length > 0 && cutoutRan(newestSet?.job?.steps),
+    cutoutRequested:
+      (status === 'queued' || status === 'running') &&
+      newestJob?.cutoutRequestedBy !== null &&
+      newestJob?.cutoutRequestedBy !== undefined,
   };
 }
 
@@ -432,7 +454,7 @@ function toImage(row: {
   createdAt: Date;
   masters?: readonly { objectKey: string }[];
   studioRenditions?: readonly StudioFileRow[];
-  studioJobs?: readonly { status: string }[];
+  studioJobs?: readonly { status: string; cutoutRequestedBy?: string | null }[];
   studioChoices?: readonly { choice: string }[];
   quality?: readonly { flags: string[] }[];
   renditions: readonly {

@@ -1380,8 +1380,11 @@ model CatalogPhotoStudioSettings {
 
 /// One studio run for one photo (photo studio phase 1a), the queue of the `photo-worker`: taken
 /// with `FOR UPDATE SKIP LOCKED`, held by a lease with a heartbeat (an expired lease puts the job
-/// back), and idempotent by the unique (image, settings version, engine version): a second enqueue
-/// of the same work adds nothing. `steps` is the log of the steps run. Goes with the photo (cascade).
+/// back), and idempotent by the unique (image, settings version, engine version) of the jobs the
+/// upload queues: a second enqueue of the same work adds nothing. A seller's Remove background
+/// (phase 2d) is a job of its own that names who asked, at most one open per photo. Both unique
+/// indexes are partial, in the migrations only (Prisma does not model them). `steps` is the log of
+/// the steps run. Goes with the photo (cascade).
 model CatalogPhotoStudioJob {
   marketId        String                     @map("market_id") @db.VarChar(8)
   tenantId        String                     @map("tenant_id")
@@ -1405,12 +1408,14 @@ model CatalogPhotoStudioJob {
   createdAt       DateTime                   @map("created_at") @db.Timestamptz(6)
   startedAt       DateTime?                  @map("started_at") @db.Timestamptz(6)
   finishedAt      DateTime?                  @map("finished_at") @db.Timestamptz(6)
+  /// The seller account that asked for this photo's background removal (phase 2d, Remove
+  /// background); null for the jobs the upload queues. Identity's id, no foreign key.
+  cutoutRequestedBy String?                  @map("cutout_requested_by") @db.Uuid
   image           CatalogProductImage        @relation(fields: [marketId, imageId, productId], references: [marketId, id, productId], onDelete: Cascade, onUpdate: Restrict)
   settings        CatalogPhotoStudioSettings @relation(fields: [marketId, settingsVersion], references: [marketId, version], onDelete: Restrict, onUpdate: Restrict)
   renditions      CatalogProductImageStudioRendition[]
 
   @@id([marketId, id])
-  @@unique([marketId, imageId, settingsVersion, engineVersion])
   @@map("photo_studio_jobs")
   @@schema("catalog")
 }
