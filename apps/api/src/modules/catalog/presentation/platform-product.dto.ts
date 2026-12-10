@@ -6,6 +6,7 @@ import {
   OwnProductOptionsLocales,
   OwnVariantView,
   OwnWorkingCopyView,
+  ValueSuggestionView,
 } from './own-reads.dto';
 import { TopicRefBody } from './topic.dto';
 
@@ -221,6 +222,14 @@ export class PlatformProductView {
   workingCopy!: OwnWorkingCopyView | null;
   @ApiProperty({ nullable: true, type: PlatformRevisionView })
   published!: PlatformRevisionView | null;
+  @ApiProperty({
+    type: [ValueSuggestionView],
+    description:
+      'Values the form offers in place of stored ones its fields no longer read (a free-text ' +
+      'country of origin as a value of the country list), from the draft or else the published ' +
+      'revision. Nothing is written until a save.',
+  })
+  valueSuggestions!: ValueSuggestionView[];
   @ApiProperty({
     type: [TopicRefBody],
     description:

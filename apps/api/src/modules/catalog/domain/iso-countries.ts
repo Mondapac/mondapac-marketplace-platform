@@ -1,3 +1,6 @@
+/** The code of the country of origin attribute, a Core member (core group plan). */
+export const ORIGIN_ATTRIBUTE = 'country-of-origin';
+
 /**
  * The ISO 3166-1 list (alpha-2 codes with English short names): the system list a country of
  * origin is chosen from (attributes A7). A code is stored lower case, the way an option code is.
@@ -312,4 +315,72 @@ export function countryCodeOf(value: string): string | null {
   }
   const key = normalise(trimmed);
   return BY_NAME.get(key) ?? COMMON_NAMES[key] ?? null;
+}
+
+/** The value of the country list that says a product comes from more than one country. */
+export const MULTIPLE_COUNTRIES = 'multiple';
+const MULTIPLE_COUNTRIES_LABEL = 'Multiple countries';
+
+/** One value of the country list, in the shape of a select definition's option. */
+export interface CountryListOption {
+  readonly code: string;
+  readonly labels: { readonly [locale: string]: string };
+  readonly active: true;
+  readonly position: number;
+}
+
+/**
+ * The values of the country of origin list (core group plan, phase 3): every ISO 3166-1 code in
+ * the order of its English name, then {@link MULTIPLE_COUNTRIES}. Each label is the country's name
+ * in each locale of the Market from the runtime's locale data (`Intl.DisplayNames`), and the
+ * English short name of the list where the locale data has none. "Multiple countries" has no
+ * locale data: it is English in every locale until an admin translates it in the attribute
+ * editor. Labels are written once, at the conversion; an admin edits them like any value.
+ */
+export function countryListOptions(locales: readonly string[]): readonly CountryListOption[] {
+  const namers = locales.map((locale) => {
+    try {
+      return [
+        locale,
+        new Intl.DisplayNames([locale], { type: 'region', fallback: 'none' }),
+      ] as const;
+    } catch {
+      return [locale, null] as const;
+    }
+  });
+  const byName = [...ISO_COUNTRIES].sort(([, a], [, b]) => a.localeCompare(b, 'en'));
+  const countries = byName.map(([code, english], position): CountryListOption => {
+    const labels: Record<string, string> = {};
+    for (const [locale, namer] of namers) {
+      const named = namer?.of(code.toUpperCase());
+      labels[locale] = named !== undefined && named.trim() !== '' ? named.trim() : english;
+    }
+    return { code, labels, active: true, position };
+  });
+  const multiple: CountryListOption = {
+    code: MULTIPLE_COUNTRIES,
+    labels: Object.fromEntries(locales.map((locale) => [locale, MULTIPLE_COUNTRIES_LABEL])),
+    active: true,
+    position: countries.length,
+  };
+  return [...countries, multiple];
+}
+
+/** Texts people write for a product of several countries. */
+const MULTIPLE_NAMES: ReadonlySet<string> = new Set([
+  'multiple',
+  'multiple countries',
+  'various',
+  'various countries',
+  'several countries',
+  'mixed',
+]);
+
+/**
+ * The value of the country list a country of origin stored as free text stands for, or null:
+ * the country code through {@link countryCodeOf}, or {@link MULTIPLE_COUNTRIES} for "Multiple
+ * countries" and its common spellings. The suggestion a seller confirms on the next draft.
+ */
+export function countryListValueOf(text: string): string | null {
+  return countryCodeOf(text) ?? (MULTIPLE_NAMES.has(normalise(text)) ? MULTIPLE_COUNTRIES : null);
 }

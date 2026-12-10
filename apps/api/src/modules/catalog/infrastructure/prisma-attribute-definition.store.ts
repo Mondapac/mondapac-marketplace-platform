@@ -151,6 +151,21 @@ export class PrismaAttributeDefinitionStore implements AttributeDefinitionStore 
     definition: AttributeDefinition,
     authorAccountId: Id<'Account'>,
   ): Promise<void> {
+    await this.#convert(market, definition, authorAccountId);
+  }
+
+  async saveSystemConversion(
+    market: MarketContext,
+    definition: AttributeDefinition,
+  ): Promise<void> {
+    await this.#convert(market, definition, null);
+  }
+
+  async #convert(
+    market: MarketContext,
+    definition: AttributeDefinition,
+    authorAccountId: Id<'Account'> | null,
+  ): Promise<void> {
     const state = definition.state;
     this.#sameMarket(market, state);
     await this.#insertRevision(market, state, authorAccountId, null);
@@ -226,7 +241,8 @@ export class PrismaAttributeDefinitionStore implements AttributeDefinitionStore 
   async #insertRevision(
     market: MarketContext,
     state: AttributeDefinitionState,
-    authorAccountId: Id<'Account'>,
+    /** Null for a revision the system writes (author kind `seed`). */
+    authorAccountId: Id<'Account'> | null,
     relaxationRequestId: Id<'AttributeRelaxationRequest'> | null,
   ): Promise<void> {
     const tx = this.prisma.tx(market);
@@ -250,7 +266,7 @@ export class PrismaAttributeDefinitionStore implements AttributeDefinitionStore 
           canBeFilter: state.display.canBeFilter,
           internalNote: state.display.internalNote,
           position: state.display.position,
-          authorKind: 'admin',
+          authorKind: authorAccountId === null ? 'seed' : 'admin',
           authorAccountId,
           relaxationRequestId,
           createdAt: toDate(state.revisedAt),

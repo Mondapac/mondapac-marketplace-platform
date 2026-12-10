@@ -22,8 +22,12 @@ const LOCALE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2}|-[0-9]{3})?$/;
 const TEXT_MAX = 120;
 const HELP_MAX = 300;
 const NOTE_MAX = 1000;
-/** The most values one definition may hold (Hassan, A1 review: bounded counts and forms). */
-export const ATTRIBUTE_OPTIONS_MAX = 200;
+/**
+ * The most values one definition may hold (Hassan, A1 review: bounded counts and forms). Raised
+ * from 200 so the country list (249 ISO 3166 codes and "Multiple countries", core group plan
+ * phase 3) fits.
+ */
+export const ATTRIBUTE_OPTIONS_MAX = 300;
 const POSITION_MAX = 32_767;
 
 /** Locale to text, for names and option labels (CA6). */
@@ -638,6 +642,52 @@ export class AttributeDefinition {
       new AttributeDefinition({
         ...current,
         dataType: input.to,
+        revisionId: input.revisionId,
+        revisionNo: current.revisionNo + 1,
+        version: current.version + 1,
+        revisedAt: input.now,
+      }),
+    );
+  }
+
+  /**
+   * The next revision as a select of the given values (core group plan, phase 3): the path a
+   * free-text country of origin takes to the country list. Only a published, single-language text
+   * definition that is not `material` and not a variant option; its length bound goes, its names,
+   * flags and display settings stay. Stored product values are not rewritten: a reader that meets
+   * an old text value maps it (the country of origin through `countryCodeOf`), and a product's
+   * next submit stores a value of the list. Every value is checked like an admin's.
+   */
+  convertTextToSelect(input: {
+    readonly revisionId: Id<'AttributeDefinitionRevision'>;
+    readonly options: readonly AttributeOption[];
+    readonly now: Temporal.Instant;
+  }): Result<AttributeDefinition, AttributeDefinitionRefusal> {
+    const current = this.#state;
+    if (current.status === 'archived') return err({ code: 'attribute-definition.archived' });
+    if (current.status !== 'active') return err({ code: 'attribute-definition.not-published' });
+    if (current.dataType !== 'text' || current.localizable) {
+      return err({ code: 'attribute-definition.convert-invalid' });
+    }
+    if (current.material) return err({ code: 'attribute-definition.convert-material' });
+    if (current.isVariantOption) return err({ code: 'attribute-definition.convert-variant' });
+    const bounds: AttributeBounds = {};
+    const problem = checkContent({
+      dataType: 'select',
+      names: current.names,
+      bounds,
+      isVariantOption: false,
+      options: input.options,
+      display: current.display,
+      optionsRequired: true,
+    });
+    if (problem !== null) return err(problem);
+    return ok(
+      new AttributeDefinition({
+        ...current,
+        dataType: 'select',
+        bounds,
+        options: input.options,
         revisionId: input.revisionId,
         revisionNo: current.revisionNo + 1,
         version: current.version + 1,

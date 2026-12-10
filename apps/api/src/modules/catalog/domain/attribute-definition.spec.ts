@@ -177,7 +177,7 @@ describe('AttributeDefinition drafts and revisions (attributes A2)', () => {
     });
   });
 
-  it('refuses bad help text, note and position, and more than 200 values', () => {
+  it('refuses bad help text, note and position, and more than 300 values', () => {
     const refused = (overrides: Partial<Parameters<typeof AttributeDefinition.createDraft>[0]>) => {
       const result = AttributeDefinition.createDraft({
         ...input(),
@@ -199,7 +199,7 @@ describe('AttributeDefinition drafts and revisions (attributes A2)', () => {
     expect(refused({ display: { ...display, position: -1 } })).toBe(
       'attribute-definition.position-invalid',
     );
-    const many = Array.from({ length: 201 }, (_, n) => ({
+    const many = Array.from({ length: 301 }, (_, n) => ({
       code: `v${n}`,
       labels: { xx: `V ${n}` },
       active: true,
@@ -545,6 +545,86 @@ describe('AttributeDefinition.convertType (attributes A8)', () => {
     expect(convert(archived.value, 'decimal')).toEqual({
       ok: false,
       error: { code: 'attribute-definition.archived' },
+    });
+  });
+});
+
+describe('AttributeDefinition.convertTextToSelect (core group plan, phase 3)', () => {
+  const text = (overrides: Partial<Parameters<typeof AttributeDefinition.create>[0]> = {}) => {
+    const result = AttributeDefinition.create(
+      input({
+        code: 'country-of-origin',
+        dataType: 'text',
+        isVariantOption: false,
+        bounds: { maxLength: 80 },
+        options: [],
+        ...overrides,
+      }),
+    );
+    if (!result.ok) throw new Error(result.error.code);
+    return result.value;
+  };
+  const list = Array.from({ length: 250 }, (_, n) => ({
+    code: `c${n}`,
+    labels: { xx: `Country ${n}` },
+    active: true,
+    position: n,
+  }));
+  const convert = (definition: AttributeDefinition, options = list) =>
+    definition.convertTextToSelect({
+      revisionId: 'r2' as Id<'AttributeDefinitionRevision'>,
+      options,
+      now: NOW,
+    });
+
+  it('turns a free text into a select with the given values as the next revision', () => {
+    const result = convert(text());
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.state).toMatchObject({
+      code: 'country-of-origin',
+      dataType: 'select',
+      bounds: {},
+      options: list,
+      revisionNo: 2,
+      version: 2,
+      status: 'active',
+    });
+  });
+
+  it('refuses anything but a published, plain, single-language text', () => {
+    expect(convert(text({ dataType: 'integer', bounds: {} }))).toEqual({
+      ok: false,
+      error: { code: 'attribute-definition.convert-invalid' },
+    });
+    expect(convert(text({ localizable: true }))).toEqual({
+      ok: false,
+      error: { code: 'attribute-definition.convert-invalid' },
+    });
+    expect(convert(text({ material: true }))).toEqual({
+      ok: false,
+      error: { code: 'attribute-definition.convert-material' },
+    });
+    const archived = text().archive();
+    if (!archived.ok) throw new Error(archived.error.code);
+    expect(convert(archived.value)).toEqual({
+      ok: false,
+      error: { code: 'attribute-definition.archived' },
+    });
+  });
+
+  it('refuses no values and more than 300', () => {
+    expect(convert(text(), [])).toEqual({
+      ok: false,
+      error: { code: 'attribute-definition.options-required' },
+    });
+    const many = Array.from({ length: 301 }, (_, n) => ({
+      ...list[0]!,
+      code: `v${n}`,
+      position: n,
+    }));
+    expect(convert(text(), many)).toEqual({
+      ok: false,
+      error: { code: 'attribute-definition.options-too-many' },
     });
   });
 });

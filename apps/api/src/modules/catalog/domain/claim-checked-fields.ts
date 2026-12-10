@@ -581,6 +581,14 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   AttributeDisplaySettings: { table: 'ATTRIBUTE_DISPLAY_FIELDS' },
   AttributeFamilyState: { table: 'FEATURE_SET_FIELDS' },
   AttributeOption: { table: 'ATTRIBUTE_OPTION_FIELDS' },
+  // Core group phase 3: a country list value is an attribute option once written; its labels are
+  // checked through the seed text check before the conversion writes them.
+  CountryListOption: { table: 'ATTRIBUTE_OPTION_FIELDS' },
+  ValueSuggestion: {
+    noCustomerText:
+      "an attribute code, a list value code and the seller's own stored text, read back to its form",
+  },
+  SuggestionField: { noCustomerText: "a form field's code, type and option codes" },
   CatalogBatchTooLarge: { noCustomerText: 'refusal code' },
   CategoryAttributeLinkState: { noCustomerText: 'ids, attribute codes and counts; no text' },
   EffectiveAttributes: { noCustomerText: 'ids and attribute codes of a resolution; no text' },

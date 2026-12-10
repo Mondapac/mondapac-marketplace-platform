@@ -2040,6 +2040,7 @@
       },
       "attribute": {
         "unset": "Not set",
+        "matched": "Matched from “{from}”. Check it before you submit.",
         "yes": "Yes",
         "no": "No",
         "unit": "Unit",
@@ -2078,7 +2079,8 @@
           },
           "approved": "A reviewer added “{label}” to the list. Pick it above.",
           "mapped": "A reviewer matched “{label}” to a value already on the list. Pick that value above."
-        }
+        },
+        "unmatched": "“{from}” is not on this list, so it was cleared. Pick a value, or leave it empty, before you submit."
       },
       "product-card": "Product",
       "page": {

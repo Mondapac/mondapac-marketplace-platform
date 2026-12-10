@@ -77,7 +77,7 @@ describe.each(TEST_MARKETS)('catalog attribute type conversion in market %s (dat
 
   /** A published attribute of the type, at version 2 (a select has three values). */
   async function published(
-    dataType: 'select' | 'integer' | 'decimal',
+    dataType: 'select' | 'integer' | 'decimal' | 'text',
   ): Promise<AttributeDefinition> {
     const built = AttributeDefinition.createDraft({
       id: uuid7() as Id<'AttributeDefinition'>,
@@ -88,7 +88,7 @@ describe.each(TEST_MARKETS)('catalog attribute type conversion in market %s (dat
       localizable: false,
       material: false,
       isVariantOption: false,
-      bounds: {},
+      bounds: dataType === 'text' ? { maxLength: 80 } : {},
       names: { [locale]: 'Pack type' },
       options:
         dataType === 'select'
@@ -222,5 +222,54 @@ describe.each(TEST_MARKETS)('catalog attribute type conversion in market %s (dat
     );
     expect(result).not.toBe('none');
     expect((await row(target.state.id))?.data_type).toBe('select');
+  });
+
+  it('turns a text into a select as the system: a seed revision with no account (core group phase 3)', async () => {
+    const text = await published('text');
+    const options = ['au', 'nz', 'multiple'].map((value, position) => ({
+      code: value,
+      labels: { [locale]: value.toUpperCase() },
+      active: true as const,
+      position,
+    }));
+    const next = text.convertTextToSelect({
+      revisionId: uuid7() as Id<'AttributeDefinitionRevision'>,
+      options,
+      now: now(),
+    });
+    if (!next.ok) throw new Error(next.error.code);
+    await write(market, () => definitions.saveSystemConversion(market, next.value));
+    expect(await row(text.state.id)).toEqual({ data_type: 'select', version: 3, revision_no: 2 });
+    const author = await owner.query<{ author_kind: string; author_account_id: string | null }>(
+      `SELECT r.author_kind, r.author_account_id
+         FROM catalog.attribute_definitions d
+         JOIN catalog.attribute_definition_revisions r
+           ON r.market_id = d.market_id AND r.id = d.published_revision_id
+        WHERE d.id = $1`,
+      [text.state.id],
+    );
+    expect(author.rows).toEqual([{ author_kind: 'seed', author_account_id: null }]);
+    const back = await read(market, () => definitions.findById(market, text.state.id));
+    expect(back?.state.options.map((option) => option.code)).toEqual(['au', 'nz', 'multiple']);
+    // A second run from the same stale read loses and writes nothing.
+    const stale = await driverCode(
+      write(market, () => definitions.saveSystemConversion(market, next.value)),
+    );
+    expect(stale).not.toBe('none');
+  });
+
+  it('still refuses a text to anything but a select, and a select back to text', async () => {
+    const text = await published('text');
+    for (const to of ['integer', 'multi-select', 'long-text']) {
+      expect(
+        await driverCode(
+          owner.query('UPDATE catalog.attribute_definitions SET data_type = $2 WHERE id = $1', [
+            text.state.id,
+            to,
+          ]),
+        ),
+      ).not.toBe('none');
+    }
+    expect((await row(text.state.id))?.data_type).toBe('text');
   });
 });

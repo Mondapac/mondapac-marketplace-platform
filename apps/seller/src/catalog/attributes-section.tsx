@@ -11,7 +11,19 @@ import {
   type AttributeInputs,
 } from './draft-content.ts';
 import { SuggestValue } from './suggest-value.tsx';
-import type { DraftSaved, FormField, FormUnit, ValueSuggestion } from './types.ts';
+import type {
+  DraftSaved,
+  FormField,
+  FormUnit,
+  ListValueSuggestion,
+  ValueSuggestion,
+} from './types.ts';
+
+/**
+ * Lists no seller can add a value to: the country of origin is the ISO country list (core group
+ * phase 3), so it offers no "Suggest a value" (review R1 on PR 1833).
+ */
+const CLOSED_LISTS: ReadonlySet<string> = new Set(['country-of-origin']);
 
 const INPUT_TYPE: Readonly<Record<string, string>> = {
   integer: 'text',
@@ -32,6 +44,7 @@ export function AttributesSection({
   csrfToken,
   suggestions,
   onSuggested,
+  matched = [],
 }: {
   readonly fields: readonly FormField[];
   /** The Market's units with their labels; a measure field names the ones it offers by code. */
@@ -45,11 +58,29 @@ export function AttributesSection({
   readonly csrfToken: string;
   readonly suggestions: readonly ValueSuggestion[];
   readonly onSuggested: () => void;
+  /** List values offered for stored texts (core group phase 3): a hint while one is chosen. */
+  readonly matched?: readonly ListValueSuggestion[];
 }) {
   const t = useTranslations();
   if (fields.length === 0) return null;
   const refusedAt = (code: string, locale: string): boolean =>
     refused.some((item) => item.ref === code && (item.locale === locale || item.locale === ''));
+
+  /** Shown under a select while the value offered for its old text is the one chosen. */
+  function matchedHint(code: string, current: unknown) {
+    const empty = current === undefined || current === '';
+    const offered = matched.find(
+      (item) => item.code === code && (item.value === null ? empty : item.value === current),
+    );
+    if (offered === undefined) return null;
+    return (
+      <p className="text-sm text-fg-muted">
+        {offered.value === null
+          ? t('catalog.edit.attribute.unmatched', { from: offered.from })
+          : t('catalog.edit.attribute.matched', { from: offered.from })}
+      </p>
+    );
+  }
 
   function text(field: FormField, locale: string | null) {
     const label = pickLabel(field.names, defaultLocale, field.code);
@@ -196,7 +227,8 @@ export function AttributesSection({
                 onChange(field.code, event.target.value === '' ? undefined : event.target.value)
               }
             />
-            {suggest(field.code)}
+            {matchedHint(field.code, current)}
+            {CLOSED_LISTS.has(field.code) ? null : suggest(field.code)}
           </div>
         );
       case 'multi-select': {
