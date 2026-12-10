@@ -10,9 +10,9 @@ export const WRITER_PROMPT_VERSION = 'description-writer-1';
 export const WRITER_TIMEOUT_MS = 25_000;
 /**
  * About 150 words need some 250 tokens, but the current models think before they answer (adaptive
- * thinking is on by default, and its tokens count against this cap): at 700, claude-haiku-5-5 used
- * the whole cap thinking on 20 of 64 evaluation cases and wrote no text (run 48507850561). The
- * guard cuts the kept text at its own bound, so a higher cap never makes a draft longer.
+ * thinking is on by default, and its tokens count against this cap): at 700, claude-haiku-5-5 wrote
+ * no text on 20 of 64 evaluation cases (run 48507850561), most likely because thinking used the
+ * cap. The guard cuts the kept text at its own bound, so a higher cap never makes a draft longer.
  */
 export const WRITER_MAX_OUTPUT_TOKENS = 2_000;
 /** The facts, instructions and system text of one request stay well under this (G2 enforces it). */
