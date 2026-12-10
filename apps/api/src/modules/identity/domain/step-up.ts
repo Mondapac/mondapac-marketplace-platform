@@ -17,6 +17,7 @@ export const STEP_UP_ACTION_KEYS = [
   'catalog.offer.delete',
   'catalog.photo-cutout.change',
   'catalog.photo-studio.change',
+  'catalog.photo-studio.reprocess',
   'commission-payouts.commission-rate.edit',
   'commission-payouts.dispute.attribute',
   'commission-payouts.payout-hold.place',

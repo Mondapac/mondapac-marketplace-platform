@@ -8,6 +8,8 @@ export const CATALOG_OFFER_REVIEW_STOP_STEP_UP = 'catalog.offer-review-stop.chan
 export const CATALOG_PHOTO_CUTOUT_STEP_UP = 'catalog.photo-cutout.change';
 /** Changing the photo studio settings (`PUT catalog/admin/photo-studio/settings`, phase 3a). */
 export const CATALOG_PHOTO_STUDIO_STEP_UP = 'catalog.photo-studio.change';
+/** Re-process all photos (`POST catalog/admin/photo-studio/reprocess`, phase 3b). */
+export const CATALOG_PHOTO_STUDIO_REPROCESS_STEP_UP = 'catalog.photo-studio.reprocess';
 
 /**
  * The step-up actions catalog owns (seller OTP policy): a seller's own rule decides whether each asks
@@ -41,6 +43,14 @@ export const CATALOG_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   // the change; switching the studio off alone needs no code.
   {
     key: CATALOG_PHOTO_STUDIO_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
+  // Photo studio phase 3b: Re-process all (queues every photo again; one press is up to 5000).
+  // Spent by the start, which queues nothing when no photo waits (then no code is asked).
+  {
+    key: CATALOG_PHOTO_STUDIO_REPROCESS_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

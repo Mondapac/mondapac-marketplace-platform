@@ -2,7 +2,12 @@ import { LoadError, NoAccess, SettingsPage } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { CutoutPanel } from '../../../../src/photo-cutout/cutout-panel.tsx';
+import { ReprocessPanel } from '../../../../src/photo-cutout/reprocess-panel.tsx';
 import { StudioPanel } from '../../../../src/photo-cutout/studio-panel.tsx';
+import {
+  PHOTO_STUDIO_REPROCESS_PATH,
+  studioReprocessOf,
+} from '../../../../src/photo-cutout/studio-reprocess.ts';
 import {
   PHOTO_STUDIO_SETTINGS_PATH,
   studioSettingsOf,
@@ -23,8 +28,8 @@ export async function generateMetadata() {
 }
 
 /**
- * Settings › Catalogue › Photo studio: the Market's studio settings with a live preview (phase 3a)
- * and the photo cutout engine switch (phase 2c).
+ * Settings › Catalogue › Photo studio: the Market's studio settings with a live preview (phase 3a),
+ * Re-process all (phase 3b) and the photo cutout engine switch (phase 2c).
  */
 export default async function PhotoStudioPage() {
   const gate = await requireSession();
@@ -55,14 +60,22 @@ export default async function PhotoStudioPage() {
       />,
     );
   }
-  const [read, studioRead] = await Promise.all([
+  const [read, studioRead, reprocessRead] = await Promise.all([
     serverGet<unknown>(PHOTO_CUTOUT_PATH),
     serverGet<unknown>(PHOTO_STUDIO_SETTINGS_PATH),
+    serverGet<unknown>(PHOTO_STUDIO_REPROCESS_PATH),
   ]);
-  if (read.kind === 'signed-out' || studioRead.kind === 'signed-out') redirect('/session-ended');
+  if (
+    read.kind === 'signed-out' ||
+    studioRead.kind === 'signed-out' ||
+    reprocessRead.kind === 'signed-out'
+  ) {
+    redirect('/session-ended');
+  }
   const answer = read.kind === 'ok' ? photoCutoutOf(read.body) : null;
   const studio = studioRead.kind === 'ok' ? studioSettingsOf(studioRead.body) : null;
-  if (answer === null || studio === null) {
+  const reprocess = reprocessRead.kind === 'ok' ? studioReprocessOf(reprocessRead.body) : null;
+  if (answer === null || studio === null || reprocess === null) {
     return shell(
       <SettingsPage title={title}>
         <LoadError
@@ -77,6 +90,7 @@ export default async function PhotoStudioPage() {
   return shell(
     <SettingsPage title={title}>
       <StudioPanel initial={studio} csrfToken={csrfToken} zone={zone} />
+      <ReprocessPanel initial={reprocess} csrfToken={csrfToken} />
       <CutoutPanel initial={answer} canManage={canManage} csrfToken={csrfToken} zone={zone} />
     </SettingsPage>,
   );

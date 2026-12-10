@@ -49,6 +49,15 @@ const shots = {
   'studio-off': { ready: 'The cutout engine is off', act: async () => undefined },
   banner: { ready: 'The photo cutout engine is on', act: async () => undefined },
   'studio-on': { ready: 'The photo studio is on', act: async () => undefined },
+  reprocess: { ready: 'The photo studio is on', act: async () => undefined },
+  'reprocess-dialog': {
+    view: 'reprocess',
+    ready: 'The photo studio is on',
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Re-process all photos' }).click();
+      await page.getByRole('dialog').waitFor();
+    },
+  },
   'studio-edit': {
     view: 'off',
     ready: 'The photo studio is off',
@@ -85,7 +94,7 @@ for (const [name, { view, ready, act }] of Object.entries(shots)) {
       console.log(name, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${name}-${width}-${scheme}.png`),
-        fullPage: name !== 'dialog',
+        fullPage: name !== 'dialog' && name !== 'reprocess-dialog',
       });
       await ctx.close();
     }

@@ -347,6 +347,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'catalog/admin/photo-studio/cutout',
     // The Market's photo studio settings (catalog; key catalog.photo-cutout.manage; phase 3a).
     'catalog/admin/photo-studio/settings',
+    // Re-process all: the photos waiting for the current studio settings and the rough time
+    // (catalog; key catalog.photo-cutout.manage; phase 3b).
+    'catalog/admin/photo-studio/reprocess',
     // The buyer reviews settings page (settings; key settings.reviews.view, protected): every
     // setting with its version, and the history of one of them (query: `code`, `limit`).
     'settings/admin/reviews',
@@ -451,6 +454,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   DELETE: new Set([]),
   POST: new Set([
+    // Re-process all (catalog; phase 3b): `expectedVersion`; protected key
+    // `catalog.photo-cutout.manage`, and a press that queues photos asks a fresh two-step code.
+    'catalog/admin/photo-studio/reprocess',
     // Words added to the reviews blocked words (settings; protected key settings.reviews.manage):
     // a closed body, language and words; each add asks a fresh two-step code.
     'settings/admin/reviews/blocked-words',

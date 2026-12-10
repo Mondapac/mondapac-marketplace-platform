@@ -37,6 +37,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'assistant.seller-settings.change', // setSellerAssistantSettings: every change but switching off
   'catalog.photo-cutout.change', // setPhotoCutout: every change but switching the cutout off
   'catalog.photo-studio.change', // setPhotoStudioSettings: every change but switching the studio off
+  'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
 ];
 
 /**

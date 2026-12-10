@@ -11158,7 +11158,8 @@
           "change": "switch the photo cutout engine on or change its daily cap"
         },
         "photo-studio": {
-          "change": "change the photo studio settings"
+          "change": "change the photo studio settings",
+          "reprocess": "re-process all product photos"
         }
       },
       "storefront": {
@@ -23555,6 +23556,36 @@
       "saved-off": "The photo studio is off.",
       "applies-note": "Changes apply to photos uploaded from now on. Photos already processed keep their look until they are processed again.",
       "code-note": "Saving asks for a fresh two-step code, except when you only turn the studio off."
+    },
+    "reprocess": {
+      "section": "Re-process all photos",
+      "intro": "Make the studio version of every product photo again with the settings above, including photos uploaded before the studio was on.",
+      "status-off": "The photo studio is off. Turn it on above to re-process photos.",
+      "status-none": "All photos already use the current settings.",
+      "status-waiting": "{count, plural, one {1 photo does not use the current settings yet} other {# photos do not use the current settings yet}}{legacy, plural, =0 {.} one { (1 was uploaded before the studio).} other { (# were uploaded before the studio).}}",
+      "button": "Re-process all photos",
+      "reading": "Counting photos\u2026",
+      "note": "Save your settings first: photos are processed with the saved settings. You confirm the number of photos and a two-step code next.",
+      "queued": "{count, plural, one {1 photo is queued.} other {# photos are queued.}} The shop shows each new version when it is ready.",
+      "queued-more": "{count, number} photos are queued. {remaining, number} are left: press Re-process all photos again for them.",
+      "dialog": {
+        "title": "Re-process all photos?",
+        "count": "{count, plural, one {This queues 1 photo for a new studio version} other {This queues # photos for a new studio version}}{legacy, plural, =0 {.} one {, including 1 uploaded before the studio.} other {, including # uploaded before the studio.}}",
+        "time": "This takes about {hours, plural, =0 {} one {1 hour } other {# hours }}{minutes, plural, =0 {} one {1 minute} other {# minutes}} of photo processing.",
+        "more": "One press queues up to {max, number} photos. Press again afterwards for the other {rest, number}.",
+        "cutout": "Background removal is on, so each photo takes longer and the daily cutout cap still applies. Only photos whose background was removed before get it removed again; sellers' monthly allowances are not used.",
+        "shop": "New uploads go first. The shop keeps showing the current photos until each new version is ready.",
+        "cancel": "Cancel",
+        "confirm": "{count, plural, one {Re-process 1 photo} other {Re-process # photos}}",
+        "starting": "Queuing\u2026",
+        "code-note": "You will be asked for a two-step code."
+      },
+      "problem": {
+        "conflict": "The studio settings changed a moment ago. The numbers are updated; check them and try again.",
+        "studio-off": "The photo studio was turned off, so nothing was queued.",
+        "denied": "You are not allowed to re-process photos.",
+        "unknown": "The photos could not be queued. Try again."
+      }
     },
     "page": {
       "title": "Photo studio",
