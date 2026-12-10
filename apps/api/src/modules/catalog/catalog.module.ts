@@ -3673,7 +3673,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         topicSuggestionNotices: SendTopicSuggestionNotices,
       ) => [
         seedCategoryTreeJob(categories),
-        seedAttributesJob(attributes),
+        seedAttributesJob(attributes, coreUpgrade),
         upgradeCoreGroupsJob(coreUpgrade),
         seedCulturesJob(cultures),
         sweepOrphanImagesJob(sweep),
