@@ -12,6 +12,17 @@ export interface Money {
   readonly currency: string;
 }
 
+/**
+ * How far the goods of an order (after discounts) are from free delivery, as the server works it
+ * out from the delivery zone's threshold. The site shows these amounts and never computes them.
+ */
+export interface FreeDelivery {
+  readonly threshold: Money;
+  /** What is still to add; zero once reached. */
+  readonly remaining: Money;
+  readonly reached: boolean;
+}
+
 /** The structured badge certification builds from evaluateClaim (CLAUDE.md, AI rule R1). */
 export interface CertificationBadge {
   /** The certification type's code; the storefront picks the seal artwork by it. */
@@ -382,6 +393,8 @@ export interface SellerTerms {
   readonly logo?: string;
   /** The seller's minimum order; absent when it has none. */
   readonly minimumOrder?: Money;
+  /** The published store address (`/s/<slug>`); absent when the store page is not published. */
+  readonly storeSlug?: string;
 }
 
 /** The four ways a buyer can have a seller's part of an order delivered (or collect it). */

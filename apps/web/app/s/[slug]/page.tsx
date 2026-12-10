@@ -65,8 +65,17 @@ export async function generateMetadata({ params, searchParams }: Props) {
 
 export default async function SellerRoute({ params, searchParams }: Props) {
   const found = await resolve(params, searchParams);
+  // `?from=checkout` (the checkout summary's seller link) only adds the way back; any other value
+  // is ignored.
+  const fromCheckout = (await searchParams)['from'] === 'checkout';
   if (found === undefined) notFound();
   if (!found.shop)
     return <ClosedStoreView store={found.closed} ratingsShown={SELLER_RATINGS_SHOWN} />;
-  return <SellerPage shop={found.shop} ratingsShown={SELLER_RATINGS_SHOWN} />;
+  return (
+    <SellerPage
+      shop={found.shop}
+      ratingsShown={SELLER_RATINGS_SHOWN}
+      backToCheckout={fromCheckout}
+    />
+  );
 }

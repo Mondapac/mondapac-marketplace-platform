@@ -1782,7 +1782,6 @@
         "{seller}: {amount} دیگر اضافه کنید یا کالاهای آن را حذف کنید."
       ],
       ["cart.blocked-drawer", "d501ccef50bf", "{seller} به حداقل سفارش خود نرسیده است."],
-      ["cart.go-to-seller", "7241c4badc16", "رفتن به {seller}"],
       ["cart.checkout", "99e71f48c48f", "تسویه حساب"],
       ["cart.view-cart", "793b854b875b", "مشاهدهٔ سبد خرید"],
       [
@@ -3936,7 +3935,28 @@
         "account.you.stores.loading",
         "ee125950d462",
         "در حال بارگذاری فروشگاه‌هایی که دنبال می‌کنید"
-      ]
+      ],
+      ["cart.free-delivery-left", "a7b5e3d8af4e", "{amount} تا ارسال رایگان"],
+      ["cart.free-delivery-add", "5c6dbd0661ef", "از هر فروشندهٔ این سفارش اضافه کنید"],
+      ["cart.free-delivery-reached", "325dd7915edc", "ارسال شما رایگان است"],
+      ["cart.free-delivery-reached-note", "1c8cb11c79d2", "ارسال هر فروشندهٔ این سفارش رایگان است"],
+      ["cart.shop-more", "2327eb28057b", "خرید بیشتر"],
+      ["cart.shop-more-from", "125413633f55", "خرید بیشتر از {seller}"],
+      ["cart.add-amount", "feedace6a41d", "{amount} اضافه کنید"],
+      [
+        "cart.add-amount-from",
+        "eafd921bc52a",
+        "برای رسیدن به حداقل سفارش، {amount} از {seller} اضافه کنید"
+      ],
+      ["checkout.shop-more", "2327eb28057b", "خرید بیشتر"],
+      ["checkout.shop-more-from", "125413633f55", "خرید بیشتر از {seller}"],
+      [
+        "checkout.total-changed",
+        "f3c429be4877",
+        "جمع کل شما به {total} تغییر کرد، چون قیمتی یا سبد شما عوض شد."
+      ],
+      ["seller.back-to-checkout", "2afb7d4704e6", "بازگشت به پرداخت"],
+      ["checkout.dismiss", "48845bff334a", "بستن"]
     ],
     "ar": [
       ["store.name", "5691a2fd954d", "mondapac"],
@@ -5629,7 +5649,6 @@
       ["cart.blocked-title", "6e84f55c4297", "لم يتم بلوغ الحد الأدنى للطلب"],
       ["cart.blocked-seller", "ff9bde8d8565", "{seller}: أضف {amount} أخرى أو أزل منتجاته."],
       ["cart.blocked-drawer", "d501ccef50bf", "لم يبلغ {seller} الحد الأدنى للطلب."],
-      ["cart.go-to-seller", "7241c4badc16", "الانتقال إلى {seller}"],
       ["cart.checkout", "99e71f48c48f", "الدفع"],
       ["cart.view-cart", "793b854b875b", "عرض السلة"],
       [
@@ -7577,7 +7596,28 @@
       ["account.you.buy.added-announce", "d54d6e550fea", "تمت إضافة {product} إلى سلتك"],
       ["account.you.stores.title", "8de9805762ee", "المتاجر التي تتابعها"],
       ["account.you.stores.all", "d3d31db53565", "عرض كل المتاجر"],
-      ["account.you.stores.loading", "ee125950d462", "جارٍ تحميل المتاجر التي تتابعها"]
+      ["account.you.stores.loading", "ee125950d462", "جارٍ تحميل المتاجر التي تتابعها"],
+      ["cart.free-delivery-left", "a7b5e3d8af4e", "{amount} للتوصيل المجاني"],
+      ["cart.free-delivery-add", "5c6dbd0661ef", "أضف من أي بائع في هذا الطلب"],
+      ["cart.free-delivery-reached", "325dd7915edc", "حصلت على توصيل مجاني"],
+      ["cart.free-delivery-reached-note", "1c8cb11c79d2", "التوصيل مجاني من كل بائع في هذا الطلب"],
+      ["cart.shop-more", "2327eb28057b", "تسوّق أكثر"],
+      ["cart.shop-more-from", "125413633f55", "تسوّق أكثر من {seller}"],
+      ["cart.add-amount", "feedace6a41d", "أضف {amount}"],
+      [
+        "cart.add-amount-from",
+        "eafd921bc52a",
+        "أضف {amount} من {seller} للوصول إلى الحد الأدنى للطلب"
+      ],
+      ["checkout.shop-more", "2327eb28057b", "تسوّق أكثر"],
+      ["checkout.shop-more-from", "125413633f55", "تسوّق أكثر من {seller}"],
+      [
+        "checkout.total-changed",
+        "f3c429be4877",
+        "تغيّر إجماليك إلى {total} لأن سعراً أو سلتك تغيّر."
+      ],
+      ["seller.back-to-checkout", "2afb7d4704e6", "العودة إلى الدفع"],
+      ["checkout.dismiss", "48845bff334a", "إغلاق"]
     ]
   }
 }

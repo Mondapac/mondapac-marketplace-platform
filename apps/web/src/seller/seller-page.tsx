@@ -1,7 +1,9 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { Icon } from '../icons/icon.tsx';
 import { arrowInReadingOrder } from '../i18n/locale.ts';
 import type { SellerShop } from '../storefront/types.ts';
 import { AboutPane, CertificatesPane } from './seller-panes.tsx';
@@ -18,9 +20,12 @@ type Tab = (typeof ALL_TABS)[number];
 export function SellerPage({
   shop,
   ratingsShown,
+  backToCheckout = false,
 }: {
   readonly shop: SellerShop;
   readonly ratingsShown: boolean;
+  /** Opened from the checkout summary (`?from=checkout`): shows the way back at the top. */
+  readonly backToCheckout?: boolean;
 }) {
   const t = useTranslations('seller');
   // A part the seller read does not know yet has no tab (never "no products" or "no certificates").
@@ -72,51 +77,60 @@ export function SellerPage({
     );
 
   return (
-    <div className="shop">
-      <SellerHead shop={shop} ratingsShown={ratingsShown} />
-      {tabs.length === 1 ? (
-        // One part known: a heading, not a tab bar with a single tab.
-        <section className="shop-panel" aria-labelledby={`${id}-${tab}`}>
-          <h2 className="shop-sec" id={`${id}-${tab}`}>
-            {label(tab)}
-          </h2>
-          {pane}
-        </section>
-      ) : (
-        <>
-          <div
-            className="shop-tabs"
-            role="tablist"
-            aria-label={t('sections')}
-            ref={list}
-            onKeyDown={onKey}
-          >
-            {tabs.map((key) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                id={`${id}-${key}`}
-                aria-selected={tab === key}
-                aria-controls={`${id}-panel`}
-                tabIndex={tab === key ? 0 : -1}
-                onClick={() => setTab(key)}
-              >
-                {label(key)}
-              </button>
-            ))}
-          </div>
-          <div
-            className="shop-panel"
-            role="tabpanel"
-            id={`${id}-panel`}
-            aria-labelledby={`${id}-${tab}`}
-            tabIndex={0}
-          >
+    <>
+      {backToCheckout ? (
+        // A fixed target: the query only says that the buyer came from checkout, never where to go.
+        <Link className="bkck" href="/checkout">
+          <Icon name="chevl" />
+          {t('back-to-checkout')}
+        </Link>
+      ) : null}
+      <div className="shop">
+        <SellerHead shop={shop} ratingsShown={ratingsShown} />
+        {tabs.length === 1 ? (
+          // One part known: a heading, not a tab bar with a single tab.
+          <section className="shop-panel" aria-labelledby={`${id}-${tab}`}>
+            <h2 className="shop-sec" id={`${id}-${tab}`}>
+              {label(tab)}
+            </h2>
             {pane}
-          </div>
-        </>
-      )}
-    </div>
+          </section>
+        ) : (
+          <>
+            <div
+              className="shop-tabs"
+              role="tablist"
+              aria-label={t('sections')}
+              ref={list}
+              onKeyDown={onKey}
+            >
+              {tabs.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  id={`${id}-${key}`}
+                  aria-selected={tab === key}
+                  aria-controls={`${id}-panel`}
+                  tabIndex={tab === key ? 0 : -1}
+                  onClick={() => setTab(key)}
+                >
+                  {label(key)}
+                </button>
+              ))}
+            </div>
+            <div
+              className="shop-panel"
+              role="tabpanel"
+              id={`${id}-panel`}
+              aria-labelledby={`${id}-${tab}`}
+              tabIndex={0}
+            >
+              {pane}
+            </div>
+          </>
+        )}
+      </div>
+    </>
   );
 }

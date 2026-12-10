@@ -9,11 +9,13 @@ import { CheckoutProgress } from '../checkout/progress.tsx';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
+import { sellerHref } from '../storefront/links.ts';
 import { useStore, type StockChange } from '../shell/store-context.tsx';
 import { type CartGroup, type CartGroupLine, type CartView } from './cart.ts';
 import { useServerPricedView } from './cart-pricing.ts';
 import {
   DiscountBox,
+  FreeDeliveryCard,
   ItemThumb,
   LineStepper,
   RemoveLine,
@@ -115,6 +117,7 @@ export function CartPage() {
         </div>
         <div className="cs stick">
           <h2>{t('summary')}</h2>
+          <FreeDeliveryCard view={view} />
           {/* Discount codes have no backend yet: the real cart shows no code box. */}
           {live ? null : <DiscountBox />}
           <SummaryTotals view={view} />
@@ -166,15 +169,6 @@ function CheckoutAction({
               })}
             </span>
           ))}
-          <a
-            href={`#${groupAnchor(first.seller.id)}`}
-            onClick={(event) => {
-              event.preventDefault();
-              scrollToSeller(first.seller.id);
-            }}
-          >
-            {t('go-to-seller', { seller: first.seller.name })}
-          </a>
         </div>
       ) : null}
       <button
@@ -203,6 +197,7 @@ function SellerGroup({ group, notice }: { readonly group: CartGroup; readonly no
         <div>
           <h2 id={heading}>{seller.name}</h2>
         </div>
+        <ShopMore group={group} />
       </header>
       {minimum && minimum.amount > 0 ? (
         <div className={group.shortfall.amount > 0 ? 'cmin warn' : 'cmin ok'}>
@@ -257,6 +252,36 @@ function SellerGroup({ group, notice }: { readonly group: CartGroup; readonly no
         </b>
       </div>
     </section>
+  );
+}
+
+/**
+ * The seller's "Shop more" button in the header of its card: the way to the store page. Below the
+ * seller's minimum order it turns amber and says how much to add, so the one button does what the
+ * red box's old link did. 44px tall; on a phone the words shrink to the arrow (or "+A$x").
+ */
+function ShopMore({ group }: { readonly group: CartGroup }) {
+  const t = useTranslations('cart');
+  const locale = useLocale();
+  const { storeSlug, name } = group.seller;
+  const href = sellerHref(storeSlug);
+  if (href === undefined) return null;
+  const short = group.shortfall.amount > 0;
+  const amount = formatMoney(group.shortfall, locale);
+  return (
+    <Link
+      className={short ? 'cgm warn' : 'cgm'}
+      href={href}
+      aria-label={
+        short
+          ? t('add-amount-from', { amount, seller: name })
+          : t('shop-more-from', { seller: name })
+      }
+    >
+      <span className="cgml">{short ? t('add-amount', { amount }) : t('shop-more')}</span>
+      {short ? <span className="cgms">{t('add-amount-short', { amount })}</span> : null}
+      <Icon name="chevr" />
+    </Link>
   );
 }
 
