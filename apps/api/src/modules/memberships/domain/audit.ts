@@ -71,6 +71,7 @@ export const PlanPhotoStudioChanged = defineAuditAction({
   before: {
     cutoutMode: auditField.optional(auditField.enumOf(CUTOUT_MODES)),
     cutoutsPerMonth: auditField.optional(auditField.integer()),
+    whenLimitReached: auditField.optional(auditField.enumOf(WHEN_LIMIT_REACHED)),
   },
   after: {
     plan: auditField.enumOf(SELLER_PLAN_CODES),

@@ -653,7 +653,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
       expect(audit.rows.map((r) => [r.action, r.before, r.after])).toEqual([
         [
           'memberships.plan-photo-studio.changed',
-          { cutoutMode: 'manual', cutoutsPerMonth: 30 },
+          { cutoutMode: 'manual', cutoutsPerMonth: 30, whenLimitReached: 'no-cutout' },
           { plan: 'starter', ...photoValue(), version: 1 },
         ],
       ]);

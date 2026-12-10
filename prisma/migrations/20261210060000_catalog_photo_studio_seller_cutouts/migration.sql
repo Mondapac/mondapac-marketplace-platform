@@ -30,8 +30,8 @@ ALTER TABLE "catalog"."photo_studio_seller_cutouts"
   ADD CONSTRAINT "photo_studio_seller_cutouts_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
   ADD CONSTRAINT "photo_studio_seller_cutouts_month_check" CHECK (EXTRACT(DAY FROM "month") = 1);
 
--- A count is written once; the application cannot change or empty it (no UPDATE, DELETE or
--- TRUNCATE).
+-- A count is written once: the triggers refuse UPDATE and TRUNCATE, and the application has no
+-- DELETE grant (as photo_studio_cutout_runs).
 CREATE TRIGGER "photo_studio_seller_cutouts_no_update" BEFORE UPDATE
   ON "catalog"."photo_studio_seller_cutouts"
   FOR EACH ROW EXECUTE FUNCTION "catalog"."reject_mutation"();

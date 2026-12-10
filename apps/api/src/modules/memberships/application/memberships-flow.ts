@@ -197,8 +197,13 @@ function storedValue(key: string, raw: unknown): EntitlementValue | null {
 }
 
 /** What a plan gives for a key while it has no row: a default for `catalog.photo-studio` only. */
-function planDefault(plan: SellerPlanCode, key: EntitlementKey): EntitlementValue | null {
-  return key === 'catalog.photo-studio' ? PHOTO_STUDIO_PLAN_DEFAULTS[plan] : null;
+function planDefault<K extends EntitlementKey>(
+  plan: SellerPlanCode,
+  key: K,
+): EntitlementValues[K] | null {
+  return key === 'catalog.photo-studio'
+    ? (PHOTO_STUDIO_PLAN_DEFAULTS[plan] as EntitlementValues[K])
+    : null;
 }
 
 const planOf = (record: SellerPlanRecord | null): SellerPlanCode =>
@@ -280,10 +285,7 @@ async function entitlementsAt(
         : { value, source: { kind: 'override', endsAt: override.endsAt } };
     }
     const row = await deps.memberships.planEntitlement(market, plan, key);
-    const value =
-      row === null
-        ? (planDefault(plan, key) as EntitlementValues[K] | null)
-        : storedValue(key, row.value);
+    const value = row === null ? planDefault(plan, key) : storedValue(key, row.value);
     return value === null ? null : { value, source: { kind: 'plan' } };
   };
   const assistant = await grantOf('assistant.seller');
@@ -386,6 +388,7 @@ function planChangeEntry(
       before: {
         cutoutMode: before?.cutoutMode ?? null,
         cutoutsPerMonth: before?.cutoutsPerMonth ?? null,
+        whenLimitReached: before?.whenLimitReached ?? null,
       },
       after: { plan, ...value, version: next.version },
     });

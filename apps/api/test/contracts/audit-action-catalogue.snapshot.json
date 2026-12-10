@@ -2983,7 +2983,8 @@
     "actors": ["authenticated"],
     "before": {
       "cutoutMode": "optional(enumOf(automatic|manual|off))",
-      "cutoutsPerMonth": "optional(integer)"
+      "cutoutsPerMonth": "optional(integer)",
+      "whenLimitReached": "optional(enumOf(no-cutout))"
     },
     "after": {
       "cutoutMode": "enumOf(automatic|manual|off)",

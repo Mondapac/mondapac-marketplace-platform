@@ -100,12 +100,6 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
         where: { marketId: market.marketId, id: candidate.imageId },
         select: { state: true, masters: { select: { objectKey: true } } },
       });
-      // The owning seller decides the background removal quota (phase 2d); a platform product
-      // has none.
-      const product = await tx.catalogProduct.findFirst({
-        where: { marketId: market.marketId, id: candidate.productId },
-        select: { scope: true, ownerSellerId: true },
-      });
       const settings = await tx.catalogPhotoStudioSettings.findFirst({
         where: { marketId: market.marketId, version: candidate.settingsVersion },
       });
@@ -130,14 +124,22 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
         await fail('master-missing');
         continue;
       }
+      // The owning seller decides the background removal quota (phase 2d); a platform product
+      // has none. A product that cannot be read is never taken for a platform one (no quota):
+      // its photo is gone with it.
+      const product = await tx.catalogProduct.findFirst({
+        where: { marketId: market.marketId, id: candidate.productId },
+        select: { scope: true, ownerSellerId: true },
+      });
+      if (product === null || (product.scope === 'SELLER' && product.ownerSellerId === null)) {
+        await fail('taken-down');
+        continue;
+      }
       return {
         id: candidate.id as Id<'PhotoStudioJob'>,
         imageId: candidate.imageId as Id<'ProductImage'>,
         productId: candidate.productId as Id<'Product'>,
-        sellerId:
-          product?.scope === 'SELLER' && product.ownerSellerId !== null
-            ? (product.ownerSellerId as Id<'Seller'>)
-            : null,
+        sellerId: product.scope === 'SELLER' ? (product.ownerSellerId as Id<'Seller'>) : null,
         engineVersion: candidate.engineVersion,
         attempts: candidate.attempts + 1,
         masterObjectKey: masterKey,

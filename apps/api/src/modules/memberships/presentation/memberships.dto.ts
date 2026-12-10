@@ -41,6 +41,7 @@ export class PhotoStudioValueBody {
   })
   cutoutMode!: string;
   @ApiProperty({
+    type: 'integer',
     minimum: 0,
     maximum: 100_000,
     description: 'Background removals a calendar month of the Market; a photo counts once',
