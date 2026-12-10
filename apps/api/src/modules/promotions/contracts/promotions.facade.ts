@@ -210,16 +210,27 @@ export interface PromotionsFacade {
   ): Promise<Result<PublicOffer | null, PromotionsFacadeFailure>>;
 
   /**
-   * The goods amount at which deliveries in a delivery zone are free (the admin's number for the
-   * zone, or the Market default), for the cart's and the checkout summary's progress card (rule
-   * `anonymous`). `null` when the quote would not give free delivery there: promotions off, the
-   * platform's money not yet allowed (the tax ruling), or no threshold. In-process.
+   * How free delivery is earned in a delivery zone, for the cart's and the checkout summary's
+   * progress card (rule `anonymous`): in the whole-cart mode the goods amount of the whole order at
+   * which every delivery there is free (the admin's number for the zone, or the Market default); in
+   * the per-seller mode each named seller's own amount (its number, or the mode's default). `null`
+   * when the quote would not give free delivery there: promotions off, the platform's money not yet
+   * allowed (the tax ruling), or no threshold. At most 100 sellers. In-process.
    */
-  freeShippingThreshold(
+  freeShippingTerms(
     context: CallContext,
-    zoneCode: string,
-  ): Promise<Result<Money | null, PromotionsFacadeFailure>>;
+    ask: { readonly zoneCode: string; readonly sellerIds: readonly Id<'Seller'>[] },
+  ): Promise<Result<FreeDeliveryTerms | null, PromotionsFacadeFailure>>;
 }
+
+/** How free delivery is earned (see {@link PromotionsFacade.freeShippingTerms}). */
+export type FreeDeliveryTerms =
+  | { readonly mode: 'whole-cart'; readonly threshold: Money }
+  | {
+      readonly mode: 'per-seller';
+      /** Each asked seller's goods amount; a seller absent never gets free delivery. */
+      readonly sellers: ReadonlyMap<Id<'Seller'>, Money>;
+    };
 
 /** Nest token of the {@link PromotionsFacade}, provided and exported by `PromotionsModule`. */
 export const PROMOTIONS_FACADE = Symbol('PROMOTIONS_FACADE');

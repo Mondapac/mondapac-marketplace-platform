@@ -1,4 +1,4 @@
-import { Temporal } from '@mondapac/shared-kernel';
+import { isDangerousGoodsClass, isStorageTemperature, Temporal } from '@mondapac/shared-kernel';
 import type { ContentHash, Id, MarketContext } from '@mondapac/shared-kernel';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
@@ -69,6 +69,8 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
         familyRevisionId: content.schemaRef.familyRevisionId,
         definitionRevisionIds: [...content.schemaRef.definitionRevisionIds],
         taxCategoryCode: content.taxCategoryCode,
+        storageTemperature: content.storageTemperature ?? null,
+        dangerousGoods: content.dangerousGoods ?? null,
         attributeValues: content.attributeValues as object,
         // Built by the submit (catalog design 13.1 R6); absent or null leaves the column NULL.
         ...(revision.fieldProvenance ? { fieldProvenance: { ...revision.fieldProvenance } } : {}),
@@ -203,6 +205,11 @@ export class PrismaProductRevisionRepository implements ProductRevisionRepositor
       categoryIds: row.categories.map((category) => category.categoryId),
       topicIds: row.topics.map((topic) => topic.topicId),
       taxCategoryCode: row.taxCategoryCode,
+      // CHECK-constrained to the kernel's lists; NULL on a revision stored before the fields.
+      storageTemperature: isStorageTemperature(row.storageTemperature)
+        ? row.storageTemperature
+        : null,
+      dangerousGoods: isDangerousGoodsClass(row.dangerousGoods) ? row.dangerousGoods : null,
       attributeValues: row.attributeValues as Record<string, unknown>,
       variants: row.variants.map((variant) => ({
         variantId: variant.variantId,

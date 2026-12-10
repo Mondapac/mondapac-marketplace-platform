@@ -25,6 +25,7 @@ import { budgetMonthOf } from '../domain/redemption';
 import type { BatchCodeRecord } from './ports/batch-code.repository';
 import type { UsageRecord } from './ports/promotion.repository';
 import type { FirstOrderSettings, PromotionsSettings } from './ports/promotions-policy';
+import { loadFreeShippingTerms, type FreeShippingTerms } from './free-shipping-mode-flow';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { effectiveFirstOrder } from './admin-settings-flow';
 
@@ -174,6 +175,12 @@ export function promotionsForCart(args: {
   readonly customerUses?: ReadonlyMap<Id<'Promotion'>, number> | null;
   readonly thresholds: ReadonlyMap<string, bigint>;
   readonly zones: readonly string[];
+  /**
+   * How free delivery is earned (per-seller free delivery). Absent: the whole cart against the
+   * zone's threshold. PER_SELLER: each seller's goods against its own number or the default; the
+   * zone thresholds do not apply.
+   */
+  readonly freeShipping?: FreeShippingTerms;
   readonly testMode: boolean;
   /** Units a flash sale may still sell, per promotion; a flash sale not in the map is left out. */
   readonly flashRemaining?: ReadonlyMap<Id<'Promotion'>, number>;
@@ -288,6 +295,7 @@ export function promotionsForCart(args: {
     });
   }
   if (platformMoneyAllowed) {
+    const perSeller = args.freeShipping?.mode === 'PER_SELLER' ? args.freeShipping : null;
     for (const zone of args.zones) {
       out.push({
         id: `free-shipping:${zone}`,
@@ -303,7 +311,11 @@ export function promotionsForCart(args: {
         capAmount: null,
         maxPerOrder: null,
         budgetRemaining: null,
-        minSpend: args.thresholds.get(zone) ?? settings.freeShippingThresholdMinor,
+        minSpend: perSeller
+          ? perSeller.sellerDefaultMinor
+          : (args.thresholds.get(zone) ?? settings.freeShippingThresholdMinor),
+        // One offer per zone in both modes, so a redemption's key stays `free-shipping:<zone>`.
+        ...(perSeller ? { perSellerMinSpend: perSeller.sellers } : {}),
         productIds: null,
         sellerIds: null,
         zones: [zone],
@@ -449,6 +461,7 @@ export interface LoadedCart {
   readonly optIns: ReadonlyMap<Id<'Promotion'>, readonly Id<'Seller'>[]>;
   readonly firstOrder: FirstOrderSettings | null;
   readonly thresholds: readonly { readonly zoneCode: string; readonly thresholdMinor: bigint }[];
+  readonly freeShipping: FreeShippingTerms;
   readonly found: BatchCodeRecord | null;
   /** See {@link promotionsForCart}: undefined ignores per-customer limits, null is no customer. */
   readonly customerUses: ReadonlyMap<Id<'Promotion'>, number> | null | undefined;
@@ -482,6 +495,12 @@ export async function loadCart(
   );
   const firstOrder = await effectiveFirstOrder(deps, context, settings);
   const thresholds = await deps.thresholds.list(context.market);
+  const freeShipping = await loadFreeShippingTerms(
+    deps,
+    context.market,
+    settings,
+    [...new Set(request.lines.map((line) => line.sellerId))].sort(),
+  );
   // The entered code may be a generated single-use code: found by its hash, never by the text.
   const found =
     code === null || !deps.codeCrypto.available
@@ -509,6 +528,7 @@ export async function loadCart(
     optIns,
     firstOrder: firstOrder.settings,
     thresholds,
+    freeShipping,
     found,
     customerUses,
     firstOrderSpent,
@@ -549,6 +569,7 @@ export function priceCart(
     customerUses: loaded.customerUses,
     thresholds: new Map(loaded.thresholds.map((row) => [row.zoneCode, row.thresholdMinor])),
     zones,
+    freeShipping: loaded.freeShipping,
     testMode: request.testMode,
     flashRemaining,
     batch:

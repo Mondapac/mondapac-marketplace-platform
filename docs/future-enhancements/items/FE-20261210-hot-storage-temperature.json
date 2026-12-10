@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261210-hot-storage-temperature",
+  "area": "catalog",
+  "title": "دمای Hot برای حوزهٔ رستوران",
+  "desc": "افزودن مقدار hot به فهرست دمای نگهداری هسته (STORAGE_TEMPERATURES در shared-kernel)؛ هم کاتالوگ و هم ارسال از همین فهرست می‌خوانند، پس یک تغییر است (به‌علاوهٔ CHECK پایگاه داده).",
+  "src": "فاز ۱ گروه Core (فیلدهای ارسال و ایمنی کالا)، handoffs/core-group-build.md و design/admin/feature-set-editor/core-group-research-fa.html (بخش ۹)",
+  "date": "2026-12-10",
+  "trig": "شروع حوزهٔ رستوران",
+  "prio": "پایین",
+  "status": "موکول"
+}

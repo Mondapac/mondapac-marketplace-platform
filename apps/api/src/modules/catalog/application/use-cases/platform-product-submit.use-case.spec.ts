@@ -94,6 +94,7 @@ describe.each(FIXTURES)('platform-product.submit in market $code', ({ code, loca
     texts: { [locale]: { name: 'Dates', description: 'Sweet and soft' } },
     categoryIds: ['c1'],
     taxCategoryCode: tax,
+    storageTemperature: 'chilled',
     ...extra,
   });
 

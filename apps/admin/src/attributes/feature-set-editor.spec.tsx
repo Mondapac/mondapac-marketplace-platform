@@ -110,6 +110,17 @@ describe.each(MARKETS)('attribute set editor in market $name', ({ locales }) => 
       </NextIntlClientProvider>,
     );
 
+  it('offers a drag handle on movable rows and groups, never in the core group', () => {
+    show();
+    expect(screen.getByRole('button', { name: 'Drag shelf to move it' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Drag seal to move it' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Drag (brand|country-of-origin)/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Drag group Storage to move it' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Drag group Core/ })).toBeNull();
+    // The arrows and the menu stay as the other way to move a row.
+    expect(screen.getByRole('button', { name: 'Move shelf up' })).toBeTruthy();
+  });
+
   it('saves a changed level with the version read', async () => {
     show();
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();

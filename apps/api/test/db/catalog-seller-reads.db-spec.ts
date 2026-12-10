@@ -293,6 +293,7 @@ describe.each(TEST_MARKETS)('catalog seller reads in market %s (database integra
           texts: { en: { name, description: 'Sweet and soft' } },
           categoryIds: [categoryId],
           taxCategoryCode: 't1',
+          storageTemperature: 'ambient',
         },
         contentSchemaVersion: 1,
         baseRevisionId: null,
@@ -456,7 +457,11 @@ describe.each(TEST_MARKETS)('catalog seller reads in market %s (database integra
         await inUnit(() =>
           copies.save(market, {
             productId: product.state.id,
-            content: { texts: { en: { name } }, taxCategoryCode: 't1' },
+            content: {
+              texts: { en: { name } },
+              taxCategoryCode: 't1',
+              storageTemperature: 'ambient',
+            },
             contentSchemaVersion: 1,
             baseRevisionId: null,
             lastSavedAt: T0,
@@ -754,7 +759,12 @@ describe.each(TEST_MARKETS)('catalog seller reads in market %s (database integra
     inUnit(() =>
       copies.save(market, {
         productId: product.state.id,
-        content: { texts: { en: { name } }, categoryIds: [...categoryIds], taxCategoryCode: 't1' },
+        content: {
+          texts: { en: { name } },
+          categoryIds: [...categoryIds],
+          taxCategoryCode: 't1',
+          storageTemperature: 'ambient',
+        },
         contentSchemaVersion: 1,
         baseRevisionId: null,
         lastSavedAt: T0,
@@ -890,7 +900,12 @@ describe.each(TEST_MARKETS)('catalog seller reads in market %s (database integra
     await inUnit(() =>
       copies.save(market, {
         productId: blank.state.id,
-        content: { texts: {}, categoryIds: [categoryId], taxCategoryCode: 't1' },
+        content: {
+          texts: {},
+          categoryIds: [categoryId],
+          taxCategoryCode: 't1',
+          storageTemperature: 'ambient',
+        },
         contentSchemaVersion: 1,
         baseRevisionId: null,
         lastSavedAt: T0,

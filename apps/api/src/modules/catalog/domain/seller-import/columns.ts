@@ -23,6 +23,8 @@ export const SELLER_COLUMN_KEYS = [
   'description',
   'brand',
   'taxCategory',
+  'storageTemperature',
+  'dangerousGoods',
   'images',
   'gtin',
   'weight',
@@ -90,6 +92,15 @@ export const SELLER_COLUMNS: readonly SellerColumn[] = Object.freeze([
   { key: 'description', header: 'Description', aliases: [], modes: MINE, requiredIn: [] },
   { key: 'brand', header: 'Brand', aliases: [], modes: MINE, requiredIn: [] },
   { key: 'taxCategory', header: 'Tax category', aliases: ['tax'], modes: MINE, requiredIn: [] },
+  // Shipping and safety (core group phase 1): a new product needs a temperature (checked per row).
+  {
+    key: 'storageTemperature',
+    header: 'Storage temperature',
+    aliases: ['temperature'],
+    modes: MINE,
+    requiredIn: [],
+  },
+  { key: 'dangerousGoods', header: 'Dangerous goods', aliases: [], modes: MINE, requiredIn: [] },
   {
     key: 'images',
     header: 'Images',

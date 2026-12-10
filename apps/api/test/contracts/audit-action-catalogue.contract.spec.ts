@@ -212,6 +212,8 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'promotions.first-order-settings.changed.before.cap',
   'promotions.first-order-settings.changed.before.minSpend',
   'promotions.first-order-settings.changed.before.monthlyBudget',
+  'promotions.free-shipping-mode.changed.after.sellerDefault',
+  'promotions.free-shipping-mode.changed.before.sellerDefault',
   'promotions.free-shipping-threshold.changed.after.threshold',
   'promotions.free-shipping-threshold.changed.before.threshold',
   'promotions.promotion.budget-changed.after.budget',
@@ -222,6 +224,8 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'promotions.promotion.edited.after.rewardAmount',
   'promotions.promotion.edited.before.budget',
   'promotions.promotion.edited.before.rewardAmount',
+  'promotions.seller-free-shipping-threshold.changed.after.threshold',
+  'promotions.seller-free-shipping-threshold.changed.before.threshold',
   'sellers.minimum-order.changed.after.minimumOrder',
   'sellers.minimum-order.changed.before.minimumOrder',
   // Dashboards v2 phase 2: the Market's monthly revenue target an admin sets or clears (a GMV

@@ -718,6 +718,72 @@ describe.each(MARKETS)('discount calculation in market $code', (market) => {
       });
       expect(out.totals.shippingDiscount).toBe(800n);
     });
+
+    describe('per seller', () => {
+      // s1 has its own number (30.00); s2 uses the default (50.00 = minSpend).
+      const perSeller = {
+        ...free,
+        perSellerMinSpend: new Map([['s1', 3000n]]),
+      } as const;
+
+      it("frees only the delivery of a seller whose own goods reach that seller's number", () => {
+        const out = run(market, {
+          lines: [line('l1', 's1', 3000n), line('l2', 's2', 4000n)],
+          shipping: [charge('a', 800n, 's1'), charge('b', 700n, 's2')],
+          promotions: [perSeller],
+        });
+        // The whole cart (70.00) would reach 50.00; per seller only s1 (30.00 of 30.00) does.
+        expect(out.shipping.map((s) => s.discount)).toEqual([800n, 0n]);
+        expect(out.totals.shippingDiscount).toBe(800n);
+      });
+
+      it('uses minSpend for a seller the map does not name, on that seller goods only', () => {
+        const out = run(market, {
+          lines: [line('l1', 's1', 100n), line('l2', 's2', 5000n)],
+          shipping: [charge('a', 800n, 's1'), charge('b', 700n, 's2')],
+          promotions: [perSeller],
+        });
+        expect(out.shipping.map((s) => s.discount)).toEqual([0n, 700n]);
+      });
+
+      it("measures a seller's goods net of the earlier layers", () => {
+        const out = run(market, {
+          lines: [line('l1', 's1', 3000n)],
+          shipping: [charge('a', 800n, 's1')],
+          promotions: [
+            promo({ id: 'sale', sellerId: 's1', reward: { kind: 'PERCENT', bps: 1000 } }),
+            perSeller,
+          ],
+        });
+        expect(out.shipping[0]!.discount).toBe(0n);
+      });
+
+      it('never frees a charge of the whole order (no seller)', () => {
+        const out = run(market, {
+          lines: [line('l1', 's1', 9000n)],
+          shipping: [charge('sh', 800n)],
+          promotions: [perSeller],
+        });
+        expect(out.shipping[0]!.discount).toBe(0n);
+      });
+
+      it('refuses a negative seller number', () => {
+        const result = calculateDiscounts({
+          currency: market.currency,
+          lines: [line('l1', 's1', 3000n)],
+          shipping: [charge('a', 800n, 's1')],
+          promotions: [{ ...perSeller, perSellerMinSpend: new Map([['s1', -1n]]) }],
+          code: null,
+          isFirstOrder: false,
+          orderCommission: 0n,
+          rules: { lineDiscountCapBps: market.lineCapBps },
+        });
+        expect(result).toEqual({
+          ok: false,
+          error: { code: 'calculation.invalid-input', path: 'promotions.limits' },
+        });
+      });
+    });
   });
 
   it('refuses malformed input without a value in the error', () => {

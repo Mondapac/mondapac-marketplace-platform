@@ -31,6 +31,7 @@ import type {
   MissingDetailsEmailStore,
 } from '../ports/missing-details-email.store';
 import {
+  MISSING_STORAGE_TEMPERATURE,
   GAP_PAGE_SCAN_MAX,
   GAP_SCAN_MAX,
   ProductsMissingDetailsList,
@@ -186,6 +187,7 @@ describe.each(['AU', 'ZZ'] as const)('products missing required details in marke
     primaryCategoryId: 'cat:pantry',
     name: `Product ${n}`,
     attributeValues: {},
+    storageTemperature: 'ambient',
     ...over,
   });
 
@@ -237,6 +239,21 @@ describe.each(['AU', 'ZZ'] as const)('products missing required details in marke
       },
     });
     expect(units).toEqual([{ readOnly: true }]);
+  });
+
+  it('lists a product published before the storage temperature, after its required attributes', async () => {
+    const complete = { origin: 'AU', storage: { [locales.default]: 'cool' } };
+    reader.rows = [
+      product(1, { attributeValues: complete, storageTemperature: null }),
+      product(2, { storageTemperature: null }),
+      product(3, { attributeValues: complete, storageTemperature: 'frozen' }),
+    ];
+    const result = await useCase().execute(context(), {});
+    expect(result.ok && result.value.items.map((i) => [i.productCode, i.missing])).toEqual([
+      ['P1', [MISSING_STORAGE_TEMPERATURE]],
+      ['P2', ['origin', 'storage', MISSING_STORAGE_TEMPERATURE]],
+    ]);
+    expect(MISSING_STORAGE_TEMPERATURE).toContain('.');
   });
 
   it('wants the default-locale value of a localizable text, not another language', async () => {

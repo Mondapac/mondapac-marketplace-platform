@@ -103,6 +103,7 @@ const oneType = (over: Partial<ProductView> = {}): ProductView =>
         texts: { 'en-AU': { name: 'Tee' } },
         categoryIds: ['c1'],
         taxCategoryCode: 'gst',
+        storageTemperature: 'ambient',
         variantAxes: ['size'],
         variants: [
           { variantId: 'v1', optionValues: { size: 'small' } },

@@ -42,6 +42,8 @@ const LOCAL = resolve(ROOT, '.local');
 const STATE_FILE = resolve(LOCAL, 'demo-state.json');
 const CREDENTIALS_FILE = resolve(LOCAL, 'demo-credentials.txt');
 const LOCALE = 'en';
+/** Demo categories whose goods are kept cold (storage temperature, core group phase 1). */
+const CHILLED_CATEGORIES = new Set(['meat-and-poultry', 'dairy-and-eggs']);
 const log = (message) => console.log(message);
 const readState = () =>
   existsSync(STATE_FILE) ? JSON.parse(readFileSync(STATE_FILE, 'utf8')) : {};
@@ -327,6 +329,9 @@ async function ensureProduct(admin, product, categoryIds) {
     },
     categoryIds: [categoryIds.get(product.category)],
     taxCategoryCode: product.tax,
+    // Shipping and safety (core group phase 1): the storage temperature is required at submit.
+    storageTemperature: CHILLED_CATEGORIES.has(product.category) ? 'chilled' : 'ambient',
+    dangerousGoods: 'none',
     attributeValues: {
       brand: product.brand,
       description: { [LOCALE]: product.text },

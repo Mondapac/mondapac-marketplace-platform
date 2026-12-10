@@ -174,6 +174,7 @@ describe('products missing required details over HTTP (integration)', () => {
         primaryCategoryId: null,
         name: null,
         attributeValues: n === 2 ? { origin: 'AU' } : {},
+        storageTemperature: 'ambient',
       })),
     );
   }

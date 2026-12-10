@@ -31,6 +31,7 @@ import type { SellerCatalogue } from './ports/seller-catalogue';
 import type { SellerCommission } from './ports/seller-commission';
 import type {
   FirstOrderSettingsRepository,
+  FreeShippingModeRepository,
   ShippingThresholdRepository,
 } from './ports/settings.repository';
 
@@ -43,6 +44,8 @@ export interface PromotionsDependencies {
   readonly settings: MarketSettingRepository;
   readonly firstOrder: FirstOrderSettingsRepository;
   readonly thresholds: ShippingThresholdRepository;
+  /** The free-delivery mode and the per-seller thresholds (per-seller mode). */
+  readonly freeShipping: FreeShippingModeRepository;
   readonly policy: PromotionsPolicy;
   readonly batchCodes: BatchCodeRepository;
   readonly codeCrypto: BatchCodeCrypto;

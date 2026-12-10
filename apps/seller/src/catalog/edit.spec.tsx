@@ -44,6 +44,7 @@ const product = (over: Partial<ProductView> = {}): ProductView => ({
     content: {
       texts: { 'en-AU': { name: 'Olive oil' }, ar: { name: 'زيت' } },
       attributes: { size: '1L' },
+      storageTemperature: 'ambient',
     },
     lastSavedAt: '2026-10-01T00:00:00Z',
     baseRevisionId: null,
@@ -136,6 +137,7 @@ describe('EditForm', () => {
             ar: { name: 'زيت' },
           },
           attributes: { size: '1L' },
+          storageTemperature: 'ambient',
         },
         variantIds: ['v1'],
       },
@@ -263,6 +265,12 @@ describe('EditForm', () => {
     expect(
       screen.getByText('To submit: add a title, choose a category and choose the tax category.'),
     ).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Storage temperature'), { target: { value: '' } });
+    expect(
+      screen.getByText(
+        'To submit: add a title, choose a category, choose the tax category and choose the storage temperature.',
+      ),
+    ).toBeTruthy();
   });
 
   it('tells the seller when an admin paused the product, and not otherwise', () => {
@@ -317,6 +325,26 @@ describe('EditForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByText('attributes.size: <b>required</b>')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Reload the product' })).toBeNull();
+  });
+
+  it('marks a refused storage temperature by its field and clears it once one is chosen', async () => {
+    call.mockResolvedValue({
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'revision.not-ready',
+        details: { issues: [{ path: 'storageTemperature', code: 'required' }] },
+      },
+    });
+    mount();
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Choose the storage temperature.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Storage temperature'), {
+      target: { value: 'frozen' },
+    });
+    expect(screen.queryByText('Choose the storage temperature.')).toBeNull();
+    expect(screen.queryByText('storageTemperature: required')).toBeNull();
   });
 
   it('explains a held-back submit when a suggested value is still waiting', () => {

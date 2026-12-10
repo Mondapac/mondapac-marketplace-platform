@@ -114,6 +114,17 @@ describe('Add sizes and the working copy (catalog design 4.2a)', () => {
     expect(isStorableContent(content)).toBe(true);
   });
 
+  it('carries the shipping and safety fields of a revision that has them (core group phase 1)', () => {
+    const content = workingContentOfRevision({
+      ...revision,
+      storageTemperature: 'frozen',
+      dangerousGoods: 'none',
+    });
+    expect([content['storageTemperature'], content['dangerousGoods']]).toEqual(['frozen', 'none']);
+    const older = workingContentOfRevision({ ...revision, storageTemperature: null });
+    expect('storageTemperature' in older || 'dangerousGoods' in older).toBe(false);
+  });
+
   it('sets the axes and the option values of the variant and keeps its other fields', () => {
     const base = workingContentOfRevision(revision);
     const content = withSizes(base, {

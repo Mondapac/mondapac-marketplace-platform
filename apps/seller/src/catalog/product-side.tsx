@@ -5,7 +5,8 @@ import { useId } from 'react';
 import { useTranslations } from 'next-intl';
 import { readable } from './format.ts';
 
-export type Blocker = 'title' | 'type' | 'sku' | 'category' | 'tax' | 'details' | 'save';
+export type Blocker =
+  'title' | 'type' | 'sku' | 'category' | 'tax' | 'temperature' | 'details' | 'save';
 
 const TONE = { draft: 'neutral', published: 'success' } as const;
 

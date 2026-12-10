@@ -305,6 +305,7 @@ describe.each(TEST_MARKETS)(
             texts: { en: { name, description: 'Sweet and soft' } },
             categoryIds: [categoryId],
             taxCategoryCode: 't1',
+            storageTemperature: 'ambient',
           },
           contentSchemaVersion: 1,
           baseRevisionId: baseRevisionId as Id<'ProductRevision'> | null,
@@ -834,6 +835,7 @@ describe.each(TEST_MARKETS)(
           texts: { en: { name: 'Dates, new box', description: 'Sweet and soft' } },
           categoryIds: [categoryId],
           taxCategoryCode: 't1',
+          storageTemperature: 'ambient',
         },
       });
       expect(read.value.history).toEqual([

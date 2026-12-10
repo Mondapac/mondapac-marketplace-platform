@@ -202,6 +202,49 @@ export function moveEntryToGroup(
   };
 }
 
+/**
+ * The entry dropped at `toIndex` of group `toGroup` (the index it has once the entry has left its
+ * old place), within a group or across groups. Nothing moves into, out of or inside the core group.
+ */
+export function moveEntryTo(
+  state: EditorState,
+  fromGroup: number,
+  fromIndex: number,
+  toGroup: number,
+  toIndex: number,
+): EditorState {
+  const from = state.groups[fromGroup];
+  const to = state.groups[toGroup];
+  const entry = from?.entries[fromIndex];
+  if (from === undefined || to === undefined || entry === undefined || isCore(from) || isCore(to))
+    return state;
+  const without = from.entries.filter((_, i) => i !== fromIndex);
+  const target = fromGroup === toGroup ? without : to.entries;
+  const at = Math.max(0, Math.min(toIndex, target.length));
+  const inserted = [...target.slice(0, at), entry, ...target.slice(at)];
+  if (fromGroup === toGroup && inserted.every((e, i) => e === from.entries[i])) return state;
+  return {
+    ...state,
+    groups: state.groups.map((group, i) => {
+      if (i === toGroup) return { ...group, entries: inserted };
+      if (i === fromGroup) return { ...group, entries: without };
+      return group;
+    }),
+  };
+}
+
+/** The group dropped at the place of another; the core group stays first and fixed. */
+export function moveGroupTo(state: EditorState, from: number, to: number): EditorState {
+  const group = state.groups[from];
+  const other = state.groups[to];
+  if (group === undefined || other === undefined || from === to || isCore(group) || isCore(other))
+    return state;
+  const next = [...state.groups];
+  next.splice(from, 1);
+  next.splice(to, 0, group);
+  return { ...state, groups: next };
+}
+
 export function removeEntry(
   state: EditorState,
   groupIndex: number,

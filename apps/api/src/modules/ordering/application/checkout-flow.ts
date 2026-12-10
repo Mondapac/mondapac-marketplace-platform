@@ -389,6 +389,8 @@ export interface PricedCheckout {
   readonly zone: string | null;
   /** Every seller delivers by pickup (a cart with no address never says so): no delivery to pay. */
   readonly allPickup: boolean;
+  /** The sellers the buyer collects from (pickup): no delivery of theirs to make free. */
+  readonly pickupSellers: ReadonlySet<Id<'Seller'>>;
 }
 
 /** The answer of a step that only wanted the prices (the checkout summary): nothing goes on. */
@@ -759,6 +761,13 @@ export async function placeOrder<T>(
         : null,
     allPickup:
       !goodsOnly && plan.sellers.every((seller) => choiceOf(seller.sellerId).method === 'pickup'),
+    pickupSellers: new Set(
+      goodsOnly
+        ? []
+        : plan.sellers
+            .filter((seller) => choiceOf(seller.sellerId).method === 'pickup')
+            .map((seller) => seller.sellerId),
+    ),
   });
   // The summary's step holds the prices itself; it never reads this answer.
   if (turnedDown === PRICED_ONLY) return err({ code: 'ordering.check-unavailable' });

@@ -24,6 +24,8 @@ export const PROMOTION_TARGET = 'promotions.promotion';
 export const PROMOTION_REVIEW_TARGET = 'promotions.promotion-review';
 export const FIRST_ORDER_SETTINGS_TARGET = 'promotions.first-order-settings';
 export const SHIPPING_THRESHOLD_TARGET = 'promotions.free-shipping-threshold';
+export const FREE_SHIPPING_MODE_TARGET = 'promotions.free-shipping-mode';
+export const SELLER_SHIPPING_THRESHOLD_TARGET = 'promotions.seller-free-shipping-threshold';
 
 /** An admin moved the Market's promotions to another state. */
 export const PromotionsStatusChanged = defineAuditAction({
@@ -165,6 +167,34 @@ export const ShippingThresholdChanged = defineAuditAction({
   after: { threshold: auditField.optional(auditField.money()), ...stepUp },
 });
 
+const freeShippingMode = {
+  mode: auditField.enumOf(['whole-cart', 'per-seller'] as const),
+  sellerDefault: auditField.money(),
+};
+
+/** An admin changed how free delivery is earned in the Market, or the per-seller default. */
+export const FreeShippingModeChanged = defineAuditAction({
+  action: 'promotions.free-shipping-mode.changed',
+  targetType: FREE_SHIPPING_MODE_TARGET,
+  targetId: auditField.enumOf(['free-shipping-mode'] as const),
+  actors: ['authenticated'],
+  before: freeShippingMode,
+  after: { ...freeShippingMode, ...stepUp },
+});
+
+/** An admin set, changed or cleared a seller's own free-delivery threshold (per-seller mode). */
+export const SellerShippingThresholdChanged = defineAuditAction({
+  action: 'promotions.seller-free-shipping-threshold.changed',
+  targetType: SELLER_SHIPPING_THRESHOLD_TARGET,
+  actors: ['authenticated'],
+  before: { sellerId: auditField.id(), threshold: auditField.optional(auditField.money()) },
+  after: {
+    sellerId: auditField.id(),
+    threshold: auditField.optional(auditField.money()),
+    ...stepUp,
+  },
+});
+
 export const PROMOTIONS_AUDIT_ACTIONS = [
   PromotionsStatusChanged,
   PromotionCreated,
@@ -177,4 +207,6 @@ export const PROMOTIONS_AUDIT_ACTIONS = [
   PromotionReviewDecided,
   FirstOrderSettingsChanged,
   ShippingThresholdChanged,
+  FreeShippingModeChanged,
+  SellerShippingThresholdChanged,
 ] as const;

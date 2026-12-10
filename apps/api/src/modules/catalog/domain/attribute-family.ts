@@ -15,8 +15,9 @@ export const FEATURE_SET_ATTRIBUTES_MAX = 100;
 /**
  * The shared Core group (attributes plan, package A4): the first group of every feature an admin
  * writes, holding the fields every product has. Its members are fixed; only their level may be
- * set, except the brand, which is always required. Net weight or volume joins when the
- * number-with-unit type (package A3) is seeded.
+ * set, except the brand, which is always required. Net quantity is not a Core member: it is a
+ * structured variant field (core group plan, phase 2), as storage temperature and dangerous goods
+ * are structured product fields (phase 1), not attributes.
  */
 export const FEATURE_SET_CORE_GROUP = 'core';
 export const FEATURE_SET_CORE_ATTRIBUTES: readonly string[] = ['brand', 'country-of-origin'];

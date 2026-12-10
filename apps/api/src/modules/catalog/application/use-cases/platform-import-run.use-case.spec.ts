@@ -62,10 +62,10 @@ const field = (code: string, required: boolean): AttributeField => ({
 });
 
 const FILE = [
-  'Title,Main category,Product type,Description,Brand,Barcode (GTIN),Unit size,Image URL',
-  'Lamb,Meat,simple,Shoulder,Farms,,,',
-  'Beef,Meat,simple,,Farms,,,',
-  'Pork,Nowhere,simple,,Farms,,,',
+  'Title,Main category,Product type,Description,Brand,Barcode (GTIN),Unit size,Image URL,Storage temperature',
+  'Lamb,Meat,simple,Shoulder,Farms,,,,Ambient',
+  'Beef,Meat,simple,,Farms,,,,Ambient',
+  'Pork,Nowhere,simple,,Farms,,,,Ambient',
 ].join('\n');
 
 describe.each(['AU', 'ZZ'] as const)('platform-import.run in market %s', (code) => {
@@ -356,6 +356,7 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.run in market %s', (code) 
       'attributeValues',
       'categoryIds',
       'imageIds',
+      'storageTemperature',
       'taxCategoryCode',
       'texts',
     ]);
@@ -393,10 +394,10 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.run in market %s', (code) 
     const r = rig({
       fileBytes: Buffer.from(
         [
-          'Title,Main category,Product type,attr[brand]',
-          'Lamb,Meat,simple,Farms',
-          'Beef,Meat,simple,Ranch',
-          'Pork,Nowhere,simple,Farms',
+          'Title,Main category,Product type,attr[brand],Storage temperature',
+          'Lamb,Meat,simple,Farms,Ambient',
+          'Beef,Meat,simple,Ranch,Ambient',
+          'Pork,Nowhere,simple,Farms,Ambient',
         ].join('\n'),
       ),
     });

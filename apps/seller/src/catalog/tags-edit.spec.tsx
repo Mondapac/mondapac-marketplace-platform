@@ -57,6 +57,7 @@ describe.each([
       content: {
         texts: { [locale]: { name: 'Dates' } },
         taxCategoryCode: 'standard',
+        storageTemperature: 'ambient',
         topicIds: [id(1), id(2)],
       },
       lastSavedAt: '2026-10-01T00:00:00Z',

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261210-category-storage-temperature-suggestion",
+  "area": "admin",
+  "title": "پیشنهاد دمای نگهداری برای یک دسته‌بندی کامل",
+  "desc": "ادمین برای همهٔ کالاهای یک دسته‌بندی دما پیشنهاد می‌دهد و فروشنده تأیید می‌کند (تا Missing details زودتر خالی شود).",
+  "src": "فاز ۱ گروه Core (فیلدهای ارسال و ایمنی کالا)، handoffs/core-group-build.md و design/admin/feature-set-editor/core-group-research-fa.html (بخش ۹)",
+  "date": "2026-12-10",
+  "trig": "اگر پس از فاز ۱ کالاهای بی‌دما در Missing details زیاد بماند",
+  "prio": "متوسط",
+  "status": "موکول"
+}

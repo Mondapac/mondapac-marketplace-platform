@@ -1,4 +1,5 @@
-import type { Money } from '@mondapac/shared-kernel';
+import { STORAGE_TEMPERATURES } from '@mondapac/shared-kernel';
+import type { Money, StorageTemperature } from '@mondapac/shared-kernel';
 import type { CarrierMethod } from './booking-service';
 
 // Fleets (delivery models, package 3). A fleet is a delivery provider the platform can book:
@@ -43,8 +44,12 @@ export const DEFAULT_FLEET_ORDER: readonly FleetCode[] = [
  */
 export const POLLED_FLEETS: readonly FleetCode[] = ['zoom2u', 'auspost'];
 
-export const TEMPERATURES = ['ambient', 'chilled', 'frozen'] as const;
-export type Temperature = (typeof TEMPERATURES)[number];
+/**
+ * The temperatures a fleet carries at: the kernel's storage temperatures, the same list a product
+ * revision stores (core group plan, phase 1), so a product's value always names one a fleet knows.
+ */
+export const TEMPERATURES = STORAGE_TEMPERATURES;
+export type Temperature = StorageTemperature;
 
 /** A fleet's delivery status, the same words for every fleet (each adapter maps its own). */
 export const FLEET_DELIVERY_STATUSES = [
