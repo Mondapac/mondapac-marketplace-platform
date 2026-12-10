@@ -56,11 +56,16 @@ describe.each(['AU', 'ZZ'] as const)('Re-process all (photo studio 3b) in market
   } as unknown as UnitOfWork;
   const photoStudio = {
     currentSettings: () => Promise.resolve(settings),
-    reprocessCandidates: (_m: MarketContext, work: StudioWorkVersion, limit: number) =>
+    reprocessCandidates: (
+      _m: MarketContext,
+      work: StudioWorkVersion,
+      page: { afterId: string | null; limit: number },
+    ) =>
       Promise.resolve(
         photos
           .filter((p) => !hasJob(p.imageId, work))
-          .slice(0, limit)
+          .filter((p) => page.afterId === null || p.imageId > page.afterId)
+          .slice(0, page.limit)
           .map((p) => ({
             imageId: p.imageId as Id<'ProductImage'>,
             productId: p.productId as Id<'Product'>,

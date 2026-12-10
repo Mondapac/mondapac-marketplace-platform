@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261210-photo-studio-retry-deferred-cutouts",
+  "area": "catalog",
+  "title": "Retry Re-process all jobs deferred for the Market's cutout limits",
+  "desc": "A Re-process all job whose cutout the Market refused for now (daily cap, load, queue, gate unreadable) on a photo whose ready set has its background removed fails with cutout-deferred and keeps that set. It is not queued again at the same settings version because the upload key holds. Add a retry: a later run that re-queues cutout-deferred jobs (reset to queued) once the cap allows, or a timed retry column.",
+  "src": "Photo studio phase 3b, data design 3.19j (Mohammad review of PR 1846)",
+  "date": "2026-12-10",
+  "trig": "When the cutout is switched on and Re-process all is run with more photos than the daily cap",
+  "prio": "پایین",
+  "status": "موکول"
+}

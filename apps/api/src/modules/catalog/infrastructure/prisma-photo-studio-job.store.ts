@@ -12,7 +12,10 @@ import {
   type StudioQualityRecord,
   type StudioRenditionRecord,
 } from '../application/ports/photo-studio-job.store';
-import { DEFAULT_STUDIO_SETTINGS } from '../application/ports/photo-studio.repository';
+import {
+  DEFAULT_STUDIO_SETTINGS,
+  STUDIO_REPROCESS_PRIORITY,
+} from '../application/ports/photo-studio.repository';
 import { countCutoutRuns, studioSettingsOf } from './prisma-photo-studio.repository';
 
 /** The step log as plain JSON objects (an interface has no index signature, so Prisma refuses it). */
@@ -155,6 +158,7 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
         attempts: candidate.attempts + 1,
         masterObjectKey: masterKey,
         legacy: ownMaster === undefined,
+        reprocess: candidate.priority === STUDIO_REPROCESS_PRIORITY,
         settings: studioSettingsOf(settings),
       };
     }
@@ -323,11 +327,31 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
       return { mode: 'off', dailyCap: settings.cutoutDailyCap, runsSince: 0, queued: 0 };
     }
     const runsSince = await countCutoutRuns(this.prisma, market, since);
-    // The queued partial index answers this.
+    // The queued partial index (market, priority, created_at) answers this; Re-process all's own
+    // backlog is left out (phase 3b).
     const queued = await tx.catalogPhotoStudioJob.count({
-      where: { marketId: market.marketId, status: 'queued' },
+      where: {
+        marketId: market.marketId,
+        status: 'queued',
+        priority: { lt: STUDIO_REPROCESS_PRIORITY },
+      },
     });
     return { mode: settings.cutoutMode, dailyCap: settings.cutoutDailyCap, runsSince, queued };
+  }
+
+  async readySetHasCutout(market: MarketContext, imageId: Id<'ProductImage'>): Promise<boolean> {
+    // The newest done job that has a set (the one the panels and the shop read, 3.19b/3.19d).
+    const ready = await this.prisma.tx(market).catalogPhotoStudioJob.findFirst({
+      where: { marketId: market.marketId, imageId, status: 'done', renditions: { some: {} } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { steps: true },
+    });
+    if (ready === null || !Array.isArray(ready.steps)) return false;
+    return ready.steps.some((entry) => {
+      if (typeof entry !== 'object' || entry === null) return false;
+      const { step, outcome } = entry as { step?: unknown; outcome?: unknown };
+      return step === 'cutout' && typeof outcome === 'string' && outcome.startsWith('ok:');
+    });
   }
 
   async recordCutoutRun(

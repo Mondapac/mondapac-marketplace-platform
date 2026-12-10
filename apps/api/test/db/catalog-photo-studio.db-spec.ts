@@ -722,10 +722,11 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       const queued = await uploaded(queuedProduct.state.id);
       const listed = async () =>
         new Map(
-          (await inUnit(() => studio.reprocessCandidates(market, work, 50_000))).map((c) => [
-            c.imageId as string,
-            c,
-          ]),
+          (
+            await inUnit(() =>
+              studio.reprocessCandidates(market, work, { afterId: null, limit: 50_000 }),
+            )
+          ).map((c) => [c.imageId as string, c]),
         );
       const before = await listed();
       expect(before.get(legacy.imageId)).toEqual({
@@ -734,9 +735,12 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         legacy: true,
       });
       expect(before.has(queued.imageId)).toBe(false);
-      const counted = await inUnit(() => studio.countReprocessCandidates(market, work));
+      const counted = await inUnit(() =>
+        studio.countReprocessCandidates(market, work, { legacy: true }),
+      );
       expect(counted.legacy).toBeGreaterThanOrEqual(1);
-      expect(counted.photos).toBeGreaterThanOrEqual(counted.legacy);
+      expect(counted.photos).toBeGreaterThanOrEqual(counted.legacy!);
+      expect((await inUnit(() => studio.countReprocessCandidates(market, work))).legacy).toBeNull();
 
       const reprocessJob = {
         id: uuid7() as Id<'PhotoStudioJob'>,
@@ -1269,6 +1273,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
           recordCutoutRun: (...args) => real.recordCutoutRun(...args),
           sellerCutoutUse: (...args) => real.sellerCutoutUse(...args),
           recordSellerCutout: (...args) => real.recordSellerCutout(...args),
+          readySetHasCutout: (...args) => real.readySetHasCutout(...args),
           cutoutGate: () => Promise.reject(new Error('down')),
         };
         const faulty = new RunPhotoStudioJob(gate, {
@@ -1387,6 +1392,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             recordCutoutRun: (...args) => real.recordCutoutRun(...args),
             sellerCutoutUse: (...args) => real.sellerCutoutUse(...args),
             recordSellerCutout: (...args) => real.recordSellerCutout(...args),
+            readySetHasCutout: (...args) => real.readySetHasCutout(...args),
             cutoutGate: (...args) => real.cutoutGate(...args),
           };
           const imageId = await queuedPhoto();
@@ -1538,6 +1544,55 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             expect(await newestCutoutStep(first.imageId)).toMatch(/^ok:local-cpu@fake01/);
             expect(await backgroundOf(first.productId, first.imageId)).toBe('removed');
             expect((await quota()).used).toBe(used + 1);
+
+            // The Market refuses the cutout for now (daily cap reached) on a later Re-process all:
+            // the job is deferred and the removed background is kept, not replaced.
+            await switchTo('local-cpu', Math.max(1, await runsNow()));
+            const later = await inUnit(() => studio.currentSettings(market));
+            const reprocessAgain = (imageId: string, productId: Id<'Product'>, version: number) =>
+              inUnit(() =>
+                studio.enqueueMany(market, [
+                  {
+                    id: uuid7() as Id<'PhotoStudioJob'>,
+                    imageId: imageId as Id<'ProductImage'>,
+                    productId,
+                    settingsVersion: version,
+                    engineVersion: STUDIO_ENGINE_VERSION,
+                    priority: 2,
+                    createdAt: T0.add({ seconds: 2 }),
+                  },
+                ]),
+              );
+            await reprocessAgain(first.imageId, first.productId, later!.version);
+            expect(await runOnce(withEngine())).toBe(true);
+            const deferred = await app.query<{ status: string; failure_code: string }>(
+              `SELECT status, failure_code FROM catalog.photo_studio_jobs
+                WHERE market_id = $1 AND image_id = $2 AND settings_version = $3`,
+              [market.marketId, first.imageId, later!.version],
+            );
+            expect(deferred.rows).toEqual([{ status: 'failed', failure_code: 'cutout-deferred' }]);
+            expect(await backgroundOf(first.productId, first.imageId)).toBe('removed');
+
+            // Re-process all never spends the quota: a photo not counted before keeps its
+            // background even under an automatic plan with photos left this month.
+            await switchTo('local-cpu', 5000);
+            const uncounted = await processedPhoto();
+            sellerGrant = { cutoutMode: 'automatic', cutoutsPerMonth: 100_000 };
+            const latest = await inUnit(() => studio.currentSettings(market));
+            await reprocessAgain(uncounted.imageId, uncounted.productId, latest!.version);
+            const runsBefore = cutouts;
+            expect(await runOnce(withEngine())).toBe(true);
+            expect(cutouts).toBe(runsBefore);
+            const reprocessed = await app.query<{ steps: { step: string; outcome: string }[] }>(
+              `SELECT steps FROM catalog.photo_studio_jobs
+                WHERE market_id = $1 AND image_id = $2 AND priority = 2`,
+              [market.marketId, uncounted.imageId],
+            );
+            expect(reprocessed.rows[0]?.steps.find((step) => step.step === 'cutout')?.outcome).toBe(
+              'skipped:reprocess-uncounted',
+            );
+            expect(await countRows(uncounted.imageId)).toEqual([]);
+            sellerGrant = { cutoutMode: 'manual', cutoutsPerMonth: used + 1 };
 
             // The month's photos are used: a new photo is refused before it is queued.
             const second = await processedPhoto();

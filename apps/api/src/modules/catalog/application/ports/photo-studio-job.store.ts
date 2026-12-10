@@ -29,6 +29,8 @@ export interface ClaimedStudioJob {
   readonly masterObjectKey: string;
   /** The photo has no master and is processed from its `large` JPEG (phase 3b). */
   readonly legacy: boolean;
+  /** A job of Re-process all (queue priority 2, phase 3b): it never spends a seller's quota. */
+  readonly reprocess: boolean;
   /** The settings at the job's settings version. */
   readonly settings: StudioSettings;
 }
@@ -66,7 +68,13 @@ export type StudioFailureCode =
   | 'unreadable'
   | 'timeout'
   | 'storage-unavailable'
-  | 'attempts-exceeded';
+  | 'attempts-exceeded'
+  /**
+   * A Re-process all job whose cutout the Market refused for now (daily cap, load, the gate
+   * unreadable) while the photo's ready set has its background removed: the set is kept rather
+   * than replaced by one with the background back (phase 3b).
+   */
+  | 'cutout-deferred';
 
 /** What the worker reads before a cutout (phase 2c-1): the Market's switch, its cap and load. */
 export interface CutoutGateState {
@@ -75,7 +83,10 @@ export interface CutoutGateState {
   readonly dailyCap: number;
   /** Cutouts started since the moment asked (24 hours back). */
   readonly runsSince: number;
-  /** Jobs of the Market waiting in the queue. */
+  /**
+   * Jobs of the Market waiting in the queue, Re-process all's own (priority 2) left out: its
+   * backlog must not stop the cutout of the photos sellers upload meanwhile (phase 3b).
+   */
   readonly queued: number;
 }
 
@@ -138,6 +149,11 @@ export interface PhotoStudioJobStore {
   ): Promise<StudioCompletion>;
   /** The Market's cutout switch, cap and queue, read in the caller's unit before a cutout. */
   cutoutGate(market: MarketContext, since: Temporal.Instant): Promise<CutoutGateState>;
+  /**
+   * Whether the photo's newest finished studio set had its background removed (its job logged a
+   * cutout `ok:`); read before a Re-process all job would replace it without one (phase 3b).
+   */
+  readySetHasCutout(market: MarketContext, imageId: Id<'ProductImage'>): Promise<boolean>;
   /** Records that this try of a job starts a cutout (insert-only; counted by the daily cap). */
   recordCutoutRun(
     market: MarketContext,

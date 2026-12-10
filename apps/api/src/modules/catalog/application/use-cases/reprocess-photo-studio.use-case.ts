@@ -52,6 +52,8 @@ export class ReprocessPhotoStudio extends UseCase<
     context: CallContext,
     input: ReprocessPhotoStudioInput,
   ): Promise<Result<StudioReprocessRun, ReprocessPhotoStudioFailure>> {
+    // Defence in depth: the gate already holds the `system` rule; a slip in it must not let a
+    // person queue every photo without the admin route's two-step code.
     if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
     const { batch } = input;
     if (

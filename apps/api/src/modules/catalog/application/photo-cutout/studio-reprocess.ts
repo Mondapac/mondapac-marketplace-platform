@@ -74,10 +74,17 @@ async function queuePages(
   // A page whose inserts all collide (another run queued them meanwhile) still empties the list,
   // so the loop ends; `seen` bounds it by the batch in any case.
   let seen = 0;
+  // A keyset cursor within this run only: each page starts after the last photo of the one before,
+  // so the photos just queued are never walked again. A new run starts from the bottom.
+  let afterId: string | null = null;
   while (seen < batch) {
     const limit = Math.min(STUDIO_REPROCESS_PAGE, batch - seen);
+    const cursor = afterId;
     const page = await deps.unitOfWork.run(market, async () => {
-      const candidates = await deps.photoStudio.reprocessCandidates(market, work, limit);
+      const candidates = await deps.photoStudio.reprocessCandidates(market, work, {
+        afterId: cursor,
+        limit,
+      });
       const createdAt = deps.clock.now();
       const added = await deps.photoStudio.enqueueMany(
         market,
@@ -95,12 +102,14 @@ async function queuePages(
         listed: candidates.length,
         added,
         legacy: candidates.filter((candidate) => candidate.legacy).length,
+        last: candidates.at(-1)?.imageId ?? null,
       });
     });
     if (!page.ok) return err('unavailable');
     seen += page.value.listed;
     queued += page.value.added;
     legacy += page.value.legacy;
+    afterId = page.value.last;
     if (page.value.listed < limit) break;
   }
   const left = await deps.unitOfWork.run(

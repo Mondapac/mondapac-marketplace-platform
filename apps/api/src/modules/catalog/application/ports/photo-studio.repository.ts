@@ -137,19 +137,24 @@ export interface PhotoStudioRepository {
   enqueue(market: MarketContext, job: StudioJobRequest): Promise<boolean>;
   /**
    * Re-process all (phase 3b): the clean photos of the Market with no upload-key job at `work`,
-   * by id, at most `limit`. Queuing them takes them off the list, so a run that stops is resumed by
-   * running again (no cursor).
+   * by id after `afterId` (a keyset cursor kept within one run, so a page never walks the photos
+   * already queued again), at most `limit`. Queuing them takes them off the list, so a run that
+   * stops is resumed by running again from the start (no stored cursor).
    */
   reprocessCandidates(
     market: MarketContext,
     work: StudioWorkVersion,
-    limit: number,
+    page: { readonly afterId: string | null; readonly limit: number },
   ): Promise<readonly StudioReprocessCandidate[]>;
-  /** How many photos {@link reprocessCandidates} would list in all, and how many are legacy. */
+  /**
+   * How many photos {@link reprocessCandidates} would list in all; with `legacy`, also how many of
+   * them have no master (a second count: only the admin's confirm dialog asks it).
+   */
   countReprocessCandidates(
     market: MarketContext,
     work: StudioWorkVersion,
-  ): Promise<{ readonly photos: number; readonly legacy: number }>;
+    options?: { readonly legacy?: boolean },
+  ): Promise<{ readonly photos: number; readonly legacy: number | null }>;
   /**
    * Queues several jobs of the upload's key in one statement (Re-process all). A job whose work is
    * queued already adds nothing. Returns how many were added.

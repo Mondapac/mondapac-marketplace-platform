@@ -75,7 +75,21 @@ export type NoCutoutReason =
   | 'plan-off'
   | 'plan-manual'
   | 'monthly-limit'
-  | 'plan-unavailable';
+  | 'plan-unavailable'
+  /** Re-process all never spends a seller's quota: only photos counted before are cut out (3b). */
+  | 'reprocess-uncounted';
+
+/**
+ * The Market's reasons that pass with time (phase 3b): a Re-process all job refused the cutout for
+ * one of them, on a photo whose ready set has its background removed, keeps that set
+ * (`cutout-deferred`) rather than bringing the background back.
+ */
+const DEFERRABLE: ReadonlySet<NoCutoutReason> = new Set([
+  'daily-cap',
+  'queue-long',
+  'load-high',
+  'gate-unavailable',
+]);
 
 const osLoadPerCpu = (): number => (loadavg()[0] ?? 0) / Math.max(1, availableParallelism());
 
@@ -217,7 +231,10 @@ export class RunPhotoStudioJob extends UseCase<
   ): Promise<void> {
     const { deps } = this;
     const retry =
-      code !== 'unreadable' && code !== 'master-missing' && job.attempts < STUDIO_MAX_ATTEMPTS;
+      code !== 'unreadable' &&
+      code !== 'master-missing' &&
+      code !== 'cutout-deferred' &&
+      job.attempts < STUDIO_MAX_ATTEMPTS;
     try {
       await deps.unitOfWork.run(context.market, async () =>
         ok(
@@ -250,6 +267,17 @@ export class RunPhotoStudioJob extends UseCase<
     }
 
     const cutout = await this.#cutoutFor(context, job);
+    if (
+      job.reprocess &&
+      cutout.engine === null &&
+      DEFERRABLE.has(cutout.reason) &&
+      (await this.#readySetHasCutout(context, job))
+    ) {
+      await this.#release(context, job, 'cutout-deferred', [
+        { step: 'cutout', outcome: `deferred:${cutout.reason}`, ms: 0 },
+      ]);
+      return 'failed:cutout-deferred';
+    }
 
     let timer: NodeJS.Timeout | undefined;
     // On timeout the engine is told to stop (it frees its memory) before the next job starts.
@@ -461,6 +489,9 @@ export class RunPhotoStudioJob extends UseCase<
     if (use.counted) return null;
     // Manual: only a photo the seller asked for (the seller panel's Remove background).
     if (grant.cutoutMode === 'manual' && !job.cutoutRequested) return 'plan-manual';
+    // Re-process all never spends the seller's quota (phase 3b): a photo not counted before keeps
+    // its background; the seller can still ask for it.
+    if (job.reprocess) return 'reprocess-uncounted';
     if (use.used >= grant.cutoutsPerMonth) return 'monthly-limit';
     await deps.studioJobs.recordSellerCutout(context.market, {
       imageId: job.imageId,
@@ -469,6 +500,21 @@ export class RunPhotoStudioJob extends UseCase<
       countedAt: now,
     });
     return null;
+  }
+
+  /** Whether the photo's ready set has its background removed; unreadable is yes (keep the set). */
+  async #readySetHasCutout(context: CallContext, job: ClaimedStudioJob): Promise<boolean> {
+    const { deps } = this;
+    try {
+      const read = await deps.unitOfWork.run(
+        context.market,
+        async () => ok(await deps.studioJobs.readySetHasCutout(context.market, job.imageId)),
+        { readOnly: true },
+      );
+      return !read.ok || read.value;
+    } catch {
+      return true;
+    }
   }
 
   async #remove(keys: readonly string[]): Promise<void> {

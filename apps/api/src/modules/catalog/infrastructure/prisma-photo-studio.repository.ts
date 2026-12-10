@@ -49,8 +49,10 @@ export function countCutoutRuns(
 }
 
 /**
- * The photos Re-process all queues: clean, with no job of the upload's key at the version (the
- * `photo_studio_jobs_work_key` partial index answers the anti-join per photo).
+ * The photos Re-process all queues: clean, with no job of the upload's key at the version. Prisma
+ * writes the relation filter as `NOT IN (SELECT ... FROM photo_studio_jobs WHERE market, version,
+ * engine, cutout_requested_by IS NULL)`, a hashed subplan over the jobs of that version; the page
+ * walks `product_images` by its primary key from the run's cursor (Mojtaba, 3b).
  */
 function reprocessWhere(market: MarketContext, work: StudioWorkVersion) {
   return {
@@ -173,13 +175,16 @@ export class PrismaPhotoStudioRepository implements PhotoStudioRepository {
   async reprocessCandidates(
     market: MarketContext,
     work: StudioWorkVersion,
-    limit: number,
+    page: { readonly afterId: string | null; readonly limit: number },
   ): Promise<readonly StudioReprocessCandidate[]> {
     const rows = await this.prisma.tx(market).catalogProductImage.findMany({
-      where: reprocessWhere(market, work),
+      where: {
+        ...reprocessWhere(market, work),
+        ...(page.afterId === null ? {} : { id: { gt: page.afterId } }),
+      },
       select: { id: true, productId: true, masters: { select: { imageId: true } } },
       orderBy: { id: 'asc' },
-      take: limit,
+      take: page.limit,
     });
     return rows.map((row) => ({
       imageId: row.id as Id<'ProductImage'>,
@@ -191,13 +196,15 @@ export class PrismaPhotoStudioRepository implements PhotoStudioRepository {
   async countReprocessCandidates(
     market: MarketContext,
     work: StudioWorkVersion,
-  ): Promise<{ readonly photos: number; readonly legacy: number }> {
+    options: { readonly legacy?: boolean } = {},
+  ): Promise<{ readonly photos: number; readonly legacy: number | null }> {
     const tx = this.prisma.tx(market);
     const where = reprocessWhere(market, work);
-    const [photos, legacy] = await Promise.all([
-      tx.catalogProductImage.count({ where }),
-      tx.catalogProductImage.count({ where: { ...where, masters: { none: {} } } }),
-    ]);
+    const photos = await tx.catalogProductImage.count({ where });
+    const legacy =
+      options.legacy === true
+        ? await tx.catalogProductImage.count({ where: { ...where, masters: { none: {} } } })
+        : null;
     return { photos, legacy };
   }
 
@@ -219,7 +226,8 @@ export class PrismaPhotoStudioRepository implements PhotoStudioRepository {
         createdAt: new Date(job.createdAt.epochMilliseconds),
         cutoutRequestedBy: null,
       })),
-      // The upload's key (partial unique index): work queued already adds nothing.
+      // The upload's key (partial unique index): work queued already adds nothing. With no
+      // conflict target this would also skip a primary-key collision; accepted with UUIDv7 ids.
       skipDuplicates: true,
     });
     return count;
