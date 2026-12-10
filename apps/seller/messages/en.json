@@ -2023,7 +2023,29 @@
           "csrf": "Your session expired. Reload the page and try again.",
           "throttled": "Too many requests. Wait a moment and try again.",
           "unavailable": "Photos are unavailable right now. Try again later.",
-          "unknown": "Something went wrong. Try again."
+          "unknown": "Something went wrong. Try again.",
+          "cutout-unavailable": "Background removal isn't available right now.",
+          "cutout-plan-off": "Your plan doesn't include background removal.",
+          "cutout-already-removed": "This photo's background is already removed.",
+          "cutout-in-progress": "This photo is already being processed. Wait for it to finish.",
+          "cutout-monthly-limit": "You've used this month's background removals.",
+          "cutout-daily-cap": "Background removal is busy today. Try again tomorrow.",
+          "cutout-retry-later": "You've asked for background removal too often today. Try again tomorrow."
+        },
+        "background": {
+          "title": "Background removal",
+          "left": "{left} of {limit} left this month",
+          "counts": "A photo counts when its background removal starts, even if the removal fails. The count starts again on {date}.",
+          "manual": "Choose Remove background under a photo to remove its background.",
+          "automatic": "New photos get their background removed automatically.",
+          "warning": "You've used {used} of {limit} background removals this month.",
+          "limit-title": "Monthly background removal limit reached",
+          "limit-body": "New photos stay on the white frame with their own background until {date}.",
+          "upgrade": "Upgrade plan",
+          "upgrade-new-tab": "(opens in a new tab)",
+          "remove": "Remove background",
+          "requested": "Removing background…",
+          "removed": "Background removed"
         }
       },
       "sensitive": "These changes are checked by us before they go live: {fields}.",

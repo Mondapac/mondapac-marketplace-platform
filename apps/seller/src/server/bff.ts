@@ -97,6 +97,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // direction, page, pageSize, paging). The keyset parameters do not cross.
     'catalog/seller/attribute-suggestions',
     'catalog/seller/topic-suggestions',
+    // This month's background removal of the seller (photo studio phase 2d): the Photos section.
+    'catalog/seller/photo-studio/quota',
     // The category choices of the product form (catalog, categories C5a): levels 3 and 4, no hidden node.
     'catalog/seller/products/category-picker',
     // "Add offer": the published platform products the seller may sell, and a pasted barcode list
@@ -279,6 +281,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Ask for a tag the list does not have (catalog, product tags T5).
     'catalog/seller/products/:id/topic-suggestions',
     'catalog/seller/products/:id/images',
+    // Ask for the background removal of one photo (photo studio phase 2d; no body).
+    'catalog/seller/products/:id/images/:id/remove-background',
     'catalog/seller/offers/:id/submit',
     // What would happen on Submit (a read, nothing changes): live at once or to review, and why.
     'catalog/seller/offers/:id/submit-preview',

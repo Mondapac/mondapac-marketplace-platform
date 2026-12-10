@@ -339,7 +339,20 @@ export interface ProductPhoto {
     readonly state: 'none' | 'processing' | 'studio' | 'original-used' | 'unavailable';
     readonly choice: 'studio' | 'original';
     readonly flags: readonly string[];
+    /** The background removal (phase 2d); absent in older answers (read as `kept`). */
+    readonly background?: 'removed' | 'requested' | 'kept';
   };
+}
+
+/** The seller's background removal this month (`GET catalog/seller/photo-studio/quota`). */
+export interface PhotoQuota {
+  /** False: the Market's studio or cutout engine is off; nothing about it is shown. */
+  readonly available: boolean;
+  readonly cutoutMode: 'automatic' | 'manual' | 'off';
+  readonly cutoutsPerMonth: number;
+  readonly used: number;
+  /** `YYYY-MM-DD`, the first day of the next Market month. */
+  readonly resetsOn: string;
 }
 
 export interface PhotoList {

@@ -822,6 +822,8 @@ Design: `design/catalog/product-images/product-image-studio-design-fa.html` (pro
 - The photo views (seller and admin lists) carry `studio.background`: `removed` when the newest ready set's job logged a cutout `ok:`, `requested` while the newest job is a request that waits or runs, else `kept`.
 - `GET catalog/seller/photo-studio/quota` (`catalog.own-photo-studio-quota`, key `catalog.own-product.view`, also while not approved): `available` (studio and cutout engine on in the Market), `cutoutMode`, `cutoutsPerMonth`, `used` (photos counted this Market calendar month) and `resetsOn` (the first day of the next one). Read only; the seller is always the caller's own.
 
+- Seller panel (PR 3b): the Photos section of the product form shows `N of M left this month` and when a photo counts; at 80% an attention banner; at the limit the banner says new photos stay on the white frame until `resetsOn`, with **Upgrade plan** to the storefront contact form, topic Selling (owner decision 10 Dec 2026; the panel's `PANEL_STOREFRONT_ORIGIN`, hidden when unset). Each ready photo with `background: kept` has **Remove background** while the month has photos left. Deferred: FE-20261210-seller-membership-plan-page, -photo-cutout-skip-reason-for-seller, -photo-cutout-retry-after-header, -photo-reprocess-keeps-removed-background.
+
 ### 3.20 `claim_text_rescans` (slice 18; D 6.4)
 
 `id` PK; `source_event_id uuid` unique per Market (`certification-type-revised.v1`); `type_code`;
