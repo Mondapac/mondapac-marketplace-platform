@@ -5169,7 +5169,8 @@
         "reviews": "Buyer reviews",
         "languages": "Languages",
         "blocked-words": "Blocked words",
-        "social-media": "Social media"
+        "social-media": "Social media",
+        "photo-studio": "Photo studio"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
@@ -5189,7 +5190,8 @@
         "reviews": "Reviews,ratings,stars,buyer reviews,moderation,publish,seller reply,emergency stop",
         "languages": "Languages,translation,Persian,Arabic,fa,ar,right-to-left,RTL,locale,buyer language",
         "blocked-words": "Profanity,bad language,swear words,banned words,moderation,filter,political,religious",
-        "social-media": "Instagram,Facebook,TikTok,YouTube,X,Twitter,LinkedIn,Pinterest,WhatsApp,Telegram,footer,links,ABN,social links"
+        "social-media": "Instagram,Facebook,TikTok,YouTube,X,Twitter,LinkedIn,Pinterest,WhatsApp,Telegram,footer,links,ABN,social links",
+        "photo-studio": "Photo,studio,cutout,background,remove,engine,images,CPU"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -5218,7 +5220,8 @@
         "reviews": "Whether buyers review products and rate sellers, how reviews are checked, and what sellers may do",
         "languages": "The languages buyers can choose, and their state",
         "blocked-words": "Words the catalogue, reviews and assistant refuse or hold, by language and category",
-        "social-media": "The social networks shown in the storefront footer, their links and the company ABN"
+        "social-media": "The social networks shown in the storefront footer, their links and the company ABN",
+        "photo-studio": "Switch the photo cutout engine on or off and set its daily cap"
       }
     },
     "sub": {
@@ -20866,6 +20869,21 @@
           }
         ]
       },
+      "settings-photo-studio": {
+        "title": "Photo studio",
+        "about": "Switches the background-removal (cutout) engine for product photos on this server, and sets how many photos it may cut out in 24 hours.",
+        "good": [
+          "Turning it on shows a warning first and asks for a fresh two-step code; turning it off does not.",
+          "A red banner shows on every admin page while it is on.",
+          "The engine pauses by itself when the server is busy or the queue is long, and photos then get the studio without cutout."
+        ],
+        "related": [
+          {
+            "label": "Products",
+            "href": "/catalog/products"
+          }
+        ]
+      },
       "offer-reviews-changeId": {
         "title": "Offer review",
         "about": "One held edit of a live offer: what is live now next to what the seller proposed.",
@@ -23357,6 +23375,60 @@
       "unknown": "Something went wrong. Try again.",
       "url": "Enter a full https:// link on {network}'s own address, with no spaces.",
       "abn": "Enter a valid 11-digit ABN."
+    }
+  },
+  "photo-cutout": {
+    "page": {
+      "title": "Photo studio",
+      "permission-view": "Manage the photo cutout engine",
+      "load-failed": "The photo cutout settings could not be loaded.",
+      "section": "Cutout engine",
+      "intro": "The cutout engine removes the background of product photos. On this server it runs on the CPU, which is slow and heavy, so it stays off until a separate image service exists.",
+      "state-on": "The cutout engine is on",
+      "state-off": "The cutout engine is off",
+      "on-body": "New and changed product photos get their background removed on this server. The site may be slower while it works.",
+      "off-body": "Product photos get the studio steps without background removal.",
+      "runs": "{runs} of {cap} cutouts in the last 24 hours.",
+      "last-at": "Last changed {when}.",
+      "studio-off": "The photo studio itself is off for this Market, so no photo is processed until it is switched on.",
+      "mode-legend": "Engine",
+      "mode-off": "Off",
+      "mode-off-help": "No background removal. Recommended.",
+      "mode-cpu": "On this server (CPU)",
+      "mode-cpu-help": "About 30 seconds and up to about 14 GB of memory per photo, one photo at a time.",
+      "cap-label": "Daily cap",
+      "cap-help": "Most cutouts in any 24 hours, from {min} to {max}. After that, photos get the studio without cutout.",
+      "cap-invalid": "Enter a whole number in the allowed range.",
+      "problem": {
+        "conflict": "Someone changed these settings a moment ago. Reload the page and try again.",
+        "denied": "You are not allowed to change these settings.",
+        "unknown": "The change could not be saved. Try again."
+      },
+      "saved": "Saved.",
+      "saved-off": "The cutout engine is off.",
+      "saving": "Saving…",
+      "turn-off-now": "Turn off now",
+      "turning-off": "Turning off…",
+      "turn-on": "Turn on…",
+      "turn-off": "Turn off",
+      "save": "Save",
+      "code-note": "Turning the engine on or changing the cap asks for a fresh two-step code. Turning it off does not.",
+      "view-only": "You can view these settings. Changing them needs the photo cutout permission.",
+      "confirm-title": "Turn on the cutout engine on this server?",
+      "confirm-cancel": "Cancel",
+      "confirm-turn-on": "Turn on",
+      "confirm-slow": "The site may become slower for buyers and sellers while photos are cut out.",
+      "confirm-memory": "Each photo takes about 30 seconds and up to about 14 GB of memory.",
+      "confirm-only-until": "Use this only until the separate image service is ready.",
+      "confirm-cap": "At most {cap} cutouts in any 24 hours. The engine pauses by itself when the server is busy.",
+      "confirm-code": "You will be asked for a two-step code. The change is recorded with your name.",
+      "confirm-off": "You can turn it off at any time with one press, with no code."
+    },
+    "banner": {
+      "title": "The photo cutout engine is on",
+      "body": "Background removal runs on this server, so the site may be slower.",
+      "runs": "{runs} of {cap} cutouts in the last 24 hours.",
+      "link": "Photo studio settings"
     }
   }
 }

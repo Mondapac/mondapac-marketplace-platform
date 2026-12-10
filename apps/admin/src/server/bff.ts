@@ -340,6 +340,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/social-media',
     // Whether the Offer review emergency stop is on (settings; any admin, the banner).
     'settings/admin/offer-review/emergency-stop',
+    // The Market's photo cutout switch (catalog; any admin, the red banner; the page asks
+    // catalog.photo-cutout.manage).
+    'catalog/admin/photo-studio/cutout',
     // The buyer reviews settings page (settings; key settings.reviews.view, protected): every
     // setting with its version, and the history of one of them (query: `code`, `limit`).
     'settings/admin/reviews',
@@ -422,6 +425,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The Offer review emergency stop (settings): value, `expectedVersion` and a required note;
     // protected key `settings.offer-review.emergency-stop`, so it may ask a fresh two-step code.
     'settings/admin/offer-review/emergency-stop',
+    // The photo cutout switch (catalog): mode, daily cap and `expectedVersion`; protected key
+    // `catalog.photo-cutout.manage`, and anything but switching off asks a fresh two-step code.
+    'catalog/admin/photo-studio/cutout',
     // The Market default cap on seller refunds (ordering); `ordering.refund-limits.manage` is
     // protected, so it may ask a fresh two-step code.
     'ordering/admin/refund-limits',

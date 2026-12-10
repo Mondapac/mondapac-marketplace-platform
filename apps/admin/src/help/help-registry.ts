@@ -89,6 +89,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/order-acceptance', slug: 'settings-order-acceptance' },
     { route: '/settings/offer-review', slug: 'settings-offer-review' },
     { route: '/settings/emergency-stop', slug: 'settings-emergency-stop' },
+    { route: '/settings/photo-studio', slug: 'settings-photo-studio' },
     { route: '/settings/reviews', slug: 'settings-reviews' },
     { route: '/settings/blocked-words', slug: 'settings-blocked-words' },
     { route: '/settings/offer-review/categories', slug: 'settings-offer-review-categories' },

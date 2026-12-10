@@ -31,6 +31,7 @@ describe('settings map', () => {
             '/settings/emergency-stop',
             '/settings/reviews',
             '/settings/blocked-words',
+            '/settings/photo-studio',
           ],
         ],
         [
@@ -139,10 +140,11 @@ describe('settings map', () => {
     ]);
     expect(keys('reviews')).toEqual(['settings.reviews.view']);
     expect(keys('blocked-words')).toEqual(['settings.content.view']);
+    expect(keys('photo-studio')).toEqual(['catalog.photo-cutout.manage']);
     expect(keys('social-media')).toEqual(['settings.social-media.view']);
     expect(keys('membership-plans')).toEqual(['memberships.plan.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
-    expect(settingsViewKeys).toHaveLength(28);
+    expect(settingsViewKeys).toHaveLength(29);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -160,7 +162,7 @@ describe('visibleSettings', () => {
       ['general', ['support', 'service-areas', 'languages', 'lists', 'social-media']],
       ['orders', ['order-acceptance']],
       ['delivery', ['delivery', 'fleets']],
-      ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words']],
+      ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words', 'photo-studio']],
       ['money', ['tax', 'wallet', 'refund-limits', 'membership-plans']],
       ['marketing', ['promotions']],
       ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],

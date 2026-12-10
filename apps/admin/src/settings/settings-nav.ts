@@ -41,6 +41,7 @@ import {
   EMERGENCY_STOP_HREF,
   EMERGENCY_STOP_PERMISSION,
 } from '../offer-review-emergency-stop/types.ts';
+import { PHOTO_CUTOUT_PERMISSION, PHOTO_STUDIO_HREF } from '../photo-cutout/types.ts';
 import {
   ORDER_ACCEPTANCE_MANAGE_PERMISSION,
   ORDER_ACCEPTANCE_VIEW_PERMISSION,
@@ -228,6 +229,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: BLOCKED_WORDS_HREF,
         view: [CONTENT_VIEW_PERMISSION],
         manage: [CONTENT_MANAGE_PERMISSION],
+      },
+      {
+        id: 'photo-studio',
+        labelKey: 'settings.hub.link.photo-studio',
+        descriptionKey: 'settings.hub.about.photo-studio',
+        keywordsKey: 'settings.hub.words.photo-studio',
+        href: PHOTO_STUDIO_HREF,
+        view: [PHOTO_CUTOUT_PERMISSION],
+        manage: [PHOTO_CUTOUT_PERMISSION],
       },
     ],
   },
