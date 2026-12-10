@@ -125,6 +125,9 @@ export async function assessQuality(
 
     const tiny = await sharp(data, { raw: { width, height, channels: 1 } })
       .resize({ width: 9, height: 8, fit: 'fill', kernel: 'lanczos3' })
+      // sharp writes a one-channel raw input back as three channels; one is picked so the 72
+      // bytes read below are the 9 x 8 grey values (found with the phase 2e cutout fix).
+      .extractChannel(0)
       .raw()
       .toBuffer();
     const dhash = Buffer.alloc(8);

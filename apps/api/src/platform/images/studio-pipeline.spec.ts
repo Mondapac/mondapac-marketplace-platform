@@ -185,6 +185,68 @@ describe('runStudio with a cutout engine', () => {
     expect(info.width).toBe(1600);
   });
 
+  it('keeps the product opaque and its own colour, with no banding in the alpha (found by the 2e eval)', async () => {
+    const photo = await warmPhoto();
+    // The mask is exactly the red product of warmPhoto (x 400..800, y 250..550 of 1200 x 800).
+    const mask = (w: number, h: number) => {
+      const data = new Uint8Array(w * h);
+      for (let y = 250; y < 550; y += 1) for (let x = 400; x < 800; x += 1) data[y * w + x] = 255;
+      return { width: w, height: h, data };
+    };
+    const result = await runStudio(
+      photo,
+      params,
+      engine((w, h) => ({ ok: true, value: mask(w, h) })),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const large = result.value.renditions.find((r) => r.size === 'large' && r.format === 'jpeg')!;
+    const { data, info } = await sharp(large.bytes).raw().toBuffer({ resolveWithObject: true });
+    const at = (x: number, y: number) => {
+      const i = (y * info.width + x) * info.channels;
+      return [data[i]!, data[i + 1]!, data[i + 2]!];
+    };
+    const centre = Math.floor(info.width / 2);
+    const [r, g, b] = at(centre, centre);
+    // Dark red like the product, not faded toward the white background.
+    expect(r).toBeGreaterThan(90);
+    expect(r).toBeLessThan(160);
+    expect(g).toBeLessThan(70);
+    expect(b).toBeLessThan(70);
+    // Neighbouring rows inside the product do not alternate.
+    for (let y = centre - 20; y < centre + 20; y += 1) {
+      expect(Math.abs(at(centre, y)[1]! - at(centre, y + 1)[1]!)).toBeLessThan(12);
+    }
+  });
+
+  it('draws a smooth soft shadow under the product, darker than the background', async () => {
+    const photo = await warmPhoto();
+    const mask = (w: number, h: number) => {
+      const data = new Uint8Array(w * h);
+      for (let y = 250; y < 550; y += 1) for (let x = 400; x < 800; x += 1) data[y * w + x] = 255;
+      return { width: w, height: h, data };
+    };
+    const result = await runStudio(
+      photo,
+      params,
+      engine((w, h) => ({ ok: true, value: mask(w, h) })),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const large = result.value.renditions.find((r) => r.size === 'large' && r.format === 'jpeg')!;
+    const { data, info } = await sharp(large.bytes).raw().toBuffer({ resolveWithObject: true });
+    const green = (x: number, y: number) => data[(y * info.width + x) * info.channels + 1]!;
+    const centre = Math.floor(info.width / 2);
+    let bottom = info.height - 1;
+    while (bottom > 0 && green(centre, bottom) > 70) bottom -= 1; // last product row
+    const below = Array.from({ length: 12 }, (_, i) => green(centre, bottom + 3 + i));
+    // Darker than the plain background in a corner, and no alternating rows.
+    expect(Math.min(...below)).toBeLessThan(green(2, 2) - 4);
+    for (let i = 1; i < below.length; i += 1) {
+      expect(Math.abs(below[i]! - below[i - 1]!)).toBeLessThan(12);
+    }
+  });
+
   it.each([
     ['an error answer', () => ({ ok: false, error: { code: 'cutout.timeout' } }), 'cutout.timeout'],
     ['a mask of the wrong size', () => ({ ok: true, value: squareMask(10, 10, 0.5) }), 'mask-size'],
