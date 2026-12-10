@@ -10,6 +10,8 @@ import {
   moveEntryToEdge,
   moveEntryToGroup,
   moveGroup,
+  moveGroupTo,
+  moveEntryTo,
   removeEntry,
   removeGroup,
   removedMaterial,
@@ -201,5 +203,30 @@ describe.each(MARKETS)('attribute set editor model in market $name', ({ locale, 
     expect(moveEntryToGroup(more, 1, 0, 9)).toBe(more);
     expect(moveEntryToGroup(more, 1, 0, 0)).toBe(more);
     expect(moveEntryToGroup(more, 0, 0, 2)).toBe(more);
+  });
+
+  it('drops an entry at a place of its group or of another group, never in or out of core', () => {
+    const base = addGroup(addEntry(addEntry(state, 1, entry('tray')), 1, entry('rack')), 'other', {
+      [locale]: 'Other',
+    });
+    const codes = (s: typeof base, g: number) => s.groups[g]?.entries.map((e) => e.code);
+    expect(codes(moveEntryTo(base, 1, 0, 1, 2), 1)).toEqual(['tray', 'rack', 'shelf']);
+    expect(codes(moveEntryTo(base, 1, 2, 1, 0), 1)).toEqual(['rack', 'shelf', 'tray']);
+    const across = moveEntryTo(base, 1, 1, 2, 0);
+    expect(codes(across, 1)).toEqual(['shelf', 'rack']);
+    expect(codes(across, 2)).toEqual(['tray']);
+    expect(moveEntryTo(base, 1, 1, 1, 1)).toBe(base);
+    expect(moveEntryTo(base, 1, 0, 0, 0)).toBe(base);
+    expect(moveEntryTo(base, 0, 0, 1, 0)).toBe(base);
+    expect(moveEntryTo(base, 1, 9, 2, 0)).toBe(base);
+  });
+
+  it('drops a group at the place of another, keeping core first', () => {
+    const base = addGroup(addGroup(state, 'a', { [locale]: 'A' }), 'b', { [locale]: 'B' });
+    const order = (s: typeof base) => s.groups.map((g) => g.groupCode);
+    expect(order(moveGroupTo(base, 3, 1))).toEqual([order(base)[0], 'b', order(base)[1], 'a']);
+    expect(moveGroupTo(base, 2, 0)).toBe(base);
+    expect(moveGroupTo(base, 0, 2)).toBe(base);
+    expect(moveGroupTo(base, 2, 2)).toBe(base);
   });
 });

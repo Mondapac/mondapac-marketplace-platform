@@ -15338,6 +15338,16 @@
         "remove-from-set": "Remove from set",
         "moved": "{attribute} moved to place {place} of {total}",
         "moved-group": "{attribute} moved to {group}",
+        "drag-row": "Drag {attribute} to move it",
+        "drag-group": "Drag group {group} to move it",
+        "drag-hint": "Drag to move. Keyboard: Space to lift, arrows to move, Space to drop, Esc to cancel.",
+        "drag": {
+          "instructions": "Press Space to lift. Use the arrow keys to move. Press Space to drop, or Escape to cancel. The up, down and menu buttons on each row also move it.",
+          "picked": "{name} lifted.",
+          "over-place": "{attribute} is over place {place} of {total}.",
+          "over-group": "{attribute} is over place {place} of {total} in {group}.",
+          "cancelled": "Move of {name} cancelled."
+        },
         "removed": "{attribute} removed",
         "group-actions": "Actions for group {group}",
         "group-remove-label": "Remove group",

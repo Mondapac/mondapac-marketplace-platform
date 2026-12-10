@@ -21,6 +21,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { SellerFormPreview } from './seller-form-preview.tsx';
 import { loadActiveAttributes } from './load-active-attributes.ts';
+import {
+  DragFrame,
+  DragHandle,
+  RowList,
+  useGroupDrag,
+  useRowDrag,
+  type DragWords,
+} from './feature-set-dnd.tsx';
 import { COLUMNS, FeatureSetRow, type RowAction } from './feature-set-rows.tsx';
 import {
   addEntry,
@@ -32,8 +40,10 @@ import {
   isLevelLocked,
   moveEntry,
   moveEntryToEdge,
+  moveEntryTo,
   moveEntryToGroup,
   moveGroup,
+  moveGroupTo,
   removeEntry,
   removeGroup,
   removedMaterial,
@@ -52,6 +62,7 @@ import {
   textIn,
   type AttributePage,
   type FeatureSetDetail,
+  type RequirementLevel,
 } from './types.ts';
 
 /** The key under `attributes.feature-sets.editor.error` for a refused save. */
@@ -87,6 +98,42 @@ function backToList(event: React.MouseEvent) {
   } catch {
     // The link itself goes to the list.
   }
+}
+
+/** A row of a group that can be moved: it carries its drag parts to the row markup. */
+function SortableRow(props: Omit<Parameters<typeof FeatureSetRow>[0], 'drag'> & { group: string }) {
+  const { group, ...row } = props;
+  const drag = useRowDrag(row.entry.code, group);
+  return <FeatureSetRow {...row} drag={drag} />;
+}
+
+/** One group section; a movable group has a grip in its header. */
+function GroupSection({
+  code,
+  core,
+  label,
+  grip,
+  children,
+}: {
+  readonly code: string;
+  readonly core: boolean;
+  readonly label: string;
+  readonly grip: string;
+  readonly children: (handle: React.ReactNode) => React.ReactNode;
+}) {
+  const drag = useGroupDrag(code, core);
+  return (
+    <section
+      ref={drag.setNodeRef}
+      style={drag.style}
+      aria-label={label}
+      className={`flex min-w-0 flex-col rounded-lg border border-line bg-surface ${
+        drag.dragging ? 'relative z-10 opacity-60 shadow-md' : ''
+      }`}
+    >
+      {children(core ? null : <DragHandle drag={drag} label={grip} />)}
+    </section>
+  );
 }
 
 /**
@@ -271,6 +318,88 @@ export function FeatureSetEditor({
         ? `[data-add="${group.groupCode}"] button`
         : `[data-row="${next.code}"] [role="radio"][aria-checked="true"], [data-row="${next.code}"] button`;
     setAnnouncement(t('removed', { attribute: nameOf(entry.code, entry.names) }));
+  }
+
+  const placeWords = (code: string, group: string, index: number) => {
+    const target = state.groups.find((g) => g.groupCode === group);
+    const entry = state.groups.flatMap((g) => g.entries).find((e) => e.code === code);
+    const total = target?.entries.some((e) => e.code === code)
+      ? target.entries.length
+      : (target?.entries.length ?? 0) + 1;
+    return {
+      attribute: entry === undefined ? code : nameOf(code, entry.names),
+      group: target === undefined ? group : nameOf(target.groupCode, target.names),
+      place: index + 1,
+      total,
+      same: target?.entries.some((e) => e.code === code) === true,
+    };
+  };
+  const groupWordName = (code: string) => {
+    const group = state.groups.find((g) => g.groupCode === code);
+    return group === undefined ? code : nameOf(group.groupCode, group.names);
+  };
+  const dragWords: DragWords = {
+    instructions: t('drag.instructions'),
+    pickedRow: (code) => t('drag.picked', { name: placeWords(code, '', 0).attribute }),
+    pickedGroup: (code) => t('drag.picked', { name: groupWordName(code) }),
+    overRow: (code, group, index) => {
+      const w = placeWords(code, group, index);
+      return t(w.same ? 'drag.over-place' : 'drag.over-group', {
+        attribute: w.attribute,
+        group: w.group,
+        place: w.place,
+        total: w.total,
+      });
+    },
+    overGroup: (code, index) =>
+      t('drag.over-place', {
+        attribute: groupWordName(code),
+        place: index + 1,
+        total: state.groups.length,
+      }),
+    droppedRow: (code, group, index) => {
+      const w = placeWords(code, group, index);
+      return t(w.same ? 'moved' : 'moved-group', {
+        attribute: w.attribute,
+        group: w.group,
+        place: w.place,
+        total: w.total,
+      });
+    },
+    droppedGroup: (code, index) =>
+      t('moved', { attribute: groupWordName(code), place: index + 1, total: state.groups.length }),
+    cancelled: (name) =>
+      t('drag.cancelled', { name: groupWordName(name) === name ? name : groupWordName(name) }),
+  };
+
+  function dropRow(code: string, to: { readonly group: string; readonly index: number }) {
+    const from = state.groups.findIndex((g) => g.entries.some((entry) => entry.code === code));
+    const target = state.groups.findIndex((g) => g.groupCode === to.group);
+    const fromIndex = state.groups[from]?.entries.findIndex((entry) => entry.code === code) ?? -1;
+    if (from < 0 || target < 0 || fromIndex < 0) return;
+    const next = moveEntryTo(state, from, fromIndex, target, to.index);
+    if (next === state) return;
+    setState(next);
+    focusNext.current = `[data-row="${code}"] [data-drag]`;
+    setAnnouncement(
+      from === target
+        ? t('moved', {
+            attribute: placeWords(code, to.group, to.index).attribute,
+            place: to.index + 1,
+            total: next.groups[target]?.entries.length ?? 0,
+          })
+        : t('moved-group', {
+            attribute: placeWords(code, to.group, to.index).attribute,
+            group: groupName(target),
+          }),
+    );
+  }
+
+  function dropGroup(code: string, index: number) {
+    const from = state.groups.findIndex((g) => g.groupCode === code);
+    const next = moveGroupTo(state, from, index);
+    if (next === state) return;
+    setState(next);
   }
 
   function actionsFor(g: number, e: number): readonly RowAction[] {
@@ -461,141 +590,185 @@ export function FeatureSetEditor({
         {state.groups.length === 0 ? (
           <EmptyState size="compact" icon="columns" title={t('no-groups')} />
         ) : null}
-        {state.groups.map((group, g) => {
-          const core = isCore(group);
-          const open = !collapsed.has(group.groupCode);
-          const display = nameOf(group.groupCode, group.names);
-          return (
-            <section
-              key={group.groupCode}
-              aria-label={ta('feature-sets.group', { group: group.groupCode })}
-              className="flex min-w-0 flex-col rounded-lg border border-line bg-surface"
-            >
-              <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-                <IconButton
-                  icon={open ? 'chevron-down' : 'chevron-right'}
-                  label={t(open ? 'group-collapse' : 'group-expand', { group: display })}
-                  aria-expanded={open}
-                  onClick={() => {
-                    const next = new Set(collapsed);
-                    if (open) next.add(group.groupCode);
-                    else next.delete(group.groupCode);
-                    setCollapsed(next);
-                  }}
-                />
-                {core ? (
-                  <span className="shrink-0 text-icon" title={t('core')}>
-                    <Icon name="lock" />
-                  </span>
-                ) : null}
-                <label className="flex min-w-40 flex-1 items-center gap-2">
-                  <input
-                    name={`group-${group.groupCode}`}
-                    aria-label={t('group-name', { group: group.groupCode, language })}
-                    lang={locale}
-                    dir={directionOf(locale)}
-                    value={group.names[locale] ?? ''}
-                    placeholder={display}
-                    onChange={(event) =>
-                      setState(
-                        renameGroup(state, g, { ...group.names, [locale]: event.target.value }),
-                      )
-                    }
-                    className="min-h-(--mp-size-control-sm) min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-2 text-base font-semibold text-fg hover:border-line focus-visible:border-line focus-visible:outline-2 focus-visible:outline-focus"
-                  />
-                  <span className="shrink-0 text-icon-muted">
-                    <Icon name="pencil" />
-                  </span>
-                </label>
-                {core ? <Badge tone="neutral">{t('core')}</Badge> : null}
-                <span className="text-sm whitespace-nowrap text-fg-muted">
-                  {t('group-count', { count: group.entries.length })}
-                </span>
-                {core ? null : (
-                  <span className="flex items-center gap-1">
-                    <IconButton
-                      icon="chevron-up"
-                      label={t('group-up', { group: group.groupCode })}
-                      aria-disabled={g <= 1 || undefined}
-                      className={g <= 1 ? 'opacity-40' : ''}
-                      {...(g <= 1 ? { title: t('already-first') } : {})}
-                      onClick={() => {
-                        if (g > 1) setState(moveGroup(state, g, -1));
-                      }}
-                    />
-                    <IconButton
-                      icon="chevron-down"
-                      label={t('group-down', { group: group.groupCode })}
-                      aria-disabled={g === state.groups.length - 1 || undefined}
-                      className={g === state.groups.length - 1 ? 'opacity-40' : ''}
-                      {...(g === state.groups.length - 1 ? { title: t('already-last') } : {})}
-                      onClick={() => {
-                        if (g < state.groups.length - 1) setState(moveGroup(state, g, 1));
-                      }}
-                    />
-                    <Menu
-                      label={t('group-actions', { group: group.groupCode })}
-                      items={groupMenu(g)}
-                    />
-                  </span>
-                )}
-              </div>
-              {open ? (
-                <>
-                  {group.entries.length > 0 ? (
-                    <>
-                      <div
-                        aria-hidden="true"
-                        className={`hidden ${COLUMNS} gap-3 border-b border-line px-3 py-1 text-sm text-fg-muted lg:grid`}
-                      >
-                        <span>{t('col-attribute')}</span>
-                        <span className="hidden xl:block">{t('col-type')}</span>
-                        <span>{t('col-requirement')}</span>
-                        <span />
-                      </div>
-                      <ul className="divide-y divide-line">
-                        {group.entries.map((entry, e) => (
-                          <FeatureSetRow
-                            key={entry.code}
-                            entry={entry}
-                            name={nameOf(entry.code, entry.names)}
-                            first={e === 0}
-                            last={e === group.entries.length - 1}
-                            core={core}
-                            levelLocked={isLevelLocked(group, entry)}
-                            actions={actionsFor(g, e)}
-                            onLevel={(level) => setState(setLevel(state, g, e, level))}
-                            onUp={() => step(g, e, -1)}
-                            onDown={() => step(g, e, 1)}
-                          />
-                        ))}
-                      </ul>
-                    </>
-                  ) : (
-                    <p className="px-3 py-3 text-sm text-fg-muted">{t('group-empty')}</p>
-                  )}
-                  {core ? null : (
-                    <div data-add={group.groupCode} className="border-t border-line p-3">
-                      <div className="sm:max-w-md">
-                        <SearchSelect
-                          multiple
-                          alwaysSearch
-                          label={t('add-attribute-to', { group: group.groupCode })}
-                          placeholder={t('add-placeholder')}
-                          options={options}
-                          value={[]}
-                          loading={loadingList}
-                          onChange={(picked) => addPicked(g, picked)}
-                          labels={{ noResults: t('no-match'), search: t('search-attributes') }}
+        <DragFrame
+          groups={state.groups.map((group) => ({
+            code: group.groupCode,
+            rows: group.entries.map((entry) => entry.code),
+          }))}
+          words={dragWords}
+          onMoveRow={dropRow}
+          onMoveGroup={dropGroup}
+        >
+          {state.groups.map((group, g) => {
+            const core = isCore(group);
+            const open = !collapsed.has(group.groupCode);
+            const display = nameOf(group.groupCode, group.names);
+            return (
+              <GroupSection
+                key={group.groupCode}
+                code={group.groupCode}
+                core={core}
+                label={ta('feature-sets.group', { group: group.groupCode })}
+                grip={t('drag-group', { group: display })}
+              >
+                {(handle) => (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+                      {handle}
+                      <IconButton
+                        icon={open ? 'chevron-down' : 'chevron-right'}
+                        label={t(open ? 'group-collapse' : 'group-expand', { group: display })}
+                        aria-expanded={open}
+                        onClick={() => {
+                          const next = new Set(collapsed);
+                          if (open) next.add(group.groupCode);
+                          else next.delete(group.groupCode);
+                          setCollapsed(next);
+                        }}
+                      />
+                      {core ? (
+                        <span className="shrink-0 text-icon" title={t('core')}>
+                          <Icon name="lock" />
+                        </span>
+                      ) : null}
+                      <label className="flex min-w-40 flex-1 items-center gap-2">
+                        <input
+                          name={`group-${group.groupCode}`}
+                          aria-label={t('group-name', { group: group.groupCode, language })}
+                          lang={locale}
+                          dir={directionOf(locale)}
+                          value={group.names[locale] ?? ''}
+                          placeholder={display}
+                          onChange={(event) =>
+                            setState(
+                              renameGroup(state, g, {
+                                ...group.names,
+                                [locale]: event.target.value,
+                              }),
+                            )
+                          }
+                          className="min-h-(--mp-size-control-sm) min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-2 text-base font-semibold text-fg hover:border-line focus-visible:border-line focus-visible:outline-2 focus-visible:outline-focus"
                         />
-                      </div>
+                        <span className="shrink-0 text-icon-muted">
+                          <Icon name="pencil" />
+                        </span>
+                      </label>
+                      {core ? <Badge tone="neutral">{t('core')}</Badge> : null}
+                      <span className="ms-auto flex items-center gap-2 max-sm:w-full max-sm:justify-between">
+                        <span className="text-sm whitespace-nowrap text-fg-muted">
+                          {t('group-count', { count: group.entries.length })}
+                        </span>
+                        {core ? null : (
+                          <span className="flex items-center gap-1">
+                            <IconButton
+                              icon="chevron-up"
+                              label={t('group-up', { group: group.groupCode })}
+                              aria-disabled={g <= 1 || undefined}
+                              className={g <= 1 ? 'opacity-40' : ''}
+                              {...(g <= 1 ? { title: t('already-first') } : {})}
+                              onClick={() => {
+                                if (g > 1) setState(moveGroup(state, g, -1));
+                              }}
+                            />
+                            <IconButton
+                              icon="chevron-down"
+                              label={t('group-down', { group: group.groupCode })}
+                              aria-disabled={g === state.groups.length - 1 || undefined}
+                              className={g === state.groups.length - 1 ? 'opacity-40' : ''}
+                              {...(g === state.groups.length - 1
+                                ? { title: t('already-last') }
+                                : {})}
+                              onClick={() => {
+                                if (g < state.groups.length - 1) setState(moveGroup(state, g, 1));
+                              }}
+                            />
+                            <Menu
+                              label={t('group-actions', { group: group.groupCode })}
+                              items={groupMenu(g)}
+                            />
+                          </span>
+                        )}
+                      </span>
                     </div>
-                  )}
-                </>
-              ) : null}
-            </section>
-          );
-        })}
+                    {open ? (
+                      <>
+                        {group.entries.length > 0 ? (
+                          <>
+                            <div
+                              aria-hidden="true"
+                              className={`hidden ${COLUMNS} gap-3 border-b border-line px-3 py-1 text-sm text-fg-muted lg:grid`}
+                            >
+                              <span>{t('col-attribute')}</span>
+                              <span className="hidden xl:block">{t('col-type')}</span>
+                              <span>{t('col-requirement')}</span>
+                              <span />
+                            </div>
+                            <RowList
+                              group={group.groupCode}
+                              codes={group.entries.map((entry) => entry.code)}
+                              disabled={core}
+                            >
+                              <ul className="divide-y divide-line">
+                                {group.entries.map((entry, e) => {
+                                  const props = {
+                                    entry,
+                                    name: nameOf(entry.code, entry.names),
+                                    first: e === 0,
+                                    last: e === group.entries.length - 1,
+                                    core,
+                                    levelLocked: isLevelLocked(group, entry),
+                                    actions: actionsFor(g, e),
+                                    onLevel: (level: RequirementLevel) =>
+                                      setState(setLevel(state, g, e, level)),
+                                    onUp: () => step(g, e, -1),
+                                    onDown: () => step(g, e, 1),
+                                  };
+                                  return core ? (
+                                    <FeatureSetRow key={entry.code} {...props} />
+                                  ) : (
+                                    <SortableRow
+                                      key={entry.code}
+                                      group={group.groupCode}
+                                      {...props}
+                                    />
+                                  );
+                                })}
+                              </ul>
+                            </RowList>
+                          </>
+                        ) : (
+                          <RowList group={group.groupCode} codes={[]} disabled={core}>
+                            <p className="px-3 py-3 text-sm text-fg-muted">{t('group-empty')}</p>
+                          </RowList>
+                        )}
+                        {core ? null : (
+                          <div data-add={group.groupCode} className="border-t border-line p-3">
+                            <div className="sm:max-w-md">
+                              <SearchSelect
+                                multiple
+                                alwaysSearch
+                                label={t('add-attribute-to', { group: group.groupCode })}
+                                placeholder={t('add-placeholder')}
+                                options={options}
+                                value={[]}
+                                loading={loadingList}
+                                onChange={(picked) => addPicked(g, picked)}
+                                labels={{
+                                  noResults: t('no-match'),
+                                  search: t('search-attributes'),
+                                }}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    ) : null}
+                  </>
+                )}
+              </GroupSection>
+            );
+          })}
+        </DragFrame>
         <div className="flex flex-wrap items-end gap-2">
           <TextField
             name="new-group"

@@ -4,9 +4,19 @@ import type { ReactNode } from 'react';
 // grid, 1.75 stroke, lucide-like shapes. The size is the `size/icon` token (18 px, 20 px in the
 // touch density) and the colour is inherited, so a caller sets it with a text colour token.
 // Add an icon here, never inline an SVG in a page; `tag`, `receipt`, `chevron-down`, `user`, `log-out`, `bell`,
-// `volume`, `volume-off`, `layout`, `link`, `chevron-up`, `chevron-left`, `chevron-right`, `pin`, `star`, `keyboard`, `alert-circle`, `alert-triangle`, `info`, `arrow-down`, `columns`, `ban`, `download`, `file`, `trash`, `zap`, `sparkles`, `flag`, `list-checks` and `pencil` are new in code and wait to be back-ported to the
+// `volume`, `volume-off`, `layout`, `link`, `chevron-up`, `chevron-left`, `chevron-right`, `pin`, `star`, `keyboard`, `alert-circle`, `alert-triangle`, `info`, `arrow-down`, `columns`, `ban`, `download`, `file`, `trash`, `zap`, `sparkles`, `flag`, `list-checks`, `grip` and `pencil` are new in code and wait to be back-ported to the
 // Figma library (speed mode).
 const ICONS = {
+  grip: (
+    <>
+      <circle cx="9" cy="6" r="1" />
+      <circle cx="15" cy="6" r="1" />
+      <circle cx="9" cy="12" r="1" />
+      <circle cx="15" cy="12" r="1" />
+      <circle cx="9" cy="18" r="1" />
+      <circle cx="15" cy="18" r="1" />
+    </>
+  ),
   pencil: (
     <>
       <path d="M12 20h9" />
