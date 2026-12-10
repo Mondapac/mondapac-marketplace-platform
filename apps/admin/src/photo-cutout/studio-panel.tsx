@@ -280,14 +280,13 @@ export function StudioPanel({
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="size-6 shrink-0 rounded border border-line"
+                  className="size-9 shrink-0 rounded-md border border-line-control"
                   style={{ backgroundColor: swatch }}
                 />
                 {BACKGROUND_PRESETS.map((preset) => (
                   <Button
                     key={preset.key}
                     variant="secondary"
-                    size="sm"
                     disabled={busy}
                     aria-pressed={parsed.backgroundHex === hexOf(preset.rgb)}
                     onClick={() => {
