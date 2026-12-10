@@ -128,3 +128,30 @@ describe('assessQuality (photo studio phase 1c)', () => {
     });
   });
 });
+
+describe('dhash', () => {
+  const gradient = (horizontal: boolean) => {
+    const size = 128;
+    const data = Buffer.alloc(size * size * 3);
+    for (let y = 0; y < size; y += 1)
+      for (let x = 0; x < size; x += 1) {
+        const v = horizontal
+          ? 250 - Math.floor((x * 200) / size)
+          : 250 - Math.floor((y * 200) / size);
+        data.fill(v, (y * size + x) * 3, (y * size + x) * 3 + 3);
+      }
+    return jpeg(data, size, size);
+  };
+
+  it('has every bit set when each pixel is brighter than the one on its right', async () => {
+    const result = await assessQuality(await gradient(true));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect([...result.value.dhash]).toEqual(Array(8).fill(0xff));
+  });
+
+  it('has no bit set when nothing changes along a row', async () => {
+    const result = await assessQuality(await gradient(false));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect([...result.value.dhash]).toEqual(Array(8).fill(0));
+  });
+});

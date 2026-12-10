@@ -232,11 +232,11 @@ export function maskBox(mask: CutoutMask): {
  * Puts the product (cut out with the mask, edge softened by one pixel) on the background colour
  * with a soft contact shadow made from the same mask. Returns a PNG of the working size, ready for
  * the layout step. The background is drawn at the given colour; the shadow only darkens it.
+ *
+ * Each mask (soft cut-out, shadow) is reduced to one channel before it is joined as an alpha
+ * channel: sharp writes a one-channel raw input back out as three channels, and the alpha was
+ * read from the wrong bytes (striped, faded products; found by the phase 2e eval).
  */
-// sharp keeps three channels when it writes a one-channel raw input back out, so every mask
-// (soft cut-out, shadow) is reduced to one channel again before it is joined as an alpha channel;
-// otherwise the alpha was read from the wrong bytes: striped, faded products (found by the
-// phase 2e eval on real photos).
 async function composeCutout(
   rgb: Uint8Array,
   mask: CutoutMask,
