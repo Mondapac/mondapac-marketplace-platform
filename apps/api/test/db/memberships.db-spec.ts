@@ -153,13 +153,71 @@ describe.each(TEST_MARKETS)('memberships store in market %s (database)', (code) 
       sellerId,
       plan: 'pro',
       assistantSeller: { value: PRO, source: { kind: 'plan' } },
+      // No row for the photo studio: the Pro default (owner decision Q10).
+      photoStudio: {
+        value: { cutoutMode: 'automatic', cutoutsPerMonth: 300, whenLimitReached: 'no-cutout' },
+        source: { kind: 'plan' },
+      },
     });
-    // The same seller id in the other Market has nothing.
+    // The same seller id in the other Market has nothing but the Starter default.
     expect(await facade().ownEntitlements(seller(other, sellerId))).toEqual({
       sellerId,
       plan: 'starter',
       assistantSeller: null,
+      photoStudio: {
+        value: { cutoutMode: 'manual', cutoutsPerMonth: 30, whenLimitReached: 'no-cutout' },
+        source: { kind: 'plan' },
+      },
     });
+  });
+
+  it('answers the photo studio from the plan default, then its row, then an override', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const system = testCallContext(market, 'system');
+    expect(
+      await new ChangeSellerPlan(gate, deps).execute(admin(market), {
+        sellerId,
+        plan: 'business',
+        expectedVersion: 0,
+        reason: 'Photo pilot',
+      }),
+    ).toMatchObject({ ok: true });
+    const before = (await facade().sellerEntitlements(system, sellerId)).photoStudio;
+    expect(before?.source).toEqual({ kind: 'plan' });
+    const row = await sql.query<{ version: number }>(
+      `SELECT version FROM memberships.plan_entitlements
+        WHERE market_id = $1 AND plan_code = 'business' AND entitlement_key = 'catalog.photo-studio'`,
+      [market.marketId],
+    );
+    const seen = row.rows[0]?.version ?? 0;
+    const OWN = { cutoutMode: 'automatic', cutoutsPerMonth: 1234, whenLimitReached: 'no-cutout' };
+    expect(
+      await new ChangePlanEntitlement(gate, deps).execute(admin(market), {
+        plan: 'business',
+        entitlementKey: 'catalog.photo-studio',
+        expectedVersion: seen,
+        value: OWN,
+      }),
+    ).toMatchObject({ ok: true, value: { version: seen + 1, value: OWN, isDefault: false } });
+    expect((await facade().sellerEntitlements(system, sellerId)).photoStudio).toEqual({
+      value: OWN,
+      source: { kind: 'plan' },
+    });
+    const OFF = { cutoutMode: 'off', cutoutsPerMonth: 0, whenLimitReached: 'no-cutout' };
+    const granted = await new GrantOverride(gate, deps).execute(admin(market), {
+      sellerId,
+      entitlementKey: 'catalog.photo-studio',
+      value: OFF,
+      endsAt: T0.add({ hours: 48 }).toString(),
+      reason: 'Paused',
+    });
+    expect(granted).toMatchObject({ ok: true });
+    expect((await facade().sellerEntitlements(system, sellerId)).photoStudio).toEqual({
+      value: OFF,
+      source: { kind: 'override', endsAt: T0.add({ hours: 48 }) },
+    });
+    // The assistant is untouched by a photo studio override.
+    expect((await facade().sellerEntitlements(system, sellerId)).assistantSeller).toBeNull();
   });
 
   it('lets an override win until it is ended, and keeps an ended one from changing', async () => {

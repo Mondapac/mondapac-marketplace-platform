@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { availableParallelism, loadavg } from 'node:os';
 import { Logger } from '@nestjs/common';
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { CutoutEngine } from '../../../../platform/images/cutout-engine';
@@ -20,6 +20,11 @@ import {
   type StudioFailureCode,
   type StudioRenditionRecord,
 } from '../ports/photo-studio-job.store';
+import type { MarketDayCalendar } from '../ports/description-writer';
+import type {
+  PhotoStudioEntitlements,
+  SellerCutoutGrant,
+} from '../ports/photo-studio-entitlements';
 
 /** How long a worker holds a job before another may take it, and how often it renews. */
 export const STUDIO_LEASE_MS = 120_000;
@@ -42,14 +47,35 @@ export interface RunPhotoStudioJobDependencies {
   readonly studioRunLimits: PhotoStudioRunLimits;
   /** The cutout engine (phase 2); absent or null = no cutout, the photo keeps its background. */
   readonly cutoutEngine?: CutoutEngine | null;
+  /**
+   * The seller's background removal from its membership (phase 2d). Absent = no cutout for a
+   * seller's photo (fail closed); platform products do not ask it.
+   */
+  readonly photoStudioEntitlements?: PhotoStudioEntitlements;
+  /** The Market's calendar: the seller's quota is per calendar month of the Market (ADR-0005). */
+  readonly calendar?: MarketDayCalendar;
 }
 
 /** The window of the Market's daily cutout cap: the last 24 hours, whatever the zone. */
 export const CUTOUT_CAP_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-/** Why a photo gets no cutout (the step log's `skipped:<reason>`). */
+/**
+ * Why a photo gets no cutout (the step log's `skipped:<reason>`). The Market's reasons first
+ * (phase 2c-1), then the seller's membership (phase 2d): `plan-off` and `plan-manual` (until the
+ * seller asks for it), `monthly-limit` (the month's photos are used), `plan-unavailable` (the
+ * membership could not be read).
+ */
 export type NoCutoutReason =
-  'engine-off' | 'switch-off' | 'daily-cap' | 'queue-long' | 'load-high' | 'gate-unavailable';
+  | 'engine-off'
+  | 'switch-off'
+  | 'daily-cap'
+  | 'queue-long'
+  | 'load-high'
+  | 'gate-unavailable'
+  | 'plan-off'
+  | 'plan-manual'
+  | 'monthly-limit'
+  | 'plan-unavailable';
 
 const osLoadPerCpu = (): number => (loadavg()[0] ?? 0) / Math.max(1, availableParallelism());
 
@@ -345,8 +371,13 @@ export class RunPhotoStudioJob extends UseCase<
    * only when this worker has one, the Market's current mode names it, fewer than the daily cap
    * were started in the last 24 hours, the queue is not long and this machine is not busy; then
    * the run is recorded in the same unit before it starts (a run that times out still counts).
+   * For a seller's product, its membership decides next (phase 2d; the order of design section
+   * 15: Market switch, then the seller's override, then its plan): only `automatic` cuts a photo
+   * out by itself, and only while the seller's photos counted this Market month are fewer than
+   * its `cutoutsPerMonth`. The photo is counted in the same unit, once: a photo counted before
+   * (a retry, Re-process all) runs without counting again. Platform products have no quota.
    * Otherwise the photo is processed without the cutout and the step log says why. Any failure
-   * to read is no cutout (fail closed). Several workers may pass the cap by the few runs they
+   * to read is no cutout (fail closed). Several workers may pass a cap by the few runs they
    * start at the same moment; the plan runs one.
    */
   async #cutoutFor(
@@ -360,6 +391,11 @@ export class RunPhotoStudioJob extends UseCase<
     const engine = deps.cutoutEngine ?? null;
     if (engine === null) return { engine: null, reason: 'engine-off' };
     const limits = deps.studioRunLimits;
+    // Asked outside the unit: memberships reads in a unit of its own.
+    const grant: SellerCutoutGrant | 'platform' | null =
+      job.sellerId === null
+        ? 'platform'
+        : ((await deps.photoStudioEntitlements?.ofSeller(context, job.sellerId)) ?? null);
     try {
       const decided = await deps.unitOfWork.run<NoCutoutReason | 'run', never>(
         context.market,
@@ -375,6 +411,10 @@ export class RunPhotoStudioJob extends UseCase<
           if ((limits.hostLoadPerCpu ?? osLoadPerCpu)() > limits.cutoutMaxLoadPerCpu) {
             return ok('load-high' as const);
           }
+          if (grant !== 'platform') {
+            const refused = await this.#countForSeller(context, job, grant, now);
+            if (refused !== null) return ok(refused);
+          }
           await deps.studioJobs.recordCutoutRun(context.market, {
             jobId: job.id,
             attempt: job.attempts,
@@ -389,6 +429,43 @@ export class RunPhotoStudioJob extends UseCase<
     } catch {
       return { engine: null, reason: 'gate-unavailable' };
     }
+  }
+
+  /**
+   * The seller's side of the gate, in the caller's unit: null when the photo may be cut out (and
+   * is now counted, unless it was already), else why not.
+   */
+  async #countForSeller(
+    context: CallContext,
+    job: ClaimedStudioJob,
+    grant: SellerCutoutGrant | null,
+    now: Temporal.Instant,
+  ): Promise<NoCutoutReason | null> {
+    const { deps } = this;
+    if (grant === null || job.sellerId === null || deps.calendar === undefined) {
+      return 'plan-unavailable';
+    }
+    if (grant.cutoutMode === 'off') return 'plan-off';
+    // Manual: only a photo the seller asks for (the seller panel's Remove background, next PR).
+    if (grant.cutoutMode === 'manual') return 'plan-manual';
+    const month = Temporal.PlainDate.from(deps.calendar.dayOf(context.market, now)).with({
+      day: 1,
+    });
+    const use = await deps.studioJobs.sellerCutoutUse(
+      context.market,
+      job.sellerId,
+      job.imageId,
+      month,
+    );
+    if (use.counted) return null;
+    if (use.used >= grant.cutoutsPerMonth) return 'monthly-limit';
+    await deps.studioJobs.recordSellerCutout(context.market, {
+      imageId: job.imageId,
+      sellerId: job.sellerId,
+      month,
+      countedAt: now,
+    });
+    return null;
   }
 
   async #remove(keys: readonly string[]): Promise<void> {

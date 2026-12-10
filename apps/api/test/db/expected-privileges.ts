@@ -1989,6 +1989,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'catalog.photo_studio_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Photo studio phase 2c-1: one row per cutout the worker starts (the daily cap's count).
     'catalog.photo_studio_cutout_runs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Photo studio phase 2d: one row per seller photo counted against the monthly quota.
+    'catalog.photo_studio_seller_cutouts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Photo studio phase 1c: quality control of a photo, written once with the studio job's result.
     'catalog.product_image_quality': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Photo studio phase 1d: which version of a photo the shop shows; one row per photo, upserted.

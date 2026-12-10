@@ -2916,7 +2916,7 @@
       "endsAt": "instant"
     },
     "after": {
-      "entitlementKey": "enumOf(assistant.seller)",
+      "entitlementKey": "enumOf(assistant.seller|catalog.photo-studio)",
       "sellerId": "id"
     }
   },
@@ -2936,6 +2936,20 @@
       "messagesPerMonth": "integer",
       "rowsPerFile": "integer",
       "sellerId": "id"
+    }
+  },
+  {
+    "action": "memberships.photo-studio-override.granted",
+    "targetType": "memberships.override",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "cutoutMode": "enumOf(automatic|manual|off)",
+      "cutoutsPerMonth": "integer",
+      "endsAt": "instant",
+      "sellerId": "id",
+      "whenLimitReached": "enumOf(no-cutout)"
     }
   },
   {
@@ -2960,6 +2974,23 @@
       "plan": "enumOf(starter|pro|business)",
       "rowsPerFile": "integer",
       "version": "integer"
+    }
+  },
+  {
+    "action": "memberships.plan-photo-studio.changed",
+    "targetType": "memberships.plan-entitlement",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "cutoutMode": "optional(enumOf(automatic|manual|off))",
+      "cutoutsPerMonth": "optional(integer)"
+    },
+    "after": {
+      "cutoutMode": "enumOf(automatic|manual|off)",
+      "cutoutsPerMonth": "integer",
+      "plan": "enumOf(starter|pro|business)",
+      "version": "integer",
+      "whenLimitReached": "enumOf(no-cutout)"
     }
   },
   {

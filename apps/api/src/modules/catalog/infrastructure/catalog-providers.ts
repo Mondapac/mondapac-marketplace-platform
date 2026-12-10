@@ -139,7 +139,13 @@ import {
   SELLER_NAMES_READER,
   type SellerNamesReader,
 } from '../application/ports/seller-names.reader';
+import { MEMBERSHIPS_FACADE, type MembershipsFacade } from '../../memberships';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
+import {
+  PHOTO_STUDIO_ENTITLEMENTS,
+  type PhotoStudioEntitlements,
+} from '../application/ports/photo-studio-entitlements';
+import { MembershipsPhotoStudioEntitlements } from './memberships-photo-studio-entitlements';
 import { SellersSellerNamesReader } from './sellers-seller-names.reader';
 import { STORE_NAME_SEARCH, type StoreNameSearch } from '../application/ports/store-name-search';
 import { SellersStoreNameSearch } from './sellers-store-name-search';
@@ -1200,6 +1206,13 @@ export const catalogProviders: readonly Provider[] = [
         child: { command: process.execPath, args: [defaultChildScript()] },
       });
     },
+  },
+  {
+    // A seller's background removal and its monthly quota (phase 2d), from memberships.
+    provide: PHOTO_STUDIO_ENTITLEMENTS,
+    inject: [MEMBERSHIPS_FACADE],
+    useFactory: (memberships: MembershipsFacade): PhotoStudioEntitlements =>
+      new MembershipsPhotoStudioEntitlements(memberships),
   },
   {
     provide: PHOTO_STUDIO_RUN_LIMITS,

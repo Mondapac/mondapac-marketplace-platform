@@ -1,5 +1,5 @@
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
-import type { AssistantSellerEntitlement } from '../domain/entitlements';
+import type { AssistantSellerEntitlement, PhotoStudioEntitlement } from '../domain/entitlements';
 import { DEFAULT_SELLER_PLAN, type SellerPlanCode } from '../domain/plans';
 
 /** Where a seller's entitlement comes from: its plan, or an admin override until `endsAt`. */
@@ -15,12 +15,15 @@ export interface EntitlementGrant<V> {
 /**
  * The single answer to "what is this seller entitled to" (membership plan section 9 row M1). Every
  * module that gates on a membership asks this, never a plan code. `assistantSeller` is null when
- * the seller has no `assistant.seller` entitlement, or one with `enabled: false`.
+ * the seller has no `assistant.seller` entitlement, or one with `enabled: false`. `photoStudio` is
+ * the seller's background removal (`catalog.photo-studio`): an override, else the plan's row, else
+ * the plan's default; null only when it cannot be read (fail closed: no background removal).
  */
 export interface SellerEntitlements {
   readonly sellerId: Id<'Seller'>;
   readonly plan: SellerPlanCode;
   readonly assistantSeller: EntitlementGrant<AssistantSellerEntitlement> | null;
+  readonly photoStudio: EntitlementGrant<PhotoStudioEntitlement> | null;
 }
 
 /**
@@ -44,6 +47,7 @@ export const emptyEntitlements = (sellerId: Id<'Seller'>): SellerEntitlements =>
   sellerId,
   plan: DEFAULT_SELLER_PLAN,
   assistantSeller: null,
+  photoStudio: null,
 });
 
 export const MEMBERSHIPS_FACADE = Symbol('MEMBERSHIPS_FACADE');

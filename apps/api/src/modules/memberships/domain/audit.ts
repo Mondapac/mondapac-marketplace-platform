@@ -1,5 +1,10 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
-import { ASSISTANT_FEATURES, ENTITLEMENT_KEYS } from './entitlements';
+import {
+  ASSISTANT_FEATURES,
+  CUTOUT_MODES,
+  ENTITLEMENT_KEYS,
+  WHEN_LIMIT_REACHED,
+} from './entitlements';
 import { SELLER_PLAN_CODES } from './plans';
 
 // The audited actions of the memberships module, registered at boot with
@@ -15,6 +20,9 @@ const ASSISTANT_SELLER_FIELDS = {
   features: auditField.listOf(auditField.enumOf(ASSISTANT_FEATURES), ASSISTANT_FEATURES.length),
   dailySpendCapMicroUsd: auditField.integer(),
 } as const;
+
+/** The key of the actions that keep an `assistant.seller` value. */
+const ASSISTANT_KEY = ['assistant.seller'] as const;
 
 /** The audit target type of a plan's entitlement; the target id is the row's id. */
 export const PLAN_ENTITLEMENT_TARGET = 'memberships.plan-entitlement';
@@ -37,8 +45,36 @@ export const PlanEntitlementChanged = defineAuditAction({
   },
   after: {
     plan: auditField.enumOf(SELLER_PLAN_CODES),
-    entitlementKey: auditField.enumOf(ENTITLEMENT_KEYS),
+    entitlementKey: auditField.enumOf(ASSISTANT_KEY),
     ...ASSISTANT_SELLER_FIELDS,
+    version: auditField.integer(),
+  },
+});
+
+/** The fields of a `catalog.photo-studio` value as the audit row keeps them. */
+const PHOTO_STUDIO_FIELDS = {
+  cutoutMode: auditField.enumOf(CUTOUT_MODES),
+  cutoutsPerMonth: auditField.integer(),
+  whenLimitReached: auditField.enumOf(WHEN_LIMIT_REACHED),
+} as const;
+
+/**
+ * A senior admin set what a plan gives for `catalog.photo-studio` (with a fresh two-step code).
+ * The values before are those the plan gave until then: its row, or the plan's default while it
+ * had none (`version` 1 after).
+ */
+export const PlanPhotoStudioChanged = defineAuditAction({
+  action: 'memberships.plan-photo-studio.changed',
+  targetType: PLAN_ENTITLEMENT_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: {
+    cutoutMode: auditField.optional(auditField.enumOf(CUTOUT_MODES)),
+    cutoutsPerMonth: auditField.optional(auditField.integer()),
+  },
+  after: {
+    plan: auditField.enumOf(SELLER_PLAN_CODES),
+    ...PHOTO_STUDIO_FIELDS,
     version: auditField.integer(),
   },
 });
@@ -70,8 +106,21 @@ export const OverrideGranted = defineAuditAction({
   actors: ['authenticated'],
   after: {
     sellerId: auditField.id(),
-    entitlementKey: auditField.enumOf(ENTITLEMENT_KEYS),
+    entitlementKey: auditField.enumOf(ASSISTANT_KEY),
     ...ASSISTANT_SELLER_FIELDS,
+    endsAt: auditField.instant(),
+  },
+});
+
+/** A senior admin gave one seller its own `catalog.photo-studio` until `endsAt` (same rules). */
+export const PhotoStudioOverrideGranted = defineAuditAction({
+  action: 'memberships.photo-studio-override.granted',
+  targetType: OVERRIDE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    sellerId: auditField.id(),
+    ...PHOTO_STUDIO_FIELDS,
     endsAt: auditField.instant(),
   },
 });
@@ -88,7 +137,9 @@ export const OverrideEnded = defineAuditAction({
 
 export const MEMBERSHIPS_AUDIT_ACTIONS = [
   PlanEntitlementChanged,
+  PlanPhotoStudioChanged,
   SellerPlanChanged,
   OverrideGranted,
+  PhotoStudioOverrideGranted,
   OverrideEnded,
 ] as const;

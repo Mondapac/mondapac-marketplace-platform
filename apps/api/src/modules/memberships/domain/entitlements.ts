@@ -1,10 +1,11 @@
 // The entitlement keys of membership M1 and the shape of each value (membership plan section 9 row
-// M1). Today one key: `assistant.seller`, the seller AI assistant (seller assistant design section
-// 13, owner decision Q4 of 25 Nov 2026). The value is the same shape on a plan and on an override.
-// Every value is checked here before it is stored; a stored value that no longer parses is read as
-// "no entitlement" (fail closed).
+// M1): `assistant.seller`, the seller AI assistant (seller assistant design section 13, owner
+// decision Q4 of 25 Nov 2026), and `catalog.photo-studio`, the photo studio's background removal
+// (photo studio design section 15, owner decisions Q10 and Q11 of 9 Dec 2026). The value is the
+// same shape on a plan and on an override. Every value is checked here before it is stored; a
+// stored value that no longer parses is read as "no entitlement" (fail closed).
 
-export const ENTITLEMENT_KEYS = ['assistant.seller'] as const;
+export const ENTITLEMENT_KEYS = ['assistant.seller', 'catalog.photo-studio'] as const;
 export type EntitlementKey = (typeof ENTITLEMENT_KEYS)[number];
 
 export const isEntitlementKey = (value: unknown): value is EntitlementKey =>
@@ -115,10 +116,103 @@ export function parseAssistantSeller(
   };
 }
 
-/** Parses a value of `key`; today every key is `assistant.seller`. */
-export function parseEntitlementValue(key: EntitlementKey, raw: unknown, path = 'value') {
+// ---------------------------------------------------------------------------------------------
+// catalog.photo-studio
+
+/**
+ * How the photo studio removes the background of a seller's photos (design section 15):
+ * `automatic` every new photo, `manual` only the photos the seller asks for, `off` never. The rest
+ * of the studio (retouch, white frame, sizes, quality checks) is for every seller whatever this.
+ */
+export const CUTOUT_MODES = ['automatic', 'manual', 'off'] as const;
+export type CutoutMode = (typeof CUTOUT_MODES)[number];
+
+/**
+ * What happens to a new photo once the month's cutouts are used (owner decision Q11): today only
+ * `no-cutout`, the photo stays on the white frame without background removal (automatic does not
+ * fall back to manual). A list, so a later choice is a new value, not a new shape.
+ */
+export const WHEN_LIMIT_REACHED = ['no-cutout'] as const;
+export type WhenLimitReached = (typeof WHEN_LIMIT_REACHED)[number];
+
+/** The upper bound the admin form refuses above (design section 15: 100,000 photos a month). */
+export const PHOTO_STUDIO_LIMITS = Object.freeze({ cutoutsPerMonth: 100_000 });
+
+/**
+ * `catalog.photo-studio`: the seller's background removal and how many photos a calendar month of
+ * the Market it covers. A photo is counted once, however often it is processed again.
+ */
+export interface PhotoStudioEntitlement {
+  readonly cutoutMode: CutoutMode;
+  readonly cutoutsPerMonth: number;
+  readonly whenLimitReached: WhenLimitReached;
+}
+
+const PHOTO_STUDIO_FIELDS = ['cutoutMode', 'cutoutsPerMonth', 'whenLimitReached'] as const;
+
+/**
+ * Parses a `catalog.photo-studio` value: a closed object with every field; the count is a whole
+ * number from 0 to its limit.
+ */
+export function parsePhotoStudio(
+  raw: unknown,
+  path = 'value',
+): { ok: true; value: PhotoStudioEntitlement } | { ok: false; issues: ValueIssue[] } {
+  if (!isRecord(raw)) return { ok: false, issues: [{ path, code: 'type' }] };
+  const issues: ValueIssue[] = [];
+  for (const key of Object.keys(raw).sort()) {
+    if (!(PHOTO_STUDIO_FIELDS as readonly string[]).includes(key)) {
+      issues.push({ path: `${path}.${key.slice(0, 64)}`, code: 'unknown-field' });
+    }
+  }
+  if (!(CUTOUT_MODES as readonly unknown[]).includes(raw.cutoutMode)) {
+    issues.push({ path: `${path}.cutoutMode`, code: 'value' });
+  }
+  if (!Number.isSafeInteger(raw.cutoutsPerMonth)) {
+    issues.push({ path: `${path}.cutoutsPerMonth`, code: 'type' });
+  } else if (
+    (raw.cutoutsPerMonth as number) < 0 ||
+    (raw.cutoutsPerMonth as number) > PHOTO_STUDIO_LIMITS.cutoutsPerMonth
+  ) {
+    issues.push({ path: `${path}.cutoutsPerMonth`, code: 'range' });
+  }
+  if (!(WHEN_LIMIT_REACHED as readonly unknown[]).includes(raw.whenLimitReached)) {
+    issues.push({ path: `${path}.whenLimitReached`, code: 'value' });
+  }
+  if (issues.length > 0) return { ok: false, issues };
+  return {
+    ok: true,
+    value: {
+      cutoutMode: raw.cutoutMode as CutoutMode,
+      cutoutsPerMonth: raw.cutoutsPerMonth as number,
+      whenLimitReached: raw.whenLimitReached as WhenLimitReached,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Any key
+
+/** The value of each key. */
+export interface EntitlementValues {
+  readonly 'assistant.seller': AssistantSellerEntitlement;
+  readonly 'catalog.photo-studio': PhotoStudioEntitlement;
+}
+export type EntitlementValue = EntitlementValues[EntitlementKey];
+
+export type ParsedValue<V> = { ok: true; value: V } | { ok: false; issues: ValueIssue[] };
+
+/** Parses a value of `key`. */
+export function parseEntitlementValue<K extends EntitlementKey>(
+  key: K,
+  raw: unknown,
+  path = 'value',
+): ParsedValue<EntitlementValues[K]> {
   switch (key) {
     case 'assistant.seller':
-      return parseAssistantSeller(raw, path);
+      return parseAssistantSeller(raw, path) as ParsedValue<EntitlementValues[K]>;
+    case 'catalog.photo-studio':
+      return parsePhotoStudio(raw, path) as ParsedValue<EntitlementValues[K]>;
   }
+  return { ok: false, issues: [{ path, code: 'type' }] };
 }

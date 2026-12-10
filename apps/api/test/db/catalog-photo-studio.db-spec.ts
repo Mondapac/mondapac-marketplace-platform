@@ -36,7 +36,9 @@ import type { SaveWorkingCopy } from '../../src/modules/catalog/application/work
 import { Product } from '../../src/modules/catalog/domain/product';
 import { simpleProductType } from '../../src/modules/catalog/domain/product-types/simple';
 import type { PhotoStudioJobStore } from '../../src/modules/catalog/application/ports/photo-studio-job.store';
+import type { SellerCutoutGrant } from '../../src/modules/catalog/application/ports/photo-studio-entitlements';
 import { PrismaPhotoStudioJobStore } from '../../src/modules/catalog/infrastructure/prisma-photo-studio-job.store';
+import { RegistryMarketDayCalendar } from '../../src/modules/catalog/infrastructure/registry-market-day-calendar';
 import { PrismaPhotoStudioRepository } from '../../src/modules/catalog/infrastructure/prisma-photo-studio.repository';
 import { PrismaProductImageRepository } from '../../src/modules/catalog/infrastructure/prisma-product-image.repository';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
@@ -1024,10 +1026,21 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
           return Promise.resolve({ ok: true as const, value: squareMask(w, h) });
         },
       };
-      const withEngine = (limits: Record<string, unknown> = {}) =>
+      const calendar = new RegistryMarketDayCalendar(markets);
+      /** The seller's membership answer the worker gets (phase 2d); null = it cannot be read. */
+      let sellerGrant: SellerCutoutGrant | null = {
+        cutoutMode: 'automatic',
+        cutoutsPerMonth: 100_000,
+      };
+      const withEngine = (
+        limits: Record<string, unknown> = {},
+        studioJobs: PhotoStudioJobStore = new PrismaPhotoStudioJobStore(persistence.service),
+      ) =>
         new RunPhotoStudioJob(gate, {
           unitOfWork: persistence.unitOfWork,
-          studioJobs: new PrismaPhotoStudioJobStore(persistence.service),
+          studioJobs,
+          photoStudioEntitlements: { ofSeller: () => Promise.resolve(sellerGrant) },
+          calendar,
           objectStore: store,
           clock: workerClock,
           ids: { next: <K extends string>() => uuid7() as Id<K> },
@@ -1145,6 +1158,8 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
           complete: (...args) => real.complete(...args),
           release: (...args) => real.release(...args),
           recordCutoutRun: (...args) => real.recordCutoutRun(...args),
+          sellerCutoutUse: (...args) => real.sellerCutoutUse(...args),
+          recordSellerCutout: (...args) => real.recordSellerCutout(...args),
           cutoutGate: () => Promise.reject(new Error('down')),
         };
         const faulty = new RunPhotoStudioJob(gate, {
@@ -1161,6 +1176,158 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         expect(await runOnce(faulty)).toBe(true);
         expect(cutouts).toBe(before);
         expect(await cutoutStep(next)).toBe('skipped:gate-unavailable');
+      });
+
+      describe('the seller membership quota (phase 2d)', () => {
+        const month = Temporal.PlainDate.from(calendar.dayOf(market, T0)).with({ day: 1 });
+        afterEach(() => {
+          sellerGrant = { cutoutMode: 'automatic', cutoutsPerMonth: 100_000 };
+        });
+        const useOf = (imageId: string) =>
+          inUnit(() =>
+            new PrismaPhotoStudioJobStore(persistence.service).sellerCutoutUse(
+              market,
+              SELLER,
+              imageId as Id<'ProductImage'>,
+              month,
+            ),
+          );
+        const countRows = async (imageId: string) =>
+          (
+            await app.query<Record<string, unknown>>(
+              `SELECT seller_id, to_char(month, 'YYYY-MM-DD') AS month
+                 FROM catalog.photo_studio_seller_cutouts WHERE market_id = $1 AND image_id = $2`,
+              [market.marketId, imageId],
+            )
+          ).rows;
+
+        it('automatic counts each photo once and stops at the month’s photos', async () => {
+          await drain();
+          await switchTo('local-cpu', 5000);
+          const used = (await useOf(uuid7())).used;
+          sellerGrant = { cutoutMode: 'automatic', cutoutsPerMonth: used + 1 };
+          const first = await queuedPhoto();
+          expect(await runOnce(withEngine())).toBe(true);
+          expect(await cutoutStep(first)).toMatch(/^ok:local-cpu@fake01/);
+          expect(await countRows(first)).toEqual([{ seller_id: SELLER, month: month.toString() }]);
+          expect(await useOf(first)).toEqual({ counted: true, used: used + 1 });
+
+          const second = await queuedPhoto();
+          const before = cutouts;
+          expect(await runOnce(withEngine())).toBe(true);
+          expect(cutouts).toBe(before);
+          expect(await cutoutStep(second)).toBe('skipped:monthly-limit');
+          expect(await countRows(second)).toEqual([]);
+
+          // A photo counted before runs again without counting, even at the limit.
+          const recount = await inUnit(async () => {
+            const real = new PrismaPhotoStudioJobStore(persistence.service);
+            await real.recordSellerCutout(market, {
+              imageId: first as Id<'ProductImage'>,
+              sellerId: SELLER,
+              month,
+              countedAt: T0,
+            });
+            return real.sellerCutoutUse(market, SELLER, first as Id<'ProductImage'>, month);
+          });
+          expect(recount).toEqual({ counted: true, used: used + 1 });
+        });
+
+        it('manual, off and an unreadable membership cut nothing out and count nothing', async () => {
+          await drain();
+          await switchTo('local-cpu', 5000);
+          const cases: [SellerCutoutGrant | null, string][] = [
+            [{ cutoutMode: 'manual', cutoutsPerMonth: 100 }, 'skipped:plan-manual'],
+            [{ cutoutMode: 'off', cutoutsPerMonth: 100 }, 'skipped:plan-off'],
+            [null, 'skipped:plan-unavailable'],
+          ];
+          for (const [grant, outcome] of cases) {
+            sellerGrant = grant;
+            const imageId = await queuedPhoto();
+            const before = cutouts;
+            expect(await runOnce(withEngine())).toBe(true);
+            expect(cutouts).toBe(before);
+            expect(await cutoutStep(imageId)).toBe(outcome);
+            expect(await countRows(imageId)).toEqual([]);
+          }
+        });
+
+        it('the Market switch comes first: off means no cutout whatever the plan', async () => {
+          await drain();
+          await switchTo('off', 5000);
+          const imageId = await queuedPhoto();
+          expect(await runOnce(withEngine())).toBe(true);
+          expect(await cutoutStep(imageId)).toBe('skipped:switch-off');
+          expect(await countRows(imageId)).toEqual([]);
+        });
+
+        it('a platform product has no quota: cut out without a count', async () => {
+          await drain();
+          await switchTo('local-cpu', 5000);
+          sellerGrant = { cutoutMode: 'off', cutoutsPerMonth: 0 };
+          const real = new PrismaPhotoStudioJobStore(persistence.service);
+          const asPlatform: PhotoStudioJobStore = {
+            failExhausted: (...args) => real.failExhausted(...args),
+            claim: async (...args) => {
+              const job = await real.claim(...args);
+              return job === null ? null : { ...job, sellerId: null };
+            },
+            heartbeat: (...args) => real.heartbeat(...args),
+            complete: (...args) => real.complete(...args),
+            release: (...args) => real.release(...args),
+            recordCutoutRun: (...args) => real.recordCutoutRun(...args),
+            sellerCutoutUse: (...args) => real.sellerCutoutUse(...args),
+            recordSellerCutout: (...args) => real.recordSellerCutout(...args),
+            cutoutGate: (...args) => real.cutoutGate(...args),
+          };
+          const imageId = await queuedPhoto();
+          expect(await runOnce(withEngine({}, asPlatform))).toBe(true);
+          expect(await cutoutStep(imageId)).toMatch(/^ok:local-cpu@fake01/);
+          expect(await countRows(imageId)).toEqual([]);
+        });
+
+        it('the claimed job names the owning seller of a seller product', async () => {
+          await drain();
+          await queuedPhoto();
+          const job = await inUnit(() =>
+            new PrismaPhotoStudioJobStore(persistence.service).claim(
+              market,
+              'test-worker',
+              T0,
+              T0.add({ minutes: 2 }),
+            ),
+          );
+          expect(job?.sellerId).toBe(SELLER);
+          // Back in the queue, then processed like any other.
+          await inUnit(() =>
+            new PrismaPhotoStudioJobStore(persistence.service).release(
+              market,
+              job!.id,
+              'test-worker',
+              T0,
+              { retry: true, steps: [] },
+            ),
+          );
+          await drain();
+        });
+
+        it('a count row is written once and its month is a first day', async () => {
+          await expect(
+            app.query(
+              'UPDATE catalog.photo_studio_seller_cutouts SET seller_id = seller_id WHERE market_id = $1',
+              [market.marketId],
+            ),
+          ).rejects.toThrow(/permission denied|rejected|not allowed/i);
+          await expect(app.query('TRUNCATE catalog.photo_studio_seller_cutouts')).rejects.toThrow();
+          await expect(
+            app.query(
+              `INSERT INTO catalog.photo_studio_seller_cutouts
+                 (market_id, tenant_id, image_id, seller_id, month, counted_at)
+               VALUES ($1, $2, $3, $4, '2026-12-09', $5)`,
+              [market.marketId, market.tenantId, uuid7(), SELLER, T0.toString()],
+            ),
+          ).rejects.toThrow(/month_check/);
+        });
       });
 
       it('a run row is written once, and the switch values are checked', async () => {
@@ -1276,7 +1443,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         /steps_check/,
       );
       await expect(
-        insertJob(job(productId, imageId, { settings_version: OWN_VERSION + 7 })),
+        insertJob(job(productId, imageId, { settings_version: 2_000_000_000 })),
       ).rejects.toThrow(/settings_version_fkey/);
     });
 

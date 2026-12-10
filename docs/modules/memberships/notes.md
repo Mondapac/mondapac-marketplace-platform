@@ -32,6 +32,19 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   change but ending an override spends a fresh two-step code (step-up action
   `memberships.plan.change`), checks the version the admin saw and writes one audit row. Refused in
   an acting-as session.
+- `catalog.photo-studio` (photo studio phase 2d; photo studio design section 15, owner decisions
+  Q10 and Q11 of 9 Dec 2026): the seller's background removal. Value `cutoutMode`
+  (`automatic` every new photo, `manual` only the photos the seller asks for, `off`),
+  `cutoutsPerMonth` (0 to 100,000 photos a calendar month of the Market; a photo counts once) and
+  `whenLimitReached` (today only `no-cutout`: the photo stays on the white frame). Unlike
+  `assistant.seller`, a plan with no row gives its code default (`PHOTO_STUDIO_PLAN_DEFAULTS`:
+  Starter manual 30, Pro automatic 300, Business automatic 1,500); the plans view marks it
+  `isDefault`, and the first admin change writes the row (version 1, audited with the default as
+  `before`). Own audit actions `memberships.plan-photo-studio.changed` and
+  `memberships.photo-studio-override.granted` (the assistant's actions keep their exact shape).
+  The facade answers `photoStudio` (override, else plan row, else plan default); it is null only
+  when the store cannot be read (fail closed: no background removal). The Market's own cutout
+  switch in catalog comes first; catalog counts the photos (`catalog.photo_studio_seller_cutouts`).
 - memberships imports sellers only (store names and whether a seller exists). It publishes no
   events yet: nothing consumes a plan change in M1.
 

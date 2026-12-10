@@ -3,6 +3,7 @@ import {
   ApiBadRequestResponse,
   ApiBody,
   ApiConflictResponse,
+  ApiExtraModels,
   ApiForbiddenResponse,
   ApiHeader,
   ApiNotFoundResponse,
@@ -32,6 +33,7 @@ import { ViewSellerMembership } from '../application/use-cases/view-seller-membe
 import { MEMBERSHIPS_CHANGE_STEP_UP } from '../contracts/step-up';
 import { closedBody, refusal } from './http-answers';
 import {
+  AssistantSellerValueBody,
   ChangePlanEntitlementRequest,
   ChangeSellerPlanRequest,
   EndOverrideRequest,
@@ -39,6 +41,7 @@ import {
   OverrideChangeBody,
   overrideBody,
   OverridesBody,
+  PhotoStudioValueBody,
   PlanEntitlementBody,
   planEntitlementBody,
   PlansBody,
@@ -77,6 +80,7 @@ function logRoute(logger: Logger, msg: string, context: CallContext, outcome: st
  * refused in an acting-as session. No payments: plans are not sold yet (M3).
  */
 @ApiTags('memberships')
+@ApiExtraModels(AssistantSellerValueBody, PhotoStudioValueBody)
 @RoutePopulation('admin')
 @ReadsSession()
 @Controller('memberships/admin')
@@ -123,13 +127,13 @@ export class AdminMembershipsController {
   @ApiOperation({
     summary: 'Set what a seller plan gives for one entitlement key (admin)',
     description:
-      'The whole value of the key (today assistant.seller); expectedVersion 0 when the plan has ' +
+      'The whole value of the key (assistant.seller or catalog.photo-studio); expectedVersion 0 when the plan has ' +
       'no row yet. A stale version is 409 memberships.conflict and spends no code.' +
       STEP_UP_NOTE,
   })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'plan', description: 'starter, pro or business' })
-  @ApiParam({ name: 'entitlementKey', description: 'assistant.seller' })
+  @ApiParam({ name: 'entitlementKey', description: 'assistant.seller or catalog.photo-studio' })
   @ApiBody({ type: ChangePlanEntitlementRequest })
   @ApiOkResponse({ type: PlanEntitlementBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })

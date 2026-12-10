@@ -57,6 +57,14 @@ const PRO_VALUE: AssistantSellerEntitlement = {
   features: ['price-list', 'bulk-edit', 'today'],
   dailySpendCapMicroUsd: 500_000,
 };
+/** The photo studio defaults of owner decision Q10 (no row yet). */
+const PHOTO_DEFAULTS = {
+  starter: { cutoutMode: 'manual', cutoutsPerMonth: 30, whenLimitReached: 'no-cutout' },
+  pro: { cutoutMode: 'automatic', cutoutsPerMonth: 300, whenLimitReached: 'no-cutout' },
+  business: { cutoutMode: 'automatic', cutoutsPerMonth: 1500, whenLimitReached: 'no-cutout' },
+} as const;
+const STARTER_PHOTO = { value: PHOTO_DEFAULTS.starter, source: { kind: 'plan' } } as const;
+
 const PILOT_VALUE: AssistantSellerEntitlement = {
   ...PRO_VALUE,
   messagesPerMonth: 1500,
@@ -278,6 +286,15 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
             {
               entitlementKey: 'assistant.seller',
               value: null,
+              isDefault: false,
+              version: 0,
+              updatedAt: null,
+              updatedBy: null,
+            },
+            {
+              entitlementKey: 'catalog.photo-studio',
+              value: PHOTO_DEFAULTS[p.code],
+              isDefault: true,
               version: 0,
               updatedAt: null,
               updatedBy: null,
@@ -294,6 +311,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
         value: {
           entitlementKey: 'assistant.seller',
           value: PRO_VALUE,
+          isDefault: false,
           version: 1,
           updatedAt: T0,
           updatedBy: ADMIN,
@@ -520,6 +538,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
         sellerId: SELLER,
         plan: 'starter',
         assistantSeller: null,
+        photoStudio: STARTER_PHOTO,
       });
     });
 
@@ -530,6 +549,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
         sellerId: SELLER,
         plan: 'pro',
         assistantSeller: { value: PRO_VALUE, source: { kind: 'plan' } },
+        photoStudio: { value: PHOTO_DEFAULTS.pro, source: { kind: 'plan' } },
       });
       const endsAt = T0.add({ hours: 48 });
       await grant({ endsAt: endsAt.toString() });
@@ -537,6 +557,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
         sellerId: SELLER,
         plan: 'pro',
         assistantSeller: { value: PILOT_VALUE, source: { kind: 'override', endsAt } },
+        photoStudio: { value: PHOTO_DEFAULTS.pro, source: { kind: 'plan' } },
       });
       clock.set(endsAt);
       expect((await facade().ownEntitlements(as('seller')))?.assistantSeller).toEqual({
@@ -576,11 +597,13 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
         sellerId: SELLER,
         plan: 'starter',
         assistantSeller: null,
+        photoStudio: null,
       });
       expect(await facade().sellerEntitlements(system(), SELLER)).toEqual({
         sellerId: SELLER,
         plan: 'starter',
         assistantSeller: null,
+        photoStudio: null,
       });
     });
 
@@ -593,7 +616,110 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
         sellerId: SELLER,
         plan: 'starter',
         assistantSeller: null,
+        photoStudio: null,
       });
+    });
+  });
+
+  describe('the photo studio entitlement (catalog.photo-studio, phase 2d)', () => {
+    const photoValue = (overrides: Record<string, unknown> = {}) => ({
+      cutoutMode: 'automatic',
+      cutoutsPerMonth: 500,
+      whenLimitReached: 'no-cutout',
+      ...overrides,
+    });
+    const setPhoto = (plan: string, expectedVersion: number, value: unknown = photoValue()) =>
+      new ChangePlanEntitlement(gate, deps).execute(admin(), {
+        plan,
+        entitlementKey: 'catalog.photo-studio',
+        expectedVersion,
+        value,
+      });
+
+    it('changes a plan from its default at version 0, audited with the default as before', async () => {
+      const set = await setPhoto('starter', 0);
+      expect(set).toEqual({
+        ok: true,
+        value: {
+          entitlementKey: 'catalog.photo-studio',
+          value: photoValue(),
+          isDefault: false,
+          version: 1,
+          updatedAt: T0,
+          updatedBy: ADMIN,
+        },
+      });
+      expect(spent).toEqual(['memberships.plan.change']);
+      expect(audit.rows.map((r) => [r.action, r.before, r.after])).toEqual([
+        [
+          'memberships.plan-photo-studio.changed',
+          { cutoutMode: 'manual', cutoutsPerMonth: 30 },
+          { plan: 'starter', ...photoValue(), version: 1 },
+        ],
+      ]);
+      expect((await facade().ownEntitlements(as('seller')))?.photoStudio).toEqual({
+        value: photoValue(),
+        source: { kind: 'plan' },
+      });
+      // The assistant of the plan is untouched (still off).
+      expect((await facade().ownEntitlements(as('seller')))?.assistantSeller).toBeNull();
+    });
+
+    it('refuses a bad value: unknown mode, a count out of range, another limit rule, extra fields', async () => {
+      const refused = await setPhoto('pro', 0, {
+        cutoutMode: 'always',
+        cutoutsPerMonth: 100_001,
+        whenLimitReached: 'manual',
+        extra: true,
+      });
+      expect(refused).toEqual({
+        ok: false,
+        error: {
+          code: 'validation.failed',
+          fields: [
+            { path: 'value.extra', code: 'unknown-field' },
+            { path: 'value.cutoutMode', code: 'value' },
+            { path: 'value.cutoutsPerMonth', code: 'range' },
+            { path: 'value.whenLimitReached', code: 'value' },
+          ],
+        },
+      });
+      expect(spent).toEqual([]);
+      // An assistant value under the photo studio key is refused too.
+      expect((await setPhoto('pro', 0, PRO_VALUE)).ok).toBe(false);
+    });
+
+    it('gives one seller its own photo studio through an override, apart from the assistant', async () => {
+      const endsAt = T0.add({ hours: 24 });
+      const granted = await new GrantOverride(gate, deps).execute(admin(), {
+        sellerId: SELLER,
+        entitlementKey: 'catalog.photo-studio',
+        value: photoValue({ cutoutMode: 'off', cutoutsPerMonth: 0 }),
+        endsAt: endsAt.toString(),
+        reason: 'Photo abuse paused',
+      });
+      expect(granted.ok).toBe(true);
+      expect(audit.rows.at(-1)).toMatchObject({
+        action: 'memberships.photo-studio-override.granted',
+        after: { sellerId: SELLER, cutoutMode: 'off', cutoutsPerMonth: 0, endsAt },
+      });
+      expect((await facade().sellerEntitlements(system(), SELLER)).photoStudio).toEqual({
+        value: photoValue({ cutoutMode: 'off', cutoutsPerMonth: 0 }),
+        source: { kind: 'override', endsAt },
+      });
+      // An assistant override of the same seller is still possible (one open per key).
+      expect((await grant()).ok).toBe(true);
+      clock.set(endsAt);
+      expect((await facade().sellerEntitlements(system(), SELLER)).photoStudio).toEqual(
+        STARTER_PHOTO,
+      );
+    });
+
+    it('reads an unparsable stored row as no background removal (fail closed)', async () => {
+      await setPhoto('starter', 0);
+      const index = store.plans.findIndex((r) => r.entitlementKey === 'catalog.photo-studio');
+      store.plans[index] = { ...store.plans[index]!, value: { cutoutMode: 'automatic' } };
+      expect((await facade().ownEntitlements(as('seller')))?.photoStudio).toBeNull();
     });
   });
 });

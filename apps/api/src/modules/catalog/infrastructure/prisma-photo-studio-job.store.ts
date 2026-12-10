@@ -20,6 +20,8 @@ const stepsJson = (steps: readonly StudioJobStep[]) =>
   steps.map((entry) => ({ step: entry.step, outcome: entry.outcome, ms: entry.ms }));
 
 const at = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+/** A calendar day as Prisma's `@db.Date` value (midnight UTC of that day). */
+const dateOf = (day: Temporal.PlainDate): Date => new Date(`${day.toString()}T00:00:00Z`);
 /** How many candidates a claim tries before it reports an empty queue (other workers win some). */
 const CLAIM_CANDIDATES = 5;
 
@@ -98,6 +100,12 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
         where: { marketId: market.marketId, id: candidate.imageId },
         select: { state: true, masters: { select: { objectKey: true } } },
       });
+      // The owning seller decides the background removal quota (phase 2d); a platform product
+      // has none.
+      const product = await tx.catalogProduct.findFirst({
+        where: { marketId: market.marketId, id: candidate.productId },
+        select: { scope: true, ownerSellerId: true },
+      });
       const settings = await tx.catalogPhotoStudioSettings.findFirst({
         where: { marketId: market.marketId, version: candidate.settingsVersion },
       });
@@ -126,6 +134,10 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
         id: candidate.id as Id<'PhotoStudioJob'>,
         imageId: candidate.imageId as Id<'ProductImage'>,
         productId: candidate.productId as Id<'Product'>,
+        sellerId:
+          product?.scope === 'SELLER' && product.ownerSellerId !== null
+            ? (product.ownerSellerId as Id<'Seller'>)
+            : null,
         engineVersion: candidate.engineVersion,
         attempts: candidate.attempts + 1,
         masterObjectKey: masterKey,
@@ -323,6 +335,49 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
           attempt: run.attempt,
           engine: run.engine,
           startedAt: at(run.startedAt),
+        },
+      ],
+      skipDuplicates: true,
+    });
+  }
+
+  async sellerCutoutUse(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    imageId: Id<'ProductImage'>,
+    month: Temporal.PlainDate,
+  ): Promise<{ readonly counted: boolean; readonly used: number }> {
+    const tx = this.prisma.tx(market);
+    const counted = await tx.catalogPhotoStudioSellerCutout.findFirst({
+      where: { marketId: market.marketId, imageId },
+      select: { imageId: true },
+    });
+    // The (market, seller, month) index answers this.
+    const used = await tx.catalogPhotoStudioSellerCutout.count({
+      where: { marketId: market.marketId, sellerId, month: dateOf(month) },
+    });
+    return { counted: counted !== null, used };
+  }
+
+  async recordSellerCutout(
+    market: MarketContext,
+    count: {
+      readonly imageId: Id<'ProductImage'>;
+      readonly sellerId: Id<'Seller'>;
+      readonly month: Temporal.PlainDate;
+      readonly countedAt: Temporal.Instant;
+    },
+  ): Promise<void> {
+    // A photo counts once: a second count (another worker at the same moment) adds nothing.
+    await this.prisma.tx(market).catalogPhotoStudioSellerCutout.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          imageId: count.imageId,
+          sellerId: count.sellerId,
+          month: dateOf(count.month),
+          countedAt: at(count.countedAt),
         },
       ],
       skipDuplicates: true,
