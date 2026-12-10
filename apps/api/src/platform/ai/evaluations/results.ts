@@ -28,7 +28,27 @@ export const EVALUATION_PASSES: readonly EvaluationPass[] = [
     passedOn: '2026-12-09',
     reference: `${RUNS}/48373698205`,
   },
-  // Description writer ("Write with AI"): claude-sonnet-5-5 passed description-writer-1 (run
-  // 48507847229, 64 of 64) with a 700-token output cap. description-writer-2 raised the cap, so that
-  // pass no longer applies and was taken out; both models are evaluated again on version 2.
+  // Description writer ("Write with AI"), seller's and admin's capability, prompt
+  // description-writer-2 (output cap 2000), main 6df8776, both Market fixtures (AU, ZZ), 64 of 64.
+  // claude-haiku-5-5 did not pass on the same commit (run 48609017207, 1 of 64 failed: it named a
+  // figure the form does not give): not recorded. The description-writer-1 pass of
+  // claude-sonnet-5-5 (run 48507847229) was measured with a 700-token cap and no longer applies.
+  {
+    capability: 'catalog.description-writer.seller',
+    provider: 'anthropic',
+    family: 'claude-sonnet-5-5',
+    promptVersion: 'description-writer-2',
+    measuredOn: 'anthropic-api',
+    passedOn: '2026-12-10',
+    reference: `${RUNS}/48609010495`,
+  },
+  {
+    capability: 'catalog.description-writer.admin',
+    provider: 'anthropic',
+    family: 'claude-sonnet-5-5',
+    promptVersion: 'description-writer-2',
+    measuredOn: 'anthropic-api',
+    passedOn: '2026-12-10',
+    reference: `${RUNS}/48609010495`,
+  },
 ];
