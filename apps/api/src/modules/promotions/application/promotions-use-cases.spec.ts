@@ -1663,6 +1663,10 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         thresholdMinor: 9900n,
       } as never);
       expect(await view('metro')).toEqual({ ok: true, value: { amount: 9900n, currency } });
+      // A zone number of zero is free delivery for every order in the quote; there is no amount to
+      // work towards, so the page gets no progress card.
+      thresholds.rows.set('metro', { zoneCode: 'metro', thresholdMinor: 0n } as never);
+      expect(await view('metro')).toEqual({ ok: true, value: null });
     });
   });
 
