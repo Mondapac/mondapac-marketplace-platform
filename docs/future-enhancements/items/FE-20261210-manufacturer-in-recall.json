@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261210-manufacturer-in-recall",
+  "area": "catalog",
+  "title": "استفاده از Manufacturer و Dangerous goods در فراخوان کالا و قواعد پیک",
+  "desc": "Manufacturer or responsible party (فاز ۳) در فرایند فراخوان کالا و قوانین ایمنی بازارهای آینده؛ Dangerous goods در ردهٔ ممنوع هر پیک.",
+  "src": "فاز ۱ گروه Core (فیلدهای ارسال و ایمنی کالا)، handoffs/core-group-build.md و design/admin/feature-set-editor/core-group-research-fa.html (بخش ۹)",
+  "date": "2026-12-10",
+  "trig": "طراحی فرایند فراخوان کالا یا بازار تازه با قانون ایمنی کالا",
+  "prio": "پایین",
+  "status": "موکول"
+}

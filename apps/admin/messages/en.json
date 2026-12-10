@@ -6195,6 +6195,8 @@
         "unitSize": "Unit size",
         "imageUrl": "Image URL",
         "taxCategory": "Tax category",
+        "storageTemperature": "Storage temperature",
+        "dangerousGoods": "Dangerous goods",
         "row": "Whole row"
       },
       "column-help": {
@@ -6206,7 +6208,9 @@
         "gtin": "8, 12, 13 or 14 digits",
         "unitSize": "For example 500 g",
         "imageUrl": "Not fetched: add the photo on the product",
-        "taxCategory": "A tax category code; the market default is used when empty"
+        "taxCategory": "A tax category code; the market default is used when empty",
+        "storageTemperature": "Ambient, Chilled or Frozen; required",
+        "dangerousGoods": "None, Lithium batteries, Aerosol, Flammable, Corrosive or Other; recommended"
       },
       "checking": {
         "title": "Checking your file",
@@ -6596,8 +6600,33 @@
         "title": "add a title",
         "category": "choose a category",
         "tax": "choose the tax category",
+        "temperature": "choose the storage temperature",
         "details": "fill in the required details",
         "save": "save the draft first"
+      },
+      "shipping-safety": {
+        "title": "Shipping and safety",
+        "temperature": "Storage temperature",
+        "temperature-placeholder": "Choose how it is kept",
+        "temperature-help": "Required. How the product must be kept from the store to the buyer.",
+        "temperature-error": "Choose the storage temperature.",
+        "temperature-option": {
+          "ambient": "Ambient (room temperature)",
+          "chilled": "Chilled",
+          "frozen": "Frozen"
+        },
+        "dangerous-goods": "Dangerous goods",
+        "dangerous-goods-placeholder": "Not set",
+        "dangerous-goods-help": "Recommended. Some couriers refuse batteries, aerosols and flammable or corrosive goods. Choose None when it is none of these.",
+        "dangerous-goods-error": "Choose a class from the list.",
+        "dangerous-goods-option": {
+          "none": "None",
+          "lithium-batteries": "Lithium batteries",
+          "aerosol": "Aerosol",
+          "flammable": "Flammable",
+          "corrosive": "Corrosive",
+          "other": "Other dangerous goods"
+        }
       },
       "details-empty": "Choose a category first. Its attribute set lists what to fill in here.",
       "active": {
@@ -14851,6 +14880,7 @@
     },
     "missing-details": {
       "label": "Products missing required details",
+      "storage-temperature": "Storage temperature",
       "loading": "Loading products",
       "load-error": "We could not load the report.",
       "info": {
@@ -15341,6 +15371,16 @@
         "remove-from-set": "Remove from set",
         "moved": "{attribute} moved to place {place} of {total}",
         "moved-group": "{attribute} moved to {group}",
+        "drag-row": "Drag {attribute} to move it",
+        "drag-group": "Drag group {group} to move it",
+        "drag-hint": "Drag to move. Keyboard: Space to lift, arrows to move, Space to drop, Esc to cancel.",
+        "drag": {
+          "instructions": "Press Space to lift. Use the arrow keys to move. Press Space to drop, or Escape to cancel. The up, down and menu buttons on each row also move it.",
+          "picked": "{name} lifted.",
+          "over-place": "{attribute} is over place {place} of {total}.",
+          "over-group": "{attribute} is over place {place} of {total} in {group}.",
+          "cancelled": "Move of {name} cancelled."
+        },
         "removed": "{attribute} removed",
         "group-actions": "Actions for group {group}",
         "group-remove-label": "Remove group",

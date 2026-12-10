@@ -1,4 +1,10 @@
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type {
+  CallContext,
+  DangerousGoodsClass,
+  Id,
+  Result,
+  StorageTemperature,
+} from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 
 /** At most this many keys per batch call; a larger call is refused whole (catalog design 9.1, L7). */
@@ -313,6 +319,16 @@ export interface CatalogValidationFailed {
 }
 
 /** More than {@link MAX_FACADE_BATCH} keys. The call is refused whole, never truncated. */
+/**
+ * The shipping and safety fields of an Offer's product (core group plan, phase 1), from the
+ * product's PUBLISHED revision. A field is null when that revision was frozen before it existed
+ * (or, for dangerous goods, when the author left it empty).
+ */
+export interface OfferShippingSafety {
+  readonly storageTemperature: StorageTemperature | null;
+  readonly dangerousGoods: DangerousGoodsClass | null;
+}
+
 export interface CatalogBatchTooLarge {
   readonly code: 'batch.too-large';
 }
@@ -367,6 +383,24 @@ export interface CatalogFacade {
   ): Promise<
     Result<
       ReadonlyMap<Id<'Offer'>, string>,
+      AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge
+    >
+  >;
+
+  /**
+   * The shipping and safety fields (storage temperature, dangerous-goods class; core group plan,
+   * phase 1) of the PUBLISHED revision of each requested Offer's product, at most 200 ids. Rule
+   * `anonymous` (public product content). A field is null when the published revision predates it
+   * or (dangerous goods) was left empty. An Offer that is unknown, of another Market, deleted or
+   * whose product has no published revision is absent; a draft is never read. For shipping's fleet
+   * choice. Not exposed over HTTP.
+   */
+  offerShippingSafety(
+    context: CallContext,
+    offerIds: readonly Id<'Offer'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'Offer'>, OfferShippingSafety>,
       AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge
     >
   >;

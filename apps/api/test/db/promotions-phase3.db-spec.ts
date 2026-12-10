@@ -26,6 +26,7 @@ import { PrismaReviewQueueRepository } from '../../src/modules/promotions/infras
 import {
   PrismaFirstOrderSettingsRepository,
   PrismaShippingThresholdRepository,
+  PrismaFreeShippingModeRepository,
 } from '../../src/modules/promotions/infrastructure/prisma-settings.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import type { EventDelivery } from '../../src/platform/events/event-delivery';
@@ -149,6 +150,7 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
       settings: new PrismaMarketSettingRepository(db.service),
       firstOrder: new PrismaFirstOrderSettingsRepository(db.service),
       thresholds: new PrismaShippingThresholdRepository(db.service),
+      freeShipping: new PrismaFreeShippingModeRepository(db.service),
       policy,
       batchCodes: new PrismaBatchCodeRepository(db.service),
       codeCrypto: new CryptoBatchCodeCrypto(TEST_CODE_PEPPER),

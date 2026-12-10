@@ -73,6 +73,9 @@ import type { SellerCashbackLedger } from '../../src/modules/promotions/applicat
 import type { SellerActivity } from '../../src/modules/promotions/application/ports/seller-activity';
 import type {
   FirstOrderSettingsRepository,
+  FreeShippingModeRecord,
+  FreeShippingModeRepository,
+  SellerShippingThresholdRecord,
   ShippingThresholdRecord,
   ShippingThresholdRepository,
 } from '../../src/modules/promotions/application/ports/settings.repository';
@@ -463,6 +466,56 @@ export class MemoryThresholds implements ShippingThresholdRepository {
   }
   remove(_market: MarketContext, zoneCode: string) {
     this.rows.delete(zoneCode);
+    return Promise.resolve();
+  }
+}
+
+export class MemoryFreeShipping implements FreeShippingModeRepository {
+  row: FreeShippingModeRecord | null = null;
+  readonly sellers = new Map<Id<'Seller'>, SellerShippingThresholdRecord>();
+  contended = false;
+  find() {
+    return Promise.resolve(this.row);
+  }
+  findForUpdate() {
+    if (this.contended)
+      return Promise.reject(new LockContendedError('promotions.free-shipping-mode'));
+    return Promise.resolve(this.row);
+  }
+  ensure(_market: MarketContext, record: FreeShippingModeRecord) {
+    this.row ??= record;
+    return Promise.resolve();
+  }
+  save(_market: MarketContext, record: FreeShippingModeRecord) {
+    this.row = record;
+    return Promise.resolve();
+  }
+  listSellers() {
+    return Promise.resolve([...this.sellers.values()]);
+  }
+  sellersOf(_market: MarketContext, sellerIds: readonly Id<'Seller'>[]) {
+    const out = new Map<Id<'Seller'>, bigint>();
+    for (const sellerId of sellerIds) {
+      const row = this.sellers.get(sellerId);
+      if (row !== undefined) out.set(sellerId, row.thresholdMinor);
+    }
+    return Promise.resolve(out as ReadonlyMap<Id<'Seller'>, bigint>);
+  }
+  findSeller(_market: MarketContext, sellerId: Id<'Seller'>) {
+    return Promise.resolve(this.sellers.get(sellerId) ?? null);
+  }
+  saveSeller(
+    _market: MarketContext,
+    newId: Id<'SellerShippingThreshold'>,
+    sellerId: Id<'Seller'>,
+    thresholdMinor: bigint,
+  ) {
+    const existing = this.sellers.get(sellerId);
+    this.sellers.set(sellerId, { id: existing?.id ?? newId, sellerId, thresholdMinor });
+    return Promise.resolve();
+  }
+  removeSeller(_market: MarketContext, sellerId: Id<'Seller'>) {
+    this.sellers.delete(sellerId);
     return Promise.resolve();
   }
 }

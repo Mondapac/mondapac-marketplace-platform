@@ -37,5 +37,77 @@ export interface ShippingThresholdRepository {
   remove(market: MarketContext, zoneCode: string): Promise<void>;
 }
 
+/**
+ * How free delivery is earned in a Market: `WHOLE_CART`, the zone's threshold against the whole
+ * order's goods (all deliveries free); `PER_SELLER`, each seller's goods against that seller's own
+ * threshold (only that seller's delivery free).
+ */
+export const FREE_SHIPPING_MODES = ['WHOLE_CART', 'PER_SELLER'] as const;
+export type FreeShippingMode = (typeof FREE_SHIPPING_MODES)[number];
+
+/** The admin's free-delivery mode of a Market (`promotions.free_shipping_modes`). */
+export interface FreeShippingModeRecord {
+  readonly mode: FreeShippingMode;
+  /** The per-seller threshold of a seller with no number of its own, minor units (at least 1). */
+  readonly sellerDefaultMinor: bigint;
+}
+
+export interface SellerShippingThresholdRecord {
+  readonly id: Id<'SellerShippingThreshold'>;
+  readonly sellerId: Id<'Seller'>;
+  readonly thresholdMinor: bigint;
+}
+
+/**
+ * The free-delivery mode of the Market and the per-seller thresholds
+ * (`promotions.free_shipping_modes`, `promotions.seller_free_shipping_thresholds`). No mode row is
+ * the whole-cart mode with the Market default from config.
+ */
+export interface FreeShippingModeRepository {
+  find(market: MarketContext): Promise<FreeShippingModeRecord | null>;
+  /** Like {@link find}, with the row locked until the unit ends when it exists. */
+  findForUpdate(market: MarketContext): Promise<FreeShippingModeRecord | null>;
+  /**
+   * Inserts `record` when the Market has no row yet and does nothing otherwise, so the row exists
+   * for {@link findForUpdate} to lock: two first changes then queue on it instead of both reading
+   * "no row" (Hassan L1).
+   */
+  ensure(
+    market: MarketContext,
+    record: FreeShippingModeRecord,
+    at: Temporal.Instant,
+    by: Id<'Account'>,
+  ): Promise<void>;
+  save(
+    market: MarketContext,
+    record: FreeShippingModeRecord,
+    at: Temporal.Instant,
+    by: Id<'Account'>,
+  ): Promise<void>;
+  /** Every seller with a number of its own, by seller id. */
+  listSellers(market: MarketContext): Promise<readonly SellerShippingThresholdRecord[]>;
+  /** The numbers of these sellers; a seller without one is absent. */
+  sellersOf(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, bigint>>;
+  findSeller(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<SellerShippingThresholdRecord | null>;
+  /** Sets the seller's threshold (inserting the row with `newId` when the seller has none). */
+  saveSeller(
+    market: MarketContext,
+    newId: Id<'SellerShippingThreshold'>,
+    sellerId: Id<'Seller'>,
+    thresholdMinor: bigint,
+    at: Temporal.Instant,
+    by: Id<'Account'>,
+  ): Promise<void>;
+  /** Removes the seller's row: the seller then uses the per-seller default. */
+  removeSeller(market: MarketContext, sellerId: Id<'Seller'>): Promise<void>;
+}
+
+export const FREE_SHIPPING_MODE_REPOSITORY = Symbol('PROMOTIONS_FREE_SHIPPING_MODE_REPOSITORY');
 export const FIRST_ORDER_SETTINGS_REPOSITORY = Symbol('PROMOTIONS_FIRST_ORDER_SETTINGS_REPOSITORY');
 export const SHIPPING_THRESHOLD_REPOSITORY = Symbol('PROMOTIONS_SHIPPING_THRESHOLD_REPOSITORY');

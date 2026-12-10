@@ -18,6 +18,7 @@ describe('blockersOf', () => {
     name: 'Rice',
     categoryIds: ['c1'],
     taxCategoryCode: 'gst',
+    storageTemperature: 'chilled',
     fields: [field('grain', true), field('variety', false)],
     inputs: { grain: 'Long' },
   };
@@ -26,10 +27,17 @@ describe('blockersOf', () => {
     expect(blockersOf(full)).toEqual([]);
   });
 
-  it('lists the gaps in the order title, category, tax category, required details', () => {
+  it('lists the gaps in the order title, category, tax category, temperature, required details', () => {
     expect(
-      blockersOf({ ...full, name: '  ', categoryIds: [], taxCategoryCode: '', inputs: {} }),
-    ).toEqual(['title', 'category', 'tax', 'details']);
+      blockersOf({
+        ...full,
+        name: '  ',
+        categoryIds: [],
+        taxCategoryCode: '',
+        storageTemperature: '',
+        inputs: {},
+      }),
+    ).toEqual(['title', 'category', 'tax', 'temperature', 'details']);
   });
 
   it('counts a required detail as given for any non-empty value and ignores optional ones', () => {

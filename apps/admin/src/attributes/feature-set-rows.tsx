@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { EditorEntry } from './feature-set-editor-model.ts';
 import type { RequirementLevel } from './types.ts';
+import { DragHandle, type DragParts } from './feature-set-dnd.tsx';
 import { useCompact } from './use-compact.ts';
 
 /** The columns of a group's table: the type column folds into the code line below 1024 px. */
@@ -29,6 +30,11 @@ export interface RowAction {
   readonly disabled?: boolean;
   readonly reason?: string;
   readonly onSelect: () => void;
+}
+
+/** A card is dragged by pointer or long press only: Space and Enter stay with the buttons in it. */
+function touchOnly(listeners: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(listeners).filter(([key]) => key !== 'onKeyDown'));
 }
 
 const TONE: Record<RequirementLevel, 'info' | 'neutral' | 'attention'> = {
@@ -54,6 +60,7 @@ export function FeatureSetRow({
   onLevel,
   onUp,
   onDown,
+  drag,
 }: {
   readonly entry: EditorEntry;
   readonly name: string;
@@ -68,6 +75,8 @@ export function FeatureSetRow({
   readonly onLevel: (level: RequirementLevel) => void;
   readonly onUp: () => void;
   readonly onDown: () => void;
+  /** Present in the editor for rows that can be dragged (not core, not read-only). */
+  readonly drag?: DragParts;
 }) {
   const t = useTranslations('attributes.feature-sets.editor');
   const ta = useTranslations('attributes');
@@ -99,7 +108,7 @@ export function FeatureSetRow({
   const title = (
     <span className="flex min-w-0 flex-col">
       <span className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 truncate font-medium text-fg" title={name}>
+        <span className="line-clamp-2 min-w-0 font-medium break-words text-fg" title={name}>
           {name}
         </span>
         <span className="flex shrink-0 gap-1">{badges}</span>
@@ -111,9 +120,23 @@ export function FeatureSetRow({
     </span>
   );
 
+  const dragStyle = drag === undefined ? undefined : drag.style;
+  const dragClass = drag?.dragging === true ? 'relative z-10 bg-surface opacity-60 shadow-md' : '';
+  // The core group's rows stay put: a blank of the handle's width keeps their names in line.
+  const spacer =
+    core && !readOnly ? (
+      <span aria-hidden="true" className="size-(--mp-size-control-sm) shrink-0" />
+    ) : null;
+
   if (phone) {
     return (
-      <li data-row={entry.code} className="flex items-center gap-2 px-3 py-2">
+      <li
+        data-row={entry.code}
+        ref={drag?.setNodeRef}
+        style={drag === undefined ? undefined : { ...dragStyle, WebkitTouchCallout: 'none' }}
+        {...(drag === undefined ? {} : touchOnly(drag.listeners))}
+        className={`flex items-center gap-2 px-3 py-2 ${drag === undefined ? '' : 'select-none'} ${dragClass}`}
+      >
         <div className="min-w-0 flex-1">{title}</div>
         <Badge tone={TONE[entry.level]}>{t(`level.${entry.level}`)}</Badge>
         {readOnly ? null : (
@@ -171,8 +194,24 @@ export function FeatureSetRow({
   }
 
   return (
-    <li data-row={entry.code} className={`grid ${COLUMNS} items-center gap-3 px-3 py-2`}>
-      {title}
+    <li
+      data-row={entry.code}
+      ref={drag?.setNodeRef}
+      style={dragStyle}
+      className={`grid ${COLUMNS} items-center gap-3 px-3 py-2 ${dragClass}`}
+    >
+      <span className="flex min-w-0 items-center gap-1">
+        {drag === undefined ? (
+          spacer
+        ) : (
+          <DragHandle
+            drag={drag}
+            label={t('drag-row', { attribute: entry.code })}
+            hint={t('drag-hint')}
+          />
+        )}
+        <span className="min-w-0 flex-1">{title}</span>
+      </span>
       <span className="hidden truncate text-sm text-fg-muted xl:block" title={type}>
         {type}
       </span>

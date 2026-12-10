@@ -3,6 +3,7 @@ import type { CallContext, Id, Money, PendingEvent, Result } from '@mondapac/sha
 import type { OutboxWriter } from '../../src/platform/events/outbox-writer';
 import { ORDERING_EVENTS } from '../../src/modules/ordering/domain/events';
 import type {
+  FreeDeliveryTerms,
   PromotionsFacade,
   PromotionsFacadeFailure,
   QuoteLine,
@@ -117,14 +118,33 @@ export class FakePromotions implements PromotionsFacade {
   /** Zone code to the threshold the fake advertises; an unlisted zone has none. */
   readonly freeShippingThresholds = new Map<string, bigint>();
   freeShippingCurrency = 'AUD';
+  /**
+   * Set: the per-seller mode, each seller's threshold (a seller missing uses
+   * `freeShippingSellerDefault`). Null: the whole-cart mode of the zone map above.
+   */
+  freeShippingPerSeller: Map<string, bigint> | null = null;
+  freeShippingSellerDefault: bigint | null = null;
 
-  freeShippingThreshold(
+  freeShippingTerms(
     _context: CallContext,
-    zoneCode: string,
-  ): Promise<Result<Money | null, PromotionsFacadeFailure>> {
-    const minor = this.freeShippingThresholds.get(zoneCode);
+    ask: { readonly zoneCode: string; readonly sellerIds: readonly Id<'Seller'>[] },
+  ): Promise<Result<FreeDeliveryTerms | null, PromotionsFacadeFailure>> {
+    const currency = this.freeShippingCurrency;
+    if (this.freeShippingPerSeller !== null) {
+      const sellers = new Map<Id<'Seller'>, Money>();
+      for (const sellerId of ask.sellerIds) {
+        const minor = this.freeShippingPerSeller.get(sellerId) ?? this.freeShippingSellerDefault;
+        if (minor !== null) sellers.set(sellerId, { amount: minor, currency });
+      }
+      return Promise.resolve(ok({ mode: 'per-seller' as const, sellers }));
+    }
+    const minor = this.freeShippingThresholds.get(ask.zoneCode);
     return Promise.resolve(
-      ok(minor === undefined ? null : { amount: minor, currency: this.freeShippingCurrency }),
+      ok(
+        minor === undefined
+          ? null
+          : { mode: 'whole-cart' as const, threshold: { amount: minor, currency } },
+      ),
     );
   }
 

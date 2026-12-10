@@ -31,6 +31,7 @@ export {
 export {
   PROMOTIONS_FACADE,
   type PromotionsFacade,
+  type FreeDeliveryTerms,
   type OfferAudience,
   type OfferRef,
   type PublicOffer,

@@ -1,4 +1,5 @@
 import { gtinCheckDigitValid } from '../variant-gtin';
+import { dangerousGoodsOfCell, storageTemperatureOfCell } from '../shipping-safety';
 import { measureToBase } from '@mondapac/shared-kernel';
 import type {
   AttributeField,
@@ -168,6 +169,8 @@ export function checkRow(
   const unitSize = cellOf(row, map, 'unitSize');
   const imageUrl = cellOf(row, map, 'imageUrl');
   const taxText = cellOf(row, map, 'taxCategory');
+  const temperatureText = cellOf(row, map, 'storageTemperature');
+  const dangerousGoodsText = cellOf(row, map, 'dangerousGoods');
 
   // Text that PostgreSQL's jsonb refuses or that hides a character: the draft could not store it.
   const unstorable = row.cells.some(
@@ -247,6 +250,21 @@ export function checkRow(
     const match = env.taxCategoryCodes.find((code) => looseName(code) === looseName(taxText));
     if (match === undefined) add('error', 'taxCategory', 'tax-category.unknown', taxText);
     else taxCategoryCode = match;
+  }
+
+  // Shipping and safety (core group phase 1): a new product needs a storage temperature (no
+  // default: ambient would be unsafe for a chilled product); dangerous goods is optional. A cell
+  // names a code or its English name.
+  const storageTemperature =
+    temperatureText === '' ? null : storageTemperatureOfCell(temperatureText);
+  if (temperatureText === '') add('error', 'storageTemperature', 'required', '');
+  else if (storageTemperature === null) {
+    add('error', 'storageTemperature', 'attribute.option-unknown', temperatureText);
+  }
+  const dangerousGoods =
+    dangerousGoodsText === '' ? null : dangerousGoodsOfCell(dangerousGoodsText);
+  if (dangerousGoodsText !== '' && dangerousGoods === null) {
+    add('error', 'dangerousGoods', 'attribute.option-unknown', dangerousGoodsText);
   }
 
   // The attribute values the file can carry, then the schema's own check of them.
@@ -329,6 +347,8 @@ export function checkRow(
         texts: { [env.defaultLocale]: texts },
         categoryIds: [categoryId],
         taxCategoryCode,
+        storageTemperature,
+        ...(dangerousGoods === null ? {} : { dangerousGoods }),
         attributeValues,
         imageIds: [],
       },
@@ -484,6 +504,8 @@ const IMPORT_TEXT_COLUMNS: readonly ImportColumnKey[] = [
   'unitSize',
   'imageUrl',
   'taxCategory',
+  'storageTemperature',
+  'dangerousGoods',
 ];
 
 /** The key two rows share when they are the same product in the file. */

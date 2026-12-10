@@ -63,7 +63,9 @@ import { SELLER_COMMISSION, type SellerCommission } from '../application/ports/s
 import {
   FIRST_ORDER_SETTINGS_REPOSITORY,
   SHIPPING_THRESHOLD_REPOSITORY,
+  FREE_SHIPPING_MODE_REPOSITORY,
   type FirstOrderSettingsRepository,
+  type FreeShippingModeRepository,
   type ShippingThresholdRepository,
 } from '../application/ports/settings.repository';
 import { ConfigPromotionsPolicy } from './config-promotions-policy';
@@ -88,6 +90,7 @@ import { PrismaReviewQueueRepository } from './prisma-review-queue.repository';
 import {
   PrismaFirstOrderSettingsRepository,
   PrismaShippingThresholdRepository,
+  PrismaFreeShippingModeRepository,
 } from './prisma-settings.repository';
 import { CryptoBatchCodeCrypto } from './crypto-batch-code-crypto';
 import { PrismaBatchCodeRepository } from './prisma-batch-code.repository';
@@ -135,6 +138,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ShippingThresholdRepository =>
       new PrismaShippingThresholdRepository(prisma),
+  },
+  {
+    provide: FREE_SHIPPING_MODE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): FreeShippingModeRepository =>
+      new PrismaFreeShippingModeRepository(prisma),
   },
   {
     provide: PROMOTIONS_POLICY,

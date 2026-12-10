@@ -85,6 +85,7 @@ const MINE_HEADER = [
   'Product type',
   'Option[size]',
   'Option[colour]',
+  'Storage temperature',
   'Certification',
   'Price',
   'Stock',
@@ -105,8 +106,11 @@ const rowOf = (
   cells: Readonly<Record<string, string>>,
 ) => ({
   rowNumber,
-  // A new Offer needs a condition; every row repeats it, as the cells of one group must.
-  cells: header.map((name) => ({ Condition: 'New', ...cells })[name] ?? ''),
+  // A new Offer needs a condition and a new product a storage temperature; every row repeats
+  // them, as the cells of one group must.
+  cells: header.map(
+    (name) => ({ Condition: 'New', 'Storage temperature': 'Chilled', ...cells })[name] ?? '',
+  ),
 });
 
 describe('mapSellerColumns', () => {
@@ -200,6 +204,45 @@ describe.each([
       'colour=red;size=s',
       'colour=blue;size=m',
     ]);
+  });
+
+  it('carries the storage temperature and dangerous goods of a new product into its plan', () => {
+    const groups = checkSellerFile(
+      [
+        row(2, {
+          'Seller SKU': 'ICE-1',
+          Title: 'Ice cream',
+          'Main category': 'Meat',
+          'Product type': 'simple',
+          'Storage temperature': 'frozen',
+        }),
+      ],
+      map,
+      env,
+      EMPTY_FACTS,
+    );
+    const plan = groups[0]!.plan!;
+    expect(plan.product).toMatchObject({ storageTemperature: 'frozen', dangerousGoods: null });
+  });
+
+  it('refuses a new product without a storage temperature, or with an unknown one', () => {
+    const codesOf = (temperature: string) =>
+      checkSellerFile(
+        [
+          row(2, {
+            'Seller SKU': 'NEW-1',
+            Title: 'New',
+            'Main category': 'Meat',
+            'Product type': 'simple',
+            'Storage temperature': temperature,
+          }),
+        ],
+        map,
+        env,
+        EMPTY_FACTS,
+      )[0]!.rows[0]!.issues.map((issue) => `${issue.column}:${issue.code}`);
+    expect(codesOf('')).toContain('storageTemperature:required');
+    expect(codesOf('Lukewarm')).toContain('storageTemperature:attribute.option-unknown');
   });
 
   it('fails the whole group when one row is bad, and the other rows say so', () => {
@@ -445,5 +488,36 @@ describe('draftContentOfRevision topics (product tags T2)', () => {
 
   it('leaves the key out when there are none', () => {
     expect(Object.hasOwn(draftContentOfRevision(revision), 'topicIds')).toBe(false);
+  });
+});
+
+describe('draftContentOfRevision shipping and safety (core group plan, phase 1)', () => {
+  const revision = {
+    texts: { 'en-AU': { name: 'Dates', shortDescription: null, description: null } },
+    categoryIds: [],
+    topicIds: [],
+    taxCategoryCode: 'gst',
+    attributeValues: {},
+    variants: [],
+    imageIds: [],
+  } as unknown as Parameters<typeof draftContentOfRevision>[0];
+
+  it('carries the published storage temperature and dangerous goods into the draft', () => {
+    const draft = draftContentOfRevision({
+      ...revision,
+      storageTemperature: 'frozen',
+      dangerousGoods: 'aerosol',
+    });
+    expect(draft).toMatchObject({ storageTemperature: 'frozen', dangerousGoods: 'aerosol' });
+  });
+
+  it('leaves both keys out for a revision from before the fields', () => {
+    const draft = draftContentOfRevision({
+      ...revision,
+      storageTemperature: null,
+      dangerousGoods: null,
+    });
+    expect(Object.hasOwn(draft, 'storageTemperature')).toBe(false);
+    expect(Object.hasOwn(draft, 'dangerousGoods')).toBe(false);
   });
 });

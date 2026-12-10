@@ -886,6 +886,8 @@ describe('admin product revision review over HTTP (integration)', () => {
           categoryIds: [],
           topicIds: [],
           taxCategoryCode: 'gst',
+          storageTemperature: null,
+          dangerousGoods: null,
           attributeValues: {},
           variants: [
             {

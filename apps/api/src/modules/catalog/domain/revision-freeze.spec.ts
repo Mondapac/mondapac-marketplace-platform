@@ -22,6 +22,7 @@ describe.each(MARKETS)('revision freeze in market $code', ({ locale, tax }) => {
       texts: { [locale]: { name: 'Dates', description: ' ' } },
       categoryIds: ['c1'],
       taxCategoryCode: tax[0],
+      storageTemperature: 'chilled',
       attributeValues: {},
       imageIds: [],
     },
@@ -80,6 +81,65 @@ describe.each(MARKETS)('revision freeze in market $code', ({ locale, tax }) => {
         'taxCategoryCode:unknown',
       ]),
     );
+  });
+
+  describe('shipping and safety (core group phase 1)', () => {
+    const withFields = (fields: Record<string, unknown>): FreezeInput =>
+      base({ content: { ...base().content, ...fields } });
+
+    it('freezes the storage temperature and leaves dangerous goods null when unset', () => {
+      const result = freezeWorkingCopy(base());
+      expect(result.ok && [result.value.storageTemperature, result.value.dangerousGoods]).toEqual([
+        'chilled',
+        null,
+      ]);
+    });
+
+    it.each(['ambient', 'chilled', 'frozen'])('accepts the temperature %s', (temperature) => {
+      const result = freezeWorkingCopy(withFields({ storageTemperature: temperature }));
+      expect(result.ok && result.value.storageTemperature).toBe(temperature);
+    });
+
+    it.each([undefined, null, ''])('requires the temperature, with no default (%p)', (value) => {
+      const { storageTemperature: _dropped, ...rest } = base().content;
+      void _dropped;
+      const found = issues(base({ content: { ...rest, storageTemperature: value } }));
+      expect(found).toEqual([{ path: 'storageTemperature', code: 'required' }]);
+    });
+
+    it.each(['hot', 'Chilled', 3])('refuses a temperature outside the list (%p)', (value) => {
+      expect(issues(withFields({ storageTemperature: value }))).toEqual([
+        { path: 'storageTemperature', code: 'unknown' },
+      ]);
+    });
+
+    it.each(['none', 'lithium-batteries', 'aerosol', 'flammable', 'corrosive', 'other'])(
+      'freezes the dangerous-goods class %s',
+      (value) => {
+        const result = freezeWorkingCopy(withFields({ dangerousGoods: value }));
+        expect(result.ok && result.value.dangerousGoods).toBe(value);
+      },
+    );
+
+    it.each([null, ''])('reads an empty dangerous-goods class (%p) as not set', (value) => {
+      const result = freezeWorkingCopy(withFields({ dangerousGoods: value }));
+      expect(result.ok && result.value.dangerousGoods).toBeNull();
+    });
+
+    it.each(['alcohol', 'None', 7])('refuses a class outside the list (%p)', (value) => {
+      expect(issues(withFields({ dangerousGoods: value }))).toEqual([
+        { path: 'dangerousGoods', code: 'unknown' },
+      ]);
+    });
+
+    it('keeps the fields of the published content in a tax override', () => {
+      const frozen = freezeWorkingCopy(withFields({ dangerousGoods: 'aerosol' }));
+      if (!frozen.ok) throw new Error('expected a frozen revision');
+      const override = buildTaxOverrideContent(frozen.value, tax[1], tax);
+      expect(
+        override.ok && [override.value.storageTemperature, override.value.dangerousGoods],
+      ).toEqual(['chilled', 'aerosol']);
+    });
   });
 
   it('requires a name in the default locale only', () => {

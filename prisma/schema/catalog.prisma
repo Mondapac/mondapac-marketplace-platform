@@ -724,6 +724,12 @@ model CatalogProductRevision {
   familyRevisionId       String                           @map("family_revision_id") @db.Uuid
   definitionRevisionIds  String[]                         @map("definition_revision_ids") @db.Uuid
   taxCategoryCode        String                           @map("tax_category_code")
+  /// Shipping and safety (core group phase 1): ambient | chilled | frozen (the kernel's list, the
+  /// one shipping matches fleets by; CHECK). NULL on a revision frozen before the field; a new
+  /// submit sets it.
+  storageTemperature     String?                          @map("storage_temperature")
+  /// none | lithium-batteries | aerosol | flammable | corrosive | other (CHECK); NULL when unset.
+  dangerousGoods         String?                          @map("dangerous_goods")
   attributeValues        Json                             @map("attribute_values") @db.JsonB
   /// Per field typed | ai-unchanged | ai-edited, server-built; no text.
   fieldProvenance        Json?                            @map("field_provenance") @db.JsonB

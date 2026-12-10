@@ -69,6 +69,10 @@ export class FreeDeliveryView {
   @ApiProperty() reached!: boolean;
 }
 
+export class SellerFreeDeliveryView extends FreeDeliveryView {
+  @ApiProperty({ format: 'uuid' }) sellerId!: string;
+}
+
 export class CheckoutSummaryView {
   @ApiProperty({
     type: MoneyView,
@@ -101,6 +105,15 @@ export class CheckoutSummaryView {
       'postcode), no threshold, the platform money not yet allowed, or every seller on pickup.',
   })
   freeDelivery!: FreeDeliveryView | null;
+  @ApiProperty({
+    type: [SellerFreeDeliveryView],
+    nullable: true,
+    description:
+      'The per-seller free-delivery mode: each seller that delivers (not pickup), against that ' +
+      "seller's own threshold (its goods after discounts); only that seller's delivery is free. " +
+      'Null in the whole-cart mode (see `freeDelivery`) and when there is nothing to show.',
+  })
+  sellerFreeDelivery!: SellerFreeDeliveryView[] | null;
 }
 
 export class CheckoutSummaryRequest {

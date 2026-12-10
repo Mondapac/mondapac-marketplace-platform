@@ -3590,6 +3590,22 @@
     }
   },
   {
+    "action": "promotions.free-shipping-mode.changed",
+    "targetType": "promotions.free-shipping-mode",
+    "targetId": "enumOf(free-shipping-mode)",
+    "actors": ["authenticated"],
+    "before": {
+      "mode": "enumOf(whole-cart|per-seller)",
+      "sellerDefault": "money"
+    },
+    "after": {
+      "mode": "enumOf(whole-cart|per-seller)",
+      "sellerDefault": "money",
+      "stepUpSessionId": "optional(id)",
+      "stepUpVerifiedAt": "optional(instant)"
+    }
+  },
+  {
     "action": "promotions.free-shipping-threshold.changed",
     "targetType": "promotions.free-shipping-threshold",
     "targetId": "id",
@@ -3734,6 +3750,22 @@
       "decision": "enumOf(approved|rejected)",
       "promotionId": "id",
       "promotionStatus": "enumOf(pending-approval|active|paused|rejected)"
+    }
+  },
+  {
+    "action": "promotions.seller-free-shipping-threshold.changed",
+    "targetType": "promotions.seller-free-shipping-threshold",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "sellerId": "id",
+      "threshold": "optional(money)"
+    },
+    "after": {
+      "sellerId": "id",
+      "stepUpSessionId": "optional(id)",
+      "stepUpVerifiedAt": "optional(instant)",
+      "threshold": "optional(money)"
     }
   },
   {

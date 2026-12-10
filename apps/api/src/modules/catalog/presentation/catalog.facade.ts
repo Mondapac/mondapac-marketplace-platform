@@ -2,6 +2,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { OfferNamesSystemQuery } from '../application/use-cases/offer-names-system.use-case';
 import type { OfferTaxCategoriesQuery } from '../application/use-cases/offer-tax-categories.use-case';
+import type { OfferShippingSafetyQuery } from '../application/use-cases/offer-shipping-safety.use-case';
 import type { OfferPrimaryCategoriesQuery } from '../application/use-cases/offer-primary-categories.use-case';
 import type { SellUnitLabelsQuery } from '../application/use-cases/sell-unit-labels.use-case';
 import type { OfferSellUnitsSystemQuery } from '../application/use-cases/offer-sell-units-system.use-case';
@@ -30,6 +31,7 @@ import type {
   PublishedProduct,
   SellUnitKey,
   SellUnitLabelsMap,
+  OfferShippingSafety,
 } from '../contracts/catalog.facade';
 
 /** The use cases behind the facade, one per method (two for `offerSellUnits`). */
@@ -38,6 +40,7 @@ export interface CatalogFacadeUseCases {
   readonly offerSellUnitsSystem: OfferSellUnitsSystemQuery;
   readonly offerNamesSystem: OfferNamesSystemQuery;
   readonly offerTaxCategories: OfferTaxCategoriesQuery;
+  readonly offerShippingSafety: OfferShippingSafetyQuery;
   readonly offerPrimaryCategories: OfferPrimaryCategoriesQuery;
   readonly sellUnitLabels: SellUnitLabelsQuery;
   readonly offerListings: OfferListingsQuery;
@@ -96,6 +99,18 @@ export class CatalogFacadeImplementation implements CatalogFacade {
     >
   > {
     return this.useCases.offerTaxCategories.execute(context, { offerIds });
+  }
+
+  offerShippingSafety(
+    context: CallContext,
+    offerIds: readonly Id<'Offer'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'Offer'>, OfferShippingSafety>,
+      AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge
+    >
+  > {
+    return this.useCases.offerShippingSafety.execute(context, { offerIds });
   }
 
   offerPrimaryCategories(

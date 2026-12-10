@@ -151,6 +151,7 @@ describe.each(['AU', 'ZZ'] as const)('missing details export in market %s', (cod
     primaryCategoryId: 'cat:pantry',
     name: `Product ${n}`,
     attributeValues: {},
+    storageTemperature: 'ambient',
     ...over,
   });
   const text = async (chunks: AsyncIterable<string | Uint8Array>): Promise<string> => {

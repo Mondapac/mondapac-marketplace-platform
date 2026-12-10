@@ -1,3 +1,4 @@
+import { DANGEROUS_GOODS_CLASSES, STORAGE_TEMPERATURES } from '@mondapac/shared-kernel';
 import { ApiExtraModels, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PRODUCT_CHANGE_REASONS } from '../domain/events';
 import { REVIEW_CHECK_CODES } from '../domain/review-check-codes';
@@ -89,6 +90,20 @@ export class AdminRevisionContentDto {
   })
   topicIds!: string[];
   @ApiProperty() taxCategoryCode!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: [...STORAGE_TEMPERATURES],
+    description: 'Storage temperature; null on a revision frozen before the field.',
+  })
+  storageTemperature!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: [...DANGEROUS_GOODS_CLASSES],
+    description: 'Dangerous-goods class; null when not set.',
+  })
+  dangerousGoods!: string | null;
   @ApiProperty({
     type: 'object',
     additionalProperties: true,

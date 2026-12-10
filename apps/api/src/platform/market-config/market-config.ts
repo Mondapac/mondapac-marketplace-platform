@@ -8,6 +8,7 @@ import {
   measureUnit,
   parseMarketId,
   POPULATIONS,
+  STORAGE_TEMPERATURES,
 } from '@mondapac/shared-kernel';
 import type { MarketId, Population } from '@mondapac/shared-kernel';
 import { z } from 'zod';
@@ -1549,7 +1550,7 @@ const fleetSchema = z
       .min(1)
       .refine((items) => new Set(items).size === items.length, 'a method must not repeat'),
     temperatures: z
-      .array(z.enum(['ambient', 'chilled', 'frozen']))
+      .array(z.enum(STORAGE_TEMPERATURES))
       .min(1)
       .refine((items) => new Set(items).size === items.length, 'a temperature must not repeat'),
     maxItemWeightGrams: z.number().int().min(1).max(1_000_000).nullable().default(null),
@@ -1639,7 +1640,7 @@ const shippingSchema = z.strictObject({
       parcel: z.strictObject({
         weightGrams: z.number().int().min(1).max(100_000),
         volumeLitres: z.number().int().min(1).max(1000),
-        temperature: z.enum(['ambient', 'chilled', 'frozen']),
+        temperature: z.enum(STORAGE_TEMPERATURES),
       }),
       mode: z.enum(['on_demand', 'scheduled']),
       timeoutMs: z.number().int().min(500).max(15_000),
@@ -1694,7 +1695,7 @@ const shippingSchema = z.strictObject({
         .min(1)
         .refine((modes) => new Set(modes).size === modes.length, 'a mode must not repeat'),
       temperatures: z
-        .array(z.enum(['ambient', 'chilled', 'frozen']))
+        .array(z.enum(STORAGE_TEMPERATURES))
         .min(1)
         .refine((items) => new Set(items).size === items.length, 'a temperature must not repeat'),
       limits: z.strictObject({
@@ -1749,7 +1750,7 @@ const shippingSchema = z.strictObject({
       /** True when a scheduled trip may carry the buyer's window (its start is the pickup time). */
       supportsWindow: z.boolean(),
       temperatures: z
-        .array(z.enum(['ambient', 'chilled', 'frozen']))
+        .array(z.enum(STORAGE_TEMPERATURES))
         .min(1)
         .refine((items) => new Set(items).size === items.length, 'a temperature must not repeat'),
       limits: z.strictObject({
@@ -1797,7 +1798,7 @@ const shippingSchema = z.strictObject({
         .min(1)
         .refine((modes) => new Set(modes).size === modes.length, 'a mode must not repeat'),
       temperatures: z
-        .array(z.enum(['ambient', 'chilled', 'frozen']))
+        .array(z.enum(STORAGE_TEMPERATURES))
         .min(1)
         .refine((items) => new Set(items).size === items.length, 'a temperature must not repeat'),
       limits: z.strictObject({

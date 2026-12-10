@@ -27,6 +27,7 @@ import {
   MemoryPromotionsSetting,
   MemoryReviewQueue,
   MemoryThresholds,
+  MemoryFreeShipping,
   phase3Fakes,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -202,6 +203,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       settings: new MemoryPromotionsSetting(),
       firstOrder: new MemoryFirstOrder(),
       thresholds: new MemoryThresholds(),
+      freeShipping: new MemoryFreeShipping(),
       policy,
       batchCodes: new MemoryBatchCodes(),
       codeCrypto,

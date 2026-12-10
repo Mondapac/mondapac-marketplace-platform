@@ -57,13 +57,17 @@ const HEADER = [
   'Unit size',
   'Image URL',
   'Tax category',
+  'Storage temperature',
+  'Dangerous goods',
 ];
+/** The storage temperature cell: filled unless a test names it (a new product needs one). */
+const TEMPERATURE = 9;
 const mapped = mapColumns(HEADER);
 if (!mapped.ok) throw new Error('columns');
 const map = mapped.value.map;
 const rowOf = (rowNumber: number, cells: Partial<Record<number, string>>) => ({
   rowNumber,
-  cells: HEADER.map((_, index) => cells[index] ?? ''),
+  cells: HEADER.map((_, index) => cells[index] ?? (index === TEMPERATURE ? 'Ambient' : '')),
 });
 
 describe.each([
@@ -89,6 +93,44 @@ describe.each([
       },
     });
     expect(row.issues.map((issue) => issue.code)).toContain('tax-category.default-used');
+  });
+
+  describe('shipping and safety (core group phase 1)', () => {
+    const base = { 0: 'Lamb', 1: 'Meat', 2: 'Simple', 4: 'Farms' };
+
+    it('puts the temperature and the class in the plan, by code or English name', () => {
+      const row = checkRow(rowOf(2, { ...base, 9: 'Chilled', 10: 'Lithium batteries' }), map, env);
+      expect(row.state).toBe('ready');
+      expect(row.plan?.content).toMatchObject({
+        storageTemperature: 'chilled',
+        dangerousGoods: 'lithium-batteries',
+      });
+    });
+
+    it('leaves dangerous goods out of the plan when the cell is empty', () => {
+      const row = checkRow(rowOf(2, { ...base, 9: 'frozen' }), map, env);
+      expect(row.plan?.content['storageTemperature']).toBe('frozen');
+      expect(row.plan?.content).not.toHaveProperty('dangerousGoods');
+    });
+
+    it('requires a temperature, with no default', () => {
+      const row = checkRow(rowOf(2, { ...base, 9: '' }), map, env);
+      expect(row.state).toBe('error');
+      expect(row.issues).toContainEqual(
+        expect.objectContaining({ column: 'storageTemperature', code: 'required' }),
+      );
+    });
+
+    it('refuses a temperature or a class outside the lists, naming the cell', () => {
+      const row = checkRow(rowOf(2, { ...base, 9: 'Pantry', 10: 'Alcohol' }), map, env);
+      expect(row.state).toBe('error');
+      expect(row.issues.map((issue) => `${issue.column}:${issue.code}:${issue.value}`)).toEqual(
+        expect.arrayContaining([
+          'storageTemperature:attribute.option-unknown:Pantry',
+          'dangerousGoods:attribute.option-unknown:Alcohol',
+        ]),
+      );
+    });
   });
 
   it('reports each problem with its column and keeps the plan empty', () => {
@@ -136,6 +178,7 @@ describe.each([
       'attributeValues',
       'categoryIds',
       'imageIds',
+      'storageTemperature',
       'taxCategoryCode',
       'texts',
     ]);

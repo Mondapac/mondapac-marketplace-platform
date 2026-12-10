@@ -1,3 +1,5 @@
+import type { DangerousGoodsClass, StorageTemperature } from '@mondapac/shared-kernel';
+
 /**
  * The frozen content of a product revision (catalog design 2.3 M-2, data design 3.7 to 3.10):
  * what a submit validates and writes as rows, and what `contentHash` covers. Provenance, author
@@ -40,6 +42,18 @@ export interface RevisionContent {
    */
   readonly topicIds: readonly string[];
   readonly taxCategoryCode: string;
+  /**
+   * Shipping and safety (core group plan, phase 1): the temperature the product is stored and
+   * carried at, from the kernel's list that `shipping` matches fleets by. Absent or null on a
+   * revision frozen before the field existed; a new submit requires it. It joins the content hash
+   * only when set, so an older revision keeps its hash.
+   */
+  readonly storageTemperature?: StorageTemperature | null;
+  /**
+   * The product's dangerous-goods class (`none` when it is not dangerous goods); recommended, so
+   * null when the author left it empty. Joins the hash only when set.
+   */
+  readonly dangerousGoods?: DangerousGoodsClass | null;
   /** Attribute code to value, or to a locale map for a localizable attribute (CA6). */
   readonly attributeValues: Readonly<Record<string, unknown>>;
   readonly variants: readonly RevisionVariantContent[];
