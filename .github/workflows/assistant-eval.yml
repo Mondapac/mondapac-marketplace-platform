@@ -1,8 +1,10 @@
 name: Assistant real-model evaluation
 
-# The buyer assistant's real-model evaluation (ADR-0019 decision 9; docs/modules/assistant/
-# conversation.md, "Before the switch is turned on"): the synthetic evaluation set of the current
-# prompt version, sent through the whole turn to the real provider. Run by hand only, from the
+# The real-model evaluations (ADR-0019 decision 9): the buyer assistant's (docs/modules/assistant/
+# conversation.md, "Before the switch is turned on"; suite `assistant`) and the AI description
+# writer's, "Write with AI" (catalog design 13.4; suite `description-writer`, both the seller's and
+# the admin's capability). The synthetic evaluation set of the current prompt version is sent
+# through the whole turn or the whole writer to the real provider. Run by hand only, from the
 # Actions tab: it calls the provider and costs money. A capability is switched on only after this
 # run is recorded as passed for that provider, model and prompt version.
 #
@@ -22,6 +24,14 @@ name: Assistant real-model evaluation
 on:
   workflow_dispatch:
     inputs:
+      suite:
+        description: The evaluation to run
+        required: true
+        default: assistant
+        type: choice
+        options:
+          - assistant
+          - description-writer
       model:
         description: Model family to evaluate (a family of the AI route catalogue, or a row's model id)
         required: true
@@ -43,12 +53,13 @@ permissions:
 
 jobs:
   evaluate:
-    name: Real-model evaluation (${{ inputs.model }} on ${{ inputs.route }})
+    name: Real-model evaluation (${{ inputs.suite }}, ${{ inputs.model }} on ${{ inputs.route }})
     # Only the evaluation on main can count as the record.
     if: github.ref == 'refs/heads/main'
     environment: assistant-eval
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The writer suite makes 64 calls of up to 25 s each, one at a time.
+    timeout-minutes: 45
 
     env:
       NODE_ENV: test
@@ -60,11 +71,19 @@ jobs:
 
       - name: Check the inputs and the key secret
         env:
+          SUITE: ${{ inputs.suite }}
           MODEL: ${{ inputs.model }}
           ROUTE: ${{ inputs.route }}
-          KEY: ${{ secrets.ASSISTANT_EVAL_MODEL_API_KEY }}
-          BEDROCK_KEY: ${{ secrets.ASSISTANT_EVAL_BEDROCK_API_KEY }}
+          KEY: ${{ inputs.route == 'anthropic-api' && secrets.ASSISTANT_EVAL_MODEL_API_KEY || '' }}
+          BEDROCK_KEY: ${{ inputs.route == 'bedrock-mantle' && secrets.ASSISTANT_EVAL_BEDROCK_API_KEY || '' }}
         run: |
+          case "$SUITE" in
+            assistant | description-writer) ;;
+            *)
+              echo "::error::The suite is assistant or description-writer."
+              exit 1
+              ;;
+          esac
           case "$ROUTE" in
             anthropic-api)
               if [ -z "$KEY" ]; then
@@ -106,10 +125,12 @@ jobs:
       # Gateway G4d1, and a Market's models are its list in settings.
       - name: Run the evaluation
         env:
-          KEY: ${{ secrets.ASSISTANT_EVAL_MODEL_API_KEY }}
-          BEDROCK_KEY: ${{ secrets.ASSISTANT_EVAL_BEDROCK_API_KEY }}
+          # Only the chosen route's secret enters this step (Hassan, PR 1831 L2).
+          KEY: ${{ inputs.route == 'anthropic-api' && secrets.ASSISTANT_EVAL_MODEL_API_KEY || '' }}
+          BEDROCK_KEY: ${{ inputs.route == 'bedrock-mantle' && secrets.ASSISTANT_EVAL_BEDROCK_API_KEY || '' }}
           ASSISTANT_EVAL_FAMILY: ${{ inputs.model }}
           ASSISTANT_EVAL_ROUTE: ${{ inputs.route }}
+          ASSISTANT_EVAL_SUITE: ${{ inputs.suite }}
           ASSISTANT_EVAL_REPORT_DIR: ${{ github.workspace }}/assistant-eval-report
         run: |
           # Only the chosen route's key is exported (ADR-0058 decision 4).
@@ -124,15 +145,19 @@ jobs:
             echo "::add-mask::$AI_BEDROCK_API_KEY"
           fi
           unset KEY BEDROCK_KEY
-          pnpm --filter @mondapac/api eval:assistant
+          if [ "$ASSISTANT_EVAL_SUITE" = "description-writer" ]; then
+            pnpm --filter @mondapac/api eval:writer
+          else
+            pnpm --filter @mondapac/api eval:assistant
+          fi
 
-      # The report holds the synthetic cases, what the model wrote and what the buyer would see;
-      # never the key. Kept 90 days as the record of the run.
+      # The report holds the synthetic cases, what the model wrote and what the buyer, seller or
+      # admin would see; never the key. Kept 90 days as the record of the run.
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: assistant-eval-report
+          name: ${{ inputs.suite }}-eval-report
           path: assistant-eval-report/
           if-no-files-found: warn
           retention-days: 90
