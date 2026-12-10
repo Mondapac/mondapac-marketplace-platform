@@ -10,7 +10,7 @@ import {
   SettingsSection,
   toast,
 } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { formatInstantInZone } from '../shared/format.ts';
@@ -74,6 +74,7 @@ export function MembershipPlansPanel({
   readonly zone: string;
 }) {
   const t = useTranslations('memberships');
+  const format = useFormatter();
   const locale = useLocale();
   const summary = useValueSummary();
   const photoSummary = usePhotoSummary();
@@ -170,13 +171,13 @@ export function MembershipPlansPanel({
                       <AssistantBadge value={value} />
                     </td>
                     <td className={CARD_TABLE.labelled} data-label={t('plans.col.messages')}>
-                      {dash(String(value?.messagesPerMonth ?? 0))}
+                      {dash(format.number(value?.messagesPerMonth ?? 0))}
                     </td>
                     <td className={CARD_TABLE.labelled} data-label={t('plans.col.files')}>
-                      {dash(String(value?.filesPerMonth ?? 0))}
+                      {dash(format.number(value?.filesPerMonth ?? 0))}
                     </td>
                     <td className={CARD_TABLE.labelled} data-label={t('plans.col.rows')}>
-                      {dash(String(value?.rowsPerFile ?? 0))}
+                      {dash(format.number(value?.rowsPerFile ?? 0))}
                     </td>
                     <td className={CARD_TABLE.labelled} data-label={t('plans.col.cap')}>
                       <span dir="ltr">

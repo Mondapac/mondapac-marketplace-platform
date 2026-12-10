@@ -473,7 +473,7 @@ describe('Membership card on the seller page', () => {
   it('gives an override with an end date and reason, then reads the membership again', async () => {
     card();
     fireEvent.click(screen.getByRole('button', { name: 'Give seller assistant override' }));
-    const drawer = screen.getByRole('dialog', { name: 'Give this seller an override' });
+    const drawer = screen.getByRole('dialog', { name: 'Give seller assistant override' });
     const submit = () =>
       fireEvent.click(within(drawer).getByRole('button', { name: 'Give override' }));
     submit();

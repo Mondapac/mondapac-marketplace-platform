@@ -16086,7 +16086,7 @@
       "end-body": "{seller} goes back to what its plan gives on its next request. No two-step code is needed.",
       "end-yes": "End override",
       "ended": "Override ended.",
-      "grant-title": "Give this seller an override",
+      "grant-title": "Give seller assistant override",
       "grant-intro": "Until the end date this replaces what the seller's plan gives. Saving asks for your two-step code.",
       "grant-save": "Give override",
       "granted": "Override given."
@@ -16139,7 +16139,7 @@
       "none": "No assistant",
       "no-features": "No features",
       "usd": "US${amount}",
-      "summary": "{messages} messages and {files} files a month, {rows} rows a file, US${cap} a day; {features}"
+      "summary": "{messages, number} messages and {files, number} files a month, {rows, number} rows a file, US${cap} a day; {features}"
     },
     "error": {
       "stale": "Someone changed this while you were editing. The latest values are shown; check them and save again.",
