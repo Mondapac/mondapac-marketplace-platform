@@ -17,10 +17,12 @@ export { MEMBERSHIPS_CHANGE_STEP_UP, MEMBERSHIPS_STEP_UP_ACTIONS } from './step-
 export { MEMBERSHIPS_AUDIT_ACTIONS } from '../domain/audit';
 export {
   ASSISTANT_FEATURES,
+  CUTOUT_MODES,
   ENTITLEMENT_KEYS,
   type AssistantFeature,
   type AssistantSellerEntitlement,
   type EntitlementKey,
+  type PhotoStudioEntitlement,
 } from '../domain/entitlements';
 export {
   DEFAULT_SELLER_PLAN,

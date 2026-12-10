@@ -558,3 +558,13 @@ Built from `/mnt/project-files/handoffs/offer-approval-7b-preview-handoff.md` (d
   (FE-20261126-offer-preview-watched-edits), the claim-text and badge checks in the preview
   (FE-20261126-offer-preview-claim-checks), and watching for R7 or a category emergency stop being
   inferred through previews (FE-20261126-offer-preview-r7-inference). R4 probing stays FE-20261125-r4-median-probing.
+
+## Photo studio background removal by membership plan (photo studio phase 2d)
+
+- catalog depends on memberships for one answer only: `MEMBERSHIPS_FACADE.sellerEntitlements`
+  (system actor, read on each photo by the photo worker, fail closed) behind the port
+  `PhotoStudioEntitlements` (adapter `MembershipsPhotoStudioEntitlements`). It reads only
+  `photoStudio` (`catalog.photo-studio`), never a plan code. memberships does not import catalog.
+- Order: the Market's cutout switch and caps (3.19g of the data design) first, then the seller's
+  `photoStudio` (override, else plan row, else plan default). The count is
+  `photo_studio_seller_cutouts` (data design 3.19h).

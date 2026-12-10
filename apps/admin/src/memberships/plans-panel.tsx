@@ -19,6 +19,7 @@ import { usdOf } from './form.ts';
 import { PlanDrawer } from './plan-drawer.tsx';
 import {
   ASSISTANT_FEATURES,
+  ASSISTANT_KEY,
   assistantOf,
   OVERRIDES_PATH,
   PLANS_PATH,
@@ -28,6 +29,10 @@ import {
   type Plans,
 } from './types.ts';
 import { AssistantBadge, useValueSummary } from './value-cells.tsx';
+
+/** The assistant's overrides: this card shows only `assistant.seller` values. */
+const assistantOverrides = (list: Overrides): readonly Override[] =>
+  list.overrides.filter((o) => o.entitlementKey === ASSISTANT_KEY);
 
 async function read<T>(path: string): Promise<T | null> {
   const fresh = await callApi<T>('GET', path);
@@ -164,7 +169,7 @@ export function MembershipPlansPanel({
           <div className="p-5">
             <Banner tone="critical">{t('overrides.unavailable')}</Banner>
           </div>
-        ) : overrides.overrides.length === 0 ? (
+        ) : assistantOverrides(overrides).length === 0 ? (
           <div className="p-5">
             <EmptyState icon="users" size="compact" title={t('overrides.empty')} />
           </div>
@@ -187,7 +192,7 @@ export function MembershipPlansPanel({
                 </tr>
               </thead>
               <tbody className={CARD_TABLE.body}>
-                {overrides.overrides.map((row) => (
+                {assistantOverrides(overrides).map((row) => (
                   <tr key={row.id} className={CARD_TABLE.row}>
                     <td className={`${CARD_TABLE.cell} min-w-0`}>
                       <a

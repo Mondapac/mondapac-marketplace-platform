@@ -9,6 +9,11 @@ export interface ClaimedStudioJob {
   readonly id: Id<'PhotoStudioJob'>;
   readonly imageId: Id<'ProductImage'>;
   readonly productId: Id<'Product'>;
+  /**
+   * The owning seller of a seller's product, whose membership decides its background removal;
+   * null for a platform product (no quota, the Market's daily cap only).
+   */
+  readonly sellerId: Id<'Seller'> | null;
   readonly engineVersion: string;
   /** Claims so far, this one included. */
   readonly attempts: number;
@@ -130,6 +135,27 @@ export interface PhotoStudioJobStore {
       readonly attempt: number;
       readonly engine: string;
       readonly startedAt: Temporal.Instant;
+    },
+  ): Promise<void>;
+  /**
+   * A seller's background removal quota for one photo (phase 2d), read in the caller's unit:
+   * whether the photo was counted already (it never counts again) and how many photos of the
+   * seller were counted in the month starting `month` (the Market's calendar month).
+   */
+  sellerCutoutUse(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    imageId: Id<'ProductImage'>,
+    month: Temporal.PlainDate,
+  ): Promise<{ readonly counted: boolean; readonly used: number }>;
+  /** Counts the photo against the seller's month (insert-only; a second count adds nothing). */
+  recordSellerCutout(
+    market: MarketContext,
+    count: {
+      readonly imageId: Id<'ProductImage'>;
+      readonly sellerId: Id<'Seller'>;
+      readonly month: Temporal.PlainDate;
+      readonly countedAt: Temporal.Instant;
     },
   ): Promise<void>;
   /**

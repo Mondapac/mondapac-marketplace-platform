@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, getSchemaPath } from '@nestjs/swagger';
 import type { Temporal } from '@mondapac/shared-kernel';
 import type { SellerEntitlements } from '../contracts/memberships.facade';
 import type {
@@ -9,8 +9,10 @@ import type {
 } from '../application/use-cases/view-plans.use-case';
 import {
   ASSISTANT_FEATURES,
+  CUTOUT_MODES,
   ENTITLEMENT_KEYS,
-  type AssistantSellerEntitlement,
+  WHEN_LIMIT_REACHED,
+  type EntitlementValue,
 } from '../domain/entitlements';
 import { SELLER_PLAN_CODES } from '../domain/plans';
 
@@ -32,14 +34,48 @@ export class AssistantSellerValueBody {
   dailySpendCapMicroUsd!: number;
 }
 
+export class PhotoStudioValueBody {
+  @ApiProperty({
+    enum: CUTOUT_MODES,
+    description: 'automatic: every new photo; manual: the photos the seller asks for; off: none',
+  })
+  cutoutMode!: string;
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    maximum: 100_000,
+    description: 'Background removals a calendar month of the Market; a photo counts once',
+  })
+  cutoutsPerMonth!: number;
+  @ApiProperty({
+    enum: WHEN_LIMIT_REACHED,
+    description: 'no-cutout: once the month is used, new photos stay on the white frame',
+  })
+  whenLimitReached!: string;
+}
+
+const VALUE_SCHEMA = {
+  oneOf: [
+    { $ref: getSchemaPath(AssistantSellerValueBody) },
+    { $ref: getSchemaPath(PhotoStudioValueBody) },
+  ],
+  description:
+    'The value of the key: AssistantSellerValueBody for assistant.seller, PhotoStudioValueBody ' +
+    'for catalog.photo-studio',
+};
+
 export class PlanEntitlementBody {
   @ApiProperty({ enum: ENTITLEMENT_KEYS }) entitlementKey!: string;
   @ApiProperty({
-    type: AssistantSellerValueBody,
+    ...VALUE_SCHEMA,
     nullable: true,
-    description: 'null: the plan has no such entitlement (off)',
+    description: `${VALUE_SCHEMA.description}. null: the plan has no such entitlement (off)`,
   })
-  value!: AssistantSellerValueBody | null;
+  value!: EntitlementValueBody | null;
+  @ApiProperty({
+    description: 'True while the plan has no row and value is its default (catalog.photo-studio)',
+  })
+  isDefault!: boolean;
   @ApiProperty({ description: '0 when the plan has no row yet' }) version!: number;
   @ApiProperty({ type: String, nullable: true, format: 'date-time' }) updatedAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) updatedByAccountId!: string | null;
@@ -52,6 +88,8 @@ export class PlanBody {
   @ApiProperty({ type: [PlanEntitlementBody] }) entitlements!: PlanEntitlementBody[];
 }
 
+export type EntitlementValueBody = AssistantSellerValueBody | PhotoStudioValueBody;
+
 export class AssistantLimitsBody {
   @ApiProperty() messagesPerMonth!: number;
   @ApiProperty() filesPerMonth!: number;
@@ -59,15 +97,28 @@ export class AssistantLimitsBody {
   @ApiProperty() dailySpendCapMicroUsd!: number;
 }
 
+export class PhotoStudioLimitsBody {
+  @ApiProperty() cutoutsPerMonth!: number;
+}
+
 export class PlansBody {
   @ApiProperty({ type: [PlanBody] }) plans!: PlanBody[];
   @ApiProperty({ enum: ENTITLEMENT_KEYS, isArray: true }) entitlementKeys!: string[];
   @ApiProperty({ enum: ASSISTANT_FEATURES, isArray: true }) assistantFeatures!: string[];
   @ApiProperty({ type: AssistantLimitsBody }) assistantLimits!: AssistantLimitsBody;
+  @ApiProperty({ enum: CUTOUT_MODES, isArray: true }) cutoutModes!: string[];
+  @ApiProperty({ enum: WHEN_LIMIT_REACHED, isArray: true }) whenLimitReached!: string[];
+  @ApiProperty({ type: PhotoStudioLimitsBody }) photoStudioLimits!: PhotoStudioLimitsBody;
 }
 
 export class EntitlementGrantBody {
   @ApiProperty({ type: AssistantSellerValueBody }) value!: AssistantSellerValueBody;
+  @ApiProperty({ enum: ['plan', 'override'] }) source!: 'plan' | 'override';
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' }) endsAt!: string | null;
+}
+
+export class PhotoStudioGrantBody {
+  @ApiProperty({ type: PhotoStudioValueBody }) value!: PhotoStudioValueBody;
   @ApiProperty({ enum: ['plan', 'override'] }) source!: 'plan' | 'override';
   @ApiProperty({ type: String, nullable: true, format: 'date-time' }) endsAt!: string | null;
 }
@@ -80,6 +131,12 @@ export class SellerEntitlementsBody {
     description: 'null: the seller has no assistant now',
   })
   assistantSeller!: EntitlementGrantBody | null;
+  @ApiProperty({
+    type: PhotoStudioGrantBody,
+    nullable: true,
+    description: 'null: it could not be read (no background removal)',
+  })
+  photoStudio!: PhotoStudioGrantBody | null;
 }
 
 export class OverrideBody {
@@ -87,8 +144,8 @@ export class OverrideBody {
   @ApiProperty() sellerId!: string;
   @ApiProperty({ type: String, nullable: true }) storeName!: string | null;
   @ApiProperty({ enum: ENTITLEMENT_KEYS }) entitlementKey!: string;
-  @ApiProperty({ type: AssistantSellerValueBody, nullable: true })
-  value!: AssistantSellerValueBody | null;
+  @ApiProperty({ ...VALUE_SCHEMA, nullable: true })
+  value!: EntitlementValueBody | null;
   @ApiProperty() reason!: string;
   @ApiProperty({ format: 'date-time' }) grantedAt!: string;
   @ApiProperty() grantedByAccountId!: string;
@@ -121,7 +178,7 @@ export class SellerMembershipBody {
 export class ChangePlanEntitlementRequest {
   @ApiProperty({ description: 'The version the admin saw; 0 when the plan has no row yet' })
   expectedVersion!: number;
-  @ApiProperty({ type: AssistantSellerValueBody }) value!: AssistantSellerValueBody;
+  @ApiProperty(VALUE_SCHEMA) value!: EntitlementValueBody;
 }
 
 export class ChangeSellerPlanRequest {
@@ -134,7 +191,7 @@ export class ChangeSellerPlanRequest {
 export class GrantOverrideRequest {
   @ApiProperty() sellerId!: string;
   @ApiProperty({ enum: ENTITLEMENT_KEYS }) entitlementKey!: string;
-  @ApiProperty({ type: AssistantSellerValueBody }) value!: AssistantSellerValueBody;
+  @ApiProperty(VALUE_SCHEMA) value!: EntitlementValueBody;
   @ApiProperty({ format: 'date-time', description: '1 hour to 366 days from now' })
   endsAt!: string;
   @ApiProperty({ description: '1 to 500 characters, kept on the row' }) reason!: string;
@@ -144,8 +201,12 @@ export class EndOverrideRequest {
   @ApiProperty({ description: 'The version the admin saw (1)' }) expectedVersion!: number;
 }
 
-const valueBody = (value: AssistantSellerEntitlement | null): AssistantSellerValueBody | null =>
-  value === null ? null : { ...value, features: [...value.features] };
+const valueBody = (value: EntitlementValue | null): EntitlementValueBody | null =>
+  value === null
+    ? null
+    : 'features' in value
+      ? { ...value, features: [...value.features] }
+      : { ...value };
 
 export const plansBody = (view: PlansView): PlansBody => ({
   plans: view.plans.map((plan) => ({
@@ -157,11 +218,15 @@ export const plansBody = (view: PlansView): PlansBody => ({
   entitlementKeys: [...view.entitlementKeys],
   assistantFeatures: [...view.assistantFeatures],
   assistantLimits: { ...view.assistantLimits },
+  cutoutModes: [...view.cutoutModes],
+  whenLimitReached: [...view.whenLimitReached],
+  photoStudioLimits: { ...view.photoStudioLimits },
 });
 
 export const planEntitlementBody = (view: PlanEntitlementView): PlanEntitlementBody => ({
   entitlementKey: view.entitlementKey,
   value: valueBody(view.value),
+  isDefault: view.isDefault,
   version: view.version,
   updatedAt: iso(view.updatedAt),
   updatedByAccountId: view.updatedBy,
@@ -183,11 +248,22 @@ export const overrideBody = (view: OverrideView): OverrideBody => ({
 
 export const entitlementsBody = (view: SellerEntitlements): SellerEntitlementsBody => ({
   plan: view.plan,
+  photoStudio:
+    view.photoStudio === null
+      ? null
+      : {
+          value: { ...view.photoStudio.value },
+          source: view.photoStudio.source.kind,
+          endsAt:
+            view.photoStudio.source.kind === 'override'
+              ? view.photoStudio.source.endsAt.toString()
+              : null,
+        },
   assistantSeller:
     view.assistantSeller === null
       ? null
       : {
-          value: valueBody(view.assistantSeller.value)!,
+          value: valueBody(view.assistantSeller.value) as AssistantSellerValueBody,
           source: view.assistantSeller.source.kind,
           endsAt:
             view.assistantSeller.source.kind === 'override'

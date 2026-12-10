@@ -1436,6 +1436,27 @@ model CatalogPhotoStudioCutoutRun {
   @@schema("catalog")
 }
 
+/// A photo of a seller's product counted against the seller's monthly background removal quota
+/// (photo studio phase 2d; membership entitlement `catalog.photo-studio`). Written once, by the
+/// photo worker, when it starts the photo's first cutout; never updated or deleted (triggers), and
+/// with no foreign key to the photo, so deleting a photo gives nothing back. One row per photo.
+model CatalogPhotoStudioSellerCutout {
+  marketId  String   @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  /// The photo, without a foreign key (see above).
+  imageId   String   @map("image_id") @db.Uuid
+  /// The owning seller of the product (sellers module id, no foreign key).
+  sellerId  String   @map("seller_id") @db.Uuid
+  /// The first day of the Market's calendar month the photo was counted in (CHECK).
+  month     DateTime @db.Date
+  countedAt DateTime @map("counted_at") @db.Timestamptz(6)
+
+  @@id([marketId, imageId])
+  @@index([marketId, sellerId, month])
+  @@map("photo_studio_seller_cutouts")
+  @@schema("catalog")
+}
+
 /// One size and format of the studio version of a photo (photo studio phase 1b), written by the
 /// `photo-worker` for one job: thumb, card, medium or large, as JPEG, WebP or AVIF, always square.
 /// The key is `<product id>/<image id>/studio-<job id>/<size>` (a dash and the format after the size

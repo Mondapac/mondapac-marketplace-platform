@@ -282,7 +282,9 @@ import { SellUnitLabelsQuery } from './application/use-cases/sell-unit-labels.us
 import { OFFER_NAMES_READER } from './application/ports/offer-names.reader';
 import { OfferNamesSystemQuery } from './application/use-cases/offer-names-system.use-case';
 import { OFFER_SELL_UNITS_READER } from './application/ports/offer-sell-units.reader';
+import { MembershipsModule } from '../memberships';
 import { SellersModule } from '../sellers';
+import { PHOTO_STUDIO_ENTITLEMENTS } from './application/ports/photo-studio-entitlements';
 import { PRODUCT_REPOSITORY } from './application/ports/product.repository';
 import { RATE_COUNTER_KEYS } from './application/ports/rate-counter-keys';
 import { RATE_COUNTER_REPOSITORY } from './application/ports/rate-counter.repository';
@@ -822,6 +824,7 @@ const PORT = {
   studioJobs: PHOTO_STUDIO_JOB_STORE,
   studioRunLimits: PHOTO_STUDIO_RUN_LIMITS,
   cutoutEngine: CUTOUT_ENGINE,
+  photoStudioEntitlements: PHOTO_STUDIO_ENTITLEMENTS,
   objectStore: OBJECT_STORE,
   requests: TAG_REEVALUATION_REQUESTS,
   tagSelection: TAG_SELECTION_READER,
@@ -1250,6 +1253,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
   imports: [
     CertificationModule,
     SellersModule,
+    MembershipsModule,
     CatalogReferencesModule,
     IdentityModule,
     SettingsModule,
@@ -3457,6 +3461,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       ids: true,
       studioRunLimits: true,
       cutoutEngine: true,
+      photoStudioEntitlements: true,
+      calendar: true,
     }),
     useCaseProvider(SweepOrphanImageFiles, {
       unitOfWork: true,

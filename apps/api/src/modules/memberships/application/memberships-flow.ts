@@ -2,26 +2,39 @@ import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import type { StepUpRefusal } from '../../../platform/authz';
-import { emptyEntitlements, type SellerEntitlements } from '../contracts/memberships.facade';
+import {
+  emptyEntitlements,
+  type EntitlementGrant,
+  type SellerEntitlements,
+} from '../contracts/memberships.facade';
 import { MEMBERSHIPS_CHANGE_STEP_UP } from '../contracts/step-up';
 import {
   OverrideEnded,
   OverrideGranted,
+  PhotoStudioOverrideGranted,
   PlanEntitlementChanged,
+  PlanPhotoStudioChanged,
   SellerPlanChanged,
 } from '../domain/audit';
 import {
   ASSISTANT_FEATURES,
   ASSISTANT_LIMITS,
+  CUTOUT_MODES,
   ENTITLEMENT_KEYS,
   isEntitlementKey,
   parseEntitlementValue,
+  PHOTO_STUDIO_LIMITS,
+  WHEN_LIMIT_REACHED,
   type AssistantSellerEntitlement,
   type EntitlementKey,
+  type EntitlementValue,
+  type EntitlementValues,
+  type PhotoStudioEntitlement,
   type ValueIssue,
 } from '../domain/entitlements';
 import {
   DEFAULT_SELLER_PLAN,
+  PHOTO_STUDIO_PLAN_DEFAULTS,
   SELLER_PLANS,
   sellerPlan,
   type SellerPlanCode,
@@ -73,8 +86,13 @@ export const OPEN_OVERRIDES_LIMIT = 200;
 
 export interface PlanEntitlementView {
   readonly entitlementKey: EntitlementKey;
-  /** Null when the plan has no row for the key (off), or its stored value no longer parses. */
-  readonly value: AssistantSellerEntitlement | null;
+  /**
+   * The value of the key's shape. Null when the plan has no row for a key without a default
+   * (`assistant.seller`: off), or its stored value no longer parses.
+   */
+  readonly value: EntitlementValue | null;
+  /** True while the plan has no row and `value` is the plan's default (`catalog.photo-studio`). */
+  readonly isDefault: boolean;
   /** 0 when the plan has no row: the next change sends `expectedVersion` 0. */
   readonly version: number;
   readonly updatedAt: Temporal.Instant | null;
@@ -93,6 +111,9 @@ export interface PlansView {
   readonly entitlementKeys: readonly EntitlementKey[];
   readonly assistantFeatures: readonly string[];
   readonly assistantLimits: typeof ASSISTANT_LIMITS;
+  readonly cutoutModes: readonly string[];
+  readonly whenLimitReached: readonly string[];
+  readonly photoStudioLimits: typeof PHOTO_STUDIO_LIMITS;
 }
 
 export interface OverrideView {
@@ -102,7 +123,7 @@ export interface OverrideView {
   readonly storeName: string | null;
   readonly entitlementKey: EntitlementKey;
   /** Null when the stored value no longer parses (read as no entitlement). */
-  readonly value: AssistantSellerEntitlement | null;
+  readonly value: EntitlementValue | null;
   readonly reason: string;
   readonly grantedAt: Temporal.Instant;
   readonly grantedBy: Id<'Account'>;
@@ -167,10 +188,22 @@ const parseExpectedVersion = (raw: unknown, min: number): number | null =>
   Number.isSafeInteger(raw) && (raw as number) >= min ? (raw as number) : null;
 
 /** A stored value of `key`, or null when it no longer parses (fail closed). */
-function storedValue(key: string, raw: unknown): AssistantSellerEntitlement | null {
+function storedValue<K extends EntitlementKey>(key: K, raw: unknown): EntitlementValues[K] | null;
+function storedValue(key: string, raw: unknown): EntitlementValue | null;
+function storedValue(key: string, raw: unknown): EntitlementValue | null {
   if (!isEntitlementKey(key)) return null;
   const parsed = parseEntitlementValue(key, raw);
   return parsed.ok ? parsed.value : null;
+}
+
+/** What a plan gives for a key while it has no row: a default for `catalog.photo-studio` only. */
+function planDefault<K extends EntitlementKey>(
+  plan: SellerPlanCode,
+  key: K,
+): EntitlementValues[K] | null {
+  return key === 'catalog.photo-studio'
+    ? (PHOTO_STUDIO_PLAN_DEFAULTS[plan] as EntitlementValues[K])
+    : null;
 }
 
 const planOf = (record: SellerPlanRecord | null): SellerPlanCode =>
@@ -229,9 +262,10 @@ async function knownSeller(
 // The single entitlement answer
 
 /**
- * What the seller has at `at`, inside the caller's unit: an open override of the key wins over the
- * plan (the newest grant); else the seller's plan (no row: the default plan); a value that no
- * longer parses, or `enabled: false`, is no entitlement.
+ * What the seller has at `at` for each key, inside the caller's unit: an open override of the key
+ * wins over the plan (the newest grant); else the seller's plan (no row: the default plan), whose
+ * row for the key, else its default (`catalog.photo-studio` only). A value that no longer parses,
+ * or an `assistant.seller` with `enabled: false`, is no entitlement.
  */
 async function entitlementsAt(
   deps: MembershipsDependencies,
@@ -240,25 +274,26 @@ async function entitlementsAt(
   at: Temporal.Instant,
 ): Promise<SellerEntitlements> {
   const plan = planOf(await deps.memberships.sellerPlan(market, sellerId));
-  const key: EntitlementKey = 'assistant.seller';
-  const [override] = await deps.memberships.openOverridesOf(market, sellerId, key, at);
-  if (override !== undefined) {
-    const value = storedValue(key, override.value);
-    return {
-      sellerId,
-      plan,
-      assistantSeller:
-        value === null || !value.enabled
-          ? null
-          : { value, source: { kind: 'override', endsAt: override.endsAt } },
-    };
-  }
-  const row = await deps.memberships.planEntitlement(market, plan, key);
-  const value = row === null ? null : storedValue(key, row.value);
+  const grantOf = async <K extends EntitlementKey>(
+    key: K,
+  ): Promise<EntitlementGrant<EntitlementValues[K]> | null> => {
+    const [override] = await deps.memberships.openOverridesOf(market, sellerId, key, at);
+    if (override !== undefined) {
+      const value = storedValue(key, override.value);
+      return value === null
+        ? null
+        : { value, source: { kind: 'override', endsAt: override.endsAt } };
+    }
+    const row = await deps.memberships.planEntitlement(market, plan, key);
+    const value = row === null ? planDefault(plan, key) : storedValue(key, row.value);
+    return value === null ? null : { value, source: { kind: 'plan' } };
+  };
+  const assistant = await grantOf('assistant.seller');
   return {
     sellerId,
     plan,
-    assistantSeller: value === null || !value.enabled ? null : { value, source: { kind: 'plan' } },
+    assistantSeller: assistant === null || !assistant.value.enabled ? null : assistant,
+    photoStudio: await grantOf('catalog.photo-studio'),
   };
 }
 
@@ -313,7 +348,8 @@ export async function viewPlans(
         const row = rows.find((r) => r.planCode === plan.code && r.entitlementKey === key);
         return {
           entitlementKey: key,
-          value: row === undefined ? null : storedValue(key, row.value),
+          value: row === undefined ? planDefault(plan.code, key) : storedValue(key, row.value),
+          isDefault: row === undefined && planDefault(plan.code, key) !== null,
           version: row?.version ?? 0,
           updatedAt: row?.updatedAt ?? null,
           updatedBy: row?.updatedBy ?? null,
@@ -323,6 +359,9 @@ export async function viewPlans(
     entitlementKeys: ENTITLEMENT_KEYS,
     assistantFeatures: ASSISTANT_FEATURES,
     assistantLimits: ASSISTANT_LIMITS,
+    cutoutModes: CUTOUT_MODES,
+    whenLimitReached: WHEN_LIMIT_REACHED,
+    photoStudioLimits: PHOTO_STUDIO_LIMITS,
   });
 }
 
@@ -331,6 +370,41 @@ export interface ChangePlanEntitlementInput {
   readonly entitlementKey?: unknown;
   readonly expectedVersion?: unknown;
   readonly value?: unknown;
+}
+
+/** The audit row of a plan's change of `next.entitlementKey`, from `row` (null: no row yet). */
+function planChangeEntry(
+  plan: SellerPlanCode,
+  next: PlanEntitlementRecord,
+  row: PlanEntitlementRecord | null,
+) {
+  if (next.entitlementKey === 'catalog.photo-studio') {
+    const value = next.value as PhotoStudioEntitlement;
+    const before =
+      row === null
+        ? PHOTO_STUDIO_PLAN_DEFAULTS[plan]
+        : storedValue('catalog.photo-studio', row.value);
+    return PlanPhotoStudioChanged.entry(next.id, {
+      before: {
+        cutoutMode: before?.cutoutMode ?? null,
+        cutoutsPerMonth: before?.cutoutsPerMonth ?? null,
+        whenLimitReached: before?.whenLimitReached ?? null,
+      },
+      after: { plan, ...value, version: next.version },
+    });
+  }
+  const value = next.value as AssistantSellerEntitlement;
+  const before = row === null ? null : storedValue('assistant.seller', row.value);
+  return PlanEntitlementChanged.entry(next.id, {
+    before: {
+      enabled: before?.enabled ?? null,
+      messagesPerMonth: before?.messagesPerMonth ?? null,
+      filesPerMonth: before?.filesPerMonth ?? null,
+      rowsPerFile: before?.rowsPerFile ?? null,
+      dailySpendCapMicroUsd: before?.dailySpendCapMicroUsd ?? null,
+    },
+    after: { plan, entitlementKey: 'assistant.seller', ...value, version: next.version },
+  });
 }
 
 /**
@@ -379,28 +453,11 @@ export async function changePlanEntitlement(
           ? await deps.memberships.addPlanEntitlement(context.market, next)
           : await deps.memberships.changePlanEntitlement(context.market, next, seen);
       if (!written) return err({ code: 'memberships.conflict' });
-      const before = row === null ? null : storedValue(key, row.value);
-      await deps.audit.record(
-        context,
-        PlanEntitlementChanged.entry(next.id, {
-          before: {
-            enabled: before?.enabled ?? null,
-            messagesPerMonth: before?.messagesPerMonth ?? null,
-            filesPerMonth: before?.filesPerMonth ?? null,
-            rowsPerFile: before?.rowsPerFile ?? null,
-            dailySpendCapMicroUsd: before?.dailySpendCapMicroUsd ?? null,
-          },
-          after: {
-            plan: plan.code,
-            entitlementKey: key,
-            ...value,
-            version: next.version,
-          },
-        }),
-      );
+      await deps.audit.record(context, planChangeEntry(plan.code, next, row));
       return ok({
         entitlementKey: key,
         value,
+        isDefault: false,
         version: next.version,
         updatedAt: now,
         updatedBy: adminId,
@@ -639,9 +696,18 @@ export async function grantOverride(
       await deps.memberships.addOverride(context.market, record);
       await deps.audit.record(
         context,
-        OverrideGranted.entry(record.id, {
-          after: { sellerId, entitlementKey: key, ...value, endsAt },
-        }),
+        key === 'catalog.photo-studio'
+          ? PhotoStudioOverrideGranted.entry(record.id, {
+              after: { sellerId, ...(value as PhotoStudioEntitlement), endsAt },
+            })
+          : OverrideGranted.entry(record.id, {
+              after: {
+                sellerId,
+                entitlementKey: 'assistant.seller',
+                ...(value as AssistantSellerEntitlement),
+                endsAt,
+              },
+            }),
       );
       return ok(overrideView(record, known.value));
     },
