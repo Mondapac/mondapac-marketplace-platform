@@ -30,7 +30,14 @@ export const QUOTA_WARNING_SHARE = 0.8;
 
 /** What the Photos section shows of the month's background removals (photo studio 2d). */
 export function quotaLevelOf(quota: PhotoQuota | null): 'hidden' | 'ok' | 'warning' | 'reached' {
-  if (quota === null || !quota.available || quota.cutoutMode === 'off') return 'hidden';
+  if (
+    quota === null ||
+    !quota.available ||
+    quota.cutoutMode === 'off' ||
+    quota.cutoutsPerMonth <= 0
+  ) {
+    return 'hidden';
+  }
   if (quota.used >= quota.cutoutsPerMonth) return 'reached';
   return quota.used >= quota.cutoutsPerMonth * QUOTA_WARNING_SHARE ? 'warning' : 'ok';
 }
@@ -42,9 +49,7 @@ export function canRemoveBackground(photo: ProductPhoto, level: ReturnType<typeo
     (level === 'ok' || level === 'warning') &&
     studio !== undefined &&
     (studio.background ?? 'kept') === 'kept' &&
-    (studio.state === 'studio' ||
-      studio.state === 'original-used' ||
-      studio.state === 'unavailable')
+    (studio.state === 'studio' || studio.state === 'unavailable')
   );
 }
 
@@ -252,10 +257,12 @@ export function PhotosSection({
   const resetsOn =
     quota === null
       ? ''
-      : format.dateTime(new Date(`${quota.resetsOn}T00:00:00Z`), {
-          dateStyle: 'medium',
-          timeZone: 'UTC',
-        });
+      : format
+          .dateTime(new Date(`${quota.resetsOn}T00:00:00Z`), {
+            dateStyle: 'medium',
+            timeZone: 'UTC',
+          })
+          .replace(/ /g, '\u00a0');
 
   return (
     <Card title={t('catalog.edit.photos.title')}>
@@ -271,23 +278,28 @@ export function PhotosSection({
               limit: quota.cutoutsPerMonth,
             })}
           </p>
-          <p className="text-sm text-fg-muted">
-            {quota.cutoutMode === 'manual'
-              ? t('catalog.edit.photos.background.manual')
-              : t('catalog.edit.photos.background.automatic')}{' '}
-            {t('catalog.edit.photos.background.counts', { date: resetsOn })}
-          </p>
+          {level === 'reached' ? null : (
+            <p className="text-sm text-fg-muted">
+              {quota.cutoutMode === 'manual'
+                ? t('catalog.edit.photos.background.manual')
+                : t('catalog.edit.photos.background.automatic')}{' '}
+              {t('catalog.edit.photos.background.counts', { date: resetsOn })}
+            </p>
+          )}
           {level === 'warning' ? (
             <Banner tone="attention">
               {t('catalog.edit.photos.background.warning', {
-                used: quota.used,
-                limit: quota.cutoutsPerMonth,
+                left: Math.max(0, quota.cutoutsPerMonth - quota.used),
               })}
             </Banner>
           ) : null}
           {level === 'reached' ? (
             <Banner tone="attention" title={t('catalog.edit.photos.background.limit-title')}>
-              <p>{t('catalog.edit.photos.background.limit-body', { date: resetsOn })}</p>
+              <p>
+                {quota.cutoutMode === 'manual'
+                  ? t('catalog.edit.photos.background.limit-manual', { date: resetsOn })
+                  : t('catalog.edit.photos.background.limit-automatic', { date: resetsOn })}
+              </p>
               {upgradeUrl === null ? null : (
                 <p className="mt-1">
                   <a
@@ -374,20 +386,19 @@ export function PhotosSection({
                     }}
                   />
                 )}
-                {level !== 'hidden' && photo.studio?.background === 'requested' ? (
-                  <div className="[&_span]:whitespace-normal">
+                <div role="status" className="empty:hidden [&_span]:whitespace-normal">
+                  {photo.studio?.background === 'requested' ? (
                     <Badge tone="info">{t('catalog.edit.photos.background.requested')}</Badge>
-                  </div>
-                ) : null}
-                {level !== 'hidden' && photo.studio?.background === 'removed' ? (
-                  <div className="[&_span]:whitespace-normal">
+                  ) : null}
+                  {photo.studio?.background === 'removed' && photo.studio.state === 'studio' ? (
                     <Badge tone="success">{t('catalog.edit.photos.background.removed')}</Badge>
-                  </div>
-                ) : null}
+                  ) : null}
+                </div>
                 {canRemoveBackground(photo, level) ? (
                   <div>
                     <Button
                       variant="secondary"
+                      size="sm"
                       disabled={removing !== null}
                       onClick={() => void removeBackground(photo.imageId)}
                     >

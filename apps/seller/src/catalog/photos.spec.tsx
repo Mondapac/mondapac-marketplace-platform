@@ -335,6 +335,8 @@ describe('photos on the product form', () => {
       expect(screen.getByText('18 of 30 left this month')).toBeTruthy();
       expect(screen.getByText(/counts when its background removal starts, even if/)).toBeTruthy();
       expect(screen.getByText(/starts again on 1 Jan 2027/)).toBeTruthy();
+      // The date never breaks over two lines.
+      expect(document.body.textContent).toContain('1\u00a0Jan\u00a02027');
       expect(screen.queryByText(/background removals this month/)).toBeNull();
       const [first, second] = tilesOf();
       expect(within(first!).getByRole('button', { name: 'Remove background' })).toBeTruthy();
@@ -342,16 +344,59 @@ describe('photos on the product form', () => {
       expect(within(second!).getByText('Background removed')).toBeTruthy();
     });
 
-    it('warns at 80% of the month', () => {
+    it('warns from 80% of the month, not before', () => {
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(23));
+      expect(screen.queryByText(/^Only .* left this month\.$/)).toBeNull();
+      cleanup();
       mount([ready('i1')], { imageIds: ['i1'] }, quota(24));
-      expect(screen.getByText("You've used 24 of 30 background removals this month.")).toBeTruthy();
+      expect(screen.getByText('Only 6 background removals left this month.')).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Remove background' })).toBeTruthy();
+      cleanup();
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(29));
+      expect(screen.getByText('Only 1 background removal left this month.')).toBeTruthy();
+    });
+
+    it('shows nothing when the plan gives no removals a month', () => {
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(0, { cutoutsPerMonth: 0 }));
+      expect(screen.queryByText(/left this month/)).toBeNull();
+      expect(screen.queryByText('Monthly background removal limit reached')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Remove background' })).toBeNull();
+    });
+
+    it('offers no removal while a version is being made or the original is used', () => {
+      const processing: ProductPhoto = {
+        ...photo('i1'),
+        studio: { state: 'processing', choice: 'studio', flags: [], background: 'kept' },
+      };
+      const original: ProductPhoto = {
+        ...photo('i2'),
+        studio: { state: 'original-used', choice: 'original', flags: [], background: 'kept' },
+      };
+      const failed: ProductPhoto = {
+        ...photo('i3'),
+        studio: { state: 'unavailable', choice: 'studio', flags: [], background: 'kept' },
+      };
+      mount([processing, original, failed], { imageIds: ['i1', 'i2', 'i3'] }, quota(2));
+      const [first, second, third] = tilesOf();
+      expect(within(first!).queryByRole('button', { name: 'Remove background' })).toBeNull();
+      expect(within(second!).queryByRole('button', { name: 'Remove background' })).toBeNull();
+      expect(within(third!).getByRole('button', { name: 'Remove background' })).toBeTruthy();
+    });
+
+    it('shows Background removed only on the studio version', () => {
+      const original: ProductPhoto = {
+        ...photo('i1'),
+        studio: { state: 'original-used', choice: 'original', flags: [], background: 'removed' },
+      };
+      mount([original], { imageIds: ['i1'] }, quota(2));
+      expect(screen.queryByText('Background removed')).toBeNull();
     });
 
     it('at the limit says new photos stay on the white frame and links Upgrade plan', () => {
       mount([ready('i1')], { imageIds: ['i1'] }, quota(30), upgrade);
       expect(screen.getByText('Monthly background removal limit reached')).toBeTruthy();
-      expect(screen.getByText(/stay on the white frame with their own background/)).toBeTruthy();
+      expect(screen.getByText(/You can remove more backgrounds from 1 Jan 2027\./)).toBeTruthy();
+      expect(screen.queryByText(/Choose Remove background under a photo/)).toBeNull();
       const link = screen.getByRole('link', { name: /Upgrade plan/ });
       expect(link.getAttribute('href')).toBe(upgrade);
       expect(link.getAttribute('target')).toBe('_blank');
@@ -360,6 +405,48 @@ describe('photos on the product form', () => {
       cleanup();
       mount([ready('i1')], { imageIds: ['i1'] }, quota(30), null);
       expect(screen.queryByRole('link', { name: /Upgrade plan/ })).toBeNull();
+    });
+
+    it('at the limit on an automatic plan says new photos keep their own background', () => {
+      mount(
+        [ready('i1')],
+        { imageIds: ['i1'] },
+        quota(300, { cutoutMode: 'automatic', cutoutsPerMonth: 300 }),
+      );
+      expect(
+        screen.getByText(/New photos keep their own background until 1 Jan 2027\./),
+      ).toBeTruthy();
+      expect(screen.queryByText(/removed automatically/)).toBeNull();
+    });
+
+    it('checks again while a removal runs and refreshes the count', async () => {
+      vi.useFakeTimers();
+      try {
+        call.mockImplementation((_method, path) =>
+          Promise.resolve(
+            path === 'catalog/seller/photo-studio/quota'
+              ? { ok: true, status: 200, body: quota(4) }
+              : { ok: true, status: 200, body: { images: [ready('i1', 'removed')] } },
+          ),
+        );
+        mount([ready('i1', 'requested')], { imageIds: ['i1'] }, quota(3));
+        expect(screen.getByText('Removing background…')).toBeTruthy();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5100);
+        });
+        expect(call).toHaveBeenCalledWith('GET', 'catalog/seller/photo-studio/quota');
+        expect(screen.getByText('Background removed')).toBeTruthy();
+        expect(screen.getByText('26 of 30 left this month')).toBeTruthy();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('sends the seller to sign in again when the session ended', async () => {
+      call.mockResolvedValue({ ok: false, failure: { status: 401, code: 'session.invalid' } });
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(3));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove background' }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith('/session-ended'));
     });
 
     it('asks for the removal and shows it in progress', async () => {
