@@ -203,7 +203,9 @@ export function EditForm({
   );
   const [sellerSku, setSellerSku] = useState('');
   const [offerProblem, setOfferProblem] = useState<CreateProblem | null>(null);
-  const [dirty, setDirty] = useState(false);
+  // A value the form put in for the seller (a matched country; core group phase 3) starts the form
+  // unsaved, so a submit saves it first.
+  const [dirty, setDirty] = useState(() => (product.valueSuggestions ?? []).length > 0);
   const [sizesOpen, setSizesOpen] = useState(false);
   // A new run of the dialog per opening: nothing of an earlier one (an error, a tick) survives.
   const [sizesRun, setSizesRun] = useState(0);

@@ -336,8 +336,12 @@ export function EditForm({
   // A photo deleted while the draft still named it (the draft was not saved after) is dropped
   // here, and the form starts unsaved so the next save or publish writes the shorter list.
   const [imageIds, setImageIds] = useState<string[]>(() => knownImageIds(content, images));
+  // A value the form put in for the admin (a matched country; core group phase 3) also starts the
+  // form unsaved, so a publish saves it first.
   const [dirty, setDirty] = useState(
-    () => knownImageIds(content, images).length !== imageIdsOf(content).length,
+    () =>
+      knownImageIds(content, images).length !== imageIdsOf(content).length ||
+      (product.valueSuggestions ?? []).length > 0,
   );
   const [sizesOpen, setSizesOpen] = useState(false);
   // A new run of the dialog per opening: nothing of an earlier one (an error, a tick) survives.
