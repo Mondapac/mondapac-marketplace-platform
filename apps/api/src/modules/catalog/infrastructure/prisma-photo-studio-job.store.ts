@@ -17,6 +17,7 @@ import {
   STUDIO_REPROCESS_PRIORITY,
 } from '../application/ports/photo-studio.repository';
 import { countCutoutRuns, studioSettingsOf } from './prisma-photo-studio.repository';
+import { cutoutRan } from './prisma-product-image.repository';
 
 /** The step log as plain JSON objects (an interface has no index signature, so Prisma refuses it). */
 const stepsJson = (steps: readonly StudioJobStep[]) =>
@@ -346,12 +347,8 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: { steps: true },
     });
-    if (ready === null || !Array.isArray(ready.steps)) return false;
-    return ready.steps.some((entry) => {
-      if (typeof entry !== 'object' || entry === null) return false;
-      const { step, outcome } = entry as { step?: unknown; outcome?: unknown };
-      return step === 'cutout' && typeof outcome === 'string' && outcome.startsWith('ok:');
-    });
+    // The same rule as the panels' `background` (one definition, so the two cannot drift).
+    return ready !== null && cutoutRan(ready.steps);
   }
 
   async recordCutoutRun(

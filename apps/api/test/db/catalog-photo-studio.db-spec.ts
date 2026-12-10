@@ -741,6 +741,15 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       expect(counted.legacy).toBeGreaterThanOrEqual(1);
       expect(counted.photos).toBeGreaterThanOrEqual(counted.legacy!);
       expect((await inUnit(() => studio.countReprocessCandidates(market, work))).legacy).toBeNull();
+      // A page after the legacy photo starts past it (the keyset cursor).
+      const after = await inUnit(() =>
+        studio.reprocessCandidates(market, work, {
+          afterId: legacy.imageId,
+          limit: 50_000,
+        }),
+      );
+      expect(after.every((c) => (c.imageId as string) > legacy.imageId)).toBe(true);
+      expect(after.length).toBe([...before.keys()].filter((id) => id > legacy.imageId).length);
 
       const reprocessJob = {
         id: uuid7() as Id<'PhotoStudioJob'>,
@@ -1244,6 +1253,36 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         expect(await cutoutStep(first)).toBe('skipped:queue-long');
         expect((await jobRow(waiting)).status).toBe('queued');
         await drain();
+
+        // Re-process all jobs (priority 2) are not the queue that holds back cutouts (3.19j): with
+        // only they waiting, an upload's job still gets its cutout.
+        await switchTo('local-cpu', 5000);
+        const now = await inUnit(() => studio.currentSettings(market));
+        for (const [index, imageId] of [first, waiting].entries()) {
+          const productId = (
+            await app.query<{ product_id: Id<'Product'> }>(
+              `SELECT product_id FROM catalog.product_images WHERE market_id = $1 AND id = $2`,
+              [market.marketId, imageId],
+            )
+          ).rows[0]!.product_id;
+          await inUnit(() =>
+            studio.enqueueMany(market, [
+              {
+                id: uuid7() as Id<'PhotoStudioJob'>,
+                imageId: imageId as Id<'ProductImage'>,
+                productId,
+                settingsVersion: now!.version,
+                engineVersion: STUDIO_ENGINE_VERSION,
+                priority: 2,
+                createdAt: T0.add({ seconds: index }),
+              },
+            ]),
+          );
+        }
+        const upload = await queuedPhoto();
+        expect(await runOnce(withEngine({ cutoutMaxQueue: 0 }))).toBe(true);
+        expect(await cutoutStep(upload)).toMatch(/^ok:local-cpu@fake01/);
+        await drain();
       });
 
       it('deleting a photo never lowers the cap count, and a gate fault means no cutout', async () => {
@@ -1572,6 +1611,23 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             );
             expect(deferred.rows).toEqual([{ status: 'failed', failure_code: 'cutout-deferred' }]);
             expect(await backgroundOf(first.productId, first.imageId)).toBe('removed');
+
+            // The membership answer cannot be read (an outage): a passing refusal too, so the
+            // removed background is kept (Mohammad).
+            await switchTo('local-cpu', 5000);
+            const outage = await inUnit(() => studio.currentSettings(market));
+            const grantBefore = sellerGrant;
+            sellerGrant = null;
+            await reprocessAgain(first.imageId, first.productId, outage!.version);
+            expect(await runOnce(withEngine())).toBe(true);
+            const unread = await app.query<{ status: string; failure_code: string }>(
+              `SELECT status, failure_code FROM catalog.photo_studio_jobs
+                WHERE market_id = $1 AND image_id = $2 AND settings_version = $3`,
+              [market.marketId, first.imageId, outage!.version],
+            );
+            expect(unread.rows).toEqual([{ status: 'failed', failure_code: 'cutout-deferred' }]);
+            expect(await backgroundOf(first.productId, first.imageId)).toBe('removed');
+            sellerGrant = grantBefore;
 
             // Re-process all never spends the quota: a photo not counted before keeps its
             // background even under an automatic plan with photos left this month.

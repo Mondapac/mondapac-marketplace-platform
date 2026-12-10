@@ -80,15 +80,18 @@ export type NoCutoutReason =
   | 'reprocess-uncounted';
 
 /**
- * The Market's reasons that pass with time (phase 3b): a Re-process all job refused the cutout for
- * one of them, on a photo whose ready set has its background removed, keeps that set
- * (`cutout-deferred`) rather than bringing the background back.
+ * The refusals a Re-process all job may not act on (phase 3b): the Market's reasons that pass with
+ * time, a membership answer that could not be read (`plan-unavailable`, Mohammad), and the
+ * no-quota rule (`reprocess-uncounted`). Refused for one of them, a job of a photo whose ready set
+ * has its background removed keeps that set (`cutout-deferred`) rather than bringing it back.
  */
 const DEFERRABLE: ReadonlySet<NoCutoutReason> = new Set([
   'daily-cap',
   'queue-long',
   'load-high',
   'gate-unavailable',
+  'plan-unavailable',
+  'reprocess-uncounted',
 ]);
 
 const osLoadPerCpu = (): number => (loadavg()[0] ?? 0) / Math.max(1, availableParallelism());

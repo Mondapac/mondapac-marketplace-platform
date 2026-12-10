@@ -395,7 +395,7 @@ interface StudioFileRow {
 }
 
 /** Whether a job's step log holds a cutout that ran (`cutout` with an `ok:` outcome). */
-function cutoutRan(steps: unknown): boolean {
+export function cutoutRan(steps: unknown): boolean {
   return (
     Array.isArray(steps) &&
     steps.some(
