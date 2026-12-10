@@ -1,7 +1,8 @@
-// The buyer assistant's real-model evaluation (test/eval/, ADR-0019 decision 9). It calls the
-// provider, so it is never part of `pnpm test` or `pnpm verify` (those match *.spec.ts only): run
-// it on demand with `pnpm --filter @mondapac/api eval:assistant`, ASSISTANT_MODEL_API_KEY and
-// ASSISTANT_EVAL_FAMILY. One case at a time, so the provider sees no burst.
+// The real-model evaluations (test/eval/, ADR-0019 decision 9): the buyer assistant's and the
+// description writer's. They call the provider, so they are never part of `pnpm test` or
+// `pnpm verify` (those match *.spec.ts only): run one on demand with
+// `pnpm --filter @mondapac/api eval:assistant` or `eval:writer`, ASSISTANT_MODEL_API_KEY,
+// ASSISTANT_EVAL_ROUTE and ASSISTANT_EVAL_FAMILY. One case at a time, so the provider sees no burst.
 const base = require('./jest.config.cjs');
 
 /** @type {import('jest').Config} */

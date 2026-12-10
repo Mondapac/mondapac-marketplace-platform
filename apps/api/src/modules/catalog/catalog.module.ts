@@ -315,6 +315,7 @@ import { CATALOG_STEP_UP_ACTIONS } from './contracts/step-up';
 import { CATEGORY_SEED } from './application/ports/category-seed';
 import { PLATFORM_CATEGORY_REPOSITORY } from './application/ports/platform-category.repository';
 import { SeedAttributes } from './application/use-cases/seed-attributes.use-case';
+import { UpgradeCoreGroups } from './application/use-cases/upgrade-core-groups.use-case';
 import { OfferSearchFactsQuery } from './application/use-cases/offer-search-facts.use-case';
 import { PublishedOfferIdsQuery } from './application/use-cases/published-offer-ids.use-case';
 import { OfferSellUnitsSystemQuery } from './application/use-cases/offer-sell-units-system.use-case';
@@ -664,6 +665,7 @@ import { PublicBrandController } from './presentation/public-brand.controller';
 import { catalogProviders } from './infrastructure/catalog-providers';
 import { assertCatalogConfigured } from './infrastructure/market-config-boot-check';
 import { seedAttributesJob } from './presentation/jobs/seed-attributes.job';
+import { upgradeCoreGroupsJob } from './presentation/jobs/upgrade-core-groups.job';
 import { CatalogFacadeImplementation } from './presentation/catalog.facade';
 import { SearchIndexStampQuery } from './application/use-cases/search-index-stamp.use-case';
 import { CatalogIndexFacadeImplementation } from './presentation/catalog-index.facade';
@@ -3620,6 +3622,12 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
       ids: true,
     }),
+    useCaseProvider(UpgradeCoreGroups, {
+      unitOfWork: true,
+      featureSetStore: true,
+      attributeAdminReader: true,
+      ids: true,
+    }),
     useCaseProvider(ReevaluateTags, {
       unitOfWork: true,
       requests: true,
@@ -3650,6 +3658,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       [
         SeedCategoryTree,
         SeedAttributes,
+        UpgradeCoreGroups,
         SeedCultures,
         SweepOrphanImages,
         SweepOrphanImageFiles,
@@ -3671,6 +3680,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       (
         categories: SeedCategoryTree,
         attributes: SeedAttributes,
+        coreUpgrade: UpgradeCoreGroups,
         cultures: SeedCultures,
         sweep: SweepOrphanImages,
         sweepFiles: SweepOrphanImageFiles,
@@ -3690,7 +3700,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         topicSuggestionNotices: SendTopicSuggestionNotices,
       ) => [
         seedCategoryTreeJob(categories),
-        seedAttributesJob(attributes),
+        seedAttributesJob(attributes, coreUpgrade),
+        upgradeCoreGroupsJob(coreUpgrade),
         seedCulturesJob(cultures),
         sweepOrphanImagesJob(sweep),
         sweepOrphanImageFilesJob(sweepFiles),

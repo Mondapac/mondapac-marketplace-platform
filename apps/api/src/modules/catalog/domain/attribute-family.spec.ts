@@ -1,6 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketId } from '@mondapac/shared-kernel';
-import { AttributeFamily } from './attribute-family';
+import { AttributeFamily, coreUpgradeOf } from './attribute-family';
 
 const NOW = Temporal.Instant.from('2026-10-08T00:00:00Z');
 const entry = (code: string) => ({ code, required: false, isVariantOption: false });
@@ -78,6 +78,7 @@ describe('AttributeFamily written by an admin (attributes A4)', () => {
     group('core', [
       { code: 'brand', level: 'required' },
       { code: 'country-of-origin', level: 'optional' },
+      { code: 'manufacturer', level: 'optional' },
     ]);
   const content = (
     overrides: Partial<Parameters<typeof AttributeFamily.createByAdmin>[0]['content']> = {},
@@ -138,12 +139,25 @@ describe('AttributeFamily written by an admin (attributes A4)', () => {
       'attribute-family.core-invalid',
     ],
     [
+      'a Core group missing the manufacturer',
+      {
+        groups: [
+          group('core', [
+            { code: 'brand', level: 'required' },
+            { code: 'country-of-origin', level: 'optional' },
+          ]),
+        ],
+      },
+      'attribute-family.core-invalid',
+    ],
+    [
       'a brand that is not required',
       {
         groups: [
           group('core', [
             { code: 'brand', level: 'recommended' },
             { code: 'country-of-origin', level: 'optional' },
+            { code: 'manufacturer', level: 'optional' },
           ]),
         ],
       },
@@ -193,5 +207,145 @@ describe('AttributeFamily written by an admin (attributes A4)', () => {
       defaultLocale: 'en-AU',
     });
     expect(refused.ok ? 'ok' : refused.error.code).toBe('attribute-family.archived');
+  });
+});
+
+describe('the Core upgrade (core group plan, phase 3)', () => {
+  const legacy = (code: string, required = false) => ({ code, required, isVariantOption: false });
+  const levelled = (code: string, level: 'required' | 'recommended' | 'optional') => ({
+    code,
+    level,
+    required: level === 'required',
+    isVariantOption: false,
+  });
+  // The seeded default family of AU as written in slice 3: no Core group, no levels, no names.
+  const seeded = [
+    { groupCode: 'general', attributes: [legacy('brand', true), legacy('description', true)] },
+    {
+      groupCode: 'details',
+      attributes: [legacy('country-of-origin'), { ...legacy('pack-size'), isVariantOption: true }],
+    },
+  ];
+
+  it('gives the seeded family a Core group first, moving brand and country and adding the manufacturer', () => {
+    const result = coreUpgradeOf(seeded);
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value).toEqual([
+      {
+        groupCode: 'core',
+        attributes: [
+          levelled('brand', 'required'),
+          levelled('country-of-origin', 'recommended'),
+          levelled('manufacturer', 'optional'),
+        ],
+      },
+      { groupCode: 'general', attributes: [legacy('description', true)] },
+      { groupCode: 'details', attributes: [{ ...legacy('pack-size'), isVariantOption: true }] },
+    ]);
+  });
+
+  it('adds the manufacturer to an admin Core group, keeping its names and levels', () => {
+    const groups = [
+      {
+        groupCode: 'core',
+        names: { en: 'Core' },
+        attributes: [levelled('country-of-origin', 'required'), levelled('brand', 'required')],
+      },
+      { groupCode: 'details', names: { en: 'Details' }, attributes: [] },
+    ];
+    const result = coreUpgradeOf(groups);
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value).toEqual([
+      {
+        groupCode: 'core',
+        names: { en: 'Core' },
+        attributes: [
+          levelled('brand', 'required'),
+          levelled('country-of-origin', 'required'),
+          levelled('manufacturer', 'optional'),
+        ],
+      },
+      // A group that was empty already stays.
+      { groupCode: 'details', names: { en: 'Details' }, attributes: [] },
+    ]);
+  });
+
+  it('moves a manufacturer from another group into Core with its level, dropping the emptied group', () => {
+    const groups = [
+      {
+        groupCode: 'core',
+        names: { en: 'Core' },
+        attributes: [levelled('brand', 'required'), levelled('country-of-origin', 'optional')],
+      },
+      {
+        groupCode: 'maker',
+        names: { en: 'Maker' },
+        attributes: [levelled('manufacturer', 'recommended')],
+      },
+    ];
+    const result = coreUpgradeOf(groups);
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value).toEqual([
+      {
+        groupCode: 'core',
+        names: { en: 'Core' },
+        attributes: [
+          levelled('brand', 'required'),
+          levelled('country-of-origin', 'optional'),
+          levelled('manufacturer', 'recommended'),
+        ],
+      },
+    ]);
+  });
+
+  it('leaves a family that already has the current Core, in any order', () => {
+    const groups = [
+      {
+        groupCode: 'core',
+        attributes: [
+          levelled('manufacturer', 'optional'),
+          levelled('brand', 'required'),
+          levelled('country-of-origin', 'recommended'),
+        ],
+      },
+    ];
+    expect(coreUpgradeOf(groups)).toEqual({ ok: true, value: null });
+    // Upgrading the result of an upgrade changes nothing.
+    const once = coreUpgradeOf(seeded);
+    if (!once.ok || once.value === null) throw new Error('not upgraded');
+    expect(coreUpgradeOf(once.value)).toEqual({ ok: true, value: null });
+  });
+
+  it('refuses a Core group that holds another attribute, and too many groups', () => {
+    const stray = coreUpgradeOf([
+      { groupCode: 'core', attributes: [levelled('brand', 'required'), levelled('x', 'optional')] },
+    ]);
+    expect(stray.ok ? null : stray.error).toEqual({
+      code: 'core-upgrade.core-holds-other',
+      attributeCode: 'x',
+    });
+    const full = coreUpgradeOf(
+      Array.from({ length: 20 }, (_, n) => ({ groupCode: `g${n}`, attributes: [legacy(`a${n}`)] })),
+    );
+    expect(full.ok ? null : full.error.code).toBe('core-upgrade.too-many-groups');
+  });
+
+  it('writes the next revision with the same names, and none when current or archived', () => {
+    const family = AttributeFamily.create(input({ groups: seeded }));
+    if (!family.ok) throw new Error(family.error.code);
+    const next = family.value.upgradeCore({ revisionId: 'fr2' as Id<'AttributeFamilyRevision'> });
+    if (!next.ok || next.value === null) throw new Error('not upgraded');
+    expect(next.value.state).toMatchObject({
+      revisionId: 'fr2',
+      revisionNo: 2,
+      version: 2,
+      names: {},
+    });
+    expect(next.value.state.groups[0]!.groupCode).toBe('core');
+    const again = next.value.upgradeCore({ revisionId: 'fr3' as Id<'AttributeFamilyRevision'> });
+    expect(again).toEqual({ ok: true, value: null });
+    const archived = AttributeFamily.rehydrate({ ...family.value.state, status: 'archived' });
+    const refused = archived.upgradeCore({ revisionId: 'fr4' as Id<'AttributeFamilyRevision'> });
+    expect(refused.ok ? null : refused.error.code).toBe('attribute-family.archived');
   });
 });

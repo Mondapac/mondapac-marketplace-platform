@@ -34,6 +34,12 @@ export interface FeatureSetStore {
     family: AttributeFamily,
     authorAccountId: Id<'Account'>,
   ): Promise<void>;
+
+  /**
+   * As {@link saveRevision}, for a revision the system writes (the Core upgrade, core group plan
+   * phase 3): recorded with the author kind `seed` and no account, as the seeded first revision.
+   */
+  saveSystemRevision(market: MarketContext, family: AttributeFamily): Promise<void>;
 }
 
 /** `addNew` lost a race for the code: another family of the Market took it first. */
