@@ -404,6 +404,13 @@ export function EditForm({
   /** The last refused save or publish named this field (`storageTemperature: required`, …). */
   const issueAt = (path: string) =>
     (problem?.details ?? []).some((line) => line.startsWith(`${path}:`));
+  /** A new value answers the refusal that named this field: its line goes from the problem. */
+  const clearIssue = (path: string) =>
+    setProblem((current) =>
+      current === null || !current.details.some((line) => line.startsWith(`${path}:`))
+        ? current
+        : { ...current, details: current.details.filter((line) => !line.startsWith(`${path}:`)) },
+    );
   // An Add page has nothing to publish yet: saving the draft comes first.
   const blockerItems = [
     ...missing.map((item) => t(`blockers.${item}`)),
@@ -971,10 +978,12 @@ export function EditForm({
             }
             onTemperature={(code) => {
               setStorageTemperature(code);
+              clearIssue('storageTemperature');
               edited();
             }}
             onDangerousGoods={(code) => {
               setDangerousGoods(code);
+              clearIssue('dangerousGoods');
               edited();
             }}
           />

@@ -327,6 +327,26 @@ describe('EditForm', () => {
     expect(screen.queryByRole('button', { name: 'Reload the product' })).toBeNull();
   });
 
+  it('marks a refused storage temperature by its field and clears it once one is chosen', async () => {
+    call.mockResolvedValue({
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'revision.not-ready',
+        details: { issues: [{ path: 'storageTemperature', code: 'required' }] },
+      },
+    });
+    mount();
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Choose the storage temperature.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Storage temperature'), {
+      target: { value: 'frozen' },
+    });
+    expect(screen.queryByText('Choose the storage temperature.')).toBeNull();
+    expect(screen.queryByText('storageTemperature: required')).toBeNull();
+  });
+
   it('explains a held-back submit when a suggested value is still waiting', () => {
     const problem = editProblemOf({
       status: 422,

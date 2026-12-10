@@ -267,6 +267,13 @@ export function EditForm({
   /** The last refused save or submit named this field (`storageTemperature: required`, …). */
   const issueAt = (path: string) =>
     (problem?.details ?? []).some((line) => line.startsWith(`${path}:`));
+  /** A new value answers the refusal that named this field: its line goes from the problem. */
+  const clearIssue = (path: string) =>
+    setProblem((current) =>
+      current === null || !current.details.some((line) => line.startsWith(`${path}:`))
+        ? current
+        : { ...current, details: current.details.filter((line) => !line.startsWith(`${path}:`)) },
+    );
 
   function fail(failure: Parameters<typeof editProblemOf>[0]) {
     if (failure.status === 401) window.location.assign('/session-ended');
@@ -720,10 +727,12 @@ export function EditForm({
               }
               onTemperature={(code) => {
                 setStorageTemperature(code);
+                clearIssue('storageTemperature');
                 edited();
               }}
               onDangerousGoods={(code) => {
                 setDangerousGoods(code);
+                clearIssue('dangerousGoods');
                 edited();
               }}
             />

@@ -490,3 +490,34 @@ describe('draftContentOfRevision topics (product tags T2)', () => {
     expect(Object.hasOwn(draftContentOfRevision(revision), 'topicIds')).toBe(false);
   });
 });
+
+describe('draftContentOfRevision shipping and safety (core group plan, phase 1)', () => {
+  const revision = {
+    texts: { 'en-AU': { name: 'Dates', shortDescription: null, description: null } },
+    categoryIds: [],
+    topicIds: [],
+    taxCategoryCode: 'gst',
+    attributeValues: {},
+    variants: [],
+    imageIds: [],
+  } as unknown as Parameters<typeof draftContentOfRevision>[0];
+
+  it('carries the published storage temperature and dangerous goods into the draft', () => {
+    const draft = draftContentOfRevision({
+      ...revision,
+      storageTemperature: 'frozen',
+      dangerousGoods: 'aerosol',
+    });
+    expect(draft).toMatchObject({ storageTemperature: 'frozen', dangerousGoods: 'aerosol' });
+  });
+
+  it('leaves both keys out for a revision from before the fields', () => {
+    const draft = draftContentOfRevision({
+      ...revision,
+      storageTemperature: null,
+      dangerousGoods: null,
+    });
+    expect(Object.hasOwn(draft, 'storageTemperature')).toBe(false);
+    expect(Object.hasOwn(draft, 'dangerousGoods')).toBe(false);
+  });
+});

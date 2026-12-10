@@ -1875,7 +1875,7 @@
         "title": "Shipping and safety",
         "temperature": "Storage temperature",
         "temperature-placeholder": "Choose how it is kept",
-        "temperature-help": "Required. Couriers are matched by it: chilled and frozen goods only go with a courier that keeps them cold.",
+        "temperature-help": "Required. How the product must be kept from the store to the buyer.",
         "temperature-error": "Choose the storage temperature.",
         "temperature-option": {
           "ambient": "Ambient (room temperature)",

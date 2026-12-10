@@ -845,6 +845,25 @@ describe('the edit form', () => {
     );
   });
 
+  it('marks a refused storage temperature by its field and clears it once one is chosen', async () => {
+    call.mockResolvedValueOnce(ok(ready()));
+    mountEdit();
+    await screen.findByLabelText('Title');
+    call.mockResolvedValueOnce(
+      fail(422, 'revision.not-ready', {
+        issues: [{ path: 'storageTemperature', code: 'required' }],
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    fireEvent.click(inDialog('Publish Sella rice?', 'Publish'));
+    expect(await screen.findByText('Choose the storage temperature.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Storage temperature'), {
+      target: { value: 'chilled' },
+    });
+    expect(screen.queryByText('Choose the storage temperature.')).toBeNull();
+    expect(screen.queryByText('storageTemperature: required')).toBeNull();
+  });
+
   it('lists what the server says is missing when it refuses a publish', async () => {
     call.mockResolvedValueOnce(ok(ready()));
     mountEdit();
