@@ -313,9 +313,10 @@ describe('the brand on the product page', () => {
     const link = screen.getByRole('link', { name: 'Kedron Farms' });
     expect(link.getAttribute('href')).toBe('/brands/kedron-farms');
     expect(link.closest('p')?.textContent).toBe('Brand: Kedron Farms');
-    expect(screen.getByRole('link', { name: 'Kedron Butchers' }).getAttribute('href')).toBe(
-      '/s/kedron-butchers',
-    );
+    // The "By" line and the buy box's "Sold by" name both go to the seller page.
+    const sellers = screen.getAllByRole('link', { name: 'Kedron Butchers' });
+    expect(sellers.length).toBeGreaterThanOrEqual(2);
+    for (const a of sellers) expect(a.getAttribute('href')).toBe('/s/kedron-butchers');
   });
 
   it('shows no brand line for a product without a brand or with a malformed one', () => {

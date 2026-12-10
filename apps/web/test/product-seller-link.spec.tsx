@@ -103,6 +103,18 @@ describe('the buy box', () => {
     expect(box().queryByText('From the store you were browsing')).toBeNull();
   });
 
+  it('makes the Sold by name a link to the seller page, not a card opener', () => {
+    const body = bread();
+    const [first, ...rest] = body.offers;
+    page({
+      ...body,
+      offers: [{ ...first!, seller: { ...first!.seller, storeSlug: 'carindale-bakery' } }, ...rest],
+    });
+    const name = document.querySelector('.bb .sname .strig') as HTMLElement;
+    expect(name.tagName).toBe('A');
+    expect(name.getAttribute('href')).toBe('/s/carindale-bakery');
+  });
+
   it("shows the store's own offer, keeps the other seller below and says so", () => {
     page(bread(), PADDINGTON);
     expect(soldBy()).toBe('Paddington Bakehouse');
