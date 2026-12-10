@@ -46,6 +46,7 @@ import { ClawBackOnRefund } from './use-cases/claw-back-on-refund.use-case';
 import { GrantDueCredits } from './use-cases/grant-due-credits.use-case';
 import { CashbackOnDelivery } from './use-cases/cashback-on-delivery.use-case';
 import { DescribeOffer } from './use-cases/describe-offer.use-case';
+import { ViewFreeShippingThreshold } from './use-cases/view-free-shipping-threshold.use-case';
 import { CheckWasPrice } from './use-cases/check-was-price.use-case';
 import { CreateOwnPromotion } from './use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from './use-cases/create-promotion.use-case';
@@ -176,6 +177,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       make(ListStaleRedemptions),
       make(SettleRedemptions),
       make(DescribeOffer),
+      make(ViewFreeShippingThreshold),
     );
 
   beforeEach(async () => {

@@ -155,6 +155,14 @@ export class SellerGroupView {
   })
   sellerName!: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The seller's published store address (/s/<slug>); null when the store page is not published.",
+  })
+  storeSlug!: string | null;
+
   @ApiProperty({ type: MoneyView, nullable: true })
   subtotal!: MoneyView | null;
 

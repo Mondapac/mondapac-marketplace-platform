@@ -61,6 +61,14 @@ export class CheckoutSummaryLineView {
   discount!: MoneyView;
 }
 
+export class FreeDeliveryView {
+  @ApiProperty({ type: MoneyView, description: 'The goods amount at which delivery is free.' })
+  threshold!: MoneyView;
+  @ApiProperty({ type: MoneyView, description: 'What is still to add; zero once reached.' })
+  remaining!: MoneyView;
+  @ApiProperty() reached!: boolean;
+}
+
 export class CheckoutSummaryView {
   @ApiProperty({
     type: MoneyView,
@@ -84,6 +92,15 @@ export class CheckoutSummaryView {
   })
   total!: MoneyView;
   @ApiProperty({ type: [CheckoutSummaryLineView] }) lines!: CheckoutSummaryLineView[];
+  @ApiProperty({
+    type: FreeDeliveryView,
+    nullable: true,
+    description:
+      'How far the goods (after discounts) are from free delivery in the delivery zone, from ' +
+      "promotions' threshold. Null when there is nothing to show: no zone (a cart states its " +
+      'postcode), no threshold, the platform money not yet allowed, or every seller on pickup.',
+  })
+  freeDelivery!: FreeDeliveryView | null;
 }
 
 export class CheckoutSummaryRequest {
@@ -106,6 +123,14 @@ export class CheckoutSummaryRequest {
 
   @ApiProperty({ required: false, description: 'The discount code the buyer typed, as in Pay.' })
   code?: string;
+
+  @ApiProperty({
+    required: false,
+    description:
+      "Goods-only asks (no addressId): the postcode of the buyer's Deliver-to location, to find " +
+      'the delivery zone for `freeDelivery`. It changes no price.',
+  })
+  postcode?: string;
 }
 
 export class OrderLineBody {

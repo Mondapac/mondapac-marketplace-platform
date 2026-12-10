@@ -116,6 +116,8 @@ export interface SellerGroupView {
   readonly sellerId: Id<'Seller'> | null;
   /** The public store name ("Sold by"); null when unknown or not answered. */
   readonly sellerName: string | null;
+  /** The published store address for a link to the store page; null when it has none. */
+  readonly storeSlug: string | null;
   /** Sum of the buyable lines at the current price; null when there are none or prices mix. */
   readonly subtotal: Money | null;
   readonly minimumOrder: MinimumOrderView;
@@ -386,16 +388,17 @@ export async function viewCart(
   ]);
   const groups = groupLines(cart, verdicts, displays);
   const sellerIds = groups.flatMap((group) => (group.sellerId === null ? [] : [group.sellerId]));
-  const [evaluations, names] = await Promise.all([
+  const none = new Map<Id<'Seller'>, string>();
+  const [evaluations, names, slugs] = await Promise.all([
     evaluateGroups(deps, context, groups),
-    sellerIds.length === 0
-      ? new Map<Id<'Seller'>, string>()
-      : deps.facts.sellerNames(context, sellerIds),
+    sellerIds.length === 0 ? none : deps.facts.sellerNames(context, sellerIds),
+    sellerIds.length === 0 ? none : deps.facts.storeSlugs(context, sellerIds),
   ]);
   return ok({
     groups: groups.map((group, index) => ({
       sellerId: group.sellerId,
       sellerName: group.sellerId === null ? null : (names.get(group.sellerId) ?? null),
+      storeSlug: group.sellerId === null ? null : (slugs.get(group.sellerId) ?? null),
       subtotal: group.currency === null || group.mixed ? null : money(group.sum, group.currency),
       minimumOrder: {
         state: evaluations[index]!.state,

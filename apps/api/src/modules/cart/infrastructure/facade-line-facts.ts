@@ -309,6 +309,23 @@ export class FacadeLineFacts implements LineFactsSource {
     return names;
   }
 
+  async storeSlugs(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, string>> {
+    const slugs = new Map<Id<'Seller'>, string>();
+    const answers = await Promise.all(
+      chunks([...new Set(sellerIds)], BATCH).map((ids) =>
+        this.safe(() => this.sellers.publishedStoreSlugs(context, ids)),
+      ),
+    );
+    for (const answer of answers) {
+      if (answer === null || !answer.ok) continue;
+      for (const [sellerId, slug] of answer.value) slugs.set(sellerId, slug);
+    }
+    return slugs;
+  }
+
   /** A facade that throws is a failed facade (fail closed). */
   private async safe<T>(call: () => Promise<T>): Promise<T | null> {
     try {

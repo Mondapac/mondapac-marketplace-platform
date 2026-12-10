@@ -382,6 +382,71 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       expect(paid.value.total).toEqual(money(TOTAL - 100n, currency));
     });
 
+    describe('free delivery progress', () => {
+      // A postcode inside a delivery area of each Market (AU's launch area, ZZ's fixture area).
+      const POSTCODE = code === 'AU' ? '4109' : '1000001';
+      const zone = () => deps.policy.deliveryZone(market, POSTCODE)!;
+      const cartAt = (postcode: unknown) =>
+        new CheckoutSummaryOf(gate, deps).execute(customer, { postcode } as unknown as {
+          addressId: unknown;
+        });
+      const withThreshold = (minor: bigint) => {
+        promotions.freeShippingCurrency = currency;
+        promotions.freeShippingThresholds.set(zone(), minor);
+      };
+
+      it('has no card when the zone has no threshold', async () => {
+        const summary = await cartAt(POSTCODE);
+        expect(summary.ok && summary.value.freeDelivery).toBeNull();
+      });
+
+      it('counts the goods after their discounts against the zone threshold', async () => {
+        withThreshold(5000n);
+        sellerDiscountOnOffer1();
+        const summary = await cartAt(POSTCODE);
+        expect(summary.ok).toBe(true);
+        if (!summary.ok) return;
+        // 2 x 10.00 + 7.50 + 0.99 = 28.49 less 1.00 = 27.49 of 50.00.
+        expect(summary.value.freeDelivery).toEqual({
+          threshold: money(5000n, currency),
+          remaining: money(5000n - (2849n - 100n), currency),
+          reached: false,
+        });
+      });
+
+      it('is reached at the threshold, with nothing remaining', async () => {
+        withThreshold(2000n);
+        const summary = await cartAt(POSTCODE);
+        expect(summary.ok && summary.value.freeDelivery).toEqual({
+          threshold: money(2000n, currency),
+          remaining: money(0n, currency),
+          reached: true,
+        });
+      });
+
+      it('is hidden when every seller delivers by pickup', async () => {
+        withThreshold(5000n);
+        const summary = await summarise({
+          deliveryMethods: {
+            [SELLER_A as string]: { method: 'pickup' },
+            [SELLER_B as string]: { method: 'pickup' },
+          },
+        });
+        expect(summary.ok && summary.value.freeDelivery).toBeNull();
+      });
+
+      it("finds a cart's zone from the Deliver-to postcode, and ignores a bad one", async () => {
+        withThreshold(5000n);
+        const cart = cartAt;
+        const found = await cart(POSTCODE);
+        expect(found.ok && found.value.freeDelivery?.threshold).toEqual(money(5000n, currency));
+        const bad = await cart('<script>');
+        expect(bad.ok && bad.value.freeDelivery).toBeNull();
+        const none = await cart(undefined);
+        expect(none.ok && none.value.freeDelivery).toBeNull();
+      });
+    });
+
     describe('goods only, for the cart (no address)', () => {
       const cartSummary = () =>
         new CheckoutSummaryOf(gate, deps).execute(customer, {} as { addressId: unknown });

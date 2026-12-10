@@ -70,6 +70,7 @@ import { ResumeOwnPromotion } from './use-cases/resume-own-promotion.use-case';
 import { ResumePromotion } from './use-cases/resume-promotion.use-case';
 import { SetCoFundingOptIn } from './use-cases/set-co-funding-opt-in.use-case';
 import { SetFirstOrderSettings } from './use-cases/set-first-order-settings.use-case';
+import { ViewFreeShippingThreshold } from './use-cases/view-free-shipping-threshold.use-case';
 import { SetFreeShippingThreshold } from './use-cases/set-free-shipping-threshold.use-case';
 import { SetPromotionBudget } from './use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from './use-cases/set-promotions-status.use-case';
@@ -276,6 +277,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         make(ListStaleRedemptions),
         make(SettleRedemptions),
         make(DescribeOffer),
+        make(ViewFreeShippingThreshold),
       ).quote(system, {
         lines: [
           {
@@ -1472,6 +1474,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         make(ListStaleRedemptions),
         make(SettleRedemptions),
         make(DescribeOffer),
+        make(ViewFreeShippingThreshold),
       );
       const before = await facade.quote(system, request());
       expect(before.ok && before.value.applied).toEqual([]);
@@ -1495,6 +1498,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         make(ListStaleRedemptions),
         make(SettleRedemptions),
         make(DescribeOffer),
+        make(ViewFreeShippingThreshold),
       );
       const created = await make(CreateOwnPromotion).execute(seller(), sale());
       if (!created.ok) throw new Error('create failed');
@@ -1516,6 +1520,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         make(ListStaleRedemptions),
         make(SettleRedemptions),
         make(DescribeOffer),
+        make(ViewFreeShippingThreshold),
       );
       await make(CreateOwnPromotion).execute(
         seller(),
@@ -1544,6 +1549,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         make(ListStaleRedemptions),
         make(SettleRedemptions),
         make(DescribeOffer),
+        make(ViewFreeShippingThreshold),
       );
       await make(CreatePromotion).execute(
         admin(),
@@ -1626,6 +1632,41 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         thresholdMinor: null,
       });
       expect(thresholds.rows.size).toBe(0);
+    });
+  });
+
+  describe('the free-delivery threshold a page may show', () => {
+    const view = (zoneCode: unknown) =>
+      make(ViewFreeShippingThreshold).execute(anonymous, { zoneCode: zoneCode as string });
+
+    it('is null with promotions off, and refuses a malformed zone', async () => {
+      expect(await view('metro')).toEqual({ ok: true, value: null });
+      await switchOn();
+      expect(await view('')).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+      expect(await view(5)).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+    });
+
+    it('gives the Market default, the zone number, and nothing before the tax ruling', async () => {
+      await switchOn();
+      const marketDefault = policy.settings(market)!.freeShippingThresholdMinor;
+      const answer = await view('metro');
+      if (!rules.gstRulingConfirmed) {
+        expect(answer).toEqual({ ok: true, value: null });
+        return;
+      }
+      expect(answer).toEqual({
+        ok: true,
+        value: marketDefault > 0n ? { amount: marketDefault, currency } : null,
+      });
+      thresholds.rows.set('metro', {
+        zoneCode: 'metro',
+        thresholdMinor: 9900n,
+      } as never);
+      expect(await view('metro')).toEqual({ ok: true, value: { amount: 9900n, currency } });
+      // A zone number of zero is free delivery for every order in the quote; there is no amount to
+      // work towards, so the page gets no progress card.
+      thresholds.rows.set('metro', { zoneCode: 'metro', thresholdMinor: 0n } as never);
+      expect(await view('metro')).toEqual({ ok: true, value: null });
     });
   });
 
@@ -2096,6 +2137,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
           make(ListStaleRedemptions),
           make(SettleRedemptions),
           make(DescribeOffer),
+          make(ViewFreeShippingThreshold),
         );
       const mismatch = {
         ok: false,
@@ -2291,6 +2333,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
           make(ListStaleRedemptions),
           make(SettleRedemptions),
           make(DescribeOffer),
+          make(ViewFreeShippingThreshold),
         ).quote(system, request);
         expect(quoted.ok).toBe(true);
         expect(promotions.lastScope).toEqual({

@@ -37,6 +37,17 @@ export interface SummaryLine {
   readonly discount: Money;
 }
 
+/**
+ * How far the goods are from free delivery, as promotions' threshold for the delivery zone says.
+ * The goods are counted after their discounts, as the free-shipping promotion counts them.
+ */
+export interface FreeDelivery {
+  readonly threshold: Money;
+  /** What is still to add to reach the threshold; zero once reached. */
+  readonly remaining: Money;
+  readonly reached: boolean;
+}
+
 export interface CheckoutSummary {
   /** The goods at their unit prices, before discounts. */
   readonly items: Money;
@@ -51,10 +62,18 @@ export interface CheckoutSummary {
   /** What Pay charges now: send it back as Pay's `expectedTotal`. */
   readonly total: Money;
   readonly lines: readonly SummaryLine[];
+  /**
+   * Null when there is nothing to show: no zone, no threshold, the platform's money not allowed
+   * yet (the tax ruling), or every seller on pickup.
+   */
+  readonly freeDelivery: FreeDelivery | null;
 }
 
 /** The summary of the prices checkout worked out (pure, so it is tested on its own). */
-export function summaryOf({ plan, prices }: PricedCheckout): CheckoutSummary {
+export function summaryOf(
+  { plan, prices }: PricedCheckout,
+  freeDelivery: FreeDelivery | null = null,
+): CheckoutSummary {
   const { currency } = plan;
   const amount = (minor: bigint) => money(minor, currency);
   const lines = plan.sellers.flatMap((seller) => seller.lines);
@@ -75,7 +94,32 @@ export function summaryOf({ plan, prices }: PricedCheckout): CheckoutSummary {
       variantId: line.variantId,
       discount: amount(lineDiscount(line)),
     })),
+    freeDelivery,
   };
+}
+
+/** The progress to free delivery of a priced checkout (null: nothing to show). */
+export async function freeDeliveryOf(
+  deps: OrderingDependencies,
+  context: CallContext,
+  priced: PricedCheckout,
+): Promise<FreeDelivery | null> {
+  if (priced.zone === null || priced.allPickup) return null;
+  // A failed or unknown threshold shows nothing: the card is a hint, never a reason to refuse.
+  const asked = await deps.promotions.freeShippingThreshold(context, priced.zone);
+  if (!asked.ok || asked.value === null) return null;
+  const threshold = asked.value;
+  const { currency } = priced.plan;
+  if (threshold.currency !== currency) return null;
+  const goods = priced.plan.sellers.reduce((sum, seller) => sum + seller.subtotal, 0n);
+  const lines = priced.plan.sellers.flatMap((seller) => seller.lines);
+  const off = lines.reduce(
+    (sum, line) => sum + (priced.prices.discounts.lines.get(lineKeyOf(line)) ?? NO_DISCOUNT).amount,
+    0n,
+  );
+  const net = goods - off;
+  const left = threshold.amount > net ? threshold.amount - net : 0n;
+  return { threshold, remaining: money(left, currency), reached: left === 0n };
 }
 
 /**
@@ -117,7 +161,7 @@ export async function summariseCheckout(
     undo: () => Promise.resolve(),
   };
   const placed = await placeOrder(deps, context, accountId, input, step);
-  if (priced !== null) return ok(summaryOf(priced));
+  if (priced !== null) return ok(summaryOf(priced, await freeDeliveryOf(deps, context, priced)));
   // Only a refusal before the prices: a placed order here would be a fault of the step above.
   return placed.ok ? err({ code: 'ordering.check-unavailable' }) : placed;
 }

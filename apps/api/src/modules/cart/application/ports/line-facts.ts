@@ -102,6 +102,16 @@ export interface LineFactsSource {
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<ReadonlyMap<Id<'Seller'>, string>>;
+
+  /**
+   * The public store address (slug) of each seller, from `sellers.publishedStoreSlugs`: only a
+   * seller whose store page is published has one, so a link never points at a missing page. A
+   * seller that has none, or a failed call, is absent. Never throws.
+   */
+  storeSlugs(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, string>>;
 }
 
 export const LINE_FACTS_SOURCE = Symbol('LINE_FACTS_SOURCE');

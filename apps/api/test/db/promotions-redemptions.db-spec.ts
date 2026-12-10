@@ -15,6 +15,7 @@ import type { QuoteRequest } from '../../src/modules/promotions/contracts/promot
 import type { PromotionsDependencies } from '../../src/modules/promotions/application/promotions-dependencies';
 import { CheckWasPrice } from '../../src/modules/promotions/application/use-cases/check-was-price.use-case';
 import { DescribeOffer } from '../../src/modules/promotions/application/use-cases/describe-offer.use-case';
+import { ViewFreeShippingThreshold } from '../../src/modules/promotions/application/use-cases/view-free-shipping-threshold.use-case';
 import { ConfirmRedemptions } from '../../src/modules/promotions/application/use-cases/confirm-redemptions.use-case';
 import { CreateOwnPromotion } from '../../src/modules/promotions/application/use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from '../../src/modules/promotions/application/use-cases/create-promotion.use-case';
@@ -185,6 +186,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
       make(ListStaleRedemptions),
       make(SettleRedemptions),
       make(DescribeOffer),
+      make(ViewFreeShippingThreshold),
     );
   const state = (promise: Promise<unknown>) =>
     promise.then(

@@ -110,6 +110,7 @@ const viewBody = (view: CartView) => ({
   groups: view.groups.map((group) => ({
     sellerId: group.sellerId,
     sellerName: group.sellerName,
+    storeSlug: group.storeSlug,
     subtotal: group.subtotal === null ? null : money(group.subtotal),
     minimumOrder: {
       state: group.minimumOrder.state,
