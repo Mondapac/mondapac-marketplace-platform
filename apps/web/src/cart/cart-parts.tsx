@@ -6,7 +6,7 @@ import { formatMoney } from '../format/money.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
-import type { CartItem } from '../storefront/types.ts';
+import type { CartItem, FreeDelivery } from '../storefront/types.ts';
 import type { CartGroupLine, CartView } from './cart.ts';
 
 // Pieces the cart drawer, the cart page and checkout share.
@@ -270,25 +270,47 @@ export function DiscountBox({ startOpen = false }: { readonly startOpen?: boolea
 /**
  * The free-delivery progress card at the top of the order summary: how much is still to add, a bar
  * that fills as the goods grow, and the same card in green once delivery is free. Everything on it
- * is the server's answer (`view.freeDelivery`); nothing is computed here but the bar's width. No
- * card when the server says there is nothing to show.
+ * is the server's answer (`view.freeDelivery`, or `view.sellerFreeDelivery` in the per-seller mode,
+ * where it counts the sellers that deliver for free); nothing is computed here but the bar's width
+ * and that count. No card when the server says there is nothing to show.
  */
 export function FreeDeliveryCard({ view }: { readonly view: CartView }) {
-  const t = useTranslations('cart');
-  const locale = useLocale();
+  const perSeller = view.sellerFreeDelivery;
+  if (view.freeDelivery === null && perSeller !== null && perSeller.length > 0) {
+    // One seller: its own bar is the whole story, so the card says it the whole-cart way.
+    if (view.groups.length === 1 && perSeller.length === 1) {
+      return <ProgressCard free={perSeller[0]!} single />;
+    }
+    return <SellersFreeCard view={view} />;
+  }
   const free = view.freeDelivery;
   if (free === null) return null;
-  const share = free.reached
-    ? 100
-    : Math.max(
-        0,
-        Math.min(
-          100,
-          Math.round(
-            ((free.threshold.amount - free.remaining.amount) * 100) / free.threshold.amount,
-          ),
-        ),
-      );
+  return <ProgressCard free={free} />;
+}
+
+/** How far along the bar is, 0 to 100; full once reached. Only the bar's width is worked out here. */
+export function shareOf(free: FreeDelivery): number {
+  if (free.reached) return 100;
+  return Math.max(
+    0,
+    Math.min(
+      100,
+      Math.round(((free.threshold.amount - free.remaining.amount) * 100) / free.threshold.amount),
+    ),
+  );
+}
+
+function ProgressCard({
+  free,
+  single = false,
+}: {
+  readonly free: FreeDelivery;
+  /** The per-seller mode with one seller: the notes speak of that seller. */
+  readonly single?: boolean;
+}) {
+  const t = useTranslations('cart');
+  const locale = useLocale();
+  const share = shareOf(free);
   return (
     <div className={free.reached ? 'fdc on' : 'fdc'} role="status">
       <p>
@@ -299,10 +321,61 @@ export function FreeDeliveryCard({ view }: { readonly view: CartView }) {
               ? t('free-delivery-reached')
               : t('free-delivery-left', { amount: formatMoney(free.remaining, locale) })}
           </b>
-          <small>{free.reached ? t('free-delivery-reached-note') : t('free-delivery-add')}</small>
+          <small>
+            {free.reached
+              ? t(single ? 'free-delivery-seller-reached-note' : 'free-delivery-reached-note')
+              : t(single ? 'free-delivery-seller-add' : 'free-delivery-add')}
+          </small>
         </span>
       </p>
       <i aria-hidden="true" style={{ ['--v' as string]: `${share}%` }} />
+    </div>
+  );
+}
+
+/**
+ * The per-seller mode's card at the top of the summary: how many of the order's sellers deliver
+ * for free, with one dot per seller (filled once that seller's delivery is free). Each seller's own
+ * bar sits under its name.
+ */
+function SellersFreeCard({ view }: { readonly view: CartView }) {
+  const t = useTranslations('cart');
+  const entries = view.sellerFreeDelivery ?? [];
+  const free = entries.filter((entry) => entry.reached).length;
+  const all = free === entries.length;
+  return (
+    <div className={all ? 'fdc fds on' : 'fdc fds'} role="status">
+      <p>
+        <Icon name={all ? 'check' : 'truck'} />
+        <span>
+          <b>{t('free-delivery-sellers', { free, count: entries.length })}</b>
+        </span>
+        <span className="fdd" aria-hidden="true">
+          {entries.map((entry) => (
+            <i key={entry.sellerId} className={entry.reached ? 'on' : undefined} />
+          ))}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/**
+ * One seller's thin free-delivery bar under its name (the per-seller mode): what is still to add
+ * from this seller, or that its delivery is free. The amounts are the server's.
+ */
+export function SellerFreeBar({ free }: { readonly free: FreeDelivery }) {
+  const t = useTranslations('cart');
+  const locale = useLocale();
+  return (
+    <div className={free.reached ? 'sfb on' : 'sfb'} role="status">
+      <p>
+        <Icon name={free.reached ? 'check' : 'truck'} />
+        {free.reached
+          ? t('free-delivery-seller-reached')
+          : t('free-delivery-left', { amount: formatMoney(free.remaining, locale) })}
+      </p>
+      <i aria-hidden="true" style={{ ['--v' as string]: `${shareOf(free)}%` }} />
     </div>
   );
 }

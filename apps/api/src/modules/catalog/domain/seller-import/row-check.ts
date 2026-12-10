@@ -2,12 +2,14 @@ import type {
   AttributeField,
   AttributeValues,
   DangerousGoodsClass,
+  NetQuantity,
   StorageTemperature,
 } from '@mondapac/shared-kernel';
 import { dangerousGoodsOfCell, storageTemperatureOfCell } from '../shipping-safety';
 import { chooseAxes, axisCandidates } from '../variant-axes';
 import { MAX_DESCRIPTION_CHARS } from '../offer';
 import { optionKeyOf } from '../revision-freeze';
+import { netQuantityOfCell } from '../net-quantity';
 import { normalizeGtin } from '../variant-gtin';
 import { isPositiveInt, VARIANT_FIELD_LIMITS } from '../variant-fields';
 import type { ParsedRow } from '../platform-import/import-file';
@@ -124,6 +126,8 @@ export interface SellerVariantPlan {
   readonly shippingLengthMm: number | null;
   readonly shippingWidthMm: number | null;
   readonly shippingHeightMm: number | null;
+  /** Net quantity (core group phase 2); null: leave the stored value (or none on a create). */
+  readonly netQuantity: NetQuantity | null;
 }
 
 /**
@@ -217,6 +221,7 @@ const SELLER_KEYS: readonly SellerColumnKey[] = [
   'length',
   'width',
   'height',
+  'netQuantity',
 ];
 
 /** The cells of a group are compared after NFC and with runs of spaces folded. */
@@ -833,6 +838,12 @@ export function checkProductGroup(
     const length = size('length', VARIANT_FIELD_LIMITS.dimensionMmMax);
     const width = size('width', VARIANT_FIELD_LIMITS.dimensionMmMax);
     const height = size('height', VARIANT_FIELD_LIMITS.dimensionMmMax);
+    let netQuantity: NetQuantity | null = null;
+    if (cells.text.netQuantity !== '') {
+      netQuantity = netQuantityOfCell(cells.text.netQuantity);
+      if (netQuantity === null)
+        issues.add('error', 'netQuantity', 'net-quantity.invalid', cells.text.netQuantity);
+    }
     // A box has three sides: all three or none, so a carrier never reads a half-set size.
     const given = [length, width, height].filter((value) => value !== null).length;
     if (given > 0 && given < 3 && !issues.hasError) {
@@ -861,6 +872,7 @@ export function checkProductGroup(
       shippingLengthMm: length,
       shippingWidthMm: width,
       shippingHeightMm: height,
+      netQuantity,
     });
     summaries.set(
       cells.rowNumber,

@@ -14,6 +14,7 @@ export const IMPORT_COLUMN_KEYS = [
   'taxCategory',
   'storageTemperature',
   'dangerousGoods',
+  'netQuantity',
 ] as const;
 export type ImportColumnKey = (typeof IMPORT_COLUMN_KEYS)[number];
 
@@ -45,6 +46,14 @@ export const IMPORT_COLUMNS: readonly ImportColumn[] = Object.freeze([
     aliases: ['temperature'],
   },
   { key: 'dangerousGoods', header: 'Dangerous goods', required: false, aliases: [] },
+  // Net quantity (core group phase 2): a number and a unit in one cell (`500 g`, `1.5 L`), set on
+  // the product's one variant. `Unit size` stays the free label it was.
+  {
+    key: 'netQuantity',
+    header: 'Net quantity',
+    required: false,
+    aliases: ['net content', 'net contents'],
+  },
 ]);
 
 /** A header compared loosely: case, spacing, `_` and `-` do not matter. */
@@ -185,6 +194,7 @@ export function templateRows(
       '',
       'Chilled',
       'None',
+      '1 kg',
       ...attributeCodes.map(() => ''),
     ],
   ];

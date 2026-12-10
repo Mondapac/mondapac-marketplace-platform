@@ -40,6 +40,7 @@ function hashedVariant(variant: RevisionVariantContent): Record<string, unknown>
     shippingLengthMm,
     shippingWidthMm,
     shippingHeightMm,
+    netQuantity,
     imageIds,
     ...rest
   } = variant;
@@ -50,6 +51,8 @@ function hashedVariant(variant: RevisionVariantContent): Record<string, unknown>
     ...(shippingLengthMm === null ? {} : { shippingLengthMm }),
     ...(shippingWidthMm === null ? {} : { shippingWidthMm }),
     ...(shippingHeightMm === null ? {} : { shippingHeightMm }),
+    // Net quantity (core group phase 2) joins only when set, like the V4 fields.
+    ...(netQuantity === undefined || netQuantity === null ? {} : { netQuantity }),
     ...(imageIds.length === 0 ? {} : { imageIds }),
   };
 }

@@ -1,4 +1,8 @@
-import { DANGEROUS_GOODS_CLASSES, STORAGE_TEMPERATURES } from '@mondapac/shared-kernel';
+import {
+  DANGEROUS_GOODS_CLASSES,
+  NET_QUANTITY_UNITS,
+  STORAGE_TEMPERATURES,
+} from '@mondapac/shared-kernel';
 import { ApiExtraModels, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PRODUCT_CHANGE_REASONS } from '../domain/events';
 import { REVIEW_CHECK_CODES } from '../domain/review-check-codes';
@@ -45,6 +49,14 @@ class RevisionTextDto {
   @ApiProperty({ nullable: true, type: String }) description!: string | null;
 }
 
+/** How much product the pack holds (core group phase 2). */
+export class NetQuantityDto {
+  @ApiProperty({ description: 'Greater than 0, at most 1,000,000, up to three decimal places.' })
+  amount!: number;
+  @ApiProperty({ enum: NET_QUANTITY_UNITS, description: '`l` is litres; `each` counts items.' })
+  unit!: string;
+}
+
 class RevisionVariantDto {
   @ApiProperty({ format: 'uuid' }) variantId!: string;
   @ApiProperty() position!: number;
@@ -65,6 +77,12 @@ class RevisionVariantDto {
   @ApiProperty({ nullable: true, type: Number }) shippingLengthMm!: number | null;
   @ApiProperty({ nullable: true, type: Number }) shippingWidthMm!: number | null;
   @ApiProperty({ nullable: true, type: Number }) shippingHeightMm!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: () => NetQuantityDto,
+    description: 'How much product the pack holds (core group phase 2); null when none was given.',
+  })
+  netQuantity!: NetQuantityDto | null;
   @ApiProperty({ type: [String], description: 'Photo ids; the first is the primary.' })
   imageIds!: string[];
 }

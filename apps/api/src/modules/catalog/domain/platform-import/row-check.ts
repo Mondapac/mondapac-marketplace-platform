@@ -1,11 +1,13 @@
 import { gtinCheckDigitValid } from '../variant-gtin';
 import { dangerousGoodsOfCell, storageTemperatureOfCell } from '../shipping-safety';
+import { netQuantityOfCell } from '../net-quantity';
 import { measureToBase } from '@mondapac/shared-kernel';
 import type {
   AttributeField,
   AttributeSchema,
   AttributeValue,
   AttributeValues,
+  NetQuantity,
 } from '@mondapac/shared-kernel';
 import type { ProductTypeHandler } from '../product-type-handler';
 import {
@@ -63,6 +65,11 @@ export interface RowIssue {
 export interface ImportPlan {
   readonly typeCode: string;
   readonly content: Readonly<Record<string, unknown>>;
+  /**
+   * Net quantity of the product's one variant (core group phase 2), or null when the cell is empty.
+   * Kept apart from `content`: the variant's id is known only once the run has created the product.
+   */
+  readonly netQuantity: NetQuantity | null;
 }
 
 export interface RowSummary {
@@ -171,6 +178,7 @@ export function checkRow(
   const taxText = cellOf(row, map, 'taxCategory');
   const temperatureText = cellOf(row, map, 'storageTemperature');
   const dangerousGoodsText = cellOf(row, map, 'dangerousGoods');
+  const netQuantityText = cellOf(row, map, 'netQuantity');
 
   // Text that PostgreSQL's jsonb refuses or that hides a character: the draft could not store it.
   const unstorable = row.cells.some(
@@ -266,6 +274,11 @@ export function checkRow(
   if (dangerousGoodsText !== '' && dangerousGoods === null) {
     add('error', 'dangerousGoods', 'attribute.option-unknown', dangerousGoodsText);
   }
+  // Net quantity (core group phase 2): optional, a number and a unit.
+  const netQuantity = netQuantityText === '' ? null : netQuantityOfCell(netQuantityText);
+  if (netQuantityText !== '' && netQuantity === null) {
+    add('error', 'netQuantity', 'net-quantity.invalid', netQuantityText);
+  }
 
   // The attribute values the file can carry, then the schema's own check of them.
   const attributeValues: Record<string, unknown> = {};
@@ -352,6 +365,7 @@ export function checkRow(
         attributeValues,
         imageIds: [],
       },
+      netQuantity,
     },
   };
 }
@@ -506,6 +520,7 @@ const IMPORT_TEXT_COLUMNS: readonly ImportColumnKey[] = [
   'taxCategory',
   'storageTemperature',
   'dangerousGoods',
+  'netQuantity',
 ];
 
 /** The key two rows share when they are the same product in the file. */

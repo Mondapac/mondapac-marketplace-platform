@@ -412,6 +412,25 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.run in market %s', (code) 
     expect(r.rows.map((row) => row.runState)).toEqual(['added', 'added', 'skipped']);
   });
 
+  it('sets the net quantity of a row on the one variant the create returned (core group phase 2)', async () => {
+    const r = rig({
+      fileBytes: Buffer.from(
+        [
+          'Title,Main category,Product type,attr[brand],Storage temperature,Net quantity',
+          'Lamb,Meat,simple,Farms,Ambient,1.5 kg',
+          'Beef,Meat,simple,Ranch,Ambient,',
+          'Pork,Nowhere,simple,Farms,Ambient,',
+        ].join('\n'),
+      ),
+    });
+    await r.useCase.execute(r.systemContext, { budgetMs: 60_000 });
+    const saved = r.saves as { content: Record<string, unknown>; variantIds: string[] }[];
+    expect(saved[0]!.content['variants']).toEqual([
+      { variantId: saved[0]!.variantIds[0], netQuantity: { amount: 1.5, unit: 'kg' } },
+    ]);
+    expect(saved[1]!.content).not.toHaveProperty('variants');
+  });
+
   it('fails only the row whose text the claim control refused', async () => {
     const r = rig({
       save: (call) =>

@@ -375,11 +375,15 @@ export class PlatformImportRun extends UseCase<
     }
 
     if (!published) {
-      const saved = await deps.rowSave.execute(admin, {
-        productId,
-        content: checked.plan.content,
-        variantIds,
-      });
+      // Net quantity (core group phase 2) belongs to the product's one variant, whose id is known
+      // only now; an empty cell leaves the draft without a `variants` entry, as before.
+      const variantId = variantIds[0];
+      const { netQuantity } = checked.plan;
+      const content =
+        netQuantity === null || variantId === undefined
+          ? checked.plan.content
+          : { ...checked.plan.content, variants: [{ variantId, netQuantity: { ...netQuantity } }] };
+      const saved = await deps.rowSave.execute(admin, { productId, content, variantIds });
       if (!saved.ok) return failureOf(saved.error.code, saved.error);
       if (saved.value.refusedFields.length > 0) {
         return saved.value.refusedFields.some(

@@ -228,6 +228,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/settings',
     'promotions/admin/first-order',
     'promotions/admin/free-shipping',
+    // How free delivery is earned (whole cart or per seller) and the sellers' own numbers.
+    'promotions/admin/free-shipping-mode',
     // The editable Market settings (settings; List paging), read again after a conflict.
     'settings/admin/market-settings',
     // The Market's monthly revenue target (settings; dashboards v2, phase 2): its version and
@@ -438,6 +440,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // above the Market threshold asks a fresh two-step code. The zone thresholds are below.
     'promotions/admin/settings',
     'promotions/admin/first-order',
+    // How free delivery is earned and the per-seller default (promotions); platform money, so a
+    // change of mode or a lower default asks a fresh two-step code.
+    'promotions/admin/free-shipping-mode',
   ]),
   DELETE: new Set([]),
   POST: new Set([
@@ -888,6 +893,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/admin/moderation/:id/photos/:id/remove',
   ],
   PUT: [
+    // A seller's own free-delivery threshold for the per-seller mode (promotions), or null for the
+    // default; a lower number asks a fresh two-step code.
+    'promotions/admin/free-shipping-mode/sellers/:id',
     // Which version of a platform product's photo the shop shows (catalog, photo studio 1d).
     'catalog/admin/platform-products/:id/images/:id/studio-choice',
     // A seller's Offer review flags (sellers, SEL-25): `{on, reason, expectedVersion}`; Trusted

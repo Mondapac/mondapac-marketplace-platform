@@ -125,6 +125,20 @@ describe('Add sizes and the working copy (catalog design 4.2a)', () => {
     expect('storageTemperature' in older || 'dangerousGoods' in older).toBe(false);
   });
 
+  it('carries the net quantity of a variant that has one (core group phase 2)', () => {
+    const [variant] = revision.variants;
+    const content = workingContentOfRevision({
+      ...revision,
+      variants: [{ ...variant!, netQuantity: { amount: 500, unit: 'g' } }],
+    });
+    expect((content['variants'] as Record<string, unknown>[])[0]!['netQuantity']).toEqual({
+      amount: 500,
+      unit: 'g',
+    });
+    const older = workingContentOfRevision(revision);
+    expect('netQuantity' in (older['variants'] as Record<string, unknown>[])[0]!).toBe(false);
+  });
+
   it('sets the axes and the option values of the variant and keeps its other fields', () => {
     const base = workingContentOfRevision(revision);
     const content = withSizes(base, {

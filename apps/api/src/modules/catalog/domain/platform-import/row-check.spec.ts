@@ -59,6 +59,7 @@ const HEADER = [
   'Tax category',
   'Storage temperature',
   'Dangerous goods',
+  'Net quantity',
 ];
 /** The storage temperature cell: filled unless a test names it (a new product needs one). */
 const TEMPERATURE = 9;
@@ -170,6 +171,29 @@ describe.each([
     const good = checkRow(rowOf(2, { ...base, 7: 'https://x.test/a.jpg' }), map, env);
     expect(good.state).toBe('ready');
     expect(good.issues.map((issue) => issue.code)).toContain('image-url.not-fetched');
+  });
+
+  describe('net quantity (core group phase 2)', () => {
+    const base = { 0: 'Lamb', 1: 'Meat', 2: 'Simple', 4: 'Farms' };
+
+    it('puts the net quantity beside the content, for the run to set on the one variant', () => {
+      const row = checkRow(rowOf(2, { ...base, 11: '1.5 kg' }), map, env);
+      expect(row.state).toBe('ready');
+      expect(row.plan?.netQuantity).toEqual({ amount: 1.5, unit: 'kg' });
+      expect(row.plan?.content).not.toHaveProperty('variants');
+    });
+
+    it('leaves it null when the cell is empty', () => {
+      expect(checkRow(rowOf(2, base), map, env).plan?.netQuantity).toBeNull();
+    });
+
+    it('refuses a cell that is not a number and a known unit, naming the cell', () => {
+      const row = checkRow(rowOf(2, { ...base, 11: 'a dozen' }), map, env);
+      expect(row.state).toBe('error');
+      expect(row.issues.map((issue) => `${issue.column}:${issue.code}:${issue.value}`)).toContain(
+        'netQuantity:net-quantity.invalid:a dozen',
+      );
+    });
   });
 
   it('stores nothing about certification: the plan has no handling, tags or attestations', () => {

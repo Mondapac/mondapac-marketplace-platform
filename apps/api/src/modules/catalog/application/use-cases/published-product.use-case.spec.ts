@@ -47,6 +47,7 @@ const published = (id: Id<'Product'>): PublishedProduct => ({
       gtin: null,
       imageIds: [],
       shipping: { weightGrams: null, lengthMm: null, widthMm: null, heightMm: null },
+      netQuantity: null,
     },
   ],
 });
