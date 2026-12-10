@@ -10,6 +10,7 @@
  * until then this child is for staging tests only.
  */
 import sharp from 'sharp';
+import { maskToBytes } from './cutout-mask';
 
 /** The part of the ONNX runtime this child uses. */
 interface OrtSession {
@@ -79,10 +80,7 @@ async function main(): Promise<void> {
     const probability = 1 / (1 + Math.exp(-raw[i]!));
     mask8[i] = Math.round(Math.min(1, Math.max(0, probability)) * 255);
   }
-  const back = await sharp(mask8, { raw: { width: SIDE, height: SIDE, channels: 1 } })
-    .resize(width, height, { fit: 'fill' })
-    .raw()
-    .toBuffer();
+  const back = await maskToBytes(mask8, SIDE, width, height);
   const header = Buffer.alloc(8);
   header.writeUInt32LE(width, 0);
   header.writeUInt32LE(height, 4);
