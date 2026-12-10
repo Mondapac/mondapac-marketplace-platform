@@ -9,6 +9,7 @@ import { CartPage } from '../src/cart/cart-page.tsx';
 import { viewCart, type Cart, type CartView, type DeliveryChoice } from '../src/cart/cart.ts';
 import { withSummary } from '../src/checkout/live-summary.ts';
 import { SellerGroups } from '../src/checkout/seller-groups.tsx';
+import { SummaryTotals } from '../src/cart/cart-parts.tsx';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import { SAMPLE_CART_SOURCE } from '../src/storefront/sample-cart.ts';
 import type { SellerFreeDelivery } from '../src/storefront/types.ts';
@@ -113,6 +114,44 @@ describe('per-seller card and bars in the checkout summary', () => {
     const paid = screen.getByRole('region', { name: 'Kedron Halal Butchers' });
     expect(within(paid).queryByText('Free')).toBeNull();
     expect(paid.querySelector('s')).toBeNull();
+  });
+
+  it('strikes the fee only as the server prices it: the total leaves the free delivery out', () => {
+    // #1822: the summary's delivery is before discounts and the free delivery is a delivery
+    // discount; the page shows the server's discount line and total, never a sum of its own.
+    const kedron = idOf(TWO, 'Kedron Halal Butchers');
+    const paddington = idOf(TWO, 'Paddington Bakehouse');
+    const base = viewCart(TWO, SAMPLE_CART_SOURCE, null, {
+      [kedron]: instant(1290),
+      [paddington]: instant(1290),
+    })!;
+    const total = aud(base.items.amount + 2580 - 1290);
+    const view = withSummary(base, {
+      freeDelivery: null,
+      sellerFreeDelivery: [entry(kedron, 6000, 1310), entry(paddington, 2000, 0)],
+      items: base.items,
+      // Off the goods 0, off the delivery 12.90 (Paddington's free delivery).
+      discount: aud(1290),
+      delivery: aud(2580),
+      tax: base.includedTax,
+      total,
+    });
+    render(
+      wrap(
+        <>
+          <SellerGroups view={view} delivery photos={false} />
+          <SummaryTotals view={view} />
+        </>,
+        TWO,
+      ),
+    );
+    expect(
+      within(screen.getByRole('region', { name: 'Paddington Bakehouse' })).getByText('Free'),
+    ).toBeTruthy();
+    expect(screen.getByText('−A$12.90')).toBeTruthy();
+    // Items plus both fees, less the free one: the server's figure, shown as it is.
+    expect(total.amount).toBe(base.items.amount + 1290);
+    expect(screen.getAllByText('A$68.30').length).toBeGreaterThan(0);
   });
 
   it('turns green when every seller delivers for free', () => {
