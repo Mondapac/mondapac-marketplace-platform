@@ -23343,7 +23343,7 @@
       "permission-view": "View products",
       "load-failed": "The photo cutout settings could not be loaded.",
       "section": "Cutout engine",
-      "intro": "The cutout engine removes the background of product photos. On this server it runs on the processor, which is slow and heavy, so it stays off until a separate image service exists.",
+      "intro": "The cutout engine removes the background of product photos. On this server it runs on the CPU, which is slow and heavy, so it stays off until a separate image service exists.",
       "state-on": "The cutout engine is on",
       "state-off": "The cutout engine is off",
       "on-body": "New and changed product photos get their background removed on this server. The site may be slower while it works.",
@@ -23354,7 +23354,7 @@
       "mode-legend": "Engine",
       "mode-off": "Off",
       "mode-off-help": "No background removal. Recommended.",
-      "mode-cpu": "On this server (processor)",
+      "mode-cpu": "On this server (CPU)",
       "mode-cpu-help": "About 30 seconds and up to about 14 GB of memory per photo, one photo at a time.",
       "cap-label": "Daily cap",
       "cap-help": "Most cutouts in any 24 hours, from {min} to {max}. After that, photos get the studio without cutout.",
@@ -23365,6 +23365,10 @@
         "unknown": "The change could not be saved. Try again."
       },
       "saved": "Saved.",
+      "saved-off": "The cutout engine is off.",
+      "saving": "Saving…",
+      "turn-off-now": "Turn off now",
+      "turning-off": "Turning off…",
       "turn-on": "Turn on…",
       "turn-off": "Turn off",
       "save": "Save",
@@ -23377,7 +23381,8 @@
       "confirm-memory": "Each photo takes about 30 seconds and up to about 14 GB of memory.",
       "confirm-only-until": "Use this only until the separate image service is ready.",
       "confirm-cap": "At most {cap} cutouts in any 24 hours. The engine pauses by itself when the server is busy.",
-      "confirm-code": "You will be asked for a two-step code. The change is recorded with your name."
+      "confirm-code": "You will be asked for a two-step code. The change is recorded with your name.",
+      "confirm-off": "You can turn it off at any time with one press, with no code."
     },
     "banner": {
       "title": "The photo cutout engine is on",

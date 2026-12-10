@@ -37,8 +37,8 @@ export function CutoutBanner() {
   return (
     <div className="mb-3 sm:mb-4">
       <Banner tone="critical" title={t('title')}>
-        <p className="max-sm:sr-only">{t('body')}</p>
-        <p className="mt-1 max-sm:mt-0">
+        <p>{t('body')}</p>
+        <p className="mt-1">
           {t('runs', { runs: state.runsLast24h, cap: state.dailyCap })}{' '}
           <a className="font-semibold underline" href={PHOTO_STUDIO_HREF}>
             {t('link')}

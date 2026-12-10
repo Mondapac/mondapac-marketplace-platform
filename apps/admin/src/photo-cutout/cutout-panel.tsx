@@ -8,6 +8,7 @@ import {
   SettingsPage,
   SettingsSection,
   TextField,
+  toast,
 } from '@mondapac/ui';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -52,7 +53,6 @@ export function CutoutPanel({
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [saved, setSaved] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
 
   const on = state.mode !== 'off';
@@ -81,24 +81,30 @@ export function CutoutPanel({
 
   /** Switching on warns first (Reza); anything else goes straight through. */
   function ask() {
-    setSaved(false);
     if (parsedCap === null) {
       setProblem('cap');
       return;
     }
     if (state.mode === 'off' && mode !== 'off') setConfirming(true);
-    else void save();
+    else void save(mode, parsedCap);
   }
 
-  async function save() {
+  /** Turn off now: no warning and no code, with the cap as saved (Reza: off must be one press). */
+  function turnOffNow() {
+    setMode('off');
+    setCap(String(state.dailyCap));
+    void save('off', state.dailyCap);
+  }
+
+  async function save(nextMode: CutoutMode, nextCap: number | null) {
     setConfirming(false);
-    if (parsedCap === null) return;
+    if (nextCap === null) return;
     setBusy(true);
     setProblem(null);
     const answer = await guarded<unknown>(
       'PUT',
       PHOTO_CUTOUT_PATH,
-      { mode, dailyCap: parsedCap, expectedVersion: state.version },
+      { mode: nextMode, dailyCap: nextCap, expectedVersion: state.version },
       csrfToken,
     );
     setBusy(false);
@@ -106,7 +112,7 @@ export function CutoutPanel({
       const parsed = photoCutoutOf(answer.body);
       if (parsed === null) await reload();
       else showState(parsed);
-      setSaved(true);
+      toast.success(nextMode === 'off' ? t('saved-off') : t('saved'));
       return;
     }
     if (isStepUpCancelled(answer)) return;
@@ -132,6 +138,20 @@ export function CutoutPanel({
               {t('runs', { runs: state.runsLast24h, cap: state.dailyCap })}
               {when !== null ? ` ${t('last-at', { when })}` : null}
             </p>
+            {on && canManage ? (
+              <div className="mt-3">
+                <Button
+                  variant="secondary"
+                  className="w-full sm:w-auto"
+                  disabled={busy}
+                  loading={busy}
+                  loadingLabel={t('turning-off')}
+                  onClick={turnOffNow}
+                >
+                  {t('turn-off-now')}
+                </Button>
+              </div>
+            ) : null}
           </Banner>
           {!state.studioOn ? (
             <Banner tone="attention">
@@ -147,7 +167,6 @@ export function CutoutPanel({
                 disabled={busy}
                 onChange={(value) => {
                   setMode(value === 'local-cpu' ? 'local-cpu' : 'off');
-                  setSaved(false);
                 }}
                 options={[
                   { value: 'off', label: t('mode-off'), help: t('mode-off-help') },
@@ -164,7 +183,6 @@ export function CutoutPanel({
                   disabled={busy}
                   onChange={(event) => {
                     setCap(event.target.value);
-                    setSaved(false);
                     if (problem === 'cap') setProblem(null);
                   }}
                 />
@@ -174,16 +192,13 @@ export function CutoutPanel({
                   <p>{t(`problem.${problem}`)}</p>
                 </Banner>
               ) : null}
-              {saved ? (
-                <p className="text-sm" role="status">
-                  {t('saved')}
-                </p>
-              ) : null}
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Button
                   variant={state.mode === 'off' && mode !== 'off' ? 'destructive-solid' : 'primary'}
                   className="w-full sm:w-auto"
                   disabled={busy || !dirty}
+                  loading={busy}
+                  loadingLabel={t('saving')}
                   onClick={ask}
                 >
                   {state.mode === 'off' && mode !== 'off'
@@ -193,7 +208,7 @@ export function CutoutPanel({
                       : t('save')}
                 </Button>
               </div>
-              <p className="text-sm">{t('code-note')}</p>
+              <p className="text-sm text-fg-muted">{t('code-note')}</p>
             </>
           ) : (
             <p className="text-sm">{t('view-only')}</p>
@@ -210,7 +225,7 @@ export function CutoutPanel({
             <Button ref={cancel} variant="secondary" onClick={() => setConfirming(false)}>
               {t('confirm-cancel')}
             </Button>
-            <Button variant="destructive-solid" onClick={() => void save()}>
+            <Button variant="destructive-solid" onClick={() => void save(mode, parsedCap)}>
               {t('confirm-turn-on')}
             </Button>
           </>
@@ -223,6 +238,7 @@ export function CutoutPanel({
           <li>{t('confirm-cap', { cap: parsedCap ?? state.dailyCap })}</li>
         </ul>
         <p className="mt-3 text-sm">{t('confirm-code')}</p>
+        <p className="mt-2 text-sm">{t('confirm-off')}</p>
       </Dialog>
     </SettingsPage>
   );

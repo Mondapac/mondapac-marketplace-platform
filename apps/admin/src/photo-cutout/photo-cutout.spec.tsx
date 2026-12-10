@@ -8,6 +8,11 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 const where = vi.hoisted(() => ({ path: '/orders' }));
 vi.mock('next/navigation', () => ({ usePathname: () => where.path }));
+const toasts = vi.hoisted(() => ({ success: vi.fn() }));
+vi.mock('@mondapac/ui', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  toast: toasts,
+}));
 vi.mock('../step-up/step-up.tsx', async () => {
   const api = await import('../api/client.ts');
   return {
@@ -99,6 +104,7 @@ describe('CutoutPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Turn on…' }));
     expect(screen.getByText(/up to about 14 GB of memory/, { selector: 'li' })).toBeTruthy();
     expect(screen.getByText(/only until the separate image service/)).toBeTruthy();
+    expect(screen.getByText(/turn it off at any time with one press/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel', hidden: true }));
     expect(call).not.toHaveBeenCalled();
   });
@@ -121,7 +127,8 @@ describe('CutoutPanel', () => {
     expect(
       screen.getByText('0 of 40 cutouts in the last 24 hours.', { exact: false }),
     ).toBeTruthy();
-    expect(screen.getByText('Saved.')).toBeTruthy();
+    expect(toasts.success).toHaveBeenCalledWith('Saved.');
+    expect(screen.getByRole('button', { name: 'Turn off now' })).toBeTruthy();
   });
 
   it('switches off at once, without the warning', async () => {
@@ -136,6 +143,22 @@ describe('CutoutPanel', () => {
       { mode: 'off', dailyCap: 100, expectedVersion: 1 },
       'csrf',
     );
+  });
+
+  it('turns off in one press from the red state, with the saved cap and no warning', async () => {
+    call.mockResolvedValueOnce(ok({ ...ON, mode: 'off', version: 2 }));
+    mount(ON);
+    fireEvent.change(screen.getByLabelText('Daily cap'), { target: { value: '77' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off now' }));
+    await waitFor(() => expect(screen.getByText('The cutout engine is off')).toBeTruthy());
+    expect(call).toHaveBeenCalledWith(
+      'PUT',
+      'catalog/admin/photo-studio/cutout',
+      { mode: 'off', dailyCap: 100, expectedVersion: 1 },
+      'csrf',
+    );
+    expect(toasts.success).toHaveBeenCalledWith('The cutout engine is off.');
+    expect(screen.queryByRole('button', { name: 'Turn off now' })).toBeNull();
   });
 
   it('refuses a cap out of range and sends nothing', () => {
@@ -174,6 +197,7 @@ describe('CutoutPanel', () => {
     mount(ON, false);
     expect(screen.getByText('The cutout engine is on')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Turn off now' })).toBeNull();
     expect(screen.getByText(/Changing them needs the photo cutout permission/)).toBeTruthy();
   });
 });
