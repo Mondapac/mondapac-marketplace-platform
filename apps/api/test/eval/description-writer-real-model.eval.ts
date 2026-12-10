@@ -65,7 +65,10 @@ import {
   WRITER_EVALUATION_VERSION,
   type WriterEvaluationCase,
 } from '../../src/modules/catalog/domain/description-writer/evaluation-set';
-import { writerFacts } from '../../src/modules/catalog/domain/description-writer/writer-prompt';
+import {
+  WRITER_MAX_OUTPUT_TOKENS,
+  writerFacts,
+} from '../../src/modules/catalog/domain/description-writer/writer-prompt';
 import { parseWriterRequest } from '../../src/modules/catalog/domain/description-writer/writer-request';
 
 /*
@@ -622,6 +625,8 @@ describe(`description writer real-model evaluation (${WRITER_EVALUATION_VERSION}
           route: measuredOn,
           testRoutes,
           model: family,
+          // The output cap the writer asked for: a pass holds only for the cap it was measured with.
+          maxOutputTokens: WRITER_MAX_OUTPUT_TOKENS,
           market: code,
           capabilities: AUDIENCES.map((audience) => CAPABILITY_OF[audience]),
           claimVocabulary: 'none (stand-in matcher matches nothing)',

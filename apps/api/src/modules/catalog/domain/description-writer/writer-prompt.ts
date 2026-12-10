@@ -1,11 +1,12 @@
 import type { WriterLength, WriterRequest, WriterTone } from './writer-request';
 
 /**
- * The version of the writer's instructions. A real-model evaluation is bound to it (ADR-0019
- * decision 9): changing the text below means a new version and a new recorded evaluation before
- * the capability is switched on again.
+ * The version of the writer's instructions and request settings. A real-model evaluation is bound
+ * to it (ADR-0019 decision 9): changing the text below, or a setting that changes how the model
+ * answers (such as WRITER_MAX_OUTPUT_TOKENS), means a new version and a new recorded evaluation
+ * before the capability is switched on again. Version 2: the output cap went from 700 to 2000.
  */
-export const WRITER_PROMPT_VERSION = 'description-writer-1';
+export const WRITER_PROMPT_VERSION = 'description-writer-2';
 /** A provider that has not answered by then is cut (the modal shows "We couldn't write a draft."). */
 export const WRITER_TIMEOUT_MS = 25_000;
 /**
