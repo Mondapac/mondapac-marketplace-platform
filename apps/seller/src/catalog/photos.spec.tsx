@@ -392,7 +392,7 @@ describe('photos on the product form', () => {
       expect(screen.queryByText('Background removed')).toBeNull();
     });
 
-    it('at the limit says new photos stay on the white frame and links Upgrade plan', () => {
+    it('at the limit on a manual plan says when removals come back and links Upgrade plan', () => {
       mount([ready('i1')], { imageIds: ['i1'] }, quota(30), upgrade);
       expect(screen.getByText('Monthly background removal limit reached')).toBeTruthy();
       expect(screen.getByText(/You can remove more backgrounds from 1 Jan 2027\./)).toBeTruthy();
