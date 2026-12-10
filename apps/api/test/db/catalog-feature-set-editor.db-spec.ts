@@ -73,7 +73,11 @@ describe.each(TEST_MARKETS)('catalog feature-set store in market %s (database)',
       {
         groupCode: 'core',
         names: { [locale]: 'Core' },
-        attributes: [entry('brand', 'required'), entry('country-of-origin', 'optional')],
+        attributes: [
+          entry('brand', 'required'),
+          entry('country-of-origin', 'optional'),
+          entry('manufacturer', 'optional'),
+        ],
       },
       {
         groupCode: 'details',
@@ -145,6 +149,45 @@ describe.each(TEST_MARKETS)('catalog feature-set store in market %s (database)',
       [family.state.id],
     );
     expect(rows[0]!.n).toBe('2');
+  });
+
+  it('saves a system revision (the Core upgrade) as the seed author, behind the version', async () => {
+    // A family whose Core group lacks the manufacturer, as every family had before phase 3.
+    const admin = familyOf(unique());
+    const older = AttributeFamily.rehydrate({
+      ...admin.state,
+      groups: [
+        { ...admin.state.groups[0]!, attributes: admin.state.groups[0]!.attributes.slice(0, 2) },
+      ],
+    });
+    await write(market, () => store.addNew(market, older, author));
+    const next = older.upgradeCore({ revisionId: uuid7() as Id<'AttributeFamilyRevision'> });
+    if (!next.ok || next.value === null) throw new Error('not upgraded');
+    const upgraded = next.value;
+    await write(market, () => store.saveSystemRevision(market, upgraded));
+    const found = await read(market, () => store.findById(market, older.state.id));
+    expect(found?.state).toMatchObject({
+      version: 2,
+      revisionNo: 2,
+      names: { [locale]: 'Pantry' },
+    });
+    expect(found?.state.groups[0]!.attributes.map((entry) => entry.code)).toEqual([
+      'brand',
+      'country-of-origin',
+      'manufacturer',
+    ]);
+    const { rows } = await owner.query<{ author_kind: string; author_account_id: string | null }>(
+      'SELECT author_kind, author_account_id FROM catalog.attribute_family_revisions WHERE id = $1',
+      [upgraded.state.revisionId],
+    );
+    expect(rows).toEqual([{ author_kind: 'seed', author_account_id: null }]);
+    // Written again from the same read: stale, nothing more.
+    await expect(
+      db.unitOfWork.run(market, async () => {
+        await store.saveSystemRevision(market, upgraded);
+        return ok(true);
+      }),
+    ).rejects.toBeInstanceOf(StaleAggregateError);
   });
 
   it('refuses a second family with the code', async () => {

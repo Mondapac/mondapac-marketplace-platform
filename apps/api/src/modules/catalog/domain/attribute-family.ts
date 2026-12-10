@@ -13,15 +13,30 @@ export const FEATURE_SET_GROUP_ATTRIBUTES_MAX = 50;
 export const FEATURE_SET_ATTRIBUTES_MAX = 100;
 
 /**
- * The shared Core group (attributes plan, package A4): the first group of every feature an admin
- * writes, holding the fields every product has. Its members are fixed; only their level may be
- * set, except the brand, which is always required. Net quantity is not a Core member: it is a
+ * The shared Core group (attributes plan, package A4; core group plan, phase 3): the first group
+ * of every feature set, holding the fields every product has: the brand, the country of origin and
+ * the manufacturer or responsible party. Its members are fixed; only their level may be set,
+ * except the brand, which is always required. Net quantity is not a Core member: it is a
  * structured variant field (core group plan, phase 2), as storage temperature and dangerous goods
  * are structured product fields (phase 1), not attributes.
  */
 export const FEATURE_SET_CORE_GROUP = 'core';
-export const FEATURE_SET_CORE_ATTRIBUTES: readonly string[] = ['brand', 'country-of-origin'];
+export const FEATURE_SET_CORE_ATTRIBUTES: readonly string[] = [
+  'brand',
+  'country-of-origin',
+  'manufacturer',
+];
 export const FEATURE_SET_CORE_REQUIRED: readonly string[] = ['brand'];
+
+/**
+ * The level a Core member gets when {@link coreUpgradeOf} adds it, or when the entry it moves
+ * carries no level of its own (a revision written before package A4).
+ */
+const CORE_UPGRADE_LEVEL: Readonly<Record<string, RequirementLevel>> = {
+  brand: 'required',
+  'country-of-origin': 'recommended',
+  manufacturer: 'optional',
+};
 
 /** How much a seller must fill a field: refused when empty, asked for, or left to the seller. */
 export type RequirementLevel = 'required' | 'recommended' | 'optional';
@@ -174,6 +189,92 @@ export function checkFeatureSetContent(
   return null;
 }
 
+/** Why {@link coreUpgradeOf} cannot bring a family's groups to the current Core. */
+export type CoreUpgradeRefusal =
+  | { readonly code: 'core-upgrade.core-holds-other'; readonly attributeCode: string }
+  | { readonly code: 'core-upgrade.too-many-groups' };
+
+/**
+ * The groups of a family brought to the current Core (core group plan, phase 3), or null when they
+ * already are: the Core group first, holding exactly the Core members (in any order, each with a
+ * level). A revised Core group lists them in the Core order. A member
+ * found in another group moves into Core with its level; a member missing is added at its upgrade
+ * level (country of origin recommended, manufacturer optional). An entry without a level (a
+ * revision written before package A4) gets the upgrade level, except a required one, which stays
+ * required. The brand is always required. A group left empty by the move is dropped; the other
+ * groups keep their names and order. An existing Core group keeps its names. Refused when the Core
+ * group holds an attribute that is not a Core member (the editor never writes one) or when adding
+ * the group would pass {@link FEATURE_SET_GROUPS_MAX}.
+ */
+export function coreUpgradeOf(
+  groups: readonly FamilyGroup[],
+): Result<readonly FamilyGroup[] | null, CoreUpgradeRefusal> {
+  const existingCore = groups.find((group) => group.groupCode === FEATURE_SET_CORE_GROUP);
+  const stray = existingCore?.attributes.find(
+    (entry) => !FEATURE_SET_CORE_ATTRIBUTES.includes(entry.code),
+  );
+  if (stray !== undefined) {
+    return err({ code: 'core-upgrade.core-holds-other', attributeCode: stray.code });
+  }
+  const first = groups[0];
+  if (
+    first !== undefined &&
+    first.groupCode === FEATURE_SET_CORE_GROUP &&
+    first.attributes.length === FEATURE_SET_CORE_ATTRIBUTES.length &&
+    FEATURE_SET_CORE_ATTRIBUTES.every((code) =>
+      first.attributes.some((entry) => entry.code === code),
+    ) &&
+    first.attributes.every(
+      (entry) =>
+        entry.level !== undefined &&
+        (!FEATURE_SET_CORE_REQUIRED.includes(entry.code) || entry.level === 'required'),
+    )
+  ) {
+    return ok(null);
+  }
+  const found = new Map<string, FamilyAttribute>();
+  for (const group of groups) {
+    for (const entry of group.attributes) {
+      if (FEATURE_SET_CORE_ATTRIBUTES.includes(entry.code)) found.set(entry.code, entry);
+    }
+  }
+  const coreEntries = FEATURE_SET_CORE_ATTRIBUTES.map((code): FamilyAttribute => {
+    const entry = found.get(code);
+    const level: RequirementLevel = FEATURE_SET_CORE_REQUIRED.includes(code)
+      ? 'required'
+      : entry?.level !== undefined
+        ? entry.level
+        : entry?.required === true
+          ? 'required'
+          : CORE_UPGRADE_LEVEL[code]!;
+    return {
+      code,
+      required: level === 'required',
+      isVariantOption: entry?.isVariantOption ?? false,
+      level,
+    };
+  });
+  // A group the move empties is dropped; one that was empty already (an admin may keep one) stays.
+  const rest = groups
+    .filter((group) => group.groupCode !== FEATURE_SET_CORE_GROUP)
+    .flatMap((group) => {
+      const attributes = group.attributes.filter(
+        (entry) => !FEATURE_SET_CORE_ATTRIBUTES.includes(entry.code),
+      );
+      return attributes.length === 0 && group.attributes.length > 0
+        ? []
+        : [{ ...group, attributes }];
+    });
+  if (rest.length + 1 > FEATURE_SET_GROUPS_MAX)
+    return err({ code: 'core-upgrade.too-many-groups' });
+  const core: FamilyGroup = {
+    groupCode: FEATURE_SET_CORE_GROUP,
+    ...(existingCore?.names !== undefined ? { names: existingCore.names } : {}),
+    attributes: coreEntries,
+  };
+  return ok([core, ...rest]);
+}
+
 /**
  * A family of attributes (catalog design 2.1; slice 3): groups of attribute codes with a
  * required flag. An attribute code appears once in a family. This slice creates the seeded
@@ -285,6 +386,31 @@ export class AttributeFamily {
         revisionNo: this.#state.revisionNo + 1,
         names: input.content.names,
         groups: input.content.groups,
+        version: this.#state.version + 1,
+      }),
+    );
+  }
+
+  /**
+   * The next revision with the groups brought to the current Core ({@link coreUpgradeOf}; core
+   * group plan, phase 3), or null when the family already has it. Written by the system: the
+   * names stay as they are, so a family written before package A4 (the seeded one, which has no
+   * names) is revised too; an admin's next save asks for what the editor requires. An archived
+   * family is not revised.
+   */
+  upgradeCore(input: {
+    readonly revisionId: Id<'AttributeFamilyRevision'>;
+  }): Result<AttributeFamily | null, AttributeFamilyRefusal | CoreUpgradeRefusal> {
+    if (this.#state.status === 'archived') return err({ code: 'attribute-family.archived' });
+    const groups = coreUpgradeOf(this.#state.groups);
+    if (!groups.ok) return groups;
+    if (groups.value === null) return ok(null);
+    return ok(
+      new AttributeFamily({
+        ...this.#state,
+        revisionId: input.revisionId,
+        revisionNo: this.#state.revisionNo + 1,
+        groups: groups.value,
         version: this.#state.version + 1,
       }),
     );

@@ -183,7 +183,7 @@ function PreviewingAs({ names }: { readonly names: readonly string[] }) {
 }
 
 /** The core group lists these first, in this order; any other core attribute follows. */
-const CORE_ORDER = ['brand', 'country-of-origin'];
+const CORE_ORDER = ['brand', 'country-of-origin', 'manufacturer'];
 
 function orderedEntries(
   groupCode: string,
@@ -194,7 +194,7 @@ function orderedEntries(
     const at = CORE_ORDER.indexOf(code);
     return at < 0 ? CORE_ORDER.length : at;
   };
-  // Stable: the entries the order does not name (net weight or volume) keep their own order.
+  // Stable: the entries the order does not name keep their own order.
   return [...entries].sort((a, b) => rank(a.code) - rank(b.code));
 }
 

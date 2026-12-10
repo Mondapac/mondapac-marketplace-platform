@@ -207,6 +207,7 @@
   { "name": "catalog.send-variant-request-notices", "rule": "system" },
   { "name": "catalog.sweep-orphan-image-files", "rule": "system" },
   { "name": "catalog.sweep-orphan-images", "rule": "system" },
+  { "name": "catalog.upgrade-core-groups", "rule": "system" },
   {
     "name": "catalog.view-photo-cutout",
     "rule": "own-resources",
