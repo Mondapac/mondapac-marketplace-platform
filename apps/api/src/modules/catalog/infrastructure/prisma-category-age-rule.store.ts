@@ -80,19 +80,30 @@ export class PrismaCategoryAgeRuleStore implements CategoryAgeRuleStore {
       where: key,
       select: { minimumAge: true },
     });
-    await tx.catalogCategoryAgeRule.upsert({
-      where: { marketId_categoryId_regionCode: key },
-      create: {
-        ...key,
-        tenantId: market.tenantId,
-        minimumAge: rule.minimumAge,
-        createdBy: accountId,
-        createdAt: toDate(now),
-        updatedBy: accountId,
-        updatedAt: toDate(now),
-      },
-      update: { minimumAge: rule.minimumAge, updatedBy: accountId, updatedAt: toDate(now) },
-    });
+    // The Market guard wants `marketId` at the top of `where`, which a compound-key upsert hides,
+    // so: change the row, else insert it skipping a duplicate, else change the row a racing admin
+    // just inserted. Two admins on one place both succeed and the last age wins.
+    const change = { minimumAge: rule.minimumAge, updatedBy: accountId, updatedAt: toDate(now) };
+    const changed = await tx.catalogCategoryAgeRule.updateMany({ where: key, data: change });
+    if (changed.count === 0) {
+      const created = await tx.catalogCategoryAgeRule.createMany({
+        data: [
+          {
+            ...key,
+            tenantId: market.tenantId,
+            minimumAge: rule.minimumAge,
+            createdBy: accountId,
+            createdAt: toDate(now),
+            updatedBy: accountId,
+            updatedAt: toDate(now),
+          },
+        ],
+        skipDuplicates: true,
+      });
+      if (created.count === 0) {
+        await tx.catalogCategoryAgeRule.updateMany({ where: key, data: change });
+      }
+    }
     return held !== null && isAgeRuleMinimum(held.minimumAge) ? held.minimumAge : null;
   }
 
