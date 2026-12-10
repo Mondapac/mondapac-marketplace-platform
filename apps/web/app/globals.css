@@ -4443,15 +4443,23 @@ a.strig {
 }
 .cs dl > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 2px 12px;
 }
 .cs dt {
   color: var(--sf-slate);
+  white-space: nowrap;
+}
+.cs .dsc dt {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .cs dd {
   margin: 0;
   font-weight: 700;
+  white-space: nowrap;
+  flex: none;
 }
 .cs .tot {
   border-top: 1px solid var(--sf-line);
@@ -12370,7 +12378,9 @@ button.login {
   display: block;
   font-size: calc(14px * var(--fs));
   font-weight: 800;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sgh small {
   color: var(--sf-slate);
@@ -12424,8 +12434,9 @@ button.login {
 }
 .sgf > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 2px 12px;
   align-items: center;
 }
 .sgf dt {
@@ -12433,6 +12444,12 @@ button.login {
   gap: 6px;
   align-items: center;
   color: var(--sf-slate);
+  white-space: nowrap;
+}
+.sgf dd {
+  margin: 0;
+  white-space: nowrap;
+  flex: none;
 }
 .sgf .warn dt {
   color: var(--sf-warn-ink, var(--sf-ink));

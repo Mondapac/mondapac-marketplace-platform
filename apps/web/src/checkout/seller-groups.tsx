@@ -88,7 +88,7 @@ export function SellerGroups({
               ) : null}
               {many ? (
                 <div className="sub">
-                  <dt>{t('seller-subtotal', { seller: g.seller.name })}</dt>
+                  <dt>{t('seller-subtotal')}</dt>
                   <dd className="num">{money(g.subtotal)}</dd>
                 </div>
               ) : null}
