@@ -132,6 +132,13 @@ describe('Missing details list', () => {
     expect(call.mock.calls[0]?.[1]).toContain('sort=missing');
   });
 
+  it('names the storage temperature chip instead of showing its code', async () => {
+    call.mockResolvedValue(ok(page([item(1, { missing: ['shipping.storage-temperature'] })])));
+    mount();
+    expect(await screen.findByText('Storage temperature')).toBeTruthy();
+    expect(screen.queryByText('shipping.storage-temperature')).toBeNull();
+  });
+
   it('shows when the seller was last emailed, or that they were not', async () => {
     call.mockResolvedValue(
       ok(page([item(1, { lastEmailedAt: '2026-11-08T03:00:00.000Z' }), item(2)])),

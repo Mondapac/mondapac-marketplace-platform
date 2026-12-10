@@ -14877,6 +14877,7 @@
     },
     "missing-details": {
       "label": "Products missing required details",
+      "storage-temperature": "Storage temperature",
       "loading": "Loading products",
       "load-error": "We could not load the report.",
       "info": {

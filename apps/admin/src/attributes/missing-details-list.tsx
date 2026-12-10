@@ -24,6 +24,12 @@ export function csvCell(value: string): string {
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
+/**
+ * The code the API gives a product without a storage temperature (core group plan, phase 1). It
+ * holds a dot, so it never collides with an attribute code; the chip shows its name instead.
+ */
+const STORAGE_TEMPERATURE_CODE = 'shipping.storage-temperature';
+
 /** The rows as CSV text (product code, name, seller, feature set, missing codes). */
 export function csvOf(rows: readonly MissingDetailsItem[]): string {
   const head = ['Product code', 'Name', 'Seller id', 'Attribute set', 'Missing'];
@@ -138,7 +144,9 @@ export function MissingDetailsList({
               <ul role="list" aria-label={t('missing')} className="flex flex-wrap gap-1.5">
                 {row.missing.map((code) => (
                   <li key={code}>
-                    <Badge tone="attention">{code}</Badge>
+                    <Badge tone="attention">
+                      {code === STORAGE_TEMPERATURE_CODE ? t('storage-temperature') : code}
+                    </Badge>
                   </li>
                 ))}
               </ul>
