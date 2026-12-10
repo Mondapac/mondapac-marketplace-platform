@@ -41,6 +41,7 @@ import { SystemRequestsNavBadge } from '../system-requests/nav-badge.tsx';
 import { VIEW_PERMISSION as SYSTEM_REQUESTS_VIEW } from '../system-requests/types.ts';
 import { PanelNavigationProgress } from '../shared/navigation-progress.tsx';
 import { EmergencyStopBanner } from '../offer-review-emergency-stop/emergency-stop-banner.tsx';
+import { CutoutBanner } from '../photo-cutout/cutout-banner.tsx';
 import { panelHostFor } from './bff.ts';
 import { settingEntries, visibleSettings } from '../settings/settings-nav.ts';
 import { panelConfig } from './config.ts';
@@ -173,6 +174,7 @@ export async function AdminShell({
                 zone={zone}
                 canViewStops={session.permissionKeys.includes('catalog.product.view')}
               />
+              <CutoutBanner />
               {children}
               <AdminHelpPanel zone={zone} />
             </AppShell>
