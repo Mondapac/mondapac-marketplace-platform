@@ -44,6 +44,7 @@ const product = (over: Partial<ProductView> = {}): ProductView => ({
     content: {
       texts: { 'en-AU': { name: 'Olive oil' }, ar: { name: 'زيت' } },
       attributes: { size: '1L' },
+      storageTemperature: 'ambient',
     },
     lastSavedAt: '2026-10-01T00:00:00Z',
     baseRevisionId: null,
@@ -136,6 +137,7 @@ describe('EditForm', () => {
             ar: { name: 'زيت' },
           },
           attributes: { size: '1L' },
+          storageTemperature: 'ambient',
         },
         variantIds: ['v1'],
       },
@@ -262,6 +264,12 @@ describe('EditForm', () => {
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: '' } });
     expect(
       screen.getByText('To submit: add a title, choose a category and choose the tax category.'),
+    ).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Storage temperature'), { target: { value: '' } });
+    expect(
+      screen.getByText(
+        'To submit: add a title, choose a category, choose the tax category and choose the storage temperature.',
+      ),
     ).toBeTruthy();
   });
 

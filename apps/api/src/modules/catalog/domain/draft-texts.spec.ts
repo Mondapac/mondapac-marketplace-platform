@@ -139,6 +139,23 @@ describe.each(FIXTURES)('draft texts in market $code', ({ supported, defaultLoca
     }
   });
 
+  it('accepts the shipping and safety codes, null as unset, and refuses anything else', () => {
+    expect(
+      draftTextsOf(
+        { storageTemperature: 'frozen', dangerousGoods: 'lithium-batteries' },
+        supported,
+        defaultLocale,
+      ).ok,
+    ).toBe(true);
+    expect(
+      draftTextsOf({ storageTemperature: null, dangerousGoods: null }, supported, defaultLocale).ok,
+    ).toBe(true);
+    for (const bad of [3, ['frozen'], { t: 'frozen' }, 'two words', 'x'.repeat(65)]) {
+      expect(draftTextsOf({ storageTemperature: bad }, supported, defaultLocale).ok).toBe(false);
+      expect(draftTextsOf({ dangerousGoods: bad }, supported, defaultLocale).ok).toBe(false);
+    }
+  });
+
   it('accepts an empty draft', () => {
     expect(read({})).toEqual({ ok: true, value: [] });
   });

@@ -1871,6 +1871,30 @@
       "tax-category": "Tax category",
       "tax-category-placeholder": "Choose a tax category",
       "tax-category-help": "Required. Separate from the product category: it decides GST on every seller's offer.",
+      "shipping-safety": {
+        "title": "Shipping and safety",
+        "temperature": "Storage temperature",
+        "temperature-placeholder": "Choose how it is kept",
+        "temperature-help": "Required. Couriers are matched by it: chilled and frozen goods only go with a courier that keeps them cold.",
+        "temperature-error": "Choose the storage temperature.",
+        "temperature-option": {
+          "ambient": "Ambient (room temperature)",
+          "chilled": "Chilled",
+          "frozen": "Frozen"
+        },
+        "dangerous-goods": "Dangerous goods",
+        "dangerous-goods-placeholder": "Not set",
+        "dangerous-goods-help": "Recommended. Some couriers refuse batteries, aerosols and flammable or corrosive goods. Choose None when it is none of these.",
+        "dangerous-goods-error": "Choose a class from the list.",
+        "dangerous-goods-option": {
+          "none": "None",
+          "lithium-batteries": "Lithium batteries",
+          "aerosol": "Aerosol",
+          "flammable": "Flammable",
+          "corrosive": "Corrosive",
+          "other": "Other dangerous goods"
+        }
+      },
       "variants": "Variants",
       "grid": {
         "step-axes": "1. What does this product come in?",
@@ -2059,6 +2083,7 @@
         "title-item": "add a title",
         "category-item": "choose a category",
         "tax-item": "choose the tax category",
+        "temperature-item": "choose the storage temperature",
         "details-item": "fill in the required details",
         "type-item": "choose a product type",
         "sku-item": "enter your SKU",
@@ -2824,6 +2849,8 @@
         "description": "Description",
         "brand": "Brand",
         "taxCategory": "Tax category",
+        "storageTemperature": "Storage temperature",
+        "dangerousGoods": "Dangerous goods",
         "images": "Images",
         "gtin": "Barcode (GTIN)",
         "weight": "Weight (g)",
@@ -2846,6 +2873,8 @@
         "description": "Plain text",
         "brand": "The brand name",
         "taxCategory": "A tax category code; the market default is used when empty",
+        "storageTemperature": "Ambient, Chilled or Frozen; required for a new product",
+        "dangerousGoods": "None, Lithium batteries, Aerosol, Flammable, Corrosive or Other; recommended",
         "images": "File names of the photos, added in the photo step after the import",
         "gtin": "8, 12, 13 or 14 digits",
         "weight": "Whole grams",

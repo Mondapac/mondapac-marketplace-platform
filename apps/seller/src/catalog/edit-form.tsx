@@ -25,6 +25,8 @@ import { canAddSizes, maxAxesOf, publishedAxesOf } from './add-sizes.ts';
 import { AttributesSection } from './attributes-section.tsx';
 import { ClassificationSection } from './classification-section.tsx';
 import { PhotosSection } from './photos-section.tsx';
+import { ShippingSafetySection } from './shipping-safety-section.tsx';
+import { dangerousGoodsOf, storageTemperatureOf, withShippingSafety } from './shipping-safety.ts';
 import {
   attributeInputsOf,
   attributeValuesWith,
@@ -171,6 +173,8 @@ export function EditForm({
   const attributeFields = form.fields.filter((field) => !field.isVariantOption);
   const [categoryIds, setCategoryIds] = useState<string[]>(() => categoryIdsOf(content));
   const [taxCategoryCode, setTaxCategoryCode] = useState(() => taxCategoryOf(content));
+  const [storageTemperature, setStorageTemperature] = useState(() => storageTemperatureOf(content));
+  const [dangerousGoods, setDangerousGoods] = useState(() => dangerousGoodsOf(content));
   const [topicIds, setTopicIds] = useState<string[]>(() => topicIdsOf(content));
   const [maxTags, setMaxTags] = useState(DEFAULT_MAX_TAGS);
   const knownTags = useKnownTags(product.topicRefs ?? [], defaultLocale);
@@ -244,6 +248,7 @@ export function EditForm({
   if (adding && sellerSku.trim() === '') missing.push('sku');
   if (form.categories.length > 0 && categoryIds.length === 0) missing.push('category');
   if (form.taxCategories.length > 0 && taxCategoryCode === '') missing.push('tax');
+  if (storageTemperature === '') missing.push('temperature');
   if (attributeFields.some((field) => field.required && !filled(inputs[field.code]))) {
     missing.push('details');
   }
@@ -259,6 +264,10 @@ export function EditForm({
           ),
         });
 
+  /** The last refused save or submit named this field (`storageTemperature: required`, …). */
+  const issueAt = (path: string) =>
+    (problem?.details ?? []).some((line) => line.startsWith(`${path}:`));
+
   function fail(failure: Parameters<typeof editProblemOf>[0]) {
     if (failure.status === 401) window.location.assign('/session-ended');
     else setProblem(editProblemOf(failure));
@@ -268,14 +277,17 @@ export function EditForm({
     const withTexts = contentWith(content, defaultLocale, texts);
     // `imageIds` stays out of a draft that never had photos, so it is sent back as it was.
     if (imageIds.length > 0 || 'imageIds' in withTexts) withTexts['imageIds'] = imageIds;
-    return contentFrom(withTexts, {
-      categoryIds,
-      topicIds,
-      taxCategoryCode,
-      attributeValues: attributeValuesWith(content, attributeFields, inputs, defaultLocale),
-      variants: configurable ? variantsWith(list) : null,
-      variantAxes: configurable ? axes : null,
-    });
+    return withShippingSafety(
+      contentFrom(withTexts, {
+        categoryIds,
+        topicIds,
+        taxCategoryCode,
+        attributeValues: attributeValuesWith(content, attributeFields, inputs, defaultLocale),
+        variants: configurable ? variantsWith(list) : null,
+        variantAxes: configurable ? axes : null,
+      }),
+      { storageTemperature, dangerousGoods },
+    );
   }
 
   /** Saves the draft; 'saved' when the API took it whole, 'refused' when it dropped some texts. */
@@ -359,12 +371,15 @@ export function EditForm({
       'PUT',
       `catalog/seller/products/${productId}/draft`,
       {
-        content: contentFrom(contentWith(undefined, defaultLocale, texts), {
-          categoryIds,
-          taxCategoryCode,
-          attributeValues: {},
-          variants: null,
-        }),
+        content: withShippingSafety(
+          contentFrom(contentWith(undefined, defaultLocale, texts), {
+            categoryIds,
+            taxCategoryCode,
+            attributeValues: {},
+            variants: null,
+          }),
+          { storageTemperature, dangerousGoods },
+        ),
         variantIds,
       },
       csrfToken,
@@ -690,6 +705,28 @@ export function EditForm({
                 />
               )}
             </ClassificationSection>
+            <ShippingSafetySection
+              storageTemperature={storageTemperature}
+              dangerousGoods={dangerousGoods}
+              temperatureError={
+                issueAt('storageTemperature')
+                  ? t('catalog.edit.shipping-safety.temperature-error')
+                  : undefined
+              }
+              dangerousGoodsError={
+                issueAt('dangerousGoods')
+                  ? t('catalog.edit.shipping-safety.dangerous-goods-error')
+                  : undefined
+              }
+              onTemperature={(code) => {
+                setStorageTemperature(code);
+                edited();
+              }}
+              onDangerousGoods={(code) => {
+                setDangerousGoods(code);
+                edited();
+              }}
+            />
           </div>
           {add === undefined ? null : (
             <div className="lg:col-start-2 lg:row-start-2">

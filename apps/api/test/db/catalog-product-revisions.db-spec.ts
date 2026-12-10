@@ -177,6 +177,8 @@ describe.each(TEST_MARKETS)(
           categoryIds: [categoryId],
           topicIds: [],
           taxCategoryCode: 'standard',
+          storageTemperature: 'chilled',
+          dangerousGoods: 'none',
           attributeValues: { origin: 'AU' },
           variants: [
             {

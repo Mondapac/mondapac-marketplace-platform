@@ -285,6 +285,7 @@ describe('claim-text control behind the platform product routes (integration, sl
         texts: { [policy.locales(market).default]: { name, description: 'Sweet and soft' } },
         categoryIds: ['c1'],
         taxCategoryCode: policy.taxCategoryCodes(market)[0],
+        storageTemperature: 'ambient',
         ...extra,
       };
     };

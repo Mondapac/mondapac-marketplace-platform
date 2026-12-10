@@ -111,6 +111,7 @@ describe.each(FIXTURES)(
       texts: { [locale]: { name: 'Dates', description: 'Sweet and soft' } },
       categoryIds: ['c1'],
       taxCategoryCode: tax,
+      storageTemperature: 'chilled',
       ...extra,
     });
 

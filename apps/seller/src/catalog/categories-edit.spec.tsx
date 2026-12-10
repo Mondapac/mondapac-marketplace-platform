@@ -71,6 +71,7 @@ const product = (categoryIds: string[] = []): ProductView => ({
     content: {
       texts: { 'en-AU': { name: 'Olive oil' } },
       taxCategoryCode: 'standard',
+      storageTemperature: 'ambient',
       categoryIds,
     },
     lastSavedAt: '2026-10-01T00:00:00Z',

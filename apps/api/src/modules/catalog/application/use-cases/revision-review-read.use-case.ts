@@ -65,6 +65,9 @@ export interface AdminRevisionContentView {
   /** Topic ids in the order entered; named in `topicRefs` of the output (product tags T2). */
   readonly topicIds: readonly string[];
   readonly taxCategoryCode: string;
+  /** Shipping and safety (core group phase 1); null on a revision frozen before the fields. */
+  readonly storageTemperature: string | null;
+  readonly dangerousGoods: string | null;
   readonly attributeValues: Readonly<Record<string, unknown>>;
   readonly variants: readonly AdminRevisionVariantView[];
   readonly imageIds: readonly string[];
@@ -175,6 +178,8 @@ function contentView(revision: StoredRevision): AdminRevisionContentView {
     categoryIds: content.categoryIds,
     topicIds: content.topicIds,
     taxCategoryCode: content.taxCategoryCode,
+    storageTemperature: content.storageTemperature ?? null,
+    dangerousGoods: content.dangerousGoods ?? null,
     attributeValues: content.attributeValues,
     variants: content.variants.map((variant) => ({
       variantId: variant.variantId,

@@ -55,10 +55,10 @@ describe.each(['AU', 'ZZ'] as const)('own-import.run in market %s', (code) => {
   const condition = policy.conditions(market)[0]!;
   const fileOf = (groups: number): string =>
     [
-      'Seller SKU,Condition,Title,Main category,Product type,Price,Stock',
+      'Seller SKU,Condition,Title,Main category,Product type,Storage temperature,Price,Stock',
       ...Array.from(
         { length: groups },
-        (_, index) => `SKU-${index + 1},${condition},Lamb ${index + 1},Meat,simple,9.99,5`,
+        (_, index) => `SKU-${index + 1},${condition},Lamb ${index + 1},Meat,simple,Ambient,9.99,5`,
       ),
     ].join('\n');
   const FILE = fileOf(1);

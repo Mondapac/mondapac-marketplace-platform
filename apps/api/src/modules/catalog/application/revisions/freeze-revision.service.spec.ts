@@ -158,6 +158,7 @@ describe.each(MARKETS)(
       texts: { [locale]: { name: 'Dates' } },
       categoryIds: ['c1'],
       taxCategoryCode: tax[0],
+      storageTemperature: 'chilled',
       attributeValues: { origin: 'AU', tagline: { [locale]: 'Sweet' } },
       imageIds: [],
       ...extra,

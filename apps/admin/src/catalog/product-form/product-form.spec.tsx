@@ -140,6 +140,7 @@ const ready = (over: Partial<ProductView> = {}): ProductView => {
         categoryIds: [CHILD],
         taxCategoryCode: 'gst-free',
         attributeValues: { grain: 'Extra long' },
+        storageTemperature: 'ambient',
       },
       lastSavedAt: '2026-11-05T01:00:00.000Z',
       baseRevisionId: null,
@@ -311,6 +312,9 @@ describe('the add page', () => {
     fireEvent.click(screen.getByRole('combobox', { name: 'Add a category' }));
     fireEvent.click(await screen.findByRole('option', { name: /^Pantry › Rice/ }));
     fireEvent.change(screen.getByLabelText('Tax category'), { target: { value: 'gst-free' } });
+    fireEvent.change(screen.getByLabelText('Storage temperature'), {
+      target: { value: 'ambient' },
+    });
     expect(screen.getByText('To publish: save the draft first.')).toBeTruthy();
     call.mockResolvedValueOnce(created).mockResolvedValueOnce(saved);
     saveDraft();
@@ -318,6 +322,7 @@ describe('the add page', () => {
     const content = lastBody(2)['content'] as Record<string, unknown>;
     expect(content['categoryIds']).toEqual([CHILD]);
     expect(content['taxCategoryCode']).toBe('gst-free');
+    expect(content['storageTemperature']).toBe('ambient');
   });
 
   it('asks for the type and posts nothing without it', async () => {
@@ -672,7 +677,9 @@ describe('the edit form', () => {
     expect(publish.disabled).toBe(false);
     expect(publish.getAttribute('aria-disabled')).toBe('true');
     expect(
-      screen.getByText('To publish: add a title, choose a category and choose the tax category.'),
+      screen.getByText(
+        'To publish: add a title, choose a category, choose the tax category and choose the storage temperature.',
+      ),
     ).toBeTruthy();
     expect(
       screen.getByText('Choose a category first. Its attribute set lists what to fill in here.'),
@@ -698,6 +705,7 @@ describe('the edit form', () => {
       'Status',
       'Product',
       'Category and tags',
+      'Shipping and safety',
       'Product details',
       'Variants',
       'Organisation',
@@ -851,22 +859,23 @@ describe('the edit form', () => {
     expect(screen.getByText('variants: variants.none')).toBeTruthy();
   });
 
-  it('names what is missing in the order title, category, tax category, required details', async () => {
+  it('names what is missing in the order title, category, tax category, storage temperature, required details', async () => {
     call.mockResolvedValueOnce(ok(view()));
     mountEdit();
     await screen.findByLabelText('Title');
     expect(
       screen.getByText(
-        'To publish: choose a category, choose the tax category and fill in the required details.',
+        'To publish: choose a category, choose the tax category, choose the storage temperature and fill in the required details.',
       ),
     ).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: '' } });
     expect(
       screen.getByText(
-        'To publish: add a title, choose a category, choose the tax category and fill in the required details.',
+        'To publish: add a title, choose a category, choose the tax category, choose the storage temperature and fill in the required details.',
       ),
     ).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Tax category'), { target: { value: 'gst' } });
+    fireEvent.change(screen.getByLabelText('Storage temperature'), { target: { value: 'frozen' } });
     fireEvent.change(screen.getByLabelText('Grain length'), { target: { value: 'Long' } });
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Rice' } });
     expect(screen.getByText('To publish: choose a category.')).toBeTruthy();

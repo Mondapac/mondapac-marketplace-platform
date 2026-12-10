@@ -2,7 +2,7 @@ import type { AttributeInput, AttributeInputs } from './draft-content.ts';
 import type { FormField } from './types.ts';
 
 /** What a draft still lacks before it can be published, in the order the page shows it. */
-export type Blocker = 'title' | 'category' | 'tax' | 'details';
+export type Blocker = 'title' | 'category' | 'tax' | 'temperature' | 'details';
 
 function filled(value: AttributeInput | undefined): boolean {
   if (value === undefined) return false;
@@ -13,7 +13,8 @@ function filled(value: AttributeInput | undefined): boolean {
 }
 
 /**
- * The gaps the form can see: a title, a category, a tax category and every required detail. The
+ * The gaps the form can see: a title, a category, a tax category, the storage temperature and
+ * every required detail. The
  * server stays the authority (its not-ready list is shown when it refuses); this only keeps
  * Publish off, and names the gaps, until the page itself is complete.
  */
@@ -21,6 +22,8 @@ export function blockersOf(input: {
   readonly name: string;
   readonly categoryIds: readonly string[];
   readonly taxCategoryCode: string;
+  /** The storage temperature (core group phase 1): required, no default. */
+  readonly storageTemperature: string;
   readonly fields: readonly FormField[];
   readonly inputs: AttributeInputs;
 }): Blocker[] {
@@ -28,6 +31,7 @@ export function blockersOf(input: {
   if (input.name.trim() === '') list.push('title');
   if (input.categoryIds.length === 0) list.push('category');
   if (input.taxCategoryCode === '') list.push('tax');
+  if (input.storageTemperature === '') list.push('temperature');
   if (input.fields.some((field) => field.required && !filled(input.inputs[field.code]))) {
     list.push('details');
   }

@@ -12,6 +12,8 @@ export const IMPORT_COLUMN_KEYS = [
   'unitSize',
   'imageUrl',
   'taxCategory',
+  'storageTemperature',
+  'dangerousGoods',
 ] as const;
 export type ImportColumnKey = (typeof IMPORT_COLUMN_KEYS)[number];
 
@@ -34,6 +36,15 @@ export const IMPORT_COLUMNS: readonly ImportColumn[] = Object.freeze([
   { key: 'unitSize', header: 'Unit size', required: false, aliases: ['unit'] },
   { key: 'imageUrl', header: 'Image URL', required: false, aliases: ['image'] },
   { key: 'taxCategory', header: 'Tax category', required: false, aliases: ['tax'] },
+  // Shipping and safety (core group phase 1): a file without the column is read; a row needs a
+  // temperature all the same (the submit requires it), so the cell is checked per row.
+  {
+    key: 'storageTemperature',
+    header: 'Storage temperature',
+    required: false,
+    aliases: ['temperature'],
+  },
+  { key: 'dangerousGoods', header: 'Dangerous goods', required: false, aliases: [] },
 ]);
 
 /** A header compared loosely: case, spacing, `_` and `-` do not matter. */
@@ -172,6 +183,8 @@ export function templateRows(
       '1 kg',
       '',
       '',
+      'Chilled',
+      'None',
       ...attributeCodes.map(() => ''),
     ],
   ];

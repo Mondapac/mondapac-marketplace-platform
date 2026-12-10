@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261210-unit-price-from-net-quantity",
+  "area": "storefront",
+  "title": "نمایش قیمت هر واحد از Net quantity",
+  "desc": "نمایش قیمت هر ۱۰۰ گرم، کیلو، لیتر یا عدد در سایت فروشگاه از روی Net quantity هر Variant (فاز ۲).",
+  "src": "فاز ۱ گروه Core (فیلدهای ارسال و ایمنی کالا)، handoffs/core-group-build.md و design/admin/feature-set-editor/core-group-research-fa.html (بخش ۹)",
+  "date": "2026-12-10",
+  "trig": "پس از فاز ۲ و نظر وکیل دربارهٔ AU Unit Pricing Code برای بازار چندفروشنده‌ای",
+  "prio": "متوسط",
+  "status": "موکول"
+}

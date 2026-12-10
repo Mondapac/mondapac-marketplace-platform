@@ -106,6 +106,9 @@ export const REVISION_CONTENT_FIELDS: Record<keyof RevisionContent, FieldDisposi
   // Ids of curated topics; the names were claim-checked when the admin wrote them (T1).
   topicIds: exempt('reference'),
   taxCategoryCode: exempt('internal-code'),
+  // Codes from the kernel's fixed lists (core group phase 1); no free text.
+  storageTemperature: exempt('internal-code'),
+  dangerousGoods: exempt('internal-code'),
   attributeValues: checked('product.attribute-text-value'),
   variants: nested('REVISION_VARIANT_FIELDS'),
   imageIds: exempt('reference'),
@@ -313,6 +316,9 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
       'a variant id, a printable-ASCII SKU (1 to 64, no space) and a flag; no free text',
   },
   SellUnitChange: { noCustomerText: 'the same fields as SellUnitState, as requested' },
+  OfferShippingSafety: {
+    noCustomerText: 'two codes from the kernel lists (storage temperature, dangerous goods)',
+  },
   SellUnitOutcome: { noCustomerText: 'lists of SellUnitState' },
   ImportColumn: { noCustomerText: 'fixed header names of the import template' },
   IgnoredColumn: { noCustomerText: 'a header of the file, shown to the admin only' },

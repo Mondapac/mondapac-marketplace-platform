@@ -123,7 +123,9 @@ export interface ProductsMissingDetailsListDependencies {
 /**
  * `catalog.products-missing-details-list` (attributes package A4, decision ت۷): the published
  * products whose published values leave a required attribute of their feature set empty, because
- * the feature set gained a required attribute after they were approved. Such a product stays on
+ * the feature set gained a required attribute after they were approved, or whose published
+ * revision has no storage temperature (core group plan, phase 1; code
+ * {@link MISSING_STORAGE_TEMPERATURE}). Such a product stays on
  * sale; the seller is refused at the next submit until the field is filled. Judged with the same
  * rule as a submit (`validateAttributeValues`: a localizable text needs its default-locale
  * value), against the feature set's current published revision. Keyset-paged by product id; one
@@ -383,7 +385,7 @@ export async function scanMissingDetails(
       ) {
         continue;
       }
-      const missing = missingRequiredCodes(schema, product.attributeValues, ordered);
+      const missing = missingDetailCodes(schema, product, ordered);
       if (missing.length > 0) {
         items.push({
           productId: product.productId,
@@ -424,6 +426,32 @@ export async function scanMissingDetails(
       .sort(),
     complete: exhausted,
   };
+}
+
+/**
+ * The code of the storage temperature in a `missing` list (core group plan, phase 1). It is a
+ * structured product field, not an attribute; the dot keeps it apart from every attribute code
+ * (an attribute code holds no dot).
+ */
+export const MISSING_STORAGE_TEMPERATURE = 'shipping.storage-temperature';
+
+/** The English name of a structured field in a `missing` list (mails, exports). */
+export const MISSING_FIELD_LABELS: Readonly<Record<string, string>> = {
+  [MISSING_STORAGE_TEMPERATURE]: 'Storage temperature',
+};
+
+/**
+ * Everything a product's next submit will ask for that its published revision lacks: the required
+ * attributes ({@link missingRequiredCodes}), then the storage temperature when the revision was
+ * frozen before it was required. Shared by the list, its export and "Email sellers".
+ */
+export function missingDetailCodes(
+  schema: AttributeSchema,
+  product: { readonly attributeValues: unknown; readonly storageTemperature: string | null },
+  orderedLocales: readonly string[],
+): readonly string[] {
+  const missing = missingRequiredCodes(schema, product.attributeValues, orderedLocales);
+  return product.storageTemperature === null ? [...missing, MISSING_STORAGE_TEMPERATURE] : missing;
 }
 
 /**

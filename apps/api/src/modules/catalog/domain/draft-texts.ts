@@ -38,6 +38,8 @@ const TOP_KEYS = [
   'categoryIds',
   'topicIds',
   'taxCategoryCode',
+  'storageTemperature',
+  'dangerousGoods',
   'attributeValues',
   'variants',
   'variantAxes',
@@ -142,6 +144,13 @@ export function draftTextsOf(
   if (!idList(content['variantAxes'])) return invalid;
   const tax = content['taxCategoryCode'];
   if (tax !== undefined && (typeof tax !== 'string' || !isKey(tax))) return invalid;
+  // Shipping and safety (core group phase 1): a code or null; the freeze checks the list.
+  for (const key of ['storageTemperature', 'dangerousGoods']) {
+    const code = content[key];
+    if (code !== undefined && code !== null && (typeof code !== 'string' || !isKey(code))) {
+      return invalid;
+    }
+  }
 
   const texts = content['texts'];
   if (texts !== undefined) {
