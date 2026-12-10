@@ -1462,6 +1462,22 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             await switchTo('local-cpu', Math.max(1, await runsNow()));
             expect(await codeOf(ask(productId, imageId))).toBe('cutout.daily-cap');
 
+            // A seller never asks for more than half of the Market's daily cap (at most 100) in 24 hours.
+            await switchTo('local-cpu', 5000);
+            const busySeller = Object.assign(
+              Object.create(studioOnRepo()) as PrismaPhotoStudioRepository,
+              {
+                cutoutRequestsSince: (_m: unknown, of: object) =>
+                  Promise.resolve('sellerId' in of ? 100 : 0),
+              },
+            );
+            const limited = await new OwnProductImageRemoveBackground(gate, {
+              ...common(),
+              photoStudio: busySeller,
+              ids: { next: <K extends string>() => uuid7() as Id<K> },
+            }).execute(sellerContext(), { productId, imageId });
+            expect(limited.ok ? 'ok' : limited.error.code).toBe('cutout.retry-later');
+
             // A photo counted before runs without counting: at most one try in 24 hours.
             await switchTo('local-cpu', 5000);
             await inUnit(() =>

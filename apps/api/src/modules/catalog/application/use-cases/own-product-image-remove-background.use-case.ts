@@ -31,7 +31,8 @@ export interface OwnProductImageRemoveBackgroundInput {
  * - `cutout.in-progress`: a job of the photo waits or runs;
  * - `cutout.monthly-limit`: this month's photos are used (a photo counted before is not refused);
  * - `cutout.daily-cap`: the Market's daily cutout cap is reached; try again later;
- * - `cutout.retry-later`: the seller asked {@link CUTOUT_REQUESTS_PER_SELLER_DAY} times in 24 hours,
+ * - `cutout.retry-later`: the seller asked half the Market's daily cap (at most
+ *   {@link CUTOUT_REQUESTS_PER_SELLER_DAY}) times in 24 hours,
  *   or asked again within 24 hours for a photo already counted (its cutout ran, and failed or was
  *   skipped): a counted photo runs without counting, so it is limited to one try a day.
  */
@@ -152,12 +153,17 @@ export class OwnProductImageRemoveBackground extends UseCase<
           const used = await deps.photoStudio.sellerCutoutsInMonth(market, sellerId, month);
           if (used >= grant.cutoutsPerMonth) return err({ code: 'cutout.monthly-limit' as const });
         }
-        const asked = await deps.photoStudio.cutoutRequestsSince(market, { sellerId }, dayAgo);
-        if (asked >= CUTOUT_REQUESTS_PER_SELLER_DAY) {
-          return err({ code: 'cutout.retry-later' as const });
-        }
         const runs = await deps.photoStudio.cutoutRunsSince(market, dayAgo);
         if (runs >= settings.cutoutDailyCap) return err({ code: 'cutout.daily-cap' as const });
+        // One seller never asks for more than half of the Market's daily cap (at most 100).
+        const sellerLimit = Math.min(
+          CUTOUT_REQUESTS_PER_SELLER_DAY,
+          Math.max(1, Math.floor(settings.cutoutDailyCap / 2)),
+        );
+        const asked = await deps.photoStudio.cutoutRequestsSince(market, { sellerId }, dayAgo);
+        if (asked >= sellerLimit) {
+          return err({ code: 'cutout.retry-later' as const });
+        }
         const added = await deps.photoStudio.enqueue(market, {
           id: deps.ids.next<'PhotoStudioJob'>(),
           imageId: image.value,

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { availableParallelism, loadavg } from 'node:os';
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, IdGenerator, Result , Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, IdGenerator, Result, Temporal } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { CutoutEngine } from '../../../../platform/images/cutout-engine';
 import { assessQuality } from '../../../../platform/images/quality-checks';

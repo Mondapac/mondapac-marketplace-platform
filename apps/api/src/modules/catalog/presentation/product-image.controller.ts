@@ -320,7 +320,7 @@ export class ProductImageController {
   @ApiTooManyRequestsResponse({
     type: ApiErrorBody,
     description:
-      "cutout.daily-cap (the Market's 24-hour cap), cutout.retry-later (100 requests a seller in " +
+      "cutout.daily-cap (the Market's 24-hour cap), cutout.retry-later (half the daily cap, at most 100, requests a seller in " +
       '24 hours, or a photo counted before asked again within 24 hours)',
   })
   @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
