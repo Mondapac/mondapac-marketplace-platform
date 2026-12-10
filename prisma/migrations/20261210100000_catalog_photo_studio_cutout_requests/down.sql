@@ -1,5 +1,5 @@
 SET lock_timeout = '5s';
--- Reverses 20261210090000_catalog_photo_studio_cutout_requests. The requested jobs go first: they
+-- Reverses 20261210100000_catalog_photo_studio_cutout_requests. The requested jobs go first: they
 -- may repeat the key of an ordinary job. Their studio files' rows go with them by the cascade, and
 -- these are often the photo's current studio set: after a rollback those photos show the Original
 -- until they are processed again, their files are left for the orphan sweep, and their quota counts
