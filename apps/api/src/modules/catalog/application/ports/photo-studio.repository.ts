@@ -58,8 +58,31 @@ export interface StoredMaster {
   readonly height: number;
 }
 
-/** 0: a seller's own photo. 1: a photo of an import (lower). */
-export type StudioJobPriority = 0 | 1;
+/**
+ * 0: a seller's own photo. 1: a photo of an import (lower). 2: Re-process all (phase 3b, lowest),
+ * so a long re-run never holds back the photos sellers upload meanwhile.
+ */
+export type StudioJobPriority = 0 | 1 | 2;
+
+/** The queue priority of the jobs Re-process all queues. */
+export const STUDIO_REPROCESS_PRIORITY: StudioJobPriority = 2;
+
+/**
+ * A photo that Re-process all would queue (phase 3b): clean, with no upload-key job at the
+ * current settings and engine version. `legacy` is a photo with no private master (uploaded
+ * before the studio): the worker makes its studio version from the stored `large` JPEG.
+ */
+export interface StudioReprocessCandidate {
+  readonly imageId: Id<'ProductImage'>;
+  readonly productId: Id<'Product'>;
+  readonly legacy: boolean;
+}
+
+/** The work of a version for Re-process all. */
+export interface StudioWorkVersion {
+  readonly settingsVersion: number;
+  readonly engineVersion: string;
+}
 
 /** The state of a studio job in the queue. */
 export type StudioJobStatus = 'queued' | 'running' | 'done' | 'failed';
@@ -112,6 +135,26 @@ export interface PhotoStudioRepository {
    * refused (false) while another request of the photo is queued or running.
    */
   enqueue(market: MarketContext, job: StudioJobRequest): Promise<boolean>;
+  /**
+   * Re-process all (phase 3b): the clean photos of the Market with no upload-key job at `work`,
+   * by id, at most `limit`. Queuing them takes them off the list, so a run that stops is resumed by
+   * running again (no cursor).
+   */
+  reprocessCandidates(
+    market: MarketContext,
+    work: StudioWorkVersion,
+    limit: number,
+  ): Promise<readonly StudioReprocessCandidate[]>;
+  /** How many photos {@link reprocessCandidates} would list in all, and how many are legacy. */
+  countReprocessCandidates(
+    market: MarketContext,
+    work: StudioWorkVersion,
+  ): Promise<{ readonly photos: number; readonly legacy: number }>;
+  /**
+   * Queues several jobs of the upload's key in one statement (Re-process all). A job whose work is
+   * queued already adds nothing. Returns how many were added.
+   */
+  enqueueMany(market: MarketContext, jobs: readonly StudioJobRequest[]): Promise<number>;
   /**
    * How many photos of the seller were counted against its background removal quota in the month
    * starting `month` (the Market's calendar month; phase 2d).

@@ -15,7 +15,8 @@ import { DatabaseProbe } from './platform/persistence/database-probe';
  * The operator commands of the api image: identity's (design 7.4) and catalog's, joined in this
  * one entry (`operator.js` is the same file under a module-neutral name; `identity-admin.js` stays
  * for the runbooks that name it):
- * `APP_ROLE=api node dist/operator.js reprocess-image-formats --market AU` (catalog, SEO 6B-2) and
+ * `APP_ROLE=api node dist/operator.js reprocess-image-formats --market AU` (catalog, SEO 6B-2),
+ * `... reprocess-photo-studio --market AU --batch 5000` (catalog, photo studio 3b) and
  * `APP_ROLE=api node dist/identity-admin.js first-admin --market AU --email <address>` and
  * `... reset-admin-second-factor --market AU --email <address>`. Same configuration, module graph
  * and start-up checks as the api; no HTTP listener, no worker runtime. Before acting, each writes

@@ -22,8 +22,13 @@ export interface ClaimedStudioJob {
   readonly cutoutRequested: boolean;
   /** Claims so far, this one included. */
   readonly attempts: number;
-  /** The private master to process. */
+  /**
+   * The picture to process: the private master, or for a legacy photo (no master: uploaded before
+   * the studio, queued by Re-process all) its stored `large` JPEG.
+   */
   readonly masterObjectKey: string;
+  /** The photo has no master and is processed from its `large` JPEG (phase 3b). */
+  readonly legacy: boolean;
   /** The settings at the job's settings version. */
   readonly settings: StudioSettings;
 }
@@ -97,7 +102,8 @@ export interface PhotoStudioJobStore {
   failExhausted(market: MarketContext, now: Temporal.Instant): Promise<number>;
   /**
    * Takes the next job: queued ones by priority and age, then running ones whose lease ended.
-   * A job whose photo is taken down or has no master is failed on the spot and the next is tried.
+   * A job whose photo is taken down, or has neither a master nor a `large` JPEG, is failed on the
+   * spot and the next is tried. A photo with no master is processed from its `large` JPEG (legacy).
    * Null when there is none.
    */
   claim(

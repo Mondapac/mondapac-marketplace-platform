@@ -288,6 +288,8 @@ export class RunPhotoStudioJob extends UseCase<
     const started = performance.now();
     const assessed = await assessQuality(master);
     const steps: StudioStep[] = [
+      // A legacy photo is made from its `large` JPEG, not a master: the log says so (phase 3b).
+      ...(job.legacy ? [{ step: 'source', outcome: 'legacy-large', ms: 0 }] : []),
       ...built.value.steps,
       {
         step: 'quality',
@@ -446,8 +448,6 @@ export class RunPhotoStudioJob extends UseCase<
       return 'plan-unavailable';
     }
     if (grant.cutoutMode === 'off') return 'plan-off';
-    // Manual: only a photo the seller asked for (the seller panel's Remove background).
-    if (grant.cutoutMode === 'manual' && !job.cutoutRequested) return 'plan-manual';
     const month = monthOfDay(deps.calendar.dayOf(context.market, now));
     const use = await deps.studioJobs.sellerCutoutUse(
       context.market,
@@ -455,7 +455,12 @@ export class RunPhotoStudioJob extends UseCase<
       job.imageId,
       month,
     );
+    // A photo counted before runs again without counting (3.19h), under a manual plan too: so a
+    // later job of the photo (Re-process all, a new settings version) keeps the background the
+    // seller had removed instead of bringing it back (phase 3b, the gap of 3.19i).
     if (use.counted) return null;
+    // Manual: only a photo the seller asked for (the seller panel's Remove background).
+    if (grant.cutoutMode === 'manual' && !job.cutoutRequested) return 'plan-manual';
     if (use.used >= grant.cutoutsPerMonth) return 'monthly-limit';
     await deps.studioJobs.recordSellerCutout(context.market, {
       imageId: job.imageId,

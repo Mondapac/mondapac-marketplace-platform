@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261210-photo-studio-legacy-remove-background",
+  "area": "catalog",
+  "title": "Remove background for photos uploaded before the studio",
+  "desc": "A legacy photo (no private master) gets its studio version from its large JPEG through Re-process all, but the seller's Remove background still refuses it (image.not-found) because the request use case asks for a master. Let the request accept a clean photo with a large JPEG, and show the button for it in the seller panel.",
+  "src": "Photo studio phase 3b, data design 3.19j",
+  "date": "2026-12-10",
+  "trig": "When sellers ask to remove the background of an older photo",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -6,6 +6,8 @@ import {
   type PhotoStudioRepository,
   type StoredMaster,
   type StudioJobRequest,
+  type StudioReprocessCandidate,
+  type StudioWorkVersion,
   type StudioSettings,
   type StudioSettingsRecord,
 } from '../application/ports/photo-studio.repository';
@@ -44,6 +46,24 @@ export function countCutoutRuns(
   return prisma.tx(market).catalogPhotoStudioCutoutRun.count({
     where: { marketId: market.marketId, startedAt: { gte: new Date(since.epochMilliseconds) } },
   });
+}
+
+/**
+ * The photos Re-process all queues: clean, with no job of the upload's key at the version (the
+ * `photo_studio_jobs_work_key` partial index answers the anti-join per photo).
+ */
+function reprocessWhere(market: MarketContext, work: StudioWorkVersion) {
+  return {
+    marketId: market.marketId,
+    state: 'clean',
+    studioJobs: {
+      none: {
+        settingsVersion: work.settingsVersion,
+        engineVersion: work.engineVersion,
+        cutoutRequestedBy: null,
+      },
+    },
+  };
 }
 
 /** The photo studio's tables: settings, masters and the job queue. */
@@ -148,6 +168,61 @@ export class PrismaPhotoStudioRepository implements PhotoStudioRepository {
       skipDuplicates: true,
     });
     return count === 1;
+  }
+
+  async reprocessCandidates(
+    market: MarketContext,
+    work: StudioWorkVersion,
+    limit: number,
+  ): Promise<readonly StudioReprocessCandidate[]> {
+    const rows = await this.prisma.tx(market).catalogProductImage.findMany({
+      where: reprocessWhere(market, work),
+      select: { id: true, productId: true, masters: { select: { imageId: true } } },
+      orderBy: { id: 'asc' },
+      take: limit,
+    });
+    return rows.map((row) => ({
+      imageId: row.id as Id<'ProductImage'>,
+      productId: row.productId as Id<'Product'>,
+      legacy: row.masters.length === 0,
+    }));
+  }
+
+  async countReprocessCandidates(
+    market: MarketContext,
+    work: StudioWorkVersion,
+  ): Promise<{ readonly photos: number; readonly legacy: number }> {
+    const tx = this.prisma.tx(market);
+    const where = reprocessWhere(market, work);
+    const [photos, legacy] = await Promise.all([
+      tx.catalogProductImage.count({ where }),
+      tx.catalogProductImage.count({ where: { ...where, masters: { none: {} } } }),
+    ]);
+    return { photos, legacy };
+  }
+
+  async enqueueMany(market: MarketContext, jobs: readonly StudioJobRequest[]): Promise<number> {
+    if (jobs.length === 0) return 0;
+    const { count } = await this.prisma.tx(market).catalogPhotoStudioJob.createMany({
+      data: jobs.map((job) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        id: job.id,
+        imageId: job.imageId,
+        productId: job.productId,
+        settingsVersion: job.settingsVersion,
+        engineVersion: job.engineVersion,
+        status: 'queued',
+        priority: job.priority,
+        attempts: 0,
+        steps: [],
+        createdAt: new Date(job.createdAt.epochMilliseconds),
+        cutoutRequestedBy: null,
+      })),
+      // The upload's key (partial unique index): work queued already adds nothing.
+      skipDuplicates: true,
+    });
+    return count;
   }
 
   sellerCutoutsInMonth(

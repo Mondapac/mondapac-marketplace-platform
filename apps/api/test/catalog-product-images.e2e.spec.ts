@@ -145,6 +145,9 @@ describe('seller photo routes over HTTP (integration)', () => {
     sellerCutoutsInMonth: () => Promise.resolve(usedThisMonth),
     cutoutCounted: () => Promise.resolve(false),
     cutoutRequestsSince: () => Promise.resolve(0),
+    reprocessCandidates: () => Promise.resolve([]),
+    countReprocessCandidates: () => Promise.resolve({ photos: 0, legacy: 0 }),
+    enqueueMany: () => Promise.resolve(0),
   };
   const http = () => request(app.getHttpServer());
 

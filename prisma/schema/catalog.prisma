@@ -1397,7 +1397,7 @@ model CatalogPhotoStudioJob {
   engineVersion   String                     @map("engine_version")
   /// queued | running | done | failed (CHECK).
   status          String
-  /// 0 = a seller's own photo, 1 = an import (lower).
+  /// 0 = a seller's own photo, 1 = an import (lower), 2 = Re-process all (lowest).
   priority        Int                        @db.SmallInt
   attempts        Int                        @db.SmallInt
   lockedBy        String?                    @map("locked_by")

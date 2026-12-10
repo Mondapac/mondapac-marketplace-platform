@@ -64,6 +64,11 @@ class InMemoryStudioSettings implements PhotoStudioRepository {
     Promise.reject(new Error('not used'));
   cutoutRequestsSince: PhotoStudioRepository['cutoutRequestsSince'] = () =>
     Promise.reject(new Error('not used'));
+  reprocessCandidates: PhotoStudioRepository['reprocessCandidates'] = () =>
+    Promise.reject(new Error('not used'));
+  countReprocessCandidates: PhotoStudioRepository['countReprocessCandidates'] = () =>
+    Promise.reject(new Error('not used'));
+  enqueueMany: PhotoStudioRepository['enqueueMany'] = () => Promise.reject(new Error('not used'));
 }
 
 const fakes = new IdentityFakes();

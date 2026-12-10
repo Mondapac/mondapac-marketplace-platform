@@ -191,6 +191,9 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       sellerCutoutsInMonth: (...args) => studio.sellerCutoutsInMonth(...args),
       cutoutCounted: (...args) => studio.cutoutCounted(...args),
       cutoutRequestsSince: (...args) => studio.cutoutRequestsSince(...args),
+      reprocessCandidates: (...args) => studio.reprocessCandidates(...args),
+      countReprocessCandidates: (...args) => studio.countReprocessCandidates(...args),
+      enqueueMany: (...args) => studio.enqueueMany(...args),
     };
     const save = { reserveSaves: () => Promise.resolve(null) } as unknown as SaveWorkingCopy;
     const common = { unitOfWork: persistence.unitOfWork, products, images, objectStore: store };
@@ -448,6 +451,9 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         sellerCutoutsInMonth: (...args) => studio.sellerCutoutsInMonth(...args),
         cutoutCounted: (...args) => studio.cutoutCounted(...args),
         cutoutRequestsSince: (...args) => studio.cutoutRequestsSince(...args),
+        reprocessCandidates: (...args) => studio.reprocessCandidates(...args),
+        countReprocessCandidates: (...args) => studio.countReprocessCandidates(...args),
+        enqueueMany: (...args) => studio.enqueueMany(...args),
       },
     });
     const view = await uploaded(product.state.id, via);
@@ -699,6 +705,93 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       expect(await jobRow(broken.imageId)).toMatchObject({
         status: 'failed',
         failure_code: 'unreadable',
+        attempts: 1,
+      });
+    });
+
+    it('Re-process all lists the photos with no job at the version and builds a legacy photo from its large JPEG (3b)', async () => {
+      await drain();
+      const work = { settingsVersion: OWN_VERSION, engineVersion: STUDIO_ENGINE_VERSION };
+      // A photo of before the studio: no master, no job.
+      studioOn = false;
+      const legacyProduct = await newProduct();
+      const legacy = await uploaded(legacyProduct.state.id);
+      studioOn = true;
+      // A photo with a master and its job at this version already.
+      const queuedProduct = await newProduct();
+      const queued = await uploaded(queuedProduct.state.id);
+      const listed = async () =>
+        new Map(
+          (await inUnit(() => studio.reprocessCandidates(market, work, 50_000))).map((c) => [
+            c.imageId as string,
+            c,
+          ]),
+        );
+      const before = await listed();
+      expect(before.get(legacy.imageId)).toEqual({
+        imageId: legacy.imageId,
+        productId: legacyProduct.state.id,
+        legacy: true,
+      });
+      expect(before.has(queued.imageId)).toBe(false);
+      const counted = await inUnit(() => studio.countReprocessCandidates(market, work));
+      expect(counted.legacy).toBeGreaterThanOrEqual(1);
+      expect(counted.photos).toBeGreaterThanOrEqual(counted.legacy);
+
+      const reprocessJob = {
+        id: uuid7() as Id<'PhotoStudioJob'>,
+        imageId: legacy.imageId as Id<'ProductImage'>,
+        productId: legacyProduct.state.id,
+        ...work,
+        priority: 2 as const,
+        createdAt: T0,
+      };
+      expect(await inUnit(() => studio.enqueueMany(market, [reprocessJob]))).toBe(1);
+      // The same work again adds nothing (the upload's key).
+      expect(
+        await inUnit(() =>
+          studio.enqueueMany(market, [{ ...reprocessJob, id: uuid7() as Id<'PhotoStudioJob'> }]),
+        ),
+      ).toBe(0);
+      expect((await listed()).has(legacy.imageId)).toBe(false);
+      expect(await jobsOf(legacy.imageId)).toEqual([
+        expect.objectContaining({ status: 'queued', priority: 2 }),
+      ]);
+
+      await drain();
+      const row = await jobRow(legacy.imageId);
+      expect(row).toMatchObject({ status: 'done', failure_code: null });
+      expect(row.steps[0]).toMatchObject({ step: 'source', outcome: 'legacy-large' });
+      const rows = await renditionRows(legacy.imageId);
+      expect(rows).toHaveLength(12);
+      // Still no master: the legacy photo keeps none.
+      expect(await masterRows(legacy.imageId)).toEqual([]);
+    });
+
+    it('fails a legacy job whose large JPEG is gone, and retries nothing', async () => {
+      await drain();
+      studioOn = false;
+      const product = await newProduct();
+      const view = await uploaded(product.state.id);
+      studioOn = true;
+      store.objects.delete(`${product.state.id}/${view.imageId}/large`);
+      await inUnit(() =>
+        studio.enqueueMany(market, [
+          {
+            id: uuid7() as Id<'PhotoStudioJob'>,
+            imageId: view.imageId as Id<'ProductImage'>,
+            productId: product.state.id,
+            settingsVersion: OWN_VERSION,
+            engineVersion: STUDIO_ENGINE_VERSION,
+            priority: 2,
+            createdAt: T0,
+          },
+        ]),
+      );
+      await drain();
+      expect(await jobRow(view.imageId)).toMatchObject({
+        status: 'failed',
+        failure_code: 'master-missing',
         attempts: 1,
       });
     });
@@ -1425,6 +1518,27 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
               'cutout.already-removed',
             );
 
+            // Re-process all (3b) queues the photo again under the manual plan: it was counted, so
+            // its background is removed again without counting, not brought back (gap of 3.19i).
+            const current = await inUnit(() => studio.currentSettings(market));
+            await inUnit(() =>
+              studio.enqueueMany(market, [
+                {
+                  id: uuid7() as Id<'PhotoStudioJob'>,
+                  imageId: first.imageId as Id<'ProductImage'>,
+                  productId: first.productId,
+                  settingsVersion: current!.version,
+                  engineVersion: STUDIO_ENGINE_VERSION,
+                  priority: 2,
+                  createdAt: T0.add({ seconds: 1 }),
+                },
+              ]),
+            );
+            expect(await runOnce(withEngine())).toBe(true);
+            expect(await newestCutoutStep(first.imageId)).toMatch(/^ok:local-cpu@fake01/);
+            expect(await backgroundOf(first.productId, first.imageId)).toBe('removed');
+            expect((await quota()).used).toBe(used + 1);
+
             // The month's photos are used: a new photo is refused before it is queued.
             const second = await processedPhoto();
             expect(await codeOf(ask(second.productId, second.imageId))).toBe(
@@ -1658,7 +1772,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       await expect(
         insertJob(job(productId, imageId, { status: 'failed', finished_at: T0.toString() })),
       ).rejects.toThrow(/failure_check/);
-      await expect(insertJob(job(productId, imageId, { priority: 5 }))).rejects.toThrow(
+      await expect(insertJob(job(productId, imageId, { priority: 3 }))).rejects.toThrow(
         /priority_check/,
       );
       await expect(insertJob(job(productId, imageId, { steps: '{}' }))).rejects.toThrow(

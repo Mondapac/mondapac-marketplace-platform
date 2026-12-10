@@ -98,12 +98,22 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
       if (count !== 1) continue;
       const image = await tx.catalogProductImage.findFirst({
         where: { marketId: market.marketId, id: candidate.imageId },
-        select: { state: true, masters: { select: { objectKey: true } } },
+        select: {
+          state: true,
+          masters: { select: { objectKey: true } },
+          // A legacy photo (uploaded before the studio) has no master: Re-process all builds it
+          // from the stored `large` JPEG, the biggest picture kept of it (phase 3b).
+          renditions: {
+            where: { sizeCode: 'large', formatCode: 'jpeg' },
+            select: { objectKey: true },
+          },
+        },
       });
       const settings = await tx.catalogPhotoStudioSettings.findFirst({
         where: { marketId: market.marketId, version: candidate.settingsVersion },
       });
-      const masterKey = image?.masters[0]?.objectKey;
+      const ownMaster = image?.masters[0]?.objectKey;
+      const masterKey = ownMaster ?? image?.renditions[0]?.objectKey;
       const fail = async (code: StudioFailureCode): Promise<void> => {
         await tx.catalogPhotoStudioJob.updateMany({
           where: { marketId: market.marketId, id: candidate.id, lockedBy: workerId },
@@ -144,6 +154,7 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
         cutoutRequested: candidate.cutoutRequestedBy !== null,
         attempts: candidate.attempts + 1,
         masterObjectKey: masterKey,
+        legacy: ownMaster === undefined,
         settings: studioSettingsOf(settings),
       };
     }
