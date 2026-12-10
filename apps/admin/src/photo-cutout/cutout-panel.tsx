@@ -5,7 +5,6 @@ import {
   Button,
   Dialog,
   RadioGroup,
-  SettingsPage,
   SettingsSection,
   TextField,
   toast,
@@ -32,6 +31,7 @@ type Problem = 'cap' | 'conflict' | 'denied' | 'unknown';
  * first what it costs (a warning dialog), then asks for a fresh two-step code; switching off goes
  * straight through, with no code, so it can be stopped at once. Without the manage key (a session
  * that lost it) it shows the state only. The red banner on every admin page shows while it is on.
+ * The page (app/(shell)/settings/photo-studio) holds it under the Studio section.
  */
 export function CutoutPanel({
   initial,
@@ -129,7 +129,7 @@ export function CutoutPanel({
   }
 
   return (
-    <SettingsPage title={t('title')}>
+    <>
       <SettingsSection title={t('section')} description={t('intro')}>
         <div className="flex flex-col gap-4 px-5 py-4">
           <Banner tone={on ? 'critical' : 'info'} title={on ? t('state-on') : t('state-off')}>
@@ -240,6 +240,6 @@ export function CutoutPanel({
         <p className="mt-3 text-sm">{t('confirm-code')}</p>
         <p className="mt-2 text-sm">{t('confirm-off')}</p>
       </Dialog>
-    </SettingsPage>
+    </>
   );
 }

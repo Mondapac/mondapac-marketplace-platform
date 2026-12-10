@@ -1,13 +1,16 @@
-import { PageHeader } from '@mondapac/ui';
+import { PageHeader, SettingsPage } from '@mondapac/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { CutoutBanner } from '../../src/photo-cutout/cutout-banner.tsx';
 import { CutoutPanel } from '../../src/photo-cutout/cutout-panel.tsx';
+import { StudioPanel } from '../../src/photo-cutout/studio-panel.tsx';
+import type { StudioSettings } from '../../src/photo-cutout/studio-settings.ts';
 import type { PhotoCutout } from '../../src/photo-cutout/types.ts';
 
-// Views: off, on, viewer (read-only), studio-off, banner (any admin page while on).
+// Views: off, on, viewer (read-only), studio-off, banner (any admin page while on), studio-on
+// (phase 3a: the studio on with a warm white background, fill 80, shadow 60).
 const view = new URLSearchParams(location.search).get('view') ?? 'off';
 const OFF: PhotoCutout = {
   mode: 'off',
@@ -31,6 +34,16 @@ const initial =
     : view === 'studio-off'
       ? { ...OFF, studioOn: false }
       : OFF;
+const STUDIO: StudioSettings = {
+  enabled: view !== 'studio-off' && view !== 'off',
+  backgroundHex: view === 'studio-on' ? '#FAF7F2' : '#FFFFFF',
+  fillPercent: view === 'studio-on' ? 80 : 85,
+  shadowStrength: view === 'studio-on' ? 60 : 40,
+  retouchStrength: 50,
+  cutoutMode: initial.mode,
+  version: initial.version,
+  changedAt: view === 'off' ? null : '2026-12-10T03:00:00Z',
+};
 window.fetch = ((input: string) => {
   const path = input.replace(/^.*\/api\//, '');
   const status = path.startsWith('catalog/admin/photo-studio/cutout') ? 200 : 404;
@@ -45,12 +58,15 @@ const content =
       <p className="text-sm">The rest of the page.</p>
     </>
   ) : (
-    <CutoutPanel
-      initial={initial}
-      canManage={view !== 'viewer'}
-      csrfToken="tok"
-      zone="Australia/Brisbane"
-    />
+    <SettingsPage title="Photo studio">
+      <StudioPanel initial={STUDIO} csrfToken="tok" zone="Australia/Brisbane" />
+      <CutoutPanel
+        initial={{ ...initial, studioOn: STUDIO.enabled }}
+        canManage={view !== 'viewer'}
+        csrfToken="tok"
+        zone="Australia/Brisbane"
+      />
+    </SettingsPage>
   );
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">

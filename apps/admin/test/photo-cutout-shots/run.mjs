@@ -26,7 +26,8 @@ const server = createServer((req, res) => {
   res
     .writeHead(200, { 'content-type': types[extname(f)] ?? 'application/octet-stream' })
     .end(readFileSync(f));
-}).listen(0, '127.0.0.1');
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const port = server.address().port;
 const { chromium } = createRequire(process.env.PW_PATH ?? import.meta.url)('playwright');
 const browser = await chromium.launch();
@@ -47,6 +48,16 @@ const shots = {
   viewer: { ready: 'The cutout engine is on', act: async () => undefined },
   'studio-off': { ready: 'The cutout engine is off', act: async () => undefined },
   banner: { ready: 'The photo cutout engine is on', act: async () => undefined },
+  'studio-on': { ready: 'The photo studio is on', act: async () => undefined },
+  'studio-edit': {
+    view: 'off',
+    ready: 'The photo studio is off',
+    act: async (page) => {
+      await page.getByLabel('Background colour').fill('#F7F7F7');
+      await page.getByLabel('Product fills (%)').fill('120');
+      await page.getByRole('button', { name: 'Save' }).first().click();
+    },
+  },
 };
 const widths = (process.env.WIDTHS ?? '1280,390').split(',').map(Number);
 const scale = Number(process.env.SCALE ?? '1');

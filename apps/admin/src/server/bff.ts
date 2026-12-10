@@ -345,6 +345,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The Market's photo cutout switch (catalog; any admin, the red banner; the page asks
     // catalog.photo-cutout.manage).
     'catalog/admin/photo-studio/cutout',
+    // The Market's photo studio settings (catalog; key catalog.photo-cutout.manage; phase 3a).
+    'catalog/admin/photo-studio/settings',
     // The buyer reviews settings page (settings; key settings.reviews.view, protected): every
     // setting with its version, and the history of one of them (query: `code`, `limit`).
     'settings/admin/reviews',
@@ -430,6 +432,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The photo cutout switch (catalog): mode, daily cap and `expectedVersion`; protected key
     // `catalog.photo-cutout.manage`, and anything but switching off asks a fresh two-step code.
     'catalog/admin/photo-studio/cutout',
+    // The photo studio settings (catalog; phase 3a): on, background, fill, shadow, retouch and
+    // `expectedVersion`; anything but switching the studio off asks a fresh two-step code.
+    'catalog/admin/photo-studio/settings',
     // The Market default cap on seller refunds (ordering); `ordering.refund-limits.manage` is
     // protected, so it may ask a fresh two-step code.
     'ordering/admin/refund-limits',

@@ -5191,7 +5191,7 @@
         "languages": "Languages,translation,Persian,Arabic,fa,ar,right-to-left,RTL,locale,buyer language",
         "blocked-words": "Profanity,bad language,swear words,banned words,moderation,filter,political,religious",
         "social-media": "Instagram,Facebook,TikTok,YouTube,X,Twitter,LinkedIn,Pinterest,WhatsApp,Telegram,footer,links,ABN,social links",
-        "photo-studio": "Photo,studio,cutout,background,remove,engine,images,CPU"
+        "photo-studio": "Photo,studio,cutout,background,remove,engine,images,CPU,shadow,retouch,colour,preview"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -5221,7 +5221,7 @@
         "languages": "The languages buyers can choose, and their state",
         "blocked-words": "Words the catalogue, reviews and assistant refuse or hold, by language and category",
         "social-media": "The social networks shown in the storefront footer, their links and the company ABN",
-        "photo-studio": "Switch the photo cutout engine on or off and set its daily cap"
+        "photo-studio": "Turn the photo studio on or off, set how product photos look, and switch the cutout engine"
       }
     },
     "sub": {
@@ -11156,6 +11156,9 @@
         },
         "photo-cutout": {
           "change": "switch the photo cutout engine on or change its daily cap"
+        },
+        "photo-studio": {
+          "change": "change the photo studio settings"
         }
       },
       "storefront": {
@@ -20998,9 +21001,10 @@
       },
       "settings-photo-studio": {
         "title": "Photo studio",
-        "about": "Switches the background-removal (cutout) engine for product photos on this server, and sets how many photos it may cut out in 24 hours.",
+        "about": "Turns the photo studio on or off and sets how product photos look (background, fill, shadow, retouch), with a live preview. Also switches the background-removal (cutout) engine on this server and sets how many photos it may cut out in 24 hours.",
         "good": [
-          "Turning it on shows a warning first and asks for a fresh two-step code; turning it off does not.",
+          "Saving the studio settings asks for a fresh two-step code, except turning the studio off. New photos use the new settings; older photos keep their look until they are processed again.",
+          "Turning the cutout engine on shows a warning first and asks for a fresh two-step code; turning it off does not.",
           "A red banner shows on every admin page while it is on.",
           "The engine pauses by itself when the server is busy or the queue is long, and photos then get the studio without cutout."
         ],
@@ -23505,10 +23509,57 @@
     }
   },
   "photo-cutout": {
+    "studio": {
+      "section": "Studio",
+      "intro": "How the platform prepares product photos: a square frame, a clean background, the product centred with a soft shadow, and a gentle light and colour correction.",
+      "state-on": "The photo studio is on",
+      "state-off": "The photo studio is off",
+      "on-body": "New product photos get a studio version. Sellers can still choose their original photo.",
+      "off-body": "Product photos are shown as uploaded. Nothing is processed.",
+      "last-at": "Last changed {when}.",
+      "enabled-legend": "Photo studio",
+      "enabled-on": "On",
+      "enabled-on-help": "New photos get a studio version with the look below.",
+      "enabled-off": "Off",
+      "enabled-off-help": "Photos are shown as uploaded.",
+      "background-label": "Background colour",
+      "background-help": "A colour code such as #FFFFFF. A light neutral keeps the shop calm.",
+      "background-invalid": "Enter a colour code with six characters, such as #FFFFFF.",
+      "preset": {
+        "white": "White",
+        "light-grey": "Light grey",
+        "warm-white": "Warm white"
+      },
+      "fill-label": "Product fills (%)",
+      "fill-help": "How much of the square the product takes, from {min} to {max}.",
+      "shadow-label": "Shadow strength",
+      "strength-help": "From 0 (off) to 100.",
+      "retouch-label": "Retouch strength",
+      "retouch-help": "Light, colour and sharpness correction, from 0 (off) to 100. Colours are never made brighter than the photo.",
+      "number-invalid": "Enter a whole number in the allowed range.",
+      "preview-title": "Preview",
+      "preview-note": "The preview uses drawn samples to show the background, fill and shadow. Retouch works on real photos only.",
+      "sample": {
+        "jar": "Sample jar",
+        "bottle": "Sample bottle",
+        "box": "Sample box"
+      },
+      "problem": {
+        "conflict": "Someone changed these settings a moment ago. The page now shows the saved values; check them and save again.",
+        "denied": "You are not allowed to change these settings.",
+        "unknown": "The change could not be saved. Try again."
+      },
+      "save": "Save",
+      "saving": "Saving\u2026",
+      "saved": "Saved.",
+      "saved-off": "The photo studio is off.",
+      "applies-note": "Changes apply to photos uploaded from now on. Photos already processed keep their look until they are processed again.",
+      "code-note": "Saving asks for a fresh two-step code, except when you only turn the studio off."
+    },
     "page": {
       "title": "Photo studio",
       "permission-view": "Manage the photo cutout engine",
-      "load-failed": "The photo cutout settings could not be loaded.",
+      "load-failed": "The photo studio settings could not be loaded.",
       "section": "Cutout engine",
       "intro": "The cutout engine removes the background of product photos. On this server it runs on the CPU, which is slow and heavy, so it stays off until a separate image service exists.",
       "state-on": "The cutout engine is on",
