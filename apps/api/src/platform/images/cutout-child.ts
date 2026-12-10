@@ -81,6 +81,9 @@ async function main(): Promise<void> {
   }
   const back = await sharp(mask8, { raw: { width: SIDE, height: SIDE, channels: 1 } })
     .resize(width, height, { fit: 'fill' })
+    // A one-channel raw input comes back as three equal channels unless one is picked (found by
+    // the phase 2e eval: the engine rejected every answer as the wrong size).
+    .extractChannel(0)
     .raw()
     .toBuffer();
   const header = Buffer.alloc(8);

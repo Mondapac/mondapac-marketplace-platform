@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261210-photo-cutout-memory-reduction",
+  "area": "catalog",
+  "title": "Cut the CPU cutout memory below 9 GB",
+  "desc": "The phase 2e measurement (4 CPU, full BiRefNet, one photo per child) peaked near 9.3 GB and took about 25 s per photo; the fp16 weights gave no gain on CPU. Try int8 weights, a lower input side, ORT memory options and a kept-alive child, then re-run the eval.",
+  "src": "Photo studio phase 2e eval, apps/api/scripts/photo-cutout-eval.mjs",
+  "date": "2026-12-10",
+  "trig": "Before the cutout is switched on in production, or when the staging container limit is set",
+  "prio": "پایین",
+  "status": "موکول"
+}
