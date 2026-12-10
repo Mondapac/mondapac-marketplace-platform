@@ -412,9 +412,9 @@ describe('What will change', () => {
         '12 products, 30 offers, 9 with certification badges, 2 subcategories',
       ),
     ).toBeTruthy();
-    expect(within(dialog).queryByText(/Feature set changes/)).toBeNull();
+    expect(within(dialog).queryByText(/Attribute set changes/)).toBeNull();
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Drinks' }));
-    expect(await within(dialog).findByText('Feature set changes for 5 products')).toBeTruthy();
+    expect(await within(dialog).findByText('Attribute set changes for 5 products')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Top level (department)' }));
     await waitFor(() => expect(impactReads()).toHaveLength(3));
     expect(impactReads()).toEqual([
@@ -479,7 +479,7 @@ describe('What will change: races and a rejected session', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(within(dialog).getByText(/^99 products/)).toBeTruthy();
     expect(within(dialog).queryByText(/^5 products/)).toBeNull();
-    expect(within(dialog).queryByText(/Feature set changes/)).toBeNull();
+    expect(within(dialog).queryByText(/Attribute set changes/)).toBeNull();
   });
 
   it('sends a rejected session on the impact read to sign-in', async () => {

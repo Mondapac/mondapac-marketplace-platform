@@ -145,7 +145,7 @@
     "products": "Products",
     "payouts": "Payouts",
     "attributes": "Attributes",
-    "feature-sets": "Feature sets",
+    "feature-sets": "Attribute sets",
     "variants": "Variants",
     "brands": "Brands",
     "categories": "Categories",
@@ -6491,7 +6491,7 @@
         "single": "One size",
         "single-help": "Sold as a single item. Sellers add their offer to it.",
         "configurable": "Different sizes or flavours",
-        "configurable-help": "Sellers choose which variants they sell. Variant types come from the category's feature set.",
+        "configurable-help": "Sellers choose which variants they sell. Variant types come from the category's attribute set.",
         "lock-note": "You can't switch between these after the first publish. Variant types are fixed once published.",
         "locked": "This product is published, so its variant types are fixed."
       },
@@ -6599,7 +6599,7 @@
         "details": "fill in the required details",
         "save": "save the draft first"
       },
-      "details-empty": "Choose a category first. Its feature set lists what to fill in here.",
+      "details-empty": "Choose a category first. Its attribute set lists what to fill in here.",
       "active": {
         "title": "Active",
         "inactive": "Inactive",
@@ -6956,7 +6956,7 @@
         "step-axes": "1. What does this product come in?",
         "axes-help": "Choose one or two options that vary, such as size or colour.",
         "axes-locked": "This product is published, so what it varies on is locked. You can still tick and untick combinations.",
-        "no-axes": "This product's feature set has no option that can vary. Ask us to add one.",
+        "no-axes": "This product's attribute set has no option that can vary. Ask us to add one.",
         "step-options": "2. Which options do you sell?",
         "step-grid": "3. Tick the combinations you sell",
         "empty": "Choose the options above, then tick the combinations here.",
@@ -12404,7 +12404,7 @@
     "search": "Search categories",
     "search-label": "Search the category tree",
     "status-label": "Status",
-    "feature-set-label": "Feature set",
+    "feature-set-label": "Attribute set",
     "feature-set-all": "All",
     "filter": {
       "all": "All statuses",
@@ -12744,7 +12744,7 @@
       "offers": "{n, plural, one {# offer} other {# offers}}",
       "tagged": "{n} with certification badges",
       "subcategories": "{n, plural, one {# subcategory} other {# subcategories}}",
-      "feature-sets": "Feature set changes for {n, plural, one {# product} other {# products}}",
+      "feature-sets": "Attribute set changes for {n, plural, one {# product} other {# products}}",
       "reason": "Reason",
       "reason-help": "10 to 500 characters. It is kept in the category's history.",
       "reason-counter": "{n} / 500",
@@ -12776,8 +12776,8 @@
       "loading": "Loading attribute links",
       "load-error": "We could not load the attribute links. Try again.",
       "gone": "This category no longer exists.",
-      "feature-set": "Feature set",
-      "no-feature-set": "No feature set. Products here use the core details only.",
+      "feature-set": "Attribute set",
+      "no-feature-set": "No attribute set. Products here use the core details only.",
       "inherited": "Inherited",
       "own": "Own",
       "filters": "Filters",
@@ -12785,13 +12785,13 @@
       "noindex": "Filtered pages are not indexed by search engines.",
       "edit": "Edit attribute links",
       "editor": "Attribute links editor",
-      "inherit": "Inherit the parent's feature set",
-      "use-own": "Use its own feature set",
-      "feature-set-select": "Feature set",
+      "inherit": "Inherit the parent's attribute set",
+      "use-own": "Use its own attribute set",
+      "feature-set-select": "Attribute set",
       "choose": "Choose",
       "impact": {
         "title": "Products move at their next submit",
-        "body": "Live products stay on sale. When a seller next updates one, the form follows the new feature set, and values of other feature sets are dropped."
+        "body": "Live products stay on sale. When a seller next updates one, the form follows the new attribute set, and values of other attribute sets are dropped."
       },
       "inherit-filters": "Inherit filters from the parent",
       "add-filter": "Add a filter",
@@ -12799,16 +12799,20 @@
       "up": "Move {filter} up",
       "down": "Move {filter} down",
       "remove": "Remove {filter}",
+      "remove-filter": "Remove filter",
+      "row-actions": "Actions for {filter}",
+      "already-first": "Already first",
+      "already-last": "Already last",
       "cancel": "Cancel",
       "save": "Save changes",
       "error": {
-        "need-feature-set": "Choose a feature set, or inherit the parent's.",
+        "need-feature-set": "Choose an attribute set, or inherit the parent's.",
         "stale": "Someone else changed these links. Cancel to load the latest version.",
         "not-active": "This category is not active, so its links can't change.",
         "too-many-filters": "There are too many filters. Remove some.",
-        "feature-set": "That feature set can't be used here. Choose an active one.",
+        "feature-set": "That attribute set can't be used here. Choose an active one.",
         "filter": "One of the filters can't be used. Remove it and try again.",
-        "invalid": "Check the feature set and filters.",
+        "invalid": "Check the attribute set and filters.",
         "unavailable": "We could not save right now. Try again.",
         "unknown": "The links could not be saved.",
         "attributes-unavailable": "We could not load the attributes to choose from. Cancel and try again."
@@ -14848,28 +14852,28 @@
       "load-error": "We could not load the report.",
       "info": {
         "title": "These products stay on sale",
-        "body": "A feature set gained a required detail after these products were approved. The seller is refused at the next submit until it is filled."
+        "body": "An attribute set gained a required detail after these products were approved. The seller is refused at the next submit until it is filled."
       },
       "unreadable": {
-        "title": "Some feature sets could not be read",
-        "body": "Products of these feature sets are not judged: {codes}."
+        "title": "Some attribute sets could not be read",
+        "body": "Products of these attribute sets are not judged: {codes}."
       },
       "empty": "No products are missing required details.",
-      "empty-body": "Every published product has a value for each required detail of its feature set.",
+      "empty-body": "Every published product has a value for each required detail of its attribute set.",
       "search-label": "Search loaded products",
       "search-placeholder": "Search product, code or seller",
-      "feature-set": "Feature set",
-      "all-feature-sets": "All feature sets",
+      "feature-set": "Attribute set",
+      "all-feature-sets": "All attribute sets",
       "export": "Export CSV",
       "export-selected": "Export {count} selected",
       "totals": "Showing {shown} of {loaded} loaded products; {scanned} products read.",
       "no-match": "No loaded product matches.",
-      "no-match-body": "Clear the search or the feature set, or load more products.",
+      "no-match-body": "Clear the search or the attribute set, or load more products.",
       "select-row": "Select {code}",
       "unnamed": "Unnamed product",
       "platform-product": "Platform product",
       "seller": "Seller {id}",
-      "feature-set-named": "Feature set {code}",
+      "feature-set-named": "Attribute set {code}",
       "last-emailed": "Last emailed {date}",
       "never-emailed": "Not emailed yet",
       "missing": "Missing details",
@@ -14934,7 +14938,7 @@
             "missing": "Missing details",
             "code": "Product code",
             "name": "Name",
-            "family": "Feature set"
+            "family": "Attribute set"
           },
           "count": {
             "first": "Most missing first",
@@ -14949,7 +14953,7 @@
         "col": {
           "product": "Product",
           "seller": "Seller",
-          "family": "Feature set",
+          "family": "Attribute set",
           "missing": "Missing",
           "emailed": "Last emailed"
         },
@@ -14965,7 +14969,7 @@
         },
         "empty": {
           "title": "No products are missing required details",
-          "body": "Every published product has a value for each required detail of its feature set.",
+          "body": "Every published product has a value for each required detail of its attribute set.",
           "no-match": "No products match",
           "no-match-help": "Change the search or clear it."
         },
@@ -15027,7 +15031,7 @@
       "kind": {
         "clear-material": "Turn off Material",
         "archive": "Archive",
-        "remove-from-family": "Remove from feature set"
+        "remove-from-family": "Remove from attribute set"
       },
       "mine": "Your request",
       "requested": "Requested",
@@ -15049,7 +15053,7 @@
       "confirm-item": "Confirm…",
       "withdraw-item": "Withdraw…",
       "confirm-archive-title": "Archive {name}?",
-      "confirm-archive-body": "The attribute is archived at once. Products that already have its values keep them, and feature sets can no longer offer it.",
+      "confirm-archive-body": "The attribute is archived at once. Products that already have its values keep them, and attribute sets can no longer offer it.",
       "withdraw-archive-body": "The request closes and the attribute stays as it is.",
       "withdraw-archive-title": "Withdraw your request to archive {name}?",
       "confirmed-archive": "Attribute archived."
@@ -15062,8 +15066,8 @@
       "status": "Status",
       "all": "All",
       "used-in": "Used in",
-      "all-feature-sets": "All feature sets",
-      "clear-feature-set": "Show all feature sets",
+      "all-feature-sets": "All attribute sets",
+      "clear-feature-set": "Show all attribute sets",
       "missing": "Language",
       "any-language": "Any language",
       "missing-in": "Missing: {language}",
@@ -15103,7 +15107,7 @@
     },
     "row": {
       "products": "{count, plural, =0 {No products} one {# product} other {# products}}",
-      "feature-sets": "{count, plural, =0 {no feature sets} one {# feature set} other {# feature sets}}",
+      "feature-sets": "{count, plural, =0 {no attribute sets} one {# attribute set} other {# attribute sets}}",
       "all-languages": "All languages",
       "missing": "Missing: {languages}"
     },
@@ -15176,7 +15180,7 @@
       "published": "Attribute published.",
       "discarded": "Draft discarded.",
       "publish-title": "Publish {name}?",
-      "publish-body": "Sellers will see it in every feature set that uses it. A published attribute cannot go back to draft.",
+      "publish-body": "Sellers will see it in every attribute set that uses it. A published attribute cannot go back to draft.",
       "publish-missing": "Still missing in: {languages}. Buyers do not see it in those languages until they are filled in.",
       "discard-title": "Discard {name}?",
       "discard-body": "The draft is archived and can never be published. Its history is kept.",
@@ -15216,8 +15220,8 @@
     },
     "used-in": {
       "products": "Live products",
-      "feature-sets": "Feature sets",
-      "empty": "This attribute is not in any feature set.",
+      "feature-sets": "Attribute sets",
+      "empty": "This attribute is not in any attribute set.",
       "group": "Group: {group}",
       "required": "Required",
       "optional": "Optional"
@@ -15249,15 +15253,15 @@
       }
     },
     "feature-sets": {
-      "title": "Feature sets",
-      "no-access": "You do not have access to feature sets. Ask a Platform Administrator if you need it.",
-      "list-label": "Feature sets",
-      "filters": "Filter feature sets",
+      "title": "Attribute sets",
+      "no-access": "You do not have access to attribute sets. Ask a Platform Administrator if you need it.",
+      "list-label": "Attribute sets",
+      "filters": "Filter attribute sets",
       "search": "Search by code",
-      "loading": "Loading feature sets",
-      "load-error": "We could not load the feature sets. Try again.",
-      "empty": "No feature sets yet.",
-      "empty-filtered": "No feature sets match this search.",
+      "loading": "Loading attribute sets",
+      "load-error": "We could not load the attribute sets. Try again.",
+      "empty": "No attribute sets yet.",
+      "empty-filtered": "No attribute sets match this search.",
       "clear-search": "Clear search",
       "status": {
         "active": "Active",
@@ -15265,21 +15269,21 @@
       },
       "products": "{count, plural, =0 {No products} one {# product} other {# products}}",
       "counts": "{groups, plural, one {# group} other {# groups}}, {attributes, plural, one {# attribute} other {# attributes}}",
-      "none": "Choose a feature set",
+      "none": "Choose an attribute set",
       "none-body": "Its groups and attributes show here.",
-      "detail-label": "Feature set details",
-      "loading-one": "Loading the feature set",
-      "load-one-error": "We could not load this feature set. Try again.",
-      "missing": "This feature set no longer exists.",
+      "detail-label": "Attribute set details",
+      "loading-one": "Loading the attribute set",
+      "load-one-error": "We could not load this attribute set. Try again.",
+      "missing": "This attribute set no longer exists.",
       "revision-products": "Revision {number} · {count, plural, =0 {no products} one {# product} other {# products}}",
-      "no-groups": "This feature set has no groups.",
+      "no-groups": "This attribute set has no groups.",
       "group": "Group: {group}",
       "unknown": "{code} · not found in this Market",
-      "truncated": "Only the first 500 feature sets are shown.",
-      "edit": "Edit feature set",
-      "saved": "Feature set saved.",
+      "truncated": "Only the first 500 attribute sets are shown.",
+      "edit": "Edit attribute set",
+      "saved": "Attribute set saved.",
       "editor": {
-        "label": "Feature set editor",
+        "label": "Attribute set editor",
         "preview": {
           "open": "Preview seller form",
           "title": "Seller form preview",
@@ -15298,7 +15302,7 @@
           "required": "Required",
           "recommended": "Recommended",
           "optional": "Optional",
-          "empty": "This feature set has no attributes. Sellers only see the core details.",
+          "empty": "This attribute set has no attributes. Sellers only see the core details.",
           "no-group-name": "Group {group}",
           "yes": "Yes",
           "no": "No",
@@ -15311,13 +15315,41 @@
           "options-retry": "Try again",
           "no-options": "No choices yet."
         },
-        "title": "Edit {code}",
+        "title": "Edit {name}",
+        "back": "Back to attribute sets",
+        "close": "Close",
         "language": "Language",
         "name": "Name in {language}",
         "missing": "Missing: {languages}",
-        "no-groups": "This feature set has no groups yet.",
+        "no-groups": "This attribute set has no groups yet.",
         "group-name": "Group {group}: name in {language}",
         "core": "Core group (fixed)",
+        "col-attribute": "Attribute",
+        "col-type": "Type",
+        "col-requirement": "Requirement",
+        "already-first": "Already first",
+        "already-last": "Already last",
+        "always-required": "Always required",
+        "row-actions": "Actions for {attribute}",
+        "move-top": "Move to top",
+        "move-bottom": "Move to bottom",
+        "move-to-group": "Move to group {group}",
+        "open-attribute": "Open attribute",
+        "remove-from-set": "Remove from set",
+        "moved": "{attribute} moved to place {place} of {total}",
+        "moved-group": "{attribute} moved to {group}",
+        "removed": "{attribute} removed",
+        "group-actions": "Actions for group {group}",
+        "group-remove-label": "Remove group",
+        "group-collapse": "Collapse group {group}",
+        "group-expand": "Expand group {group}",
+        "group-count": "{count, plural, one {# attribute} other {# attributes}}",
+        "group-empty": "No attributes in this group yet.",
+        "in-set": "In set",
+        "in-core": "In Core",
+        "add-placeholder": "Add attribute…",
+        "search-attributes": "Search attributes",
+        "no-match": "No attributes match",
         "group-up": "Move group {group} up",
         "group-down": "Move group {group} down",
         "group-remove": "Remove group {group}",
@@ -15337,23 +15369,22 @@
         "add-group": "Add group",
         "impact": {
           "title": "Sellers will be asked for more",
-          "body": "{count, plural, =0 {No live products use} one {# live product uses} other {# live products use}} this feature set. They stay on sale, and are asked for {attributes} at their next submit."
+          "body": "{count, plural, =0 {No live products use} one {# live product uses} other {# live products use}} this attribute set. They stay on sale, and are asked for {attributes} at their next submit."
         },
         "material": {
           "title": "Material attribute removed",
           "body": "{attributes} can't be removed here. Removing a Material attribute needs a request that a second administrator approves. Put it back to save."
         },
-        "cancel": "Cancel",
         "save": "Save changes",
         "error": {
           "name-required": "Add a name in the Market's default language.",
-          "stale": "Someone else changed this feature set. Cancel to load the latest version.",
+          "stale": "Someone else changed this attribute set. Reload the page to load the latest version.",
           "material-removal": "A Material attribute can only be removed through a request that a second administrator approves.",
           "invalid": "Check the names and attributes. Something isn't accepted.",
-          "refused": "The feature set could not be saved. Check the names and attributes.",
+          "refused": "The attribute set could not be saved. Check the names and attributes.",
           "unavailable": "We could not save right now. Try again.",
-          "unknown": "The feature set could not be saved.",
-          "attributes-unavailable": "We could not load the attributes to choose from. Cancel and try again."
+          "unknown": "The attribute set could not be saved.",
+          "attributes-unavailable": "We could not load the attributes to choose from. Reload the page to try again."
         }
       }
     },
@@ -15510,12 +15541,12 @@
         "convert-merged": "Other attributes were merged into this one, so its type has to stay as it is.",
         "merge-unmapped": "Every value of this attribute needs a value to go to. Check the list.",
         "merge-material": "A Material attribute cannot be merged, or merged into. Archive a Material attribute with a second administrator instead.",
-        "merge-blocked-in-feature-set": "It is still in an active feature set. Remove it from those feature sets first.",
+        "merge-blocked-in-feature-set": "It is still in an active attribute set. Remove it from those attribute sets first.",
         "merge-blocked-live-variants": "Live products use it as a variant option, so it cannot be merged.",
         "not-published": "This attribute is not published. Reload to see the latest version.",
         "archive-needs-second-admin": "This attribute is Material, so a second administrator has to confirm. Reload and ask for the archive.",
         "archive-not-material": "This attribute is not Material, so it can be archived at once. Reload and try again.",
-        "archive-blocked-in-feature-set": "It is still in an active feature set. Remove it from those feature sets first.",
+        "archive-blocked-in-feature-set": "It is still in an active attribute set. Remove it from those attribute sets first.",
         "archive-blocked-live-variants": "Live products use it as a variant option, so it cannot be archived.",
         "already-pending": "This attribute already has a change waiting for approval in Admin Inbox > System requests."
       },
@@ -15559,7 +15590,7 @@
       "impact": {
         "published": "Published products",
         "drafts": "Product drafts",
-        "feature-sets": "Active feature sets",
+        "feature-sets": "Active attribute sets",
         "categories": "Categories",
         "filters": "Categories that filter by it",
         "variants": "Products with live variants",
@@ -15593,9 +15624,9 @@
       "archive-request-body": "This attribute is Material. A different administrator who can restructure attributes must confirm within 72 hours. Nothing changes until then.",
       "archive-request-send": "Send request",
       "go-to-waiting": "Go to Waiting for you",
-      "feature-sets-list": "Feature sets: {codes}",
+      "feature-sets-list": "Attribute sets: {codes}",
       "blocked": {
-        "in-feature-set": "It is still in an active feature set. Remove it from those feature sets first.",
+        "in-feature-set": "It is still in an active attribute set. Remove it from those attribute sets first.",
         "live-variants": "Live products use it as a variant option, so it cannot be archived."
       },
       "merge-approval-body": "If another admin approves, the value you merge away stays in the list, switched off and marked as merged. Products keep what they have. The storefront, filters and search show the value you merge into, and a product’s next save stores that value.",
@@ -15787,7 +15818,7 @@
         "type": "Type",
         "status": "Status",
         "products": "Products",
-        "feature-sets": "Feature sets",
+        "feature-sets": "Attribute sets",
         "languages": "Languages"
       },
       "chip-search": "Search: {text}",
@@ -17175,8 +17206,8 @@
       "loading": "Loading variant types",
       "load-error": "The variant types could not be loaded.",
       "empty": "No variant types yet",
-      "empty-body": "A variant type is an attribute marked Variant in a feature set. Add one in Attributes.",
-      "footnote": "A variant type is an attribute marked Variant in a feature set. Add one in Attributes.",
+      "empty-body": "A variant type is an attribute marked Variant in an attribute set. Add one in Attributes.",
+      "footnote": "A variant type is an attribute marked Variant in an attribute set. Add one in Attributes.",
       "status": {
         "draft": "Draft"
       },
@@ -17777,7 +17808,7 @@
         "subcategories": "{count, plural, one {# subcategory} other {# subcategories}}",
         "categories": "{count, plural, one {# category} other {# categories}}",
         "filters": "{count, plural, one {# category filter} other {# category filters}}",
-        "feature-sets": "{count, plural, one {# feature set} other {# feature sets}}",
+        "feature-sets": "{count, plural, one {# attribute set} other {# attribute sets}}",
         "variant-products": "{count, plural, one {# product with live variants} other {# products with live variants}}",
         "admins": "{count, plural, one {# admin} other {# admins}}",
         "sellers": "{count, plural, one {# seller} other {# sellers}}"
@@ -20034,8 +20065,8 @@
         ]
       },
       "catalog-feature-sets": {
-        "title": "Feature sets",
-        "about": "A feature set is the group of attributes a kind of product carries, linked to categories. Each attribute is required or optional.",
+        "title": "Attribute sets",
+        "about": "An attribute set is the group of attributes a kind of product carries, linked to categories. Each attribute is required or optional.",
         "good": ["Open a set to change its groups, their order and which details are required."],
         "related": [
           {
@@ -21311,7 +21342,7 @@
           },
           {
             "label": "Used in",
-            "text": "Feature sets and categories that use it.",
+            "text": "Attribute sets and categories that use it.",
             "points": [],
             "related": []
           },

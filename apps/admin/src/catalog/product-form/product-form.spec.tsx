@@ -293,7 +293,7 @@ describe('the add page', () => {
     expect(screen.getByRole('combobox', { name: 'Add a category' })).toBeTruthy();
     expect(call).toHaveBeenCalledTimes(1);
     expect(
-      screen.getByText('Choose a category first. Its feature set lists what to fill in here.'),
+      screen.getByText('Choose a category first. Its attribute set lists what to fill in here.'),
     ).toBeTruthy();
     expect(screen.getByText('Photos can be added after the first save.')).toBeTruthy();
     expect(screen.getByLabelText<HTMLSelectElement>('Tax category').disabled).toBe(false);
@@ -675,7 +675,7 @@ describe('the edit form', () => {
       screen.getByText('To publish: add a title, choose a category and choose the tax category.'),
     ).toBeTruthy();
     expect(
-      screen.getByText('Choose a category first. Its feature set lists what to fill in here.'),
+      screen.getByText('Choose a category first. Its attribute set lists what to fill in here.'),
     ).toBeTruthy();
     expect(
       screen.getByText(

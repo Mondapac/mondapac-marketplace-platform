@@ -117,6 +117,11 @@ export { Card, type CardProps } from './form/card.tsx';
 export { Switch, type SwitchProps } from './form/switch.tsx';
 export { CheckboxRow, type CheckboxRowProps } from './form/checkbox-row.tsx';
 export { SelectBox, type SelectBoxProps } from './form/select-box.tsx';
+export {
+  SegmentedControl,
+  type SegmentedControlProps,
+  type SegmentedOption,
+} from './form/segmented-control.tsx';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './form/radio-group.tsx';
 export { ActionRow, type ActionRowProps } from './form/action-row.tsx';
 export { FieldAction, type FieldActionProps } from './form/field-action.tsx';

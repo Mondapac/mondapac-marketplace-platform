@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { AttributesView } from '../../src/attributes/attributes-view.tsx';
+import { FeatureSetPage } from '../../src/attributes/feature-set-page.tsx';
 import { FeatureSetsView } from '../../src/attributes/feature-sets-view.tsx';
 
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -28,11 +29,21 @@ const attr = (code: string, name: string, required: boolean, n: number) => ({
 });
 const detail = {
   ...set(1, 'packaged-food'),
+  version: 3,
+  names: { 'en-AU': 'Packaged food' },
   createdAt: '2026-10-01T01:00:00.000Z',
   groups: [
     {
       groupCode: 'core',
-      attributes: [attr('brand', 'Brand', true, 1), attr('net-weight', 'Net weight', true, 2)],
+      attributes: [
+        attr('brand', 'Brand', true, 1),
+        attr(
+          'net-weight-per-unit-as-printed-on-label',
+          'Net weight per unit as printed on the label of the packaged product',
+          true,
+          2,
+        ),
+      ],
     },
     {
       groupCode: 'taste',
@@ -59,8 +70,30 @@ window.fetch = ((input: string) => {
       truncated: false,
     };
   else if (path.startsWith('catalog/admin/feature-sets/')) body = detail;
-  else if (path === 'catalog/admin/attributes')
+  else if (path === 'catalog/admin/attributes' && !input.includes('status=active'))
     body = { items: [], total: 0, page: 1, pageSize: 25, paging: 'pages', hasNext: false };
+  if (path === 'catalog/admin/attributes' && input.includes('status=active'))
+    body = {
+      items: [
+        {
+          id: id(150),
+          code: 'colour',
+          names: { 'en-AU': 'Colour' },
+          dataType: 'select',
+          isVariantOption: false,
+          material: false,
+        },
+        {
+          id: id(151),
+          code: 'brand',
+          names: { 'en-AU': 'Brand' },
+          dataType: 'select',
+          isVariantOption: false,
+          material: false,
+        },
+      ],
+      locales,
+    };
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 }) as typeof fetch;
 
@@ -68,12 +101,13 @@ const view = new URLSearchParams(location.search).get('view');
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <main className="mx-auto max-w-7xl p-4 md:p-6">
-      <h1 className="mb-3 text-2xl font-semibold">
+      {view === 'edit' ? <FeatureSetPage code="packaged-food" canEdit csrfToken="tok" /> : null}
+      <h1 className={`mb-3 text-2xl font-semibold ${view === 'edit' ? 'hidden' : ''}`}>
         {view === 'attributes'
           ? messages.attributes.title
           : messages.attributes['feature-sets'].title}
       </h1>
-      {view === 'attributes' ? (
+      {view === 'edit' ? null : view === 'attributes' ? (
         <AttributesView
           canEdit
           csrfToken="tok"
@@ -85,7 +119,7 @@ createRoot(document.getElementById('root')!).render(
           zone="Australia/Brisbane"
         />
       ) : (
-        <FeatureSetsView canEdit csrfToken="tok" initialId={id(1)} />
+        <FeatureSetsView canEdit initialId={null} />
       )}
     </main>
   </NextIntlClientProvider>,
