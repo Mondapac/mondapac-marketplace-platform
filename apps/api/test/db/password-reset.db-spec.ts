@@ -35,11 +35,17 @@ import { passwordTestDatabaseUrl } from './test-database';
 // handlers, as the application role. Only the clock is fixed and the mail transport captures.
 //
 // The race tests prove Hassan's slice-2 N1: a sign-in with the old password that races a reset
-// or a change never leaves a live session once the change has committed. Each pauses one side
-// right after it took the account's credential lock (or, for the change, after it revoked the
-// sessions), starts the other side, waits until PostgreSQL reports that side waiting for a
-// lock, then lets the first one finish. The pauses stay well under the application role's
-// lock_timeout (3 s). This file runs on its own copy of the run database (global-setup.ts).
+// or a change never leaves a live session once the change has committed. When the sign-in took
+// the account's credential lock first, it is paused there, the other side is started, PostgreSQL
+// reports that side waiting for the lock, then the sign-in finishes. When the reset or change
+// comes first, nothing waits on a lock of a unit this worker must finish: the sign-in is paused
+// after it verified the old password, before its closing unit takes the lock; the reset or
+// change is paused after it revoked the sessions and an outside `FOR UPDATE NOWAIT` proves that
+// its unit holds the lock (55P03); it commits, then the sign-in goes on and reads the new hash.
+// (A sign-in started while the change's unit is open waits on the sign-in counters that unit
+// gave back, under the role's lock_timeout of 3 s: a pause of this worker longer than that ended
+// it with 55P03 on CI, 10 Dec 2026.) This file runs on its own copy of the run database
+// (global-setup.ts).
 
 const PASSWORD = 'correct horse battery staple';
 const NEW_PASSWORD = 'violet kettle under moonlight';
@@ -296,6 +302,47 @@ describe.each(TEST_MARKETS)(
         return locked;
       };
       return point;
+    }
+
+    /**
+     * Pauses the next `lockCredential` before it runs: the sign-in's closing unit, after the old
+     * password was verified against the hash read in the reservation unit (HF12) and before the
+     * credential lock is asked for. The paused sign-in holds no row lock.
+     */
+    function pauseBeforeNextCredentialLock() {
+      const accounts = app.get<AccountRepository>(ACCOUNT_REPOSITORY);
+      const original = accounts.lockCredential.bind(accounts);
+      const point = pausePoint();
+      let armed = true;
+      accounts.lockCredential = async (m, id) => {
+        if (armed) {
+          armed = false;
+          point.arrive();
+          await point.wait;
+        }
+        return original(m, id);
+      };
+      return point;
+    }
+
+    /**
+     * Whether an open unit holds the account's credential lock (the row lock `lockCredential`
+     * takes), told without waiting: an outside `FOR UPDATE NOWAIT` ends with 55P03 when it does.
+     */
+    async function credentialLockHeld(accountId: string): Promise<boolean> {
+      try {
+        await sql.query('BEGIN');
+        await sql.query(
+          `SELECT 1 FROM identity.accounts WHERE market_id = $1 AND id = $2 FOR UPDATE NOWAIT`,
+          [code, accountId],
+        );
+        return false;
+      } catch (error) {
+        if ((error as { code?: string }).code === '55P03') return true;
+        throw error;
+      } finally {
+        await sql.query('ROLLBACK');
+      }
     }
 
     /** Pauses the next `revokeAllOf` right after it ran (inside the reset's or change's unit). */
@@ -750,42 +797,54 @@ describe.each(TEST_MARKETS)(
           expect(await liveSessions(accountId)).toHaveLength(1);
         });
 
-        it('a sign-in that reaches the lock after the reset revoked waits, then reads the new password', async () => {
+        it('a sign-in that verified the old password before the reset committed reads the new password under the lock', async () => {
           const { email, accountId } = await verified(population);
           const token = await resetToken(population, email);
-          const pause = pauseAfterNextRevokeAll();
+          const signInPause = pauseBeforeNextCredentialLock();
+          const resetPause = pauseAfterNextRevokeAll();
 
+          const signIn = post(population, 'sign-in', { email, password: PASSWORD }).then((r) => r);
+          await signInPause.reached;
           const reset = post(population, 'reset-password', { token, password: NEW_PASSWORD }).then(
             (r) => r,
           );
-          await pause.reached;
-          const signIn = post(population, 'sign-in', { email, password: PASSWORD }).then((r) => r);
-          expect(await blockedOrSettled(signIn)).toBe('blocked');
-          pause.go();
-          const [wasReset, signedIn] = await Promise.all([reset, signIn]);
-
+          await resetPause.reached;
+          // The reset's unit, sessions revoked, still holds the credential lock.
+          expect(await credentialLockHeld(accountId)).toBe(true);
+          resetPause.go();
+          const wasReset = await reset;
           expect(wasReset.status).toBe(200);
+          expect(await credentialLockHeld(accountId)).toBe(false);
+          signInPause.go();
+          const signedIn = await signIn;
+
           expect(signedIn.body).toEqual({ statusCode: 401, code: 'credentials.invalid' });
           expect(await liveSessions(accountId)).toEqual([]);
         });
 
-        it('a sign-in that reaches the lock after the change revoked waits, then reads the new password', async () => {
+        it('a sign-in that verified the old password before the change committed reads the new password under the lock', async () => {
           const { email, accountId, cookie, csrfToken } = await verified(population);
-          const pause = pauseAfterNextRevokeAll();
+          const signInPause = pauseBeforeNextCredentialLock();
+          const changePause = pauseAfterNextRevokeAll();
 
+          const signIn = post(population, 'sign-in', { email, password: PASSWORD }).then((r) => r);
+          await signInPause.reached;
           const change = post(
             population,
             'change-password',
             { currentPassword: PASSWORD, newPassword: NEW_PASSWORD },
             { cookie, 'x-csrf-token': csrfToken },
           ).then((r) => r);
-          await pause.reached;
-          const signIn = post(population, 'sign-in', { email, password: PASSWORD }).then((r) => r);
-          expect(await blockedOrSettled(signIn)).toBe('blocked');
-          pause.go();
-          const [changed, signedIn] = await Promise.all([change, signIn]);
-
+          await changePause.reached;
+          // The change's unit, other sessions revoked, still holds the credential lock.
+          expect(await credentialLockHeld(accountId)).toBe(true);
+          changePause.go();
+          const changed = await change;
           expect(changed.status).toBe(200);
+          expect(await credentialLockHeld(accountId)).toBe(false);
+          signInPause.go();
+          const signedIn = await signIn;
+
           expect(signedIn.body).toEqual({ statusCode: 401, code: 'credentials.invalid' });
           expect(await liveSessions(accountId)).toHaveLength(1);
           expect((await sessionOf(population, cookieOf(changed))).status).toBe(200);
