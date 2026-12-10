@@ -52,6 +52,18 @@ export const ProductImageDeletedAudit = defineAuditAction({
   after: { imageId: auditField.optional(auditField.id()) },
 });
 
+/**
+ * An admin chose which version of a photo of a PLATFORM product the shop shows: the studio version
+ * or the Original (photo studio 1d). The ids and the choice only.
+ */
+export const ProductImageStudioChoiceAudit = defineAuditAction({
+  action: 'catalog.product.image-studio-choice-changed',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  before: { imageId: auditField.id(), choice: auditField.enumOf(['studio', 'original'] as const) },
+  after: { imageId: auditField.id(), choice: auditField.enumOf(['studio', 'original'] as const) },
+});
+
 /** A SELLER product was withdrawn by an admin (design 4.1); its Offer was deleted. */
 export const ProductWithdrawnAudit = defineAuditAction({
   action: 'catalog.product.withdrawn',
@@ -1275,6 +1287,7 @@ export const CATALOG_AUDIT_ACTIONS = [
   PlatformCategoryDiscardedAudit,
   PlatformCategoryImageChangedAudit,
   ProductImageDeletedAudit,
+  ProductImageStudioChoiceAudit,
   PlatformCategoryMovedAudit,
   PlatformCategoryProductsMoveStartedAudit,
   ProductCategoryOverriddenAudit,

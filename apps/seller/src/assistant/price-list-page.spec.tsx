@@ -17,6 +17,7 @@ import {
   pageCount,
   pageOf,
   suggestionOf,
+  tableText,
   toBase64,
   type PriceListResult,
   type ResultRow,
@@ -149,7 +150,11 @@ const paste = (text: string) =>
   fireEvent.change(screen.getByLabelText('Paste your list'), { target: { value: text } });
 const readButton = () => screen.getByRole('button', { name: 'Read the list' });
 
-beforeEach(() => callApi.mockReset());
+beforeEach(() => {
+  callApi.mockReset();
+  // The page asks which features the plan has when it opens; no route answers null (no photo).
+  callApi.mockResolvedValue({ ok: true, status: 200, body: null });
+});
 afterEach(() => cleanup());
 
 describe('the price list logic', () => {
@@ -206,7 +211,7 @@ describe('the price list page', () => {
     fireEvent.click(screen.getByLabelText('These prices include GST'));
     fireEvent.click(readButton());
     await screen.findByRole('heading', { name: 'Price list result' });
-    const [method, path, body, csrf] = callApi.mock.calls[0] as [
+    const [method, path, body, csrf] = callsOf('POST', 'price-lists')[0] as [
       string,
       string,
       Record<string, unknown>,
@@ -547,6 +552,126 @@ describe('the price list page', () => {
     const big = new File([new Uint8Array(11)], 'list.csv');
     fireEvent.change(input, { target: { files: [big] } });
     expect(screen.getByText('That file is over 5 MB.')).toBeTruthy();
-    expect(callApi).not.toHaveBeenCalled();
+    expect(callsOf('POST', 'price-')).toEqual([]);
+  });
+});
+
+describe('reading a picture or PDF (seller assistant phase 4)', () => {
+  const PHOTO = {
+    header: ['Name', 'Price'],
+    hasHeader: true,
+    rows: [
+      { line: 2, cells: ['Rice 5 kg', '18'] },
+      { line: 3, cells: ['Tahina', '6'] },
+    ],
+    mediaType: 'image/png',
+    pages: 1,
+    maxRows: 50,
+  };
+  const withFeatures = (features: string[], photo: Route = () => undefined) =>
+    routes((method, path, body) => {
+      if (method === 'GET' && path === 'assistant/own/seller-assistant') {
+        return ok({ state: 'available', usage: null, features, retentionDays: 30 });
+      }
+      if (method === 'POST' && path.endsWith('/price-files')) {
+        return photo(method, path, body) ?? ok(PHOTO);
+      }
+      return undefined;
+    });
+  const pickPhoto = () => {
+    const input = document.querySelector('input[type="file"][accept*="pdf"]') as HTMLInputElement;
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'list.png', {
+      type: 'image/png',
+    });
+    fireEvent.change(input, { target: { files: [file] } });
+  };
+
+  it('offers the photo and PDF button only when the plan has the feature', async () => {
+    withFeatures(['price-list']);
+    mount();
+    await waitFor(() => expect(callsOf('GET', 'seller-assistant')).toHaveLength(1));
+    expect(screen.queryByText('Read a photo or PDF')).toBeNull();
+    cleanup();
+    withFeatures(['price-list', 'photo-pdf']);
+    mount();
+    await screen.findByText('Read a photo or PDF');
+  });
+
+  it('needs the GST statement before a file is sent', async () => {
+    withFeatures(['price-list', 'photo-pdf']);
+    mount();
+    await screen.findByText('Read a photo or PDF');
+    expect(
+      document.querySelector('input[type="file"][accept*="pdf"]')!.hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  it('shows the copied table for checking, then sends the checked text to the reader', async () => {
+    withFeatures(['price-list', 'photo-pdf']);
+    mount();
+    await screen.findByText('Read a photo or PDF');
+    fireEvent.click(screen.getByLabelText('These prices include GST'));
+    pickPhoto();
+    await screen.findByRole('heading', { name: 'Check the table' });
+    expect(screen.getByText('Read by AI')).toBeTruthy();
+    const [, , body, csrf] = callsOf('POST', 'price-files')[0] as [
+      string,
+      string,
+      { data: string },
+      string,
+    ];
+    expect(csrf).toBe('csrf-1');
+    expect(atob(body.data)).toHaveLength(4);
+    // Nothing is matched before the seller says so.
+    expect(callsOf('POST', 'price-lists')).toEqual([]);
+
+    fireEvent.change(screen.getByLabelText('Row 2, column 2'), { target: { value: '19' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove row 3' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Match these rows' }));
+    await screen.findByRole('heading', { name: 'Price list result' });
+    const [, , sent] = callsOf('POST', 'price-lists')[0] as [
+      string,
+      string,
+      Record<string, unknown>,
+    ];
+    expect(sent).toMatchObject({
+      source: 'text',
+      text: 'Name\tPrice\nRice 5 kg\t19',
+      pricesIncludeTax: true,
+    });
+  });
+
+  it('keeps a cell of tabs or line breaks from splitting a row', () => {
+    expect(tableText(['A', 'B'], [['x\ty', 'z\nw']])).toBe('A\tB\nx y\tz w');
+  });
+
+  it('says why a file was refused, in words, and stays on the first step', async () => {
+    withFeatures(['price-list', 'photo-pdf'], () => ({
+      ok: false,
+      failure: { status: 422, code: 'file.password-protected' },
+    }));
+    mount();
+    await screen.findByText('Read a photo or PDF');
+    fireEvent.click(screen.getByLabelText('These prices include GST'));
+    pickPhoto();
+    await screen.findByText('That PDF is password protected. Save a copy without the password.');
+    expect(screen.queryByRole('heading', { name: 'Check the table' })).toBeNull();
+  });
+
+  it('shows what the reader said when a checked table cannot be matched, and lets the seller fix it', async () => {
+    withFeatures(['price-list', 'photo-pdf']);
+    mount();
+    await screen.findByText('Read a photo or PDF');
+    fireEvent.click(screen.getByLabelText('These prices include GST'));
+    pickPhoto();
+    await screen.findByRole('heading', { name: 'Check the table' });
+    routes((method, path) =>
+      method === 'POST' && path.endsWith('/price-lists')
+        ? { ok: false, status: 422, failure: { status: 422, code: 'price-list.too-many-rows' } }
+        : undefined,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Match these rows' }));
+    await screen.findByText('The list has too many rows. Split it and read it in parts.');
+    expect(screen.getByRole('heading', { name: 'Check the table' })).toBeTruthy();
   });
 });

@@ -48,6 +48,7 @@ import { SPEND_REPOSITORY } from './application/ports/spend.repository';
 import {
   SELLER_ASSISTANT_ENTITLEMENTS,
   SELLER_ASSISTANT_RUNTIME,
+  SELLER_FILE_RUNTIME,
   SELLER_ASSISTANT_TOOLS,
   SELLER_SETTINGS_REPOSITORY,
   SELLER_USAGE_REPOSITORY,
@@ -100,6 +101,7 @@ import { purgeConversationsJob } from './presentation/jobs/purge-conversations.j
 import { StorefrontAssistantController } from './presentation/storefront-assistant.controller';
 import { ViewSellerToday } from './application/use-cases/view-seller-today.use-case';
 import { SELLER_TODAY_SOURCE } from './application/ports/seller-today';
+import { ReadSellerPriceFile } from './application/use-cases/read-seller-price-file.use-case';
 import { ReadSellerPriceList } from './application/use-cases/read-seller-price-list.use-case';
 import { PRICE_LIST_SOURCE } from './application/ports/price-list-source';
 import { SellerAssistantController } from './presentation/seller-assistant.controller';
@@ -136,6 +138,7 @@ const PORTS: readonly [keyof AssistantDependencies, InjectionToken][] = [
   ['sellerUsage', SELLER_USAGE_REPOSITORY],
   ['sellerEntitlements', SELLER_ASSISTANT_ENTITLEMENTS],
   ['sellerRuntime', SELLER_ASSISTANT_RUNTIME],
+  ['sellerFileRuntime', SELLER_FILE_RUNTIME],
   ['sellerTools', SELLER_ASSISTANT_TOOLS],
   ['changeSets', CHANGE_SET_REPOSITORY],
   ['priceLists', PRICE_LIST_SOURCE],
@@ -235,6 +238,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewSellerAssistantSettingsHistory,
       // The price list reader (build phase 1, PR 5).
       ReadSellerPriceList,
+      // A picture or PDF of a price list read into a table to check (build phase 4).
+      ReadSellerPriceFile,
       ViewSellerToday,
       // The ChangeSet engine (build phase 1): the panel's read and discard, a save's row, purge.
       ViewSellerChangeSet,

@@ -9,6 +9,8 @@ import {
   Logger,
   Param,
   Post,
+  Put,
+  Query,
   Req,
   Res,
   StreamableFile,
@@ -43,6 +45,7 @@ import {
 import { OwnProductImageDelete } from '../application/use-cases/own-product-image-delete.use-case';
 import { OwnProductImageList } from '../application/use-cases/own-product-image-list.use-case';
 import { OwnProductImageRead } from '../application/use-cases/own-product-image-read.use-case';
+import { OwnProductImageStudioChoice } from '../application/use-cases/own-product-image-studio-choice.use-case';
 import { OwnProductImageUpload } from '../application/use-cases/own-product-image-upload.use-case';
 import { closedBody, refusalWith, type Refusal } from './http-answers';
 import { OWN_PRODUCT_STATUS } from './own-product.controller';
@@ -98,6 +101,17 @@ export class ProductImageView {
   @ApiProperty() width!: number;
   @ApiProperty() height!: number;
   @ApiProperty() createdAt!: string;
+  @ApiProperty({
+    description:
+      'What the photo studio did: `state` is none | processing | studio | original-used | unavailable; ' +
+      '`choice` is studio | original (what the shop shows); `flags` are quality warnings.',
+  })
+  studio!: { state: string; choice: string; flags: readonly string[] };
+}
+
+export class ProductImageStudioChoiceRequest {
+  @ApiProperty({ enum: ['studio', 'original'], description: 'The version the shop shows.' })
+  choice!: 'studio' | 'original';
 }
 
 export class ProductImageList {
@@ -124,6 +138,7 @@ export class ProductImageController {
     private readonly listImages: OwnProductImageList,
     private readonly readImage: OwnProductImageRead,
     private readonly deleteImage: OwnProductImageDelete,
+    private readonly chooseVersion: OwnProductImageStudioChoice,
   ) {}
 
   @Get()
@@ -145,7 +160,7 @@ export class ProductImageController {
   ): Promise<ProductImageList> {
     const result = await this.listImages.execute(context, { productId });
     const outcome = result.ok
-      ? ({ images: result.value } as ProductImageList)
+      ? ({ images: [...result.value] } as ProductImageList)
       : refusal(result.error, response, context);
     return this.settle('catalog.own-product-images-list', context, outcome);
   }
@@ -202,8 +217,8 @@ export class ProductImageController {
   @ApiOperation({
     summary: 'Read one rendition of a photo',
     description:
-      'Needs catalog.own-product.view. `size` is thumb, medium or large. The answer is an ' +
-      'image/jpeg written by the server.',
+      'Needs catalog.own-product.view. `size` is thumb, medium or large; with `?version=studio` the ' +
+      'studio version (thumb, card, medium or large). The answer is an image/jpeg written by the server.',
   })
   @ApiOkResponse({ description: 'image/jpeg bytes' })
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
@@ -216,12 +231,51 @@ export class ProductImageController {
     @Param('productId') productId: string,
     @Param('imageId') imageId: string,
     @Param('size') size: string,
+    @Query('version') version?: string,
   ): Promise<StreamableFile> {
-    const result = await this.readImage.execute(context, { productId, imageId, size });
+    const result = await this.readImage.execute(context, { productId, imageId, size, version });
     const outcome = result.ok
       ? new StreamableFile(result.value.bytes, { type: result.value.contentType })
       : refusal(result.error, response, context);
     return this.settle('catalog.own-product-image-read', context, outcome);
+  }
+
+  @Put(':imageId/studio-choice')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Choose which version of a photo the shop shows',
+    description:
+      'Needs catalog.own-product.edit. `choice` is `studio` (the default) or `original`. Changes only ' +
+      'which of the two files made from the reviewed upload is served; nothing is re-reviewed.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ProductImageStudioChoiceRequest })
+  @ApiOkResponse({ type: ProductImageStudioChoiceRequest })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied, request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'image.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async choose(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('productId') productId: string,
+    @Param('imageId') imageId: string,
+    @Body() body: unknown,
+  ): Promise<ProductImageStudioChoiceRequest> {
+    const input = closedBody(request, jsonOf(body), ['choice']);
+    let outcome: ProductImageStudioChoiceRequest | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.chooseVersion.execute(context, {
+        productId,
+        imageId,
+        choice: input.choice,
+      });
+      outcome = result.ok ? result.value : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.own-product-image-studio-choice', context, outcome);
   }
 
   @Delete(':imageId')

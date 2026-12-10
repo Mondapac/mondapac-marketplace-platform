@@ -88,6 +88,42 @@ export interface ProductImage {
    * a subset of `small | blurry | dark | bright | cut-off | duplicate`. Absent: not checked.
    */
   readonly qualityFlags?: readonly string[];
+  /** What the studio did for the photo, when the repository read it (photo studio 1d). */
+  readonly studio?: ImageStudio;
+}
+
+/** Which version of a photo the shop shows (photo studio 1d): the studio version, or the seller's Original. */
+export type StudioChoice = 'studio' | 'original';
+
+export function isStudioChoice(value: unknown): value is StudioChoice {
+  return value === 'studio' || value === 'original';
+}
+
+/** The sizes of the studio version of a photo: always square. */
+export type StudioSize = 'thumb' | 'card' | 'medium' | 'large';
+
+export const STUDIO_SIZES: readonly StudioSize[] = ['thumb', 'card', 'medium', 'large'];
+
+export function isStudioSize(value: string): value is StudioSize {
+  return (STUDIO_SIZES as readonly string[]).includes(value);
+}
+
+/** One file of the studio version of a photo, as stored. */
+export interface StudioFile {
+  readonly size: StudioSize;
+  readonly format: RenditionFormat;
+  readonly objectKey: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** What the studio did for a photo (photo studio 1d): its newest job, its choice and its newest finished files. */
+export interface ImageStudio {
+  readonly choice: StudioChoice;
+  /** The newest job of the photo; null when the studio never queued one (studio off, or an older photo). */
+  readonly jobStatus: 'queued' | 'running' | 'done' | 'failed' | null;
+  /** The studio files of the newest finished job; empty when there are none. */
+  readonly files: readonly StudioFile[];
 }
 
 /** One photo of a revision: its place (1 is the primary photo) and what it is now. */
@@ -145,6 +181,17 @@ export interface ProductImageRepository {
     productId: Id<'Product'>,
     revisionId: Id<'ProductRevision'>,
   ): Promise<readonly RevisionImage[]>;
+  /**
+   * Records which version of a clean photo the shop shows (one row per photo, replaced on each
+   * choice). False, with nothing written, when the photo does not exist or is not clean.
+   */
+  setStudioChoice(
+    market: MarketContext,
+    productId: Id<'Product'>,
+    imageId: Id<'ProductImage'>,
+    choice: StudioChoice,
+    by: { readonly accountId: Id<'Account'>; readonly at: Temporal.Instant },
+  ): Promise<boolean>;
   /**
    * Moves a clean photo to taken-down. True when this call did it; false when the photo does not
    * exist or is not clean (already taken down). Forward-only (the database refuses the rest).

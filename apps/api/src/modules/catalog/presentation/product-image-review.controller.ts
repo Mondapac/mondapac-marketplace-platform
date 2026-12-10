@@ -7,6 +7,7 @@ import {
   HttpException,
   Logger,
   Param,
+  Query,
   Post,
   Req,
   Res,
@@ -132,7 +133,8 @@ export class ProductImageReviewController {
   @ApiOperation({
     summary: 'Read one rendition of a product photo',
     description:
-      'Needs catalog.product.view. `size` is thumb, medium or large. The answer is an ' +
+      'Needs catalog.product.view. `size` is thumb, medium or large; with `?version=studio` the ' +
+      'studio version (thumb, card, medium or large). The answer is an ' +
       'image/jpeg written by the server. A taken-down photo answers image.not-found.',
   })
   @ApiParam({ name: 'productId', format: 'uuid' })
@@ -149,8 +151,9 @@ export class ProductImageReviewController {
     @Param('productId') productId: string,
     @Param('imageId') imageId: string,
     @Param('size') size: string,
+    @Query('version') version?: string,
   ): Promise<StreamableFile> {
-    const result = await this.readImage.execute(context, { productId, imageId, size });
+    const result = await this.readImage.execute(context, { productId, imageId, size, version });
     const outcome = result.ok
       ? new StreamableFile(result.value.bytes, { type: result.value.contentType })
       : refusalWith(PRODUCT_IMAGE_REVIEW_STATUS, result.error, response, context);

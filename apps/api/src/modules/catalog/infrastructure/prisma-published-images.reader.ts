@@ -49,7 +49,18 @@ export class PrismaPublishedImagesReader implements PublishedImagesReader {
         revisionId: true,
         productId: true,
         imageId: true,
-        image: { select: { pixelWidth: true, pixelHeight: true } },
+        image: {
+          select: {
+            pixelWidth: true,
+            pixelHeight: true,
+            studioChoices: { select: { choice: true } },
+            // The studio version's largest JPEG of finished jobs (the newest set is picked below).
+            studioRenditions: {
+              where: { sizeCode: 'large', formatCode: 'jpeg', job: { is: { status: 'done' } } },
+              select: { pixelWidth: true, pixelHeight: true, job: { select: { createdAt: true } } },
+            },
+          },
+        },
       },
       take: revisionOf.size * (perProduct * 2),
     });
@@ -59,10 +70,15 @@ export class PrismaPublishedImagesReader implements PublishedImagesReader {
       const productId = row.productId as Id<'Product'>;
       const list = lists.get(productId) ?? [];
       if (list.length >= perProduct) continue;
+      // The shop shows the studio version unless the Original was chosen; its size is square.
+      const studio =
+        row.image.studioChoices[0]?.choice === 'original'
+          ? undefined
+          : newestOf(row.image.studioRenditions);
       list.push({
         imageId: row.imageId as Id<'ProductImage'>,
-        width: row.image.pixelWidth,
-        height: row.image.pixelHeight,
+        width: studio?.pixelWidth ?? row.image.pixelWidth,
+        height: studio?.pixelHeight ?? row.image.pixelHeight,
       });
       lists.set(productId, list);
     }
@@ -101,8 +117,29 @@ export class PrismaPublishedImagesReader implements PublishedImagesReader {
           select: { objectKey: true },
           take: 1,
         },
+        studioChoices: { select: { choice: true } },
+        studioRenditions: {
+          where: { sizeCode: size, formatCode: format, job: { is: { status: 'done' } } },
+          select: { objectKey: true, job: { select: { createdAt: true } } },
+        },
       },
     });
-    return image?.renditions[0]?.objectKey ?? null;
+    if (image === null) return null;
+    // The studio version is what the shop shows, unless the Original was chosen or the studio has
+    // no file of this size and format; then the Original's file answers, as it always did.
+    const studio =
+      image.studioChoices[0]?.choice === 'original' ? undefined : newestOf(image.studioRenditions);
+    return studio?.objectKey ?? image.renditions[0]?.objectKey ?? null;
   }
+}
+
+/** The row of the newest finished job (a newer set replaces an older one, and both can exist briefly). */
+function newestOf<T extends { readonly job: { readonly createdAt: Date } }>(
+  rows: readonly T[],
+): T | undefined {
+  return rows.reduce<T | undefined>(
+    (best, row) =>
+      best === undefined || row.job.createdAt.getTime() > best.job.createdAt.getTime() ? row : best,
+    undefined,
+  );
 }

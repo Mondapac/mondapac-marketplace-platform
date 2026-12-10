@@ -4,8 +4,11 @@ import {
   addGroup,
   codesOf,
   fromDetail,
+  isLevelLocked,
   isDirty,
   moveEntry,
+  moveEntryToEdge,
+  moveEntryToGroup,
   moveGroup,
   removeEntry,
   removeGroup,
@@ -23,7 +26,7 @@ const MARKETS = [
   { name: 'ZZ', locale: 'ja-JP', other: 'ar-SA' },
 ] as const;
 
-describe.each(MARKETS)('feature set editor model in market $name', ({ locale, other }) => {
+describe.each(MARKETS)('attribute set editor model in market $name', ({ locale, other }) => {
   const entry = (code: string, over: Partial<EditorEntry> = {}): EditorEntry => ({
     code,
     level: 'optional',
@@ -153,8 +156,20 @@ describe.each(MARKETS)('feature set editor model in market $name', ({ locale, ot
   });
 
   it('names a removed material attribute, which needs the two-person request', () => {
-    expect(removedMaterial(state, removeEntry(state, 0, 1))).toEqual(['origin']);
-    expect(removedMaterial(state, removeEntry(state, 1, 0))).toEqual([]);
+    const held = addEntry(state, 1, entry('seal', { material: true }));
+    expect(removedMaterial(held, removeEntry(held, 1, 1))).toEqual(['seal']);
+    expect(removedMaterial(held, removeEntry(held, 1, 0))).toEqual([]);
+  });
+
+  it('keeps the core group fixed: no removal, move, addition or brand level change', () => {
+    expect(removeEntry(state, 0, 1)).toBe(state);
+    expect(moveEntry(state, 0, 1, -1)).toBe(state);
+    expect(moveEntryToEdge(state, 0, 1, 'top')).toBe(state);
+    expect(addEntry(state, 0, entry('tray'))).toBe(state);
+    expect(setLevel(state, 0, 0, 'optional')).toEqual(state);
+    expect(isLevelLocked(state.groups[0] as never, entry('brand'))).toBe(true);
+    expect(isLevelLocked(state.groups[0] as never, entry('origin'))).toBe(false);
+    expect(isLevelLocked(state.groups[1] as never, entry('brand'))).toBe(false);
   });
 
   it('counts variant attributes and notices an unsaved change', () => {
@@ -162,5 +177,29 @@ describe.each(MARKETS)('feature set editor model in market $name', ({ locale, ot
     expect(variantCount(next)).toBe(1);
     expect(isDirty(state, next)).toBe(true);
     expect(isDirty(state, fromDetail(detail))).toBe(false);
+  });
+
+  it('moves an entry to the top or bottom of its group', () => {
+    const two = addEntry(state, 1, entry('tray'));
+    expect(moveEntryToEdge(two, 1, 1, 'top').groups[1]?.entries.map((e) => e.code)).toEqual([
+      'tray',
+      'shelf',
+    ]);
+    expect(moveEntryToEdge(two, 1, 0, 'bottom').groups[1]?.entries.map((e) => e.code)).toEqual([
+      'tray',
+      'shelf',
+    ]);
+    expect(moveEntryToEdge(two, 1, 9, 'top')).toBe(two);
+  });
+
+  it('moves an entry to the end of another group, never into or out of core, nor into its own', () => {
+    const more = addGroup(addEntry(state, 1, entry('tray')), 'other', { [locale]: 'Other' });
+    const next = moveEntryToGroup(more, 1, 0, 2);
+    expect(next.groups[1]?.entries.map((e) => e.code)).toEqual(['tray']);
+    expect(next.groups[2]?.entries.map((e) => e.code)).toEqual(['shelf']);
+    expect(moveEntryToGroup(more, 1, 0, 1)).toBe(more);
+    expect(moveEntryToGroup(more, 1, 0, 9)).toBe(more);
+    expect(moveEntryToGroup(more, 1, 0, 0)).toBe(more);
+    expect(moveEntryToGroup(more, 0, 0, 2)).toBe(more);
   });
 });

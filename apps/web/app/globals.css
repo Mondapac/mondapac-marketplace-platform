@@ -4065,9 +4065,15 @@ svg {
   text-align: start;
   overflow-wrap: anywhere;
 }
-.strig:hover {
+.strig:hover,
+.strig:focus-visible {
   color: var(--sf-teal);
   text-decoration: underline;
+}
+a.strig {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  padding-block: 4px;
 }
 .sinfo {
   display: none;
@@ -4437,8 +4443,9 @@ svg {
 }
 .cs dl > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 2px 12px;
 }
 .cs dt {
   color: var(--sf-slate);
@@ -12427,8 +12434,9 @@ button.login {
 }
 .sgf > div {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 2px 12px;
   align-items: center;
 }
 .sgf dt {

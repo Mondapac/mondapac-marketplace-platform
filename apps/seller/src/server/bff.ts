@@ -172,6 +172,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // price and stock suggestions for the Offers already sold (seller assistant phase 1, PR 6):
     // the larger body cap of a price list file, see bodyLimitFor. Nothing is saved.
     'assistant/own/seller-assistant/price-lists',
+    // A picture or PDF of a price list read into a table the seller checks (phase 4): the same
+    // larger body cap as a price list file. Nothing is matched or saved.
+    'assistant/own/seller-assistant/price-files',
     // The seller's own Continue on a bulk edit of more than 200 Offers the assistant asked about
     // (seller assistant phase 2): the confirmation card in, a change set of suggestions out. No
     // model; nothing is saved.
@@ -243,6 +246,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'ordering/seller/saved-filters/:id',
     'inventory/seller/sources/:id',
     'catalog/seller/products/:id/draft',
+    // Which version of a photo the shop shows: the studio version or the Original (photo studio 1d).
+    'catalog/seller/products/:id/images/:id/studio-choice',
     'catalog/seller/offers/:id',
     // Rename a saved filter of the Products list and set who can use it.
     'catalog/seller/saved-filters/:id',
@@ -588,6 +593,8 @@ const RECEIVE_LINES =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[1-9][0-9]{0,12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[1-9][0-9]{0,12}){0,19}$/i;
 /** Per GET template with ids, the query keys passed on (same rules as {@link QUERY_KEYS}). */
 const QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string, RegExp | null>>>> = {
+  // The studio version of an own photo, for the before and after view (photo studio 1d).
+  'catalog/seller/products/:id/images/:id/:size': { version: /^(studio|original)$/ },
   'customers/seller/customers/:code': { page: /^[0-9]{1,4}$/, pageSize: /^[0-9]{1,3}$/ },
   'catalog/seller/imports/:id/report': { kind: /^(errors|full)$/ },
   // "You receive (est.)" of the offer page (Offer page PR 4): up to 20 `variantId:priceMinor`.
@@ -705,7 +712,7 @@ const CUSTOMER_CODE = /^[0-9A-Za-z-]{1,12}$/;
 /** A certification type code in a path: the shape the API gives its types (the API checks it exists). */
 const TYPE_CODE_PART = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 
-const PHOTO_SIZES: ReadonlySet<string> = new Set(['thumb', 'medium', 'large', 'small']);
+const PHOTO_SIZES: ReadonlySet<string> = new Set(['thumb', 'card', 'medium', 'large', 'small']);
 
 /**
  * True when `path` fits `template`. `marketId` is the Market of the request's panel host, which a
@@ -747,6 +754,7 @@ const IMPORT_UPLOAD = 'catalog/seller/imports';
 /** A price list file is at most 5 MiB (7 MiB of base64 text, the API's own limit for this route). */
 const MAX_PRICE_LIST_BODY_BYTES = 7200 * 1024;
 const PRICE_LIST_UPLOAD = 'assistant/own/seller-assistant/price-lists';
+const PRICE_FILE_UPLOAD = 'assistant/own/seller-assistant/price-files';
 /** One photo of the import's photo step is a product photo: the same base64 body. */
 const IMPORT_PHOTO = 'catalog/seller/imports/:id/photos';
 /** The whole-profile save carries the text and up to two such pictures: twice the photo body. */
@@ -776,7 +784,12 @@ function bodyLimitFor(method: string, path: readonly string[]): number {
   }
   if (method === 'PUT' && STORE_IMAGE_UPLOADS.has(path.join('/'))) return MAX_PHOTO_BODY_BYTES;
   if (method === 'POST' && path.join('/') === IMPORT_UPLOAD) return MAX_IMPORT_UPLOAD_BODY_BYTES;
-  if (method === 'POST' && path.join('/') === PRICE_LIST_UPLOAD) return MAX_PRICE_LIST_BODY_BYTES;
+  if (
+    method === 'POST' &&
+    (path.join('/') === PRICE_LIST_UPLOAD || path.join('/') === PRICE_FILE_UPLOAD)
+  ) {
+    return MAX_PRICE_LIST_BODY_BYTES;
+  }
   if (
     method === 'POST' &&
     (matches(PHOTO_UPLOAD, path, null) || matches(IMPORT_PHOTO, path, null))

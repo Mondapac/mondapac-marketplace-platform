@@ -8,7 +8,11 @@ import type { PromotionsDependencies } from './promotions-dependencies';
 // free (the admin's per-zone number, or the Market default). It is the same number the quote's
 // free-shipping promotion uses, and it is given only where the quote would give the discount:
 // promotions on, and the platform's money allowed (the tax ruling confirmed; a real order is never
-// a test order). A page never states or computes it.
+// a test order). A page never states or computes it. The checkout quote never runs in test mode
+// (ordering always asks with testMode false), so the test-mode allowance of the quote engine does
+// not apply to a real cart: before the ruling is confirmed the card is hidden, exactly where the
+// quote would give no discount. A threshold of zero means every order is free in the quote; there
+// is no amount to work towards, so it is answered as no threshold.
 
 const ZONE = /^[A-Za-z0-9_-]{1,64}$/;
 

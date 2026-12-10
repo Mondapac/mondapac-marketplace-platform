@@ -56,7 +56,7 @@ describe('visibleRows', () => {
     expect(list[0]?.expanded).toBe(true);
   });
 
-  it('a feature set filter lists the categories of that set, own or inherited, with their ancestors', () => {
+  it('an attribute set filter lists the categories of that set, own or inherited, with their ancestors', () => {
     const set = 'fs-1';
     const withSets = [
       row(1, null, 0, 'Pantry'),

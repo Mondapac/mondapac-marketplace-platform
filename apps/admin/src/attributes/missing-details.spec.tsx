@@ -148,7 +148,7 @@ describe('Missing details list', () => {
     expect(await screen.findByText('No products are missing required details')).toBeTruthy();
   });
 
-  it('says a partial read covers only part of the Market, and names unreadable feature sets', async () => {
+  it('says a partial read covers only part of the Market, and names unreadable attribute sets', async () => {
     call.mockResolvedValue(
       ok(page([item(1)], { complete: false, unreadableFeatureSets: ['broken-set'] })),
     );

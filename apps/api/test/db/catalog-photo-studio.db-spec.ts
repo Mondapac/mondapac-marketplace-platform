@@ -21,6 +21,8 @@ import {
   type StudioSettings,
 } from '../../src/modules/catalog/application/ports/photo-studio.repository';
 import { OwnProductImageDelete } from '../../src/modules/catalog/application/use-cases/own-product-image-delete.use-case';
+import { OwnProductImageList } from '../../src/modules/catalog/application/use-cases/own-product-image-list.use-case';
+import { OwnProductImageStudioChoice } from '../../src/modules/catalog/application/use-cases/own-product-image-studio-choice.use-case';
 import { OwnProductImageRead } from '../../src/modules/catalog/application/use-cases/own-product-image-read.use-case';
 import { ProductImageAdminRead } from '../../src/modules/catalog/application/use-cases/product-image-admin-read.use-case';
 import { OwnProductImageUpload } from '../../src/modules/catalog/application/use-cases/own-product-image-upload.use-case';
@@ -554,6 +556,67 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       // The public renditions are untouched and the studio files are not among them.
       expect(store.objects.has(`${product.state.id}/${view.imageId}/large`)).toBe(true);
       expect(await runOnce()).toBe(false);
+    });
+
+    it('shows the studio state, lets the seller choose the version, and reads both versions (1d)', async () => {
+      await drain();
+      const common = { unitOfWork: persistence.unitOfWork, products, images, objectStore: store };
+      const list = new OwnProductImageList(gate, common);
+      const read = new OwnProductImageRead(gate, common);
+      const choose = new OwnProductImageStudioChoice(gate, { ...common, clock });
+      const product = await newProduct();
+      const view = await uploaded(product.state.id);
+      expect(view.studio).toEqual({ state: 'processing', choice: 'studio', flags: [] });
+      const stateOf = async () => {
+        const result = await list.execute(sellerContext(), { productId: product.state.id });
+        if (!result.ok) throw new Error(result.error.code);
+        return result.value.find((image) => image.imageId === view.imageId)!.studio;
+      };
+      expect((await stateOf()).state).toBe('processing');
+      expect(await runOnce()).toBe(true);
+      expect((await stateOf()).state).toBe('studio');
+      const ask = (size: string, version?: string, context = sellerContext()) =>
+        read.execute(context, {
+          productId: product.state.id,
+          imageId: view.imageId,
+          size,
+          ...(version === undefined ? {} : { version }),
+        });
+      const dims = async (size: string, version?: string) => {
+        const answer = await ask(size, version);
+        if (!answer.ok) throw new Error(answer.error.code);
+        const meta = await sharp(answer.value.bytes).metadata();
+        return [meta.width, meta.height];
+      };
+      // The Original keeps its shape; the studio version is square, and has the extra card size.
+      expect((await dims('large'))[0]).not.toBe((await dims('large'))[1]);
+      const [studioWidth, studioHeight] = await dims('card', 'studio');
+      expect(studioWidth).toBe(studioHeight);
+      expect((await ask('card')).ok).toBe(false);
+      expect((await ask('large', 'bogus')).ok).toBe(false);
+
+      const pick = (choice: unknown, context = sellerContext(), id = view.imageId) =>
+        choose.execute(context, { productId: product.state.id, imageId: id, choice });
+      expect((await pick('original')).ok).toBe(true);
+      expect(await stateOf()).toMatchObject({ state: 'original-used', choice: 'original' });
+      expect((await pick('studio')).ok).toBe(true);
+      expect((await stateOf()).state).toBe('studio');
+      expect((await pick('sepia')).ok).toBe(false);
+
+      // Another seller cannot choose, read or see the photo.
+      const stranger = testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'seller',
+          accountId: uuid7() as Id<'Account'>,
+          sessionId: uuid7() as Id<'Session'>,
+          sellerId: '01990000-0000-7000-8000-00000000d002' as Id<'Seller'>,
+        }),
+      );
+      const refused = await pick('original', stranger);
+      expect(refused.ok ? null : refused.error.code).toBe('image.not-found');
+      expect((await ask('card', 'studio', stranger)).ok).toBe(false);
+      expect((await stateOf()).choice).toBe('studio');
     });
 
     it('lets only one of two workers take the same job', async () => {

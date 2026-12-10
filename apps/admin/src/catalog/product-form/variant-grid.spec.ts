@@ -28,7 +28,7 @@ const row = (key: string, options: Record<string, string>): VariantRow => ({
 });
 
 describe('variant grid logic', () => {
-  it('reads the axes a draft names, in feature set order, ignoring unknown and non-variant codes', () => {
+  it('reads the axes a draft names, in attribute set order, ignoring unknown and non-variant codes', () => {
     expect(axesOf({ variantAxes: ['colour', 'size', 'fit', 'x'] }, [], FIELDS)).toEqual([
       'size',
       'colour',
@@ -46,7 +46,7 @@ describe('variant grid logic', () => {
     expect(activeOptionsOf(rows, ['size'])).toEqual({ size: ['l', 's'] });
   });
 
-  it('builds the combinations in the feature set order of axes and options', () => {
+  it('builds the combinations in the attribute set order of axes and options', () => {
     const combos = combinationsOf(FIELDS, ['size', 'colour'], {
       size: ['l', 's'],
       colour: ['blue', 'red'],

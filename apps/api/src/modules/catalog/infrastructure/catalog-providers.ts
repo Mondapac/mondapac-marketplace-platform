@@ -189,6 +189,7 @@ import {
   STUDIO_PRIORITY,
   type PhotoStudioRepository,
 } from '../application/ports/photo-studio.repository';
+import { CUTOUT_ENGINE } from '../../../platform/images/cutout-engine';
 import {
   PHOTO_STUDIO_JOB_STORE,
   PHOTO_STUDIO_RUN_LIMITS,
@@ -1160,6 +1161,11 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PhotoStudioJobStore =>
       new PrismaPhotoStudioJobStore(prisma),
+  },
+  {
+    // No engine yet: the photo keeps its own background (phase 2b adds the local-cpu adapter).
+    provide: CUTOUT_ENGINE,
+    useValue: null,
   },
   {
     provide: PHOTO_STUDIO_RUN_LIMITS,

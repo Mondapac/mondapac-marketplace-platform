@@ -117,6 +117,11 @@ export { Card, type CardProps } from './form/card.tsx';
 export { Switch, type SwitchProps } from './form/switch.tsx';
 export { CheckboxRow, type CheckboxRowProps } from './form/checkbox-row.tsx';
 export { SelectBox, type SelectBoxProps } from './form/select-box.tsx';
+export {
+  SegmentedControl,
+  type SegmentedControlProps,
+  type SegmentedOption,
+} from './form/segmented-control.tsx';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './form/radio-group.tsx';
 export { ActionRow, type ActionRowProps } from './form/action-row.tsx';
 export { FieldAction, type FieldActionProps } from './form/field-action.tsx';
@@ -147,6 +152,12 @@ export {
 } from './select/category-chooser-logic.ts';
 export { LoadError, type LoadErrorProps } from './form/load-error.tsx';
 export { Badge, type BadgeProps, type BadgeTone } from './form/badge.tsx';
+export {
+  PhotoStudioControl,
+  type PhotoStudioChoiceName,
+  type PhotoStudioControlProps,
+  type PhotoStudioStateName,
+} from './form/photo-studio-control.tsx';
 export { EmptyState, type EmptyStateProps, type EmptyStateSize } from './form/empty-state.tsx';
 export { SettingsPage, type SettingsPageProps } from './settings/settings-page.tsx';
 export { SettingsSection, type SettingsSectionProps } from './settings/settings-section.tsx';

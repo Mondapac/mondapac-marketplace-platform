@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { retouchRgb, runStudio, STUDIO_SIZES } from './studio-pipeline';
+import { maskBox, retouchRgb, runStudio, STUDIO_SIZES } from './studio-pipeline';
 
 /** A warm-lit product photo: a yellow-tinted off-white background and a red, dark-ish product. */
 async function warmPhoto(width = 1200, height = 800): Promise<Buffer> {
@@ -144,5 +144,121 @@ describe('runStudio', () => {
       retouchStrength: 50,
     });
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('runStudio with a cutout engine', () => {
+  const params = { backgroundHex: '#ffffff', fillPercent: 85, retouchStrength: 0 };
+  const squareMask = (width: number, height: number, fraction: number) => {
+    const data = new Uint8Array(width * height);
+    const mx = Math.floor((width * (1 - fraction)) / 2);
+    const my = Math.floor((height * (1 - fraction)) / 2);
+    for (let y = my; y < height - my; y += 1)
+      for (let x = mx; x < width - mx; x += 1) data[y * width + x] = 255;
+    return { width, height, data };
+  };
+  const engine = (answer: (w: number, h: number) => unknown) => ({
+    name: 'fake',
+    version: 'v1',
+    cutout: (_rgb: Uint8Array, w: number, h: number) => Promise.resolve(answer(w, h) as never),
+  });
+  const stepOf = (steps: readonly { step: string; outcome: string }[], name: string) =>
+    steps.find((s) => s.step === name)?.outcome ?? '';
+
+  it('cuts out, adds a shadow and puts the product on the background', async () => {
+    const photo = await warmPhoto();
+    const result = await runStudio(
+      photo,
+      params,
+      engine((w, h) => ({ ok: true, value: squareMask(w, h, 0.4) })),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(stepOf(result.value.steps, 'cutout')).toMatch(/^ok:fake@v1/);
+    expect(stepOf(result.value.steps, 'shadow')).toMatch(/^ok:contact-shadow;box=\d+x\d+$/);
+    const large = result.value.renditions.find((r) => r.size === 'large' && r.format === 'jpeg')!;
+    const { data, info } = await sharp(large.bytes).raw().toBuffer({ resolveWithObject: true });
+    // The corner is the pure background colour, not the warm tint of the original photo.
+    expect(data[0]).toBeGreaterThan(250);
+    expect(data[1]).toBeGreaterThan(250);
+    expect(data[2]).toBeGreaterThan(250);
+    expect(info.width).toBe(1600);
+  });
+
+  it.each([
+    ['an error answer', () => ({ ok: false, error: { code: 'cutout.timeout' } }), 'cutout.timeout'],
+    ['a mask of the wrong size', () => ({ ok: true, value: squareMask(10, 10, 0.5) }), 'mask-size'],
+    [
+      'an empty mask',
+      (w: number, h: number) => ({ ok: true, value: squareMask(w, h, 0) }),
+      'mask-implausible',
+    ],
+    [
+      'a full mask',
+      (w: number, h: number) => ({ ok: true, value: squareMask(w, h, 1) }),
+      'mask-implausible',
+    ],
+  ])('keeps the photo as it is on %s', async (_label, answer, expected) => {
+    const result = await runStudio(await warmPhoto(), params, engine(answer));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(stepOf(result.value.steps, 'cutout')).toContain(expected);
+    expect(stepOf(result.value.steps, 'shadow')).toBe('skipped:no-mask');
+    expect(result.value.renditions.length).toBeGreaterThan(0);
+  });
+
+  it('keeps the photo when the engine throws', async () => {
+    const result = await runStudio(await warmPhoto(), params, {
+      name: 'fake',
+      version: 'v1',
+      cutout: () => Promise.reject(new Error('boom')),
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(stepOf(result.value.steps, 'cutout')).toBe('skipped:engine-error');
+  });
+});
+
+describe('runStudio cutout details', () => {
+  const params = { backgroundHex: '#ffffff', fillPercent: 85, retouchStrength: 0 };
+
+  it('passes an abort signal to the engine', async () => {
+    const controller = new AbortController();
+    let seen: AbortSignal | undefined;
+    await runStudio(
+      await warmPhoto(),
+      params,
+      {
+        name: 'fake',
+        version: 'v1',
+        cutout: (_rgb, _w, _h, signal) => {
+          seen = signal;
+          return Promise.reject(new Error('stop'));
+        },
+      },
+      controller.signal,
+    );
+    expect(seen).toBe(controller.signal);
+  });
+
+  it('keeps the photo when the engine answers a wrong shape', async () => {
+    const result = await runStudio(await warmPhoto(), params, {
+      name: 'fake',
+      version: 'v1',
+      cutout: () => Promise.resolve({ ok: true, value: undefined } as never),
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.steps.find((s) => s.step === 'cutout')?.outcome).toContain('skipped');
+    }
+  });
+
+  it('boxes the product with room for the shadow', () => {
+    const data = new Uint8Array(100 * 100);
+    for (let y = 40; y < 60; y += 1) for (let x = 30; x < 70; x += 1) data[y * 100 + x] = 255;
+    const box = maskBox({ width: 100, height: 100, data });
+    expect(box.left).toBeLessThan(30);
+    expect(box.left + box.width).toBeGreaterThan(70);
+    expect(box.top + box.height).toBeGreaterThan(60);
+    expect(box.width).toBeLessThan(100);
   });
 });

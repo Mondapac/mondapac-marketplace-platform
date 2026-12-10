@@ -9,6 +9,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi, type ApiResult } from '../api/client.ts';
 import { AttributeDetailPage } from './attribute-detail-page.tsx';
+import { FeatureSetPage } from './feature-set-page.tsx';
 import { FeatureSetsView } from './feature-sets-view.tsx';
 import { AttributesView } from './attributes-view.tsx';
 import { changeLineOf } from './history.ts';
@@ -269,11 +270,7 @@ function spyOnAssign() {
 function mountSets(options: { canEdit?: boolean; initialId?: string | null } = {}) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <FeatureSetsView
-        canEdit={options.canEdit ?? false}
-        csrfToken="csrf-1"
-        initialId={options.initialId ?? null}
-      />
+      <FeatureSetsView canEdit={options.canEdit ?? false} initialId={options.initialId ?? null} />
     </NextIntlClientProvider>,
   );
 }
@@ -371,7 +368,7 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     expect(query.get('page')).toBe('1');
     expect(query.get('paging')).toBe('pages');
     expect(query.get('limit')).toBeNull();
-    // The languages and feature sets arrive with the first answer; they do not read the list again.
+    // The languages and attribute sets arrive with the first answer; they do not read the list again.
     expect(calls('catalog/admin/attributes?')).toHaveLength(1);
   });
 
@@ -774,55 +771,91 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     expect(await within(panel).findByRole('heading', { name: 'Attribute 1' })).toBeTruthy();
   });
 
-  it('lists feature sets, opens one, and opens its attribute on its own page', async () => {
+  it("lists attribute sets full width, each row a link to the set's own page", async () => {
     serve({
-      'GET catalog/admin/feature-sets/': ok(featureSetDetail(locales, 50)),
       'GET catalog/admin/feature-sets': ok({
         items: [featureSet(50), featureSet(51, { status: 'archived' })],
         truncated: false,
       }),
-      'GET catalog/admin/attributes?': ok(page(locales, [row(locales, 1)])),
-      [`GET catalog/admin/attributes/${id(1)}`]: ok(detail(locales, 1)),
     });
     mountSets();
-    const list = await screen.findByRole('list', { name: 'Feature sets' });
+    const list = await screen.findByRole('list', { name: 'Attribute sets' });
     expect(within(list).getByText('Archived')).toBeTruthy();
     expect(within(list).getAllByText('1 group, 2 attributes')).toHaveLength(2);
+    expect(
+      within(list)
+        .getByRole('link', { name: /set-50/ })
+        .getAttribute('href'),
+    ).toBe('/catalog/attribute-sets/set-50');
 
     fireEvent.change(screen.getByLabelText('Search by code'), { target: { value: 'nothing' } });
-    expect(screen.getByText('No feature sets match this search.')).toBeTruthy();
+    expect(screen.getByText('No attribute sets match this search.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByRole('list', { name: 'Attribute sets' })).toBeTruthy();
+  });
 
-    const again = screen.getByRole('list', { name: 'Feature sets' });
-    fireEvent.click(within(again).getByRole('button', { name: /set-50/ }));
-    const panel = await screen.findByRole('region', { name: 'Feature set details' });
-    await within(panel).findByRole('heading', { name: 'set-50' });
-    expect(within(panel).getByText('Group: taste', { selector: 'h3' })).toBeTruthy();
-    expect(within(panel).getByText('gone · not found in this Market')).toBeTruthy();
-    expect(within(panel).getByText('Material')).toBeTruthy();
-    expect(`${window.location.pathname}${window.location.search}`).toBe(
-      `/catalog/feature-sets?id=${id(50)}`,
+  it("passes an old ?id= link on to the set's own page", async () => {
+    serve({
+      'GET catalog/admin/feature-sets': ok({ items: [featureSet(50)], truncated: false }),
+    });
+    const replace = vi.fn();
+    const original = Object.getOwnPropertyDescriptor(window, 'location');
+    Object.defineProperty(window, 'location', {
+      value: { ...window.location, replace },
+      writable: true,
+      configurable: true,
+    });
+    mountSets({ initialId: id(50) });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/catalog/attribute-sets/set-50'));
+    if (original !== undefined) Object.defineProperty(window, 'location', original);
+  });
+
+  it('shows a set without edit permission as a read-only table', async () => {
+    serve({
+      'GET catalog/admin/feature-sets/': ok(featureSetDetail(locales, 50)),
+      'GET catalog/admin/feature-sets': ok({ items: [featureSet(50)], truncated: false }),
+    });
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <FeatureSetPage code="set-50" canEdit={false} csrfToken="csrf-1" />
+      </NextIntlClientProvider>,
     );
+    expect(await screen.findByRole('heading', { name: 'set-50' })).toBeTruthy();
+    const group = screen.getByRole('region', { name: 'Group: taste' });
+    expect(within(group).getByText('Attribute 1')).toBeTruthy();
+    expect(within(group).getAllByText('gone').length).toBeGreaterThan(0);
+    expect(within(group).getByText('Material')).toBeTruthy();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Move/ })).toBeNull();
+  });
 
-    // An attribute of the set opens on its own page.
-    const spy = spyOnAssign();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Attribute 1' }));
-    expect(spy.assign).toHaveBeenCalledWith(`/catalog/attributes/${id(1)}`);
-    spy.restore();
+  it('says when an attribute set code is not in the Market', async () => {
+    serve({ 'GET catalog/admin/feature-sets': ok({ items: [], truncated: false }) });
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <FeatureSetPage code="nope" canEdit csrfToken="csrf-1" />
+      </NextIntlClientProvider>,
+    );
+    expect(await screen.findByText('This attribute set no longer exists.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to attribute sets' }).getAttribute('href')).toBe(
+      '/catalog/attribute-sets',
+    );
   });
 
   it('retries a failed feature-set list, and says when there is none or more than shown', async () => {
     let answer: ApiResult<unknown> = refuse(503, 'access.unavailable');
     serve({ 'GET catalog/admin/feature-sets': () => answer });
     mountSets();
-    expect(await screen.findByText('We could not load the feature sets. Try again.')).toBeTruthy();
+    expect(
+      await screen.findByText('We could not load the attribute sets. Try again.'),
+    ).toBeTruthy();
     answer = ok({ items: [], truncated: false });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('No feature sets yet.')).toBeTruthy();
+    expect(await screen.findByText('No attribute sets yet.')).toBeTruthy();
     cleanup();
     answer = ok({ items: [featureSet(50)], truncated: true });
     mountSets();
-    expect(await screen.findByText('Only the first 500 feature sets are shown.')).toBeTruthy();
+    expect(await screen.findByText('Only the first 500 attribute sets are shown.')).toBeTruthy();
   });
 
   it('brings the details into view on a narrow screen', async () => {
@@ -844,14 +877,14 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     expect(document.activeElement).toBe(heading);
   });
 
-  it('has no Brands or Feature sets tab, and keeps the value suggestions out of Waiting for you without the decide key', () => {
+  it('has no Brands or Attribute sets tab, and keeps the value suggestions out of Waiting for you without the decide key', () => {
     serve({ 'GET catalog/admin/attributes?': ok(page(locales, [])) });
     mount({ initialTab: 'waiting' });
     expect(screen.queryByRole('heading', { name: 'Value suggestions from sellers' })).toBeNull();
     expect(calls('catalog/admin/attribute-suggestions')).toEqual([]);
     expect(screen.queryByRole('link', { name: 'Brands' })).toBeNull();
     expect(screen.queryByRole('tab', { name: 'Brands' })).toBeNull();
-    expect(screen.queryByRole('tab', { name: 'Feature sets' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Attribute sets' })).toBeNull();
     expect(window.location.search).toBe('?tab=waiting');
   });
 

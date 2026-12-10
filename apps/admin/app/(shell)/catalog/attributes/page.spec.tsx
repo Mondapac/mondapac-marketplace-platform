@@ -107,12 +107,12 @@ describe('admin attributes page', () => {
     expect(view().getAttribute('data-tab')).toBe('attributes');
   });
 
-  it('sends the old Feature sets and Brands tab links to their own pages', async () => {
+  it('sends the old Attribute sets and Brands tab links to their own pages', async () => {
     mocks.session.mockResolvedValue({ kind: 'ok', session: session(['catalog.attribute.view']) });
     await expect(open({ tab: 'feature-sets', id: ID })).rejects.toThrow(
-      `redirect:/catalog/feature-sets?id=${ID}`,
+      `redirect:/catalog/attribute-sets?id=${ID}`,
     );
-    await expect(open({ tab: 'feature-sets' })).rejects.toThrow('redirect:/catalog/feature-sets');
+    await expect(open({ tab: 'feature-sets' })).rejects.toThrow('redirect:/catalog/attribute-sets');
     await expect(open({ tab: 'brands' })).rejects.toThrow('redirect:/catalog/brands');
   });
 

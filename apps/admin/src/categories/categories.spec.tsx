@@ -173,7 +173,7 @@ describe('CategoriesView', () => {
     expect((csv as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('filters the tree by feature set, own or inherited, and clears it', async () => {
+  it('filters the tree by attribute set, own or inherited, and clears it', async () => {
     const withSets = tree({
       categories: [
         row(1, null, 0, 'Pantry'),
@@ -200,7 +200,7 @@ describe('CategoriesView', () => {
     });
     view(<CategoriesView canEdit />);
     await screen.findAllByRole('treeitem');
-    const select = await screen.findByLabelText<HTMLSelectElement>('Feature set');
+    const select = await screen.findByLabelText<HTMLSelectElement>('Attribute set');
     fireEvent.change(select, { target: { value: 'fs-a' } });
     await waitFor(() =>
       expect(screen.getAllByRole('treeitem').map((el) => el.textContent)).toEqual([
@@ -216,11 +216,11 @@ describe('CategoriesView', () => {
     await waitFor(() => expect(screen.getAllByRole('treeitem')).toHaveLength(4));
   });
 
-  it('leaves the feature set filter out when the sets cannot be read', async () => {
+  it('leaves the attribute set filter out when the sets cannot be read', async () => {
     serve({ 'catalog/admin/categories': ok(tree()) });
     view(<CategoriesView canEdit />);
     await screen.findAllByRole('treeitem');
-    expect(screen.queryByLabelText('Feature set')).toBeNull();
+    expect(screen.queryByLabelText('Attribute set')).toBeNull();
   });
 
   it('lists the departments open one level, as a tree with levels and counts', async () => {

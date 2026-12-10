@@ -1,5 +1,6 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { Product } from '../../domain/product';
+import type { PhotoStudioView } from './studio-view';
 import type { ProductRepository } from '../ports/product.repository';
 
 /**
@@ -33,4 +34,6 @@ export interface ProductImageView {
   readonly width: number;
   readonly height: number;
   readonly createdAt: string;
+  /** What the photo studio did for the photo (photo studio 1d). */
+  readonly studio: PhotoStudioView;
 }

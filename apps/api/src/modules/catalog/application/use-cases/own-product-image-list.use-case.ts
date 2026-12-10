@@ -4,6 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_OWN_PRODUCT_VIEW } from '../../contracts/permissions';
 import { ownedProduct, type ProductImageView } from '../images/own-product-access';
+import { studioViewOf } from '../images/studio-view';
 import type { ProductImageRepository } from '../ports/product-image.repository';
 import type { ProductRepository } from '../ports/product.repository';
 import { invalid, sellerOf, type ValidationFailure } from '../own-reads/own-reads.shared';
@@ -77,6 +78,7 @@ export class OwnProductImageList extends UseCase<
           width: image.width,
           height: image.height,
           createdAt: image.createdAt.toString(),
+          studio: studioViewOf(image),
         })),
     );
   }

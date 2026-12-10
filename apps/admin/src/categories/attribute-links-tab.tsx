@@ -5,8 +5,10 @@ import {
   Banner,
   Button,
   CheckboxRow,
+  IconButton,
   EmptyState,
   LoadError,
+  Menu,
   SaveBar,
   Select,
   DetailSkeleton,
@@ -381,29 +383,46 @@ function LinksEditor({
                 {filters.map((code, index) => (
                   <li key={code} className="flex flex-wrap items-center gap-2 px-4 py-2">
                     <span className="text-fg-muted">{index + 1}.</span>
-                    <span className="flex-1 font-medium wrap-anywhere text-fg">
-                      {nameOf(byCode.get(code)?.names, code, defaultLocale)} ({code})
+                    <span className="min-w-0 flex-1 truncate font-medium text-fg">
+                      <span
+                        title={`${nameOf(byCode.get(code)?.names, code, defaultLocale)} (${code})`}
+                      >
+                        {nameOf(byCode.get(code)?.names, code, defaultLocale)} ({code})
+                      </span>
                     </span>
-                    <Button
-                      variant="secondary"
-                      disabled={index === 0}
-                      onClick={() => setFilters(shifted(filters, index, -1))}
-                    >
-                      {t('up', { filter: code })}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      disabled={index === filters.length - 1}
-                      onClick={() => setFilters(shifted(filters, index, 1))}
-                    >
-                      {t('down', { filter: code })}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => setFilters(filters.filter((entry) => entry !== code))}
-                    >
-                      {t('remove', { filter: code })}
-                    </Button>
+                    <span className="flex items-center gap-1">
+                      <IconButton
+                        icon="chevron-up"
+                        label={t('up', { filter: code })}
+                        aria-disabled={index === 0 || undefined}
+                        className={index === 0 ? 'opacity-40' : ''}
+                        {...(index === 0 ? { title: t('already-first') } : {})}
+                        onClick={() => {
+                          if (index > 0) setFilters(shifted(filters, index, -1));
+                        }}
+                      />
+                      <IconButton
+                        icon="chevron-down"
+                        label={t('down', { filter: code })}
+                        aria-disabled={index === filters.length - 1 || undefined}
+                        className={index === filters.length - 1 ? 'opacity-40' : ''}
+                        {...(index === filters.length - 1 ? { title: t('already-last') } : {})}
+                        onClick={() => {
+                          if (index < filters.length - 1) setFilters(shifted(filters, index, 1));
+                        }}
+                      />
+                      <Menu
+                        label={t('row-actions', { filter: code })}
+                        items={[
+                          {
+                            id: 'remove',
+                            label: t('remove-filter'),
+                            tone: 'critical',
+                            onSelect: () => setFilters(filters.filter((entry) => entry !== code)),
+                          },
+                        ]}
+                      />
+                    </span>
                   </li>
                 ))}
               </ol>

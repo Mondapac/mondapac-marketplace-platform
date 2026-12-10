@@ -116,6 +116,8 @@ it('maps every refusal code of the assistant routes to its exact status', () => 
     'price-list.mapping-invalid': 422,
     'price-list.mapping-needs-product-column': 422,
     'price-list.mapping-needs-price-or-stock': 422,
+    'price-list.photo-unreadable': 422,
+    'price-list.photo-empty': 422,
     // Switching the assistant on without a fresh two-step code (G4d3).
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,

@@ -138,6 +138,7 @@ export function SellerBlock({
   }, [modal, setDialogOpen]);
 
   const name = offer.seller.name;
+  const href = sellerHref(offer.seller.slug);
   return (
     <div
       className={`sw ${placement}`}
@@ -153,19 +154,29 @@ export function SellerBlock({
         <SellerLogo logo={offer.seller.logo} />
         <div className="sname">
           {label ? <small>{label}</small> : null}
-          <button
-            className="strig"
-            type="button"
-            aria-expanded={isOpen && !modal}
-            aria-controls={cardId}
-          >
-            {name}
-          </button>
+          {href === undefined ? (
+            <button
+              className="strig"
+              type="button"
+              aria-expanded={isOpen && !modal}
+              aria-controls={cardId}
+            >
+              {name}
+            </button>
+          ) : (
+            // A click goes to the seller page (the card opens on hover or focus, and "Seller info"
+            // opens it on touch layouts); a button here made the name look like a link that did nothing.
+            <Link className="strig" href={href}>
+              {name}
+            </Link>
+          )}
           <button
             className="sinfo"
             type="button"
             ref={opener}
             aria-haspopup="dialog"
+            aria-expanded={isOpen && !modal}
+            aria-controls={cardId}
             aria-label={t('seller-details', { seller: name })}
             onClick={showModal}
           >

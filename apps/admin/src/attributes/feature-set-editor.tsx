@@ -5,16 +5,23 @@ import {
   Banner,
   Button,
   EmptyState,
+  IconButton,
+  Icon,
+  Menu,
+  PageHeader,
   SaveBar,
+  SearchSelect,
   Select,
   TextField,
   useUnsavedChangesGuard,
+  type MenuItem,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { SellerFormPreview } from './seller-form-preview.tsx';
 import { loadActiveAttributes } from './load-active-attributes.ts';
+import { COLUMNS, FeatureSetRow, type RowAction } from './feature-set-rows.tsx';
 import {
   addEntry,
   addGroup,
@@ -22,7 +29,10 @@ import {
   fromDetail,
   isCore,
   isDirty,
+  isLevelLocked,
   moveEntry,
+  moveEntryToEdge,
+  moveEntryToGroup,
   moveGroup,
   removeEntry,
   removeGroup,
@@ -35,15 +45,14 @@ import {
 } from './feature-set-editor-model.ts';
 import {
   API_FEATURE_SETS,
+  FEATURE_SETS_PATH,
+  attributePath,
   directionOf,
   languageName,
   textIn,
   type AttributePage,
   type FeatureSetDetail,
-  type RequirementLevel,
 } from './types.ts';
-
-const LEVELS: readonly RequirementLevel[] = ['required', 'recommended', 'optional'];
 
 /** The key under `attributes.feature-sets.editor.error` for a refused save. */
 function errorKey(code: string, status: number): string {
@@ -64,21 +73,36 @@ function slug(text: string, taken: ReadonlySet<string>): string {
   return code;
 }
 
+/** Back to the list: the browser's own Back when the admin came from it, so its search stays. */
+function backToList(event: React.MouseEvent) {
+  try {
+    if (
+      document.referrer !== '' &&
+      new URL(document.referrer).pathname === FEATURE_SETS_PATH &&
+      window.history.length > 1
+    ) {
+      event.preventDefault();
+      window.history.back();
+    }
+  } catch {
+    // The link itself goes to the list.
+  }
+}
+
 /**
- * The feature set editor (attributes A4, screen 01): the set's names per language, its groups
- * (the core group first and fixed) and the attributes in them, each Required, Recommended or
- * Optional. One save sends the whole set with the version read; the API checks every rule again.
+ * The feature set editor (attributes A4, screen 01) on its own full-width page: the set's names per
+ * language, its groups (the core group first and fixed), each a table with one attribute per row,
+ * each Required, Recommended or Optional. One save sends the whole set with the version read; the
+ * API checks every rule again.
  */
 export function FeatureSetEditor({
   detail,
   csrfToken,
   onSaved,
-  onCancel,
 }: {
   readonly detail: FeatureSetDetail;
   readonly csrfToken: string;
   readonly onSaved: () => void;
-  readonly onCancel: () => void;
 }) {
   const t = useTranslations('attributes.feature-sets.editor');
   const ta = useTranslations('attributes');
@@ -92,14 +116,20 @@ export function FeatureSetEditor({
   const [failure, setFailure] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<AttributePage['items']>([]);
   const [listFailed, setListFailed] = useState(false);
+  const [loadingList, setLoadingList] = useState(true);
   const [newGroup, setNewGroup] = useState('');
-  const [adding, setAdding] = useState<Readonly<Record<number, string>>>({});
   const [previewing, setPreviewing] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const root = useRef<HTMLDivElement>(null);
+  // Where focus goes after the next render: a CSS selector inside the editor.
+  const focusNext = useRef<string | null>(null);
 
   useEffect(() => {
     let live = true;
     void loadActiveAttributes().then((result) => {
       if (!live) return;
+      setLoadingList(false);
       if (result.ok) setCandidates(result.items);
       else setListFailed(true);
     });
@@ -108,6 +138,13 @@ export function FeatureSetEditor({
     };
   }, []);
 
+  useEffect(() => {
+    const selector = focusNext.current;
+    if (selector === null) return;
+    focusNext.current = null;
+    root.current?.querySelector<HTMLElement>(selector)?.focus();
+  });
+
   const dirty = isDirty(initial, state);
   const tight = tightened(initial, state);
   const material = removedMaterial(initial, state);
@@ -115,6 +152,11 @@ export function FeatureSetEditor({
   const language = languageName(locale, locales.supported);
   const defaultName = state.names[locales.default] ?? '';
   const missingNames = locales.supported.filter((tag) => (state.names[tag] ?? '').trim() === '');
+  const setName = textIn(detail.names ?? null, locales.default, locales.default, detail.code);
+  const pageTitle = t('title', { name: setName });
+  const coreCodes = new Set(
+    state.groups.filter(isCore).flatMap((group) => group.entries.map((entry) => entry.code)),
+  );
 
   // Leaving with an unsaved set asks first (the dialog the settings pages use).
   const guard = useUnsavedChangesGuard(
@@ -125,8 +167,15 @@ export function FeatureSetEditor({
       stay: tr('settings.leave.stay'),
       leave: tr('settings.leave.leave'),
     },
-    { count: 1, page: t('title', { code: detail.code }) },
+    { count: 1, page: pageTitle },
   );
+
+  const nameOf = (code: string, names: Parameters<typeof textIn>[0]) =>
+    textIn(names, locales.default, locales.default, code);
+  const groupName = (g: number) => {
+    const group = state.groups[g];
+    return group === undefined ? '' : nameOf(group.groupCode, group.names);
+  };
 
   function addNewGroup() {
     const name = newGroup.trim();
@@ -139,12 +188,8 @@ export function FeatureSetEditor({
   function discard() {
     setState(initial);
     setNewGroup('');
-    setAdding({});
     setFailure(null);
   }
-
-  const nameOf = (code: string, names: Parameters<typeof textIn>[0]) =>
-    textIn(names, locales.default, locales.default, code);
 
   async function save() {
     if (busy.current) return;
@@ -174,17 +219,194 @@ export function FeatureSetEditor({
     setFailure(errorKey(result.failure.code, result.failure.status));
   }
 
+  /** Moves one place: focus stays on the button pressed, and a reader hears where the row went. */
+  function step(g: number, e: number, by: -1 | 1) {
+    const group = state.groups[g];
+    const entry = group?.entries[e];
+    if (group === undefined || entry === undefined) return;
+    setState(moveEntry(state, g, e, by));
+    focusNext.current = `[data-row="${entry.code}"] [data-move="${by === -1 ? 'up' : 'down'}"]`;
+    setAnnouncement(
+      t('moved', {
+        attribute: nameOf(entry.code, entry.names),
+        place: e + by + 1,
+        total: group.entries.length,
+      }),
+    );
+  }
+
+  function edge(g: number, e: number, to: 'top' | 'bottom') {
+    const group = state.groups[g];
+    const entry = group?.entries[e];
+    if (group === undefined || entry === undefined) return;
+    setState(moveEntryToEdge(state, g, e, to));
+    focusNext.current = `[data-row="${entry.code}"] [role="radio"][aria-checked="true"], [data-row="${entry.code}"] button`;
+    setAnnouncement(
+      t('moved', {
+        attribute: nameOf(entry.code, entry.names),
+        place: to === 'top' ? 1 : group.entries.length,
+        total: group.entries.length,
+      }),
+    );
+  }
+
+  function toGroup(g: number, e: number, target: number) {
+    const entry = state.groups[g]?.entries[e];
+    if (entry === undefined) return;
+    setState(moveEntryToGroup(state, g, e, target));
+    focusNext.current = `[data-row="${entry.code}"] [role="radio"][aria-checked="true"], [data-row="${entry.code}"] button`;
+    setAnnouncement(
+      t('moved-group', { attribute: nameOf(entry.code, entry.names), group: groupName(target) }),
+    );
+  }
+
+  function remove(g: number, e: number) {
+    const group = state.groups[g];
+    const entry = group?.entries[e];
+    if (group === undefined || entry === undefined) return;
+    const next = group.entries[e + 1] ?? group.entries[e - 1];
+    setState(removeEntry(state, g, e));
+    focusNext.current =
+      next === undefined
+        ? `[data-add="${group.groupCode}"] button`
+        : `[data-row="${next.code}"] [role="radio"][aria-checked="true"], [data-row="${next.code}"] button`;
+    setAnnouncement(t('removed', { attribute: nameOf(entry.code, entry.names) }));
+  }
+
+  function actionsFor(g: number, e: number): readonly RowAction[] {
+    const group = state.groups[g];
+    const entry = group?.entries[e];
+    if (group === undefined || entry === undefined) return [];
+    const first = e === 0;
+    const last = e === group.entries.length - 1;
+    const attributeId = entry.attributeId ?? null;
+    const open: RowAction[] =
+      attributeId === null
+        ? []
+        : [
+            {
+              id: 'open',
+              label: t('open-attribute'),
+              onSelect: () => window.location.assign(attributePath(attributeId)),
+            },
+          ];
+    // The core group's members are fixed by the API: they stay where they are.
+    if (isCore(group)) return open;
+    const others: RowAction[] = state.groups.flatMap((other, index) =>
+      index === g || isCore(other)
+        ? []
+        : [
+            {
+              id: `group-${other.groupCode}`,
+              label: t('move-to-group', { group: nameOf(other.groupCode, other.names) }),
+              onSelect: () => toGroup(g, e, index),
+            },
+          ],
+    );
+    return [
+      {
+        id: 'top',
+        label: t('move-top'),
+        disabled: first,
+        ...(first ? { reason: t('already-first') } : {}),
+        onSelect: () => edge(g, e, 'top'),
+      },
+      {
+        id: 'bottom',
+        label: t('move-bottom'),
+        disabled: last,
+        ...(last ? { reason: t('already-last') } : {}),
+        onSelect: () => edge(g, e, 'bottom'),
+      },
+      ...others,
+      ...open,
+      {
+        id: 'remove',
+        label: t('remove-from-set'),
+        tone: 'critical' as const,
+        onSelect: () => remove(g, e),
+      },
+    ];
+  }
+
+  function groupMenu(g: number): readonly MenuItem[] {
+    return [
+      {
+        id: 'remove',
+        label: t('group-remove-label'),
+        tone: 'critical',
+        onSelect: () => setState(removeGroup(state, g)),
+      },
+    ];
+  }
+
+  const options = candidates.map((item) => {
+    const inCore = coreCodes.has(item.code);
+    const inSet = held.has(item.code);
+    return {
+      value: item.code,
+      label: nameOf(item.code, item.names),
+      description: item.code,
+      disabled: inSet,
+      ...(inSet ? { description: `${item.code} · ${inCore ? t('in-core') : t('in-set')}` } : {}),
+    };
+  });
+
+  function addPicked(g: number, picked: readonly { readonly value: string }[]) {
+    let next = state;
+    for (const pick of picked) {
+      const item = candidates.find((candidate) => candidate.code === pick.value);
+      if (item === undefined) continue;
+      next = addEntry(next, g, {
+        code: item.code,
+        attributeId: item.id,
+        level: 'optional',
+        names: item.names,
+        dataType: item.dataType,
+        isVariantOption: item.isVariantOption,
+        material: item.material,
+      });
+    }
+    setState(next);
+  }
+
   return (
-    <section
-      aria-label={t('label')}
-      className="flex min-w-0 flex-col gap-4 rounded-lg border border-line bg-surface p-4 sm:p-5"
-    >
-      <h2 tabIndex={-1} className="text-lg font-semibold wrap-anywhere text-fg">
-        {t('title', { code: detail.code })}
-      </h2>
+    <div ref={root} className="flex min-w-0 flex-col gap-4">
+      <div className="flex items-start gap-2">
+        <a
+          href={FEATURE_SETS_PATH}
+          onClick={backToList}
+          aria-label={t('back')}
+          title={t('back')}
+          className="inline-flex size-(--mp-size-control) shrink-0 items-center justify-center rounded-md text-icon hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          <Icon name="arrow-left" />
+        </a>
+        <PageHeader
+          className="min-w-0 flex-1"
+          actionsSlot={false}
+          title={pageTitle}
+          badges={
+            <>
+              <Badge tone={detail.status === 'active' ? 'success' : 'neutral'}>
+                {ta(`feature-sets.status.${detail.status}`)}
+              </Badge>
+              <Badge tone="neutral">
+                {ta('feature-sets.products', { count: detail.productCount })}
+              </Badge>
+            </>
+          }
+          actions={
+            <Button variant="secondary" onClick={() => setPreviewing(true)}>
+              {t('preview.open')}
+            </Button>
+          }
+        />
+      </div>
       <form
         className="flex min-w-0 flex-col gap-4"
         noValidate
+        aria-label={t('label')}
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -192,6 +414,16 @@ export function FeatureSetEditor({
       >
         {failure !== null ? <Banner tone="critical">{t(`error.${failure}`)}</Banner> : null}
         {listFailed ? <Banner tone="critical">{t('error.attributes-unavailable')}</Banner> : null}
+        {tight.length > 0 ? (
+          <Banner tone="info" title={t('impact.title')}>
+            {t('impact.body', { count: detail.productCount, attributes: tight.join(', ') })}
+          </Banner>
+        ) : null}
+        {material.length > 0 ? (
+          <Banner tone="attention" title={t('material.title')}>
+            {t('material.body', { attributes: material.join(', ') })}
+          </Banner>
+        ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <Select
             label={t('language')}
@@ -230,132 +462,137 @@ export function FeatureSetEditor({
           <EmptyState size="compact" icon="columns" title={t('no-groups')} />
         ) : null}
         {state.groups.map((group, g) => {
-          const pick = adding[g] ?? '';
+          const core = isCore(group);
+          const open = !collapsed.has(group.groupCode);
+          const display = nameOf(group.groupCode, group.names);
           return (
             <section
               key={group.groupCode}
               aria-label={ta('feature-sets.group', { group: group.groupCode })}
-              className="flex flex-col gap-2 rounded-md border border-line p-3"
+              className="flex min-w-0 flex-col rounded-lg border border-line bg-surface"
             >
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <TextField
+              <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+                <IconButton
+                  icon={open ? 'chevron-down' : 'chevron-right'}
+                  label={t(open ? 'group-collapse' : 'group-expand', { group: display })}
+                  aria-expanded={open}
+                  onClick={() => {
+                    const next = new Set(collapsed);
+                    if (open) next.add(group.groupCode);
+                    else next.delete(group.groupCode);
+                    setCollapsed(next);
+                  }}
+                />
+                {core ? (
+                  <span className="shrink-0 text-icon" title={t('core')}>
+                    <Icon name="lock" />
+                  </span>
+                ) : null}
+                <label className="flex min-w-40 flex-1 items-center gap-2">
+                  <input
                     name={`group-${group.groupCode}`}
-                    label={t('group-name', { group: group.groupCode, language })}
+                    aria-label={t('group-name', { group: group.groupCode, language })}
                     lang={locale}
                     dir={directionOf(locale)}
                     value={group.names[locale] ?? ''}
+                    placeholder={display}
                     onChange={(event) =>
                       setState(
                         renameGroup(state, g, { ...group.names, [locale]: event.target.value }),
                       )
                     }
+                    className="min-h-(--mp-size-control-sm) min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-2 text-base font-semibold text-fg hover:border-line focus-visible:border-line focus-visible:outline-2 focus-visible:outline-focus"
                   />
-                </div>
-                {isCore(group) ? (
-                  <Badge tone="neutral">{t('core')}</Badge>
-                ) : (
-                  <span className="flex gap-2">
-                    <Button
-                      variant="secondary"
-                      disabled={g <= 1}
-                      onClick={() => setState(moveGroup(state, g, -1))}
-                    >
-                      {t('group-up', { group: group.groupCode })}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      disabled={g === state.groups.length - 1}
-                      onClick={() => setState(moveGroup(state, g, 1))}
-                    >
-                      {t('group-down', { group: group.groupCode })}
-                    </Button>
-                    <Button variant="secondary" onClick={() => setState(removeGroup(state, g))}>
-                      {t('group-remove', { group: group.groupCode })}
-                    </Button>
+                  <span className="shrink-0 text-icon-muted">
+                    <Icon name="pencil" />
+                  </span>
+                </label>
+                {core ? <Badge tone="neutral">{t('core')}</Badge> : null}
+                <span className="text-sm whitespace-nowrap text-fg-muted">
+                  {t('group-count', { count: group.entries.length })}
+                </span>
+                {core ? null : (
+                  <span className="flex items-center gap-1">
+                    <IconButton
+                      icon="chevron-up"
+                      label={t('group-up', { group: group.groupCode })}
+                      aria-disabled={g <= 1 || undefined}
+                      className={g <= 1 ? 'opacity-40' : ''}
+                      {...(g <= 1 ? { title: t('already-first') } : {})}
+                      onClick={() => {
+                        if (g > 1) setState(moveGroup(state, g, -1));
+                      }}
+                    />
+                    <IconButton
+                      icon="chevron-down"
+                      label={t('group-down', { group: group.groupCode })}
+                      aria-disabled={g === state.groups.length - 1 || undefined}
+                      className={g === state.groups.length - 1 ? 'opacity-40' : ''}
+                      {...(g === state.groups.length - 1 ? { title: t('already-last') } : {})}
+                      onClick={() => {
+                        if (g < state.groups.length - 1) setState(moveGroup(state, g, 1));
+                      }}
+                    />
+                    <Menu
+                      label={t('group-actions', { group: group.groupCode })}
+                      items={groupMenu(g)}
+                    />
                   </span>
                 )}
               </div>
-              <ul className="divide-y divide-line rounded-md border border-line">
-                {group.entries.map((entry, e) => (
-                  <li key={entry.code} className="flex flex-wrap items-end gap-2 px-3 py-2">
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="font-medium wrap-anywhere text-fg">
-                        {nameOf(entry.code, entry.names)}
-                      </span>
-                      <span className="text-sm text-fg-muted">{entry.code}</span>
-                    </span>
-                    {entry.isVariantOption ? (
-                      <Badge tone="info">{ta('badge.variant')}</Badge>
-                    ) : null}
-                    {entry.material ? <Badge tone="attention">{ta('badge.material')}</Badge> : null}
-                    <Select
-                      label={t('level-of', { attribute: entry.code })}
-                      value={entry.level}
-                      onChange={(event) =>
-                        setState(setLevel(state, g, e, event.target.value as RequirementLevel))
-                      }
-                      options={LEVELS.map((level) => ({
-                        value: level,
-                        label: t(`level.${level}`),
-                      }))}
-                    />
-                    <Button
-                      variant="secondary"
-                      disabled={e === 0}
-                      onClick={() => setState(moveEntry(state, g, e, -1))}
-                    >
-                      {t('entry-up', { attribute: entry.code })}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      disabled={e === group.entries.length - 1}
-                      onClick={() => setState(moveEntry(state, g, e, 1))}
-                    >
-                      {t('entry-down', { attribute: entry.code })}
-                    </Button>
-                    <Button variant="secondary" onClick={() => setState(removeEntry(state, g, e))}>
-                      {t('entry-remove', { attribute: entry.code })}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              <div className="flex flex-wrap items-end gap-2">
-                <Select
-                  label={t('add-attribute-to', { group: group.groupCode })}
-                  placeholder={t('choose')}
-                  value={pick}
-                  onChange={(event) => setAdding({ ...adding, [g]: event.target.value })}
-                  options={candidates
-                    .filter((item) => !held.has(item.code))
-                    .map((item) => ({
-                      value: item.code,
-                      label: `${nameOf(item.code, item.names)} (${item.code})`,
-                    }))}
-                />
-                <Button
-                  variant="secondary"
-                  disabled={pick === ''}
-                  onClick={() => {
-                    const item = candidates.find((candidate) => candidate.code === pick);
-                    if (item === undefined) return;
-                    setState(
-                      addEntry(state, g, {
-                        code: item.code,
-                        attributeId: item.id,
-                        level: 'optional',
-                        names: item.names,
-                        dataType: item.dataType,
-                        isVariantOption: item.isVariantOption,
-                        material: item.material,
-                      }),
-                    );
-                    setAdding({ ...adding, [g]: '' });
-                  }}
-                >
-                  {t('add-attribute')}
-                </Button>
-              </div>
+              {open ? (
+                <>
+                  {group.entries.length > 0 ? (
+                    <>
+                      <div
+                        aria-hidden="true"
+                        className={`hidden ${COLUMNS} gap-3 border-b border-line px-3 py-1 text-sm text-fg-muted lg:grid`}
+                      >
+                        <span>{t('col-attribute')}</span>
+                        <span className="hidden xl:block">{t('col-type')}</span>
+                        <span>{t('col-requirement')}</span>
+                        <span />
+                      </div>
+                      <ul className="divide-y divide-line">
+                        {group.entries.map((entry, e) => (
+                          <FeatureSetRow
+                            key={entry.code}
+                            entry={entry}
+                            name={nameOf(entry.code, entry.names)}
+                            first={e === 0}
+                            last={e === group.entries.length - 1}
+                            core={core}
+                            levelLocked={isLevelLocked(group, entry)}
+                            actions={actionsFor(g, e)}
+                            onLevel={(level) => setState(setLevel(state, g, e, level))}
+                            onUp={() => step(g, e, -1)}
+                            onDown={() => step(g, e, 1)}
+                          />
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <p className="px-3 py-3 text-sm text-fg-muted">{t('group-empty')}</p>
+                  )}
+                  {core ? null : (
+                    <div data-add={group.groupCode} className="border-t border-line p-3">
+                      <div className="sm:max-w-md">
+                        <SearchSelect
+                          multiple
+                          alwaysSearch
+                          label={t('add-attribute-to', { group: group.groupCode })}
+                          placeholder={t('add-placeholder')}
+                          options={options}
+                          value={[]}
+                          loading={loadingList}
+                          onChange={(picked) => addPicked(g, picked)}
+                          labels={{ noResults: t('no-match'), search: t('search-attributes') }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : null}
             </section>
           );
         })}
@@ -376,24 +613,6 @@ export function FeatureSetEditor({
             {t('add-group')}
           </Button>
         </div>
-        {tight.length > 0 ? (
-          <Banner tone="info" title={t('impact.title')}>
-            {t('impact.body', { count: detail.productCount, attributes: tight.join(', ') })}
-          </Banner>
-        ) : null}
-        {material.length > 0 ? (
-          <Banner tone="attention" title={t('material.title')}>
-            {t('material.body', { attributes: material.join(', ') })}
-          </Banner>
-        ) : null}
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setPreviewing(true)}>
-            {t('preview.open')}
-          </Button>
-          <Button variant="secondary" disabled={pending} onClick={onCancel}>
-            {t('cancel')}
-          </Button>
-        </div>
         <SaveBar
           count={dirty ? 1 : 0}
           summary={tr('settings.bar.unsaved')}
@@ -410,6 +629,9 @@ export function FeatureSetEditor({
           onDiscard={discard}
         />
       </form>
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
       {guard.dialog}
       <SellerFormPreview
         open={previewing}
@@ -419,6 +641,6 @@ export function FeatureSetEditor({
         state={state}
         locales={locales}
       />
-    </section>
+    </div>
   );
 }

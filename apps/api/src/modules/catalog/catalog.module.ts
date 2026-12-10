@@ -373,6 +373,7 @@ import {
   PHOTO_STUDIO_REPOSITORY,
   STUDIO_PRIORITY,
 } from './application/ports/photo-studio.repository';
+import { CUTOUT_ENGINE } from '../../platform/images/cutout-engine';
 import {
   PHOTO_STUDIO_JOB_STORE,
   PHOTO_STUDIO_RUN_LIMITS,
@@ -420,6 +421,8 @@ import { registerSubscriptionsFrom } from '../../platform/events/event-subscript
 import { OwnProductImageUpload } from './application/use-cases/own-product-image-upload.use-case';
 import { OwnProductImageList } from './application/use-cases/own-product-image-list.use-case';
 import { OwnProductImageRead } from './application/use-cases/own-product-image-read.use-case';
+import { OwnProductImageStudioChoice } from './application/use-cases/own-product-image-studio-choice.use-case';
+import { PlatformProductImageStudioChoice } from './application/use-cases/platform-product-image-studio-choice.use-case';
 import { OwnProductImageDelete } from './application/use-cases/own-product-image-delete.use-case';
 import { ProductImageController } from './presentation/product-image.controller';
 import { ProductImageReviewController } from './presentation/product-image-review.controller';
@@ -804,6 +807,7 @@ const PORT = {
   studioPriority: STUDIO_PRIORITY,
   studioJobs: PHOTO_STUDIO_JOB_STORE,
   studioRunLimits: PHOTO_STUDIO_RUN_LIMITS,
+  cutoutEngine: CUTOUT_ENGINE,
   objectStore: OBJECT_STORE,
   requests: TAG_REEVALUATION_REQUESTS,
   tagSelection: TAG_SELECTION_READER,
@@ -3370,6 +3374,19 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       images: true,
       objectStore: true,
     }),
+    useCaseProvider(OwnProductImageStudioChoice, {
+      unitOfWork: true,
+      products: true,
+      images: true,
+      clock: true,
+    }),
+    useCaseProvider(PlatformProductImageStudioChoice, {
+      unitOfWork: true,
+      products: true,
+      images: true,
+      audit: true,
+      clock: true,
+    }),
     useCaseProvider(ProductRevisionImageList, {
       unitOfWork: true,
       revisions: true,
@@ -3422,6 +3439,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
       ids: true,
       studioRunLimits: true,
+      cutoutEngine: true,
     }),
     useCaseProvider(SweepOrphanImageFiles, {
       unitOfWork: true,

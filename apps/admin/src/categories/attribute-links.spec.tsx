@@ -78,18 +78,18 @@ describe.each([
       </NextIntlClientProvider>,
     );
 
-  it('shows the inherited feature set and filters, read only without edit rights', async () => {
+  it('shows the inherited attribute set and filters, read only without edit rights', async () => {
     show(false);
     expect(await screen.findByText('pantry')).toBeTruthy();
     expect(screen.getAllByText('Inherited').length).toBe(2);
     expect(screen.queryByRole('button', { name: 'Edit attribute links' })).toBeNull();
   });
 
-  it('saves its own feature set and a filter with the version read', async () => {
+  it('saves its own attribute set and a filter with the version read', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit attribute links' }));
-    fireEvent.click(screen.getByLabelText('Use its own feature set'));
-    fireEvent.change(await screen.findByLabelText('Feature set', { selector: 'select' }), {
+    fireEvent.click(screen.getByLabelText('Use its own attribute set'));
+    fireEvent.change(await screen.findByLabelText('Attribute set', { selector: 'select' }), {
       target: { value: 'fs2' },
     });
     expect(screen.getByText('Products move at their next submit')).toBeTruthy();
@@ -105,6 +105,22 @@ describe.each([
     expect(put?.[2]).toEqual({ version: 3, featureSetId: 'fs2', filters: ['size'] });
   });
 
+  it('shows a filter as a row with arrow buttons and a menu, and removes it from the menu', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit attribute links' }));
+    fireEvent.click(screen.getByLabelText('Inherit filters from the parent'));
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Size (size)' })).toBeTruthy());
+    fireEvent.change(screen.getByLabelText('Add a filter'), { target: { value: 'size' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add filter' }));
+    const up = screen.getByRole('button', { name: 'Move size up' });
+    expect(up.getAttribute('aria-disabled')).toBe('true');
+    expect(up.getAttribute('title')).toBe('Already first');
+    expect(screen.queryByRole('button', { name: 'Remove size' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for size' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove filter' }));
+    expect(screen.queryByRole('button', { name: 'Move size up' })).toBeNull();
+  });
+
   describe('review note', () => {
     const serveReview = (review: LinksBody['review'], put: unknown = {}) => {
       call.mockImplementation((method, path) => {
@@ -118,8 +134,8 @@ describe.each([
     };
     const edit = async () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Edit attribute links' }));
-      fireEvent.click(screen.getByLabelText('Use its own feature set'));
-      fireEvent.change(await screen.findByLabelText('Feature set', { selector: 'select' }), {
+      fireEvent.click(screen.getByLabelText('Use its own attribute set'));
+      fireEvent.change(await screen.findByLabelText('Attribute set', { selector: 'select' }), {
         target: { value: 'fs2' },
       });
     };
@@ -208,15 +224,15 @@ describe.each([
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit attribute links' }));
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
-    fireEvent.click(screen.getByLabelText('Use its own feature set'));
-    fireEvent.change(await screen.findByLabelText('Feature set', { selector: 'select' }), {
+    fireEvent.click(screen.getByLabelText('Use its own attribute set'));
+    fireEvent.change(await screen.findByLabelText('Attribute set', { selector: 'select' }), {
       target: { value: 'fs2' },
     });
     const bar = screen.getByRole('region', { name: 'Unsaved changes' });
     expect(within(bar).getByText(/1 unsaved change/)).toBeTruthy();
     fireEvent.click(within(bar).getByRole('button', { name: 'Discard' }));
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
-    expect(screen.queryByLabelText('Feature set', { selector: 'select' })).toBeNull();
+    expect(screen.queryByLabelText('Attribute set', { selector: 'select' })).toBeNull();
   });
 
   it('shows a stale save as a message', async () => {

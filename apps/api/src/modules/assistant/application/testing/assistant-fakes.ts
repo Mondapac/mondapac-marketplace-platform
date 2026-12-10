@@ -27,6 +27,7 @@ import type {
   SellerAssistantEntitlements,
   SellerAssistantGrant,
   SellerAssistantRuntime,
+  SellerFileRuntime,
   SellerAssistantTools,
   SellerSettingsRecord,
   SellerSettingsRepository,
@@ -727,6 +728,28 @@ export class FakeSellerRuntime implements SellerAssistantRuntime {
   }
 }
 
+/** The seller file runtime: records each file read and answers from a script. */
+export class FakeSellerFileRuntime implements SellerFileRuntime {
+  state: RuntimeAvailability = 'on';
+  readonly requests: { sellerId: string; request: ModelRequest }[] = [];
+  readonly script: ModelAnswer[] = [];
+  unitOfWork?: { readonly open: number };
+
+  availability(): Promise<RuntimeAvailability> {
+    if ((this.unitOfWork?.open ?? 0) > 0) {
+      return Promise.reject(new Error('availability() called inside a unit of work'));
+    }
+    return Promise.resolve(this.state);
+  }
+  read(_context: CallContext, sellerId: Id<'Seller'>, request: ModelRequest): Promise<ModelAnswer> {
+    if ((this.unitOfWork?.open ?? 0) > 0) {
+      return Promise.reject(new Error('read() called inside a unit of work'));
+    }
+    this.requests.push({ sellerId, request: structuredClone(request) });
+    return Promise.resolve(this.script.shift() ?? answer({ text: '{"header":[],"rows":[]}' }));
+  }
+}
+
 /** Seller tools that answer from a script and record each run with its context. */
 export class FakeSellerTools implements SellerAssistantTools {
   readonly runs: { context: CallContext; request: SellerReadToolRequest }[] = [];
@@ -752,6 +775,7 @@ export function noSellerAssistant() {
     sellerUsage: new MemorySellerUsage(),
     sellerEntitlements: new FixedSellerEntitlements(),
     sellerRuntime: new FakeSellerRuntime(),
+    sellerFileRuntime: new FakeSellerFileRuntime(),
     sellerTools: new FakeSellerTools(),
     changeSets: new MemoryChangeSets(),
     changeSetAccess: new FixedChangeSetAccess(),

@@ -56,6 +56,7 @@ import { sampleSellers } from './sample-sellers.ts';
 import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailable.ts';
 import { loadSellerRings } from '../reviews/reviews-source.ts';
 import { SELLER_RATINGS_SHOWN } from './features.ts';
+import { withSellerRings } from './seller-rings.ts';
 import { keepProductAnswer, keepStoreAnswer } from './page-read-cache.ts';
 import { orderReferencesOf } from '../account/customer-api.ts';
 import { isTimeZone } from '../format/instant.ts';
@@ -161,7 +162,7 @@ export async function loadProduct(id: string): Promise<ProductDetail | undefined
     readOnce('catalog/categories'),
   ]);
   const rows = (tree.kind === 'ok' ? treeOf(tree.body) : null) ?? [];
-  return productDetailOf(
+  const detail = productDetailOf(
     read.body,
     locale,
     {
@@ -175,6 +176,9 @@ export async function loadProduct(id: string): Promise<ProductDetail | undefined
     departmentsOf(rows),
     rows,
   );
+  return detail === undefined
+    ? detail
+    : withSellerRings(detail, SELLER_RATINGS_SHOWN ? loadSellerRings : () => Promise.resolve(null));
 }
 
 /**

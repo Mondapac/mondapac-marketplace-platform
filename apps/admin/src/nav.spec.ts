@@ -367,9 +367,9 @@ describe('admin nav: Attributes', () => {
     });
   });
 
-  it('puts Feature sets right after Attributes, with the same key', () => {
+  it('puts Attribute sets right after Attributes, with the same key', () => {
     expect(adminNav.items.find((item) => item.id === 'feature-sets')).toMatchObject({
-      href: '/catalog/feature-sets',
+      href: '/catalog/attribute-sets',
       labelKey: 'nav.feature-sets',
       group: 'catalogue',
       anyOf: ['catalog.attribute.view'],

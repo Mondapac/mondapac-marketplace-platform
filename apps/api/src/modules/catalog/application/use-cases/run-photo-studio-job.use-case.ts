@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { CutoutEngine } from '../../../../platform/images/cutout-engine';
 import { assessQuality } from '../../../../platform/images/quality-checks';
 import { runStudio, type StudioStep } from '../../../../platform/images/studio-pipeline';
 import {
@@ -38,6 +39,8 @@ export interface RunPhotoStudioJobDependencies {
   readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly studioRunLimits: PhotoStudioRunLimits;
+  /** The cutout engine (phase 2); absent or null = no cutout, the photo keeps its background. */
+  readonly cutoutEngine?: CutoutEngine | null;
 }
 
 /** The file name of a size and format inside a studio set: `thumb`, `thumb-webp`, `card-avif`. */
@@ -211,17 +214,27 @@ export class RunPhotoStudioJob extends UseCase<
     }
 
     let timer: NodeJS.Timeout | undefined;
+    // On timeout the engine is told to stop (it frees its memory) before the next job starts.
+    const abort = new AbortController();
     const limit = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(new StudioTimeout()), deps.studioRunLimits.jobTimeoutMs);
+      timer = setTimeout(() => {
+        abort.abort();
+        reject(new StudioTimeout());
+      }, deps.studioRunLimits.jobTimeoutMs);
     });
     let built: Awaited<ReturnType<typeof runStudio>>;
     try {
       built = await Promise.race([
-        runStudio(master, {
-          backgroundHex: job.settings.backgroundHex,
-          fillPercent: job.settings.fillPercent,
-          retouchStrength: job.settings.retouchStrength,
-        }),
+        runStudio(
+          master,
+          {
+            backgroundHex: job.settings.backgroundHex,
+            fillPercent: job.settings.fillPercent,
+            retouchStrength: job.settings.retouchStrength,
+          },
+          deps.cutoutEngine ?? null,
+          abort.signal,
+        ),
         limit,
       ]);
     } finally {

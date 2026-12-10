@@ -882,6 +882,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/admin/moderation/:id/photos/:id/remove',
   ],
   PUT: [
+    // Which version of a platform product's photo the shop shows (catalog, photo studio 1d).
+    'catalog/admin/platform-products/:id/images/:id/studio-choice',
     // A seller's Offer review flags (sellers, SEL-25): `{on, reason, expectedVersion}`; Trusted
     // from start and the stop are protected, so they may ask a fresh two-step code.
     'sellers/admin/:id/offer-review/trusted',
@@ -3363,6 +3365,9 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
 };
 /** GET templates with a resource id whose query crosses, and the keys that may cross. */
 const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
+  // The studio version of a product photo, for the before and after view (photo studio 1d).
+  'catalog/admin/products/:id/images/:id/thumb': ['version'],
+  'catalog/admin/products/:id/images/:id/large': ['version'],
   // The seller page's compact super lists (ledger 27, payout holds 28) and their exports.
   'commission-payouts/admin/sellers/:id/ledger': [
     'kind',
