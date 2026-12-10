@@ -16,6 +16,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiBody,
   ApiConflictResponse,
@@ -70,6 +71,7 @@ export const PRODUCT_IMAGE_STATUS: Readonly<Record<string, number>> = Object.fre
   'cutout.in-progress': 409,
   'cutout.monthly-limit': 409,
   'cutout.daily-cap': 429,
+  'cutout.retry-later': 429,
 });
 
 function refusal(error: Refusal, response: Response, context?: CallContext): HttpException {
@@ -305,7 +307,7 @@ export class ProductImageController {
       'even if that run fails. No body.',
   })
   @ApiHeader(CSRF)
-  @ApiCreatedResponse({ type: ProductImageRemoveBackgroundAnswer, description: '202 Accepted' })
+  @ApiAcceptedResponse({ type: ProductImageRemoveBackgroundAnswer })
   @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
   @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied, request.csrf' })
@@ -315,7 +317,12 @@ export class ProductImageController {
     description:
       'cutout.unavailable, cutout.plan-off, cutout.already-removed, cutout.in-progress, cutout.monthly-limit',
   })
-  @ApiTooManyRequestsResponse({ type: ApiErrorBody, description: 'cutout.daily-cap' })
+  @ApiTooManyRequestsResponse({
+    type: ApiErrorBody,
+    description:
+      "cutout.daily-cap (the Market's 24-hour cap), cutout.retry-later (100 requests a seller in " +
+      '24 hours, or a photo counted before asked again within 24 hours)',
+  })
   @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
   async requestRemoveBackground(
     @Call() context: CallContext,

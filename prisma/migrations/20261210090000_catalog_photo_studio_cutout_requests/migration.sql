@@ -20,5 +20,8 @@ CREATE UNIQUE INDEX "photo_studio_jobs_work_key" ON "catalog"."photo_studio_jobs
 -- One open request per photo: a second Remove background while one waits or runs adds nothing.
 CREATE UNIQUE INDEX "photo_studio_jobs_open_request_key" ON "catalog"."photo_studio_jobs"("market_id", "image_id") WHERE "cutout_requested_by" IS NOT NULL AND "status" IN ('queued', 'running');
 
+-- The request limits of the use case: a seller's requests, and a photo's, in the last 24 hours.
+CREATE INDEX "photo_studio_jobs_requests_idx" ON "catalog"."photo_studio_jobs"("market_id", "created_at") WHERE "cutout_requested_by" IS NOT NULL;
+
 -- The account is identity's id: no foreign key (another module). The column is written once, by
 -- the insert (the application has no UPDATE grant on it).

@@ -190,6 +190,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       enqueue: (...args) => studio.enqueue(...args),
       sellerCutoutsInMonth: (...args) => studio.sellerCutoutsInMonth(...args),
       cutoutCounted: (...args) => studio.cutoutCounted(...args),
+      cutoutRequestsSince: (...args) => studio.cutoutRequestsSince(...args),
     };
     const save = { reserveSaves: () => Promise.resolve(null) } as unknown as SaveWorkingCopy;
     const common = { unitOfWork: persistence.unitOfWork, products, images, objectStore: store };
@@ -446,6 +447,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         enqueue: (...args) => studio.enqueue(...args),
         sellerCutoutsInMonth: (...args) => studio.sellerCutoutsInMonth(...args),
         cutoutCounted: (...args) => studio.cutoutCounted(...args),
+        cutoutRequestsSince: (...args) => studio.cutoutRequestsSince(...args),
       },
     });
     const view = await uploaded(product.state.id, via);
@@ -1459,6 +1461,23 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
 
             await switchTo('local-cpu', Math.max(1, await runsNow()));
             expect(await codeOf(ask(productId, imageId))).toBe('cutout.daily-cap');
+
+            // A photo counted before runs without counting: at most one try in 24 hours.
+            await switchTo('local-cpu', 5000);
+            await inUnit(() =>
+              new PrismaPhotoStudioJobStore(persistence.service).recordSellerCutout(market, {
+                imageId: imageId as Id<'ProductImage'>,
+                sellerId: SELLER,
+                month,
+                countedAt: T0,
+              }),
+            );
+            expect(await codeOf(ask(productId, imageId))).toBe('ok');
+            await switchTo('off', 5000);
+            expect(await runOnce(withEngine())).toBe(true);
+            expect(await newestCutoutStep(imageId)).toBe('skipped:switch-off');
+            await switchTo('local-cpu', 5000);
+            expect(await codeOf(ask(productId, imageId))).toBe('cutout.retry-later');
 
             await switchTo('off', 5000);
             expect(await codeOf(ask(productId, imageId))).toBe('cutout.unavailable');

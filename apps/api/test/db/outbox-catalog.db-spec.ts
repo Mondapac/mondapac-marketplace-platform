@@ -82,6 +82,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // of its own, at most one open per photo.
   'catalog.photo_studio_jobs_work_key':
     'CREATE UNIQUE INDEX photo_studio_jobs_work_key ON catalog.photo_studio_jobs USING btree (market_id, image_id, settings_version, engine_version) WHERE (cutout_requested_by IS NULL)',
+  'catalog.photo_studio_jobs_requests_idx':
+    'CREATE INDEX photo_studio_jobs_requests_idx ON catalog.photo_studio_jobs USING btree (market_id, created_at) WHERE (cutout_requested_by IS NOT NULL)',
   'catalog.photo_studio_jobs_open_request_key':
     "CREATE UNIQUE INDEX photo_studio_jobs_open_request_key ON catalog.photo_studio_jobs USING btree (market_id, image_id) WHERE ((cutout_requested_by IS NOT NULL) AND (status = ANY (ARRAY['queued'::text, 'running'::text])))",
   // Attributes A2: one open relaxation request per attribute definition (data design 3.21).

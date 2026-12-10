@@ -412,12 +412,15 @@ function studioOf(row: {
       file.pixelHeight !== undefined,
   );
   // The newest finished job's set: an older set only lives until the newer one has replaced it.
-  const newest = finished.reduce<number>(
-    (latest, file) => Math.max(latest, file.job?.createdAt.getTime() ?? 0),
-    0,
+  // Two jobs of the same millisecond are told apart by id (as the jobs are ordered).
+  const jobKey = (file: StudioFileRow): string =>
+    `${(file.job?.createdAt.getTime() ?? 0).toString().padStart(16, '0')}|${file.jobId ?? ''}`;
+  const newest = finished.reduce<string>(
+    (latest, file) => (jobKey(file) > latest ? jobKey(file) : latest),
+    '',
   );
   const files = finished
-    .filter((file) => (file.job?.createdAt.getTime() ?? 0) === newest)
+    .filter((file) => jobKey(file) === newest)
     .map((file) => ({
       size: file.sizeCode as StudioSize,
       format: file.formatCode as RenditionFormat,
@@ -427,7 +430,7 @@ function studioOf(row: {
     }));
   const newestJob = row.studioJobs?.[0];
   const status = newestJob?.status;
-  const newestSet = finished.find((file) => (file.job?.createdAt.getTime() ?? 0) === newest);
+  const newestSet = finished.find((file) => jobKey(file) === newest);
   return {
     choice: row.studioChoices?.[0]?.choice === 'original' ? 'original' : 'studio',
     jobStatus:

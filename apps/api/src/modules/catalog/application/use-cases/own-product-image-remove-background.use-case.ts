@@ -7,14 +7,15 @@ import { ownedProduct } from '../images/own-product-access';
 import type { MarketDayCalendar } from '../ports/description-writer';
 import type { PhotoStudioEntitlements } from '../ports/photo-studio-entitlements';
 import {
+  CUTOUT_CAP_WINDOW_MS,
+  CUTOUT_REQUESTS_PER_SELLER_DAY,
+  monthOfDay,
   STUDIO_ENGINE_VERSION,
   type PhotoStudioRepository,
 } from '../ports/photo-studio.repository';
 import type { ProductImageRepository } from '../ports/product-image.repository';
 import type { ProductRepository } from '../ports/product.repository';
 import { invalid, sellerOf, type ValidationFailure } from '../own-reads/own-reads.shared';
-import { CUTOUT_CAP_WINDOW_MS } from './run-photo-studio-job.use-case';
-import { marketMonthOf } from './own-photo-studio-quota.use-case';
 
 export interface OwnProductImageRemoveBackgroundInput {
   readonly productId: string;
@@ -29,7 +30,10 @@ export interface OwnProductImageRemoveBackgroundInput {
  * - `cutout.already-removed`: the photo's studio version has its background removed;
  * - `cutout.in-progress`: a job of the photo waits or runs;
  * - `cutout.monthly-limit`: this month's photos are used (a photo counted before is not refused);
- * - `cutout.daily-cap`: the Market's daily cutout cap is reached; try again later.
+ * - `cutout.daily-cap`: the Market's daily cutout cap is reached; try again later;
+ * - `cutout.retry-later`: the seller asked {@link CUTOUT_REQUESTS_PER_SELLER_DAY} times in 24 hours,
+ *   or asked again within 24 hours for a photo already counted (its cutout ran, and failed or was
+ *   skipped): a counted photo runs without counting, so it is limited to one try a day.
  */
 export type RemoveBackgroundRefusal =
   | 'cutout.unavailable'
@@ -37,7 +41,8 @@ export type RemoveBackgroundRefusal =
   | 'cutout.already-removed'
   | 'cutout.in-progress'
   | 'cutout.monthly-limit'
-  | 'cutout.daily-cap';
+  | 'cutout.daily-cap'
+  | 'cutout.retry-later';
 
 export type OwnProductImageRemoveBackgroundFailure =
   | { readonly code: 'access.denied' }
@@ -133,15 +138,25 @@ export class OwnProductImageRemoveBackground extends UseCase<
           return err({ code: 'cutout.already-removed' as const });
         }
         const now = deps.clock.now();
-        if (!(await deps.photoStudio.cutoutCounted(market, image.value))) {
-          const month = marketMonthOf(deps.calendar, context, now);
+        const dayAgo = now.subtract({ milliseconds: CUTOUT_CAP_WINDOW_MS });
+        if (await deps.photoStudio.cutoutCounted(market, image.value)) {
+          // Counted before: it runs again without counting, so at most one try a day.
+          const tries = await deps.photoStudio.cutoutRequestsSince(
+            market,
+            { imageId: image.value },
+            dayAgo,
+          );
+          if (tries > 0) return err({ code: 'cutout.retry-later' as const });
+        } else {
+          const month = monthOfDay(deps.calendar.dayOf(market, now));
           const used = await deps.photoStudio.sellerCutoutsInMonth(market, sellerId, month);
           if (used >= grant.cutoutsPerMonth) return err({ code: 'cutout.monthly-limit' as const });
         }
-        const runs = await deps.photoStudio.cutoutRunsSince(
-          market,
-          now.subtract({ milliseconds: CUTOUT_CAP_WINDOW_MS }),
-        );
+        const asked = await deps.photoStudio.cutoutRequestsSince(market, { sellerId }, dayAgo);
+        if (asked >= CUTOUT_REQUESTS_PER_SELLER_DAY) {
+          return err({ code: 'cutout.retry-later' as const });
+        }
+        const runs = await deps.photoStudio.cutoutRunsSince(market, dayAgo);
         if (runs >= settings.cutoutDailyCap) return err({ code: 'cutout.daily-cap' as const });
         const added = await deps.photoStudio.enqueue(market, {
           id: deps.ids.next<'PhotoStudioJob'>(),

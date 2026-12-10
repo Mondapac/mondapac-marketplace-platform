@@ -144,6 +144,7 @@ describe('seller photo routes over HTTP (integration)', () => {
     },
     sellerCutoutsInMonth: () => Promise.resolve(usedThisMonth),
     cutoutCounted: () => Promise.resolve(false),
+    cutoutRequestsSince: () => Promise.resolve(0),
   };
   const http = () => request(app.getHttpServer());
 
@@ -331,6 +332,7 @@ describe('seller photo routes over HTTP (integration)', () => {
       'cutout.in-progress': 409,
       'cutout.monthly-limit': 409,
       'cutout.daily-cap': 429,
+      'cutout.retry-later': 429,
     });
   });
 

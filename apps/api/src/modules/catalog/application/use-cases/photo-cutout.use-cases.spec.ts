@@ -76,6 +76,9 @@ class InMemoryStudio implements PhotoStudioRepository {
   cutoutCounted(): Promise<boolean> {
     return Promise.reject(new Error('not used'));
   }
+  cutoutRequestsSince(): Promise<number> {
+    return Promise.reject(new Error('not used'));
+  }
 }
 
 function setUp() {

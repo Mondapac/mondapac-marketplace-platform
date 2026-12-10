@@ -165,6 +165,24 @@ export class PrismaPhotoStudioRepository implements PhotoStudioRepository {
     });
   }
 
+  cutoutRequestsSince(
+    market: MarketContext,
+    of: { readonly imageId: Id<'ProductImage'> } | { readonly sellerId: Id<'Seller'> },
+    since: Temporal.Instant,
+  ): Promise<number> {
+    // The partial (market, created_at) index of the requests answers this.
+    return this.prisma.tx(market).catalogPhotoStudioJob.count({
+      where: {
+        marketId: market.marketId,
+        cutoutRequestedBy: { not: null },
+        createdAt: { gte: new Date(since.epochMilliseconds) },
+        ...('imageId' in of
+          ? { imageId: of.imageId }
+          : { image: { product: { ownerSellerId: of.sellerId } } }),
+      },
+    });
+  }
+
   async cutoutCounted(market: MarketContext, imageId: Id<'ProductImage'>): Promise<boolean> {
     const row = await this.prisma.tx(market).catalogPhotoStudioSellerCutout.findFirst({
       where: { marketId: market.marketId, imageId },

@@ -1,11 +1,11 @@
-import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_OWN_PRODUCT_VIEW } from '../../contracts/permissions';
 import type { MarketDayCalendar } from '../ports/description-writer';
 import type { PhotoStudioEntitlements } from '../ports/photo-studio-entitlements';
-import type { PhotoStudioRepository } from '../ports/photo-studio.repository';
+import { monthOfDay, type PhotoStudioRepository } from '../ports/photo-studio.repository';
 import { sellerOf } from '../own-reads/own-reads.shared';
 
 /** The seller's background removal this month, as the seller panel's Photos section shows it. */
@@ -33,15 +33,6 @@ export interface OwnPhotoStudioQuotaDependencies {
   readonly photoStudioEntitlements: PhotoStudioEntitlements;
   readonly calendar: MarketDayCalendar;
   readonly clock: Clock;
-}
-
-/** The first day of the Market calendar month of `now`. */
-export function marketMonthOf(
-  calendar: MarketDayCalendar,
-  context: CallContext,
-  now: Temporal.Instant,
-): Temporal.PlainDate {
-  return Temporal.PlainDate.from(calendar.dayOf(context.market, now)).with({ day: 1 });
 }
 
 /**
@@ -78,7 +69,7 @@ export class OwnPhotoStudioQuotaRead extends UseCase<
     const { market } = context;
     // Asked outside the unit: memberships reads in a unit of its own.
     const grant = await deps.photoStudioEntitlements.ofOwnSeller(context);
-    const month = marketMonthOf(deps.calendar, context, deps.clock.now());
+    const month = monthOfDay(deps.calendar.dayOf(market, deps.clock.now()));
     const read = await deps.unitOfWork
       .run(
         market,

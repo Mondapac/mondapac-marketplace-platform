@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { availableParallelism, loadavg } from 'node:os';
 import { Logger } from '@nestjs/common';
-import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, IdGenerator, Result , Temporal } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { CutoutEngine } from '../../../../platform/images/cutout-engine';
 import { assessQuality } from '../../../../platform/images/quality-checks';
@@ -21,6 +21,7 @@ import {
   type StudioRenditionRecord,
 } from '../ports/photo-studio-job.store';
 import type { MarketDayCalendar } from '../ports/description-writer';
+import { CUTOUT_CAP_WINDOW_MS, monthOfDay } from '../ports/photo-studio.repository';
 import type {
   PhotoStudioEntitlements,
   SellerCutoutGrant,
@@ -56,8 +57,7 @@ export interface RunPhotoStudioJobDependencies {
   readonly calendar?: MarketDayCalendar;
 }
 
-/** The window of the Market's daily cutout cap: the last 24 hours, whatever the zone. */
-export const CUTOUT_CAP_WINDOW_MS = 24 * 60 * 60 * 1000;
+export { CUTOUT_CAP_WINDOW_MS };
 
 /**
  * Why a photo gets no cutout (the step log's `skipped:<reason>`). The Market's reasons first
@@ -448,9 +448,7 @@ export class RunPhotoStudioJob extends UseCase<
     if (grant.cutoutMode === 'off') return 'plan-off';
     // Manual: only a photo the seller asked for (the seller panel's Remove background).
     if (grant.cutoutMode === 'manual' && !job.cutoutRequested) return 'plan-manual';
-    const month = Temporal.PlainDate.from(deps.calendar.dayOf(context.market, now)).with({
-      day: 1,
-    });
+    const month = monthOfDay(deps.calendar.dayOf(context.market, now));
     const use = await deps.studioJobs.sellerCutoutUse(
       context.market,
       job.sellerId,
