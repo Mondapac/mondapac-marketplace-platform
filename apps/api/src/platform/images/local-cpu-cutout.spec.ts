@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalCpuCutoutEngine, type LocalCpuCutoutOptions } from './local-cpu-cutout';
@@ -78,6 +78,21 @@ describe('LocalCpuCutoutEngine', () => {
     const pending = engine('hang').cutout(rgb, 8, 8, controller.signal);
     setTimeout(() => controller.abort(), 200);
     expect(await pending).toEqual({ ok: false, error: { code: 'cutout.timeout' } });
+  });
+
+  it('does not start the child when the abort came while the weights were checked', async () => {
+    const controller = new AbortController();
+    const probe = join(dir, 'started.txt');
+    const marker = join(dir, 'marker.js');
+    writeFileSync(marker, `require('fs').writeFileSync(${JSON.stringify(probe)}, 'started');`);
+    const e = engine('ok', { child: { command: process.execPath, args: [marker] } });
+    const pending = e.cutout(rgb, 8, 8, controller.signal);
+    // One turn of the loop: the run has begun and is reading the weights (file I/O is pending).
+    await new Promise((resolve) => setImmediate(resolve));
+    controller.abort();
+    expect(await pending).toEqual({ ok: false, error: { code: 'cutout.timeout' } });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(existsSync(probe)).toBe(false);
   });
 
   it('reports a child that was killed as out of memory', async () => {

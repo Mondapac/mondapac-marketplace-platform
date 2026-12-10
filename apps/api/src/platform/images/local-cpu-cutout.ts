@@ -120,9 +120,12 @@ export class LocalCpuCutoutEngine implements CutoutEngine {
     height: number,
     signal?: AbortSignal,
   ): Promise<Result<CutoutMask, { readonly code: CutoutFailureCode }>> {
-    if (signal?.aborted === true) return err({ code: 'cutout.timeout' });
+    const aborted = (): boolean => signal?.aborted === true;
+    if (aborted()) return err({ code: 'cutout.timeout' });
     if (rgb.length !== width * height * 3) return err({ code: 'cutout.failed' });
     if (!(await this.#weightsOk())) return err({ code: 'cutout.unavailable' });
+    // The hash of large weights takes a while: an abort that came meanwhile must not start the child.
+    if (aborted()) return err({ code: 'cutout.timeout' });
     const available = (this.options.availableMemoryBytes ?? containerAvailableBytes)();
     if (available < this.options.memoryNeedBytes) return err({ code: 'cutout.out-of-memory' });
 
