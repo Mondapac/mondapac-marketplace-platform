@@ -41,6 +41,14 @@ const views = [
       await page.getByRole('dialog').waitFor();
     },
   ],
+  [
+    'photo-drawer',
+    'manage',
+    async (page) => {
+      await page.getByRole('button', { name: 'Edit the photo studio of the Starter plan' }).click();
+      await page.getByRole('dialog').waitFor();
+    },
+  ],
   ['read-only', 'read', async () => undefined],
   ['card', 'card', async () => undefined],
   ['card-override', 'card-override', async () => undefined],
@@ -57,6 +65,14 @@ const views = [
     'card',
     async (page) => {
       await page.getByRole('button', { name: 'Give override' }).click();
+      await page.getByRole('dialog').waitFor();
+    },
+  ],
+  [
+    'grant-photo',
+    'card',
+    async (page) => {
+      await page.getByRole('button', { name: 'Give photo studio override' }).click();
       await page.getByRole('dialog').waitFor();
     },
   ],

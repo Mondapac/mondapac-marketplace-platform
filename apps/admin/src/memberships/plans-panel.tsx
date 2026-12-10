@@ -16,23 +16,35 @@ import { callApi } from '../api/client.ts';
 import { formatInstantInZone } from '../shared/format.ts';
 import { EndOverrideDialog } from './end-override-dialog.tsx';
 import { usdOf } from './form.ts';
+import {
+  PhotoStudioPlanDrawer,
+  PhotoStudioPlansSection,
+  usePhotoSummary,
+} from './photo-studio.tsx';
 import { PlanDrawer } from './plan-drawer.tsx';
 import {
   ASSISTANT_FEATURES,
   ASSISTANT_KEY,
   assistantOf,
+  DEFAULT_PHOTO_STUDIO_LIMITS,
   OVERRIDES_PATH,
+  PHOTO_STUDIO_KEY,
   PLANS_PATH,
+  type AssistantValue,
   type Override,
   type Overrides,
+  type PhotoStudioValue,
   type Plan,
+  type PlanEntitlement,
   type Plans,
 } from './types.ts';
 import { AssistantBadge, useValueSummary } from './value-cells.tsx';
 
-/** The assistant's overrides: this card shows only `assistant.seller` values. */
-const assistantOverrides = (list: Overrides): readonly Override[] =>
-  list.overrides.filter((o) => o.entitlementKey === ASSISTANT_KEY);
+/** The overrides of the keys this page knows, the soonest to end first (as the API sends them). */
+const knownOverrides = (list: Overrides): readonly Override[] =>
+  list.overrides.filter(
+    (o) => o.entitlementKey === ASSISTANT_KEY || o.entitlementKey === PHOTO_STUDIO_KEY,
+  );
 
 async function read<T>(path: string): Promise<T | null> {
   const fresh = await callApi<T>('GET', path);
@@ -64,9 +76,11 @@ export function MembershipPlansPanel({
   const t = useTranslations('memberships');
   const locale = useLocale();
   const summary = useValueSummary();
+  const photoSummary = usePhotoSummary();
   const [plans, setPlans] = useState(initialPlans);
   const [overrides, setOverrides] = useState(initialOverrides);
   const [editing, setEditing] = useState<Plan | null>(null);
+  const [editingPhoto, setEditingPhoto] = useState<Plan | null>(null);
   const [ending, setEnding] = useState<Override | null>(null);
 
   async function rereadPlans() {
@@ -76,7 +90,33 @@ export function MembershipPlansPanel({
     setEditing((open) =>
       open === null ? null : (fresh.plans.find((p) => p.code === open.code) ?? null),
     );
+    setEditingPhoto((open) =>
+      open === null ? null : (fresh.plans.find((p) => p.code === open.code) ?? null),
+    );
   }
+
+  /** Puts a saved entitlement of a plan in place of the one shown. */
+  function adopt(code: string, next: PlanEntitlement) {
+    setPlans((current) => ({
+      ...current,
+      plans: current.plans.map((p) =>
+        p.code === code
+          ? {
+              ...p,
+              entitlements: p.entitlements.some((e) => e.entitlementKey === next.entitlementKey)
+                ? p.entitlements.map((e) => (e.entitlementKey === next.entitlementKey ? next : e))
+                : [...p.entitlements, next],
+            }
+          : p,
+      ),
+    }));
+  }
+
+  /** What an override gives, in the words of its key. */
+  const gives = (row: Override): string =>
+    row.entitlementKey === PHOTO_STUDIO_KEY
+      ? photoSummary(row.value as PhotoStudioValue | null)
+      : summary(row.value as AssistantValue | null);
 
   async function rereadOverrides() {
     const fresh = await read<Overrides>(OVERRIDES_PATH);
@@ -164,12 +204,13 @@ export function MembershipPlansPanel({
           </table>
         </div>
       </SettingsSection>
+      <PhotoStudioPlansSection plans={plans.plans} canManage={canManage} onEdit={setEditingPhoto} />
       <SettingsSection title={t('overrides.section')} description={t('overrides.intro')}>
         {overrides === null ? (
           <div className="p-5">
             <Banner tone="critical">{t('overrides.unavailable')}</Banner>
           </div>
-        ) : assistantOverrides(overrides).length === 0 ? (
+        ) : knownOverrides(overrides).length === 0 ? (
           <div className="p-5">
             <EmptyState icon="users" size="compact" title={t('overrides.empty')} />
           </div>
@@ -179,7 +220,7 @@ export function MembershipPlansPanel({
               <caption className="sr-only">{t('overrides.section')}</caption>
               <thead className={CARD_TABLE.head}>
                 <tr>
-                  {(['seller', 'assistant', 'gives', 'ends', 'reason'] as const).map((col) => (
+                  {(['seller', 'for', 'gives', 'ends', 'reason'] as const).map((col) => (
                     <th key={col} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
                       {t(`overrides.col.${col}`)}
                     </th>
@@ -192,7 +233,7 @@ export function MembershipPlansPanel({
                 </tr>
               </thead>
               <tbody className={CARD_TABLE.body}>
-                {assistantOverrides(overrides).map((row) => (
+                {knownOverrides(overrides).map((row) => (
                   <tr key={row.id} className={CARD_TABLE.row}>
                     <td className={`${CARD_TABLE.cell} min-w-0`}>
                       <a
@@ -202,11 +243,15 @@ export function MembershipPlansPanel({
                         {row.storeName ?? t('unnamed-seller')}
                       </a>
                     </td>
-                    <td className={CARD_TABLE.corner}>
-                      <AssistantBadge value={row.value} />
+                    <td className={CARD_TABLE.labelled} data-label={t('overrides.col.for')}>
+                      {t(
+                        row.entitlementKey === PHOTO_STUDIO_KEY
+                          ? 'overrides.photo'
+                          : 'overrides.assistant',
+                      )}
                     </td>
                     <td className={CARD_TABLE.labelled} data-label={t('overrides.col.gives')}>
-                      {summary(row.value)}
+                      {gives(row)}
                     </td>
                     <td className={CARD_TABLE.labelled} data-label={t('overrides.col.ends')}>
                       {formatInstantInZone(row.endsAt, locale, zone)}
@@ -242,21 +287,20 @@ export function MembershipPlansPanel({
             csrfToken={csrfToken}
             onClose={() => setEditing(null)}
             onSaved={(code, next) => {
-              setPlans({
-                ...plans,
-                plans: plans.plans.map((p) =>
-                  p.code === code
-                    ? {
-                        ...p,
-                        entitlements: [
-                          ...p.entitlements.filter((e) => e.entitlementKey !== next.entitlementKey),
-                          next,
-                        ],
-                      }
-                    : p,
-                ),
-              });
+              adopt(code, next);
               setEditing(null);
+              toast.success(t('plan.saved'));
+            }}
+            onStale={rereadPlans}
+          />
+          <PhotoStudioPlanDrawer
+            plan={editingPhoto}
+            limits={plans.photoStudioLimits ?? DEFAULT_PHOTO_STUDIO_LIMITS}
+            csrfToken={csrfToken}
+            onClose={() => setEditingPhoto(null)}
+            onSaved={(code, next) => {
+              adopt(code, next);
+              setEditingPhoto(null);
               toast.success(t('plan.saved'));
             }}
             onStale={rereadPlans}

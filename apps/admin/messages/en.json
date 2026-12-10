@@ -5685,7 +5685,9 @@
       "unavailable": "The commission details could not be loaded.",
       "list": {
         "views": "Views",
-        "view": { "all": "All" },
+        "view": {
+          "all": "All"
+        },
         "intro": "Every row of this seller's ledger. The totals above cover all of them.",
         "intro-filtered": "Only the rows that match are listed. The totals above still cover every row of this seller.",
         "loading": "Loading the ledger",
@@ -12115,7 +12117,9 @@
         "list": {
           "intro": "Holds stop the money they cover from being paid out.",
           "views": "Views",
-          "view": { "all": "All" },
+          "view": {
+            "all": "All"
+          },
           "intro-counts": "{active, plural, one {# active hold} other {# active holds}} and {released, plural, one {# released hold} other {# released holds}}. A hold stops the money it covers from being paid out.",
           "note": "A dispute, refund or bank-change hold is released by the system when it ends. A suspended seller's hold is released only by an admin.",
           "loading": "Loading the holds",
@@ -16039,7 +16043,7 @@
       "business": "Business"
     },
     "plans": {
-      "section": "Plans",
+      "section": "Seller assistant",
       "intro": "What each plan gives for the seller assistant. A seller no one has put on a plan is on the default plan. Put a seller on a plan, or give a pilot seller more, on the seller's page.",
       "default": "Default",
       "edit": "Edit",
@@ -16062,16 +16066,18 @@
     },
     "overrides": {
       "section": "Open overrides",
-      "intro": "Sellers who get more (or less) than their plan until a date, such as pilot sellers of the assistant. The soonest to end first, up to 200.",
+      "intro": "Sellers who get more (or less) than their plan until a date, such as pilot sellers of the assistant or a seller whose background removal is paused. The soonest to end first, up to 200.",
       "empty": "No seller has an open override.",
       "unavailable": "The open overrides could not be loaded. Try again later.",
       "col": {
         "seller": "Seller",
-        "assistant": "Assistant",
+        "for": "For",
         "gives": "Gives",
         "ends": "Ends",
         "reason": "Reason"
-      }
+      },
+      "assistant": "Seller assistant",
+      "photo": "Photo studio"
     },
     "override": {
       "end": "End now",
@@ -16098,7 +16104,11 @@
       "change-plan-title": "Change this seller's plan",
       "change-plan-yes": "Change plan",
       "plan-saved": "Plan changed.",
-      "grant": "Give override"
+      "grant": "Give override",
+      "photo": "Background removal",
+      "photo-override-open": "A photo studio override is open until {when}. Reason: {reason}",
+      "grant-photo": "Give photo studio override",
+      "end-photo": "End photo studio override"
     },
     "field": {
       "enabled": "Seller assistant on",
@@ -16149,6 +16159,43 @@
         "dailySpendCapUsd": "Enter an amount from 0.00 to {max}, with at most 2 decimals.",
         "reason": "Enter a reason of 1 to {max} characters.",
         "ends-on": "Choose the day the override ends."
+      }
+    },
+    "photo": {
+      "section": "Photo studio",
+      "intro": "How the photo studio removes the background of each plan's photos. Retouch, the white frame and the photo sizes are for every seller. The Photo studio switch in Settings comes first: while it is off, no plan gets background removal.",
+      "default-value": "Default",
+      "edit-label": "Edit the photo studio of the {plan} plan",
+      "edit-title": "Photo studio of the {plan} plan",
+      "edit-intro": "Saving asks for your two-step code. It applies to every seller on this plan from their next photo.",
+      "grant-title": "Give this seller its own photo studio",
+      "col": {
+        "plan": "Plan",
+        "mode": "Background removal",
+        "count": "Photos a month"
+      },
+      "mode": {
+        "automatic": "Automatic",
+        "manual": "Manual",
+        "off": "Off"
+      },
+      "mode-help": {
+        "automatic": "Every new photo gets its background removed, until the month's photos are used.",
+        "manual": "Photos stay on the white frame; the seller picks Remove background for a photo, until the month's photos are used.",
+        "off": "No background removal. Photos still get retouch and the white frame."
+      },
+      "field": {
+        "mode": "Background removal",
+        "count": "Photos a month",
+        "count-help": "For the whole seller, 0 to {max}. A photo counts once, even when it is processed again."
+      },
+      "limit-reached": "When the month's photos are used, new photos stay on the white frame without background removal until the next month.",
+      "value": {
+        "none": "No background removal",
+        "summary": "{mode}, {count} photos a month"
+      },
+      "error": {
+        "count": "Enter a whole number from 0 to {max}."
       }
     }
   },

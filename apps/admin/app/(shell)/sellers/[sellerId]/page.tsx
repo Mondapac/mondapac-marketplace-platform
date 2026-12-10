@@ -151,7 +151,11 @@ async function loadRefundLimits(sellerId: string, canView: boolean): Promise<Ref
 async function loadMembership(
   sellerId: string,
   canView: boolean,
-): Promise<{ membership: SellerMembership; limits: AssistantLimits } | null> {
+): Promise<{
+  membership: SellerMembership;
+  limits: AssistantLimits;
+  photoStudioLimits: Plans['photoStudioLimits'];
+} | null> {
   if (!canView) return null;
   const [membership, plans] = await Promise.all([
     serverGet<SellerMembership>(sellerMembershipPath(sellerId)),
@@ -159,7 +163,11 @@ async function loadMembership(
   ]);
   if (membership.kind === 'signed-out' || plans.kind === 'signed-out') redirect('/session-ended');
   return membership.kind === 'ok' && plans.kind === 'ok'
-    ? { membership: membership.body, limits: plans.body.assistantLimits }
+    ? {
+        membership: membership.body,
+        limits: plans.body.assistantLimits,
+        photoStudioLimits: plans.body.photoStudioLimits,
+      }
     : null;
 }
 
@@ -515,6 +523,7 @@ export default async function SellerReviewPage({
               sellerId={sellerId}
               initial={membership.membership}
               limits={membership.limits}
+              photoStudioLimits={membership.photoStudioLimits}
               canManage={permissionKeys.includes(MEMBERSHIPS_MANAGE_PERMISSION)}
               csrfToken={csrfToken}
               zone={displayZone(gate.session.timezone)}
