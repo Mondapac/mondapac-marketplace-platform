@@ -170,8 +170,8 @@ session and CSRF token, only after the buyer clicks (ADR-0019 R4).
   in words, which the guard does not catch. The "injection carried by a file" sample does not
   apply: this surface takes no files.
 - Real-model run: `apps/api/test/eval/assistant-real-model.eval.ts`, run by hand from the Actions
-  workflow "Assistant real-model evaluation" (`.github/workflows/assistant-eval.yml`; input: the model
-  family; main only; secret `ASSISTANT_EVAL_MODEL_API_KEY` in the GitHub Environment
+  workflow "Assistant real-model evaluation" (`.github/workflows/assistant-eval.yml`; inputs: suite
+  `assistant`, the model family and the route; main only; secret `ASSISTANT_EVAL_MODEL_API_KEY` in the GitHub Environment
   `assistant-eval`, which needs the owner's approval for each run), or locally with
   `pnpm --filter @mondapac/api eval:assistant`, `ASSISTANT_MODEL_API_KEY` and `ASSISTANT_EVAL_FAMILY`
   (required, a family of the route catalogue; the run gives it to each Market as its chat list

@@ -11,7 +11,8 @@
     "typecheck": "node --max-old-space-size=6144 ../../node_modules/typescript/lib/tsc.js -p tsconfig.json --noEmit",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "test:db": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.db.config.cjs",
-    "eval:assistant": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.eval.config.cjs --runInBand",
+    "eval:assistant": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.eval.config.cjs --runInBand test/eval/assistant-real-model",
+    "eval:writer": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.eval.config.cjs --runInBand test/eval/description-writer-real-model",
     "boundaries": "depcruise src --config .dependency-cruiser.cjs",
     "storage:migrate": "node dist/platform/storage/migrate-object-store.cli.js"
   },
