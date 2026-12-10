@@ -795,6 +795,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/categories/:id/discard',
     // Remove a category's image, with the category version seen (catalog, categories C3c).
     'catalog/admin/categories/:id/image/remove',
+    // Remove a category's age rule for the whole Market or one region (catalog, core group phase 4).
+    'catalog/admin/categories/:id/age-rules/remove',
     // Move, merge and archive a platform category (catalog, categories C4a: protected key
     // `catalog.category-tree.restructure`), each with the tree version and a reason note.
     'catalog/admin/categories/:id/move',
@@ -915,6 +917,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Set or replace a category's image, with the category version seen (catalog, categories
     // C3c). A base64 picture: the body cap of this path is the larger image one.
     'catalog/admin/categories/:id/image',
+    // Set a category's minimum buyer age for the whole Market or one region (catalog, core group
+    // phase 4).
+    'catalog/admin/categories/:id/age-rules',
     'identity/admin/roles/:id',
     // A saved view of the order list: its name and who can use it (ordering).
     // A saved view of the customer list (customers).
@@ -1033,6 +1038,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // (catalog, read-only; the impact takes the `action`).
     'catalog/admin/categories/:id',
     'catalog/admin/categories/:id/impact',
+    // The age rules of one category, its own and inherited (catalog, core group phase 4).
+    'catalog/admin/categories/:id/age-rules',
     // The state and counts of the jobs that move a category's products (catalog, categories C5a).
     'catalog/admin/categories/:id/move-products',
     // One seller's shelves, every status (catalog, categories C9a), read-only.

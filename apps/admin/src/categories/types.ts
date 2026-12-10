@@ -127,6 +127,25 @@ export interface ImageWrite extends WriteWrap {
   } | null;
 }
 
+/** One age rule of a category (apps/api CategoryAgeRuleBody); a null region is the whole Market. */
+export interface AgeRule {
+  readonly regionCode: string | null;
+  readonly minimumAge: number;
+  readonly categoryId: string;
+  readonly inherited: boolean;
+}
+
+/** The age rules of a category (apps/api CategoryAgeRulesBody). */
+export interface AgeRulesBody {
+  readonly categoryId: string;
+  readonly regions: readonly string[];
+  readonly own: readonly AgeRule[];
+  readonly effective: readonly AgeRule[];
+}
+
+/** The ages a rule may name (apps/api AGE_RULE_MINIMUMS). */
+export const AGE_MINIMUMS = [16, 18, 21] as const;
+
 /** The path of one rendition of a category's current image, through the panel's relay. */
 export function categoryImagePath(
   categoryId: string,

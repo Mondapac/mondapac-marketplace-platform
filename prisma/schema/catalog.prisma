@@ -241,6 +241,7 @@ model CatalogPlatformCategory {
   publishedRevision             CatalogPlatformCategoryRevision?     @relation("CategoryPublished", fields: [marketId, id, publishedRevisionId], references: [marketId, categoryId, id], onDelete: Restrict, onUpdate: Restrict)
   productRevisions              CatalogProductRevisionCategory[]
   businessActivities            CatalogBusinessActivityCategory[]    @relation("ActivityCategory")
+  ageRules                      CatalogCategoryAgeRule[]
   cultureMarks                  CatalogCultureCategory[]             @relation("CultureCategory")
   slugHistory                   CatalogPlatformCategorySlugHistory[]
   catalogCategoryAttributeLinks CatalogCategoryAttributeLink[]
@@ -2621,5 +2622,26 @@ model CatalogCategoryOfferReviewChange {
   /// A category's flag history, newest first (keyset on changed_at, id).
   @@index([marketId, categoryId, changedAt, id], map: "category_offer_review_changes_category_idx")
   @@map("category_offer_review_changes")
+  @@schema("catalog")
+}
+
+/// A minimum buyer age on a category (core group phase 4). An empty `regionCode` is the whole
+/// Market, otherwise one region (state) of it; products inherit from the category and its
+/// ancestors. The CHECKs and the grants are hand-written in the migration.
+model CatalogCategoryAgeRule {
+  marketId   String                  @map("market_id") @db.VarChar(8)
+  tenantId   String                  @map("tenant_id")
+  categoryId String                  @map("category_id") @db.Uuid
+  regionCode String                  @map("region_code")
+  minimumAge Int                     @map("minimum_age") @db.SmallInt
+  createdBy  String                  @map("created_by") @db.Uuid
+  createdAt  DateTime                @map("created_at") @db.Timestamptz(6)
+  updatedBy  String                  @map("updated_by") @db.Uuid
+  updatedAt  DateTime                @map("updated_at") @db.Timestamptz(6)
+  category   CatalogPlatformCategory @relation(fields: [marketId, categoryId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, categoryId, regionCode])
+  @@index([marketId, regionCode])
+  @@map("category_age_rules")
   @@schema("catalog")
 }

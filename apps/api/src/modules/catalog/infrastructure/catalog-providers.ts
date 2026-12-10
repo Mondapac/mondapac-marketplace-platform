@@ -425,6 +425,14 @@ import { PrismaBrandReader } from './prisma-brand.reader';
 import { PrismaAdminCategoryReader } from './prisma-admin-category.reader';
 import { PrismaCategoryEditStore } from './prisma-category-edit.store';
 import { PrismaCategoryImageStore } from './prisma-category-image.store';
+import { PrismaCategoryAgeRuleStore } from './prisma-category-age-rule.store';
+import { ConfigAgeRuleRegions } from './config-age-rule-regions';
+import {
+  AGE_RULE_REGIONS,
+  CATEGORY_AGE_RULE_STORE,
+  type AgeRuleRegions,
+  type CategoryAgeRuleStore,
+} from '../application/ports/category-age-rule.store';
 import {
   CATEGORY_IMAGE_STORE,
   type CategoryImageStore,
@@ -777,6 +785,17 @@ export const catalogProviders: readonly Provider[] = [
     provide: CATEGORY_IMAGE_STORE,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CategoryImageStore => new PrismaCategoryImageStore(prisma),
+  },
+  {
+    provide: CATEGORY_AGE_RULE_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CategoryAgeRuleStore =>
+      new PrismaCategoryAgeRuleStore(prisma),
+  },
+  {
+    provide: AGE_RULE_REGIONS,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): AgeRuleRegions => new ConfigAgeRuleRegions(markets),
   },
   {
     // The same store class: the restructure facts read the same tables in the same unit.

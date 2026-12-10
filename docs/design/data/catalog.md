@@ -323,6 +323,16 @@ A4; the Core group `core` comes first and holds the brand and the country of ori
 `(market_id, family_id, relaxation_request_id)` → `attribute_relaxation_requests (market_id,
 family_id, id)`; unique per Market), `created_at`.
 
+`category_age_rules` (core group phase 4, migration `20261210120000_catalog_category_age_rules`): a
+minimum buyer age set by an admin on a platform category. `(market_id, category_id, region_code)`
+primary key (FK to `platform_categories`, `RESTRICT`); `region_code` is `''` for the whole Market
+or an ISO 3166-2 suffix of one region (`^[A-Z0-9]{1,3}$`, checked against the Market's
+`address.regions` by the use case); `minimum_age` smallint CHECK in (16, 18, 21); `created_by`,
+`created_at`, `updated_by`, `updated_at`; index `(market_id, region_code)`. Grants: SELECT, INSERT,
+DELETE and UPDATE of `minimum_age`, `updated_by`, `updated_at` only. Products inherit through the
+category and its ancestors (the code walks the tree; no recursive SQL). No revisions: the audit log
+(`catalog.platform-category.age-rule-changed`) is the history.
+
 `category_attribute_links` (root, attributes A4, categories C8): `(market_id, category_id)` primary
 key (one link per platform category, FK `RESTRICT`); `published_revision_id` (same-category FK to
 the revision); `version`; `created_at`. `category_attribute_link_revisions` (insert-only, the

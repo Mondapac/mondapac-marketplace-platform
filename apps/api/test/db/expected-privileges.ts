@@ -1773,6 +1773,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['name'],
     },
+    'catalog.category_age_rules': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['minimum_age', 'updated_at', 'updated_by'],
+    },
     'catalog.business_activity_categories': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [],

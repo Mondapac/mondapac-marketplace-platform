@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { AttributeLinksTab } from './attribute-links-tab.tsx';
 import { When } from '../shared/when.tsx';
+import { CategoryAgeRulesSection } from './category-age-rules.tsx';
 import { CategoryImageSection } from './category-image.tsx';
 import { CategoryToolbar } from './category-toolbar.tsx';
 import { directionOf, indexOf } from './tree-model.ts';
@@ -288,6 +289,7 @@ function DetailsTab({
         csrfToken={csrfToken}
         onChanged={(note) => onChanged(note, category.id)}
       />
+      <CategoryAgeRulesSection category={category} canEdit={canEdit} csrfToken={csrfToken} />
     </div>
   );
 }

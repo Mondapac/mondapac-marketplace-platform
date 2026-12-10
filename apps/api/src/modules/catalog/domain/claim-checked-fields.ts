@@ -373,6 +373,12 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   CategoryOfferReviewFlagsState: { noCustomerText: 'booleans, instants and ids of a category' },
   CategoryOfferReviewFlags: { noCustomerText: 'booleans, instants and ids of a category' },
   FlaggedCategory: { noCustomerText: 'a category id and two booleans' },
+  CategoryAgeRule: {
+    noCustomerText: 'a category id, a region code of the Market and an age number',
+  },
+  EffectiveAgeRule: {
+    noCustomerText: 'a category id, a region code of the Market and an age number',
+  },
   // Risk-based Offer approval slice 6: the post-publication review row. Ids, codes, counts and
   // instants; the decision note is an admin's text, shown to admins only, never to a customer.
   OfferPostReviewState: {
