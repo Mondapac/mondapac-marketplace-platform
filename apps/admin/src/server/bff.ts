@@ -341,7 +341,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Whether the Offer review emergency stop is on (settings; any admin, the banner).
     'settings/admin/offer-review/emergency-stop',
     // The Market's photo cutout switch (catalog; any admin, the red banner; the page asks
-    // catalog.product.view or catalog.photo-cutout.manage).
+    // catalog.photo-cutout.manage).
     'catalog/admin/photo-studio/cutout',
     // The buyer reviews settings page (settings; key settings.reviews.view, protected): every
     // setting with its version, and the history of one of them (query: `code`, `limit`).
