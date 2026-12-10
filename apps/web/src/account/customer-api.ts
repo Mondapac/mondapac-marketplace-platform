@@ -974,7 +974,8 @@ function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | und
     return undefined;
   const freeDelivery = freeDeliveryOf(json.freeDelivery);
   return {
-    freeDelivery: freeDelivery !== null && freeDelivery.threshold.currency === currency ? freeDelivery : null,
+    freeDelivery:
+      freeDelivery !== null && freeDelivery.threshold.currency === currency ? freeDelivery : null,
     items,
     discount: { amount: itemDiscount.amount + deliveryDiscount.amount, currency },
     delivery,

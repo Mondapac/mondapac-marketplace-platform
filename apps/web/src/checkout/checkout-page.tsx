@@ -10,7 +10,13 @@ import { addressLine as savedLine, recipientName } from '../account/address-line
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
-import type { CheckoutSource, PayAnswer, PayRequest, QuoteAddress } from '../storefront/types.ts';
+import type {
+  CheckoutSource,
+  Money,
+  PayAnswer,
+  PayRequest,
+  QuoteAddress,
+} from '../storefront/types.ts';
 import {
   AddressSection,
   EMPTY_ADDRESS,
@@ -75,6 +81,7 @@ function payDelivery(choices: Readonly<Record<string, DeliveryChoice>>): PayRequ
 
 export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   const t = useTranslations('checkout');
+  const locale = useLocale();
   const methodName = (method: string | undefined) =>
     t('method-label', { method: method ?? 'other' });
   const router = useRouter();
@@ -88,6 +95,8 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     setCustomer,
     online,
     notes,
+    leftWith,
+    setLeftWith,
     limitLines,
     setStockChanges,
     clearCart,
@@ -175,6 +184,21 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   }, [checkingHold]);
   const stripeKey = customer && source.card.kind === 'stripe' ? source.card : null;
   const stripeCard = useStripeCard(stripeKey, view?.total ?? null);
+
+  // Back from a store page opened from the summary: the prices are asked again (the summary does
+  // that on every visit), and if the total moved meanwhile the buyer is told once.
+  const [changedTotal, setChangedTotal] = useState<Money | null>(null);
+  const total = view?.total ?? null;
+  const summaryKind = summary.state.kind;
+  useEffect(() => {
+    if (leftWith === null || total === null) return;
+    // Live, the server's answer is what counts; before it the total may still be the cart's own.
+    if (live && summaryKind !== 'ready' && summaryKind !== 'failed') return;
+    if (leftWith.currency === total.currency && leftWith.amount !== total.amount) {
+      setChangedTotal(total);
+    }
+    setLeftWith(null);
+  }, [leftWith, total, live, summaryKind, setLeftWith]);
 
   // Back from Stripe's page through the browser's cache: the page is not still paying.
   useEffect(() => {
@@ -433,6 +457,15 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     <div className="cwrap">
       {title}
       <CheckoutProgress current="pay" signedIn />
+      {changedTotal === null ? null : (
+        <div className="cnote" role="status">
+          <Icon name="info" />
+          <p>{t('total-changed', { total: formatMoney(changedTotal, locale) })}</p>
+          <button type="button" onClick={() => setChangedTotal(null)}>
+            {t('dismiss')}
+          </button>
+        </div>
+      )}
       <SummaryDisclosure view={view} />
       <div className="ckdc" inert={paying}>
         <DiscountBox startOpen />

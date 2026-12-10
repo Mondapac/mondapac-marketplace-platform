@@ -1,10 +1,14 @@
 import { useLocale, useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useId } from 'react';
 import type { CartGroup, CartView } from '../cart/cart.ts';
 import { ItemThumb } from '../cart/cart-parts.tsx';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
+import { useStore } from '../shell/store-context.tsx';
+import { sellerHref } from '../storefront/links.ts';
+import { FreeDeliveryCard } from '../cart/cart-parts.tsx';
 
 /**
  * The order summary grouped by seller (multi-seller summary, part B): with two or more sellers a
@@ -27,8 +31,10 @@ export function SellerGroups({
   const many = view.groups.length >= 2;
   const uid = useId();
   const money = (m: CartGroup['subtotal']) => formatMoney(m, locale);
+  const { setLeftWith } = useStore();
   return (
     <div className="sgs">
+      <FreeDeliveryCard view={view} />
       {many ? (
         <div className="sgband" role="note">
           <Icon name="store" />
@@ -45,15 +51,12 @@ export function SellerGroups({
           aria-labelledby={many ? `${uid}-${g.seller.id}` : undefined}
         >
           {many ? (
-            <header className="sgh">
-              <SellerLogo logo={g.seller.logo} />
-              <div>
-                <strong id={`${uid}-${g.seller.id}`}>{g.seller.name}</strong>
-                <small>
-                  {t('summary-items', { count: g.lines.reduce((n, l) => n + l.quantity, 0) })}
-                </small>
-              </div>
-            </header>
+            <SellerHeader
+              group={g}
+              titleId={`${uid}-${g.seller.id}`}
+              items={g.lines.reduce((n, l) => n + l.quantity, 0)}
+              onLeave={() => setLeftWith(view.total)}
+            />
           ) : null}
           <ul className="sgl">
             {g.lines.map((l) => (
@@ -97,5 +100,53 @@ export function SellerGroups({
         </section>
       ))}
     </div>
+  );
+}
+
+/**
+ * The seller's header in the summary: logo, name, item count and "Shop more", all one link to the
+ * store page (48px tall) when the store has a published page, plain text when it has none. The
+ * link opens in this tab with `?from=checkout`, so the store page can offer the way back.
+ */
+function SellerHeader({
+  group,
+  titleId,
+  items,
+  onLeave,
+}: {
+  readonly group: CartGroup;
+  readonly titleId: string;
+  readonly items: number;
+  /** The link is followed: checkout remembers the total the buyer saw. */
+  readonly onLeave: () => void;
+}) {
+  const t = useTranslations('checkout');
+  const { seller } = group;
+  const href = sellerHref(seller.storeSlug);
+  const body = (
+    <>
+      <SellerLogo logo={seller.logo} />
+      <div>
+        <strong id={titleId}>{seller.name}</strong>
+        <small>{t('summary-items', { count: items })}</small>
+      </div>
+    </>
+  );
+  if (href === undefined) return <header className="sgh">{body}</header>;
+  return (
+    <header className="sgh">
+      <Link
+        className="sgk"
+        href={`${href}?from=checkout`}
+        aria-label={t('shop-more-from', { seller: seller.name })}
+        onClick={onLeave}
+      >
+        {body}
+        <span className="sgm" aria-hidden="true">
+          {t('shop-more')}
+          <Icon name="chevr" />
+        </span>
+      </Link>
+    </header>
   );
 }

@@ -267,6 +267,46 @@ export function DiscountBox({ startOpen = false }: { readonly startOpen?: boolea
   );
 }
 
+/**
+ * The free-delivery progress card at the top of the order summary: how much is still to add, a bar
+ * that fills as the goods grow, and the same card in green once delivery is free. Everything on it
+ * is the server's answer (`view.freeDelivery`); nothing is computed here but the bar's width. No
+ * card when the server says there is nothing to show.
+ */
+export function FreeDeliveryCard({ view }: { readonly view: CartView }) {
+  const t = useTranslations('cart');
+  const locale = useLocale();
+  const free = view.freeDelivery;
+  if (free === null) return null;
+  const share = free.reached
+    ? 100
+    : Math.max(
+        0,
+        Math.min(
+          100,
+          Math.round(
+            ((free.threshold.amount - free.remaining.amount) * 100) / free.threshold.amount,
+          ),
+        ),
+      );
+  return (
+    <div className={free.reached ? 'fdc on' : 'fdc'} role="status">
+      <p>
+        <Icon name={free.reached ? 'check' : 'truck'} />
+        <span>
+          <b>
+            {free.reached
+              ? t('free-delivery-reached')
+              : t('free-delivery-left', { amount: formatMoney(free.remaining, locale) })}
+          </b>
+          <small>{free.reached ? t('free-delivery-reached-note') : t('free-delivery-add')}</small>
+        </span>
+      </p>
+      <i aria-hidden="true" style={{ ['--v' as string]: `${share}%` }} />
+    </div>
+  );
+}
+
 /** The two reassurance lines under the summary. */
 export function TrustLines({ sellerCount }: { readonly sellerCount: number }) {
   const t = useTranslations('cart');

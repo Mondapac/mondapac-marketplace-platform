@@ -13,6 +13,7 @@ import {
   type SetStateAction,
 } from 'react';
 import * as api from '../account/customer-api.ts';
+import { EMPTY_DRAFT, readDraft, writeDraft } from '../checkout/checkout-draft.ts';
 import {
   addMany as addManyUnits,
   addOne,
@@ -130,6 +131,13 @@ interface StoreState {
    */
   readonly deliveryWish: Readonly<Record<string, DeliveryWish>>;
   readonly setDeliveryWish: (sellerId: string, wish: DeliveryWish) => void;
+  /**
+   * The total the buyer last saw when they left checkout for a store page (kept in this tab with
+   * the delivery picks, notes and code); checkout compares it after the return and says if the
+   * total changed. Null when they did not leave from checkout.
+   */
+  readonly leftWith: Money | null;
+  readonly setLeftWith: (total: Money | null) => void;
   /** The cart drawer of the header's cart button. */
   readonly cartOpen: boolean;
   readonly setCartOpen: (open: boolean) => void;
@@ -253,6 +261,25 @@ export function StoreProvider({
   const [discount, setDiscount] = useState<AppliedDiscount | null>(null);
   const [notes, setNotes] = useState<Readonly<Record<string, string>>>({});
   const [deliveryWish, setDeliveryWishes] = useState<Readonly<Record<string, DeliveryWish>>>({});
+  const [leftWith, setLeftWith] = useState<Money | null>(null);
+  // Checkout's picks, notes and code live in this tab (sessionStorage) so a visit to a store page,
+  // or a reload, keeps them. Read once after the first render (never during it: the server has no
+  // storage) and written on every change after that.
+  const [draftRead, setDraftRead] = useState(false);
+  useEffect(() => {
+    const draft = readDraft();
+    if (draft !== EMPTY_DRAFT) {
+      setNotes(draft.notes);
+      setDeliveryWishes(draft.deliveryWish);
+      setDiscount(draft.discount);
+      setLeftWith(draft.leftWith);
+    }
+    setDraftRead(true);
+  }, []);
+  useEffect(() => {
+    if (!draftRead) return;
+    writeDraft({ notes, deliveryWish, discount, leftWith });
+  }, [draftRead, notes, deliveryWish, discount, leftWith]);
   const [placedOrder, setPlacedOrder] = useState<PlacedOrder | null>(null);
   const [browseOpen, setBrowseOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -411,6 +438,7 @@ export function StoreProvider({
     setDiscount(null);
     setNotes({});
     setDeliveryWishes({});
+    setLeftWith(null);
   }, []);
   const saveForLater = useCallback(
     (id: string) => {
@@ -591,6 +619,8 @@ export function StoreProvider({
       setNote,
       deliveryWish,
       setDeliveryWish,
+      leftWith,
+      setLeftWith,
       cartOpen,
       setCartOpen,
       customer,
@@ -647,6 +677,7 @@ export function StoreProvider({
       setNote,
       deliveryWish,
       setDeliveryWish,
+      leftWith,
       cartOpen,
       customer,
       live,
