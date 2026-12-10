@@ -35,6 +35,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'settings.ai-settings.revert', // RevertAiGatewaySetting and RevertAiModelsSetting: every panel revert (G4d3)
   'assistant.settings.resume', // setAssistantSettings: the assistant switched on (G4d3)
   'assistant.seller-settings.change', // setSellerAssistantSettings: every change but switching off
+  'catalog.photo-cutout.change', // setPhotoCutout: every change but switching the cutout off
 ];
 
 /**

@@ -1,32 +1,104 @@
-import type { Temporal } from '@mondapac/shared-kernel';
-import { type Id, type MarketContext } from '@mondapac/shared-kernel';
+import { Temporal, type Id, type MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
-import type {
-  PhotoStudioRepository,
-  StoredMaster,
-  StudioJobRequest,
-  StudioSettings,
+import {
+  CUTOUT_MODES,
+  type CutoutMode,
+  type PhotoStudioRepository,
+  type StoredMaster,
+  type StudioJobRequest,
+  type StudioSettings,
+  type StudioSettingsRecord,
 } from '../application/ports/photo-studio.repository';
+
+/** A settings row as the application sees it; an unknown mode (none can pass the CHECK) is off. */
+export function studioSettingsOf(row: {
+  readonly version: number;
+  readonly enabled: boolean;
+  readonly backgroundHex: string;
+  readonly fillPercent: number;
+  readonly shadowStrength: number;
+  readonly retouchStrength: number;
+  readonly cutoutMode: string;
+  readonly cutoutDailyCap: number;
+}): StudioSettings {
+  return {
+    version: row.version,
+    enabled: row.enabled,
+    backgroundHex: row.backgroundHex,
+    fillPercent: row.fillPercent,
+    shadowStrength: row.shadowStrength,
+    retouchStrength: row.retouchStrength,
+    cutoutMode: (CUTOUT_MODES as readonly string[]).includes(row.cutoutMode)
+      ? (row.cutoutMode as CutoutMode)
+      : 'off',
+    cutoutDailyCap: row.cutoutDailyCap,
+  };
+}
+
+/** The cutouts of a Market started since a moment (the daily cap's count; indexed). */
+export function countCutoutRuns(
+  prisma: PrismaService,
+  market: MarketContext,
+  since: Temporal.Instant,
+): Promise<number> {
+  return prisma.tx(market).catalogPhotoStudioCutoutRun.count({
+    where: { marketId: market.marketId, startedAt: { gte: new Date(since.epochMilliseconds) } },
+  });
+}
 
 /** The photo studio's tables: settings, masters and the job queue. */
 export class PrismaPhotoStudioRepository implements PhotoStudioRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async currentSettings(market: MarketContext): Promise<StudioSettings | null> {
+    return (await this.currentSettingsRecord(market))?.settings ?? null;
+  }
+
+  async currentSettingsRecord(market: MarketContext): Promise<StudioSettingsRecord | null> {
     const row = await this.prisma.tx(market).catalogPhotoStudioSettings.findFirst({
       where: { marketId: market.marketId },
       orderBy: { version: 'desc' },
     });
-    return row === null
-      ? null
-      : {
-          version: row.version,
-          enabled: row.enabled,
-          backgroundHex: row.backgroundHex,
-          fillPercent: row.fillPercent,
-          shadowStrength: row.shadowStrength,
-          retouchStrength: row.retouchStrength,
-        };
+    if (row === null) return null;
+    return {
+      settings: studioSettingsOf(row),
+      createdAt: Temporal.Instant.fromEpochMilliseconds(row.createdAt.getTime()),
+      createdBy: row.createdByAccountId as Id<'Account'> | null,
+    };
+  }
+
+  async appendSettings(
+    market: MarketContext,
+    settings: StudioSettings,
+    createdAt: Temporal.Instant,
+    createdBy: Id<'Account'>,
+  ): Promise<boolean> {
+    // The version is the key: of two admins saving the same next version, the second insert adds
+    // nothing (no error, so the unit is not aborted) and is told so.
+    const { count } = await this.prisma.tx(market).catalogPhotoStudioSettings.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          version: settings.version,
+          enabled: settings.enabled,
+          backgroundHex: settings.backgroundHex,
+          fillPercent: settings.fillPercent,
+          shadowStrength: settings.shadowStrength,
+          retouchStrength: settings.retouchStrength,
+          cutoutMode: settings.cutoutMode,
+          cutoutDailyCap: settings.cutoutDailyCap,
+          createdAt: new Date(createdAt.epochMilliseconds),
+          createdByAccountId: createdBy,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return count === 1;
+  }
+
+  cutoutRunsSince(market: MarketContext, since: Temporal.Instant): Promise<number> {
+    return countCutoutRuns(this.prisma, market, since);
   }
 
   async addMaster(

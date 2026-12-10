@@ -1195,6 +1195,8 @@ export const catalogProviders: readonly Provider[] = [
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): PhotoStudioRunLimits => ({
       jobTimeoutMs: config.photoWorker.jobTimeoutMs,
+      cutoutMaxQueue: config.photoCutout.maxQueue,
+      cutoutMaxLoadPerCpu: config.photoCutout.maxLoadPerCpu,
     }),
   },
   {

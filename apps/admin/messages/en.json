@@ -11088,6 +11088,9 @@
         },
         "offer-review-stop": {
           "change": "change a category's Offer review stop"
+        },
+        "photo-cutout": {
+          "change": "switch the photo cutout engine on or change its daily cap"
         }
       },
       "storefront": {

@@ -446,6 +446,19 @@ export const CATALOG_OFFER_REVIEW_STOP_MANAGE = definePermission('catalog', {
   protected: true,
 });
 
+/**
+ * Switch the Market's photo cutout engine on or off and set its daily cap (photo studio phase
+ * 2c-1; admin Settings > Photo studio > Cutout engine). Platform scope and **protected**: the
+ * `local-cpu` engine slows the worker's machine (about 30 s and up to about 14 GB a photo).
+ * Switching it on, or changing the cap, needs a fresh two-step code (`catalog.photo-cutout.change`);
+ * switching it off alone does not, so it can be done at once. No default role lists it.
+ */
+export const CATALOG_PHOTO_CUTOUT_MANAGE = definePermission('catalog', {
+  key: 'catalog.photo-cutout.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 export const CATALOG_PERMISSIONS = declarePermissions('catalog', [
   CATALOG_OWN_CATEGORY_PROPOSE,
   CATALOG_CATEGORY_PROPOSAL_DECIDE,
@@ -458,6 +471,7 @@ export const CATALOG_PERMISSIONS = declarePermissions('catalog', [
   CATALOG_PRODUCT_APPROVE,
   CATALOG_CATEGORY_REVIEW_MANAGE,
   CATALOG_OFFER_REVIEW_STOP_MANAGE,
+  CATALOG_PHOTO_CUTOUT_MANAGE,
   CATALOG_PRODUCT_PAUSE,
   CATALOG_PRODUCT_DELETE,
   CATALOG_PLATFORM_PRODUCT_RETIRE,

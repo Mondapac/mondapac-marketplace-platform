@@ -91,6 +91,10 @@ const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  // The worker's own brakes on the cutout (photo studio phase 2c-1): no cutout while more jobs than
+  // this wait in the Market's queue, or while the 1-minute load per CPU is above this.
+  PHOTO_CUTOUT_MAX_QUEUE: z.coerce.number().int().min(1).max(10_000).default(50),
+  PHOTO_CUTOUT_MAX_LOAD_PER_CPU: z.coerce.number().min(0.1).max(8).default(0.85),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -527,6 +531,10 @@ export interface AppConfig {
     readonly modelSha256: string | null;
     readonly memoryNeedBytes: number;
     readonly timeoutMs: number;
+    /** No cutout while more jobs than this wait in the Market's queue (phase 2c-1). */
+    readonly maxQueue: number;
+    /** No cutout while the 1-minute load per CPU is above this (phase 2c-1). */
+    readonly maxLoadPerCpu: number;
   };
   readonly nodeEnv: 'development' | 'test' | 'production';
   /**
@@ -1239,6 +1247,8 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
       modelSha256: parsed.data.PHOTO_CUTOUT_MODEL_SHA256?.toLowerCase() ?? null,
       memoryNeedBytes: parsed.data.PHOTO_CUTOUT_MODEL_MEMORY_MB * 1024 * 1024,
       timeoutMs: parsed.data.PHOTO_CUTOUT_TIMEOUT_MS,
+      maxQueue: parsed.data.PHOTO_CUTOUT_MAX_QUEUE,
+      maxLoadPerCpu: parsed.data.PHOTO_CUTOUT_MAX_LOAD_PER_CPU,
     }),
     nodeEnv: parsed.data.NODE_ENV,
     nodeEnvExplicit: env.NODE_ENV !== undefined,

@@ -89,6 +89,9 @@ import { ViewSellerReviewStanding } from './application/use-cases/view-seller-re
 import { OwnReviewStandingController } from './presentation/own-review-standing.controller';
 import { OwnReviewStanding } from './application/use-cases/own-review-standing.use-case';
 import { CatalogOfferReviewController } from './presentation/offer-review-flags.controller';
+import { PhotoCutoutController } from './presentation/photo-cutout.controller';
+import { SetPhotoCutout } from './application/use-cases/set-photo-cutout.use-case';
+import { ViewPhotoCutout } from './application/use-cases/view-photo-cutout.use-case';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
@@ -705,6 +708,14 @@ const CATEGORY_OFFER_REVIEW_FLAG_CHANGE_PORTS = {
   ids: true,
 } as const;
 
+const PHOTO_CUTOUT_PORTS = {
+  unitOfWork: true,
+  photoStudio: true,
+  audit: true,
+  stepUp: true,
+  clock: true,
+} as const;
+
 /** This module's own registrar for System requests (never exported from the barrel). */
 const CATALOG_SYSTEM_CHANGES = createSystemChangeRegistrar('catalog');
 
@@ -1189,6 +1200,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     OfferReviewController,
     OfferPostReviewController,
     CatalogOfferReviewController,
+    PhotoCutoutController,
     OwnReviewStandingController,
     AdminProductListController,
     AdminCustomVariantLabelsController,
@@ -2601,6 +2613,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(ViewCategoryOfferReviewFlags, { unitOfWork: true, categoryFlags: true }),
     useCaseProvider(ChangeCategoryAlwaysReview, CATEGORY_OFFER_REVIEW_FLAG_CHANGE_PORTS),
     useCaseProvider(ChangeCategoryReviewStop, CATEGORY_OFFER_REVIEW_FLAG_CHANGE_PORTS),
+    useCaseProvider(ViewPhotoCutout, PHOTO_CUTOUT_PORTS),
+    useCaseProvider(SetPhotoCutout, PHOTO_CUTOUT_PORTS),
     useCaseProvider(AdminOfferChangeApprove, {
       unitOfWork: true,
       offers: true,

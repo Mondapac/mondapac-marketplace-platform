@@ -1253,6 +1253,29 @@ export const CategoryReviewStopChangedAudit = defineAuditAction({
   after: { on: auditField.boolean(), stepUpVerifiedAt: auditField.optional(auditField.instant()) },
 });
 
+/** The audit target type of the Market's photo studio settings (the id is always `market`). */
+export const CATALOG_PHOTO_STUDIO_TARGET = 'catalog.photo-studio';
+
+const CUTOUT_SNAPSHOT = {
+  /** The studio settings version; 0 is the built-in defaults. */
+  version: auditField.integer(),
+  mode: auditField.enumOf(['off', 'local-cpu'] as const),
+  dailyCap: auditField.integer(),
+};
+
+/**
+ * An admin changed the Market's photo cutout switch or its daily cap (photo studio phase 2c-1). A
+ * change with a two-step code names when it was verified; switching off alone has none.
+ */
+export const PhotoCutoutChangedAudit = defineAuditAction({
+  action: 'catalog.photo-studio.cutout-changed',
+  targetType: CATALOG_PHOTO_STUDIO_TARGET,
+  targetId: auditField.enumOf(['market'] as const),
+  actors: ['authenticated'],
+  before: CUTOUT_SNAPSHOT,
+  after: { ...CUTOUT_SNAPSHOT, stepUpVerifiedAt: auditField.optional(auditField.instant()) },
+});
+
 export const CATALOG_AUDIT_ACTIONS = [
   ProductPausedAudit,
   ProductResumedAudit,
@@ -1336,4 +1359,5 @@ export const CATALOG_AUDIT_ACTIONS = [
   OfferTakenDownAudit,
   CategoryOfferReviewChangedAudit,
   CategoryReviewStopChangedAudit,
+  PhotoCutoutChangedAudit,
 ] as const;

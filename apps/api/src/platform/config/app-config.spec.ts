@@ -28,6 +28,8 @@ describe('loadAppConfig', () => {
         modelSha256: null,
         memoryNeedBytes: 14_336 * 1024 * 1024,
         timeoutMs: 180_000,
+        maxQueue: 50,
+        maxLoadPerCpu: 0.85,
       },
       nodeEnv: 'development',
       nodeEnvExplicit: false,

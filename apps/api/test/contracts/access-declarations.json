@@ -206,6 +206,11 @@
   { "name": "catalog.send-variant-request-notices", "rule": "system" },
   { "name": "catalog.sweep-orphan-image-files", "rule": "system" },
   { "name": "catalog.sweep-orphan-images", "rule": "system" },
+  {
+    "name": "catalog.view-photo-cutout",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "catalog.warn-offer-owners-of-expiry", "rule": "system" },
   { "name": "certification.assert-categories-retirable", "rule": "anonymous" },
   { "name": "certification.assert-categories-retirable-system", "rule": "system" },
