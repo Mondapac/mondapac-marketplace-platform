@@ -53,6 +53,9 @@ const STEP_UP_REUSE_MS = 4 * 60_000;
 const stepUpProofs = new WeakMap();
 
 /** One signed-in (or anonymous) client of one route population. */
+/** The answers a mailed token gets before the worker has stored its hash (see requestLink). */
+const NOT_YET_STORED = new Set(['link.rejected', 'invitation.rejected']);
+
 export class Session {
   constructor(population, market = MARKET) {
     this.population = population;
@@ -116,15 +119,19 @@ export class Session {
   /**
    * Uses a link from a mail (a token read out of Mailpit). The worker sends the mail first and
    * stores the link's hash in the unit after it (identity design 9: mail is at least once), so
-   * for a moment the mail can be in Mailpit while the API still answers link.rejected. That
-   * answer is retried for up to 15 s; any other answer, or the last one, is returned as it is.
+   * for a moment the mail can be in Mailpit while the API still refuses the token: link.rejected
+   * for a mailed link, invitation.rejected for an invitation's token (the admin invitation's
+   * enrolment and acceptance; main dff6ecc failed on it). That answer is retried for up to 15 s,
+   * with a growing pause (250 ms doubling to 2 s): a refused invitation token stays counted on
+   * the Market's per-origin sign-in limit, so the loader must not spend that limit on a wait. Any
+   * other answer, or the last one, is returned as it is.
    */
   async requestLink(method, path, body) {
     const deadline = Date.now() + 15000;
-    for (;;) {
+    for (let pause = 250; ; pause = Math.min(pause * 2, 2000)) {
       const answer = await this.request(method, path, body);
-      if (answer.body?.code !== 'link.rejected' || Date.now() >= deadline) return answer;
-      await sleep(500);
+      if (!NOT_YET_STORED.has(answer.body?.code) || Date.now() >= deadline) return answer;
+      await sleep(pause);
     }
   }
 
