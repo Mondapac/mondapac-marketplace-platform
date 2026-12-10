@@ -11,7 +11,7 @@ import { STEP_UP_CANCELLED } from '../step-up/step-up.tsx';
 import { expectToast } from '../../test/toast-spy.ts';
 import { promotionsProblemOf } from './errors.ts';
 import { PromotionsSettingsPanel } from './promotions-settings-panel.tsx';
-import type { FirstOrderView, MarketSwitch, Thresholds } from './types.ts';
+import type { FirstOrderView, FreeShippingModeView, MarketSwitch, Thresholds } from './types.ts';
 
 const call = vi.mocked(callApi);
 const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
@@ -39,26 +39,57 @@ const thresholds = (): Thresholds => ({
   defaultThresholdMinor: '5000',
   zones: [{ zoneCode: 'logan', thresholdMinor: '6000' }],
 });
+const SELLER_A = '0190a000-0000-7000-8000-00000000000a';
+const SELLER_B = '0190b000-0000-7000-8000-00000000000b';
+const modeView = (over: Partial<FreeShippingModeView> = {}): FreeShippingModeView => ({
+  currency: 'AUD',
+  mode: 'WHOLE_CART',
+  sellerDefaultMinor: '4000',
+  source: 'stored',
+  sellers: [{ sellerId: SELLER_A, thresholdMinor: '3000' }],
+  ...over,
+});
 const on: MarketSwitch = { status: 'active', updatedAt: '2026-11-03T02:00:00.000Z' };
 const off: MarketSwitch = { status: 'off', updatedAt: null };
 
 /** The GET answers of an active market; a test overrides what it needs. */
-function serve(order: FirstOrderView = firstOrder()) {
-  call.mockImplementation((method, path) => {
+function serve(order: FirstOrderView = firstOrder(), mode: FreeShippingModeView = modeView()) {
+  call.mockImplementation((method, path, body) => {
     if (method === 'GET' && path === 'promotions/admin/first-order')
       return Promise.resolve(ok(order));
     if (method === 'GET' && path === 'promotions/admin/free-shipping')
       return Promise.resolve(ok(thresholds()));
+    if (method === 'GET' && path === 'promotions/admin/free-shipping-mode')
+      return Promise.resolve(ok(mode));
+    // The store names of the sellers with a number of their own, and the picker's search.
+    if (method === 'POST' && path === 'sellers/admin/list') {
+      const search = (body as { search?: string } | undefined)?.search;
+      return Promise.resolve(
+        ok({
+          items:
+            search === undefined
+              ? [{ sellerId: SELLER_A, storeName: 'Paddington Bakehouse' }]
+              : [{ sellerId: SELLER_B, storeName: 'Mt Gravatt Fresh Produce' }],
+          next: null,
+        }),
+      );
+    }
     return Promise.resolve(refused(500, 'unexpected'));
   });
 }
-function mount(initial: MarketSwitch = on, manageSwitch = true, managePromotions = true) {
+function mount(
+  initial: MarketSwitch = on,
+  manageSwitch = true,
+  managePromotions = true,
+  findSellers = true,
+) {
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <PromotionsSettingsPanel
         initial={initial}
         canManageSwitch={manageSwitch}
         canManagePromotions={managePromotions}
+        canFindSellers={findSellers}
         csrfToken="csrf"
       />
     </NextIntlClientProvider>,
@@ -291,6 +322,167 @@ describe('Settings → Promotions', () => {
     expect(
       await screen.findByText(/Promotions are off in this market. Turn them on first/),
     ).toBeTruthy();
+  });
+});
+
+describe('free delivery mode', () => {
+  const puts = () => call.mock.calls.filter(([method]) => method === 'PUT');
+
+  it('shows whole cart with no seller rows, and the zones in use', async () => {
+    serve();
+    mount();
+    await screen.findByRole('heading', { name: 'How free delivery is earned' });
+    expect(screen.getByLabelText<HTMLSelectElement>('Free delivery mode').value).toBe('WHOLE_CART');
+    expect(screen.queryByLabelText('Default seller threshold')).toBeNull();
+    expect(screen.queryByText(/these zone thresholds are not used/)).toBeNull();
+  });
+
+  it('switches to per seller with the default in minor units, and says the zones rest', async () => {
+    serve();
+    mount();
+    await screen.findByRole('heading', { name: 'How free delivery is earned' });
+    fireEvent.change(screen.getByLabelText('Free delivery mode'), {
+      target: { value: 'PER_SELLER' },
+    });
+    expect(screen.getByText(/these zone thresholds are not used/)).toBeTruthy();
+    type('Default seller threshold', '45');
+    call.mockResolvedValueOnce(ok({ mode: 'PER_SELLER', sellerDefaultMinor: '4500' }));
+    save();
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'PUT',
+        'promotions/admin/free-shipping-mode',
+        { mode: 'PER_SELLER', sellerDefaultMinor: '4500' },
+        'csrf',
+      ),
+    );
+    await waitFor(() => expect(bar()).toBeNull());
+    expect(puts()).toHaveLength(1);
+  });
+
+  it('names the saved sellers by store and writes a changed and an added seller', async () => {
+    serve(firstOrder(), modeView({ mode: 'PER_SELLER' }));
+    mount();
+    const own = await screen.findByLabelText<HTMLInputElement>(
+      'Free delivery threshold for Paddington Bakehouse',
+    );
+    expect(own.value).toBe('30.00');
+    type('Free delivery threshold for Paddington Bakehouse', '35');
+    // Add a second store from the picker: it starts at the default.
+    type('Search stores', 'gravatt');
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.change(await screen.findByLabelText('Matching stores'), {
+      target: { value: SELLER_B },
+    });
+    expect(
+      screen.getByLabelText<HTMLInputElement>(
+        'Free delivery threshold for Mt Gravatt Fresh Produce',
+      ).value,
+    ).toBe('40.00');
+    type('Free delivery threshold for Mt Gravatt Fresh Produce', '25');
+    call.mockImplementation((_method, path, body) =>
+      Promise.resolve(
+        ok({
+          sellerId: String(path).split('/').pop(),
+          thresholdMinor: (body as { thresholdMinor: string | null }).thresholdMinor,
+        }),
+      ),
+    );
+    save();
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(call).toHaveBeenCalledWith(
+      'PUT',
+      `promotions/admin/free-shipping-mode/sellers/${SELLER_A}`,
+      { thresholdMinor: '3500' },
+      'csrf',
+    );
+    expect(call).toHaveBeenCalledWith(
+      'PUT',
+      `promotions/admin/free-shipping-mode/sellers/${SELLER_B}`,
+      { thresholdMinor: '2500' },
+      'csrf',
+    );
+    await waitFor(() => expect(bar()).toBeNull());
+  });
+
+  it('sends null for a seller that goes back to the default, then drops its row', async () => {
+    serve(firstOrder(), modeView({ mode: 'PER_SELLER' }));
+    mount();
+    await screen.findByLabelText('Free delivery threshold for Paddington Bakehouse');
+    // The seller card comes before the zone card: its row's button is the first "Use default".
+    fireEvent.click(screen.getAllByRole('button', { name: 'Use default' })[0]!);
+    expect(screen.getByText('Uses the default seller threshold.')).toBeTruthy();
+    call.mockResolvedValueOnce(ok({ sellerId: SELLER_A, thresholdMinor: null }));
+    save();
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'PUT',
+        `promotions/admin/free-shipping-mode/sellers/${SELLER_A}`,
+        { thresholdMinor: null },
+        'csrf',
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText('Uses the default seller threshold.')).toBeNull(),
+    );
+  });
+
+  it('writes the sellers before the mode, so a switch starts with their numbers', async () => {
+    serve();
+    mount();
+    await screen.findByRole('heading', { name: 'How free delivery is earned' });
+    fireEvent.change(screen.getByLabelText('Free delivery mode'), {
+      target: { value: 'PER_SELLER' },
+    });
+    await screen.findByLabelText('Free delivery threshold for Paddington Bakehouse');
+    type('Free delivery threshold for Paddington Bakehouse', '20');
+    call.mockImplementation((_method, path, body) =>
+      Promise.resolve(
+        ok(
+          path === 'promotions/admin/free-shipping-mode'
+            ? body
+            : { sellerId: SELLER_A, thresholdMinor: '2000' },
+        ),
+      ),
+    );
+    save();
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts().map(([, path]) => path)).toEqual([
+      `promotions/admin/free-shipping-mode/sellers/${SELLER_A}`,
+      'promotions/admin/free-shipping-mode',
+    ]);
+  });
+
+  it('does not send a bad default and names the field', async () => {
+    serve(firstOrder(), modeView({ mode: 'PER_SELLER' }));
+    mount();
+    await screen.findByLabelText('Default seller threshold');
+    type('Default seller threshold', '0');
+    save();
+    expect((await screen.findAllByText(/Enter an amount above zero/)).length).toBeGreaterThan(0);
+    expect(puts()).toHaveLength(0);
+  });
+
+  it('keeps the mode unsaved when the sign-in code dialog is closed', async () => {
+    serve();
+    mount();
+    await screen.findByRole('heading', { name: 'How free delivery is earned' });
+    fireEvent.change(screen.getByLabelText('Free delivery mode'), {
+      target: { value: 'PER_SELLER' },
+    });
+    call.mockResolvedValueOnce(refused(0, STEP_UP_CANCELLED));
+    save();
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    expect(bar()).toBeTruthy();
+    expect(screen.getByLabelText<HTMLSelectElement>('Free delivery mode').value).toBe('PER_SELLER');
+  });
+
+  it('shows short store codes and no picker without the sellers view key', async () => {
+    serve(firstOrder(), modeView({ mode: 'PER_SELLER' }));
+    mount(on, true, true, false);
+    expect(await screen.findByLabelText('Free delivery threshold for Store 0190a000')).toBeTruthy();
+    expect(screen.queryByLabelText('Search stores')).toBeNull();
+    expect(call.mock.calls.some(([, path]) => path === 'sellers/admin/list')).toBe(false);
   });
 });
 
