@@ -5,11 +5,14 @@ import {
   decimalOf,
   firstOrderChanges,
   firstOrderDraftOf,
+  modeChange,
+  modeDraftOf,
   percentOf,
+  sellerChanges,
   zoneChanges,
   zoneDraftsOf,
 } from './form.ts';
-import type { FirstOrderSettings, Thresholds } from './types.ts';
+import type { FirstOrderSettings, FreeShippingModeView, Thresholds } from './types.ts';
 
 const saved: FirstOrderSettings = {
   enabled: true,
@@ -173,5 +176,54 @@ describe('other currencies', () => {
         { zoneCode: 'x', own: true, value: '5' },
       ]),
     ).toEqual([{ zoneCode: 'x', invalid: true }]);
+  });
+});
+
+describe('free delivery mode drafts', () => {
+  const saved: FreeShippingModeView = {
+    currency: 'AUD',
+    mode: 'WHOLE_CART',
+    sellerDefaultMinor: '4000',
+    source: 'config',
+    sellers: [{ sellerId: 'a', thresholdMinor: '3000' }],
+  };
+
+  it('writes nothing for an untouched draft', () => {
+    const draft = modeDraftOf(saved);
+    expect(draft.sellerDefault).toBe('40.00');
+    expect(modeChange(saved, draft)).toBeNull();
+    expect(sellerChanges(saved, draft.sellers)).toEqual([]);
+  });
+
+  it('writes the mode with the default in minor units', () => {
+    const draft = { ...modeDraftOf(saved), mode: 'PER_SELLER' as const, sellerDefault: '45.5' };
+    expect(modeChange(saved, draft)).toEqual({ mode: 'PER_SELLER', sellerDefaultMinor: '4550' });
+  });
+
+  it('refuses a default of zero or text', () => {
+    expect(modeChange(saved, { ...modeDraftOf(saved), sellerDefault: '0' })).toEqual({
+      invalid: true,
+    });
+    expect(modeChange(saved, { ...modeDraftOf(saved), sellerDefault: 'abc' })).toEqual({
+      invalid: true,
+    });
+  });
+
+  it('writes a changed, a cleared, a new and an invalid seller', () => {
+    expect(
+      sellerChanges(saved, [
+        { sellerId: 'a', own: false, value: '30.00' },
+        { sellerId: 'b', own: true, value: '25' },
+        { sellerId: 'c', own: true, value: 'x' },
+        { sellerId: 'd', own: false, value: '' },
+      ]),
+    ).toEqual([
+      { sellerId: 'a', thresholdMinor: null },
+      { sellerId: 'b', thresholdMinor: '2500' },
+      { sellerId: 'c', invalid: true },
+    ]);
+    expect(sellerChanges(saved, [{ sellerId: 'a', own: true, value: '31' }])).toEqual([
+      { sellerId: 'a', thresholdMinor: '3100' },
+    ]);
   });
 });

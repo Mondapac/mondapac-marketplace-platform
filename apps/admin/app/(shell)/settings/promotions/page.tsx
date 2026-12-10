@@ -1,6 +1,7 @@
 import { LoadError, NoAccess, SettingsPage } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { SELLERS_VIEW_PERMISSION } from '../../../../src/customers/seller-names.tsx';
 import { PromotionsSettingsPanel } from '../../../../src/promotions-settings/promotions-settings-panel.tsx';
 import {
   PROMOTIONS_MANAGE,
@@ -63,6 +64,7 @@ export default async function PromotionsSettingsPage() {
       initial={read.body}
       canManageSwitch={permissionKeys.includes(PROMOTIONS_SETTINGS_MANAGE)}
       canManagePromotions={permissionKeys.includes(PROMOTIONS_MANAGE)}
+      canFindSellers={permissionKeys.includes(SELLERS_VIEW_PERMISSION)}
       csrfToken={csrfToken}
     />,
   );

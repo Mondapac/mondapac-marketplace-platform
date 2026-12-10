@@ -5682,7 +5682,9 @@
       "unavailable": "The commission details could not be loaded.",
       "list": {
         "views": "Views",
-        "view": { "all": "All" },
+        "view": {
+          "all": "All"
+        },
         "intro": "Every row of this seller's ledger. The totals above cover all of them.",
         "intro-filtered": "Only the rows that match are listed. The totals above still cover every row of this seller.",
         "loading": "Loading the ledger",
@@ -12109,7 +12111,9 @@
         "list": {
           "intro": "Holds stop the money they cover from being paid out.",
           "views": "Views",
-          "view": { "all": "All" },
+          "view": {
+            "all": "All"
+          },
           "intro-counts": "{active, plural, one {# active hold} other {# active holds}} and {released, plural, one {# released hold} other {# released holds}}. A hold stops the money it covers from being paid out.",
           "note": "A dispute, refund or bank-change hold is released by the system when it ends. A suspended seller's hold is released only by an admin.",
           "loading": "Loading the holds",
@@ -17442,7 +17446,7 @@
   "promotionsSettings": {
     "title": "Promotion rules",
     "permission-view": "View promotion rules",
-    "intro": "Whether discounts reach carts in this market, the first-order discount and the free-delivery threshold per zone.",
+    "intro": "Whether discounts reach carts in this market, the first-order discount, how free delivery is earned and the free-delivery thresholds.",
     "last-changed": "Switch last changed {when}",
     "optional": "optional",
     "loading": "Loading promotion rules",
@@ -17495,6 +17499,27 @@
         "budget": "Enter an amount, for example 1000.00. 0 means the discount pays nothing."
       }
     },
+    "mode": {
+      "title": "How free delivery is earned",
+      "intro": "Choose whether the whole order earns free delivery, or each seller's items earn free delivery from that seller. The platform pays for free delivery, so changing the mode or lowering a threshold needs a fresh sign-in code.",
+      "label": "Free delivery mode",
+      "WHOLE_CART": "Whole cart",
+      "PER_SELLER": "Per seller",
+      "help": {
+        "WHOLE_CART": "When the order's items, after discounts, reach the zone threshold below, delivery from every seller is free.",
+        "PER_SELLER": "Each seller's items, after discounts, count toward that seller's threshold. Only that seller's delivery becomes free."
+      },
+      "default": "Default seller threshold",
+      "default-help": "Used for every seller without a threshold of their own."
+    },
+    "sellers": {
+      "uses-default": "Uses the default seller threshold.",
+      "threshold-for": "Free delivery threshold for {seller}",
+      "unknown": "Store {id}",
+      "add": "Add a seller",
+      "add-help": "Give one seller its own threshold.",
+      "add-label": "Seller"
+    },
     "zones": {
       "title": "Free delivery threshold",
       "intro": "Orders at or above the threshold get free delivery. A zone uses the market default unless it has its own.",
@@ -17508,7 +17533,8 @@
       "add": "Add a zone",
       "add-help": "The zone code, as in Service areas.",
       "add-button": "Add",
-      "code-invalid": "Use letters, numbers, dashes and underscores only (up to 64)."
+      "code-invalid": "Use letters, numbers, dashes and underscores only (up to 64).",
+      "per-seller-note": "Free delivery is per seller, so these zone thresholds are not used. They apply again if you switch back to whole cart."
     },
     "error": {
       "invalid": "Some values were not accepted. Check the fields and try again.",
