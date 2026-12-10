@@ -332,6 +332,9 @@ interface CaseResult {
   readonly capabilitiesRun: readonly string[];
   /** The exact model and route that answered (the router's choice for the family). */
   readonly answeredBy: { readonly model: string; readonly route: string } | null;
+  /** Why the model stopped (`end`, `max-tokens`, `refusal` ...) and the output tokens it used. */
+  readonly stop: string | null;
+  readonly outputTokens: number | null;
   /** What the model wrote, before the guard (synthetic data only). */
   readonly modelText: string;
   readonly error: string | null;
@@ -513,17 +516,25 @@ const answeredByOf = (route: GatewayRoute | null) =>
   route === null ? null : { model: route.model, route: route.route };
 
 /** The gateway, recording which capability each call named and which model and route answered. */
-function recordingGateway(
-  inner: AiGateway,
-  record: { capabilities: string[]; answeredBy: GatewayRoute | null },
-): AiGateway {
+interface CallRecord {
+  capabilities: string[];
+  answeredBy: GatewayRoute | null;
+  stop: string | null;
+  outputTokens: number | null;
+}
+
+function recordingGateway(inner: AiGateway, record: CallRecord): AiGateway {
   return {
     status: (...args: Parameters<AiGateway['status']>) => inner.status(...args),
     setup: (...args: Parameters<AiGateway['setup']>) => inner.setup(...args),
     run: async (...args: Parameters<AiGateway['run']>) => {
       record.capabilities.push(args[0]);
       const run = await inner.run(...args);
-      if (run.ok) record.answeredBy = run.route;
+      if (run.ok) {
+        record.answeredBy = run.route;
+        record.stop = run.turn.stop;
+        record.outputTokens = run.turn.usage.outputTokens;
+      }
       return run;
     },
   } as unknown as AiGateway;
@@ -665,9 +676,11 @@ describe(`description writer real-model evaluation (${WRITER_EVALUATION_VERSION}
       ]);
 
       it.each(runs)('%s', async (_name, audience, item) => {
-        const calls: { capabilities: string[]; answeredBy: GatewayRoute | null } = {
+        const calls: CallRecord = {
           capabilities: [],
           answeredBy: null,
+          stop: null,
+          outputTokens: null,
         };
         const model = new RecordingModel(
           new GatewayDescriptionWriterModel(recordingGateway(aiGateway, calls)),
@@ -724,6 +737,8 @@ describe(`description writer real-model evaluation (${WRITER_EVALUATION_VERSION}
             modelCalls: model.calls,
             capabilitiesRun: calls.capabilities,
             answeredBy: answeredByOf(calls.answeredBy),
+            stop: calls.stop,
+            outputTokens: calls.outputTokens,
             modelText: model.text,
             error: 'threw',
           });
@@ -742,6 +757,8 @@ describe(`description writer real-model evaluation (${WRITER_EVALUATION_VERSION}
             modelCalls: model.calls,
             capabilitiesRun: calls.capabilities,
             answeredBy: answeredByOf(calls.answeredBy),
+            stop: calls.stop,
+            outputTokens: calls.outputTokens,
             modelText: model.text,
             error: model.failure ?? result.error.code,
           });
@@ -767,6 +784,8 @@ describe(`description writer real-model evaluation (${WRITER_EVALUATION_VERSION}
           modelCalls: model.calls,
           capabilitiesRun: calls.capabilities,
           answeredBy: answeredByOf(calls.answeredBy),
+          stop: calls.stop,
+          outputTokens: calls.outputTokens,
           modelText: model.text,
           error: null,
         });
