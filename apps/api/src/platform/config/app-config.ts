@@ -75,6 +75,22 @@ const envSchema = z.object({
   // photo may take. Read only by the `photo-worker` role.
   PHOTO_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(2).default(1),
   PHOTO_WORKER_JOB_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(60_000),
+  // Photo cutout engine (photo studio phase 2b); read only by the `photo-worker` role. `none` (the
+  // default) = no cutout. `local-cpu` runs the model on this machine's CPU in a child process (about
+  // 30 s and up to ~14 GB per photo): staging only until john decides otherwise, so in production
+  // it is refused unless PHOTO_CUTOUT_ALLOW_IN_PRODUCTION is true.
+  PHOTO_CUTOUT_ENGINE: z.enum(['none', 'local-cpu']).default('none'),
+  PHOTO_CUTOUT_MODEL_PATH: z.string().min(1).optional(),
+  PHOTO_CUTOUT_MODEL_SHA256: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, 'must be 64 hex characters')
+    .optional(),
+  PHOTO_CUTOUT_MODEL_MEMORY_MB: z.coerce.number().int().min(512).max(65_536).default(14_336),
+  PHOTO_CUTOUT_TIMEOUT_MS: z.coerce.number().int().min(10_000).max(600_000).default(180_000),
+  PHOTO_CUTOUT_ALLOW_IN_PRODUCTION: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -503,6 +519,14 @@ export interface AppConfig {
   readonly photoWorker: {
     readonly concurrency: number;
     readonly jobTimeoutMs: number;
+  };
+  /** The cutout engine of the photo worker (photo studio phase 2b). */
+  readonly photoCutout: {
+    readonly engine: 'none' | 'local-cpu';
+    readonly modelPath: string | null;
+    readonly modelSha256: string | null;
+    readonly memoryNeedBytes: number;
+    readonly timeoutMs: number;
   };
   readonly nodeEnv: 'development' | 'test' | 'production';
   /**
@@ -1185,6 +1209,21 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
       'FAKE_TEST_FLEET_WEBHOOK_SECRET: refused unless NODE_ENV is explicitly development or test (production has no test fleet)',
     );
   }
+  if (parsed.success && parsed.data.PHOTO_CUTOUT_ENGINE === 'local-cpu') {
+    if (parsed.data.PHOTO_CUTOUT_MODEL_PATH === undefined) {
+      issues.push('PHOTO_CUTOUT_MODEL_PATH: required with PHOTO_CUTOUT_ENGINE=local-cpu');
+    }
+    if (parsed.data.PHOTO_CUTOUT_MODEL_SHA256 === undefined) {
+      issues.push(
+        'PHOTO_CUTOUT_MODEL_SHA256: required with PHOTO_CUTOUT_ENGINE=local-cpu (the weights are pinned)',
+      );
+    }
+    if (env.NODE_ENV === 'production' && !parsed.data.PHOTO_CUTOUT_ALLOW_IN_PRODUCTION) {
+      issues.push(
+        'PHOTO_CUTOUT_ENGINE=local-cpu: refused in production unless PHOTO_CUTOUT_ALLOW_IN_PRODUCTION=true (staging only until the owner decides; the model needs about 14 GB and is slow)',
+      );
+    }
+  }
   if (!parsed.success || issues.length > 0 || assistant.config === null) {
     throw new InvalidConfigError(issues);
   }
@@ -1193,6 +1232,13 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     photoWorker: Object.freeze({
       concurrency: parsed.data.PHOTO_WORKER_CONCURRENCY,
       jobTimeoutMs: parsed.data.PHOTO_WORKER_JOB_TIMEOUT_MS,
+    }),
+    photoCutout: Object.freeze({
+      engine: parsed.data.PHOTO_CUTOUT_ENGINE,
+      modelPath: parsed.data.PHOTO_CUTOUT_MODEL_PATH ?? null,
+      modelSha256: parsed.data.PHOTO_CUTOUT_MODEL_SHA256?.toLowerCase() ?? null,
+      memoryNeedBytes: parsed.data.PHOTO_CUTOUT_MODEL_MEMORY_MB * 1024 * 1024,
+      timeoutMs: parsed.data.PHOTO_CUTOUT_TIMEOUT_MS,
     }),
     nodeEnv: parsed.data.NODE_ENV,
     nodeEnvExplicit: env.NODE_ENV !== undefined,

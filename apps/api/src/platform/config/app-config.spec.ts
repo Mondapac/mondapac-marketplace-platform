@@ -22,6 +22,13 @@ describe('loadAppConfig', () => {
     expect(config).toEqual({
       appRole: 'api',
       photoWorker: { concurrency: 1, jobTimeoutMs: 60_000 },
+      photoCutout: {
+        engine: 'none',
+        modelPath: null,
+        modelSha256: null,
+        memoryNeedBytes: 14_336 * 1024 * 1024,
+        timeoutMs: 180_000,
+      },
       nodeEnv: 'development',
       nodeEnvExplicit: false,
       port: 3000,
@@ -921,6 +928,38 @@ describe('loadAppConfig', () => {
         loadAppConfig({ HOSTED_MARKETS: 'AU', APP_ROLE: 'photo-worker', ...env }),
       ).toThrow();
     }
+  });
+
+  describe('photo cutout engine', () => {
+    const base = { HOSTED_MARKETS: 'AU', APP_ROLE: 'photo-worker' } as const;
+    const engine = {
+      PHOTO_CUTOUT_ENGINE: 'local-cpu',
+      PHOTO_CUTOUT_MODEL_PATH: '/models/birefnet.onnx',
+      PHOTO_CUTOUT_MODEL_SHA256: 'AB'.repeat(32),
+    };
+
+    it('is off by default', () => {
+      expect(loadAppConfig(base).photoCutout.engine).toBe('none');
+    });
+
+    it('reads local-cpu with a pinned hash (lower-cased) and the memory in bytes', () => {
+      const { photoCutout } = loadAppConfig({ ...base, ...engine });
+      expect(photoCutout.engine).toBe('local-cpu');
+      expect(photoCutout.modelSha256).toBe('ab'.repeat(32));
+      expect(photoCutout.memoryNeedBytes).toBe(14_336 * 1024 * 1024);
+    });
+
+    it('needs the weights path and hash', () => {
+      expect(() => loadAppConfig({ ...base, PHOTO_CUTOUT_ENGINE: 'local-cpu' })).toThrow();
+    });
+
+    it('is refused in production unless it is allowed explicitly', () => {
+      const production = { ...base, ...engine, NODE_ENV: 'production' } as const;
+      expect(() => loadAppConfig(production)).toThrow(/PHOTO_CUTOUT_ENGINE=local-cpu: refused/);
+      expect(() =>
+        loadAppConfig({ ...production, PHOTO_CUTOUT_ALLOW_IN_PRODUCTION: 'true' }),
+      ).not.toThrow(/PHOTO_CUTOUT_ENGINE/);
+    });
   });
 
   it.each(['api', 'worker', 'photo-worker'] as const)(

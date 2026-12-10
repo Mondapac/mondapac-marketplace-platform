@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261210-photo-cutout-component-and-abort-wait",
+  "area": "catalog",
+  "title": "Cutout mask: largest connected component and a stricter wait after abort",
+  "desc": "Reviewer better-to-haves of 2a/2b: scattered stray pixels widen the crop box (keep the largest connected component and touch-edge checks), and after an abort the worker could wait a few more seconds for the engine to truly end.",
+  "src": "Reviews of PR 1814 (Mohammad)",
+  "date": "2026-12-10",
+  "trig": "when the first real masks show stray pixels",
+  "prio": "پایین",
+  "status": "موکول"
+}
