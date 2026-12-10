@@ -65,6 +65,7 @@ import type {
   DraftSaved,
   ProductCreated,
   ProductOptions,
+  PhotoQuota,
   ProductPhoto,
   ProductView,
   Submitted,
@@ -155,10 +156,16 @@ export function EditForm({
   marketName,
   csrfToken,
   add,
+  photoQuota = null,
+  upgradeUrl = null,
 }: {
   readonly product: ProductView;
   /** The product's photo library, or `null` when it could not be read. */
   readonly photos: readonly ProductPhoto[] | null;
+  /** The seller's background removal this month (photo studio 2d); null when not read. */
+  readonly photoQuota?: PhotoQuota | null;
+  /** Where Upgrade plan leads (the storefront's contact form, topic Selling); null hides it. */
+  readonly upgradeUrl?: string | null;
   readonly locales: readonly string[];
   readonly defaultLocale: string;
   readonly marketName: string;
@@ -938,6 +945,8 @@ export function EditForm({
                   productId={product.productId}
                   csrfToken={csrfToken}
                   library={photos}
+                  quota={photoQuota}
+                  upgradeUrl={upgradeUrl}
                   imageIds={imageIds}
                   onImageIds={(ids) => {
                     setImageIds(ids);

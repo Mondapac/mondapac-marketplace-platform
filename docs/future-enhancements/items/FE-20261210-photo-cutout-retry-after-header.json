@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261210-photo-cutout-retry-after-header",
+  "area": "catalog",
+  "title": "سرآیند Retry-After برای ۴۲۹ دوربری",
+  "desc": "پاسخ‌های cutout.daily-cap و cutout.retry-later سرآیند Retry-After ندارند (حسن، امنیت).",
+  "src": "PR 3 فاز ۲d استودیوی عکس، ۱۰ دسامبر ۲۰۲۶",
+  "date": "2026-12-10",
+  "trig": "همراه کار بعدی روی مسیر درخواست دوربری",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -13,6 +13,14 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'seller.not-eligible': 'not-eligible',
   'access.denied': 'denied',
   'request.csrf': 'csrf',
+  // Remove background (photo studio phase 2d).
+  'cutout.unavailable': 'cutout-unavailable',
+  'cutout.plan-off': 'cutout-plan-off',
+  'cutout.already-removed': 'cutout-already-removed',
+  'cutout.in-progress': 'cutout-in-progress',
+  'cutout.monthly-limit': 'cutout-monthly-limit',
+  'cutout.daily-cap': 'cutout-daily-cap',
+  'cutout.retry-later': 'cutout-retry-later',
 };
 
 /** The message key (under `catalog.edit.photos.error`) for a refused photo call. */

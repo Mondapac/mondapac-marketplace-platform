@@ -6,6 +6,7 @@ import { ProductDetail } from '../../../../src/catalog/product-detail.tsx';
 import {
   EDIT_PERMISSION,
   type PhotoList,
+  type PhotoQuota,
   type ProductOptions,
   type ProductView,
   VIEW_PERMISSION,
@@ -49,6 +50,12 @@ export default async function ProductPage({
     `catalog/seller/products/${productId}/images`,
     VIEW_PERMISSION,
   );
+  // Background removal this month (photo studio 2d); unread, the section shows no counter.
+  const quota = await loadCatalogPage<PhotoQuota>(
+    'catalog/seller/photo-studio/quota',
+    VIEW_PERMISSION,
+  );
+  const storefront = panelConfig().storefrontOrigin;
   return (
     <SellerShell session={page.session} activeId="s_products" title={title}>
       <div>
@@ -57,6 +64,8 @@ export default async function ProductPage({
           key={`${page.body.variantModel}-${page.body.version ?? 0}`}
           product={page.body}
           photos={photos.kind === 'ok' ? photos.body.images : null}
+          photoQuota={quota.kind === 'ok' ? quota.body : null}
+          upgradeUrl={storefront === null ? null : `${storefront}/help/contact?topic=selling`}
           locales={options.body.locales.supported}
           defaultLocale={options.body.locales.default}
           marketName={panelConfig().marketName}

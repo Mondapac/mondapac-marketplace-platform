@@ -1,12 +1,12 @@
 'use client';
 
 import { Badge, Banner, Button, Card, PhotoStudioControl } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { photoProblemOf } from './photo-errors.ts';
 import { preparePhoto } from './photo-prepare.ts';
-import type { ProductPhoto } from './types.ts';
+import type { PhotoQuota, ProductPhoto } from './types.ts';
 
 /** The most photos a product's library holds (the API refuses more). */
 export const MAX_PHOTOS = 8;
@@ -25,6 +25,34 @@ export const photoUrl = (
 const STUDIO_POLL_MS = 5000;
 const STUDIO_POLL_MAX_ROUNDS = 60;
 
+/** The share of the month's background removals at which the section warns (design Q11). */
+export const QUOTA_WARNING_SHARE = 0.8;
+
+/** What the Photos section shows of the month's background removals (photo studio 2d). */
+export function quotaLevelOf(quota: PhotoQuota | null): 'hidden' | 'ok' | 'warning' | 'reached' {
+  if (
+    quota === null ||
+    !quota.available ||
+    quota.cutoutMode === 'off' ||
+    quota.cutoutsPerMonth <= 0
+  ) {
+    return 'hidden';
+  }
+  if (quota.used >= quota.cutoutsPerMonth) return 'reached';
+  return quota.used >= quota.cutoutsPerMonth * QUOTA_WARNING_SHARE ? 'warning' : 'ok';
+}
+
+/** Whether a photo may be asked for background removal now (its studio set is ready or failed). */
+export function canRemoveBackground(photo: ProductPhoto, level: ReturnType<typeof quotaLevelOf>) {
+  const studio = photo.studio;
+  return (
+    (level === 'ok' || level === 'warning') &&
+    studio !== undefined &&
+    (studio.background ?? 'kept') === 'kept' &&
+    (studio.state === 'studio' || studio.state === 'unavailable')
+  );
+}
+
 /** The quality warnings the studio can raise (the API's `qualityFlags`). */
 const FLAGS = ['small', 'blurry', 'dark', 'bright', 'cut-off', 'duplicate'] as const;
 
@@ -38,6 +66,8 @@ export function PhotosSection({
   productId,
   csrfToken,
   library,
+  quota: initialQuota = null,
+  upgradeUrl = null,
   imageIds,
   onImageIds,
 }: {
@@ -45,10 +75,18 @@ export function PhotosSection({
   readonly csrfToken: string;
   /** `null` when the photo list could not be read. */
   readonly library: readonly ProductPhoto[] | null;
+  /** The seller's background removal this month; null when not read (no counter is shown). */
+  readonly quota?: PhotoQuota | null;
+  /** Where Upgrade plan leads; null shows the limit message without it. */
+  readonly upgradeUrl?: string | null;
   readonly imageIds: readonly string[];
   readonly onImageIds: (ids: string[]) => void;
 }) {
   const t = useTranslations();
+  const format = useFormatter();
+  const [quota, setQuota] = useState<PhotoQuota | null>(initialQuota);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const quotaShown = initialQuota !== null;
   const [photos, setPhotos] = useState<readonly ProductPhoto[]>(library ?? []);
   const [uploading, setUploading] = useState(0);
   const [problems, setProblems] = useState<string[]>([]);
@@ -56,7 +94,9 @@ export function PhotosSection({
   const [choosing, setChoosing] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const base = `catalog/seller/products/${productId}/images`;
-  const waiting = photos.some((photo) => photo.studio?.state === 'processing');
+  const waiting = photos.some(
+    (photo) => photo.studio?.state === 'processing' || photo.studio?.background === 'requested',
+  );
 
   // While a studio version is being made, ask again now and then; the studio part of each photo
   // is the only thing taken from the answer, so photos added meanwhile stay as they are.
@@ -79,9 +119,14 @@ export function PhotosSection({
           }),
         );
       });
+      // A photo counts when its background removal starts: read the month's count again.
+      if (!quotaShown) return;
+      void callApi<PhotoQuota>('GET', 'catalog/seller/photo-studio/quota').then((result) => {
+        if (result.ok) setQuota(result.body);
+      });
     }, STUDIO_POLL_MS);
     return () => clearInterval(timer);
-  }, [waiting, base]);
+  }, [waiting, base, quotaShown]);
 
   if (library === null) {
     return (
@@ -159,6 +204,31 @@ export function PhotosSection({
     }
   }
 
+  async function removeBackground(imageId: string) {
+    setRemoving(imageId);
+    setProblems([]);
+    const result = await callApi<{ background: 'requested' }>(
+      'POST',
+      `${base}/${imageId}/remove-background`,
+      undefined,
+      csrfToken,
+    );
+    setRemoving(null);
+    if (result.ok) {
+      setPhotos((current) =>
+        current.map((photo) =>
+          photo.imageId !== imageId || photo.studio === undefined
+            ? photo
+            : { ...photo, studio: { ...photo.studio, background: 'requested' } },
+        ),
+      );
+    } else if (result.failure.status === 401) {
+      window.location.assign('/session-ended');
+    } else {
+      fail(photoProblemOf(result.failure));
+    }
+  }
+
   async function remove(imageId: string) {
     setConfirming(null);
     setProblems([]);
@@ -183,12 +253,73 @@ export function PhotosSection({
     .filter((photo): photo is ProductPhoto => photo !== undefined);
   const outside = photos.filter((photo) => !imageIds.includes(photo.imageId));
   const tiles = [...inDraft, ...outside];
+  const level = quotaLevelOf(quota);
+  const resetsOn =
+    quota === null
+      ? ''
+      : format
+          .dateTime(new Date(`${quota.resetsOn}T00:00:00Z`), {
+            dateStyle: 'medium',
+            timeZone: 'UTC',
+          })
+          .replace(/ /g, '\u00a0');
 
   return (
     <Card title={t('catalog.edit.photos.title')}>
       <p className="text-sm text-fg-muted">
         {t('catalog.edit.photos.help', { count: photos.length, max: MAX_PHOTOS })}
       </p>
+      {level === 'hidden' || quota === null ? null : (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm">
+            <span className="font-medium">{t('catalog.edit.photos.background.title')}: </span>
+            {t('catalog.edit.photos.background.left', {
+              left: Math.max(0, quota.cutoutsPerMonth - quota.used),
+              limit: quota.cutoutsPerMonth,
+            })}
+          </p>
+          {level === 'reached' ? null : (
+            <p className="text-sm text-fg-muted">
+              {quota.cutoutMode === 'manual'
+                ? t('catalog.edit.photos.background.manual')
+                : t('catalog.edit.photos.background.automatic')}{' '}
+              {t('catalog.edit.photos.background.counts', { date: resetsOn })}
+            </p>
+          )}
+          {level === 'warning' ? (
+            <Banner tone="attention">
+              {t('catalog.edit.photos.background.warning', {
+                left: Math.max(0, quota.cutoutsPerMonth - quota.used),
+              })}
+            </Banner>
+          ) : null}
+          {level === 'reached' ? (
+            <Banner tone="attention" title={t('catalog.edit.photos.background.limit-title')}>
+              <p>
+                {quota.cutoutMode === 'manual'
+                  ? t('catalog.edit.photos.background.limit-manual', { date: resetsOn })
+                  : t('catalog.edit.photos.background.limit-automatic', { date: resetsOn })}
+              </p>
+              {upgradeUrl === null ? null : (
+                <p className="mt-1">
+                  <a
+                    href={upgradeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  >
+                    {t('catalog.edit.photos.background.upgrade')}
+                    <span className="sr-only">
+                      {' '}
+                      {t('catalog.edit.photos.background.upgrade-new-tab')}
+                    </span>
+                  </a>
+                </p>
+              )}
+            </Banner>
+          ) : null}
+        </div>
+      )}
       {problems.length > 0 ? (
         <Banner tone="critical">
           <ul className="list-disc ps-5 text-sm">
@@ -255,6 +386,26 @@ export function PhotosSection({
                     }}
                   />
                 )}
+                <div role="status" className="empty:hidden [&_span]:whitespace-normal">
+                  {photo.studio?.background === 'requested' ? (
+                    <Badge tone="info">{t('catalog.edit.photos.background.requested')}</Badge>
+                  ) : null}
+                  {photo.studio?.background === 'removed' && photo.studio.state === 'studio' ? (
+                    <Badge tone="success">{t('catalog.edit.photos.background.removed')}</Badge>
+                  ) : null}
+                </div>
+                {canRemoveBackground(photo, level) ? (
+                  <div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={removing !== null}
+                      onClick={() => void removeBackground(photo.imageId)}
+                    >
+                      {t('catalog.edit.photos.background.remove')}
+                    </Button>
+                  </div>
+                ) : null}
                 <div>
                   {main ? (
                     <Badge tone="success">{t('catalog.edit.photos.main')}</Badge>

@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 import { callApi } from '../api/client.ts';
 import { EditForm } from './edit-form.tsx';
 import { preparePhoto } from './photo-prepare.ts';
-import type { ProductPhoto, ProductView } from './types.ts';
+import type { PhotoQuota, ProductPhoto, ProductView } from './types.ts';
 
 const call = vi.mocked(callApi);
 const prepare = vi.mocked(preparePhoto);
@@ -49,12 +49,19 @@ const product = (content: Record<string, unknown>): ProductView => ({
   published: null,
   pending: null,
 });
-const mount = (library: readonly ProductPhoto[] | null, content: Record<string, unknown> = {}) =>
+const mount = (
+  library: readonly ProductPhoto[] | null,
+  content: Record<string, unknown> = {},
+  photoQuota: PhotoQuota | null = null,
+  upgradeUrl: string | null = null,
+) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <EditForm
         product={product({ texts: { 'en-AU': { name: 'Dates' } }, ...content })}
         photos={library}
+        photoQuota={photoQuota}
+        upgradeUrl={upgradeUrl}
         locales={['en-AU']}
         defaultLocale="en-AU"
         marketName="Australia"
@@ -290,6 +297,185 @@ describe('photos on the product form', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe('background removal (photo studio 2d)', () => {
+    const quota = (used: number, extra: Partial<PhotoQuota> = {}): PhotoQuota => ({
+      available: true,
+      cutoutMode: 'manual',
+      cutoutsPerMonth: 30,
+      used,
+      resetsOn: '2027-01-01',
+      ...extra,
+    });
+    const ready = (
+      imageId: string,
+      background: 'removed' | 'requested' | 'kept' = 'kept',
+    ): ProductPhoto => ({
+      ...photo(imageId),
+      studio: { state: 'studio', choice: 'studio', flags: [], background },
+    });
+    const upgrade = 'https://shop.example/help/contact?topic=selling';
+
+    it('shows nothing while the Market has no background removal, or the plan has none', () => {
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(0, { available: false }));
+      expect(screen.queryByText(/left this month/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Remove background' })).toBeNull();
+      cleanup();
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(0, { cutoutMode: 'off' }));
+      expect(screen.queryByText(/left this month/)).toBeNull();
+      cleanup();
+      mount([ready('i1')], { imageIds: ['i1'] }, null);
+      expect(screen.queryByRole('button', { name: 'Remove background' })).toBeNull();
+    });
+
+    it('counts what is left, says when a photo counts, and offers Remove background', () => {
+      mount([ready('i1'), ready('i2', 'removed')], { imageIds: ['i1', 'i2'] }, quota(12));
+      expect(screen.getByText('18 of 30 left this month')).toBeTruthy();
+      expect(screen.getByText(/counts when its background removal starts, even if/)).toBeTruthy();
+      expect(screen.getByText(/starts again on 1 Jan 2027/)).toBeTruthy();
+      // The date never breaks over two lines.
+      expect(document.body.textContent).toContain('1\u00a0Jan\u00a02027');
+      expect(screen.queryByText(/background removals this month/)).toBeNull();
+      const [first, second] = tilesOf();
+      expect(within(first!).getByRole('button', { name: 'Remove background' })).toBeTruthy();
+      expect(within(second!).queryByRole('button', { name: 'Remove background' })).toBeNull();
+      expect(within(second!).getByText('Background removed')).toBeTruthy();
+    });
+
+    it('warns from 80% of the month, not before', () => {
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(23));
+      expect(screen.queryByText(/^Only .* left this month\.$/)).toBeNull();
+      cleanup();
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(24));
+      expect(screen.getByText('Only 6 background removals left this month.')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Remove background' })).toBeTruthy();
+      cleanup();
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(29));
+      expect(screen.getByText('Only 1 background removal left this month.')).toBeTruthy();
+    });
+
+    it('shows nothing when the plan gives no removals a month', () => {
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(0, { cutoutsPerMonth: 0 }));
+      expect(screen.queryByText(/left this month/)).toBeNull();
+      expect(screen.queryByText('Monthly background removal limit reached')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Remove background' })).toBeNull();
+    });
+
+    it('offers no removal while a version is being made or the original is used', () => {
+      const processing: ProductPhoto = {
+        ...photo('i1'),
+        studio: { state: 'processing', choice: 'studio', flags: [], background: 'kept' },
+      };
+      const original: ProductPhoto = {
+        ...photo('i2'),
+        studio: { state: 'original-used', choice: 'original', flags: [], background: 'kept' },
+      };
+      const failed: ProductPhoto = {
+        ...photo('i3'),
+        studio: { state: 'unavailable', choice: 'studio', flags: [], background: 'kept' },
+      };
+      mount([processing, original, failed], { imageIds: ['i1', 'i2', 'i3'] }, quota(2));
+      const [first, second, third] = tilesOf();
+      expect(within(first!).queryByRole('button', { name: 'Remove background' })).toBeNull();
+      expect(within(second!).queryByRole('button', { name: 'Remove background' })).toBeNull();
+      expect(within(third!).getByRole('button', { name: 'Remove background' })).toBeTruthy();
+    });
+
+    it('shows Background removed only on the studio version', () => {
+      const original: ProductPhoto = {
+        ...photo('i1'),
+        studio: { state: 'original-used', choice: 'original', flags: [], background: 'removed' },
+      };
+      mount([original], { imageIds: ['i1'] }, quota(2));
+      expect(screen.queryByText('Background removed')).toBeNull();
+    });
+
+    it('at the limit on a manual plan says when removals come back and links Upgrade plan', () => {
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(30), upgrade);
+      expect(screen.getByText('Monthly background removal limit reached')).toBeTruthy();
+      expect(screen.getByText(/You can remove more backgrounds from 1 Jan 2027\./)).toBeTruthy();
+      expect(screen.queryByText(/Choose Remove background under a photo/)).toBeNull();
+      const link = screen.getByRole('link', { name: /Upgrade plan/ });
+      expect(link.getAttribute('href')).toBe(upgrade);
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toContain('noopener');
+      expect(screen.queryByRole('button', { name: 'Remove background' })).toBeNull();
+      cleanup();
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(30), null);
+      expect(screen.queryByRole('link', { name: /Upgrade plan/ })).toBeNull();
+    });
+
+    it('at the limit on an automatic plan says new photos keep their own background', () => {
+      mount(
+        [ready('i1')],
+        { imageIds: ['i1'] },
+        quota(300, { cutoutMode: 'automatic', cutoutsPerMonth: 300 }),
+      );
+      expect(
+        screen.getByText(/New photos keep their own background until 1 Jan 2027\./),
+      ).toBeTruthy();
+      expect(screen.queryByText(/removed automatically/)).toBeNull();
+    });
+
+    it('checks again while a removal runs and refreshes the count', async () => {
+      vi.useFakeTimers();
+      try {
+        call.mockImplementation((_method, path) =>
+          Promise.resolve(
+            path === 'catalog/seller/photo-studio/quota'
+              ? { ok: true, status: 200, body: quota(4) }
+              : { ok: true, status: 200, body: { images: [ready('i1', 'removed')] } },
+          ),
+        );
+        mount([ready('i1', 'requested')], { imageIds: ['i1'] }, quota(3));
+        expect(screen.getByText('Removing background…')).toBeTruthy();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5100);
+        });
+        expect(call).toHaveBeenCalledWith('GET', 'catalog/seller/photo-studio/quota');
+        expect(screen.getByText('Background removed')).toBeTruthy();
+        expect(screen.getByText('26 of 30 left this month')).toBeTruthy();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('sends the seller to sign in again when the session ended', async () => {
+      call.mockResolvedValue({ ok: false, failure: { status: 401, code: 'session.invalid' } });
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(3));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove background' }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith('/session-ended'));
+    });
+
+    it('asks for the removal and shows it in progress', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        call.mockResolvedValue({ ok: true, status: 202, body: { background: 'requested' } });
+        mount([ready('i1')], { imageIds: ['i1'] }, quota(3));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove background' }));
+        expect(await screen.findByText('Removing background…')).toBeTruthy();
+        expect(call).toHaveBeenCalledWith(
+          'POST',
+          'catalog/seller/products/p1/images/i1/remove-background',
+          undefined,
+          'csrf',
+        );
+        expect(screen.queryByRole('button', { name: 'Remove background' })).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('says why a removal was refused', async () => {
+      call.mockResolvedValue({
+        ok: false,
+        failure: { status: 409, code: 'cutout.monthly-limit' },
+      });
+      mount([ready('i1')], { imageIds: ['i1'] }, quota(3));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove background' }));
+      expect(await screen.findByText("You've used this month's background removals.")).toBeTruthy();
     });
   });
 });
