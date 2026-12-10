@@ -2285,7 +2285,8 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
             actionKey: 'promotions.platform-funding.approve',
           },
         });
-        expect(freeShipping.row).toBeNull();
+        // A refused change leaves the mode in force (the real unit also rolls the first row back).
+        expect(freeShipping.row?.mode ?? 'WHOLE_CART').toBe('WHOLE_CART');
         stepUp.fresh = true;
         expect(await setMode('PER_SELLER', 5000n)).toEqual({
           ok: true,
@@ -2363,6 +2364,38 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         expect(freeShipping.sellers.size).toBe(0);
         const view = await make(ViewFreeShippingMode).execute(admin(), {});
         expect(view.ok && view.value.source).toBe('stored');
+      });
+
+      it('needs a fresh code to clear a number above the default (the seller falls to it)', async () => {
+        stepUp.fresh = true;
+        expect((await setMode('PER_SELLER', 5000n)).ok).toBe(true);
+        expect((await setSeller(8000n)).ok).toBe(true);
+        expect(await setSeller(null)).toMatchObject({
+          ok: false,
+          error: { code: 'second-factor.required' },
+        });
+        expect(freeShipping.sellers.get(SELLER)?.thresholdMinor).toBe(8000n);
+        // Raising a number that was below the default gives less, so it needs no code.
+        stepUp.fresh = true;
+        expect((await setSeller(3000n)).ok).toBe(true);
+        expect((await setSeller(4000n)).ok).toBe(true);
+        expect(stepUp.spent).toHaveLength(2);
+      });
+
+      it('gives no free delivery in a real order before the tax ruling', async () => {
+        freeShipping.row = { mode: 'PER_SELLER', sellerDefaultMinor: 100n };
+        const quoted = await make(QuoteDiscounts).execute(
+          system,
+          quoteRequest({
+            shipping: [
+              { id: 'a', sellerId: SELLER, zoneCode: 'metro', amount: money(900n, currency) },
+            ],
+            testMode: false,
+          }),
+        );
+        expect(quoted.ok).toBe(true);
+        if (!quoted.ok) return;
+        expect(quoted.value.shipping[0]!.discount).toBe(rules.gstRulingConfirmed ? 900n : 0n);
       });
 
       it('refuses a malformed seller or number, and a seller user', async () => {

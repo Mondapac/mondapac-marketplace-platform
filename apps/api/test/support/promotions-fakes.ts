@@ -482,6 +482,10 @@ export class MemoryFreeShipping implements FreeShippingModeRepository {
       return Promise.reject(new LockContendedError('promotions.free-shipping-mode'));
     return Promise.resolve(this.row);
   }
+  ensure(_market: MarketContext, record: FreeShippingModeRecord) {
+    this.row ??= record;
+    return Promise.resolve();
+  }
   save(_market: MarketContext, record: FreeShippingModeRecord) {
     this.row = record;
     return Promise.resolve();

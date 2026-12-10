@@ -822,6 +822,8 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
         ok(await repository.sellersOf(market, [sellerId, other])),
       );
       expect(read.ok && [...read.value]).toEqual([[sellerId, 99999999n]]);
+      // Clearing a number above the default lowers what the seller needs: a fresh code.
+      stepUp.fresh = true;
       expect(
         (await make(SetSellerShippingThreshold).execute(admin, { sellerId, thresholdMinor: null }))
           .ok,

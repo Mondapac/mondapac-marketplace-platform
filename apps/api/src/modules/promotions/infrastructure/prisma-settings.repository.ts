@@ -202,6 +202,27 @@ export class PrismaFreeShippingModeRepository implements FreeShippingModeReposit
     throw new LockContendedError('promotions.free-shipping-mode');
   }
 
+  async ensure(
+    market: MarketContext,
+    record: FreeShippingModeRecord,
+    at: Temporal.Instant,
+    by: Id<'Account'>,
+  ): Promise<void> {
+    await this.prisma.tx(market).promotionsFreeShippingMode.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          mode: record.mode,
+          sellerDefaultMinor: record.sellerDefaultMinor,
+          updatedAt: toDate(at),
+          updatedByAccountId: by,
+        },
+      ],
+      skipDuplicates: true,
+    });
+  }
+
   async save(
     market: MarketContext,
     record: FreeShippingModeRecord,

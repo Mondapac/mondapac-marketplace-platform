@@ -67,6 +67,17 @@ export interface FreeShippingModeRepository {
   find(market: MarketContext): Promise<FreeShippingModeRecord | null>;
   /** Like {@link find}, with the row locked until the unit ends when it exists. */
   findForUpdate(market: MarketContext): Promise<FreeShippingModeRecord | null>;
+  /**
+   * Inserts `record` when the Market has no row yet and does nothing otherwise, so the row exists
+   * for {@link findForUpdate} to lock: two first changes then queue on it instead of both reading
+   * "no row" (Hassan L1).
+   */
+  ensure(
+    market: MarketContext,
+    record: FreeShippingModeRecord,
+    at: Temporal.Instant,
+    by: Id<'Account'>,
+  ): Promise<void>;
   save(
     market: MarketContext,
     record: FreeShippingModeRecord,

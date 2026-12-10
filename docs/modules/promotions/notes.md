@@ -50,7 +50,8 @@ shipping. Wallet credit is payment, not a discount, and is not here.
 - Money is integer minor units. Every share is floored; the rounding remainder goes to the largest
   line, ties to the smaller line id. The result never depends on the input order.
 - Free shipping applies per zone when the goods net of the order reaches that zone's threshold
-  (the Market default until an admin sets one).
+  (the Market default until an admin sets one). In the per-seller mode (below) each seller's
+  delivery is measured on its own.
 
 ## Who may do what
 
@@ -579,3 +580,27 @@ Timing: `confirmed_at` is when promotions handled `ordering.order-paid.v1`, not 
 instant. Near local midnight the outbox delay can move an order's discount to the next Market day
 than its GMV; over a period the difference is negligible, and the card says it counts by
 confirmation.
+
+## Per-seller free delivery (summary seller link PR 4, 2026-12-10)
+
+- The Market's free-delivery mode (`promotions.free_shipping_modes`, one row per Market):
+  `WHOLE_CART` (the default, and what a Market with no row has: the zone threshold against the
+  whole order's goods, every delivery free) or `PER_SELLER` (each seller's goods net of discounts
+  against that seller's own number in `promotions.seller_free_shipping_thresholds`, or the mode's
+  `seller_default_minor`; only that seller's delivery is free). In `PER_SELLER` the zone thresholds
+  are not used. Amounts are minor units of the Market currency (no currency column, as for the
+  zone thresholds).
+- The quote still emits one free-shipping offer per zone (`free-shipping:<zone>`, so redemption
+  keys and their CHECK are unchanged); `perSellerMinSpend` makes the engine compare each charge
+  with its own seller's goods. A charge of the whole order (no seller) never gets it.
+- Platform money: a change of mode, a lower default, or a change that lowers a seller's effective
+  number (a number below the one in force, or clearing a number above the default) needs a fresh
+  `promotions.platform-funding.approve` code. The mode row is created with the config defaults
+  before it is locked, so two first changes queue on the lock. Both changes are audited.
+- Buyers: `promotions.view-free-shipping-threshold` (facade `freeShippingTerms`) answers the
+  whole-cart amount or each asked seller's amount, behind the same gates (promotions on, tax ruling
+  confirmed). `POST /orders/summary` answers `sellerFreeDelivery` per delivering seller in this mode
+  and `freeDelivery` null.
+- Follow-ups (non-blocking review notes): the zone threshold endpoints still accept writes in
+  `PER_SELLER` mode (the admin page of PR 5 shows the active mode); a seller number is not checked
+  against the sellers module.

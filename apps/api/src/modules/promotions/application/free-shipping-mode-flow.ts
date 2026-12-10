@@ -111,14 +111,10 @@ export async function setFreeShippingMode(
     async () => {
       if (!(await isStillActive(deps, context))) return err({ code: 'promotions.disabled' });
       // Read with the row locked, so two changes cannot both pass the step-up rule on a stale row.
-      const lock = await locked(() => deps.freeShipping.findForUpdate(context.market));
+      const lock = await lockMode(deps, context, settings, adminId, now);
       if (!lock.ok) return lock;
-      const was = effectiveMode(lock.value, settings);
-      if (
-        lock.value !== null &&
-        was.mode === next.mode &&
-        was.sellerDefaultMinor === next.sellerDefaultMinor
-      ) {
+      const was = lock.value;
+      if (was.mode === next.mode && was.sellerDefaultMinor === next.sellerDefaultMinor) {
         return ok(next);
       }
       // Another way to earn free delivery, or free delivery from a lower spend, changes what the
@@ -183,15 +179,19 @@ export async function setSellerShippingThreshold(
   return deps.unitOfWork.run(context.market, async () => {
     if (!(await isStillActive(deps, context))) return err({ code: 'promotions.disabled' });
     // The mode row locked: a default lowered at the same time cannot let a number slip past.
-    const lock = await locked(() => deps.freeShipping.findForUpdate(context.market));
+    const lock = await lockMode(deps, context, settings, adminId, now);
     if (!lock.ok) return lock;
-    const mode = effectiveMode(lock.value, settings);
+    const mode = lock.value;
     const before = await deps.freeShipping.findSeller(context.market, sellerId);
     if ((before?.thresholdMinor ?? null) === threshold)
       return ok({ sellerId, thresholdMinor: threshold });
-    // Free delivery from a lower spend than the per-seller default is platform money: a fresh code.
+    // Free delivery from a lower spend than the seller had is platform money: a fresh code. That
+    // covers a number below the default, and clearing a number above it (the seller falls back to
+    // the lower default; Sajad B1).
+    const effectiveBefore = before?.thresholdMinor ?? mode.sellerDefaultMinor;
+    const effectiveAfter = threshold ?? mode.sellerDefaultMinor;
     let proof: { sessionId: Id<'Session'>; verifiedAt: Temporal.Instant } | null = null;
-    if (threshold !== null && threshold < mode.sellerDefaultMinor) {
+    if (effectiveAfter < effectiveBefore) {
       const spent = await spendPlatformFundingProof(deps, context);
       if (!spent.ok) return spent;
       proof = spent.value;
@@ -217,6 +217,23 @@ export async function setSellerShippingThreshold(
     );
     return ok({ sellerId, thresholdMinor: threshold });
   });
+}
+
+/**
+ * The mode in force, with its row locked until the unit ends. A Market with no row gets one first,
+ * holding the config defaults (what it already had in force), so a first change locks too.
+ */
+async function lockMode(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  settings: PromotionsSettings,
+  adminId: Id<'Account'>,
+  now: Temporal.Instant,
+): Promise<Result<FreeShippingModeRecord, PromotionsFailure>> {
+  await deps.freeShipping.ensure(context.market, effectiveMode(null, settings), now, adminId);
+  const lock = await locked(() => deps.freeShipping.findForUpdate(context.market));
+  if (!lock.ok) return lock;
+  return ok(effectiveMode(lock.value, settings));
 }
 
 /** The free-delivery terms the quote uses, read inside the caller's unit. */
