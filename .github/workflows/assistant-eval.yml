@@ -58,7 +58,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     environment: assistant-eval
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The writer suite makes 64 calls of up to 25 s each, one at a time.
+    timeout-minutes: 45
 
     env:
       NODE_ENV: test
@@ -124,8 +125,9 @@ jobs:
       # Gateway G4d1, and a Market's models are its list in settings.
       - name: Run the evaluation
         env:
-          KEY: ${{ secrets.ASSISTANT_EVAL_MODEL_API_KEY }}
-          BEDROCK_KEY: ${{ secrets.ASSISTANT_EVAL_BEDROCK_API_KEY }}
+          # Only the chosen route's secret enters this step (Hassan, PR 1831 L2).
+          KEY: ${{ inputs.route == 'anthropic-api' && secrets.ASSISTANT_EVAL_MODEL_API_KEY || '' }}
+          BEDROCK_KEY: ${{ inputs.route == 'bedrock-mantle' && secrets.ASSISTANT_EVAL_BEDROCK_API_KEY || '' }}
           ASSISTANT_EVAL_FAMILY: ${{ inputs.model }}
           ASSISTANT_EVAL_ROUTE: ${{ inputs.route }}
           ASSISTANT_EVAL_SUITE: ${{ inputs.suite }}
@@ -149,8 +151,8 @@ jobs:
             pnpm --filter @mondapac/api eval:assistant
           fi
 
-      # The report holds the synthetic cases, what the model wrote and what the buyer would see;
-      # never the key. Kept 90 days as the record of the run.
+      # The report holds the synthetic cases, what the model wrote and what the buyer, seller or
+      # admin would see; never the key. Kept 90 days as the record of the run.
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@v4
