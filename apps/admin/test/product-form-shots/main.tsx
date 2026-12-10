@@ -137,10 +137,34 @@ const withFields: ProductView = {
           shippingLengthMm: 200,
           shippingWidthMm: 120,
           shippingHeightMm: 60,
+          netQuantity: { amount: 1, unit: 'kg' },
           imageIds: [id(41), id(42)],
         },
-        { variantId: id(22), optionValues: { size: '5kg' }, gtin: '12345' },
+        {
+          variantId: id(22),
+          optionValues: { size: '5kg' },
+          gtin: '12345',
+          netQuantity: { amount: 5, unit: '' },
+        },
       ],
+    },
+    lastSavedAt: '2026-11-06T01:00:00.000Z',
+    baseRevisionId: id(30),
+  },
+};
+// A product without variants: its one variant's net quantity has a card of its own (core group
+// phase 2).
+const simple: ProductView = {
+  ...live,
+  variantModel: 'single',
+  variants: [{ variantId: id(21), state: 'published' }],
+  form: { ...base.form, fields: fields.filter((f) => !f.isVariantOption) },
+  workingCopy: {
+    content: {
+      ...filled,
+      storageTemperature: 'ambient',
+      dangerousGoods: 'none',
+      variants: [{ variantId: id(21), netQuantity: { amount: 1.5, unit: 'kg' } }],
     },
     lastSavedAt: '2026-11-06T01:00:00.000Z',
     baseRevisionId: id(30),
@@ -148,6 +172,7 @@ const withFields: ProductView = {
 };
 const scenarios: Record<string, ProductView> = {
   variants: withFields,
+  simple,
   add: base,
   published: live,
   inactive: { ...live, pausedAt: '2026-10-31T01:00:00.000Z' },

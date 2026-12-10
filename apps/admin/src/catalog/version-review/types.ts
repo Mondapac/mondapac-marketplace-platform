@@ -48,6 +48,8 @@ export interface RevisionVariant {
   readonly shippingLengthMm: number | null;
   readonly shippingWidthMm: number | null;
   readonly shippingHeightMm: number | null;
+  /** How much product the pack holds (core group phase 2); absent from an older API answer. */
+  readonly netQuantity?: { readonly amount: number; readonly unit: string } | null;
   readonly imageIds: readonly string[];
 }
 

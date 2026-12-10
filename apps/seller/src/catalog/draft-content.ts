@@ -1,6 +1,11 @@
 import { fromBase, placesOf, toBase } from './measure.ts';
 import type { FormField, FormOption } from './types.ts';
-import { DRAFT_KEY, SIZE_KEYS, type VariantFieldValues } from './variant-fields.ts';
+import {
+  DRAFT_KEY,
+  SIZE_KEYS,
+  netQuantityValue,
+  type VariantFieldValues,
+} from './variant-fields.ts';
 
 // The editable parts of a working copy beside its texts: categories, tax category, attribute
 // values and variants. Pure functions: they read the saved `content` into editor state and write
@@ -41,6 +46,9 @@ export interface VariantRow {
   readonly lengthMm: string;
   readonly widthMm: string;
   readonly heightMm: string;
+  /** Net quantity as typed (core group phase 2): the amount and the unit code ('' for none). */
+  readonly netAmount: string;
+  readonly netUnit: string;
   /** Ids from the product's photos; the first is the variant's main photo. */
   readonly imageIds: readonly string[];
 }
@@ -52,6 +60,8 @@ export const NO_VARIANT_FIELDS: VariantFieldValues = {
   lengthMm: '',
   widthMm: '',
   heightMm: '',
+  netAmount: '',
+  netUnit: '',
   imageIds: [],
 };
 
@@ -253,12 +263,16 @@ function fieldsOf(entry: Record<string, unknown> | undefined): VariantFieldValue
   const text = (value: unknown): string =>
     typeof value === 'number' ? String(value) : typeof value === 'string' ? value : '';
   const images = entry?.['imageIds'];
+  const net = entry?.['netQuantity'];
+  const netEntry = isObject(net) ? net : {};
   return {
     gtin: text(entry?.['gtin']),
     weightGrams: text(entry?.[DRAFT_KEY.weightGrams]),
     lengthMm: text(entry?.[DRAFT_KEY.lengthMm]),
     widthMm: text(entry?.[DRAFT_KEY.widthMm]),
     heightMm: text(entry?.[DRAFT_KEY.heightMm]),
+    netAmount: text(netEntry['amount']),
+    netUnit: typeof netEntry['unit'] === 'string' ? netEntry['unit'] : '',
     imageIds: Array.isArray(images)
       ? images.filter((item): item is string => typeof item === 'string')
       : [],
@@ -276,11 +290,13 @@ export function variantsWith(rows: readonly VariantRow[]): Record<string, unknow
         (key) => [DRAFT_KEY[key], Number(row[key].trim())] as const,
       ),
     );
+    const netQuantity = netQuantityValue(row.netAmount, row.netUnit);
     return {
       variantId: row.variantId ?? row.key,
       ...(Object.keys(options).length > 0 ? { optionValues: options } : {}),
       ...(row.gtin.trim() !== '' ? { gtin: row.gtin.trim() } : {}),
       ...sizes,
+      ...(netQuantity === null ? {} : { netQuantity }),
       ...(row.imageIds.length > 0 ? { imageIds: [...row.imageIds] } : {}),
     };
   });
@@ -353,4 +369,29 @@ export function contentFrom(
     else delete next['variantAxes'];
   }
   return next;
+}
+
+/**
+ * The saved `variants` of a product whose one variant is fixed (Simple), with that variant's net
+ * quantity set from the form (core group phase 2): its other fields are kept as saved, an entry is
+ * added when the draft has none, and an empty value removes the key. Every other entry is kept. A
+ * draft that never had a `variants` key stays without one while the value is empty.
+ */
+export function singleVariantWith(
+  content: Readonly<Record<string, unknown>>,
+  variantId: string,
+  netQuantity: { readonly amount: number; readonly unit: string } | null,
+): Record<string, unknown> {
+  const stored = content['variants'];
+  const entries = Array.isArray(stored) ? (stored as unknown[]) : [];
+  const at = entries.findIndex((item) => isObject(item) && item['variantId'] === variantId);
+  if (at < 0 && netQuantity === null) return { ...content };
+  const current: Record<string, unknown> =
+    at < 0 ? { variantId } : { ...(entries[at] as Record<string, unknown>) };
+  if (netQuantity === null) delete current['netQuantity'];
+  else current['netQuantity'] = { ...netQuantity };
+  const next = [...entries];
+  if (at < 0) next.push(current);
+  else next[at] = current;
+  return { ...content, variants: next };
 }

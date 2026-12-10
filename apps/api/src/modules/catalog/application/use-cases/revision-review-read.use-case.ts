@@ -1,5 +1,5 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, NetQuantity, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PRODUCT_VIEW } from '../../contracts/permissions';
@@ -37,6 +37,8 @@ export interface AdminRevisionVariantView {
   readonly shippingLengthMm: number | null;
   readonly shippingWidthMm: number | null;
   readonly shippingHeightMm: number | null;
+  /** How much product the pack holds (core group phase 2); null when none was given. */
+  readonly netQuantity: NetQuantity | null;
   readonly imageIds: readonly string[];
 }
 
@@ -191,6 +193,7 @@ function contentView(revision: StoredRevision): AdminRevisionContentView {
       shippingLengthMm: variant.shippingLengthMm,
       shippingWidthMm: variant.shippingWidthMm,
       shippingHeightMm: variant.shippingHeightMm,
+      netQuantity: variant.netQuantity ?? null,
       imageIds: variant.imageIds,
     })),
     imageIds: content.imageIds,

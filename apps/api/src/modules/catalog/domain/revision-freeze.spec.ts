@@ -273,6 +273,72 @@ describe.each(MARKETS)('revision freeze in market $code', ({ locale, tax }) => {
     });
   });
 
+  describe('net quantity (core group phase 2)', () => {
+    const simpleWith = (netQuantity: unknown) =>
+      base({
+        content: { ...base().content, variants: [{ variantId: v(1), netQuantity }] },
+      });
+
+    it('freezes a net quantity on the one variant of a Simple product', () => {
+      const result = freezeWorkingCopy(simpleWith({ amount: 1.5, unit: 'l' }));
+      expect(result.ok && result.value.variants[0]?.netQuantity).toEqual({
+        amount: 1.5,
+        unit: 'l',
+      });
+    });
+
+    it('leaves the key out when the draft has none, so the variant keeps its old shape', () => {
+      const result = freezeWorkingCopy(simpleWith(null));
+      expect(result.ok && Object.hasOwn(result.value.variants[0]!, 'netQuantity')).toBe(false);
+    });
+
+    it('freezes a different net quantity per variant of a Configurable product', () => {
+      const result = freezeWorkingCopy(
+        base({
+          variantModel: 'options',
+          liveVariantIds: [v(1), v(2)],
+          content: {
+            ...base().content,
+            variants: [
+              {
+                variantId: v(1),
+                optionValues: { size: 'l' },
+                netQuantity: { amount: 1, unit: 'kg' },
+              },
+              {
+                variantId: v(2),
+                optionValues: { size: 's' },
+                netQuantity: { amount: 500, unit: 'g' },
+              },
+            ],
+          },
+        }),
+      );
+      expect(result.ok && result.value.variants.map((variant) => variant.netQuantity)).toEqual([
+        { amount: 1, unit: 'kg' },
+        { amount: 500, unit: 'g' },
+      ]);
+    });
+
+    it.each([
+      { amount: 0, unit: 'g' },
+      { amount: 1.2345, unit: 'kg' },
+      { amount: 1.5, unit: 'each' },
+      { amount: 500, unit: 'lb' },
+      { amount: '500', unit: 'g' },
+      { amount: 500 },
+      { amount: 500, unit: null },
+      { amount: null, unit: 'g' },
+      { unit: 'g' },
+      { amount: 500, unit: 'g', label: 'x' },
+      '500 g',
+    ])('refuses the net quantity %j', (netQuantity) => {
+      expect(issues(simpleWith(netQuantity))).toEqual([
+        { path: 'variants.0.netQuantity', code: 'invalid' },
+      ]);
+    });
+  });
+
   describe('Configurable variants', () => {
     const configurable = (variants: unknown, over: Partial<FreezeInput> = {}) =>
       base({

@@ -6202,6 +6202,7 @@
         "taxCategory": "Tax category",
         "storageTemperature": "Storage temperature",
         "dangerousGoods": "Dangerous goods",
+        "netQuantity": "Net quantity",
         "row": "Whole row"
       },
       "column-help": {
@@ -6215,7 +6216,8 @@
         "imageUrl": "Not fetched: add the photo on the product",
         "taxCategory": "A tax category code; the market default is used when empty",
         "storageTemperature": "Ambient, Chilled or Frozen; required",
-        "dangerousGoods": "None, Lithium batteries, Aerosol, Flammable, Corrosive or Other; recommended"
+        "dangerousGoods": "None, Lithium batteries, Aerosol, Flammable, Corrosive or Other; recommended",
+        "netQuantity": "A number and a unit: g, kg, ml, L or each, for example 500 g"
       },
       "checking": {
         "title": "Checking your file",
@@ -6265,6 +6267,7 @@
         "product-type-not-offered": "This product type is not offered in this market",
         "gtin-length": "Not a valid barcode length",
         "gtin-check-digit": "Not a valid barcode: the check digit is wrong",
+        "net-quantity-invalid": "Write a number and a unit (g, kg, ml, L or each), for example 500 g or 1.5 L",
         "image-url-not-https": "Use an https link",
         "image-url-not-fetched": "Image links are not fetched: add the photo on the product",
         "column-not-stored": "Checked, not stored: this catalog has no attribute for it",
@@ -6565,6 +6568,7 @@
         "unknown": "Something went wrong. Try again.",
         "partial": "The new variants were created but the draft wasn't saved with them. Save again.",
         "variant-fields": "Fix the highlighted variant fields before saving.",
+        "net-quantity": "Fix the net quantity before saving.",
         "pause-failed": "The product could not be turned on or off. Read it again, then retry.",
         "second-missing": "Choose the new type's value for every variant before you publish.",
         "draft-not-saved": "The product was created, but what you entered wasn't saved. Enter it again and save the draft.",
@@ -6631,6 +6635,25 @@
           "flammable": "Flammable",
           "corrosive": "Corrosive",
           "other": "Other dangerous goods"
+        }
+      },
+      "net-quantity": {
+        "title": "Net quantity",
+        "amount": "Net quantity",
+        "amount-in-card": "Amount",
+        "amount-help": "Optional. How much product the pack holds, as on the label: for example 500 g, 1.5 L or 6 each.",
+        "unit": "Unit",
+        "unit-placeholder": "Choose",
+        "unit-option": {
+          "g": "g",
+          "kg": "kg",
+          "ml": "ml",
+          "l": "L",
+          "each": "each"
+        },
+        "problem": {
+          "invalid": "Enter a number above 0 and up to 1,000,000, with at most 3 decimal places (whole items for each).",
+          "required": "Enter both the amount and the unit, or leave both empty."
         }
       },
       "details-empty": "Choose a category first. Its attribute set lists what to fill in here.",
@@ -7007,7 +7030,7 @@
         "remove-body": "{count, plural, one {This variant may have prices and stock. Removing it ends them. Adding it again later starts from empty.} other {These variants may have prices and stock. Removing them ends them. Adding them again later starts from empty.}}",
         "remove-confirm": "Remove",
         "step-labels": "4. Name each variant (optional)",
-        "step-details": "5. Barcode, shipping and photos for each variant",
+        "step-details": "5. Barcode, shipping, net quantity and photos for each variant",
         "details-help": "All optional. Shipping left empty uses the product's own values. Photos come from the product's photos above.",
         "details-none": "Tick a combination first.",
         "gtin": "Barcode (GTIN)",
@@ -7457,6 +7480,7 @@
         "single": "Single variant",
         "gtin": "GTIN {gtin}",
         "weight": "{grams} g",
+        "net-quantity": "Net {amount} {unit}",
         "photos": "{count, plural, one {# photo} other {# photos}}",
         "nothing": "No details"
       },
@@ -17497,7 +17521,7 @@
   "promotionsSettings": {
     "title": "Promotion rules",
     "permission-view": "View promotion rules",
-    "intro": "Whether discounts reach carts in this market, the first-order discount and the free-delivery threshold per zone.",
+    "intro": "Whether discounts reach carts in this market, the first-order discount, how free delivery is earned and the free-delivery thresholds.",
     "last-changed": "Switch last changed {when}",
     "optional": "optional",
     "loading": "Loading promotion rules",
@@ -17550,6 +17574,27 @@
         "budget": "Enter an amount, for example 1000.00. 0 means the discount pays nothing."
       }
     },
+    "mode": {
+      "title": "How free delivery is earned",
+      "intro": "Choose whether the whole order earns free delivery, or each seller's items earn free delivery from that seller. The platform pays for free delivery, so changing the mode or lowering a threshold needs a fresh sign-in code.",
+      "label": "Free delivery mode",
+      "WHOLE_CART": "Whole cart",
+      "PER_SELLER": "Per seller",
+      "help": {
+        "WHOLE_CART": "When the order's items, after discounts, reach the zone threshold below, delivery from every seller is free.",
+        "PER_SELLER": "Each seller's items, after discounts, count toward that seller's threshold. Only that seller's delivery becomes free."
+      },
+      "default": "Default seller threshold",
+      "default-help": "Used for every seller without a threshold of their own."
+    },
+    "sellers": {
+      "uses-default": "Uses the default seller threshold.",
+      "threshold-for": "Free delivery threshold for {seller}",
+      "unknown": "Store {id}",
+      "add": "Add a seller",
+      "add-help": "Give one seller its own threshold.",
+      "add-label": "Seller"
+    },
     "zones": {
       "title": "Free delivery threshold",
       "intro": "Orders at or above the threshold get free delivery. A zone uses the market default unless it has its own.",
@@ -17563,7 +17608,8 @@
       "add": "Add a zone",
       "add-help": "The zone code, as in Service areas.",
       "add-button": "Add",
-      "code-invalid": "Use letters, numbers, dashes and underscores only (up to 64)."
+      "code-invalid": "Use letters, numbers, dashes and underscores only (up to 64).",
+      "per-seller-note": "Free delivery is per seller, so these zone thresholds are not used. They apply again if you switch back to whole cart."
     },
     "error": {
       "invalid": "Some values were not accepted. Check the fields and try again.",

@@ -31,6 +31,7 @@ export const SELLER_COLUMN_KEYS = [
   'length',
   'width',
   'height',
+  'netQuantity',
 ] as const;
 export type SellerColumnKey = (typeof SELLER_COLUMN_KEYS)[number];
 
@@ -119,6 +120,15 @@ export const SELLER_COLUMNS: readonly SellerColumn[] = Object.freeze([
   { key: 'length', header: 'Length (mm)', aliases: ['length'], modes: MINE, requiredIn: [] },
   { key: 'width', header: 'Width (mm)', aliases: ['width'], modes: MINE, requiredIn: [] },
   { key: 'height', header: 'Height (mm)', aliases: ['height'], modes: MINE, requiredIn: [] },
+  // Net quantity (core group phase 2): one cell, a number and a unit (`500 g`, `1.5 L`). Matched
+  // here before the price-and-stock mark, which would otherwise ignore a header with "quantity".
+  {
+    key: 'netQuantity',
+    header: 'Net quantity',
+    aliases: ['net content', 'net contents'],
+    modes: MINE,
+    requiredIn: [],
+  },
 ]);
 
 /** The header of a column as the template shows it. */

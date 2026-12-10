@@ -146,6 +146,30 @@ describe('EditForm', () => {
     await expectToast('Draft saved.');
   });
 
+  it('saves the net quantity of a product without variants on its one variant', async () => {
+    call.mockResolvedValue(saved);
+    mount();
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'g' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    const body = call.mock.calls[0]?.[2] as { content: Record<string, unknown> };
+    expect(body.content['variants']).toEqual([
+      { variantId: 'v1', netQuantity: { amount: 500, unit: 'g' } },
+    ]);
+  });
+
+  it('keeps the save back while the net quantity has no unit', async () => {
+    mount();
+    fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '500' } });
+    expect(
+      screen.getByText('Enter both the amount and the unit, or leave both empty.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Fix the net quantity before saving.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+  });
+
   it('submits without saving first when nothing changed', async () => {
     call.mockResolvedValue({
       ok: true,

@@ -1,4 +1,4 @@
-import { pickText } from '@mondapac/shared-kernel';
+import { isNetQuantityUnit, pickText } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type {
   MarketTransaction,
@@ -81,6 +81,8 @@ export class PrismaPublishedProductReader implements PublishedProductReader {
         shippingLengthMm: true,
         shippingWidthMm: true,
         shippingHeightMm: true,
+        netQuantityAmount: true,
+        netQuantityUnit: true,
       },
     });
     const published = new Map(
@@ -143,6 +145,11 @@ export class PrismaPublishedProductReader implements PublishedProductReader {
             widthMm: row.shippingWidthMm,
             heightMm: row.shippingHeightMm,
           },
+          // CHECK keeps both set or both NULL and the unit in the kernel's list.
+          netQuantity:
+            row.netQuantityAmount === null || !isNetQuantityUnit(row.netQuantityUnit)
+              ? null
+              : { amount: Number(row.netQuantityAmount.toString()), unit: row.netQuantityUnit },
         };
       }),
       brand,

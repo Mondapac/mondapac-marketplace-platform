@@ -2,6 +2,7 @@
 
 import { Banner, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { NetQuantityField } from './net-quantity-field.tsx';
 import type { VariantRow } from './draft-content.ts';
 import { imageUrl } from './images-section.tsx';
 import {
@@ -22,8 +23,8 @@ const SIZE_LABEL: Record<SizeKey, string> = {
 
 /**
  * Step 4 of the variants editor (variants V4): for each ticked variant, its barcode, shipping
- * weight and box, and the photos it picks from the product's photos. Every field is optional;
- * a problem shows under its field and the parent blocks the save until it is fixed.
+ * weight and box, its net quantity and the photos it picks from the product's photos. Every field
+ * is optional; a problem shows under its field and the parent blocks the save until it is fixed.
  */
 export function VariantDetails({
   rows,
@@ -107,6 +108,15 @@ export function VariantDetails({
                 />
               ))}
             </div>
+            <NetQuantityField
+              name={`variant.${row.key}.netQuantity`}
+              amount={row.netAmount}
+              unit={row.netUnit}
+              help={index === 0}
+              onChange={(next) =>
+                onRow(row, { ...row, netAmount: next.amount, netUnit: next.unit })
+              }
+            />
             <div className="flex flex-col gap-2">
               <p className="text-sm font-medium">{t('catalog.productForm.grid.photos')}</p>
               {galleryIds.length === 0 ? (

@@ -168,6 +168,16 @@ export {
 } from './goods-handling';
 export type { DangerousGoodsClass, StorageTemperature } from './goods-handling';
 
+export {
+  NET_QUANTITY_AMOUNT_MAX,
+  NET_QUANTITY_DECIMALS,
+  NET_QUANTITY_UNITS,
+  isNetQuantityAmount,
+  isNetQuantityUnit,
+  netQuantityOf,
+} from './net-quantity';
+export type { NetQuantity, NetQuantityUnit } from './net-quantity';
+
 export { parsePlainText } from './plain-text';
 export type { InvisibleCharacterKind, PlainText, PlainTextError } from './plain-text';
 

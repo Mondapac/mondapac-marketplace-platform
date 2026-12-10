@@ -6,6 +6,7 @@ import {
   PROMOTIONS_MANAGE,
   PROMOTIONS_SETTINGS_MANAGE,
   PROMOTIONS_SETTINGS_VIEW,
+  SELLERS_VIEW,
   SWITCH_PATH,
   type MarketSwitch,
 } from '../../../../src/promotions-settings/types.ts';
@@ -63,6 +64,7 @@ export default async function PromotionsSettingsPage() {
       initial={read.body}
       canManageSwitch={permissionKeys.includes(PROMOTIONS_SETTINGS_MANAGE)}
       canManagePromotions={permissionKeys.includes(PROMOTIONS_MANAGE)}
+      canFindSellers={permissionKeys.includes(SELLERS_VIEW)}
       csrfToken={csrfToken}
     />,
   );

@@ -70,7 +70,10 @@ const product: ProductView = {
       },
       categoryIds: [id(11)],
       taxCategoryCode: 'gst-free-food',
+      storageTemperature: 'ambient',
       attributeValues: { origin: 'in' },
+      // Net quantity of the one variant (core group phase 2).
+      variants: [{ variantId: id(21), netQuantity: { amount: 1.5, unit: 'kg' } }],
     },
     lastSavedAt: '2026-11-05T01:00:00.000Z',
     baseRevisionId: null,
