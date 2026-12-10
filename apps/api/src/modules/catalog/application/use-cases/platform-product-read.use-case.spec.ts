@@ -151,4 +151,22 @@ describe.each(['AU', 'ZZ'] as const)('platform-product.read family in market %s'
     expect(result.ok && result.value.familyCode).toBe('default-for-market');
     expect(asked).toEqual([null]);
   });
+
+  it('offers the retired description text of the draft for the product description (core group phase 3)', async () => {
+    const copy = {
+      ...copyOf(['cat-1']),
+      content: {
+        categoryIds: ['cat-1'],
+        texts: { en: { name: 'Dates', description: null } },
+        attributeValues: { description: { en: 'Sweet dates' } },
+      },
+    } as unknown as WorkingCopy;
+    const { useCase, product } = rig({ copy, resolved: { ok: true, familyCode: 'pantry' } });
+    const result = await useCase.execute(context, { productId: product.state.id });
+    if (!result.ok) throw new Error('refused');
+    expect(result.value.descriptionOffers).toEqual([
+      { locale: 'en', text: 'Sweet dates', kind: 'fill' },
+    ]);
+    expect(result.value.valueSuggestions).toEqual([]);
+  });
 });

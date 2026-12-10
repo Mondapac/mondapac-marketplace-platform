@@ -2176,6 +2176,11 @@
         "value-for": "{type} of {variant}",
         "remove": "Don't add a second type",
         "missing": "Choose the new type's value for every variant before you submit."
+      },
+      "description-offer": {
+        "moved": "Moved here from the old Description detail, which products no longer have. Check it before you submit.",
+        "differs-title": "This product also had a separate Description detail",
+        "differs-body": "That detail is being retired and is removed when you submit. Copy anything you want to keep into the description above. Its text:"
       }
     },
     "offer-edit": {

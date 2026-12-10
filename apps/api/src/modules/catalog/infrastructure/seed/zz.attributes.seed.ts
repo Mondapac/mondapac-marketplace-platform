@@ -81,6 +81,8 @@ export const ZZ_ATTRIBUTE_DEFINITIONS: readonly SeededDefinition[] = [
     names: { ja: 'Manufacturer', en: 'Fabricant ou responsable' },
     options: [],
   },
+  // Retired from every feature set (core group plan, phase 3): kept as a definition in this fixture
+  // Market so the tests read values stored before the retirement, as live Markets hold them.
   {
     code: 'description',
     dataType: 'long-text',
@@ -99,10 +101,7 @@ export const ZZ_ATTRIBUTE_FAMILIES: readonly SeededFamily[] = [
     groups: [
       {
         groupCode: 'general',
-        attributes: [
-          { code: 'brand', required: true, isVariantOption: false },
-          { code: 'description', required: true, isVariantOption: false },
-        ],
+        attributes: [{ code: 'brand', required: true, isVariantOption: false }],
       },
       {
         groupCode: 'details',

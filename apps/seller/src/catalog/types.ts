@@ -165,6 +165,11 @@ export interface ProductView {
    * typed as text before the field became the country list); the seller confirms by saving.
    */
   readonly valueSuggestions?: readonly ListValueSuggestion[];
+  /**
+   * The retired Description detail's text per language (core group phase 3): `fill` puts it in an
+   * empty description; `differs` shows it beside a filled one. A submit drops it.
+   */
+  readonly descriptionOffers?: readonly DescriptionOffer[];
   /** Newest first. An open one keeps its field empty. */
   readonly suggestions?: readonly ValueSuggestion[];
   /** The tags named by the draft, the published and the pending version, each once. */
@@ -417,6 +422,13 @@ export interface OwnTopicSuggestionList {
   readonly openCount: number;
   readonly maxOpen: number;
   readonly locales: { readonly default: string; readonly supported: readonly string[] };
+}
+
+/** The retired Description detail's text offered for the product description in one language. */
+export interface DescriptionOffer {
+  readonly locale: string;
+  readonly text: string;
+  readonly kind: 'fill' | 'differs';
 }
 
 /** A value of a field's list offered for a stored text the field no longer reads. */

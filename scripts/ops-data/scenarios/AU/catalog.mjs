@@ -161,13 +161,6 @@ const CATEGORIES = [
 const ATTRIBUTES = [
   { code: 'brand', dataType: 'text', name: 'Brand', bounds: { maxLength: 80 } },
   {
-    code: 'description',
-    dataType: 'long-text',
-    name: 'Description',
-    localizable: true,
-    bounds: { maxLength: 2000 },
-  },
-  {
     code: 'country-of-origin',
     dataType: 'text',
     name: 'Country of origin',
@@ -258,7 +251,6 @@ const FEATURE_SETS = [
         groupCode: 'details',
         name: 'Details',
         attributes: [
-          ['description', 'required'],
           ['pack-size', 'optional'],
           ['volume', 'optional'],
           ['storage', 'recommended'],
@@ -277,7 +269,6 @@ const FEATURE_SETS = [
         groupCode: 'details',
         name: 'Details',
         attributes: [
-          ['description', 'required'],
           ['pack-size', 'optional'],
           ['storage', 'recommended'],
           ['ingredients', 'optional'],
@@ -294,7 +285,6 @@ const FEATURE_SETS = [
         groupCode: 'details',
         name: 'Details',
         attributes: [
-          ['description', 'required'],
           ['volume', 'optional'],
           ['flavour', 'optional'],
           ['ingredients', 'optional'],
@@ -305,10 +295,8 @@ const FEATURE_SETS = [
   {
     code: 'household',
     name: 'Household',
-    groups: [
-      CORE,
-      { groupCode: 'details', name: 'Details', attributes: [['description', 'required']] },
-    ],
+    // The details group held only the Description detail, retired in core group phase 3.
+    groups: [CORE],
   },
 ];
 

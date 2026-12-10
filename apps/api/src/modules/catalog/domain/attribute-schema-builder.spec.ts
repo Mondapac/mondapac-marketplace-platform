@@ -43,7 +43,6 @@ describe('buildAttributeSchema', () => {
     if (!built.ok) throw new Error(built.missingCodes.join());
     expect(built.schema.fields.map((field) => field.code)).toEqual([
       'brand',
-      'description',
       'colour',
       'grade',
       'weight-grams',
@@ -51,13 +50,7 @@ describe('buildAttributeSchema', () => {
     expect(built.schema.schemaRef).toEqual({
       familyCode: 'default',
       familyRevisionId: 'fr1',
-      definitionRevisionIds: [
-        'dr-brand',
-        'dr-description',
-        'dr-colour',
-        'dr-grade',
-        'dr-weight-grams',
-      ],
+      definitionRevisionIds: ['dr-brand', 'dr-colour', 'dr-grade', 'dr-weight-grams'],
     });
   });
 

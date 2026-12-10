@@ -204,6 +204,7 @@ describe('admin attribute reads over HTTP (integration)', () => {
       'attribute-family.group-repeated': 422,
       'attribute-family.attribute-invalid': 422,
       'attribute-family.attribute-repeated': 422,
+      'attribute-family.attribute-retired': 422,
       'attribute-family.default-name-required': 422,
       'attribute-family.text-invalid': 422,
       'attribute-family.too-many': 422,

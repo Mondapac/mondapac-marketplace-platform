@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261210-seller-country-list-search",
+  "area": "catalog",
+  "title": "جست‌وجو در فهرست کشور فرم فروشنده",
+  "desc": "Country of origin در فرم محصول فروشنده یک select بومی با ~۲۵۰ کشور است و جست‌وجو ندارد؛ مثل فرم ادمین (SearchSelect) فهرستِ قابل جست‌وجو شود.",
+  "src": "PR 1833 بازبینی رضا (R3)؛ docs/modules/catalog/brief.md ردیف گروه Core فاز ۳ بخش ۲",
+  "date": "2026-12-10",
+  "trig": "بعد از ادغام گروه Core فاز ۳؛ اولویت با صاحب محصول",
+  "prio": "پایین",
+  "status": "موکول"
+}
