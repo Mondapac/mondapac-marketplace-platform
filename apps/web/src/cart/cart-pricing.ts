@@ -42,8 +42,11 @@ export function useCartTotal(): { readonly count: number; readonly total: Money 
 
 /** The server's summary of the cart now (null: none asked for, not answered yet, or failed). */
 function useServerSummary(active: boolean, hasCart: boolean): CheckoutSummary | null {
-  const { cart, customer, live } = useStore();
-  const key = cartKey(cart);
+  const { cart, customer, live, deliverTo } = useStore();
+  // The Deliver-to postcode only tells the server which delivery zone's free-delivery card to
+  // answer; a new location asks again.
+  const postcode = deliverTo?.postcode;
+  const key = `${cartKey(cart)}|${postcode ?? ''}`;
   const ask = active && live && customer !== null && hasCart;
   const [answer, setAnswer] = useState<{
     readonly key: string;
@@ -53,7 +56,7 @@ function useServerSummary(active: boolean, hasCart: boolean): CheckoutSummary | 
     if (!ask) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      api.readCartSummary().then(
+      api.readCartSummary(postcode).then(
         (result) => {
           if (current && result.kind === 'ok') setAnswer({ key, summary: result.value });
         },
@@ -64,7 +67,7 @@ function useServerSummary(active: boolean, hasCart: boolean): CheckoutSummary | 
       current = false;
       window.clearTimeout(timer);
     };
-  }, [ask, key]);
+  }, [ask, key, postcode]);
   // An answer to other quantities is not this cart's: the view is then the cart's own.
   return ask && answer !== null && answer.key === key ? answer.summary : null;
 }

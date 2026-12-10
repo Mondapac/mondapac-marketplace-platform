@@ -21,6 +21,7 @@ export function withSummary(view: CartView, summary: CheckoutSummary): CartView 
     discount: summary.discount,
     total: summary.total,
     includedTax: summary.tax,
+    freeDelivery: summary.freeDelivery,
   };
 }
 

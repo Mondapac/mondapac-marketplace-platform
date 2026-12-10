@@ -38,6 +38,8 @@ function terms(id: string, name: string, logo?: string): SellerTerms {
   return {
     id,
     name,
+    // The sample's store pages are addressed by the seller's id.
+    storeSlug: id,
     ...(logo === undefined ? {} : { logo }),
     ...(minimum === undefined ? {} : { minimumOrder: money(minimum) }),
   };

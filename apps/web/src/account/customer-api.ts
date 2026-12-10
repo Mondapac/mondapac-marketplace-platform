@@ -2,6 +2,7 @@ import type { Palette, TextSize } from '../preferences/preferences.ts';
 import type {
   CheckoutCustomer,
   DeliveryMethod,
+  FreeDelivery,
   MethodOption,
   MethodPrice,
   MethodReason,
@@ -933,6 +934,11 @@ export function payByCard(
  * expected total; the page shows these figures, never ones it worked out itself.
  */
 export interface CheckoutSummary {
+  /**
+   * How far the goods are from free delivery, as the server says (null: nothing to show). The page
+   * never works the amounts out itself.
+   */
+  readonly freeDelivery: FreeDelivery | null;
   readonly items: Money;
   /** Off the goods and off the delivery. */
   readonly discount: Money;
@@ -940,6 +946,18 @@ export interface CheckoutSummary {
   /** All the tax of the order. */
   readonly tax: Money;
   readonly total: Money;
+}
+
+/** The server's free-delivery progress; null for none or for an answer that is not one. */
+function freeDeliveryOf(value: unknown): FreeDelivery | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { threshold, remaining, reached } = value as Record<string, unknown>;
+  const limit = moneyOf(threshold);
+  const left = moneyOf(remaining);
+  if (!limit || !left || typeof reached !== 'boolean') return null;
+  if (limit.currency !== left.currency || limit.amount <= 0 || left.amount > limit.amount)
+    return null;
+  return { threshold: limit, remaining: left, reached };
 }
 
 function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | undefined {
@@ -954,7 +972,9 @@ function checkoutSummaryOf(json: Record<string, unknown>): CheckoutSummary | und
   // One order, one currency: a summary in two is not one this page can show.
   if ([items, itemDiscount, delivery, deliveryDiscount, tax].some((m) => m.currency !== currency))
     return undefined;
+  const freeDelivery = freeDeliveryOf(json.freeDelivery);
   return {
+    freeDelivery: freeDelivery !== null && freeDelivery.threshold.currency === currency ? freeDelivery : null,
     items,
     discount: { amount: itemDiscount.amount + deliveryDiscount.amount, currency },
     delivery,
@@ -981,8 +1001,14 @@ export function readCheckoutSummary(order: OrderRequestBody): Promise<ApiResult<
  * `POST orders/summary` with no address: the server prices the goods of the cart only (BUG-054
  * part 2), with the discounts it gives now and no delivery. Nothing is reserved or charged.
  */
-export function readCartSummary(): Promise<ApiResult<CheckoutSummary>> {
-  return call('POST', 'orders/summary', {}, checkoutSummaryOf);
+export function readCartSummary(postcode?: string): Promise<ApiResult<CheckoutSummary>> {
+  // The Deliver-to postcode only names the delivery zone of the free-delivery card; no price moves.
+  return call(
+    'POST',
+    'orders/summary',
+    postcode === undefined || postcode === '' ? {} : { postcode },
+    checkoutSummaryOf,
+  );
 }
 
 /**

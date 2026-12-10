@@ -3,6 +3,7 @@ import type {
   CartItem,
   CartSource,
   DeliveryMethod,
+  FreeDelivery,
   Money,
   SellerTerms,
 } from '../storefront/types.ts';
@@ -139,6 +140,8 @@ export interface CartView {
   readonly includedTax: Money;
   /** Sellers below their minimum order: checkout is blocked while there is one. */
   readonly blocked: readonly CartGroup[];
+  /** The server's free-delivery progress (null until it says, or when there is nothing to show). */
+  readonly freeDelivery: FreeDelivery | null;
 }
 
 /**
@@ -203,6 +206,7 @@ export function viewCart(
       currency,
     },
     blocked: groups.filter((g) => g.shortfall.amount > 0),
+    freeDelivery: null,
   };
 }
 

@@ -136,6 +136,13 @@ function displayOf(value: unknown, photo: PhotoUrl | null): Display | null {
   };
 }
 
+/** A store address as the store page takes it (lower-case words with hyphens); else null. */
+function slugOf(value: unknown): string | null {
+  return typeof value === 'string' && value.length <= 50 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
+    ? value
+    : null;
+}
+
 /** A buyable line's item, or null when any part the screens need is missing. */
 function itemOf(
   line: Json,
@@ -206,10 +213,12 @@ export function liveCartOf(
         continue;
       }
       items[key] = item;
+      const storeSlug = slugOf(group.storeSlug);
       sellers[sellerId] ??= {
         id: sellerId,
         name: text(group.sellerName) ?? '',
         ...(minimumOrder === null ? {} : { minimumOrder }),
+        ...(storeSlug === null ? {} : { storeSlug }),
       };
       cart[key] = { quantity, unitPrice: item.price, limit: lineLimit(item.lowStock) };
     }
