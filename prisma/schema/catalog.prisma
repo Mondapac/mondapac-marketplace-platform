@@ -1397,7 +1397,6 @@ model CatalogPhotoStudioJob {
   image           CatalogProductImage        @relation(fields: [marketId, imageId, productId], references: [marketId, id, productId], onDelete: Cascade, onUpdate: Restrict)
   settings        CatalogPhotoStudioSettings @relation(fields: [marketId, settingsVersion], references: [marketId, version], onDelete: Restrict, onUpdate: Restrict)
   renditions      CatalogProductImageStudioRendition[]
-  cutoutRuns      CatalogPhotoStudioCutoutRun[]
 
   @@id([marketId, id])
   @@unique([marketId, imageId, settingsVersion, engineVersion])
@@ -1407,17 +1406,18 @@ model CatalogPhotoStudioJob {
 
 /// One cutout the photo worker started (photo studio phase 2c-1): written before the engine runs,
 /// once per try of a job, so the Market's daily cap counts the runs that timed out or failed too.
-/// Insert-only; goes with its job (cascade).
+/// Insert-only, and no relation to the job on purpose: a run outlives its job and photo, so a
+/// seller cannot empty the cap by deleting photos. Old rows go only by a retention sweep.
 model CatalogPhotoStudioCutoutRun {
-  marketId  String                @map("market_id") @db.VarChar(8)
-  tenantId  String                @map("tenant_id")
-  jobId     String                @map("job_id") @db.Uuid
-  /// The job's try, from 1.
-  attempt   Int                   @db.SmallInt
+  marketId  String   @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  /// The job, without a foreign key (see above).
+  jobId     String   @map("job_id") @db.Uuid
+  /// The job's try, 1 to 10 (CHECK).
+  attempt   Int      @db.SmallInt
   /// The engine and its version, `<name>-<version>`, e.g. `local-cpu-0123456789ab` (CHECK).
   engine    String
-  startedAt DateTime              @map("started_at") @db.Timestamptz(6)
-  job       CatalogPhotoStudioJob @relation(fields: [marketId, jobId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+  startedAt DateTime @map("started_at") @db.Timestamptz(6)
 
   @@id([marketId, jobId, attempt])
   @@index([marketId, startedAt])

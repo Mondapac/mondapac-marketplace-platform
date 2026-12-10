@@ -35,6 +35,7 @@ import { SweepOrphanImageFiles } from '../../src/modules/catalog/application/use
 import type { SaveWorkingCopy } from '../../src/modules/catalog/application/working-copy/save-working-copy.service';
 import { Product } from '../../src/modules/catalog/domain/product';
 import { simpleProductType } from '../../src/modules/catalog/domain/product-types/simple';
+import type { PhotoStudioJobStore } from '../../src/modules/catalog/application/ports/photo-studio-job.store';
 import { PrismaPhotoStudioJobStore } from '../../src/modules/catalog/infrastructure/prisma-photo-studio-job.store';
 import { PrismaPhotoStudioRepository } from '../../src/modules/catalog/infrastructure/prisma-photo-studio.repository';
 import { PrismaProductImageRepository } from '../../src/modules/catalog/infrastructure/prisma-product-image.repository';
@@ -1119,6 +1120,49 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         await drain();
       });
 
+      it('deleting a photo never lowers the cap count, and a gate fault means no cutout', async () => {
+        await drain();
+        await switchTo('local-cpu', 5000);
+        const product = await newProduct();
+        const view = await uploaded(product.state.id);
+        expect(await runOnce(withEngine())).toBe(true);
+        expect(await cutoutStep(view.imageId)).toMatch(/^ok:local-cpu@fake01/);
+        const counted = await runsNow();
+        const removed = await remove.execute(sellerContext(), {
+          productId: product.state.id,
+          imageId: view.imageId,
+        });
+        expect(removed.ok).toBe(true);
+        expect(await jobsOf(view.imageId)).toEqual([]);
+        expect(await runsNow()).toBe(counted);
+
+        // A store whose switch read fails: the photo is processed without the cutout.
+        const real = new PrismaPhotoStudioJobStore(persistence.service);
+        const broken: PhotoStudioJobStore = {
+          failExhausted: (...args) => real.failExhausted(...args),
+          claim: (...args) => real.claim(...args),
+          heartbeat: (...args) => real.heartbeat(...args),
+          complete: (...args) => real.complete(...args),
+          release: (...args) => real.release(...args),
+          recordCutoutRun: (...args) => real.recordCutoutRun(...args),
+          cutoutGate: () => Promise.reject(new Error('down')),
+        };
+        const faulty = new RunPhotoStudioJob(gate, {
+          unitOfWork: persistence.unitOfWork,
+          studioJobs: broken,
+          objectStore: store,
+          clock: workerClock,
+          ids: { next: <K extends string>() => uuid7() as Id<K> },
+          studioRunLimits: { jobTimeoutMs: 60_000, cutoutMaxQueue: 50, cutoutMaxLoadPerCpu: 0.85 },
+          cutoutEngine: engine,
+        });
+        const next = await queuedPhoto();
+        const before = cutouts;
+        expect(await runOnce(faulty)).toBe(true);
+        expect(cutouts).toBe(before);
+        expect(await cutoutStep(next)).toBe('skipped:gate-unavailable');
+      });
+
       it('a run row is written once, and the switch values are checked', async () => {
         await expect(
           app.query(
@@ -1126,6 +1170,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             [market.marketId, 'other'],
           ),
         ).rejects.toThrow(/permission denied|rejected|not allowed/i);
+        await expect(app.query('TRUNCATE catalog.photo_studio_cutout_runs')).rejects.toThrow();
         await expect(
           app.query(
             `INSERT INTO catalog.photo_studio_settings
