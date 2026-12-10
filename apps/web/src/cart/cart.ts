@@ -4,6 +4,7 @@ import type {
   CartSource,
   DeliveryMethod,
   FreeDelivery,
+  SellerFreeDelivery,
   Money,
   SellerTerms,
 } from '../storefront/types.ts';
@@ -142,7 +143,13 @@ export interface CartView {
   readonly blocked: readonly CartGroup[];
   /** The server's free-delivery progress (null until it says, or when there is nothing to show). */
   readonly freeDelivery: FreeDelivery | null;
+  /** The per-seller mode: each delivering seller's progress (null: whole cart, or nothing). */
+  readonly sellerFreeDelivery: readonly SellerFreeDelivery[] | null;
 }
+
+/** A seller's own progress to free delivery in the per-seller mode, if the server sent one. */
+export const sellerFreeOf = (view: CartView, sellerId: string): SellerFreeDelivery | undefined =>
+  view.sellerFreeDelivery?.find((entry) => entry.sellerId === sellerId);
 
 /**
  * The cart by seller, in the order the sellers were first added, with each seller's minimum order.
@@ -207,6 +214,7 @@ export function viewCart(
     },
     blocked: groups.filter((g) => g.shortfall.amount > 0),
     freeDelivery: null,
+    sellerFreeDelivery: null,
   };
 }
 

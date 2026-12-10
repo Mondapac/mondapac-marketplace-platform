@@ -3950,10 +3950,20 @@
       ],
       ["checkout.shop-more", "2327eb28057b", "خرید بیشتر"],
       ["checkout.shop-more-from", "125413633f55", "خرید بیشتر از {seller}"],
+      ["cart.free-delivery-sellers", "19a912c4915c", "ارسال رایگان: {free} از {count} فروشنده"],
+      ["cart.free-delivery-seller-reached", "2c125ac08cf4", "ارسال این فروشنده رایگان است"],
+      ["cart.free-delivery-seller-add", "be8035b24958", "از همین فروشنده بیشتر اضافه کنید"],
+      ["cart.free-delivery-seller-reached-note", "00a57d008a00", "ارسال این فروشنده رایگان است"],
+      ["checkout.delivery-free", "f411a1fb6275", "رایگان"],
       [
-        "checkout.total-changed",
-        "f3c429be4877",
-        "جمع کل شما به {total} تغییر کرد، چون قیمتی یا سبد شما عوض شد."
+        "checkout.total-lower",
+        "c9389453ab77",
+        "جمع کل شما اکنون {total} است و از {was} کمتر شده، چون قیمتی، تخفیفی یا سبد شما عوض شد."
+      ],
+      [
+        "checkout.total-higher",
+        "ac7108f5a9ca",
+        "جمع کل شما اکنون {total} است و از {was} بیشتر شده، چون قیمتی یا سبد شما عوض شد. پیش از پرداخت آن را ببینید."
       ],
       ["seller.back-to-checkout", "2afb7d4704e6", "بازگشت به پرداخت"],
       ["checkout.dismiss", "48845bff334a", "بستن"]
@@ -7611,10 +7621,20 @@
       ],
       ["checkout.shop-more", "2327eb28057b", "تسوّق أكثر"],
       ["checkout.shop-more-from", "125413633f55", "تسوّق أكثر من {seller}"],
+      ["cart.free-delivery-sellers", "19a912c4915c", "توصيل مجاني: {free} من {count} بائعين"],
+      ["cart.free-delivery-seller-reached", "2c125ac08cf4", "توصيل مجاني من هذا البائع"],
+      ["cart.free-delivery-seller-add", "be8035b24958", "أضف المزيد من هذا البائع"],
+      ["cart.free-delivery-seller-reached-note", "00a57d008a00", "التوصيل من هذا البائع مجاني"],
+      ["checkout.delivery-free", "f411a1fb6275", "مجاني"],
       [
-        "checkout.total-changed",
-        "f3c429be4877",
-        "تغيّر إجماليك إلى {total} لأن سعراً أو سلتك تغيّر."
+        "checkout.total-lower",
+        "c9389453ab77",
+        "أصبح إجماليك {total}، بعد أن كان {was}، لأن سعراً أو خصماً أو سلتك تغيّر."
+      ],
+      [
+        "checkout.total-higher",
+        "ac7108f5a9ca",
+        "أصبح إجماليك {total}، بعد أن كان {was}، لأن سعراً أو سلتك تغيّر. تحقّق منه قبل الدفع."
       ],
       ["seller.back-to-checkout", "2afb7d4704e6", "العودة إلى الدفع"],
       ["checkout.dismiss", "48845bff334a", "إغلاق"]

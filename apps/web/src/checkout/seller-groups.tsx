@@ -1,8 +1,8 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useId } from 'react';
-import type { CartGroup, CartView } from '../cart/cart.ts';
-import { ItemThumb } from '../cart/cart-parts.tsx';
+import { sellerFreeOf, type CartGroup, type CartView } from '../cart/cart.ts';
+import { ItemThumb, SellerFreeBar } from '../cart/cart-parts.tsx';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { SellerLogo } from '../product/seller-logo.tsx';
@@ -44,61 +44,76 @@ export function SellerGroups({
           </span>
         </div>
       ) : null}
-      {view.groups.map((g) => (
-        <section
-          key={g.seller.id}
-          className="sgrp"
-          aria-labelledby={many ? `${uid}-${g.seller.id}` : undefined}
-        >
-          {many ? (
-            <SellerHeader
-              group={g}
-              titleId={`${uid}-${g.seller.id}`}
-              items={g.lines.reduce((n, l) => n + l.quantity, 0)}
-              onLeave={() => setLeftWith(view.total)}
-            />
-          ) : null}
-          <ul className="sgl">
-            {g.lines.map((l) => (
-              <li key={l.id} className={photos ? 'ph' : undefined}>
-                {photos ? <ItemThumb item={l.item} /> : null}
-                <div>
-                  <b>
-                    {photos ? l.item.name : t('line', { quantity: l.quantity, name: l.item.name })}
-                  </b>
-                  {photos ? (
-                    <small className="nw">{t('item-qty', { quantity: l.quantity })}</small>
-                  ) : null}
-                </div>
-                <span className="num">{money(l.total)}</span>
-              </li>
-            ))}
-          </ul>
-          {delivery || many ? (
-            <dl className="sgf">
-              {delivery ? (
-                <div className={g.delivery ? undefined : 'warn'}>
-                  <dt>
-                    <Icon name="truck" />
-                    {g.delivery
-                      ? t('seller-delivery', {
-                          method: t('method-label', { method: g.delivery.method }),
-                        })
-                      : t('seller-delivery-choose')}
-                  </dt>
-                  {g.delivery ? <dd className="num">{money(g.delivery.total)}</dd> : null}
-                </div>
-              ) : null}
-              {many ? (
-                <div className="sub">
-                  <dt>{t('seller-subtotal')}</dt>
-                  <dd className="num">{money(g.subtotal)}</dd>
-                </div>
-              ) : null}
-            </dl>
-          ) : null}
-        </section>
-      ))}
+      {view.groups.map((g) => {
+        const own = sellerFreeOf(view, g.seller.id);
+        // Free delivery for this seller: its own threshold met, or the whole cart's.
+        const free = own?.reached === true || view.freeDelivery?.reached === true;
+        return (
+          <section
+            key={g.seller.id}
+            className="sgrp"
+            aria-labelledby={many ? `${uid}-${g.seller.id}` : undefined}
+          >
+            {many ? (
+              <SellerHeader
+                group={g}
+                titleId={`${uid}-${g.seller.id}`}
+                items={g.lines.reduce((n, l) => n + l.quantity, 0)}
+                onLeave={() => setLeftWith(view.total)}
+              />
+            ) : null}
+            {many && own !== undefined ? <SellerFreeBar free={own} /> : null}
+            <ul className="sgl">
+              {g.lines.map((l) => (
+                <li key={l.id} className={photos ? 'ph' : undefined}>
+                  {photos ? <ItemThumb item={l.item} /> : null}
+                  <div>
+                    <b>
+                      {photos
+                        ? l.item.name
+                        : t('line', { quantity: l.quantity, name: l.item.name })}
+                    </b>
+                    {photos ? (
+                      <small className="nw">{t('item-qty', { quantity: l.quantity })}</small>
+                    ) : null}
+                  </div>
+                  <span className="num">{money(l.total)}</span>
+                </li>
+              ))}
+            </ul>
+            {delivery || many ? (
+              <dl className="sgf">
+                {delivery ? (
+                  <div className={g.delivery ? undefined : 'warn'}>
+                    <dt>
+                      <Icon name="truck" />
+                      {g.delivery
+                        ? t('seller-delivery', {
+                            method: t('method-label', { method: g.delivery.method }),
+                          })
+                        : t('seller-delivery-choose')}
+                    </dt>
+                    {g.delivery === null ? null : free && g.delivery.total.amount > 0 ? (
+                      <dd className="num">
+                        <s>{money(g.delivery.total)}</s>{' '}
+                        <span className="fr">{t('delivery-free')}</span>
+                      </dd>
+                    ) : (
+                      <dd className="num">{money(g.delivery.total)}</dd>
+                    )}
+                  </div>
+                ) : null}
+                {many ? (
+                  <div className="sub">
+                    <dt>{t('seller-subtotal')}</dt>
+                    <dd className="num">{money(g.subtotal)}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            ) : null}
+          </section>
+        );
+      })}
     </div>
   );
 }
