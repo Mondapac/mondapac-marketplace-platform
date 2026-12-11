@@ -3,9 +3,9 @@
   "area": "catalog",
   "title": "Tell the seller why Mondapac forced a photo's Original",
   "desc": "Photo studio 3c lets a reviewer force a photo's Original and lock it from the product version review (audited). The seller sees only a fixed line in the Photos section. Later: a reason code chosen by the reviewer, a seller notice or email (email standard), and the lock listed on the seller's product page.",
-  "src": "docs/design/data/catalog.md 3.19k (photo studio phase 3c, PR 2)",
+  "src": "docs/design/data/catalog.md 3.19l (photo studio phase 3c, PR 2)",
   "date": "2026-12-11",
   "trig": "Sellers ask support why a photo shows the Original, or the first forced Original in production",
-  "prio": "low",
+  "prio": "پایین",
   "status": "موکول"
 }
