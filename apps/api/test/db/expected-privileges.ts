@@ -2225,6 +2225,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['product_code', 'product_id', 'run_code', 'run_state'],
     },
+    // docs/design/data/catalog.md 3.29-2: a picture staged for an admin import (photo step); never updated.
+    'catalog.platform_import_photos': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/catalog.md 3.31: the seller import. Same shape as the admin import's tables;
     // a photo row is reserved, then its image id is set once (DELETE: a failed upload's reservation
     // and the purge, with its job).

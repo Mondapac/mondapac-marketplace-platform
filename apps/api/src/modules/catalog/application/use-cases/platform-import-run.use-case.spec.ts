@@ -85,6 +85,12 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.run in market %s', (code) 
       ) => Result<{ published: boolean }, { code: string; retryAfterSeconds?: number }>;
       adminGone?: boolean;
       fileBytes?: Buffer;
+      /** Photo step: the names with a staged picture. */
+      staged?: readonly string[];
+      /** What `platform-product.upload-image` answers per call (default: a new image). */
+      upload?: (call: number) => Result<{ imageId: string }, { code: string }>;
+      /** The images the product already holds when the row starts (a retried row). */
+      held?: readonly string[];
     } = {},
   ) {
     const clock = new FixedClock(T0);
@@ -270,6 +276,36 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.run in market %s', (code) 
         );
       },
     };
+    const uploads: string[] = [];
+    let uploadCalls = 0;
+    const imageUpload = {
+      execute: (_c: unknown, input: { data: string }) => {
+        calls.push('upload');
+        uploads.push(Buffer.from(input.data, 'base64').toString('utf8'));
+        uploadCalls += 1;
+        return Promise.resolve(
+          options.upload?.(uploadCalls) ?? {
+            ok: true,
+            value: { imageId: uuid(5000 + uploadCalls) },
+          },
+        );
+      },
+    };
+    const imageList = {
+      execute: () =>
+        Promise.resolve({
+          ok: true,
+          value: (options.held ?? []).map((imageId) => ({ imageId })),
+        }),
+    };
+    const photoJobs = {
+      staged: () =>
+        Promise.resolve((options.staged ?? []).map((nameKey) => ({ nameKey, bytes: 4 }))),
+    };
+    const photoStore = {
+      get: (_m: unknown, _id: unknown, nameKey: string) =>
+        Promise.resolve(Buffer.from(`picture:${nameKey}`)),
+    };
     const outbox: OutboxWriter = {
       append: (_c, list) => {
         events.push(...list);
@@ -297,6 +333,10 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.run in market %s', (code) 
       platformCreate: platformCreate as never,
       rowSave: platformSaveDraft as never,
       rowSubmit: platformSubmit as never,
+      photoJobs: photoJobs as never,
+      photoStore: photoStore as never,
+      imageUpload: imageUpload as never,
+      imageList: imageList as never,
       treeReader,
       attributes,
       policy,
@@ -311,6 +351,7 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.run in market %s', (code) 
       calls,
       saves,
       submitInputs,
+      uploads,
       systemContext: systemContext,
       ended: () => end,
     };
@@ -410,6 +451,91 @@ describe.each(['AU', 'ZZ'] as const)('platform-import.run in market %s', (code) 
     );
     expect(brands).toEqual(['Farms', 'Ranch']);
     expect(r.rows.map((row) => row.runState)).toEqual(['added', 'added', 'skipped']);
+  });
+
+  describe('the photo step (photo studio phase 3h)', () => {
+    const PHOTO_FILE = [
+      'Title,Main category,Product type,Brand,Image files,Storage temperature',
+      'Lamb,Meat,simple,Farms,lamb.jpg | LAMB-2.jpg | missing.jpg,Ambient',
+      'Beef,Meat,simple,Farms,beef.jpg,Ambient',
+      'Pork,Nowhere,simple,Farms,pork.jpg,Ambient',
+    ].join('\n');
+
+    it('uploads the staged pictures of a row before its draft save and puts their ids in imageIds', async () => {
+      const r = rig({
+        fileBytes: Buffer.from(PHOTO_FILE),
+        staged: ['lamb.jpg', 'lamb-2.jpg', 'beef.jpg'],
+      });
+      const result = await r.useCase.execute(r.systemContext, { budgetMs: 60_000 });
+      expect(result).toMatchObject({
+        ok: true,
+        value: { outcome: 'finished', added: 2, failed: 0 },
+      });
+      // The names a row lists and the admin did not add (missing.jpg) are left out, in file order.
+      expect(r.uploads).toEqual(['picture:lamb.jpg', 'picture:lamb-2.jpg', 'picture:beef.jpg']);
+      expect(r.calls).toEqual([
+        'create',
+        'upload',
+        'upload',
+        'save',
+        'submit',
+        'create',
+        'upload',
+        'save',
+        'submit',
+      ]);
+      const imageIds = r.saves.map(
+        (save) => (save as { content: { imageIds: string[] } }).content.imageIds,
+      );
+      expect(imageIds).toEqual([[uuid(5001), uuid(5002)], [uuid(5003)]]);
+    });
+
+    it('uploads nothing for a row without staged names and keeps imageIds empty', async () => {
+      const r = rig({ fileBytes: Buffer.from(PHOTO_FILE), staged: [] });
+      await r.useCase.execute(r.systemContext, { budgetMs: 60_000 });
+      expect(r.uploads).toEqual([]);
+      expect((r.saves[0] as { content: { imageIds: string[] } }).content.imageIds).toEqual([]);
+    });
+
+    it("keeps the photos a retried row's product already holds and uploads none again", async () => {
+      const r = rig({
+        fileBytes: Buffer.from(PHOTO_FILE),
+        staged: ['lamb.jpg'],
+        held: [uuid(777)],
+      });
+      await r.useCase.execute(r.systemContext, { budgetMs: 60_000 });
+      expect(r.uploads).toEqual([]);
+      expect((r.saves[0] as { content: { imageIds: string[] } }).content.imageIds).toEqual([
+        uuid(777),
+      ]);
+    });
+
+    it('imports the product without a picture the upload refused', async () => {
+      const r = rig({
+        fileBytes: Buffer.from(PHOTO_FILE),
+        staged: ['lamb.jpg', 'lamb-2.jpg'],
+        upload: (call) =>
+          call === 1
+            ? { ok: false, error: { code: 'file.too-small' } }
+            : { ok: true, value: { imageId: uuid(6000 + call) } },
+      });
+      const result = await r.useCase.execute(r.systemContext, { budgetMs: 60_000 });
+      expect(result).toMatchObject({ ok: true, value: { added: 2, failed: 0 } });
+      expect((r.saves[0] as { content: { imageIds: string[] } }).content.imageIds).toEqual([
+        uuid(6002),
+      ]);
+    });
+
+    it('waits and retries the row when the store cannot answer', async () => {
+      const r = rig({
+        fileBytes: Buffer.from(PHOTO_FILE),
+        staged: ['lamb.jpg'],
+        upload: () => ({ ok: false, error: { code: 'access.unavailable' } }),
+      });
+      const result = await r.useCase.execute(r.systemContext, { budgetMs: 60_000 });
+      expect(result).toMatchObject({ ok: true, value: { outcome: 'queued', added: 0 } });
+      expect(r.calls).not.toContain('save');
+    });
   });
 
   it('sets the net quantity of a row on the one variant the create returned (core group phase 2)', async () => {

@@ -306,6 +306,30 @@ export function isPlatformImportUploadRequest(
 ): boolean {
   return method === 'POST' && url !== undefined && PLATFORM_IMPORT_UPLOAD_PATH.test(url);
 }
+/** One photo of an admin import's photo step (photo studio 3h): `POST /catalog/admin/platform-imports/<id>/photos`. */
+const PLATFORM_IMPORT_PHOTO_PATH =
+  /^\/catalog\/admin\/platform-imports\/[0-9a-fA-F-]{36}\/photos\/?(?:\?.*)?$/;
+
+/**
+ * True for an import photo upload that may carry the photo body: a POST to the route that holds an
+ * admin session cookie and the CSRF header (the category image's pre-filter). Anything else gets
+ * the 64 KiB JSON parser. A cheap pre-filter only: the actor guard still checks the session and
+ * the CSRF token itself.
+ */
+export function isPlatformImportPhotoRequest(
+  method: string | undefined,
+  url: string | undefined,
+  headers: IncomingHttpHeaders = {},
+): boolean {
+  if (method !== 'POST' || url === undefined || !PLATFORM_IMPORT_PHOTO_PATH.test(url)) return false;
+  const csrf = headers[CSRF_HEADER];
+  return (
+    typeof headers.cookie === 'string' &&
+    ADMIN_SESSION_COOKIE.test(headers.cookie) &&
+    typeof csrf === 'string' &&
+    csrf.length > 0
+  );
+}
 /**
  * True for a translation file upload that may carry the large body: the import route with an admin
  * session cookie and the CSRF header (the same pre-filter as the category import). A cheap
@@ -552,6 +576,12 @@ export function configureApp(app: NestExpressApplication): void {
   app.useBodyParser('raw', {
     type: (request) =>
       isPlatformProductImageUploadRequest(request.method, request.url, request.headers),
+    limit: PRODUCT_IMAGE_BODY_LIMIT,
+    inflate: false,
+  });
+  // One photo of an admin import's photo step takes the same body, under the same pre-filter (3h).
+  app.useBodyParser('raw', {
+    type: (request) => isPlatformImportPhotoRequest(request.method, request.url, request.headers),
     limit: PRODUCT_IMAGE_BODY_LIMIT,
     inflate: false,
   });

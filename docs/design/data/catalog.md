@@ -1252,6 +1252,15 @@ closed and is intended; the admin starts the import again (Mojtaba S2; test in
   before restoring the old CHECK.
 - Reversible: `pnpm db:check-reversible` passes (up, down newest-first, up, no drift).
 
+### 3.29-2 `platform_import_photos` (the photo step of the admin import; photo studio phase 3h)
+
+Migration `20261211120000_catalog_platform_import_photos`, with `down.sql`. One row per picture the admin added to a **checked** import: `market_id`, `tenant_id`, `job_id`, `name_key` (the cleaned file name in lower case, 1 to 80 characters, no control character; the same key the rows' `summary.images` list holds), `bytes` (1 to 4 MiB: the upload cap) and `staged_at`. PK (market, job, name). Composite FK to `platform_import_jobs` with `ON DELETE CASCADE`. The picture is **not in the database**: it waits in private object storage under `catalog/import-photos/<MARKET>/<job id>/<sha-256 of the name_key>` (ids and a hash only, so a file name never reaches a path) until the run sends it through the ordinary product upload for each row that lists the name.
+
+- Grants (app role): `SELECT, INSERT, DELETE`. No UPDATE: a replaced picture is the row deleted and inserted again. Not on the insert-only trigger list (5.1): the cascade and the purge remove it.
+- `platform_import_rows.summary` (jsonb) gains an optional `images` array: the lower-case name keys the row lists, at most 8. Rows checked before 3h have none.
+- Retention: the pictures and rows go with the job's file (the discard, a replaced check and the 7-day purge all call `ImportFileStore.delete`, which also removes the job's folder of pictures), and the rows with the job. At most 1,500 pictures and 400 MiB per job are held (use case caps; the raw size of one is at most 4 MiB). The raw upload of a picture is thus kept up to 7 days in this private folder, unlike a product photo upload (never kept); the photo that reaches the product is re-encoded by the upload pipeline as any other.
+- Reversible: `down.sql` revokes and drops the table; the staged files are deleted by the purge first (`catalog.purge-platform-imports`).
+
 ### 3.30 `attribute_value_suggestions` (attributes package A5)
 
 One row per seller's request for a value that a select or multi-select attribute does not offer.

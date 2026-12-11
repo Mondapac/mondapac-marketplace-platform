@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-import-after-run",
+  "area": "catalog",
+  "title": "Add photos to products after the import finished",
+  "desc": "The photo step runs before the confirm only: names with no picture at the confirm are imported without photos. Later: a step after the run that attaches photos to the products the import created (a new revision per product, batched), for admins who forget a picture.",
+  "src": "docs/design/domain/catalog.md 14a Photo step (photo studio phase 3h)",
+  "date": "2026-12-11",
+  "trig": "Admins ask to add photos to an import that has finished",
+  "prio": "متوسط",
+  "status": "موکول"
+}

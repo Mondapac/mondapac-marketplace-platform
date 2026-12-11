@@ -6,6 +6,7 @@ import {
   isTranslationImportUploadRequest,
   isSlideImageUploadRequest,
   isPhotoMarkCheckRequest,
+  isPlatformImportPhotoRequest,
   isPlatformProductImageUploadRequest,
   isReviewPhotoUploadRequest,
   isStoreImageUploadRequest,
@@ -417,5 +418,39 @@ describe('isReviewPhotoUploadRequest', () => {
     ['POST', undefined],
   ])('is false for %s %s even with a session', (method, url) => {
     expect(isReviewPhotoUploadRequest(method, url, BUYER)).toBe(false);
+  });
+});
+
+describe('isPlatformImportPhotoRequest (photo studio 3h)', () => {
+  const ID = '0193b2c4-1111-7222-8333-444455556666';
+  const ADMIN = '__Host-session-admin-AU=abc123_-XYZ';
+  const ADMIN_OK = { cookie: ADMIN, 'x-csrf-token': 'token' };
+  const PATH = `/catalog/admin/platform-imports/${ID}/photos`;
+
+  it('takes the photo body of a POST with an admin session and CSRF header', () => {
+    expect(isPlatformImportPhotoRequest('POST', PATH, ADMIN_OK)).toBe(true);
+    expect(isPlatformImportPhotoRequest('POST', `${PATH}/?x=1`, ADMIN_OK)).toBe(true);
+  });
+
+  it.each([
+    ['no headers at all', undefined],
+    ['no cookie', { 'x-csrf-token': 'token' }],
+    ['no CSRF header', { cookie: ADMIN }],
+    ['an empty CSRF header', { cookie: ADMIN, 'x-csrf-token': '' }],
+    ['a seller cookie', { cookie: COOKIE, 'x-csrf-token': 't' }],
+  ])('keeps the 64 KiB parser for %s', (_, headers) => {
+    expect(isPlatformImportPhotoRequest('POST', PATH, headers)).toBe(false);
+  });
+
+  it.each([
+    ['GET', PATH],
+    ['PUT', PATH],
+    ['POST', `/catalog/admin/platform-imports/${ID}/start`],
+    ['POST', '/catalog/admin/platform-imports/not-a-uuid/photos'],
+    ['POST', `/catalog/admin/platform-products/${ID}/photos`],
+    [undefined, PATH],
+    ['POST', undefined],
+  ])('is false for %s %s even with a session', (method, url) => {
+    expect(isPlatformImportPhotoRequest(method, url, ADMIN_OK)).toBe(false);
   });
 });
