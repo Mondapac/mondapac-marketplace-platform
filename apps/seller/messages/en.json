@@ -2053,7 +2053,7 @@
         },
         "edit": {
           "title": "Adjust photo {position} of {total}",
-          "help": "Turn the photo if it is on its side, and trim the edges you don't need. Nothing is sent until you choose Send.",
+          "help": "Turn the photo if it is on its side, then trim the edges you don't need (turning starts the trim again). Nothing is sent until you choose Send.",
           "loading": "Opening the photo…",
           "preview-alt": "Preview of the photo you picked",
           "size": "Size after your changes: {width} × {height} px",
