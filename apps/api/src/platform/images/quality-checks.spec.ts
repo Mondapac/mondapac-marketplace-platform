@@ -1,8 +1,12 @@
 import sharp from 'sharp';
 import {
   assessQuality,
+  DHASH_BAND_COUNT,
+  DHASH_BAND_SPAN,
   DUPLICATE_MAX_DISTANCE,
+  dhashBands,
   hammingDistance,
+  isPlainFingerprint,
   type QualityFlag,
 } from './quality-checks';
 
@@ -153,5 +157,55 @@ describe('dhash', () => {
     const result = await assessQuality(await gradient(false));
     expect(result.ok).toBe(true);
     if (result.ok) expect([...result.value.dhash]).toEqual(Array(8).fill(0));
+  });
+});
+
+describe('dhashBands (photo studio 3e)', () => {
+  const hash = (hex: string) => Buffer.from(hex, 'hex');
+
+  it('cuts a fingerprint into five bands of 13, 13, 13, 13 and 12 bits, each with its own span', () => {
+    // The same values the migration 20261211030000 computes in SQL for this fingerprint.
+    expect(dhashBands(hash('0123456789abcdef'))).toEqual([36, 11541, 21444, 31420, 36335]);
+    expect(DHASH_BAND_COUNT).toBe(DUPLICATE_MAX_DISTANCE + 1);
+    for (const [band, value] of dhashBands(hash('0123456789abcdef')).entries()) {
+      expect(Math.floor(value / DHASH_BAND_SPAN)).toBe(band);
+    }
+  });
+
+  it('gives no band for a plain fingerprint and leaves out all-clear and all-set bands', () => {
+    expect(isPlainFingerprint(hash('0000000000000000'))).toBe(true);
+    expect(isPlainFingerprint(hash('ffffffffffffffff'))).toBe(true);
+    expect(isPlainFingerprint(hash('00000000000000ff'))).toBe(false);
+    expect(dhashBands(hash('0000000000000000'))).toEqual([]);
+    expect(dhashBands(hash('000000000000007f'))).toEqual([]);
+    // Bands 0 to 3 all clear; only band 4 (the last 12 bits) carries bits.
+    expect(dhashBands(hash('0000000000000ff0'))).toEqual([4 * DHASH_BAND_SPAN + 0xff0]);
+    // Band 0 all set (its 13 bits) is left out.
+    expect(dhashBands(hash('fff8000000ff00ff')).every((v) => v >= DHASH_BAND_SPAN)).toBe(true);
+  });
+
+  it('two fingerprints within the duplicate distance share a band (pigeonhole)', () => {
+    let state = 7;
+    const next = () => (state = (state * 1103515245 + 12345) & 0x7fffffff);
+    for (let round = 0; round < 500; round += 1) {
+      const a = Buffer.alloc(8);
+      for (let i = 0; i < 8; i += 1) a[i] = next() & 0xff;
+      const b = Buffer.from(a);
+      for (let flip = 0; flip < DUPLICATE_MAX_DISTANCE; flip += 1) {
+        const bit = next() % 64;
+        b[bit >> 3] = b[bit >> 3]! ^ (1 << (bit & 7));
+      }
+      if (hammingDistance(a, b) > DUPLICATE_MAX_DISTANCE || isPlainFingerprint(a)) continue;
+      const shared = dhashBands(a).filter((value) => dhashBands(b).includes(value));
+      // Unless every band they agree on is plain (all clear or all set), they share one.
+      const agreeing = [0, 1, 2, 3, 4].filter((band) => {
+        const mask = band === 4 ? 0xfff : 0x1fff;
+        const shift = 51 - 13 * band;
+        const of = (h: Buffer) =>
+          Number((h.readBigUInt64BE(0) >> BigInt(band === 4 ? 0 : shift)) & BigInt(mask));
+        return of(a) === of(b) && of(a) !== 0 && of(a) !== mask;
+      });
+      if (agreeing.length > 0) expect(shared.length).toBeGreaterThan(0);
+    }
   });
 });

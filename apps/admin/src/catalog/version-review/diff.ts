@@ -186,6 +186,8 @@ export interface PhotoTile {
   readonly mark: PhotoMark;
   /** The studio part, when the studio ran for the photo (state other than `none`). */
   readonly studio?: TileStudio;
+  /** The same picture was seen first on another seller's product (photo studio 3e). */
+  readonly copiedFrom?: { readonly productId: string; readonly productCode: string | null };
 }
 
 /** A tile's studio part: what it shows, its known warnings, and whether both versions exist. */
@@ -232,6 +234,14 @@ export function photoTiles(
         position: image.position,
         mark: image.state === 'taken-down' ? 'taken-down' : old.has(image.imageId) ? 'kept' : 'new',
         ...(studio === undefined ? {} : { studio }),
+        ...(image.copiedFrom === undefined || image.state === 'taken-down'
+          ? {}
+          : {
+              copiedFrom: {
+                productId: image.copiedFrom.productId,
+                productCode: image.copiedFrom.productCode,
+              },
+            }),
       };
     });
 }

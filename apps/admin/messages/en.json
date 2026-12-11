@@ -7527,6 +7527,13 @@
           "other": "Other"
         },
         "load-error": "The photos could not be loaded. Reload the page to see them before you decide.",
+        "copied": {
+          "chip": "Same photo used by another seller",
+          "first-seen": "First seen on {code}",
+          "first-seen-named": "{name}: same photo first seen on another seller's product {code}",
+          "first-seen-gone": "First seen on a product that no longer exists",
+          "help": "Check the seller may use it, for example a maker's photo."
+        },
         "studio": {
           "tile": {
             "processing": "Studio in progress",

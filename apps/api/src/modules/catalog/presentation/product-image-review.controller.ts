@@ -79,6 +79,14 @@ export class RevisionImageDto {
     background: string;
     originalForced?: true;
   };
+  @ApiProperty({
+    required: false,
+    description:
+      "Present when the same picture was checked earlier on another seller's product (photo " +
+      'studio 3e): `productId`, `imageId` and `productCode` (null once that product is gone). A ' +
+      'hint for the reviewer, never shown to the seller.',
+  })
+  copiedFrom?: { productId: string; imageId: string; productCode: string | null };
 }
 
 export class RevisionImageListDto {

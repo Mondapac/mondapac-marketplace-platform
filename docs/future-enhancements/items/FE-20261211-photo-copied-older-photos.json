@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-copied-older-photos",
+  "area": "catalog",
+  "title": "Look for copies among photos checked before phase 3e",
+  "desc": "Copies are looked for only when a photo is checked from phase 3e on (the quality row is written once). Photos checked before keep no hint, and Re-process all does not write the row again. Later: a one-off operator command that looks for copies among the older rows, in pages.",
+  "src": "docs/design/data/catalog.md 3.19n (photo studio phase 3e)",
+  "date": "2026-12-11",
+  "trig": "Studio is switched on in production with photos checked before 3e",
+  "prio": "پایین",
+  "status": "موکول"
+}

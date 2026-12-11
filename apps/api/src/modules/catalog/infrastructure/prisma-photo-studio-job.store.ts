@@ -1,5 +1,9 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import { DUPLICATE_MAX_DISTANCE, hammingDistance } from '../../../platform/images/quality-checks';
+import {
+  DUPLICATE_MAX_DISTANCE,
+  dhashBands,
+  hammingDistance,
+} from '../../../platform/images/quality-checks';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
   STUDIO_MAX_ATTEMPTS,
@@ -26,6 +30,12 @@ const stepsJson = (steps: readonly StudioJobStep[]) =>
 const at = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 /** A calendar day as Prisma's `@db.Date` value (midnight UTC of that day). */
 const dateOf = (day: Temporal.PlainDate): Date => new Date(`${day.toString()}T00:00:00Z`);
+/**
+ * How many photos of other sellers that share an index band with a new photo are compared bit by
+ * bit (photo studio 3e), oldest first. Bands that are all clear or all set are never indexed, so a
+ * shared band is rare between unlike pictures.
+ */
+const COPY_CANDIDATES = 200;
 /** How many candidates a claim tries before it reports an empty queue (other workers win some). */
 const CLAIM_CANDIDATES = 5;
 
@@ -278,7 +288,12 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
     return { kind: 'done', supersededKeys };
   }
 
-  /** Writes the photo's quality row once; `duplicate` when another checked photo of the product looks the same (whichever finishes second). */
+  /**
+   * Writes the photo's quality row once; `duplicate` when another checked photo of the product
+   * looks the same (whichever finishes second). For a seller's photo it also looks for the same
+   * picture checked earlier on another seller's product (photo studio 3e) and keeps that photo
+   * and product as the admin's hint `copied_from_*`; the seller never sees it.
+   */
   async #recordQuality(
     market: MarketContext,
     job: ClaimedStudioJob,
@@ -286,6 +301,12 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
     quality: StudioQualityRecord,
   ): Promise<void> {
     const tx = this.prisma.tx(market);
+    // Written once: a later job of the photo (a retry, Re-process all) changes nothing.
+    const written = await tx.catalogProductImageQuality.findFirst({
+      where: { marketId: market.marketId, imageId: job.imageId },
+      select: { imageId: true },
+    });
+    if (written !== null) return;
     const earlier = await tx.catalogProductImageQuality.findMany({
       where: {
         marketId: market.marketId,
@@ -302,6 +323,11 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
     );
     const flags =
       twin === undefined ? [...quality.flags] : [...new Set([...quality.flags, 'duplicate'])];
+    const bands = dhashBands(quality.dhash);
+    const copied =
+      job.sellerId === null || bands.length === 0
+        ? undefined
+        : await this.#copiedFrom(market, job, job.sellerId, quality.dhash, bands);
     await tx.catalogProductImageQuality.createMany({
       data: [
         {
@@ -313,12 +339,52 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
           metrics: { ...quality.metrics },
           dhash: Uint8Array.from(quality.dhash),
           duplicateOfImageId: twin?.imageId ?? null,
+          dhashBands: bands,
+          copiedFromImageId: copied?.imageId ?? null,
+          copiedFromProductId: copied?.productId ?? null,
           engineVersion: job.engineVersion,
           checkedAt: at(now),
         },
       ],
       skipDuplicates: true,
     });
+  }
+
+  /**
+   * The earliest checked clean photo of another seller's live product whose fingerprint is within
+   * {@link DUPLICATE_MAX_DISTANCE} bits (photo studio 3e). The GIN index on the bands finds the
+   * candidates (two such fingerprints share a band unless the only shared ones are plain); platform
+   * products and the seller's own products are left out.
+   */
+  async #copiedFrom(
+    market: MarketContext,
+    job: ClaimedStudioJob,
+    sellerId: Id<'Seller'>,
+    dhash: Buffer,
+    bands: readonly number[],
+  ): Promise<{ readonly imageId: string; readonly productId: string } | undefined> {
+    const candidates = await this.prisma.tx(market).catalogProductImageQuality.findMany({
+      where: {
+        marketId: market.marketId,
+        dhashBands: { hasSome: [...bands] },
+        imageId: { not: job.imageId },
+        image: {
+          state: 'clean',
+          product: {
+            scope: 'SELLER',
+            ownerSellerId: { not: sellerId },
+            status: { not: 'discarded' },
+          },
+        },
+      },
+      select: { imageId: true, productId: true, dhash: true },
+      orderBy: [{ checkedAt: 'asc' }, { imageId: 'asc' }],
+      take: COPY_CANDIDATES,
+    });
+    const found = candidates.find(
+      (row) => hammingDistance(row.dhash, dhash) <= DUPLICATE_MAX_DISTANCE,
+    );
+    return found === undefined ? undefined : { imageId: found.imageId, productId: found.productId };
   }
 
   async cutoutGate(market: MarketContext, since: Temporal.Instant): Promise<CutoutGateState> {

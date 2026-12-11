@@ -75,6 +75,33 @@ const photo = async (width = 900, height = 600): Promise<string> =>
       .toBuffer()
   ).toString('base64');
 
+/** A detailed picture (seeded noise in blocks), so its fingerprint is not plain (photo studio 3e). */
+const textured = async (seed: number, width = 640, height = 480): Promise<string> => {
+  const block = 40;
+  const raw = Buffer.alloc(width * height * 3);
+  let state = seed;
+  const shades: number[] = [];
+  for (let i = 0; i < Math.ceil(width / block) * Math.ceil(height / block); i += 1) {
+    state = (state * 1103515245 + 12345) & 0x7fffffff;
+    shades.push(30 + (state % 190));
+  }
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const shade =
+        shades[Math.floor(y / block) * Math.ceil(width / block) + Math.floor(x / block)]!;
+      const i = (y * width + x) * 3;
+      raw[i] = shade;
+      raw[i + 1] = shade;
+      raw[i + 2] = shade;
+    }
+  }
+  return (
+    await sharp(raw, { raw: { width, height, channels: 3 } })
+      .jpeg({ quality: 92 })
+      .toBuffer()
+  ).toString('base64');
+};
+
 describe.each(TEST_MARKETS)('photo studio base in market %s (database integration)', (code) => {
   const market = marketOf(code);
   const base = { market_id: market.marketId, tenant_id: market.tenantId };
@@ -105,23 +132,23 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         return result.value;
       });
 
-  const sellerContext = () =>
+  const sellerContext = (sellerId: Id<'Seller'> = SELLER) =>
     testCallContext(
       market,
       testAuthenticatedActor(market, {
         population: 'seller',
         accountId: uuid7() as Id<'Account'>,
         sessionId: uuid7() as Id<'Session'>,
-        sellerId: SELLER,
+        sellerId,
       }),
     );
 
-  async function newProduct(): Promise<Product> {
+  async function newProduct(sellerId: Id<'Seller'> = SELLER): Promise<Product> {
     const created = Product.create({
       id: uuid7() as Id<'Product'>,
       marketId: market.marketId,
       scope: 'SELLER',
-      sellerId: SELLER,
+      sellerId,
       handler: simpleProductType,
       familyCode: 'default',
       productCode: `X${randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`,
@@ -133,8 +160,15 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
     return created.value;
   }
 
-  const uploaded = async (productId: Id<'Product'>, via = upload) => {
-    const result = await via.execute(sellerContext(), { productId, data: await photo() });
+  const uploaded = async (
+    productId: Id<'Product'>,
+    via = upload,
+    options: { readonly sellerId?: Id<'Seller'>; readonly data?: string } = {},
+  ) => {
+    const result = await via.execute(sellerContext(options.sellerId), {
+      productId,
+      data: options.data ?? (await photo()),
+    });
     if (!result.ok) throw new Error(result.error.code);
     return result.value;
   };
@@ -1074,6 +1108,66 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       expect(later.flags).toContain('duplicate');
       expect(later.duplicate_of_image_id).toBe(first.imageId);
     });
+
+    // Photo studio 3e: the same picture on another seller's product is kept as the admin's hint on
+    // the later photo; the seller's own products, a plain picture and another picture are not.
+    it("finds the same picture on another seller's product and keeps it on the later photo only", async () => {
+      await drain();
+      const OTHER = uuid7() as Id<'Seller'>;
+      const seed = 1000 + Math.floor(Math.random() * 100000);
+      const picture = await textured(seed);
+      const hintOf = async (imageId: string) =>
+        (
+          await app.query<{
+            copied_from_image_id: string | null;
+            copied_from_product_id: string | null;
+            dhash_bands: number[];
+            flags: string[];
+          }>(
+            'SELECT copied_from_image_id, copied_from_product_id, dhash_bands, flags FROM catalog.product_image_quality WHERE market_id = $1 AND image_id = $2',
+            [market.marketId, imageId],
+          )
+        ).rows[0]!;
+      const original = await newProduct();
+      const first = await uploaded(original.state.id, upload, { data: picture });
+      await drain();
+      clock.advance(Temporal.Duration.from({ seconds: 5 }));
+      // The same seller's other product: no hint (not a copy across sellers).
+      const sameSeller = await newProduct();
+      const own = await uploaded(sameSeller.state.id, upload, { data: picture });
+      // Another seller: the same picture, re-encoded smaller (a copy saved from the shop).
+      const copier = await newProduct(OTHER);
+      const smaller = (
+        await sharp(Buffer.from(picture, 'base64'))
+          .resize({ width: 560 })
+          .jpeg({ quality: 80 })
+          .toBuffer()
+      ).toString('base64');
+      const copy = await uploaded(copier.state.id, upload, { sellerId: OTHER, data: smaller });
+      // Another seller's different picture, and a plain one: no hint.
+      const different = await uploaded(copier.state.id, upload, {
+        sellerId: OTHER,
+        data: await textured(seed + 1),
+      });
+      const plain = await uploaded(copier.state.id, upload, { sellerId: OTHER });
+      await drain();
+
+      const firstRow = await hintOf(first.imageId);
+      expect(firstRow.dhash_bands.length).toBeGreaterThan(0);
+      expect(firstRow.copied_from_image_id).toBeNull();
+      expect((await hintOf(own.imageId)).copied_from_image_id).toBeNull();
+      const copyRow = await hintOf(copy.imageId);
+      expect(copyRow).toMatchObject({
+        copied_from_image_id: first.imageId,
+        copied_from_product_id: original.state.id,
+      });
+      // A hint for the admin, not a warning the seller sees.
+      expect(copyRow.flags).not.toContain('duplicate');
+      expect((await hintOf(different.imageId)).copied_from_image_id).toBeNull();
+      const plainRow = await hintOf(plain.imageId);
+      expect(plainRow.dhash_bands).toEqual([]);
+      expect(plainRow.copied_from_image_id).toBeNull();
+    }, 120_000);
 
     it('refuses a photo under 500 px while the studio is on, and accepts it while off', async () => {
       const product = await newProduct();

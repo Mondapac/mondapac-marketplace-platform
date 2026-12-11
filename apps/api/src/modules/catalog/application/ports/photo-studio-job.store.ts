@@ -140,6 +140,8 @@ export interface PhotoStudioJobStore {
    * `lost`) without writing rows when the photo is no longer clean or the lease is gone. The
    * quality record, when given, is written once per photo, with `duplicate` added when another
    * checked photo of the same product (the one that finished first) has a fingerprint within {@link DUPLICATE_MAX_DISTANCE} bits.
+   * For a seller's photo it also keeps, for the admin, the earliest like photo of another seller's
+   * live product (photo studio 3e, `copied_from_*`).
    */
   complete(
     market: MarketContext,

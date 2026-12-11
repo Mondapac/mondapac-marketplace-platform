@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-copied-platform-products",
+  "area": "catalog",
+  "title": "Compare seller photos with platform product photos",
+  "desc": "Photo studio 3e compares a seller's photo only with other sellers' products; platform (Mondapac) products are left out, as sellers may offer on them and their photos often come from the maker. Later: decide whether a seller product that reuses a platform product's photo should be marked too.",
+  "src": "docs/design/data/catalog.md 3.19n (photo studio phase 3e)",
+  "date": "2026-12-11",
+  "trig": "Product owner decides platform photos need the same protection",
+  "prio": "پایین",
+  "status": "موکول"
+}

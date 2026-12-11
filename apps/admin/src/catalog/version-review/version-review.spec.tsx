@@ -382,6 +382,48 @@ describe('VersionReview photo studio (3c)', () => {
   });
 });
 
+describe('VersionReview copied photos (3e)', () => {
+  const OTHER = '01990000-0000-7000-8000-0000000000e1';
+  const photo = (position: number, copiedFrom?: RevisionImage['copiedFrom']): RevisionImage => ({
+    imageId: IMG(position),
+    position,
+    state: 'clean',
+    width: 800,
+    height: 800,
+    ...(copiedFrom === undefined ? {} : { copiedFrom }),
+  });
+
+  it("marks a photo seen first on another seller's product and links that product", () => {
+    mount({}, true, '/next', [
+      photo(1, { productId: OTHER, imageId: IMG(9), productCode: 'P000123' }),
+      photo(2),
+    ]);
+    expect(screen.getAllByText('Same photo used by another seller')).toHaveLength(1);
+    const link = screen.getByRole('link', {
+      name: "Photo 1: same photo first seen on another seller's product P000123",
+    });
+    expect(link.getAttribute('href')).toBe(`/catalog/products/${OTHER}`);
+    expect(link.textContent).toBe('First seen on P000123');
+  });
+
+  it('says so without a link when that product no longer exists', () => {
+    mount({}, true, '/next', [photo(1, { productId: OTHER, imageId: IMG(9), productCode: null })]);
+    expect(screen.getByText('Same photo used by another seller')).toBeTruthy();
+    expect(screen.getByText('First seen on a product that no longer exists')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /first seen/ })).toBeNull();
+  });
+
+  it('shows no hint on a photo that was taken down', () => {
+    mount({}, true, '/next', [
+      {
+        ...photo(1, { productId: OTHER, imageId: IMG(9), productCode: 'P000123' }),
+        state: 'taken-down',
+      },
+    ]);
+    expect(screen.queryByText('Same photo used by another seller')).toBeNull();
+  });
+});
+
 describe('VersionReview photo studio pictures (3c)', () => {
   it('shows each tile as the shop shows it: the studio version only when it is shown', () => {
     mount({}, true, '/next', [

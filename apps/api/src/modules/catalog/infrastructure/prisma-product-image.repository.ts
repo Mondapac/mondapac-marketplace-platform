@@ -218,22 +218,57 @@ export class PrismaProductImageRepository implements ProductImageRepository {
               take: 1,
             },
             studioChoices: { select: { choice: true, originalForced: true } },
-            quality: { select: { flags: true } },
+            quality: {
+              select: { flags: true, copiedFromImageId: true, copiedFromProductId: true },
+            },
           },
         },
       },
       orderBy: { position: 'asc' },
       take: 100,
     });
-    return rows.map((row) => ({
-      imageId: row.imageId as Id<'ProductImage'>,
-      position: row.position,
-      state: row.image.state as ProductImage['state'],
-      width: row.image.pixelWidth,
-      height: row.image.pixelHeight,
-      ...(row.image.quality[0] === undefined ? {} : { qualityFlags: row.image.quality[0].flags }),
-      studio: studioOf(row.image),
-    }));
+    // The products a copied photo was seen on first (photo studio 3e): their codes, while they exist.
+    const sources = [
+      ...new Set(
+        rows.flatMap((row) => {
+          const id = row.image.quality[0]?.copiedFromProductId;
+          return id === null || id === undefined ? [] : [id];
+        }),
+      ),
+    ];
+    const codes = new Map(
+      sources.length === 0
+        ? []
+        : (
+            await this.prisma.tx(market).catalogProduct.findMany({
+              where: { marketId: market.marketId, id: { in: sources } },
+              select: { id: true, productCode: true },
+            })
+          ).map((product) => [product.id, product.productCode] as const),
+    );
+    return rows.map((row) => {
+      const quality = row.image.quality[0];
+      const copied =
+        quality?.copiedFromImageId === null ||
+        quality?.copiedFromImageId === undefined ||
+        quality.copiedFromProductId === null
+          ? undefined
+          : {
+              imageId: quality.copiedFromImageId as Id<'ProductImage'>,
+              productId: quality.copiedFromProductId as Id<'Product'>,
+              productCode: codes.get(quality.copiedFromProductId) ?? null,
+            };
+      return {
+        imageId: row.imageId as Id<'ProductImage'>,
+        position: row.position,
+        state: row.image.state as ProductImage['state'],
+        width: row.image.pixelWidth,
+        height: row.image.pixelHeight,
+        ...(quality === undefined ? {} : { qualityFlags: quality.flags }),
+        studio: studioOf(row.image),
+        ...(copied === undefined ? {} : { copiedFrom: copied }),
+      };
+    });
   }
 
   async setStudioChoice(
