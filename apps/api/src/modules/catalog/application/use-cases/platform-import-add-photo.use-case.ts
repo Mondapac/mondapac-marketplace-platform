@@ -118,6 +118,14 @@ export class PlatformImportAddPhoto extends UseCase<
     if (refused !== null) return err(refused);
     const bytes = Buffer.from(input.data as string, 'base64');
     const { deps } = this;
+    // The caps are read again inside the recording unit, so two pictures sent at once cannot both
+    // pass a check made before either was recorded (a replaced name frees its own size).
+    const overLimit = async (): Promise<boolean> => {
+      const staged = await deps.photoJobs.staged(market, id);
+      const others = staged.filter((photo) => photo.nameKey !== nameKey);
+      const total = others.reduce((sum, photo) => sum + photo.bytes, 0) + bytes.length;
+      return others.length + 1 > MAX_STAGED_PHOTOS || total > MAX_STAGED_BYTES;
+    };
 
     // Cheap checks first: the job is the admin's own and still checked, the name is listed, and the
     // caps leave room (a replaced name frees its own size).
@@ -129,16 +137,9 @@ export class PlatformImportAddPhoto extends UseCase<
           return err({ code: 'import.not-found' } as const);
         }
         if (job.state !== 'checked') return err({ code: 'import.photos-closed' } as const);
-        const [listed, staged] = await Promise.all([
-          deps.photoJobs.listedNames(market, id),
-          deps.photoJobs.staged(market, id),
-        ]);
+        const listed = await deps.photoJobs.listedNames(market, id);
         if (!listed.includes(nameKey)) return err({ code: 'import.photo-not-named' } as const);
-        const others = staged.filter((photo) => photo.nameKey !== nameKey);
-        const total = others.reduce((sum, photo) => sum + photo.bytes, 0) + bytes.length;
-        if (others.length + 1 > MAX_STAGED_PHOTOS || total > MAX_STAGED_BYTES) {
-          return err({ code: 'import.photos-limit' } as const);
-        }
+        if (await overLimit()) return err({ code: 'import.photos-limit' } as const);
         return ok(null);
       },
       { readOnly: true },
@@ -163,6 +164,7 @@ export class PlatformImportAddPhoto extends UseCase<
           return err({ code: 'import.not-found' } as const);
         }
         if (job.state !== 'checked') return err({ code: 'import.photos-closed' } as const);
+        if (await overLimit()) return err({ code: 'import.photos-limit' } as const);
         await deps.photoJobs.unstage(market, id, nameKey);
         const staged = await deps.photoJobs.stage(market, {
           jobId: id,
@@ -182,6 +184,20 @@ export class PlatformImportAddPhoto extends UseCase<
         .run(market, async () => ok(await deps.photoJobs.unstage(market, id, nameKey)))
         .catch(() => undefined);
       return err({ code: 'access.unavailable' });
+    }
+    // A discard or a confirm between the recording and the write would leave the picture behind where
+    // no purge looks, so the state is read once more and the picture taken back when it is not checked.
+    const still = await deps.unitOfWork.run<boolean, PlatformImportAddPhotoFailure>(
+      market,
+      async () => ok((await deps.importJobs.find(market, id))?.state === 'checked'),
+      { readOnly: true },
+    );
+    if (!still.ok || !still.value) {
+      await deps.photoStore.delete(market, id, nameKey).catch(() => undefined);
+      await deps.unitOfWork
+        .run(market, async () => ok(await deps.photoJobs.unstage(market, id, nameKey)))
+        .catch(() => undefined);
+      return err(still.ok ? { code: 'import.photos-closed' } : still.error);
     }
     return ok({ name: nameKey });
   }
