@@ -298,7 +298,9 @@ describe('admin product list', () => {
     expect(screen.getByText('Photo status is Needs attention')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Photo status is Needs attention' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove filter Photo status is Needs attention' }),
+    );
     await waitFor(() => expect(lastList()).not.toContain('photo='));
   });
 
