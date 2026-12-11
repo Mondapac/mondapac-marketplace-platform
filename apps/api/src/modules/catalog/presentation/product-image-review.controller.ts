@@ -58,6 +58,14 @@ export class RevisionImageDto {
   state!: string;
   @ApiProperty() width!: number;
   @ApiProperty() height!: number;
+  @ApiProperty({
+    description:
+      'What the photo studio did (photo studio 3c): `state` is none | processing | studio | ' +
+      'original-used | unavailable; `choice` is studio | original (what the shop shows); `flags` ' +
+      'are quality warnings (small, blurry, dark, bright, cut-off, duplicate); `background` is ' +
+      'removed | requested | kept. Read the two versions with `?version=studio`.',
+  })
+  studio!: { state: string; choice: string; flags: readonly string[]; background: string };
 }
 
 export class RevisionImageListDto {

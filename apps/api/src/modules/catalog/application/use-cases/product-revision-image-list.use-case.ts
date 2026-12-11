@@ -5,6 +5,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { CATALOG_PRODUCT_VIEW } from '../../contracts/permissions';
 import { parseAdminImageIds } from '../images/admin-image-input';
 import type { ProductImageRepository } from '../ports/product-image.repository';
+import { studioViewOf, type PhotoStudioView } from '../images/studio-view';
 import type { ProductRevisionRepository } from '../ports/product-revision.repository';
 import type { ValidationFailure } from '../own-reads/own-reads.shared';
 
@@ -22,6 +23,11 @@ export interface RevisionImageView {
   readonly state: 'clean' | 'taken-down';
   readonly width: number;
   readonly height: number;
+  /**
+   * What the photo studio did for the photo (photo studio 3c): its state, the version the shop
+   * shows, its quality warnings and its background. State `none` when the studio never ran for it.
+   */
+  readonly studio: PhotoStudioView;
 }
 
 export type ProductRevisionImageListFailure =
@@ -90,6 +96,7 @@ export class ProductRevisionImageList extends UseCase<
         state: image.state,
         width: image.width,
         height: image.height,
+        studio: studioViewOf(image),
       })),
     );
   }

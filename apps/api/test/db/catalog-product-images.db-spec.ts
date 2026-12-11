@@ -679,6 +679,11 @@ describe.each(TEST_MARKETS)(
         [second.imageId, 1, 'clean'],
         [first.imageId, 2, 'clean'],
       ]);
+      // The studio is off here: each photo says so (photo studio 3c reads it with the list).
+      expect(listed.ok && listed.value.map((i) => i.studio)).toEqual([
+        { state: 'none', choice: 'studio', flags: [], background: 'kept' },
+        { state: 'none', choice: 'studio', flags: [], background: 'kept' },
+      ]);
       const unknown = await revisionImages.execute(adminContext(), {
         productId: product.state.id,
         revisionId: uuid7(),

@@ -1,0 +1,97 @@
+import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFileSync, mkdirSync, existsSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const here = fileURLToPath(new URL('.', import.meta.url));
+const out = process.argv[2] ?? join(here, 'out');
+// Sample photos: <name>-original.jpg and <name>-studio.jpg for flour, oil and pasta.
+const photos = process.env.PHOTOS;
+if (!photos) throw new Error('set PHOTOS to the folder of the sample photos');
+mkdirSync(out, { recursive: true });
+const vitePath = process.env.VITE_PATH;
+if (!vitePath) throw new Error('set VITE_PATH to the vite package folder');
+execFileSync(
+  'node',
+  [join(vitePath, 'bin/vite.js'), 'build', '--config', join(here, 'vite.config.mjs')],
+  { stdio: 'inherit', env: process.env },
+);
+const dist = join(here, 'dist');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+// Photo n (last digits of the id) -> a sample.
+const sample = { '01': 'oil', '03': 'flour', '04': 'pasta', '05': 'oil' };
+const server = createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const photo = /\/images\/[0-9a-f-]*(\d\d)\/(thumb|large)$/.exec(url.pathname);
+  if (photo !== null) {
+    const name = sample[photo[1]] ?? 'oil';
+    const version = url.searchParams.get('version') === 'studio' ? 'studio' : 'original';
+    res
+      .writeHead(200, { 'content-type': 'image/jpeg' })
+      .end(readFileSync(join(photos, `${name}-${version}.jpg`)));
+    return;
+  }
+  const p = url.pathname;
+  const f = join(dist, p === '/' || !extname(p) ? 'index.html' : p);
+  if (!existsSync(f)) {
+    res.writeHead(404).end();
+    return;
+  }
+  res
+    .writeHead(200, { 'content-type': types[extname(f)] ?? 'application/octet-stream' })
+    .end(readFileSync(f));
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const port = server.address().port;
+const { chromium } = createRequire(process.env.PW_PATH ?? import.meta.url)('playwright');
+const browser = await chromium.launch();
+
+const shots = {
+  photos: { act: async () => undefined, clip: true },
+  compare: {
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Compare original and studio: Photo 2' }).click();
+      await page.getByRole('dialog').waitFor();
+    },
+  },
+};
+const widths = (process.env.WIDTHS ?? '1280,390').split(',').map(Number);
+for (const [name, { act, clip }] of Object.entries(shots)) {
+  if (process.env.ONLY && process.env.ONLY !== name) continue;
+  for (const scheme of ['light', 'dark']) {
+    for (const width of widths) {
+      const ctx = await browser.newContext({
+        viewport: { width, height: 900 },
+        colorScheme: scheme,
+      });
+      const page = await ctx.newPage();
+      await page.goto(`http://localhost:${port}/`);
+      await page.evaluate(
+        (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
+        scheme,
+      );
+      await page.getByText('Photo 1', { exact: true }).first().waitFor();
+      await page.waitForLoadState('networkidle');
+      await act(page);
+      await page.waitForTimeout(400);
+      const over = await page.evaluate(
+        () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
+      );
+      console.log(name, width, scheme, 'horizontal overflow:', over);
+      const file = join(out, `${name}-${width}-${scheme}.png`);
+      if (clip) {
+        // The Photos card only.
+        const card = page
+          .getByRole('heading', { name: 'Photos' })
+          .locator('xpath=ancestor::section[1]');
+        await card.screenshot({ path: file });
+      } else {
+        await page.screenshot({ path: file });
+      }
+      await ctx.close();
+    }
+  }
+}
+await browser.close();
+server.close();

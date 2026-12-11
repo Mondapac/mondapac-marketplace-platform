@@ -8,13 +8,34 @@ import { decisionProblemOf, type DecisionProblem } from './errors.ts';
 import type { PhotoTile } from './diff.ts';
 import { TAKEDOWN_REASONS } from './types.ts';
 
-const imageSrc = (productId: string, imageId: string, size: 'thumb' | 'large') =>
-  `/api/catalog/admin/products/${productId}/images/${imageId}/${size}`;
+const imageSrc = (
+  productId: string,
+  imageId: string,
+  size: 'thumb' | 'large',
+  version?: 'studio',
+) =>
+  `/api/catalog/admin/products/${productId}/images/${imageId}/${size}` +
+  (version === undefined ? '' : `?version=${version}`);
+
+/** The version the shop shows of a photo: the tile and View large show the same. */
+const shownVersion = (tile: PhotoTile): 'studio' | undefined =>
+  tile.studio?.state === 'studio' ? 'studio' : undefined;
+
+/** The tone of a tile's studio label; it always says itself in words too. */
+const STUDIO_TONE = {
+  processing: 'info',
+  studio: 'success',
+  'original-used': 'neutral',
+  unavailable: 'attention',
+} as const;
 
 /**
  * The version's photos: each tile says whether it is new, kept or taken down (in words, with an
  * outline for new ones), opens large, and, for a reviewer who may decide, can be taken down after
- * a required reason and a warning that it cannot be undone. Removed photos are counted.
+ * a required reason and a warning that it cannot be undone. Removed photos are counted. When the
+ * photo studio ran for a photo (photo studio 3c), the tile also says what the shop shows and
+ * carries the photo's quality warnings as chips; the tile and View large show the version the
+ * shop shows, and Compare opens the Original and the studio version side by side.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -36,6 +57,7 @@ export function PhotoTiles({
   const t = useTranslations('catalog.version.photos');
   const [takenDown, setTakenDown] = useState<ReadonlySet<string>>(new Set());
   const [large, setLarge] = useState<PhotoTile | null>(null);
+  const [compared, setCompared] = useState<PhotoTile | null>(null);
   const [target, setTarget] = useState<PhotoTile | null>(null);
   const shown = tiles.map((tile) =>
     takenDown.has(tile.imageId) ? { ...tile, mark: 'taken-down' as const } : tile,
@@ -58,7 +80,7 @@ export function PhotoTiles({
                 <span className="px-2 text-center text-sm text-fg-muted">{t('not-served')}</span>
               ) : (
                 <img
-                  src={imageSrc(productId, tile.imageId, 'thumb')}
+                  src={imageSrc(productId, tile.imageId, 'thumb', shownVersion(tile))}
                   alt={name(tile)}
                   className="size-full object-cover"
                   loading="lazy"
@@ -75,6 +97,27 @@ export function PhotoTiles({
                 {t(`mark.${tile.mark}`)}
               </Badge>
             </div>
+            {tile.studio === undefined ? null : (
+              <div className="flex min-w-0 flex-col gap-1 [&_span]:whitespace-normal">
+                <div>
+                  <Badge tone={STUDIO_TONE[tile.studio.state]}>
+                    {t(`studio.tile.${tile.studio.state}`)}
+                  </Badge>
+                </div>
+                {tile.studio.flags.length === 0 ? null : (
+                  <ul
+                    className="flex flex-wrap gap-1"
+                    aria-label={t('studio.flags-named', { name: name(tile) })}
+                  >
+                    {tile.studio.flags.map((flag) => (
+                      <li key={flag}>
+                        <Badge tone="attention">{t(`studio.chip.${flag}`)}</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             {tile.mark === 'taken-down' ? null : (
               <div className="flex flex-col gap-2">
                 <Button
@@ -84,6 +127,15 @@ export function PhotoTiles({
                 >
                   {t('view')}
                 </Button>
+                {tile.studio?.comparable === true ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => setCompared(tile)}
+                    aria-label={t('studio.compare-named', { name: name(tile) })}
+                  >
+                    {t('studio.compare')}
+                  </Button>
+                ) : null}
                 {canTakeDown ? (
                   <Button
                     variant="destructive"
@@ -113,12 +165,18 @@ export function PhotoTiles({
       >
         {large === null ? null : (
           <img
-            src={imageSrc(productId, large.imageId, 'large')}
+            src={imageSrc(productId, large.imageId, 'large', shownVersion(large))}
             alt={name(large)}
             className="max-h-[70dvh] w-full rounded-md object-contain"
           />
         )}
       </Dialog>
+      <CompareDialog
+        productId={productId}
+        tile={compared}
+        name={compared === null ? '' : name(compared)}
+        onClose={() => setCompared(null)}
+      />
       <TakeDownDialog
         productId={productId}
         tile={target}
@@ -131,6 +189,85 @@ export function PhotoTiles({
         }}
       />
     </div>
+  );
+}
+
+/**
+ * The Original and the studio version of one photo, side by side (stacked on a phone), each
+ * captioned in words; the one the shop shows is marked by a label and a thicker border. Below
+ * them, the background state and every quality warning in full.
+ */
+function CompareDialog({
+  productId,
+  tile,
+  name,
+  onClose,
+}: {
+  readonly productId: string;
+  readonly tile: PhotoTile | null;
+  readonly name: string;
+  readonly onClose: () => void;
+}) {
+  const t = useTranslations('catalog.version.photos');
+  const studio = tile?.studio;
+  const versions = [
+    { key: 'original', version: undefined },
+    { key: 'studio', version: 'studio' },
+  ] as const;
+  return (
+    <Dialog
+      open={tile !== null && studio !== undefined}
+      title={t('studio.compare-title', { name })}
+      onClose={onClose}
+      actions={
+        <Button variant="secondary" onClick={onClose}>
+          {t('close')}
+        </Button>
+      }
+    >
+      {tile === null || studio === undefined ? null : (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-fg-muted">{t(`studio.state.${studio.state}`)}</p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {versions.map(({ key, version }) => {
+              const shown = studio.choice === key;
+              return (
+                <figure
+                  key={key}
+                  className={`flex min-w-0 flex-col gap-2 rounded-md p-1 ${
+                    shown ? 'border-2 border-accent' : 'border border-line'
+                  }`}
+                >
+                  <img
+                    src={imageSrc(productId, tile.imageId, 'large', version)}
+                    alt={t(`studio.alt.${key}`, { name })}
+                    className="aspect-square w-full rounded-sm bg-muted object-contain"
+                  />
+                  <figcaption className="flex flex-wrap items-center gap-1 text-sm [&_span]:whitespace-normal">
+                    <span className={shown ? 'font-medium' : 'text-fg-muted'}>
+                      {t(`studio.version.${key}`)}
+                    </span>
+                    {shown ? <Badge tone="success">{t('studio.shown')}</Badge> : null}
+                  </figcaption>
+                </figure>
+              );
+            })}
+          </div>
+          <p className="text-sm">{t(`studio.background.${studio.background}`)}</p>
+          {studio.flags.length === 0 ? (
+            <p className="text-sm text-fg-muted">{t('studio.no-flags')}</p>
+          ) : (
+            <ul className="flex flex-col gap-1 text-sm" aria-label={t('studio.flags')}>
+              {studio.flags.map((flag) => (
+                <li key={flag} className="[&_span]:whitespace-normal">
+                  <Badge tone="attention">{t(`studio.flag.${flag}`)}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </Dialog>
   );
 }
 

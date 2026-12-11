@@ -30,12 +30,15 @@ export interface PhotoStudioView {
   readonly background: 'removed' | 'requested' | 'kept';
 }
 
-export function backgroundOf(image: ProductImage): PhotoStudioView['background'] {
+/** The parts of a photo its studio view is made of (a full photo, or one photo of a revision). */
+export type StudioViewSource = Pick<ProductImage, 'studio' | 'qualityFlags'>;
+
+export function backgroundOf(image: StudioViewSource): PhotoStudioView['background'] {
   if (image.studio?.cutoutRequested === true) return 'requested';
   return image.studio?.backgroundRemoved === true ? 'removed' : 'kept';
 }
 
-export function studioStateOf(image: ProductImage): PhotoStudioState {
+export function studioStateOf(image: StudioViewSource): PhotoStudioState {
   const { studio } = image;
   if (studio === undefined) return 'none';
   const ready = studio.files.length > 0;
@@ -48,7 +51,7 @@ export function studioStateOf(image: ProductImage): PhotoStudioState {
   return 'none';
 }
 
-export function studioViewOf(image: ProductImage): PhotoStudioView {
+export function studioViewOf(image: StudioViewSource): PhotoStudioView {
   return {
     state: studioStateOf(image),
     choice: image.studio?.choice ?? 'studio',

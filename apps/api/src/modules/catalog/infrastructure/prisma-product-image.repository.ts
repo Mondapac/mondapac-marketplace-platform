@@ -205,7 +205,23 @@ export class PrismaProductImageRepository implements ProductImageRepository {
   ): Promise<readonly RevisionImage[]> {
     const rows = await this.prisma.tx(market).catalogProductRevisionImage.findMany({
       where: { marketId: market.marketId, productId, revisionId },
-      include: { image: { select: { state: true, pixelWidth: true, pixelHeight: true } } },
+      include: {
+        image: {
+          select: {
+            state: true,
+            pixelWidth: true,
+            pixelHeight: true,
+            studioRenditions: STUDIO_FILES_SELECT,
+            studioJobs: {
+              select: { status: true, cutoutRequestedBy: true },
+              orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+              take: 1,
+            },
+            studioChoices: { select: { choice: true } },
+            quality: { select: { flags: true } },
+          },
+        },
+      },
       orderBy: { position: 'asc' },
       take: 100,
     });
@@ -215,6 +231,8 @@ export class PrismaProductImageRepository implements ProductImageRepository {
       state: row.image.state as ProductImage['state'],
       width: row.image.pixelWidth,
       height: row.image.pixelHeight,
+      ...(row.image.quality[0] === undefined ? {} : { qualityFlags: row.image.quality[0].flags }),
+      studio: studioOf(row.image),
     }));
   }
 
