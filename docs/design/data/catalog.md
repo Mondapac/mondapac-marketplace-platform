@@ -943,6 +943,14 @@ The buyer site reads it once per request in the root layout (`loadTileBackground
 
 Deferred (register): FE-20261211-photo-tile-bg-dark-palette (a dark palette still shows the studio colour behind a photo, which is right for the photo but a bright block on a dark page). Closed: FE-20261209-photo-tile-background-market-setting.
 
+### 3.19s Turn and trim a photo before it is sent (photo studio phase 4a)
+
+No API, no migration, no new key: the browser does all of it. In the seller panel's Photos section, "Add photos" no longer sends at once. The photos picked (up to the room left under the 8-photo cap) open one at a time in the "Adjust photo n of N" dialog (`photo-edit-dialog.tsx`), which shows a preview, "Turn left" and "Turn right" (quarter turns), "Make square" (the largest centred square), four 0 to 90 % trim sliders (left, right, top, bottom; at least 10 % of each axis stays, and a turn starts the trim again), "Undo changes", the size after the changes, "Leave this photo out" and "Send as it is" or "Send photo". Escape or the backdrop stops the rest of the batch. The photos picked go to the API one after another, as before, so the draft's photo list stays in order.
+
+`preparePhoto(file, edit)` applies the turns and the trim with one canvas transform, then shrinks to 2048 px and re-encodes as JPEG exactly as before; the edit maths is pure (`photo-edit.ts`, tested). A photo the browser cannot open, or over 25 MB, is named in the error list and skipped. Store logo and banner, the import photo step and the admin panel's images are unchanged.
+
+Deferred (register): FE-20261211-photo-edit-drag-handles (crop by dragging on the picture, fixed shapes), FE-20261211-photo-edit-other-uploads (the same tool in the admin product images, category image, store pictures and import photo step).
+
 ### 3.20 `claim_text_rescans` (slice 18; D 6.4)
 
 `id` PK; `source_event_id uuid` unique per Market (`certification-type-revised.v1`); `type_code`;

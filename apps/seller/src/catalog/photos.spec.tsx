@@ -12,6 +12,7 @@ vi.mock('@mondapac/ui', async (original) => ({
 }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 vi.mock('./photo-prepare.ts', () => ({ preparePhoto: vi.fn() }));
+vi.mock('./photo-preview.ts', () => ({ loadPreview: vi.fn() }));
 const refresh = vi.fn();
 const assign = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
@@ -19,10 +20,18 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 import { callApi } from '../api/client.ts';
 import { EditForm } from './edit-form.tsx';
 import { preparePhoto } from './photo-prepare.ts';
+import { loadPreview } from './photo-preview.ts';
 import type { PhotoQuota, ProductPhoto, ProductView } from './types.ts';
 
 const call = vi.mocked(callApi);
 const prepare = vi.mocked(preparePhoto);
+const preview = vi.mocked(loadPreview);
+const draw = vi.fn();
+const readyPreview = () =>
+  preview.mockResolvedValue({
+    kind: 'ready',
+    preview: { width: 1200, height: 800, draw, close: vi.fn() },
+  });
 
 const photo = (imageId: string): ProductPhoto => ({
   imageId,
@@ -73,11 +82,24 @@ const saved = { ok: true, status: 200, body: { variantIds: ['v1'], refusedFields
 const file = (name = 'a.jpg') => new File(['x'], name, { type: 'image/jpeg' });
 const tilesOf = (): HTMLElement[] =>
   within(screen.getByRole('list', { name: 'Photos' })).getAllByRole('listitem');
-const pick = (files: File[]) =>
+const choose = (files: File[]) =>
   fireEvent.change(screen.getByLabelText('Add photos'), { target: { files } });
+/** Picks photos and sends the first as it is, through the edit dialog (photo studio 4a). */
+const pick = async (files: File[]) => {
+  choose(files);
+  fireEvent.click(await screen.findByRole('button', { name: 'Send as it is' }));
+};
 
 beforeEach(() => {
+  // jsdom has no modal dialogs: open and close the element as the browser would.
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
   vi.clearAllMocks();
+  readyPreview();
   Object.defineProperty(window, 'location', { value: { assign }, writable: true });
 });
 afterEach(cleanup);
@@ -110,7 +132,7 @@ describe('photos on the product form', () => {
       .mockResolvedValueOnce({ ok: true, status: 201, body: photo('new1') })
       .mockResolvedValue(saved);
     mount([]);
-    pick([file()]);
+    await pick([file()]);
     await waitFor(() => expect(screen.getByText('Main photo')).toBeTruthy());
     expect(call).toHaveBeenCalledWith(
       'POST',
@@ -189,13 +211,13 @@ describe('photos on the product form', () => {
   it('names a refused upload and a photo the browser cannot read, and adds nothing', async () => {
     prepare.mockResolvedValueOnce({ kind: 'refused', reason: 'unreadable' });
     mount([]);
-    pick([file()]);
+    await pick([file()]);
     expect(await screen.findByText('A photo could not be read. Choose another file.')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
 
     prepare.mockResolvedValue({ kind: 'ready', data: 'QUJD' });
     call.mockResolvedValue({ ok: false, failure: { status: 415, code: 'file.unsupported-type' } });
-    pick([file('b.jpg')]);
+    await pick([file('b.jpg')]);
     expect(await screen.findByText('Only JPEG, PNG and WebP photos are accepted.')).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Photos' })).toBeNull();
   });
@@ -204,7 +226,7 @@ describe('photos on the product form', () => {
     prepare.mockResolvedValue({ kind: 'ready', data: 'QUJD' });
     call.mockResolvedValue({ ok: false, failure: { status: 401, code: 'session.invalid' } });
     mount([]);
-    pick([file()]);
+    await pick([file()]);
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/session-ended'));
   });
 
@@ -513,5 +535,78 @@ describe('photos on the product form', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Remove background' }));
       expect(await screen.findByText("You've used this month's background removals.")).toBeTruthy();
     });
+  });
+});
+
+describe('rotate and crop before upload (photo studio 4a)', () => {
+  const uploaded = () => call.mockResolvedValue({ ok: true, status: 201, body: photo('new1') });
+
+  it('sends nothing until the seller sends the photo, and sends it as it is when untouched', async () => {
+    prepare.mockResolvedValue({ kind: 'ready', data: 'QUJD' });
+    uploaded();
+    mount([]);
+    choose([file()]);
+    expect(await screen.findByText('Adjust photo 1 of 1')).toBeTruthy();
+    expect(prepare).not.toHaveBeenCalled();
+    expect(call).not.toHaveBeenCalled();
+    expect(screen.getByText('Size after your changes: 1200 × 800 px')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Send as it is' }));
+    await waitFor(() => expect(screen.getByText('Main photo')).toBeTruthy());
+    expect(prepare.mock.calls[0]![1]).toEqual({
+      turns: 0,
+      trim: { left: 0, top: 0, right: 0, bottom: 0 },
+    });
+  });
+
+  it('turns the photo and trims an edge, and sends those choices to the upload', async () => {
+    prepare.mockResolvedValue({ kind: 'ready', data: 'QUJD' });
+    uploaded();
+    mount([]);
+    choose([file()]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn right' }));
+    expect(screen.getByText('Size after your changes: 800 × 1200 px')).toBeTruthy();
+    expect(draw).toHaveBeenLastCalledWith(expect.anything(), 1);
+    fireEvent.change(screen.getByLabelText(/^Top/), { target: { value: '25' } });
+    expect(screen.getByText('Size after your changes: 800 × 900 px')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Send photo' }));
+    await waitFor(() => expect(prepare).toHaveBeenCalled());
+    expect(prepare.mock.calls[0]![1]).toEqual({
+      turns: 1,
+      trim: { left: 0, top: 0.25, right: 0, bottom: 0 },
+    });
+  });
+
+  it('makes the largest centred square at once and undoes every change', async () => {
+    mount([]);
+    choose([file()]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Make square' }));
+    expect(screen.getByText('Size after your changes: 800 × 800 px')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo changes' }));
+    expect(screen.getByText('Size after your changes: 1200 × 800 px')).toBeTruthy();
+  });
+
+  it('steps through several photos, leaves one out and stops the rest on cancel', async () => {
+    prepare.mockResolvedValue({ kind: 'ready', data: 'QUJD' });
+    uploaded();
+    mount([]);
+    choose([file('a.jpg'), file('b.jpg'), file('c.jpg')]);
+    expect(await screen.findByText('Adjust photo 1 of 3')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave this photo out' }));
+    expect(await screen.findByText('Adjust photo 2 of 3')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Send as it is' }));
+    expect(await screen.findByText('Adjust photo 3 of 3')).toBeTruthy();
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    await waitFor(() => expect(screen.queryByText(/Adjust photo/)).toBeNull());
+    await waitFor(() => expect(prepare).toHaveBeenCalledTimes(1));
+    expect(prepare.mock.calls[0]![0]).toHaveProperty('name', 'b.jpg');
+  });
+
+  it('names a photo the browser cannot open and moves on without sending it', async () => {
+    preview.mockResolvedValueOnce({ kind: 'refused', reason: 'unreadable' });
+    mount([]);
+    choose([file()]);
+    expect(await screen.findByText('A photo could not be read. Choose another file.')).toBeTruthy();
+    expect(screen.queryByText(/Adjust photo/)).toBeNull();
+    expect(prepare).not.toHaveBeenCalled();
   });
 });
