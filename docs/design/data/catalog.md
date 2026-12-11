@@ -951,6 +951,12 @@ No API, no migration, no new key: the browser does all of it. In the seller pane
 
 Deferred (register): FE-20261211-photo-edit-drag-handles (crop by dragging on the picture, fixed shapes), FE-20261211-photo-edit-other-uploads (the same tool in the admin product images, category image, store pictures and import photo step).
 
+### 3.19t Live hints before a photo is sent (photo studio phase 4b)
+
+Browser only: no API, no migration, no new key. In the "Adjust photo" dialog (3.19s) the picture as it would be sent, turned and trimmed, is measured on a 512 px grey copy and judged with the same thresholds as the server's quality control (`quality-checks.ts`; `photo-hints.ts` keeps them in step): longest side under 500 px "Too small" (the server refuses it while the studio is on, Q4; the dialog only warns, because the browser does not know whether the studio is on), under 1000 px "Small", Laplacian variance under 20 "Looks blurry", mean brightness under 55 (or 60 % of pixels under 40) "Too dark", and "Too bright" only when the picture is light everywhere with no darker product (a white background is normal). Hints follow the edits (120 ms after the last change), are notes with advice and never disable Send. "Cut off at the edge" and "Same as another photo" stay server-side (they need the plain-background check and the product's other photos).
+
+Deferred (register): FE-20261211-photo-hints-edge-and-duplicate (the other two flags live).
+
 ### 3.20 `claim_text_rescans` (slice 18; D 6.4)
 
 `id` PK; `source_event_id uuid` unique per Market (`certification-type-revised.v1`); `type_code`;

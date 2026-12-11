@@ -9,12 +9,14 @@ import { PhotoEditDialog } from '../../src/catalog/photo-edit-dialog.tsx';
 // A stand-in page that opens the "Adjust photo" dialog (photo studio 4a) on a drawn sample photo.
 
 async function samplePhoto(): Promise<File> {
+  const poor = new URLSearchParams(location.search).get('photo') === 'poor';
   const canvas = document.createElement('canvas');
-  canvas.width = 1600;
-  canvas.height = 1000;
+  canvas.width = poor ? 420 : 1600;
+  canvas.height = poor ? 280 : 1000;
   const c = canvas.getContext('2d')!;
-  c.fillStyle = '#e9e3d6';
-  c.fillRect(0, 0, 1600, 1000);
+  c.fillStyle = poor ? '#15110e' : '#e9e3d6';
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  if (poor) c.scale(420 / 1600, 280 / 1000);
   c.fillStyle = '#b8472c';
   c.fillRect(560, 160, 480, 700);
   c.fillStyle = '#f4efe4';

@@ -20,17 +20,26 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 import { callApi } from '../api/client.ts';
 import { EditForm } from './edit-form.tsx';
 import { preparePhoto } from './photo-prepare.ts';
-import { loadPreview } from './photo-preview.ts';
+import { loadPreview, type PhotoPreview } from './photo-preview.ts';
 import type { PhotoQuota, ProductPhoto, ProductView } from './types.ts';
 
 const call = vi.mocked(callApi);
 const prepare = vi.mocked(preparePhoto);
 const preview = vi.mocked(loadPreview);
 const draw = vi.fn();
+const goodMetrics = {
+  longestSide: 1200,
+  laplacianVariance: 300,
+  meanLuma: 140,
+  veryLight: 0.1,
+  notLight: 0.8,
+  veryDark: 0.05,
+};
+const measure = vi.fn(() => goodMetrics as ReturnType<PhotoPreview['measure']>);
 const readyPreview = () =>
   preview.mockResolvedValue({
     kind: 'ready',
-    preview: { width: 1200, height: 800, draw, close: vi.fn() },
+    preview: { width: 1200, height: 800, draw, measure, close: vi.fn() },
   });
 
 const photo = (imageId: string): ProductPhoto => ({
@@ -608,5 +617,29 @@ describe('rotate and crop before upload (photo studio 4a)', () => {
     expect(await screen.findByText('A photo could not be read. Choose another file.')).toBeTruthy();
     expect(screen.queryByText(/Adjust photo/)).toBeNull();
     expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it('shows no hint for a good photo and the hints that fit a poor one, as it is edited', async () => {
+    mount([]);
+    choose([file()]);
+    await screen.findByText('Adjust photo 1 of 1');
+    await waitFor(() => expect(measure).toHaveBeenCalled());
+    expect(screen.queryByRole('list', { name: 'Notes about this photo' })).toBeNull();
+    measure.mockReturnValue({
+      ...goodMetrics,
+      longestSide: 420,
+      laplacianVariance: 5,
+      meanLuma: 30,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn right' }));
+    const notes = await screen.findByRole('list', { name: 'Notes about this photo' });
+    expect(within(notes).getByText(/Too small: under 500 px/)).toBeTruthy();
+    expect(within(notes).getByText(/Looks blurry/)).toBeTruthy();
+    expect(within(notes).getByText(/Too dark/)).toBeTruthy();
+    expect(within(notes).queryByText(/Too bright/)).toBeNull();
+    // The hints never stop the seller from sending the photo.
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send photo' }).disabled).toBe(
+      false,
+    );
   });
 });
