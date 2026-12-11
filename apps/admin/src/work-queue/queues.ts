@@ -170,6 +170,13 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     signal: 'age',
   },
   {
+    // Photo studio 3d: the Products list's photo filter counts the same products.
+    key: 'catalog.photos-need-attention',
+    requires: 'catalog.product.view',
+    href: '/catalog/products?photo=needs-attention',
+    signal: 'age',
+  },
+  {
     key: 'certification.seller-certificates',
     requires: 'certification.seller-certificate.view',
     href: '/certificates',

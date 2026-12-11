@@ -142,6 +142,7 @@ export function ProductsBulk({
         ...(query.filters.scope === undefined ? {} : { scope: query.filters.scope }),
         ...(query.filters.status === undefined ? {} : { status: query.filters.status }),
         ...(query.filters.categoryId === undefined ? {} : { categoryId: query.filters.categoryId }),
+        ...(query.filters.photo === undefined ? {} : { photo: query.filters.photo }),
       },
     };
   };

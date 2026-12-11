@@ -86,6 +86,7 @@ export function ProductsList({
   permissionKeys,
   csrfToken,
   paging,
+  linkFilters = {},
 }: {
   readonly accountId: string;
   readonly marketId: string;
@@ -95,6 +96,11 @@ export function ProductsList({
   readonly csrfToken: string;
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
   readonly paging: ListPagingMode;
+  /**
+   * The filters the page's link named (the Work queue's «Photo needs attention» row): the list
+   * opens on the Active tab with them; Clear all and a tab change work as on any filter.
+   */
+  readonly linkFilters?: Filters;
 }) {
   const t = useTranslations('catalog.products');
   const tl = useTranslations('load');
@@ -112,7 +118,7 @@ export function ProductsList({
     forgetSaved,
     reset,
   } = useSuperListQuery<Query>({
-    defaultQuery: DEFAULT_QUERY,
+    defaultQuery: { ...DEFAULT_QUERY, filters: linkFilters },
     forView: (view) => ({ ...DEFAULT_QUERY, view: view as View }),
     withView: (current, view) => ({ ...current, view: view as View }),
     searchOf: (current) => current.q,
@@ -267,7 +273,7 @@ export function ProductsList({
     const shown =
       field === 'categoryId'
         ? (categories.find((category) => category.id === value)?.name ?? value)
-        : t(`${field === 'status' ? 'status' : 'scope'}.${value}`);
+        : t(`${field}.${value}`);
     return t('chip', { field: t(`filter.name.${field}`), value: shown });
   };
   const chips = FILTER_FIELDS.flatMap((field) => {

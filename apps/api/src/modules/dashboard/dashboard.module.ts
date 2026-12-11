@@ -304,6 +304,15 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       count: (context, query) => catalog.categoryProposals(context, query),
     },
     {
+      // Photo studio 3d: published products whose shop photos carry a quality warning.
+      key: 'catalog.photos-need-attention',
+      panel: 'admin',
+      level: 'review',
+      requires: [CATALOG_PRODUCT_VIEW.key],
+      live: false,
+      count: (context, query) => catalog.photosNeedAttention(context, query),
+    },
+    {
       key: 'certification.seller-certificates',
       panel: 'admin',
       level: 'review',

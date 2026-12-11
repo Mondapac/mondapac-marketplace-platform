@@ -17,6 +17,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import {
+  ADMIN_PRODUCT_PHOTO_FILTERS,
   ADMIN_PRODUCT_SORTS,
   ADMIN_PRODUCT_VIEWS,
   AdminProductsList,
@@ -81,6 +82,14 @@ export class AdminProductListController {
   @ApiQuery({ name: 'categoryId', required: false, description: 'A platform category id.' })
   @ApiQuery({ name: 'typeCode', required: false, description: 'A product type code.' })
   @ApiQuery({ name: 'sellerId', required: false, description: 'The owning seller id.' })
+  @ApiQuery({
+    name: 'photo',
+    required: false,
+    enum: ADMIN_PRODUCT_PHOTO_FILTERS,
+    description:
+      'needs-attention: published, not paused products whose published version shows a photo ' +
+      'with a quality warning (the Work queue row «Photo needs attention»).',
+  })
   @ApiQuery({ name: 'sort', required: false, enum: ADMIN_PRODUCT_SORTS })
   @ApiQuery({ name: 'direction', required: false, enum: ['asc', 'desc'] })
   @ApiQuery({ name: 'page', required: false, description: '1 to 1000, default 1.' })

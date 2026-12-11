@@ -65,6 +65,7 @@ describe('the product list’s saved document', () => {
         categoryId: '0190a000-0000-7000-8000-000000000001',
         typeCode: 'simple',
         sellerId: '0190a000-0000-7000-8000-000000000002',
+        photo: 'needs-attention',
       },
       sort: 'name',
       direction: 'asc',

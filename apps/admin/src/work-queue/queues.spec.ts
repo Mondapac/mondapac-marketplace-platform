@@ -39,4 +39,13 @@ describe('the admin queues against the API', () => {
     expect(href('reviews.held')).toBe('/reviews/moderation?view=held');
     expect(href('reviews.reported')).toBe('/reviews/moderation?view=reported');
   });
+
+  it('opens the photos that need attention on the Products list with its photo filter', () => {
+    const photos = ADMIN_QUEUES.find((queue) => queue.key === 'catalog.photos-need-attention');
+    expect(photos).toMatchObject({
+      requires: 'catalog.product.view',
+      href: '/catalog/products?photo=needs-attention',
+      signal: 'age',
+    });
+  });
 });

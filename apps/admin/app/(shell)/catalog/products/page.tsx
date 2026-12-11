@@ -7,7 +7,7 @@ import { panelConfig } from '../../../../src/server/config.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
 import { ProductsList } from '../../../../src/catalog/products-list.tsx';
-import { VIEW_PERMISSION } from '../../../../src/catalog/products-types.ts';
+import { filtersFromLink, VIEW_PERMISSION } from '../../../../src/catalog/products-types.ts';
 import { displayZone } from '../../../../src/shared/format.ts';
 
 export async function generateMetadata() {
@@ -15,7 +15,11 @@ export async function generateMetadata() {
   return { title: t('catalog.products.title') };
 }
 
-export default async function ProductsPage() {
+export default async function ProductsPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const gate = await requireSession();
   const t = await getTranslations();
   if (gate.kind === 'unavailable') {
@@ -39,6 +43,7 @@ export default async function ProductsPage() {
           permissionKeys={gate.session.permissionKeys}
           csrfToken={gate.session.csrfToken}
           paging={paging}
+          linkFilters={filtersFromLink(await searchParams)}
         />
       ) : (
         <>

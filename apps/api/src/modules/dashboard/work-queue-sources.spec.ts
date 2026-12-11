@@ -61,6 +61,7 @@ describe('the bound work-queue sources', () => {
       pendingRevisions: record('catalog.pendingRevisions'),
       brandMerges: record('catalog.brandMerges'),
       categoryProposals: record('catalog.categoryProposals'),
+      photosNeedAttention: record('catalog.photosNeedAttention'),
       // The system alert's read, not a dashboard queue.
       offerReviewQueue: () => Promise.reject(new Error('not a queue')),
     },
@@ -271,6 +272,13 @@ describe('the bound work-queue sources', () => {
         live: false,
       },
       {
+        key: 'catalog.photos-need-attention',
+        panel: 'admin',
+        level: 'review',
+        requires: [CATALOG_PRODUCT_VIEW.key],
+        live: false,
+      },
+      {
         key: 'certification.seller-certificates',
         panel: 'admin',
         level: 'review',
@@ -371,6 +379,7 @@ describe('the bound work-queue sources', () => {
       'sellers.unhealthySellers',
       'catalog.brandMerges',
       'catalog.categoryProposals',
+      'catalog.photosNeedAttention',
       'certification.sellerCertificates',
       'certification.productCertificates',
       'ordering.sellerLateOrders',

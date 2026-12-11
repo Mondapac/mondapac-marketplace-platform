@@ -12,6 +12,7 @@ import type {
   ProductState,
   SortDirection,
 } from '../application/ports/admin-products.reader';
+import { productWithWarnedPhoto } from './photo-attention.where';
 import type { ProductScope, ProductStatus } from '../domain/product';
 import type { TopicStatus } from '../domain/topic';
 
@@ -45,6 +46,8 @@ function whereOf(
   if (filter.categoryId !== null) {
     and.push(viaShownRevision({ categories: { some: { categoryId: filter.categoryId } } }));
   }
+  // The photo condition holds published, not paused products only: on another tab it matches none.
+  if (filter.photo === 'needs-attention') and.push(productWithWarnedPhoto());
   if (filter.text !== null) {
     const part = literal(filter.text);
     and.push({

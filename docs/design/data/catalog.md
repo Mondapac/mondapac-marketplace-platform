@@ -874,6 +874,14 @@ Migration `20261211010000_catalog_photo_studio_admin_actions`. Both actions need
 - **Force the Original**: `PUT catalog/admin/products/:p/images/:i/original-forced` `{forced}` (`catalog.product-image-force-original`, audit `catalog.product.image-original-forced-changed`, before and after: choice and lock; the same state again writes nothing). New column `product_image_studio_choices.original_forced` (boolean, default false; column UPDATE grant; CHECK `product_image_studio_choices_forced_check`: forced only with `choice = original`). Forcing writes or updates the photo's choice row to `original`, locked; lifting clears the lock and keeps the Original. While locked, `setStudioChoice` never chooses `studio` (its update names `original_forced = false`): the seller's choice and the platform product form answer `image.original-forced` (409). Views carry `originalForced: true` only when locked. The seller panel shows the choice read-only with a fixed line; the reason and a seller notice are a future enhancement (FE-20261211-photo-studio-forced-original-seller-notice).
 - Admin panel: each studio tile has a **Photo studio** button (for a viewer only when both versions are ready); its dialog compares the versions when ready and, for a reviewer who decides, offers **Re-process** and **Use original** / **Allow studio**. A forced photo's tile says "Original set by Mondapac".
 
+### 3.19m «Photo needs attention» in the Work queue (photo studio phase 3d)
+
+No migration. A product needs attention when it is published and not paused and its published version holds a clean photo whose `product_image_quality.flags` is not empty (3.19e). One Prisma condition (`photo-attention.where.ts`) serves both readers, so the queue's number is the list's total.
+
+- Work queue: admin queue `catalog.photos-need-attention`, level review (age limit 7 days), key `catalog.product.view` (`catalog.count-photos-need-attention`, one read-only unit, platform admins only). Count: the products; overdue: a warned photo checked before the age limit; oldest: the earliest `checked_at` of a warned photo of a shown version. The row links to the Products list with the filter.
+- Products list: `photo=needs-attention` on `GET catalog/admin/products`, the export and the bulk selector, kept in saved filters; in the filter panel as **Photo is Needs attention** (a chip). On the Inactive tab it matches none. The page reads `status`, `scope`, `categoryId` and `photo` from its link (unknown values are dropped), so a deep link opens filtered.
+- A product leaves the queue when the photo is replaced, re-processed without warnings (3.19l), taken down, or the product is paused or unpublished. Deferred: FE-20261211-photo-attention-looks-fine (mark a photo as fine), FE-20261211-photo-attention-which-photo (the warnings in the list).
+
 ### 3.20 `claim_text_rescans` (slice 18; D 6.4)
 
 `id` PK; `source_event_id uuid` unique per Market (`certification-type-revised.v1`); `type_code`;

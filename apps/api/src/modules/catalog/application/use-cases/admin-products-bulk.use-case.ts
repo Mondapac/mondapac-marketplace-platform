@@ -98,6 +98,7 @@ const SELECTOR_KEYS = new Set([
   'categoryId',
   'typeCode',
   'sellerId',
+  'photo',
 ]);
 
 /** Refusals of one product that mean "nothing to do in this state": the item is skipped. */

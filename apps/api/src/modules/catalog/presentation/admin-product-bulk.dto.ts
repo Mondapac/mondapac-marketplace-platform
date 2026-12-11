@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ADMIN_PRODUCT_PHOTO_FILTERS,
   ADMIN_PRODUCT_VIEWS,
   LISTED_STATUSES,
 } from '../application/use-cases/admin-products-list.use-case';
@@ -29,6 +30,12 @@ export class AdminProductSelectorDto {
 
   @ApiPropertyOptional({ format: 'uuid' })
   sellerId?: string;
+
+  @ApiPropertyOptional({
+    enum: ADMIN_PRODUCT_PHOTO_FILTERS,
+    description: 'Products whose shown photos carry a quality warning.',
+  })
+  photo?: string;
 }
 
 export class AdminProductBulkRequest {

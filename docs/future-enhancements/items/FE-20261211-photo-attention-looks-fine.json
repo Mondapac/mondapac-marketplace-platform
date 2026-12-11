@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-attention-looks-fine",
+  "area": "catalog",
+  "title": "Let an admin mark a warned photo as fine (Photo needs attention)",
+  "desc": "Photo studio 3d counts published products whose shop photos carry a quality warning in the Work queue and filters the Products list by them. A product leaves the queue only when the warned photo is replaced, re-processed without warnings, taken down or the product is paused or unpublished. Later: a Looks fine action per photo (audited, with who and when) that removes it from the queue until the photo changes.",
+  "src": "docs/design/data/catalog.md 3.19m (photo studio phase 3d)",
+  "date": "2026-12-11",
+  "trig": "Admins report photos they checked keep the queue from clearing, or the queue stays above a few dozen products",
+  "prio": "متوسط",
+  "status": "موکول"
+}

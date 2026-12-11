@@ -14,6 +14,7 @@ import { Product } from '../../src/modules/catalog/domain/product';
 import type { ProductStatus } from '../../src/modules/catalog/domain/product';
 import { simpleProductType } from '../../src/modules/catalog/domain/product-types/simple';
 import { ConfigCatalogMarketPolicy } from '../../src/modules/catalog/infrastructure/config-catalog-market-policy';
+import { PrismaCatalogWorkQueueCountReader } from '../../src/modules/catalog/infrastructure/prisma-work-queue-count.reader';
 import { PrismaAdminProductsReader } from '../../src/modules/catalog/infrastructure/prisma-admin-products.reader';
 import { PrismaOfferRepository } from '../../src/modules/catalog/infrastructure/prisma-offer.repository';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
@@ -553,6 +554,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
         categoryId: null,
         typeCode: null,
         sellerId: mine,
+        photo: null,
         text: null,
         locale,
       };
@@ -794,6 +796,64 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
     ]);
     expect(answer.items.find((i) => i.productId === plain.productId)!.topics).toEqual([]);
     expect(JSON.stringify(answer)).not.toContain('Canary');
+  });
+
+  // Photo studio 3d: «Photo needs attention» is the products the shop shows whose published
+  // version holds a clean photo with a quality warning; the Work queue counts the same products.
+  it('filters the shown products with a warned photo, as the Work queue row counts them', async () => {
+    const mine = seller();
+    const checked = async (made: Made, imageId: string, flags: string[]) =>
+      insert('product_image_quality', {
+        ...base(market),
+        image_id: imageId,
+        product_id: made.productId,
+        flags,
+        metrics: '{}',
+        dhash: Buffer.alloc(8, 1),
+        duplicate_of_image_id: null,
+        engine_version: 'test',
+        checked_at: T0.toString(),
+      });
+    const warned = await make({ sellerId: mine, name: 'Warned' });
+    await checked(warned, await warned.photo(1), []);
+    await checked(warned, await warned.photo(2), ['blurry', 'dark']);
+    const fine = await make({ sellerId: mine, name: 'Fine' });
+    await checked(fine, await fine.photo(1), []);
+    const unchecked = await make({ sellerId: mine, name: 'Unchecked' });
+    await unchecked.photo(1);
+    // A taken-down photo is not shown: its warning does not count.
+    const takenDown = await make({ sellerId: mine, name: 'Taken down' });
+    await checked(takenDown, await takenDown.photo(1, 'taken-down'), ['small']);
+    // Paused or never published: not in the shop.
+    const paused = await make({ sellerId: mine, name: 'Paused', paused: true });
+    await checked(paused, await paused.photo(1), ['small']);
+    const pending = await make({
+      sellerId: mine,
+      name: 'Pending',
+      status: 'unpublished',
+      pendingOnly: true,
+    });
+    await checked(pending, await pending.photo(1), ['small']);
+
+    const active = await ask({ sellerId: mine, photo: 'needs-attention' });
+    expect(active.items.map((item) => item.productId)).toEqual([warned.productId]);
+    expect(active.counts).toEqual({ active: 1, all: 1, inactive: 0 });
+    const all = await ask({ sellerId: mine, view: 'all', photo: 'needs-attention' });
+    expect(all.items.map((item) => item.productId)).toEqual([warned.productId]);
+    await expect(list.execute(adminContext(), { photo: 'blurry' })).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'validation.failed' },
+    });
+
+    // The queue counts every Market product the filter holds: at least this one, and its check
+    // time is never later than the oldest the queue answers.
+    const queue = new PrismaCatalogWorkQueueCountReader(db.service);
+    const counted = await run(market, () =>
+      queue.photosNeedAttention(market, T0, T0.add({ hours: 1 })),
+    );
+    expect(counted.count).toBeGreaterThanOrEqual(1);
+    expect(counted.overdue).toBeGreaterThanOrEqual(1);
+    expect(Temporal.Instant.compare(counted.oldestAt!, T0)).toBeLessThanOrEqual(0);
   });
 
   it('shows a never-published product with the name, category and photo of its pending revision', async () => {

@@ -3,6 +3,7 @@ import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKETS } from '../../../../test/support/test-config';
 import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import { productWithWarnedPhoto, warnedQualityOfShownPhoto } from './photo-attention.where';
 import { PrismaCatalogWorkQueueCountReader } from './prisma-work-queue-count.reader';
 
 // The statements of the catalog work-queue counts (dashboards upgrade, phase 1): each count's
@@ -44,6 +45,7 @@ describe.each(TEST_MARKETS)('catalog work-queue count statements in market %s', 
       catalogProduct: delegate('product'),
       catalogBrandMergeCandidate: delegate('brandMerge'),
       catalogCategoryProposal: delegate('proposal'),
+      catalogProductImageQuality: delegate('quality'),
     }),
   } as unknown as PrismaService;
   const reader = new PrismaCatalogWorkQueueCountReader(prisma);
@@ -133,6 +135,56 @@ describe.each(TEST_MARKETS)('catalog work-queue count statements in market %s', 
         args: { by: ['groupKey'], where: { status: 'open' }, _min: { detectedAt: true } },
       },
     ]);
+  });
+
+  it('counts the shown products with a warned photo as the product list filter does, overdue by the check', async () => {
+    min = { checkedAt: OLDEST };
+    overdueCount = 2;
+    expect(await reader.photosNeedAttention(market, NOW, STALE)).toEqual({
+      count: 2,
+      overdue: 2,
+      oldestAt: Temporal.Instant.from(OLDEST.toISOString()),
+    });
+    const stale = new Date(STALE.epochMilliseconds);
+    expect(calls).toEqual([
+      {
+        model: 'product',
+        op: 'count',
+        args: { where: { marketId: market.marketId, ...productWithWarnedPhoto() } },
+      },
+      {
+        model: 'product',
+        op: 'count',
+        args: { where: { marketId: market.marketId, ...productWithWarnedPhoto(stale) } },
+      },
+      {
+        model: 'quality',
+        op: 'aggregate',
+        args: {
+          where: { marketId: market.marketId, ...warnedQualityOfShownPhoto() },
+          _min: { checkedAt: true },
+        },
+      },
+    ]);
+    // Only the published version of a published, not paused product; only clean, warned photos.
+    expect(productWithWarnedPhoto(stale)).toEqual({
+      status: 'published',
+      pausedAt: null,
+      publishedRevision: {
+        is: {
+          images: {
+            some: {
+              image: {
+                state: 'clean',
+                quality: {
+                  some: { NOT: { flags: { isEmpty: true } }, checkedAt: { lt: stale } },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
   });
 
   it('answers no oldest for an empty queue', async () => {

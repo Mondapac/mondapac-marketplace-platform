@@ -22,11 +22,20 @@ export interface AdminProductsFilter {
   readonly categoryId: Id<'Category'> | null;
   readonly typeCode: string | null;
   readonly sellerId: Id<'Seller'> | null;
+  /**
+   * `needs-attention` (photo studio 3d): only published, not paused products whose published
+   * version shows a photo with at least one quality warning; null for no photo condition.
+   */
+  readonly photo: AdminProductPhotoFilter | null;
   /** A case-insensitive part of the name (in `locale`) or of the product code; null for none. */
   readonly text: string | null;
   /** The Market's default locale: the language of the name and of the category name. */
   readonly locale: string;
 }
+
+/** The photo conditions of the list (photo studio 3d): the Work queue's «Photo needs attention». */
+export const ADMIN_PRODUCT_PHOTO_FILTERS = ['needs-attention'] as const;
+export type AdminProductPhotoFilter = (typeof ADMIN_PRODUCT_PHOTO_FILTERS)[number];
 
 export const ADMIN_PRODUCT_SORTS = ['name', 'updated', 'created'] as const;
 export type AdminProductSort = (typeof ADMIN_PRODUCT_SORTS)[number];

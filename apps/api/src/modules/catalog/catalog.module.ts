@@ -8,6 +8,7 @@ import { CountPendingOffers } from './application/use-cases/count-pending-offers
 import { CountPendingRevisions } from './application/use-cases/count-pending-revisions.use-case';
 import { CountBrandMerges } from './application/use-cases/count-brand-merges.use-case';
 import { CountCategoryProposals } from './application/use-cases/count-category-proposals.use-case';
+import { CountPhotosNeedAttention } from './application/use-cases/count-photos-need-attention.use-case';
 import {
   CATALOG_WORK_QUEUE_COUNT_READER,
   type CatalogWorkQueueCountReader,
@@ -1293,6 +1294,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       CountBrandMerges,
       CountCategoryProposals,
       ReadOfferReviewQueue,
+      CountPhotosNeedAttention,
     ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, CATALOG_WORK_QUEUE_COUNT_READER],
@@ -1311,6 +1313,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         CountBrandMerges,
         CountCategoryProposals,
         ReadOfferReviewQueue,
+        CountPhotosNeedAttention,
       ],
       useFactory: (
         claimsWithoutCertificate: CountClaimsWithoutCertificate,
@@ -1319,6 +1322,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         brandMerges: CountBrandMerges,
         categoryProposals: CountCategoryProposals,
         offerReviewQueue: ReadOfferReviewQueue,
+        photosNeedAttention: CountPhotosNeedAttention,
       ) =>
         new CatalogWorkQueueFacadeImplementation(
           claimsWithoutCertificate,
@@ -1327,6 +1331,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
           brandMerges,
           categoryProposals,
           offerReviewQueue,
+          photosNeedAttention,
         ),
     },
     PersistenceModule.outboxWriterFor('catalog'),
