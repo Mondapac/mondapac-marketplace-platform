@@ -104,6 +104,8 @@ describe('the enlarged view', () => {
     const { container, getByRole } = gallery();
     const dialog = container.querySelector('dialog.gzoom')!;
     expect(dialog.hasAttribute('open')).toBe(false);
+    // Closed, the view holds no image, so a page visit never downloads a zoom file.
+    expect(dialog.querySelector('img, source')).toBeNull();
     fireEvent.click(getByRole('button', { name: 'Enlarge photo' }));
     expect(dialog.hasAttribute('open')).toBe(true);
     const picture = dialog.querySelector('picture')!;
@@ -137,7 +139,7 @@ describe('the enlarged view', () => {
     const stage = dialog.querySelector('.gzoom-stage')!;
     fireEvent.click(getByRole('button', { name: 'Zoom in' }));
     expect(stage.classList.contains('zoomed')).toBe(true);
-    expect(getByRole('button', { name: 'Zoom out' }).getAttribute('aria-pressed')).toBe('true');
+    expect(getByRole('button', { name: 'Zoom in' }).getAttribute('aria-pressed')).toBe('true');
     // Zoomed in, the arrow keys pan the photo instead of changing it.
     fireEvent.keyDown(dialog, { key: 'ArrowRight' });
     expect(dialog.querySelector('img')!.getAttribute('src')).toBe(url(P1, 'zoom'));
@@ -145,6 +147,7 @@ describe('the enlarged view', () => {
     expect(stage.classList.contains('zoomed')).toBe(false);
     fireEvent.click(getByRole('button', { name: 'Close' }));
     expect(dialog.hasAttribute('open')).toBe(false);
+    expect(dialog.querySelector('img')).toBeNull();
   });
 
   it('leaves out the zoom of a photo that failed to load, so the counts stay in step', () => {

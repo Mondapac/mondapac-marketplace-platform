@@ -124,7 +124,8 @@ export function PhotoZoom({
         <button
           type="button"
           className="gzoom-btn"
-          aria-label={zoom === null ? t('zoom-in') : t('zoom-out')}
+          // One name with a pressed state, so a screen reader does not announce the change twice.
+          aria-label={t('zoom-in')}
           aria-pressed={zoom !== null}
           onClick={() => (zoom === null ? zoomIn() : setZoom(null))}
         >
@@ -146,7 +147,8 @@ export function PhotoZoom({
         dir="ltr"
         tabIndex={zoom === null ? undefined : 0}
       >
-        {photo === undefined ? null : (
+        {/* Only while open: an image in a closed dialog is still downloaded by the browser. */}
+        {photo === undefined || start === null ? null : (
           <picture key={photo.src}>
             {photo.sources.map((source) => (
               <source key={source.type} type={source.type} srcSet={source.srcSet} />
