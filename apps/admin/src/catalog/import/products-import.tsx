@@ -623,6 +623,8 @@ function CheckResult({
   const t = useTranslations('catalog.import');
   const locale = useLocale();
   const number = (value: number) => numberFormat(locale, {}).format(value);
+  // Pictures being sent: the file can be neither imported nor left until they are done or stopped.
+  const [photosBusy, setPhotosBusy] = useState(false);
   const clean = view.errors === 0;
   const reportHref = `/api/${IMPORT_BASE}/${view.id}/report?kind=errors`;
   const checked = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(
@@ -683,7 +685,7 @@ function CheckResult({
         <ErrorTable lines={view.errorLines} total={view.errors} reportHref={reportHref} />
       )}
       {/* Only a checked file that lists photo names shows it; the pictures wait until the import. */}
-      <PhotoStep importId={view.id} csrfToken={csrfToken} />
+      <PhotoStep importId={view.id} csrfToken={csrfToken} onBusyChange={setPhotosBusy} />
       <ImportSection title={t('settings.title')}>
         <StartAsChoice
           value={startAs}
@@ -703,16 +705,16 @@ function CheckResult({
       </ImportSection>
       <ImportFooter
         start={
-          <Button variant="secondary" disabled={busy} onClick={onCancel}>
+          <Button variant="secondary" disabled={busy || photosBusy} onClick={onCancel}>
             {t('cancel')}
           </Button>
         }
         end={
           <>
-            <Button variant="secondary" disabled={busy} onClick={onBack}>
+            <Button variant="secondary" disabled={busy || photosBusy} onClick={onBack}>
               {t('result.back')}
             </Button>
-            <Button disabled={busy || !canImport(view, skip)} onClick={onImport}>
+            <Button disabled={busy || photosBusy || !canImport(view, skip)} onClick={onImport}>
               {t('result.import', { count: number(view.ready) })}
             </Button>
           </>

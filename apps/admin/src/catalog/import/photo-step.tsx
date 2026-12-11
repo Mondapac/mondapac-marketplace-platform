@@ -58,9 +58,12 @@ const FOLDER_ATTRIBUTES = { webkitdirectory: '' } as Record<string, string>;
 export function PhotoStep({
   importId,
   csrfToken,
+  onBusyChange,
 }: {
   readonly importId: string;
   readonly csrfToken: string;
+  /** Told when pictures are being sent or a ZIP is being opened, so the page holds the Import button. */
+  readonly onBusyChange?: (busy: boolean) => void;
 }) {
   const t = useTranslations('catalog.import.photos');
   const locale = useLocale();
@@ -91,6 +94,10 @@ export function PhotoStep({
   const done = Object.values(counts).reduce((sum, value) => sum + value, 0);
   const sending = phase.kind === 'sending';
   const busy = sending || unzipping;
+  useEffect(() => {
+    onBusyChange?.(busy);
+    return () => onBusyChange?.(false);
+  }, [busy, onBusyChange]);
 
   // The picker is disabled while a ZIP opens, so focus moves to Cancel, the control that matters then.
   useEffect(() => {
