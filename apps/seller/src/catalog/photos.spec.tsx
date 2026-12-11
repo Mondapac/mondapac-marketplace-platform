@@ -558,6 +558,10 @@ describe('rotate and crop before upload (photo studio 4a)', () => {
     expect(await screen.findByText('Adjust photo 1 of 1')).toBeTruthy();
     expect(prepare).not.toHaveBeenCalled();
     expect(call).not.toHaveBeenCalled();
+    // Enter sends the photo; it does not leave it out.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send as it is' })),
+    );
     expect(screen.getByText('Size after your changes: 1200 × 800 px')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Send as it is' }));
     await waitFor(() => expect(screen.getByText('Main photo')).toBeTruthy());
