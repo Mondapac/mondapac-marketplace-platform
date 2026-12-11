@@ -90,6 +90,7 @@ import { OwnReviewStandingController } from './presentation/own-review-standing.
 import { OwnReviewStanding } from './application/use-cases/own-review-standing.use-case';
 import { CatalogOfferReviewController } from './presentation/offer-review-flags.controller';
 import { PhotoCutoutController } from './presentation/photo-cutout.controller';
+import { PhotoStudioReprocessController } from './presentation/photo-studio-reprocess.controller';
 import { PhotoStudioSettingsController } from './presentation/photo-studio-settings.controller';
 import { OwnPhotoStudioController } from './presentation/own-photo-studio.controller';
 import { OwnPhotoStudioQuotaRead } from './application/use-cases/own-photo-studio-quota.use-case';
@@ -97,6 +98,8 @@ import { OwnProductImageRemoveBackground } from './application/use-cases/own-pro
 import { SetPhotoCutout } from './application/use-cases/set-photo-cutout.use-case';
 import { ViewPhotoCutout } from './application/use-cases/view-photo-cutout.use-case';
 import { SetPhotoStudioSettings } from './application/use-cases/set-photo-studio-settings.use-case';
+import { StartPhotoStudioReprocess } from './application/use-cases/start-photo-studio-reprocess.use-case';
+import { ViewPhotoStudioReprocess } from './application/use-cases/view-photo-studio-reprocess.use-case';
 import { ViewPhotoStudioSettings } from './application/use-cases/view-photo-studio-settings.use-case';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { registerEvents } from '../../platform/events/event-catalogue';
@@ -1226,6 +1229,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     CatalogOfferReviewController,
     PhotoCutoutController,
     PhotoStudioSettingsController,
+    PhotoStudioReprocessController,
     OwnPhotoStudioController,
     OwnReviewStandingController,
     AdminProductListController,
@@ -2665,6 +2669,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(SetPhotoCutout, PHOTO_CUTOUT_PORTS),
     useCaseProvider(ViewPhotoStudioSettings, PHOTO_CUTOUT_PORTS),
     useCaseProvider(SetPhotoStudioSettings, PHOTO_CUTOUT_PORTS),
+    useCaseProvider(ViewPhotoStudioReprocess, { ...PHOTO_CUTOUT_PORTS, ids: true }),
+    useCaseProvider(StartPhotoStudioReprocess, { ...PHOTO_CUTOUT_PORTS, ids: true }),
     useCaseProvider(AdminOfferChangeApprove, {
       unitOfWork: true,
       offers: true,

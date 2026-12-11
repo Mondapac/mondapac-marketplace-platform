@@ -5,12 +5,15 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { CutoutBanner } from '../../src/photo-cutout/cutout-banner.tsx';
 import { CutoutPanel } from '../../src/photo-cutout/cutout-panel.tsx';
+import { ReprocessPanel } from '../../src/photo-cutout/reprocess-panel.tsx';
 import { StudioPanel } from '../../src/photo-cutout/studio-panel.tsx';
+import type { StudioReprocess } from '../../src/photo-cutout/studio-reprocess.ts';
 import type { StudioSettings } from '../../src/photo-cutout/studio-settings.ts';
 import type { PhotoCutout } from '../../src/photo-cutout/types.ts';
 
 // Views: off, on, viewer (read-only), studio-off, banner (any admin page while on), studio-on
-// (phase 3a: the studio on with a warm white background, fill 80, shadow 60).
+// (phase 3a: the studio on with a warm white background, fill 80, shadow 60), reprocess (phase 3b:
+// 7,000 photos waiting with the cutout on, for the Re-process all section and its dialog).
 const view = new URLSearchParams(location.search).get('view') ?? 'off';
 const OFF: PhotoCutout = {
   mode: 'off',
@@ -29,7 +32,7 @@ const ON: PhotoCutout = {
   changedAt: '2026-12-10T03:00:00Z',
 };
 const initial =
-  view === 'on' || view === 'viewer' || view === 'banner'
+  view === 'on' || view === 'viewer' || view === 'banner' || view === 'reprocess'
     ? ON
     : view === 'studio-off'
       ? { ...OFF, studioOn: false }
@@ -44,8 +47,31 @@ const STUDIO: StudioSettings = {
   version: initial.version,
   changedAt: view === 'off' ? null : '2026-12-10T03:00:00Z',
 };
+const REPROCESS: StudioReprocess =
+  view === 'reprocess'
+    ? {
+        studioEnabled: true,
+        version: 3,
+        waiting: 7000,
+        legacy: 1240,
+        cutoutMode: 'local-cpu',
+        pressMax: 5000,
+        estimateSeconds: 125_000,
+      }
+    : {
+        studioEnabled: STUDIO.enabled,
+        version: STUDIO.version,
+        waiting: 0,
+        legacy: 0,
+        cutoutMode: initial.mode,
+        pressMax: 5000,
+        estimateSeconds: 0,
+      };
 window.fetch = ((input: string) => {
   const path = input.replace(/^.*\/api\//, '');
+  if (path.startsWith('catalog/admin/photo-studio/reprocess')) {
+    return Promise.resolve(new Response(JSON.stringify(REPROCESS), { status: 200 }));
+  }
   const status = path.startsWith('catalog/admin/photo-studio/cutout') ? 200 : 404;
   return Promise.resolve(new Response(JSON.stringify(initial), { status }));
 }) as typeof fetch;
@@ -60,6 +86,7 @@ const content =
   ) : (
     <SettingsPage title="Photo studio">
       <StudioPanel initial={STUDIO} csrfToken="tok" zone="Australia/Brisbane" />
+      <ReprocessPanel initial={REPROCESS} csrfToken="tok" />
       <CutoutPanel
         initial={{ ...initial, studioOn: STUDIO.enabled }}
         canManage={view !== 'viewer'}

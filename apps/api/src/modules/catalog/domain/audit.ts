@@ -1315,6 +1315,24 @@ export const PhotoStudioSettingsChangedAudit = defineAuditAction({
   after: { ...STUDIO_SNAPSHOT, stepUpVerifiedAt: auditField.optional(auditField.instant()) },
 });
 
+/**
+ * An admin started Re-process all of the Market's photos (photo studio phase 3b): how many photos
+ * waited for the current settings version, and how many this press asked to queue (the press cap),
+ * with when the two-step code was verified.
+ */
+export const PhotoStudioReprocessStartedAudit = defineAuditAction({
+  action: 'catalog.photo-studio.reprocess-started',
+  targetType: CATALOG_PHOTO_STUDIO_TARGET,
+  targetId: auditField.enumOf(['market'] as const),
+  actors: ['authenticated'],
+  before: { version: auditField.integer(), waiting: auditField.integer() },
+  after: {
+    version: auditField.integer(),
+    requested: auditField.integer(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
 export const CATALOG_AUDIT_ACTIONS = [
   ProductPausedAudit,
   ProductResumedAudit,
@@ -1401,4 +1419,5 @@ export const CATALOG_AUDIT_ACTIONS = [
   CategoryReviewStopChangedAudit,
   PhotoCutoutChangedAudit,
   PhotoStudioSettingsChangedAudit,
+  PhotoStudioReprocessStartedAudit,
 ] as const;
