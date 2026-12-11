@@ -130,12 +130,16 @@ function loadBlock(y: Float64Array, width: number, bx: number, by: number): void
   }
 }
 
-/** Moves the brightness of one pixel by `change`, the same on all three channels. */
-function lift(rgb: Uint8Array, pixel: number, change: number): void {
+/**
+ * Moves the brightness of one pixel by `change`, the same on all three channels. `out` is a clamped
+ * view of the same bytes: the store rounds and clamps to 0..255 itself (no Math calls in the
+ * innermost loop, which runs millions of times a photo).
+ */
+function lift(out: Uint8ClampedArray, pixel: number, change: number): void {
   const i = pixel * 3;
-  rgb[i] = Math.min(255, Math.max(0, Math.round(rgb[i]! + change)));
-  rgb[i + 1] = Math.min(255, Math.max(0, Math.round(rgb[i + 1]! + change)));
-  rgb[i + 2] = Math.min(255, Math.max(0, Math.round(rgb[i + 2]! + change)));
+  out[i] = out[i]! + change;
+  out[i + 1] = out[i + 1]! + change;
+  out[i + 2] = out[i + 2]! + change;
 }
 
 /** The blocks a picture of this size has, across and down. */
@@ -159,6 +163,7 @@ export function embedMark(rgb: Uint8Array, width: number, height: number, mark: 
   if (!Number.isSafeInteger(mark) || mark < 0 || mark > MARK_MAX) return false;
   if (!canCarryMark(width, height) || rgb.length !== width * height * 3) return false;
   const bits = payloadBits(mark);
+  const out = new Uint8ClampedArray(rgb.buffer, rgb.byteOffset, rgb.length);
   const y = lumaOf(rgb, width * height);
   const { across, down } = markBlocks(width, height);
   let index = 0;
@@ -177,10 +182,10 @@ export function embedMark(rgb: Uint8Array, width: number, height: number, mark: 
           const change = (delta * TOP_U[r]! * TOP_V[c]!) / 2;
           if (change === 0) continue;
           const p = (by * BLOCK + r * 2) * width + bx * BLOCK + c * 2;
-          lift(rgb, p, change);
-          lift(rgb, p + 1, change);
-          lift(rgb, p + width, change);
-          lift(rgb, p + width + 1, change);
+          lift(out, p, change);
+          lift(out, p + 1, change);
+          lift(out, p + width, change);
+          lift(out, p + width + 1, change);
         }
       }
     }

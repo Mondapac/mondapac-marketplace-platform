@@ -702,7 +702,9 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
           settingsVersion: offVersion,
           engineVersion: STUDIO_ENGINE_VERSION,
           priority: 0,
-          createdAt: T0,
+          // After the upload's job (earlier tests moved the clock on): the newer job's set is the
+          // one kept.
+          createdAt: clock.now().add({ seconds: 1 }),
         }),
       );
       expect(await runOnce()).toBe(true);
