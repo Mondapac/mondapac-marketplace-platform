@@ -208,6 +208,11 @@ import {
 } from '../application/ports/photo-studio-job.store';
 import { PrismaPhotoStudioRepository } from './prisma-photo-studio.repository';
 import { PrismaPhotoMarkReader } from './prisma-photo-mark.reader';
+import { PrismaSellerPhotoStudioReader } from './prisma-seller-photo-studio.reader';
+import {
+  SELLER_PHOTO_STUDIO_READER,
+  type SellerPhotoStudioReader,
+} from '../application/ports/seller-photo-studio.reader';
 import { PHOTO_MARK_READER, type PhotoMarkReader } from '../application/ports/photo-mark.reader';
 import { PrismaPhotoStudioJobStore } from './prisma-photo-studio-job.store';
 import { SharpImageProcessor } from './sharp-image-processor';
@@ -1220,6 +1225,12 @@ export const catalogProviders: readonly Provider[] = [
     provide: PHOTO_MARK_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PhotoMarkReader => new PrismaPhotoMarkReader(prisma),
+  },
+  {
+    provide: SELLER_PHOTO_STUDIO_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerPhotoStudioReader =>
+      new PrismaSellerPhotoStudioReader(prisma),
   },
   { provide: STUDIO_PRIORITY, useValue: 0 },
   {

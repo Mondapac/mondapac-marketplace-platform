@@ -29,6 +29,13 @@ import {
   type AiAccessRead,
 } from '../../../../src/sellers/ai-access-types.ts';
 import { BlogAccessCard } from '../../../../src/sellers/blog-access-card.tsx';
+import { PhotoStudioCard } from '../../../../src/sellers/photo-studio-card.tsx';
+import {
+  SELLER_PHOTO_STUDIO_PERMISSION,
+  sellerPhotoStudioOf,
+  sellerPhotoStudioPath,
+  type SellerPhotoStudio,
+} from '../../../../src/sellers/photo-studio-types.ts';
 import {
   BLOG_ACCESS_PERMISSION,
   blogAccessOf,
@@ -193,6 +200,17 @@ async function loadAiAccess(sellerId: string, canView: boolean): Promise<AiAcces
   const read = await serverGet<unknown>(aiAccessPath(sellerId));
   if (read.kind === 'signed-out') redirect('/session-ended');
   return read.kind === 'ok' ? aiAccessOf(read.body) : null;
+}
+
+/** The seller's photo studio numbers, or null when the role cannot see them or they cannot be read. */
+async function loadPhotoStudio(
+  sellerId: string,
+  canView: boolean,
+): Promise<SellerPhotoStudio | null> {
+  if (!canView) return null;
+  const read = await serverGet<unknown>(sellerPhotoStudioPath(sellerId));
+  if (read.kind === 'signed-out') redirect('/session-ended');
+  return read.kind === 'ok' ? sellerPhotoStudioOf(read.body) : null;
 }
 
 /** The seller's blog switch, or null when it cannot be read (the card then shows no switch). */
@@ -511,10 +529,12 @@ export default async function SellerReviewPage({
         />
       );
     } else if (tab === 'plan') {
-      const [aiAccess, blogAccess, membership] = await Promise.all([
+      const canViewPhotoStudio = permissionKeys.includes(SELLER_PHOTO_STUDIO_PERMISSION);
+      const [aiAccess, blogAccess, membership, photoStudio] = await Promise.all([
         loadAiAccess(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
         loadBlogAccess(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
         loadMembership(sellerId, permissionKeys.includes(MEMBERSHIPS_VIEW_PERMISSION)),
+        loadPhotoStudio(sellerId, canViewPhotoStudio),
       ]);
       panel = (
         <SaveGroup kind="now" {...groupText('now')}>
@@ -529,6 +549,14 @@ export default async function SellerReviewPage({
               zone={displayZone(gate.session.timezone)}
             />
           )}
+          {canViewPhotoStudio ? (
+            <PhotoStudioCard
+              studio={photoStudio}
+              grant={membership?.membership.entitlements.photoStudio ?? null}
+              showGrant={membership !== null}
+              zone={displayZone(gate.session.timezone)}
+            />
+          ) : null}
           {permissionKeys.includes(SETTINGS_EDIT_PERMISSION) ? (
             <AiAccessCard
               sellerId={sellerId}
