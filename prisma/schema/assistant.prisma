@@ -48,22 +48,22 @@ model AssistantSettings {
 /// (CHECK). Its message text is encrypted under its own subject key (ADR-0019 R5), so the purge
 /// deletes the rows and destroys the key. `turns` counts buyer messages (at most 30).
 model AssistantConversation {
-  id             String               @id @db.Uuid
-  marketId       String               @map("market_id") @db.VarChar(8)
-  tenantId       String               @map("tenant_id")
+  id             String             @id @db.Uuid
+  marketId       String             @map("market_id") @db.VarChar(8)
+  tenantId       String             @map("tenant_id")
   /// The customer's or seller user's account id (a plain id, no foreign key); null for a guest's.
-  accountId      String?              @map("account_id") @db.Uuid
+  accountId      String?            @map("account_id") @db.Uuid
   /// The seller of a seller assistant conversation (seller assistant phase 0; a plain id, no
   /// foreign key), with the seller user's account; null for a buyer's. A seller conversation's
   /// messages have the roles seller and seller-assistant, so no buyer read or insight sees them.
-  sellerId       String?              @map("seller_id") @db.Uuid
+  sellerId       String?            @map("seller_id") @db.Uuid
   /// SHA-256 of the assistant guest token (32 bytes); null for an account's. Never the token.
-  guestTokenHash Bytes?               @map("guest_token_hash")
-  turns          Int                  @db.SmallInt
+  guestTokenHash Bytes?             @map("guest_token_hash")
+  turns          Int                @db.SmallInt
   /// 0 (no text kept), 30 or 365, fixed when the conversation starts.
-  retentionDays  Int                  @map("retention_days") @db.SmallInt
-  startedAt      DateTime             @map("started_at") @db.Timestamptz(6)
-  lastMessageAt  DateTime             @map("last_message_at") @db.Timestamptz(6)
+  retentionDays  Int                @map("retention_days") @db.SmallInt
+  startedAt      DateTime           @map("started_at") @db.Timestamptz(6)
+  lastMessageAt  DateTime           @map("last_message_at") @db.Timestamptz(6)
   messages       AssistantMessage[]
   changeSets     AssistantChangeSet[]
 
@@ -293,28 +293,28 @@ model AssistantChangeSet {
 /// One suggested value of a change set. Prices in minor units of `currency`, stock as a count.
 /// The target columns follow the kind (CHECK). `used_at` is set once, by the save that used it.
 model AssistantChangeSetRow {
-  marketId    String             @map("market_id") @db.VarChar(8)
-  tenantId    String             @map("tenant_id")
-  changeSetId String             @map("change_set_id") @db.Uuid
+  marketId     String             @map("market_id") @db.VarChar(8)
+  tenantId     String             @map("tenant_id")
+  changeSetId  String             @map("change_set_id") @db.Uuid
   /// 1, 2, 3 ... in the order given.
-  rowNo       Int                @map("row_no") @db.SmallInt
+  rowNo        Int                @map("row_no") @db.SmallInt
   /// offer-price | offer-stock | draft-price | draft-stock
-  targetKind  String             @map("target_kind") @db.VarChar(16)
+  targetKind   String             @map("target_kind") @db.VarChar(16)
   /// One suggestion per value in a set: the kind and the ids, as the engine writes them.
-  targetKey   String             @map("target_key") @db.VarChar(160)
-  offerId     String?            @map("offer_id") @db.Uuid
-  productId   String?            @map("product_id") @db.Uuid
-  variantId   String             @map("variant_id") @db.Uuid
-  sourceId    String?            @map("source_id") @db.Uuid
-  beforeValue BigInt?            @map("before_value")
-  afterValue  BigInt             @map("after_value")
-  currency    String?            @db.Char(3)
+  targetKey    String             @map("target_key") @db.VarChar(160)
+  offerId      String?            @map("offer_id") @db.Uuid
+  productId    String?            @map("product_id") @db.Uuid
+  variantId    String             @map("variant_id") @db.Uuid
+  sourceId     String?            @map("source_id") @db.Uuid
+  beforeValue  BigInt?            @map("before_value")
+  afterValue   BigInt             @map("after_value")
+  currency     String?            @db.Char(3)
   /// The owning module's row version read with before_value (If-Match on save).
-  baseVersion Int?               @map("base_version")
+  baseVersion  Int?               @map("base_version")
   /// The price list line it came from; null for a bulk edit.
-  sourceLine  Int?               @map("source_line")
-  usedAt      DateTime?          @map("used_at") @db.Timestamptz(6)
-  changeSet   AssistantChangeSet @relation(fields: [marketId, changeSetId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+  sourceLine   Int?               @map("source_line")
+  usedAt       DateTime?          @map("used_at") @db.Timestamptz(6)
+  changeSet    AssistantChangeSet @relation(fields: [marketId, changeSetId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
 
   @@id([marketId, changeSetId, rowNo])
   @@unique([marketId, changeSetId, targetKey])

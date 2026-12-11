@@ -41,8 +41,8 @@ model ShippingCarrierBooking {
   createdAt        DateTime  @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime  @map("updated_at") @db.Timestamptz(6)
 
-  @@unique([marketId, fleet, carrierReference])
   @@index([marketId, sellerOrderId])
+  @@unique([marketId, fleet, carrierReference])
   @@map("carrier_bookings")
   @@schema("shipping")
 }

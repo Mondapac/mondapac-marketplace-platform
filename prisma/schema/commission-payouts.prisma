@@ -30,39 +30,39 @@ model CommissionPayoutsSellerCommissionRate {
 /// hand-written unique index on (market_id, seller_order_id, kind, order_line_id, source_id)
 /// NULLS NOT DISTINCT stops a fact being written twice.
 model CommissionPayoutsLedgerEntry {
-  id              String   @id @db.Uuid
-  marketId        String   @map("market_id") @db.VarChar(8)
-  tenantId        String   @map("tenant_id")
-  sellerId        String   @map("seller_id") @db.Uuid
+  id            String   @id @db.Uuid
+  marketId      String   @map("market_id") @db.VarChar(8)
+  tenantId      String   @map("tenant_id")
+  sellerId      String   @map("seller_id") @db.Uuid
   /// ordering ids (plain, no foreign key across schemas).
-  orderId         String   @map("order_id") @db.Uuid
-  sellerOrderId   String   @map("seller_order_id") @db.Uuid
+  orderId       String   @map("order_id") @db.Uuid
+  sellerOrderId String   @map("seller_order_id") @db.Uuid
   /// Null for `shipping`, `refund-shipping`, the dispute kinds and the two cashback kinds only (CHECK).
-  orderLineId     String?  @map("order_line_id") @db.Uuid
+  orderLineId   String?  @map("order_line_id") @db.Uuid
   /// sale, shipping, commission, refund-sale, refund-shipping, refund-commission, dispute-debit,
   /// dispute-reinstate, cashback-seller or refund-cashback-seller (CHECK).
-  kind            String
+  kind          String
   /// Minor units of `currency`, never negative (CHECK); the kind gives the direction.
-  amount          BigInt
-  currency        String   @db.VarChar(3)
+  amount        BigInt
+  currency      String   @db.VarChar(3)
   /// `commission` and `refund-commission` only: the rate frozen on the order line and the base
   /// (line amount without GST; for a reversal, the part of the base it reverses).
-  rateBps         Int?     @map("rate_bps")
-  baseAmount      BigInt?  @map("base_amount")
+  rateBps       Int?     @map("rate_bps")
+  baseAmount    BigInt?  @map("base_amount")
   /// `commission` and `refund-commission` of a line whose rate was lowered for the buyer's exclusive
   /// seller only (CHECK: both or neither): the rate the line would have carried, and the commission
   /// not taken (for a reversal, the part of the saving it gives back). Never negative.
-  standardRateBps Int?     @map("standard_rate_bps")
+  standardRateBps Int?   @map("standard_rate_bps")
   /// The hand-written partial index (market_id, seller_id, occurred_at) WHERE saved_amount IS NOT
   /// NULL (migration 20261118130200, CONCURRENTLY) serves the seller's savings by month.
-  savedAmount     BigInt?  @map("saved_amount")
+  savedAmount   BigInt?  @map("saved_amount")
   /// The refund (or dispute) a reversal row comes from, or the promotions credit of a
   /// `cashback-seller` row, or the promotions clawback of a `refund-cashback-seller` row, a plain id; null for the three original kinds and not null for every
   /// other kind (CHECK).
-  sourceId        String?  @map("source_id") @db.Uuid
+  sourceId      String?  @map("source_id") @db.Uuid
   /// When the fact happened (the payment confirmed the order).
-  occurredAt      DateTime @map("occurred_at") @db.Timestamptz(6)
-  recordedAt      DateTime @map("recorded_at") @db.Timestamptz(6)
+  occurredAt    DateTime @map("occurred_at") @db.Timestamptz(6)
+  recordedAt    DateTime @map("recorded_at") @db.Timestamptz(6)
 
   /// One row per fact; the migration creates it NULLS NOT DISTINCT (a shipping row has no line, an
   /// original row has no source).
