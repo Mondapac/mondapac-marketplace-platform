@@ -143,6 +143,19 @@ export interface RevisionImage {
   readonly studio?: ImageStudio;
   /** The photo's quality control warnings, when the studio has checked it. */
   readonly qualityFlags?: readonly string[];
+  /**
+   * The same picture was checked earlier on another seller's product (photo studio 3e): that
+   * photo and product, with the product's code while the product exists (null once it is gone).
+   * Admin only: never part of a seller's view.
+   */
+  readonly copiedFrom?: CopiedPhotoHint;
+}
+
+/** Where a copied photo was seen first (photo studio 3e). */
+export interface CopiedPhotoHint {
+  readonly imageId: Id<'ProductImage'>;
+  readonly productId: Id<'Product'>;
+  readonly productCode: string | null;
 }
 
 /** A clean photo that lacks some formats, with its JPEG renditions to derive them from. */

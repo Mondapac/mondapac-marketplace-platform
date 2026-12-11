@@ -53,6 +53,59 @@ export function hammingDistance(a: Uint8Array, b: Uint8Array): number {
 }
 
 /**
+ * The fingerprint is cut into this many bands to find a like photo across sellers by index (photo
+ * studio 3e): two fingerprints within {@link DUPLICATE_MAX_DISTANCE} bits differ in at most that many
+ * bands, so with one band more they share at least one band exactly (pigeonhole). Bands of 13, 13,
+ * 13, 13 and 12 bits, from the most significant bit.
+ */
+export const DHASH_BAND_COUNT = DUPLICATE_MAX_DISTANCE + 1;
+const BAND_BITS = [13, 13, 13, 13, 12] as const;
+/** A band value is stored as `band * BAND_SPAN + value`, so equal values of two bands never meet. */
+export const DHASH_BAND_SPAN = 1 << 13;
+/**
+ * A fingerprint with fewer set (or clear) bits than this is a plain picture: a flat or nearly
+ * flat photo says too little to call it a copy, and is never compared across sellers.
+ */
+export const MIN_INFORMATIVE_BITS = 8;
+
+function bitsOf(hash: Uint8Array): bigint {
+  let value = 0n;
+  for (let i = 0; i < 8; i += 1) value = (value << 8n) | BigInt(hash[i] ?? 0);
+  return value;
+}
+
+/** The number of set bits of an 8-byte fingerprint. */
+export function setBits(hash: Uint8Array): number {
+  return hammingDistance(hash, new Uint8Array(8));
+}
+
+/** True when the fingerprint says too little to compare across sellers ({@link MIN_INFORMATIVE_BITS}). */
+export function isPlainFingerprint(hash: Uint8Array): boolean {
+  const ones = setBits(hash);
+  return ones < MIN_INFORMATIVE_BITS || 64 - ones < MIN_INFORMATIVE_BITS;
+}
+
+/**
+ * The index bands of a fingerprint (photo studio 3e): one value per band, `band * 8192 + bits`,
+ * leaving out bands that are all clear or all set (a plain area of the picture matches too many
+ * photos to be worth an index hit). Empty for a plain fingerprint. The migration that added the
+ * column computes the same values in SQL for the rows before it (keep the two in step).
+ */
+export function dhashBands(hash: Uint8Array): number[] {
+  if (hash.length !== 8 || isPlainFingerprint(hash)) return [];
+  const value = bitsOf(hash);
+  const bands: number[] = [];
+  let shift = 64;
+  BAND_BITS.forEach((width, band) => {
+    shift -= width;
+    const mask = (1n << BigInt(width)) - 1n;
+    const part = (value >> BigInt(shift)) & mask;
+    if (part !== 0n && part !== mask) bands.push(band * DHASH_BAND_SPAN + Number(part));
+  });
+  return bands;
+}
+
+/**
  * Quality control of a photo (phase 1c), from the private master, with no AI and no mask: size,
  * blur (variance of the Laplacian of a 512 px grey copy), too dark or burnt-out (mean brightness),
  * the product touching the frame (only judged on a plain background; with a mask in phase 2 it is

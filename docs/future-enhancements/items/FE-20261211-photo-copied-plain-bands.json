@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-copied-plain-bands",
+  "area": "catalog",
+  "title": "Copied-photo search misses pictures that agree only in plain areas",
+  "desc": "Photo studio 3e finds candidates through index bands of the 64-bit fingerprint and never indexes a band that is all clear or all set (a plain area matches too many photos). Two copies within 4 bits that agree only in such bands are not found; plain pictures (fewer than 8 set or clear bits) are never compared. Later: measure misses on real seller photos and, if needed, index more bands or a second fingerprint.",
+  "src": "docs/design/data/catalog.md 3.19n (photo studio phase 3e)",
+  "date": "2026-12-11",
+  "trig": "Real photo eval shows copies missed by the band search",
+  "prio": "پایین",
+  "status": "موکول"
+}

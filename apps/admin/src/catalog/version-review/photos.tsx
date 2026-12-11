@@ -133,6 +133,9 @@ export function PhotoTiles({
                 )}
               </div>
             )}
+            {tile.copiedFrom === undefined ? null : (
+              <CopiedHint copiedFrom={tile.copiedFrom} name={name(tile)} />
+            )}
             {tile.mark === 'taken-down' ? null : (
               <div className="mt-auto flex flex-col gap-2">
                 <Button
@@ -404,6 +407,42 @@ function CompareDialog({
         </div>
       )}
     </Dialog>
+  );
+}
+
+/**
+ * The same picture was seen first on another seller's product (photo studio 3e): a chip that says
+ * so in words, and a link to that product while it exists. A hint only: the seller may have the
+ * right to use it (a maker's photo), so the reviewer checks.
+ */
+function CopiedHint({
+  copiedFrom,
+  name,
+}: {
+  readonly copiedFrom: NonNullable<PhotoTile['copiedFrom']>;
+  readonly name: string;
+}) {
+  const t = useTranslations('catalog.version.photos.copied');
+  return (
+    <div className="flex min-w-0 flex-col gap-1 text-sm [&_span]:whitespace-normal">
+      <div>
+        <Badge tone="attention">{t('chip')}</Badge>
+      </div>
+      {copiedFrom.productCode === null ? (
+        <p className="text-fg-muted">{t('first-seen-gone')}</p>
+      ) : (
+        <a
+          className="font-medium text-link underline wrap-anywhere"
+          href={`/catalog/products/${encodeURIComponent(copiedFrom.productId)}`}
+          target="_blank"
+          rel="noopener"
+          aria-label={t('first-seen-named', { name, code: copiedFrom.productCode })}
+        >
+          {t('first-seen', { code: copiedFrom.productCode })}
+        </a>
+      )}
+      <p className="text-fg-muted">{t('help')}</p>
+    </div>
   );
 }
 

@@ -710,6 +710,77 @@ describe.each(TEST_MARKETS)(
       expect(!wrongProduct.ok && wrongProduct.error.code).toBe('image.not-found');
     });
 
+    // Photo studio 3e: a photo the studio found on another seller's product carries the hint in
+    // the reviewer's list only, with that product's code while it exists.
+    it('lists the copied-photo hint to the reviewer, never to the seller', async () => {
+      const product = await draftedProduct();
+      const first = await uploaded(product.state.id);
+      const second = await uploaded(product.state.id);
+      await saveDraft(product.state.id, [first.imageId, second.imageId]);
+      const result = await submit.execute(sellerContext(), {
+        productId: product.state.id,
+        replacePending: false,
+      });
+      if (!result.ok) throw new Error(result.error.code);
+      const source = await draftedProduct();
+      const sourceImage = await uploaded(source.state.id);
+      const gone = uuid7();
+      const goneImage = uuid7();
+      const checked = (imageId: string, from: { image: string; product: string } | null) =>
+        app.query(
+          `INSERT INTO catalog.product_image_quality
+             (market_id, tenant_id, image_id, product_id, flags, metrics, dhash, engine_version, checked_at,
+              dhash_bands, copied_from_image_id, copied_from_product_id)
+           VALUES ($1, $2, $3, $4, '{}', '{}', $5, 'test', $6, '{36}', $7, $8)`,
+          [
+            market.marketId,
+            market.tenantId,
+            imageId,
+            product.state.id,
+            Buffer.from('0123456789abcdef', 'hex'),
+            T0.toString(),
+            from?.image ?? null,
+            from?.product ?? null,
+          ],
+        );
+      await checked(first.imageId, { image: sourceImage.imageId, product: source.state.id });
+      await checked(second.imageId, { image: goneImage, product: gone });
+
+      const listed = await revisionImages.execute(adminContext(), {
+        productId: product.state.id,
+        revisionId: result.value.revisionId,
+      });
+      expect(listed.ok && listed.value.map((i) => i.copiedFrom)).toEqual([
+        {
+          productId: source.state.id,
+          imageId: sourceImage.imageId,
+          productCode: source.state.productCode,
+        },
+        // That product is gone: the hint stays, without a code.
+        { productId: gone, imageId: goneImage, productCode: null },
+      ]);
+      const own = await list.execute(sellerContext(), { productId: product.state.id });
+      expect(JSON.stringify(own)).not.toContain('copied');
+      expect(JSON.stringify(own)).not.toContain(source.state.id);
+      // The database refuses a hint without its product, and one that names the photo itself.
+      await expect(
+        app.query(
+          `INSERT INTO catalog.product_image_quality
+             (market_id, tenant_id, image_id, product_id, flags, metrics, dhash, engine_version, checked_at, copied_from_image_id)
+           VALUES ($1, $2, $3, $4, '{}', '{}', $5, 'test', $6, $7)`,
+          [
+            market.marketId,
+            market.tenantId,
+            sourceImage.imageId,
+            source.state.id,
+            Buffer.alloc(8),
+            T0.toString(),
+            first.imageId,
+          ],
+        ),
+      ).rejects.toThrow(/product_image_quality_copied_check/);
+    });
+
     it('takes a photo down once: row marked, files gone, one event, no longer served or listed to the seller', async () => {
       const product = await draftedProduct();
       const view = await uploaded(product.state.id);

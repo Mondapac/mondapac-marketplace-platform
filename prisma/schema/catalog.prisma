@@ -1506,12 +1506,20 @@ model CatalogProductImageQuality {
   metrics            Json
   dhash              Bytes
   duplicateOfImageId String?             @map("duplicate_of_image_id") @db.Uuid
+  /// The fingerprint's index bands (photo studio 3e, `dhashBands` in quality-checks.ts): found
+  /// across sellers through the GIN index; empty for a plain picture.
+  dhashBands         Int[]               @default([]) @map("dhash_bands")
+  /// The same picture was checked earlier on another seller's product (photo studio 3e): a hint
+  /// for the admin only, never a foreign key (that photo may be deleted). Both or neither (CHECK).
+  copiedFromImageId  String?             @map("copied_from_image_id") @db.Uuid
+  copiedFromProductId String?            @map("copied_from_product_id") @db.Uuid
   engineVersion      String              @map("engine_version")
   checkedAt          DateTime            @map("checked_at") @db.Timestamptz(6)
   image              CatalogProductImage @relation(fields: [marketId, imageId, productId], references: [marketId, id, productId], onDelete: Cascade, onUpdate: Restrict)
 
   @@id([marketId, imageId])
   @@index([marketId, productId])
+  @@index([dhashBands], type: Gin)
   @@map("product_image_quality")
   @@schema("catalog")
 }

@@ -28,6 +28,16 @@ export interface RevisionImageView {
    * shows, its quality warnings and its background. State `none` when the studio never ran for it.
    */
   readonly studio: PhotoStudioView;
+  /**
+   * Present when the same picture was checked earlier on another seller's product (photo studio
+   * 3e): that product and photo, and the product's code while it exists. A hint for the reviewer
+   * (the seller may own the picture, for example a maker's photo); the seller never sees it.
+   */
+  readonly copiedFrom?: {
+    readonly productId: string;
+    readonly imageId: string;
+    readonly productCode: string | null;
+  };
 }
 
 export type ProductRevisionImageListFailure =
@@ -97,6 +107,16 @@ export class ProductRevisionImageList extends UseCase<
         width: image.width,
         height: image.height,
         studio: studioViewOf(image),
+        // A taken-down photo is not shown, so neither is its hint.
+        ...(image.copiedFrom === undefined || image.state === 'taken-down'
+          ? {}
+          : {
+              copiedFrom: {
+                productId: image.copiedFrom.productId,
+                imageId: image.copiedFrom.imageId,
+                productCode: image.copiedFrom.productCode,
+              },
+            }),
       })),
     );
   }

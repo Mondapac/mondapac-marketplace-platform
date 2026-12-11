@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-copied-filter",
+  "area": "catalog",
+  "title": "Find copied photos in the Products list and the Work queue",
+  "desc": "Photo studio 3e keeps a hint on a seller's photo when the same picture was checked earlier on another seller's product, and shows it only in the product version review. Later: a Products list filter (Photo copied from another seller) and optionally a Work queue row, so admins can find published copies without opening each review.",
+  "src": "docs/design/data/catalog.md 3.19n (photo studio phase 3e)",
+  "date": "2026-12-11",
+  "trig": "Admins or sellers report copied photos that were published before a review saw them, or copies reach a few dozen a month",
+  "prio": "متوسط",
+  "status": "موکول"
+}

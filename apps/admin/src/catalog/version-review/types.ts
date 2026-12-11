@@ -142,6 +142,15 @@ export interface RevisionImage {
   readonly height: number;
   /** What the photo studio did for the photo (photo studio 3c); absent in older answers. */
   readonly studio?: RevisionImageStudio;
+  /**
+   * The same picture was checked earlier on another seller's product (photo studio 3e): that
+   * product, with its code while it exists. Absent when not found.
+   */
+  readonly copiedFrom?: {
+    readonly productId: string;
+    readonly imageId: string;
+    readonly productCode: string | null;
+  };
 }
 
 /** The studio quality warnings a photo can carry (the API's `flags`). */
