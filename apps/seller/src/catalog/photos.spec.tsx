@@ -280,6 +280,42 @@ describe('photos on the product form', () => {
       expect(screen.getByText('Studio version shown')).toBeTruthy();
     });
 
+    it('locks the choice when Mondapac forced the original, and says why (3c)', () => {
+      mount(
+        [
+          {
+            ...photo('i1'),
+            studio: { state: 'original-used', choice: 'original', flags: [], originalForced: true },
+          },
+        ],
+        { imageIds: ['i1'] },
+      );
+      expect(screen.getByText(/Mondapac chose the original for this photo/)).toBeTruthy();
+      const studio = screen.getByRole('radio', { name: 'Studio version' });
+      expect((studio as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(studio);
+      expect(call).not.toHaveBeenCalledWith(
+        'PUT',
+        'catalog/seller/products/p1/images/i1/studio-choice',
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+
+    it('says so when the original was forced meanwhile (3c)', async () => {
+      call.mockResolvedValue({
+        ok: false,
+        failure: { status: 409, code: 'image.original-forced' },
+      });
+      mount([studioPhoto('i1', 'original-used', 'original')], { imageIds: ['i1'] });
+      fireEvent.click(screen.getByRole('radio', { name: 'Studio version' }));
+      expect(
+        await screen.findByText(
+          "Mondapac chose the original for this photo. The studio version can't be chosen.",
+        ),
+      ).toBeTruthy();
+    });
+
     it('asks again while a version is being made and shows it when it is ready', async () => {
       vi.useFakeTimers();
       try {

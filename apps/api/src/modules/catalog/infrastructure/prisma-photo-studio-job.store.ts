@@ -159,7 +159,11 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
         attempts: candidate.attempts + 1,
         masterObjectKey: masterKey,
         legacy: ownMaster === undefined,
-        reprocess: candidate.priority === STUDIO_REPROCESS_PRIORITY,
+        // Re-process all (priority 2) and an admin's re-process of one photo (phase 3c) never
+        // spend a seller's quota.
+        reprocess:
+          candidate.priority === STUDIO_REPROCESS_PRIORITY ||
+          candidate.reprocessRequestedBy !== null,
         settings: studioSettingsOf(settings),
       };
     }

@@ -1412,6 +1412,10 @@ model CatalogPhotoStudioJob {
   /// The seller account that asked for this photo's background removal (phase 2d, Remove
   /// background); null for the jobs the upload queues. Identity's id, no foreign key.
   cutoutRequestedBy String?                  @map("cutout_requested_by") @db.Uuid
+  /// The admin account that asked to re-process this one photo from the product version review
+  /// (phase 3c); null otherwise. Outside the upload's key, at most one open per photo, never with
+  /// `cutout_requested_by` (CHECK). Identity's id, no foreign key.
+  reprocessRequestedBy String?               @map("reprocess_requested_by") @db.Uuid
   image           CatalogProductImage        @relation(fields: [marketId, imageId, productId], references: [marketId, id, productId], onDelete: Cascade, onUpdate: Restrict)
   settings        CatalogPhotoStudioSettings @relation(fields: [marketId, settingsVersion], references: [marketId, version], onDelete: Restrict, onUpdate: Restrict)
   renditions      CatalogProductImageStudioRendition[]
@@ -1524,6 +1528,9 @@ model CatalogProductImageStudioChoice {
   choice             String
   chosenAt           DateTime            @map("chosen_at") @db.Timestamptz(6)
   chosenByAccountId  String              @map("chosen_by_account_id") @db.Uuid
+  /// An admin forced the Original (photo studio 3c): no one may choose `studio` until an admin
+  /// lifts it. CHECK: only with `choice = original`.
+  originalForced     Boolean             @default(false) @map("original_forced")
   image              CatalogProductImage @relation(fields: [marketId, imageId, productId], references: [marketId, id, productId], onDelete: Cascade, onUpdate: Restrict)
 
   @@id([marketId, imageId])

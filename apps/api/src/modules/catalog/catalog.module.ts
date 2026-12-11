@@ -448,6 +448,8 @@ import { PlatformProductImageDelete } from './application/use-cases/platform-pro
 import { PlatformProductImageList } from './application/use-cases/platform-product-image-list.use-case';
 import { PlatformProductImageUpload } from './application/use-cases/platform-product-image-upload.use-case';
 import { PlatformProductImageController } from './presentation/platform-product-image.controller';
+import { ProductImageForceOriginal } from './application/use-cases/product-image-force-original.use-case';
+import { ProductImageStudioReprocess } from './application/use-cases/product-image-studio-reprocess.use-case';
 import { ProductImageTakeDown } from './application/use-cases/product-image-take-down.use-case';
 import { ProductRevisionImageList } from './application/use-cases/product-revision-image-list.use-case';
 import { ReprocessImageFormats } from './application/use-cases/reprocess-image-formats.use-case';
@@ -3499,6 +3501,20 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       images: true,
       objectStore: true,
       audit: true,
+    }),
+    useCaseProvider(ProductImageForceOriginal, {
+      unitOfWork: true,
+      images: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(ProductImageStudioReprocess, {
+      unitOfWork: true,
+      images: true,
+      photoStudio: true,
+      audit: true,
+      clock: true,
+      ids: true,
     }),
     useCaseProvider(ProductImageTakeDown, {
       unitOfWork: true,

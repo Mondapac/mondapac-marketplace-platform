@@ -197,6 +197,7 @@ export class PlatformProductImageController {
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
   @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied, request.csrf' })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'image.not-found' })
+  @ApiConflictResponse({ type: ApiErrorBody, description: 'image.original-forced' })
   @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
   async choose(
     @Call() context: CallContext,

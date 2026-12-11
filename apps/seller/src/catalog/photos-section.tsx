@@ -371,6 +371,7 @@ export function PhotosSection({
                     originalSrc={photoUrl(productId, photo.imageId, 'thumb')}
                     studioSrc={photoUrl(productId, photo.imageId, 'thumb', 'studio')}
                     busy={choosing === photo.imageId}
+                    readOnly={photo.studio.originalForced === true}
                     onChoose={(choice) => void choose(photo.imageId, choice)}
                     labels={{
                       processing: t('catalog.edit.photos.studio.processing'),
@@ -386,6 +387,11 @@ export function PhotosSection({
                     }}
                   />
                 )}
+                {photo.studio?.originalForced === true ? (
+                  <p className="text-sm text-fg-muted">
+                    {t('catalog.edit.photos.studio.original-forced')}
+                  </p>
+                ) : null}
                 <div role="status" className="empty:hidden [&_span]:whitespace-normal">
                   {photo.studio?.background === 'requested' ? (
                     <Badge tone="info">{t('catalog.edit.photos.background.requested')}</Badge>

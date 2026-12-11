@@ -749,6 +749,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/products/:id/revisions/:id/approve',
     'catalog/admin/products/:id/revisions/:id/request-changes',
     'catalog/admin/products/:id/images/:id/take-down',
+    // Re-process one photo in the photo studio at today's settings (catalog, photo studio 3c).
+    'catalog/admin/products/:id/images/:id/studio-reprocess',
     // Submit (publish) a platform product's working copy (catalog).
     'catalog/admin/platform-products/:id/submit',
     // Turn a Simple platform product into one with sizes, once (catalog, variants V9).
@@ -911,6 +913,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/free-shipping-mode/sellers/:id',
     // Which version of a platform product's photo the shop shows (catalog, photo studio 1d).
     'catalog/admin/platform-products/:id/images/:id/studio-choice',
+    // Force a product photo's Original and lock it, or lift the lock (catalog, photo studio 3c).
+    'catalog/admin/products/:id/images/:id/original-forced',
     // A seller's Offer review flags (sellers, SEL-25): `{on, reason, expectedVersion}`; Trusted
     // from start and the stop are protected, so they may ask a fresh two-step code.
     'sellers/admin/:id/offer-review/trusted',

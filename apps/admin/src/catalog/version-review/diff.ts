@@ -196,6 +196,8 @@ export interface TileStudio {
   readonly background: 'removed' | 'requested' | 'kept';
   /** Both versions are ready, so they can be compared. */
   readonly comparable: boolean;
+  /** An admin forced the Original: the seller cannot choose the studio version. */
+  readonly originalForced: boolean;
 }
 
 function tileStudio(studio: RevisionImageStudio | undefined): TileStudio | undefined {
@@ -208,6 +210,7 @@ function tileStudio(studio: RevisionImageStudio | undefined): TileStudio | undef
     ),
     background: studio.background,
     comparable: studio.state === 'studio' || studio.state === 'original-used',
+    originalForced: studio.originalForced === true,
   };
 }
 

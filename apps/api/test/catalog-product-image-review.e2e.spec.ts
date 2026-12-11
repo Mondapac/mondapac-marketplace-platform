@@ -1,6 +1,12 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, PendingEvent } from '@mondapac/shared-kernel';
+import type {
+  AuditEntry,
+  CallContext,
+  Id,
+  MarketContext,
+  PendingEvent,
+} from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
 import {
@@ -10,12 +16,19 @@ import {
   type RevisionImage,
   type TakedownMark,
 } from '../src/modules/catalog/application/ports/product-image.repository';
+import {
+  DEFAULT_STUDIO_SETTINGS,
+  PHOTO_STUDIO_REPOSITORY,
+  type StudioJobRequest,
+  type StudioSettings,
+} from '../src/modules/catalog/application/ports/photo-studio.repository';
 import { PRODUCT_REVISION_REPOSITORY } from '../src/modules/catalog/application/ports/product-revision.repository';
 import { PRODUCT_IMAGE_REVIEW_STATUS } from '../src/modules/catalog/presentation/product-image-review.controller';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { AUDIT_WRITER } from '../src/platform/audit/audit-writer';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { OUTBOX_WRITER } from '../src/platform/events/outbox-writer';
@@ -63,6 +76,8 @@ it('maps every refusal code of the admin photo routes to its exact status', () =
     'validation.failed': 400,
     'image.not-found': 404,
     'revision.not-found': 404,
+    'studio.off': 409,
+    'reprocess.pending': 409,
     'access.unavailable': 503,
   });
 });
@@ -97,7 +112,23 @@ class MemoryImages implements ProductImageRepository {
     const index = this.rows.findIndex((row) => row.id === imageId && row.state === 'clean');
     const row = this.rows[index];
     if (row === undefined) return Promise.resolve(false);
+    if (choice === 'studio' && row.studio?.originalForced === true) {
+      return Promise.resolve('forced' as const);
+    }
     this.rows[index] = { ...row, studio: { jobStatus: null, files: [], ...row.studio, choice } };
+    return Promise.resolve(true);
+  }
+  setOriginalForced(_m: unknown, _p: unknown, imageId: string, forced: boolean) {
+    const index = this.rows.findIndex((row) => row.id === imageId && row.state === 'clean');
+    const row = this.rows[index];
+    if (row === undefined) return Promise.resolve(false);
+    const studio = { jobStatus: null, files: [], choice: 'studio' as const, ...row.studio };
+    this.rows[index] = {
+      ...row,
+      studio: forced
+        ? { ...studio, choice: 'original', originalForced: true }
+        : { ...studio, originalForced: false },
+    };
     return Promise.resolve(true);
   }
   takeDown(_m: unknown, productId: string, imageId: string, mark: TakedownMark) {
@@ -132,6 +163,16 @@ describe('reviewer photo routes over HTTP (integration)', () => {
   let images: MemoryImages;
   let store: MemoryObjectStore;
   let events: PendingEvent[];
+  let audits: AuditEntry[];
+  // The studio's rows the admin re-process reads and writes (photo studio 3c): the Market's current
+  // settings and the queued jobs; one open admin re-process per photo, as the partial unique index.
+  let studio: {
+    settings: StudioSettings | null;
+    jobs: StudioJobRequest[];
+    open: Set<string>;
+    currentSettings: () => Promise<StudioSettings | null>;
+    enqueue: (_m: MarketContext, job: StudioJobRequest) => Promise<boolean>;
+  };
   const http = () => request(app.getHttpServer());
 
   const imageRow = (imageId: Id<'ProductImage'>, productId = PRODUCT): ProductImage => ({
@@ -174,6 +215,15 @@ describe('reviewer photo routes over HTTP (integration)', () => {
           })
           .overrideProvider(PRODUCT_IMAGE_REPOSITORY)
           .useValue(images)
+          .overrideProvider(PHOTO_STUDIO_REPOSITORY)
+          .useValue(studio)
+          .overrideProvider(AUDIT_WRITER)
+          .useValue({
+            record: (_c: unknown, entry: AuditEntry) => {
+              audits.push(entry);
+              return Promise.resolve();
+            },
+          })
           .overrideProvider(OBJECT_STORE)
           .useValue(store)
           .overrideProvider(PRODUCT_REVISION_REPOSITORY)
@@ -296,11 +346,33 @@ describe('reviewer photo routes over HTTP (integration)', () => {
     `${productId}/images/${imageId}/${size}`;
   const takeDownPath = (imageId = IMAGE_A, productId = PRODUCT) =>
     `${productId}/images/${imageId}/take-down`;
+  const reprocessPath = (imageId = IMAGE_A, productId = PRODUCT) =>
+    `${productId}/images/${imageId}/studio-reprocess`;
+  const forcePath = (imageId = IMAGE_A, productId = PRODUCT) =>
+    `${productId}/images/${imageId}/original-forced`;
+  const put = (code: string, path: string, session: Record<string, string>, payload?: unknown) =>
+    http()
+      .put(`/catalog/admin/products/${path}`)
+      .set({ ...base(code), ...session })
+      .send(payload ?? {});
 
   beforeEach(async () => {
     fakes.reset();
     clock = new FixedClock(START);
     events = [];
+    audits = [];
+    studio = {
+      settings: { ...DEFAULT_STUDIO_SETTINGS, enabled: true, version: 3 },
+      jobs: [],
+      open: new Set(),
+      currentSettings: () => Promise.resolve(studio.settings),
+      enqueue: (_m, job) => {
+        if (studio.open.has(job.imageId)) return Promise.resolve(false);
+        studio.open.add(job.imageId);
+        studio.jobs.push(job);
+        return Promise.resolve(true);
+      },
+    };
     store = new MemoryObjectStore();
     images = new MemoryImages();
     images.rows = [imageRow(IMAGE_A), imageRow(IMAGE_B)];
@@ -499,6 +571,101 @@ describe('reviewer photo routes over HTTP (integration)', () => {
       expect((listed.body as { images: { imageId: string; state: string }[] }).images).toEqual([
         expect.objectContaining({ imageId: IMAGE_B, state: 'clean' }),
         expect.objectContaining({ imageId: IMAGE_A, state: 'taken-down' }),
+      ]);
+    });
+
+    it('re-processes one photo for a reviewer who decides versions: one open job, audited (photo studio 3c)', async () => {
+      await boot();
+      await seeded(code);
+      const approver = sessionOf(code, APPROVER, 1);
+
+      expect((await post(code, reprocessPath(), sessionOf(code, VIEWER, 2))).status).toBe(403);
+      const noCsrf = await http()
+        .post(`/catalog/admin/products/${reprocessPath()}`)
+        .set({ ...base(code), cookie: approver.cookie })
+        .send({});
+      expect(noCsrf.status).toBe(403);
+      expect((await post(code, reprocessPath(), approver, { extra: 1 })).status).toBe(400);
+      expect((await post(code, reprocessPath(id(0x1abc)), approver)).status).toBe(404);
+      expect((await post(code, reprocessPath(IMAGE_A, OTHER_PRODUCT), approver)).status).toBe(404);
+      expect(studio.jobs).toEqual([]);
+
+      const done = await post(code, reprocessPath(), approver);
+      expect(done.status).toBe(200);
+      expect(done.body).toEqual({ queued: true, settingsVersion: 3 });
+      expect(studio.jobs).toEqual([
+        expect.objectContaining({
+          imageId: IMAGE_A,
+          productId: PRODUCT,
+          settingsVersion: 3,
+          priority: 0,
+          reprocessRequestedBy: APPROVER,
+        }),
+      ]);
+      expect(studio.jobs[0]).not.toHaveProperty('cutoutRequestedBy');
+      const audited = audits.filter((a) => a.action.startsWith('catalog.'));
+      expect(audited).toEqual([
+        expect.objectContaining({
+          action: 'catalog.product.image-studio-reprocess-requested',
+          targetId: PRODUCT,
+          before: { imageId: IMAGE_A },
+          after: { imageId: IMAGE_A, settingsVersion: 3 },
+        }),
+      ]);
+
+      // A second press while the first waits adds nothing and writes no audit row.
+      const again = await post(code, reprocessPath(), approver);
+      expect(again.status).toBe(409);
+      expect((again.body as { code: string }).code).toBe('reprocess.pending');
+      expect(audits.filter((a) => a.action.startsWith('catalog.'))).toHaveLength(1);
+
+      // With the studio off there is nothing to re-process with.
+      studio.settings = { ...studio.settings!, enabled: false };
+      const off = await post(code, reprocessPath(IMAGE_B), approver);
+      expect(off.status).toBe(409);
+      expect((off.body as { code: string }).code).toBe('studio.off');
+      expect(studio.jobs).toHaveLength(1);
+    });
+
+    it("forces a photo's Original and lifts it, audited, for a reviewer who decides versions (photo studio 3c)", async () => {
+      await boot();
+      await seeded(code);
+      const approver = sessionOf(code, APPROVER, 1);
+      const viewer = sessionOf(code, VIEWER, 2);
+
+      expect((await put(code, forcePath(), viewer, { forced: true })).status).toBe(403);
+      const noCsrf = await http()
+        .put(`/catalog/admin/products/${forcePath()}`)
+        .set({ ...base(code), cookie: approver.cookie })
+        .send({ forced: true });
+      expect(noCsrf.status).toBe(403);
+      expect((await put(code, forcePath(), approver, { forced: 'yes' })).status).toBe(400);
+      expect((await put(code, forcePath(), approver, {})).status).toBe(400);
+      expect((await put(code, forcePath(), approver, { forced: true, x: 1 })).status).toBe(400);
+      expect((await put(code, forcePath(id(0x1abc)), approver, { forced: true })).status).toBe(404);
+
+      const forced = await put(code, forcePath(), approver, { forced: true });
+      expect(forced.status).toBe(200);
+      expect(forced.body).toEqual({ forced: true, choice: 'original' });
+      // The same state again changes nothing and writes no second row.
+      expect((await put(code, forcePath(), approver, { forced: true })).body).toEqual({
+        forced: true,
+        choice: 'original',
+      });
+      const lifted = await put(code, forcePath(), approver, { forced: false });
+      expect(lifted.body).toEqual({ forced: false, choice: 'original' });
+      expect(audits.filter((a) => a.action.startsWith('catalog.'))).toEqual([
+        expect.objectContaining({
+          action: 'catalog.product.image-original-forced-changed',
+          targetId: PRODUCT,
+          before: { imageId: IMAGE_A, choice: 'studio', forced: false },
+          after: { imageId: IMAGE_A, choice: 'original', forced: true },
+        }),
+        expect.objectContaining({
+          action: 'catalog.product.image-original-forced-changed',
+          before: { imageId: IMAGE_A, choice: 'original', forced: true },
+          after: { imageId: IMAGE_A, choice: 'original', forced: false },
+        }),
       ]);
     });
   });

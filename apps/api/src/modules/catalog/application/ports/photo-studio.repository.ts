@@ -101,6 +101,12 @@ export interface StudioJobRequest {
    * most one is open per photo. Absent for the jobs the upload queues.
    */
   readonly cutoutRequestedBy?: Id<'Account'>;
+  /**
+   * The admin account that asked to re-process this one photo (phase 3c, the product version
+   * review): like a request, outside the upload's key and at most one open per photo. Never with
+   * `cutoutRequestedBy`. The worker treats it as Re-process all does: no seller quota.
+   */
+  readonly reprocessRequestedBy?: Id<'Account'>;
 }
 
 /** The photo studio's own rows: settings, masters and the job queue (photo studio phase 1a). */

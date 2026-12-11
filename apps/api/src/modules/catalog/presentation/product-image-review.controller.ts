@@ -9,6 +9,7 @@ import {
   Param,
   Query,
   Post,
+  Put,
   Req,
   Res,
   StreamableFile,
@@ -16,6 +17,7 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBody,
+  ApiConflictResponse,
   ApiForbiddenResponse,
   ApiHeader,
   ApiNotFoundResponse,
@@ -37,6 +39,8 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { ProductImageAdminRead } from '../application/use-cases/product-image-admin-read.use-case';
+import { ProductImageForceOriginal } from '../application/use-cases/product-image-force-original.use-case';
+import { ProductImageStudioReprocess } from '../application/use-cases/product-image-studio-reprocess.use-case';
 import { ProductImageTakeDown } from '../application/use-cases/product-image-take-down.use-case';
 import { ProductRevisionImageList } from '../application/use-cases/product-revision-image-list.use-case';
 import { IMAGE_TAKEDOWN_REASONS } from '../domain/events';
@@ -48,6 +52,8 @@ export const PRODUCT_IMAGE_REVIEW_STATUS: Readonly<Record<string, number>> = Obj
   'validation.failed': 400,
   'image.not-found': 404,
   'revision.not-found': 404,
+  'studio.off': 409,
+  'reprocess.pending': 409,
   'access.unavailable': 503,
 });
 
@@ -63,9 +69,16 @@ export class RevisionImageDto {
       'What the photo studio did (photo studio 3c): `state` is none | processing | studio | ' +
       'original-used | unavailable; `choice` is studio | original (what the shop shows); `flags` ' +
       'are quality warnings (small, blurry, dark, bright, cut-off, duplicate); `background` is ' +
-      'removed | requested | kept. Read the two versions with `?version=studio`.',
+      'removed | requested | kept; `originalForced: true` (present only then) when an admin ' +
+      'forced the Original. Read the two versions with `?version=studio`.',
   })
-  studio!: { state: string; choice: string; flags: readonly string[]; background: string };
+  studio!: {
+    state: string;
+    choice: string;
+    flags: readonly string[];
+    background: string;
+    originalForced?: true;
+  };
 }
 
 export class RevisionImageListDto {
@@ -75,6 +88,23 @@ export class RevisionImageListDto {
 export class ProductImageTakeDownRequest {
   @ApiProperty({ enum: IMAGE_TAKEDOWN_REASONS, description: 'Why the photo is taken down.' })
   reasonCode!: string;
+}
+
+export class ProductImageStudioReprocessDto {
+  @ApiProperty({ example: true }) queued!: true;
+  @ApiProperty({ description: 'The settings version the photo is re-processed at.' })
+  settingsVersion!: number;
+}
+
+export class ProductImageForceOriginalRequest {
+  @ApiProperty({ description: 'true forces the Original and locks it; false lifts the lock.' })
+  forced!: boolean;
+}
+
+export class ProductImageForceOriginalDto {
+  @ApiProperty() forced!: boolean;
+  @ApiProperty({ enum: ['studio', 'original'], description: 'The version the shop shows now.' })
+  choice!: 'studio' | 'original';
 }
 
 export class ProductImageTakenDownDto {
@@ -101,6 +131,8 @@ export class ProductImageReviewController {
     private readonly listImages: ProductRevisionImageList,
     private readonly readImage: ProductImageAdminRead,
     private readonly takeDown: ProductImageTakeDown,
+    private readonly reprocess: ProductImageStudioReprocess,
+    private readonly forceOriginal: ProductImageForceOriginal,
   ) {}
 
   @Get('revisions/:revisionId/images')
@@ -211,6 +243,95 @@ export class ProductImageReviewController {
         : refusalWith(PRODUCT_IMAGE_REVIEW_STATUS, result.error, response, context);
     }
     return this.settle('catalog.product-image-take-down', context, outcome);
+  }
+
+  @Post('images/:imageId/studio-reprocess')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Re-process one product photo in the photo studio',
+    description:
+      'Needs catalog.product.approve (photo studio 3c). Queues a studio job of the photo at the ' +
+      "Market's current settings; the shop keeps the ready studio version until the new one is " +
+      "done, and the seller's choice and quota are unchanged. Audited. An empty JSON body.",
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'productId', format: 'uuid' })
+  @ApiParam({ name: 'imageId', format: 'uuid' })
+  @ApiOkResponse({ type: ProductImageStudioReprocessDto })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'image.not-found' })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description: 'studio.off, or reprocess.pending (one is already waiting or running)',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async reprocessImage(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('productId') productId: string,
+    @Param('imageId') imageId: string,
+    @Body() body: unknown,
+  ): Promise<ProductImageStudioReprocessDto> {
+    const input = closedBody(request, body, []);
+    let outcome: ProductImageStudioReprocessDto | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.reprocess.execute(context, { productId, imageId });
+      outcome = result.ok
+        ? result.value
+        : refusalWith(PRODUCT_IMAGE_REVIEW_STATUS, result.error, response, context);
+    }
+    return this.settle('catalog.product-image-studio-reprocess', context, outcome);
+  }
+
+  @Put('images/:imageId/original-forced')
+  @ReadsSession()
+  @ApiOperation({
+    summary: "Force a product photo's Original, or lift it",
+    description:
+      'Needs catalog.product.approve (photo studio 3c). `forced: true` makes the shop show the ' +
+      'Original and locks it (the seller and the product form cannot choose the studio version); ' +
+      '`false` lifts the lock and keeps the Original chosen. Audited; the same state again ' +
+      'changes nothing.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'productId', format: 'uuid' })
+  @ApiParam({ name: 'imageId', format: 'uuid' })
+  @ApiBody({ type: ProductImageForceOriginalRequest })
+  @ApiOkResponse({ type: ProductImageForceOriginalDto })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'image.not-found' })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async forceImageOriginal(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('productId') productId: string,
+    @Param('imageId') imageId: string,
+    @Body() body: unknown,
+  ): Promise<ProductImageForceOriginalDto> {
+    const input = closedBody(request, body, ['forced']);
+    let outcome: ProductImageForceOriginalDto | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.forceOriginal.execute(context, {
+        productId,
+        imageId,
+        forced: input.forced,
+      });
+      outcome = result.ok
+        ? result.value
+        : refusalWith(PRODUCT_IMAGE_REVIEW_STATUS, result.error, response, context);
+    }
+    return this.settle('catalog.product-image-force-original', context, outcome);
   }
 
   private settle<T extends object>(

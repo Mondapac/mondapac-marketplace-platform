@@ -21,6 +21,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'cutout.monthly-limit': 'cutout-monthly-limit',
   'cutout.daily-cap': 'cutout-daily-cap',
   'cutout.retry-later': 'cutout-retry-later',
+  // Mondapac forced the photo's Original (photo studio 3c).
+  'image.original-forced': 'original-forced',
 };
 
 /** The message key (under `catalog.edit.photos.error`) for a refused photo call. */

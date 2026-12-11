@@ -345,16 +345,17 @@ describe('VersionReview photo studio (3c)', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['Blurry', 'Cut off']);
-    // A photo still in progress has nothing to compare yet.
-    expect(
-      screen.queryByRole('button', { name: 'Compare original and studio: Photo 2' }),
-    ).toBeNull();
+    // A photo still in progress has nothing to compare yet: a viewer gets no studio button for it.
+    cleanup();
+    mount({}, false, '/next', studied);
+    expect(screen.queryByRole('button', { name: 'Photo studio: Photo 2' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Photo studio: Photo 1' })).toBeTruthy();
   });
 
   it('compares the original and the studio version side by side, marking the one shown', () => {
     mount({}, true, '/next', studied);
-    fireEvent.click(screen.getByRole('button', { name: 'Compare original and studio: Photo 1' }));
-    const dialog = dialogTitled('Original and studio: Photo 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Photo studio: Photo 1' }));
+    const dialog = dialogTitled('Photo studio: Photo 1');
     const original = dialog.getByRole('img', { name: 'Photo 1, original', hidden: true });
     const studio = dialog.getByRole('img', { name: 'Photo 1, studio version', hidden: true });
     expect(original.getAttribute('src')).toBe(
@@ -377,7 +378,7 @@ describe('VersionReview photo studio (3c)', () => {
       },
     ]);
     expect(screen.queryByText('Shop shows studio')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Compare/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Photo studio/ })).toBeNull();
   });
 });
 
@@ -407,5 +408,113 @@ describe('VersionReview photo studio pictures (3c)', () => {
     expect(screen.getByRole('img', { name: 'Photo 2' }).getAttribute('src')).toBe(
       `/api/catalog/admin/products/${PRODUCT}/images/${IMG(3)}/thumb`,
     );
+  });
+});
+
+describe('VersionReview photo studio actions (3c, PR 2)', () => {
+  const ready = (over: Partial<NonNullable<RevisionImage['studio']>> = {}): RevisionImage[] => [
+    {
+      imageId: IMG(1),
+      position: 1,
+      state: 'clean',
+      width: 800,
+      height: 800,
+      studio: { state: 'studio', choice: 'studio', flags: [], background: 'kept', ...over },
+    },
+  ];
+  const open = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Photo studio: Photo 1' }));
+    return dialogTitled('Photo studio: Photo 1');
+  };
+
+  it('offers no actions to a reviewer who cannot decide', () => {
+    mount({}, false, '/next', ready());
+    const dialog = open();
+    expect(dialog.queryByRole('button', { name: 'Re-process', hidden: true })).toBeNull();
+    expect(dialog.queryByRole('button', { name: 'Use original', hidden: true })).toBeNull();
+  });
+
+  it('re-processes the photo and says it is queued; a second press explains it is pending', async () => {
+    mount({}, true, '/next', ready());
+    const dialog = open();
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { queued: true, settingsVersion: 3 },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Re-process', hidden: true }));
+    await waitFor(() => expect(dialog.getByText(/Re-processing is queued/)).toBeTruthy());
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      `catalog/admin/products/${PRODUCT}/images/${IMG(1)}/studio-reprocess`,
+      {},
+      'csrf-1',
+    );
+    fail(409, 'reprocess.pending');
+    fireEvent.click(dialog.getByRole('button', { name: 'Re-process', hidden: true }));
+    await waitFor(() =>
+      expect(dialog.getByText('This photo is already being re-processed.')).toBeTruthy(),
+    );
+    fail(409, 'studio.off');
+    fireEvent.click(dialog.getByRole('button', { name: 'Re-process', hidden: true }));
+    await waitFor(() =>
+      expect(dialog.getByText('The photo studio is off for this market.')).toBeTruthy(),
+    );
+  });
+
+  it('forces the original, marks the tile, and allows the studio version again', async () => {
+    mount({}, true, '/next', ready());
+    const dialog = open();
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { forced: true, choice: 'original' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Use original', hidden: true }));
+    await waitFor(() => expect(screen.getByText('Original set by Mondapac')).toBeTruthy());
+    expect(call).toHaveBeenCalledWith(
+      'PUT',
+      `catalog/admin/products/${PRODUCT}/images/${IMG(1)}/original-forced`,
+      { forced: true },
+      'csrf-1',
+    );
+    expect(screen.getByText('Shop shows original')).toBeTruthy();
+    const original = dialog.getByRole('img', { name: 'Photo 1, original', hidden: true });
+    expect(original.closest('figure')?.textContent).toContain('Shown in shop');
+
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { forced: false, choice: 'original' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Allow studio', hidden: true }));
+    await waitFor(() => expect(screen.queryByText('Original set by Mondapac')).toBeNull());
+    expect(call).toHaveBeenLastCalledWith(
+      'PUT',
+      `catalog/admin/products/${PRODUCT}/images/${IMG(1)}/original-forced`,
+      { forced: false },
+      'csrf-1',
+    );
+    expect(dialog.getByRole('button', { name: 'Use original', hidden: true })).toBeTruthy();
+  });
+
+  it('shows a photo forced before as locked, with Allow studio', () => {
+    mount(
+      {},
+      true,
+      '/next',
+      ready({ state: 'original-used', choice: 'original', originalForced: true }),
+    );
+    expect(screen.getByText('Original set by Mondapac')).toBeTruthy();
+    const dialog = open();
+    expect(dialog.getByText(/Mondapac set the original for this photo/)).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'Allow studio', hidden: true })).toBeTruthy();
+  });
+
+  it('offers Re-process for a photo with no studio version yet', () => {
+    mount({}, true, '/next', ready({ state: 'unavailable' }));
+    const dialog = open();
+    expect(dialog.queryByRole('img', { name: 'Photo 1, studio version', hidden: true })).toBeNull();
+    expect(dialog.getByRole('button', { name: 'Re-process', hidden: true })).toBeTruthy();
   });
 });

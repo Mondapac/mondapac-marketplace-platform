@@ -13,6 +13,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'access.denied': 'denied',
   'request.csrf': 'csrf',
   'request.throttled': 'throttled',
+  // The Original was forced in the product version review (photo studio 3c).
+  'image.original-forced': 'original-forced',
 };
 
 /** The message key (under `catalog.productForm.images.error`) for a refused photo call. */

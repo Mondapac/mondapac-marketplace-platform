@@ -29,7 +29,10 @@ export interface ClaimedStudioJob {
   readonly masterObjectKey: string;
   /** The photo has no master and is processed from its `large` JPEG (phase 3b). */
   readonly legacy: boolean;
-  /** A job of Re-process all (queue priority 2, phase 3b): it never spends a seller's quota. */
+  /**
+   * A job of Re-process all (queue priority 2, phase 3b) or an admin's re-process of one photo
+   * (phase 3c): it never spends a seller's quota.
+   */
   readonly reprocess: boolean;
   /** The settings at the job's settings version. */
   readonly settings: StudioSettings;

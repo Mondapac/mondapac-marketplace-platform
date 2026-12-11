@@ -49,10 +49,29 @@ const browser = await chromium.launch();
 
 const shots = {
   photos: { act: async () => undefined, clip: true },
+  // Photo 2: the Original forced (PR 2), with Allow studio.
   compare: {
     act: async (page) => {
-      await page.getByRole('button', { name: 'Compare original and studio: Photo 2' }).click();
+      await page.getByRole('button', { name: 'Photo studio: Photo 2' }).click();
       await page.getByRole('dialog').waitFor();
+    },
+  },
+  // Photo 1 after Use original: the lock note and the shown version moved.
+  forced: {
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Photo studio: Photo 1' }).click();
+      await page.getByRole('dialog').waitFor();
+      await page.getByRole('button', { name: 'Use original' }).click();
+      await page.getByText('Mondapac set the original', { exact: false }).waitFor();
+    },
+  },
+  // Photo 4: no studio version, Re-process pressed.
+  reprocess: {
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Photo studio: Photo 4' }).click();
+      await page.getByRole('dialog').waitFor();
+      await page.getByRole('button', { name: 'Re-process' }).click();
+      await page.getByText('Re-processing is queued', { exact: false }).waitFor();
     },
   },
 };

@@ -128,6 +128,8 @@ export interface ImageStudio {
   readonly backgroundRemoved?: boolean;
   /** The newest job is the seller's Remove background request, queued or running (phase 2d). */
   readonly cutoutRequested?: boolean;
+  /** An admin forced the Original (photo studio 3c): `studio` cannot be chosen until lifted. */
+  readonly originalForced?: boolean;
 }
 
 /** One photo of a revision: its place (1 is the primary photo) and what it is now. */
@@ -191,13 +193,27 @@ export interface ProductImageRepository {
   ): Promise<readonly RevisionImage[]>;
   /**
    * Records which version of a clean photo the shop shows (one row per photo, replaced on each
-   * choice). False, with nothing written, when the photo does not exist or is not clean.
+   * choice). False, with nothing written, when the photo does not exist or is not clean;
+   * `forced`, with nothing written, when `studio` is asked of a photo whose Original an admin
+   * forced (photo studio 3c; choosing `original` again is fine and keeps the lock).
    */
   setStudioChoice(
     market: MarketContext,
     productId: Id<'Product'>,
     imageId: Id<'ProductImage'>,
     choice: StudioChoice,
+    by: { readonly accountId: Id<'Account'>; readonly at: Temporal.Instant },
+  ): Promise<boolean | 'forced'>;
+  /**
+   * An admin forces a clean photo's Original (`forced` true: the choice becomes `original`, locked)
+   * or lifts the lock (`forced` false: the choice stays as it is, unlocked); photo studio 3c. False,
+   * with nothing written, when the photo does not exist or is not clean.
+   */
+  setOriginalForced(
+    market: MarketContext,
+    productId: Id<'Product'>,
+    imageId: Id<'ProductImage'>,
+    forced: boolean,
     by: { readonly accountId: Id<'Account'>; readonly at: Temporal.Instant },
   ): Promise<boolean>;
   /**

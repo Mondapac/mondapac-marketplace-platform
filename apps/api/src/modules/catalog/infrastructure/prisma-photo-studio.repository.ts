@@ -164,9 +164,11 @@ export class PrismaPhotoStudioRepository implements PhotoStudioRepository {
           steps: [],
           createdAt: new Date(job.createdAt.epochMilliseconds),
           cutoutRequestedBy: job.cutoutRequestedBy ?? null,
+          reprocessRequestedBy: job.reprocessRequestedBy ?? null,
         },
       ],
-      // The upload's key or the one-open-request key (both partial unique indexes).
+      // The upload's key, the one-open-request key or the one-open-reprocess key (all partial
+      // unique indexes).
       skipDuplicates: true,
     });
     return count === 1;

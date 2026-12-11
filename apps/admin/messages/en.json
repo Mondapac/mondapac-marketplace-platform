@@ -7008,7 +7008,8 @@
           "csrf": "Your session needs refreshing. Reload the page and try again.",
           "throttled": "Too many changes in a short time. Wait a moment and try again.",
           "unavailable": "Images are unavailable right now. Try again in a moment.",
-          "unknown": "Something went wrong with the image. Try again."
+          "unknown": "Something went wrong with the image. Try again.",
+          "original-forced": "The original was set in the product version review. Allow the studio version there first."
         }
       },
       "grid": {
@@ -7553,9 +7554,21 @@
           "flags": "Quality warnings",
           "flags-named": "Quality warnings of {name}",
           "no-flags": "No quality warnings.",
-          "compare": "Compare",
-          "compare-named": "Compare original and studio: {name}",
-          "compare-title": "Original and studio: {name}",
+          "compare": "Photo studio",
+          "compare-named": "Photo studio: {name}",
+          "compare-title": "Photo studio: {name}",
+          "tile-forced": "Original set by Mondapac",
+          "forced": "Mondapac set the original for this photo. The seller can't choose the studio version until it is allowed again.",
+          "reprocess": "Re-process",
+          "use-original": "Use original",
+          "allow-studio": "Allow studio",
+          "reprocess-queued": "Re-processing is queued. The shop keeps the current version until the new one is ready.",
+          "allowed-done": "The seller can choose the studio version again. The shop still shows the original.",
+          "actions-help": "Re-process makes the studio version again with today's settings. Use original shows the original in the shop and stops the seller from choosing the studio version.",
+          "problem": {
+            "off": "The photo studio is off for this market.",
+            "pending": "This photo is already being re-processed."
+          },
           "version": {
             "original": "Original",
             "studio": "Studio version"

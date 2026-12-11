@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Temporal, uuidV7 } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import type { AuditEntry, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -20,6 +20,8 @@ import {
   type PhotoStudioRepository,
   type StudioSettings,
 } from '../../src/modules/catalog/application/ports/photo-studio.repository';
+import { ProductImageForceOriginal } from '../../src/modules/catalog/application/use-cases/product-image-force-original.use-case';
+import { ProductImageStudioReprocess } from '../../src/modules/catalog/application/use-cases/product-image-studio-reprocess.use-case';
 import { OwnProductImageDelete } from '../../src/modules/catalog/application/use-cases/own-product-image-delete.use-case';
 import { OwnProductImageList } from '../../src/modules/catalog/application/use-cases/own-product-image-list.use-case';
 import { OwnProductImageStudioChoice } from '../../src/modules/catalog/application/use-cases/own-product-image-studio-choice.use-case';
@@ -1782,6 +1784,156 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             await expect(insert(uuid7())).rejects.toThrow(/photo_studio_jobs_open_request_key/);
             await expect(insert(null)).rejects.toThrow(/photo_studio_jobs_work_key/);
             await drain();
+          });
+
+          it('an admin re-processes one photo: one open job outside the upload key, no seller quota (3c)', async () => {
+            const { productId, imageId } = await processedPhoto();
+            const audits: AuditEntry[] = [];
+            const admin = uuid7() as Id<'Account'>;
+            const reprocess = new ProductImageStudioReprocess(gate, {
+              unitOfWork: persistence.unitOfWork,
+              images,
+              photoStudio: studioOnRepo(),
+              audit: {
+                record: (_c: unknown, entry: AuditEntry) => {
+                  audits.push(entry);
+                  return Promise.resolve();
+                },
+              },
+              clock: new FixedClock(T0.add({ minutes: 2 })),
+              ids: { next: <K extends string>() => uuid7() as Id<K> },
+            });
+            const adminContext = testCallContext(
+              market,
+              testAuthenticatedActor(market, {
+                population: 'admin',
+                accountId: admin,
+                sessionId: uuid7() as Id<'Session'>,
+                sellerId: null,
+              }),
+            );
+            const press = async () => {
+              const result = await reprocess.execute(adminContext, { productId, imageId });
+              return result.ok ? result.value : result.error.code;
+            };
+            // The upload's job at this version is done: the admin's is extra work all the same.
+            const first = await press();
+            expect(first).toEqual({ queued: true, settingsVersion: expect.any(Number) as number });
+            expect(await press()).toBe('reprocess.pending');
+            expect(audits).toHaveLength(1);
+            const rows = await app.query<{
+              priority: number;
+              reprocess_requested_by: string | null;
+              cutout_requested_by: string | null;
+            }>(
+              `SELECT priority, reprocess_requested_by, cutout_requested_by FROM catalog.photo_studio_jobs
+                WHERE market_id = $1 AND image_id = $2 AND status = 'queued'`,
+              [market.marketId, imageId],
+            );
+            expect(rows.rows).toEqual([
+              { priority: 0, reprocess_requested_by: admin, cutout_requested_by: null },
+            ]);
+
+            // The worker takes it as Re-process all's: no seller quota.
+            const store = new PrismaPhotoStudioJobStore(persistence.service);
+            const claimed = await inUnit(() =>
+              store.claim(market, 'w-3c', workerClock.now(), workerClock.now().add({ minutes: 5 })),
+            );
+            expect(claimed).toMatchObject({ imageId, reprocess: true, cutoutRequested: false });
+            await inUnit(() =>
+              store.release(market, claimed!.id, 'w-3c', workerClock.now(), {
+                retry: false,
+                code: 'unreadable',
+                steps: [],
+              }),
+            );
+            // Finished (failed here), it no longer holds the photo's one open slot.
+            expect(await press()).toEqual({
+              queued: true,
+              settingsVersion: expect.any(Number) as number,
+            });
+
+            // A job is never both kinds of request.
+            await expect(
+              app.query(
+                `INSERT INTO catalog.photo_studio_jobs
+                   (market_id, tenant_id, id, image_id, product_id, settings_version, engine_version,
+                    status, priority, attempts, steps, created_at, cutout_requested_by, reprocess_requested_by)
+                 SELECT market_id, tenant_id, $3, image_id, product_id, settings_version, engine_version,
+                        'queued', 0, 0, '[]', created_at, $4, $4
+                   FROM catalog.photo_studio_jobs WHERE market_id = $1 AND image_id = $2 LIMIT 1`,
+                [market.marketId, imageId, uuid7(), uuid7()],
+              ),
+            ).rejects.toThrow(/photo_studio_jobs_one_request_kind_check/);
+            await drain();
+          });
+
+          it("an admin forces a photo's Original: the seller cannot choose the studio version until lifted (3c)", async () => {
+            const { productId, imageId } = await processedPhoto();
+            const audits: AuditEntry[] = [];
+            const force = new ProductImageForceOriginal(gate, {
+              unitOfWork: persistence.unitOfWork,
+              images,
+              audit: {
+                record: (_c: unknown, entry: AuditEntry) => {
+                  audits.push(entry);
+                  return Promise.resolve();
+                },
+              },
+              clock: workerClock,
+            });
+            const adminContext = testCallContext(
+              market,
+              testAuthenticatedActor(market, {
+                population: 'admin',
+                accountId: uuid7() as Id<'Account'>,
+                sessionId: uuid7() as Id<'Session'>,
+                sellerId: null,
+              }),
+            );
+            const choose = (choice: 'studio' | 'original') =>
+              new OwnProductImageStudioChoice(gate, {
+                unitOfWork: persistence.unitOfWork,
+                products,
+                images,
+                clock: workerClock,
+              }).execute(sellerContext(), { productId, imageId, choice });
+            const viewOf = async () => {
+              const result = await new OwnProductImageList(gate, {
+                unitOfWork: persistence.unitOfWork,
+                products,
+                images,
+              }).execute(sellerContext(), { productId });
+              if (!result.ok) throw new Error(result.error.code);
+              return result.value.find((image) => image.imageId === imageId)!.studio;
+            };
+
+            // No choice row yet: the force writes one.
+            const forced = await force.execute(adminContext, { productId, imageId, forced: true });
+            expect(forced.ok && forced.value).toEqual({ forced: true, choice: 'original' });
+            expect(await viewOf()).toMatchObject({ choice: 'original', originalForced: true });
+            const refused = await choose('studio');
+            expect(!refused.ok && refused.error.code).toBe('image.original-forced');
+            // Choosing the Original again is fine and keeps the lock.
+            expect((await choose('original')).ok).toBe(true);
+            expect(await viewOf()).toMatchObject({ choice: 'original', originalForced: true });
+            // The database keeps a locked photo on its Original.
+            await expect(
+              app.query(
+                `UPDATE catalog.product_image_studio_choices SET choice = 'studio'
+                  WHERE market_id = $1 AND image_id = $2`,
+                [market.marketId, imageId],
+              ),
+            ).rejects.toThrow(/product_image_studio_choices_forced_check/);
+
+            const lifted = await force.execute(adminContext, { productId, imageId, forced: false });
+            expect(lifted.ok && lifted.value).toEqual({ forced: false, choice: 'original' });
+            expect(await viewOf()).not.toHaveProperty('originalForced');
+            expect((await choose('studio')).ok).toBe(true);
+            expect(audits.map((a) => a.action)).toEqual([
+              'catalog.product.image-original-forced-changed',
+              'catalog.product.image-original-forced-changed',
+            ]);
           });
         });
 
