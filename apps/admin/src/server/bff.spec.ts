@@ -2536,6 +2536,27 @@ describe('relay of the blog editor', () => {
   });
 });
 
+describe('relay of Check a photo (photo studio 3g)', () => {
+  const path = 'catalog/admin/photo-studio/check-photo';
+  const send = (method: string, body?: string) =>
+    new Request(`http://admin.localhost:3002/api/${path}`, {
+      method,
+      headers: { ...sameOrigin, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body }),
+    });
+
+  it('takes a 4 MiB picture as base64 (about 5.6 MB) by POST and refuses a larger body', async () => {
+    const upstream = upstreamOk();
+    const ok = JSON.stringify({ data: 'A'.repeat(5_600 * 1024) });
+    expect((await relay(config, send('POST', ok), path.split('/'), upstream)).status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}`);
+    const big = JSON.stringify({ data: 'A'.repeat(5_900 * 1024) });
+    expect((await relay(config, send('POST', big), path.split('/'), upstream)).status).toBe(413);
+    expect((await relay(config, send('GET'), path.split('/'), upstream)).status).toBe(404);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('relay of the blog media library', () => {
   const id = '0190a000-0000-7000-8000-000000000001';
   const send = (method: string, path: string, body?: string) =>

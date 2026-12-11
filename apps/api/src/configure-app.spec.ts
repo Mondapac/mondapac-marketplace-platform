@@ -5,6 +5,7 @@ import {
   isLegalSignOffUploadRequest,
   isTranslationImportUploadRequest,
   isSlideImageUploadRequest,
+  isPhotoMarkCheckRequest,
   isPlatformProductImageUploadRequest,
   isReviewPhotoUploadRequest,
   isStoreImageUploadRequest,
@@ -146,6 +147,32 @@ describe('isBlogMediaUploadRequest', () => {
     ],
   ])('keeps the small body for %s', (_name, method, url, headers) => {
     expect(isBlogMediaUploadRequest(method, url, headers)).toBe(false);
+  });
+});
+
+describe('isPhotoMarkCheckRequest (photo studio 3g)', () => {
+  const PATH = '/catalog/admin/photo-studio/check-photo';
+  const ADMIN_OK = { cookie: '__Host-session-admin-ZZ=abc123_-XYZ', 'x-csrf-token': 'token' };
+
+  it('takes the large body of a POST of Check a photo with an admin session and CSRF header', () => {
+    expect(isPhotoMarkCheckRequest('POST', PATH, ADMIN_OK)).toBe(true);
+    expect(isPhotoMarkCheckRequest('POST', `${PATH}/?x=1`, ADMIN_OK)).toBe(true);
+  });
+
+  it.each([
+    ['a GET', 'GET', PATH, ADMIN_OK],
+    ['the settings', 'POST', '/catalog/admin/photo-studio/settings', ADMIN_OK],
+    ['a longer path', 'POST', `${PATH}/more`, ADMIN_OK],
+    ['no headers', 'POST', PATH, undefined],
+    ['no CSRF header', 'POST', PATH, { cookie: ADMIN_OK.cookie }],
+    [
+      'a seller cookie',
+      'POST',
+      PATH,
+      { cookie: '__Host-session-seller-AU=abc', 'x-csrf-token': 't' },
+    ],
+  ])('keeps the small body for %s', (_name, method, url, headers) => {
+    expect(isPhotoMarkCheckRequest(method, url, headers)).toBe(false);
   });
 });
 

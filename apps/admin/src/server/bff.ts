@@ -457,6 +457,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Re-process all (catalog; phase 3b): `expectedVersion`; protected key
     // `catalog.photo-cutout.manage`, and a press that queues photos asks a fresh two-step code.
     'catalog/admin/photo-studio/reprocess',
+    // Check a photo (catalog; photo studio 3g): a picture as base64, so the body cap of this path
+    // is the larger image one; key catalog.photo-cutout.manage; a read, nothing is stored.
+    'catalog/admin/photo-studio/check-photo',
     // Words added to the reviews blocked words (settings; protected key settings.reviews.manage):
     // a closed body, language and words; each add asks a fresh two-step code.
     'settings/admin/reviews/blocked-words',
@@ -3830,6 +3833,8 @@ const CERT_DOCUMENT_PATH =
 const PRODUCT_IMAGE_PATH = /^catalog\/admin\/platform-products\/[0-9a-f-]{36}\/images$/i;
 /** A blog media library upload (blog): the same base64 picture cap. */
 const BLOG_MEDIA_PATH = 'blog/admin/media';
+/** Check a photo (catalog, photo studio 3g): the same base64 picture cap. */
+const PHOTO_MARK_CHECK_PATH = 'catalog/admin/photo-studio/check-photo';
 
 /**
  * The customer export (customers) names up to 1000 ticked ids of 36 characters (about 40 kB as
@@ -3865,6 +3870,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && CERT_DOCUMENT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'POST' && PRODUCT_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === BLOG_MEDIA_PATH) return MAX_IMAGE_BODY_BYTES;
+  if (method === 'POST' && target === PHOTO_MARK_CHECK_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && LEGAL_SIGN_OFF_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
   if (method === 'POST' && BLOCKED_WORDS_IMPORT_PATH.test(target)) {
     return MAX_BLOCKED_WORDS_IMPORT_BODY_BYTES;

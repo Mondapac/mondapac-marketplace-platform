@@ -92,6 +92,9 @@ import { OwnReviewStanding } from './application/use-cases/own-review-standing.u
 import { CatalogOfferReviewController } from './presentation/offer-review-flags.controller';
 import { PhotoCutoutController } from './presentation/photo-cutout.controller';
 import { PhotoStudioReprocessController } from './presentation/photo-studio-reprocess.controller';
+import { PhotoMarkCheckController } from './presentation/photo-mark-check.controller';
+import { CheckPhotoMark } from './application/use-cases/check-photo-mark.use-case';
+import { PHOTO_MARK_READER } from './application/ports/photo-mark.reader';
 import { PhotoStudioSettingsController } from './presentation/photo-studio-settings.controller';
 import { OwnPhotoStudioController } from './presentation/own-photo-studio.controller';
 import { OwnPhotoStudioQuotaRead } from './application/use-cases/own-photo-studio-quota.use-case';
@@ -843,6 +846,7 @@ const PORT = {
   images: PRODUCT_IMAGE_REPOSITORY,
   imageProcessor: IMAGE_PROCESSOR,
   photoStudio: PHOTO_STUDIO_REPOSITORY,
+  photoMarks: PHOTO_MARK_READER,
   studioPriority: STUDIO_PRIORITY,
   studioJobs: PHOTO_STUDIO_JOB_STORE,
   studioRunLimits: PHOTO_STUDIO_RUN_LIMITS,
@@ -1234,6 +1238,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     PhotoCutoutController,
     PhotoStudioSettingsController,
     PhotoStudioReprocessController,
+    PhotoMarkCheckController,
     OwnPhotoStudioController,
     OwnReviewStandingController,
     AdminProductListController,
@@ -2679,6 +2684,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(SetPhotoStudioSettings, PHOTO_CUTOUT_PORTS),
     useCaseProvider(ViewPhotoStudioReprocess, { ...PHOTO_CUTOUT_PORTS, ids: true }),
     useCaseProvider(StartPhotoStudioReprocess, { ...PHOTO_CUTOUT_PORTS, ids: true }),
+    useCaseProvider(CheckPhotoMark, { unitOfWork: true, photoMarks: true }),
     useCaseProvider(AdminOfferChangeApprove, {
       unitOfWork: true,
       offers: true,

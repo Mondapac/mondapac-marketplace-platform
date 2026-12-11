@@ -58,6 +58,29 @@ const shots = {
       await page.getByRole('dialog').waitFor();
     },
   },
+  'check-found': {
+    ready: 'The photo studio is on',
+    act: async (page) => {
+      await page.locator('input[type="file"]').setInputFiles({
+        name: 'copy.jpg',
+        mimeType: 'image/jpeg',
+        buffer: Buffer.from([255, 216, 255, 224]),
+      });
+      await page.getByText('This is a Mondapac photo').waitFor();
+      await page.getByText('Check a photo').first().scrollIntoViewIfNeeded();
+    },
+  },
+  'check-none': {
+    ready: 'The photo studio is on',
+    act: async (page) => {
+      await page.locator('input[type="file"]').setInputFiles({
+        name: 'copy.jpg',
+        mimeType: 'image/jpeg',
+        buffer: Buffer.from([255, 216, 255, 224]),
+      });
+      await page.getByText('No mark found').waitFor();
+    },
+  },
   'studio-edit': {
     view: 'off',
     ready: 'The photo studio is off',

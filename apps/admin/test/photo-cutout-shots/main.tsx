@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { CheckPhotoPanel } from '../../src/photo-cutout/check-photo-panel.tsx';
 import { CutoutBanner } from '../../src/photo-cutout/cutout-banner.tsx';
 import { CutoutPanel } from '../../src/photo-cutout/cutout-panel.tsx';
 import { ReprocessPanel } from '../../src/photo-cutout/reprocess-panel.tsx';
@@ -70,6 +71,29 @@ const REPROCESS: StudioReprocess =
       };
 window.fetch = ((input: string) => {
   const path = input.replace(/^.*\/api\//, '');
+  if (path.startsWith('catalog/admin/photo-studio/check-photo')) {
+    // check-found: a seller's photo, deleted since; check-none: a picture with no mark (3g).
+    const answer =
+      view === 'check-none'
+        ? { result: 'none', clarity: 0.03, width: 1200, height: 900 }
+        : {
+            result: 'found',
+            mark: 3735928559,
+            owner: {
+              imageId: '01990000-0000-7000-8000-00000000a001',
+              productId: '01990000-0000-7000-8000-00000000a002',
+              productCode: 'P-000042',
+              productScope: 'SELLER',
+              sellerId: '01990000-0000-7000-8000-00000000a003',
+              photoState: 'deleted',
+              markedAt: '2026-12-11T03:00:00Z',
+            },
+            clarity: 0.78,
+            width: 1600,
+            height: 1600,
+          };
+    return Promise.resolve(new Response(JSON.stringify(answer), { status: 200 }));
+  }
   if (path.startsWith('catalog/admin/photo-studio/reprocess')) {
     return Promise.resolve(new Response(JSON.stringify(REPROCESS), { status: 200 }));
   }
@@ -94,6 +118,7 @@ const content =
         csrfToken="tok"
         zone="Australia/Brisbane"
       />
+      <CheckPhotoPanel csrfToken="tok" zone="Australia/Brisbane" />
     </SettingsPage>
   );
 createRoot(document.getElementById('root')!).render(

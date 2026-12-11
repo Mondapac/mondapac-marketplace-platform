@@ -207,6 +207,8 @@ import {
   type PhotoStudioRunLimits,
 } from '../application/ports/photo-studio-job.store';
 import { PrismaPhotoStudioRepository } from './prisma-photo-studio.repository';
+import { PrismaPhotoMarkReader } from './prisma-photo-mark.reader';
+import { PHOTO_MARK_READER, type PhotoMarkReader } from '../application/ports/photo-mark.reader';
 import { PrismaPhotoStudioJobStore } from './prisma-photo-studio-job.store';
 import { SharpImageProcessor } from './sharp-image-processor';
 import { csvParser } from '../domain/platform-import/import-file';
@@ -1194,6 +1196,11 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PhotoStudioRepository =>
       new PrismaPhotoStudioRepository(prisma),
+  },
+  {
+    provide: PHOTO_MARK_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PhotoMarkReader => new PrismaPhotoMarkReader(prisma),
   },
   { provide: STUDIO_PRIORITY, useValue: 0 },
   {
