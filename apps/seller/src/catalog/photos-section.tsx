@@ -5,6 +5,8 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { photoProblemOf } from './photo-errors.ts';
+import { cameraSupported } from './camera.ts';
+import { PhotoCaptureDialog } from './photo-capture-dialog.tsx';
 import { PhotoEditDialog } from './photo-edit-dialog.tsx';
 import type { PhotoEdit } from './photo-edit.ts';
 import { preparePhoto } from './photo-prepare.ts';
@@ -96,6 +98,10 @@ export function PhotosSection({
   // The photos just picked, shown one at a time in the edit dialog (photo studio 4a).
   const [picked, setPicked] = useState<readonly File[]>([]);
   const [pickedTotal, setPickedTotal] = useState(0);
+  // The device camera (photo studio 4c): offered only where the browser can open one.
+  const [cameraOffered, setCameraOffered] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  useEffect(() => setCameraOffered(cameraSupported()), []);
   const sending = useRef(Promise.resolve());
   const latestIds = useRef<readonly string[]>(imageIds);
   latestIds.current = imageIds;
@@ -487,6 +493,16 @@ export function PhotosSection({
           })}
         </ul>
       )}
+      {capturing ? (
+        <PhotoCaptureDialog
+          onCancel={() => setCapturing(false)}
+          onTaken={(file) => {
+            setCapturing(false);
+            setPicked([file]);
+            setPickedTotal(1);
+          }}
+        />
+      ) : null}
       {picked[0] === undefined ? null : (
         <PhotoEditDialog
           file={picked[0]}
@@ -525,6 +541,15 @@ export function PhotosSection({
         >
           {uploading > 0 ? t('catalog.edit.photos.uploading') : t('catalog.edit.photos.add')}
         </label>
+        {cameraOffered ? (
+          <Button
+            variant="secondary"
+            disabled={picked.length > 0 || room <= 0 || capturing}
+            onClick={() => setCapturing(true)}
+          >
+            {t('catalog.edit.photos.capture.open')}
+          </Button>
+        ) : null}
         <span className="text-sm text-fg-muted">{t('catalog.edit.photos.formats')}</span>
       </div>
     </Card>

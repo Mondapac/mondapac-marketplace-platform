@@ -957,6 +957,14 @@ Browser only: no API, no migration, no new key. In the "Adjust photo" dialog (3.
 
 Deferred (register): FE-20261211-photo-hints-edge-and-duplicate (the other two flags live).
 
+### 3.19u Take a photo with the phone camera (photo studio phase 4c)
+
+Browser only: no API, no migration, no new key. Where the browser can open a camera (`navigator.mediaDevices.getUserMedia`, which needs a secure page), the seller's Photos section shows "Take a photo" beside "Add photos". It opens a dialog with the live picture from the back camera (the front one on a laptop), a dashed square guide frame at 85 % of the height (the shop shows photos square, design section 5), and two live warnings from a 48 px grey copy sampled four times a second (`photo-capture.ts`): "Not enough light" (mean brightness under 60) and "The camera is moving" (two of the last three frame comparisons over 12 grey levels). "Take photo" saves the frame at the camera's own size as a JPEG file and hands it to the adjust step (3.19s, with the hints of 3.19t); nothing is sent before the seller sends it. A blocked or missing camera shows what to do (allow it, or use Add photos). The stream is stopped when the dialog closes. "Add photos" is unchanged, so the phone's own camera app and gallery still work through the file picker.
+
+Not tested on a real phone in CI (jsdom has no camera): the dialog is tested with a mocked camera, and the screenshots use Chromium's built-in test camera.
+
+Deferred (register): FE-20261211-photo-capture-shake-sensor (use the motion sensor and tap-to-focus), FE-20261211-photo-capture-several-shots (stay open for several photos in a row).
+
 ### 3.20 `claim_text_rescans` (slice 18; D 6.4)
 
 `id` PK; `source_event_id uuid` unique per Market (`certification-type-revised.v1`); `type_code`;
