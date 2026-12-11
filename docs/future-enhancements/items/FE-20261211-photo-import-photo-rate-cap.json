@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-import-photo-rate-cap",
+  "area": "catalog",
+  "title": "Hourly rate limit and lock for import photo caps",
+  "desc": "add-photo has no hourly rate counter (design avoids a new rate_counters kind) and the picture/byte caps are re-read in the recording unit but not locked, so two simultaneous requests can pass together by one picture. Later: a rate counter kind and a row lock on the job.",
+  "src": "docs/design/data/catalog.md 3.29-2 (photo studio phase 3h)",
+  "date": "2026-12-11",
+  "trig": "Abuse of the photo step or a cap overshoot is seen",
+  "prio": "پایین",
+  "status": "موکول"
+}
