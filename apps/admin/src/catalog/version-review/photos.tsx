@@ -119,7 +119,7 @@ export function PhotoTiles({
               </div>
             )}
             {tile.mark === 'taken-down' ? null : (
-              <div className="flex flex-col gap-2">
+              <div className="mt-auto flex flex-col gap-2">
                 <Button
                   variant="secondary"
                   onClick={() => setLarge(tile)}
@@ -193,7 +193,8 @@ export function PhotoTiles({
 }
 
 /**
- * The Original and the studio version of one photo, side by side (stacked on a phone), each
+ * The Original and the studio version of one photo, side by side (on a phone too, so both are
+ * seen without scrolling), each
  * captioned in words; the one the shop shows is marked by a label and a thicker border. Below
  * them, the background state and every quality warning in full.
  */
@@ -228,7 +229,7 @@ function CompareDialog({
       {tile === null || studio === undefined ? null : (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-fg-muted">{t(`studio.state.${studio.state}`)}</p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
             {versions.map(({ key, version }) => {
               const shown = studio.choice === key;
               return (
