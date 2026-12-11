@@ -23645,6 +23645,42 @@
       "applies-note": "Changes apply to photos uploaded from now on. Photos already processed keep their look until they are processed again.",
       "code-note": "Saving asks for a fresh two-step code, except when you only turn the studio off."
     },
+    "check": {
+      "section": "Check a photo",
+      "intro": "Found a product photo on another website? Check whether it is one of ours: studio photos carry an invisible Mondapac mark that tells which product and seller it came from.",
+      "choose": "Choose a picture\u2026",
+      "checking": "Checking\u2026",
+      "choose-help": "JPEG, PNG, WebP or AVIF, up to 4 MB. Use the file as you found it: don't resize or crop it.",
+      "found-title": "Mondapac mark found",
+      "found-body": "{name} carries the invisible mark of one of our product photos.",
+      "product": "Product",
+      "product-gone": "The product no longer exists",
+      "seller": "Seller",
+      "seller-open": "Open the seller",
+      "seller-platform": "Platform product (no seller)",
+      "seller-unknown": "Not known",
+      "photo": "Photo",
+      "photo-state": {
+        "clean": "Still on the product",
+        "taken-down": "Taken down",
+        "deleted": "Deleted by the seller or an admin"
+      },
+      "marked": "First marked",
+      "mark": "Mark number",
+      "unknown-title": "Mark found, but no photo here has it",
+      "unknown-body": "{name} carries mark number {mark}, but no photo in this market has that number. It may belong to another market.",
+      "none-title": "No mark found",
+      "none-body": "{name} has no readable Mondapac mark. A resized or cropped copy loses the mark, so this doesn't prove the photo isn't ours.",
+      "note": "The picture is only read, never stored. Photos processed before the invisible mark was turned on carry no mark until they are processed again.",
+      "problem": {
+        "too-large": "The file is larger than 4 MB.",
+        "unsupported": "This file type can't be checked. Use a JPEG, PNG, WebP or AVIF picture.",
+        "unreadable": "The picture could not be read. It may be damaged, or larger than 2048 x 2048 pixels.",
+        "busy": "Another photo is being checked. Try again in a moment.",
+        "denied": "You are not allowed to check photos.",
+        "unknown": "The photo could not be checked. Try again."
+      }
+    },
     "reprocess": {
       "section": "Re-process all photos",
       "intro": "Make the studio version of every product photo again with the settings above, including photos uploaded before the studio was on.",

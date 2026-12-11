@@ -1,6 +1,7 @@
 import { LoadError, NoAccess, SettingsPage } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { CheckPhotoPanel } from '../../../../src/photo-cutout/check-photo-panel.tsx';
 import { CutoutPanel } from '../../../../src/photo-cutout/cutout-panel.tsx';
 import { ReprocessPanel } from '../../../../src/photo-cutout/reprocess-panel.tsx';
 import { StudioPanel } from '../../../../src/photo-cutout/studio-panel.tsx';
@@ -29,7 +30,7 @@ export async function generateMetadata() {
 
 /**
  * Settings › Catalogue › Photo studio: the Market's studio settings with a live preview (phase 3a),
- * Re-process all (phase 3b) and the photo cutout engine switch (phase 2c).
+ * Re-process all (phase 3b), the photo cutout engine switch (phase 2c) and Check a photo (3g).
  */
 export default async function PhotoStudioPage() {
   const gate = await requireSession();
@@ -94,6 +95,7 @@ export default async function PhotoStudioPage() {
       <StudioPanel initial={studio} csrfToken={csrfToken} zone={zone} />
       <ReprocessPanel initial={reprocess} csrfToken={csrfToken} />
       <CutoutPanel initial={answer} canManage={canManage} csrfToken={csrfToken} zone={zone} />
+      <CheckPhotoPanel csrfToken={csrfToken} zone={zone} />
     </SettingsPage>,
   );
 }

@@ -43,6 +43,7 @@ import { simpleProductType } from '../../src/modules/catalog/domain/product-type
 import type { PhotoStudioJobStore } from '../../src/modules/catalog/application/ports/photo-studio-job.store';
 import type { SellerCutoutGrant } from '../../src/modules/catalog/application/ports/photo-studio-entitlements';
 import { PrismaPhotoStudioJobStore } from '../../src/modules/catalog/infrastructure/prisma-photo-studio-job.store';
+import { PrismaPhotoMarkReader } from '../../src/modules/catalog/infrastructure/prisma-photo-mark.reader';
 import { RegistryMarketDayCalendar } from '../../src/modules/catalog/infrastructure/registry-market-day-calendar';
 import { PrismaPhotoStudioRepository } from '../../src/modules/catalog/infrastructure/prisma-photo-studio.repository';
 import { PrismaProductImageRepository } from '../../src/modules/catalog/infrastructure/prisma-product-image.repository';
@@ -679,6 +680,18 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       expect(await runOnce()).toBe(true);
       expect(await marks()).toHaveLength(1);
       expect(await readBack()).toBe(mark);
+      // Check a photo (3g part 2) finds the photo, product and seller by the number.
+      const reader = new PrismaPhotoMarkReader(persistence.service);
+      const owner = await inUnit(() => reader.ownerOf(market, mark));
+      expect(owner).toMatchObject({
+        imageId: view.imageId,
+        productId: product.state.id,
+        productScope: 'SELLER',
+        photoState: 'clean',
+      });
+      expect(owner?.productCode).toEqual(expect.any(String));
+      expect(owner?.sellerId).toEqual(expect.any(String));
+      expect(await inUnit(() => reader.ownerOf(market, (mark + 1) % 2 ** 32))).toBeNull();
     });
 
     it("marks no file when the job's settings version has the mark off (3g)", async () => {
