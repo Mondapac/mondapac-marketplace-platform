@@ -546,6 +546,8 @@ import { OwnBrandPropose } from './application/use-cases/own-brand-propose.use-c
 import { BrandProductIdsQuery } from './application/use-cases/brand-product-ids.use-case';
 import { PublicBrandQuery } from './application/use-cases/public-brand.use-case';
 import { PublicBrandsAzQuery } from './application/use-cases/public-brands-az.use-case';
+import { PublicPhotoTileQuery } from './application/use-cases/public-photo-tile.use-case';
+import { PublicPhotoTileController } from './presentation/public-photo-tile.controller';
 import { BrandAdminController } from './presentation/brand-admin.controller';
 import { AttributeAdminController } from './presentation/attribute-admin.controller';
 import { AttributeRelaxationController } from './presentation/attribute-relaxation.controller';
@@ -1253,6 +1255,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     CatalogOfferReviewController,
     PhotoCutoutController,
     PhotoStudioSettingsController,
+    PublicPhotoTileController,
     PhotoStudioReprocessController,
     PhotoMarkCheckController,
     OwnPhotoStudioController,
@@ -2519,6 +2522,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(BrandProductIdsQuery, { unitOfWork: true, brandReader: true }),
     useCaseProvider(PublicBrandQuery, { unitOfWork: true, brandReader: true }),
     useCaseProvider(PublicBrandsAzQuery, { unitOfWork: true, brandReader: true }),
+    useCaseProvider(PublicPhotoTileQuery, { unitOfWork: true, photoStudio: true }),
     useCaseProvider(PlatformProductCreate, {
       unitOfWork: true,
       products: true,

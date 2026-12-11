@@ -52,6 +52,7 @@ vi.mock('../src/storefront/source.ts', () => ({
   loadCartSource: () => Promise.resolve({}),
   loadLiveCart: () => Promise.resolve(null),
   loadDepartments: () => Promise.resolve({}),
+  loadTileBackground: () => Promise.resolve(null),
   loadCheckout: () => Promise.resolve({ customer: null }),
   loadAssistant: () => Promise.resolve({}),
   loadDeliveryLocator: () => Promise.resolve({}),

@@ -18,6 +18,7 @@ import { categoriesOf, loadHome, type HomeContent } from './home-source.ts';
 import { readOnce, treeOf } from './category-tree.ts';
 import { departmentsOf } from './departments.ts';
 import { photoUrls } from './photo-source.ts';
+import { tileBackgroundOf } from './tile-background.ts';
 import { OFFERS_PATH, offersOf, type OffersPage } from './offers.ts';
 import { sampleOffers } from './sample-offers.ts';
 import { sampleSuggestions } from './sample-suggest.ts';
@@ -112,6 +113,16 @@ export const SAMPLE_DATA: boolean = true;
  */
 export async function loadStorefrontContent(): Promise<StorefrontContent> {
   return loadShellContent();
+}
+
+/**
+ * The background of a product tile behind its photo (`GET catalog/photo-tile`, photo studio 3j):
+ * the Market's studio colour as #RRGGBB, or null while the studio is off, the API is off, or the
+ * read fails (the tile keeps its own colour).
+ */
+export async function loadTileBackground(): Promise<string | null> {
+  const read = await readOnce('catalog/photo-tile');
+  return read.kind === 'ok' ? tileBackgroundOf(read.body) : null;
 }
 
 /**

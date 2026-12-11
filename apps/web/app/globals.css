@@ -1658,6 +1658,15 @@ svg {
 .pc:hover .tile {
   background: var(--sf-mist-soft);
 }
+/* Photo studio 3j: a tile with a photo takes the Market's studio background (set on <html> only
+   while the studio is on), so a studio photo and its tile are one colour. The photo then shows
+   as it is (no multiply), and the hover tint is left to the tiles without a photo. */
+html[data-tile-bg] .tile:has(.photo) {
+  background: var(--sf-tile-bg);
+}
+html[data-tile-bg] .tile .photo {
+  mix-blend-mode: normal;
+}
 .tile .vec {
   width: 52%;
   height: 52%;
