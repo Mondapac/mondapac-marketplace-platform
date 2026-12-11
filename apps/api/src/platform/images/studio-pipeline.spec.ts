@@ -1,5 +1,12 @@
 import sharp from 'sharp';
-import { maskBox, retouchRgb, runStudio, STUDIO_SIZES, ZOOM_SIDE } from './studio-pipeline';
+import {
+  maskBox,
+  OPEN_GRAPH,
+  retouchRgb,
+  runStudio,
+  STUDIO_SIZES,
+  ZOOM_SIDE,
+} from './studio-pipeline';
 
 /** A warm-lit product photo: a yellow-tinted off-white background and a red, dark-ish product. */
 async function warmPhoto(width = 1200, height = 800): Promise<Buffer> {
@@ -92,7 +99,8 @@ describe('runStudio', () => {
     });
     if (!result.ok) throw new Error(result.error.code);
     const { renditions, steps } = result.value;
-    expect(renditions).toHaveLength(STUDIO_SIZES.length * 3);
+    // Four squares in three formats, and the JPEG link preview.
+    expect(renditions).toHaveLength(STUDIO_SIZES.length * 3 + 1);
     for (const { name, side } of STUDIO_SIZES) {
       for (const format of ['jpeg', 'webp', 'avif'] as const) {
         const one = renditions.find((r) => r.size === name && r.format === format);
@@ -142,6 +150,35 @@ describe('runStudio', () => {
     // The 3:2 photo is 1740 px wide in the 2048 square: x = 150 is background, x = 170 is photo.
     expect(at(150, 1024)).toBeGreaterThanOrEqual(250);
     expect(at(170, 1024)).toBeLessThan(250);
+  });
+
+  it('makes the 1200 x 630 link preview in JPEG only, the photo centred at the fill (3f)', async () => {
+    const result = await runStudio(await warmPhoto(), {
+      backgroundHex: '#FFFFFF',
+      fillPercent: 85,
+      retouchStrength: 0,
+    });
+    if (!result.ok) throw new Error(result.error.code);
+    const og = result.value.renditions.filter((r) => r.size === 'og');
+    expect(og.map((r) => [r.format, r.width, r.height])).toEqual([
+      ['jpeg', OPEN_GRAPH.width, OPEN_GRAPH.height],
+    ]);
+    const meta = await sharp(og[0]!.bytes).metadata();
+    expect([meta.format, meta.width, meta.height, meta.exif]).toEqual([
+      'jpeg',
+      1200,
+      630,
+      undefined,
+    ]);
+    const { data, info } = await sharp(og[0]!.bytes).raw().toBuffer({ resolveWithObject: true });
+    const at = (x: number, y: number) =>
+      [0, 1, 2].map((c) => data[(y * info.width + x) * info.channels + c]!);
+    // The 3:2 photo is 535 px high (85 % of 630) and 803 px wide, centred: x = 190 is background,
+    // x = 220 is photo; the top and bottom 40 px are background.
+    expect(at(190, 315).every((v) => v >= 250)).toBe(true);
+    expect(at(220, 315).some((v) => v < 250)).toBe(true);
+    expect(at(600, 20).every((v) => v >= 250)).toBe(true);
+    expect(at(600, 610).every((v) => v >= 250)).toBe(true);
   });
 
   it('never enlarges a small photo past its own size', async () => {

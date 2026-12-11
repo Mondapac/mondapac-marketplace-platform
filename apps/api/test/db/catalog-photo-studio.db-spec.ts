@@ -102,6 +102,9 @@ const textured = async (seed: number, width = 640, height = 480): Promise<string
   ).toString('base64');
 };
 
+/** A studio set of a test photo (no zoom: smaller than large's box): 4 squares x 3 formats + the og JPEG (3f). */
+const STUDIO_FILES = 13;
+
 describe.each(TEST_MARKETS)('photo studio base in market %s (database integration)', (code) => {
   const market = marketOf(code);
   const base = { market_id: market.marketId, tenant_id: market.tenantId };
@@ -607,9 +610,14 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         expect.arrayContaining(['decode', 'retouch', 'cutout', 'shadow', 'layout']),
       );
       const rows = await renditionRows(view.imageId);
-      expect(rows).toHaveLength(12);
+      // Four squares in three formats, and the JPEG link preview (3f).
+      expect(rows).toHaveLength(STUDIO_FILES);
       for (const rendition of rows) {
-        expect(rendition.pixel_width).toBe(rendition.pixel_height);
+        if (rendition.size_code === 'og') {
+          expect([rendition.pixel_width, rendition.pixel_height]).toEqual([1200, 630]);
+        } else {
+          expect(rendition.pixel_width).toBe(rendition.pixel_height);
+        }
         expect(store.objects.has(rendition.object_key)).toBe(true);
         expect(rendition.object_key).toContain(`/studio-${row.id}/`);
       }
@@ -694,7 +702,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       const results = await Promise.all([runOnce(), runOnce()]);
       expect(results.filter(Boolean)).toHaveLength(1);
       expect(await jobRow(view.imageId)).toMatchObject({ status: 'done', attempts: 1 });
-      expect(await renditionRows(view.imageId)).toHaveLength(12);
+      expect(await renditionRows(view.imageId)).toHaveLength(STUDIO_FILES);
     });
 
     it('fails a job whose photo was taken down, with no studio files', async () => {
@@ -812,7 +820,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       expect(row).toMatchObject({ status: 'done', failure_code: null });
       expect(row.steps[0]).toMatchObject({ step: 'source', outcome: 'legacy-large' });
       const rows = await renditionRows(legacy.imageId);
-      expect(rows).toHaveLength(12);
+      expect(rows).toHaveLength(STUDIO_FILES);
       // Still no master: the legacy photo keeps none.
       expect(await masterRows(legacy.imageId)).toEqual([]);
     });
@@ -862,7 +870,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       expect(await renditionRows(view.imageId)).toEqual([]);
       expect(await runOnce()).toBe(true);
       expect(await jobRow(view.imageId)).toMatchObject({ status: 'done', attempts: 2 });
-      expect(await renditionRows(view.imageId)).toHaveLength(12);
+      expect(await renditionRows(view.imageId)).toHaveLength(STUDIO_FILES);
     });
 
     it('gives a job up after the last allowed try', async () => {
@@ -942,7 +950,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       const view = await uploaded(product.state.id);
       await drain();
       const first = (await renditionRows(view.imageId)).map((r) => r.object_key);
-      expect(first).toHaveLength(12);
+      expect(first).toHaveLength(STUDIO_FILES);
       // A second job (another engine version) for the same photo.
       await app.query(
         `INSERT INTO catalog.photo_studio_jobs
@@ -960,7 +968,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       );
       await drain();
       const second = (await renditionRows(view.imageId)).map((r) => r.object_key);
-      expect(second).toHaveLength(12);
+      expect(second).toHaveLength(STUDIO_FILES);
       expect(second.some((key) => first.includes(key))).toBe(false);
       for (const key of first) expect(store.objects.has(key)).toBe(false);
       for (const key of second) expect(store.objects.has(key)).toBe(true);

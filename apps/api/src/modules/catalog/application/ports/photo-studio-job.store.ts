@@ -47,7 +47,7 @@ export interface StudioJobStep {
 
 /** The studio version files of a finished job, as they were stored. */
 export interface StudioRenditionRecord {
-  readonly size: 'thumb' | 'card' | 'medium' | 'large' | 'zoom';
+  readonly size: 'thumb' | 'card' | 'medium' | 'large' | 'zoom' | 'og';
   readonly format: 'jpeg' | 'webp' | 'avif';
   readonly objectKey: string;
   readonly sha256: Buffer;

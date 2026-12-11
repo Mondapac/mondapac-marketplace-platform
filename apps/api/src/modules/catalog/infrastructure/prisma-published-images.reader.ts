@@ -96,8 +96,8 @@ export class PrismaPublishedImagesReader implements PublishedImagesReader {
     size: PublicPhotoSize,
     format: RenditionFormat,
   ): Promise<string | null> {
-    // Zoom (photo studio 3f) is a studio size: without a zoom file, the large file answers.
-    const fileSize = size === 'zoom' ? 'large' : size;
+    // Zoom and og (photo studio 3f) are studio sizes: without that file, the large file answers.
+    const fileSize = size === 'zoom' || size === 'og' ? 'large' : size;
     const tx = this.prisma.tx(market);
     const product = await tx.catalogProduct.findFirst({
       where: { marketId: market.marketId, id: productId, status: 'published', pausedAt: null },
@@ -125,7 +125,7 @@ export class PrismaPublishedImagesReader implements PublishedImagesReader {
         studioChoices: { select: { choice: true } },
         studioRenditions: {
           where: {
-            sizeCode: { in: size === 'zoom' ? ['zoom', 'large'] : [size] },
+            sizeCode: { in: size === fileSize ? [size] : [size, 'large'] },
             formatCode: format,
             job: { is: { status: 'done' } },
           },
@@ -141,8 +141,8 @@ export class PrismaPublishedImagesReader implements PublishedImagesReader {
     if (image === null) return null;
     // The studio version is what the shop shows, unless the Original was chosen or the studio has
     // no file of this size and format; then the Original's file answers, as it always did.
-    // For zoom, the newest set's zoom file, else that set's large file (a photo with no more
-    // detail than large has no zoom file).
+    // For zoom or og, the newest set's file of that size, else that set's large file (a photo with
+    // no more detail than large has no zoom file; a set from before og has no og file).
     const newest = newestOf(image.studioRenditions);
     const set = image.studioRenditions.filter((row) => row.jobId === newest?.jobId);
     const studio =

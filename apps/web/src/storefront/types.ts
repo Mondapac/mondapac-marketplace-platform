@@ -365,6 +365,8 @@ export interface ProductDetail {
   readonly photoSets?: readonly PhotoSet[];
   /** The enlarged view of each of `photos` (photo studio 3f), same order and length. */
   readonly photoZooms?: readonly ZoomPhoto[];
+  /** The link preview of the first photo (`og`, 1200 x 630, photo studio 3f): the page's og:image. */
+  readonly previewImage?: string;
   /**
    * The product's brand while the brand is active (the name and the slug of its `/brands/<slug>`
    * page); absent for a product without one.

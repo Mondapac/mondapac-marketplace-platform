@@ -227,7 +227,7 @@ describe.each(TEST_MARKETS)('catalog published images in market %s (database)', 
   const keyOf = (
     made: Made,
     photo: Photo,
-    size: 'thumb' | 'medium' | 'large' | 'zoom' = 'medium',
+    size: 'thumb' | 'medium' | 'large' | 'zoom' | 'og' = 'medium',
     target = market,
     productId: Id<'Product'> = made.productId,
     format: 'jpeg' | 'webp' | 'avif' = 'jpeg',
@@ -437,7 +437,13 @@ describe.each(TEST_MARKETS)('catalog published images in market %s (database)', 
     async function addStudio(
       made: Made,
       photo: Photo,
-      options: { status?: string; createdAt?: string; size?: number; zoom?: boolean } = {},
+      options: {
+        status?: string;
+        createdAt?: string;
+        size?: number;
+        zoom?: boolean;
+        og?: boolean;
+      } = {},
     ): Promise<{ jobId: string; key: (size: string, format?: string) => string }> {
       const base = { market_id: market.marketId, tenant_id: market.tenantId };
       let version = studioSettings.get(market.marketId);
@@ -499,6 +505,21 @@ describe.each(TEST_MARKETS)('catalog published images in market %s (database)', 
             pixel_height: side,
           });
         }
+      }
+      if (options.og === true) {
+        await insert('product_image_studio_renditions', {
+          ...base,
+          image_id: photo.id,
+          product_id: made.productId,
+          job_id: jobId,
+          size_code: 'og',
+          format_code: 'jpeg',
+          object_key: key('og'),
+          sha256: createHash('sha256').update(key('og')).digest(),
+          byte_size: 80,
+          pixel_width: 1200,
+          pixel_height: 630,
+        });
       }
       return { jobId, key };
     }
@@ -593,6 +614,49 @@ describe.each(TEST_MARKETS)('catalog published images in market %s (database)', 
         [market.marketId, market.tenantId, zoomed.id, made.productId, uuid7()],
       );
       expect(await keyOf(made, zoomed, 'zoom')).toBe(`${made.productId}/${zoomed.id}-large`);
+    });
+
+    it('serves the og link preview of the newest set, else the large file (3f)', async () => {
+      const made = await product(market, { revisionCount: 1, published: 1 });
+      const [withOg, older] = [await made.photo(900, 600), await made.photo(900, 600)] as [
+        Photo,
+        Photo,
+      ];
+      await made.attach(1, withOg, older);
+      const set = await addStudio(made, withOg, { og: true });
+      expect(await keyOf(made, withOg, 'og')).toBe(set.key('og'));
+      const plain = await addStudio(made, older);
+      expect(await keyOf(made, older, 'og')).toBe(plain.key('large'));
+      // Not a square: the reported photo size stays the large one.
+      expect((await imagesOf([made.productId])).get(made.productId)?.[0]).toEqual({
+        imageId: withOg.id,
+        width: 1600,
+        height: 1600,
+      });
+    });
+
+    it('refuses an og file that is not a 1200 x 630 JPEG', async () => {
+      const made = await product(market, { revisionCount: 1, published: 1 });
+      const photo = await made.photo(900, 600);
+      await made.attach(1, photo);
+      const set = await addStudio(made, photo);
+      const row = (format: string, width: number, height: number) =>
+        insert('product_image_studio_renditions', {
+          market_id: market.marketId,
+          tenant_id: market.tenantId,
+          image_id: photo.id,
+          product_id: made.productId,
+          job_id: set.jobId,
+          size_code: 'og',
+          format_code: format,
+          object_key: set.key('og', format),
+          sha256: createHash('sha256').update(`${format}${width}`).digest(),
+          byte_size: 80,
+          pixel_width: width,
+          pixel_height: height,
+        });
+      await expect(row('webp', 1200, 630)).rejects.toThrow(/og_jpeg_check/);
+      await expect(row('jpeg', 1200, 1200)).rejects.toThrow(/og_jpeg_check/);
     });
 
     it('never serves studio files of a taken-down photo or of another Market', async () => {

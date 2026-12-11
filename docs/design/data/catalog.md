@@ -900,6 +900,13 @@ Migration `20261211040000`: the size check of `product_image_studio_renditions` 
 - **Buyer site**: `photoZooms` on the product detail (one per photo); the gallery shows a round **Enlarge photo** button (and a click or tap on the photo) that opens a full-screen dialog with the zoom picture (AVIF, WebP, JPEG). Zoom in (button, or a click on a point) shows the photo at its full size, at least twice the fitted size, around that point; the buyer pans by scrolling or dragging. Previous, Next and the arrow keys change photos while fitted; Escape, Close and the backdrop close it. The view scrolls left to right in every language (a photo has no text).
 - Not in this step: the faint logo on large and zoom (3g, waits for the seller-terms clause). Deferred (register): FE-20261211-photo-zoom-original (zoom of a photo shown as the Original).
 
+**Part 2, Open Graph link preview.** Migration `20261211050000`: the size check gains `og`, and `product_image_studio_renditions_og_jpeg_check` holds an `og` row to a 1200 x 630 JPEG (both `NOT VALID`, then validated).
+
+- **Making it**: every studio set gets one `og` file (`OPEN_GRAPH`, 1200 x 630, JPEG only): the retouched photo fitted at the settings' fill (of 1200 and of 630) in the middle of the background colour; never enlarged. No brand bar and no mark (design section 13 puts a small Mondapac bar on it; it waits for the seller-terms clause, like the visible watermark).
+- **Serving it**: the public route takes `og` (JPEG only; `og.webp`, `og.avif` are 404). Same fallback as zoom: the newest finished set's `og`, else its `large`, else the Original's `large`. The orphan sweep knows the `og` key.
+- **Buyer site**: the product page's `og:image` and `twitter:image` are the first photo's `og` URL (`previewImage` on the product detail); without photos nothing changes. JSON-LD and the image sitemap still list the `large` photos. No `og:image:width` / `height` is sent: while the studio is off the answer is the square large file.
+- Deferred (register): FE-20261211-photo-og-brand-bar.
+
 ### 3.20 `claim_text_rescans` (slice 18; D 6.4)
 
 `id` PK; `source_event_id uuid` unique per Market (`certification-type-revised.v1`); `type_code`;
