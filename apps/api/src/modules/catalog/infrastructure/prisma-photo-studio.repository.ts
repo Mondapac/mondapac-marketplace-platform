@@ -22,6 +22,7 @@ export function studioSettingsOf(row: {
   readonly retouchStrength: number;
   readonly cutoutMode: string;
   readonly cutoutDailyCap: number;
+  readonly invisibleMark: boolean;
 }): StudioSettings {
   return {
     version: row.version,
@@ -34,6 +35,7 @@ export function studioSettingsOf(row: {
       ? (row.cutoutMode as CutoutMode)
       : 'off',
     cutoutDailyCap: row.cutoutDailyCap,
+    invisibleMark: row.invisibleMark,
   };
 }
 
@@ -110,6 +112,7 @@ export class PrismaPhotoStudioRepository implements PhotoStudioRepository {
           retouchStrength: settings.retouchStrength,
           cutoutMode: settings.cutoutMode,
           cutoutDailyCap: settings.cutoutDailyCap,
+          invisibleMark: settings.invisibleMark,
           createdAt: new Date(createdAt.epochMilliseconds),
           createdByAccountId: createdBy,
         },

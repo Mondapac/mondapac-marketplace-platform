@@ -25,6 +25,8 @@ export interface PhotoStudioSettingsView {
   readonly fillPercent: number;
   readonly shadowStrength: number;
   readonly retouchStrength: number;
+  /** The invisible mark in every studio size (phase 3g). */
+  readonly invisibleMark: boolean;
   /** The cutout switch, read only here (its own section and route change it). */
   readonly cutoutMode: CutoutMode;
   /** The settings version, for the change call; 0 while the defaults are in force. */
@@ -53,6 +55,7 @@ export const PHOTO_STUDIO_SETTINGS_BODY_KEYS = [
   'fillPercent',
   'shadowStrength',
   'retouchStrength',
+  'invisibleMark',
   'expectedVersion',
 ] as const;
 
@@ -62,6 +65,7 @@ interface ParsedChange {
   readonly fillPercent: number;
   readonly shadowStrength: number;
   readonly retouchStrength: number;
+  readonly invisibleMark: boolean;
   readonly expectedVersion: number;
 }
 
@@ -73,6 +77,7 @@ const viewOf = (settings: StudioSettings, changedAt: Temporal.Instant | null) =>
   fillPercent: settings.fillPercent,
   shadowStrength: settings.shadowStrength,
   retouchStrength: settings.retouchStrength,
+  invisibleMark: settings.invisibleMark,
   cutoutMode: settings.cutoutMode,
   version: settings.version,
   changedAt,
@@ -128,6 +133,9 @@ function parse(body: unknown): Result<ParsedChange, PhotoStudioSettingsFailure> 
   const raw = body as Record<string, unknown>;
   const missing = (key: string) => (raw[key] === undefined ? 'required' : 'invalid');
   if (typeof raw.enabled !== 'boolean') fields.push({ path: 'enabled', code: missing('enabled') });
+  if (typeof raw.invisibleMark !== 'boolean') {
+    fields.push({ path: 'invisibleMark', code: missing('invisibleMark') });
+  }
   if (typeof raw.backgroundHex !== 'string' || !HEX.test(raw.backgroundHex)) {
     fields.push({ path: 'backgroundHex', code: missing('backgroundHex') });
   }
@@ -155,6 +163,7 @@ function parse(body: unknown): Result<ParsedChange, PhotoStudioSettingsFailure> 
     fillPercent: raw.fillPercent as number,
     shadowStrength: raw.shadowStrength as number,
     retouchStrength: raw.retouchStrength as number,
+    invisibleMark: raw.invisibleMark as boolean,
     expectedVersion: raw.expectedVersion as number,
   });
 }
@@ -166,13 +175,14 @@ const snapshot = (settings: StudioSettings) => ({
   fillPercent: settings.fillPercent,
   shadowStrength: settings.shadowStrength,
   retouchStrength: settings.retouchStrength,
+  invisibleMark: settings.invisibleMark,
 });
 
 /**
  * An admin holding the protected `catalog.photo-cutout.manage` (the key of the Photo studio page)
  * sets the Market's studio settings (photo studio phase 3a): the studio on or off, the background
- * colour, how much of the square the product fills, and the strength of the shadow and the
- * retouch. Admin population only, never in an acting-as session. In one read-write unit: a version
+ * colour, how much of the square the product fills, the strength of the shadow and the
+ * retouch, and the invisible mark (phase 3g). Admin population only, never in an acting-as session. In one read-write unit: a version
  * other than the one seen is `conflict.stale`; the same values change nothing (no row, no audit,
  * no code spent). Switching the studio off with nothing else changed needs no two-step code, so it
  * can be stopped at once; every other change spends the admin's fresh proof
@@ -205,7 +215,8 @@ export async function setPhotoStudioSettings(
       before.backgroundHex.toUpperCase() === change.backgroundHex &&
       before.fillPercent === change.fillPercent &&
       before.shadowStrength === change.shadowStrength &&
-      before.retouchStrength === change.retouchStrength;
+      before.retouchStrength === change.retouchStrength &&
+      before.invisibleMark === change.invisibleMark;
     if (sameLook && before.enabled === change.enabled) {
       return ok({ ...(await readView(deps, market)), changed: false });
     }
@@ -224,6 +235,7 @@ export async function setPhotoStudioSettings(
       fillPercent: change.fillPercent,
       shadowStrength: change.shadowStrength,
       retouchStrength: change.retouchStrength,
+      invisibleMark: change.invisibleMark,
     };
     const saved = await deps.photoStudio.appendSettings(
       market,

@@ -23621,6 +23621,11 @@
       "retouch-label": "Retouch strength",
       "retouch-help": "Light, colour and sharpness correction, from 0 (off) to 100. Colours are never made brighter than the photo.",
       "number-invalid": "Enter a whole number in the allowed range.",
+      "mark-legend": "Invisible mark",
+      "mark-on": "On",
+      "mark-on-help": "Each studio photo carries a hidden Mondapac number that you can't see. If a copy turns up elsewhere, it can be traced back to the product.",
+      "mark-off": "Off",
+      "mark-off-help": "Studio photos carry no hidden number.",
       "preview-title": "Preview",
       "preview-note": "The preview uses drawn samples to show the background, fill and shadow. Retouch works on real photos only.",
       "sample": {

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-visible-logo",
+  "area": "catalog",
+  "title": "Faint Mondapac logo on the large and zoom product photos",
+  "desc": "Design section 13 (owner decision Q7) adds a small, faint grey Mondapac logo (about 8% of the width, 15-20% opacity, 3% from a bottom corner) written into the large and zoom studio files only, never on cards, thumbnails, the Google feed or review photos, with its corner and opacity in the admin studio settings. Photo studio 3g builds only the invisible mark: a visible Mondapac mark on a seller's photo needs a seller-terms clause an Australian lawyer approves. Later: draw the logo in the studio layout step for large and zoom, add the two settings, then Re-process all.",
+  "src": "docs/design/data/catalog.md 3.19p (photo studio phase 3g)",
+  "date": "2026-12-11",
+  "trig": "Seller-terms clause on visible Mondapac marks approved by the lawyer",
+  "prio": "پایین",
+  "status": "موکول"
+}

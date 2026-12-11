@@ -1343,11 +1343,13 @@ const STUDIO_SNAPSHOT = {
   fillPercent: auditField.integer(),
   shadowStrength: auditField.integer(),
   retouchStrength: auditField.integer(),
+  /** The invisible mark on (photo studio 3g); absent in the rows written before it. */
+  invisibleMark: auditField.optional(auditField.boolean()),
 };
 
 /**
  * An admin changed the Market's photo studio settings (photo studio phase 3a): the studio on or
- * off, the background, the fill, the shadow or the retouch. A change with a two-step code names
+ * off, the background, the fill, the shadow, the retouch or the invisible mark (3g). A change with a two-step code names
  * when it was verified; switching the studio off alone has none.
  */
 export const PhotoStudioSettingsChangedAudit = defineAuditAction({

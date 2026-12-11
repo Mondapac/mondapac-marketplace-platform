@@ -7,6 +7,7 @@ import {
   STUDIO_SIZES,
   ZOOM_SIDE,
 } from './studio-pipeline';
+import { readMark } from './invisible-mark';
 
 /** A warm-lit product photo: a yellow-tinted off-white background and a red, dark-ish product. */
 async function warmPhoto(width = 1200, height = 800): Promise<Buffer> {
@@ -121,9 +122,48 @@ describe('runStudio', () => {
     // 85 % fill: the photo (3:2) is 408 px wide in the 480 box, centred; x = 20 is background.
     expect(at(10, 240).every((v) => v >= 250)).toBe(true);
     expect(at(40, 240).some((v) => v < 250)).toBe(true);
-    expect(steps.map((s) => s.step)).toEqual(['decode', 'retouch', 'cutout', 'shadow', 'layout']);
+    expect(steps.map((s) => s.step)).toEqual([
+      'decode',
+      'retouch',
+      'cutout',
+      'shadow',
+      'layout',
+      'mark',
+    ]);
     expect(steps.find((s) => s.step === 'cutout')?.outcome).toBe('skipped:engine-off');
+    expect(steps.find((s) => s.step === 'mark')?.outcome).toBe('skipped:off');
   });
+
+  it('hides the mark in every size, format and the link preview, on a 253 background (3g)', async () => {
+    const mark = 0x8badf00d;
+    const result = await runStudio(await warmPhoto(1800, 1200), {
+      backgroundHex: '#FFFFFF',
+      fillPercent: 85,
+      retouchStrength: 50,
+      mark,
+    });
+    if (!result.ok) throw new Error(result.error.code);
+    const { renditions, steps } = result.value;
+    // zoom, the four sizes and the link preview: six sizes marked.
+    expect(steps.find((s) => s.step === 'mark')?.outcome).toBe('ok:invisible;sizes=6');
+    expect(renditions.some((r) => r.size === 'zoom')).toBe(true);
+    for (const rendition of renditions) {
+      const { data, info } = await sharp(rendition.bytes)
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      expect([
+        rendition.size,
+        rendition.format,
+        readMark(data, info.width, info.height).mark,
+      ]).toEqual([rendition.size, rendition.format, mark]);
+    }
+    // The background is drawn at 253 (a pure 255 cannot carry the mark); it never reaches 255
+    // by more than the mark's own small move.
+    const thumb = renditions.find((r) => r.size === 'thumb' && r.format === 'jpeg')!;
+    const { data } = await sharp(thumb.bytes).raw().toBuffer({ resolveWithObject: true });
+    expect(Math.abs(data[0]! - 253)).toBeLessThanOrEqual(3);
+  }, 60_000);
 
   it('adds the zoom size only for a photo with more detail than large, never enlarging it (3f)', async () => {
     const params = { backgroundHex: '#FFFFFF', fillPercent: 85, retouchStrength: 0 };

@@ -160,6 +160,7 @@ const LOOK = {
   fillPercent: 80,
   shadowStrength: 30,
   retouchStrength: 60,
+  invisibleMark: false,
 };
 
 describe.each(TEST_MARKET_IDS)('photo studio settings (photo studio 3a) in %s', (code) => {
@@ -178,6 +179,7 @@ describe.each(TEST_MARKET_IDS)('photo studio settings (photo studio 3a) in %s', 
         fillPercent: 85,
         shadowStrength: 40,
         retouchStrength: 50,
+        invisibleMark: true,
         cutoutMode: 'off',
         version: 0,
         changedAt: null,
@@ -224,6 +226,7 @@ describe.each(TEST_MARKET_IDS)('photo studio settings (photo studio 3a) in %s', 
         fillPercent: 80,
         shadowStrength: 30,
         retouchStrength: 60,
+        invisibleMark: false,
         stepUpVerifiedAt: VERIFIED,
       },
     });
@@ -257,6 +260,25 @@ describe.each(TEST_MARKET_IDS)('photo studio settings (photo studio 3a) in %s', 
     expect(t.studio.versions).toHaveLength(2);
   });
 
+  it('the invisible mark alone is a change: a fresh code, the next version, in the audit (3g)', async () => {
+    const before = { ...LOOK, enabled: false, backgroundHex: '#FFFFFF', fillPercent: 85 };
+    await t.set.execute(admin, { body: { ...before, invisibleMark: true, expectedVersion: 0 } });
+    t.refuse({ code: 'second-factor.required', actionKey: 'catalog.photo-studio.change' });
+    expect(
+      await t.set.execute(admin, { body: { ...before, invisibleMark: false, expectedVersion: 1 } }),
+    ).toEqual(err({ code: 'second-factor.required', actionKey: 'catalog.photo-studio.change' }));
+    t.refuse(null);
+    const off = await t.set.execute(admin, {
+      body: { ...before, invisibleMark: false, expectedVersion: 1 },
+    });
+    expect(off).toMatchObject({ ok: true, value: { invisibleMark: false, version: 2 } });
+    expect(t.studio.versions.at(-1)?.settings.invisibleMark).toBe(false);
+    expect(t.audits.at(-1)).toMatchObject({
+      before: { invisibleMark: true },
+      after: { invisibleMark: false },
+    });
+  });
+
   it('the same values (any letter case) change nothing and spend no code', async () => {
     const result = await t.set.execute(admin, {
       body: {
@@ -265,6 +287,7 @@ describe.each(TEST_MARKET_IDS)('photo studio settings (photo studio 3a) in %s', 
         fillPercent: 85,
         shadowStrength: 40,
         retouchStrength: 50,
+        invisibleMark: true,
         expectedVersion: 0,
       },
     });
@@ -292,6 +315,8 @@ describe.each(TEST_MARKET_IDS)('photo studio settings (photo studio 3a) in %s', 
     [{ ...LOOK, shadowStrength: -1 }, 'shadowStrength', 'range'],
     [{ ...LOOK, retouchStrength: 100.5 }, 'retouchStrength', 'range'],
     [{ ...LOOK, enabled: 'yes' }, 'enabled', 'invalid'],
+    [{ ...LOOK, invisibleMark: 1 }, 'invisibleMark', 'invalid'],
+    [{ ...LOOK, invisibleMark: undefined }, 'invisibleMark', 'required'],
     [{ ...LOOK, extra: 1 }, 'extra', 'unknown-field'],
   ])('refuses %j at %s (%s)', async (body, path, fieldCode) => {
     const result = await t.set.execute(admin, { body: { ...body, expectedVersion: 0 } });

@@ -9,6 +9,7 @@ import {
 import { Client } from 'pg';
 import sharp from 'sharp';
 import type { ObjectStore } from '../../src/platform/storage/object-store';
+import { readMark } from '../../src/platform/images/invisible-mark';
 import type { AuthorisationCheck } from '../../src/platform/authz';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -219,6 +220,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
                 retouchStrength: 50,
                 cutoutMode: 'off',
                 cutoutDailyCap: 100,
+                invisibleMark: true,
               }
             : null,
         ),
@@ -481,6 +483,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             retouchStrength: 50,
             cutoutMode: 'off' as const,
             cutoutDailyCap: 100,
+            invisibleMark: true,
           }),
         currentSettingsRecord: (...args) => studio.currentSettingsRecord(...args),
         appendSettings: (...args) => studio.appendSettings(...args),
@@ -627,6 +630,100 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       // The public renditions are untouched and the studio files are not among them.
       expect(store.objects.has(`${product.state.id}/${view.imageId}/large`)).toBe(true);
       expect(await runOnce()).toBe(false);
+    });
+
+    it("hides the photo's own mark number in its studio files and keeps it for the next set (3g)", async () => {
+      await drain();
+      const product = await newProduct();
+      const view = await uploaded(product.state.id);
+      expect(await runOnce()).toBe(true);
+      const marks = async () =>
+        (
+          await app.query<{ mark: string; product_id: string }>(
+            `SELECT mark, product_id FROM catalog.product_image_marks
+              WHERE market_id = $1 AND image_id = $2`,
+            [market.marketId, view.imageId],
+          )
+        ).rows;
+      const [first] = await marks();
+      expect(first?.product_id).toBe(product.state.id);
+      const mark = Number(first!.mark);
+      const readBack = async (): Promise<number | null> => {
+        const [thumb] = (await renditionRows(view.imageId)).filter(
+          (r) => r.size_code === 'thumb' && r.object_key.endsWith('/thumb'),
+        );
+        const { data, info } = await sharp(store.objects.get(thumb!.object_key))
+          .removeAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        return readMark(data, info.width, info.height).mark;
+      };
+      expect(await readBack()).toBe(mark);
+      expect((await jobRow(view.imageId)).steps).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ step: 'mark', outcome: 'ok:invisible;sizes=5' }),
+        ]),
+      );
+      // A new engine is new work: the next set carries the same number, and no second row.
+      await inUnit(() =>
+        studio.enqueue(market, {
+          id: uuid7() as Id<'PhotoStudioJob'>,
+          imageId: view.imageId as Id<'ProductImage'>,
+          productId: product.state.id,
+          settingsVersion: OWN_VERSION,
+          engineVersion: 'studio-mark-again',
+          priority: 0,
+          createdAt: T0,
+        }),
+      );
+      expect(await runOnce()).toBe(true);
+      expect(await marks()).toHaveLength(1);
+      expect(await readBack()).toBe(mark);
+    });
+
+    it("marks no file when the job's settings version has the mark off (3g)", async () => {
+      await drain();
+      const product = await newProduct();
+      const view = await uploaded(product.state.id);
+      expect(await runOnce()).toBe(true);
+      const offVersion = OWN_VERSION + 500_000;
+      await app.query(
+        `INSERT INTO catalog.photo_studio_settings
+           (market_id, tenant_id, version, enabled, background_hex, fill_percent, shadow_strength, retouch_strength, invisible_mark, created_at)
+         VALUES ($1, $2, $3, false, '#FFFFFF', 85, 25, 50, false, $4)
+         ON CONFLICT DO NOTHING`,
+        [market.marketId, market.tenantId, offVersion, T0.toString()],
+      );
+      await inUnit(() =>
+        studio.enqueue(market, {
+          id: uuid7() as Id<'PhotoStudioJob'>,
+          imageId: view.imageId as Id<'ProductImage'>,
+          productId: product.state.id,
+          settingsVersion: offVersion,
+          engineVersion: STUDIO_ENGINE_VERSION,
+          priority: 0,
+          // After the upload's job (earlier tests moved the clock on): the newer job's set is the
+          // one kept.
+          createdAt: clock.now().add({ seconds: 1 }),
+        }),
+      );
+      expect(await runOnce()).toBe(true);
+      const jobs = await app.query<{ id: string; steps: { step: string; outcome: string }[] }>(
+        `SELECT id, steps FROM catalog.photo_studio_jobs
+          WHERE market_id = $1 AND image_id = $2 AND settings_version = $3`,
+        [market.marketId, view.imageId, offVersion],
+      );
+      expect(jobs.rows[0]?.steps).toEqual(
+        expect.arrayContaining([expect.objectContaining({ step: 'mark', outcome: 'skipped:off' })]),
+      );
+      const [thumb] = (await renditionRows(view.imageId)).filter((r) =>
+        r.object_key.endsWith(`/studio-${jobs.rows[0]!.id}/thumb`),
+      );
+      const { data, info } = await sharp(store.objects.get(thumb!.object_key))
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      expect(readMark(data, info.width, info.height).mark).toBeNull();
     });
 
     it('shows the studio state, lets the seller choose the version, and reads both versions (1d)', async () => {
@@ -2056,6 +2153,29 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             ),
           ).rejects.toThrow(/month_check/);
         });
+      });
+
+      it('a mark number is written once, one per photo, and is a 32-bit number (3g)', async () => {
+        await expect(
+          app.query('UPDATE catalog.product_image_marks SET mark = mark WHERE market_id = $1', [
+            market.marketId,
+          ]),
+        ).rejects.toThrow(/permission denied|rejected|not allowed/i);
+        await expect(app.query('TRUNCATE catalog.product_image_marks')).rejects.toThrow();
+        const insert = (mark: number | string, imageId: string) =>
+          app.query(
+            `INSERT INTO catalog.product_image_marks
+               (market_id, tenant_id, mark, image_id, product_id, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+            [market.marketId, market.tenantId, mark, imageId, uuid7(), T0.toString()],
+          );
+        await expect(insert('4294967296', uuid7())).rejects.toThrow(/mark_check/);
+        await expect(insert(-1, uuid7())).rejects.toThrow(/mark_check/);
+        const image = uuid7();
+        const free = 4_000_000_000 + Math.floor(Math.random() * 200_000_000);
+        await insert(free, image);
+        await expect(insert(free + 1, image)).rejects.toThrow(/image_id_key|duplicate/);
+        await expect(insert(free, uuid7())).rejects.toThrow(/pkey|duplicate/);
       });
 
       it('a run row is written once, and the switch values are checked', async () => {

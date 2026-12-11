@@ -230,6 +230,7 @@ describe('photo studio settings over HTTP (integration, photo studio 3a)', () =>
     fillPercent: 80,
     shadowStrength: 25,
     retouchStrength: 50,
+    invisibleMark: true,
   };
 
   describe.each(TEST_MARKETS)('in market %s', (code) => {
@@ -245,6 +246,7 @@ describe('photo studio settings over HTTP (integration, photo studio 3a)', () =>
         fillPercent: 85,
         shadowStrength: 40,
         retouchStrength: 50,
+        invisibleMark: true,
         cutoutMode: 'off',
         version: 0,
         changedAt: null,

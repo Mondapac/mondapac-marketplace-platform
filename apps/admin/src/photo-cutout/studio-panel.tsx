@@ -148,6 +148,7 @@ export function StudioPanel({
   const [fill, setFill] = useState(String(initial.fillPercent));
   const [shadow, setShadow] = useState(String(initial.shadowStrength));
   const [retouch, setRetouch] = useState(String(initial.retouchStrength));
+  const [mark, setMark] = useState(initial.invisibleMark);
   const [invalid, setInvalid] = useState<ReadonlySet<Field>>(new Set());
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -163,7 +164,8 @@ export function StudioPanel({
     parsed.backgroundHex !== state.backgroundHex ||
     parsed.fillPercent !== state.fillPercent ||
     parsed.shadowStrength !== state.shadowStrength ||
-    parsed.retouchStrength !== state.retouchStrength;
+    parsed.retouchStrength !== state.retouchStrength ||
+    mark !== state.invisibleMark;
   const when =
     state.changedAt === null
       ? null
@@ -186,6 +188,7 @@ export function StudioPanel({
     setFill(String(next.fillPercent));
     setShadow(String(next.shadowStrength));
     setRetouch(String(next.retouchStrength));
+    setMark(next.invisibleMark);
   }
 
   async function reload() {
@@ -214,7 +217,7 @@ export function StudioPanel({
     const answer = await guarded<unknown>(
       'PUT',
       PHOTO_STUDIO_SETTINGS_PATH,
-      { enabled, ...parsed, expectedVersion: state.version },
+      { enabled, ...parsed, invisibleMark: mark, expectedVersion: state.version },
       csrfToken,
     );
     setBusy(false);
@@ -337,6 +340,17 @@ export function StudioPanel({
                 }}
               />
             </div>
+            <RadioGroup
+              legend={t('mark-legend')}
+              name="studio-invisible-mark"
+              value={mark ? 'on' : 'off'}
+              disabled={busy}
+              onChange={(value) => setMark(value === 'on')}
+              options={[
+                { value: 'on', label: t('mark-on'), help: t('mark-on-help') },
+                { value: 'off', label: t('mark-off'), help: t('mark-off-help') },
+              ]}
+            />
           </div>
           <div className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold">{t('preview-title')}</h3>

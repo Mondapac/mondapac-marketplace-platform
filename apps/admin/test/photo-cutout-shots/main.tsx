@@ -43,6 +43,7 @@ const STUDIO: StudioSettings = {
   fillPercent: view === 'studio-on' ? 80 : 85,
   shadowStrength: view === 'studio-on' ? 60 : 40,
   retouchStrength: 50,
+  invisibleMark: true,
   cutoutMode: initial.mode,
   version: initial.version,
   changedAt: view === 'off' ? null : '2026-12-10T03:00:00Z',

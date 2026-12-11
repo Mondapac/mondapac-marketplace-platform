@@ -2,6 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import sharp from 'sharp';
 import type { CutoutEngine, CutoutMask } from './cutout-engine';
+import { MARK_MAX_BACKGROUND, embedMark } from './invisible-mark';
 
 /** The sizes of the studio version, longest side of a square, in pixels. */
 export const STUDIO_SIZES = [
@@ -34,6 +35,11 @@ export interface StudioParams {
   readonly fillPercent: number;
   /** 0 = no retouch, 100 = the full (still capped) correction. */
   readonly retouchStrength: number;
+  /**
+   * The photo's invisible mark number (phase 3g), hidden in every size; null or absent = no mark.
+   * While marking, the background is drawn at most 253 a channel (a pure 255 cannot carry it).
+   */
+  readonly mark?: number | null;
 }
 
 export interface StudioStep {
@@ -304,7 +310,8 @@ const parseHex = (hex: string): { r: number; g: number; b: number } => ({
  * four sizes and three formats. Cutout and shadow are recorded as skipped (they come with the
  * engine in phase 2); the photo keeps its own background. The input is the server's own re-encoded
  * master, never the upload. A photo with more detail than `large` also gets the `zoom` size, and every
- * photo gets the 1200 x 630 `og` link preview in JPEG (3f).
+ * photo gets the 1200 x 630 `og` link preview in JPEG (3f). With a mark number (3g), every size and
+ * the link preview carry the invisible mark, embedded once per size before its three encodings.
  */
 export async function runStudio(
   master: Buffer,
@@ -347,7 +354,16 @@ export async function runStudio(
         outcome: entries.map((entry) => `${entry.step}=${entry.outcome}`).join(' '),
       });
     });
-    const background = parseHex(params.backgroundHex);
+    const mark = params.mark ?? null;
+    const drawn = parseHex(params.backgroundHex);
+    const background =
+      mark === null
+        ? drawn
+        : {
+            r: Math.min(drawn.r, MARK_MAX_BACKGROUND),
+            g: Math.min(drawn.g, MARK_MAX_BACKGROUND),
+            b: Math.min(drawn.b, MARK_MAX_BACKGROUND),
+          };
     // Cutout (phase 2): only with an engine. Any failure, or a mask that does not look like one
     // product, leaves the photo on its own background (the white frame still applies).
     let mask: CutoutMask | null = null;
@@ -413,6 +429,19 @@ export async function runStudio(
     }
 
     const renditions: StudioRendition[] = [];
+    let marked = 0;
+    /**
+     * The composed canvas as raw pixels with the mark hidden in them (phase 3g), ready to encode in
+     * each format; without a mark, the canvas as it is.
+     */
+    const markedCanvas = async (canvas: sharp.Sharp): Promise<sharp.Sharp> => {
+      if (mark === null) return canvas;
+      // The composite answers with an alpha channel; the canvas is opaque, so it is dropped.
+      const { data, info } = await canvas.removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      if (info.channels !== 3) return canvas;
+      if (embedMark(data, info.width, info.height, mark)) marked += 1;
+      return sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } });
+    };
     await timed('layout', async () => {
       const retouched = await sharp(working.data, {
         raw: { width: working.width, height: working.height, channels: 3 },
@@ -443,9 +472,11 @@ export async function runStudio(
           .resize({ width: box, height: box, fit: 'inside', withoutEnlargement: true })
           .sharpen({ sigma: 0.5 + (0.5 * params.retouchStrength) / 100 })
           .toBuffer();
-        const canvas = sharp({
-          create: { width: side, height: side, channels: 3, background },
-        }).composite([{ input: content, gravity: 'centre' }]);
+        const canvas = await markedCanvas(
+          sharp({
+            create: { width: side, height: side, channels: 3, background },
+          }).composite([{ input: content, gravity: 'centre' }]),
+        );
         for (const format of FORMATS) {
           const pipeline = canvas.clone();
           const encoded =
@@ -474,10 +505,13 @@ export async function runStudio(
         })
         .sharpen({ sigma: 0.5 + (0.5 * params.retouchStrength) / 100 })
         .toBuffer();
-      const og = await sharp({
-        create: { width: OPEN_GRAPH.width, height: OPEN_GRAPH.height, channels: 3, background },
-      })
-        .composite([{ input: preview, gravity: 'centre' }])
+      const og = await (
+        await markedCanvas(
+          sharp({
+            create: { width: OPEN_GRAPH.width, height: OPEN_GRAPH.height, channels: 3, background },
+          }).composite([{ input: preview, gravity: 'centre' }]),
+        )
+      )
         .jpeg({ quality: 82 })
         .toBuffer({ resolveWithObject: true });
       renditions.push({
@@ -488,6 +522,11 @@ export async function runStudio(
         height: og.info.height,
       });
       return { value: undefined, outcome: `ok:${renditions.length}-files` };
+    });
+    steps.push({
+      step: 'mark',
+      outcome: mark === null ? 'skipped:off' : `ok:invisible;sizes=${marked}`,
+      ms: 0,
     });
     return ok({ renditions, steps });
   } catch {
