@@ -10,7 +10,14 @@ export const STUDIO_SIZES = [
   { name: 'card', side: 480 },
   { name: 'thumb', side: 240 },
 ] as const;
-export type StudioSizeName = (typeof STUDIO_SIZES)[number]['name'];
+/**
+ * The zoom size (photo studio 3f): the product page's enlarged view, up to 2048 px on a side. Made
+ * only when the photo has more detail than `large` shows (a master larger than large's product box);
+ * its square is then just big enough to hold the photo at the settings' fill, so it never enlarges
+ * the photo. A photo without it is shown enlarged from `large` (the public route falls back).
+ */
+export const ZOOM_SIDE = 2048;
+export type StudioSizeName = (typeof STUDIO_SIZES)[number]['name'] | 'zoom';
 export type StudioFormat = 'jpeg' | 'webp' | 'avif';
 
 /** What the Market's settings say (the settings version the job was queued with). */
@@ -42,7 +49,8 @@ export interface StudioResult {
   readonly steps: readonly StudioStep[];
 }
 
-const WORK_SIDE = 1600;
+/** The working size: the zoom size, so zoom keeps the master's detail (the cutout model reads 1024). */
+const WORK_SIDE = ZOOM_SIDE;
 /** A master is at most 4096 px on a side (17 MP); anything larger is refused before decoding. */
 const MAX_MASTER_PIXELS = 4096 * 4096;
 const FORMATS: readonly StudioFormat[] = ['jpeg', 'webp', 'avif'];
@@ -289,7 +297,7 @@ const parseHex = (hex: string): { r: number; g: number; b: number } => ({
  * it, and put it in the middle of a square of the background colour at the settings' fill, in the
  * four sizes and three formats. Cutout and shadow are recorded as skipped (they come with the
  * engine in phase 2); the photo keeps its own background. The input is the server's own re-encoded
- * master, never the upload.
+ * master, never the upload. A photo with more detail than `large` also gets the `zoom` size (3f).
  */
 export async function runStudio(
   master: Buffer,
@@ -404,7 +412,25 @@ export async function runStudio(
       })
         .png({ compressionLevel: 0 })
         .toBuffer();
-      for (const { name, side } of STUDIO_SIZES) {
+      const largeBox = Math.floor((STUDIO_SIZES[0].side * params.fillPercent) / 100);
+      const longest = Math.max(working.width, working.height);
+      // Zoom only when the photo has more pixels than large's box holds; the square fits the photo.
+      const zoom =
+        longest > largeBox
+          ? [
+              {
+                name: 'zoom' as const,
+                side: Math.min(
+                  ZOOM_SIDE,
+                  Math.max(
+                    STUDIO_SIZES[0].side + 1,
+                    Math.ceil((longest * 100) / params.fillPercent),
+                  ),
+                ),
+              },
+            ]
+          : [];
+      for (const { name, side } of [...zoom, ...STUDIO_SIZES]) {
         const box = Math.floor((side * params.fillPercent) / 100);
         const content = await sharp(retouched)
           .resize({ width: box, height: box, fit: 'inside', withoutEnlargement: true })

@@ -3,7 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { ObjectStore } from '../../../../platform/storage/object-store';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { parseRenditionName } from '../ports/product-image.repository';
+import { parsePublicPhotoName } from '../ports/product-image.repository';
 import type { PublishedImagesReader } from '../ports/published-images.reader';
 
 export interface PublishedImageReadInput {
@@ -31,7 +31,7 @@ const CONTENT_TYPE = { jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif
 const NOT_FOUND = { code: 'image.not-found' } as const;
 
 /**
- * `catalog.published-image-read`: the bytes of one size and format of a product photo (`size` is `thumb`, `thumb.webp`, `thumb.avif` and so on), for any visitor
+ * `catalog.published-image-read`: the bytes of one size and format of a product photo (`size` is `thumb`, `thumb.webp`, `thumb.avif` and so on, or `zoom` for the enlarged view, which falls back to `large`), for any visitor
  * (the buyer site). Rule `anonymous`: no session, the request's Market. The photo is served only
  * when its product is `published` in the Market, the photo is in that product's current published
  * revision and it is not taken down. A malformed id, an unknown size, an unknown id, another
@@ -65,7 +65,7 @@ export class PublishedImageRead extends UseCase<
       typeof input.productId === 'string' ? parseId<'Product'>(input.productId) : null;
     const image = typeof input.imageId === 'string' ? parseId<'ProductImage'>(input.imageId) : null;
     if (product === null || !product.ok || image === null || !image.ok) return err(NOT_FOUND);
-    const name = typeof input.size === 'string' ? parseRenditionName(input.size) : null;
+    const name = typeof input.size === 'string' ? parsePublicPhotoName(input.size) : null;
     if (name === null) return err(NOT_FOUND);
     const { size, format } = name;
     const { market } = context;

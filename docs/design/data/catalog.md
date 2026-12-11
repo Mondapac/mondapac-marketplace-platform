@@ -891,6 +891,15 @@ Migration `20261211030000`: `product_image_quality` gains `dhash_bands integer[]
 - **Who sees it**: the admin only, in the product version review (`GET .../revisions/:r/images` answers `copiedFrom: {productId, imageId, productCode}`; `productCode` null once that product is gone; nothing for a taken-down photo). The tile shows the chip **Same photo used by another seller**, a link to that product and a note that the seller may have the right to use it (a maker's photo). It is not a quality flag: the seller's views, the Work queue and the Products filter of 3.19m do not see it, and no seller learns of another seller's product.
 - Deferred (register): FE-20261211-photo-copied-filter (find copies in the Products list), FE-20261211-photo-copied-platform-products, FE-20261211-photo-copied-older-photos (photos checked before 3e), FE-20261211-photo-copied-plain-bands (misses through plain bands).
 
+### 3.19o Zoom size and the enlarged view (photo studio phase 3f)
+
+Migration `20261211040000`: the size check of `product_image_studio_renditions` gains `zoom` (added `NOT VALID`, then validated). No column changes.
+
+- **Making it** (`runStudio`, `platform/images/studio-pipeline.ts`): the working size is now 2048 px (the master's size; the cutout model still reads 1024). A photo whose working image is longer than large's product box (1600 x fill) gets a `zoom` square in the three formats, as big as the photo needs at the settings' fill and at most 2048 (`ZOOM_SIDE`): never an enlargement. Other photos get no zoom file. Photos re-processed from `large` (legacy, 3b) are 1600 px, so their zoom is up to 1600 / fill. The orphan sweep knows the `zoom` key.
+- **Serving it**: the public route takes `zoom`, `zoom.webp` and `zoom.avif` (`parsePublicPhotoName`). The reader answers the zoom file of the newest finished studio set when the shop shows the studio version; otherwise that set's `large` file, or the Original's `large` file (Original chosen or forced, studio not run). So a zoom URL always answers what the buyer can see largest; the reported photo size (`width`, `height`) stays that of `large`. Panels may read the studio `zoom` like any studio size.
+- **Buyer site**: `photoZooms` on the product detail (one per photo); the gallery shows a round **Enlarge photo** button (and a click or tap on the photo) that opens a full-screen dialog with the zoom picture (AVIF, WebP, JPEG). Zoom in (button, or a click on a point) shows the photo at its full size, at least twice the fitted size, around that point; the buyer pans by scrolling or dragging. Previous, Next and the arrow keys change photos while fitted; Escape, Close and the backdrop close it. The view scrolls left to right in every language (a photo has no text).
+- Not in this step: the faint logo on large and zoom (3g, waits for the seller-terms clause). Deferred (register): FE-20261211-photo-zoom-original (zoom of a photo shown as the Original).
+
 ### 3.20 `claim_text_rescans` (slice 18; D 6.4)
 
 `id` PK; `source_event_id uuid` unique per Market (`certification-type-revised.v1`); `type_code`;

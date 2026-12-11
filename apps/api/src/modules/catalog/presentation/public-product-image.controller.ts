@@ -48,7 +48,7 @@ export class PublicProductImageController {
   @ApiOperation({
     summary: 'A product photo (public)',
     description:
-      'No session needed; the Market is in the path because a browser image request cannot send `x-market-id`. `size` is thumb, medium or large for the JPEG, or with `.webp` or `.avif` after it (for example `large.webp`) for that format; a photo made before those formats existed has no WebP or AVIF until the reprocess command has run, and the answer for it is 404 image.not-found. Served only for a published ' +
+      'No session needed; the Market is in the path because a browser image request cannot send `x-market-id`. `size` is thumb, medium, large or zoom for the JPEG, or with `.webp` or `.avif` after it (for example `large.webp`) for that format; zoom (up to 2048 px, the enlarged view) is the zoom file of the studio version and answers with the large file when the photo has none; a photo made before those formats existed has no WebP or AVIF until the reprocess command has run, and the answer for it is 404 image.not-found. Served only for a published ' +
       "product's current photo that is not taken down; any other case is 404 image.not-found. " +
       'The answer is an image (JPEG, WebP or AVIF by the name) written by the server, with `nosniff`, a sandboxing CSP, ' +
       '`Cross-Origin-Resource-Policy: cross-origin` and `Cache-Control: public, max-age=300, s-maxage=300` ' +
@@ -60,7 +60,7 @@ export class PublicProductImageController {
   @ApiParam({ name: 'imageId', format: 'uuid' })
   @ApiParam({
     name: 'size',
-    enum: ['thumb', 'medium', 'large'].flatMap((s) => [s, `${s}.webp`, `${s}.avif`]),
+    enum: ['thumb', 'medium', 'large', 'zoom'].flatMap((s) => [s, `${s}.webp`, `${s}.avif`]),
   })
   @ApiOkResponse({ description: 'image/jpeg, image/webp or image/avif bytes' })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'image.not-found' })

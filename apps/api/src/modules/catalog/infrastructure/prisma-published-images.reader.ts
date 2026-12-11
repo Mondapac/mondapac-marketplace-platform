@@ -1,7 +1,10 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { PublishedImagesReader } from '../application/ports/published-images.reader';
-import type { RenditionFormat, RenditionSize } from '../application/ports/product-image.repository';
+import type {
+  PublicPhotoSize,
+  RenditionFormat,
+} from '../application/ports/product-image.repository';
 import type { PublishedImageRef } from '../contracts/catalog.facade';
 
 /**
@@ -90,9 +93,11 @@ export class PrismaPublishedImagesReader implements PublishedImagesReader {
     market: MarketContext,
     productId: Id<'Product'>,
     imageId: Id<'ProductImage'>,
-    size: RenditionSize,
+    size: PublicPhotoSize,
     format: RenditionFormat,
   ): Promise<string | null> {
+    // Zoom (photo studio 3f) is a studio size: without a zoom file, the large file answers.
+    const fileSize = size === 'zoom' ? 'large' : size;
     const tx = this.prisma.tx(market);
     const product = await tx.catalogProduct.findFirst({
       where: { marketId: market.marketId, id: productId, status: 'published', pausedAt: null },
@@ -113,22 +118,38 @@ export class PrismaPublishedImagesReader implements PublishedImagesReader {
       where: { marketId: market.marketId, id: imageId, productId, state: 'clean' },
       select: {
         renditions: {
-          where: { sizeCode: size, formatCode: format },
+          where: { sizeCode: fileSize, formatCode: format },
           select: { objectKey: true },
           take: 1,
         },
         studioChoices: { select: { choice: true } },
         studioRenditions: {
-          where: { sizeCode: size, formatCode: format, job: { is: { status: 'done' } } },
-          select: { objectKey: true, job: { select: { createdAt: true } } },
+          where: {
+            sizeCode: { in: size === 'zoom' ? ['zoom', 'large'] : [size] },
+            formatCode: format,
+            job: { is: { status: 'done' } },
+          },
+          select: {
+            sizeCode: true,
+            jobId: true,
+            objectKey: true,
+            job: { select: { createdAt: true } },
+          },
         },
       },
     });
     if (image === null) return null;
     // The studio version is what the shop shows, unless the Original was chosen or the studio has
     // no file of this size and format; then the Original's file answers, as it always did.
+    // For zoom, the newest set's zoom file, else that set's large file (a photo with no more
+    // detail than large has no zoom file).
+    const newest = newestOf(image.studioRenditions);
+    const set = image.studioRenditions.filter((row) => row.jobId === newest?.jobId);
     const studio =
-      image.studioChoices[0]?.choice === 'original' ? undefined : newestOf(image.studioRenditions);
+      image.studioChoices[0]?.choice === 'original'
+        ? undefined
+        : (set.find((row) => row.sizeCode === size) ??
+          set.find((row) => row.sizeCode === fileSize));
     return studio?.objectKey ?? image.renditions[0]?.objectKey ?? null;
   }
 }

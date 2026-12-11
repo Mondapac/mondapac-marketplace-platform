@@ -10,8 +10,15 @@ export type PhotoSize = 'thumb' | 'medium' | 'large';
 /** The formats the API also serves after the JPEG (the route's `size` takes `large.webp`). */
 export type PhotoFormat = 'webp' | 'avif';
 
+/**
+ * The enlarged view's size (photo studio 3f): up to 2048 px on a side. The API answers it with the
+ * `large` file when the photo has no zoom file, so it is always safe to ask for.
+ */
+export type ZoomSize = 'zoom';
+
 /** The route's `size` segment: a size alone is the JPEG, with a format after a dot is that format. */
-export type PhotoVariant = PhotoSize | `${PhotoSize}.${PhotoFormat}`;
+export type PhotoVariant =
+  PhotoSize | `${PhotoSize}.${PhotoFormat}` | ZoomSize | `${ZoomSize}.${PhotoFormat}`;
 
 /** The most photos one product page shows (the API sends at most this many). */
 export const MAX_PHOTOS = 8;
@@ -184,4 +191,25 @@ export function photoSetOf(
     return formatSet === undefined ? [] : [{ type, srcSet: formatSet }];
   });
   return { largest, srcSet, sources, ...renditionSize(ref, src) };
+}
+
+/** What the enlarged view loads for one photo: the zoom JPEG and its newer formats, best first. */
+export interface ZoomPhoto {
+  readonly src: string;
+  readonly sources: readonly PhotoSource[];
+}
+
+/** The zoom of one photo (photo studio 3f), or undefined when the builder refuses an id. */
+export function zoomPhotoOf(
+  build: PhotoUrl,
+  productId: string,
+  ref: Pick<PhotoRef, 'imageId'>,
+): ZoomPhoto | undefined {
+  const src = build(productId, ref.imageId, 'zoom');
+  if (src === undefined) return undefined;
+  const sources = SOURCE_TYPES.flatMap(([format, type]) => {
+    const url = build(productId, ref.imageId, `zoom.${format}`);
+    return url === undefined ? [] : [{ type, srcSet: url }];
+  });
+  return { src, sources };
 }

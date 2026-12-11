@@ -145,6 +145,10 @@ export function SelectedGallery() {
     picked === undefined || product.photoSets === undefined
       ? product.photoSets
       : picked.flatMap((at) => product.photoSets?.[at] ?? []);
+  const zooms =
+    picked === undefined || product.photoZooms === undefined
+      ? product.photoZooms
+      : picked.flatMap((at) => product.photoZooms?.[at] ?? []);
   return (
     <Gallery
       // A new Variant starts on its first photo.
@@ -154,6 +158,7 @@ export function SelectedGallery() {
       photos={photos}
       thumbs={thumbs}
       sets={sets}
+      zooms={zooms}
       certifications={offer.certifications.filter((badge) => badge.sellerClaim !== true)}
       special={offer.onSpecial === true || offer.wasPrice !== undefined}
     />

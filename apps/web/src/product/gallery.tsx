@@ -6,8 +6,10 @@ import { CertificationSeal } from '../certification/certification-seal.tsx';
 import { checkLoaded } from '../icons/check-loaded.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
 import { under } from '../shell/breakpoints.ts';
+import { Icon } from '../icons/icon.tsx';
 import { PhotoImage } from '../storefront/photo-image.tsx';
-import type { PhotoSet } from '../storefront/photos.ts';
+import type { PhotoSet, ZoomPhoto } from '../storefront/photos.ts';
+import { PhotoZoom } from './photo-zoom.tsx';
 import type { CertificationBadge } from '../storefront/types.ts';
 
 /** The photo's width: the page's one column on a phone, the column beside the buy box from 1000px. */
@@ -18,6 +20,7 @@ export const GALLERY_SIZES = '(min-width: 1000px) calc(100vw - 420px), 100vw';
  * free tag) and the special price badge. A product without photos shows its category art.
  * The photos sit in a row that snaps (swipe on a phone); a "1/5" count, announced politely, tells
  * where the buyer is. The thumbnails scroll the row, and the row's position picks the thumbnail.
+ * With zoom photos, Enlarge photo (or a click on the photo) opens the enlarged view (3f).
  */
 export function Gallery({
   name,
@@ -25,6 +28,7 @@ export function Gallery({
   photos,
   thumbs,
   sets,
+  zooms,
   certifications,
   special,
 }: {
@@ -35,6 +39,8 @@ export function Gallery({
   readonly thumbs?: readonly string[] | undefined;
   /** `srcset` and size of each photo, same order; photos without one keep a plain `src`. */
   readonly sets?: readonly PhotoSet[] | undefined;
+  /** The enlarged view of each photo, same order; no Enlarge photo without them. */
+  readonly zooms?: readonly ZoomPhoto[] | undefined;
   readonly certifications: readonly CertificationBadge[];
   readonly special: boolean;
 }) {
@@ -44,9 +50,15 @@ export function Gallery({
   // with none left the category art shows, as for a product without photos.
   const [failed, setFailed] = useState<readonly string[]>([]);
   const shots = photos.flatMap((src, i) =>
-    failed.includes(src) ? [] : [{ src, thumb: thumbs?.[i] ?? src, set: sets?.[i] }],
+    failed.includes(src)
+      ? []
+      : [{ src, thumb: thumbs?.[i] ?? src, set: sets?.[i], zoom: zooms?.[i] }],
   );
   const current = Math.min(index, Math.max(0, shots.length - 1));
+  // The enlarged view needs a zoom photo for every photo shown, so its count matches the row's.
+  const zoomable = shots.flatMap((shot) => (shot.zoom === undefined ? [] : [shot.zoom]));
+  const canZoom = shots.length > 0 && zoomable.length === shots.length;
+  const [zoomAt, setZoomAt] = useState<number | null>(null);
   const track = useRef<HTMLDivElement>(null);
   // Set while a thumbnail scrolls the row, so the scroll it causes does not pick another photo.
   const aiming = useRef<number | null>(null);
@@ -108,7 +120,13 @@ export function Gallery({
           >
             {shots.map((shot, i) => (
               // A photo is the API's public photo route (a plain image, not a server-resized one).
-              <div key={shot.src} className="gslide">
+              <div
+                key={shot.src}
+                className={canZoom ? 'gslide zoomable' : 'gslide'}
+                // A click (or a tap, not a swipe) on the photo opens the enlarged view; the
+                // Enlarge photo button is the keyboard's and screen reader's way in.
+                onClick={canZoom ? () => setZoomAt(i) : undefined}
+              >
                 <PhotoImage
                   src={shot.src}
                   set={shot.set}
@@ -132,6 +150,17 @@ export function Gallery({
           <CertificationSeal key={badge.type} badge={badge} />
         ))}
         {special ? <span className="badge">{t('special-price')}</span> : null}
+        {canZoom ? (
+          <button
+            type="button"
+            className="gzoom-open"
+            aria-label={t('zoom-open')}
+            aria-haspopup="dialog"
+            onClick={() => setZoomAt(current)}
+          >
+            <Icon name="search" />
+          </button>
+        ) : null}
         {shots.length > 1 ? (
           <p className="gcount num" aria-live="polite" aria-atomic="true">
             <span aria-hidden="true">
@@ -166,6 +195,9 @@ export function Gallery({
             </button>
           ))}
         </div>
+      ) : null}
+      {canZoom ? (
+        <PhotoZoom name={name} photos={zoomable} start={zoomAt} onClose={() => setZoomAt(null)} />
       ) : null}
     </div>
   );

@@ -1,5 +1,5 @@
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
-import type { PhotoSet } from './photos.ts';
+import type { PhotoSet, ZoomPhoto } from './photos.ts';
 
 // The storefront's view of the backend contracts. Until PR #401 (pages and content) and
 // storefront package 2 (best sellers, special prices, category tree) are on main, the home page
@@ -363,6 +363,8 @@ export interface ProductDetail {
   readonly photoThumbs?: readonly string[];
   /** `srcset` and size of each of `photos` (the large rendition), same order and length. */
   readonly photoSets?: readonly PhotoSet[];
+  /** The enlarged view of each of `photos` (photo studio 3f), same order and length. */
+  readonly photoZooms?: readonly ZoomPhoto[];
   /**
    * The product's brand while the brand is active (the name and the slug of its `/brands/<slug>`
    * page); absent for a product without one.

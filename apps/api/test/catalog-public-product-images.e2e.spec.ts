@@ -166,6 +166,22 @@ describe.each(TEST_MARKETS)('public product photos over HTTP in market %s', (cod
     },
   );
 
+  it('serves the zoom size (photo studio 3f) in each format, with the same headers', async () => {
+    for (const [name, key, type] of [
+      ['zoom', 'zoom', 'image/jpeg'],
+      ['zoom.webp', 'zoom-webp', 'image/webp'],
+      ['zoom.avif', 'zoom-avif', 'image/avif'],
+    ] as const) {
+      const bytes = Buffer.from(`${name} bytes`);
+      await store.put(`${PRODUCT}/${PUBLIC}/${key}`, bytes);
+      const response = await get(url(PUBLIC, name));
+      expect(response.status).toBe(200);
+      expect(response.headers['content-type']).toBe(type);
+      expect(response.headers['cache-control']).toBe('public, max-age=300, s-maxage=300');
+      expect((response.body as Buffer).equals(bytes)).toBe(true);
+    }
+  });
+
   it('answers 404 image.not-found for a format that was never written, and for an unknown extension', async () => {
     for (const size of ['large.avif', 'large.gif', 'large.jpg']) {
       const response = await get(url(PUBLIC, size));
