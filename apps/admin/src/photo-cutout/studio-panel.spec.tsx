@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,6 +40,7 @@ const DEFAULTS: StudioSettings = {
   fillPercent: 85,
   shadowStrength: 40,
   retouchStrength: 50,
+  invisibleMark: true,
   cutoutMode: 'off',
   version: 0,
   changedAt: null,
@@ -116,7 +117,9 @@ describe('StudioPanel', () => {
       }),
     );
     mount();
-    fireEvent.click(screen.getByLabelText(/^On/));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Photo studio' })).getByLabelText(/^On/),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Warm white' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.getByText('The photo studio is on')).toBeTruthy());
@@ -129,12 +132,34 @@ describe('StudioPanel', () => {
         fillPercent: 85,
         shadowStrength: 40,
         retouchStrength: 50,
+        invisibleMark: true,
         expectedVersion: 0,
       },
       'csrf',
     );
     expect(toasts.success).toHaveBeenCalledWith('Saved.');
     expect(screen.getByText(/Last changed/)).toBeTruthy();
+  });
+
+  it('switches the invisible mark off on its own and sends it (3g)', async () => {
+    call.mockResolvedValueOnce(
+      ok({ ...DEFAULTS, invisibleMark: false, version: 1, changedAt: '2026-12-11T03:00:00Z' }),
+    );
+    mount();
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Invisible mark' })).getByLabelText(/^Off/),
+    );
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(save);
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith('The photo studio is off.'));
+    expect(call).toHaveBeenCalledWith(
+      'PUT',
+      'catalog/admin/photo-studio/settings',
+      expect.objectContaining({ enabled: false, invisibleMark: false, expectedVersion: 0 }),
+      'csrf',
+    );
   });
 
   it('refuses a bad colour or number and sends nothing', () => {

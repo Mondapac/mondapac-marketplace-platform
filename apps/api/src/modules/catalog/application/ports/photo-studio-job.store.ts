@@ -36,6 +36,11 @@ export interface ClaimedStudioJob {
   readonly reprocess: boolean;
   /** The settings at the job's settings version. */
   readonly settings: StudioSettings;
+  /**
+   * The photo's invisible mark number (phase 3g) when the job's settings have the mark on: the
+   * photo's own number, drawn at the first claim that needed it and kept; null when the mark is off.
+   */
+  readonly mark: number | null;
 }
 
 /** One step of the log of a job. */

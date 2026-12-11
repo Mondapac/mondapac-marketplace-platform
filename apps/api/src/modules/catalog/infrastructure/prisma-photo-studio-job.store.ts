@@ -1,4 +1,6 @@
+import { randomInt } from 'node:crypto';
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import { MARK_MAX } from '../../../platform/images/invisible-mark';
 import {
   DUPLICATE_MAX_DISTANCE,
   dhashBands,
@@ -38,6 +40,8 @@ const dateOf = (day: Temporal.PlainDate): Date => new Date(`${day.toString()}T00
 const COPY_CANDIDATES = 200;
 /** How many candidates a claim tries before it reports an empty queue (other workers win some). */
 const CLAIM_CANDIDATES = 5;
+/** How many random mark numbers a claim draws before it gives up (each clash is 1 in 2^32 / n). */
+const MARK_DRAWS = 5;
 
 /**
  * The photo worker's queue over `photo_studio_jobs` (photo studio phase 1b). A claim reads the
@@ -175,9 +179,52 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
           candidate.priority === STUDIO_REPROCESS_PRIORITY ||
           candidate.reprocessRequestedBy !== null,
         settings: studioSettingsOf(settings),
+        mark: settings.invisibleMark
+          ? await this.#markOf(market, candidate.imageId, candidate.productId, now)
+          : null,
       };
     }
     return null;
+  }
+
+  /**
+   * The photo's invisible mark number (phase 3g), drawn now if it has none: a random 32-bit number,
+   * inserted with ON CONFLICT DO NOTHING (no error, so the unit is not aborted), then read back by
+   * the photo. Of two workers marking the same photo, the second insert waits for the first and adds
+   * nothing; a number another photo holds is drawn again (rare: 32 bits).
+   */
+  async #markOf(
+    market: MarketContext,
+    imageId: string,
+    productId: string,
+    now: Temporal.Instant,
+  ): Promise<number> {
+    const tx = this.prisma.tx(market);
+    const read = async () =>
+      tx.catalogProductImageMark.findFirst({
+        where: { marketId: market.marketId, imageId },
+        select: { mark: true },
+      });
+    for (let attempt = 0; attempt < MARK_DRAWS; attempt += 1) {
+      const found = await read();
+      if (found !== null) return Number(found.mark);
+      await tx.catalogProductImageMark.createMany({
+        data: [
+          {
+            marketId: market.marketId,
+            tenantId: market.tenantId,
+            mark: BigInt(randomInt(0, MARK_MAX + 1)),
+            imageId,
+            productId,
+            createdAt: at(now),
+          },
+        ],
+        skipDuplicates: true,
+      });
+    }
+    const found = await read();
+    if (found === null) throw new Error('photo mark could not be drawn');
+    return Number(found.mark);
   }
 
   async heartbeat(

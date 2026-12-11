@@ -77,6 +77,12 @@ export class PhotoStudioSettingsRequest {
   retouchStrength!: number;
 
   @ApiProperty({
+    description:
+      "The invisible mark (phase 3g): every studio size carries the photo's mark number, read back by Check a photo.",
+  })
+  invisibleMark!: boolean;
+
+  @ApiProperty({
     minimum: 0,
     description: 'The version the screen read (GET); another one is 409 conflict.stale.',
   })
@@ -99,6 +105,9 @@ export class PhotoStudioSettingsDto {
   @ApiProperty()
   retouchStrength!: number;
 
+  @ApiProperty()
+  invisibleMark!: boolean;
+
   @ApiProperty({ enum: CUTOUT_MODES, description: 'Read only here (its own route changes it).' })
   cutoutMode!: string;
 
@@ -120,6 +129,7 @@ const dto = (view: PhotoStudioSettingsView): PhotoStudioSettingsDto => ({
   fillPercent: view.fillPercent,
   shadowStrength: view.shadowStrength,
   retouchStrength: view.retouchStrength,
+  invisibleMark: view.invisibleMark,
   cutoutMode: view.cutoutMode,
   version: view.version,
   changedAt: view.changedAt === null ? null : view.changedAt.toString(),

@@ -1,6 +1,6 @@
 // The Market's photo studio settings (photo studio phase 3a; apps/api catalog): the studio on or
-// off, the background, how much of the square the product fills, and the shadow and retouch
-// strength. The panel shows what the API answers and checks the typed values only to say what is
+// off, the background, how much of the square the product fills, the shadow and retouch
+// strength, and the invisible mark (3g). The panel shows what the API answers and checks the typed values only to say what is
 // wrong; the API decides.
 
 export const PHOTO_STUDIO_SETTINGS_PATH = 'catalog/admin/photo-studio/settings';
@@ -16,6 +16,8 @@ export interface StudioSettings {
   readonly fillPercent: number;
   readonly shadowStrength: number;
   readonly retouchStrength: number;
+  /** The invisible mark in every studio size (photo studio 3g). */
+  readonly invisibleMark: boolean;
   readonly cutoutMode: 'off' | 'local-cpu';
   readonly version: number;
   /** ISO instant of the last change, null while the defaults are in force. */
@@ -33,6 +35,7 @@ export function studioSettingsOf(body: unknown): StudioSettings | null {
     typeof b.fillPercent !== 'number' ||
     typeof b.shadowStrength !== 'number' ||
     typeof b.retouchStrength !== 'number' ||
+    typeof b.invisibleMark !== 'boolean' ||
     (b.cutoutMode !== 'off' && b.cutoutMode !== 'local-cpu') ||
     typeof b.version !== 'number'
   ) {
@@ -44,6 +47,7 @@ export function studioSettingsOf(body: unknown): StudioSettings | null {
     fillPercent: b.fillPercent,
     shadowStrength: b.shadowStrength,
     retouchStrength: b.retouchStrength,
+    invisibleMark: b.invisibleMark,
     cutoutMode: b.cutoutMode,
     version: b.version,
     changedAt: typeof b.changedAt === 'string' ? b.changedAt : null,

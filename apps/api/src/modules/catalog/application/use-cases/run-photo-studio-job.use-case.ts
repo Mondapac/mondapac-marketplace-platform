@@ -300,6 +300,7 @@ export class RunPhotoStudioJob extends UseCase<
             backgroundHex: job.settings.backgroundHex,
             fillPercent: job.settings.fillPercent,
             retouchStrength: job.settings.retouchStrength,
+            mark: job.mark,
           },
           cutout.engine,
           abort.signal,

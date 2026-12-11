@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-mark-crop-resize",
+  "area": "catalog",
+  "title": "Read the invisible photo mark from cropped or resized copies",
+  "desc": "The invisible mark of photo studio 3g is read only from a copy at the size it was made (any studio size, re-saved in any format). A cropped copy shifts the 8-pixel block grid and a resized one changes every block, so neither reads; the difference hash (3e) is what finds those. Later, if copies found in the wild are often cropped or resized: try the 64 grid offsets, and scale a square copy back to each studio size before reading, or move to a mark designed to survive scaling.",
+  "src": "docs/design/data/catalog.md 3.19p (photo studio phase 3g)",
+  "date": "2026-12-11",
+  "trig": "Check a photo often answers no mark for copies the team believes are ours",
+  "prio": "پایین",
+  "status": "موکول"
+}

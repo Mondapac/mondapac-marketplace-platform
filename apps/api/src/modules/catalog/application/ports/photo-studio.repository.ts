@@ -25,6 +25,8 @@ export interface StudioSettings {
   readonly cutoutMode: CutoutMode;
   /** The most cutouts the worker may start in 24 hours. */
   readonly cutoutDailyCap: number;
+  /** The invisible mark (phase 3g): the worker hides the photo's mark number in every size. */
+  readonly invisibleMark: boolean;
 }
 
 /**
@@ -40,6 +42,7 @@ export const DEFAULT_STUDIO_SETTINGS: StudioSettings = Object.freeze({
   retouchStrength: 50,
   cutoutMode: 'off',
   cutoutDailyCap: 100,
+  invisibleMark: true,
 });
 
 /** A saved settings version with who saved it and when (null for the built-in version 0). */

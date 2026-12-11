@@ -448,6 +448,7 @@
       "backgroundRgb": "integer",
       "enabled": "boolean",
       "fillPercent": "integer",
+      "invisibleMark": "optional(boolean)",
       "retouchStrength": "integer",
       "shadowStrength": "integer",
       "version": "integer"
@@ -456,6 +457,7 @@
       "backgroundRgb": "integer",
       "enabled": "boolean",
       "fillPercent": "integer",
+      "invisibleMark": "optional(boolean)",
       "retouchStrength": "integer",
       "shadowStrength": "integer",
       "stepUpVerifiedAt": "optional(instant)",

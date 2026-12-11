@@ -1371,6 +1371,8 @@ model CatalogPhotoStudioSettings {
   cutoutMode         String                 @default("off") @map("cutout_mode")
   /// The most cutouts the worker may start in 24 hours, 1 to 5000 (CHECK).
   cutoutDailyCap     Int                    @default(100) @map("cutout_daily_cap")
+  /// The invisible mark (photo studio 3g): every studio size carries the photo's mark number.
+  invisibleMark      Boolean                @default(true) @map("invisible_mark")
   createdAt          DateTime               @map("created_at") @db.Timestamptz(6)
   createdByAccountId String?               @map("created_by_account_id") @db.Uuid
   jobs               CatalogPhotoStudioJob[]
@@ -1493,6 +1495,26 @@ model CatalogProductImageStudioRendition {
   @@unique([marketId, objectKey])
   @@index([marketId, imageId])
   @@map("product_image_studio_renditions")
+  @@schema("catalog")
+}
+
+/// The invisible mark number of a photo (photo studio 3g): the 32-bit number hidden in every studio
+/// size, drawn at random by the photo worker the first time it marks the photo and kept for later
+/// sets. «Check a photo» reads a copy's number and finds the photo here. Insert-only (triggers), and
+/// no foreign key on purpose: the number still answers after the photo is deleted.
+model CatalogProductImageMark {
+  marketId  String   @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  /// 0 to 4294967295 (CHECK).
+  mark      BigInt
+  /// The photo, without a foreign key (see above).
+  imageId   String   @map("image_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@id([marketId, mark])
+  @@unique([marketId, imageId])
+  @@map("product_image_marks")
   @@schema("catalog")
 }
 
