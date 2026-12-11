@@ -15,6 +15,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../../api/client.ts';
+import { PhotoStep } from './photo-step.tsx';
 import { numberFormat } from '../../shared/intl.ts';
 import {
   ErrorTable,
@@ -480,6 +481,7 @@ export function ProductsImport({
           onBack={() => void back()}
           onImport={() => setConfirming(true)}
           onReplace={onFiles}
+          csrfToken={csrfToken}
         />
       ) : null}
 
@@ -603,7 +605,9 @@ function CheckResult({
   onBack,
   onImport,
   onReplace,
+  csrfToken,
 }: {
+  readonly csrfToken: string;
   readonly view: ImportView;
   readonly startAs: StartAs;
   readonly skip: boolean;
@@ -678,6 +682,8 @@ function CheckResult({
       ) : (
         <ErrorTable lines={view.errorLines} total={view.errors} reportHref={reportHref} />
       )}
+      {/* Only a checked file that lists photo names shows it; the pictures wait until the import. */}
+      <PhotoStep importId={view.id} csrfToken={csrfToken} />
       <ImportSection title={t('settings.title')}>
         <StartAsChoice
           value={startAs}
