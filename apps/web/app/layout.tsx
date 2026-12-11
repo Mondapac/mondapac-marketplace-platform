@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
   DEFAULT_PALETTE,
   PALETTE_COOKIE,
@@ -31,6 +31,7 @@ import {
   loadCartSource,
   loadLiveCart,
   loadDepartments,
+  loadTileBackground,
   loadCheckout,
   loadDeliveryLocator,
   loadStorefrontContent,
@@ -80,6 +81,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     incoming,
     departments,
     preview,
+    tileBackground,
   ] = await Promise.all([
     getMessages(),
     getLocale(),
@@ -94,6 +96,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     headers(),
     loadDepartments(),
     readPreview(),
+    loadTileBackground(),
   ]);
   const ga4Id = ga4IdFor(incoming.get('host'));
   const deliverTo = deliverToOf(jar.get(DELIVER_TO_COOKIE)?.value);
@@ -114,6 +117,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       className={fontClassNames(lang)}
       data-palette={palette === DEFAULT_PALETTE ? undefined : palette}
       data-text-size={textSize === 'auto' ? undefined : textSize}
+      // The Market's studio background behind product photos (photo studio 3j); absent keeps the tile's own colour.
+      data-tile-bg={tileBackground === null ? undefined : ''}
+      style={
+        tileBackground === null ? undefined : ({ '--sf-tile-bg': tileBackground } as CSSProperties)
+      }
       suppressHydrationWarning
     >
       <body>

@@ -935,6 +935,14 @@ The seller's own mode and monthly limit are **not** read here: they are membersh
 
 Deferred (register): FE-20261211-photo-seller-section-list (the photos themselves, with their state, one click from the card).
 
+### 3.19r The shop tile background (photo studio phase 3j)
+
+No migration, no new key, nothing stored. `GET catalog/photo-tile` (`catalog.public-photo-tile`; rule `anonymous`, no session read, the request's Market; `Cache-Control: no-store`; one read-only unit) answers `{ backgroundHex }`: the Market's current studio settings background as upper-case `#RRGGBB` while the studio is **on**, else `null` (never saved, studio off, or a stored value that is not a plain hex colour). Nothing else of the settings leaves the route; an unreadable store is 503 `photo-tile.unavailable`.
+
+The buyer site reads it once per request in the root layout (`loadTileBackground`, shared per request like the footer read) and checks the value again (`tileBackgroundOf`: only a six-digit hex). When there is a colour, `<html>` carries `data-tile-bg` and `--sf-tile-bg`; a tile that holds a photo (`.tile:has(.photo)`) then takes that colour and shows the photo with no multiply, so a studio photo and its tile are one colour whatever the admin picks on Settings › Photo studio. A tile with no photo (category illustration) and the whole site while the studio is off keep their own colour and the old multiply, as before.
+
+Deferred (register): FE-20261211-photo-tile-bg-dark-palette (a dark palette still shows the studio colour behind a photo, which is right for the photo but a bright block on a dark page). Closed: FE-20261209-photo-tile-background-market-setting.
+
 ### 3.20 `claim_text_rescans` (slice 18; D 6.4)
 
 `id` PK; `source_event_id uuid` unique per Market (`certification-type-revised.v1`); `type_code`;

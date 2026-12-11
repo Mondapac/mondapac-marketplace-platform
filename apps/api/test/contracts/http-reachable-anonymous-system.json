@@ -75,6 +75,11 @@
     "reason": "The buyer site's menus, category pages and sitemap for a visitor with no session (categories C6a): the live platform category tree (ids, slugs, names, order, short descriptions, English SEO fields, menu flags, whether live products exist); no seller category, no count, nothing unpublished."
   },
   {
+    "name": "catalog.public-photo-tile",
+    "rule": "anonymous",
+    "reason": "The buyer site's product tile background for a visitor with no session (photo studio phase 3j): one #RRGGBB colour, the Market's studio background, or null while the studio is off; nothing else of the settings; no-store."
+  },
+  {
     "name": "catalog.published-image-read",
     "rule": "anonymous",
     "reason": "The buyer site shows product photos to a visitor with no session: one rendition (thumb, medium or large) of a photo that is in the current published revision of a published product and is not taken down; every other case answers the same not-found. JPEG written by the server, sandboxed, nosniff, never a cookie."
