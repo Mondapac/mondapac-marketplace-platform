@@ -3,6 +3,7 @@ import type { MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { WorkQueueCount } from '../../../platform/work-queue/work-queue-count';
 import type { CatalogWorkQueueCountReader } from '../application/ports/work-queue-count.reader';
+import { productWithWarnedPhoto, warnedQualityOfShownPhoto } from './photo-attention.where';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
@@ -28,6 +29,9 @@ function answer(count: number, overdue: number, oldest: Date | null): WorkQueueC
  * created_at, id). The brand merge queue is shared by every Market (brands are platform-wide): its
  * open groups are grouped by key on (status, group_key), as the queue's list reads them (the list
  * pages them; the count takes every open group).
+ *
+ * The products whose shown photos need attention (photo studio 3d) are counted with the product
+ * list's own photo filter (`photo-attention.where.ts`); the earliest check comes from the quality rows.
  *
  * On the CAT-52 shelf-isolation allow-list for its count of `catalog.category_proposals` only (a
  * count and the earliest `created_at`): any other shelf identifier here needs a security review.
@@ -117,5 +121,28 @@ export class PrismaCatalogWorkQueueCountReader implements CatalogWorkQueueCountR
       proposals.count({ where: { ...where, createdAt: { lt: toDate(staleBefore) } } }),
     ]);
     return answer(all._count._all, overdue, all._min.createdAt);
+  }
+
+  async photosNeedAttention(
+    market: MarketContext,
+    _now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount> {
+    const tx = this.prisma.tx(market);
+    // Products, as the product list's «Photo needs attention» filter counts them; overdue when one
+    // of its warned photos was checked before the age limit; the oldest is the earliest check.
+    const [count, overdue, oldest] = await Promise.all([
+      tx.catalogProduct.count({
+        where: { marketId: market.marketId, ...productWithWarnedPhoto() },
+      }),
+      tx.catalogProduct.count({
+        where: { marketId: market.marketId, ...productWithWarnedPhoto(toDate(staleBefore)) },
+      }),
+      tx.catalogProductImageQuality.aggregate({
+        where: { marketId: market.marketId, ...warnedQualityOfShownPhoto() },
+        _min: { checkedAt: true },
+      }),
+    ]);
+    return answer(count, overdue, oldest._min.checkedAt);
   }
 }

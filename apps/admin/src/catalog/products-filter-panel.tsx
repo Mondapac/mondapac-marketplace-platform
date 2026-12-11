@@ -4,10 +4,12 @@ import { ListFilterPanel, type ListFilterField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import {
   FILTER_FIELDS,
+  PHOTO_FILTERS,
   SCOPES,
   STATUSES,
   type CategoryTree,
   type Filters,
+  type PhotoFilter,
   type Scope,
   type Status,
 } from './products-types.ts';
@@ -36,6 +38,9 @@ export function ProductsFilterPanel({
       return STATUSES.map((value) => ({ value, label: ts(`status.${value}`) }));
     }
     if (field === 'scope') return SCOPES.map((value) => ({ value, label: ts(`scope.${value}`) }));
+    if (field === 'photo') {
+      return PHOTO_FILTERS.map((value) => ({ value, label: ts(`photo.${value}`) }));
+    }
     return categories.map((category) => ({
       value: category.id,
       label: `${'– '.repeat(category.depth)}${category.name}`,
@@ -62,10 +67,12 @@ export function ProductsFilterPanel({
         apply: t('apply'),
       }}
       onApply={(values) => {
-        const next: { status?: Status; scope?: Scope; categoryId?: string } = {};
+        const next: { status?: Status; scope?: Scope; categoryId?: string; photo?: PhotoFilter } =
+          {};
         if (values['status'] !== undefined) next.status = values['status'] as Status;
         if (values['scope'] !== undefined) next.scope = values['scope'] as Scope;
         if (values['categoryId'] !== undefined) next.categoryId = values['categoryId'];
+        if (values['photo'] !== undefined) next.photo = values['photo'] as PhotoFilter;
         onApply(next);
       }}
       close={close}

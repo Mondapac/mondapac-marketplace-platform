@@ -90,14 +90,51 @@ export interface CategoryTree {
   }[];
 }
 
+/**
+ * The photo condition (photo studio 3d): `needs-attention` is the published products whose shop
+ * photos carry a quality warning, the list the Work queue row «Photo needs attention» opens.
+ */
+export const PHOTO_FILTERS = ['needs-attention'] as const;
+export type PhotoFilter = (typeof PHOTO_FILTERS)[number];
+
 /** The conditions of the filter panel: each field is set at most once ("match all"). */
 export interface Filters {
   readonly status?: Status;
   readonly scope?: Scope;
   readonly categoryId?: string;
+  readonly photo?: PhotoFilter;
 }
-export const FILTER_FIELDS = ['status', 'scope', 'categoryId'] as const;
+export const FILTER_FIELDS = ['status', 'scope', 'categoryId', 'photo'] as const;
 export type FilterField = (typeof FILTER_FIELDS)[number];
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The filters a link to the page names (`/catalog/products?photo=needs-attention`, the Work queue's
+ * row): only known fields with a value the list takes; anything else is left out, never refused.
+ */
+export function filtersFromLink(
+  params: Readonly<Record<string, string | readonly string[] | undefined>>,
+): Filters {
+  const one = (name: string): string | undefined => {
+    const value = params[name];
+    return typeof value === 'string' ? value : undefined;
+  };
+  const pick = <T extends string>(name: string, allowed: readonly T[]): T | undefined => {
+    const value = one(name);
+    return allowed.find((candidate) => candidate === value);
+  };
+  const status = pick('status', STATUSES);
+  const scope = pick('scope', SCOPES);
+  const categoryId = one('categoryId');
+  const photo = pick('photo', PHOTO_FILTERS);
+  return {
+    ...(status === undefined ? {} : { status }),
+    ...(scope === undefined ? {} : { scope }),
+    ...(categoryId !== undefined && UUID.test(categoryId) ? { categoryId } : {}),
+    ...(photo === undefined ? {} : { photo }),
+  };
+}
 
 export interface Query {
   readonly view: View;

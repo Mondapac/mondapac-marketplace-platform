@@ -636,7 +636,8 @@
         "pending-offers": "Offers awaiting review",
         "pending-revisions": "Product versions awaiting review",
         "brand-merges": "Brand merge groups",
-        "category-proposals": "Category proposals"
+        "category-proposals": "Category proposals",
+        "photos-need-attention": "Products with a photo that needs attention"
       },
       "security": {
         "open-alerts": "Security alerts open"
@@ -5886,7 +5887,8 @@
         "name": {
           "status": "Status",
           "scope": "Scope",
-          "categoryId": "Category"
+          "categoryId": "Category",
+          "photo": "Photo status"
         }
       },
       "sort": {
@@ -5958,6 +5960,9 @@
       "scope": {
         "PLATFORM": "Platform",
         "SELLER": "Seller"
+      },
+      "photo": {
+        "needs-attention": "Needs attention"
       },
       "seller-platform": "Platform",
       "seller-unknown": "Unnamed seller",

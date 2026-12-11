@@ -5,6 +5,7 @@ import {
   FILTER_FIELDS,
   PAGE_SIZE,
   type Direction,
+  type PhotoFilter,
   type Query,
   type Scope,
   type Sort,
@@ -28,6 +29,7 @@ export interface SavedPayload {
     readonly status?: Status;
     readonly scope?: Scope;
     readonly categoryId?: string;
+    readonly photo?: PhotoFilter;
   };
   readonly sort: Sort;
   readonly direction: Direction;

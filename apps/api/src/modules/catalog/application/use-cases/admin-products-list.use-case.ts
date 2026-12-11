@@ -5,7 +5,9 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { CATALOG_PRODUCT_VIEW } from '../../contracts/permissions';
 import { PRODUCT_SCOPES, type ProductScope } from '../../domain/product';
 import {
+  ADMIN_PRODUCT_PHOTO_FILTERS,
   ADMIN_PRODUCT_SORTS,
+  type AdminProductPhotoFilter,
   type AdminProductSort,
   type AdminProductStatus,
   type AdminProductsFilter,
@@ -33,7 +35,7 @@ import {
   CATALOG_PRODUCT_PAUSE,
 } from '../../contracts/permissions';
 
-export { ADMIN_PRODUCT_SORTS };
+export { ADMIN_PRODUCT_PHOTO_FILTERS, ADMIN_PRODUCT_SORTS };
 
 /** The tabs of the list: what each shows, by product status (catalog design 9.2). */
 export const ADMIN_PRODUCT_VIEWS = ['active', 'all', 'inactive'] as const;
@@ -81,6 +83,8 @@ export interface AdminProductsListInput {
   readonly categoryId?: unknown;
   readonly typeCode?: unknown;
   readonly sellerId?: unknown;
+  /** `needs-attention`: published products whose shop photos carry a quality warning (photo studio 3d). */
+  readonly photo?: unknown;
   readonly sort?: unknown;
   readonly direction?: unknown;
   readonly page?: unknown;
@@ -196,6 +200,7 @@ const KEYS = new Set<string>([
   'categoryId',
   'typeCode',
   'sellerId',
+  'photo',
   'sort',
   'direction',
   'page',
@@ -213,6 +218,7 @@ export interface ProductSelector {
   readonly categoryId: Id<'Category'> | null;
   readonly typeCode: string | null;
   readonly sellerId: Id<'Seller'> | null;
+  readonly photo: AdminProductPhotoFilter | null;
 }
 
 interface Parsed extends ProductSelector {
@@ -247,8 +253,8 @@ function idOf<K extends string>(
 }
 
 /**
- * The selector part of a closed record: `view`, `q`, `scope`, `status`, `categoryId`, `typeCode`
- * and `sellerId`, each checked as the list checks it. Keys of the record that are not selector
+ * The selector part of a closed record: `view`, `q`, `scope`, `status`, `categoryId`, `typeCode`,
+ * `sellerId` and `photo`, each checked as the list checks it. Keys of the record that are not selector
  * keys are ignored here (the caller owns them).
  */
 export function parseSelector(
@@ -266,6 +272,8 @@ export function parseSelector(
   if (!categoryId.ok) return categoryId;
   const sellerId = idOf<'Seller'>(at('sellerId'), record['sellerId']);
   if (!sellerId.ok) return sellerId;
+  const photo = oneOf(at('photo'), record['photo'], ADMIN_PRODUCT_PHOTO_FILTERS, null);
+  if (!photo.ok) return photo;
   let text: string | null = null;
   if (!absent(record['q'])) {
     const q = record['q'];
@@ -290,6 +298,7 @@ export function parseSelector(
     categoryId: categoryId.value,
     typeCode,
     sellerId: sellerId.value,
+    photo: photo.value,
   });
 }
 
@@ -307,6 +316,7 @@ export function filterOfSelector(
     categoryId: selector.categoryId,
     typeCode: selector.typeCode,
     sellerId: selector.sellerId,
+    photo: selector.photo,
     text: selector.text,
     locale,
   };
@@ -339,7 +349,7 @@ function parse(input: unknown): Result<Parsed, ValidationFailure> {
  * and SELLER scope, for the admin Catalogue page. A tab (`view`) narrows by state (`active` is
  * published and not paused, `inactive` is unpublished, withdrawn and paused, `all` every status
  * but draft and discarded); free text matches the name in the Market's default locale or the product code;
- * filters narrow by scope, status, category, product type and owner seller; paged by `page` and
+ * filters narrow by scope, status, category, product type, owner seller and photo warnings; paged by `page` and
  * `pageSize`. The answer carries the three tab counts for the same search and filters. Rule: the
  * key `catalog.product.view` and the admin population; the Market comes from the context, so
  * another Market's product is never read. No price and no stock: catalog does not import

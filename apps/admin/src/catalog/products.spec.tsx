@@ -16,7 +16,9 @@ import {
   cleanColumns,
   queryString,
   DEFAULT_QUERY,
+  filtersFromLink,
   type CategoryTree,
+  type Filters,
   type ProductRow,
   type ProductsPage,
 } from './products-types.ts';
@@ -100,6 +102,7 @@ const ALL_KEYS = [
 function mount(
   permissionKeys: readonly string[] = ALL_KEYS,
   market: { readonly id: string; readonly name: string } = { id: 'AU', name: 'Australia' },
+  linkFilters: Filters = {},
 ) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -110,6 +113,7 @@ function mount(
         timeZone="Australia/Brisbane"
         permissionKeys={permissionKeys}
         csrfToken="csrf-1"
+        linkFilters={linkFilters}
       />
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
     </NextIntlClientProvider>,
@@ -282,6 +286,53 @@ describe('admin product list', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter Status is Withdrawn' }));
     await waitFor(() => expect(lastList()).not.toContain('status='));
     expect(lastList()).toContain(`categoryId=${CATEGORY}`);
+  });
+
+  // Photo studio 3d: the Work queue row «Photo needs attention» links here with the photo filter.
+  it('opens on the photo filter a link names, as a chip that can be removed', async () => {
+    serve(() => page([row()]));
+    mount(ALL_KEYS, undefined, filtersFromLink({ photo: 'needs-attention' }));
+    await screen.findByText('Lamb cutlets 500 g');
+    expect(lastList()).toContain('view=active');
+    expect(lastList()).toContain('photo=needs-attention');
+    expect(screen.getByText('Photo status is Needs attention')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove filter Photo status is Needs attention' }),
+    );
+    await waitFor(() => expect(lastList()).not.toContain('photo='));
+  });
+
+  it('takes from a link only the filters and values the list knows', () => {
+    expect(
+      filtersFromLink({ photo: 'needs-attention', status: 'paused', scope: 'SELLER' }),
+    ).toEqual({ photo: 'needs-attention', status: 'paused', scope: 'SELLER' });
+    expect(filtersFromLink({ categoryId: CATEGORY })).toEqual({ categoryId: CATEGORY });
+    expect(
+      filtersFromLink({
+        photo: 'blurry',
+        status: 'draft',
+        categoryId: 'nope',
+        view: 'all',
+        scope: ['SELLER', 'PLATFORM'],
+      }),
+    ).toEqual({});
+  });
+
+  it('offers the photo condition in the filter builder', async () => {
+    serve(() => page([row()]));
+    mount();
+    await screen.findByText('Lamb cutlets 500 g');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(panel).getByLabelText('Field'), { target: { value: 'photo' } });
+    fireEvent.change(within(panel).getByLabelText('Value'), {
+      target: { value: 'needs-attention' },
+    });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(lastList()).toContain('photo=needs-attention'));
+    expect(screen.getByText('Photo status is Needs attention')).toBeTruthy();
   });
 
   it('sorts by name, A to Z first, and by the other direction', async () => {

@@ -48,4 +48,15 @@ export interface CatalogWorkQueueCountReader {
     now: Temporal.Instant,
     staleBefore: Temporal.Instant,
   ): Promise<WorkQueueCount>;
+
+  /**
+   * The published, not paused products whose published version shows a photo with a quality
+   * warning (review queue, photo studio 3d). Overdue: a warned photo checked before the age limit;
+   * `oldestAt` is the earliest such check.
+   */
+  photosNeedAttention(
+    market: MarketContext,
+    now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount>;
 }

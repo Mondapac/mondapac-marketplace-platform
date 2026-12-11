@@ -6,6 +6,7 @@ import type { ReadOfferReviewQueue } from '../application/use-cases/read-offer-r
 import type { CountClaimsWithoutCertificate } from '../application/use-cases/count-claims-without-certificate.use-case';
 import type { CountBrandMerges } from '../application/use-cases/count-brand-merges.use-case';
 import type { CountCategoryProposals } from '../application/use-cases/count-category-proposals.use-case';
+import type { CountPhotosNeedAttention } from '../application/use-cases/count-photos-need-attention.use-case';
 import type { CatalogWorkQueueFacade } from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to each use case, so the gate runs. */
@@ -17,6 +18,7 @@ export class CatalogWorkQueueFacadeImplementation implements CatalogWorkQueueFac
     private readonly brandMergesUseCase: CountBrandMerges,
     private readonly categoryProposalsUseCase: CountCategoryProposals,
     private readonly offerReviewQueueUseCase: ReadOfferReviewQueue,
+    private readonly photosNeedAttentionUseCase: CountPhotosNeedAttention,
   ) {}
 
   claimsWithoutCertificate(context: CallContext, query: WorkQueueCountQuery) {
@@ -41,5 +43,9 @@ export class CatalogWorkQueueFacadeImplementation implements CatalogWorkQueueFac
 
   categoryProposals(context: CallContext, query: WorkQueueCountQuery) {
     return this.categoryProposalsUseCase.execute(context, query);
+  }
+
+  photosNeedAttention(context: CallContext, query: WorkQueueCountQuery) {
+    return this.photosNeedAttentionUseCase.execute(context, query);
   }
 }

@@ -78,6 +78,7 @@ const SELECTOR_KEYS = new Set([
   'categoryId',
   'typeCode',
   'sellerId',
+  'photo',
 ]);
 
 const STATUS_LABELS: Readonly<Record<string, string>> = Object.freeze({

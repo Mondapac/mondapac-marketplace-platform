@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-attention-which-photo",
+  "area": "catalog",
+  "title": "Show which photo needs attention in the Products list",
+  "desc": "The Products list photo filter (photo studio 3d) lists the products; the admin opens the product version review to see which photo is warned and why. Later: a column or chip with the warnings (small, blurry, dark, bright, cut-off, duplicate) and the count of warned photos per product, plus an index if the count grows slow.",
+  "src": "docs/design/data/catalog.md 3.19m (photo studio phase 3d)",
+  "date": "2026-12-11",
+  "trig": "Admins work the Photo needs attention list daily, or its count read passes 200 ms",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -59,6 +59,12 @@ export interface CatalogWorkQueueFacade {
     context: CallContext,
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
+  /** The published products whose shop photos carry a quality warning (photo studio 3d). */
+  photosNeedAttention(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
 }
 
 /** Nest token of the {@link CatalogWorkQueueFacade}, provided and exported by `CatalogModule`. */
