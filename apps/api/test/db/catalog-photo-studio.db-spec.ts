@@ -43,6 +43,7 @@ import { simpleProductType } from '../../src/modules/catalog/domain/product-type
 import type { PhotoStudioJobStore } from '../../src/modules/catalog/application/ports/photo-studio-job.store';
 import type { SellerCutoutGrant } from '../../src/modules/catalog/application/ports/photo-studio-entitlements';
 import { PrismaPhotoStudioJobStore } from '../../src/modules/catalog/infrastructure/prisma-photo-studio-job.store';
+import { PrismaSellerPhotoStudioReader } from '../../src/modules/catalog/infrastructure/prisma-seller-photo-studio.reader';
 import { PrismaPhotoMarkReader } from '../../src/modules/catalog/infrastructure/prisma-photo-mark.reader';
 import { RegistryMarketDayCalendar } from '../../src/modules/catalog/infrastructure/registry-market-day-calendar';
 import { PrismaPhotoStudioRepository } from '../../src/modules/catalog/infrastructure/prisma-photo-studio.repository';
@@ -2245,6 +2246,117 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         );
         expect(again).toBe(false);
       });
+    });
+  });
+
+  describe('one seller’s photo counts (3i)', () => {
+    it('counts each clean photo once: Original, Studio, Processing, Failed, Waiting', async () => {
+      const reader = new PrismaSellerPhotoStudioReader(persistence.service);
+      // Studio off while the photos are uploaded: no job of its own, so each state is set by hand.
+      const was = studioOn;
+      studioOn = false;
+      const seller = uuid7() as Id<'Seller'>;
+      const other = uuid7() as Id<'Seller'>;
+      type Pic = { productId: string; imageId: string };
+      const photoOf = async (owner: Id<'Seller'>): Promise<Pic> => {
+        const product = await newProduct(owner);
+        const view = await uploaded(product.state.id, upload, { sellerId: owner });
+        return { productId: product.state.id, imageId: view.imageId };
+      };
+      const addJob = async (p: Pic, status: 'queued' | 'done' | 'failed'): Promise<string> => {
+        const id = uuid7();
+        const extra =
+          status === 'done'
+            ? { finished_at: T0.toString() }
+            : status === 'failed'
+              ? { finished_at: T0.toString(), failure_code: 'engine' }
+              : {};
+        const row: Record<string, unknown> = {
+          ...base,
+          id,
+          image_id: p.imageId,
+          product_id: p.productId,
+          settings_version: OWN_VERSION,
+          engine_version: `e-${randomUUID().slice(0, 8)}`,
+          status,
+          priority: 0,
+          attempts: 0,
+          steps: '[]',
+          created_at: T0.toString(),
+          ...extra,
+        };
+        const columns = Object.keys(row);
+        await app.query(
+          `INSERT INTO catalog.photo_studio_jobs (${columns.join(', ')}) VALUES (${columns.map((_, i) => `$${i + 1}`).join(', ')})`,
+          Object.values(row),
+        );
+        return id;
+      };
+      const addSet = async (p: Pic): Promise<void> => {
+        const jobId = await addJob(p, 'done');
+        await app.query(
+          `INSERT INTO catalog.product_image_studio_renditions
+             (market_id, tenant_id, image_id, product_id, job_id, size_code, format_code, object_key, sha256, byte_size, pixel_width, pixel_height)
+           VALUES ($1, $2, $3, $4, $5, 'large', 'jpeg', $6, $7, 10, 10, 10)`,
+          [
+            market.marketId,
+            market.tenantId,
+            p.imageId,
+            p.productId,
+            jobId,
+            `${p.productId}/${p.imageId}/studio-${jobId}/large.jpg`,
+            Buffer.alloc(32),
+          ],
+        );
+      };
+      const choose = (p: Pic, forced: boolean) =>
+        app.query(
+          `INSERT INTO catalog.product_image_studio_choices
+             (market_id, tenant_id, image_id, product_id, choice, chosen_at, chosen_by_account_id, original_forced)
+           VALUES ($1, $2, $3, $4, 'original', $5, $6, $7)`,
+          [
+            market.marketId,
+            market.tenantId,
+            p.imageId,
+            p.productId,
+            T0.toString(),
+            uuid7(),
+            forced,
+          ],
+        );
+
+      const chosen = await photoOf(seller);
+      const forced = await photoOf(seller);
+      const studioPhoto = await photoOf(seller);
+      const queued = await photoOf(seller);
+      const failed = await photoOf(seller);
+      const retried = await photoOf(seller);
+      await photoOf(seller);
+      await photoOf(other);
+      await choose(chosen, false);
+      await choose(forced, true);
+      await addSet(studioPhoto);
+      await addJob(queued, 'queued');
+      await addJob(failed, 'failed');
+      // A failed job followed by a queued retry is Processing, not Failed.
+      await addJob(retried, 'failed');
+      await addJob(retried, 'queued');
+      // A photo with a set and an Original choice counts as Original only.
+      await addSet(chosen);
+
+      studioOn = was;
+      const counts = await inUnit(() => reader.counts(market, seller));
+      expect(counts).toEqual({
+        photos: 7,
+        original: 2,
+        originalForced: 1,
+        studio: 1,
+        processing: 2,
+        failed: 1,
+        waiting: 1,
+      });
+      const otherCounts = await inUnit(() => reader.counts(market, other));
+      expect(otherCounts).toMatchObject({ photos: 1, waiting: 1 });
     });
   });
 

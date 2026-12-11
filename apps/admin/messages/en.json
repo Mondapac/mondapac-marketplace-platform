@@ -2164,6 +2164,32 @@
         "unknown": "That did not work. Try again."
       }
     },
+    "photo-studio": {
+      "title": "Photo studio",
+      "unreadable": "The photo studio numbers for this seller could not be read.",
+      "grant-unreadable": "This seller's background removal could not be read from the membership, so it is shown as off.",
+      "studio-off": "The photo studio is off in this Market (Settings › Photo studio). New photos are kept as uploaded.",
+      "cutout-market-off": "Background removal is off in this Market (Settings › Photo studio), so no photo is cut out whatever the plan says.",
+      "failed-note": "{count, plural, one {# photo has} other {# photos have}} failed in the studio and stay on the original. An admin can re-process a photo from the product's version review.",
+      "change-hint": "Change the plan or give an override in the Membership card above. A photo is counted once, when its background removal starts.",
+      "row": {
+        "market": "Studio in this Market",
+        "cutout-market": "Background removal in this Market",
+        "cutout-seller": "Background removal for this seller",
+        "used": "Used this month",
+        "photos": "Photos",
+        "studio": "Studio",
+        "original": "Original",
+        "processing": "Processing",
+        "failed": "Failed",
+        "waiting": "Waiting"
+      },
+      "market": { "on": "On", "off": "Off" },
+      "per-month": "{formatted} photos a month",
+      "override-until": "Override until {when}",
+      "used-value": "{used} of {limit}, starts again {when}",
+      "original-forced": "{count} ({forced} forced by an admin)"
+    },
     "blog-access": {
       "title": "Blog",
       "help": "Lets this seller write blog posts, which a reviewer checks before they go live. Off by default. Switching it off keeps the posts.",

@@ -95,6 +95,9 @@ import { PhotoStudioReprocessController } from './presentation/photo-studio-repr
 import { PhotoMarkCheckController } from './presentation/photo-mark-check.controller';
 import { CheckPhotoMark } from './application/use-cases/check-photo-mark.use-case';
 import { PHOTO_MARK_READER } from './application/ports/photo-mark.reader';
+import { SELLER_PHOTO_STUDIO_READER } from './application/ports/seller-photo-studio.reader';
+import { AdminSellerPhotoStudioController } from './presentation/admin-seller-photo-studio.controller';
+import { AdminSellerPhotoStudioRead } from './application/use-cases/admin-seller-photo-studio.use-case';
 import { PhotoStudioSettingsController } from './presentation/photo-studio-settings.controller';
 import { OwnPhotoStudioController } from './presentation/own-photo-studio.controller';
 import { OwnPhotoStudioQuotaRead } from './application/use-cases/own-photo-studio-quota.use-case';
@@ -855,6 +858,7 @@ const PORT = {
   imageProcessor: IMAGE_PROCESSOR,
   photoStudio: PHOTO_STUDIO_REPOSITORY,
   photoMarks: PHOTO_MARK_READER,
+  sellerPhotoStudio: SELLER_PHOTO_STUDIO_READER,
   studioPriority: STUDIO_PRIORITY,
   studioJobs: PHOTO_STUDIO_JOB_STORE,
   studioRunLimits: PHOTO_STUDIO_RUN_LIMITS,
@@ -1252,6 +1256,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     PhotoStudioReprocessController,
     PhotoMarkCheckController,
     OwnPhotoStudioController,
+    AdminSellerPhotoStudioController,
     OwnReviewStandingController,
     AdminProductListController,
     AdminCustomVariantLabelsController,
@@ -3515,6 +3520,13 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       calendar: true,
       clock: true,
       ids: true,
+    }),
+    useCaseProvider(AdminSellerPhotoStudioRead, {
+      unitOfWork: true,
+      photoStudio: true,
+      sellerPhotoStudio: true,
+      calendar: true,
+      clock: true,
     }),
     useCaseProvider(OwnPhotoStudioQuotaRead, {
       unitOfWork: true,

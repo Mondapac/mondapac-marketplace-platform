@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-seller-section-list",
+  "area": "catalog",
+  "title": "List the seller's photos by studio state on the seller page",
+  "desc": "The seller page's Photo studio card (3i) shows counts only (Studio, Original, Processing, Failed, Waiting). An admin who sees Failed or Waiting photos has to find them through the product list's Photo status filter. Later: a link from each count to the Products list filtered by that seller and state (needs the Photo status filter to take the states and a seller filter), or a short list of the photos in the card.",
+  "src": "docs/design/data/catalog.md 3.19q (photo studio phase 3i)",
+  "date": "2026-12-11",
+  "trig": "Admins ask which photos are failed or waiting for one seller",
+  "prio": "پایین",
+  "status": "موکول"
+}
