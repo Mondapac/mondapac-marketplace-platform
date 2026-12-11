@@ -96,6 +96,18 @@ export const ProductImageOriginalForcedAudit = defineAuditAction({
   },
 });
 
+/**
+ * An admin marked the quality warnings of one photo of a product «Looks fine», or took the mark
+ * back, from the product version review (photo studio 3d-2). The ids and the mark only.
+ */
+export const ProductImageLooksFineAudit = defineAuditAction({
+  action: 'catalog.product.image-looks-fine-changed',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  before: { imageId: auditField.id(), looksFine: auditField.boolean() },
+  after: { imageId: auditField.id(), looksFine: auditField.boolean() },
+});
+
 /** A SELLER product was withdrawn by an admin (design 4.1); its Offer was deleted. */
 export const ProductWithdrawnAudit = defineAuditAction({
   action: 'catalog.product.withdrawn',
@@ -1403,6 +1415,7 @@ export const CATALOG_AUDIT_ACTIONS = [
   ProductImageStudioChoiceAudit,
   ProductImageStudioReprocessAudit,
   ProductImageOriginalForcedAudit,
+  ProductImageLooksFineAudit,
   PlatformCategoryMovedAudit,
   PlatformCategoryProductsMoveStartedAudit,
   ProductCategoryOverriddenAudit,

@@ -5284,6 +5284,20 @@
     }
   },
   {
+    "action": "catalog.product.image-looks-fine-changed",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "imageId": "id",
+      "looksFine": "boolean"
+    },
+    "after": {
+      "imageId": "id",
+      "looksFine": "boolean"
+    }
+  },
+  {
     "action": "catalog.platform-category.merged",
     "targetType": "catalog.platform-category",
     "targetId": "id",

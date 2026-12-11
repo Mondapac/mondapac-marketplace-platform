@@ -149,6 +149,11 @@ export interface RevisionImage {
    * Admin only: never part of a seller's view.
    */
   readonly copiedFrom?: CopiedPhotoHint;
+  /**
+   * An admin marked the photo's warnings «Looks fine» (photo studio 3d-2): it no longer counts in
+   * «Photo needs attention». Present (true) only then.
+   */
+  readonly looksFine?: true;
 }
 
 /** Where a copied photo was seen first (photo studio 3e). */
@@ -229,6 +234,19 @@ export interface ProductImageRepository {
     forced: boolean,
     by: { readonly accountId: Id<'Account'>; readonly at: Temporal.Instant },
   ): Promise<boolean>;
+  /**
+   * An admin marks a clean photo's quality warnings «Looks fine» (`looksFine` true) or takes the
+   * mark back (false); photo studio 3d-2. Answers the mark as it was before (`{ before }`), and
+   * writes nothing when it is already so. `not-found` when the photo does not exist or is not
+   * clean; `no-warning` when the studio has not checked it or found nothing to accept.
+   */
+  setLooksFine(
+    market: MarketContext,
+    productId: Id<'Product'>,
+    imageId: Id<'ProductImage'>,
+    looksFine: boolean,
+    by: { readonly accountId: Id<'Account'>; readonly at: Temporal.Instant },
+  ): Promise<{ readonly before: boolean } | 'not-found' | 'no-warning'>;
   /**
    * Moves a clean photo to taken-down. True when this call did it; false when the photo does not
    * exist or is not clean (already taken down). Forward-only (the database refuses the rest).

@@ -76,6 +76,7 @@ it('maps every refusal code of the admin photo routes to its exact status', () =
     'validation.failed': 400,
     'image.not-found': 404,
     'revision.not-found': 404,
+    'image.no-warning': 409,
     'studio.off': 409,
     'reprocess.pending': 409,
     'access.unavailable': 503,
@@ -86,6 +87,8 @@ class MemoryImages implements ProductImageRepository {
   rows: ProductImage[] = [];
   marks = new Map<string, TakedownMark>();
   revisionImages: RevisionImage[] = [];
+  // «Looks fine» marks (photo studio 3d-2), by photo id.
+  looksFine = new Set<string>();
   add() {
     return Promise.resolve();
   }
@@ -130,6 +133,17 @@ class MemoryImages implements ProductImageRepository {
         : { ...studio, originalForced: false },
     };
     return Promise.resolve(true);
+  }
+  setLooksFine(_m: unknown, productId: string, imageId: string, looksFine: boolean) {
+    const row = this.rows.find(
+      (r) => r.id === imageId && r.productId === productId && r.state === 'clean',
+    );
+    if (row === undefined) return Promise.resolve('not-found' as const);
+    if ((row.qualityFlags ?? []).length === 0) return Promise.resolve('no-warning' as const);
+    const before = this.looksFine.has(imageId);
+    if (looksFine) this.looksFine.add(imageId);
+    else this.looksFine.delete(imageId);
+    return Promise.resolve({ before });
   }
   takeDown(_m: unknown, productId: string, imageId: string, mark: TakedownMark) {
     const index = this.rows.findIndex(
@@ -350,6 +364,8 @@ describe('reviewer photo routes over HTTP (integration)', () => {
     `${productId}/images/${imageId}/studio-reprocess`;
   const forcePath = (imageId = IMAGE_A, productId = PRODUCT) =>
     `${productId}/images/${imageId}/original-forced`;
+  const looksFinePath = (imageId = IMAGE_A, productId = PRODUCT) =>
+    `${productId}/images/${imageId}/looks-fine`;
   const put = (code: string, path: string, session: Record<string, string>, payload?: unknown) =>
     http()
       .put(`/catalog/admin/products/${path}`)
@@ -667,6 +683,87 @@ describe('reviewer photo routes over HTTP (integration)', () => {
           after: { imageId: IMAGE_A, choice: 'original', forced: false },
         }),
       ]);
+    });
+
+    it("marks a photo's quality warnings Looks fine and takes the mark back, audited (photo studio 3d-2)", async () => {
+      await boot();
+      await seeded(code);
+      images.rows = [{ ...imageRow(IMAGE_A), qualityFlags: ['blurry'] }, imageRow(IMAGE_B)];
+      const approver = sessionOf(code, APPROVER, 1);
+      const viewer = sessionOf(code, VIEWER, 2);
+
+      expect((await put(code, looksFinePath(), viewer, { looksFine: true })).status).toBe(403);
+      const noCsrf = await http()
+        .put(`/catalog/admin/products/${looksFinePath()}`)
+        .set({ ...base(code), cookie: approver.cookie })
+        .send({ looksFine: true });
+      expect(noCsrf.status).toBe(403);
+      expect((await put(code, looksFinePath(), approver, { looksFine: 'yes' })).status).toBe(400);
+      expect((await put(code, looksFinePath(), approver, {})).status).toBe(400);
+      expect((await put(code, looksFinePath(), approver, { looksFine: true, x: 1 })).status).toBe(
+        400,
+      );
+      expect(
+        (await put(code, looksFinePath(id(0x1abc)), approver, { looksFine: true })).status,
+      ).toBe(404);
+      expect(
+        (await put(code, looksFinePath(IMAGE_A, OTHER_PRODUCT), approver, { looksFine: true }))
+          .status,
+      ).toBe(404);
+      // A photo with no warning has nothing to accept.
+      const clean = await put(code, looksFinePath(IMAGE_B), approver, { looksFine: true });
+      expect(clean.status).toBe(409);
+      expect((clean.body as { code: string }).code).toBe('image.no-warning');
+      expect(audits.filter((a) => a.action.startsWith('catalog.'))).toEqual([]);
+
+      const marked = await put(code, looksFinePath(), approver, { looksFine: true });
+      expect(marked.status).toBe(200);
+      expect(marked.body).toEqual({ looksFine: true });
+      // The same state again changes nothing and writes no second row.
+      expect((await put(code, looksFinePath(), approver, { looksFine: true })).body).toEqual({
+        looksFine: true,
+      });
+      const unmarked = await put(code, looksFinePath(), approver, { looksFine: false });
+      expect(unmarked.body).toEqual({ looksFine: false });
+      expect(audits.filter((a) => a.action.startsWith('catalog.'))).toEqual([
+        expect.objectContaining({
+          action: 'catalog.product.image-looks-fine-changed',
+          targetId: PRODUCT,
+          before: { imageId: IMAGE_A, looksFine: false },
+          after: { imageId: IMAGE_A, looksFine: true },
+        }),
+        expect.objectContaining({
+          action: 'catalog.product.image-looks-fine-changed',
+          before: { imageId: IMAGE_A, looksFine: true },
+          after: { imageId: IMAGE_A, looksFine: false },
+        }),
+      ]);
+
+      // A taken-down photo is not found.
+      images.rows = [{ ...images.rows[0]!, state: 'taken-down' }, images.rows[1]!];
+      expect((await put(code, looksFinePath(), approver, { looksFine: true })).status).toBe(404);
+    });
+
+    it('lists the Looks fine mark of a clean photo to the reviewer (photo studio 3d-2)', async () => {
+      await boot();
+      await seeded(code);
+      images.revisionImages = [
+        { imageId: IMAGE_B, position: 1, state: 'clean', width: 600, height: 400 },
+        {
+          imageId: IMAGE_A,
+          position: 2,
+          state: 'clean',
+          width: 600,
+          height: 400,
+          qualityFlags: ['dark'],
+          looksFine: true,
+        },
+      ];
+      const response = await get(code, listPath, sessionOf(code, VIEWER, 1));
+      expect(response.status).toBe(200);
+      const listed = (response.body as { images: { imageId: string; looksFine?: true }[] }).images;
+      expect(listed[0]).not.toHaveProperty('looksFine');
+      expect(listed[1]).toMatchObject({ imageId: IMAGE_A, looksFine: true });
     });
   });
 });

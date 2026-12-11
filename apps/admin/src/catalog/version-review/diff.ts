@@ -200,9 +200,14 @@ export interface TileStudio {
   readonly comparable: boolean;
   /** An admin forced the Original: the seller cannot choose the studio version. */
   readonly originalForced: boolean;
+  /** An admin marked the warnings «Looks fine» (photo studio 3d-2). */
+  readonly looksFine: boolean;
 }
 
-function tileStudio(studio: RevisionImageStudio | undefined): TileStudio | undefined {
+function tileStudio(
+  studio: RevisionImageStudio | undefined,
+  looksFine: boolean,
+): TileStudio | undefined {
   if (studio === undefined || studio.state === 'none') return undefined;
   return {
     state: studio.state,
@@ -213,6 +218,7 @@ function tileStudio(studio: RevisionImageStudio | undefined): TileStudio | undef
     background: studio.background,
     comparable: studio.state === 'studio' || studio.state === 'original-used',
     originalForced: studio.originalForced === true,
+    looksFine,
   };
 }
 
@@ -228,7 +234,10 @@ export function photoTiles(
   return [...images]
     .sort((a, b) => a.position - b.position)
     .map((image) => {
-      const studio = image.state === 'taken-down' ? undefined : tileStudio(image.studio);
+      const studio =
+        image.state === 'taken-down'
+          ? undefined
+          : tileStudio(image.studio, image.looksFine === true);
       return {
         imageId: image.imageId,
         position: image.position,

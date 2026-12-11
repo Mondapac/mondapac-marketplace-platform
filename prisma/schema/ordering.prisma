@@ -238,48 +238,48 @@ model OrderingSellerOrder {
 
 /// One line of an order: a sell unit, a quantity and the unit price the customer was shown.
 model OrderingOrderLine {
-  id                String               @id @db.Uuid
-  marketId          String               @map("market_id") @db.VarChar(8)
-  tenantId          String               @map("tenant_id")
-  orderId           String               @map("order_id") @db.Uuid
-  sellerOrderId     String               @map("seller_order_id") @db.Uuid
-  offerId           String               @map("offer_id") @db.Uuid
-  variantId         String               @map("variant_id") @db.Uuid
-  quantity          Int
-  unitAmount        BigInt               @map("unit_amount")
-  lineAmount        BigInt               @map("line_amount")
+  id                        String               @id @db.Uuid
+  marketId                  String               @map("market_id") @db.VarChar(8)
+  tenantId                  String               @map("tenant_id")
+  orderId                   String               @map("order_id") @db.Uuid
+  sellerOrderId             String               @map("seller_order_id") @db.Uuid
+  offerId                   String               @map("offer_id") @db.Uuid
+  variantId                 String               @map("variant_id") @db.Uuid
+  quantity                  Int
+  unitAmount                BigInt               @map("unit_amount")
+  lineAmount                BigInt               @map("line_amount")
   /// The line's discount from promotions (package T2) and its funding, frozen at placement: the
   /// seller's share plus the platform's share, at most `lineAmount` (CHECK). 0 without discount.
-  discountAmount        BigInt               @default(0) @map("discount_amount")
-  discountSellerShare   BigInt               @default(0) @map("discount_seller_share")
-  discountPlatformShare BigInt               @default(0) @map("discount_platform_share")
+  discountAmount            BigInt               @default(0) @map("discount_amount")
+  discountSellerShare       BigInt               @default(0) @map("discount_seller_share")
+  discountPlatformShare     BigInt               @default(0) @map("discount_platform_share")
   /// True when the unit price already includes GST (AU).
-  taxInclusive      Boolean              @map("tax_inclusive")
+  taxInclusive              Boolean              @map("tax_inclusive")
   /// The reservation line this order line commits.
-  reservationLineId String               @map("reservation_line_id") @db.Uuid
+  reservationLineId         String               @map("reservation_line_id") @db.Uuid
   /// The commission rate in basis points, frozen when the order was placed (COM-04); null only
   /// on lines placed before the rate was frozen.
-  commissionRateBps Int?                 @map("commission_rate_bps")
+  commissionRateBps         Int?                 @map("commission_rate_bps")
   /// Why the line carries its rate (customers phase 4b): `standard`, or `exclusive` (the Market's
   /// lower rate for the seller's exclusive customer). CHECK: `exclusive` needs `exclusiveSeller`.
-  commissionRateReason String           @default("standard") @map("commission_rate_reason")
+  commissionRateReason      String               @default("standard") @map("commission_rate_reason")
   /// True when the buyer was the exclusive customer of this line's seller at placement (joined
   /// through its invite link), whether or not a lower rate applied.
-  exclusiveSeller   Boolean              @default(false) @map("exclusive_seller")
+  exclusiveSeller           Boolean              @default(false) @map("exclusive_seller")
   /// On a line whose rate was lowered (`exclusive`): the rate it would have carried without it,
   /// the seller's rate in force at placement (CHECK: only then, and never below the line's rate).
   /// Null on every other line and on lines lowered before it was frozen.
-  commissionStandardRateBps Int?        @map("commission_standard_rate_bps")
+  commissionStandardRateBps Int?                 @map("commission_standard_rate_bps")
   /// The tax rate in basis points and the tax of the line in minor units, frozen when the order
   /// was placed (ADR-0039); both null only on lines placed before tax was recorded (CHECK).
-  taxRateBps        Int?                 @map("tax_rate_bps")
-  taxAmount         BigInt?              @map("tax_amount")
+  taxRateBps                Int?                 @map("tax_rate_bps")
+  taxAmount                 BigInt?              @map("tax_amount")
   /// The tax category code of the product at placement (catalog's published revision), frozen
   /// beside the rate; null only on lines placed before it was recorded (CHECK with the rate).
-  taxCategoryCode   String?              @map("tax_category_code") @db.VarChar(64)
-  order             OrderingOrder        @relation(fields: [marketId, orderId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
-  sellerOrder       OrderingSellerOrder  @relation(fields: [marketId, sellerOrderId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
-  refundLines       OrderingRefundLine[]
+  taxCategoryCode           String?              @map("tax_category_code") @db.VarChar(64)
+  order                     OrderingOrder        @relation(fields: [marketId, orderId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  sellerOrder               OrderingSellerOrder  @relation(fields: [marketId, sellerOrderId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  refundLines               OrderingRefundLine[]
 
   /// The foreign-key target of the refund lines: a refund line names a line of its own seller
   /// order and copies the line's quantity, which caps the units it refunds (CHECK).
@@ -664,4 +664,3 @@ model OrderingSellerOrderNote {
   @@map("seller_order_notes")
   @@schema("ordering")
 }
-

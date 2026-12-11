@@ -520,22 +520,22 @@ model IdentitySignInChallenge {
 /// grants are hand-written in the migration.
 model IdentityEmailSignInCode {
   /// UUIDv7; the codeId of identity.email-sign-in-code-requested.v1.
-  id                String    @id @db.Uuid
-  marketId          String    @map("market_id") @db.VarChar(8)
-  tenantId          String    @map("tenant_id")
+  id               String    @id @db.Uuid
+  marketId         String    @map("market_id") @db.VarChar(8)
+  tenantId         String    @map("tenant_id")
   /// As typed, for the mail only; personal data that lives minutes.
-  emailTyped        String    @map("email_typed")
-  emailNormalized   String    @map("email_normalized")
+  emailTyped       String    @map("email_typed")
+  emailNormalized  String    @map("email_normalized")
   /// SHA-256 of the token in the requesting browser's cookie (32 bytes).
-  browserTokenHash  Bytes     @map("browser_token_hash")
+  browserTokenHash Bytes     @map("browser_token_hash")
   /// HMAC-SHA-256 of the code (32 bytes); NULL until the mail handler mints and mails it.
-  codeHash          Bytes?    @map("code_hash")
+  codeHash         Bytes?    @map("code_hash")
   /// Reserved checks; the limit is policy (identity.challenges.maxAttempts).
-  attempts          Int       @db.SmallInt
-  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
-  verifiedAt        DateTime? @map("verified_at") @db.Timestamptz(6)
-  completedAt       DateTime? @map("completed_at") @db.Timestamptz(6)
-  createdAt         DateTime  @map("created_at") @db.Timestamptz(6)
+  attempts         Int       @db.SmallInt
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  verifiedAt       DateTime? @map("verified_at") @db.Timestamptz(6)
+  completedAt      DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt        DateTime  @map("created_at") @db.Timestamptz(6)
 
   /// One request per address: a new one replaces the older (a new code voids the old).
   @@unique([marketId, emailNormalized])

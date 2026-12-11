@@ -65,6 +65,22 @@ const shots = {
       await page.getByText('Mondapac set the original', { exact: false }).waitFor();
     },
   },
+  // Photo 2 (warnings): Looks fine pressed (photo studio 3d-2).
+  'looks-fine': {
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Photo studio: Photo 2' }).click();
+      await page.getByRole('dialog').waitFor();
+      await page.getByRole('button', { name: 'Looks fine', exact: true }).click();
+      await page.getByText('no longer counts in Photo needs attention', { exact: false }).waitFor();
+    },
+  },
+  // Photo 4: marked Looks fine before; the dialog says so and offers Undo.
+  'looks-fine-marked': {
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Photo studio: Photo 4' }).click();
+      await page.getByRole('dialog').waitFor();
+    },
+  },
   // Photo 4: no studio version, Re-process pressed.
   reprocess: {
     act: async (page) => {

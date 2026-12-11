@@ -18,6 +18,7 @@ import { PrismaCatalogWorkQueueCountReader } from '../../src/modules/catalog/inf
 import { PrismaAdminProductsReader } from '../../src/modules/catalog/infrastructure/prisma-admin-products.reader';
 import { PrismaOfferRepository } from '../../src/modules/catalog/infrastructure/prisma-offer.repository';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
+import { PrismaProductImageRepository } from '../../src/modules/catalog/infrastructure/prisma-product-image.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
@@ -854,6 +855,105 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
     expect(counted.count).toBeGreaterThanOrEqual(1);
     expect(counted.overdue).toBeGreaterThanOrEqual(1);
     expect(Temporal.Instant.compare(counted.oldestAt!, T0)).toBeLessThanOrEqual(0);
+  });
+
+  // Photo studio 3d-2: an admin's «Looks fine» takes a warned photo out of the filter and the
+  // queue until it is replaced; taking the mark back puts it in again.
+  it('leaves a warned photo an admin marked Looks fine out of the filter and the queue', async () => {
+    const mine = seller();
+    const images = new PrismaProductImageRepository(db.service);
+    const admin = uuid7() as Id<'Account'>;
+    const checked = async (made: Made, imageId: string, flags: string[]) =>
+      insert('product_image_quality', {
+        ...base(market),
+        image_id: imageId,
+        product_id: made.productId,
+        flags,
+        metrics: '{}',
+        dhash: Buffer.alloc(8, 1),
+        duplicate_of_image_id: null,
+        engine_version: 'test',
+        checked_at: T0.toString(),
+      });
+    const accepted = await make({ sellerId: mine, name: 'Accepted' });
+    const photo = await accepted.photo(1);
+    await checked(accepted, photo, ['dark']);
+    const other = await make({ sellerId: mine, name: 'Other' });
+    const second = await other.photo(1);
+    await checked(other, second, ['small']);
+    const plain = await make({ sellerId: mine, name: 'Plain' });
+    const plainPhoto = await plain.photo(1);
+    await checked(plain, plainPhoto, []);
+    const ids = async () =>
+      (await ask({ sellerId: mine, photo: 'needs-attention' })).items
+        .map((item) => item.productId)
+        .sort();
+    const queueCount = async () =>
+      (
+        await run(market, () =>
+          new PrismaCatalogWorkQueueCountReader(db.service).photosNeedAttention(
+            market,
+            T0,
+            T0.add({ hours: 1 }),
+          ),
+        )
+      ).count;
+    expect(await ids()).toEqual([accepted.productId, other.productId].sort());
+    const countBefore = await queueCount();
+    const mark = (productId: string, imageId: string, looksFine: boolean) =>
+      run(market, () =>
+        images.setLooksFine(
+          market,
+          productId as Id<'Product'>,
+          imageId as Id<'ProductImage'>,
+          looksFine,
+          { accountId: admin, at: T0 },
+        ),
+      );
+
+    await expect(mark(accepted.productId, photo, true)).resolves.toEqual({ before: false });
+    // The same mark again changes nothing.
+    await expect(mark(accepted.productId, photo, true)).resolves.toEqual({ before: true });
+    expect(await ids()).toEqual([other.productId]);
+    expect(await queueCount()).toBe(countBefore - 1);
+    const stored = await owner.query(
+      'SELECT product_id, marked_at, marked_by_account_id FROM catalog.product_image_looks_fine WHERE market_id = $1 AND image_id = $2',
+      [market.marketId, photo],
+    );
+    expect(stored.rows).toEqual([
+      {
+        product_id: accepted.productId,
+        marked_at: new Date(T0.epochMilliseconds),
+        marked_by_account_id: admin,
+      },
+    ]);
+    // The revision list tells the reviewer.
+    const listed = await run(market, () =>
+      images.listForRevision(
+        market,
+        accepted.productId,
+        accepted.revisionId as Id<'ProductRevision'>,
+      ),
+    );
+    expect(listed[0]).toMatchObject({ imageId: photo, looksFine: true });
+
+    // Nothing to accept on a photo with no warning, a photo of another product or none at all.
+    await expect(mark(plain.productId, plainPhoto, true)).resolves.toBe('no-warning');
+    await expect(mark(plain.productId, photo, true)).resolves.toBe('not-found');
+    // The mark names its photo's product (the foreign key holds the three together).
+    await expect(
+      insert('product_image_looks_fine', {
+        ...base(market),
+        image_id: second,
+        product_id: accepted.productId,
+        marked_at: T0.toString(),
+        marked_by_account_id: admin,
+      }),
+    ).rejects.toThrow(/product_image_looks_fine_market_id_image_id_product_id_fkey/);
+
+    await expect(mark(accepted.productId, photo, false)).resolves.toEqual({ before: true });
+    expect(await ids()).toEqual([accepted.productId, other.productId].sort());
+    expect(await queueCount()).toBe(countBefore);
   });
 
   it('shows a never-published product with the name, category and photo of its pending revision', async () => {

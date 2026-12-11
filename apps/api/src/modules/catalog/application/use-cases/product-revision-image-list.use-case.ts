@@ -38,6 +38,11 @@ export interface RevisionImageView {
     readonly imageId: string;
     readonly productCode: string | null;
   };
+  /**
+   * Present (true) when an admin marked the photo's quality warnings «Looks fine» (photo studio
+   * 3d-2): it no longer counts in «Photo needs attention». Admin only.
+   */
+  readonly looksFine?: true;
 }
 
 export type ProductRevisionImageListFailure =
@@ -117,6 +122,9 @@ export class ProductRevisionImageList extends UseCase<
                 productCode: image.copiedFrom.productCode,
               },
             }),
+        ...(image.looksFine === true && image.state === 'clean'
+          ? { looksFine: true as const }
+          : {}),
       })),
     );
   }

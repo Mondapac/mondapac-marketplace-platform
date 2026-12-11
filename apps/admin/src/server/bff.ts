@@ -915,6 +915,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/platform-products/:id/images/:id/studio-choice',
     // Force a product photo's Original and lock it, or lift the lock (catalog, photo studio 3c).
     'catalog/admin/products/:id/images/:id/original-forced',
+    // Mark a product photo's quality warnings Looks fine, or undo it (catalog, photo studio 3d-2).
+    'catalog/admin/products/:id/images/:id/looks-fine',
     // A seller's Offer review flags (sellers, SEL-25): `{on, reason, expectedVersion}`; Trusted
     // from start and the stop are protected, so they may ask a fresh two-step code.
     'sellers/admin/:id/offer-review/trusted',
