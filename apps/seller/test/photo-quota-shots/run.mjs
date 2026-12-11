@@ -41,7 +41,9 @@ const requireFrom = createRequire(import.meta.url);
 const { chromium } = requireFrom(process.env.PLAYWRIGHT_PATH ?? 'playwright');
 const browser = await chromium.launch();
 for (const scheme of ['light', 'dark']) {
-  for (const scenario of ['manual', 'warning', 'reached', 'requested']) {
+  for (const scenario of (process.env.SCENARIOS ?? 'manual,warning,reached,requested,forced').split(
+    ',',
+  )) {
     for (const width of [1280, 375]) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },

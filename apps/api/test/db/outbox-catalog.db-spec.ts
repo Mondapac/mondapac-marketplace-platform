@@ -81,11 +81,14 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Photo studio phase 2d: the upload's jobs stay idempotent; a seller's Remove background is a job
   // of its own, at most one open per photo.
   'catalog.photo_studio_jobs_work_key':
-    'CREATE UNIQUE INDEX photo_studio_jobs_work_key ON catalog.photo_studio_jobs USING btree (market_id, image_id, settings_version, engine_version) WHERE (cutout_requested_by IS NULL)',
+    'CREATE UNIQUE INDEX photo_studio_jobs_work_key ON catalog.photo_studio_jobs USING btree (market_id, image_id, settings_version, engine_version) WHERE ((cutout_requested_by IS NULL) AND (reprocess_requested_by IS NULL))',
   'catalog.photo_studio_jobs_requests_idx':
     'CREATE INDEX photo_studio_jobs_requests_idx ON catalog.photo_studio_jobs USING btree (market_id, created_at) WHERE (cutout_requested_by IS NOT NULL)',
   'catalog.photo_studio_jobs_open_request_key':
     "CREATE UNIQUE INDEX photo_studio_jobs_open_request_key ON catalog.photo_studio_jobs USING btree (market_id, image_id) WHERE ((cutout_requested_by IS NOT NULL) AND (status = ANY (ARRAY['queued'::text, 'running'::text])))",
+  // Photo studio phase 3c: an admin's re-process of one photo, at most one open per photo.
+  'catalog.photo_studio_jobs_open_reprocess_key':
+    "CREATE UNIQUE INDEX photo_studio_jobs_open_reprocess_key ON catalog.photo_studio_jobs USING btree (market_id, image_id) WHERE ((reprocess_requested_by IS NOT NULL) AND (status = ANY (ARRAY['queued'::text, 'running'::text])))",
   // Attributes A2: one open relaxation request per attribute definition (data design 3.21).
   'catalog.attribute_relaxation_requests_open_definition_key':
     "CREATE UNIQUE INDEX attribute_relaxation_requests_open_definition_key ON catalog.attribute_relaxation_requests USING btree (market_id, definition_id) WHERE (status = 'open'::text)",

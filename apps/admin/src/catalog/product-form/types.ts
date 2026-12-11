@@ -185,6 +185,8 @@ export interface ProductImage {
     readonly state: 'none' | 'processing' | 'studio' | 'original-used' | 'unavailable';
     readonly choice: 'studio' | 'original';
     readonly flags: readonly string[];
+    /** The Original was forced in the product version review (photo studio 3c). */
+    readonly originalForced?: true;
   };
 }
 

@@ -153,7 +153,7 @@ export class PrismaProductImageRepository implements ProductImageRepository {
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: 1,
         },
-        studioChoices: { select: { choice: true } },
+        studioChoices: { select: { choice: true, originalForced: true } },
         quality: { select: { flags: true } },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -178,7 +178,7 @@ export class PrismaProductImageRepository implements ProductImageRepository {
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: 1,
         },
-        studioChoices: { select: { choice: true } },
+        studioChoices: { select: { choice: true, originalForced: true } },
         quality: { select: { flags: true } },
       },
     });
@@ -217,7 +217,7 @@ export class PrismaProductImageRepository implements ProductImageRepository {
               orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
               take: 1,
             },
-            studioChoices: { select: { choice: true } },
+            studioChoices: { select: { choice: true, originalForced: true } },
             quality: { select: { flags: true } },
           },
         },
@@ -242,7 +242,7 @@ export class PrismaProductImageRepository implements ProductImageRepository {
     imageId: Id<'ProductImage'>,
     choice: StudioChoice,
     by: { readonly accountId: Id<'Account'>; readonly at: Temporal.Instant },
-  ): Promise<boolean> {
+  ): Promise<boolean | 'forced'> {
     const tx = this.prisma.tx(market);
     const clean = await tx.catalogProductImage.findFirst({
       where: { marketId: market.marketId, productId, id: imageId, state: 'clean' },
@@ -252,13 +252,65 @@ export class PrismaProductImageRepository implements ProductImageRepository {
     const chosenAt = new Date(by.at.epochMilliseconds);
     const change = { choice, chosenAt, chosenByAccountId: by.accountId };
     const where = { marketId: market.marketId, imageId };
+    // The studio version is never chosen over a forced Original (photo studio 3c): the update
+    // names the lock it saw, so a force that lands first leaves this update matching no row.
+    const open = choice === 'studio' ? { ...where, originalForced: false } : where;
+    const { count } = await tx.catalogProductImageStudioChoice.updateMany({
+      where: open,
+      data: change,
+    });
+    if (count === 0) {
+      const created = await tx.catalogProductImageStudioChoice.createMany({
+        data: [{ ...where, tenantId: market.tenantId, productId, ...change }],
+        skipDuplicates: true,
+      });
+      if (created.count === 0) {
+        // A row exists: forced (a studio choice is refused), or a choice that landed between the
+        // two statements (this one is the later, so it wins).
+        const again = await tx.catalogProductImageStudioChoice.updateMany({
+          where: open,
+          data: change,
+        });
+        if (again.count === 0) return 'forced';
+      }
+    }
+    return true;
+  }
+
+  async setOriginalForced(
+    market: MarketContext,
+    productId: Id<'Product'>,
+    imageId: Id<'ProductImage'>,
+    forced: boolean,
+    by: { readonly accountId: Id<'Account'>; readonly at: Temporal.Instant },
+  ): Promise<boolean> {
+    const tx = this.prisma.tx(market);
+    const clean = await tx.catalogProductImage.findFirst({
+      where: { marketId: market.marketId, productId, id: imageId, state: 'clean' },
+      select: { id: true },
+    });
+    if (clean === null) return false;
+    const where = { marketId: market.marketId, imageId };
+    if (!forced) {
+      // Lifting keeps the Original chosen; the seller may choose the studio version again.
+      await tx.catalogProductImageStudioChoice.updateMany({
+        where,
+        data: { originalForced: false },
+      });
+      return true;
+    }
+    const change = {
+      choice: 'original',
+      originalForced: true,
+      chosenAt: new Date(by.at.epochMilliseconds),
+      chosenByAccountId: by.accountId,
+    };
     const { count } = await tx.catalogProductImageStudioChoice.updateMany({ where, data: change });
     if (count === 0) {
       const created = await tx.catalogProductImageStudioChoice.createMany({
         data: [{ ...where, tenantId: market.tenantId, productId, ...change }],
         skipDuplicates: true,
       });
-      // A choice that landed between the two statements: this one is the later, so it wins.
       if (created.count === 0) {
         await tx.catalogProductImageStudioChoice.updateMany({ where, data: change });
       }
@@ -430,7 +482,7 @@ export function cutoutRan(steps: unknown): boolean {
 function studioOf(row: {
   studioRenditions?: readonly StudioFileRow[];
   studioJobs?: readonly { status: string; cutoutRequestedBy?: string | null }[];
-  studioChoices?: readonly { choice: string }[];
+  studioChoices?: readonly { choice: string; originalForced?: boolean }[];
 }): ImageStudio {
   const finished = (row.studioRenditions ?? []).filter(
     (file) =>
@@ -462,6 +514,7 @@ function studioOf(row: {
   const newestSet = finished.find((file) => jobKey(file) === newest);
   return {
     choice: row.studioChoices?.[0]?.choice === 'original' ? 'original' : 'studio',
+    ...(row.studioChoices?.[0]?.originalForced === true ? { originalForced: true } : {}),
     jobStatus:
       status === 'queued' || status === 'running' || status === 'done' || status === 'failed'
         ? status
@@ -487,7 +540,7 @@ function toImage(row: {
   masters?: readonly { objectKey: string }[];
   studioRenditions?: readonly StudioFileRow[];
   studioJobs?: readonly { status: string; cutoutRequestedBy?: string | null }[];
-  studioChoices?: readonly { choice: string }[];
+  studioChoices?: readonly { choice: string; originalForced?: boolean }[];
   quality?: readonly { flags: string[] }[];
   renditions: readonly {
     sizeCode: string;

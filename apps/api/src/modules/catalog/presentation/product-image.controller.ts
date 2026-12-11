@@ -72,6 +72,8 @@ export const PRODUCT_IMAGE_STATUS: Readonly<Record<string, number>> = Object.fre
   'cutout.monthly-limit': 409,
   'cutout.daily-cap': 429,
   'cutout.retry-later': 429,
+  // An admin forced the photo's Original (photo studio 3c).
+  'image.original-forced': 409,
 });
 
 function refusal(error: Refusal, response: Response, context?: CallContext): HttpException {
@@ -263,7 +265,8 @@ export class ProductImageController {
     summary: 'Choose which version of a photo the shop shows',
     description:
       'Needs catalog.own-product.edit. `choice` is `studio` (the default) or `original`. Changes only ' +
-      'which of the two files made from the reviewed upload is served; nothing is re-reviewed.',
+      'which of the two files made from the reviewed upload is served; nothing is re-reviewed. ' +
+      'When Mondapac forced the Original (`studio.originalForced`), `studio` is image.original-forced.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: ProductImageStudioChoiceRequest })
@@ -272,6 +275,7 @@ export class ProductImageController {
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
   @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied, request.csrf' })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'image.not-found' })
+  @ApiConflictResponse({ type: ApiErrorBody, description: 'image.original-forced' })
   @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
   async choose(
     @Call() context: CallContext,

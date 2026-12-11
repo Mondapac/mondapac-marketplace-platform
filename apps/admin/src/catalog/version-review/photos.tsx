@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../../api/client.ts';
 import { decisionProblemOf, type DecisionProblem } from './errors.ts';
-import type { PhotoTile } from './diff.ts';
+import type { PhotoTile, TileStudio } from './diff.ts';
 import { TAKEDOWN_REASONS } from './types.ts';
 
 const imageSrc = (
@@ -44,6 +44,7 @@ export function PhotoTiles({
   tiles,
   removed,
   canTakeDown,
+  canManageStudio = false,
   csrfToken,
 }: {
   readonly productId: string;
@@ -52,16 +53,25 @@ export function PhotoTiles({
   readonly removed: number;
   /** Holds catalog.product.delete: may take a photo down. */
   readonly canTakeDown: boolean;
+  /** Holds catalog.product.approve: may re-process a photo and force its Original (3c, PR 2). */
+  readonly canManageStudio?: boolean;
   readonly csrfToken: string;
 }) {
   const t = useTranslations('catalog.version.photos');
   const [takenDown, setTakenDown] = useState<ReadonlySet<string>>(new Set());
   const [large, setLarge] = useState<PhotoTile | null>(null);
-  const [compared, setCompared] = useState<PhotoTile | null>(null);
+  const [comparedId, setComparedId] = useState<string | null>(null);
   const [target, setTarget] = useState<PhotoTile | null>(null);
-  const shown = tiles.map((tile) =>
-    takenDown.has(tile.imageId) ? { ...tile, mark: 'taken-down' as const } : tile,
-  );
+  // What this page changed of a photo's studio part (a forced Original, or one lifted).
+  const [studioOf, setStudioOf] = useState<ReadonlyMap<string, TileStudio>>(new Map());
+  const shown = tiles.map((tile) => {
+    // A photo taken down here loses its studio part, as the list shows it.
+    if (takenDown.has(tile.imageId))
+      return { ...tile, mark: 'taken-down' as const, studio: undefined };
+    const studio = studioOf.get(tile.imageId);
+    return studio === undefined ? tile : { ...tile, studio };
+  });
+  const compared = shown.find((tile) => tile.imageId === comparedId && tile.studio !== undefined);
   const name = (tile: PhotoTile) => t('name', { position: tile.position });
 
   return (
@@ -104,6 +114,11 @@ export function PhotoTiles({
                     {t(`studio.tile.${tile.studio.state}`)}
                   </Badge>
                 </div>
+                {tile.studio.originalForced ? (
+                  <div>
+                    <Badge tone="neutral">{t('studio.tile-forced')}</Badge>
+                  </div>
+                ) : null}
                 {tile.studio.flags.length === 0 ? null : (
                   <ul
                     className="flex flex-wrap gap-1"
@@ -127,10 +142,10 @@ export function PhotoTiles({
                 >
                   {t('view')}
                 </Button>
-                {tile.studio?.comparable === true ? (
+                {tile.studio?.comparable === true || (tile.studio && canManageStudio) ? (
                   <Button
                     variant="secondary"
-                    onClick={() => setCompared(tile)}
+                    onClick={() => setComparedId(tile.imageId)}
                     aria-label={t('studio.compare-named', { name: name(tile) })}
                   >
                     {t('studio.compare')}
@@ -173,9 +188,14 @@ export function PhotoTiles({
       </Dialog>
       <CompareDialog
         productId={productId}
-        tile={compared}
-        name={compared === null ? '' : name(compared)}
-        onClose={() => setCompared(null)}
+        tile={compared ?? null}
+        name={compared === undefined ? '' : name(compared)}
+        canManage={canManageStudio}
+        csrfToken={csrfToken}
+        onClose={() => setComparedId(null)}
+        onStudio={(imageId, studio) =>
+          setStudioOf((current) => new Map(current).set(imageId, studio))
+        }
       />
       <TakeDownDialog
         productId={productId}
@@ -202,58 +222,172 @@ function CompareDialog({
   productId,
   tile,
   name,
+  canManage,
+  csrfToken,
   onClose,
+  onStudio,
 }: {
   readonly productId: string;
   readonly tile: PhotoTile | null;
   readonly name: string;
+  /** Holds catalog.product.approve: Re-process and Use original / Allow studio are offered. */
+  readonly canManage: boolean;
+  readonly csrfToken: string;
   readonly onClose: () => void;
+  /** The photo's studio part after a forced Original or a lifted one. */
+  readonly onStudio: (imageId: string, studio: TileStudio) => void;
 }) {
   const t = useTranslations('catalog.version.photos');
+  const te = useTranslations('catalog.version.error');
   const studio = tile?.studio;
+  const [pending, setPending] = useState<'reprocess' | 'force' | null>(null);
+  // What the last action said, per photo: a done note or a problem.
+  const [note, setNote] = useState<{ readonly imageId: string; readonly text: string } | null>(
+    null,
+  );
+  const [failed, setFailed] = useState<{ readonly imageId: string; readonly text: string } | null>(
+    null,
+  );
+  const busy = useRef(false);
   const versions = [
     { key: 'original', version: undefined },
     { key: 'studio', version: 'studio' },
   ] as const;
+
+  async function act(kind: 'reprocess' | 'force', forced?: boolean) {
+    // The id is put in the path of a call that changes the shop: only ever a UUID.
+    if (tile === null || studio === undefined || busy.current || !UUID.test(tile.imageId)) return;
+    const { imageId } = tile;
+    busy.current = true;
+    setPending(kind);
+    setNote(null);
+    setFailed(null);
+    const result =
+      kind === 'reprocess'
+        ? await callApi<unknown>(
+            'POST',
+            `catalog/admin/products/${productId}/images/${imageId}/studio-reprocess`,
+            {},
+            csrfToken,
+          )
+        : await callApi<{ forced: boolean; choice: 'studio' | 'original' }>(
+            'PUT',
+            `catalog/admin/products/${productId}/images/${imageId}/original-forced`,
+            { forced },
+            csrfToken,
+          );
+    busy.current = false;
+    setPending(null);
+    if (result.ok) {
+      if (kind === 'reprocess') {
+        setNote({ imageId, text: t('studio.reprocess-queued') });
+        return;
+      }
+      const body = result.body as { forced: boolean; choice: 'studio' | 'original' };
+      onStudio(imageId, {
+        ...studio,
+        choice: body.choice,
+        originalForced: body.forced,
+        state:
+          studio.comparable && body.choice === 'original'
+            ? 'original-used'
+            : studio.comparable
+              ? 'studio'
+              : studio.state,
+      });
+      // A forced Original says itself in the lock note; only lifting it needs a word.
+      setNote(body.forced ? null : { imageId, text: t('studio.allowed-done') });
+      return;
+    }
+    if (result.failure.status === 401) {
+      window.location.assign('/session-ended');
+      return;
+    }
+    const own: Record<string, string> = {
+      'studio.off': 'studio.problem.off',
+      'reprocess.pending': 'studio.problem.pending',
+    };
+    const key = own[result.failure.code];
+    setFailed({
+      imageId,
+      text: key === undefined ? te(decisionProblemOf(result.failure)) : t(key),
+    });
+  }
+
+  const here = (entry: { readonly imageId: string } | null) =>
+    entry !== null && tile !== null && entry.imageId === tile.imageId;
+  const close = () => {
+    if (busy.current) return;
+    setNote(null);
+    setFailed(null);
+    onClose();
+  };
   return (
     <Dialog
       open={tile !== null && studio !== undefined}
       title={t('studio.compare-title', { name })}
-      onClose={onClose}
+      onClose={close}
       actions={
-        <Button variant="secondary" onClick={onClose}>
-          {t('close')}
-        </Button>
+        <>
+          {canManage && studio !== undefined ? (
+            <>
+              <Button
+                variant="secondary"
+                loading={pending === 'reprocess'}
+                disabled={pending !== null}
+                onClick={() => void act('reprocess')}
+              >
+                {t('studio.reprocess')}
+              </Button>
+              <Button
+                variant="secondary"
+                loading={pending === 'force'}
+                disabled={pending !== null}
+                onClick={() => void act('force', !studio.originalForced)}
+              >
+                {t(studio.originalForced ? 'studio.allow-studio' : 'studio.use-original')}
+              </Button>
+            </>
+          ) : null}
+          <Button variant="secondary" onClick={close} disabled={pending !== null}>
+            {t('close')}
+          </Button>
+        </>
       }
     >
       {tile === null || studio === undefined ? null : (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-fg-muted">{t(`studio.state.${studio.state}`)}</p>
-          <div className="grid grid-cols-2 gap-2 sm:gap-3">
-            {versions.map(({ key, version }) => {
-              const shown = studio.choice === key;
-              return (
-                <figure
-                  key={key}
-                  className={`flex min-w-0 flex-col gap-2 rounded-md p-1 ${
-                    shown ? 'border-2 border-accent' : 'border border-line'
-                  }`}
-                >
-                  <img
-                    src={imageSrc(productId, tile.imageId, 'large', version)}
-                    alt={t(`studio.alt.${key}`, { name })}
-                    className="aspect-square w-full rounded-sm bg-muted object-contain"
-                  />
-                  <figcaption className="flex flex-wrap items-center gap-1 text-sm [&_span]:whitespace-normal">
-                    <span className={shown ? 'font-medium' : 'text-fg-muted'}>
-                      {t(`studio.version.${key}`)}
-                    </span>
-                    {shown ? <Badge tone="success">{t('studio.shown')}</Badge> : null}
-                  </figcaption>
-                </figure>
-              );
-            })}
-          </div>
+          {here(note) ? <Banner tone="success">{note!.text}</Banner> : null}
+          {here(failed) ? <Banner tone="critical">{failed!.text}</Banner> : null}
+          {studio.originalForced ? <Banner tone="info">{t('studio.forced')}</Banner> : null}
+          {studio.comparable ? (
+            <div className="grid grid-cols-2 gap-2 sm:gap-3">
+              {versions.map(({ key, version }) => {
+                const shown = studio.choice === key;
+                return (
+                  <figure
+                    key={key}
+                    className={`flex min-w-0 flex-col gap-2 rounded-md p-1 ${
+                      shown ? 'border-2 border-accent' : 'border border-line'
+                    }`}
+                  >
+                    <img
+                      src={imageSrc(productId, tile.imageId, 'large', version)}
+                      alt={t(`studio.alt.${key}`, { name })}
+                      className="aspect-square w-full rounded-sm bg-muted object-contain"
+                    />
+                    <figcaption className="flex flex-wrap items-center gap-1 text-sm [&_span]:whitespace-normal">
+                      <span className={shown ? 'font-medium' : 'text-fg-muted'}>
+                        {t(`studio.version.${key}`)}
+                      </span>
+                      {shown ? <Badge tone="success">{t('studio.shown')}</Badge> : null}
+                    </figcaption>
+                  </figure>
+                );
+              })}
+            </div>
+          ) : null}
           <p className="text-sm">{t(`studio.background.${studio.background}`)}</p>
           {studio.flags.length === 0 ? (
             <p className="text-sm text-fg-muted">{t('studio.no-flags')}</p>
@@ -266,6 +400,7 @@ function CompareDialog({
               ))}
             </ul>
           )}
+          {canManage ? <p className="text-sm text-fg-muted">{t('studio.actions-help')}</p> : null}
         </div>
       )}
     </Dialog>

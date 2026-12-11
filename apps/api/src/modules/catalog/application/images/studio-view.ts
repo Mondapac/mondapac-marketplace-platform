@@ -28,6 +28,11 @@ export interface PhotoStudioView {
    * (the photo sits on the white frame with its own background).
    */
   readonly background: 'removed' | 'requested' | 'kept';
+  /**
+   * Present (true) when an admin forced the Original (photo studio 3c): the studio version cannot
+   * be chosen until an admin lifts it. Absent otherwise.
+   */
+  readonly originalForced?: true;
 }
 
 /** The parts of a photo its studio view is made of (a full photo, or one photo of a revision). */
@@ -57,6 +62,7 @@ export function studioViewOf(image: StudioViewSource): PhotoStudioView {
     choice: image.studio?.choice ?? 'studio',
     flags: image.qualityFlags ?? [],
     background: backgroundOf(image),
+    ...(image.studio?.originalForced === true ? { originalForced: true as const } : {}),
   };
 }
 

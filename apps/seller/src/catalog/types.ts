@@ -346,6 +346,8 @@ export interface ProductPhoto {
     readonly flags: readonly string[];
     /** The background removal (phase 2d); absent in older answers (read as `kept`). */
     readonly background?: 'removed' | 'requested' | 'kept';
+    /** Mondapac forced the Original (photo studio 3c): the studio version cannot be chosen. */
+    readonly originalForced?: true;
   };
 }
 

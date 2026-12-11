@@ -2000,6 +2000,7 @@
           "group": "Version the shop shows",
           "original": "Original",
           "version": "Studio version",
+          "original-forced": "Mondapac chose the original for this photo, so the shop shows it. Contact support if you think the studio version is right.",
           "flag": {
             "small": "Small: under 1000 px",
             "blurry": "Looks blurry",
@@ -2030,7 +2031,8 @@
           "cutout-in-progress": "This photo is already being processed. Wait for it to finish.",
           "cutout-monthly-limit": "You've used this month's background removals.",
           "cutout-daily-cap": "Background removal is busy today. Try again tomorrow.",
-          "cutout-retry-later": "You've asked for background removal too often today. Try again tomorrow."
+          "cutout-retry-later": "You've asked for background removal too often today. Try again tomorrow.",
+          "original-forced": "Mondapac chose the original for this photo. The studio version can't be chosen."
         },
         "background": {
           "title": "Background removal",

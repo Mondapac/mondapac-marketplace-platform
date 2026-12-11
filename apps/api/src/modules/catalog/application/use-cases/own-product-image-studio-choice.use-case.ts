@@ -19,6 +19,8 @@ export type OwnProductImageStudioChoiceFailure =
   | { readonly code: 'access.denied' }
   | { readonly code: 'access.unavailable' }
   | { readonly code: 'image.not-found' }
+  /** Mondapac forced this photo's Original (photo studio 3c): the studio version cannot be chosen. */
+  | { readonly code: 'image.original-forced' }
   | ValidationFailure;
 
 export interface OwnProductImageStudioChoiceDependencies {
@@ -33,6 +35,7 @@ export interface OwnProductImageStudioChoiceDependencies {
  * shop shows, the studio version (the default) or the Original (photo studio 1d). It changes only
  * which of two files made from the same reviewed upload is served; nothing is re-reviewed. A photo
  * of another seller's product, an unknown photo and a taken-down photo answer one `image.not-found`.
+ * The studio version of a photo whose Original an admin forced is `image.original-forced`.
  * Rule: key `catalog.own-product.edit`, the seller population.
  */
 export class OwnProductImageStudioChoice extends UseCase<
@@ -74,21 +77,25 @@ export class OwnProductImageStudioChoice extends UseCase<
     const { choice } = input;
     const { market } = context;
     const { deps } = this;
-    const outcome = await deps.unitOfWork.run<boolean, { readonly code: 'image.not-found' }>(
-      market,
-      async () => {
-        const owned = await ownedProduct(deps.products, market, sellerId, product.value);
-        if (owned === null) return err({ code: 'image.not-found' as const });
-        const done = await deps.images.setStudioChoice(market, product.value, image.value, choice, {
-          accountId,
-          at: deps.clock.now(),
-        });
-        return done ? ok(true) : err({ code: 'image.not-found' as const });
-      },
-    );
+    const outcome = await deps.unitOfWork.run<
+      boolean,
+      { readonly code: 'image.not-found' | 'image.original-forced' }
+    >(market, async () => {
+      const owned = await ownedProduct(deps.products, market, sellerId, product.value);
+      if (owned === null) return err({ code: 'image.not-found' as const });
+      const done = await deps.images.setStudioChoice(market, product.value, image.value, choice, {
+        accountId,
+        at: deps.clock.now(),
+      });
+      if (done === 'forced') return err({ code: 'image.original-forced' as const });
+      return done ? ok(true) : err({ code: 'image.not-found' as const });
+    });
     if (!outcome.ok) {
+      const { code } = outcome.error;
       return err(
-        outcome.error.code === 'image.not-found' ? outcome.error : { code: 'access.unavailable' },
+        code === 'image.not-found' || code === 'image.original-forced'
+          ? { code }
+          : { code: 'access.unavailable' },
       );
     }
     return ok({ choice });

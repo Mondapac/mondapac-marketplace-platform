@@ -5255,6 +5255,35 @@
     }
   },
   {
+    "action": "catalog.product.image-studio-reprocess-requested",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "imageId": "id"
+    },
+    "after": {
+      "imageId": "id",
+      "settingsVersion": "integer"
+    }
+  },
+  {
+    "action": "catalog.product.image-original-forced-changed",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "imageId": "id",
+      "choice": "enumOf(studio|original)",
+      "forced": "boolean"
+    },
+    "after": {
+      "imageId": "id",
+      "choice": "enumOf(studio|original)",
+      "forced": "boolean"
+    }
+  },
+  {
     "action": "catalog.platform-category.merged",
     "targetType": "catalog.platform-category",
     "targetId": "id",

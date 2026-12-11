@@ -2000,7 +2000,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Photo studio phase 1d: which version of a photo the shop shows; one row per photo, upserted.
     'catalog.product_image_studio_choices': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['choice', 'chosen_at', 'chosen_by_account_id'],
+      columnUpdate: ['choice', 'chosen_at', 'chosen_by_account_id', 'original_forced'],
     },
     // Photo studio phase 1b: the studio version of a photo, inserted once, deleted when superseded.
     'catalog.product_image_studio_renditions': {

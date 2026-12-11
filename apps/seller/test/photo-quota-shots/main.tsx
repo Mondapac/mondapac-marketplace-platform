@@ -29,10 +29,23 @@ const quota: PhotoQuota = {
   used,
   resetsOn: '2027-01-01',
 };
+// `forced` (photo studio 3c): Mondapac forced the Original of the first photo.
+const forced: ProductPhoto = {
+  ...photo(1, 'removed'),
+  studio: {
+    state: 'original-used',
+    choice: 'original',
+    flags: [],
+    background: 'removed',
+    originalForced: true,
+  },
+};
 const library =
   scenario === 'requested'
     ? [photo(1, 'removed'), photo(2, 'requested'), photo(3, 'kept')]
-    : [photo(1, 'removed'), photo(2, 'kept'), photo(3, 'kept')];
+    : scenario === 'forced'
+      ? [forced, photo(2, 'kept'), photo(3, 'kept')]
+      : [photo(1, 'removed'), photo(2, 'kept'), photo(3, 'kept')];
 
 globalThis.fetch = () =>
   Promise.resolve(

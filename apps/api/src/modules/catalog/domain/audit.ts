@@ -64,6 +64,38 @@ export const ProductImageStudioChoiceAudit = defineAuditAction({
   after: { imageId: auditField.id(), choice: auditField.enumOf(['studio', 'original'] as const) },
 });
 
+/**
+ * An admin re-processed one photo of a product from the product version review (photo studio 3c):
+ * a studio job at the Market's current settings version was queued. The ids and the version only.
+ */
+export const ProductImageStudioReprocessAudit = defineAuditAction({
+  action: 'catalog.product.image-studio-reprocess-requested',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  before: { imageId: auditField.id() },
+  after: { imageId: auditField.id(), settingsVersion: auditField.integer() },
+});
+
+/**
+ * An admin forced the Original of one photo of a product and locked it, or lifted the lock, from
+ * the product version review (photo studio 3c). The ids, the choice and the lock only.
+ */
+export const ProductImageOriginalForcedAudit = defineAuditAction({
+  action: 'catalog.product.image-original-forced-changed',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  before: {
+    imageId: auditField.id(),
+    choice: auditField.enumOf(['studio', 'original'] as const),
+    forced: auditField.boolean(),
+  },
+  after: {
+    imageId: auditField.id(),
+    choice: auditField.enumOf(['studio', 'original'] as const),
+    forced: auditField.boolean(),
+  },
+});
+
 /** A SELLER product was withdrawn by an admin (design 4.1); its Offer was deleted. */
 export const ProductWithdrawnAudit = defineAuditAction({
   action: 'catalog.product.withdrawn',
@@ -1369,6 +1401,8 @@ export const CATALOG_AUDIT_ACTIONS = [
   PlatformCategoryAgeRuleChangedAudit,
   ProductImageDeletedAudit,
   ProductImageStudioChoiceAudit,
+  ProductImageStudioReprocessAudit,
+  ProductImageOriginalForcedAudit,
   PlatformCategoryMovedAudit,
   PlatformCategoryProductsMoveStartedAudit,
   ProductCategoryOverriddenAudit,

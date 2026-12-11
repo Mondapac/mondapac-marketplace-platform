@@ -156,6 +156,8 @@ export interface RevisionImageStudio {
   /** Quality warnings; unknown codes are dropped before they are shown. */
   readonly flags: readonly string[];
   readonly background: 'removed' | 'requested' | 'kept';
+  /** Present when an admin forced the Original (photo studio 3c, PR 2). */
+  readonly originalForced?: true;
 }
 
 export interface RevisionImageList {

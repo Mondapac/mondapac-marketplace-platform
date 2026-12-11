@@ -174,6 +174,7 @@ export function VersionReview({
                 tiles={tiles}
                 removed={removedPhotos}
                 canTakeDown={canTakeDown}
+                canManageStudio={canDecide}
                 csrfToken={csrfToken}
               />
             )}

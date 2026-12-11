@@ -83,7 +83,23 @@ class MemoryImages implements ProductImageRepository {
     const index = this.rows.findIndex((row) => row.id === imageId && row.state === 'clean');
     const row = this.rows[index];
     if (row === undefined) return Promise.resolve(false);
+    if (choice === 'studio' && row.studio?.originalForced === true) {
+      return Promise.resolve('forced' as const);
+    }
     this.rows[index] = { ...row, studio: { jobStatus: null, files: [], ...row.studio, choice } };
+    return Promise.resolve(true);
+  }
+  setOriginalForced(_m: unknown, _p: unknown, imageId: string, forced: boolean) {
+    const index = this.rows.findIndex((row) => row.id === imageId && row.state === 'clean');
+    const row = this.rows[index];
+    if (row === undefined) return Promise.resolve(false);
+    const studio = { jobStatus: null, files: [], choice: 'studio' as const, ...row.studio };
+    this.rows[index] = {
+      ...row,
+      studio: forced
+        ? { ...studio, choice: 'original', originalForced: true }
+        : { ...studio, originalForced: false },
+    };
     return Promise.resolve(true);
   }
   takeDown() {

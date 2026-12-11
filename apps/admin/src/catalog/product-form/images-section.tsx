@@ -374,6 +374,7 @@ export function ImagesSection({
             originalSrc={imageUrl(productId, studioPhoto.imageId)}
             studioSrc={imageUrl(productId, studioPhoto.imageId, 'studio')}
             busy={choosing}
+            readOnly={studioPhoto.studio.originalForced === true}
             onChoose={(choice) => void choose(studioPhoto.imageId, choice)}
             labels={{
               processing: t('studio.state.processing'),

@@ -29,6 +29,8 @@ const images: RevisionImage[] = [
       choice: 'original',
       flags: ['blurry', 'dark', 'cut-off'],
       background: 'kept',
+      // PR 2: a reviewer forced this photo's Original.
+      originalForced: true,
     },
   },
   {
@@ -48,6 +50,17 @@ const images: RevisionImage[] = [
     studio: { state: 'unavailable', choice: 'studio', flags: ['small'], background: 'kept' },
   },
 ];
+
+// The admin's photo actions (PR 2) answer as the API does.
+window.fetch = ((input: string, init?: RequestInit) => {
+  const body = input.endsWith('/original-forced')
+    ? {
+        forced: (JSON.parse(init?.body as string) as { forced: boolean }).forced,
+        choice: 'original',
+      }
+    : { queued: true, settingsVersion: 4 };
+  return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+}) as typeof fetch;
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">

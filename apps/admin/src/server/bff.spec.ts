@@ -1292,12 +1292,17 @@ describe('relay allowlist for seller decisions', () => {
       `catalog/admin/products/${id}/revisions/${id}/approve`,
       `catalog/admin/products/${id}/revisions/${id}/request-changes`,
       `catalog/admin/products/${id}/images/${id}/take-down`,
+      `catalog/admin/products/${id}/images/${id}/studio-reprocess`,
     ]) {
       expect(
         (await relay(config, request('POST', path), path.split('/'), upstreamOk())).status,
         path,
       ).toBe(200);
     }
+    const forced = `catalog/admin/products/${id}/images/${id}/original-forced`;
+    expect(
+      (await relay(config, request('PUT', forced), forced.split('/'), upstreamOk())).status,
+    ).toBe(200);
     for (const [method, path] of [
       ['PUT', `catalog/admin/products/${id}/revisions/${id}/approve`],
       ['POST', `catalog/admin/products/nope/revisions/${id}/approve`],
@@ -1305,6 +1310,9 @@ describe('relay allowlist for seller decisions', () => {
       ['POST', `catalog/admin/products/${id}/revisions/${id}/delete`],
       ['DELETE', `catalog/admin/products/${id}/images/${id}/take-down`],
       ['POST', `catalog/admin/products/${id}/images/${id}`],
+      ['POST', `catalog/admin/products/nope/images/${id}/studio-reprocess`],
+      ['POST', `catalog/admin/products/${id}/images/${id}/original-forced`],
+      ['PUT', `catalog/admin/products/${id}/images/nope/original-forced`],
     ] as const) {
       const fetchImpl = upstreamOk();
       expect(
