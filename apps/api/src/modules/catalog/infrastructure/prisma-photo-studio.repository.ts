@@ -210,7 +210,10 @@ export class PrismaPhotoStudioRepository implements PhotoStudioRepository {
       options.legacy === true
         ? await tx.catalogProductImage.count({ where: { ...where, masters: { none: {} } } })
         : null;
-    return { photos, legacy };
+    // The two counts are separate statements, each with its own snapshot (read committed), so a
+    // photo queued or deleted between them could leave legacy above photos. Legacy photos are a
+    // subset of the candidates, so the total is never reported below them.
+    return { photos: legacy === null ? photos : Math.max(photos, legacy), legacy };
   }
 
   async enqueueMany(market: MarketContext, jobs: readonly StudioJobRequest[]): Promise<number> {
