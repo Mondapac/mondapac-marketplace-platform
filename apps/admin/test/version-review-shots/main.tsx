@@ -7,7 +7,7 @@ import type { RevisionImage } from '../../src/catalog/version-review/types.ts';
 import { VersionReview } from '../../src/catalog/version-review/version-review.tsx';
 
 // The product version review with the photo studio part of phase 3c (and the copied-photo hint of
-// 3e on photos 1 and 3): four photos (studio shown,
+// 3e on photos 1 and 3, the Looks fine mark of 3d-2 on photo 4): four photos (studio shown,
 // original chosen with warnings, in progress, no studio version), and the Compare dialog. The
 // photos are served by run.mjs (`?version=studio` = the studio picture).
 const images: RevisionImage[] = [
@@ -61,17 +61,19 @@ const images: RevisionImage[] = [
     width: 640,
     height: 480,
     studio: { state: 'unavailable', choice: 'studio', flags: ['small'], background: 'kept' },
+    // Photo studio 3d-2: a reviewer marked its warning Looks fine.
+    looksFine: true,
   },
 ];
 
 // The admin's photo actions (PR 2) answer as the API does.
 window.fetch = ((input: string, init?: RequestInit) => {
+  const sent = () => JSON.parse(init?.body as string) as Record<string, boolean>;
   const body = input.endsWith('/original-forced')
-    ? {
-        forced: (JSON.parse(init?.body as string) as { forced: boolean }).forced,
-        choice: 'original',
-      }
-    : { queued: true, settingsVersion: 4 };
+    ? { forced: sent().forced, choice: 'original' }
+    : input.endsWith('/looks-fine')
+      ? { looksFine: sent().looksFine }
+      : { queued: true, settingsVersion: 4 };
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 }) as typeof fetch;
 

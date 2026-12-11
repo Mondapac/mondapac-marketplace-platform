@@ -40,6 +40,7 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { ProductImageAdminRead } from '../application/use-cases/product-image-admin-read.use-case';
 import { ProductImageForceOriginal } from '../application/use-cases/product-image-force-original.use-case';
+import { ProductImageLooksFine } from '../application/use-cases/product-image-looks-fine.use-case';
 import { ProductImageStudioReprocess } from '../application/use-cases/product-image-studio-reprocess.use-case';
 import { ProductImageTakeDown } from '../application/use-cases/product-image-take-down.use-case';
 import { ProductRevisionImageList } from '../application/use-cases/product-revision-image-list.use-case';
@@ -52,6 +53,7 @@ export const PRODUCT_IMAGE_REVIEW_STATUS: Readonly<Record<string, number>> = Obj
   'validation.failed': 400,
   'image.not-found': 404,
   'revision.not-found': 404,
+  'image.no-warning': 409,
   'studio.off': 409,
   'reprocess.pending': 409,
   'access.unavailable': 503,
@@ -87,6 +89,14 @@ export class RevisionImageDto {
       'hint for the reviewer, never shown to the seller.',
   })
   copiedFrom?: { productId: string; imageId: string; productCode: string | null };
+  @ApiProperty({
+    required: false,
+    enum: [true],
+    description:
+      "Present (true) when an admin marked the photo's quality warnings «Looks fine» (photo " +
+      'studio 3d-2): it no longer counts in «Photo needs attention» until it is replaced.',
+  })
+  looksFine?: true;
 }
 
 export class RevisionImageListDto {
@@ -115,6 +125,15 @@ export class ProductImageForceOriginalDto {
   choice!: 'studio' | 'original';
 }
 
+export class ProductImageLooksFineRequest {
+  @ApiProperty({ description: 'true accepts the quality warnings; false takes the mark back.' })
+  looksFine!: boolean;
+}
+
+export class ProductImageLooksFineDto {
+  @ApiProperty() looksFine!: boolean;
+}
+
 export class ProductImageTakenDownDto {
   @ApiProperty({ example: true }) takenDown!: true;
 }
@@ -141,6 +160,7 @@ export class ProductImageReviewController {
     private readonly takeDown: ProductImageTakeDown,
     private readonly reprocess: ProductImageStudioReprocess,
     private readonly forceOriginal: ProductImageForceOriginal,
+    private readonly looksFine: ProductImageLooksFine,
   ) {}
 
   @Get('revisions/:revisionId/images')
@@ -340,6 +360,55 @@ export class ProductImageReviewController {
         : refusalWith(PRODUCT_IMAGE_REVIEW_STATUS, result.error, response, context);
     }
     return this.settle('catalog.product-image-force-original', context, outcome);
+  }
+
+  @Put('images/:imageId/looks-fine')
+  @ReadsSession()
+  @ApiOperation({
+    summary: "Mark a product photo's quality warnings «Looks fine», or take the mark back",
+    description:
+      'Needs catalog.product.approve (photo studio 3d-2). `looksFine: true` takes the photo out ' +
+      'of the Work queue row «Photo needs attention» and the Products list filter ' +
+      'photo=needs-attention until it is replaced; the warnings stay. `false` takes the mark ' +
+      'back. Audited; the same state again changes nothing.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'productId', format: 'uuid' })
+  @ApiParam({ name: 'imageId', format: 'uuid' })
+  @ApiBody({ type: ProductImageLooksFineRequest })
+  @ApiOkResponse({ type: ProductImageLooksFineDto })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'image.not-found' })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description: 'image.no-warning (the photo has no quality warning to accept)',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async markImageLooksFine(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('productId') productId: string,
+    @Param('imageId') imageId: string,
+    @Body() body: unknown,
+  ): Promise<ProductImageLooksFineDto> {
+    const input = closedBody(request, body, ['looksFine']);
+    let outcome: ProductImageLooksFineDto | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.looksFine.execute(context, {
+        productId,
+        imageId,
+        looksFine: input.looksFine,
+      });
+      outcome = result.ok
+        ? result.value
+        : refusalWith(PRODUCT_IMAGE_REVIEW_STATUS, result.error, response, context);
+    }
+    return this.settle('catalog.product-image-looks-fine', context, outcome);
   }
 
   private settle<T extends object>(

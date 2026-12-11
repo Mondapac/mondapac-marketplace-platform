@@ -166,7 +166,8 @@ describe.each(TEST_MARKETS)('catalog work-queue count statements in market %s', 
         },
       },
     ]);
-    // Only the published version of a published, not paused product; only clean, warned photos.
+    // Only the published version of a published, not paused product; only clean, warned photos
+    // that no admin marked Looks fine (photo studio 3d-2).
     expect(productWithWarnedPhoto(stale)).toEqual({
       status: 'published',
       pausedAt: null,
@@ -176,6 +177,7 @@ describe.each(TEST_MARKETS)('catalog work-queue count statements in market %s', 
             some: {
               image: {
                 state: 'clean',
+                looksFine: { none: {} },
                 quality: {
                   some: { NOT: { flags: { isEmpty: true } }, checkedAt: { lt: stale } },
                 },
@@ -184,6 +186,10 @@ describe.each(TEST_MARKETS)('catalog work-queue count statements in market %s', 
           },
         },
       },
+    });
+    // The oldest check reads the same photos: warned, clean, unmarked, of a shown version.
+    expect(warnedQualityOfShownPhoto()).toMatchObject({
+      image: { state: 'clean', looksFine: { none: {} } },
     });
   });
 

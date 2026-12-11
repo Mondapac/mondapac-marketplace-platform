@@ -221,6 +221,7 @@ export class PrismaProductImageRepository implements ProductImageRepository {
             quality: {
               select: { flags: true, copiedFromImageId: true, copiedFromProductId: true },
             },
+            looksFine: { select: { markedAt: true } },
           },
         },
       },
@@ -267,6 +268,7 @@ export class PrismaProductImageRepository implements ProductImageRepository {
         ...(quality === undefined ? {} : { qualityFlags: quality.flags }),
         studio: studioOf(row.image),
         ...(copied === undefined ? {} : { copiedFrom: copied }),
+        ...(row.image.looksFine.length === 0 ? {} : { looksFine: true as const }),
       };
     });
   }
@@ -351,6 +353,41 @@ export class PrismaProductImageRepository implements ProductImageRepository {
       }
     }
     return true;
+  }
+
+  async setLooksFine(
+    market: MarketContext,
+    productId: Id<'Product'>,
+    imageId: Id<'ProductImage'>,
+    looksFine: boolean,
+    by: { readonly accountId: Id<'Account'>; readonly at: Temporal.Instant },
+  ): Promise<{ readonly before: boolean } | 'not-found' | 'no-warning'> {
+    const tx = this.prisma.tx(market);
+    const clean = await tx.catalogProductImage.findFirst({
+      where: { marketId: market.marketId, productId, id: imageId, state: 'clean' },
+      select: { quality: { select: { flags: true } } },
+    });
+    if (clean === null) return 'not-found';
+    const where = { marketId: market.marketId, imageId, productId };
+    if (looksFine) {
+      if ((clean.quality[0]?.flags.length ?? 0) === 0) return 'no-warning';
+      // One row per photo: of two admins at once, one inserts and the other finds it marked.
+      const { count } = await tx.catalogProductImageLooksFine.createMany({
+        data: [
+          {
+            ...where,
+            tenantId: market.tenantId,
+            markedAt: new Date(by.at.epochMilliseconds),
+            markedByAccountId: by.accountId,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      return { before: count === 0 };
+    }
+    const { count } = await tx.catalogProductImageLooksFine.deleteMany({ where });
+    if (count === 0 && (clean.quality[0]?.flags.length ?? 0) === 0) return 'no-warning';
+    return { before: count > 0 };
   }
 
   async takeDown(

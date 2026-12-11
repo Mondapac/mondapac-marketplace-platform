@@ -7570,16 +7570,24 @@
           "compare-named": "Photo studio: {name}",
           "compare-title": "Photo studio: {name}",
           "tile-forced": "Original set by Mondapac",
+          "tile-looks-fine": "Marked Looks fine",
           "forced": "Mondapac set the original for this photo. The seller can't choose the studio version until it is allowed again.",
           "reprocess": "Re-process",
           "use-original": "Use original",
           "allow-studio": "Allow studio",
           "reprocess-queued": "Re-processing is queued. The shop keeps the current version until the new one is ready.",
           "allowed-done": "The seller can choose the studio version again. The shop still shows the original.",
+          "looks-fine": "Looks fine",
+          "looks-fine-undo": "Undo Looks fine",
+          "looks-fine-done": "Marked Looks fine. This photo no longer counts in Photo needs attention.",
+          "looks-fine-undone": "Looks fine is undone. This photo counts in Photo needs attention again.",
+          "looks-fine-marked": "Marked Looks fine. This photo doesn't count in Photo needs attention until it is replaced.",
+          "looks-fine-help": "Looks fine says you checked the warnings and the photo can stay. It leaves Photo needs attention; the warnings stay, and the seller still sees them.",
           "actions-help": "Re-process makes the studio version again with today's settings. Use original shows the original in the shop and stops the seller from choosing the studio version.",
           "problem": {
             "off": "The photo studio is off for this market.",
-            "pending": "This photo is already being re-processed."
+            "pending": "This photo is already being re-processed.",
+            "no-warning": "This photo has no quality warning to mark."
           },
           "version": {
             "original": "Original",

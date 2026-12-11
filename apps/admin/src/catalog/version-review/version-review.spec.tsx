@@ -470,10 +470,11 @@ describe('VersionReview photo studio actions (3c, PR 2)', () => {
   };
 
   it('offers no actions to a reviewer who cannot decide', () => {
-    mount({}, false, '/next', ready());
+    mount({}, false, '/next', ready({ flags: ['small'] }));
     const dialog = open();
     expect(dialog.queryByRole('button', { name: 'Re-process', hidden: true })).toBeNull();
     expect(dialog.queryByRole('button', { name: 'Use original', hidden: true })).toBeNull();
+    expect(dialog.queryByRole('button', { name: 'Looks fine', hidden: true })).toBeNull();
   });
 
   it('re-processes the photo and says it is queued; a second press explains it is pending', async () => {
@@ -538,6 +539,52 @@ describe('VersionReview photo studio actions (3c, PR 2)', () => {
       'csrf-1',
     );
     expect(dialog.getByRole('button', { name: 'Use original', hidden: true })).toBeTruthy();
+  });
+
+  it('marks a warned photo Looks fine, shows it on the tile, and undoes it (3d-2)', async () => {
+    mount({}, true, '/next', ready({ flags: ['blurry'] }));
+    const dialog = open();
+    expect(dialog.getByText(/Looks fine says you checked the warnings/)).toBeTruthy();
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { looksFine: true } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Looks fine', hidden: true }));
+    await waitFor(() =>
+      expect(dialog.getByText(/This photo no longer counts in Photo needs attention/)).toBeTruthy(),
+    );
+    expect(call).toHaveBeenCalledWith(
+      'PUT',
+      `catalog/admin/products/${PRODUCT}/images/${IMG(1)}/looks-fine`,
+      { looksFine: true },
+      'csrf-1',
+    );
+    expect(screen.getByText('Marked Looks fine')).toBeTruthy();
+    // The warnings themselves stay.
+    expect(dialog.getByText('Looks blurry')).toBeTruthy();
+
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { looksFine: false } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Undo Looks fine', hidden: true }));
+    await waitFor(() => expect(screen.queryByText('Marked Looks fine')).toBeNull());
+    expect(call).toHaveBeenLastCalledWith(
+      'PUT',
+      `catalog/admin/products/${PRODUCT}/images/${IMG(1)}/looks-fine`,
+      { looksFine: false },
+      'csrf-1',
+    );
+    expect(dialog.getByText(/counts in Photo needs attention again/)).toBeTruthy();
+  });
+
+  it('shows a photo marked before, and offers Looks fine only for a warned photo', () => {
+    mount({}, true, '/next', [{ ...ready({ flags: ['dark'] })[0]!, looksFine: true }]);
+    expect(screen.getByText('Marked Looks fine')).toBeTruthy();
+    const dialog = open();
+    expect(
+      dialog.getByText(/doesn't count in Photo needs attention until it is replaced/),
+    ).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'Undo Looks fine', hidden: true })).toBeTruthy();
+  });
+
+  it('offers no Looks fine for a photo with no warning', () => {
+    mount({}, true, '/next', ready());
+    expect(open().queryByRole('button', { name: 'Looks fine', hidden: true })).toBeNull();
   });
 
   it('shows a photo forced before as locked, with Allow studio', () => {

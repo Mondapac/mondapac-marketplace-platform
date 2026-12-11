@@ -95,6 +95,9 @@ class MemoryImages implements ProductImageRepository {
     };
     return Promise.resolve(true);
   }
+  setLooksFine() {
+    return Promise.resolve('not-found' as const);
+  }
   takeDown() {
     return Promise.resolve(false);
   }

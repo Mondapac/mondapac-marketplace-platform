@@ -1997,6 +1997,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'catalog.photo_studio_seller_cutouts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Photo studio phase 1c: quality control of a photo, written once with the studio job's result.
     'catalog.product_image_quality': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Photo studio 3d-2: an admin's «Looks fine» mark on a photo, inserted or deleted.
+    'catalog.product_image_looks_fine': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Photo studio phase 1d: which version of a photo the shop shows; one row per photo, upserted.
     'catalog.product_image_studio_choices': {
       table: ['INSERT', 'SELECT'],

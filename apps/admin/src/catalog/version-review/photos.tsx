@@ -131,6 +131,11 @@ export function PhotoTiles({
                     ))}
                   </ul>
                 )}
+                {tile.studio.looksFine && tile.studio.flags.length > 0 ? (
+                  <div>
+                    <Badge tone="success">{t('studio.tile-looks-fine')}</Badge>
+                  </div>
+                ) : null}
               </div>
             )}
             {tile.copiedFrom === undefined ? null : (
@@ -233,17 +238,20 @@ function CompareDialog({
   readonly productId: string;
   readonly tile: PhotoTile | null;
   readonly name: string;
-  /** Holds catalog.product.approve: Re-process and Use original / Allow studio are offered. */
+  /**
+   * Holds catalog.product.approve: Re-process, Use original / Allow studio and, for a photo with
+   * warnings, Looks fine / Undo Looks fine are offered.
+   */
   readonly canManage: boolean;
   readonly csrfToken: string;
   readonly onClose: () => void;
-  /** The photo's studio part after a forced Original or a lifted one. */
+  /** The photo's studio part after a forced Original, a lifted one or a Looks fine mark. */
   readonly onStudio: (imageId: string, studio: TileStudio) => void;
 }) {
   const t = useTranslations('catalog.version.photos');
   const te = useTranslations('catalog.version.error');
   const studio = tile?.studio;
-  const [pending, setPending] = useState<'reprocess' | 'force' | null>(null);
+  const [pending, setPending] = useState<'reprocess' | 'force' | 'looks-fine' | null>(null);
   // What the last action said, per photo: a done note or a problem.
   const [note, setNote] = useState<{ readonly imageId: string; readonly text: string } | null>(
     null,
@@ -257,7 +265,7 @@ function CompareDialog({
     { key: 'studio', version: 'studio' },
   ] as const;
 
-  async function act(kind: 'reprocess' | 'force', forced?: boolean) {
+  async function act(kind: 'reprocess' | 'force' | 'looks-fine', on?: boolean) {
     // The id is put in the path of a call that changes the shop: only ever a UUID.
     if (tile === null || studio === undefined || busy.current || !UUID.test(tile.imageId)) return;
     const { imageId } = tile;
@@ -265,25 +273,27 @@ function CompareDialog({
     setPending(kind);
     setNote(null);
     setFailed(null);
+    const path = `catalog/admin/products/${productId}/images/${imageId}`;
     const result =
       kind === 'reprocess'
-        ? await callApi<unknown>(
-            'POST',
-            `catalog/admin/products/${productId}/images/${imageId}/studio-reprocess`,
-            {},
-            csrfToken,
-          )
-        : await callApi<{ forced: boolean; choice: 'studio' | 'original' }>(
-            'PUT',
-            `catalog/admin/products/${productId}/images/${imageId}/original-forced`,
-            { forced },
-            csrfToken,
-          );
+        ? await callApi<unknown>('POST', `${path}/studio-reprocess`, {}, csrfToken)
+        : kind === 'force'
+          ? await callApi<unknown>('PUT', `${path}/original-forced`, { forced: on }, csrfToken)
+          : await callApi<unknown>('PUT', `${path}/looks-fine`, { looksFine: on }, csrfToken);
     busy.current = false;
     setPending(null);
     if (result.ok) {
       if (kind === 'reprocess') {
         setNote({ imageId, text: t('studio.reprocess-queued') });
+        return;
+      }
+      if (kind === 'looks-fine') {
+        const marked = (result.body as { looksFine: boolean }).looksFine;
+        onStudio(imageId, { ...studio, looksFine: marked });
+        setNote({
+          imageId,
+          text: t(marked ? 'studio.looks-fine-done' : 'studio.looks-fine-undone'),
+        });
         return;
       }
       const body = result.body as { forced: boolean; choice: 'studio' | 'original' };
@@ -309,6 +319,7 @@ function CompareDialog({
     const own: Record<string, string> = {
       'studio.off': 'studio.problem.off',
       'reprocess.pending': 'studio.problem.pending',
+      'image.no-warning': 'studio.problem.no-warning',
     };
     const key = own[result.failure.code];
     setFailed({
@@ -350,6 +361,16 @@ function CompareDialog({
               >
                 {t(studio.originalForced ? 'studio.allow-studio' : 'studio.use-original')}
               </Button>
+              {studio.flags.length > 0 ? (
+                <Button
+                  variant="secondary"
+                  loading={pending === 'looks-fine'}
+                  disabled={pending !== null}
+                  onClick={() => void act('looks-fine', !studio.looksFine)}
+                >
+                  {t(studio.looksFine ? 'studio.looks-fine-undo' : 'studio.looks-fine')}
+                </Button>
+              ) : null}
             </>
           ) : null}
           <Button variant="secondary" onClick={close} disabled={pending !== null}>
@@ -364,6 +385,9 @@ function CompareDialog({
           {here(note) ? <Banner tone="success">{note!.text}</Banner> : null}
           {here(failed) ? <Banner tone="critical">{failed!.text}</Banner> : null}
           {studio.originalForced ? <Banner tone="info">{t('studio.forced')}</Banner> : null}
+          {studio.looksFine && studio.flags.length > 0 && !here(note) ? (
+            <Banner tone="info">{t('studio.looks-fine-marked')}</Banner>
+          ) : null}
           {studio.comparable ? (
             <div className="grid grid-cols-2 gap-2 sm:gap-3">
               {versions.map(({ key, version }) => {
@@ -404,6 +428,9 @@ function CompareDialog({
             </ul>
           )}
           {canManage ? <p className="text-sm text-fg-muted">{t('studio.actions-help')}</p> : null}
+          {canManage && studio.flags.length > 0 ? (
+            <p className="text-sm text-fg-muted">{t('studio.looks-fine-help')}</p>
+          ) : null}
         </div>
       )}
     </Dialog>

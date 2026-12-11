@@ -880,7 +880,15 @@ No migration. A product needs attention when it is published and not paused and 
 
 - Work queue: admin queue `catalog.photos-need-attention`, level review (age limit 7 days), key `catalog.product.view` (`catalog.count-photos-need-attention`, one read-only unit, platform admins only). Count: the products; overdue: a warned photo checked before the age limit; oldest: the earliest `checked_at` of a warned photo of a shown version. The row links to the Products list with the filter.
 - Products list: `photo=needs-attention` on `GET catalog/admin/products`, the export and the bulk selector, kept in saved filters; in the filter panel as **Photo status is Needs attention** (a chip). On the Inactive tab it matches none. The page reads `status`, `scope`, `categoryId` and `photo` from its link (unknown values are dropped), so a deep link opens filtered.
-- A product leaves the queue when the photo is replaced, re-processed without warnings (3.19l), taken down, or the product is paused or unpublished. Deferred: FE-20261211-photo-attention-looks-fine (mark a photo as fine), FE-20261211-photo-attention-which-photo (the warnings in the list).
+- A product leaves the queue when the photo is replaced, taken down, marked **Looks fine** by an admin (3.19m-2), or the product is paused or unpublished. Deferred: FE-20261211-photo-attention-which-photo (the warnings in the list).
+
+### 3.19m-2 «Looks fine» (photo studio phase 3d-2)
+
+An admin who has seen a photo's quality warnings and accepts it marks it **Looks fine**; the photo then leaves «Photo needs attention» (the Work queue count, overdue and oldest, and the Products filter `photo=needs-attention`: both read `photo-attention.where.ts`, which now asks for no mark). The warnings stay, and the seller still sees them.
+
+- Table `catalog.product_image_looks_fine` (migration 20261211070000): one row per marked photo (`market_id`, `tenant_id`, `image_id`, `product_id`, `marked_at`, `marked_by_account_id`; PK (market, image); foreign key to the photo with ON DELETE CASCADE; market and tenant CHECKs). Inserted to mark, deleted to undo (grants SELECT, INSERT, DELETE; no UPDATE). A separate table because the quality row is written once (its trigger refuses UPDATE). A photo's bytes never change (a new picture is a new photo, checked again), so the mark lasts until the photo is replaced. The account is identity's id, no foreign key.
+- `PUT catalog/admin/products/:p/images/:i/looks-fine` `{looksFine}` (`catalog.product-image-looks-fine`, key `catalog.product.approve`, admin population, never acting-as; CSRF). Answers `{looksFine}`. `image.not-found` (404) for a taken-down, unknown or other product's photo; `image.no-warning` (409) when the photo has no warning to accept. Audit `catalog.product.image-looks-fine-changed` (before and after: `imageId`, `looksFine`); the same state again writes nothing (the insert skips a duplicate, so two admins at once write one row).
+- `GET .../revisions/:r/images` answers `looksFine: true` for a marked clean photo (admin only). In the version review's Photo studio dialog, a photo with warnings gets **Looks fine** or **Undo Looks fine** next to Re-process and Use original, with a line that explains it; the tile shows **Marked Looks fine**. Closes FE-20261211-photo-attention-looks-fine.
 
 ### 3.19n Copied photos across sellers (photo studio phase 3e)
 

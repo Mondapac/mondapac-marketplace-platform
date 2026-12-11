@@ -151,6 +151,11 @@ export interface RevisionImage {
     readonly imageId: string;
     readonly productCode: string | null;
   };
+  /**
+   * An admin marked the photo's quality warnings «Looks fine» (photo studio 3d-2): it no longer
+   * counts in «Photo needs attention». Absent otherwise.
+   */
+  readonly looksFine?: true;
 }
 
 /** The studio quality warnings a photo can carry (the API's `flags`). */

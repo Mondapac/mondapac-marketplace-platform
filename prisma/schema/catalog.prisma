@@ -1246,6 +1246,7 @@ model CatalogProductImage {
   studioRenditions     CatalogProductImageStudioRendition[]
   quality              CatalogProductImageQuality[]
   studioChoices        CatalogProductImageStudioChoice[]
+  looksFine            CatalogProductImageLooksFine[]
 
   @@id([marketId, id])
   @@unique([marketId, id, productId])
@@ -1543,6 +1544,24 @@ model CatalogProductImageStudioChoice {
 
   @@id([marketId, imageId])
   @@map("product_image_studio_choices")
+  @@schema("catalog")
+}
+
+/// An admin saw a photo's quality warnings and accepted it (photo studio 3d-2, «Looks fine»): the
+/// photo leaves «Photo needs attention» until it is replaced (a new photo is checked again). One row
+/// per marked photo, inserted to mark and deleted to take the mark back; goes with the photo.
+model CatalogProductImageLooksFine {
+  marketId          String              @map("market_id") @db.VarChar(8)
+  tenantId          String              @map("tenant_id")
+  imageId           String              @map("image_id") @db.Uuid
+  productId         String              @map("product_id") @db.Uuid
+  markedAt          DateTime            @map("marked_at") @db.Timestamptz(6)
+  /// identity's account id: no foreign key (another module).
+  markedByAccountId String              @map("marked_by_account_id") @db.Uuid
+  image             CatalogProductImage @relation(fields: [marketId, imageId, productId], references: [marketId, id, productId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, imageId])
+  @@map("product_image_looks_fine")
   @@schema("catalog")
 }
 
