@@ -6,6 +6,8 @@ import {
   type PhotoStudioRepository,
   type StoredMaster,
   type StudioJobRequest,
+  type StudioReprocessCandidate,
+  type StudioWorkVersion,
   type StudioSettings,
   type StudioSettingsRecord,
 } from '../application/ports/photo-studio.repository';
@@ -44,6 +46,26 @@ export function countCutoutRuns(
   return prisma.tx(market).catalogPhotoStudioCutoutRun.count({
     where: { marketId: market.marketId, startedAt: { gte: new Date(since.epochMilliseconds) } },
   });
+}
+
+/**
+ * The photos Re-process all queues: clean, with no job of the upload's key at the version. Prisma
+ * writes the relation filter as `NOT IN (SELECT ... FROM photo_studio_jobs WHERE market, version,
+ * engine, cutout_requested_by IS NULL)`, a hashed subplan over the jobs of that version; the page
+ * walks `product_images` by its primary key from the run's cursor (Mojtaba, 3b).
+ */
+function reprocessWhere(market: MarketContext, work: StudioWorkVersion) {
+  return {
+    marketId: market.marketId,
+    state: 'clean',
+    studioJobs: {
+      none: {
+        settingsVersion: work.settingsVersion,
+        engineVersion: work.engineVersion,
+        cutoutRequestedBy: null,
+      },
+    },
+  };
 }
 
 /** The photo studio's tables: settings, masters and the job queue. */
@@ -148,6 +170,67 @@ export class PrismaPhotoStudioRepository implements PhotoStudioRepository {
       skipDuplicates: true,
     });
     return count === 1;
+  }
+
+  async reprocessCandidates(
+    market: MarketContext,
+    work: StudioWorkVersion,
+    page: { readonly afterId: string | null; readonly limit: number },
+  ): Promise<readonly StudioReprocessCandidate[]> {
+    const rows = await this.prisma.tx(market).catalogProductImage.findMany({
+      where: {
+        ...reprocessWhere(market, work),
+        ...(page.afterId === null ? {} : { id: { gt: page.afterId } }),
+      },
+      select: { id: true, productId: true, masters: { select: { imageId: true } } },
+      orderBy: { id: 'asc' },
+      take: page.limit,
+    });
+    return rows.map((row) => ({
+      imageId: row.id as Id<'ProductImage'>,
+      productId: row.productId as Id<'Product'>,
+      legacy: row.masters.length === 0,
+    }));
+  }
+
+  async countReprocessCandidates(
+    market: MarketContext,
+    work: StudioWorkVersion,
+    options: { readonly legacy?: boolean } = {},
+  ): Promise<{ readonly photos: number; readonly legacy: number | null }> {
+    const tx = this.prisma.tx(market);
+    const where = reprocessWhere(market, work);
+    const photos = await tx.catalogProductImage.count({ where });
+    const legacy =
+      options.legacy === true
+        ? await tx.catalogProductImage.count({ where: { ...where, masters: { none: {} } } })
+        : null;
+    return { photos, legacy };
+  }
+
+  async enqueueMany(market: MarketContext, jobs: readonly StudioJobRequest[]): Promise<number> {
+    if (jobs.length === 0) return 0;
+    const { count } = await this.prisma.tx(market).catalogPhotoStudioJob.createMany({
+      data: jobs.map((job) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        id: job.id,
+        imageId: job.imageId,
+        productId: job.productId,
+        settingsVersion: job.settingsVersion,
+        engineVersion: job.engineVersion,
+        status: 'queued',
+        priority: job.priority,
+        attempts: 0,
+        steps: [],
+        createdAt: new Date(job.createdAt.epochMilliseconds),
+        cutoutRequestedBy: null,
+      })),
+      // The upload's key (partial unique index): work queued already adds nothing. With no
+      // conflict target this would also skip a primary-key collision; accepted with UUIDv7 ids.
+      skipDuplicates: true,
+    });
+    return count;
   }
 
   sellerCutoutsInMonth(

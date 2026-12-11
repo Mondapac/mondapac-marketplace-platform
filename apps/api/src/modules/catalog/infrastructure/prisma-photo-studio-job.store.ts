@@ -12,8 +12,12 @@ import {
   type StudioQualityRecord,
   type StudioRenditionRecord,
 } from '../application/ports/photo-studio-job.store';
-import { DEFAULT_STUDIO_SETTINGS } from '../application/ports/photo-studio.repository';
+import {
+  DEFAULT_STUDIO_SETTINGS,
+  STUDIO_REPROCESS_PRIORITY,
+} from '../application/ports/photo-studio.repository';
 import { countCutoutRuns, studioSettingsOf } from './prisma-photo-studio.repository';
+import { cutoutRan } from './prisma-product-image.repository';
 
 /** The step log as plain JSON objects (an interface has no index signature, so Prisma refuses it). */
 const stepsJson = (steps: readonly StudioJobStep[]) =>
@@ -98,12 +102,22 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
       if (count !== 1) continue;
       const image = await tx.catalogProductImage.findFirst({
         where: { marketId: market.marketId, id: candidate.imageId },
-        select: { state: true, masters: { select: { objectKey: true } } },
+        select: {
+          state: true,
+          masters: { select: { objectKey: true } },
+          // A legacy photo (uploaded before the studio) has no master: Re-process all builds it
+          // from the stored `large` JPEG, the biggest picture kept of it (phase 3b).
+          renditions: {
+            where: { sizeCode: 'large', formatCode: 'jpeg' },
+            select: { objectKey: true },
+          },
+        },
       });
       const settings = await tx.catalogPhotoStudioSettings.findFirst({
         where: { marketId: market.marketId, version: candidate.settingsVersion },
       });
-      const masterKey = image?.masters[0]?.objectKey;
+      const ownMaster = image?.masters[0]?.objectKey;
+      const masterKey = ownMaster ?? image?.renditions[0]?.objectKey;
       const fail = async (code: StudioFailureCode): Promise<void> => {
         await tx.catalogPhotoStudioJob.updateMany({
           where: { marketId: market.marketId, id: candidate.id, lockedBy: workerId },
@@ -144,6 +158,8 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
         cutoutRequested: candidate.cutoutRequestedBy !== null,
         attempts: candidate.attempts + 1,
         masterObjectKey: masterKey,
+        legacy: ownMaster === undefined,
+        reprocess: candidate.priority === STUDIO_REPROCESS_PRIORITY,
         settings: studioSettingsOf(settings),
       };
     }
@@ -312,11 +328,27 @@ export class PrismaPhotoStudioJobStore implements PhotoStudioJobStore {
       return { mode: 'off', dailyCap: settings.cutoutDailyCap, runsSince: 0, queued: 0 };
     }
     const runsSince = await countCutoutRuns(this.prisma, market, since);
-    // The queued partial index answers this.
+    // The queued partial index (market, priority, created_at) answers this; Re-process all's own
+    // backlog is left out (phase 3b).
     const queued = await tx.catalogPhotoStudioJob.count({
-      where: { marketId: market.marketId, status: 'queued' },
+      where: {
+        marketId: market.marketId,
+        status: 'queued',
+        priority: { lt: STUDIO_REPROCESS_PRIORITY },
+      },
     });
     return { mode: settings.cutoutMode, dailyCap: settings.cutoutDailyCap, runsSince, queued };
+  }
+
+  async readySetHasCutout(market: MarketContext, imageId: Id<'ProductImage'>): Promise<boolean> {
+    // The newest done job that has a set (the one the panels and the shop read, 3.19b/3.19d).
+    const ready = await this.prisma.tx(market).catalogPhotoStudioJob.findFirst({
+      where: { marketId: market.marketId, imageId, status: 'done', renditions: { some: {} } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { steps: true },
+    });
+    // The same rule as the panels' `background` (one definition, so the two cannot drift).
+    return ready !== null && cutoutRan(ready.steps);
   }
 
   async recordCutoutRun(

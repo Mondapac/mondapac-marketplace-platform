@@ -448,6 +448,7 @@ import { PlatformProductImageController } from './presentation/platform-product-
 import { ProductImageTakeDown } from './application/use-cases/product-image-take-down.use-case';
 import { ProductRevisionImageList } from './application/use-cases/product-revision-image-list.use-case';
 import { ReprocessImageFormats } from './application/use-cases/reprocess-image-formats.use-case';
+import { ReprocessPhotoStudio } from './application/use-cases/reprocess-photo-studio.use-case';
 import { RunPhotoStudioJob } from './application/use-cases/run-photo-studio-job.use-case';
 import { runPhotoStudioJobJob } from './presentation/jobs/run-photo-studio-job.job';
 import { SweepOrphanImageFiles } from './application/use-cases/sweep-orphan-image-files.use-case';
@@ -3511,6 +3512,12 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       images: true,
       objectStore: true,
+    }),
+    useCaseProvider(ReprocessPhotoStudio, {
+      unitOfWork: true,
+      photoStudio: true,
+      clock: true,
+      ids: true,
     }),
     useCaseProvider(RunPhotoStudioJob, {
       unitOfWork: true,

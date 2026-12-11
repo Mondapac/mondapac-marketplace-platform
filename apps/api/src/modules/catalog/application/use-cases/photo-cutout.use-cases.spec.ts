@@ -79,6 +79,15 @@ class InMemoryStudio implements PhotoStudioRepository {
   cutoutRequestsSince(): Promise<number> {
     return Promise.reject(new Error('not used'));
   }
+  reprocessCandidates(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  countReprocessCandidates(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  enqueueMany(): Promise<number> {
+    return Promise.reject(new Error('not used'));
+  }
 }
 
 function setUp() {

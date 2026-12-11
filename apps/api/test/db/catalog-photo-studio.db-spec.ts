@@ -191,6 +191,9 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       sellerCutoutsInMonth: (...args) => studio.sellerCutoutsInMonth(...args),
       cutoutCounted: (...args) => studio.cutoutCounted(...args),
       cutoutRequestsSince: (...args) => studio.cutoutRequestsSince(...args),
+      reprocessCandidates: (...args) => studio.reprocessCandidates(...args),
+      countReprocessCandidates: (...args) => studio.countReprocessCandidates(...args),
+      enqueueMany: (...args) => studio.enqueueMany(...args),
     };
     const save = { reserveSaves: () => Promise.resolve(null) } as unknown as SaveWorkingCopy;
     const common = { unitOfWork: persistence.unitOfWork, products, images, objectStore: store };
@@ -448,6 +451,9 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         sellerCutoutsInMonth: (...args) => studio.sellerCutoutsInMonth(...args),
         cutoutCounted: (...args) => studio.cutoutCounted(...args),
         cutoutRequestsSince: (...args) => studio.cutoutRequestsSince(...args),
+        reprocessCandidates: (...args) => studio.reprocessCandidates(...args),
+        countReprocessCandidates: (...args) => studio.countReprocessCandidates(...args),
+        enqueueMany: (...args) => studio.enqueueMany(...args),
       },
     });
     const view = await uploaded(product.state.id, via);
@@ -699,6 +705,106 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       expect(await jobRow(broken.imageId)).toMatchObject({
         status: 'failed',
         failure_code: 'unreadable',
+        attempts: 1,
+      });
+    });
+
+    it('Re-process all lists the photos with no job at the version and builds a legacy photo from its large JPEG (3b)', async () => {
+      await drain();
+      const work = { settingsVersion: OWN_VERSION, engineVersion: STUDIO_ENGINE_VERSION };
+      // A photo of before the studio: no master, no job.
+      studioOn = false;
+      const legacyProduct = await newProduct();
+      const legacy = await uploaded(legacyProduct.state.id);
+      studioOn = true;
+      // A photo with a master and its job at this version already.
+      const queuedProduct = await newProduct();
+      const queued = await uploaded(queuedProduct.state.id);
+      const listed = async () =>
+        new Map(
+          (
+            await inUnit(() =>
+              studio.reprocessCandidates(market, work, { afterId: null, limit: 50_000 }),
+            )
+          ).map((c) => [c.imageId as string, c]),
+        );
+      const before = await listed();
+      expect(before.get(legacy.imageId)).toEqual({
+        imageId: legacy.imageId,
+        productId: legacyProduct.state.id,
+        legacy: true,
+      });
+      expect(before.has(queued.imageId)).toBe(false);
+      const counted = await inUnit(() =>
+        studio.countReprocessCandidates(market, work, { legacy: true }),
+      );
+      expect(counted.legacy).toBeGreaterThanOrEqual(1);
+      expect(counted.photos).toBeGreaterThanOrEqual(counted.legacy!);
+      expect((await inUnit(() => studio.countReprocessCandidates(market, work))).legacy).toBeNull();
+      // A page after the legacy photo starts past it (the keyset cursor).
+      const after = await inUnit(() =>
+        studio.reprocessCandidates(market, work, {
+          afterId: legacy.imageId,
+          limit: 50_000,
+        }),
+      );
+      expect(after.every((c) => (c.imageId as string) > legacy.imageId)).toBe(true);
+      expect(after.length).toBe([...before.keys()].filter((id) => id > legacy.imageId).length);
+
+      const reprocessJob = {
+        id: uuid7() as Id<'PhotoStudioJob'>,
+        imageId: legacy.imageId as Id<'ProductImage'>,
+        productId: legacyProduct.state.id,
+        ...work,
+        priority: 2 as const,
+        createdAt: T0,
+      };
+      expect(await inUnit(() => studio.enqueueMany(market, [reprocessJob]))).toBe(1);
+      // The same work again adds nothing (the upload's key).
+      expect(
+        await inUnit(() =>
+          studio.enqueueMany(market, [{ ...reprocessJob, id: uuid7() as Id<'PhotoStudioJob'> }]),
+        ),
+      ).toBe(0);
+      expect((await listed()).has(legacy.imageId)).toBe(false);
+      expect(await jobsOf(legacy.imageId)).toEqual([
+        expect.objectContaining({ status: 'queued', priority: 2 }),
+      ]);
+
+      await drain();
+      const row = await jobRow(legacy.imageId);
+      expect(row).toMatchObject({ status: 'done', failure_code: null });
+      expect(row.steps[0]).toMatchObject({ step: 'source', outcome: 'legacy-large' });
+      const rows = await renditionRows(legacy.imageId);
+      expect(rows).toHaveLength(12);
+      // Still no master: the legacy photo keeps none.
+      expect(await masterRows(legacy.imageId)).toEqual([]);
+    });
+
+    it('fails a legacy job whose large JPEG is gone, and retries nothing', async () => {
+      await drain();
+      studioOn = false;
+      const product = await newProduct();
+      const view = await uploaded(product.state.id);
+      studioOn = true;
+      store.objects.delete(`${product.state.id}/${view.imageId}/large`);
+      await inUnit(() =>
+        studio.enqueueMany(market, [
+          {
+            id: uuid7() as Id<'PhotoStudioJob'>,
+            imageId: view.imageId as Id<'ProductImage'>,
+            productId: product.state.id,
+            settingsVersion: OWN_VERSION,
+            engineVersion: STUDIO_ENGINE_VERSION,
+            priority: 2,
+            createdAt: T0,
+          },
+        ]),
+      );
+      await drain();
+      expect(await jobRow(view.imageId)).toMatchObject({
+        status: 'failed',
+        failure_code: 'master-missing',
         attempts: 1,
       });
     });
@@ -1147,6 +1253,37 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         expect(await cutoutStep(first)).toBe('skipped:queue-long');
         expect((await jobRow(waiting)).status).toBe('queued');
         await drain();
+
+        // Re-process all jobs (priority 2) are not the queue that holds back cutouts (3.19j): with
+        // only they waiting, an upload's job still gets its cutout.
+        await switchTo('local-cpu', 5000);
+        const now = await inUnit(() => studio.currentSettings(market));
+        for (const [index, imageId] of [first, waiting].entries()) {
+          const productId = (
+            await app.query<{ product_id: Id<'Product'> }>(
+              `SELECT product_id FROM catalog.product_images WHERE market_id = $1 AND id = $2`,
+              [market.marketId, imageId],
+            )
+          ).rows[0]!.product_id;
+          const added = await inUnit(() =>
+            studio.enqueueMany(market, [
+              {
+                id: uuid7() as Id<'PhotoStudioJob'>,
+                imageId: imageId as Id<'ProductImage'>,
+                productId,
+                settingsVersion: now!.version,
+                engineVersion: STUDIO_ENGINE_VERSION,
+                priority: 2,
+                createdAt: T0.add({ seconds: index }),
+              },
+            ]),
+          );
+          expect(added).toBe(1);
+        }
+        const upload = await queuedPhoto();
+        expect(await runOnce(withEngine({ cutoutMaxQueue: 0 }))).toBe(true);
+        expect(await cutoutStep(upload)).toMatch(/^ok:local-cpu@fake01/);
+        await drain();
       });
 
       it('deleting a photo never lowers the cap count, and a gate fault means no cutout', async () => {
@@ -1176,6 +1313,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
           recordCutoutRun: (...args) => real.recordCutoutRun(...args),
           sellerCutoutUse: (...args) => real.sellerCutoutUse(...args),
           recordSellerCutout: (...args) => real.recordSellerCutout(...args),
+          readySetHasCutout: (...args) => real.readySetHasCutout(...args),
           cutoutGate: () => Promise.reject(new Error('down')),
         };
         const faulty = new RunPhotoStudioJob(gate, {
@@ -1294,6 +1432,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             recordCutoutRun: (...args) => real.recordCutoutRun(...args),
             sellerCutoutUse: (...args) => real.sellerCutoutUse(...args),
             recordSellerCutout: (...args) => real.recordSellerCutout(...args),
+            readySetHasCutout: (...args) => real.readySetHasCutout(...args),
             cutoutGate: (...args) => real.cutoutGate(...args),
           };
           const imageId = await queuedPhoto();
@@ -1424,6 +1563,119 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             expect(await codeOf(ask(first.productId, first.imageId))).toBe(
               'cutout.already-removed',
             );
+
+            // Re-process all (3b) queues the photo again under the manual plan: it was counted, so
+            // its background is removed again without counting, not brought back (gap of 3.19i).
+            const current = await inUnit(() => studio.currentSettings(market));
+            await inUnit(() =>
+              studio.enqueueMany(market, [
+                {
+                  id: uuid7() as Id<'PhotoStudioJob'>,
+                  imageId: first.imageId as Id<'ProductImage'>,
+                  productId: first.productId,
+                  settingsVersion: current!.version,
+                  engineVersion: STUDIO_ENGINE_VERSION,
+                  priority: 2,
+                  createdAt: T0.add({ seconds: 1 }),
+                },
+              ]),
+            );
+            expect(await runOnce(withEngine())).toBe(true);
+            expect(await newestCutoutStep(first.imageId)).toMatch(/^ok:local-cpu@fake01/);
+            expect(await backgroundOf(first.productId, first.imageId)).toBe('removed');
+            expect((await quota()).used).toBe(used + 1);
+
+            // The Market refuses the cutout for now (daily cap reached) on a later Re-process all:
+            // the job is deferred and the removed background is kept, not replaced.
+            await switchTo('local-cpu', Math.max(1, await runsNow()));
+            const later = await inUnit(() => studio.currentSettings(market));
+            const reprocessAgain = (imageId: string, productId: Id<'Product'>, version: number) =>
+              inUnit(() =>
+                studio.enqueueMany(market, [
+                  {
+                    id: uuid7() as Id<'PhotoStudioJob'>,
+                    imageId: imageId as Id<'ProductImage'>,
+                    productId,
+                    settingsVersion: version,
+                    engineVersion: STUDIO_ENGINE_VERSION,
+                    priority: 2,
+                    createdAt: T0.add({ seconds: 2 }),
+                  },
+                ]),
+              );
+            await reprocessAgain(first.imageId, first.productId, later!.version);
+            expect(await runOnce(withEngine())).toBe(true);
+            const deferred = await app.query<{ status: string; failure_code: string }>(
+              `SELECT status, failure_code FROM catalog.photo_studio_jobs
+                WHERE market_id = $1 AND image_id = $2 AND settings_version = $3`,
+              [market.marketId, first.imageId, later!.version],
+            );
+            expect(deferred.rows).toEqual([{ status: 'failed', failure_code: 'cutout-deferred' }]);
+            expect(await backgroundOf(first.productId, first.imageId)).toBe('removed');
+
+            // The membership answer cannot be read (an outage): a passing refusal too, so the
+            // removed background is kept (Mohammad).
+            await switchTo('local-cpu', 5000);
+            const outage = await inUnit(() => studio.currentSettings(market));
+            const grantBefore = sellerGrant;
+            sellerGrant = null;
+            try {
+              await reprocessAgain(first.imageId, first.productId, outage!.version);
+              expect(await runOnce(withEngine())).toBe(true);
+              const unread = await app.query<{ status: string; failure_code: string }>(
+                `SELECT status, failure_code FROM catalog.photo_studio_jobs
+                  WHERE market_id = $1 AND image_id = $2 AND settings_version = $3`,
+                [market.marketId, first.imageId, outage!.version],
+              );
+              expect(unread.rows).toEqual([{ status: 'failed', failure_code: 'cutout-deferred' }]);
+              expect(await backgroundOf(first.productId, first.imageId)).toBe('removed');
+            } finally {
+              sellerGrant = grantBefore;
+            }
+
+            // A photo whose background was removed before quotas (phase 2c-1) is not counted:
+            // under this manual plan a Re-process all keeps the removed background (Mohammad).
+            const early = await processedPhoto();
+            await app.query(
+              `UPDATE catalog.photo_studio_jobs
+                  SET steps = steps || '[{"step":"cutout","outcome":"ok:local-cpu@seeded"}]'::jsonb
+                WHERE market_id = $1 AND image_id = $2 AND status = 'done'`,
+              [market.marketId, early.imageId],
+            );
+            expect(await backgroundOf(early.productId, early.imageId)).toBe('removed');
+            await switchTo('local-cpu', 5000);
+            const afterEarly = await inUnit(() => studio.currentSettings(market));
+            await reprocessAgain(early.imageId, early.productId, afterEarly!.version);
+            expect(await runOnce(withEngine())).toBe(true);
+            const kept = await app.query<{ status: string; failure_code: string }>(
+              `SELECT status, failure_code FROM catalog.photo_studio_jobs
+                WHERE market_id = $1 AND image_id = $2 AND settings_version = $3`,
+              [market.marketId, early.imageId, afterEarly!.version],
+            );
+            expect(kept.rows).toEqual([{ status: 'failed', failure_code: 'cutout-deferred' }]);
+            expect(await backgroundOf(early.productId, early.imageId)).toBe('removed');
+            expect(await countRows(early.imageId)).toEqual([]);
+
+            // Re-process all never spends the quota: a photo not counted before keeps its
+            // background even under an automatic plan with photos left this month.
+            await switchTo('local-cpu', 5000);
+            const uncounted = await processedPhoto();
+            sellerGrant = { cutoutMode: 'automatic', cutoutsPerMonth: 100_000 };
+            const latest = await inUnit(() => studio.currentSettings(market));
+            await reprocessAgain(uncounted.imageId, uncounted.productId, latest!.version);
+            const runsBefore = cutouts;
+            expect(await runOnce(withEngine())).toBe(true);
+            expect(cutouts).toBe(runsBefore);
+            const reprocessed = await app.query<{ steps: { step: string; outcome: string }[] }>(
+              `SELECT steps FROM catalog.photo_studio_jobs
+                WHERE market_id = $1 AND image_id = $2 AND priority = 2`,
+              [market.marketId, uncounted.imageId],
+            );
+            expect(reprocessed.rows[0]?.steps.find((step) => step.step === 'cutout')?.outcome).toBe(
+              'skipped:reprocess-uncounted',
+            );
+            expect(await countRows(uncounted.imageId)).toEqual([]);
+            sellerGrant = { cutoutMode: 'manual', cutoutsPerMonth: used + 1 };
 
             // The month's photos are used: a new photo is refused before it is queued.
             const second = await processedPhoto();
@@ -1658,7 +1910,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       await expect(
         insertJob(job(productId, imageId, { status: 'failed', finished_at: T0.toString() })),
       ).rejects.toThrow(/failure_check/);
-      await expect(insertJob(job(productId, imageId, { priority: 5 }))).rejects.toThrow(
+      await expect(insertJob(job(productId, imageId, { priority: 3 }))).rejects.toThrow(
         /priority_check/,
       );
       await expect(insertJob(job(productId, imageId, { steps: '{}' }))).rejects.toThrow(
