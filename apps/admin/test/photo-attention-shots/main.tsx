@@ -27,7 +27,7 @@ const answer = {
     ok('catalog.pending-revisions', 'today', 6, 0, 1),
     ok('catalog.brand-merges', 'review', 3, 0, 2),
     ok('catalog.category-proposals', 'review', 1, 0, 1),
-    ok('catalog.photos-need-attention', 'review', 14, 5, 12),
+    ok('catalog.photos-need-attention', 'review', 3, 1, 12),
     ok('certification.seller-certificates', 'review', 2, 0, 3),
   ],
 };
@@ -62,11 +62,11 @@ window.fetch = ((input: string) => {
   if (url.includes('/catalog/admin/products?')) {
     body = {
       items: rows,
-      total: 14,
+      total: 3,
       page: 1,
       pageSize: 25,
       paging: 'pages',
-      counts: { active: 14, all: 14, inactive: 0 },
+      counts: { active: 3, all: 3, inactive: 0 },
     };
   } else if (url.includes('saved-filters')) {
     body = { items: [], canShare: false, limits: { perOwner: 50, shared: 20 } };

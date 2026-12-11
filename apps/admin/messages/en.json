@@ -5888,7 +5888,7 @@
           "status": "Status",
           "scope": "Scope",
           "categoryId": "Category",
-          "photo": "Photo"
+          "photo": "Photo status"
         }
       },
       "sort": {

@@ -295,10 +295,10 @@ describe('admin product list', () => {
     await screen.findByText('Lamb cutlets 500 g');
     expect(lastList()).toContain('view=active');
     expect(lastList()).toContain('photo=needs-attention');
-    expect(screen.getByText('Photo is Needs attention')).toBeTruthy();
+    expect(screen.getByText('Photo status is Needs attention')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Photo is Needs attention' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Photo status is Needs attention' }));
     await waitFor(() => expect(lastList()).not.toContain('photo='));
   });
 
@@ -330,7 +330,7 @@ describe('admin product list', () => {
     });
     fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(lastList()).toContain('photo=needs-attention'));
-    expect(screen.getByText('Photo is Needs attention')).toBeTruthy();
+    expect(screen.getByText('Photo status is Needs attention')).toBeTruthy();
   });
 
   it('sorts by name, A to Z first, and by the other direction', async () => {

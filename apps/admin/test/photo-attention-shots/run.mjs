@@ -37,10 +37,10 @@ const { chromium } = createRequire(process.env.PW_PATH ?? import.meta.url)('play
 const browser = await chromium.launch();
 const shots = {
   queue: { ready: 'Products with a photo that needs attention', act: async () => undefined },
-  products: { ready: 'Photo is Needs attention', act: async () => undefined },
+  products: { ready: 'Photo status is Needs attention', act: async () => undefined },
   filter: {
     shot: 'products',
-    ready: 'Photo is Needs attention',
+    ready: 'Photo status is Needs attention',
     act: async (page) => {
       await page.getByRole('button', { name: 'Filter (1)' }).click();
       await page.getByRole('dialog').waitFor();
