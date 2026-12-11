@@ -46,6 +46,7 @@ export function PhotoEditDialog({
   const [edit, setEdit] = useState<PhotoEdit>(NO_EDIT);
   const [preview, setPreview] = useState<PhotoPreview | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const sendButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -71,6 +72,11 @@ export function PhotoEditDialog({
     // The batch moves on by giving this dialog the next file.
   }, [file]);
 
+  // Enter should send the photo, not leave it out: focus moves to Send once the photo is open.
+  useEffect(() => {
+    if (preview !== null) sendButton.current?.focus();
+  }, [preview]);
+
   useEffect(() => {
     if (preview !== null && canvas.current !== null) preview.draw(canvas.current, edit.turns);
   }, [preview, edit.turns]);
@@ -89,7 +95,7 @@ export function PhotoEditDialog({
           <Button variant="link" onClick={onSkip}>
             {t('skip')}
           </Button>
-          <Button disabled={preview === null} onClick={() => onSend(edit)}>
+          <Button ref={sendButton} disabled={preview === null} onClick={() => onSend(edit)}>
             {unedited ? t('send-as-is') : t('send')}
           </Button>
         </>
@@ -133,7 +139,7 @@ export function PhotoEditDialog({
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           variant="secondary"
-          size="sm"
+
           disabled={preview === null}
           onClick={() => setEdit((c) => turned(c, -1))}
         >
@@ -141,7 +147,7 @@ export function PhotoEditDialog({
         </Button>
         <Button
           variant="secondary"
-          size="sm"
+
           disabled={preview === null}
           onClick={() => setEdit((c) => turned(c, 1))}
         >
@@ -149,7 +155,7 @@ export function PhotoEditDialog({
         </Button>
         <Button
           variant="secondary"
-          size="sm"
+
           disabled={preview === null || whole === null}
           onClick={() =>
             whole !== null &&
@@ -158,7 +164,7 @@ export function PhotoEditDialog({
         >
           {t('square')}
         </Button>
-        <Button variant="quiet" size="sm" disabled={unedited} onClick={() => setEdit(NO_EDIT)}>
+        <Button variant="quiet" disabled={unedited} onClick={() => setEdit(NO_EDIT)}>
           {t('reset')}
         </Button>
       </div>
