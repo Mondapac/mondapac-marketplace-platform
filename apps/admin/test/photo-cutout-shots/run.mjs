@@ -66,7 +66,7 @@ const shots = {
         mimeType: 'image/jpeg',
         buffer: Buffer.from([255, 216, 255, 224]),
       });
-      await page.getByText('This is a Mondapac photo').waitFor();
+      await page.getByText('Mondapac mark found').waitFor();
       await page.getByText('Check a photo').first().scrollIntoViewIfNeeded();
     },
   },

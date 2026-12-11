@@ -72,7 +72,7 @@ describe('CheckPhotoPanel', () => {
     call.mockResolvedValueOnce(ok({ result: 'found', mark: 3735928559, owner: OWNER }));
     mount();
     pick(jpeg());
-    await waitFor(() => expect(screen.getByText('This is a Mondapac photo')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Mondapac mark found')).toBeTruthy());
     expect(call).toHaveBeenCalledWith(
       'POST',
       'catalog/admin/photo-studio/check-photo',

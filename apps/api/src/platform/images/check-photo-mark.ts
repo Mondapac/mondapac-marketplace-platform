@@ -3,8 +3,12 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import { readMark, type MarkReading } from './invisible-mark';
 
-/** The most pixels a checked picture may have: the largest studio file is 2048 x 2048. */
-const MAX_CHECK_PIXELS = 4096 * 4096;
+/**
+ * The most pixels a checked picture may have: the largest studio file (zoom) is 2048 x 2048, and
+ * the mark is read only at the size it was made, so a bigger picture cannot carry one. The read
+ * runs on the API event loop, so the cap also bounds its time.
+ */
+const MAX_CHECK_PIXELS = 2048 * 2048;
 
 export type CheckPhotoRefusal =
   | 'file.unsupported-type'
@@ -56,7 +60,11 @@ export async function checkPhotoMark(
       animated: false,
       limitInputPixels: MAX_CHECK_PIXELS,
     });
-    const meta = await image.metadata().catch(() => null);
+    // The header alone, without the pixel limit (which would refuse here before the size is
+    // known): a picture too big is told apart from a damaged one.
+    const meta = await sharp(bytes, { failOn: 'error', animated: false, limitInputPixels: false })
+      .metadata()
+      .catch(() => null);
     if (meta === null || meta.width === undefined || meta.height === undefined) {
       return err({ code: 'file.unreadable' });
     }

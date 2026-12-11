@@ -46,6 +46,23 @@ describe('checkPhotoMark (photo studio 3g)', () => {
     expect(await checkPhotoMark(broken)).toEqual({ ok: false, error: { code: 'file.unreadable' } });
   });
 
+  it('refuses a picture larger than the biggest studio file (2048 x 2048)', async () => {
+    const big = await sharp({
+      create: { width: 2049, height: 2048, channels: 3, background: '#808080' },
+    })
+      .png({ compressionLevel: 1 })
+      .toBuffer();
+    expect(await checkPhotoMark(big)).toEqual({
+      ok: false,
+      error: { code: 'file.too-many-pixels' },
+    });
+  }, 30_000);
+
+  it('reads a full 2048 x 2048 zoom file', async () => {
+    const read = await checkPhotoMark(await raw(2048, 0x5eed).jpeg({ quality: 82 }).toBuffer());
+    expect(read).toMatchObject({ ok: true, value: { mark: 0x5eed, width: 2048, height: 2048 } });
+  }, 60_000);
+
   it('runs one check at a time: a second meanwhile is file.busy', async () => {
     const bytes = await raw(800, 7).jpeg().toBuffer();
     const [first, second] = await Promise.all([checkPhotoMark(bytes), checkPhotoMark(bytes)]);

@@ -23651,7 +23651,7 @@
       "choose": "Choose a picture\u2026",
       "checking": "Checking\u2026",
       "choose-help": "JPEG, PNG, WebP or AVIF, up to 4 MB. Use the file as you found it: don't resize or crop it.",
-      "found-title": "This is a Mondapac photo",
+      "found-title": "Mondapac mark found",
       "found-body": "{name} carries the invisible mark of one of our product photos.",
       "product": "Product",
       "product-gone": "The product no longer exists",
@@ -23675,7 +23675,7 @@
       "problem": {
         "too-large": "The file is larger than 4 MB.",
         "unsupported": "This file type can't be checked. Use a JPEG, PNG, WebP or AVIF picture.",
-        "unreadable": "The picture could not be read. It may be damaged or too large.",
+        "unreadable": "The picture could not be read. It may be damaged, or larger than 2048 x 2048 pixels.",
         "busy": "Another photo is being checked. Try again in a moment.",
         "denied": "You are not allowed to check photos.",
         "unknown": "The photo could not be checked. Try again."
