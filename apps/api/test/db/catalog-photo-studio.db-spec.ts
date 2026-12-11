@@ -874,6 +874,11 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
       // A photo with a master and its job at this version already.
       const queuedProduct = await newProduct();
       const queued = await uploaded(queuedProduct.state.id);
+      // A second legacy photo, uploaded after the first: its id sorts after it (uuid7).
+      studioOn = false;
+      const laterProduct = await newProduct();
+      const later = await uploaded(laterProduct.state.id);
+      studioOn = true;
       const listed = async () =>
         new Map(
           (
@@ -902,8 +907,14 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
           limit: 50_000,
         }),
       );
-      expect(after.every((c) => (c.imageId as string) > legacy.imageId)).toBe(true);
-      expect(after.length).toBe([...before.keys()].filter((id) => id > legacy.imageId).length);
+      // Only this test's own photos are asserted: other specs share the database and may add or
+      // queue photos at any moment, so a count of the whole page is not stable.
+      const afterIds = after.map((c) => c.imageId as string);
+      expect(afterIds.every((id) => id > legacy.imageId)).toBe(true);
+      expect(afterIds).toEqual([...afterIds].sort());
+      expect(afterIds).toContain(later.imageId);
+      expect(afterIds).not.toContain(legacy.imageId);
+      expect(afterIds).not.toContain(queued.imageId);
 
       const reprocessJob = {
         id: uuid7() as Id<'PhotoStudioJob'>,
