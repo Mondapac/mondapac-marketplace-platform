@@ -3,7 +3,7 @@ import { formatMoney } from '../format/money.ts';
 import { intlLocale } from '../i18n/locale.ts';
 import { isBrandSlug } from './brands.ts';
 import { categoryTrailOf, type CategoryNode } from './category-path.ts';
-import { imageRefsOf, photoSetOf, type PhotoUrl } from './photos.ts';
+import { imageRefsOf, photoSetOf, zoomPhotoOf, type PhotoUrl } from './photos.ts';
 import { defaultVariantOf } from './variants.ts';
 import type {
   CertificationBadge,
@@ -434,9 +434,10 @@ export function productDetailOf(
     const large = photo?.(body.productId, ref.imageId, 'large');
     const thumb = photo?.(body.productId, ref.imageId, 'thumb');
     const set = photo === null ? undefined : photoSetOf(photo, body.productId, ref, 'large');
-    return large === undefined || thumb === undefined || set === undefined
+    const zoom = photo === null ? undefined : zoomPhotoOf(photo, body.productId, ref);
+    return large === undefined || thumb === undefined || set === undefined || zoom === undefined
       ? []
-      : [{ id: ref.imageId, large, thumb, set }];
+      : [{ id: ref.imageId, large, thumb, set, zoom }];
   });
   const picks = variantPhotosOf(
     body.variantImages,
@@ -468,6 +469,7 @@ export function productDetailOf(
     ...(brandRefOf(body.brand) === undefined ? {} : { brand: brandRefOf(body.brand)! }),
     photos: shots.map((shot) => shot.large),
     ...(shots.length > 0 ? { photoSets: shots.map((shot) => shot.set) } : {}),
+    ...(shots.length > 0 ? { photoZooms: shots.map((shot) => shot.zoom) } : {}),
     ...(shots.length > 1 ? { photoThumbs: shots.map((shot) => shot.thumb) } : {}),
     offers,
     ...(variants === undefined ? {} : { variants }),

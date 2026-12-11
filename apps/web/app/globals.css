@@ -11478,6 +11478,126 @@ button.login {
   font: 700 calc(13px * var(--fs)) / calc(20px * var(--fs)) var(--sf-font-body);
   pointer-events: none;
 }
+/* Photo studio 3f: the enlarged view of the product photos. */
+.gslide.zoomable {
+  cursor: zoom-in;
+}
+.gzoom-open {
+  position: absolute;
+  inset-inline-start: 12px;
+  inset-block-end: 12px;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 1px solid var(--sf-line);
+  border-radius: 50%;
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  cursor: pointer;
+}
+.gzoom-open .ico,
+.gzoom-btn .ico {
+  inline-size: 22px;
+  block-size: 22px;
+}
+.gzoom-open:hover,
+.gzoom-btn:hover {
+  border-color: var(--sf-teal);
+  color: var(--sf-teal);
+}
+.gzoom-open:focus-visible,
+.gzoom-btn:focus-visible,
+.gzoom-stage:focus-visible {
+  outline: 3px solid var(--sf-teal);
+  outline-offset: 2px;
+}
+.gzoom {
+  inline-size: 100vw;
+  block-size: 100dvh;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--sf-white);
+  color: var(--sf-ink);
+}
+.gzoom[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.gzoom::backdrop {
+  background: var(--sf-scrim);
+}
+.gzoom-bar,
+.gzoom-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+.gzoom-nav {
+  justify-content: center;
+}
+.gzoom-title {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 calc(15px * var(--fs)) / calc(22px * var(--fs)) var(--sf-font-body);
+}
+.gzoom-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 1px solid var(--sf-line);
+  border-radius: 50%;
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  cursor: pointer;
+}
+.gzoom-count {
+  min-inline-size: 56px;
+  text-align: center;
+  font: 700 calc(14px * var(--fs)) / calc(20px * var(--fs)) var(--sf-font-body);
+}
+.gzoom-stage {
+  position: relative;
+  min-block-size: 0;
+  overflow: hidden;
+  background: var(--sf-white);
+}
+.gzoom-stage picture {
+  display: contents;
+}
+/* Fitted: the photo fills the view, letterboxed. */
+.gzoom-stage img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+/* Zoomed in: the photo at its width (set by the script), and the view scrolls over it. */
+.gzoom-stage.zoomed {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.gzoom-stage.zoomed img {
+  position: static;
+  max-inline-size: none;
+  block-size: auto;
+  cursor: zoom-out;
+}
 .acc-sum {
   display: flex;
   align-items: center;

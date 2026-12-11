@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-zoom-original",
+  "area": "catalog",
+  "title": "Enlarged view of a photo shown as the Original has only the large size",
+  "desc": "Photo studio 3f makes the zoom size (up to 2048 px) only in the studio version. A photo whose seller chose the Original (or that an admin forced to the Original, or one the studio never processed) opens in the enlarged view from its 1600 px large file. Later: a zoom rendition of the Original from the private master.",
+  "src": "docs/design/data/catalog.md 3.19o (photo studio phase 3f)",
+  "date": "2026-12-11",
+  "trig": "Buyers or sellers ask for more detail on photos shown as the Original",
+  "prio": "پایین",
+  "status": "موکول"
+}

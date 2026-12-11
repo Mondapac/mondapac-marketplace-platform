@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { maskBox, retouchRgb, runStudio, STUDIO_SIZES } from './studio-pipeline';
+import { maskBox, retouchRgb, runStudio, STUDIO_SIZES, ZOOM_SIDE } from './studio-pipeline';
 
 /** A warm-lit product photo: a yellow-tinted off-white background and a red, dark-ish product. */
 async function warmPhoto(width = 1200, height = 800): Promise<Buffer> {
@@ -115,6 +115,33 @@ describe('runStudio', () => {
     expect(at(40, 240).some((v) => v < 250)).toBe(true);
     expect(steps.map((s) => s.step)).toEqual(['decode', 'retouch', 'cutout', 'shadow', 'layout']);
     expect(steps.find((s) => s.step === 'cutout')?.outcome).toBe('skipped:engine-off');
+  });
+
+  it('adds the zoom size only for a photo with more detail than large, never enlarging it (3f)', async () => {
+    const params = { backgroundHex: '#FFFFFF', fillPercent: 85, retouchStrength: 0 };
+    const zoomOf = async (width: number, height: number) => {
+      const result = await runStudio(await warmPhoto(width, height), params);
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value.renditions.filter((r) => r.size === 'zoom');
+    };
+    // 1200 px fits large's 1360 px box: no zoom.
+    expect(await zoomOf(1200, 800)).toEqual([]);
+    // 1500 px: a square just big enough for the photo at 85 % (ceil(1500 / 0.85) = 1765).
+    const mid = await zoomOf(1500, 1000);
+    expect(mid.map((r) => [r.format, r.width, r.height])).toEqual([
+      ['jpeg', 1765, 1765],
+      ['webp', 1765, 1765],
+      ['avif', 1765, 1765],
+    ]);
+    // A big master is capped at the zoom side; the photo fills 85 % of it, centred.
+    const big = await zoomOf(3000, 2000);
+    const jpeg = big.find((r) => r.format === 'jpeg')!;
+    expect([jpeg.width, jpeg.height]).toEqual([ZOOM_SIDE, ZOOM_SIDE]);
+    const { data, info } = await sharp(jpeg.bytes).raw().toBuffer({ resolveWithObject: true });
+    const at = (x: number, y: number) => data[(y * info.width + x) * info.channels]!;
+    // The 3:2 photo is 1740 px wide in the 2048 square: x = 150 is background, x = 170 is photo.
+    expect(at(150, 1024)).toBeGreaterThanOrEqual(250);
+    expect(at(170, 1024)).toBeLessThan(250);
   });
 
   it('never enlarges a small photo past its own size', async () => {

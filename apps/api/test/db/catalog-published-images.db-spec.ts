@@ -227,7 +227,7 @@ describe.each(TEST_MARKETS)('catalog published images in market %s (database)', 
   const keyOf = (
     made: Made,
     photo: Photo,
-    size: 'thumb' | 'medium' | 'large' = 'medium',
+    size: 'thumb' | 'medium' | 'large' | 'zoom' = 'medium',
     target = market,
     productId: Id<'Product'> = made.productId,
     format: 'jpeg' | 'webp' | 'avif' = 'jpeg',
@@ -437,7 +437,7 @@ describe.each(TEST_MARKETS)('catalog published images in market %s (database)', 
     async function addStudio(
       made: Made,
       photo: Photo,
-      options: { status?: string; createdAt?: string; size?: number } = {},
+      options: { status?: string; createdAt?: string; size?: number; zoom?: boolean } = {},
     ): Promise<{ jobId: string; key: (size: string, format?: string) => string }> {
       const base = { market_id: market.marketId, tenant_id: market.tenantId };
       let version = studioSettings.get(market.marketId);
@@ -483,7 +483,7 @@ describe.each(TEST_MARKETS)('catalog published images in market %s (database)', 
       const key = (size: string, format = 'jpeg') =>
         `${made.productId}/${photo.id}/studio-${jobId}/${size}${format === 'jpeg' ? '' : `-${format}`}`;
       const side = options.size ?? 1600;
-      for (const size of ['thumb', 'medium', 'large']) {
+      for (const size of ['thumb', 'medium', 'large', ...(options.zoom === true ? ['zoom'] : [])]) {
         for (const format of ['jpeg', 'webp']) {
           await insert('product_image_studio_renditions', {
             ...base,
@@ -562,6 +562,37 @@ describe.each(TEST_MARKETS)('catalog published images in market %s (database)', 
       expect(await keyOf(made, photo, 'thumb')).toBe(newer.key('thumb'));
       // The set has no AVIF: the Original's file answers (here there is none either).
       expect(await keyOf(made, photo, 'thumb', market, made.productId, 'avif')).toBeNull();
+    });
+
+    it('serves the zoom file of the newest set, else its large file, else the Original large (3f)', async () => {
+      const made = await product(market, { revisionCount: 1, published: 1 });
+      const [zoomed, plain, original] = [
+        await made.photo(900, 600),
+        await made.photo(900, 600),
+        await made.photo(900, 600),
+      ] as [Photo, Photo, Photo];
+      await made.attach(1, zoomed, plain, original);
+      const withZoom = await addStudio(made, zoomed, { zoom: true });
+      expect(await keyOf(made, zoomed, 'zoom')).toBe(withZoom.key('zoom'));
+      expect(await keyOf(made, zoomed, 'zoom', market, made.productId, 'webp')).toBe(
+        withZoom.key('zoom', 'webp'),
+      );
+      // The zoom file never answers another size, and it does not change the reported size.
+      expect(await keyOf(made, zoomed, 'large')).toBe(withZoom.key('large'));
+
+      // An older set's zoom is never mixed with a newer set that has none.
+      await addStudio(made, plain, { zoom: true, createdAt: T0.toString() });
+      const newer = await addStudio(made, plain, { createdAt: T0.add({ hours: 1 }).toString() });
+      expect(await keyOf(made, plain, 'zoom')).toBe(newer.key('large'));
+
+      expect(await keyOf(made, original, 'zoom')).toBe(`${made.productId}/${original.id}-large`);
+      await owner.query(
+        `INSERT INTO catalog.product_image_studio_choices
+           (market_id, tenant_id, image_id, product_id, choice, chosen_at, chosen_by_account_id)
+         VALUES ($1, $2, $3, $4, 'original', now(), $5)`,
+        [market.marketId, market.tenantId, zoomed.id, made.productId, uuid7()],
+      );
+      expect(await keyOf(made, zoomed, 'zoom')).toBe(`${made.productId}/${zoomed.id}-large`);
     });
 
     it('never serves studio files of a taken-down photo or of another Market', async () => {
