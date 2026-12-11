@@ -691,3 +691,22 @@ describe('take a photo with the camera (photo studio 4c)', () => {
     expect(call).not.toHaveBeenCalled();
   });
 });
+
+describe('HEIC photos (photo studio 4d)', () => {
+  it('tells the seller how to get a JPEG when the browser cannot open a HEIC photo', async () => {
+    preview.mockResolvedValueOnce({ kind: 'refused', reason: 'heic' });
+    mount([]);
+    choose([file('IMG_0001.HEIC')]);
+    expect(await screen.findByText(/This browser can't open a HEIC photo/)).toBeTruthy();
+    expect(screen.queryByText(/Adjust photo/)).toBeNull();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('adjusts and sends a HEIC photo the browser can open like any other', async () => {
+    prepare.mockResolvedValue({ kind: 'ready', data: 'QUJD' });
+    call.mockResolvedValue({ ok: true, status: 201, body: photo('h1') });
+    mount([]);
+    await pick([new File(['x'], 'IMG_0002.HEIC', { type: 'image/heic' })]);
+    await waitFor(() => expect(screen.getByText('Main photo')).toBeTruthy());
+  });
+});

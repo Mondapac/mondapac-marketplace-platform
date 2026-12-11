@@ -41,7 +41,7 @@ export function PhotoEditDialog({
   readonly onSkip: () => void;
   /** Escape or the backdrop: stops the rest of the batch too. */
   readonly onCancel: () => void;
-  readonly onUnreadable: (reason: 'too-large' | 'unreadable') => void;
+  readonly onUnreadable: (reason: 'too-large' | 'unreadable' | 'heic') => void;
 }) {
   const t = useTranslations('catalog.edit.photos.edit');
   const [edit, setEdit] = useState<PhotoEdit>(NO_EDIT);

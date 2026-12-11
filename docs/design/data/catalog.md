@@ -965,6 +965,12 @@ Not tested on a real phone in CI (jsdom has no camera): the dialog is tested wit
 
 Deferred (register): FE-20261211-photo-capture-shake-sensor (use the motion sensor and tap-to-focus), FE-20261211-photo-capture-several-shots (stay open for several photos in a row).
 
+### 3.19v HEIC and HEIF photos (photo studio phase 4d)
+
+Browser only: no API, no migration, no new key, no new dependency. The server still refuses HEIC at intake (ADR-0029 decision 11; the prebuilt libvips cannot decode HEVC): the browser always sends a JPEG. A HEIC photo goes through the adjust step (3.19s) like any other when the browser can decode it (Safari does; others only with an OS codec). When it cannot, `loadPreview` and `preparePhoto` tell a HEIC (declared type, file ending, or the `ftyp` brand in the first bytes, since Windows declares no type; `photo-heic.ts`) from a damaged file, and the Photos section says how to get a JPEG: iPhone Settings › Camera › Formats › Most Compatible, or share as JPEG; on Windows or Android export as JPEG. The file picker's `accept` stays JPEG, PNG and WebP on purpose: with it, an iPhone converts a HEIC to JPEG itself when it is picked, and adding `image/heic` would hand Safari the raw HEIC instead.
+
+Owner decision pending (card 11 Dec 2026): whether to add a WebAssembly HEIC decoder so every browser opens HEIC (libheif is LGPL-3.0, about 2 to 3 MB, and decoding HEVC carries a patent-licence question for ADR-0029's rule). Until then this is the shipped behaviour. Register: FE-20261211-photo-heic-wasm-decoder.
+
 ### 3.20 `claim_text_rescans` (slice 18; D 6.4)
 
 `id` PK; `source_event_id uuid` unique per Market (`certification-type-revised.v1`); `type_code`;
