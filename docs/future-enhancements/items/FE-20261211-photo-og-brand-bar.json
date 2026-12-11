@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-og-brand-bar",
+  "area": "catalog",
+  "title": "Small Mondapac brand bar on the product link preview (Open Graph)",
+  "desc": "Design section 13 puts a small Mondapac brand bar on the 1200 x 630 link preview instead of a watermark, which also advertises the shop on social networks. Photo studio 3f builds the preview without it: a visible Mondapac mark on a seller's photo needs a clause in the seller terms that an Australian lawyer approves. Later: draw the bar in the og step of the studio once the clause is in place, then re-process.",
+  "src": "docs/design/data/catalog.md 3.19o part 2 (photo studio phase 3f)",
+  "date": "2026-12-11",
+  "trig": "Seller-terms clause on visible Mondapac marks approved by the lawyer",
+  "prio": "پایین",
+  "status": "موکول"
+}

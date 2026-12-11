@@ -182,6 +182,18 @@ describe.each(TEST_MARKETS)('public product photos over HTTP in market %s', (cod
     }
   });
 
+  it('serves the og link preview (photo studio 3f) as JPEG only', async () => {
+    const bytes = Buffer.from('og bytes');
+    await store.put(`${PRODUCT}/${PUBLIC}/og`, bytes);
+    const response = await get(url(PUBLIC, 'og'));
+    expect(response.status).toBe(200);
+    expect(response.headers['content-type']).toBe('image/jpeg');
+    expect((response.body as Buffer).equals(bytes)).toBe(true);
+    for (const name of ['og.webp', 'og.avif', 'og.jpg']) {
+      expect((await get(url(PUBLIC, name))).status).toBe(404);
+    }
+  });
+
   it('answers 404 image.not-found for a format that was never written, and for an unknown extension', async () => {
     for (const size of ['large.avif', 'large.gif', 'large.jpg']) {
       const response = await get(url(PUBLIC, size));

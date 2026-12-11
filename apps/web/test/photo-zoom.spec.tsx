@@ -159,3 +159,15 @@ describe('the enlarged view', () => {
     expect(dialog.querySelector('.gzoom-nav')).toBeNull();
   });
 });
+
+describe('the link preview (Open Graph)', () => {
+  it("is the first photo's og size", () => {
+    const detail = productDetailOf(body([ref(P2), ref(P1)]), 'en', labels, photo)!;
+    expect(detail.previewImage).toBe(url(P2, 'og'));
+  });
+
+  it('is absent without photos or without a photo origin', () => {
+    expect(productDetailOf(body([]), 'en', labels, photo)!.previewImage).toBeUndefined();
+    expect(productDetailOf(body([ref(P1)]), 'en', labels, null)!.previewImage).toBeUndefined();
+  });
+});

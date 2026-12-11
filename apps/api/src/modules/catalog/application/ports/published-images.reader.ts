@@ -22,8 +22,8 @@ export interface PublishedImagesReader {
 
   /**
    * The object key of one size and format of a public photo, or null when it is not public. `zoom`
-   * is the studio's zoom file when the shop shows the studio version and it has one, else the
-   * file `large` would answer (photo studio 3f).
+   * and `og` are the studio's file of that size when the shop shows the studio version and it has
+   * one, else the file `large` would answer (photo studio 3f).
    */
   renditionKey(
     market: MarketContext,

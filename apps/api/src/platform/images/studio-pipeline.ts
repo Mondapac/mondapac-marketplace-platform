@@ -17,7 +17,13 @@ export const STUDIO_SIZES = [
  * the photo. A photo without it is shown enlarged from `large` (the public route falls back).
  */
 export const ZOOM_SIDE = 2048;
-export type StudioSizeName = (typeof STUDIO_SIZES)[number]['name'] | 'zoom';
+/**
+ * The link preview size (photo studio 3f, Open Graph): 1200 x 630, the photo centred at the fill on
+ * the background, JPEG only (what every link preview reads). Made for every photo; no brand bar or
+ * mark on it (a visible Mondapac mark waits for the seller-terms clause, design section 13).
+ */
+export const OPEN_GRAPH = { width: 1200, height: 630 } as const;
+export type StudioSizeName = (typeof STUDIO_SIZES)[number]['name'] | 'zoom' | 'og';
 export type StudioFormat = 'jpeg' | 'webp' | 'avif';
 
 /** What the Market's settings say (the settings version the job was queued with). */
@@ -297,7 +303,8 @@ const parseHex = (hex: string): { r: number; g: number; b: number } => ({
  * it, and put it in the middle of a square of the background colour at the settings' fill, in the
  * four sizes and three formats. Cutout and shadow are recorded as skipped (they come with the
  * engine in phase 2); the photo keeps its own background. The input is the server's own re-encoded
- * master, never the upload. A photo with more detail than `large` also gets the `zoom` size (3f).
+ * master, never the upload. A photo with more detail than `large` also gets the `zoom` size, and every
+ * photo gets the 1200 x 630 `og` link preview in JPEG (3f).
  */
 export async function runStudio(
   master: Buffer,
@@ -457,6 +464,29 @@ export async function runStudio(
           });
         }
       }
+      // The link preview: a wide canvas, the photo fitted in the fill's share of it.
+      const preview = await sharp(retouched)
+        .resize({
+          width: Math.floor((OPEN_GRAPH.width * params.fillPercent) / 100),
+          height: Math.floor((OPEN_GRAPH.height * params.fillPercent) / 100),
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
+        .sharpen({ sigma: 0.5 + (0.5 * params.retouchStrength) / 100 })
+        .toBuffer();
+      const og = await sharp({
+        create: { width: OPEN_GRAPH.width, height: OPEN_GRAPH.height, channels: 3, background },
+      })
+        .composite([{ input: preview, gravity: 'centre' }])
+        .jpeg({ quality: 82 })
+        .toBuffer({ resolveWithObject: true });
+      renditions.push({
+        size: 'og',
+        format: 'jpeg',
+        bytes: og.data,
+        width: og.info.width,
+        height: og.info.height,
+      });
       return { value: undefined, outcome: `ok:${renditions.length}-files` };
     });
     return ok({ renditions, steps });

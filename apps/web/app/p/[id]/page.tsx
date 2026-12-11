@@ -50,7 +50,10 @@ export async function generateMetadata({ params }: Props) {
     name: product.name,
     description,
     path,
-    ...(product.photos[0] === undefined ? {} : { image: product.photos[0] }),
+    // The link preview (1200 x 630, photo studio 3f), else the first large photo.
+    ...((product.previewImage ?? product.photos[0]) === undefined
+      ? {}
+      : { image: product.previewImage ?? product.photos[0] }),
   });
 }
 

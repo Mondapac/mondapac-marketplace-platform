@@ -80,6 +80,7 @@ describe.each(TEST_MARKETS)('catalog.published-image-read in market %s', (code) 
     ['zoom', 'zoom', 'jpeg', 'image/jpeg'],
     ['zoom.webp', 'zoom', 'webp', 'image/webp'],
     ['zoom.avif', 'zoom', 'avif', 'image/avif'],
+    ['og', 'og', 'jpeg', 'image/jpeg'],
   ])('reads %s as the %s size in %s and answers %s', async (name, size, format, contentType) => {
     const result = await run({ productId: PRODUCT, imageId: IMAGE, size: name });
 
@@ -101,6 +102,10 @@ describe.each(TEST_MARKETS)('catalog.published-image-read in market %s', (code) 
     'zoomx',
     'ZOOM',
     'card',
+    'og.webp',
+    'og.avif',
+    'og.jpeg',
+    'OG',
   ])('answers not-found for the name %s without asking the reader', async (name) => {
     expect(await run({ productId: PRODUCT, imageId: IMAGE, size: name })).toEqual({
       ok: false,

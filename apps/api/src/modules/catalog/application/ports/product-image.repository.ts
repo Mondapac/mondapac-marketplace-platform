@@ -25,14 +25,17 @@ export function parseRenditionName(
 
 /**
  * A size the buyer site may ask for: a rendition size, or `zoom` (photo studio 3f), the enlarged
- * view. `zoom` is a studio size only; a photo without a zoom file answers with its `large` file.
+ * view, or `og` (3f), the 1200 x 630 link preview. Both are studio sizes only; a photo without that
+ * file answers with its `large` file.
  */
-export type PublicPhotoSize = RenditionSize | 'zoom';
+export type PublicPhotoSize = RenditionSize | 'zoom' | 'og';
 
-/** The public route's `size`: {@link parseRenditionName} plus `zoom`, `zoom.webp` and `zoom.avif`. */
+/** The public route's `size`: {@link parseRenditionName} plus `zoom`, `zoom.webp`, `zoom.avif` and `og`. */
 export function parsePublicPhotoName(
   value: string,
 ): { readonly size: PublicPhotoSize; readonly format: RenditionFormat } | null {
+  // The link preview (3f) is JPEG only.
+  if (value === 'og') return { size: 'og', format: 'jpeg' };
   if (value === 'zoom' || value.startsWith('zoom.')) {
     const parsed = parseRenditionName(`large${value.slice(4)}`);
     return parsed === null ? null : { size: 'zoom', format: parsed.format };
@@ -116,10 +119,17 @@ export function isStudioChoice(value: unknown): value is StudioChoice {
   return value === 'studio' || value === 'original';
 }
 
-/** The sizes of the studio version of a photo: always square. */
-export type StudioSize = 'thumb' | 'card' | 'medium' | 'large' | 'zoom';
+/** The sizes of the studio version of a photo: square, except `og` (1200 x 630, JPEG only). */
+export type StudioSize = 'thumb' | 'card' | 'medium' | 'large' | 'zoom' | 'og';
 
-export const STUDIO_SIZES: readonly StudioSize[] = ['thumb', 'card', 'medium', 'large', 'zoom'];
+export const STUDIO_SIZES: readonly StudioSize[] = [
+  'thumb',
+  'card',
+  'medium',
+  'large',
+  'zoom',
+  'og',
+];
 
 export function isStudioSize(value: string): value is StudioSize {
   return (STUDIO_SIZES as readonly string[]).includes(value);

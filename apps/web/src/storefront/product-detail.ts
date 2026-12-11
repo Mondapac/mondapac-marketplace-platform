@@ -439,6 +439,9 @@ export function productDetailOf(
       ? []
       : [{ id: ref.imageId, large, thumb, set, zoom }];
   });
+  // The link preview is the first photo's (the one the page shows first).
+  const preview =
+    photo === null || shots[0] === undefined ? undefined : photo(body.productId, shots[0].id, 'og');
   const picks = variantPhotosOf(
     body.variantImages,
     shots.map((shot) => shot.id),
@@ -470,6 +473,7 @@ export function productDetailOf(
     photos: shots.map((shot) => shot.large),
     ...(shots.length > 0 ? { photoSets: shots.map((shot) => shot.set) } : {}),
     ...(shots.length > 0 ? { photoZooms: shots.map((shot) => shot.zoom) } : {}),
+    ...(preview === undefined ? {} : { previewImage: preview }),
     ...(shots.length > 1 ? { photoThumbs: shots.map((shot) => shot.thumb) } : {}),
     offers,
     ...(variants === undefined ? {} : { variants }),

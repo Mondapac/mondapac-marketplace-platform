@@ -18,7 +18,17 @@ export type ZoomSize = 'zoom';
 
 /** The route's `size` segment: a size alone is the JPEG, with a format after a dot is that format. */
 export type PhotoVariant =
-  PhotoSize | `${PhotoSize}.${PhotoFormat}` | ZoomSize | `${ZoomSize}.${PhotoFormat}`;
+  | PhotoSize
+  | `${PhotoSize}.${PhotoFormat}`
+  | ZoomSize
+  | `${ZoomSize}.${PhotoFormat}`
+  | LinkPreviewSize;
+
+/**
+ * The link preview (photo studio 3f, Open Graph): 1200 x 630, JPEG only. The API answers it with
+ * the `large` file when the photo has none (studio off, or the Original shown).
+ */
+export type LinkPreviewSize = 'og';
 
 /** The most photos one product page shows (the API sends at most this many). */
 export const MAX_PHOTOS = 8;
