@@ -326,6 +326,14 @@ import {
   type SellerImportFactsReader,
 } from '../application/ports/seller-import-facts.reader';
 import { ObjectImportFileStore } from './object-import-file-store';
+import { ObjectImportPhotoStore } from './object-import-photo-store';
+import { PrismaPlatformImportPhotoRepository } from './prisma-platform-import-photo.repository';
+import {
+  IMPORT_PHOTO_STORE,
+  PLATFORM_IMPORT_PHOTO_REPOSITORY,
+  type ImportPhotoStore,
+  type PlatformImportPhotoRepository,
+} from '../application/ports/platform-import-photo.repository';
 import { IMPORT_FILE_STORE, type ImportFileStore } from '../application/ports/import-file-store';
 import {
   PLATFORM_IMPORT_REPOSITORY,
@@ -1149,6 +1157,17 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PlatformImportRepository =>
       new PrismaPlatformImportRepository(prisma),
+  },
+  {
+    provide: PLATFORM_IMPORT_PHOTO_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PlatformImportPhotoRepository =>
+      new PrismaPlatformImportPhotoRepository(prisma),
+  },
+  {
+    provide: IMPORT_PHOTO_STORE,
+    inject: [OBJECT_STORE],
+    useFactory: (store: ObjectStore): ImportPhotoStore => new ObjectImportPhotoStore(store),
   },
   {
     provide: SELLER_IMPORT_REPOSITORY,

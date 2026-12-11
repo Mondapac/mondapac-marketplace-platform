@@ -123,3 +123,38 @@ export class PlatformImportCurrentDto {
 export class PlatformImportDiscardedDto {
   @ApiProperty() discarded!: boolean;
 }
+
+export class PlatformImportPhotoRequest {
+  @ApiProperty({
+    description:
+      "The picture's file name as the page read it (a name inside a ZIP counts by its last part). " +
+      'It is cleaned like the names in the file and matched without case.',
+  })
+  name!: string;
+
+  @ApiProperty({
+    description:
+      'The picture as standard base64 text: JPEG, PNG or WebP by content, at most 4 MiB, at least ' +
+      '500 px on its longest side.',
+  })
+  data!: string;
+}
+
+export class PlatformImportPhotoDto {
+  @ApiProperty({ description: 'The name as kept: cleaned, lower case.' }) name!: string;
+}
+
+export class PlatformImportPhotoNameDto {
+  @ApiProperty({ description: 'A name a ready row lists, cleaned, lower case.' }) name!: string;
+  @ApiProperty() staged!: boolean;
+}
+
+export class PlatformImportPhotosDto {
+  @ApiProperty({ type: [PlatformImportPhotoNameDto] }) names!: PlatformImportPhotoNameDto[];
+  @ApiProperty() stagedCount!: number;
+  @ApiProperty() stagedBytes!: number;
+  @ApiProperty() maxPhotos!: number;
+  @ApiProperty() maxBytes!: number;
+  @ApiProperty({ description: 'true while the file is only checked: pictures may be added.' })
+  open!: boolean;
+}

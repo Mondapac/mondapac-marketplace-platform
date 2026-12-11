@@ -36,11 +36,17 @@ import {
 } from '../import-jobs/run-policy';
 import type { ImportFileParsers } from '../ports/import-file-parsers';
 import type { ImportFileStore } from '../ports/import-file-store';
+import type {
+  ImportPhotoStore,
+  PlatformImportPhotoRepository,
+} from '../ports/platform-import-photo.repository';
 import type { PlatformImportRepository } from '../ports/platform-import.repository';
 import type { ProductRepository } from '../ports/product.repository';
 import type { PlatformImportRowSave } from './platform-import-row-save.use-case';
 import type { PlatformImportRowSubmit } from './platform-import-row-submit.use-case';
 import type { PlatformProductCreate } from './platform-product-create.use-case';
+import type { PlatformProductImageList } from './platform-product-image-list.use-case';
+import type { PlatformProductImageUpload } from './platform-product-image-upload.use-case';
 
 export interface PlatformImportRunInput {
   /** How long one turn may take (milliseconds). The job's own bound is 10 minutes. */
@@ -72,6 +78,13 @@ export interface PlatformImportRunDependencies extends CheckEnvironmentDependenc
   readonly rowSave: PlatformImportRowSave;
   /** The submit of an import row: publishes, and for Inactive pauses in the same unit. */
   readonly rowSubmit: PlatformImportRowSubmit;
+  /** The staged pictures of the photo step (photo studio phase 3h). */
+  readonly photoJobs: PlatformImportPhotoRepository;
+  readonly photoStore: ImportPhotoStore;
+  /** `platform-product.upload-image` built without the interactive save budget, studio priority 1. */
+  readonly imageUpload: PlatformProductImageUpload;
+  /** `platform-product.list-images`: what a retried row's product already holds. */
+  readonly imageList: PlatformProductImageList;
 }
 
 /** What happened to one row. */
@@ -267,6 +280,13 @@ export class PlatformImportRun extends UseCase<
       table.value.rows.map((row) => [row.rowNumber, row]),
     );
 
+    // The names that have a staged picture: read once per turn (the photo step closed at the confirm).
+    const stagedNames = new Set(
+      (await this.#write(context, () => deps.photoJobs.staged(market, job.id))).map(
+        (photo) => photo.nameKey,
+      ),
+    );
+
     let added = job.addedRows;
     let failed = job.failedRows;
     const startAs = job.startAs ?? 'inactive';
@@ -301,6 +321,7 @@ export class PlatformImportRun extends UseCase<
           columns.value,
           env.value,
           startAs,
+          stagedNames,
         );
         if (outcome.kind === 'added') {
           await this.#write(context, () =>
@@ -331,6 +352,54 @@ export class PlatformImportRun extends UseCase<
     }
   }
 
+  /**
+   * The photos of one row (photo studio phase 3h): each listed name with a staged picture goes through
+   * `platform-product.upload-image` (the studio queue at the import's lower priority). A product that
+   * already holds photos (a retry after a crash) keeps them: nothing is uploaded twice. A picture
+   * that cannot be used is left out and the product is still imported; a store that cannot answer
+   * makes the row wait, as every other call of the run.
+   */
+  async #photos(
+    admin: AdminJobContext,
+    job: ImportJob,
+    productId: string,
+    names: readonly string[],
+  ): Promise<
+    | { readonly kind: 'ids'; readonly ids: string[] }
+    | { readonly kind: 'outcome'; readonly outcome: RowOutcome }
+  > {
+    if (names.length === 0) return { kind: 'ids', ids: [] };
+    const { deps } = this;
+    const held = await deps.imageList.execute(admin, { productId });
+    if (!held.ok) return { kind: 'outcome', outcome: failureOf(held.error.code, held.error) };
+    if (held.value.length > 0) {
+      return { kind: 'ids', ids: held.value.map((image) => image.imageId) };
+    }
+    const ids: string[] = [];
+    for (const name of names) {
+      let bytes: Buffer | null;
+      try {
+        bytes = await deps.photoStore.get(admin.market, job.id, name);
+      } catch {
+        return { kind: 'outcome', outcome: { kind: 'transient' } };
+      }
+      if (bytes === null) continue;
+      const uploaded = await deps.imageUpload.execute(admin, {
+        productId,
+        data: bytes.toString('base64'),
+      });
+      if (uploaded.ok) {
+        ids.push(uploaded.value.imageId);
+        continue;
+      }
+      const code = uploaded.error.code;
+      if (code === 'image.limit-reached') break;
+      if (code.startsWith('file.')) continue;
+      return { kind: 'outcome', outcome: failureOf(code, uploaded.error) };
+    }
+    return { kind: 'ids', ids };
+  }
+
   /** One row: check again, create, save the draft, submit, and for Inactive pause. */
   async #row(
     admin: AdminJobContext,
@@ -340,6 +409,7 @@ export class PlatformImportRun extends UseCase<
     columns: MappedColumns,
     env: CheckEnvironment,
     startAs: 'inactive' | 'active',
+    stagedNames: ReadonlySet<string>,
   ): Promise<RowOutcome> {
     const { deps } = this;
     const { market } = admin;
@@ -379,10 +449,20 @@ export class PlatformImportRun extends UseCase<
       // only now; an empty cell leaves the draft without a `variants` entry, as before.
       const variantId = variantIds[0];
       const { netQuantity } = checked.plan;
+      // The photos the row lists that the admin added (photo step): through the ordinary upload,
+      // so the product is published once with its photos.
+      const photos = await this.#photos(
+        admin,
+        job,
+        productId,
+        (checked.summary.images ?? []).filter((name) => stagedNames.has(name)),
+      );
+      if (photos.kind !== 'ids') return photos.outcome;
+      const withPhotos = { ...checked.plan.content, imageIds: photos.ids };
       const content =
         netQuantity === null || variantId === undefined
-          ? checked.plan.content
-          : { ...checked.plan.content, variants: [{ variantId, netQuantity: { ...netQuantity } }] };
+          ? withPhotos
+          : { ...withPhotos, variants: [{ variantId, netQuantity: { ...netQuantity } }] };
       const saved = await deps.rowSave.execute(admin, { productId, content, variantIds });
       if (!saved.ok) return failureOf(saved.error.code, saved.error);
       if (saved.value.refusedFields.length > 0) {

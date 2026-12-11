@@ -209,6 +209,12 @@ import { CategoryMoveProductsProgress } from './application/use-cases/category-m
 import { CategoryMoveProductsRun } from './application/use-cases/category-move-products-run.use-case';
 import { runCategoryProductMovesJob } from './presentation/jobs/run-category-product-moves.job';
 import { PLATFORM_IMPORT_REPOSITORY } from './application/ports/platform-import.repository';
+import {
+  IMPORT_PHOTO_STORE,
+  PLATFORM_IMPORT_PHOTO_REPOSITORY,
+} from './application/ports/platform-import-photo.repository';
+import { PlatformImportAddPhoto } from './application/use-cases/platform-import-add-photo.use-case';
+import { PlatformImportPhotos } from './application/use-cases/platform-import-photos.use-case';
 import { PlatformImportDiscard } from './application/use-cases/platform-import-discard.use-case';
 import { PlatformImportResume } from './application/use-cases/platform-import-resume.use-case';
 import { PlatformImportStart } from './application/use-cases/platform-import-start.use-case';
@@ -765,6 +771,8 @@ const ATTRIBUTE_IMPORT_EDIT = Symbol('CATALOG_ATTRIBUTE_IMPORT_EDIT');
 /** The attribute create the file import runs: the same use case, with no review. */
 const ATTRIBUTE_IMPORT_CREATE = Symbol('CATALOG_ATTRIBUTE_IMPORT_CREATE');
 const OWN_IMPORT_IMAGE_UPLOAD = Symbol('CATALOG_OWN_IMPORT_IMAGE_UPLOAD');
+/** `platform-product.upload-image` for the admin import's run: no interactive save budget, studio priority 1. */
+const PLATFORM_IMPORT_IMAGE_UPLOAD = Symbol('CATALOG_PLATFORM_IMPORT_IMAGE_UPLOAD');
 const NO_SAVE_BUDGET = { reserveSaves: (): Promise<null> => Promise.resolve(null) } as const;
 
 const PORT = {
@@ -892,6 +900,10 @@ const PORT = {
   withdraw: AdminProductWithdraw,
   retire: PlatformProductRetire,
   importJobs: PLATFORM_IMPORT_REPOSITORY,
+  photoJobs: PLATFORM_IMPORT_PHOTO_REPOSITORY,
+  photoStore: IMPORT_PHOTO_STORE,
+  imageUpload: PLATFORM_IMPORT_IMAGE_UPLOAD,
+  imageList: PlatformProductImageList,
   moveStore: CATEGORY_PRODUCT_MOVE_STORE,
   sellerJobs: SELLER_IMPORT_REPOSITORY,
   importFacts: SELLER_IMPORT_FACTS_READER,
@@ -2990,6 +3002,32 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
     }),
     useCaseProvider(PlatformImportResume, { unitOfWork: true, importJobs: true, clock: true }),
+    useCaseProvider(PlatformImportPhotos, { unitOfWork: true, importJobs: true, photoJobs: true }),
+    useCaseProvider(PlatformImportAddPhoto, {
+      unitOfWork: true,
+      importJobs: true,
+      photoJobs: true,
+      photoStore: true,
+      imageProcessor: true,
+      clock: true,
+    }),
+    portVariantProvider(
+      PLATFORM_IMPORT_IMAGE_UPLOAD,
+      PlatformProductImageUpload,
+      {
+        unitOfWork: true,
+        products: true,
+        images: true,
+        imageProcessor: true,
+        photoStudio: true,
+        studioPriority: true,
+        objectStore: true,
+        save: true,
+        clock: true,
+        ids: true,
+      },
+      { save: NO_SAVE_BUDGET, studioPriority: 1 },
+    ),
     useCaseProvider(PlatformImportRun, {
       unitOfWork: true,
       treeReader: true,
@@ -3007,6 +3045,10 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       platformCreate: true,
       rowSave: true,
       rowSubmit: true,
+      photoJobs: true,
+      photoStore: true,
+      imageUpload: true,
+      imageList: true,
     }),
     useCaseProvider(CategoryMoveProducts, {
       review: true,

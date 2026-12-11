@@ -1823,6 +1823,7 @@ model CatalogPlatformImportJob {
   startedAt          DateTime?                  @map("started_at") @db.Timestamptz(6)
   finishedAt         DateTime?                  @map("finished_at") @db.Timestamptz(6)
   rows               CatalogPlatformImportRow[]
+  photos             CatalogPlatformImportPhoto[]
 
   @@unique([marketId, id])
   @@index([marketId, startedByAccountId, createdAt(sort: Desc)], map: "platform_import_jobs_market_id_account_created_at_idx")
@@ -1854,6 +1855,24 @@ model CatalogPlatformImportRow {
 
   @@id([marketId, jobId, rowNumber])
   @@map("platform_import_rows")
+  @@schema("catalog")
+}
+
+/// A picture staged for an admin import (photo studio phase 3h): the file is in object storage under
+/// catalog/import-photos/<market>/<job>/<hash of the name>; this row says the name has one. The run
+/// sends it through the ordinary upload for each row that lists the name.
+model CatalogPlatformImportPhoto {
+  marketId String                   @map("market_id") @db.VarChar(8)
+  tenantId String                   @map("tenant_id")
+  jobId    String                   @map("job_id") @db.Uuid
+  /// The cleaned file name in lower case, 1 to 80 characters.
+  nameKey  String                   @map("name_key")
+  bytes    Int
+  stagedAt DateTime                 @map("staged_at") @db.Timestamptz(6)
+  job      CatalogPlatformImportJob @relation(fields: [marketId, jobId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, jobId, nameKey])
+  @@map("platform_import_photos")
   @@schema("catalog")
 }
 

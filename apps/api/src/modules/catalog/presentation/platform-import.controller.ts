@@ -38,6 +38,8 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { PlatformImportAddPhoto } from '../application/use-cases/platform-import-add-photo.use-case';
+import { PlatformImportPhotos } from '../application/use-cases/platform-import-photos.use-case';
 import { PlatformImportDiscard } from '../application/use-cases/platform-import-discard.use-case';
 import { PlatformImportResume } from '../application/use-cases/platform-import-resume.use-case';
 import { PlatformImportStart } from '../application/use-cases/platform-import-start.use-case';
@@ -51,6 +53,9 @@ import {
   PlatformImportCurrentDto,
   PlatformImportDiscardedDto,
   PlatformImportDto,
+  PlatformImportPhotoDto,
+  PlatformImportPhotoRequest,
+  PlatformImportPhotosDto,
   PlatformImportStartRequest,
   PlatformImportTemplateDto,
 } from './platform-import.dto';
@@ -74,6 +79,11 @@ export const PLATFORM_IMPORT_STATUS: Readonly<Record<string, number>> = Object.f
   'import.not-resumable': 409,
   'import.not-discardable': 409,
   'import.report-unavailable': 409,
+  'import.photos-closed': 409,
+  'import.photo-not-named': 422,
+  'import.photos-limit': 409,
+  'file.too-many-pixels': 422,
+  'file.too-small': 422,
   'file.too-large': 413,
   'file.unpacked-too-large': 413,
   'file.unsupported-type': 415,
@@ -122,6 +132,8 @@ export class PlatformImportController {
     private readonly template: PlatformImportTemplate,
     private readonly discard: PlatformImportDiscard,
     private readonly resume: PlatformImportResume,
+    private readonly photos: PlatformImportPhotos,
+    private readonly addPhoto: PlatformImportAddPhoto,
   ) {}
 
   @Get('template')
@@ -298,6 +310,74 @@ export class PlatformImportController {
     const result = await this.start.execute(context, { importId, ...input } as never);
     if (!result.ok) throw refusalWith(PLATFORM_IMPORT_STATUS, result.error, response, context);
     return JSON.parse(JSON.stringify(result.value)) as PlatformImportDto;
+  }
+
+  @Get(':importId/photos')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'The photo names a checked file asks for',
+    description:
+      'Needs catalog.platform-import.run and catalog.platform-product.edit. Only the admin who ' +
+      'uploaded the file. Each name the ready rows list, with whether a picture is staged.',
+  })
+  @ApiOkResponse({ type: PlatformImportPhotosDto })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'import.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async photoNames(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('importId') importId: string,
+  ): Promise<PlatformImportPhotosDto> {
+    const result = await this.photos.execute(context, { importId });
+    if (!result.ok) throw refusalWith(PLATFORM_IMPORT_STATUS, result.error, response, context);
+    return JSON.parse(JSON.stringify(result.value)) as PlatformImportPhotosDto;
+  }
+
+  @Post(':importId/photos')
+  @HttpCode(201)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Add one photo of a checked file (the photo step)',
+    description:
+      'Needs catalog.platform-import.run and catalog.platform-product.edit. One picture and the ' +
+      'file name the rows list, per request; the server never opens a ZIP and never fetches a link. ' +
+      'Only while the file is checked (before the confirm). The picture is decoded now and kept ' +
+      'privately until the run uploads it to each product that lists the name; adding a name again ' +
+      'replaces it. At most 1,500 pictures and 400 MiB per import.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: PlatformImportPhotoRequest })
+  @ApiCreatedResponse({ type: PlatformImportPhotoDto })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'import.not-found' })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description: 'import.photos-closed or import.photos-limit',
+  })
+  @ApiPayloadTooLargeResponse({ type: ApiErrorBody, description: 'file.too-large' })
+  @ApiUnprocessableEntityResponse({
+    type: ApiErrorBody,
+    description: 'import.photo-not-named, file.unreadable, file.too-many-pixels or file.too-small',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'file.unsupported-type' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async photo(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('importId') importId: string,
+    @Body() body: unknown,
+  ): Promise<PlatformImportPhotoDto> {
+    const input = closedBody(request, jsonOf(body), ['name', 'data']);
+    if (input instanceof HttpException) throw input;
+    const result = await this.addPhoto.execute(context, { importId, ...input } as never);
+    if (!result.ok) throw refusalWith(PLATFORM_IMPORT_STATUS, result.error, response, context);
+    return JSON.parse(JSON.stringify(result.value)) as PlatformImportPhotoDto;
   }
 
   @Post(':importId/resume')

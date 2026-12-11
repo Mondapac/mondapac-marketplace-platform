@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-import-zip-in-server",
+  "area": "catalog",
+  "title": "Open the photo ZIP on the server, with a virus and size scan",
+  "desc": "Photo studio 3h reads the ZIP in the admin's browser and sends one picture per request (like the seller import), so the server never opens an archive. Later, if admins want one upload of a large ZIP: a sandboxed unzip with ratio, count and size limits and a scan, as the XLSX safeguards.",
+  "src": "docs/design/domain/catalog.md 14a Photo step (photo studio phase 3h)",
+  "date": "2026-12-11",
+  "trig": "Admins upload folders of more than a few hundred photos and the one-picture-per-request step is too slow",
+  "prio": "پایین",
+  "status": "موکول"
+}

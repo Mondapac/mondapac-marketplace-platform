@@ -19,6 +19,7 @@ import {
 } from './columns';
 import type { ParsedRow } from './import-file';
 import { hasControlCharacter, replaceControlCharacters } from './text-safety';
+import { fileLabelOf } from '../import-jobs/import-job-core';
 
 // The row check of the platform import (catalog design 14a). A pure function over one parsed row
 // and the facts of the Market, so the check step and the run step read a row the same way: the
@@ -77,6 +78,11 @@ export interface RowSummary {
   readonly category: string;
   readonly typeCode: string;
   readonly brand: string;
+  /**
+   * The photo names the row lists, as lower-case keys ({@link photoKeyOf}), at most
+   * {@link MAX_IMAGE_NAMES}. Absent on rows checked before photo studio phase 3h.
+   */
+  readonly images?: readonly string[];
 }
 
 export interface CheckedRow {
@@ -94,6 +100,9 @@ const TITLE_MAX = 120;
 const BRAND_MAX = 120;
 const UNIT_SIZE_MAX = 40;
 const URL_MAX = 2000;
+/** Photos one row may list (a product holds eight). */
+export const MAX_IMAGE_NAMES = 8;
+const URL_LIKE = /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.)/i;
 const UNPAIRED_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 
 /** A cell made safe to show and store in a report: no control characters, at most 80 characters. */
@@ -175,6 +184,7 @@ export function checkRow(
   const gtin = cellOf(row, map, 'gtin').replace(/[\s-]/g, '');
   const unitSize = cellOf(row, map, 'unitSize');
   const imageUrl = cellOf(row, map, 'imageUrl');
+  const imageFilesText = cellOf(row, map, 'imageFiles');
   const taxText = cellOf(row, map, 'taxCategory');
   const temperatureText = cellOf(row, map, 'storageTemperature');
   const dangerousGoodsText = cellOf(row, map, 'dangerousGoods');
@@ -249,6 +259,8 @@ export function checkRow(
     // A link is never fetched (design 14, AC 40): the photo is added in the product editor.
     else add('warning', 'imageUrl', 'image-url.not-fetched', imageUrl);
   }
+
+  const imageNames = imageNamesOf(imageFilesText, add);
 
   let taxCategoryCode = env.taxCategoryCodes[0] ?? '';
   if (taxText === '') {
@@ -342,6 +354,7 @@ export function checkRow(
     category: displayValue(categoryText),
     typeCode: typeCode ?? displayValue(typeText),
     brand: displayValue(brand),
+    images: imageNames.map((name) => photoKeyOf(name)),
   };
   const hasError = issues.some((issue) => issue.severity === 'error');
   if (hasError || typeCode === null || categoryId === null) {
@@ -371,6 +384,45 @@ export function checkRow(
 }
 
 const NO_ATTRIBUTE_COLUMNS: AttributeColumnMap = new Map();
+
+/**
+ * The photo names of an `Image files` cell: `|` separates them, a repeat (without case) counts
+ * once, a link is never fetched (a warning), and more than {@link MAX_IMAGE_NAMES} is an error.
+ */
+function imageNamesOf(
+  cell: string,
+  add: (severity: IssueSeverity, column: IssueColumn, code: string, value: string) => void,
+): string[] {
+  const names: string[] = [];
+  const keys = new Set<string>();
+  for (const part of cell.split('|')) {
+    const raw = part.trim();
+    if (raw === '') continue;
+    if (URL_LIKE.test(raw)) {
+      add('warning', 'imageFiles', 'image-url.not-fetched', raw);
+      continue;
+    }
+    const name = fileLabelOf(raw);
+    const key = name.toLowerCase();
+    if (key === '' || key.length > 80) {
+      add('error', 'imageFiles', 'image-files.name', raw);
+      continue;
+    }
+    if (keys.has(key)) continue;
+    keys.add(key);
+    names.push(name);
+  }
+  if (names.length > MAX_IMAGE_NAMES) {
+    add('error', 'imageFiles', 'image-files.too-many', String(names.length));
+    return names.slice(0, MAX_IMAGE_NAMES);
+  }
+  return names;
+}
+
+/** The key of a photo name on both sides of the photo step: the file label cleaning, lower case. */
+export function photoKeyOf(name: string): string {
+  return fileLabelOf(name).toLowerCase();
+}
 
 /** The cell behind a column: a dedicated column, or an `attr[<code>]` one. */
 function cellText(
@@ -517,6 +569,7 @@ const IMPORT_TEXT_COLUMNS: readonly ImportColumnKey[] = [
   'gtin',
   'unitSize',
   'imageUrl',
+  'imageFiles',
   'taxCategory',
   'storageTemperature',
   'dangerousGoods',

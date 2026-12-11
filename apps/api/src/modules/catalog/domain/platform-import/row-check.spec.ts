@@ -7,6 +7,7 @@ import {
   countRows,
   gtinCheckDigitValid,
   markDuplicates,
+  photoKeyOf,
   type CheckEnvironment,
 } from './row-check';
 
@@ -60,7 +61,9 @@ const HEADER = [
   'Storage temperature',
   'Dangerous goods',
   'Net quantity',
+  'Image files',
 ];
+const IMAGE_FILES = 12;
 /** The storage temperature cell: filled unless a test names it (a new product needs one). */
 const TEMPERATURE = 9;
 const mapped = mapColumns(HEADER);
@@ -171,6 +174,47 @@ describe.each([
     const good = checkRow(rowOf(2, { ...base, 7: 'https://x.test/a.jpg' }), map, env);
     expect(good.state).toBe('ready');
     expect(good.issues.map((issue) => issue.code)).toContain('image-url.not-fetched');
+  });
+
+  describe('image files (photo studio phase 3h)', () => {
+    const base = { 0: 'Lamb', 1: 'Meat', 2: 'simple', 4: 'Farms' };
+    const namesOf = (cell: string) =>
+      checkRow(rowOf(2, { ...base, [IMAGE_FILES]: cell }), map, env);
+
+    it('lists the names as lower-case keys, dropping repeats and empty parts', () => {
+      const row = namesOf(' Lamb.JPG | lamb.jpg || Side View.png ');
+      expect(row.state).toBe('ready');
+      expect(row.summary.images).toEqual(['lamb.jpg', 'side view.png']);
+    });
+
+    it('keeps only the last part of a path, as the page does for a name inside a ZIP', () => {
+      expect(namesOf('photos/2026/Lamb.jpg').summary.images).toEqual(['lamb.jpg']);
+    });
+
+    it('never fetches a link: a warning, and the row stays ready', () => {
+      const row = namesOf('https://x.test/a.jpg | b.jpg');
+      expect(row.state).toBe('ready');
+      expect(row.summary.images).toEqual(['b.jpg']);
+      expect(row.issues).toContainEqual(
+        expect.objectContaining({
+          severity: 'warning',
+          column: 'imageFiles',
+          code: 'image-url.not-fetched',
+        }),
+      );
+    });
+
+    it('refuses more than eight names, the most a product holds', () => {
+      const nine = Array.from({ length: 9 }, (_, i) => `p${i}.jpg`).join('|');
+      const row = namesOf(nine);
+      expect(row.state).toBe('error');
+      expect(row.issues.map((issue) => issue.code)).toContain('image-files.too-many');
+    });
+
+    it('has no names for an empty cell, and the same key from both sides of the step', () => {
+      expect(namesOf('').summary.images).toEqual([]);
+      expect(photoKeyOf('Photos\\Lamb Side.JPG')).toBe(namesOf('lamb side.jpg').summary.images![0]);
+    });
   });
 
   describe('net quantity (core group phase 2)', () => {

@@ -11,6 +11,7 @@ export const IMPORT_COLUMN_KEYS = [
   'gtin',
   'unitSize',
   'imageUrl',
+  'imageFiles',
   'taxCategory',
   'storageTemperature',
   'dangerousGoods',
@@ -36,6 +37,15 @@ export const IMPORT_COLUMNS: readonly ImportColumn[] = Object.freeze([
   { key: 'gtin', header: 'Barcode (GTIN)', required: false, aliases: ['barcode', 'gtin'] },
   { key: 'unitSize', header: 'Unit size', required: false, aliases: ['unit'] },
   { key: 'imageUrl', header: 'Image URL', required: false, aliases: ['image'] },
+  // The photos of the row, by file name (photo studio phase 3h): the admin adds the files (a ZIP or
+  // several pictures) next to the file and each name here is matched to one of them. `|` separates
+  // names. A link is never fetched.
+  {
+    key: 'imageFiles',
+    header: 'Image files',
+    required: false,
+    aliases: ['images', 'photos', 'photo', 'image file', 'photo files'],
+  },
   { key: 'taxCategory', header: 'Tax category', required: false, aliases: ['tax'] },
   // Shipping and safety (core group phase 1): a file without the column is read; a row needs a
   // temperature all the same (the submit requires it), so the cell is checked per row.
@@ -191,6 +201,7 @@ export function templateRows(
       '',
       '1 kg',
       '',
+      'lamb-shoulder.jpg',
       '',
       'Chilled',
       'None',
