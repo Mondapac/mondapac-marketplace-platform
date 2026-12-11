@@ -6,7 +6,8 @@ import { CATEGORY, IMG, read } from '../../src/catalog/version-review/fixtures.t
 import type { RevisionImage } from '../../src/catalog/version-review/types.ts';
 import { VersionReview } from '../../src/catalog/version-review/version-review.tsx';
 
-// The product version review with the photo studio part of phase 3c: four photos (studio shown,
+// The product version review with the photo studio part of phase 3c (and the copied-photo hint of
+// 3e on photos 1 and 3): four photos (studio shown,
 // original chosen with warnings, in progress, no studio version), and the Compare dialog. The
 // photos are served by run.mjs (`?version=studio` = the studio picture).
 const images: RevisionImage[] = [
@@ -17,6 +18,12 @@ const images: RevisionImage[] = [
     width: 1600,
     height: 1600,
     studio: { state: 'studio', choice: 'studio', flags: [], background: 'removed' },
+    // Photo studio 3e: the same picture was seen first on another seller's product.
+    copiedFrom: {
+      productId: '01990000-0000-7000-8000-0000000000e1',
+      imageId: '01990000-0000-7000-8000-0000000000e2',
+      productCode: 'P0004812',
+    },
   },
   {
     imageId: IMG(3),
@@ -40,6 +47,12 @@ const images: RevisionImage[] = [
     width: 1600,
     height: 1200,
     studio: { state: 'processing', choice: 'studio', flags: [], background: 'requested' },
+    // Photo studio 3e: seen first on a product that was deleted since.
+    copiedFrom: {
+      productId: '01990000-0000-7000-8000-0000000000e3',
+      imageId: '01990000-0000-7000-8000-0000000000e4',
+      productCode: null,
+    },
   },
   {
     imageId: IMG(5),
