@@ -151,7 +151,8 @@ export function PhotosSection({
   }
 
   const fail = (key: string) => setProblems((current) => [...current, key]);
-  const room = MAX_PHOTOS - photos.length;
+  // Photos still being sent count too, so a second pick cannot go over the limit.
+  const room = MAX_PHOTOS - photos.length - uploading;
 
   /** The photos picked go to the edit dialog, one at a time; nothing is sent before then. */
   function pick(files: FileList | null) {
