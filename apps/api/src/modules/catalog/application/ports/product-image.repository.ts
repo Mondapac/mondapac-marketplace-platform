@@ -137,6 +137,10 @@ export interface RevisionImage {
   readonly state: ProductImage['state'];
   readonly width: number;
   readonly height: number;
+  /** What the studio did for the photo (photo studio 3c: the reviewer's chips and before/after). */
+  readonly studio?: ImageStudio;
+  /** The photo's quality control warnings, when the studio has checked it. */
+  readonly qualityFlags?: readonly string[];
 }
 
 /** A clean photo that lacks some formats, with its JPEG renditions to derive them from. */

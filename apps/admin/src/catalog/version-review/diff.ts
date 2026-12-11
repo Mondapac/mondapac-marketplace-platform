@@ -1,6 +1,14 @@
 // What a product version changes against the published one, field by field. Pure: the page
 // marks each change with a word and a sign (+ added, − removed), never with colour only.
-import type { RevisionContent, RevisionImage, RevisionText, RevisionVariant } from './types.ts';
+import {
+  PHOTO_FLAGS,
+  type PhotoFlag,
+  type RevisionContent,
+  type RevisionImage,
+  type RevisionImageStudio,
+  type RevisionText,
+  type RevisionVariant,
+} from './types.ts';
 
 export type Change = 'same' | 'added' | 'removed' | 'changed';
 
@@ -176,6 +184,31 @@ export interface PhotoTile {
   readonly imageId: string;
   readonly position: number;
   readonly mark: PhotoMark;
+  /** The studio part, when the studio ran for the photo (state other than `none`). */
+  readonly studio?: TileStudio;
+}
+
+/** A tile's studio part: what it shows, its known warnings, and whether both versions exist. */
+export interface TileStudio {
+  readonly state: 'processing' | 'studio' | 'original-used' | 'unavailable';
+  readonly choice: 'studio' | 'original';
+  readonly flags: readonly PhotoFlag[];
+  readonly background: 'removed' | 'requested' | 'kept';
+  /** Both versions are ready, so they can be compared. */
+  readonly comparable: boolean;
+}
+
+function tileStudio(studio: RevisionImageStudio | undefined): TileStudio | undefined {
+  if (studio === undefined || studio.state === 'none') return undefined;
+  return {
+    state: studio.state,
+    choice: studio.choice,
+    flags: studio.flags.filter((flag): flag is PhotoFlag =>
+      (PHOTO_FLAGS as readonly string[]).includes(flag),
+    ),
+    background: studio.background,
+    comparable: studio.state === 'studio' || studio.state === 'original-used',
+  };
 }
 
 /**
@@ -189,9 +222,13 @@ export function photoTiles(
   const old = new Set(publishedIds ?? []);
   return [...images]
     .sort((a, b) => a.position - b.position)
-    .map((image) => ({
-      imageId: image.imageId,
-      position: image.position,
-      mark: image.state === 'taken-down' ? 'taken-down' : old.has(image.imageId) ? 'kept' : 'new',
-    }));
+    .map((image) => {
+      const studio = image.state === 'taken-down' ? undefined : tileStudio(image.studio);
+      return {
+        imageId: image.imageId,
+        position: image.position,
+        mark: image.state === 'taken-down' ? 'taken-down' : old.has(image.imageId) ? 'kept' : 'new',
+        ...(studio === undefined ? {} : { studio }),
+      };
+    });
 }

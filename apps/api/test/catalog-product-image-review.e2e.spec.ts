@@ -348,12 +348,62 @@ describe('reviewer photo routes over HTTP (integration)', () => {
       const response = await get(code, listPath, sessionOf(code, VIEWER, 1));
       expect(response.status).toBe(200);
       expect(response.headers['cache-control']).toBe('no-store');
+      const none = { state: 'none', choice: 'studio', flags: [], background: 'kept' };
       expect(response.body).toEqual({
         images: [
-          { imageId: IMAGE_B, position: 1, state: 'clean', width: 600, height: 400 },
-          { imageId: IMAGE_A, position: 2, state: 'clean', width: 600, height: 400 },
+          { imageId: IMAGE_B, position: 1, state: 'clean', width: 600, height: 400, studio: none },
+          { imageId: IMAGE_A, position: 2, state: 'clean', width: 600, height: 400, studio: none },
         ],
       });
+    });
+
+    it("lists each photo's studio state, choice, quality warnings and background (photo studio 3c)", async () => {
+      await boot();
+      await seeded(code);
+      const studioFile = {
+        size: 'thumb' as const,
+        format: 'jpeg' as const,
+        objectKey: 'studio/thumb.jpg',
+        width: 240,
+        height: 240,
+      };
+      images.revisionImages = [
+        {
+          imageId: IMAGE_B,
+          position: 1,
+          state: 'clean',
+          width: 600,
+          height: 400,
+          qualityFlags: ['blurry', 'dark'],
+          studio: {
+            choice: 'original',
+            jobStatus: 'done',
+            files: [studioFile],
+            backgroundRemoved: true,
+          },
+        },
+        {
+          imageId: IMAGE_A,
+          position: 2,
+          state: 'clean',
+          width: 600,
+          height: 400,
+          studio: { choice: 'studio', jobStatus: 'failed', files: [] },
+        },
+      ];
+      const response = await get(code, listPath, sessionOf(code, VIEWER, 1));
+      expect(response.status).toBe(200);
+      expect(
+        (response.body as { images: { studio: unknown }[] }).images.map((image) => image.studio),
+      ).toEqual([
+        {
+          state: 'original-used',
+          choice: 'original',
+          flags: ['blurry', 'dark'],
+          background: 'removed',
+        },
+        { state: 'unavailable', choice: 'studio', flags: [], background: 'kept' },
+      ]);
     });
 
     it('refuses no session, a role without the key and bad ids; an unknown revision is 404', async () => {

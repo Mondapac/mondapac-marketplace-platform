@@ -140,6 +140,22 @@ export interface RevisionImage {
   readonly state: 'clean' | 'taken-down';
   readonly width: number;
   readonly height: number;
+  /** What the photo studio did for the photo (photo studio 3c); absent in older answers. */
+  readonly studio?: RevisionImageStudio;
+}
+
+/** The studio quality warnings a photo can carry (the API's `flags`). */
+export const PHOTO_FLAGS = ['small', 'blurry', 'dark', 'bright', 'cut-off', 'duplicate'] as const;
+export type PhotoFlag = (typeof PHOTO_FLAGS)[number];
+
+/** The photo studio part of one revision photo. */
+export interface RevisionImageStudio {
+  readonly state: 'none' | 'processing' | 'studio' | 'original-used' | 'unavailable';
+  /** The version the shop shows. */
+  readonly choice: 'studio' | 'original';
+  /** Quality warnings; unknown codes are dropped before they are shown. */
+  readonly flags: readonly string[];
+  readonly background: 'removed' | 'requested' | 'kept';
 }
 
 export interface RevisionImageList {

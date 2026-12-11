@@ -1,0 +1,66 @@
+import { NextIntlClientProvider } from 'next-intl';
+import { createRoot } from 'react-dom/client';
+import messages from '../../messages/en.json';
+import '../../app/globals.css';
+import { CATEGORY, IMG, read } from '../../src/catalog/version-review/fixtures.ts';
+import type { RevisionImage } from '../../src/catalog/version-review/types.ts';
+import { VersionReview } from '../../src/catalog/version-review/version-review.tsx';
+
+// The product version review with the photo studio part of phase 3c: four photos (studio shown,
+// original chosen with warnings, in progress, no studio version), and the Compare dialog. The
+// photos are served by run.mjs (`?version=studio` = the studio picture).
+const images: RevisionImage[] = [
+  {
+    imageId: IMG(1),
+    position: 1,
+    state: 'clean',
+    width: 1600,
+    height: 1600,
+    studio: { state: 'studio', choice: 'studio', flags: [], background: 'removed' },
+  },
+  {
+    imageId: IMG(3),
+    position: 2,
+    state: 'clean',
+    width: 1200,
+    height: 900,
+    studio: {
+      state: 'original-used',
+      choice: 'original',
+      flags: ['blurry', 'dark', 'cut-off'],
+      background: 'kept',
+    },
+  },
+  {
+    imageId: IMG(4),
+    position: 3,
+    state: 'clean',
+    width: 1600,
+    height: 1200,
+    studio: { state: 'processing', choice: 'studio', flags: [], background: 'requested' },
+  },
+  {
+    imageId: IMG(5),
+    position: 4,
+    state: 'clean',
+    width: 640,
+    height: 480,
+    studio: { state: 'unavailable', choice: 'studio', flags: ['small'], background: 'kept' },
+  },
+];
+
+createRoot(document.getElementById('root')!).render(
+  <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
+    <main className="mx-auto max-w-[1200px] p-4">
+      <VersionReview
+        read={{ ...read, revision: { ...read.revision, imageIds: images.map((i) => i.imageId) } }}
+        images={images}
+        categoryNames={{ [CATEGORY(1)]: 'Oils', [CATEGORY(2)]: 'Olive oils' }}
+        canDecide
+        canTakeDown
+        csrfToken="csrf"
+        nextHref={null}
+      />
+    </main>
+  </NextIntlClientProvider>,
+);

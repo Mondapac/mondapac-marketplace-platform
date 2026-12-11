@@ -861,6 +861,11 @@ Design: `design/catalog/product-images/product-image-studio-design-fa.html` (pro
 
 - Seller panel (PR 3b): the Photos section of the product form shows `N of M left this month` and when a photo counts; at 80% an attention banner; at the limit the banner says new photos stay on the white frame until `resetsOn`, with **Upgrade plan** to the storefront contact form, topic Selling (owner decision 10 Dec 2026; the panel's `PANEL_STOREFRONT_ORIGIN`, hidden when unset). Each ready photo with `background: kept` has **Remove background** while the month has photos left. Deferred: FE-20261210-seller-membership-plan-page, -photo-cutout-skip-reason-for-seller, -photo-cutout-retry-after-header, -photo-reprocess-keeps-removed-background.
 
+### 3.19k The studio in the product version review (photo studio phase 3c, PR 1)
+
+- `GET catalog/admin/products/:p/revisions/:r/images` (`catalog.product-revision-image-list`, `catalog.product.view`) now gives each photo a `studio` part, the same view the seller and the product form read (`studioViewOf`): `state` (none, processing, studio, original-used, unavailable), `choice` (what the shop shows), `flags` (the quality warnings of 3.19e) and `background` (removed, requested, kept). The list reads the same rows as `find` (newest finished studio set, newest job, choice, quality), in its one read-only unit; no new table or index, no migration.
+- The admin review page shows, per photo, what the shop shows in words and the known warnings as short chips (unknown codes are dropped); **Compare** (only when both versions are ready) opens the Original and the studio version side by side through the existing admin read route (`large`, `?version=studio`), the shown one marked by a label and a thicker border, with the background state and each warning in full. A taken-down photo shows no studio part. Read only: the admin's Re-process and forced Use original are PR 2 (audited).
+
 ### 3.20 `claim_text_rescans` (slice 18; D 6.4)
 
 `id` PK; `source_event_id uuid` unique per Market (`certification-type-revised.v1`); `type_code`;

@@ -309,3 +309,103 @@ describe('VersionReview photo takedown', () => {
     expect(screen.queryByText('Taken down, not shown')).toBeNull();
   });
 });
+
+describe('VersionReview photo studio (3c)', () => {
+  const studied: RevisionImage[] = [
+    {
+      imageId: IMG(1),
+      position: 1,
+      state: 'clean',
+      width: 800,
+      height: 800,
+      studio: {
+        state: 'studio',
+        choice: 'studio',
+        flags: ['blurry', 'cut-off', 'made-up'],
+        background: 'removed',
+      },
+    },
+    {
+      imageId: IMG(3),
+      position: 2,
+      state: 'clean',
+      width: 800,
+      height: 800,
+      studio: { state: 'processing', choice: 'studio', flags: [], background: 'kept' },
+    },
+  ];
+
+  it('says in words what the shop shows and lists known quality warnings as chips', () => {
+    mount({}, true, '/next', studied);
+    expect(screen.getByText('Shop shows studio')).toBeTruthy();
+    expect(screen.getByText('Studio in progress')).toBeTruthy();
+    const chips = screen.getByRole('list', { name: 'Quality warnings of Photo 1' });
+    expect(
+      within(chips)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Blurry', 'Cut off']);
+    // A photo still in progress has nothing to compare yet.
+    expect(
+      screen.queryByRole('button', { name: 'Compare original and studio: Photo 2' }),
+    ).toBeNull();
+  });
+
+  it('compares the original and the studio version side by side, marking the one shown', () => {
+    mount({}, true, '/next', studied);
+    fireEvent.click(screen.getByRole('button', { name: 'Compare original and studio: Photo 1' }));
+    const dialog = dialogTitled('Original and studio: Photo 1');
+    const original = dialog.getByRole('img', { name: 'Photo 1, original', hidden: true });
+    const studio = dialog.getByRole('img', { name: 'Photo 1, studio version', hidden: true });
+    expect(original.getAttribute('src')).toBe(
+      `/api/catalog/admin/products/${PRODUCT}/images/${IMG(1)}/large`,
+    );
+    expect(studio.getAttribute('src')).toBe(
+      `/api/catalog/admin/products/${PRODUCT}/images/${IMG(1)}/large?version=studio`,
+    );
+    expect(studio.closest('figure')?.textContent).toContain('Shown in shop');
+    expect(original.closest('figure')?.textContent).not.toContain('Shown in shop');
+    expect(dialog.getByText('Background removed.')).toBeTruthy();
+    expect(dialog.getByText('Product is cut off at the edge')).toBeTruthy();
+  });
+
+  it('shows no studio part for a photo the studio never ran for', () => {
+    mount({}, true, '/next', [
+      {
+        ...studied[0]!,
+        studio: { state: 'none', choice: 'studio', flags: [], background: 'kept' },
+      },
+    ]);
+    expect(screen.queryByText('Shop shows studio')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Compare/ })).toBeNull();
+  });
+});
+
+describe('VersionReview photo studio pictures (3c)', () => {
+  it('shows each tile as the shop shows it: the studio version only when it is shown', () => {
+    mount({}, true, '/next', [
+      {
+        imageId: IMG(1),
+        position: 1,
+        state: 'clean',
+        width: 800,
+        height: 800,
+        studio: { state: 'studio', choice: 'studio', flags: [], background: 'kept' },
+      },
+      {
+        imageId: IMG(3),
+        position: 2,
+        state: 'clean',
+        width: 800,
+        height: 800,
+        studio: { state: 'original-used', choice: 'original', flags: [], background: 'kept' },
+      },
+    ]);
+    expect(screen.getByRole('img', { name: 'Photo 1' }).getAttribute('src')).toBe(
+      `/api/catalog/admin/products/${PRODUCT}/images/${IMG(1)}/thumb?version=studio`,
+    );
+    expect(screen.getByRole('img', { name: 'Photo 2' }).getAttribute('src')).toBe(
+      `/api/catalog/admin/products/${PRODUCT}/images/${IMG(3)}/thumb`,
+    );
+  });
+});

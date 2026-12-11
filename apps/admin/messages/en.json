@@ -7520,7 +7520,57 @@
           "unsafe-or-illegal": "Unsafe or illegal",
           "other": "Other"
         },
-        "load-error": "The photos could not be loaded. Reload the page to see them before you decide."
+        "load-error": "The photos could not be loaded. Reload the page to see them before you decide.",
+        "studio": {
+          "tile": {
+            "processing": "Studio in progress",
+            "studio": "Shop shows studio",
+            "original-used": "Shop shows original",
+            "unavailable": "No studio version"
+          },
+          "state": {
+            "processing": "The studio version is being made. The shop shows the original until it is ready.",
+            "studio": "The shop shows the studio version.",
+            "original-used": "The shop shows the original.",
+            "unavailable": "The studio could not make a version. The shop shows the original."
+          },
+          "chip": {
+            "small": "Small",
+            "blurry": "Blurry",
+            "dark": "Too dark",
+            "bright": "Too bright",
+            "cut-off": "Cut off",
+            "duplicate": "Duplicate"
+          },
+          "flag": {
+            "small": "Small image: under 1000 pixels",
+            "blurry": "Looks blurry",
+            "dark": "Too dark",
+            "bright": "Too bright",
+            "cut-off": "Product is cut off at the edge",
+            "duplicate": "Same picture as another photo of this product"
+          },
+          "flags": "Quality warnings",
+          "flags-named": "Quality warnings of {name}",
+          "no-flags": "No quality warnings.",
+          "compare": "Compare",
+          "compare-named": "Compare original and studio: {name}",
+          "compare-title": "Original and studio: {name}",
+          "version": {
+            "original": "Original",
+            "studio": "Studio version"
+          },
+          "alt": {
+            "original": "{name}, original",
+            "studio": "{name}, studio version"
+          },
+          "shown": "Shown in shop",
+          "background": {
+            "removed": "Background removed.",
+            "requested": "Background removal is waiting or running.",
+            "kept": "Background kept, placed on the white frame."
+          }
+        }
       },
       "decision": {
         "title": "Decision",
