@@ -660,6 +660,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/platform-imports/:id/start',
     'catalog/admin/platform-imports/:id/resume',
     'catalog/admin/platform-imports/:id/discard',
+    // One picture of the photo step of a checked import (catalog, photo studio phase 3h).
+    'catalog/admin/platform-imports/:id/photos',
     'identity/admin/accounts/:id/disable',
     'identity/admin/accounts/:id/enable',
     'identity/admin/accounts/:id/role',
@@ -1103,6 +1105,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One import and its report CSV (catalog): the report takes the query `kind`.
     'catalog/admin/platform-imports/:id',
     'catalog/admin/platform-imports/:id/report',
+    // The photo names a checked import asks for, and which have a picture (photo step).
+    'catalog/admin/platform-imports/:id/photos',
     // One business activity (catalog), read again after a conflict.
     'catalog/admin/business-activities/:id',
     // One product tag (catalog topics).
@@ -3835,6 +3839,8 @@ const PRODUCT_IMAGE_PATH = /^catalog\/admin\/platform-products\/[0-9a-f-]{36}\/i
 const BLOG_MEDIA_PATH = 'blog/admin/media';
 /** Check a photo (catalog, photo studio 3g): the same base64 picture cap. */
 const PHOTO_MARK_CHECK_PATH = 'catalog/admin/photo-studio/check-photo';
+/** One picture of an import's photo step (catalog, photo studio phase 3h): the same base64 cap. */
+const IMPORT_PHOTO_PATH = /^catalog\/admin\/platform-imports\/[0-9a-f-]{36}\/photos$/i;
 
 /**
  * The customer export (customers) names up to 1000 ticked ids of 36 characters (about 40 kB as
@@ -3871,6 +3877,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && PRODUCT_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === BLOG_MEDIA_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === PHOTO_MARK_CHECK_PATH) return MAX_IMAGE_BODY_BYTES;
+  if (method === 'POST' && IMPORT_PHOTO_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && LEGAL_SIGN_OFF_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
   if (method === 'POST' && BLOCKED_WORDS_IMPORT_PATH.test(target)) {
     return MAX_BLOCKED_WORDS_IMPORT_BODY_BYTES;

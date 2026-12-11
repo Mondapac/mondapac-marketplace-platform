@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-import-skipped-report",
+  "area": "catalog",
+  "title": "Tell the admin which import photos were skipped",
+  "desc": "A picture the upload refuses at the run (file.* code) or that is missing after a failed row is skipped and the product imports without it; the end report does not list them. Later: list skipped pictures per row in the import report.",
+  "src": "docs/design/domain/catalog.md 14a Photo step (photo studio phase 3h)",
+  "date": "2026-12-11",
+  "trig": "Admins ask why a product has no photo after an import",
+  "prio": "متوسط",
+  "status": "موکول"
+}
