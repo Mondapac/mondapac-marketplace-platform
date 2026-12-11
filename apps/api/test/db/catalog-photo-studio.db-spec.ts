@@ -596,6 +596,15 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
         )
       ).rows;
 
+    // The jobs the uploads of the tests above queued are built here, once, with their own time
+    // allowance. Inside the first test the same drain ran in its 30 s budget with its own job, and
+    // on a loaded CI machine (each job builds every size with the invisible mark, 3g) the sum
+    // passed the limit. The tests below still call drain() and find the queue empty.
+    beforeAll(async () => {
+      studioOn = true;
+      await drain();
+    }, 180_000);
+
     it('builds the studio version of a queued photo and marks the job done', async () => {
       await drain();
       const product = await newProduct();
