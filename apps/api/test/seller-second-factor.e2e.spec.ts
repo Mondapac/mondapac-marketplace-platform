@@ -20,6 +20,7 @@ import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { traceCredentialOrder } from './support/credential-order';
 import { IdentityFakes } from './support/identity-fakes';
 import { wrongTotpCode } from './support/wrong-totp-code';
+import { logsContain, loggedText } from './support/log-text';
 import { createTestApp, type LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
@@ -160,7 +161,7 @@ describe('seller second factor over HTTP (integration)', () => {
       marketId: 'AU',
       correlationId: started.headers['x-correlation-id'] as string,
     });
-    const all = JSON.stringify(logLines);
+    const all = loggedText(logLines);
     for (const secret of [
       EMAIL.toLowerCase(),
       PASSWORD,
@@ -170,7 +171,7 @@ describe('seller second factor over HTTP (integration)', () => {
       session.cookie.split('=')[1]!,
       ...(confirmed.body as { recoveryCodes: string[] }).recoveryCodes,
     ]) {
-      expect(all).not.toContain(secret);
+      expect(logsContain(all, secret)).toBe(false);
     }
   });
 
