@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-capture-shake-sensor",
+  "area": "catalog",
+  "title": "Camera capture: motion sensor, tap to focus and torch",
+  "desc": "Photo studio 4c judges shake from the picture itself. Later: the phone's motion sensor for a steadier reading, tap to focus, and a torch button for low light, where the browser allows them.",
+  "src": "docs/design/data/catalog.md 3.19u (photo studio phase 4c)",
+  "date": "2026-12-11",
+  "trig": "Sellers on real phones report false or missed shake and light warnings",
+  "prio": "پایین",
+  "status": "موکول"
+}

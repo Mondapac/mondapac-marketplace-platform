@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { PhotoCaptureDialog } from '../../src/catalog/photo-capture-dialog.tsx';
 import { PhotoEditDialog } from '../../src/catalog/photo-edit-dialog.tsx';
 
 // A stand-in page that opens the "Adjust photo" dialog (photo studio 4a) on a drawn sample photo.
@@ -33,11 +34,13 @@ function Page() {
   useEffect(() => {
     void samplePhoto().then(setFile);
   }, []);
+  const capture = new URLSearchParams(location.search).get('view') === 'capture';
   return (
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <main className="p-6">
         <h1 className="text-xl font-semibold">Photos</h1>
-        {file === null ? null : (
+        {capture ? <PhotoCaptureDialog onTaken={() => {}} onCancel={() => {}} /> : null}
+        {capture || file === null ? null : (
           <PhotoEditDialog
             file={file}
             position={1}
