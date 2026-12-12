@@ -171,7 +171,7 @@ export function PhotosSection({
     sending.current = sending.current.then(async () => {
       const prepared = await preparePhoto(file, edit);
       if (prepared.kind === 'refused') {
-        fail(prepared.reason === 'too-large' ? 'too-large' : 'unreadable');
+        fail(prepared.reason);
       } else {
         const result = await callApi<ProductPhoto>(
           'POST',
@@ -516,7 +516,7 @@ export function PhotosSection({
           onSkip={() => setPicked((current) => current.slice(1))}
           onCancel={() => setPicked([])}
           onUnreadable={(reason) => {
-            fail(reason === 'too-large' ? 'too-large' : 'unreadable');
+            fail(reason);
             setPicked((current) => current.slice(1));
           }}
         />

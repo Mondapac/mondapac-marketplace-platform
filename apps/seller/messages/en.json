@@ -2032,7 +2032,8 @@
           "cutout-monthly-limit": "You've used this month's background removals.",
           "cutout-daily-cap": "Background removal is busy today. Try again tomorrow.",
           "cutout-retry-later": "You've asked for background removal too often today. Try again tomorrow.",
-          "original-forced": "Mondapac chose the original for this photo. The studio version can't be chosen."
+          "original-forced": "Mondapac chose the original for this photo. The studio version can't be chosen.",
+          "heic": "This browser can't open a HEIC photo. On an iPhone, choose Settings › Camera › Formats › Most Compatible, or share the photo as JPEG. On Windows or Android, save or export it as JPEG, then add it again."
         },
         "background": {
           "title": "Background removal",

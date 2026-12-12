@@ -965,6 +965,12 @@ Not tested on a real phone in CI (jsdom has no camera): the dialog is tested wit
 
 Deferred (register): FE-20261211-photo-capture-shake-sensor (use the motion sensor and tap-to-focus), FE-20261211-photo-capture-several-shots (stay open for several photos in a row).
 
+### 3.19v HEIC and HEIF photos (photo studio phase 4d)
+
+Browser only: no API, no migration, no new key, no new dependency. The server still refuses HEIC at intake (ADR-0029 decision 11; the prebuilt libvips cannot decode HEVC): the browser always sends a JPEG. A HEIC photo goes through the adjust step (3.19s) like any other when the browser can decode it (Safari does; others only with an OS codec). When it cannot, `loadPreview` and `preparePhoto` tell a HEIC (declared type, file ending, or the `ftyp` brand in the first bytes, since Windows declares no type; `photo-heic.ts`) from a damaged file, and the Photos section says how to get a JPEG: iPhone Settings › Camera › Formats › Most Compatible, or share as JPEG; on Windows or Android export as JPEG. The file picker's `accept` stays JPEG, PNG and WebP on purpose: with it, an iPhone converts a HEIC to JPEG itself when it is picked, and adding `image/heic` would hand Safari the raw HEIC instead.
+
+Owner decision 11 Dec 2026: the browser's own decoder only. A WebAssembly HEIC decoder (libheif is LGPL-3.0, about 2 to 3 MB, and decoding HEVC carries a patent-licence question for ADR-0029's rule) is not built. Register: FE-20261211-photo-heic-wasm-decoder.
+
 ### 3.19w Light sizes for store pictures, slides and the popup (photo studio phase 5, reduced by the owner on 12 Dec 2026)
 
 The owner replaced phase 5 (category image studio, light part for six upload kinds) with one speed PR: store logo and banner, homepage slides and the popup picture get the formats and sizes the product photos already have, with no studio processing (no cutout, retouch or mark). The API writes JPEG, WebP and AVIF through the shared pipeline's `alternateFormats` and the buyer site renders a `<picture>`; the data and routes are in `design/data/storefront.md` section 6 and `design/data/sellers.md` (store pictures). Deferred (register, area catalog or content): FE-20261212-photo-studio-category-images, FE-20261212-light-sizes-blog-images, FE-20261212-light-sizes-review-photos, FE-20261212-light-sizes-reprocess-existing, FE-20261212-slider-mobile-picture.

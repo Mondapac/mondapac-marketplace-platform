@@ -1,6 +1,7 @@
 // A small preview of a picked photo for the edit dialog (photo studio 4a). The browser decodes it
 // once, at screen size; turning only redraws it. Nothing is sent anywhere.
 
+import { looksLikeHeic } from './photo-heic.ts';
 import { PHOTO_MAX_INPUT_BYTES } from './photo-limits.ts';
 import { keptRect, turnedSize, type PhotoEdit, type Turns } from './photo-edit.ts';
 import { measureGrey, type HintMetrics } from './photo-hints.ts';
@@ -23,7 +24,7 @@ export interface PhotoPreview {
 
 export type PreviewResult =
   | { readonly kind: 'ready'; readonly preview: PhotoPreview }
-  | { readonly kind: 'refused'; readonly reason: 'too-large' | 'unreadable' };
+  | { readonly kind: 'refused'; readonly reason: 'too-large' | 'unreadable' | 'heic' };
 
 export async function loadPreview(file: File): Promise<PreviewResult> {
   if (file.size > PHOTO_MAX_INPUT_BYTES) return { kind: 'refused', reason: 'too-large' };
@@ -82,6 +83,6 @@ export async function loadPreview(file: File): Promise<PreviewResult> {
       },
     };
   } catch {
-    return { kind: 'refused', reason: 'unreadable' };
+    return { kind: 'refused', reason: (await looksLikeHeic(file)) ? 'heic' : 'unreadable' };
   }
 }
