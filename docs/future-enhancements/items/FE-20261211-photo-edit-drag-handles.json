@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-edit-drag-handles",
+  "area": "catalog",
+  "title": "Crop a photo by dragging on the picture",
+  "desc": "Photo studio 4a trims a photo with four sliders and a Make square button, which works with keyboard and touch. Later: drag handles on the picture, fixed shapes (4:3, 3:4) and pinch to zoom on a phone.",
+  "src": "docs/design/data/catalog.md 3.19s (photo studio phase 4a)",
+  "date": "2026-12-11",
+  "trig": "Sellers ask for easier cropping, or testing shows the sliders are slow on phones",
+  "prio": "پایین",
+  "status": "موکول"
+}

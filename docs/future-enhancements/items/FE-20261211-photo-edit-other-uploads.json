@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-edit-other-uploads",
+  "area": "catalog",
+  "title": "Turn and trim in every photo upload, not only seller product photos",
+  "desc": "Photo studio 4a puts the turn and trim dialog in the seller product Photos section only. The admin product images, category image, store logo and banner, and the import photo step still send the picked file as it is.",
+  "src": "docs/design/data/catalog.md 3.19s (photo studio phase 4a)",
+  "date": "2026-12-11",
+  "trig": "Admins or sellers ask for it on those pages, or the phase 5 light-studio PRs touch them",
+  "prio": "متوسط",
+  "status": "موکول"
+}

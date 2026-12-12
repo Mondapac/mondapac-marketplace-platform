@@ -2049,6 +2049,25 @@
           "remove": "Remove background",
           "requested": "Removing background…",
           "removed": "Background removed"
+        },
+        "edit": {
+          "title": "Adjust photo {position} of {total}",
+          "help": "Turn the photo if it is on its side, then trim the edges you don't need (turning starts the trim again). Nothing is sent until you choose Send.",
+          "loading": "Opening the photo…",
+          "preview-alt": "Preview of the photo you picked",
+          "size": "Size after your changes: {width} × {height} px",
+          "turn-left": "Turn left",
+          "turn-right": "Turn right",
+          "square": "Make square",
+          "reset": "Undo changes",
+          "trim": "Trim the edges",
+          "trim-left": "Left",
+          "trim-right": "Right",
+          "trim-top": "Top",
+          "trim-bottom": "Bottom",
+          "skip": "Leave this photo out",
+          "send-as-is": "Send as it is",
+          "send": "Send photo"
         }
       },
       "sensitive": "These changes are checked by us before they go live: {fields}.",

@@ -5,6 +5,8 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { photoProblemOf } from './photo-errors.ts';
+import { PhotoEditDialog } from './photo-edit-dialog.tsx';
+import type { PhotoEdit } from './photo-edit.ts';
 import { preparePhoto } from './photo-prepare.ts';
 import type { PhotoQuota, ProductPhoto } from './types.ts';
 
@@ -91,6 +93,12 @@ export function PhotosSection({
   const [uploading, setUploading] = useState(0);
   const [problems, setProblems] = useState<string[]>([]);
   const [confirming, setConfirming] = useState<string | null>(null);
+  // The photos just picked, shown one at a time in the edit dialog (photo studio 4a).
+  const [picked, setPicked] = useState<readonly File[]>([]);
+  const [pickedTotal, setPickedTotal] = useState(0);
+  const sending = useRef(Promise.resolve());
+  const latestIds = useRef<readonly string[]>(imageIds);
+  latestIds.current = imageIds;
   const [choosing, setChoosing] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const base = `catalog/seller/products/${productId}/images`;
@@ -137,17 +145,25 @@ export function PhotosSection({
   }
 
   const fail = (key: string) => setProblems((current) => [...current, key]);
-  const room = MAX_PHOTOS - photos.length;
+  // Photos still being sent count too, so a second pick cannot go over the limit.
+  const room = MAX_PHOTOS - photos.length - uploading;
 
-  async function upload(files: FileList | null) {
+  /** The photos picked go to the edit dialog, one at a time; nothing is sent before then. */
+  function pick(files: FileList | null) {
     if (files === null || files.length === 0) return;
     setProblems([]);
     const chosen = [...files].slice(0, Math.max(0, room));
     if (files.length > chosen.length) fail('limit');
-    let ids = [...imageIds];
-    for (const file of chosen) {
-      setUploading((count) => count + 1);
-      const prepared = await preparePhoto(file);
+    setPicked(chosen);
+    setPickedTotal(chosen.length);
+    if (input.current !== null) input.current.value = '';
+  }
+
+  /** Sends one edited photo; they go one after the other, so the draft's list stays in order. */
+  function send(file: File, edit: PhotoEdit) {
+    setUploading((count) => count + 1);
+    sending.current = sending.current.then(async () => {
+      const prepared = await preparePhoto(file, edit);
       if (prepared.kind === 'refused') {
         fail(prepared.reason === 'too-large' ? 'too-large' : 'unreadable');
       } else {
@@ -159,8 +175,8 @@ export function PhotosSection({
         );
         if (result.ok) {
           setPhotos((current) => [...current, result.body]);
-          ids = [...ids, result.body.imageId];
-          onImageIds(ids);
+          latestIds.current = [...latestIds.current, result.body.imageId];
+          onImageIds([...latestIds.current]);
         } else if (result.failure.status === 401) {
           window.location.assign('/session-ended');
         } else {
@@ -168,8 +184,7 @@ export function PhotosSection({
         }
       }
       setUploading((count) => count - 1);
-    }
-    if (input.current !== null) input.current.value = '';
+    });
   }
 
   async function choose(imageId: string, choice: 'studio' | 'original') {
@@ -473,6 +488,23 @@ export function PhotosSection({
           })}
         </ul>
       )}
+      {picked[0] === undefined ? null : (
+        <PhotoEditDialog
+          file={picked[0]}
+          position={pickedTotal - picked.length + 1}
+          total={pickedTotal}
+          onSend={(edit) => {
+            send(picked[0]!, edit);
+            setPicked((current) => current.slice(1));
+          }}
+          onSkip={() => setPicked((current) => current.slice(1))}
+          onCancel={() => setPicked([])}
+          onUnreadable={(reason) => {
+            fail(reason === 'too-large' ? 'too-large' : 'unreadable');
+            setPicked((current) => current.slice(1));
+          }}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <input
           ref={input}
@@ -481,13 +513,13 @@ export function PhotosSection({
           multiple
           accept="image/jpeg,image/png,image/webp"
           className="peer sr-only"
-          disabled={uploading > 0 || room <= 0}
-          onChange={(event) => void upload(event.target.files)}
+          disabled={picked.length > 0 || room <= 0}
+          onChange={(event) => pick(event.target.files)}
         />
         <label
           htmlFor="photo-upload"
           className={`inline-flex h-(--mp-size-control) items-center justify-center rounded-md border border-line-control bg-surface px-4 font-medium text-fg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus ${
-            uploading > 0 || room <= 0
+            picked.length > 0 || room <= 0
               ? 'cursor-not-allowed text-fg-muted'
               : 'cursor-pointer hover:bg-muted'
           }`}
