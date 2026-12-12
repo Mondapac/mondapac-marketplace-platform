@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-capture-several-shots",
+  "area": "catalog",
+  "title": "Camera capture: several shots in a row",
+  "desc": "Photo studio 4c closes the camera after each shot and opens the adjust step. Later: keep the camera open, collect shots as a strip, and adjust them together.",
+  "src": "docs/design/data/catalog.md 3.19u (photo studio phase 4c)",
+  "date": "2026-12-11",
+  "trig": "Sellers photographing many products ask for a faster flow",
+  "prio": "پایین",
+  "status": "موکول"
+}

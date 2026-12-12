@@ -951,6 +951,20 @@ No API, no migration, no new key: the browser does all of it. In the seller pane
 
 Deferred (register): FE-20261211-photo-edit-drag-handles (crop by dragging on the picture, fixed shapes), FE-20261211-photo-edit-other-uploads (the same tool in the admin product images, category image, store pictures and import photo step).
 
+### 3.19t Live hints before a photo is sent (photo studio phase 4b)
+
+Browser only: no API, no migration, no new key. In the "Adjust photo" dialog (3.19s) the picture as it would be sent, turned and trimmed, is measured on a 512 px grey copy and judged with the same thresholds as the server's quality control (`quality-checks.ts`; `photo-hints.ts` keeps them in step): longest side under 500 px "Too small" (the server refuses it while the studio is on, Q4; the dialog only warns, because the browser does not know whether the studio is on), under 1000 px "Small", Laplacian variance under 20 "Looks blurry", mean brightness under 55 (or 60 % of pixels under 40) "Too dark", and "Too bright" only when the picture is light everywhere with no darker product (a white background is normal). Hints follow the edits (120 ms after the last change), are notes with advice and never disable Send. "Cut off at the edge" and "Same as another photo" stay server-side (they need the plain-background check and the product's other photos).
+
+Deferred (register): FE-20261211-photo-hints-edge-and-duplicate (the other two flags live).
+
+### 3.19u Take a photo with the phone camera (photo studio phase 4c)
+
+Browser only: no API, no migration, no new key. Where the browser can open a camera (`navigator.mediaDevices.getUserMedia`, which needs a secure page), the seller's Photos section shows "Take a photo" beside "Add photos". It opens a dialog with the live picture from the back camera (the front one on a laptop), a dashed square guide frame at 85 % of the height (the shop shows photos square, design section 5), and two live warnings from a 48 px grey copy sampled four times a second (`photo-capture.ts`): "Not enough light" (mean brightness under 60) and "The camera is moving" (two of the last three frame comparisons over 12 grey levels). "Take photo" saves the frame at the camera's own size as a JPEG file and hands it to the adjust step (3.19s, with the hints of 3.19t); nothing is sent before the seller sends it. A blocked or missing camera shows what to do (allow it, or use Add photos). The stream is stopped when the dialog closes. "Add photos" is unchanged, so the phone's own camera app and gallery still work through the file picker.
+
+Not tested on a real phone in CI (jsdom has no camera): the dialog is tested with a mocked camera, and the screenshots use Chromium's built-in test camera.
+
+Deferred (register): FE-20261211-photo-capture-shake-sensor (use the motion sensor and tap-to-focus), FE-20261211-photo-capture-several-shots (stay open for several photos in a row).
+
 ### 3.19w Light sizes for store pictures, slides and the popup (photo studio phase 5, reduced by the owner on 12 Dec 2026)
 
 The owner replaced phase 5 (category image studio, light part for six upload kinds) with one speed PR: store logo and banner, homepage slides and the popup picture get the formats and sizes the product photos already have, with no studio processing (no cutout, retouch or mark). The API writes JPEG, WebP and AVIF through the shared pipeline's `alternateFormats` and the buyer site renders a `<picture>`; the data and routes are in `design/data/storefront.md` section 6 and `design/data/sellers.md` (store pictures). Deferred (register, area catalog or content): FE-20261212-photo-studio-category-images, FE-20261212-light-sizes-blog-images, FE-20261212-light-sizes-review-photos, FE-20261212-light-sizes-reprocess-existing, FE-20261212-slider-mobile-picture.

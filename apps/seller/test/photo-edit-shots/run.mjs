@@ -31,30 +31,43 @@ const server = createServer((req, res) => {
 }).listen(0);
 const port = server.address().port;
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? 'playwright');
-const browser = await chromium.launch(
-  process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
-);
+const browser = await chromium.launch({
+  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
+  // A built-in test camera, for the capture dialog.
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+});
 for (const scheme of ['light', 'dark']) {
-  for (const scenario of ['start', 'edited']) {
+  for (const scenario of ['start', 'edited', 'hints', 'capture']) {
     for (const width of [1280, 375]) {
       const ctx = await browser.newContext({
+        permissions: ['camera'],
         viewport: { width, height: width === 375 ? 800 : 900 },
         colorScheme: scheme,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://localhost:${port}/`);
+      await page.goto(
+        `http://localhost:${port}/${scenario === 'hints' ? '?photo=poor' : scenario === 'capture' ? '?view=capture' : ''}`,
+      );
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
       );
-      await page.getByRole('button', { name: 'Turn right' }).waitFor();
-      await page.getByText(/Size after your changes/).waitFor();
+      if (scenario === 'capture') {
+        await page.getByRole('button', { name: 'Take photo' }).waitFor();
+        await page.waitForFunction(
+          () => globalThis.document.querySelector('video')?.videoWidth > 0,
+        );
+      } else {
+        await page.getByRole('button', { name: 'Turn right' }).waitFor();
+        await page.getByText(/Size after your changes/).waitFor();
+      }
       if (scenario === 'edited') {
         await page.getByRole('button', { name: 'Turn right' }).click();
         await page.getByLabel(/^Top/).fill('20');
         await page.getByLabel(/^Left/).fill('10');
         await page.getByLabel(/^Right/).fill('10');
       }
+      if (scenario === 'hints') await page.getByText(/Too small/).waitFor();
       await page.waitForTimeout(200);
       await page.screenshot({ path: join(out, `edit-${scenario}-${width}-${scheme}.png`) });
       await ctx.close();

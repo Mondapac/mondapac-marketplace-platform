@@ -2067,7 +2067,30 @@
           "trim-bottom": "Bottom",
           "skip": "Leave this photo out",
           "send-as-is": "Send as it is",
-          "send": "Send photo"
+          "send": "Send photo",
+          "hints": "Notes about this photo",
+          "hint": {
+            "too-small": "Too small: under 500 px on the longest side. When the photo studio is on, a photo this small is not accepted. Use a larger photo.",
+            "small": "Small: under 1000 px on the longest side. It will look soft when a buyer zooms in.",
+            "blurry": "Looks blurry. Hold the camera steady, or tap to focus, and take it again.",
+            "dark": "Too dark. Take it again in daylight or near a window.",
+            "bright": "Too bright. Take it again away from direct light."
+          }
+        },
+        "capture": {
+          "open": "Take a photo",
+          "title": "Take a photo",
+          "help": "Put the product inside the frame on a plain, light surface, in good light. Hold the phone steady, then take the photo. You can turn and trim it next.",
+          "live": "Live picture from your camera",
+          "opening": "Opening the camera…",
+          "take": "Take photo",
+          "cancel": "Cancel",
+          "denied": "The camera is blocked for this page. Allow the camera in your browser settings, or use Add photos to choose a picture you already took.",
+          "unavailable": "This device has no camera we can use here. Use Add photos to choose a picture you already took.",
+          "hint": {
+            "low-light": "Not enough light. Move to daylight or near a window.",
+            "shaky": "The camera is moving. Hold it steady."
+          }
         }
       },
       "sensitive": "These changes are checked by us before they go live: {fields}.",
