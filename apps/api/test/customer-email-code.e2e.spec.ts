@@ -16,6 +16,7 @@ import {
   type RateLimitCounters,
 } from '../src/platform/rate-limit/rate-limit-counters';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
+import { logsContain, loggedText } from './support/log-text';
 import { createTestApp, type LogLine } from './support/test-app';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from './support/test-config';
 
@@ -163,9 +164,9 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
 
     const line = logLines.find((l) => l.msg === 'identity.customer-email-code-verify');
     expect(line).toMatchObject({ outcome: 'signed-in', marketId: 'AU' });
-    const all = JSON.stringify(logLines);
+    const all = loggedText(logLines);
     for (const secret of [EXISTING, EXISTING.toLowerCase(), digits, cookie.split('=')[1]!]) {
-      expect(all).not.toContain(secret);
+      expect(logsContain(all, secret)).toBe(false);
     }
   });
 
