@@ -3,6 +3,7 @@
 // (location, camera) on the seller's own device.
 
 import { PHOTO_MAX_INPUT_BYTES } from './photo-limits.ts';
+import { looksLikeHeic } from './photo-heic.ts';
 import { keptRect, NO_EDIT, turnedSize, type PhotoEdit } from './photo-edit.ts';
 
 // Files larger than PHOTO_MAX_INPUT_BYTES (25 MB) are not even decoded.
@@ -14,7 +15,7 @@ const JPEG_QUALITY = 0.85;
 
 export type PreparedPhoto =
   | { readonly kind: 'ready'; readonly data: string }
-  | { readonly kind: 'refused'; readonly reason: 'too-large' | 'unreadable' };
+  | { readonly kind: 'refused'; readonly reason: 'too-large' | 'unreadable' | 'heic' };
 
 function toBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -60,6 +61,6 @@ export async function preparePhoto(file: File, edit: PhotoEdit = NO_EDIT): Promi
     if (blob === null) return { kind: 'refused', reason: 'unreadable' };
     return { kind: 'ready', data: toBase64(new Uint8Array(await blob.arrayBuffer())) };
   } catch {
-    return { kind: 'refused', reason: 'unreadable' };
+    return { kind: 'refused', reason: (await looksLikeHeic(file)) ? 'heic' : 'unreadable' };
   }
 }

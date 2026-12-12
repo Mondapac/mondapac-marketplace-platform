@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-heic-wasm-decoder",
+  "area": "catalog",
+  "title": "Open HEIC photos in every browser with a WebAssembly decoder",
+  "desc": "Photo studio 4d opens a HEIC photo only where the browser can decode it, and otherwise tells the seller how to get a JPEG. A WebAssembly decoder (libheif, LGPL-3.0, 2 to 3 MB) would open it everywhere, but needs the HEVC patent-licence question answered (ADR-0029 decision 11), Hassan's review and the owner's yes.",
+  "src": "docs/design/data/catalog.md 3.19v (photo studio phase 4d)",
+  "date": "2026-12-11",
+  "trig": "Sellers on Chrome or Firefox often hit the HEIC message, or the owner chooses the decoder",
+  "prio": "متوسط",
+  "status": "موکول"
+}
