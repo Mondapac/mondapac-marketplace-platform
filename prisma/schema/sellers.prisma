@@ -440,6 +440,8 @@ model SellersStoreImageRendition {
   imageId     String            @map("image_id") @db.Uuid
   sellerId    String            @map("seller_id") @db.Uuid
   sizeCode    String            @map("size_code")
+  /// jpeg | webp | avif (CHECK).
+  formatCode  String            @default("jpeg") @map("format_code")
   objectKey   String            @map("object_key")
   sha256      Bytes
   byteSize    Int               @map("byte_size")
@@ -447,7 +449,7 @@ model SellersStoreImageRendition {
   pixelHeight Int               @map("pixel_height")
   image       SellersStoreImage @relation(fields: [marketId, imageId, sellerId], references: [marketId, id, sellerId], onDelete: Cascade, onUpdate: Restrict)
 
-  @@id([marketId, imageId, sizeCode])
+  @@id([marketId, imageId, sizeCode, formatCode])
   @@unique([marketId, objectKey])
   @@map("store_image_renditions")
   @@schema("sellers")

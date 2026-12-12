@@ -108,6 +108,7 @@ describe.each(TEST_MARKETS)('store profile content in market %s', (code) => {
       createdAt: T0,
       renditions: (['large', 'small'] as const).map((size) => ({
         size,
+        format: 'jpeg' as const,
         objectKey: key(size),
         sha256: Buffer.alloc(32, 7),
         byteSize: 500,

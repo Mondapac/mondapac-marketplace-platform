@@ -499,18 +499,27 @@ describe.each([
   const setImage = async (
     sellerId: Id<'Seller'>,
     kind: 'logo' | 'banner',
+    formats: readonly ('jpeg' | 'webp' | 'avif')[] = ['jpeg'],
   ): Promise<{ id: Id<'StoreImage'>; keys: string[] }> => {
     const id = ids.next<'StoreImage'>();
-    const renditions = (['large', 'small'] as const).map((size) => ({
-      size,
-      objectKey: `${sellerId}/store-images/${id}/${size}`,
-      sha256: Buffer.alloc(32),
-      byteSize: 3,
-      width: size === 'large' ? 512 : 128,
-      height: size === 'large' ? 512 : 128,
-    }));
+    const renditions = (['large', 'small'] as const).flatMap((size) =>
+      formats.map((format) => ({
+        size,
+        format,
+        objectKey: `${sellerId}/store-images/${id}/${size}${format === 'jpeg' ? '' : `-${format}`}`,
+        sha256: Buffer.alloc(32),
+        byteSize: 3,
+        width: size === 'large' ? 512 : 128,
+        height: size === 'large' ? 512 : 128,
+      })),
+    );
     for (const rendition of renditions) {
-      await objectStore.put(rendition.objectKey, Buffer.from(`${id}:${rendition.size}`));
+      await objectStore.put(
+        rendition.objectKey,
+        Buffer.from(
+          `${id}:${rendition.size}${rendition.format === 'jpeg' ? '' : `.${rendition.format}`}`,
+        ),
+      );
     }
     await storeImages.replace(market(), sellerId, {
       id,
@@ -594,6 +603,27 @@ describe.each([
         value: { bytes: Buffer.from(`${logo.id}:large`), contentType: 'image/jpeg' },
       });
       expect(small).toMatchObject({ ok: true, value: { bytes: Buffer.from(`${logo.id}:small`) } });
+    });
+
+    it('serves the WebP and AVIF of a size after a dot, and the JPEG when the image has none', async () => {
+      const sellerId = addStore('alpha-market', 'Alpha', '2026-01-10T00:00:00Z');
+      const modern = await setImage(sellerId, 'logo', ['jpeg', 'webp', 'avif']);
+
+      expect(await imageOf('alpha-market', modern.id, 'large.webp')).toEqual({
+        ok: true,
+        value: { bytes: Buffer.from(`${modern.id}:large.webp`), contentType: 'image/webp' },
+      });
+      expect(await imageOf('alpha-market', modern.id, 'small.avif')).toEqual({
+        ok: true,
+        value: { bytes: Buffer.from(`${modern.id}:small.avif`), contentType: 'image/avif' },
+      });
+      expect(await imageOf('alpha-market', modern.id, 'large.gif')).toEqual(NOT_FOUND);
+
+      const old = await setImage(sellerId, 'banner');
+      expect(await imageOf('alpha-market', old.id, 'large.webp')).toEqual({
+        ok: true,
+        value: { bytes: Buffer.from(`${old.id}:large`), contentType: 'image/jpeg' },
+      });
     });
 
     it('answers one identical not-found for every other case', async () => {

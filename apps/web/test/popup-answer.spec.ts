@@ -61,6 +61,10 @@ describe('the popup answer', () => {
       image: {
         src: `https://media.example/storefront/slide-images/AU/${ID}/desktop`,
         alt: 'Dates',
+        set: {
+          sizes: '(max-width: 699.98px) 100vw, 480px',
+          sources: [{ type: 'image/avif' }, { type: 'image/webp' }],
+        },
       },
     });
     expect(popupOf(answer({ image }), null)).toBeNull();

@@ -2,7 +2,9 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { ObjectStore } from '../../../../platform/storage/object-store';
+import { IMAGE_CONTENT_TYPE, splitImageVariant } from '../../../../platform/images/image-variant';
 import { isStoreImageSize } from '../../domain/store-image';
+import { pickStoreRendition } from '../ports/store-image.repository';
 import { storedShopSlug } from '../../domain/shop-slug';
 import {
   eligibleOnly,
@@ -59,8 +61,11 @@ export class PublishedStoreImageRead extends UseCase<
     const notFound = err({ code: 'image.not-found' } as const);
     const slug = storedShopSlug(input.slug);
     const imageId = parseId<'StoreImage'>(input.imageId);
-    if (slug === null || !imageId.ok || !isStoreImageSize(input.size)) return notFound;
-    const { size } = input;
+    const variant = splitImageVariant(input.size);
+    if (slug === null || !imageId.ok || variant === null || !isStoreImageSize(variant.name)) {
+      return notFound;
+    }
+    const size = variant.name;
     const read = await failClosed(context, 'published-store-image-read', async () => {
       const store = await readApproved(this.deps, context, (repository) =>
         repository.approvedStoreBySlug(context.market, slug),
@@ -73,7 +78,8 @@ export class PublishedStoreImageRead extends UseCase<
         eligible.sellerId,
         imageId.value,
       );
-      const rendition = image?.renditions.find((candidate) => candidate.size === size);
+      const rendition =
+        image === null ? undefined : pickStoreRendition(image.renditions, size, variant.format);
       if (rendition === undefined) return null;
       const bytes = await this.deps.objectStore.get(rendition.objectKey);
       if (bytes === null) {
@@ -85,9 +91,9 @@ export class PublishedStoreImageRead extends UseCase<
         });
         return null;
       }
-      return bytes;
+      return { bytes, contentType: IMAGE_CONTENT_TYPE[rendition.format] };
     });
     if (!read.ok) return read;
-    return read.value === null ? notFound : ok({ bytes: read.value, contentType: 'image/jpeg' });
+    return read.value === null ? notFound : ok(read.value);
   }
 }

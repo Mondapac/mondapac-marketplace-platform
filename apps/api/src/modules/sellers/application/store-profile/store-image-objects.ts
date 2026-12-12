@@ -1,4 +1,6 @@
 import type { Id } from '@mondapac/shared-kernel';
+import type { ImageFormat } from '../../../../platform/images/image-pipeline';
+import { formatKeySuffix } from '../../../../platform/images/image-variant';
 import type { ObjectStore } from '../../../../platform/storage/object-store';
 import type { StoreImageSize } from '../../domain/store-image';
 
@@ -11,8 +13,9 @@ export function storeImageObjectKey(
   sellerId: Id<'Seller'>,
   imageId: Id<'StoreImage'>,
   size: StoreImageSize,
+  format: ImageFormat = 'jpeg',
 ): string {
-  return `${sellerId}/store-images/${imageId}/${size}`;
+  return `${sellerId}/store-images/${imageId}/${size}${formatKeySuffix(format)}`;
 }
 
 /** Deletes objects one by one; a failure leaves an unreachable object, never an error to the caller. */

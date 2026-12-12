@@ -1,5 +1,6 @@
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
 import type { PhotoSet, ZoomPhoto } from './photos.ts';
+import type { PictureSet, PictureSource } from './picture-set.ts';
 
 // The storefront's view of the backend contracts. Until PR #401 (pages and content) and
 // storefront package 2 (best sellers, special prices, category tree) are on main, the home page
@@ -178,7 +179,13 @@ export interface HeroSlide {
   /** A site path (`/offers`), never a URL. */
   readonly href?: string;
   /** A site-relative placeholder path or a URL on our own media origin. */
-  readonly image?: { readonly src: string; readonly alt: string; readonly decorative: boolean };
+  readonly image?: {
+    readonly src: string;
+    readonly alt: string;
+    readonly decorative: boolean;
+    /** The picture in its sizes and newer formats (an uploaded one only). */
+    readonly set?: PictureSet;
+  };
   /** Where the text sits along the line of text: start, centre or end (flips in right-to-left). */
   readonly placement: 'start' | 'center' | 'end';
   /** `light`: light text on a dark scrim; `dark`: dark text on a light scrim. */
@@ -910,6 +917,8 @@ export interface StoreImage {
   readonly src: string;
   readonly width: number;
   readonly height: number;
+  /** The same picture in the newer formats (AVIF, then WebP), for a `<picture>`; `src` is the JPEG. */
+  readonly sources?: readonly PictureSource[];
 }
 
 /** A seller page with every part known: what the sample data gives. */

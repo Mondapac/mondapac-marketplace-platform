@@ -51,9 +51,9 @@ export class PublicStoreImageController {
   @ApiOperation({
     summary: 'The logo or banner of a store that sells now (public)',
     description:
-      'No session needed. `size` is small or large. Any other case is 404 image.not-found, alike.',
+      'No session needed. `size` is small or large for the JPEG, or with `.webp` or `.avif` after it (`large.webp`) for that format (a picture made before those formats existed answers the JPEG). Any other case is 404 image.not-found, alike.',
   })
-  @ApiOkResponse({ description: 'image/jpeg bytes' })
+  @ApiOkResponse({ description: 'image/jpeg, image/webp or image/avif bytes' })
   @ApiNotFoundResponse({ type: SellersErrorBody, description: 'image.not-found' })
   @ApiTooManyRequestsResponse({ description: 'request.throttled' })
   @ApiServiceUnavailableResponse({ type: SellersErrorBody, description: 'sellers.unavailable' })

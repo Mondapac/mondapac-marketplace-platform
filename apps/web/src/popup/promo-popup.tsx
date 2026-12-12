@@ -8,6 +8,7 @@ import { Icon } from '../icons/icon.tsx';
 import { useDialog } from '../account/use-dialog.ts';
 import { under } from '../shell/breakpoints.ts';
 import { useStore } from '../shell/store-context.tsx';
+import { Picture } from '../storefront/picture.tsx';
 import type { PopupView } from './popup-answer.ts';
 import {
   mayShow,
@@ -229,7 +230,8 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     <>
       {view.image === undefined ? null : (
         // The picture is the popup's own library image on our media origin, already checked.
-        <img
+        <Picture
+          set={view.image.set}
           className="pu-img"
           src={view.image.src}
           alt={view.image.alt}

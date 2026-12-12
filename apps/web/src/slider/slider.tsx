@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { Picture } from '../storefront/picture.tsx';
 import type { HeroSlide, SlideSet } from '../storefront/types.ts';
 
 // The buyer site's slider (storefront slider PR 2): plain text over an optional image, one internal
@@ -99,7 +100,8 @@ function SlideView({
   const inside: ReactNode = (
     <>
       {slide.image === undefined ? null : (
-        <img
+        <Picture
+          set={slide.image.set}
           className={art ? 'slide-img art' : 'slide-img'}
           src={slide.image.src}
           alt={slide.image.alt}

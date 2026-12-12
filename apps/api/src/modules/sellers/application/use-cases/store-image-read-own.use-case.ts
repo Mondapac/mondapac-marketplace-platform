@@ -1,6 +1,7 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { ImageContentType } from '../../../../platform/images/image-variant';
 import type { ObjectStore } from '../../../../platform/storage/object-store';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SELLERS_STORE_PROFILE_VIEW } from '../../contracts/permissions';
@@ -15,10 +16,10 @@ export interface StoreImageReadOwnInput {
   readonly size?: unknown;
 }
 
-/** The bytes of one rendition, written by this server: always a JPEG. */
+/** The bytes of one rendition, written by this server: a JPEG (the seller's own read), or a WebP or AVIF (the public read). */
 export interface StoreImageBytes {
   readonly bytes: Buffer;
-  readonly contentType: 'image/jpeg';
+  readonly contentType: ImageContentType;
 }
 
 export type StoreImageReadFailure = StoreProfileFailure | { readonly code: 'image.not-found' };
@@ -95,7 +96,9 @@ export class StoreImageReadOwn extends UseCase<
         { readOnly: true },
       );
       if (!found.ok) return found;
-      const rendition = found.value?.renditions.find((candidate) => candidate.size === size);
+      const rendition = found.value?.renditions.find(
+        (candidate) => candidate.size === size && candidate.format === 'jpeg',
+      );
       if (rendition === undefined) return notFound;
       const bytes = await this.deps.objectStore.get(rendition.objectKey);
       if (bytes === null) {

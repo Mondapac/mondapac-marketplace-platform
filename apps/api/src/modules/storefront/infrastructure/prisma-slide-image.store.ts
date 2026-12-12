@@ -1,4 +1,5 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { ImageFormat } from '../../../platform/images/image-pipeline';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
   NewSlideImage,
@@ -39,6 +40,7 @@ export class PrismaSlideImageStore implements SlideImageStore {
         tenantId: market.tenantId,
         imageId: image.id,
         sizeCode: rendition.size,
+        formatCode: rendition.format,
         objectKey: rendition.objectKey,
         sha256: Uint8Array.from(rendition.sha256),
         byteSize: rendition.byteSize,
@@ -64,21 +66,34 @@ export class PrismaSlideImageStore implements SlideImageStore {
     market: MarketContext,
     imageId: Id<'SlideImage'>,
     size: SlideImageSize,
+    format: ImageFormat = 'jpeg',
   ): Promise<StoredSlideRendition | null> {
-    const row = await this.prisma.tx(market).storefrontSlideImageRendition.findFirst({
-      where: { marketId: market.marketId, imageId, sizeCode: size },
-      select: {
-        sizeCode: true,
-        objectKey: true,
-        sha256: true,
-        byteSize: true,
-        pixelWidth: true,
-        pixelHeight: true,
-      },
-    });
+    const tx = this.prisma.tx(market);
+    const select = {
+      sizeCode: true,
+      formatCode: true,
+      objectKey: true,
+      sha256: true,
+      byteSize: true,
+      pixelWidth: true,
+      pixelHeight: true,
+    } as const;
+    // The format asked for, or the JPEG of that size when the image was made before the other formats.
+    const row =
+      (format === 'jpeg'
+        ? null
+        : await tx.storefrontSlideImageRendition.findFirst({
+            where: { marketId: market.marketId, imageId, sizeCode: size, formatCode: format },
+            select,
+          })) ??
+      (await tx.storefrontSlideImageRendition.findFirst({
+        where: { marketId: market.marketId, imageId, sizeCode: size, formatCode: 'jpeg' },
+        select,
+      }));
     if (row === null || !isSlideImageSize(row.sizeCode)) return null;
     return {
       size: row.sizeCode,
+      format: row.formatCode === 'webp' || row.formatCode === 'avif' ? row.formatCode : 'jpeg',
       objectKey: row.objectKey,
       sha256: Buffer.from(row.sha256),
       byteSize: row.byteSize,

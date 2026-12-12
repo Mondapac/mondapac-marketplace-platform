@@ -1,9 +1,11 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { ImageFormat } from '../../../../platform/images/image-pipeline';
 import type { SlideImageSize } from '../slide-images/slide-image';
 
 /** One stored size of a slide image. */
 export interface StoredSlideRendition {
   readonly size: SlideImageSize;
+  readonly format: ImageFormat;
   readonly objectKey: string;
   readonly sha256: Buffer;
   readonly byteSize: number;
@@ -38,11 +40,15 @@ export interface SlideImageStore {
     ids: readonly string[],
   ): Promise<ReadonlyMap<string, { readonly hasMobile: boolean }>>;
 
-  /** One stored rendition of an image of this Market, or null. */
+  /**
+   * One stored rendition of an image of this Market, or null. A format the image has no file for
+   * (a picture uploaded before WebP and AVIF existed) answers the JPEG of that size instead.
+   */
   rendition(
     market: MarketContext,
     imageId: Id<'SlideImage'>,
     size: SlideImageSize,
+    format?: ImageFormat,
   ): Promise<StoredSlideRendition | null>;
 }
 

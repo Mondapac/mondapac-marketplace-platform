@@ -1,4 +1,6 @@
 import type { Id } from '@mondapac/shared-kernel';
+import type { ImageFormat } from '../../../../platform/images/image-pipeline';
+import { formatKeySuffix } from '../../../../platform/images/image-variant';
 
 /** The stored sizes of a slide image: wide pictures for desktop, tall ones for mobile. */
 export const SLIDE_IMAGE_SIZES = ['desktop', 'desktop-small', 'mobile', 'mobile-small'] as const;
@@ -25,8 +27,12 @@ export function libraryImageOf(ref: string): Id<'SlideImage'> | null {
  * The object key of one rendition: built by code from the id and a closed size, never from a
  * request (a CHECK of `slide_image_renditions` says the same).
  */
-export function slideImageObjectKey(imageId: Id<'SlideImage'>, size: SlideImageSize): string {
-  return `slide-images/${imageId}/${size}`;
+export function slideImageObjectKey(
+  imageId: Id<'SlideImage'>,
+  size: SlideImageSize,
+  format: ImageFormat = 'jpeg',
+): string {
+  return `slide-images/${imageId}/${size}${formatKeySuffix(format)}`;
 }
 
 /**

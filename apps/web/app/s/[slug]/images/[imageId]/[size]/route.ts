@@ -1,7 +1,8 @@
 import { loadStoreImage } from '../../../../../../src/storefront/source.ts';
 
-// A store's logo or banner (`/s/<slug>/images/<id>/<small|large>`): the buyer site asks the API
-// (`sellers/stores/:slug/images/:id/:size`) and passes the JPEG on, so the browser never needs the
+// A store's logo or banner (`/s/<slug>/images/<id>/<small|large>`, with `.webp` or `.avif` after
+// the size for those formats): the buyer site asks the API
+// (`sellers/stores/:slug/images/:id/:size`) and passes the picture on, so the browser never needs the
 // API's address. Only the picture the API names is served, as an image the API wrote; anything
 // else is one plain 404. A fault is a 503 that nothing caches.
 
@@ -12,7 +13,6 @@ interface Context {
 }
 
 const HEADERS = {
-  'content-type': 'image/jpeg',
   'x-content-type-options': 'nosniff',
   'content-security-policy': "default-src 'none'; sandbox",
 } as const;
@@ -22,7 +22,11 @@ export async function GET(_request: Request, context: Context): Promise<Response
   const read = await loadStoreImage(slug, imageId, size);
   if (read.kind === 'ok') {
     return new Response(read.bytes as BodyInit, {
-      headers: { ...HEADERS, 'cache-control': 'public, max-age=300' },
+      headers: {
+        ...HEADERS,
+        'content-type': read.contentType,
+        'cache-control': 'public, max-age=300',
+      },
     });
   }
   return new Response(null, {

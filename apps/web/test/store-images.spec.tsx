@@ -83,12 +83,20 @@ describe('reading the About text and pictures of a store', () => {
       src: `/s/kedron-halal/images/${ID2}/large`,
       width: 1536,
       height: 384,
+      sources: [
+        { type: 'image/avif', srcSet: `/s/kedron-halal/images/${ID2}/large.avif` },
+        { type: 'image/webp', srcSet: `/s/kedron-halal/images/${ID2}/large.webp` },
+      ],
     });
     const listing = listingOf(publicStoreOf({ ...STORE, logo: LOGO }), 'Greater Brisbane');
     expect(listing.logoImage).toEqual({
       src: `/s/kedron-halal/images/${ID}/small`,
       width: 128,
       height: 128,
+      sources: [
+        { type: 'image/avif', srcSet: `/s/kedron-halal/images/${ID}/small.avif` },
+        { type: 'image/webp', srcSet: `/s/kedron-halal/images/${ID}/small.webp` },
+      ],
     });
   });
 
@@ -110,14 +118,40 @@ describe('loading a store picture', () => {
   it('reads the API route and returns a JPEG', async () => {
     reads.answers = [ok('image/jpeg')];
     const read = await loadStoreImage('kedron-halal', ID, 'small');
-    expect(read).toEqual({ kind: 'ok', bytes: jpeg });
+    expect(read).toEqual({ kind: 'ok', bytes: jpeg, contentType: 'image/jpeg' });
     expect(reads.paths).toEqual([`sellers/stores/kedron-halal/images/${ID}/small`]);
+  });
+
+  it('asks the API for a WebP or AVIF by the name after a dot and returns the type it answered', async () => {
+    reads.answers = [ok('image/webp')];
+    expect(await loadStoreImage('kedron-halal', ID, 'large.webp')).toEqual({
+      kind: 'ok',
+      bytes: jpeg,
+      contentType: 'image/webp',
+    });
+    reads.answers = [ok('image/avif')];
+    expect(await loadStoreImage('kedron-halal', ID, 'small.avif')).toMatchObject({
+      contentType: 'image/avif',
+    });
+    // The API answers the JPEG when the picture was made before those formats existed.
+    reads.answers = [ok('image/jpeg')];
+    expect(await loadStoreImage('kedron-halal', ID, 'small.webp')).toMatchObject({
+      contentType: 'image/jpeg',
+    });
+    expect(reads.paths).toEqual([
+      `sellers/stores/kedron-halal/images/${ID}/large.webp`,
+      `sellers/stores/kedron-halal/images/${ID}/small.avif`,
+      `sellers/stores/kedron-halal/images/${ID}/small.webp`,
+    ]);
   });
 
   it('refuses a bad slug, id or size without a read', async () => {
     expect(await loadStoreImage('../x', ID, 'small')).toEqual({ kind: 'none' });
     expect(await loadStoreImage('kedron-halal', 'nope', 'small')).toEqual({ kind: 'none' });
     expect(await loadStoreImage('kedron-halal', ID, 'huge')).toEqual({ kind: 'none' });
+    for (const size of ['large.gif', 'large.', 'large.webp.avif', '.webp', 'large.WEBP']) {
+      expect(await loadStoreImage('kedron-halal', ID, size)).toEqual({ kind: 'none' });
+    }
     expect(reads.paths).toEqual([]);
   });
 

@@ -701,7 +701,7 @@ describe.each(MARKETS)('sellers store profile in $code (design 3.7)', (fixture) 
       });
       expect(t.storeContent.revisions.size).toBe(1);
       expect(t.storeImages.current.size).toBe(2);
-      expect(t.objectStore.objects.size).toBe(4);
+      expect(t.objectStore.objects.size).toBe(12);
       expect(t.audits.map((entry) => entry.action).sort()).toEqual([
         'sellers.store-image.changed',
         'sellers.store-image.changed',
@@ -739,7 +739,7 @@ describe.each(MARKETS)('sellers store profile in $code (design 3.7)', (fixture) 
       });
       expect((result as { value: { logo: unknown } }).value.logo).not.toBeNull();
       // The removed banner's two objects go after the commit; the kept logo's stay.
-      expect(keysBefore - t.objectStore.objects.size).toBe(2);
+      expect(keysBefore - t.objectStore.objects.size).toBe(6);
       expect(t.storeImages.current.size).toBe(1);
     });
 
@@ -779,7 +779,7 @@ describe.each(MARKETS)('sellers store profile in $code (design 3.7)', (fixture) 
 
       expect(result).toMatchObject({ ok: true, value: { version: 2 } });
       const now = [...t.objectStore.objects.keys()];
-      expect(now).toHaveLength(2);
+      expect(now).toHaveLength(6);
       expect(now.some((key) => first.includes(key))).toBe(false);
     });
 
@@ -908,7 +908,7 @@ describe.each(MARKETS)('sellers store profile in $code (design 3.7)', (fixture) 
     it('removes the objects it wrote when the object store fails part way, and saves nothing', async () => {
       const t = setUp();
       const { context } = ownerOf(t, code);
-      t.objectStore.failAfterPuts = 3;
+      t.objectStore.failAfterPuts = 9;
 
       const result = await t.save.execute(context, {
         expectedVersion: 0,
@@ -1102,7 +1102,7 @@ describe.each(MARKETS)('sellers store profile in $code (design 3.7)', (fixture) 
         },
       });
       const keys = [...t.objectStore.objects.keys()];
-      expect(keys).toHaveLength(2);
+      expect(keys).toHaveLength(6);
       expect(keys.every((key) => key.startsWith(`${sellerId}/store-images/`))).toBe(true);
       expect(t.audits).toEqual([
         expect.objectContaining({
@@ -1141,7 +1141,7 @@ describe.each(MARKETS)('sellers store profile in $code (design 3.7)', (fixture) 
       });
 
       expect(first.ok && second.ok).toBe(true);
-      expect(t.objectStore.objects.size).toBe(2);
+      expect(t.objectStore.objects.size).toBe(6);
       expect(firstKeys.some((key) => t.objectStore.objects.has(key))).toBe(false);
       expect(t.audits[1]).toMatchObject({
         before: { imageId: first.ok ? first.value.logo?.id : '' },
@@ -1196,7 +1196,7 @@ describe.each(MARKETS)('sellers store profile in $code (design 3.7)', (fixture) 
     it('removes the objects it wrote when the object store fails part way', async () => {
       const t = setUp();
       const { context } = ownerOf(t, code);
-      t.objectStore.failAfterPuts = 1;
+      t.objectStore.failAfterPuts = 3;
 
       const result = await t.saveImage.execute(context, {
         kind: 'logo',

@@ -1,8 +1,10 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { ImageFormat } from '../../../../platform/images/image-pipeline';
 import type { StoreImageKind, StoreImageRef, StoreImageSize } from '../../domain/store-image';
 
 export interface StoredStoreRendition {
   readonly size: StoreImageSize;
+  readonly format: ImageFormat;
   readonly objectKey: string;
   readonly sha256: Buffer;
   readonly byteSize: number;
@@ -21,6 +23,21 @@ export interface NewStoreImage {
   readonly uploadedBytes: number;
   readonly createdAt: Temporal.Instant;
   readonly renditions: readonly StoredStoreRendition[];
+}
+
+/**
+ * The rendition of a size in a format, or the JPEG of that size when the image was made before
+ * WebP and AVIF existed (a picture of that size is always there).
+ */
+export function pickStoreRendition(
+  renditions: readonly StoredStoreRendition[],
+  size: StoreImageSize,
+  format: ImageFormat,
+): StoredStoreRendition | undefined {
+  return (
+    renditions.find((r) => r.size === size && r.format === format) ??
+    renditions.find((r) => r.size === size && r.format === 'jpeg')
+  );
 }
 
 /** A stored image with its renditions, to serve or to delete. */
