@@ -35,14 +35,14 @@ const browser = await chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
 );
 for (const scheme of ['light', 'dark']) {
-  for (const scenario of ['start', 'edited']) {
+  for (const scenario of ['start', 'edited', 'hints']) {
     for (const width of [1280, 375]) {
       const ctx = await browser.newContext({
         viewport: { width, height: width === 375 ? 800 : 900 },
         colorScheme: scheme,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://localhost:${port}/`);
+      await page.goto(`http://localhost:${port}/${scenario === 'hints' ? '?photo=poor' : ''}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
@@ -55,6 +55,7 @@ for (const scheme of ['light', 'dark']) {
         await page.getByLabel(/^Left/).fill('10');
         await page.getByLabel(/^Right/).fill('10');
       }
+      if (scenario === 'hints') await page.getByText(/Too small/).waitFor();
       await page.waitForTimeout(200);
       await page.screenshot({ path: join(out, `edit-${scenario}-${width}-${scheme}.png`) });
       await ctx.close();

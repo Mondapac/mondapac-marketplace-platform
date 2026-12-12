@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Dialog } from '@mondapac/ui';
+import { Banner, Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -14,6 +14,7 @@ import {
   type PhotoEdit,
   type Trim,
 } from './photo-edit.ts';
+import { hintsOf, type Hint } from './photo-hints.ts';
 import { loadPreview, type PhotoPreview } from './photo-preview.ts';
 
 const SIDES: readonly (keyof Trim)[] = ['left', 'right', 'top', 'bottom'];
@@ -84,6 +85,16 @@ export function PhotoEditDialog({
   const whole = preview === null ? null : turnedSize(preview.width, preview.height, edit.turns);
   const kept = preview === null ? null : keptRect(preview.width, preview.height, edit);
   const unedited = isUnedited(edit);
+  const [hints, setHints] = useState<readonly Hint[]>([]);
+  // The hints follow the picture as edited; the measuring waits a moment while a slider moves.
+  useEffect(() => {
+    if (preview === null) return undefined;
+    const timer = setTimeout(() => {
+      const metrics = preview.measure(edit);
+      setHints(metrics === null ? [] : hintsOf(metrics));
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [preview, edit]);
 
   return (
     <Dialog
@@ -135,6 +146,17 @@ export function PhotoEditDialog({
         <p className="mt-2 text-sm text-fg-muted" role="status">
           {t('size', { width: kept.width, height: kept.height })}
         </p>
+      )}
+      {hints.length === 0 ? null : (
+        <ul className="mt-2 flex flex-col gap-1" aria-label={t('hints')}>
+          {hints.map((hint) => (
+            <li key={hint}>
+              <Banner tone={hint === 'too-small' ? 'critical' : 'attention'}>
+                {t(`hint.${hint}`)}
+              </Banner>
+            </li>
+          ))}
+        </ul>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button

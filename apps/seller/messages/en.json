@@ -2067,7 +2067,15 @@
           "trim-bottom": "Bottom",
           "skip": "Leave this photo out",
           "send-as-is": "Send as it is",
-          "send": "Send photo"
+          "send": "Send photo",
+          "hints": "Notes about this photo",
+          "hint": {
+            "too-small": "Too small: under 500 px on the longest side. When the photo studio is on, a photo this small is not accepted. Use a larger photo.",
+            "small": "Small: under 1000 px on the longest side. It will look soft when a buyer zooms in.",
+            "blurry": "Looks blurry. Hold the camera steady, or tap to focus, and take it again.",
+            "dark": "Too dark. Take it again in daylight or near a window.",
+            "bright": "Too bright. Take it again away from direct light."
+          }
         }
       },
       "sensitive": "These changes are checked by us before they go live: {fields}.",

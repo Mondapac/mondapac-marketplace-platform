@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261211-photo-hints-edge-and-duplicate",
+  "area": "catalog",
+  "title": "Live cut-off and same-photo hints before upload",
+  "desc": "Photo studio 4b shows size, blur, dark and bright hints in the browser. The server's cut-off (product touches the frame) and same-as-another-photo flags still appear only after upload, because they need the plain-background check and the product's other photos.",
+  "src": "docs/design/data/catalog.md 3.19t (photo studio phase 4b)",
+  "date": "2026-12-11",
+  "trig": "Sellers re-upload photos only to fix a cut-off or duplicate flag",
+  "prio": "پایین",
+  "status": "موکول"
+}
