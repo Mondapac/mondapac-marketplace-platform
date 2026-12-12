@@ -109,3 +109,16 @@ formats, positive pixel and byte counts, `size_code IN ('desktop','desktop-small
 and `object_key = 'slide-images/' || image_id || '/' || size_code`, so a key is never taken from a
 request. `object_key` is unique per Market. The foreign key to `slide_images` is on `(market_id, image_id)`.
 `down.sql` drops both tables; the files in the object store are not removed by it.
+
+**Newer formats (storefront speed PR, migration `20261212010000_storefront_sellers_image_formats`).**
+`slide_image_renditions` gains `format_code` (`jpeg` by default, `webp`, `avif`; CHECK), and the primary
+key becomes `(market_id, image_id, size_code, format_code)`. The object key of a JPEG is unchanged
+(`slide-images/<image id>/<size>`); a WebP or AVIF is `<size>-webp` or `<size>-avif` (the key CHECK says
+so). Every upload writes the four (or two) sizes in all three formats from the same pixels, through
+the shared pipeline's `alternateFormats`. The public route takes `size` as `desktop`, `desktop.webp`,
+`desktop.avif` and so on; an image made before this migration has JPEG rows only and answers its JPEG for
+the `.webp` and `.avif` names, so a `<source>` never breaks the picture. The popup uses this library, so
+it gets the same files. The buyer site builds a `<picture>` (AVIF, WebP, then the JPEG `<img>`) with a
+`srcset` over `desktop-small` (960 w) and `desktop` (1920 w). The tall mobile pictures are stored in the
+same formats but the buyer site does not use them yet (register: FE-20261212-slider-mobile-picture);
+old images are not reprocessed (register: FE-20261212-light-sizes-reprocess-existing).

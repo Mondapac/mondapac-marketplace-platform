@@ -3,6 +3,11 @@ import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { IMAGE_BUSY_RETRY_SECONDS } from '../../../../platform/images/image-pipeline';
+import {
+  IMAGE_CONTENT_TYPE,
+  splitImageVariant,
+  type ImageContentType,
+} from '../../../../platform/images/image-variant';
 import { StorefrontSlideImageUploaded } from '../../domain/audit';
 import { problem, type Problems } from '../../domain/fields';
 import { adminOf } from '../page-flow';
@@ -39,8 +44,8 @@ export interface SlideImageView {
 
 export interface SlideImageBytes {
   readonly bytes: Buffer;
-  /** Always `image/jpeg`: every rendition is written by the server. */
-  readonly contentType: 'image/jpeg';
+  /** JPEG, WebP or AVIF: every rendition is written by the server. */
+  readonly contentType: ImageContentType;
 }
 
 /** Checks one base64 field; null when the field is fine. */
@@ -100,11 +105,12 @@ export async function uploadSlideImage(
   const stored: string[] = [];
   try {
     for (const rendition of [...desktop.value, ...(mobile ?? [])]) {
-      const objectKey = slideImageObjectKey(imageId, rendition.size);
+      const objectKey = slideImageObjectKey(imageId, rendition.size, rendition.format);
       await deps.objectStore.put(objectKey, rendition.bytes);
       stored.push(objectKey);
       renditions.push({
         size: rendition.size,
+        format: rendition.format,
         objectKey,
         sha256: createHash('sha256').update(rendition.bytes).digest(),
         byteSize: rendition.bytes.length,
@@ -116,7 +122,9 @@ export async function uploadSlideImage(
     await removeObjects(deps.objectStore, stored);
     return err({ code: 'access.unavailable' });
   }
-  const largest = renditions.find((rendition) => rendition.size === 'desktop');
+  const largest = renditions.find(
+    (rendition) => rendition.size === 'desktop' && rendition.format === 'jpeg',
+  );
   if (largest === undefined) {
     await removeObjects(deps.objectStore, stored);
     return err({ code: 'file.unreadable' });
@@ -174,16 +182,17 @@ export async function readSlideImage(
 ): Promise<Result<SlideImageBytes, SlideImageFailure>> {
   const image = typeof input.imageId === 'string' ? parseId<'SlideImage'>(input.imageId) : null;
   if (image === null || !image.ok) return err({ code: 'storefront.slide-image-not-found' });
-  if (typeof input.size !== 'string' || !isSlideImageSize(input.size)) {
+  const variant = typeof input.size === 'string' ? splitImageVariant(input.size) : null;
+  if (variant === null || !isSlideImageSize(variant.name)) {
     return err({ code: 'storefront.slide-image-not-found' });
   }
-  const size = input.size;
+  const size = variant.name;
   const { market } = context;
   let rendition;
   try {
     const read = await deps.unitOfWork.run(
       market,
-      async () => ok(await deps.slideImages.rendition(market, image.value, size)),
+      async () => ok(await deps.slideImages.rendition(market, image.value, size, variant.format)),
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
@@ -203,7 +212,7 @@ export async function readSlideImage(
       });
       return err({ code: 'access.unavailable' });
     }
-    return ok({ bytes, contentType: 'image/jpeg' });
+    return ok({ bytes, contentType: IMAGE_CONTENT_TYPE[rendition.format] });
   } catch {
     return err({ code: 'access.unavailable' });
   }

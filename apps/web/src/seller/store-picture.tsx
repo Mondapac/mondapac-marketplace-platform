@@ -1,7 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Picture } from '../storefront/picture.tsx';
+import type { PictureSet } from '../storefront/picture-set.ts';
 import type { StoreImage } from '../storefront/types.ts';
+
+/** The `<picture>` set of a store picture: its newer formats at the same size as the JPEG `src`. */
+const storeSet = (image: StoreImage): PictureSet | undefined =>
+  image.sources === undefined ? undefined : { sources: image.sources };
 
 // The store's own pictures on the buyer site. A picture that fails to load (the file went away, the
 // API is down) must not leave a broken-image box: the logo falls back to the default store tile and
@@ -35,8 +41,9 @@ export function LogoPicture({
   if (failed) return fallback;
   return (
     <span className="lg lg-img">
-      <img
-        ref={ref}
+      <Picture
+        set={storeSet(image)}
+        imgRef={ref}
         src={image.src}
         width={image.width}
         height={image.height}
@@ -57,8 +64,9 @@ export function BannerPicture({ image }: { readonly image: StoreImage | undefine
   return (
     <div className={shown ? 'shop-banner has-image' : 'shop-banner'}>
       {shown ? (
-        <img
-          ref={ref}
+        <Picture
+          set={storeSet(image)}
+          imgRef={ref}
           src={image.src}
           width={image.width}
           height={image.height}

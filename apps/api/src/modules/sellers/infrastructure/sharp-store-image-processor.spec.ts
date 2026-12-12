@@ -16,7 +16,7 @@ const picture = (width: number, height: number, format: 'jpeg' | 'png' | 'webp' 
 const shapes = async (kind: 'logo' | 'banner', bytes: Buffer) => {
   const result = await processor.process(kind, bytes);
   return result.ok
-    ? result.value.map((r) => [r.size, r.width, r.height])
+    ? result.value.filter((r) => r.format === 'jpeg').map((r) => [r.size, r.width, r.height])
     : { refused: result.error.code };
 };
 
@@ -41,10 +41,32 @@ describe('sellers SharpStoreImageProcessor', () => {
 
     for (const rendition of result.value) {
       const meta = await sharp(rendition.bytes).metadata();
-      expect(meta.format).toBe('jpeg');
+      expect(meta.format).toBe(
+        rendition.format === 'jpeg' ? 'jpeg' : rendition.format === 'webp' ? 'webp' : 'heif',
+      );
       expect(meta.exif).toBeUndefined();
       expect(meta.icc).toBeUndefined();
       expect(meta.hasAlpha).toBe(false);
+    }
+  });
+
+  it('writes each size as JPEG, WebP and AVIF from the same pixels, the JPEG first', async () => {
+    const result = await processor.process('banner', await picture(2400, 1200, 'jpeg'));
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.map((r) => `${r.size}:${r.format}`)).toEqual([
+      'large:jpeg',
+      'large:webp',
+      'large:avif',
+      'small:jpeg',
+      'small:webp',
+      'small:avif',
+    ]);
+    // Every format of a size has the size of that size.
+    for (const size of ['large', 'small']) {
+      const dims = new Set(
+        result.value.filter((r) => r.size === size).map((r) => `${r.width}x${r.height}`),
+      );
+      expect(dims.size).toBe(1);
     }
   });
 

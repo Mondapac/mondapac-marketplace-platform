@@ -1,4 +1,5 @@
 import type { Result } from '@mondapac/shared-kernel';
+import type { ImageFormat } from '../../../../platform/images/image-pipeline';
 import type { StoreImageKind, StoreImageSize } from '../../domain/store-image';
 
 /** Why an upload was refused; codes only, never a file name or content. */
@@ -13,6 +14,7 @@ export type StoreImageRefusalCode =
 
 export interface ProcessedStoreRendition {
   readonly size: StoreImageSize;
+  readonly format: ImageFormat;
   readonly bytes: Buffer;
   readonly width: number;
   readonly height: number;

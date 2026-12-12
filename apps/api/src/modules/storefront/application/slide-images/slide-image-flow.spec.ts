@@ -60,12 +60,18 @@ describe.each([
           : (['mobile', 'mobile-small'] as const);
       return Promise.resolve(
         ok(
-          sizes.map((size, index) => ({
-            size,
-            bytes: Buffer.from(`${size}:${bytes.toString()}`),
-            width: 1920 / (index + 1),
-            height: 720 / (index + 1),
-          })),
+          // As the pipeline writes them: the JPEG of a size first, then its WebP and AVIF.
+          sizes.flatMap((size, index) =>
+            (['jpeg', 'webp', 'avif'] as const).map((format) => ({
+              size,
+              format,
+              bytes: Buffer.from(
+                `${size}${format === 'jpeg' ? '' : `.${format}`}:${bytes.toString()}`,
+              ),
+              width: 1920 / (index + 1),
+              height: 720 / (index + 1),
+            })),
+          ),
         ),
       );
     },
@@ -112,7 +118,8 @@ describe.each([
     expect(result.value).toMatchObject({ hasMobile: true, width: 1920, height: 720 });
     expect([...objects.objects.keys()].sort()).toEqual(
       ['desktop', 'desktop-small', 'mobile', 'mobile-small']
-        .map((size) => `slide-images/${result.value.imageId}/${size}`)
+        .flatMap((size) => [size, `${size}-webp`, `${size}-avif`])
+        .map((name) => `slide-images/${result.value.imageId}/${name}`)
         .sort(),
     );
     expect(store.images.size).toBe(1);
@@ -123,7 +130,7 @@ describe.each([
     const result = await upload({ desktop: b64('wide') });
     if (!result.ok) throw new Error('refused');
     expect(result.value.hasMobile).toBe(false);
-    expect(objects.objects.size).toBe(2);
+    expect(objects.objects.size).toBe(6);
   });
 
   it('refuses a caller who is not an admin', async () => {
@@ -179,6 +186,41 @@ describe.each([
       size: 'desktop',
     });
     expect(foreign).toEqual(err({ code: 'storefront.slide-image-not-found' }));
+  });
+
+  it('reads the WebP and AVIF of a size by the name after a dot', async () => {
+    const result = await upload({ desktop: b64('wide') });
+    if (!result.ok) throw new Error('refused');
+    const imageId = result.value.imageId;
+    const anonymous = testCallContext(market, 'anonymous');
+    expect(await readSlideImage(deps, anonymous, { imageId, size: 'desktop-small.webp' })).toEqual(
+      ok({ bytes: Buffer.from('desktop-small.webp:wide'), contentType: 'image/webp' }),
+    );
+    expect(await readSlideImage(deps, anonymous, { imageId, size: 'desktop.avif' })).toEqual(
+      ok({ bytes: Buffer.from('desktop.avif:wide'), contentType: 'image/avif' }),
+    );
+    // Only a known format follows the dot.
+    const notFound = err({ code: 'storefront.slide-image-not-found' });
+    for (const size of ['desktop.gif', 'desktop.', 'desktop.webp.avif', '.webp']) {
+      expect(await readSlideImage(deps, anonymous, { imageId, size })).toEqual(notFound);
+    }
+  });
+
+  it('answers the JPEG for a WebP of an image made before those formats existed', async () => {
+    const result = await upload({ desktop: b64('wide') });
+    if (!result.ok) throw new Error('refused');
+    const imageId = result.value.imageId;
+    const image = store.images.get(`${market.marketId}:${imageId}`)!;
+    store.images.set(`${market.marketId}:${imageId}`, {
+      ...image,
+      renditions: image.renditions.filter((r) => r.format === 'jpeg'),
+    });
+    expect(
+      await readSlideImage(deps, testCallContext(market, 'anonymous'), {
+        imageId,
+        size: 'desktop.webp',
+      }),
+    ).toEqual(ok({ bytes: Buffer.from('desktop:wide'), contentType: 'image/jpeg' }));
   });
 
   it('answers not found for a bad id, a bad size or a size that was not made', async () => {

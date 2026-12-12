@@ -1,4 +1,5 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { ImageFormat } from '../../../../platform/images/image-pipeline';
 import type {
   NewSlideImage,
   SlideImageStore,
@@ -35,8 +36,13 @@ export class MemorySlideImageStore implements SlideImageStore {
     market: MarketContext,
     imageId: Id<'SlideImage'>,
     size: SlideImageSize,
+    format: ImageFormat = 'jpeg',
   ): Promise<StoredSlideRendition | null> {
     const image = this.images.get(this.key(market, imageId));
-    return Promise.resolve(image?.renditions.find((r) => r.size === size) ?? null);
+    return Promise.resolve(
+      image?.renditions.find((r) => r.size === size && r.format === format) ??
+        image?.renditions.find((r) => r.size === size && r.format === 'jpeg') ??
+        null,
+    );
   }
 }

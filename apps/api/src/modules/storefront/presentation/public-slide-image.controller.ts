@@ -37,15 +37,23 @@ export class PublicSlideImageController {
     summary: 'One rendition of a slide image (public)',
     description:
       'No session needed; the Market is in the path because a browser image request cannot send ' +
-      '`x-market-id`. `size` is desktop, desktop-small, mobile or mobile-small; always a ' +
-      'metadata-free JPEG. The image id is unguessable and the file is read from the stored ' +
+      '`x-market-id`. `size` is desktop, desktop-small, mobile or mobile-small for the JPEG, or ' +
+      'with `.webp` or `.avif` after it (`desktop.webp`) for that format; an image made before ' +
+      'those formats existed answers the JPEG for them. Always metadata-free. The image id is unguessable and the file is read from the stored ' +
       'rendition row of that Market. `Cache-Control: public, max-age=300` and ' +
       '`Cross-Origin-Resource-Policy: cross-origin` (the buyer site loads it from another origin).',
   })
   @ApiParam({ name: 'market', description: 'The Market id: two capital letters' })
   @ApiParam({ name: 'imageId', description: 'A slide image id. A UUID v7.' })
-  @ApiParam({ name: 'size', enum: ['desktop', 'desktop-small', 'mobile', 'mobile-small'] })
-  @ApiOkResponse({ description: 'image/jpeg bytes' })
+  @ApiParam({
+    name: 'size',
+    enum: ['desktop', 'desktop-small', 'mobile', 'mobile-small'].flatMap((s) => [
+      s,
+      `${s}.webp`,
+      `${s}.avif`,
+    ]),
+  })
+  @ApiOkResponse({ description: 'image/jpeg, image/webp or image/avif bytes' })
   @ApiNotFoundResponse({ ...ERROR, description: 'storefront.slide-image-not-found' })
   async slideImageFile(
     @Call() context: CallContext,

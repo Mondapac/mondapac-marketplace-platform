@@ -425,7 +425,7 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
       expect(logo.status).toBe(200);
       const first = (logo.body as { logo: { id: string; width: number; height: number } }).logo;
       expect(first).toMatchObject({ width: 512, height: 512 });
-      expect(store.objects.size).toBe(2);
+      expect(store.objects.size).toBe(6);
 
       // The seller's own preview of both sizes, private; the public cannot use this route.
       const own = await http()
@@ -498,7 +498,7 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
       expect(replaced.status).toBe(200);
       const second = (replaced.body as { logo: { id: string } }).logo;
       expect(second.id).not.toBe(first.id);
-      expect(store.objects.size).toBe(2);
+      expect(store.objects.size).toBe(6);
       for (const route of [
         `/sellers/stores/${slug}/images/${first.id}/large`,
         `/sellers/stores/${slug}/images/${first.id}/small`,
@@ -522,7 +522,7 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
         .send(await imageBody(1600, 500));
       expect(banner.status).toBe(200);
       expect(banner.body).toMatchObject({ banner: { width: 1536, height: 384 } });
-      expect(store.objects.size).toBe(4);
+      expect(store.objects.size).toBe(12);
       const removed = await http().delete('/sellers/store-profile/logo').set(headers);
       expect(removed.status).toBe(200);
       expect(removed.body).toMatchObject({ logo: null });
@@ -534,7 +534,7 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
         ((await http().get(`/sellers/stores/${slug}`).set(publicHeaders)).body as { logo: unknown })
           .logo,
       ).toBeNull();
-      expect(store.objects.size).toBe(2);
+      expect(store.objects.size).toBe(6);
       // Removing what is not there is a quiet success.
       expect((await http().delete('/sellers/store-profile/logo').set(headers)).status).toBe(200);
       expect((await http().delete('/sellers/store-profile/banner').set(headers)).status).toBe(200);
@@ -616,7 +616,7 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
         logo: { width: 512, height: 512 },
         banner: { width: 1536, height: 384 },
       });
-      expect(store.objects.size).toBe(objectsBefore + 4);
+      expect(store.objects.size).toBe(objectsBefore + 12);
 
       // A stale version refuses the whole save: the new picture is not current, no object is kept.
       const stale = await http()
@@ -629,7 +629,7 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
         });
       expect(stale.status).toBe(409);
       expect(stale.body).toMatchObject({ code: 'conflict.stale' });
-      expect(store.objects.size).toBe(objectsBefore + 4);
+      expect(store.objects.size).toBe(objectsBefore + 12);
       const afterStale = (await http().get('/sellers/store-profile').set(headers)).body as {
         version: number;
         about: Record<string, string>;
@@ -650,7 +650,7 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
         });
       expect(refused.status).toBe(422);
       expect(refused.body).toMatchObject({ code: 'file.too-small', details: { kind: 'banner' } });
-      expect(store.objects.size).toBe(objectsBefore + 4);
+      expect(store.objects.size).toBe(objectsBefore + 12);
       const afterRefused = (await http().get('/sellers/store-profile').set(headers)).body as {
         version: number;
         about: Record<string, string>;
@@ -671,7 +671,7 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
         about: { [locale]: 'We bake bread daily.' },
         banner: null,
       });
-      expect(store.objects.size).toBe(objectsBefore + 2);
+      expect(store.objects.size).toBe(objectsBefore + 6);
 
       // Nothing changed: the version stays.
       const same = await http()
@@ -694,7 +694,7 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
       expect(claimed.body).toMatchObject({
         details: { fields: [{ path: `about.${locale}`, code: 'claim-term' }] },
       });
-      expect(store.objects.size).toBe(objectsBefore + 2);
+      expect(store.objects.size).toBe(objectsBefore + 6);
     });
 
     it('refuses a text holding a seeded claim term as about.<locale> claim-term, and saves nothing (H3, S9)', async () => {

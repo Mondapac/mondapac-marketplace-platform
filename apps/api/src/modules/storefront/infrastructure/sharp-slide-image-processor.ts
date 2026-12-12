@@ -56,11 +56,13 @@ export class SharpSlideImageProcessor implements SlideImageProcessor {
       minWidth: spec.minWidth,
       minHeight: spec.minHeight,
       renditions: spec.renditions,
+      alternateFormats: ['webp', 'avif'],
     });
     if (!processed.ok) return processed;
     return ok(
-      processed.value.map(({ name, bytes: data, width, height }) => ({
+      processed.value.map(({ name, format, bytes: data, width, height }) => ({
         size: name as SlideImageSize,
+        format,
         bytes: data,
         width,
         height,

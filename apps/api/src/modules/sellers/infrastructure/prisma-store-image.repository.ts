@@ -23,6 +23,7 @@ interface ImageRow {
   readonly pixelHeight: number;
   readonly renditions: readonly {
     readonly sizeCode: string;
+    readonly formatCode: string;
     readonly objectKey: string;
     readonly sha256: Uint8Array;
     readonly byteSize: number;
@@ -39,6 +40,10 @@ const toImage = (row: ImageRow): StoredStoreImage | null => {
     if (!isStoreImageSize(rendition.sizeCode)) continue;
     renditions.push({
       size: rendition.sizeCode,
+      format:
+        rendition.formatCode === 'webp' || rendition.formatCode === 'avif'
+          ? rendition.formatCode
+          : 'jpeg',
       objectKey: rendition.objectKey,
       sha256: Buffer.from(rendition.sha256),
       byteSize: rendition.byteSize,
@@ -155,6 +160,7 @@ export class PrismaStoreImageRepository implements StoreImageRepository {
         ...base,
         imageId: image.id,
         sizeCode: rendition.size,
+        formatCode: rendition.format,
         objectKey: rendition.objectKey,
         sha256: Uint8Array.from(rendition.sha256),
         byteSize: rendition.byteSize,

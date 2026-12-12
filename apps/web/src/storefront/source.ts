@@ -829,16 +829,23 @@ export async function loadAssistant(): Promise<AssistantBase | null> {
 export type StoreImageRead =
   /** No store or no such image, or API_BASE_URL is empty (the sample stores have no picture). */
   | { readonly kind: 'none' }
-  | { readonly kind: 'ok'; readonly bytes: Uint8Array }
+  | {
+      readonly kind: 'ok';
+      readonly bytes: Uint8Array;
+      /** The type the API wrote: JPEG, or WebP or AVIF when that was asked for and the picture has it. */
+      readonly contentType: 'image/jpeg' | 'image/webp' | 'image/avif';
+    }
   | { readonly kind: 'unavailable' };
 
+const STORE_IMAGE_SIZE = /^(?:small|large)(?:\.(?:webp|avif))?$/;
 const IMAGE_ID_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
- * One size of a store's logo or banner, from `sellers/stores/:slug/images/:id/:size`. Only the
- * API's own "image not found" answer means there is no such picture; any other fault is
- * `unavailable`, so a cache never keeps a missing picture for an outage. Anything that is not a
- * JPEG is refused: the route serves only what the API wrote.
+ * One size of a store's logo or banner, from `sellers/stores/:slug/images/:id/:size`; `size` is
+ * `small` or `large`, with `.webp` or `.avif` after it for that format. Only the API's own "image
+ * not found" answer means there is no such picture; any other fault is `unavailable`, so a cache
+ * never keeps a missing picture for an outage. Anything that is not a JPEG, WebP or AVIF is
+ * refused: the route serves only what the API wrote.
  */
 export async function loadStoreImage(
   slug: string,
@@ -846,7 +853,7 @@ export async function loadStoreImage(
   size: string,
 ): Promise<StoreImageRead> {
   if (slug.length > 50 || !STORE_SLUG.test(slug)) return { kind: 'none' };
-  if (!IMAGE_ID_PATH.test(imageId) || (size !== 'small' && size !== 'large')) {
+  if (!IMAGE_ID_PATH.test(imageId) || !STORE_IMAGE_SIZE.test(size)) {
     return { kind: 'none' };
   }
   const answer = await apiGetBytes(
@@ -859,8 +866,9 @@ export async function loadStoreImage(
       : { kind: 'unavailable' };
   }
   const type = answer.body.contentType.split(';', 1)[0]?.trim().toLowerCase();
-  return type === 'image/jpeg' && answer.body.bytes.length > 0
-    ? { kind: 'ok', bytes: answer.body.bytes }
+  return (type === 'image/jpeg' || type === 'image/webp' || type === 'image/avif') &&
+    answer.body.bytes.length > 0
+    ? { kind: 'ok', bytes: answer.body.bytes, contentType: type }
     : { kind: 'unavailable' };
 }
 

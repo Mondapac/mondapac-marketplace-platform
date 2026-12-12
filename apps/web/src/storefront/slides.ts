@@ -1,3 +1,4 @@
+import { librarySet, type PictureSet } from './picture-set.ts';
 import type { HeroSlide, SlideSet } from './types.ts';
 
 // The buyer site's check of the slider read (`GET storefront/slides`). The answer is untrusted
@@ -103,6 +104,25 @@ export function imageSrcOf(image: Json, mediaOrigin: string | null): string | un
   return undefined;
 }
 
+/**
+ * The sizes and newer formats of an uploaded library picture, or undefined for a placeholder. It
+ * is built from the same checked path as {@link imageSrcOf}, so it names nothing else.
+ * `sizes` is the width the picture is shown at.
+ */
+export function imageSetOf(
+  image: Json,
+  mediaOrigin: string | null,
+  sizes: string,
+): PictureSet | undefined {
+  if (typeof image.desktopUrl !== 'string' || mediaOrigin === null) return undefined;
+  const match = LIBRARY_IMAGE_PATH.exec(image.desktopUrl);
+  if (match === null || image.key !== match[1]) return undefined;
+  return librarySet(mediaOrigin, image.desktopUrl, sizes);
+}
+
+/** The slide picture is as wide as the slider: the whole page width. */
+export const SLIDE_IMAGE_SIZES = '100vw';
+
 /** One answered slide, or null when any field fails its check. */
 export function slideOf(raw: unknown, mediaOrigin: string | null): HeroSlide | null {
   if (!isObject(raw)) return null;
@@ -136,7 +156,8 @@ export function slideOf(raw: unknown, mediaOrigin: string | null): HeroSlide | n
     const alt = raw.image.decorative ? '' : plainText(raw.image.alt, ALT_MAX);
     if (alt === undefined) return null;
     if (raw.image.decorative && raw.image.alt !== '' && raw.image.alt !== undefined) return null;
-    image = { src, alt, decorative: raw.image.decorative };
+    const set = imageSetOf(raw.image, mediaOrigin, SLIDE_IMAGE_SIZES);
+    image = { src, alt, decorative: raw.image.decorative, ...(set === undefined ? {} : { set }) };
   }
   return {
     id: raw.id,

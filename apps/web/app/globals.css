@@ -1242,6 +1242,13 @@ svg {
     opacity: 0.35;
   }
 }
+/* A picture wrapper (AVIF and WebP sources) adds no box: the image keeps the layout it had alone. */
+.slide picture,
+.pu picture,
+.lg-img picture,
+.shop-banner picture {
+  display: contents;
+}
 .slide-img {
   position: absolute;
   inset: 0;

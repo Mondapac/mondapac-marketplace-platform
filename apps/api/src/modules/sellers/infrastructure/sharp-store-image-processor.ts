@@ -30,6 +30,7 @@ export class SharpStoreImageProcessor implements StoreImageProcessor {
       maxUploadBytes: STORE_IMAGE_MAX_UPLOAD_BYTES,
       minWidth: spec.minWidth,
       minHeight: spec.minHeight,
+      alternateFormats: ['webp', 'avif'],
       renditions: spec.renditions.map(({ size, width, height, fit }) => ({
         name: size,
         width,
@@ -39,8 +40,9 @@ export class SharpStoreImageProcessor implements StoreImageProcessor {
     });
     if (!processed.ok) return processed;
     return ok(
-      processed.value.map(({ name, bytes: data, width, height }) => ({
+      processed.value.map(({ name, format, bytes: data, width, height }) => ({
         size: name as StoreImageSize,
+        format,
         bytes: data,
         width,
         height,

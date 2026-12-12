@@ -1,4 +1,6 @@
-import { imageSrcOf, plainText, sitePath } from '../storefront/slides.ts';
+import { under } from '../shell/breakpoints.ts';
+import type { PictureSet } from '../storefront/picture-set.ts';
+import { imageSetOf, imageSrcOf, plainText, sitePath } from '../storefront/slides.ts';
 
 // The popup the API answers (`GET storefront/popup`), checked field by field like the slides: the
 // body is untrusted and a popup that fails any check is dropped whole (never shown in part).
@@ -18,7 +20,12 @@ export interface PopupView {
   readonly ctaLabel: string;
   readonly href: string;
   readonly dismissLabel?: string;
-  readonly image?: { readonly src: string; readonly alt: string; readonly decorative: boolean };
+  readonly image?: {
+    readonly src: string;
+    readonly alt: string;
+    readonly decorative: boolean;
+    readonly set?: PictureSet;
+  };
   readonly trigger: PopupTriggerName;
   readonly delaySeconds: number;
   /** Days a closed popup rests; null: never again after it is closed. */
@@ -49,6 +56,9 @@ function optionalText(value: unknown, max: number): string | undefined | null {
   const text = plainText(value, max);
   return text === undefined ? null : text;
 }
+
+/** The popup picture is at most as wide as the card: the page on a phone, a fixed card above. */
+const POPUP_IMAGE_SIZES = `${under('tablet')} 100vw, 480px`;
 
 /** The one popup of an answer body, or null when there is none or it fails a check. */
 export function popupOf(body: unknown, mediaOrigin: string | null): PopupView | null {
@@ -85,7 +95,8 @@ export function popupOf(body: unknown, mediaOrigin: string | null): PopupView | 
     if (src === undefined) return null;
     const alt = raw.image.decorative ? '' : plainText(raw.image.alt, 160);
     if (alt === undefined) return null;
-    image = { src, alt, decorative: raw.image.decorative };
+    const set = imageSetOf(raw.image, mediaOrigin, POPUP_IMAGE_SIZES);
+    image = { src, alt, decorative: raw.image.decorative, ...(set === undefined ? {} : { set }) };
   }
   return {
     id: raw.id.toLowerCase(),

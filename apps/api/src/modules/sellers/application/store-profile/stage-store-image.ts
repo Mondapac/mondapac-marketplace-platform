@@ -74,11 +74,12 @@ export async function stageStoreImage(
   const stored: string[] = [];
   try {
     for (const rendition of processed.value) {
-      const objectKey = storeImageObjectKey(sellerId, imageId, rendition.size);
+      const objectKey = storeImageObjectKey(sellerId, imageId, rendition.size, rendition.format);
       await deps.objectStore.put(objectKey, rendition.bytes);
       stored.push(objectKey);
       renditions.push({
         size: rendition.size,
+        format: rendition.format,
         objectKey,
         sha256: createHash('sha256').update(rendition.bytes).digest(),
         byteSize: rendition.bytes.length,
@@ -90,6 +91,7 @@ export async function stageStoreImage(
     await removeObjects(deps.objectStore, stored);
     return err({ code: 'access.unavailable' });
   }
+  // The first rendition is the large JPEG: the pipeline writes the JPEG before its other formats.
   const largest = renditions[0]!;
   return ok({
     imageId,

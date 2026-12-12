@@ -951,6 +951,10 @@ No API, no migration, no new key: the browser does all of it. In the seller pane
 
 Deferred (register): FE-20261211-photo-edit-drag-handles (crop by dragging on the picture, fixed shapes), FE-20261211-photo-edit-other-uploads (the same tool in the admin product images, category image, store pictures and import photo step).
 
+### 3.19w Light sizes for store pictures, slides and the popup (photo studio phase 5, reduced by the owner on 12 Dec 2026)
+
+The owner replaced phase 5 (category image studio, light part for six upload kinds) with one speed PR: store logo and banner, homepage slides and the popup picture get the formats and sizes the product photos already have, with no studio processing (no cutout, retouch or mark). The API writes JPEG, WebP and AVIF through the shared pipeline's `alternateFormats` and the buyer site renders a `<picture>`; the data and routes are in `design/data/storefront.md` section 6 and `design/data/sellers.md` (store pictures). Deferred (register, area catalog or content): FE-20261212-photo-studio-category-images, FE-20261212-light-sizes-blog-images, FE-20261212-light-sizes-review-photos, FE-20261212-light-sizes-reprocess-existing, FE-20261212-slider-mobile-picture.
+
 ### 3.20 `claim_text_rescans` (slice 18; D 6.4)
 
 `id` PK; `source_event_id uuid` unique per Market (`certification-type-revised.v1`); `type_code`;

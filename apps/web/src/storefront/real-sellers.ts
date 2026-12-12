@@ -1,3 +1,4 @@
+import { storeSources } from './picture-set.ts';
 import type { Money, SellerListing, SellerResults, SellerShop, StoreImage } from './types.ts';
 
 // The API's public store answers (`GET sellers/stores`, `GET sellers/stores/:slug`) as the
@@ -148,6 +149,7 @@ function pictureOf(
     src: storeImageSrc(slug, image.id, size),
     width: pixels?.width ?? image.width,
     height: pixels?.height ?? image.height,
+    sources: storeSources(storeImageSrc(slug, image.id, size)),
   };
 }
 

@@ -59,6 +59,7 @@ describe.each(TEST_MARKETS)('slide image library in market %s (database)', (code
       : (['desktop', 'desktop-small'] as const)
     ).map((size) => ({
       size,
+      format: 'jpeg' as const,
       objectKey: `slide-images/${id}/${size}`,
       sha256: createHash('sha256').update(`${id}${size}`).digest(),
       byteSize: 1000,
@@ -91,6 +92,61 @@ describe.each(TEST_MARKETS)('slide image library in market %s (database)', (code
     expect(
       await inUnit(market, () => store.rendition(market, id as Id<'SlideImage'>, 'desktop-small')),
     ).not.toBeNull();
+  });
+
+  it('stores a WebP and an AVIF beside the JPEG, and answers the JPEG when a format is missing', async () => {
+    const id = uuid7();
+    const base = newImage(id, false);
+    const extra = (['webp', 'avif'] as const).flatMap((format) =>
+      base.renditions
+        .filter((r) => r.size === 'desktop')
+        .map((r) => ({ ...r, format, objectKey: `slide-images/${id}/${r.size}-${format}` })),
+    );
+    await inUnit(market, () =>
+      store.insert(market, { ...base, renditions: [...base.renditions, ...extra] }),
+    );
+    const image = id as Id<'SlideImage'>;
+    const webp = await inUnit(market, () => store.rendition(market, image, 'desktop', 'webp'));
+    expect(webp).toMatchObject({ format: 'webp', objectKey: `slide-images/${id}/desktop-webp` });
+    const avif = await inUnit(market, () => store.rendition(market, image, 'desktop', 'avif'));
+    expect(avif?.format).toBe('avif');
+    // desktop-small has no WebP: the JPEG of that size comes back.
+    const fallback = await inUnit(market, () =>
+      store.rendition(market, image, 'desktop-small', 'webp'),
+    );
+    expect(fallback).toMatchObject({
+      format: 'jpeg',
+      objectKey: `slide-images/${id}/desktop-small`,
+    });
+    // The key must carry the format: a WebP row under the JPEG key is refused.
+    await expect(
+      sql.query(
+        `INSERT INTO storefront.slide_image_renditions
+           (market_id, tenant_id, image_id, size_code, format_code, object_key, sha256, byte_size, pixel_width, pixel_height)
+         VALUES ($1, $2, $3, 'desktop-small', 'webp', $4, $5, 1, 1, 1)`,
+        [
+          market.marketId,
+          market.tenantId,
+          id,
+          `slide-images/${id}/desktop-small`,
+          createHash('sha256').update('x').digest(),
+        ],
+      ),
+    ).rejects.toThrow();
+    await expect(
+      sql.query(
+        `INSERT INTO storefront.slide_image_renditions
+           (market_id, tenant_id, image_id, size_code, format_code, object_key, sha256, byte_size, pixel_width, pixel_height)
+         VALUES ($1, $2, $3, 'desktop-small', 'gif', $4, $5, 1, 1, 1)`,
+        [
+          market.marketId,
+          market.tenantId,
+          id,
+          `slide-images/${id}/desktop-small-gif`,
+          createHash('sha256').update('x').digest(),
+        ],
+      ),
+    ).rejects.toThrow();
   });
 
   it('answers an empty map for no ids', async () => {

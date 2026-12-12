@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   emptySet,
+  imageSetOf,
   imageSrcOf,
   legacySlideOf,
   plainText,
@@ -119,6 +120,40 @@ describe('images', () => {
     expect(imageSrcOf({ ...image, desktopUrl: `https://evil.test${desktopUrl}` }, MEDIA)).toBe(
       undefined,
     );
+  });
+
+  it('gives an uploaded library image its two widths in each format, and a placeholder none', () => {
+    const id = '01990000-0000-7000-8000-00000000a001';
+    const desktopUrl = `/storefront/slide-images/AU/${id}/desktop`;
+    const base = `${MEDIA}/storefront/slide-images/AU/${id}`;
+    const set = imageSetOf({ key: id, desktopUrl }, MEDIA, '100vw');
+    expect(set).toEqual({
+      srcSet: `${base}/desktop-small 960w, ${base}/desktop 1920w`,
+      sizes: '100vw',
+      sources: [
+        {
+          type: 'image/avif',
+          srcSet: `${base}/desktop-small.avif 960w, ${base}/desktop.avif 1920w`,
+        },
+        {
+          type: 'image/webp',
+          srcSet: `${base}/desktop-small.webp 960w, ${base}/desktop.webp 1920w`,
+        },
+      ],
+    });
+    expect(imageSetOf({ key: 'bread' }, MEDIA, '100vw')).toBeUndefined();
+    expect(imageSetOf({ key: id, desktopUrl }, null, '100vw')).toBeUndefined();
+    // Only the path imageSrcOf accepts: another image's path or a mobile path gets no set.
+    expect(
+      imageSetOf({ key: '01990000-0000-7000-8000-00000000a002', desktopUrl }, MEDIA, '100vw'),
+    ).toBeUndefined();
+    expect(
+      imageSetOf(
+        { key: id, desktopUrl: `/storefront/slide-images/AU/${id}/mobile` },
+        MEDIA,
+        '100vw',
+      ),
+    ).toBeUndefined();
   });
 
   it('keeps a library-image slide in the set', () => {

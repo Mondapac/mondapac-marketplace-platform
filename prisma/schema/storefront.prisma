@@ -346,6 +346,8 @@ model StorefrontSlideImageRendition {
   tenantId    String               @map("tenant_id")
   imageId     String               @map("image_id") @db.Uuid
   sizeCode    String               @map("size_code")
+  /// jpeg | webp | avif (CHECK); the key of a JPEG is `slide-images/<image id>/<size>`, of the others `<size>-webp` or `-avif`.
+  formatCode  String               @default("jpeg") @map("format_code")
   objectKey   String               @map("object_key")
   sha256      Bytes
   byteSize    Int                  @map("byte_size")
@@ -353,7 +355,7 @@ model StorefrontSlideImageRendition {
   pixelHeight Int                  @map("pixel_height")
   image       StorefrontSlideImage @relation(fields: [marketId, imageId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
 
-  @@id([marketId, imageId, sizeCode])
+  @@id([marketId, imageId, sizeCode, formatCode])
   @@unique([marketId, objectKey])
   @@map("slide_image_renditions")
   @@schema("storefront")
