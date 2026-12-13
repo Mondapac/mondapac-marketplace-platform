@@ -27,8 +27,6 @@ if [ -f .local/share/enabled ] && [ -z "${SHARE_TUNNELS_OPEN:-}" ]; then
   exec bash .devcontainer/share.sh on
 fi
 
-# The Compose PostgreSQL's superuser, for the operational test marker (no docker CLI in here).
-export OPS_SUPERUSER_DATABASE_URL="${OPS_SUPERUSER_DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/mondapac}"
 STOREFRONT_ORIGIN="${STOREFRONT_ORIGIN:-http://storefront.localhost:3003}"
 MARKET="${MARKET:-AU}"
 STATE=.local/codespace
@@ -82,7 +80,9 @@ fi
 OPS=0
 if [ -f .local/demo-credentials.txt ]; then
   echo "!! This codespace holds the demo data (seed.sh); the operational test data loader does not run"
-elif node scripts/ops-data/mark-database.mjs >"$LOGS/ops-marker.log" 2>&1; then
+# The Compose PostgreSQL's superuser, for the marker only (no docker CLI in here); no app gets it.
+elif OPS_SUPERUSER_DATABASE_URL="${OPS_SUPERUSER_DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/mondapac}" \
+  node scripts/ops-data/mark-database.mjs >"$LOGS/ops-marker.log" 2>&1; then
   OPS=1
   touch "$STATE/ops-marked"
 else
@@ -137,10 +137,13 @@ wait_worker='for i in $(seq 1 120); do for p in $(pgrep -f "apps/api/dist/main" 
 launch worker bash -c "$wait_api; exec pnpm dev:worker"
 # The photo studio worker runs the dist the worker built (as `pnpm dev:photo-worker` does after its
 # own build, which here would rebuild dist under the running worker).
-launch photo-worker bash -c "$wait_api; $wait_worker; APP_ROLE=photo-worker NODE_OPTIONS='$BASE_NODE_OPTIONS' exec node apps/api/dist/main"
+launch photo-worker bash -c "$wait_api; $wait_worker; APP_ROLE=photo-worker NODE_OPTIONS='$BASE_NODE_OPTIONS' exec env -u STRIPE_SECRET_KEY -u STRIPE_WEBHOOK_SECRET node apps/api/dist/main"
 export NODE_OPTIONS="$BASE_NODE_OPTIONS"
 
-# The panels and the buyer site never get the Stripe secret key or the webhook secret.
+# The panels and the buyer site never get the Stripe secret key or the webhook secret; the loader,
+# started after them, gets both back (the orders pack pays and replays the webhook with them).
+LOADER_STRIPE_SECRET_KEY="${STRIPE_SECRET_KEY:-}"
+LOADER_STRIPE_WEBHOOK_SECRET="${STRIPE_WEBHOOK_SECRET:-}"
 unset STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET
 # The operational test data lives in the database, so the buyer site reads the local API (a process
 # variable wins over apps/web/.env.local, where API_BASE_URL is empty: sample data). Its card
@@ -178,7 +181,11 @@ if [ "$OPS" = 1 ]; then
     if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
       echo "ops-data is already running (pid $(cat "$pidfile"))"
     else
-      setsid nohup bash -c "$wait_api; $wait_worker; node scripts/ops-data/index.mjs ${only[*]} && echo $want >$STATE/ops-data.done" \
+      loader_env=()
+      if [ "$STRIPE_ON" = 1 ]; then
+        loader_env=(STRIPE_SECRET_KEY="$LOADER_STRIPE_SECRET_KEY" STRIPE_WEBHOOK_SECRET="$LOADER_STRIPE_WEBHOOK_SECRET")
+      fi
+      env "${loader_env[@]}" setsid nohup bash -c "$wait_api; $wait_worker; node scripts/ops-data/index.mjs ${only[*]} && echo $want >$STATE/ops-data.done" \
         >"$LOGS/ops-data.log" 2>&1 </dev/null &
       echo $! >"$pidfile"
       echo "started the operational test data loader (log: $LOGS/ops-data.log, about 10 to 20 minutes)"
