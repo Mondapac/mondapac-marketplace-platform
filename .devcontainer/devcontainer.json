@@ -1,5 +1,6 @@
-// GitHub Codespaces / Dev Containers setup for the whole platform: API, worker, seller and admin
-// panels, buyer site, PostgreSQL, Redis and Mailpit. See .devcontainer/README.md.
+// GitHub Codespaces / Dev Containers setup for the whole platform: API, worker, photo studio
+// worker, seller and admin panels, buyer site, PostgreSQL, Valkey and Mailpit, with the operational
+// test data. See .devcontainer/README.md.
 {
   "name": "Mondapac platform",
   "dockerComposeFile": ["compose.yaml"],
@@ -22,9 +23,21 @@
   },
   "otherPortsAttributes": { "onAutoForward": "ignore" },
 
+  // Optional Codespaces secrets (GitHub > Settings > Codespaces > Secrets, for this repository):
+  // the codespace offers them on "New with options". Test mode only; never committed.
+  "secrets": {
+    "STRIPE_SECRET_KEY": {
+      "description": "Optional. Stripe TEST secret key (sk_test_ or rk_test_): card payments, and the paid orders and reviews of the operational test data."
+    },
+    "STRIPE_TEST_PUBLISHABLE_KEY": {
+      "description": "Optional. Stripe TEST publishable key (pk_test_), same account: the card fields on the buyer site's checkout."
+    }
+  },
+
   // Once, when the codespace is created: .env files, pnpm install, migrations, local Market config.
   "postCreateCommand": "bash .devcontainer/setup.sh",
-  // Every time the codespace starts (also after it was stopped): API, worker, panels, buyer site.
+  // Every time the codespace starts (also after it was stopped): API, workers, panels, buyer site,
+  // and on the first start the operational test data loader.
   "postStartCommand": "bash .devcontainer/start.sh",
 
   "customizations": {

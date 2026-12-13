@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# Starts the API, the worker, the seller and admin panels and the buyer site in the background,
-# like scripts/dev-local.bat steps 4 and 5. Runs on every codespace start; safe to run again
-# (a process that is already running is left alone). Logs: .local/logs/<name>.log
-# Stop everything: bash .devcontainer/stop.sh
+# Starts the API, the worker, the photo studio worker, the seller and admin panels and the buyer
+# site in the background, like scripts/ops-local.bat (dev-local.bat ops). Runs on every codespace
+# start; safe to run again (a process that is already running is left alone).
+# Logs: .local/logs/<name>.log. Stop everything: bash .devcontainer/stop.sh
+#
+# The database is the operational test environment (scripts/ops-data/README.md): on the first
+# start the loader builds the whole marketplace through the API in the background
+# (.local/logs/ops-data.log). With a Stripe test key in the codespace's secrets it also builds the
+# paid orders and the reviews. A database that holds the older demo data (seed.sh) is left alone.
 set -euo pipefail
 umask 022
 cd "$(dirname "$0")/.."
@@ -20,6 +25,83 @@ fi
 # While sharing is on (share.sh), every start opens new tunnels, whose addresses are new.
 if [ -f .local/share/enabled ] && [ -z "${SHARE_TUNNELS_OPEN:-}" ]; then
   exec bash .devcontainer/share.sh on
+fi
+
+# The Compose PostgreSQL's superuser, for the operational test marker (no docker CLI in here).
+export OPS_SUPERUSER_DATABASE_URL="${OPS_SUPERUSER_DATABASE_URL:-postgresql://postgres:postgres@localhost:5432/mondapac}"
+STOREFRONT_ORIGIN="${STOREFRONT_ORIGIN:-http://storefront.localhost:3003}"
+MARKET="${MARKET:-AU}"
+STATE=.local/codespace
+mkdir -p "$STATE"
+
+# Stripe test mode, only from the codespace's secrets (STRIPE_SECRET_KEY, and for the buyer site's
+# card fields STRIPE_TEST_PUBLISHABLE_KEY); never written to the repository. The cards-only payment
+# method configuration (an id, not a secret) and a webhook signing secret of this codespace are
+# made once and kept in .local/codespace/stripe.env (mode 600): Stripe cannot reach the codespace,
+# so the loader posts Stripe's test events to the local webhook signed with it, as in CI.
+STRIPE_ON=0
+case "${STRIPE_SECRET_KEY:-}" in
+  sk_test_* | rk_test_*)
+    if [ ! -f "$STATE/stripe.env" ]; then
+      pmc="${STRIPE_PAYMENT_METHOD_CONFIGURATION:-}"
+      if [ -z "$pmc" ]; then
+        pmc="$(GITHUB_ENV='' node scripts/stripe-test/ensure-card-only-config.mjs |
+          sed -n 's/^STRIPE_PAYMENT_METHOD_CONFIGURATION=//p' | tail -n 1 || true)"
+      fi
+      case "$pmc" in
+        pmc_*)
+          (
+            umask 077
+            printf 'STRIPE_PAYMENT_METHOD_CONFIGURATION=%s\nSTRIPE_WEBHOOK_SECRET=%s\n' \
+              "$pmc" "${STRIPE_WEBHOOK_SECRET:-whsec_$(openssl rand -hex 24)}" >"$STATE/stripe.env"
+          )
+          ;;
+        *) echo "!! Stripe: no payment method configuration came back; payments stay off" ;;
+      esac
+    fi
+    if [ -f "$STATE/stripe.env" ]; then
+      set -a
+      # shellcheck disable=SC1091
+      . "$STATE/stripe.env"
+      set +a
+      STRIPE_ON=1
+    fi
+    ;;
+  "") ;;
+  *) echo "!! STRIPE_SECRET_KEY is not a Stripe test-mode key (sk_test_ or rk_test_); payments stay off" ;;
+esac
+if [ "$STRIPE_ON" = 0 ]; then
+  # A key that is not a test key must reach no process (the loader and the API refuse it anyway).
+  unset STRIPE_SECRET_KEY STRIPE_TEST_PUBLISHABLE_KEY
+fi
+
+# The operational test database: marked once (the loader works only on a marked one). A codespace
+# that holds the older demo data (seed.sh wrote .local/demo-credentials.txt) keeps it: the apps run
+# on that data and the loader does not run. (scripts/ops-data/ops.mjs needs the docker CLI, which
+# this container does not have; mark-database.mjs reaches PostgreSQL's superuser directly.)
+OPS=0
+if [ -f .local/demo-credentials.txt ]; then
+  echo "!! This codespace holds the demo data (seed.sh); the operational test data loader does not run"
+elif node scripts/ops-data/mark-database.mjs >"$LOGS/ops-marker.log" 2>&1; then
+  OPS=1
+  touch "$STATE/ops-marked"
+else
+  echo "!! The database could not be marked for the operational test data (see $LOGS/ops-marker.log)"
+fi
+
+# The local Market file, as ops-local.bat writes it: the buyer site's origin, the per-address
+# limits raised (every local client is 127.0.0.1) and refunds on with a Stripe test key. While
+# sharing is on, share.sh writes it for the tunnels instead.
+if [ ! -f .local/share/enabled ]; then
+  if [ "$STRIPE_ON" = 1 ]; then export LOCAL_REFUND_CREDIT=1; fi
+  STOREFRONT_ORIGIN="$STOREFRONT_ORIGIN" LOCAL_MAIL_ORIGIN_LIMIT=200 LOCAL_SIGN_IN_ORIGIN_LIMIT=300 \
+    node scripts/dev-panels-market.mjs "$MARKET" >/dev/null
+  unset LOCAL_REFUND_CREDIT
+fi
+
+# The loader builds the catalogue through the admin API; the worker must not seed the starter tree.
+if [ "$OPS" = 1 ]; then
+  export CATALOG_SEED_JOBS_OFF=catalog.seed-category-tree,catalog.seed-attributes,catalog.seed-cultures
 fi
 
 launch() {
@@ -40,7 +122,34 @@ launch() {
   echo "started $name (log: $LOGS/$name.log)"
 }
 
+# The API's type-check needs about 2.7 GB of heap (dev-local.bat); the worker's build too
+# (dev-worker.mjs drops the ceiling for the running worker). Not for the panels and the buyer site.
+BASE_NODE_OPTIONS="${NODE_OPTIONS:-}"
+export NODE_OPTIONS="$BASE_NODE_OPTIONS --max-old-space-size=6144"
 launch api pnpm dev
+# The worker builds the API once; start it after the API is up so it does not race the API
+# watcher that cleans dist (as dev-local.bat does). The photo studio worker after it (no cutout
+# engine here: PHOTO_CUTOUT_ENGINE stays unset, as in .env.example).
+wait_api='for i in $(seq 1 120); do curl -sf -m 3 -o /dev/null http://localhost:3000/health && break; sleep 5; done'
+# Waits (up to 10 minutes) until the worker runs, that is until its build of the API is done: the
+# photo studio worker runs that build, and the loader needs the worker.
+wait_worker='for i in $(seq 1 120); do for p in $(pgrep -f "apps/api/dist/main" || true); do { tr "\\0" "\\n" </proc/$p/environ; } 2>/dev/null | grep -qx APP_ROLE=worker && break 2; done; sleep 5; done'
+launch worker bash -c "$wait_api; exec pnpm dev:worker"
+# The photo studio worker runs the dist the worker built (as `pnpm dev:photo-worker` does after its
+# own build, which here would rebuild dist under the running worker).
+launch photo-worker bash -c "$wait_api; $wait_worker; APP_ROLE=photo-worker NODE_OPTIONS='$BASE_NODE_OPTIONS' exec node apps/api/dist/main"
+export NODE_OPTIONS="$BASE_NODE_OPTIONS"
+
+# The panels and the buyer site never get the Stripe secret key or the webhook secret.
+unset STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET
+# The operational test data lives in the database, so the buyer site reads the local API (a process
+# variable wins over apps/web/.env.local, where API_BASE_URL is empty: sample data). Its card
+# fields need the publishable test key and the same payment method configuration as the API.
+if [ "$OPS" = 1 ]; then
+  export API_BASE_URL=http://localhost:3000 STOREFRONT_HOSTS="$STOREFRONT_ORIGIN=$MARKET"
+fi
+if [ "$STRIPE_ON" = 0 ]; then unset STRIPE_PAYMENT_METHOD_CONFIGURATION; fi
+
 if [ -f .local/share/enabled ]; then
   # Shared: production builds. The Next.js dev server serves its scripts only to localhost
   # (allowedDevOrigins), so a page opened through a tunnel would not run. No hot reload here.
@@ -52,9 +161,30 @@ else
   launch admin pnpm dev:admin
   launch web pnpm dev:web
 fi
-# The worker builds the API once; start it after the API is up so it does not race the API
-# watcher that cleans dist (as dev-local.bat does).
-launch worker bash -c 'for i in $(seq 1 120); do curl -sf -m 3 -o /dev/null http://localhost:3000/health && break; sleep 5; done; exec pnpm dev:worker'
+
+# The operational test data, in the background: it waits for the API and the worker. Each pack
+# creates only what is missing; once it has finished it runs again only when a Stripe test key
+# was added since (the orders and reviews packs). Without a key: the packs ops-local.bat runs.
+if [ "$OPS" = 1 ]; then
+  want=full
+  only=()
+  if [ "$STRIPE_ON" = 0 ]; then
+    want=no-orders
+    only=(--only admin,catalog,sellers,products,content)
+  fi
+  done_as="$(cat "$STATE/ops-data.done" 2>/dev/null || true)"
+  if [ "$done_as" != full ] && [ "$done_as" != "$want" ]; then
+    pidfile="$LOGS/ops-data.pid"
+    if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
+      echo "ops-data is already running (pid $(cat "$pidfile"))"
+    else
+      setsid nohup bash -c "$wait_api; $wait_worker; node scripts/ops-data/index.mjs ${only[*]} && echo $want >$STATE/ops-data.done" \
+        >"$LOGS/ops-data.log" 2>&1 </dev/null &
+      echo $! >"$pidfile"
+      echo "started the operational test data loader (log: $LOGS/ops-data.log, about 10 to 20 minutes)"
+    fi
+  fi
+fi
 
 if [ -f .local/share/enabled ]; then
   echo
@@ -65,7 +195,8 @@ fi
 cat <<'TEXT'
 
 The apps are starting (the API needs about a minute to build).
-Open them through the forwarded ports, see .devcontainer/README.md:
+Open them through the forwarded ports, see .devcontainer/README.md. Sign-in names and the
+password of the operational test data: scripts/ops-data/README.md (codes arrive in Mailpit).
   Seller panel : http://seller.localhost:3001
   Admin panel  : http://admin.localhost:3002
   Buyer site   : http://storefront.localhost:3003  (or http://localhost:3003)

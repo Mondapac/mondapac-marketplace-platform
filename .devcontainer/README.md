@@ -1,18 +1,38 @@
 # Running the platform in GitHub Codespaces
 
-This folder starts the whole platform in one codespace: the API and the worker, the seller and
-admin panels, the buyer site, PostgreSQL 17, Redis and Mailpit. It changes no application code;
-it is the Linux twin of `scripts/dev-local.bat`.
+This folder starts the whole platform in one codespace: the API, the worker and the photo studio
+worker, the seller and admin panels, the buyer site, PostgreSQL 17, Valkey 8 (the rate-limit
+counters, as in production) and Mailpit, on the **operational test data** (`scripts/ops-data`).
+It changes no application code; it is the Linux twin of `scripts/ops-local.bat`.
 
 ## Create the codespace
 
 1. On GitHub: **Code -> Codespaces -> ... -> New with options**.
 2. Branch: `main` (or the branch you want to test). Machine type: **4-core** (16 GB RAM). The
    config asks for 4 cores; with everything running the app container uses about 5 GB of RAM.
+   Optional: the page offers the Stripe test secrets (next section); leave them empty to skip.
 3. **Create codespace**. The first start takes about 5 minutes: it pulls the images, runs
    `pnpm install`, applies every migration and writes the local Market config
    (`.devcontainer/setup.sh`). Then `.devcontainer/start.sh` starts the apps; the API needs about
    one more minute to build.
+4. On the first start the operational test data loader builds the whole marketplace through the
+   API in the background (admins, catalogue, 22 sellers, 107 products, the storefront content;
+   with Stripe also 30 buyers, 33 paid orders and reviews). It takes about 10 to 20 minutes:
+   `tail -f .local/logs/ops-data.log` shows it, and it ends with `Done`. The sign-in names and
+   the password are in `scripts/ops-data/README.md`; every sign-in code arrives in Mailpit.
+
+## Stripe test mode (optional)
+
+Card payments, and the paid orders and reviews of the test data, need a Stripe **test** account.
+Add two Codespaces secrets for this repository (GitHub: **Settings -> Codespaces -> Secrets**, or
+on "New with options"): `STRIPE_SECRET_KEY` (`sk_test_` or `rk_test_`) and
+`STRIPE_TEST_PUBLISHABLE_KEY` (`pk_test_`). A live key is refused. On the next start, `start.sh`
+makes or finds the cards-only payment method configuration and a webhook signing secret of this
+codespace (kept in `.local/codespace/stripe.env`, mode 600, never committed), switches refunds on
+in the local Market file and runs the loader again for the orders and reviews. Stripe cannot
+reach the codespace: the loader posts Stripe's test events to the local webhook itself, as CI
+does. Secrets reach the API, the worker and the loader only; the panels and the buyer site get the
+publishable key and the configuration id.
 
 A free personal account has 120 core-hours and 15 GB-months of storage per month, so a 4-core
 codespace runs for about 30 hours a month. Stop it when you are not using it
@@ -69,19 +89,24 @@ and, outside sharing, for the buyer site's sample data.
 
 ## Day to day
 
-- Logs: `.local/logs/<api|worker|seller|admin|web>.log` (for example `tail -f .local/logs/api.log`).
+- Logs: `.local/logs/<api|worker|photo-worker|seller|admin|web|ops-data>.log` (for example
+  `tail -f .local/logs/api.log`).
 - Stop the apps: `bash .devcontainer/stop.sh`; start them again: `bash .devcontainer/start.sh`.
-- After pulling new code: `pnpm install`, `pnpm db:migrate`, then stop and start the apps.
-- Sample data (one admin, five Brisbane sellers, 14 products, a buyer), as
-  `scripts\demo-local.bat` does: `bash .devcontainer/seed.sh`. The logins are written to
-  `.local/demo-credentials.txt`; the admin's sign-in code: `node scripts/demo-seed/admin-code.mjs`.
+- After pulling new code: `bash .devcontainer/stop.sh`, `pnpm install`, `pnpm db:migrate`, then
+  `bash .devcontainer/start.sh` (the data stays, as `scripts\ops-local.bat update`).
+- Today's activity on the test data (shelves filled, special prices renewed, new orders with
+  Stripe): `node scripts/ops-data/refresh.mjs`, as `scripts\ops-local.bat refresh`.
+- The older demo data (`bash .devcontainer/seed.sh`) is only for a codespace made before the
+  operational test data; on one that has it, `seed.sh` refuses (the two share the database).
+  To start over from empty, delete the codespace and create a new one.
 - Database shell: `psql postgresql://mondapac_migrator:mondapac_migrator@localhost:5432/mondapac`.
 
 ## What is not configured
 
-Everything that needs a real key stays off, exactly as with `.env.example`: Stripe test
-payments, Mapbox address lookup and map, Google sign-in, the AI assistant and description
+Everything that needs a real key stays off, exactly as with `.env.example` (Stripe test payments
+only with the secrets above): Mapbox address lookup and map, Google sign-in, the AI assistant and description
 writer, couriers (Mondapac Drive, Uber Direct, Zoom2u, DoorDash, Australia Post), S3 (photos are
-stored on disk in `.object-store/`) and ClamAV. To try one, add its variables to `.env` (or
+stored on disk in `.object-store/`), ClamAV and the photo studio's cutout engine
+(`PHOTO_CUTOUT_ENGINE` unset; the photo studio worker runs every other step). To try one, add its variables to `.env` (or
 `apps/<app>/.env.local`) in the codespace, or store them as Codespaces secrets in your GitHub
 settings, and restart the apps. Never commit them.
