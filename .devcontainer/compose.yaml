@@ -1,5 +1,5 @@
 # Dev container services (Codespaces). Same images and roles as the root docker-compose.yml, but
-# every service shares the network of `postgres`, so the app reaches PostgreSQL, Redis and
+# every service shares the network of `postgres`, so the app reaches PostgreSQL, Valkey and
 # Mailpit on localhost exactly as .env.example expects, and no port is published on the host.
 name: mondapac-devcontainer
 
@@ -36,8 +36,11 @@ services:
       timeout: 3s
       retries: 10
 
+  # The rate-limit counters (ADR-0054): Valkey 8 as in docker-compose.yml, CI and production
+  # (ElastiCache). Counts only, nothing to keep: no persistence.
   redis:
-    image: mirror.gcr.io/library/redis:7-alpine
+    image: mirror.gcr.io/valkey/valkey:8-alpine
+    command: ['valkey-server', '--save', '', '--appendonly', 'no']
     restart: unless-stopped
     network_mode: service:postgres
 
