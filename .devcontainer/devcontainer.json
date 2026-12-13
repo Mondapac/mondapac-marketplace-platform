@@ -13,12 +13,13 @@
   // too few to run the API watcher, the worker and three Next.js dev servers together.
   "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
 
-  "forwardPorts": [3000, 3001, 3002, 3003, 8025],
+  "forwardPorts": [3000, 3001, 3002, 3003, 3004, 8025],
   "portsAttributes": {
     "3000": { "label": "API", "onAutoForward": "silent" },
     "3001": { "label": "Seller panel", "onAutoForward": "silent" },
     "3002": { "label": "Admin panel", "onAutoForward": "silent" },
     "3003": { "label": "Buyer site", "onAutoForward": "notify" },
+    "3004": { "label": "Agent portal", "onAutoForward": "silent" },
     "8025": { "label": "Mailpit (mail catcher)", "onAutoForward": "silent" }
   },
   "otherPortsAttributes": { "onAutoForward": "ignore" },

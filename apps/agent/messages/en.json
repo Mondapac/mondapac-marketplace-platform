@@ -1,0 +1,140 @@
+{
+  "panel": {
+    "name": "Agent portal",
+    "market": "Mondapac {marketName}",
+    "support": "Need help? Email {supportEmail}."
+  },
+  "theme": {
+    "menu": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "account-menu": {
+    "trigger": "Account menu for {name}",
+    "pages": "Your account",
+    "sign-out": "Sign out",
+    "signing-out": "Signing out…",
+    "sign-out-failed": "We couldn't sign you out. Check your connection and try again."
+  },
+  "showcase": {
+    "title": "Bring shops to Mondapac and share in their growth.",
+    "cards": {
+      "one": {
+        "name": "Your shops",
+        "detail": "See the shops you brought in"
+      },
+      "two": {
+        "name": "Monthly sales",
+        "detail": "Net sales of each shop, month by month"
+      },
+      "three": {
+        "name": "Your statements",
+        "detail": "Your commission, once a month"
+      }
+    }
+  },
+  "home": {
+    "page-title": "Home – Agent portal – Mondapac",
+    "title": "Welcome, {name}",
+    "body": "Your agent portal is on its way. Soon you'll see your shops, their monthly sales and your statements here. We'll email you when it's ready."
+  },
+  "identity": {
+    "common": {
+      "account-type": {
+        "agent": "Agent account"
+      },
+      "label": {
+        "email": "Email",
+        "password": "Password"
+      },
+      "action": {
+        "show-password": "Show password",
+        "hide-password": "Hide password"
+      }
+    },
+    "sign-in": {
+      "page-title": "Sign in – Agent account – Mondapac",
+      "title": "Sign in to your agent account",
+      "action": {
+        "submit": "Sign in"
+      },
+      "help": {
+        "forgot": "Forgot your password? Email {supportEmail} and we'll help you get back in."
+      },
+      "banner": {
+        "session-ended": "Your session has ended. Sign in again to continue.",
+        "signed-out": "You're signed out."
+      }
+    },
+    "two-step": {
+      "title": "Enter your 6-digit code",
+      "body": "Open your authenticator app and enter the code for Mondapac.",
+      "label": {
+        "code": "6-digit code",
+        "digit": "Digit {position} of {total}",
+        "backup-code": "Backup code"
+      },
+      "action": {
+        "verify": "Verify",
+        "use-backup": "Use a backup code instead",
+        "use-app": "Use your authenticator app instead"
+      },
+      "title-backup": "Enter a backup code",
+      "body-backup": "Each backup code works once.",
+      "help": {
+        "agent": "No phone and no backup codes? Email {supportEmail} and we'll help you."
+      },
+      "page-title": "Two-step verification – Agent account – Mondapac"
+    },
+    "error": {
+      "credentials": {
+        "invalid": "Email or password is incorrect. Check both and try again."
+      },
+      "request": {
+        "throttled": "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+        "csrf": "Refresh the page and try again."
+      },
+      "account": {
+        "disabled": "This agent account has been closed. Email {supportEmail} if you think this is a mistake."
+      },
+      "agent-access": {
+        "suspended": "Your agent account is paused. Email {supportEmail} to find out why."
+      },
+      "second-factor": {
+        "not-enrolled": "Two-step verification isn't set up for this account yet. Email {supportEmail} and we'll send you a new setup link.",
+        "code-rejected": "That code didn't work. Enter the newest code from your app.",
+        "challenge-ended": "Too many wrong codes. Sign in again to try once more.",
+        "locked": "Too many wrong codes. Two-step sign-in is paused for 24 hours. Email {supportEmail} if you need help sooner."
+      },
+      "email-verification-required": "Confirm your email address first, using the link we sent you.",
+      "validation": {
+        "email": {
+          "required": "Enter your email.",
+          "format": "Enter an email address like name@example.com."
+        },
+        "password": {
+          "required": "Enter your password."
+        },
+        "code": {
+          "required": "Enter the code."
+        }
+      },
+      "unknown": "Something went wrong on our side. Try again.",
+      "network": "You're offline or the connection dropped. Check it and try again."
+    }
+  },
+  "route": {
+    "error": {
+      "title": "This page could not be shown",
+      "message": "Something went wrong on our side. Try again, or go back to the home page.",
+      "retry": "Try again",
+      "home": "Go to the home page",
+      "reference": "Reference for support:"
+    },
+    "unavailable": {
+      "title": "We can't load the portal right now",
+      "message": "Check your connection and try again in a moment."
+    }
+  }
+}

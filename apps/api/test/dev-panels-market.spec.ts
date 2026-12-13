@@ -32,9 +32,12 @@ describe('scripts/dev-panels-market.mjs', () => {
       seller: ['http://seller.localhost:3001'],
       // Without STOREFRONT_ORIGIN the committed storefront list stays.
       customer: ['https://storefront.au.mondapac.test'],
-      // The agent portal is not served locally yet (ADR-0045): fail closed.
-      agent: [],
+      // The agent portal (ADR-0045 decision 7, `pnpm dev:agent`) on its own host.
+      agent: ['http://agent.localhost:3004'],
     });
+    expect(market.identity.links.targets.agent?.['sign-in']).toBe(
+      'http://agent.localhost:3004/sign-in',
+    );
     expect(market.identity.links.targets.seller?.['sign-in']).toMatch(
       /^http:\/\/seller\.localhost:3001\//,
     );

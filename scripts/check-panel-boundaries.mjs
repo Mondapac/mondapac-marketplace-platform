@@ -1,5 +1,6 @@
 // Panel boundaries (ADR-0034 decisions 8 and 9). Run by `pnpm boundaries`, so by `pnpm verify`
-// and CI. Reads the import and export specifiers of apps/seller, apps/admin and packages/ui:
+// and CI. Reads the import and export specifiers of apps/seller, apps/admin, apps/agent and
+// packages/ui:
 //   - an app imports neither apps/api (@mondapac/api) nor the other app;
 //   - packages/ui imports no app and not apps/api;
 //   - the panels use the shared kernel through its main entry only, and only its value types:
@@ -19,7 +20,14 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
-const PACKAGES = ['apps/seller', 'apps/admin', 'apps/web', 'packages/ui', 'packages/panel-server'];
+const PACKAGES = [
+  'apps/seller',
+  'apps/admin',
+  'apps/agent',
+  'apps/web',
+  'packages/ui',
+  'packages/panel-server',
+];
 const SERVER_ONLY_KERNEL_NAMES = new Set([
   'ActorContext',
   'AnonymousActor',
@@ -34,7 +42,7 @@ const SERVER_ONLY_KERNEL_NAMES = new Set([
   'createCallContext',
 ]);
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'coverage']);
-const NEXT_APPS = new Set(['apps/seller', 'apps/admin', 'apps/web']);
+const NEXT_APPS = new Set(['apps/seller', 'apps/admin', 'apps/agent', 'apps/web']);
 /** A component name: PascalCase with a lower-case letter, so not a SCREAMING_CASE constant. */
 const COMPONENT_NAME = /^[A-Z](?=[A-Za-z0-9]*[a-z])[A-Za-z0-9]*$/;
 const RESOLVE_SUFFIXES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx'];
@@ -164,7 +172,10 @@ export function checkPanelBoundaries(repoRoot) {
         const fail = (rule) => violations.push(`${rel}: ${rule} (imports '${specifier}')`);
         if (specifier === '<computed>') fail('imports-are-static: no computed import()');
         if (/^@mondapac\/api(\/|$)/.test(specifier)) fail('panels never import apps/api');
-        if (/^@mondapac\/(seller|admin|web)(\/|$)/.test(specifier) && (isUi || specifier !== self))
+        if (
+          /^@mondapac\/(seller|admin|agent|web)(\/|$)/.test(specifier) &&
+          (isUi || specifier !== self)
+        )
           fail(isUi ? 'packages/ui imports no app' : 'an app never imports another app');
         if (isUi && /^@mondapac\/panel-server(\/|$)/.test(specifier))
           fail('packages/ui imports no server-only package');

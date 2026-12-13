@@ -71,6 +71,7 @@ const SPEC_FILES = [`**/*.spec.${TS}`];
 const PANEL_TSX = [
   'apps/seller/**/*.tsx',
   'apps/admin/**/*.tsx',
+  'apps/agent/**/*.tsx',
   'packages/ui/**/*.tsx',
   'apps/web/**/*.tsx',
 ];
@@ -546,7 +547,12 @@ export default tseslint.config(
     // The panels (ADR-0033, ADR-0034): browser code. No raw colours (every colour is a token),
     // no physical left/right utilities (logical ones keep a right-to-left Market working), no
     // raw HTML injection. The panel config files run in Node.
-    files: ['apps/seller/**/*.{ts,tsx}', 'apps/admin/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'],
+    files: [
+      'apps/seller/**/*.{ts,tsx}',
+      'apps/admin/**/*.{ts,tsx}',
+      'apps/agent/**/*.{ts,tsx}',
+      'packages/ui/**/*.{ts,tsx}',
+    ],
     languageOptions: { globals: { ...globals.browser } },
     rules: {
       'no-restricted-syntax': ['error', ...panelSyntaxRules],
