@@ -14,26 +14,31 @@ shops' net sales.
 
 - **Actors.** Senior admin: issues join codes (`agents.codes.issue`, protected). Admin: views,
   suspends and reinstates agents, sets rates, manages referrals, approves statements, marks one
-  paid as a fallback, answers the conversation (`agents.agent.view|manage`, `agents.rate.set`,
-  `agents.referral.manage`, `agents.statement.settle`, `agents.conversation.reply`; all audited).
+  paid as a fallback (another admin than the approver), answers the conversation
+  (`agents.agent.view|manage`, `agents.agent.reveal-identifier`, `agents.rate.set`,
+  `agents.referral.manage`, `agents.statement.settle`, `agents.statement.mark-paid`,
+  `agents.conversation.reply`; all audited).
   Agent: own portal on its own host under the rule `agent-self` (no permission keys).
 - **Joining.** A code for one email (and the identity invitation link sent with it); the agent
-  needs both, sets name, password and ABN, and enrols the second factor (ADR-0045 decision 3).
+  needs both, sets name, password and the Market's business identifier (AU: ABN), and enrols the
+  second factor (ADR-0045 decision 3).
 - **Rates.** Basis points, effective-dated (V2), never rewriting past lines. New agents get the
   default rate of the Agents settings unless the code carries one; no rate above the settings
   maximum.
 - **Referrals.** Set by an admin only: one shop to one agent from `startsAt` (backdate limited by
   the settings); a shop has at most one agent at any instant; a reassignment ends one and starts
   the next at the same instant; an agent can never be referred to a shop it is a member of.
-- **Commission.** One line per `commission` or `refund-commission` ledger row of a referred shop:
-  the share of the row's `baseAmount` at the rate in force at the sale, capped at that row's
-  platform commission (Q1). Lines become billable only when the seller order's payout is released
-  (Q2). A refund takes back exactly what the sale earned.
+- **Commission.** One line per `commission`, `refund-commission` or `refund-base` ledger row of a
+  referred shop: the share of the row's `baseAmount` at the rate in force at the sale, capped at
+  that row's platform commission (Q1). Lines become billable only when the seller order's payout
+  is released (Q2). A refund takes back exactly what it undoes of the sale (a full refund leaves
+  zero), even when the platform bears the refund. A lost chargeback after billing: owner decision
+  pending (recommended: taken back as a refund line).
 - **Statements.** The month (Market zone) closes on the settings day: each agent's billable,
-  unbilled lines form one statement per currency; none when the total is under the settings
+  unbilled lines form one statement per currency, with tax (AU: GST) worked out at close; none when the total is under the settings
   minimum or not above zero (the lines carry forward; admins are alerted after the settings number
   of months negative). Admin approves; payout by Stripe transfer (phase 6, switch off until the tax
-  adviser answers) or manual mark-paid with a reference as fallback.
+  adviser answers) or manual mark-paid with a reference as fallback (its own switch, also off).
 - **What an agent sees (Q4).** Per referred shop: name, status, monthly net sales and own
   commission. No order, customer or line. Its statements and the conversation.
 - **Conversation.** Threads per agent, general or about one referred shop; plain text up to 4000
@@ -49,20 +54,27 @@ shops' net sales.
 - Q1: an agent line never exceeds the platform commission of its ledger row.
 - Q2: billable only after the seller order's payout release; held or disputed orders never
   become billable while they stay so.
-- Q3: only agents with an ABN; GST-registered agents get GST on the statement and an RCTI; real
-  payouts wait for the tax adviser (super for individual contractors is on the adviser's list).
+- Q3: only agents with the Market's business identifier (AU: ABN); tax-registered agents get tax
+  on the statement and a recipient-created tax invoice (AU: GST, RCTI), as per-Market tax
+  configuration; real payouts wait for the tax adviser (super for individual contractors is on
+  the adviser's list).
 - Q4: monthly totals only; the seller terms state that the shop came through an agent.
 - Settings (10:32Z): the module switch, the rates and every other tunable are on the admin page
   Settings › Marketing › Agents, stored in the `settings` store; module and automatic payout both
-  off by default. The list is in the data design, section 6.
+  off by default; manual payout is a third switch, also off. The list is in the data design,
+  section 6.
 
 ## Security checklist (Hassan; every PR of its area)
 
-- Join route anonymous, rate-limited per origin and per code, one answer `agents.code-rejected`,
-  code reserved by a row lock, dead after 5 wrong attempts; codes and emails stored as HMACs.
+- Join route anonymous (`anonymous-identity` class) and per code, one answer
+  `agents.code-rejected`; the row found through the invitation, code compared in constant time,
+  reserved by a row lock for one account, dead after 5 wrong attempts; codes and emails stored as
+  HMACs with a key id; redeem only by the reserved account.
+- Business identifier sealed, shown masked, revealed only with an audited, rate-limited key.
 - Second factor mandatory for agents; step-up for payout-account changes and the Stripe update
   link; TOTP step-up for protected settings, manual mark-paid and code issue.
-- Conversation: per-account write limit, plain-text rendering, foreign keys inside the schema, no
+- Conversation: per-account write limit (PostgreSQL class `agent-conversation-write`), plain-text
+  rendering, foreign keys inside the schema, no
   admin account ids to agents. Strict nonce-based CSP in `apps/agent`.
 - Contract test: agent routes refuse other populations, and other routes refuse agents.
 - No AI tools on agent routes; no Stripe SDK in `agents`.
@@ -74,10 +86,10 @@ shops' net sales.
 | 0 | ADR-0045, data design, these notes, future-register rows (docs only) | Ali (cto), Mohammad (architect), Mojtaba (DB), Hassan (security) |
 | 1 | A1 `agent` population (shared kernel, identity, CHECK migrations, cookie, origins, route population) → A2 `apps/agent` thin app, BFF, sign-in | Hassan, Mojtaba, Ali; A2 Hassan, Reza (UI/UX) |
 | 2 | B1 module skeleton, Agents settings API (switch first), codes and join → B2 agents, rates, referrals | Hassan; Mojtaba |
-| 3 | C1 lines from the ledger with the Q1 cap and the Q2 release gate → C2 month close, statements, approve, manual fallback | Hassan, Mojtaba, Ali |
+| 3 | C0 `commission-payouts`: `refund-base` rows and the agents facade → C1 lines from the ledger with the Q1 cap and the Q2 release gate → C2 month close, statements with tax, approve, manual fallback (switch off) | Hassan, Mojtaba, Ali |
 | 4 | D1 admin screens (agents and statements as super lists, Settings › Marketing › Agents page) ∥ D2 conversation and flags | Reza (UI/UX), Sajad (QA) |
 | 5 | E agent portal, seller-terms line | Reza, Hassan (CSP) |
-| 6 | F1 payee generalisation in `payments` → F2 statement payout transfer, GST and RCTI | Hassan, Mojtaba, Ali |
+| 6 | F1 payee generalisation in `payments` (three tables) → F2 statement payout transfer and the recipient-created tax invoice | Hassan, Mojtaba, Ali |
 
 Then the combined QA (Sajad) and QC (Bagher) review. Identity, authorisation, money and raw SQL
 PRs are built with Opus. Every test on AU and ZZ.
@@ -87,5 +99,5 @@ PRs are built with Opus. Every test on AU and ZZ.
 - FE-20261213-agents-phone-join-codes: join codes sent to a phone number, after SMS in identity.
 - FE-20261213-agents-referral-link-at-seller-signup: an agent's link in seller sign-up, with admin approval.
 - FE-20261213-agents-conversation-live-push: live push of new messages instead of polling.
-- FE-20261213-agents-without-abn: agents without an ABN (47 % withholding and ATO reporting).
+- FE-20261213-agents-without-abn: agents without a business identifier (AU: 47 % withholding and ATO reporting).
 - FE-20261213-agents-other-rate-bases: other rate bases (share of the platform commission, gross).
