@@ -1765,12 +1765,44 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             return { productId: product.state.id, imageId };
           };
 
+          // The jobs the tests above queued are built here with their own allowance, not inside
+          // the first test's 30 s (each job builds every size with the invisible mark, 3g).
+          beforeAll(async () => {
+            await drain();
+          }, 180_000);
+
+          // The manual-plan story runs in four tests, in order, each with its own 30 s: every
+          // processed photo and every worker run builds all the studio sizes, and the whole story
+          // in one test passed the limit on a loaded CI machine. The tests share the first photo
+          // and the month's use count; nothing is weakened and no timeout is raised.
+          let manualUsed = 0;
+          let manualFirst: { productId: Id<'Product'>; imageId: string };
+          const reprocessAgain = (imageId: string, productId: Id<'Product'>, version: number) =>
+            inUnit(() =>
+              studio.enqueueMany(market, [
+                {
+                  id: uuid7() as Id<'PhotoStudioJob'>,
+                  imageId: imageId as Id<'ProductImage'>,
+                  productId,
+                  settingsVersion: version,
+                  engineVersion: STUDIO_ENGINE_VERSION,
+                  priority: 2,
+                  createdAt: T0.add({ seconds: 2 }),
+                },
+              ]),
+            );
+          const manualPlan = () => {
+            sellerGrant = { cutoutMode: 'manual', cutoutsPerMonth: manualUsed + 1 };
+          };
+
           it('a manual plan cuts out only the photo the seller asks for, counted once', async () => {
             await drain();
             await switchTo('local-cpu', 5000);
             const used = (await useOf(uuid7())).used;
+            manualUsed = used;
             sellerGrant = { cutoutMode: 'manual', cutoutsPerMonth: used + 1 };
             const first = await processedPhoto();
+            manualFirst = first;
             expect(await newestCutoutStep(first.imageId)).toBe('skipped:plan-manual');
             expect(await backgroundOf(first.productId, first.imageId)).toBe('kept');
             expect(await quota()).toEqual({
@@ -1819,25 +1851,16 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             expect(await newestCutoutStep(first.imageId)).toMatch(/^ok:local-cpu@fake01/);
             expect(await backgroundOf(first.productId, first.imageId)).toBe('removed');
             expect((await quota()).used).toBe(used + 1);
+          });
+
+          it('a refused or unreadable cutout keeps the removed background (manual plan, Re-process all)', async () => {
+            manualPlan();
+            const first = manualFirst;
 
             // The Market refuses the cutout for now (daily cap reached) on a later Re-process all:
             // the job is deferred and the removed background is kept, not replaced.
             await switchTo('local-cpu', Math.max(1, await runsNow()));
             const later = await inUnit(() => studio.currentSettings(market));
-            const reprocessAgain = (imageId: string, productId: Id<'Product'>, version: number) =>
-              inUnit(() =>
-                studio.enqueueMany(market, [
-                  {
-                    id: uuid7() as Id<'PhotoStudioJob'>,
-                    imageId: imageId as Id<'ProductImage'>,
-                    productId,
-                    settingsVersion: version,
-                    engineVersion: STUDIO_ENGINE_VERSION,
-                    priority: 2,
-                    createdAt: T0.add({ seconds: 2 }),
-                  },
-                ]),
-              );
             await reprocessAgain(first.imageId, first.productId, later!.version);
             expect(await runOnce(withEngine())).toBe(true);
             const deferred = await app.query<{ status: string; failure_code: string }>(
@@ -1867,6 +1890,10 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             } finally {
               sellerGrant = grantBefore;
             }
+          });
+
+          it('a photo removed before quotas is not counted, and Re-process all never spends the quota', async () => {
+            manualPlan();
 
             // A photo whose background was removed before quotas (phase 2c-1) is not counted:
             // under this manual plan a Re-process all keeps the removed background (Mohammad).
@@ -1890,7 +1917,11 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             expect(kept.rows).toEqual([{ status: 'failed', failure_code: 'cutout-deferred' }]);
             expect(await backgroundOf(early.productId, early.imageId)).toBe('removed');
             expect(await countRows(early.imageId)).toEqual([]);
+          });
 
+          it('a month with no photos left refuses a new photo before it is queued', async () => {
+            manualPlan();
+            const used = manualUsed;
             // Re-process all never spends the quota: a photo not counted before keeps its
             // background even under an automatic plan with photos left this month.
             await switchTo('local-cpu', 5000);
