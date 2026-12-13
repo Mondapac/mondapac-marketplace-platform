@@ -228,7 +228,7 @@ describe('search forms', () => {
   it.each(['', '   '])('does not search for empty input %j and keeps focus', (typed) => {
     const onDone = vi.fn();
     withIntl(<Form onDone={onDone} />);
-    const input = screen.getByRole('textbox', { name: 'Search' }) as HTMLInputElement;
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' });
     input.value = typed;
     input.focus();
     fireEvent.submit(screen.getByRole('search'));
