@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { ok } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { Client, DatabaseError } from 'pg';
-import { PrismaAgentAccessReader } from '../../src/modules/identity/infrastructure/agents/prisma-agent-access.reader';
+import { PrismaAgentAccessReader } from '../../src/modules/identity/infrastructure/agent-access/prisma-agent-access.reader';
 import { PrismaSessionRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-session.repository';
 import { TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
@@ -71,12 +71,13 @@ describe('identity: the agent population (database)', () => {
     kind: string,
     roleId: string | null,
     sellerId: string | null = null,
+    email = `${randomUUID()}@example.com`,
   ): Promise<unknown> {
     return sql.query(
       `INSERT INTO identity.invitations (id, market_id, tenant_id, kind, email, email_normalized,
          role_id, seller_id, state, version, created_at)
        VALUES ($1, $2, 'default', $3, $4, $4, $5, $6, 'pending', 1, $7)`,
-      [randomUUID(), market, kind, `${randomUUID()}@example.com`, roleId, sellerId, CREATED],
+      [randomUUID(), market, kind, email, roleId, sellerId, CREATED],
     );
   }
 
@@ -197,6 +198,21 @@ describe('identity: the agent population (database)', () => {
       it('still requires a role on an admin invitation', async () => {
         expect(await violated(insertInvitation(market, 'admin', null))).toBe(
           'invitations_role_id_check',
+        );
+      });
+
+      it('keeps one pending invitation per address and population: an admin and an agent one may coexist', async () => {
+        const email = `${randomUUID()}@example.com`;
+
+        expect(
+          await violated(insertInvitation(market, 'admin', randomUUID(), null, email)),
+        ).toBeNull();
+        expect(await violated(insertInvitation(market, 'agent', null, null, email))).toBeNull();
+        expect(await violated(insertInvitation(market, 'agent', null, null, email))).toBe(
+          'invitations_market_id_email_agent_pending_key',
+        );
+        expect(await violated(insertInvitation(market, 'admin', randomUUID(), null, email))).toBe(
+          'invitations_market_id_email_pending_platform_key',
         );
       });
 

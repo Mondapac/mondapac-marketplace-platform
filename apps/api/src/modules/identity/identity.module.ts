@@ -46,7 +46,7 @@ import {
   AGENT_ACCESS_READER,
   type AgentAccessReader,
 } from './application/ports/agent-access.reader';
-import { agentProviders } from './infrastructure/agents/agent-providers';
+import { agentAccessProviders } from './infrastructure/agent-access/agent-access-providers';
 import {
   EFFECTIVE_KEY_RESOLVER,
   type EffectiveKeyResolver,
@@ -688,7 +688,7 @@ function useCaseProvider<D, U>(
     ...sessionProviders,
     ...linkProviders,
     ...sellerProviders,
-    ...agentProviders,
+    ...agentAccessProviders,
     ...reviewerProviders,
     ...roleProviders,
     ...secondFactorProviders,

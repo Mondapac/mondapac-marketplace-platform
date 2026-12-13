@@ -41,6 +41,17 @@ ALTER TABLE "identity"."invitations"
   ADD CONSTRAINT "invitations_role_id_check"
     CHECK (("kind" = 'agent') = ("role_id" IS NULL)) NOT VALID;
 
+-- One pending invitation per Market, population and address (ADR-0045 decision 2: an email is
+-- unique per Market and per population). The platform-scope key held every invitation without a
+-- seller, so an agent invitation would have collided with a pending admin one for the same address
+-- (Mohammad, Mojtaba on PR #1874): it is narrowed to the admin kind (same name, the repository maps
+-- it to `already-pending`) and the agent kind gets a key of its own. invitations is a small table
+-- (staff and admin invitations only), so the rebuild inside this transaction is short; dropping and
+-- creating in one transaction leaves no window without the key.
+DROP INDEX "identity"."invitations_market_id_email_pending_platform_key";
+CREATE UNIQUE INDEX "invitations_market_id_email_pending_platform_key" ON "identity"."invitations" ("market_id", "email_normalized") WHERE "state" = 'pending' AND "seller_id" IS NULL AND "kind" = 'admin';
+CREATE UNIQUE INDEX "invitations_market_id_email_agent_pending_key" ON "identity"."invitations" ("market_id", "email_normalized") WHERE "state" = 'pending' AND "kind" = 'agent';
+
 -- CreateTable
 CREATE TABLE "identity"."agent_access" (
     "account_id" UUID NOT NULL,

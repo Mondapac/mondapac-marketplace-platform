@@ -772,7 +772,8 @@ describe('loadMarketConfigs', () => {
     });
 
     it('rejects agent pages given in part', () => {
-      const { 'reset-password': _omitted, ...partial } = AGENT_PAGES;
+      const partial: Partial<typeof AGENT_PAGES> = { ...AGENT_PAGES };
+      delete partial['reset-password'];
 
       expect(() => load(withAgent(partial))).toThrow(
         /identity\.links\.targets\.agent\.reset-password/,

@@ -30,6 +30,7 @@ const toOptionalInstant = (date: Date | null): Temporal.Instant | null =>
 const PENDING_KEYS: ReadonlySet<string> = new Set([
   'invitations_market_id_seller_id_email_pending_key',
   'invitations_market_id_email_pending_platform_key',
+  'invitations_market_id_email_agent_pending_key',
   'invitations_market_id_seller_id_owner_pending_key',
   'invitations_market_id_email_seller_owner_pending_key',
 ]);

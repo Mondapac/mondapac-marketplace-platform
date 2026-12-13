@@ -104,8 +104,22 @@ PRs are built with Opus. Every test on AU and ZZ.
   `active`; cookie `__Host-session-agent-<MARKET>` `SameSite=Strict`; unsafe agent requests need
   `Origin` and `Sec-Fetch-Site`; Market config `allowedOrigins.agent` (required, disjoint by host),
   `identity.sessions.agent` (admin bounds) and the agent link pages (all four or none, own host).
-  No agent route, sign-in, mail or invitation use case yet: A2 and B1. Until B1 the invitation
-  repository refuses a stored `agent` invitation (fail closed).
+  The pending-invitation key is per population: `invitations_market_id_email_pending_platform_key`
+  is narrowed to `kind = 'admin'`, and `invitations_market_id_email_agent_pending_key` holds one
+  pending agent invitation per Market and address. No agent route, sign-in, mail or invitation use
+  case yet: A2 and B1.
+- Owed by later PRs (reviews of PR #1874, Hassan, Mohammad, Mojtaba):
+  - A2, with agent sign-in: a "configured whole or not at all" rule for the agent sign-in keys of
+    the Market config (sessions, challenges, second-factor throttles, enrolment link, agent pages,
+    agent invitation lifetime), as for admins; the HTTP contract test (agent routes refuse other
+    populations, other routes refuse agents) with the first `@RoutePopulation('agent')`
+    controller; the start-up check, beside `route-population.check.ts`, that refuses a permission
+    rule on an agent route.
+  - B1, before the first agent invitation is written: the domain kind `agent` in invitations (until
+    then the repository refuses such a row, which would also break a whole invitation listing);
+    the `agent_access` writer asserts the account is of the agent population (no database guard,
+    Mojtaba's choice) and agent accounts are created verified (the unverified purge would hit the
+    RESTRICT key).
 
 ## Deferred (also in the register, `docs/future-enhancements/items/`)
 
