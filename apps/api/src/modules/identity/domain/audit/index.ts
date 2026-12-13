@@ -614,6 +614,20 @@ export const AdminSessionOpenedAudit = defineAuditAction({
 });
 
 /**
+ * A successful agent sign-in (ADR-0045 decisions 4, 5; agents A2): as
+ * {@link AdminSessionOpenedAudit}, for the agent population.
+ */
+export const AgentSessionOpenedAudit = defineAuditAction({
+  action: 'identity.agent-session.opened',
+  targetType: 'identity.account',
+  actors: ['anonymous'],
+  after: {
+    sessionId: auditField.id(),
+    boundSubjectId: auditField.id(),
+  },
+});
+
+/**
  * The holder signed out every other session of the own account (profile package 4, active
  * sessions). Target: the account; the actor is its holder, on the session that was kept. The
  * count only: never a device or an address (R5).
@@ -867,6 +881,7 @@ export const IDENTITY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.f
   SellerSecondFactorResetConfirmedAudit,
   SellerOwnerEmailRevealedAudit,
   AdminSessionOpenedAudit,
+  AgentSessionOpenedAudit,
   OtherSessionsSignedOutAudit,
   AccountErasedAudit,
   AccountSessionsEndedForErasureAudit,

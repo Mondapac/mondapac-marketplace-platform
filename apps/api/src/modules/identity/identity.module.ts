@@ -200,6 +200,10 @@ import { StartSecondFactorReplacement } from './application/use-cases/start-seco
 import { SendInvitationMail } from './application/use-cases/send-invitation-mail.use-case';
 import { SendSecondFactorMail } from './application/use-cases/send-second-factor-mail.use-case';
 import { SignInAdmin } from './application/use-cases/sign-in-admin.use-case';
+import { SignInAgent } from './application/use-cases/sign-in-agent.use-case';
+import { CompleteAgentSignIn } from './application/use-cases/complete-agent-sign-in.use-case';
+import { DescribeAgent } from './application/use-cases/describe-agent.use-case';
+import { SignOutAgent } from './application/use-cases/sign-out-agent.use-case';
 import { StartAdminInvitationAcceptance } from './application/use-cases/start-admin-invitation-acceptance.use-case';
 import { StartSecondFactorEnrolment } from './application/use-cases/start-second-factor-enrolment.use-case';
 import { ConfirmCustomerEmail } from './application/use-cases/confirm-customer-email.use-case';
@@ -319,6 +323,7 @@ import { AdminPasswordController } from './presentation/admin-password.controlle
 import { AdminProfileController, SellerProfileController } from './presentation/profile.controller';
 import { AdminSecondFactorController } from './presentation/admin-second-factor.controller';
 import { AdminSessionController } from './presentation/admin-session.controller';
+import { AgentSessionController } from './presentation/agent-session.controller';
 import { AdminSellersController } from './presentation/admin-sellers.controller';
 import { AdminTeamController } from './presentation/admin-team.controller';
 import { CustomerEmailVerificationController } from './presentation/customer-email-verification.controller';
@@ -354,6 +359,7 @@ const PORT = {
   sellerAccounts: SELLER_ACCOUNT_READER,
   sellerTeam: SELLER_TEAM_READER,
   sessions: SESSION_REPOSITORY,
+  agentAccess: AGENT_ACCESS_READER,
   throttles: THROTTLE_REPOSITORY,
   records: SIGN_IN_RECORD_REPOSITORY,
   securityEvents: SECURITY_EVENTS,
@@ -659,6 +665,7 @@ function useCaseProvider<D, U>(
     SellerTeamController,
     SellerStepUpController,
     AdminSessionController,
+    AgentSessionController,
     AdminSecondFactorController,
     AdminStepUpController,
     AdminPasswordController,
@@ -1546,6 +1553,58 @@ function useCaseProvider<D, U>(
       sessions: true,
       tokens: true,
       audit: true,
+      policy: true,
+    }),
+    // Agents A2 (ADR-0045 decisions 4 to 6): the admin sequence for the agent population.
+    useCaseProvider(SignInAgent, {
+      unitOfWork: true,
+      accounts: true,
+      sessions: true,
+      throttles: true,
+      records: true,
+      securityEvents: true,
+      hasher: true,
+      tokens: true,
+      keys: true,
+      policy: true,
+      clock: true,
+      ids: true,
+      factors: true,
+      challenges: true,
+      links: true,
+      outbox: true,
+      challengeTokens: true,
+    }),
+    useCaseProvider(CompleteAgentSignIn, {
+      unitOfWork: true,
+      accounts: true,
+      challenges: true,
+      factors: true,
+      throttles: true,
+      records: true,
+      securityEvents: true,
+      keys: true,
+      secrets: true,
+      challengeTokens: true,
+      outbox: true,
+      clock: true,
+      ids: true,
+      sessions: true,
+      tokens: true,
+      audit: true,
+      policy: true,
+      agentAccess: true,
+    }),
+    useCaseProvider(SignOutAgent, { unitOfWork: true, sessions: true, clock: true }),
+    useCaseProvider(DescribeAgent, {
+      unitOfWork: true,
+      accounts: true,
+      sessions: true,
+      sellerAccess: true,
+      grants: true,
+      effectiveKeys: true,
+      factors: true,
+      records: true,
       policy: true,
     }),
     useCaseProvider(StartSecondFactorEnrolment, {

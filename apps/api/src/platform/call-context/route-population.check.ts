@@ -53,6 +53,22 @@ function routeKeyOf(controller: object, handler: object): string | null {
 }
 
 /**
+ * The rule kind of every use case a controller takes in its constructor (`design:paramtypes`): a
+ * class with a static `access` declaration. Anything else injected is not a use case.
+ */
+function injectedRuleKinds(controller: ControllerClass): [string, string][] {
+  const types = (Reflect.getMetadata('design:paramtypes', controller) ?? []) as unknown[];
+  const kinds: [string, string][] = [];
+  for (const type of types) {
+    if (typeof type !== 'function') continue;
+    const access = (type as { access?: { rule?: { kind?: unknown } } }).access;
+    const kind = access?.rule?.kind;
+    if (typeof kind === 'string') kinds.push([type.name, kind]);
+  }
+  return kinds;
+}
+
+/**
  * Every problem with the route populations of the given controllers (identity design 6.4; Ali's
  * ruling and Hassan's review of 2026-10-08), in a stable order. Empty when all hold:
  * - a market-scoped controller carries `@RoutePopulation` on its class;
@@ -61,7 +77,10 @@ function routeKeyOf(controller: object, handler: object): string | null {
  * - a market-exempt controller has no route with an unsafe method (the actor guard returns
  *   before the origin check for such a controller);
  * - `@AcceptsStorefrontOrigin` sits only on a method of a `seller` controller, on a route of
- *   `STOREFRONT_ORIGIN_ROUTES`, and never on a route that reads a session.
+ *   `STOREFRONT_ORIGIN_ROUTES`, and never on a route that reads a session;
+ * - an `agent` controller injects only use cases whose rule is `agent-self` or `anonymous` (no
+ *   permission rule on an agent route; ADR-0045 decision 6), and a controller of another
+ *   population injects no `agent-self` use case.
  */
 export function routePopulationProblems(controllers: readonly ControllerClass[]): string[] {
   const scanner = new MetadataScanner();
@@ -111,6 +130,15 @@ export function routePopulationProblems(controllers: readonly ControllerClass[])
       problems.push(`${name} uses @ReadsSession without a @RoutePopulation on the class`);
     } else if (!exempt && population === undefined) {
       problems.push(`${name} is market-scoped and has no @RoutePopulation on the class`);
+    }
+    for (const [useCase, kind] of injectedRuleKinds(controller)) {
+      if (population === 'agent' && kind !== 'agent-self' && kind !== 'anonymous') {
+        problems.push(
+          `${name} is an agent controller and injects ${useCase}, whose rule is ${kind}; an agent route takes agent-self or anonymous only`,
+        );
+      } else if (population !== 'agent' && kind === 'agent-self') {
+        problems.push(`${name} is not an agent controller and injects ${useCase} (agent-self)`);
+      }
     }
     if (exempt) {
       for (const { key, handler } of methods) {

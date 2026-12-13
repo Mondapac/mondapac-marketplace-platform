@@ -691,10 +691,15 @@ describe('loadMarketConfigs', () => {
       'enrol-second-factor': 'https://agent.qq.test/second-factor/enrol',
       'reset-password': 'https://agent.qq.test/reset-password',
     };
+    const SECOND_FACTOR = {
+      challenges: { maxAttempts: 5, lifetimeSeconds: 300 },
+      secondFactorThrottles: { account: { limit: 10, windowMinutes: 1440, blockMinutes: 1440 } },
+    };
     const withAgent = (agentPages: unknown, sessions: unknown = undefined) => ({
       ...VALID,
       identity: {
         ...IDENTITY,
+        ...(sessions === undefined ? {} : SECOND_FACTOR),
         sessions: {
           ...IDENTITY.sessions,
           ...(sessions === undefined ? {} : { agent: sessions }),
@@ -769,6 +774,28 @@ describe('loadMarketConfigs', () => {
       ],
     ])('rejects agent sessions with %s', (_case, sessions) => {
       expect(() => load(withAgent(AGENT_PAGES, sessions))).toThrow(/identity\.sessions\.agent/);
+    });
+
+    it.each([
+      ['the challenge policy', 'challenges'],
+      ['the second-factor counter', 'secondFactorThrottles'],
+    ] as const)(
+      'rejects agent sessions without %s (agent sign-in whole or not at all)',
+      (_case, key) => {
+        const config = withAgent(AGENT_PAGES, {
+          idleTimeoutMinutes: 30,
+          absoluteLifetimeMinutes: 720,
+        });
+        delete (config.identity as Record<string, unknown>)[key];
+
+        expect(() => load(config)).toThrow(`sessions.agent needs ${key}`);
+      },
+    );
+
+    it('rejects agent sessions without the agent pages', () => {
+      expect(() =>
+        load(withAgent(undefined, { idleTimeoutMinutes: 30, absoluteLifetimeMinutes: 720 })),
+      ).toThrow('sessions.agent needs links.targets.agent.sign-in');
     });
 
     it('rejects agent pages given in part', () => {

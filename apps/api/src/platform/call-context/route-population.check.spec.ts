@@ -119,6 +119,52 @@ describe('routePopulationProblems', () => {
     ]);
   });
 
+  describe('use cases injected by agent controllers (ADR-0045 decision 6)', () => {
+    const useCase = (name: string, kind: string) => {
+      const type = class {
+        static readonly access = { name, rule: { kind } };
+      };
+      Object.defineProperty(type, 'name', { value: name });
+      return type;
+    };
+    const controllerOf = (population: 'agent' | 'admin', injected: unknown[]) => {
+      @RoutePopulation(population)
+      @Controller(`${population}-injects`)
+      class Injecting {
+        @Get()
+        read(): void {}
+      }
+      Reflect.defineMetadata('design:paramtypes', injected, Injecting);
+      return Injecting;
+    };
+
+    it('accepts agent-self and anonymous use cases (and other injected classes) on an agent controller', () => {
+      const controller = controllerOf('agent', [
+        useCase('SignInAgent', 'anonymous'),
+        useCase('DescribeAgent', 'agent-self'),
+        class NotAUseCase {},
+        String,
+      ]);
+
+      expect(routePopulationProblems([controller])).toEqual([]);
+    });
+
+    it.each(['permissions', 'own-resources', 'system'])(
+      'refuses a %s use case on an agent controller',
+      (kind) => {
+        expect(routePopulationProblems([controllerOf('agent', [useCase('Keyed', kind)])])).toEqual([
+          `Injecting is an agent controller and injects Keyed, whose rule is ${kind}; an agent route takes agent-self or anonymous only`,
+        ]);
+      },
+    );
+
+    it('refuses an agent-self use case on a controller of another population', () => {
+      expect(
+        routePopulationProblems([controllerOf('admin', [useCase('DescribeAgent', 'agent-self')])]),
+      ).toEqual(['Injecting is not an agent controller and injects DescribeAgent (agent-self)']);
+    });
+  });
+
   it('reports every problem of every controller', () => {
     expect(
       routePopulationProblems([MissingController, MethodLevelController, GoodController]),

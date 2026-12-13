@@ -14,7 +14,7 @@ import type { ThrottleCounter, ThrottleRepository } from '../ports/throttle.repo
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import { lockedFor } from '../second-factor/code-check';
 
-/** What the admin sign-in needs on top of the password sequence (identity design 6.3 step 5). */
+/** What the admin (and agent) sign-in needs on top of the password sequence (identity design 6.3 step 5). */
 export interface AdminSecondStepDependencies {
   readonly factors: SecondFactorRepository;
   readonly challenges: SignInChallengeRepository;
@@ -25,6 +25,12 @@ export interface AdminSecondStepDependencies {
   readonly policy: IdentityMarketPolicy;
   readonly ids: IdGenerator;
   readonly challengeTokens: OpaqueTokens;
+  /**
+   * Whether an account with no active factor is mailed an enrolment link (admins). An agent is
+   * not (ADR-0045 decision 4; agents A2): it enrols when joining, and a reset is an admin's act,
+   * so its answer is `second-factor.not-enrolled` and nothing is mailed.
+   */
+  readonly enrolByMail: boolean;
 }
 
 /** The policy values the step needs; read before any unit, so a gap fails closed early. */
@@ -42,6 +48,8 @@ export type AdminSecondStepOutcome =
       readonly expiresAt: Temporal.Instant;
     }
   | { readonly code: 'second-factor-enrolment-required' }
+  /** An agent with no active factor: nothing is mailed (agents A2). */
+  | { readonly code: 'second-factor.not-enrolled' }
   | { readonly code: 'second-factor.locked'; readonly retryAfterSeconds: number };
 
 /**
@@ -98,6 +106,7 @@ export class AdminSecondStep {
         expiresAt: challenge.expiresAt,
       };
     }
+    if (!this.deps.enrolByMail) return { code: 'second-factor.not-enrolled' };
     if (await this.mailAllowed(context, account, now)) {
       const found = await this.deps.links.findFor(market, accountId, 'enrol-second-factor');
       let link: OneTimeLink;
