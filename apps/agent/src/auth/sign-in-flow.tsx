@@ -3,7 +3,7 @@
 import { Banner, Button, OtpColumn, OtpField, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { FocusHeading } from './focus-heading.tsx';
 import { fieldErrorKeys, formErrorKey, type ErrorKey } from './messages-for-errors.ts';
@@ -129,6 +129,8 @@ function PasswordForm({
   return (
     <form
       ref={formRef}
+      // POST, so a submit before the scripts run never puts the password or code in the address.
+      method="post"
       onSubmit={(event) => void submit(event)}
       noValidate
       className="flex flex-col gap-5"
@@ -162,7 +164,9 @@ function PasswordForm({
       <Button type="submit" block loading={pending} disabled={throttle.blocked}>
         {t('sign-in.action.submit')}
       </Button>
-      <p className="text-sm text-fg-muted">{t('sign-in.help.forgot', { supportEmail })}</p>
+      <p className="text-sm text-fg-muted">
+        {t.rich('sign-in.help.forgot', { supportEmail, mail: mailLink(supportEmail) })}
+      </p>
     </form>
   );
 }
@@ -244,6 +248,8 @@ function CodeStep({
   return (
     <form
       ref={formRef}
+      // POST, so a submit before the scripts run never puts the password or code in the address.
+      method="post"
       onSubmit={(event) => void submit(event)}
       noValidate
       className="flex flex-col gap-5"
@@ -305,9 +311,20 @@ function CodeStep({
         >
           {t(backup ? 'two-step.action.use-app' : 'two-step.action.use-backup')}
         </button>
-        <p className="text-sm text-fg-muted">{t('two-step.help.agent', { supportEmail })}</p>
+        <p className="text-sm text-fg-muted">
+          {t.rich('two-step.help.agent', { supportEmail, mail: mailLink(supportEmail) })}
+        </p>
       </OtpColumn>
     </form>
+  );
+}
+
+/** The support address as a link a phone can tap (the only way back in without a reset page). */
+function mailLink(address: string) {
+  return (chunks: ReactNode) => (
+    <a href={`mailto:${address}`} className="text-link underline-offset-2 hover:underline">
+      {chunks}
+    </a>
   );
 }
 

@@ -72,8 +72,10 @@ describe('agent sign-in', () => {
     flow({});
     expect(screen.queryByText(/keep me signed in/i)).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.queryByRole('link')).toBeNull();
-    expect(screen.getByText(new RegExp(`Email ${SUPPORT.replace('.', '\\.')}`))).toBeTruthy();
+    // The one link is the support address, so a phone can tap it.
+    const links = screen.getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([`mailto:${SUPPORT}`]);
+    expect(links[0]?.textContent).toBe(SUPPORT);
   });
 
   it('shows the notice it was opened with', () => {
@@ -144,7 +146,10 @@ describe('agent sign-in', () => {
 
   it.each([
     ['challenge.rejected', 'Too many wrong codes. Sign in again to try once more.'],
-    ['agent-access.suspended', `Your agent account is paused. Email ${SUPPORT} to find out why.`],
+    [
+      'agent-access.suspended',
+      `Your agent account is paused, so you can't sign in right now. Email ${SUPPORT} and we'll explain what happens next.`,
+    ],
     [
       'account.disabled',
       `This agent account has been closed. Email ${SUPPORT} if you think this is a mistake.`,
@@ -201,6 +206,15 @@ describe('agent sign-in', () => {
     flow({});
     signIn();
     expect(await screen.findByText('Enter an email address like name@example.com.')).toBeTruthy();
+  });
+
+  it('posts both forms, so a submit before the scripts run never puts a secret in the address', async () => {
+    call.mockResolvedValueOnce(codeRequired);
+    const { container } = flow({});
+    expect(container.querySelector('form')?.getAttribute('method')).toBe('post');
+    signIn();
+    await screen.findByText('Enter your 6-digit code');
+    expect(container.querySelector('form')?.getAttribute('method')).toBe('post');
   });
 
   it('never puts the challenge token in the address or in browser storage', async () => {

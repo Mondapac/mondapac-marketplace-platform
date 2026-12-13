@@ -10,7 +10,8 @@ vi.mock('./config.ts', () => ({ panelConfig: () => ({ apiBaseUrl: 'http://api.te
 vi.mock('./bff.ts', () => ({
   panelHostFor: () => ({ origin: 'http://agent.localhost:3004', marketId: 'AU' }),
   upstreamHeaders: (request: Request) => new Headers(request.headers),
-  SESSION_COOKIE_PREFIX: '__Host-session-agent-',
+  isSessionSetCookie: (line: string, marketId: string) =>
+    line.trimStart().startsWith(`__Host-session-agent-${marketId}=`),
 }));
 
 import { GET } from '../../app/session-ended/route.ts';
@@ -63,6 +64,7 @@ describe('/session-ended cookies', () => {
     headers.append('set-cookie', '__Host-session-agent-AU=; Max-Age=0; Path=/; Secure; HttpOnly');
     headers.append('set-cookie', '__Host-session-admin-AU=; Max-Age=0; Path=/; Secure; HttpOnly');
     headers.append('set-cookie', 'other=1; Path=/');
+    headers.append('set-cookie', '__Host-session-agent-NZ=; Max-Age=0; Path=/; Secure; HttpOnly');
     mocks.fetch.mockResolvedValue(new Response(null, { status: 401, headers }));
     const response = await visit('');
     const cookies = response.headers.getSetCookie();

@@ -17,13 +17,13 @@ export default async function HomePage() {
   const read = await requireSession();
   if (read.kind === 'unavailable') {
     return (
-      <main className="mx-auto w-full max-w-(--mp-size-form-max) p-4">
+      <AgentShell session={null}>
         <LoadError
           title={t('route.unavailable.title')}
           message={t('route.unavailable.message')}
           retryLabel={t('route.error.retry')}
         />
-      </main>
+      </AgentShell>
     );
   }
   const { session } = read;

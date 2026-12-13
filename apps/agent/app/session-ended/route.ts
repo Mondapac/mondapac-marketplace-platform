@@ -1,7 +1,7 @@
 import { MissingClientAddressError } from '@mondapac/panel-server';
 import { RETURN_TO_PARAM, safeReturnTo, withReturnTo } from '@mondapac/panel-server/return-to';
 import { panelConfig } from '../../src/server/config.ts';
-import { SESSION_COOKIE_PREFIX, panelHostFor, upstreamHeaders } from '../../src/server/bff.ts';
+import { isSessionSetCookie, panelHostFor, upstreamHeaders } from '../../src/server/bff.ts';
 
 /**
  * Where a page lands when the API rejected the session cookie. Server components cannot set
@@ -27,7 +27,7 @@ export async function GET(request: Request): Promise<Response> {
     // Only the portal's own session cookie is relayed (its clearing), as in the relay.
     const cookies = upstream.headers
       .getSetCookie()
-      .filter((cookie) => cookie.trimStart().startsWith(SESSION_COOKIE_PREFIX));
+      .filter((cookie) => isSessionSetCookie(cookie, host.marketId));
     // The session is fine after all (for example a link followed from another site): no notice.
     if (upstream.ok && cookies.length === 0) {
       return new Response(null, {

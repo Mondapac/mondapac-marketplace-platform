@@ -60,7 +60,7 @@
         "submit": "Sign in"
       },
       "help": {
-        "forgot": "Forgot your password? Email {supportEmail} and we'll help you get back in."
+        "forgot": "Forgot your password? Email <mail>{supportEmail}</mail>."
       },
       "banner": {
         "session-ended": "Your session has ended. Sign in again to continue.",
@@ -83,7 +83,7 @@
       "title-backup": "Enter a backup code",
       "body-backup": "Each backup code works once.",
       "help": {
-        "agent": "No phone and no backup codes? Email {supportEmail} and we'll help you."
+        "agent": "No phone and no backup codes? Email <mail>{supportEmail}</mail> and we'll help you."
       },
       "page-title": "Two-step verification – Agent account – Mondapac"
     },
@@ -99,7 +99,7 @@
         "disabled": "This agent account has been closed. Email {supportEmail} if you think this is a mistake."
       },
       "agent-access": {
-        "suspended": "Your agent account is paused. Email {supportEmail} to find out why."
+        "suspended": "Your agent account is paused, so you can't sign in right now. Email {supportEmail} and we'll explain what happens next."
       },
       "second-factor": {
         "not-enrolled": "Two-step verification isn't set up for this account yet. Email {supportEmail} and we'll send you a new setup link.",

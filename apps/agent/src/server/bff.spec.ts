@@ -184,7 +184,7 @@ describe('agent relay: headers and cookies', () => {
       request('GET', 'identity/agent/session', {
         ...sameOrigin,
         cookie:
-          '__Host-session-admin-AU=adm; theme=dark; __Host-session-agent-AU=agt; __Host-session-seller-AU=sel',
+          '__Host-session-admin-AU=adm; theme=dark; __Host-session-agent-NZ=nz; __Host-session-agent-AU=agt; __Host-session-seller-AU=sel',
         'x-client-address': '203.0.113.9',
         'x-forwarded-for': '203.0.113.9',
         'x-market-id': 'NZ',
@@ -201,8 +201,10 @@ describe('agent relay: headers and cookies', () => {
   });
 
   it('sends no cookie header when the browser holds no portal session', () => {
-    expect(sessionCookieOnly('__Host-session-admin-AU=a; theme=dark')).toBeNull();
-    expect(sessionCookieOnly(null)).toBeNull();
+    expect(sessionCookieOnly('__Host-session-admin-AU=a; theme=dark', 'AU')).toBeNull();
+    expect(sessionCookieOnly('__Host-session-agent-NZ=a', 'AU')).toBeNull();
+    expect(sessionCookieOnly('__Host-session-agent-AUX=a', 'AU')).toBeNull();
+    expect(sessionCookieOnly(null, 'AU')).toBeNull();
   });
 
   it("relays only Set-Cookie lines of the portal's own session cookie", async () => {
@@ -212,6 +214,7 @@ describe('agent relay: headers and cookies', () => {
       '__Host-session-agent-AU=tok; Path=/; Secure; HttpOnly; SameSite=Strict',
     );
     answer.append('set-cookie', '__Host-session-admin-AU=x; Path=/; Secure; HttpOnly');
+    answer.append('set-cookie', '__Host-session-agent-NZ=x; Path=/; Secure; HttpOnly');
     answer.append('set-cookie', 'tracker=1; Domain=example.com');
     answer.set('x-powered-by', 'api');
     answer.set('access-control-allow-origin', '*');

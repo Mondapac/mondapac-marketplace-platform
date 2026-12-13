@@ -33,6 +33,10 @@ export const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
 /** The portal's session cookie (ADR-0045 decision 5): `__Host-session-agent-<MARKET>`. */
 export const SESSION_COOKIE_PREFIX = '__Host-session-agent-';
 
+/** The session cookie name of one Market: the only cookie that crosses the relay for a host. */
+export const sessionCookieName = (marketId: string): string =>
+  `${SESSION_COOKIE_PREFIX}${marketId}`;
+
 /** Request headers that cross to the API. Everything else is dropped (the cookie is filtered). */
 const FORWARDED_REQUEST_HEADERS = [
   'content-type',
@@ -77,19 +81,23 @@ export function panelHostFor(config: PanelConfig, rawHost: string | null): Panel
   return host === null ? undefined : config.hosts.find((entry) => entry.host === host);
 }
 
-/** The `Cookie` header with the portal's own session cookie only; null when there is none. */
-export function sessionCookieOnly(raw: string | null): string | null {
+/**
+ * The `Cookie` header with the session cookie of the host's Market only (not another Market's,
+ * not another panel's); null when there is none.
+ */
+export function sessionCookieOnly(raw: string | null, marketId: string): string | null {
   if (raw === null) return null;
+  const name = `${sessionCookieName(marketId)}=`;
   const kept = raw
     .split(';')
     .map((part) => part.trim())
-    .filter((part) => part.startsWith(SESSION_COOKIE_PREFIX) && part.includes('='));
+    .filter((part) => part.startsWith(name));
   return kept.length === 0 ? null : kept.join('; ');
 }
 
-/** True for a `Set-Cookie` line that sets the portal's own session cookie. */
-function isSessionSetCookie(line: string): boolean {
-  return line.trimStart().startsWith(SESSION_COOKIE_PREFIX);
+/** True for a `Set-Cookie` line that sets the session cookie of the host's Market. */
+export function isSessionSetCookie(line: string, marketId: string): boolean {
+  return line.trimStart().startsWith(`${sessionCookieName(marketId)}=`);
 }
 
 const jsonError = (status: number, code: string): Response =>
@@ -126,7 +134,7 @@ export function upstreamHeaders(
     const value = request.headers.get(name);
     if (value !== null) headers.set(name, value);
   }
-  const cookie = sessionCookieOnly(request.headers.get('cookie'));
+  const cookie = sessionCookieOnly(request.headers.get('cookie'), host.marketId);
   if (cookie !== null) headers.set('cookie', cookie);
   headers.set('x-market-id', host.marketId);
   if (config.clientAddressKey !== null) {
@@ -241,7 +249,7 @@ export async function relay(
   headers.set('cache-control', upstream.headers.get('cache-control') ?? 'private, no-store');
   headers.set('x-content-type-options', 'nosniff');
   for (const cookie of upstream.headers.getSetCookie()) {
-    if (isSessionSetCookie(cookie)) headers.append('set-cookie', cookie);
+    if (isSessionSetCookie(cookie, host.marketId)) headers.append('set-cookie', cookie);
   }
   return new Response(upstream.status === 204 ? null : await upstream.arrayBuffer(), {
     status: upstream.status,
