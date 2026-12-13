@@ -322,7 +322,7 @@ const linkTargetsSchema = z
         if (host !== null && otherHosts.has(host.hostname)) {
           context.addIssue({
             code: 'custom',
-            message: 'an agent page must not share its host name with another population\'s page',
+            message: "an agent page must not share its host name with another population's page",
             path: ['agent', page],
           });
         }
