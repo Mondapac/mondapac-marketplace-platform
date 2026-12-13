@@ -695,7 +695,9 @@ describe('take a photo with the camera (photo studio 4c)', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Take photo' }));
     expect(await screen.findByText('Adjust photo 1 of 1')).toBeTruthy();
-    expect(stopCamera).toHaveBeenCalledWith(stream);
+    // The dialog's effect cleanup stops the camera. React runs it as a passive effect after the
+    // commit that shows the adjust step, so the heading can be found a moment before it ran.
+    await waitFor(() => expect(stopCamera).toHaveBeenCalledWith(stream));
     // Nothing is sent until the seller sends it from the adjust step.
     expect(call).not.toHaveBeenCalled();
   });
