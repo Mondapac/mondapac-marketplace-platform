@@ -2,7 +2,8 @@
 
 **Status:** Accepted — 2026-12-13, on the project owner's decisions of 13 Dec 2026 (review of the
 agent hub port from Mondapac Drive, cards Q1 to Q4 answered 10:28Z to 10:29Z, "build" at 10:31Z,
-Settings request at 10:32Z, replacement of the November drafts at 10:35Z). It replaces the draft
+Settings request at 10:32Z, replacement of the November drafts at 10:35Z, lost chargeback after
+billing at 11:24Z). It replaces the draft
 of the same number in PR #714 (accepted by Ali on 2026-11-06 but never merged); the security rules
 of that draft that Hassan cleared are kept (decisions 3 to 7). Reviewed on 2026-12-13 by Ali
 (cto), Mohammad (software-architect), Mojtaba (database-designer) and Hassan (security-tester);
@@ -134,8 +135,11 @@ not a customer.
    - *Q2 release gate:* a line accrues at the sale but becomes billable only once the seller
      order's payout is released (its anchor's `eligibleAt` has passed, no hold, no lost dispute).
      A refund line is billable when recorded if its sale line is; otherwise both wait.
-   - *Lost chargeback after billing:* owner decision pending (card of 13 Dec); the
-     recommendation is to take it back as a refund line in the next statement.
+   - *Lost chargeback after billing (owner decision, 13 Dec 2026 11:24Z):* when a seller order
+     whose line was already billed later loses a chargeback (`disputeLost`), the line is taken
+     back in full as a refund line in the agent's next statement; a negative balance carries
+     forward under the settings rules. C1 reads `disputeLost` from `payoutAnchors` for billed
+     lines of seller orders that `commission-payouts` reports as disputed.
    - *Q3 tax:* only agents with the Market's business identifier (AU: ABN), checked with the
      identifier schemes `sellers` already uses for its Market config `businessIdentifier`. Whether
      an agent's commission carries GST, and the recipient-created tax invoice (AU: RCTI), are

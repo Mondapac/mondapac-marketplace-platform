@@ -32,8 +32,8 @@ shops' net sales.
   referred shop: the share of the row's `baseAmount` at the rate in force at the sale, capped at
   that row's platform commission (Q1). Lines become billable only when the seller order's payout
   is released (Q2). A refund takes back exactly what it undoes of the sale (a full refund leaves
-  zero), even when the platform bears the refund. A lost chargeback after billing: owner decision
-  pending (recommended: taken back as a refund line).
+  zero), even when the platform bears the refund. A chargeback lost after billing is taken back in
+  full as a refund line in the next statement (owner decision, 13 Dec 2026 11:24Z).
 - **Statements.** The month (Market zone) closes on the settings day: each agent's billable,
   unbilled lines form one statement per currency, with tax (AU: GST) worked out at close; none when the total is under the settings
   minimum or not above zero (the lines carry forward; admins are alerted after the settings number
