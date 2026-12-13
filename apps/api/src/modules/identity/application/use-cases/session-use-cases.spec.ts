@@ -210,6 +210,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
           locale: null,
           marketTimezone: markets.get(market.marketId).timezone,
           appearance: null,
+          passwordSet: true,
           session: {
             idleTimeoutSeconds: lifetime.idleTimeoutSeconds,
             absoluteExpiresAt: START.add({ seconds: lifetime.absoluteLifetimeSeconds }).toString(),

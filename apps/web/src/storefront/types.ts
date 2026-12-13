@@ -1068,6 +1068,12 @@ export interface AccountSource {
   readonly orderCounts?: OrderTabCounts;
   /** The Market's IANA time zone, from the session (live only): order days are counted in it. */
   readonly marketTimezone?: string;
+  /**
+   * False when the buyer signed up with an emailed code or Google and never chose a password
+   * (live only, from the session): Settings offers "Set a password" by emailed link instead of a
+   * change that asks for the current one. Absent: a password is assumed.
+   */
+  readonly passwordSet?: boolean;
   readonly lists: readonly NamedList[];
   readonly emails: EmailChoices;
   readonly serviceArea: ServiceArea;

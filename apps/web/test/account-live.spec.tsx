@@ -115,8 +115,8 @@ afterEach(() => {
 
 const sample = await loadAccount();
 
-function renderLive(children: ReactNode, live = true) {
-  const source = { ...sample, live };
+function renderLive(children: ReactNode, live = true, passwordSet?: boolean) {
+  const source = { ...sample, live, ...(passwordSet === undefined ? {} : { passwordSet }) };
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider live={live} initialCustomer={live ? null : sample.customer}>
@@ -1063,6 +1063,56 @@ describe('settings', () => {
       currentPassword: 'old-password',
       newPassword: 'a-longer-password',
     });
+  });
+
+  it('offers a buyer without a password to set one by emailed link, never asking for a current one', async () => {
+    signedIn({
+      'POST identity/customer/password-reset-email': {
+        status: 202,
+        body: { code: 'password-reset.accepted' },
+      },
+    });
+    renderLive(<AccountSettings palette="B" textSize="auto" />, true, false);
+    await screen.findByLabelText('Full name');
+    expect(within(main()).queryByLabelText('Current password')).toBeNull();
+    expect(within(main()).queryByRole('button', { name: 'Update password' })).toBeNull();
+    expect(within(main()).getByText(/there is no password yet/)).toBeTruthy();
+    fireEvent.click(within(main()).getByRole('button', { name: 'Email me a link' }));
+    expect(
+      await within(main()).findByText(/We sent a link to jo\.citizen@example\.com/),
+    ).toBeTruthy();
+    expect(called('POST', 'identity/customer/password-reset-email')).toHaveLength(1);
+    expect(called('POST', 'identity/customer/password-reset-email')[0]?.body).toEqual({
+      email: 'jo.citizen@example.com',
+    });
+    expect(within(main()).getByRole('button', { name: 'Send the link again' })).toBeTruthy();
+    expect(called('POST', 'identity/customer/change-password')).toHaveLength(0);
+  });
+
+  it.each([
+    [429, 'request.throttled', 'Too many requests. Wait a few minutes and try again.'],
+    [503, 'access.unavailable', 'We could not send the link. Try again in a moment.'],
+  ])('says why the link was not sent (%s)', async (status, code, message) => {
+    signedIn({ 'POST identity/customer/password-reset-email': { status, body: { code } } });
+    renderLive(<AccountSettings palette="B" textSize="auto" />, true, false);
+    await screen.findByLabelText('Full name');
+    fireEvent.click(within(main()).getByRole('button', { name: 'Email me a link' }));
+    expect(await within(main()).findByRole('alert')).toHaveProperty('textContent', message);
+  });
+
+  it('keeps the change form for a buyer with a password, with the emailed link under it', async () => {
+    signedIn({
+      'POST identity/customer/password-reset-email': {
+        status: 202,
+        body: { code: 'password-reset.accepted' },
+      },
+    });
+    renderLive(<AccountSettings palette="B" textSize="auto" />);
+    await screen.findByLabelText('Full name');
+    expect(within(main()).getByLabelText('Current password')).toBeTruthy();
+    expect(within(main()).getByText(/Forgot your password, or never set one\?/)).toBeTruthy();
+    fireEvent.click(within(main()).getByRole('button', { name: 'Email me a link' }));
+    expect(await within(main()).findByText(/We sent a link to/)).toBeTruthy();
   });
 
   it('keeps the new CSRF token after a password change', async () => {

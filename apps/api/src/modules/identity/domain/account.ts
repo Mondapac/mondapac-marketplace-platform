@@ -53,6 +53,13 @@ export function statusChangeRefusal(
 export interface PasswordCredential {
   readonly passwordHash: string;
   readonly changedAt: Temporal.Instant;
+  /**
+   * False when `passwordHash` is the hash of a random secret nobody holds: a customer account made
+   * with an emailed code or through a sign-in provider, or claimed with a code, that never chose a
+   * password. Absent or true: a password its holder chose. Settings then offers "Set a password"
+   * (through the reset link) instead of a change that asks for a current password nobody knows.
+   */
+  readonly isSet?: boolean;
 }
 
 /** The state of an {@link Account} (identity design 2.1; data design 3.3). */
@@ -188,7 +195,11 @@ export class Account {
     readonly now: Temporal.Instant;
   }): Account {
     const account = Account.registerCustomer(input);
-    account.#state = Object.freeze({ ...account.#state, emailVerifiedAt: input.now });
+    account.#state = Object.freeze({
+      ...account.#state,
+      emailVerifiedAt: input.now,
+      credential: Object.freeze({ ...account.#state.credential, isSet: false }),
+    });
     return account;
   }
 
@@ -212,6 +223,7 @@ export class Account {
       ...account.#state,
       emailVerifiedAt: input.now,
       displayName: input.displayName,
+      credential: Object.freeze({ ...account.#state.credential, isSet: false }),
     });
     return account;
   }
@@ -297,6 +309,14 @@ export class Account {
 
   get state(): AccountState {
     return this.#state;
+  }
+
+  /**
+   * Whether the holder chose a password (false: only a random secret nobody holds, see
+   * {@link PasswordCredential.isSet}). A change or reset sets one.
+   */
+  get hasPassword(): boolean {
+    return this.#state.credential.isSet !== false;
   }
 
   /** Whether the owner confirmed the email (identity design 3.2). */
@@ -416,7 +436,7 @@ export class Account {
       {
         displayName,
         signedUpAt: now,
-        credential: Object.freeze({ passwordHash, changedAt: now }),
+        credential: Object.freeze({ passwordHash, changedAt: now, isSet: false }),
       },
       now,
       'unverified-replaced',
@@ -569,7 +589,7 @@ export class Account {
     if (passwordHash === credential.passwordHash) return;
     this.#state = Object.freeze({
       ...this.#state,
-      credential: Object.freeze({ passwordHash, changedAt: credential.changedAt }),
+      credential: Object.freeze({ ...credential, passwordHash }),
       version: this.#state.version + 1,
     });
   }

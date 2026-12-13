@@ -10,7 +10,12 @@ import type { Palette, TextSize } from '../preferences/preferences.ts';
 import { TextSizeToggle } from '../preferences/text-size-toggle.tsx';
 import type { EmailChoices } from '../storefront/types.ts';
 import { AccountFrame } from './account-area.tsx';
-import { useAccount, type PasswordOutcome, type Profile } from './account-state.tsx';
+import {
+  useAccount,
+  type PasswordLinkOutcome,
+  type PasswordOutcome,
+  type Profile,
+} from './account-state.tsx';
 import { DeletionEntry, useDeletion } from './account-deletion.tsx';
 import { saveLanguage } from './customer-api.ts';
 import { AcField, PasswordField } from './fields.tsx';
@@ -330,7 +335,79 @@ function ProfileCard() {
   );
 }
 
+/**
+ * "Email me a link to set a password": the account's own address gets the reset link (it proves
+ * the mailbox, as the emailed sign-in code does), whose page sets the password; then the buyer
+ * signs in again with it. Shown alone for a buyer without a password, and under the change form
+ * for one who forgot it.
+ */
+function PasswordLink({
+  lead,
+  secondary = false,
+}: {
+  readonly lead: string;
+  /** Under the change form: a quieter button, so "Update password" stays the main action. */
+  readonly secondary?: boolean;
+}) {
+  const t = useTranslations('account.settings');
+  const { sendPasswordLink, profile } = useAccount();
+  const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState<PasswordLinkOutcome | null>(null);
+  return (
+    <div className="ac-f">
+      <p>{lead}</p>
+      <div className="ac-live" role="status">
+        {outcome === 'sent' ? (
+          <p className="ac-note">
+            <Icon name="check" />
+            <span>{t('link-sent', { email: profile.email })}</span>
+          </p>
+        ) : null}
+      </div>
+      {outcome === 'throttled' || outcome === 'failed' ? (
+        <p className="ac-note ac-warn" role="alert">
+          <Icon name="info" />
+          <span>{t(`link-${outcome}`)}</span>
+        </p>
+      ) : null}
+      <div className="ac-acts">
+        <button
+          className={secondary ? 'btn ghost' : 'btn'}
+          type="button"
+          disabled={pending}
+          onClick={() => {
+            setPending(true);
+            setOutcome(null);
+            void sendPasswordLink().then((result) => {
+              setPending(false);
+              setOutcome(result);
+            });
+          }}
+        >
+          {outcome === 'sent' ? t('link-again') : t('link-send')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function PasswordCard() {
+  const t = useTranslations('account.settings');
+  const { source } = useAccount();
+  // A buyer who signed up with an emailed code or Google has no password to type as the current
+  // one: the card offers to set one through the emailed link instead.
+  if (source.live && source.passwordSet === false) {
+    return (
+      <section className="ac-card" aria-labelledby="settings-password">
+        <h2 id="settings-password">{t('password')}</h2>
+        <PasswordLink lead={t('set-intro')} />
+      </section>
+    );
+  }
+  return <ChangePasswordCard />;
+}
+
+function ChangePasswordCard() {
   const t = useTranslations('account.settings');
   const { changePassword, source } = useAccount();
   // The request Market's rule (live, from the API; null until it answers, and the API decides).
@@ -427,6 +504,7 @@ function PasswordCard() {
           </button>
         </div>
       </form>
+      <PasswordLink lead={t('forgot-intro')} secondary />
     </section>
   );
 }
