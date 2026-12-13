@@ -1,4 +1,5 @@
 import { defineEvent, eventField } from '@mondapac/shared-kernel';
+import type { EventDefinition } from '@mondapac/shared-kernel';
 
 /**
  * The populations the `v1` account events name, frozen as they were published (event catalogue:
@@ -9,7 +10,6 @@ import { defineEvent, eventField } from '@mondapac/shared-kernel';
  */
 export const V1_ACCOUNT_EVENT_POPULATIONS = ['customer', 'seller', 'admin'] as const;
 export type V1AccountEventPopulation = (typeof V1_ACCOUNT_EVENT_POPULATIONS)[number];
-import type { EventDefinition } from '@mondapac/shared-kernel';
 
 /**
  * A customer account was created by sign-up (identity design 8.2; slice 1d). Ids only: the

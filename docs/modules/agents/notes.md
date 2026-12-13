@@ -125,6 +125,15 @@ PRs are built with Opus. Every test on AU and ZZ.
     script's agent origin.
   - With the agent second-factor reset (B phase): an agent enrolment link and its mail, so an
     agent without an active factor can enrol again.
+  - B (suspend an agent): suspending takes the `agent_access` row lock and revokes the sessions in
+    the same unit, and `CompleteAgentSignIn` reads `agent_access` with that lock (the seller's
+    item H), closing the window where a suspension committed during the code step still opens one
+    session (refused on its next request today). Reviews of PR #1877, Mohammad and Hassan.
+  - Tidy-ups from the same reviews: rename `AdminSecondStep` to a factor-population name and move
+    the shared sign-in dependency and failure types from `sign-in-admin.use-case.ts` to
+    `sign-in/`; the start-up check of agent controllers also refuses an injected class that is
+    neither a use case nor on an allow-list (it reads constructor injection only today; the gate
+    refuses every other rule for an agent at run time).
   - B1, before the first agent invitation is written: the domain kind `agent` in invitations (until
     then the repository refuses such a row, which would also break a whole invitation listing);
     the `agent_access` writer asserts the account is of the agent population (no database guard,

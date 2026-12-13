@@ -239,6 +239,30 @@ describe.each(TEST_MARKETS)('agent sign-in over HTTP in market %s (agents A2)', 
     },
   );
 
+  it('refuses a disabled agent after the code: account.disabled, no session', async () => {
+    fakes.accounts.set(AGENT, { ...fakes.accounts.get(AGENT)!, status: 'disabled' });
+
+    const step = await post('sign-in', { email: 'sara.agent@example.com', password: PASSWORD });
+    expect(step.status).toBe(200);
+    const done = await post('second-factor', {
+      challengeToken: (step.body as { challengeToken: string }).challengeToken,
+      code: codeNow(),
+    });
+    expect(done.status).toBe(403);
+    expect(done.body).toMatchObject({ code: 'account.disabled' });
+    expect(fakes.sessions.size).toBe(0);
+  });
+
+  it('answers second-factor.locked to an agent whose factor is locked, with the wait', async () => {
+    fakes.factors.set(AGENT, { ...fakes.factors.get(AGENT)!, lockedAt: clock.now() });
+
+    const step = await post('sign-in', { email: 'sara.agent@example.com', password: PASSWORD });
+    expect(step.status).toBe(429);
+    expect(step.body).toMatchObject({ code: 'second-factor.locked' });
+    expect(Number(step.headers['retry-after'])).toBeGreaterThan(0);
+    expect(fakes.challenges.size).toBe(0);
+  });
+
   it('answers credentials.invalid to an admin account on the agent route', async () => {
     seedAccount(ADMIN, 'admin', 'Ali.Admin@Example.com');
 
