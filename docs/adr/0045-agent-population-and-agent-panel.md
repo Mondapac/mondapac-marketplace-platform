@@ -53,7 +53,7 @@ not a customer.
    join, no foreign key out of `agents`. It publishes no AI tools (ADR-0019 R3) and never calls
    Stripe. `commission-payouts` gains a facade of its own for this caller,
    `CommissionPayoutsAgentsFacade` (rule `system`, not over HTTP): `agentLedgerRows(sellerOrderIds)`
-   (kinds `commission`, `refund-commission`, `refund-base`, with entry id, order line id, source
+   (kinds `commission`, `refund-commission`, `refund-base` and the seller order's dispute debit, with entry id, order line id, source
    id, amount, `baseAmount`, currency and `occurredAt`) and `payoutAnchors(sellerOrderIds)` (at
    most 100, for the release job). The reporting facade stays reporting's alone.
 2. **A fourth population, `agent`.** Agent accounts are a separate population with separate
@@ -138,8 +138,8 @@ not a customer.
    - *Lost chargeback after billing (owner decision, 13 Dec 2026 11:24Z):* when a seller order
      whose line was already billed later loses a chargeback (`disputeLost`), the line is taken
      back in full as a refund line in the agent's next statement; a negative balance carries
-     forward under the settings rules. C1 reads `disputeLost` from `payoutAnchors` for billed
-     lines of seller orders that `commission-payouts` reports as disputed.
+     forward under the settings rules. C1 records it as a `chargeback` line keyed by the dispute
+     debit's ledger entry, once `payoutAnchors` reports `disputeLost`.
    - *Q3 tax:* only agents with the Market's business identifier (AU: ABN), checked with the
      identifier schemes `sellers` already uses for its Market config `businessIdentifier`. Whether
      an agent's commission carries GST, and the recipient-created tax invoice (AU: RCTI), are

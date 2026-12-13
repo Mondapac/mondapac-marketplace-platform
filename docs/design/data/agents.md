@@ -123,11 +123,11 @@ Privileges: `SELECT, INSERT, UPDATE (ends_at, end_reason, ended_by)`; a trigger 
 | `referral_id`, `seller_id` | uuid | no | FK `(market_id, agent_id, referral_id, seller_id)` -> `referrals` |
 | `rate_id`, `rate_bps` | uuid, integer | no | FK `(market_id, agent_id, rate_id, rate_bps)` -> `rates` (the snapshot must match) |
 | `seller_order_id`, `order_line_id` | uuid | no | plain ids from the ledger row |
-| `kind` | text | no | CHECK `IN ('sale', 'refund')` (ledger `commission`; ledger `refund-commission` or `refund-base`) |
-| `reverses_line_id` | uuid | yes | CHECK `(kind = 'refund') = (reverses_line_id IS NOT NULL)`; FK `(market_id, agent_id, reverses_line_id)` -> this table |
+| `kind` | text | no | CHECK `IN ('sale', 'refund', 'chargeback')` (ledger `commission`; ledger `refund-commission` or `refund-base`; the dispute debit of a seller order whose anchor reports `disputeLost`) |
+| `reverses_line_id` | uuid | yes | CHECK `(kind = 'sale') = (reverses_line_id IS NULL)`; FK `(market_id, agent_id, reverses_line_id)` -> this table |
 | `base_amount` | bigint | no | ledger `baseAmount`, CHECK `>= 0` |
 | `platform_commission` | bigint | no | ledger `amount` (0 for `refund-base`), CHECK `>= 0` |
-| `amount` | bigint | no | CHECK `(kind = 'sale' AND amount >= 0 AND amount <= platform_commission) OR (kind = 'refund' AND amount <= 0)` |
+| `amount` | bigint | no | CHECK `(kind = 'sale' AND amount >= 0 AND amount <= platform_commission) OR (kind IN ('refund', 'chargeback') AND amount <= 0)` |
 | `currency` | char(3) | no | the ledger row's currency |
 | `occurred_at`, `recorded_at` | timestamptz(6) | no | the sale or refund instant (decides the month the agent sees); when recorded |
 | `billable_at` | timestamptz(6) | yes | write-once: release of the seller order's payout (Q2); a refund line copies its sale line's |
@@ -140,7 +140,9 @@ Rules held in the domain and tested on AU and ZZ (ADR-0045 decision 8): sale =
 informational and may sum above the sale base, `docs/design/domain/commission-payouts.md` 4.8; a
 test covers that over-sum), so a full refund leaves zero and the sum is never below zero. The refund
 uses the sale line's agent, referral and rate, and the sale line is locked (`SELECT ... FOR
-UPDATE`) while the refund line is written. A line is billed in the statement whose close instant
+UPDATE`) while the refund line is written. A chargeback lost after the sale line was billed (owner
+decision, 13 Dec 2026 11:24Z) takes back what the sale line still holds, in full, as a
+`chargeback` line billed in the next statement; before billing, Q2 already keeps the line unbilled. A line is billed in the statement whose close instant
 is after its `billable_at`; a refund of a billed sale goes into the next statement.
 Indexes: `(market_id, agent_id, currency, billable_at) WHERE statement_id IS NULL AND billable_at
 IS NOT NULL` (month close); `(market_id, seller_order_id) WHERE billable_at IS NULL` (release job);
