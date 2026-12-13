@@ -30,6 +30,11 @@ export function useSearchSubmit(before?: () => void) {
     const form = event.currentTarget;
     const value = new FormData(form).get('q');
     const q = typeof value === 'string' ? value.trim() : '';
+    // Nothing (or only spaces) typed: no search; the box keeps focus so the person can type.
+    if (q === '') {
+      form.querySelector('input')?.focus({ preventScroll: true });
+      return;
+    }
     form.querySelector('input')?.blur();
     before?.();
     const href = `/search?q=${encodeURIComponent(q)}`;

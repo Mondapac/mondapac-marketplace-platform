@@ -26,6 +26,8 @@ export function NotFoundView({ categories }: { readonly categories: readonly Cat
           <input
             type="search"
             name="q"
+            required
+            pattern=".*\S.*"
             aria-label={t('search-label')}
             placeholder={t('search-placeholder')}
           />
