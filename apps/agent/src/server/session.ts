@@ -3,7 +3,8 @@ import { REQUESTED_PATH_HEADER, withReturnTo } from '@mondapac/panel-server/retu
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
-import { SESSION_COOKIE_PREFIX } from './bff.ts';
+import { panelHostFor, sessionCookieName } from './bff.ts';
+import { panelConfig } from './config.ts';
 import { serverGet } from './server-fetch.ts';
 
 /** The signed-in agent's own summary (`GET identity/agent/session`): allowed fields only. */
@@ -55,9 +56,12 @@ export async function requireSession(): Promise<
   const read = await readSession();
   if (read.kind === 'signed-out') {
     const jar = await cookies();
-    const hadSession = jar.getAll().some((c) => c.name.startsWith(SESSION_COOKIE_PREFIX));
+    const incoming = await headers();
+    // Only this host's Market cookie counts: another Market's cookie is not a session that ended.
+    const host = panelHostFor(panelConfig(), incoming.get('host'));
+    const hadSession = host !== undefined && jar.has(sessionCookieName(host.marketId));
     // Keeps the page asked for, so sign-in can open it again (checked again on the way back).
-    const requested = (await headers()).get(REQUESTED_PATH_HEADER);
+    const requested = incoming.get(REQUESTED_PATH_HEADER);
     redirect(withReturnTo(hadSession ? '/session-ended' : '/sign-in', requested));
   }
   return read.kind === 'signed-in'
