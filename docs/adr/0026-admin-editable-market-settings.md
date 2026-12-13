@@ -8,6 +8,8 @@ than that slice.
 **Superseded in part by:** ADR-0053 (2026-11-25; decision 9, AI model choice only)
 **Amends:** ADR-0003 decision 5; ADR-0015 decision 3 (pulls the row "Market configuration seeded
 to the database", for editable settings only)
+**Amended by:** ADR-0045 (2026-12-13; decision 9: the agent commission and agent payout values of
+the `agents` module are settings; seller commission and `payments` values stay excluded)
 **Relates to:** ADR-0004 decision 7, ADR-0009 decision 2, ADR-0012, ADR-0018 decisions 3 to 5,
 ADR-0019 decision 7 and R7/R8, ADR-0025; `docs/design/domain/identity.md` 8.5,
 `docs/design/domain/sellers.md` 4.1, 6.1, 7.6, 14.1; board requests 8 item 3, 11 item 4, 15 item 3

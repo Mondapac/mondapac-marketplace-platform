@@ -1,6 +1,7 @@
 # ADR-0008: Repository Structure and Module Communication Contract
 
 **Status:** Accepted — 2026-09-30
+**Amended by:** ADR-0045 (2026-12-13; decision 1, layout: adds `apps/agent` beside the panel apps of ADR-0034)
 **Relates to:** ADR-0001 (core vs verticals), ADR-0003/0005 (market and time context),
 ADR-0004 (persistence), ADR-0006 (events)
 
