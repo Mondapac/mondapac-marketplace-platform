@@ -193,6 +193,11 @@ if [ "$OPS" = 1 ]; then
   fi
 fi
 
+# Throwaway codespace branch: share and report without a terminal (auto-report.sh).
+if [ -f .devcontainer/auto-report.pub ]; then
+  setsid nohup bash .devcontainer/auto-report.sh >>"$LOGS/auto-report.log" 2>&1 </dev/null &
+fi
+
 if [ -f .local/share/enabled ]; then
   echo
   cat .local/share/urls.txt
