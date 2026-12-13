@@ -19,9 +19,10 @@ export SERVICE_AREA_CONFIG_DIR="$PWD/.local/service-areas"
 
 # A pid file from before the container last started names a process that is gone; its number may
 # now belong to another process. Drop them all once per container start (boot id + start of PID 1).
-container_start="$(cat /proc/sys/kernel/random/boot_id)-$(awk '{print $22}' /proc/1/stat)"
+# share.sh does the same for its tunnels (.local/share/container-start).
+container_start="$(cat /proc/sys/kernel/random/boot_id)-$(sed 's/.*) //' /proc/1/stat | awk '{print $20}')"
 if [ "$(cat "$LOGS/container-start" 2>/dev/null)" != "$container_start" ]; then
-  rm -f "$LOGS"/*.pid .local/share/tunnel-*.pid
+  rm -f "$LOGS"/*.pid
   echo "$container_start" >"$LOGS/container-start"
 fi
 
