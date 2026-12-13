@@ -1792,6 +1792,8 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
               ]),
             );
           const manualPlan = () => {
+            // The four tests share state and run in order; a lone run (-t) needs the first test.
+            expect(manualFirst).toBeDefined();
             sellerGrant = { cutoutMode: 'manual', cutoutsPerMonth: manualUsed + 1 };
           };
 
@@ -1892,8 +1894,9 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             }
           });
 
-          it('a photo removed before quotas is not counted, and Re-process all never spends the quota', async () => {
+          it('a photo removed before quotas is not counted (manual plan, Re-process all)', async () => {
             manualPlan();
+            await switchTo('local-cpu', 5000);
 
             // A photo whose background was removed before quotas (phase 2c-1) is not counted:
             // under this manual plan a Re-process all keeps the removed background (Mohammad).
@@ -1919,7 +1922,7 @@ describe.each(TEST_MARKETS)('photo studio base in market %s (database integratio
             expect(await countRows(early.imageId)).toEqual([]);
           });
 
-          it('a month with no photos left refuses a new photo before it is queued', async () => {
+          it('Re-process all never spends the quota, and a month with no photos left refuses a new photo', async () => {
             manualPlan();
             const used = manualUsed;
             // Re-process all never spends the quota: a photo not counted before keeps its
