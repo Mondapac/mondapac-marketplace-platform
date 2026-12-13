@@ -126,8 +126,10 @@ not a customer.
    - *Q1 cap:* a sale line is `min(round-half-away-from-zero(base × rateBps / 10000),
      platform commission of that ledger row)`.
    - *Refunds:* a refund takes back `earnedBefore − earnedAfter`, where `earnedAfter` is the sale
-     formula applied to the base still unrefunded (and the commission in proportion); a full
-     refund leaves zero. A refund line uses the sale line's agent, referral and rate, even after
+     formula applied to the base still unrefunded, `max(0, sale base − Σ refund bases)` (a refund
+     row's base is informational and rounded on its own, so the sum may exceed the sale base and is
+     clamped), and the commission in proportion; a full refund leaves zero. Monthly net sales per
+     sale line are clamped at zero the same way. A refund line uses the sale line's agent, referral and rate, even after
      the shop was reassigned, and the sale line is locked while it is written.
    - *Q2 release gate:* a line accrues at the sale but becomes billable only once the seller
      order's payout is released (its anchor's `eligibleAt` has passed, no hold, no lost dispute).

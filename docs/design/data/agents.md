@@ -117,7 +117,7 @@ Privileges: `SELECT, INSERT, UPDATE (ends_at, end_reason, ended_by)`; a trigger 
 ### 2.5 `commission_lines` (V4)
 | Column | Type | Null | Notes |
 |---|---|---|---|
-| `line_id` | uuid | no | PK; `UNIQUE (market_id, agent_id, line_id)` (FK target for refunds) |
+| `line_id` | uuid | no | PK; `UNIQUE (market_id, agent_id, line_id)` (FK target for refunds) and `UNIQUE (market_id, agent_id, currency, line_id)` (FK target for `statement_lines`) |
 | `ledger_entry_id` | uuid | no | `UNIQUE (market_id, ledger_entry_id)`: one line per ledger row (idempotency; a replay with different content is refused) |
 | `agent_id` | uuid | no | FK -> `agents` |
 | `referral_id`, `seller_id` | uuid | no | FK `(market_id, agent_id, referral_id, seller_id)` -> `referrals` |
@@ -131,12 +131,14 @@ Privileges: `SELECT, INSERT, UPDATE (ends_at, end_reason, ended_by)`; a trigger 
 | `currency` | char(3) | no | the ledger row's currency |
 | `occurred_at`, `recorded_at` | timestamptz(6) | no | the sale or refund instant (decides the month the agent sees); when recorded |
 | `billable_at` | timestamptz(6) | yes | write-once: release of the seller order's payout (Q2); a refund line copies its sale line's |
-| `statement_id` | uuid | yes | write-once: the statement that billed it; CHECK `statement_id IS NULL OR billable_at IS NOT NULL` |
+| `statement_id` | uuid | yes | the live statement that billed it; FK `(market_id, agent_id, currency, statement_id)` -> `statements`; CHECK `statement_id IS NULL OR billable_at IS NOT NULL` |
 
 Rules held in the domain and tested on AU and ZZ (ADR-0045 decision 8): sale =
 `min(round-half-away-from-zero(base × rate / 10000), platform_commission)`; refund =
-`earnedBefore − earnedAfter`, `earnedAfter` the sale formula on the base still unrefunded and the
-commission in proportion, so a full refund leaves zero and the sum is never below zero. The refund
+`earnedBefore − earnedAfter`, `earnedAfter` the sale formula on the base still unrefunded,
+`max(0, sale base − Σ refund bases)`, and the commission in proportion (refund bases are
+informational and may sum above the sale base, `docs/design/domain/commission-payouts.md` 4.8; a
+test covers that over-sum), so a full refund leaves zero and the sum is never below zero. The refund
 uses the sale line's agent, referral and rate, and the sale line is locked (`SELECT ... FOR
 UPDATE`) while the refund line is written. A line is billed in the statement whose close instant
 is after its `billable_at`; a refund of a billed sale goes into the next statement.
@@ -144,7 +146,9 @@ Indexes: `(market_id, agent_id, currency, billable_at) WHERE statement_id IS NUL
 IS NOT NULL` (month close); `(market_id, seller_order_id) WHERE billable_at IS NULL` (release job);
 `(market_id, reverses_line_id) WHERE reverses_line_id IS NOT NULL`; `(market_id, agent_id,
 seller_id, occurred_at)` (the Q4 monthly view). Privileges: `SELECT, INSERT, UPDATE (billable_at,
-statement_id)`; a trigger refuses any other change and a second write of either column.
+statement_id)`; a trigger refuses any other change, writes `billable_at` once, and sets
+`statement_id` only from null; it allows `statement_id` back to null only in the unit where that
+statement becomes `void`, after which the line may be billed again.
 
 ### 2.6 `statements`, `statement_lines` and `statement_sequences` (V3)
 `statements`: `statement_id` uuid PK; `UNIQUE (market_id, agent_id, currency, statement_id)`;
@@ -157,14 +161,14 @@ unbilled and carry forward, per currency); `currency`; snapshots `tax_registered
 CHECK `IN ('closed', 'approved', 'paid', 'void')`; `approved_by`, `approved_at` (CHECK both null
 or both set); `paid_via` CHECK `IN ('transfer', 'manual')`; `transfer_instruction_key`;
 `payment_reference` (1 to 120); `paid_by`, `paid_at`; CHECKs `(status = 'paid') = (paid_at IS NOT
-NULL)`, `(paid_via = 'transfer') = (transfer_instruction_key IS NOT NULL)`, `(paid_via = 'manual')
+NULL)`, `(status = 'paid') = (paid_via IS NOT NULL)`, `(paid_via = 'transfer') = (transfer_instruction_key IS NOT NULL)`, `(paid_via = 'manual')
 = (payment_reference IS NOT NULL)`, `paid_by IS DISTINCT FROM approved_by`; `version`.
 Tax is worked out at close (C2), so amounts never change after `closed`; F2 only adds the invoice
 document and the transfer. A trigger allows only forward moves (`void` only from `closed`).
 
 `statement_lines` (insert-only): `(market_id, statement_id, line_id)` PK with FKs `(market_id,
-agent_id, currency, statement_id)` -> `statements` and `(market_id, agent_id, line_id)` ->
-`commission_lines`. It keeps the history when a statement is voided; `commission_lines.statement_id`
+agent_id, currency, statement_id)` -> `statements` and `(market_id, agent_id, currency, line_id)`
+-> `commission_lines`, so a line's currency always matches its statement. It keeps the history when a statement is voided; `commission_lines.statement_id`
 points to the live statement only and is cleared by the void in the same unit (the one exception
 to write-once, done by the trigger only for a `void`).
 
@@ -200,8 +204,9 @@ scheduled job calling `payoutAnchors` in batches of 100.
 
 ## 4. Migrations
 - Phase 1 A1 (`identity`): the population CHECKs of `accounts`, `sessions` and `sign_in_records`,
-  and `invitations_kind_check` and `invitations_seller_id_check` (kind `agent`, `role_id` null only
-  for it), gain `agent`; a new agent access-state table modelled on `seller_access`; the audit
+  and `invitations_kind_check` gain `agent`; `invitations_seller_id_check` becomes
+  `(kind IN ('admin', 'agent')) = (seller_id IS NULL)`; `role_id` drops NOT NULL with the CHECK
+  `(kind = 'agent') = (role_id IS NULL)`; a new agent access-state table modelled on `seller_access`; the audit
   actor type stays `USER`. Each CHECK is dropped and re-added `NOT VALID` with
   `SET lock_timeout = '5s'` in one migration, and validated by `VALIDATE CONSTRAINT` in a second
   migration (one Prisma migration is one transaction, so splitting them is what keeps the lock
@@ -243,7 +248,7 @@ against the stored value of the other.
 | `agents-code-max-ttl-hours` | Longest lifetime an admin may pick | 168 | 1 to 168 (hard bound) | 24 | yes |
 | `agents-referral-backdate-days` | How far back a referral may start | 30 | 0 to 90 | 0 | yes |
 | `agents-statement-close-day` | Day of the month (Market zone) the previous month closes | 1 | 1 to 28 | 1 | no |
-| `agents-statement-min-amount` | Below this total a month rolls into the next (per currency) | `AUD:2000` in AU | 0 to 100000 minor units | the bound | yes |
+| `agents-statement-min-amount` | Below this total a month rolls into the next (per currency) | `AUD:2000` in AU | 0 to 100000 minor units | 100000 minor units | yes |
 | `agents-negative-balance-alert-months` | Months a negative balance may carry before admins are alerted | 3 | 1 to 12 | 1 | no |
 | `agents-payout-day` | Day of the month approved statements are paid (after seller payouts) | 10 | 1 to 28 | 28 | yes |
 | `agents-conversation-writes-per-hour` | Messages one account may send per hour | 30 | 1 to 300 | 10 | no |
