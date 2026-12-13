@@ -386,7 +386,7 @@ describe('the ops-data AU scenario', () => {
       import { SCENARIO } from './scripts/ops-data/scenarios/AU/index.mjs';
       console.log(JSON.stringify(SCENARIO.content.pages.map((page) => page.slug)));
     `);
-    const slugs: string[] = JSON.parse(answer.out.trim());
+    const slugs = JSON.parse(answer.out.trim()) as string[];
     expect(slugs.length).toBeGreaterThan(0);
     expect(slugs.filter((slug) => RESERVED_SLUGS.has(slug))).toEqual([]);
   });
