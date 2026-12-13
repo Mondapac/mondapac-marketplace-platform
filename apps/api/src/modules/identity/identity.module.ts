@@ -46,8 +46,7 @@ import {
   AGENT_ACCESS_READER,
   type AgentAccessReader,
 } from './application/ports/agent-access.reader';
-import { PrismaAgentAccessReader } from './infrastructure/agents/prisma-agent-access.reader';
-import { PrismaService } from '../../platform/persistence/prisma.service';
+import { agentProviders } from './infrastructure/agents/agent-providers';
 import {
   EFFECTIVE_KEY_RESOLVER,
   type EffectiveKeyResolver,
@@ -689,6 +688,7 @@ function useCaseProvider<D, U>(
     ...sessionProviders,
     ...linkProviders,
     ...sellerProviders,
+    ...agentProviders,
     ...reviewerProviders,
     ...roleProviders,
     ...secondFactorProviders,
@@ -762,11 +762,7 @@ function useCaseProvider<D, U>(
           effectiveKeys,
         }),
     },
-    {
-      provide: AGENT_ACCESS_READER,
-      inject: [PrismaService],
-      useFactory: (prisma: PrismaService): AgentAccessReader => new PrismaAgentAccessReader(prisma),
-    },
+
     useCaseProvider(ViewPasswordRules, { policy: true }),
     useCaseProvider(RegisterCustomer, {
       unitOfWork: true,
