@@ -9,6 +9,7 @@ import { parseDeviceCode } from '../../domain/device';
 import { SELLER_ACCESS_STATES } from '../../domain/events';
 import type { SellerAccessStateCode } from '../../domain/seller-access';
 import type { Session, SessionRevokedReason } from '../../domain/session';
+import { isAgentAccessState } from '../../domain/agent-access';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -109,7 +110,8 @@ export class PrismaSessionRepository implements SessionRepository {
     tokenHash: Uint8Array,
   ): Promise<SessionForAuthentication | null> {
     // One call (6.2): the session, its account's status, the account's active membership (at
-    // most one: the partial unique key) and the state of the session's seller. The nested
+    // most one: the partial unique key), the account's agent access state (ADR-0045) and the
+    // state of the session's seller. The nested
     // reads follow composite foreign keys, so they stay in the session's Market (C3).
     const row = await this.prisma.tx(market).identitySession.findFirst({
       where: { marketId: market.marketId, tokenHash: Uint8Array.from(tokenHash) },
@@ -119,6 +121,7 @@ export class PrismaSessionRepository implements SessionRepository {
           select: {
             status: true,
             sellerMemberships: { where: { state: 'active' }, select: { sellerId: true }, take: 1 },
+            agentAccess: { select: { state: true } },
           },
         },
         sellerAccess: { select: { state: true } },
@@ -136,9 +139,14 @@ export class PrismaSessionRepository implements SessionRepository {
     ) {
       throw new Error('identity.seller_access: a stored state is malformed');
     }
+    const agentState = row.account.agentAccess?.state ?? null;
+    if (agentState !== null && !isAgentAccessState(agentState)) {
+      throw new Error('identity.agent_access: a stored state is malformed');
+    }
     return {
       session: restore(row),
       accountStatus: status,
+      agentAccessState: agentState,
       activeMembershipSellerId:
         (row.account.sellerMemberships[0]?.sellerId as Id<'Seller'> | undefined) ?? null,
       sellerAccessState: sellerState as SellerAccessStateCode | null,

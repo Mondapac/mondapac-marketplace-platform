@@ -138,7 +138,7 @@ export class RoleInvariantError extends Error {
   }
 }
 
-/** The scope a population's role must have (R2); a customer has none. */
+/** The scope a population's role must have (R2); a customer and an agent have none. */
 export function scopeOfPopulation(population: Population): RoleScope | null {
   switch (population) {
     case 'seller':
@@ -146,6 +146,7 @@ export function scopeOfPopulation(population: Population): RoleScope | null {
     case 'admin':
       return 'platform';
     case 'customer':
+    case 'agent':
       return null;
   }
 }

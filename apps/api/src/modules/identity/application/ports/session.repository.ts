@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { Session, SessionRevokedReason } from '../../domain/session';
+import type { AgentAccessStateCode } from '../../domain/agent-access';
 import type { SellerAccessStateCode } from '../../domain/seller-access';
 
 /** What the `Authenticator` reads per request, in one call (identity design 6.2). */
@@ -13,6 +14,11 @@ export interface SessionForAuthentication {
    */
   readonly activeMembershipSellerId: Id<'Seller'> | null;
   readonly sellerAccessState: SellerAccessStateCode | null;
+  /**
+   * The access state of the session's account from `agent_access` (ADR-0045 decision 5), read in
+   * the same call: null when the account has no such row (every account that is not an agent's).
+   */
+  readonly agentAccessState: AgentAccessStateCode | null;
 }
 
 /**

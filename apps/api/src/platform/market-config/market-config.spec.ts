@@ -50,6 +50,7 @@ const VALID = {
     admin: ['https://admin.qq.test'],
     seller: ['https://seller.qq.test'],
     customer: ['https://shop.qq.test'],
+    agent: ['https://agent.qq.test'],
   },
   identity: {
     password: { minLength: 15, maxLength: 128 },
@@ -478,8 +479,8 @@ describe('loadMarketConfigs', () => {
       expect(load(WITH_PANELS).allowedOrigins).toEqual(ORIGINS);
     });
 
-    it('accepts three empty lists (fail closed, AU until D2)', () => {
-      const empty = { admin: [], seller: [], customer: [] };
+    it('accepts four empty lists (fail closed, AU until D2)', () => {
+      const empty = { admin: [], seller: [], customer: [], agent: [] };
 
       expect(load(withOrigins(empty)).allowedOrigins).toEqual(empty);
     });
@@ -492,14 +493,16 @@ describe('loadMarketConfigs', () => {
         admin: [],
         seller: [],
         customer: ['https://storefront.au.mondapac.test'],
+        agent: [],
       });
       expect(markets.get(testMarketId('ZZ'))!.allowedOrigins).toEqual({
         admin: ['https://admin.zz.test'],
         seller: ['https://seller.zz.test'],
         customer: ['https://storefront.zz.test'],
+        agent: ['https://agent.zz.test'],
       });
       for (const market of markets.values()) {
-        for (const population of ['admin', 'seller', 'customer'] as const) {
+        for (const population of ['admin', 'seller', 'customer', 'agent'] as const) {
           const list = market.allowedOrigins[population];
           if (list.length === 0) continue;
           const pages = Object.values<string>(market.identity.links.targets[population] ?? {});
@@ -522,6 +525,21 @@ describe('loadMarketConfigs', () => {
     it.each([
       ['a flat list (the old shape)', ['https://shop.qq.test'], /allowedOrigins/],
       ['a missing population', { admin: [], seller: [] }, /allowedOrigins\.customer/],
+      [
+        'a missing agent list',
+        { admin: [], seller: [], customer: [] },
+        /allowedOrigins\.agent: Invalid input/,
+      ],
+      [
+        'an agent host equal to an admin host on another port (ADR-0045 decision 7)',
+        { ...ORIGINS, agent: ['https://agent.qq.test', 'https://admin.qq.test:8443'] },
+        /allowedOrigins\.agent\.1: an origin must not share its host name with another population's origin/,
+      ],
+      [
+        'an agent host equal to a seller host',
+        { ...ORIGINS, agent: ['https://seller.qq.test'] },
+        /allowedOrigins\.agent\.0: an origin must not share its host name with another population's origin/,
+      ],
       ['an unknown population', { ...ORIGINS, staff: [] }, /allowedOrigins.*(staff|Unrecognized)/],
       [
         'a duplicate within a list',
@@ -570,6 +588,7 @@ describe('loadMarketConfigs', () => {
           admin: ['https://admin.qq.test', 'http://localhost:3002'],
           seller: ORIGINS.seller,
           customer: ['https://shop.qq.test', 'http://localhost:3000'],
+          agent: ORIGINS.agent,
         },
         /allowedOrigins\.admin\.1: an origin must not share its host name/,
       ],
@@ -629,6 +648,8 @@ describe('loadMarketConfigs', () => {
       ['seller', 'customer'],
       ['admin', 'customer'],
       ['admin', 'seller'],
+      ['agent', 'customer'],
+      ['agent', 'admin'],
     ] as const)(
       'rejects a %s host equal to a %s host on another port, without any link page on it',
       (later, earlier) => {
@@ -637,6 +658,7 @@ describe('loadMarketConfigs', () => {
           admin: [] as string[],
           seller: [] as string[],
           customer: [] as string[],
+          agent: [] as string[],
           [earlier]: ['https://shared.qq.test'],
           [later]: ['https://shared.qq.test:8443'],
         };
@@ -653,10 +675,152 @@ describe('loadMarketConfigs', () => {
         admin: [],
         seller: [],
         customer: ['https://shop.qq.test', 'https://admin.qq.test'],
+        agent: [],
       };
 
       expect(() => load(withOrigins(allowedOrigins))).toThrow(
         "allowedOrigins.customer.1: an origin must not share its host name with another population's link page",
+      );
+    });
+  });
+
+  describe('the agent population (ADR-0045 decisions 5 and 7)', () => {
+    const AGENT_PAGES = {
+      'sign-in': 'https://agent.qq.test/sign-in',
+      'accept-invitation': 'https://agent.qq.test/accept-invitation',
+      'enrol-second-factor': 'https://agent.qq.test/second-factor/enrol',
+      'reset-password': 'https://agent.qq.test/reset-password',
+    };
+    const withAgent = (agentPages: unknown, sessions: unknown = undefined) => ({
+      ...VALID,
+      identity: {
+        ...IDENTITY,
+        sessions: {
+          ...IDENTITY.sessions,
+          ...(sessions === undefined ? {} : { agent: sessions }),
+        },
+        links: {
+          ...IDENTITY.links,
+          targets: { ...IDENTITY.links.targets, agent: agentPages },
+        },
+      },
+    });
+    const load = (config: object) =>
+      loadMarketConfigs([directoryWith({ 'QQ.json': config })], [QQ]).get(QQ)!;
+
+    it('configures both test Markets with agent pages on a host of their own and admin-like sessions', () => {
+      const markets = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS);
+      const au = markets.get(testMarketId('AU'))!;
+      const zz = markets.get(testMarketId('ZZ'))!;
+
+      expect(au.identity.sessions.agent).toEqual({
+        idleTimeoutMinutes: 30,
+        absoluteLifetimeMinutes: 720,
+      });
+      expect(zz.identity.sessions.agent).not.toEqual(au.identity.sessions.agent);
+      for (const market of [au, zz]) {
+        const pages = Object.values(market.identity.links.targets.agent!);
+        expect(Object.keys(market.identity.links.targets.agent!).sort()).toEqual(
+          Object.keys(AGENT_PAGES).sort(),
+        );
+        const agentHosts = new Set(pages.map((page) => new URL(page).hostname));
+        expect(agentHosts.size).toBe(1);
+        const { customer, seller, admin } = market.identity.links.targets;
+        const others = [customer, seller ?? {}, admin ?? {}].flatMap((p) =>
+          Object.values<string | undefined>(p),
+        );
+        for (const page of others.filter((value) => value !== undefined)) {
+          expect(agentHosts.has(new URL(page).hostname)).toBe(false);
+        }
+      }
+    });
+
+    it('accepts the four agent pages and the admin session ceilings', () => {
+      const market = load(
+        withAgent(AGENT_PAGES, { idleTimeoutMinutes: 30, absoluteLifetimeMinutes: 720 }),
+      );
+
+      expect(market.identity.links.targets.agent).toEqual(AGENT_PAGES);
+      expect(market.identity.sessions.agent).toEqual({
+        idleTimeoutMinutes: 30,
+        absoluteLifetimeMinutes: 720,
+      });
+    });
+
+    it('accepts a Market without agent pages or agent sessions (no agent sign-in there)', () => {
+      const market = load(VALID);
+
+      expect(market.identity.links.targets.agent).toBeUndefined();
+      expect(market.identity.sessions.agent).toBeUndefined();
+    });
+
+    it.each([
+      [
+        'an idle timeout above 30 minutes',
+        { idleTimeoutMinutes: 31, absoluteLifetimeMinutes: 720 },
+      ],
+      [
+        'an absolute lifetime above 12 hours',
+        { idleTimeoutMinutes: 30, absoluteLifetimeMinutes: 721 },
+      ],
+      [
+        'an idle timeout above the absolute lifetime',
+        { idleTimeoutMinutes: 30, absoluteLifetimeMinutes: 20 },
+      ],
+    ])('rejects agent sessions with %s', (_case, sessions) => {
+      expect(() => load(withAgent(AGENT_PAGES, sessions))).toThrow(/identity\.sessions\.agent/);
+    });
+
+    it('rejects agent pages given in part', () => {
+      const { 'reset-password': _omitted, ...partial } = AGENT_PAGES;
+
+      expect(() => load(withAgent(partial))).toThrow(
+        /identity\.links\.targets\.agent\.reset-password/,
+      );
+    });
+
+    it('rejects an agent page on another origin than the agent sign-in page', () => {
+      expect(() =>
+        load(withAgent({ ...AGENT_PAGES, 'reset-password': 'https://agent2.qq.test/reset' })),
+      ).toThrow('an agent page must have the origin of the agent sign-in page');
+    });
+
+    it.each([
+      ['a customer page', 'https://shop.qq.test/agents/sign-in'],
+      ['a customer page on another port', 'https://shop.qq.test:8443/agents/sign-in'],
+    ])('rejects agent pages on the host of %s', (_case, signIn) => {
+      const host = new URL(signIn).origin;
+      const pages = Object.fromEntries(
+        Object.entries(AGENT_PAGES).map(([page, url]) => [page, host + new URL(url).pathname]),
+      );
+
+      expect(() => load(withAgent(pages))).toThrow(
+        "an agent page must not share its host name with another population's page",
+      );
+    });
+
+    it('rejects a non-empty agent list without the origin of its link pages', () => {
+      const config = {
+        ...withAgent(AGENT_PAGES),
+        allowedOrigins: { ...VALID.allowedOrigins, agent: ['https://portal.qq.test'] },
+      };
+
+      expect(() => load(config)).toThrow(
+        'allowedOrigins.agent: must hold the origin of every agent link page (https://agent.qq.test)',
+      );
+    });
+
+    it('rejects an admin origin on the agent link host', () => {
+      const config = {
+        ...withAgent(AGENT_PAGES),
+        allowedOrigins: {
+          ...VALID.allowedOrigins,
+          admin: ['https://admin.qq.test', 'https://agent.qq.test:9443'],
+        },
+      };
+
+      expect(() => load(config)).toThrow(
+        "allowedOrigins.admin.1: an origin must not share its host name with another population's link page",
       );
     });
   });

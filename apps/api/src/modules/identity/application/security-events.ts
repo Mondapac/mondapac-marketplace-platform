@@ -1,4 +1,4 @@
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Population } from '@mondapac/shared-kernel';
 import {
   PasswordChanged,
   PasswordConfirmFailed,
@@ -13,7 +13,7 @@ import {
 import type { SecurityEvents } from '../../../platform/security-events/security-events';
 
 /** The populations of identity's security events. */
-export type SecurityPopulation = 'customer' | 'seller' | 'admin';
+export type SecurityPopulation = Population;
 
 /** One sign-in record's facts (identity design 10.2), as the security event reads them. */
 export interface SignInOutcome {

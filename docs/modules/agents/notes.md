@@ -94,6 +94,19 @@ shops' net sales.
 Then the combined QA (Sajad) and QC (Bagher) review. Identity, authorisation, money and raw SQL
 PRs are built with Opus. Every test on AU and ZZ.
 
+## Built
+
+- Phase 1 A1 (`agent` population): `POPULATIONS` gains `agent`; `identity` CHECKs on accounts,
+  sessions and sign-in records, invitation kind `agent` (no role, no seller), table
+  `identity.agent_access` (migrations 20261213130000 NOT VALID and 20261213130100 VALIDATE); rule
+  `agent-self` in the gate and `AccountAuthorisationCheck` (an agent is refused `permissions` and
+  `own-resources`, every other population `agent-self`); agent sessions need `agent_access`
+  `active`; cookie `__Host-session-agent-<MARKET>` `SameSite=Strict`; unsafe agent requests need
+  `Origin` and `Sec-Fetch-Site`; Market config `allowedOrigins.agent` (required, disjoint by host),
+  `identity.sessions.agent` (admin bounds) and the agent link pages (all four or none, own host).
+  No agent route, sign-in, mail or invitation use case yet: A2 and B1. Until B1 the invitation
+  repository refuses a stored `agent` invitation (fail closed).
+
 ## Deferred (also in the register, `docs/future-enhancements/items/`)
 
 - FE-20261213-agents-phone-join-codes: join codes sent to a phone number, after SMS in identity.

@@ -1,0 +1,304 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { ok } from '@mondapac/shared-kernel';
+import type { Id } from '@mondapac/shared-kernel';
+import { Client, DatabaseError } from 'pg';
+import { PrismaAgentAccessReader } from '../../src/modules/identity/infrastructure/agents/prisma-agent-access.reader';
+import { PrismaSessionRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-session.repository';
+import { TEST_MARKETS } from '../support/test-config';
+import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { testDatabaseUrl } from './test-database';
+
+// The `agent` population in identity (ADR-0045 decisions 2, 3 and 5; docs/design/data/agents.md
+// section 4; migrations 20261213130000 and 20261213130100), as the application role, for both
+// Market fixtures: the population CHECKs, the agent invitation kind (no role, no seller), the
+// agent_access table with its CHECKs, foreign key and privileges, and the reads that sign-in and
+// every request make of it.
+
+const CREATED = '2026-12-13T00:00:00Z';
+
+describe('identity: the agent population (database)', () => {
+  let sql: Client;
+  let db: Persistence;
+
+  beforeAll(async () => {
+    sql = new Client({ connectionString: testDatabaseUrl() });
+    await sql.connect();
+    db = createPersistence();
+  });
+
+  afterAll(async () => {
+    await sql.end();
+    await db.close();
+  });
+
+  /** The constraint (or SQLSTATE) a statement violated, or null when it succeeded. */
+  async function violated(statement: Promise<unknown>): Promise<string | null> {
+    try {
+      await statement;
+      return null;
+    } catch (error) {
+      if (error instanceof DatabaseError) return error.constraint ?? error.code ?? 'unknown';
+      throw error;
+    }
+  }
+
+  async function insertAccount(
+    market: string,
+    population: string,
+    displayName: string | null = 'Agent Name',
+  ): Promise<string> {
+    const id = randomUUID();
+    await sql.query(
+      `INSERT INTO identity.accounts (id, market_id, tenant_id, population, email,
+         email_normalized, display_name, status, signed_up_at, version, created_at)
+       VALUES ($1, $2, 'default', $3, $4, $4, $5, 'active', $6, 1, $6)`,
+      [id, market, population, `${id}@example.com`, displayName, CREATED],
+    );
+    return id;
+  }
+
+  function insertAccess(market: string, accountId: string, state = 'active'): Promise<unknown> {
+    return sql.query(
+      `INSERT INTO identity.agent_access (account_id, market_id, tenant_id, state,
+         state_changed_at, version, created_at)
+       VALUES ($1, $2, 'default', $3, $4, 1, $4)`,
+      [accountId, market, state, CREATED],
+    );
+  }
+
+  function insertInvitation(
+    market: string,
+    kind: string,
+    roleId: string | null,
+    sellerId: string | null = null,
+  ): Promise<unknown> {
+    return sql.query(
+      `INSERT INTO identity.invitations (id, market_id, tenant_id, kind, email, email_normalized,
+         role_id, seller_id, state, version, created_at)
+       VALUES ($1, $2, 'default', $3, $4, $4, $5, $6, 'pending', 1, $7)`,
+      [randomUUID(), market, kind, `${randomUUID()}@example.com`, roleId, sellerId, CREATED],
+    );
+  }
+
+  function insertSession(
+    market: string,
+    accountId: string,
+    population: string,
+    token: Buffer,
+  ): Promise<unknown> {
+    return sql.query(
+      `INSERT INTO identity.sessions (id, market_id, tenant_id, account_id, population, token_hash,
+         transport, created_at, last_seen_at, idle_timeout_seconds, absolute_expires_at)
+       VALUES ($1, $2, 'default', $3, $4, $5, 'cookie', now(), now(), 600, now() + interval '1 hour')`,
+      [randomUUID(), market, accountId, population, createHash('sha256').update(token).digest()],
+    );
+  }
+
+  it('validated every CHECK the first migration added NOT VALID', async () => {
+    const { rows } = await sql.query<{ conname: string; convalidated: boolean }>(
+      `SELECT conname, convalidated FROM pg_constraint
+        WHERE connamespace = 'identity'::regnamespace
+          AND conname = ANY($1::text[]) ORDER BY conname`,
+      [
+        [
+          'accounts_population_check',
+          'invitations_kind_check',
+          'invitations_role_id_check',
+          'invitations_seller_id_check',
+          'sessions_population_check',
+          'sign_in_records_population_check',
+        ],
+      ],
+    );
+
+    expect(rows).toEqual(
+      [
+        'accounts_population_check',
+        'invitations_kind_check',
+        'invitations_role_id_check',
+        'invitations_seller_id_check',
+        'sessions_population_check',
+        'sign_in_records_population_check',
+      ].map((conname) => ({ conname, convalidated: true })),
+    );
+  });
+
+  describe.each(TEST_MARKETS)('in market %s', (market) => {
+    describe('the population CHECKs', () => {
+      it('accepts an agent account, and refuses one without a display name', async () => {
+        expect(await violated(insertAccount(market, 'agent'))).toBeNull();
+        expect(await violated(insertAccount(market, 'agent', null))).toBe(
+          'accounts_display_name_required_check',
+        );
+      });
+
+      it('still refuses a population outside the closed list', async () => {
+        expect(await violated(insertAccount(market, 'marketer'))).toBe('accounts_population_check');
+      });
+
+      it('accepts an agent session with no seller, and an agent sign-in record', async () => {
+        const accountId = await insertAccount(market, 'agent');
+
+        expect(
+          await violated(insertSession(market, accountId, 'agent', randomBytes(32))),
+        ).toBeNull();
+        expect(
+          await violated(
+            sql.query(
+              `INSERT INTO identity.sign_in_records
+                 (id, market_id, tenant_id, population, account_id, outcome, occurred_at, origin,
+                  correlation_id)
+               VALUES ($1, $2, 'default', 'agent', $3, 'signed-in', now(), '198.51.100.1',
+                  'correlation-agent-1')`,
+              [randomUUID(), market, accountId],
+            ),
+          ),
+        ).toBeNull();
+      });
+
+      it('refuses a session or sign-in record of an unknown population', async () => {
+        const accountId = await insertAccount(market, 'agent');
+
+        expect(await violated(insertSession(market, accountId, 'marketer', randomBytes(32)))).toBe(
+          'sessions_population_check',
+        );
+        expect(
+          await violated(
+            sql.query(
+              `INSERT INTO identity.sign_in_records
+                 (id, market_id, tenant_id, population, account_id, outcome, occurred_at, origin,
+                  correlation_id)
+               VALUES ($1, $2, 'default', 'marketer', $3, 'signed-in', now(), '198.51.100.1',
+                  'correlation-agent-2')`,
+              [randomUUID(), market, accountId],
+            ),
+          ),
+        ).toBe('sign_in_records_population_check');
+      });
+    });
+
+    describe('the agent invitation kind (ADR-0045 decision 3)', () => {
+      it('accepts an agent invitation without a role and without a seller', async () => {
+        expect(await violated(insertInvitation(market, 'agent', null))).toBeNull();
+      });
+
+      it('refuses an agent invitation with a role', async () => {
+        expect(await violated(insertInvitation(market, 'agent', randomUUID()))).toBe(
+          'invitations_role_id_check',
+        );
+      });
+
+      it('refuses an agent invitation with a seller', async () => {
+        expect(await violated(insertInvitation(market, 'agent', null, randomUUID()))).toBe(
+          'invitations_seller_id_check',
+        );
+      });
+
+      it('still requires a role on an admin invitation', async () => {
+        expect(await violated(insertInvitation(market, 'admin', null))).toBe(
+          'invitations_role_id_check',
+        );
+      });
+
+      it('still refuses an unknown kind', async () => {
+        expect(await violated(insertInvitation(market, 'marketer', null))).toBe(
+          'invitations_kind_check',
+        );
+      });
+    });
+
+    describe('identity.agent_access', () => {
+      it('accepts an active row for an agent account, and refuses a state outside the list', async () => {
+        const accountId = await insertAccount(market, 'agent');
+
+        expect(await violated(insertAccess(market, accountId))).toBeNull();
+        const other = await insertAccount(market, 'agent');
+        expect(await violated(insertAccess(market, other, 'deleted'))).toBe(
+          'agent_access_state_check',
+        );
+      });
+
+      it('refuses a row for an account of another Market or no account (composite foreign key)', async () => {
+        const accountId = await insertAccount(market, 'agent');
+        const otherMarket = TEST_MARKETS.find((code) => code !== market)!;
+
+        expect(await violated(insertAccess(otherMarket, accountId))).toBe(
+          'agent_access_market_id_account_id_fkey',
+        );
+        expect(await violated(insertAccess(market, randomUUID()))).toBe(
+          'agent_access_market_id_account_id_fkey',
+        );
+      });
+
+      it('lets the application update the state but never delete a row or move it to another Market', async () => {
+        const accountId = await insertAccount(market, 'agent');
+        await insertAccess(market, accountId);
+
+        expect(
+          await violated(
+            sql.query(
+              `UPDATE identity.agent_access SET state = 'suspended', state_changed_at = now(),
+                 version = version + 1 WHERE market_id = $1 AND account_id = $2`,
+              [market, accountId],
+            ),
+          ),
+        ).toBeNull();
+        // 42501: insufficient_privilege.
+        expect(
+          await violated(
+            sql.query('DELETE FROM identity.agent_access WHERE account_id = $1', [accountId]),
+          ),
+        ).toBe('42501');
+        expect(
+          await violated(
+            sql.query(`UPDATE identity.agent_access SET market_id = 'QQ' WHERE account_id = $1`, [
+              accountId,
+            ]),
+          ),
+        ).toBe('42501');
+      });
+
+      it('is read by the agent access reader and with the session for authentication', async () => {
+        const context = marketOf(market);
+        const accountId = await insertAccount(market, 'agent');
+        await insertAccess(market, accountId, 'suspended');
+        const token = randomBytes(32);
+        await insertSession(market, accountId, 'agent', token);
+        const customerId = await insertAccount(market, 'customer', null);
+        const customerToken = randomBytes(32);
+        await insertSession(market, customerId, 'customer', customerToken);
+        const reader = new PrismaAgentAccessReader(db.service);
+        const sessions = new PrismaSessionRepository(db.service);
+
+        const read = await db.unitOfWork.run(
+          context,
+          async () =>
+            ok({
+              agent: await reader.stateOf(context, accountId as Id<'Account'>),
+              customer: await reader.stateOf(context, customerId as Id<'Account'>),
+              agentSession: await sessions.findForAuthentication(
+                context,
+                createHash('sha256').update(token).digest(),
+              ),
+              customerSession: await sessions.findForAuthentication(
+                context,
+                createHash('sha256').update(customerToken).digest(),
+              ),
+            }),
+          { readOnly: true },
+        );
+
+        expect(read.ok).toBe(true);
+        if (!read.ok) return;
+        expect(read.value.agent).toBe('suspended');
+        expect(read.value.customer).toBeNull();
+        expect(read.value.agentSession).toMatchObject({
+          session: { population: 'agent', sellerId: null },
+          agentAccessState: 'suspended',
+          sellerAccessState: null,
+        });
+        expect(read.value.customerSession).toMatchObject({ agentAccessState: null });
+      });
+    });
+  });
+});

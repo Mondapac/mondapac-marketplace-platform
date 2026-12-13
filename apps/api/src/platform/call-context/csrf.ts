@@ -37,8 +37,8 @@ export function csrfTokenMatches(sessionToken: string, presented: unknown): bool
 
 /**
  * Whether an unsafe request to a population's routes must carry both origin headers (Ali's
- * ruling of 2026-10-08; Hassan): the admin and seller panels are reached only through their BFF
- * (ADR-0034 decision 3), which always sends `Origin` and `Sec-Fetch-Site`, so a request without
+ * ruling of 2026-10-08; Hassan): the admin and seller panels and the agent portal are reached
+ * only through their BFF (ADR-0034 decision 3, ADR-0045 decision 7), which always sends `Origin` and `Sec-Fetch-Site`, so a request without
  * them is refused. Customer routes keep accepting a client that sends neither until the
  * storefront and mobile clients are decided. A security floor in code, never in Market config.
  */
@@ -46,13 +46,15 @@ export const ORIGIN_HEADERS_REQUIRED: Readonly<Record<Population, boolean>> = Ob
   admin: true,
   seller: true,
   customer: false,
+  // ADR-0045 decision 7: the agent portal is reached only through its own BFF.
+  agent: true,
 });
 
 /**
  * The origin checks of HF14 (identity design 6.4), for every request with an unsafe method to a
  * route of `population`, with or without a session: refused when `Sec-Fetch-Site` is present and
  * is not `same-origin`, or when `Origin` is present and is not on `allowedOrigins`, the route
- * population's own list. For admin and seller routes a missing header is refused too
+ * population's own list. For admin, seller and agent routes a missing header is refused too
  * ({@link ORIGIN_HEADERS_REQUIRED}); on a customer route a client that sends neither header (a
  * non-browser client) passes this check, and a cookie session still needs its CSRF token.
  */

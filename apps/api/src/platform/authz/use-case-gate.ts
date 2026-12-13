@@ -17,6 +17,7 @@ type DenialReason =
   | 'system-only'
   | 'system-actor-not-allowed'
   | 'authentication-required'
+  | 'population-not-allowed'
   | 'check-unbound'
   | 'check-denied'
   | 'check-malformed'
@@ -78,8 +79,10 @@ function decisionOf(decision: AccessDecision): Denial | null {
  * 3. compares the actor's Market with the context's;
  * 4. decides `system` and `anonymous` itself; under `anonymous` the use case always receives
  *    the Market's anonymous actor, so nothing branches on a signed-in visitor (HF9);
- * 5. for an authenticated actor under `permissions` or `own-resources`, asks the
- *    `AuthorisationCheck` port (identity, from slice 2).
+ * 5. refuses an agent under `permissions` or `own-resources`, and any other population under
+ *    `agent-self` (ADR-0045 decision 6), before asking identity;
+ * 6. for an authenticated actor under `permissions`, `own-resources` or `agent-self`, asks the
+ *    `AuthorisationCheck` port (identity, from slice 2), which decides the same again.
  *
  * An exception inside the gate is a denial (`access.unavailable`). Every denial is logged with
  * the use-case name, the rule, the actor and its id, and the correlation id. The gate opens no
@@ -167,6 +170,11 @@ export class UseCaseGate {
         : createCallContext(market, anonymousActor(market), context.correlationId);
     }
     if (actor.kind === 'anonymous') return new Denial('authentication-required', UNAUTHENTICATED);
+    // ADR-0045 decision 6: an agent holds no key and owns nothing under `own-resources`; only
+    // an agent may pass `agent-self`. Decided here, so no check can widen it.
+    if ((rule.kind === 'agent-self') !== (actor.population === 'agent')) {
+      return new Denial('population-not-allowed', DENIED);
+    }
     if (this.#authorisation === null) return new Denial('check-unbound', UNAVAILABLE);
     return decisionOf(await this.#authorisation.check(context, declaration)) ?? context;
   }
