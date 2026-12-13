@@ -7,6 +7,9 @@ services:
   app:
     image: mcr.microsoft.com/devcontainers/typescript-node:24-bookworm
     command: sleep infinity
+    # An init as PID 1 reaps the apps start.sh starts in the background once they exit, so an
+    # exited process never lingers as a zombie that looks alive to start.sh.
+    init: true
     network_mode: service:postgres
     volumes:
       - ../..:/workspaces:cached
