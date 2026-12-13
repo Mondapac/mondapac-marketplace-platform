@@ -119,7 +119,10 @@ PRs are built with Opus. Every test on AU and ZZ.
     then the repository refuses such a row, which would also break a whole invitation listing);
     the `agent_access` writer asserts the account is of the agent population (no database guard,
     Mojtaba's choice) and agent accounts are created verified (the unverified purge would hit the
-    RESTRICT key).
+    RESTRICT key). Before an agent account can change (verify, rename, email change, disable or
+    enable), identity publishes `v2` of the six account events that carry a population: their `v1`
+    stays frozen at customer, seller and admin (event catalogue contract), and the `Account`
+    aggregate throws for an agent account until then. The security events already name `agent`.
 
 ## Deferred (also in the register, `docs/future-enhancements/items/`)
 
