@@ -10,6 +10,7 @@ import {
   matchClaimTerms,
   prepareVocabulary,
 } from '../src/modules/certification/domain/claim-text-matcher';
+import { RESERVED_SLUGS } from '../src/modules/storefront/domain/templates';
 
 // scripts/ops-data (the operational test data loader, phase 2): the guards that keep it off any
 // production system, and the invariants of the AU scenario's catalog structure. The strict local
@@ -378,6 +379,16 @@ describe('the ops-data AU scenario', () => {
       console.log(problems.length === 0 ? 'ok' : problems.join('; '));
     `);
     expect(answer.out.trim()).toBe('ok');
+  });
+
+  it('gives its information pages only slugs the storefront accepts, never a system page key', () => {
+    const answer = run(`
+      import { SCENARIO } from './scripts/ops-data/scenarios/AU/index.mjs';
+      console.log(JSON.stringify(SCENARIO.content.pages.map((page) => page.slug)));
+    `);
+    const slugs = JSON.parse(answer.out.trim()) as string[];
+    expect(slugs.length).toBeGreaterThan(0);
+    expect(slugs.filter((slug) => RESERVED_SLUGS.has(slug))).toEqual([]);
   });
 });
 

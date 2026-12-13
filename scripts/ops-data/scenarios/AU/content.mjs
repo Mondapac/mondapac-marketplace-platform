@@ -134,21 +134,12 @@ const NAVIGATION = {
 
 const paragraph = (text) => ({ type: 'paragraph', spans: [{ text }] });
 
-/** Information pages (template info-page): title, slug and text blocks. */
+/**
+ * Information pages (template info-page): title, slug and text blocks. Never a system page's key
+ * (the storefront refuses it as reserved): About, Help, Terms and the other footer pages are system
+ * pages since footer pages phase 0, with their own starting texts.
+ */
 const PAGES = [
-  {
-    slug: 'about',
-    title: 'About Mondapac',
-    blocks: [
-      paragraph(
-        'Mondapac brings the butchers, bakers, grocers and makers of Greater Brisbane into one shop, so you can fill one cart from many local sellers.',
-      ),
-      { type: 'heading', level: 2, text: 'Certificates you can check' },
-      paragraph(
-        'A product shows a certification badge only when its seller holds a certificate of that type that we have checked and that has not expired.',
-      ),
-    ],
-  },
   {
     slug: 'delivery',
     title: 'Delivery',
