@@ -14,21 +14,24 @@ STATE=.local/codespace
 mkdir -p "$SHARE" "$STATE"
 
 if [ ! -f "$SHARE/enabled" ]; then
-  # Wait for the loader (its pid file is in .local/logs) to end, up to 90 minutes.
+  # Wait for the loader to end, up to 90 minutes: by its process, not by a pid file, so a
+  # wrapper that exited early never counts as the loader having finished.
   sleep 30
   for _ in $(seq 1 540); do
-    alive=0
-    for pidfile in "$LOGS"/ops-data*.pid; do
-      p="$(cat "$pidfile" 2>/dev/null)"; [ -n "$p" ] && [ -r "/proc/$p/stat" ] && [ "$(awk '{print $3}' "/proc/$p/stat")" != Z ] && alive=1
-    done
-    [ "$alive" = 0 ] && break
+    pgrep -f 'scripts/ops-data/index.mjs' >/dev/null || pgrep -f 'ops-data.done' >/dev/null || break
     sleep 10
   done
-  echo "loader finished ($(cat "$STATE/ops-data.done" 2>/dev/null || echo 'no done marker')); sharing on"
-  exec bash .devcontainer/share.sh on
+  if [ ! -s "$STATE/ops-data.done" ]; then
+    echo "the loader did not finish (see $LOGS/ops-data.log); sharing stays off so a rerun can use the local origins"
+  else
+    echo "loader finished ($(cat "$STATE/ops-data.done" 2>/dev/null || echo 'no done marker')); sharing on"
+    exec bash .devcontainer/share.sh on
+  fi
 fi
 
-# Mailpit behind a password, through its own tunnel.
+# Mailpit behind a password, through its own tunnel (only while sharing is on).
+mail=""
+if [ -f "$SHARE/enabled" ]; then
 if [ ! -f "$SHARE/mail-auth" ]; then
   (umask 077; echo "team:$(node -e "process.stdout.write(require('node:crypto').randomBytes(12).toString('base64url'))")" >"$SHARE/mail-auth")
 fi
@@ -40,17 +43,17 @@ setsid nohup node .devcontainer/mail-proxy.mjs "$SHARE/mail-auth" >"$LOGS/mail-p
 echo $! >"$SHARE/mailproxy.pid"
 setsid nohup cloudflared tunnel --no-autoupdate --url http://localhost:8026 >"$LOGS/tunnel-mail.log" 2>&1 </dev/null &
 echo $! >"$SHARE/tunnel-mail.pid"
-mail=""
 for _ in $(seq 1 60); do
   mail="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$LOGS/tunnel-mail.log" | head -n 1)"
   [ -n "$mail" ] && break
   sleep 1
 done
+fi
 
 # Wait for the apps (up to 15 minutes), then report.
 code() { curl -s -o /dev/null -m 10 -w '%{http_code}' "$1"; }
 for _ in $(seq 1 90); do
-  [ "$(code http://localhost:3000/health)" = 200 ] && [ "$(code http://localhost:3002/sign-in)" = 200 ] && break
+  [ "$(code http://localhost:3000/health)" = 200 ] && [ "$(code http://localhost:3002/sign-in)" != 000 ] && break
   sleep 10
 done
 sleep 20
@@ -58,8 +61,8 @@ sleep 20
 report="$(mktemp)"
 {
   echo "time: $(date -u +%FT%TZ)  commit: $(git rev-parse --short HEAD)"
-  cat "$SHARE/urls.txt"
-  echo "Mailpit      : ${mail:-not opened}  (user:password $(cat "$SHARE/mail-auth"))"
+  cat "$SHARE/urls.txt" 2>/dev/null || echo "sharing is off"
+  echo "Mailpit      : ${mail:-not opened}  (user:password $(cat "$SHARE/mail-auth" 2>/dev/null))"
   echo
   for p in 3000/health 3001/sign-in 3002/sign-in 3003/ 8025/; do echo "local $p -> $(code "http://localhost:$p")"; done
   echo "ops-data.done: $(cat "$STATE/ops-data.done" 2>/dev/null || echo none)"
