@@ -19,6 +19,7 @@ copy_if_missing() {
 copy_if_missing .env.example .env
 copy_if_missing apps/seller/.env.example apps/seller/.env.local
 copy_if_missing apps/admin/.env.example apps/admin/.env.local
+copy_if_missing apps/agent/.env.example apps/agent/.env.local
 # The buyer site's defaults: sample data only (API_BASE_URL empty), as in scripts/dev-local.bat.
 copy_if_missing apps/web/.env.example apps/web/.env.local
 

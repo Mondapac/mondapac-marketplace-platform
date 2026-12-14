@@ -66,6 +66,10 @@ describe('check-panel-boundaries command line', () => {
 describe('check-panel-boundaries', () => {
   it.each([
     ['apps/seller/src/a.ts', "import { x } from '@mondapac/admin';", 'another app'],
+    ['apps/agent/src/a.ts', "import { x } from '@mondapac/admin';", 'another app'],
+    ['apps/admin/src/a.ts', "import { x } from '@mondapac/agent';", 'another app'],
+    ['apps/agent/src/a.ts', "import { x } from '@mondapac/api';", 'apps/api'],
+    ['packages/ui/src/a.ts', "import { x } from '@mondapac/agent';", 'imports no app'],
     ['apps/seller/src/a.ts', "import { x } from '@mondapac/api';", 'apps/api'],
     ['apps/seller/src/a.ts', "export { x } from '../../admin/src/y';", 'leaves its package'],
     [

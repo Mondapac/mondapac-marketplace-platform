@@ -157,6 +157,16 @@ body {
     radial-gradient(45% 40% at 10% 95%, rgba(11, 107, 92, 0.45), transparent 70%),
     radial-gradient(50% 45% at 85% 5%, rgba(27, 175, 122, 0.3), transparent 70%);
 }
+.mp-auth-showcase[data-panel='agent'] {
+  /* The agent portal (ADR-0045): the admin base with warm amber and violet fields, so an agent
+     never mistakes its sign-in for a panel's. */
+  --mp-showcase-halo: rgba(245, 158, 11, 0.3);
+  background-image:
+    radial-gradient(60% 55% at 0% 0%, rgba(98, 80, 214, 0.4), transparent 70%),
+    radial-gradient(55% 50% at 100% 100%, rgba(217, 119, 6, 0.4), transparent 70%),
+    radial-gradient(45% 40% at 10% 95%, rgba(180, 83, 9, 0.2), transparent 70%),
+    radial-gradient(50% 45% at 85% 5%, rgba(245, 158, 11, 0.38), transparent 70%);
+}
 .mp-auth-showcase::before {
   content: '';
   position: absolute;

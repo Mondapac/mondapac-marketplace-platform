@@ -78,6 +78,7 @@ const shards = [
     .map((shard, index) => ({ name: `api modules ${index + 1}`, paths: shard.paths })),
   { name: 'apps/admin', paths: ['apps/admin'] },
   { name: 'apps/seller', paths: ['apps/seller'] },
+  { name: 'apps/agent', paths: ['apps/agent'] },
   { name: 'apps/web', paths: ['apps/web'] },
   { name: 'packages', paths: ['packages'] },
 ];

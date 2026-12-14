@@ -1,0 +1,61 @@
+import 'server-only';
+import { headers } from 'next/headers';
+import { INTERNAL_ADDRESS_HEADER, MissingClientAddressError } from '@mondapac/panel-server';
+import { panelConfig } from './config.ts';
+import { isAllowed, panelHostFor, upstreamHeaders } from './bff.ts';
+
+export type ServerGet<T> =
+  | { readonly kind: 'ok'; readonly body: T }
+  | { readonly kind: 'signed-out' }
+  | { readonly kind: 'unavailable' };
+
+/**
+ * A GET from a server component to the API, with the same allowlist, mapping and header code as
+ * the relay (ADR-0034 decision 4): the portal's session cookie, the Market of the host and the
+ * signed client address. It never sets a cookie: a rejected session is cleared through
+ * `/session-ended`. A path off the relay's allowlist is refused here too.
+ */
+export async function serverGet<T>(
+  path: string,
+  options: { readonly timeoutMs?: number } = {},
+): Promise<ServerGet<T>> {
+  if (!isAllowed('GET', path.split('/'))) throw new Error(`serverGet: '${path}' is not allowed`);
+  const config = panelConfig();
+  const incoming = await headers();
+  const host = panelHostFor(config, incoming.get('host'));
+  if (host === undefined) return { kind: 'unavailable' };
+  const request = new Request(`${host.origin}/`, {
+    headers: {
+      cookie: incoming.get('cookie') ?? '',
+      accept: 'application/json',
+      // Set by server.mjs on every request; the signer reads only this name (ADR-0037).
+      ...(incoming.has(INTERNAL_ADDRESS_HEADER)
+        ? { [INTERNAL_ADDRESS_HEADER]: incoming.get(INTERNAL_ADDRESS_HEADER) ?? '' }
+        : {}),
+    },
+  });
+  try {
+    const response = await fetch(`${config.apiBaseUrl}/${path}`, {
+      method: 'GET',
+      headers: upstreamHeaders(request, host, config),
+      cache: 'no-store',
+      redirect: 'manual',
+      ...(options.timeoutMs === undefined
+        ? {}
+        : { signal: AbortSignal.timeout(options.timeoutMs) }),
+    });
+    // 401 is a missing or ended session; 403 is a session the API refuses for this portal (an
+    // agent whose access was suspended, or a session of another population): both sign out.
+    if (response.status === 401 || response.status === 403) return { kind: 'signed-out' };
+    if (!response.ok) return { kind: 'unavailable' };
+    return { kind: 'ok', body: (await response.json()) as T };
+  } catch (error) {
+    if (error instanceof MissingClientAddressError) {
+      console.log(JSON.stringify({ msg: 'panel.server-get.client-address-missing' }));
+    }
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      console.log(JSON.stringify({ msg: 'panel.server-get.timeout', path }));
+    }
+    return { kind: 'unavailable' };
+  }
+}

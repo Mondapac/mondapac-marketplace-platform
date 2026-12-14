@@ -61,6 +61,8 @@ if (code === undefined || !/^[A-Z]{2}$/.test(code)) {
 }
 const sellerOrigin = process.env.SELLER_PANEL_ORIGIN ?? 'http://seller.localhost:3001';
 const adminOrigin = process.env.ADMIN_PANEL_ORIGIN ?? 'http://admin.localhost:3002';
+// The agent portal (ADR-0045 decision 7, `pnpm dev:agent`).
+const agentOrigin = process.env.AGENT_PANEL_ORIGIN ?? 'http://agent.localhost:3004';
 // Opt-in: the buyer site's origin (the local demo's slot is http://storefront.localhost:3003).
 // Unset, the customer list and links stay as committed and no unsafe customer request is allowed.
 const storefrontOrigin = process.env.STOREFRONT_ORIGIN;
@@ -126,7 +128,9 @@ if (
     given(requestOriginLimit) ||
     given(refundCredit) ||
     given(fakeTestFleet)) &&
-  ![sellerOrigin, adminOrigin, ...(storefrontOrigin ? [storefrontOrigin] : [])].every(onThisMachine)
+  ![sellerOrigin, adminOrigin, agentOrigin, ...(storefrontOrigin ? [storefrontOrigin] : [])].every(
+    onThisMachine,
+  )
 ) {
   console.error(
     'LOCAL_MAIL_ORIGIN_LIMIT, LOCAL_SIGN_IN_ORIGIN_LIMIT, LOCAL_REQUEST_ORIGIN_LIMIT, LOCAL_REFUND_CREDIT and LOCAL_FAKE_TEST_FLEET are refused: a panel or site origin is not on this machine',
@@ -142,6 +146,9 @@ for (const [page, url] of Object.entries(targets.seller)) {
 }
 for (const [page, url] of Object.entries(targets.admin)) {
   targets.admin[page] = `${adminOrigin}${new URL(url).pathname}`;
+}
+for (const [page, url] of Object.entries(targets.agent ?? {})) {
+  targets.agent[page] = `${agentOrigin}${new URL(url).pathname}`;
 }
 if (storefrontOrigin !== undefined && storefrontOrigin !== '') {
   for (const [page, url] of Object.entries(targets.customer ?? {})) {
@@ -162,15 +169,14 @@ config.allowedOrigins = {
           committedCustomer.every((origin) => typeof origin === 'string')
         ? committedCustomer
         : [],
-  // The agent portal (ADR-0045 decision 7) is not served locally yet: its list stays empty, so
-  // every unsafe agent request is refused (fail closed).
-  agent: [],
+  // The agent portal (ADR-0045 decision 7): its own host, disjoint from the other lists.
+  agent: [agentOrigin],
 };
 
 // Mail (email standard v1.0): the local panels and site are the Market's own origins, so the
 // buttons of the HTML part link there; the local storefront serves the logos.
 if (config.mailLayout !== undefined) {
-  const local = [sellerOrigin, adminOrigin];
+  const local = [sellerOrigin, adminOrigin, agentOrigin];
   if (storefrontOrigin !== undefined && storefrontOrigin !== '') {
     local.push(storefrontOrigin);
     config.mailLayout.assetBaseUrl = `${storefrontOrigin}/email`;
@@ -216,6 +222,7 @@ if (given(fakeTestFleet)) {
 const RECORDED = [
   'SELLER_PANEL_ORIGIN',
   'ADMIN_PANEL_ORIGIN',
+  'AGENT_PANEL_ORIGIN',
   'STOREFRONT_ORIGIN',
   'LOCAL_MAIL_ORIGIN_LIMIT',
   'LOCAL_SIGN_IN_ORIGIN_LIMIT',

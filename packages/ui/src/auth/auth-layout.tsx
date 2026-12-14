@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export type AuthPanel = 'seller' | 'admin';
+export type AuthPanel = 'seller' | 'admin' | 'agent';
 
 export interface AuthShowcaseCard {
   readonly name: string;
@@ -35,6 +35,8 @@ export function AuthLayout({
   showcaseCards,
   children,
 }: AuthLayoutProps) {
+  // The agent portal has no showcase token of its own yet: it takes the admin base, and its own
+  // colour fields come from `data-panel` in styles.css.
   const showcaseBackground = panel === 'seller' ? 'bg-showcase-seller' : 'bg-showcase-admin';
   return (
     <div className="grid min-h-screen grid-cols-1 bg-surface lg:grid-cols-[minmax(480px,45%)_1fr]">

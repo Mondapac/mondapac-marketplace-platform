@@ -119,10 +119,25 @@ PRs are built with Opus. Every test on AU and ZZ.
   `agent` controller injects only `agent-self` or `anonymous` use cases, and no other controller
   injects an `agent-self` one. HTTP test `test/agent-sign-in.e2e.spec.ts` (AU and ZZ), including
   agent sessions refused on admin routes and the other way round.
+- Phase 1 A2b (`apps/agent`, the agent portal): a thin Next.js app on the ADR-0034 pattern
+  (`server.mjs`, `proxy.ts`, next-intl, `@mondapac/ui`), `pnpm dev:agent` on
+  `agent.localhost:3004`. Its relay (`src/server/bff.ts`) is narrower than the panels': exactly
+  four routes as fixed strings (`GET identity/agent/session`, `POST identity/agent/sign-in`,
+  `second-factor`, `sign-out`), everything else 404 without reaching the API; no query string
+  crosses; only the `__Host-session-agent-` cookie crosses, both ways; unsafe requests need
+  `Origin` equal to the host and `Sec-Fetch-Site: same-origin`; body cap 8 KB. The server-side
+  session read uses the same allowlist. Strict nonce CSP (also `frame-src`, `worker-src` none),
+  `X-Frame-Options: DENY`, CORP same-origin. Its ADR-0037 keyId must be `agent` or `panel-agent`
+  (optionally `-<suffix>`); start-up refuses another panel's key. Pages: sign-in (password, then
+  code or backup code; no enrolment, no reset, no "keep me signed in"; help is the support
+  address), a minimal signed-in shell (name, theme, sign-out, an empty home saying the portal is
+  coming) and `/session-ended`. The dev script now lists the agent origin and points the agent
+  link pages at it; `pnpm boundaries`, lint shards and the panel ESLint rules include `apps/agent`.
 - Owed by later PRs (reviews of PR #1874, Hassan, Mohammad, Mojtaba):
-  - A2b: `apps/agent` (thin Next.js app, BFF allowlist of the `identity/agent` routes, nonce CSP,
-    sign-in pages, `pnpm dev:agent` on `agent.localhost:3004`, panel boundaries) and the dev
-    script's agent origin.
+  - From A2b: the Codespaces `start.sh` and `share.sh` and the laptop `dev-local.bat` do not start
+    or share the agent portal yet (run `pnpm dev:agent` by hand); the portal has no password
+    reset (FE-20261213-agents-portal-password-reset) and shows the support address of its own
+    setting (FE-20261213-agents-portal-support-email-setting).
   - With the agent second-factor reset (B phase): an agent enrolment link and its mail, so an
     agent without an active factor can enrol again.
   - B (suspend an agent): suspending takes the `agent_access` row lock and revokes the sessions in
@@ -148,5 +163,7 @@ PRs are built with Opus. Every test on AU and ZZ.
 - FE-20261213-agents-phone-join-codes: join codes sent to a phone number, after SMS in identity.
 - FE-20261213-agents-referral-link-at-seller-signup: an agent's link in seller sign-up, with admin approval.
 - FE-20261213-agents-conversation-live-push: live push of new messages instead of polling.
+- FE-20261213-agents-portal-password-reset: forgot and reset password in the agent portal.
+- FE-20261213-agents-portal-support-email-setting: the portal shows the admin-set support address.
 - FE-20261213-agents-without-abn: agents without a business identifier (AU: 47 % withholding and ATO reporting).
 - FE-20261213-agents-other-rate-bases: other rate bases (share of the platform commission, gross).

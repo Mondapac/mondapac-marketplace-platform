@@ -15,6 +15,7 @@
     "dev:photo-worker": "node scripts/dev-worker.mjs photo-worker",
     "dev:seller": "pnpm --filter @mondapac/seller dev",
     "dev:admin": "pnpm --filter @mondapac/admin dev",
+    "dev:agent": "pnpm --filter @mondapac/agent dev",
     "dev:web": "pnpm --filter @mondapac/web dev",
     "build": "pnpm db:generate && pnpm -r build && node scripts/check-built-kernel.mjs && node scripts/check-built-parser.mjs && node scripts/check-built-manifest.mjs",
     "typecheck": "tsc -p tsconfig.json && pnpm -r typecheck",
