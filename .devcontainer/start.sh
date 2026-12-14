@@ -17,6 +17,22 @@ mkdir -p "$LOGS"
 export MARKET_CONFIG_DIR="$PWD/.local/markets"
 export SERVICE_AREA_CONFIG_DIR="$PWD/.local/service-areas"
 
+# A pid file from before the container last started names a process that is gone; its number may
+# now belong to another process. Drop them all once per container start (boot id + start of PID 1).
+# share.sh does the same for its tunnels (.local/share/container-start).
+container_start="$(cat /proc/sys/kernel/random/boot_id)-$(sed 's/.*) //' /proc/1/stat | awk '{print $20}')"
+if [ "$(cat "$LOGS/container-start" 2>/dev/null)" != "$container_start" ]; then
+  rm -f "$LOGS"/*.pid
+  echo "$container_start" >"$LOGS/container-start"
+fi
+
+# Running: the process exists and has not exited (a zombie, state Z, has exited).
+alive() {
+  local pid
+  pid="$(cat "$1" 2>/dev/null)" || return 1
+  [ -n "$pid" ] && [ -r "/proc/$pid/stat" ] && [ "$(awk '{print $3}' "/proc/$pid/stat" 2>/dev/null)" != Z ]
+}
+
 if [ ! -d node_modules ] || [ ! -f "$MARKET_CONFIG_DIR/AU.json" ]; then
   echo "Setup has not finished; running .devcontainer/setup.sh first"
   bash .devcontainer/setup.sh
@@ -113,7 +129,7 @@ launch() {
     set -- bash -c 'set -a; . "$0"; set +a; exec "$@"' "$settings" "$@"
   fi
   local pidfile="$LOGS/$name.pid"
-  if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
+  if alive "$pidfile"; then
     echo "$name is already running (pid $(cat "$pidfile"))"
     return
   fi
@@ -178,7 +194,7 @@ if [ "$OPS" = 1 ]; then
   done_as="$(cat "$STATE/ops-data.done" 2>/dev/null || true)"
   if [ "$done_as" != full ] && [ "$done_as" != "$want" ]; then
     pidfile="$LOGS/ops-data.pid"
-    if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
+    if alive "$pidfile"; then
       echo "ops-data is already running (pid $(cat "$pidfile"))"
     else
       loader_env=()

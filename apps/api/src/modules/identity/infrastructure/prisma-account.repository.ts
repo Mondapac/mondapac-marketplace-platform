@@ -72,7 +72,7 @@ const SELECTED = {
   signedUpAt: true,
   version: true,
   createdAt: true,
-  passwordCredential: { select: { passwordHash: true, changedAt: true } },
+  passwordCredential: { select: { passwordHash: true, changedAt: true, isSet: true } },
 } as const;
 
 /** One account row as {@link SELECTED} reads it. */
@@ -96,7 +96,11 @@ interface SelectedRow {
   readonly signedUpAt: Date;
   readonly version: number;
   readonly createdAt: Date;
-  readonly passwordCredential: { readonly passwordHash: string; readonly changedAt: Date } | null;
+  readonly passwordCredential: {
+    readonly passwordHash: string;
+    readonly changedAt: Date;
+    readonly isSet: boolean;
+  } | null;
 }
 
 /**
@@ -337,6 +341,7 @@ export class PrismaAccountRepository implements AccountRepository {
       credential: {
         passwordHash: credential.passwordHash,
         changedAt: toInstant(credential.changedAt),
+        isSet: credential.isSet,
       },
     };
     return Account.restore(state);
@@ -373,6 +378,7 @@ export class PrismaAccountRepository implements AccountRepository {
           accountId: state.id,
           passwordHash: state.credential.passwordHash,
           changedAt: toDate(state.credential.changedAt),
+          isSet: state.credential.isSet !== false,
         },
         select: { accountId: true },
       });
@@ -437,6 +443,7 @@ export class PrismaAccountRepository implements AccountRepository {
       data: {
         passwordHash: state.credential.passwordHash,
         changedAt: toDate(state.credential.changedAt),
+        isSet: state.credential.isSet !== false,
       },
     });
   }

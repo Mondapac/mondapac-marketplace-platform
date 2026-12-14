@@ -231,7 +231,7 @@ export class AdminChangePasswordRequest {
   code!: string;
 }
 
-class AdminSessionTimes {
+export class AdminSessionTimes {
   @ApiProperty({ description: 'The idle timeout in seconds, counted from the last request.' })
   idleTimeoutSeconds!: number;
 

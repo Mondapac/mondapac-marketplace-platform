@@ -1,4 +1,9 @@
 import {
+  AGENT_ACCESS_READER,
+  type AgentAccessReader,
+} from '../../src/modules/identity/application/ports/agent-access.reader';
+import type { AgentAccessStateCode } from '../../src/modules/identity/domain/agent-access';
+import {
   EXTERNAL_IDENTITY_REPOSITORY,
   type ExternalIdentity,
   type ExternalIdentityRepository,
@@ -201,6 +206,11 @@ export class IdentityFakes {
   readonly audits: (AuditEntry & { actor: string; marketId: string })[] = [];
   readonly links = new Map<string, OneTimeLinkState>();
   readonly sellerAccess = new Map<string, SellerAccessState>();
+  /** `identity.agent_access` by account id (ADR-0045 decision 5). */
+  readonly agentAccess = new Map<
+    string,
+    { readonly marketId: string; readonly state: AgentAccessStateCode }
+  >();
   readonly memberships = new Map<string, SellerMembershipState>();
   readonly roles = new Map<string, RoleState>();
   readonly assignments = new Map<string, RoleAssignmentState>();
@@ -285,6 +295,7 @@ export class IdentityFakes {
     this.review.reset();
     this.links.clear();
     this.sellerAccess.clear();
+    this.agentAccess.clear();
     this.memberships.clear();
     this.roles.clear();
     this.assignments.clear();
@@ -1367,6 +1378,19 @@ export class IdentityFakes {
     },
   };
 
+  private agentAccessStateOf(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+  ): AgentAccessStateCode | null {
+    const row = this.agentAccess.get(accountId);
+    return row === undefined || row.marketId !== market.marketId ? null : row.state;
+  }
+
+  readonly agentAccessReader: AgentAccessReader = {
+    stateOf: (market: MarketContext, accountId: Id<'Account'>) =>
+      Promise.resolve(this.agentAccessStateOf(market, accountId)),
+  };
+
   readonly sessionRepository: SessionRepository = {
     add: (_market: MarketContext, session: Session, tokenHash: Uint8Array) => {
       this.sessions.set(session.id, { session, tokenHash: hex(tokenHash) });
@@ -1392,6 +1416,7 @@ export class IdentityFakes {
         activeMembershipSellerId: membership?.sellerId ?? null,
         sellerAccessState:
           access === undefined || access.marketId !== market.marketId ? null : access.state,
+        agentAccessState: this.agentAccessStateOf(market, found.session.accountId),
       };
       return Promise.resolve(answer);
     },
@@ -2239,6 +2264,8 @@ export class IdentityFakes {
       .overrideProvider(EXTERNAL_IDENTITY_REPOSITORY)
       .useValue(this.externalIdentityRepository)
       .overrideProvider(SIGN_IN_PROVIDERS_PORT)
-      .useValue(this.signInProviders);
+      .useValue(this.signInProviders)
+      .overrideProvider(AGENT_ACCESS_READER)
+      .useValue(this.agentAccessReader);
   }
 }

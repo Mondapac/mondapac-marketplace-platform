@@ -100,6 +100,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],
     },
+    // docs/design/data/agents.md section 1 (ADR-0045 decision 5): an agent's access state, never
+    // deleted; only the state, its instant and the version change.
+    'identity.agent_access': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['state', 'state_changed_at', 'version'],
+    },
     'identity.seller_step_up_policies': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'identity.step_up_proofs': {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],

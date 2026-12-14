@@ -24,7 +24,11 @@ export interface SignInAdminInput {
   readonly client: SignInClient;
 }
 
-export type SignInAdminOutput = AdminSecondStepOutcome;
+/** Never `second-factor.not-enrolled`: an admin with no active factor is mailed a link. */
+export type SignInAdminOutput = Exclude<
+  AdminSecondStepOutcome,
+  { readonly code: 'second-factor.not-enrolled' }
+>;
 
 export type SignInAdminFailure =
   | { readonly code: 'validation.failed'; readonly fields: readonly FieldProblem[] }
@@ -76,6 +80,7 @@ export class SignInAdmin extends UseCase<SignInAdminInput, SignInAdminOutput, Si
       policy: deps.policy,
       ids: deps.ids,
       challengeTokens: deps.challengeTokens,
+      enrolByMail: true,
     });
     this.#flow = new SignInFlow('admin', deps, null, null, null, step);
   }
@@ -106,6 +111,9 @@ export class SignInAdmin extends UseCase<SignInAdminInput, SignInAdminOutput, Si
       ) {
         throw new Error(`SignInAdmin: ${code} for an admin`);
       }
+    }
+    if (outcome.ok && outcome.value.code === 'second-factor.not-enrolled') {
+      throw new Error('SignInAdmin: no enrolment mail for an admin');
     }
     return outcome as Result<SignInAdminOutput, SignInAdminFailure>;
   }

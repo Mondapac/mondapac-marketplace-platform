@@ -151,6 +151,15 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
       .set({ 'x-market-id': code, cookie })
       .send(body);
 
+  /** `GET identity/customer/session` with the session cookie a sign-in set. */
+  const sessionOf = (code: string, response: request.Response) =>
+    http()
+      .get('/identity/customer/session')
+      .set({
+        'x-market-id': code,
+        cookie: cookiesOf(response.headers['set-cookie'])[`__Host-session-customer-${code}`]!.pair,
+      });
+
   /** A wrong code for this one: the last digit moved on. */
   const wrong = (digits: string) => `${digits.slice(0, 5)}${(Number(digits[5]) + 1) % 10}`;
 
@@ -238,6 +247,8 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
       expect(cookies[cookieName]!.line).toContain('Max-Age=0');
       expect(cookies[sessionName]!.line).toMatch(/SameSite=Lax$/);
       expect(fakes.records.at(-1)).toMatchObject({ accountId, outcome: 'signed-in' });
+      // A password chosen at sign-up: Settings keeps the change form.
+      expect((await sessionOf(code, signedIn)).body).toMatchObject({ passwordSet: true });
 
       // Used once: the same code again is refused.
       const again = await verify(code, digits, cookie);
@@ -280,6 +291,9 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
       expect(account.emailVerifiedAt).not.toBeNull();
       expect(account.displayName).toBe('Sam');
       expect(account.credential.passwordHash).not.toBe(fakeHashOf(PASSWORD));
+      // Nobody holds the replaced password: Settings offers to set one by emailed link.
+      expect(account.credential.isSet).toBe(false);
+      expect((await sessionOf(code, claimed)).body).toMatchObject({ passwordSet: false });
       expect(fakes.events.map((e) => e.type)).toEqual(
         expect.arrayContaining([
           'identity.sign-up-repeated.v1',
@@ -339,6 +353,11 @@ describe('customer sign-in with an emailed code over HTTP (integration)', () => 
       });
       expect(account!.emailVerifiedAt).not.toBeNull();
       expect(fakes.events.map((e) => e.type)).toContain('identity.customer-account-registered.v1');
+      // No password yet (the bug: Settings asked for a current one): the session says so.
+      expect(account!.credential.isSet).toBe(false);
+      const summary = await sessionOf(code, created);
+      expect(summary.status).toBe(200);
+      expect(summary.body).toMatchObject({ passwordSet: false });
 
       // The request is used: a second "Create account" is refused.
       const twice = await signUp(code, {}, cookie);

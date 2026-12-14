@@ -41,7 +41,8 @@ export interface SessionAuthenticatorDependencies {
  * account's active membership and the state of the session's seller. The session must be of
  * the request's Market and the presented transport, not revoked, inside both lifetimes (6.1),
  * and its account active; a seller session's membership must be of its seller, and that seller
- * not suspended (slice 5). The actor carries the session's seller. Every
+ * not suspended (slice 5); an agent session's account must have its agent access `active`
+ * (ADR-0045 decision 5). The actor carries the session's seller. Every
  * cause is the same `credential.rejected`; nothing is cached; the token is never logged.
  *
  * The once-a-minute `lastSeenAt` write runs afterwards in its own short read-write unit; a
@@ -65,7 +66,13 @@ export class SessionAuthenticator implements Authenticator {
       { readOnly: true },
     );
     if (!found.ok || found.value === null) return err(REJECTED);
-    const { session, accountStatus, activeMembershipSellerId, sellerAccessState } = found.value;
+    const {
+      session,
+      accountStatus,
+      activeMembershipSellerId,
+      sellerAccessState,
+      agentAccessState,
+    } = found.value;
     // 6.2, slice 5: a seller session needs the account's active membership of the session's
     // seller, and that seller not suspended; any other session carries no seller.
     const sellerHolds =
@@ -75,11 +82,17 @@ export class SessionAuthenticator implements Authenticator {
           sellerAccessState !== null &&
           sellerAccessState !== 'suspended'
         : session.sellerId === null;
+    // ADR-0045 decision 5: an agent session needs the account's agent access row in `active`
+    // (suspending revokes the sessions too; this read refuses one that outlived it). Any other
+    // session's account has no such row.
+    const agentHolds =
+      session.population === 'agent' ? agentAccessState === 'active' : agentAccessState === null;
     if (
       session.marketId !== market.marketId ||
       session.transport !== credential.transport ||
       accountStatus !== 'active' ||
       !sellerHolds ||
+      !agentHolds ||
       !sessionIsLive(session, now)
     ) {
       return err(REJECTED);

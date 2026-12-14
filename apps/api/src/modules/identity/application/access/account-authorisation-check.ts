@@ -7,6 +7,7 @@ import type {
   AuthorisationCheck,
 } from '../../../../platform/authz';
 import type { AccountRepository } from '../ports/account.repository';
+import type { AgentAccessReader } from '../ports/agent-access.reader';
 import type { RoleGrantReader } from '../ports/role-grant-reader';
 import type { SellerAccessRepository } from '../ports/seller-access.repository';
 import type { SellerMembershipRepository } from '../ports/seller-team.repository';
@@ -23,6 +24,11 @@ export interface AccountAuthorisationCheckDependencies {
   readonly accounts: AccountRepository;
   readonly memberships: SellerMembershipRepository;
   readonly sellerAccess: SellerAccessRepository;
+  /**
+   * The agent's access state (ADR-0045 decision 5), for the rule `agent-self`. Production binds
+   * it; where a test leaves it out, `agent-self` is denied (fail closed).
+   */
+  readonly agentAccess?: AgentAccessReader;
   /** The account's role, read in the check's own read-only unit (slice 8a-1). */
   readonly grants: RoleGrantReader;
   /**
@@ -34,7 +40,7 @@ export interface AccountAuthorisationCheckDependencies {
 
 /**
  * identity's {@link AuthorisationCheck} (identity design 5.2; platform-foundations 6.3). The gate
- * calls it for an authenticated actor under `own-resources` or `permissions`. It reads committed
+ * calls it for an authenticated actor under `own-resources`, `permissions` or `agent-self`. It reads committed
  * state on each call, in one read-only unit of its own and never inside the caller's (PN3), and
  * caches nothing (R4):
  *
@@ -49,6 +55,11 @@ export interface AccountAuthorisationCheckDependencies {
  *   permission registry: a key the registry does not declare, or declares in another scope than
  *   the population's, is never held (R2, R7), so no separate scope test can disagree with it.
  *
+ * - `agent-self` (ADR-0045 decision 6): allowed only for the agent population, its account
+ *   active and its `agent_access` state `active`. An agent is denied every other rule before any
+ *   read (it holds no key and owns nothing under `own-resources`), and every other population is
+ *   denied `agent-self`; the gate decides the same first.
+ *
  * A customer never holds a key (R2): a `permissions` rule is denied to one before any read. An
  * exception propagates; the gate turns it into `access.unavailable` (fail closed).
  */
@@ -59,6 +70,11 @@ export class AccountAuthorisationCheck implements AuthorisationCheck {
     const { actor, market } = context;
     if (actor.kind !== 'authenticated') return DENIED;
     const rule = declaration.rule;
+    if (rule.kind === 'agent-self' || actor.population === 'agent') {
+      return rule.kind === 'agent-self' && actor.population === 'agent'
+        ? this.checkAgent(context)
+        : DENIED;
+    }
     if (rule.kind !== 'own-resources' && rule.kind !== 'permissions') return DENIED;
     const required = rule.kind === 'permissions' ? rule.allOf : null;
     if (required !== null && actor.population === 'customer') return DENIED;
@@ -123,5 +139,37 @@ export class AccountAuthorisationCheck implements AuthorisationCheck {
       grant,
     });
     return holdsEvery(held, required) ? ALLOWED : DENIED;
+  }
+
+  /**
+   * `agent-self` for an agent actor (ADR-0045 decisions 5 and 6): the account exists in the
+   * actor's Market, is of the agent population and active, and its agent access is `active`,
+   * read in one read-only unit of its own. Whether the resource is the agent's own is the use
+   * case's check, as under `own-resources`.
+   */
+  private async checkAgent(context: CallContext): Promise<AccessDecision> {
+    const { actor, market } = context;
+    const agentAccess = this.deps.agentAccess;
+    if (actor.kind !== 'authenticated' || actor.sellerId !== null || agentAccess === undefined) {
+      return DENIED;
+    }
+    const read = await this.deps.unitOfWork.run(
+      market,
+      async () =>
+        ok({
+          account: await this.deps.accounts.findById(market, actor.accountId),
+          state: await agentAccess.stateOf(market, actor.accountId),
+        }),
+      { readOnly: true },
+    );
+    if (!read.ok) return DENIED;
+    const { account, state } = read.value;
+    return account !== null &&
+      account.state.marketId === market.marketId &&
+      account.state.population === 'agent' &&
+      account.state.status === 'active' &&
+      state === 'active'
+      ? ALLOWED
+      : DENIED;
   }
 }

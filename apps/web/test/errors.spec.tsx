@@ -67,7 +67,11 @@ describe('404 page', () => {
     expect(document.activeElement).toBe(title);
     const search = screen.getByRole('search');
     expect(search.getAttribute('action')).toBe('/search');
-    expect(within(search).getByRole('searchbox').getAttribute('name')).toBe('q');
+    const box = within(search).getByRole('searchbox');
+    expect(box.getAttribute('name')).toBe('q');
+    // An empty or blank box cannot be sent.
+    expect(box.hasAttribute('required')).toBe(true);
+    expect(new RegExp(`^(?:${box.getAttribute('pattern')})$`).test('   ')).toBe(false);
     expect(screen.getByRole('link', { name: 'Go to home' }).getAttribute('href')).toBe('/');
     expect(screen.getByRole('button', { name: 'Browse products' })).toBeTruthy();
     const links = within(screen.getByRole('navigation', { name: 'Popular pages' }))

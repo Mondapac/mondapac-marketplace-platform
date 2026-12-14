@@ -345,6 +345,7 @@ describe('audit action catalogue of the booted application (PA 3.2)', () => {
       'identity.admin-session.opened',
       'identity.admin-step-up.refused',
       'identity.admin-step-up.verified',
+      'identity.agent-session.opened',
       'identity.invitation.accepted',
       'identity.invitation.approved',
       'identity.invitation.issued',

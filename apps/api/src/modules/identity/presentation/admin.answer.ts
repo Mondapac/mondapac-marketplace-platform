@@ -31,6 +31,9 @@ export const ADMIN_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'step-up.locked': 409,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
+  // Agents A2: a correct password with no active factor, and an agent whose access is suspended.
+  'second-factor.not-enrolled': 403,
+  'agent-access.suspended': 403,
   'request.throttled': 429,
   'second-factor.locked': 429,
   'request.busy': 503,

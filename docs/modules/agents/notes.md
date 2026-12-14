@@ -1,0 +1,152 @@
+# agents: the agent (marketer) hub
+
+Speed mode (CLAUDE.md): no G1/G2 document; this note, ADR-0045 and the data design
+`docs/design/data/agents.md` are the phase 0 documents. Source: the owner's spec ported from
+Mondapac Drive (13 Dec 2026) and the review of the same day (cards Q1 to Q4). The owner said
+«ساخت» on 13 Dec 2026 10:31Z. This replaces the unmerged November drafts (PRs #714, #715, #717:
+brief, design, data, ux of 6 Nov 2026); the owner chose on 13 Dec 10:35Z to replace them with this
+phase 0 rather than merge and amend them.
+
+## What the module does
+
+Agents (marketers) bring shops (sellers) to the marketplace and earn an admin-set share of those
+shops' net sales.
+
+- **Actors.** Senior admin: issues join codes (`agents.codes.issue`, protected). Admin: views,
+  suspends and reinstates agents, sets rates, manages referrals, approves statements, marks one
+  paid as a fallback (another admin than the approver), answers the conversation
+  (`agents.agent.view|manage`, `agents.agent.reveal-identifier`, `agents.rate.set`,
+  `agents.referral.manage`, `agents.statement.settle`, `agents.statement.mark-paid`,
+  `agents.conversation.reply`; all audited).
+  Agent: own portal on its own host under the rule `agent-self` (no permission keys).
+- **Joining.** A code for one email (and the identity invitation link sent with it); the agent
+  needs both, sets name, password and the Market's business identifier (AU: ABN), and enrols the
+  second factor (ADR-0045 decision 3).
+- **Rates.** Basis points, effective-dated (V2), never rewriting past lines. New agents get the
+  default rate of the Agents settings unless the code carries one; no rate above the settings
+  maximum.
+- **Referrals.** Set by an admin only: one shop to one agent from `startsAt` (backdate limited by
+  the settings); a shop has at most one agent at any instant; a reassignment ends one and starts
+  the next at the same instant; an agent can never be referred to a shop it is a member of.
+- **Commission.** One line per `commission`, `refund-commission` or `refund-base` ledger row of a
+  referred shop: the share of the row's `baseAmount` at the rate in force at the sale, capped at
+  that row's platform commission (Q1). Lines become billable only when the seller order's payout
+  is released (Q2). A refund takes back exactly what it undoes of the sale (a full refund leaves
+  zero), even when the platform bears the refund. A chargeback lost after billing is taken back in
+  full as a refund line in the next statement (owner decision, 13 Dec 2026 11:24Z).
+- **Statements.** The month (Market zone) closes on the settings day: each agent's billable,
+  unbilled lines form one statement per currency, with tax (AU: GST) worked out at close; none when the total is under the settings
+  minimum or not above zero (the lines carry forward; admins are alerted after the settings number
+  of months negative). Admin approves; payout by Stripe transfer (phase 6, switch off until the tax
+  adviser answers) or manual mark-paid with a reference as fallback (its own switch, also off).
+- **What an agent sees (Q4).** Per referred shop: name, status, monthly net sales and own
+  commission. No order, customer or line. Its statements and the conversation.
+- **Conversation.** Threads per agent, general or about one referred shop; plain text up to 4000
+  characters, not edited; unread counts per side; issue flags open, acknowledged, resolved (only
+  admins acknowledge and resolve). Clients poll `messages?after=<id>`. Admin account ids never
+  reach an agent.
+
+## Owner decisions (13 Dec 2026, binding)
+
+- Net sales = goods after refunds, excluding GST and shipping (= ledger `baseAmount`).
+- Payout automatic via Stripe Connect (Express recipient), manual mark-paid only as admin fallback
+  with TOTP step-up, a reference and an audit row.
+- Q1: an agent line never exceeds the platform commission of its ledger row.
+- Q2: billable only after the seller order's payout release; held or disputed orders never
+  become billable while they stay so.
+- Q3: only agents with the Market's business identifier (AU: ABN); tax-registered agents get tax
+  on the statement and a recipient-created tax invoice (AU: GST, RCTI), as per-Market tax
+  configuration; real payouts wait for the tax adviser (super for individual contractors is on
+  the adviser's list).
+- Q4: monthly totals only; the seller terms state that the shop came through an agent.
+- Settings (10:32Z): the module switch, the rates and every other tunable are on the admin page
+  Settings › Marketing › Agents, stored in the `settings` store; module and automatic payout both
+  off by default; manual payout is a third switch, also off. The list is in the data design,
+  section 6.
+
+## Security checklist (Hassan; every PR of its area)
+
+- Join route anonymous (`anonymous-identity` class) and per code, one answer
+  `agents.code-rejected`; the row found through the invitation, code compared in constant time,
+  reserved by a row lock for one account, dead after 5 wrong attempts; codes and emails stored as
+  HMACs with a key id; redeem only by the reserved account.
+- Business identifier sealed, shown masked, revealed only with an audited, rate-limited key.
+- Second factor mandatory for agents; step-up for payout-account changes and the Stripe update
+  link; TOTP step-up for protected settings, manual mark-paid and code issue.
+- Conversation: per-account write limit (PostgreSQL class `agent-conversation-write`), plain-text
+  rendering, foreign keys inside the schema, no
+  admin account ids to agents. Strict nonce-based CSP in `apps/agent`.
+- Contract test: agent routes refuse other populations, and other routes refuse agents.
+- No AI tools on agent routes; no Stripe SDK in `agents`.
+
+## Phases (one short thread per phase; the next starts after the merge)
+
+| Phase | PRs | Reviewers |
+|---|---|---|
+| 0 | ADR-0045, data design, these notes, future-register rows (docs only) | Ali (cto), Mohammad (architect), Mojtaba (DB), Hassan (security) |
+| 1 | A1 `agent` population (shared kernel, identity, CHECK migrations, cookie, origins, route population) → A2 `apps/agent` thin app, BFF, sign-in | Hassan, Mojtaba, Ali; A2 Hassan, Reza (UI/UX) |
+| 2 | B1 module skeleton, Agents settings API (switch first), codes and join → B2 agents, rates, referrals | Hassan; Mojtaba |
+| 3 | C0 `commission-payouts`: `refund-base` rows and the agents facade → C1 lines from the ledger with the Q1 cap and the Q2 release gate → C2 month close, statements with tax, approve, manual fallback (switch off) | Hassan, Mojtaba, Ali |
+| 4 | D1 admin screens (agents and statements as super lists, Settings › Marketing › Agents page) ∥ D2 conversation and flags | Reza (UI/UX), Sajad (QA) |
+| 5 | E agent portal, seller-terms line | Reza, Hassan (CSP) |
+| 6 | F1 payee generalisation in `payments` (three tables) → F2 statement payout transfer and the recipient-created tax invoice | Hassan, Mojtaba, Ali |
+
+Then the combined QA (Sajad) and QC (Bagher) review. Identity, authorisation, money and raw SQL
+PRs are built with Opus. Every test on AU and ZZ.
+
+## Built
+
+- Phase 1 A1 (`agent` population): `POPULATIONS` gains `agent`; `identity` CHECKs on accounts,
+  sessions and sign-in records, invitation kind `agent` (no role, no seller), table
+  `identity.agent_access` (migrations 20261213130000 NOT VALID and 20261213130100 VALIDATE); rule
+  `agent-self` in the gate and `AccountAuthorisationCheck` (an agent is refused `permissions` and
+  `own-resources`, every other population `agent-self`); agent sessions need `agent_access`
+  `active`; cookie `__Host-session-agent-<MARKET>` `SameSite=Strict`; unsafe agent requests need
+  `Origin` and `Sec-Fetch-Site`; Market config `allowedOrigins.agent` (required, disjoint by host),
+  `identity.sessions.agent` (admin bounds) and the agent link pages (all four or none, own host).
+  The pending-invitation key is per population: `invitations_market_id_email_pending_platform_key`
+  is narrowed to `kind = 'admin'`, and `invitations_market_id_email_agent_pending_key` holds one
+  pending agent invitation per Market and address. No agent route, sign-in, mail or invitation use
+  case yet: A2 and B1.
+- Phase 1 A2a (agent sign-in in the API): `identity/agent` routes `sign-in`, `second-factor`
+  (anonymous), `sign-out` and `session` (`agent-self`), on the admin sequence (`SignInFlow`
+  with the factor step for `admin | agent`). A correct password never opens a session; an agent
+  with no active factor answers `second-factor.not-enrolled` and nothing is mailed; the code step
+  opens a session only for an active account whose `agent_access` is `active`
+  (`agent-access.suspended` otherwise) and audits `identity.agent-session.opened`. The session
+  answer lists allowed fields only (no role, no keys). Market config: `sessions.agent` needs the
+  challenge policy, the second-factor counter and the agent sign-in page. Start-up check: an
+  `agent` controller injects only `agent-self` or `anonymous` use cases, and no other controller
+  injects an `agent-self` one. HTTP test `test/agent-sign-in.e2e.spec.ts` (AU and ZZ), including
+  agent sessions refused on admin routes and the other way round.
+- Owed by later PRs (reviews of PR #1874, Hassan, Mohammad, Mojtaba):
+  - A2b: `apps/agent` (thin Next.js app, BFF allowlist of the `identity/agent` routes, nonce CSP,
+    sign-in pages, `pnpm dev:agent` on `agent.localhost:3004`, panel boundaries) and the dev
+    script's agent origin.
+  - With the agent second-factor reset (B phase): an agent enrolment link and its mail, so an
+    agent without an active factor can enrol again.
+  - B (suspend an agent): suspending takes the `agent_access` row lock and revokes the sessions in
+    the same unit, and `CompleteAgentSignIn` reads `agent_access` with that lock (the seller's
+    item H), closing the window where a suspension committed during the code step still opens one
+    session (refused on its next request today). Reviews of PR #1877, Mohammad and Hassan.
+  - Tidy-ups from the same reviews: rename `AdminSecondStep` to a factor-population name and move
+    the shared sign-in dependency and failure types from `sign-in-admin.use-case.ts` to
+    `sign-in/`; the start-up check of agent controllers also refuses an injected class that is
+    neither a use case nor on an allow-list (it reads constructor injection only today; the gate
+    refuses every other rule for an agent at run time).
+  - B1, before the first agent invitation is written: the domain kind `agent` in invitations (until
+    then the repository refuses such a row, which would also break a whole invitation listing);
+    the `agent_access` writer asserts the account is of the agent population (no database guard,
+    Mojtaba's choice) and agent accounts are created verified (the unverified purge would hit the
+    RESTRICT key). Before an agent account can change (verify, rename, email change, disable or
+    enable), identity publishes `v2` of the six account events that carry a population: their `v1`
+    stays frozen at customer, seller and admin (event catalogue contract), and the `Account`
+    aggregate throws for an agent account until then. The security events already name `agent`.
+
+## Deferred (also in the register, `docs/future-enhancements/items/`)
+
+- FE-20261213-agents-phone-join-codes: join codes sent to a phone number, after SMS in identity.
+- FE-20261213-agents-referral-link-at-seller-signup: an agent's link in seller sign-up, with admin approval.
+- FE-20261213-agents-conversation-live-push: live push of new messages instead of polling.
+- FE-20261213-agents-without-abn: agents without a business identifier (AU: 47 % withholding and ATO reporting).
+- FE-20261213-agents-other-rate-bases: other rate bases (share of the platform commission, gross).

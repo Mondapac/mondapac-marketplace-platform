@@ -250,6 +250,52 @@ describe.each(TEST_MARKETS)('identity access ports in market %s', (code) => {
       ).resolves.toEqual({ ok: false, error: { code: 'credential.rejected' } });
     });
 
+    describe('an agent session (ADR-0045 decision 5)', () => {
+      function seedAgentSession(state: 'active' | 'suspended' | null): void {
+        fakes.seedAccount(account(code, { population: 'agent', displayName: 'Agent' }));
+        if (state !== null) {
+          fakes.agentAccess.set(ACCOUNT_ID, { marketId: market.marketId, state });
+        }
+        seedSession({ population: 'agent' });
+      }
+
+      it('builds an agent actor when the agent access is active', async () => {
+        seedAgentSession('active');
+
+        const result = await authenticator().authenticate(market, {
+          token: TOKEN,
+          transport: 'cookie',
+        });
+
+        expect(result.ok && result.value).toMatchObject({
+          kind: 'authenticated',
+          population: 'agent',
+          accountId: ACCOUNT_ID,
+          sellerId: null,
+        });
+      });
+
+      it.each<[string, 'suspended' | null]>([
+        ['a suspended agent', 'suspended'],
+        ['an agent account without an access row', null],
+      ])('rejects %s with the one credential.rejected', async (_case, state) => {
+        seedAgentSession(state);
+
+        await expect(
+          authenticator().authenticate(market, { token: TOKEN, transport: 'cookie' }),
+        ).resolves.toEqual({ ok: false, error: { code: 'credential.rejected' } });
+      });
+
+      it('rejects a customer session whose account has an agent access row', async () => {
+        seedSession();
+        fakes.agentAccess.set(ACCOUNT_ID, { marketId: market.marketId, state: 'active' });
+
+        await expect(
+          authenticator().authenticate(market, { token: TOKEN, transport: 'cookie' }),
+        ).resolves.toEqual({ ok: false, error: { code: 'credential.rejected' } });
+      });
+    });
+
     it('builds a minted customer actor from a live session, in a read-only unit', async () => {
       seedSession();
 
@@ -359,6 +405,7 @@ describe.each(TEST_MARKETS)('identity access ports in market %s', (code) => {
         accounts: fakes.accountRepository,
         memberships: fakes.membershipRepository,
         sellerAccess: fakes.sellerAccessRepository,
+        agentAccess: fakes.agentAccessReader,
         grants: fakes.grantReader,
         effectiveKeys: realEffectiveKeys(),
       });
@@ -368,7 +415,7 @@ describe.each(TEST_MARKETS)('identity access ports in market %s', (code) => {
     });
     const ALLOWED = { allowed: true };
     const DENIED = { allowed: false, denial: { code: 'access.denied' } };
-    const actorContext = (population: 'customer' | 'admin' = 'customer') =>
+    const actorContext = (population: 'customer' | 'admin' | 'agent' = 'customer') =>
       testCallContext(
         market,
         testAuthenticatedActor(market, {
@@ -398,6 +445,75 @@ describe.each(TEST_MARKETS)('identity access ports in market %s', (code) => {
       fakes.seedAccount(account(code));
       await expect(check().check(actorContext('admin'), ownResources)).resolves.toMatchObject({
         allowed: false,
+      });
+    });
+
+    describe('the agent population (ADR-0045 decisions 5 and 6)', () => {
+      const agentSelf = { name: 'agents.view-own-profile', rule: { kind: 'agent-self' as const } };
+      const seedAgent = (
+        state: 'active' | 'suspended' | null,
+        status: 'active' | 'disabled' = 'active',
+      ) => {
+        fakes.seedAccount(account(code, { population: 'agent', displayName: 'Agent', status }));
+        if (state !== null) {
+          fakes.agentAccess.set(ACCOUNT_ID, { marketId: market.marketId, state });
+        }
+      };
+
+      it('allows agent-self for an active agent whose access is active, in one read-only unit', async () => {
+        seedAgent('active');
+
+        await expect(check().check(actorContext('agent'), agentSelf)).resolves.toEqual(ALLOWED);
+        expect(units).toEqual([{ readOnly: true }]);
+      });
+
+      it.each<[string, 'active' | 'suspended' | null, 'active' | 'disabled']>([
+        ['a suspended agent', 'suspended', 'active'],
+        ['an agent without an access row', null, 'active'],
+        ['a disabled agent account', 'active', 'disabled'],
+      ])('denies agent-self to %s', async (_case, state, status) => {
+        seedAgent(state, status);
+
+        await expect(check().check(actorContext('agent'), agentSelf)).resolves.toEqual(DENIED);
+      });
+
+      it('denies agent-self when the account is not of the agent population', async () => {
+        // The actor claims agent; the stored account is a customer's (the beforeEach seed).
+        fakes.agentAccess.set(ACCOUNT_ID, { marketId: market.marketId, state: 'active' });
+
+        await expect(check().check(actorContext('agent'), agentSelf)).resolves.toEqual(DENIED);
+      });
+
+      it('denies agent-self when no agent access reader is bound (fail closed)', async () => {
+        seedAgent('active');
+        const unbound = new AccountAuthorisationCheck({
+          unitOfWork,
+          accounts: fakes.accountRepository,
+          memberships: fakes.membershipRepository,
+          sellerAccess: fakes.sellerAccessRepository,
+          grants: fakes.grantReader,
+          effectiveKeys: realEffectiveKeys(),
+        });
+
+        await expect(unbound.check(actorContext('agent'), agentSelf)).resolves.toEqual(DENIED);
+      });
+
+      it.each(['customer', 'admin'] as const)(
+        'denies agent-self to a %s before any read',
+        async (population) => {
+          await expect(check().check(actorContext(population), agentSelf)).resolves.toEqual(DENIED);
+          expect(units).toEqual([]);
+        },
+      );
+
+      it('denies own-resources and permissions to an active agent before any read', async () => {
+        seedAgent('active');
+
+        await expect(check().check(actorContext('agent'), ownResources)).resolves.toEqual(DENIED);
+        await expect(
+          check().check(actorContext('agent'), needs(SELLER_ACCESS_VIEW.key)),
+        ).resolves.toEqual(DENIED);
+        expect(units).toEqual([]);
       });
     });
 

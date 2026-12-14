@@ -225,6 +225,18 @@ describe('search forms', () => {
     expect(push).toHaveBeenCalledWith('/search?q=lamb%20chops');
   });
 
+  it.each(['', '   '])('does not search for empty input %j and keeps focus', (typed) => {
+    const onDone = vi.fn();
+    withIntl(<Form onDone={onDone} />);
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' });
+    input.value = typed;
+    input.focus();
+    fireEvent.submit(screen.getByRole('search'));
+    expect(push).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
+  });
+
   it('puts focus on the results heading when the results are already open', () => {
     window.history.replaceState(null, '', '/search?q=lamb%20chops');
     withIntl(

@@ -48,7 +48,7 @@ model IdentityAccount {
   marketId                String                      @map("market_id") @db.VarChar(8)
   /// Tenant seam (ADR-0001); supplied by the repository, no database default.
   tenantId                String                      @map("tenant_id")
-  /// customer | seller | admin; never changes.
+  /// customer | seller | admin | agent (ADR-0045); never changes.
   population              String
   /// Personal. As typed, trimmed.
   email                   String
@@ -92,6 +92,7 @@ model IdentityAccount {
   signInChallenges        IdentitySignInChallenge[]
   externalIdentities      IdentityExternalIdentity[]
   emailChangeNotices      IdentityEmailChangeNotice[]
+  agentAccess             IdentityAgentAccess?
 
   /// ADR-0018 decision 3: one account per Market, population and normalised email.
   @@unique([marketId, population, emailNormalized])
@@ -110,6 +111,9 @@ model IdentityPasswordCredential {
   /// A PHC string (argon2id); never the password.
   passwordHash String          @map("password_hash")
   changedAt    DateTime        @map("changed_at") @db.Timestamptz(6)
+  /// False while the hash is of a random secret nobody holds (a customer who signed up with an
+  /// emailed code or Google and never chose a password); a change or reset makes it true.
+  isSet        Boolean         @default(true) @map("is_set")
   account      IdentityAccount @relation(fields: [marketId, accountId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
 
   @@id([marketId, accountId])
@@ -312,6 +316,33 @@ model IdentitySellerAccess {
   /// The admin list of sellers by state (D 8.6 row 8).
   @@index([marketId, state, stateChangedAt])
   @@map("seller_access")
+  @@schema("identity")
+}
+
+/// The access state of one agent account (ADR-0045 decision 5; data design agents.md section 1):
+/// modelled on seller_access, held by identity so sign-in and every request read committed state in
+/// its own schema; the agents module asks identity to change it and keeps no copy. One row per agent
+/// account, never deleted (an agent is suspended, not removed); identity writes a row only for an
+/// account of the agent population. The CHECKs and the grants are hand-written in the migration.
+model IdentityAgentAccess {
+  /// The agent's account (population agent); also the key.
+  accountId      String          @id @map("account_id") @db.Uuid
+  marketId       String          @map("market_id") @db.VarChar(8)
+  tenantId       String          @map("tenant_id")
+  /// active | suspended.
+  state          String
+  /// The instant of the latest state change.
+  stateChangedAt DateTime        @map("state_changed_at") @db.Timestamptz(6)
+  /// Optimistic version of the aggregate (P 10); 1 at insert.
+  version        Int
+  createdAt      DateTime        @map("created_at") @db.Timestamptz(6)
+  account        IdentityAccount @relation(fields: [marketId, accountId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// The target of composite foreign keys (data design C3).
+  @@unique([marketId, accountId])
+  /// The admin list of agents by state.
+  @@index([marketId, state, stateChangedAt])
+  @@map("agent_access")
   @@schema("identity")
 }
 
@@ -546,9 +577,9 @@ model IdentityEmailSignInCode {
 }
 
 /// An invitation (identity design 2.1, 3.4; data design 3.10): kind admin (slice 7), seller-owner
-/// (slice 9) or staff (slice 11). The invited address is personal and plain, present only while
-/// pending; acceptance and revocation clear it. `expired` is not stored: a pending row past
-/// `expires_at`. Only the SHA-256 of the token is stored, set at dispatch. `role_id` is a plain
+/// (slice 9), staff (slice 11) or agent (ADR-0045 decision 3; the only kind with no role). The
+/// invited address is personal and plain, present only while pending; acceptance and revocation
+/// clear it. `expired` is not stored: a pending row past `expires_at`. Only the SHA-256 of the token is stored, set at dispatch. `role_id` is a plain
 /// id that may dangle by design (R12). The CHECKs, the three partial unique indexes and the
 /// grants are hand-written in the migration.
 model IdentityInvitation {
@@ -556,7 +587,7 @@ model IdentityInvitation {
   id                 String                @id @db.Uuid
   marketId           String                @map("market_id") @db.VarChar(8)
   tenantId           String                @map("tenant_id")
-  /// seller-owner | staff | admin.
+  /// seller-owner | staff | admin | agent.
   kind               String
   /// Personal. As typed, trimmed; NULL once decided.
   email              String?
@@ -564,9 +595,10 @@ model IdentityInvitation {
   emailNormalized    String?               @map("email_normalized")
   /// Personal. Only on a pending seller-owner invitation (D 3.4, ux.md D6).
   displayName        String?               @map("display_name")
-  /// Plain id (C4): the role may be deleted meanwhile, and acceptance refuses (R12).
-  roleId             String                @map("role_id") @db.Uuid
-  /// The seller of a seller-owner or staff invitation; NULL for admin.
+  /// Plain id (C4): the role may be deleted meanwhile, and acceptance refuses (R12). NULL if and
+  /// only if the kind is agent (an agent holds no role; ADR-0045 decision 6).
+  roleId             String?               @map("role_id") @db.Uuid
+  /// The seller of a seller-owner or staff invitation; NULL for admin and agent.
   sellerId           String?               @map("seller_id") @db.Uuid
   /// Plain id (C4); NULL for the first-admin routine (HF5 (b)).
   invitedByAccountId String?               @map("invited_by_account_id") @db.Uuid

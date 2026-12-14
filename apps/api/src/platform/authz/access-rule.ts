@@ -14,22 +14,34 @@ export const PERMISSION_KEY_PATTERN = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*){2}$/;
 
 /**
  * The closed set of access-rule kinds (foundations 6.2; ADR-0018 decision 4), one rule per use
- * case, `allOf` only. Adding a kind, or an "any of", amends ADR-0018 decision 4.
+ * case, `allOf` only. Adding a kind, or an "any of", amends ADR-0018 decision 4 (ADR-0045
+ * decision 6 added `agent-self`).
  *
  * - `anonymous`: no authentication required. It admits the anonymous actor and an
  *   authenticated one, never the system actor, and the use case always receives the Market's
  *   anonymous actor (identity design 5.1, HF9).
- * - `own-resources`: an authenticated actor, on what its own account owns.
+ * - `own-resources`: an authenticated customer, seller-side or admin actor, on what its own
+ *   account owns. Never an agent.
  * - `system`: the system actor only; never satisfiable from HTTP.
- * - `permissions`: an authenticated actor that holds every listed key.
+ * - `permissions`: an authenticated actor that holds every listed key. Never an agent, which
+ *   holds no key.
+ * - `agent-self`: an authenticated, active agent, on its own resources (ADR-0045 decision 6).
+ *   Every other population is refused.
  */
 export type AccessRule =
   | { readonly kind: 'permissions'; readonly allOf: readonly [PermissionKey, ...PermissionKey[]] }
   | { readonly kind: 'anonymous' }
   | { readonly kind: 'own-resources' }
-  | { readonly kind: 'system' };
+  | { readonly kind: 'system' }
+  | { readonly kind: 'agent-self' };
 
-export const ACCESS_RULE_KINDS = ['permissions', 'anonymous', 'own-resources', 'system'] as const;
+export const ACCESS_RULE_KINDS = [
+  'permissions',
+  'anonymous',
+  'own-resources',
+  'system',
+  'agent-self',
+] as const;
 export type AccessRuleKind = AccessRule['kind'];
 
 /** What a seller that is not approved may do (brief decision 6; identity design 5.2). */
@@ -40,7 +52,8 @@ export type WhenSellerNotApproved = 'deny' | 'allow';
  * anything, held as an own property `access` of the concrete class (HF4).
  *
  * `whenSellerNotApproved` is required, with no default, on an `own-resources` rule and on a
- * `permissions` rule whose keys are of seller scope; it is refused on `anonymous` and `system`.
+ * `permissions` rule whose keys are of seller scope; it is refused on `anonymous`, `system` and
+ * `agent-self` (an agent is not seller-side).
  * The seller scope of a key is known to the CI check (from the modules' `contracts/`) and, from
  * slice 8a, to the permission registry.
  */
@@ -112,7 +125,10 @@ export function checkAccessDeclaration(
   if (sellerState !== undefined && sellerState !== 'deny' && sellerState !== 'allow') {
     return err({ code: 'seller-state-invalid' });
   }
-  if ((kind === 'anonymous' || kind === 'system') && 'whenSellerNotApproved' in value) {
+  if (
+    (kind === 'anonymous' || kind === 'system' || kind === 'agent-self') &&
+    'whenSellerNotApproved' in value
+  ) {
     return err({ code: 'seller-state-not-applicable' });
   }
   if (kind === 'own-resources' && sellerState === undefined) {

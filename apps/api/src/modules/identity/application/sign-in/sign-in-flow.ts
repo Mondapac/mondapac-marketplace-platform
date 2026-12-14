@@ -98,8 +98,18 @@ export type LinkCloser<T> = (closing: {
 /** The populations that sign in with a password alone in Phase 2 (admins need a factor, slice 7). */
 export type SignInPopulation = 'customer' | 'seller';
 
-/** The populations this sequence runs for: an admin's ends at step 5, never in a session. */
-type FlowPopulation = SignInPopulation | 'admin';
+/**
+ * The populations whose password step ends at step 5, never in a session: a second factor is
+ * mandatory (admins, slice 7; agents, ADR-0045 decision 4).
+ */
+export type FactorPopulation = 'admin' | 'agent';
+
+function isFactorPopulation(population: FlowPopulation): population is FactorPopulation {
+  return population === 'admin' || population === 'agent';
+}
+
+/** The populations this sequence runs for: an admin's or agent's ends at step 5. */
+type FlowPopulation = SignInPopulation | FactorPopulation;
 
 /** A new session. The token goes into the cookie only, never a body or a log. */
 export interface SignedIn {
@@ -281,8 +291,8 @@ export class SignInFlow {
     if (population === 'seller' && sellerDeps === null) {
       throw new Error('SignInFlow: the seller population needs the seller dependencies');
     }
-    if ((population === 'admin') !== (adminStep !== null)) {
-      throw new Error('SignInFlow: the admin step is for, and only for, the admin population');
+    if (isFactorPopulation(population) !== (adminStep !== null)) {
+      throw new Error('SignInFlow: the admin step is for, and only for, an admin or an agent');
     }
     if (sellerStep !== null && population !== 'seller') {
       throw new Error('SignInFlow: the seller step is for the seller population only');
@@ -296,8 +306,8 @@ export class SignInFlow {
     client: SignInClient,
     options: SignInOptions = {},
   ): Promise<Result<SignedIn, SignInRefusal>> {
-    if (this.population === 'admin') {
-      throw new Error('SignInFlow: an admin signs in through runAdmin (AC 10)');
+    if (isFactorPopulation(this.population)) {
+      throw new Error('SignInFlow: an admin or an agent signs in through runAdmin (AC 10)');
     }
     if (identifier.kind === 'link' && (identifier.purpose ?? 'verify-email') !== 'verify-email') {
       throw new Error('SignInFlow: a link of another purpose closes through runLinkClose');
@@ -395,7 +405,9 @@ export class SignInFlow {
     client: SignInClient,
     adminPolicy: AdminSecondStepPolicy,
   ): Promise<Result<AdminSecondStepOutcome, SignInRefusal>> {
-    if (this.population !== 'admin') throw new Error('SignInFlow: runAdmin is for admins');
+    if (!isFactorPopulation(this.population)) {
+      throw new Error('SignInFlow: runAdmin is for admins and agents');
+    }
     const outcome = await this.#run(
       context,
       { kind: 'email', email },
@@ -427,7 +439,7 @@ export class SignInFlow {
     if (identifier.kind === 'link' && this.linkDeps === null) {
       throw new Error('SignInFlow: the link variant needs the link dependencies');
     }
-    if (population === 'admin' && (identifier.kind !== 'email' || adminPolicy === null)) {
+    if (isFactorPopulation(population) && (identifier.kind !== 'email' || adminPolicy === null)) {
       throw new Error('SignInFlow: an admin signs in with an email and the admin policy');
     }
     // 6.1: "keep me signed in" is seller side only, and only where the Market offers it. An
@@ -436,9 +448,12 @@ export class SignInFlow {
       population === 'seller' && options.keepSignedIn === true
         ? policy.sessionLifetime(market, population, true)
         : null;
-    const lifetime =
-      population === 'admin' ? null : (kept ?? policy.sessionLifetime(market, population));
-    if (population !== 'admin' && closer === null && lifetime === null) return err(UNAVAILABLE);
+    const lifetime = isFactorPopulation(population)
+      ? null
+      : (kept ?? policy.sessionLifetime(market, population));
+    if (!isFactorPopulation(population) && closer === null && lifetime === null) {
+      return err(UNAVAILABLE);
+    }
     const linkPurpose: LinkPurpose =
       identifier.kind === 'link' ? (identifier.purpose ?? 'verify-email') : 'verify-email';
     const persistent = population === 'customer' || kept !== null;

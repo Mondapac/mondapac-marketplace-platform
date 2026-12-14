@@ -101,10 +101,22 @@ const tilesOf = (): HTMLElement[] =>
   within(screen.getByRole('list', { name: 'Photos' })).getAllByRole('listitem');
 const choose = (files: File[]) =>
   fireEvent.change(screen.getByLabelText('Add photos'), { target: { files } });
+/**
+ * The edit dialog shows its title at once, but its Send button stays disabled until the picture
+ * has loaded; a click on a disabled button does nothing, so wait for it to be enabled first.
+ */
+const sendAsItIs = async () => {
+  await waitFor(() =>
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send as it is' }).disabled).toBe(
+      false,
+    ),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Send as it is' }));
+};
 /** Picks photos and sends the first as it is, through the edit dialog (photo studio 4a). */
 const pick = async (files: File[]) => {
   choose(files);
-  fireEvent.click(await screen.findByRole('button', { name: 'Send as it is' }));
+  await sendAsItIs();
 };
 
 beforeEach(() => {
@@ -573,7 +585,7 @@ describe('rotate and crop before upload (photo studio 4a)', () => {
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send as it is' })),
     );
     expect(screen.getByText('Size after your changes: 1200 × 800 px')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Send as it is' }));
+    await sendAsItIs();
     await waitFor(() => expect(screen.getByText('Main photo')).toBeTruthy());
     expect(prepare.mock.calls[0]![1]).toEqual({
       turns: 0,
@@ -586,7 +598,9 @@ describe('rotate and crop before upload (photo studio 4a)', () => {
     uploaded();
     mount([]);
     choose([file()]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Turn right' }));
+    // The picture loads after the dialog opens; edit only once it is shown.
+    await screen.findByText('Size after your changes: 1200 × 800 px');
+    fireEvent.click(screen.getByRole('button', { name: 'Turn right' }));
     expect(screen.getByText('Size after your changes: 800 × 1200 px')).toBeTruthy();
     expect(draw).toHaveBeenLastCalledWith(expect.anything(), 1);
     fireEvent.change(screen.getByLabelText(/^Top/), { target: { value: '25' } });
@@ -602,7 +616,9 @@ describe('rotate and crop before upload (photo studio 4a)', () => {
   it('makes the largest centred square at once and undoes every change', async () => {
     mount([]);
     choose([file()]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Make square' }));
+    // The picture loads after the dialog opens; edit only once it is shown.
+    await screen.findByText('Size after your changes: 1200 × 800 px');
+    fireEvent.click(screen.getByRole('button', { name: 'Make square' }));
     expect(screen.getByText('Size after your changes: 800 × 800 px')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Undo changes' }));
     expect(screen.getByText('Size after your changes: 1200 × 800 px')).toBeTruthy();
@@ -616,7 +632,7 @@ describe('rotate and crop before upload (photo studio 4a)', () => {
     expect(await screen.findByText('Adjust photo 1 of 3')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Leave this photo out' }));
     expect(await screen.findByText('Adjust photo 2 of 3')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Send as it is' }));
+    await sendAsItIs();
     expect(await screen.findByText('Adjust photo 3 of 3')).toBeTruthy();
     fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
     await waitFor(() => expect(screen.queryByText(/Adjust photo/)).toBeNull());
@@ -679,7 +695,9 @@ describe('take a photo with the camera (photo studio 4c)', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Take photo' }));
     expect(await screen.findByText('Adjust photo 1 of 1')).toBeTruthy();
-    expect(stopCamera).toHaveBeenCalledWith(stream);
+    // The dialog's effect cleanup stops the camera. React runs it as a passive effect after the
+    // commit that shows the adjust step, so the heading can be found a moment before it ran.
+    await waitFor(() => expect(stopCamera).toHaveBeenCalledWith(stream));
     // Nothing is sent until the seller sends it from the adjust step.
     expect(call).not.toHaveBeenCalled();
   });

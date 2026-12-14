@@ -14,7 +14,9 @@ import {
   AccountPasswordChanged,
   CustomerAccountRegistered,
   SignUpRepeated,
+  V1_ACCOUNT_EVENT_POPULATIONS,
 } from './events';
+import type { V1AccountEventPopulation } from './events';
 
 /** Why a password was replaced: a reset link, or the holder's own change (identity design 3.7). */
 export type PasswordChangeCause = (typeof PASSWORD_CHANGE_CAUSES)[number];
@@ -53,6 +55,13 @@ export function statusChangeRefusal(
 export interface PasswordCredential {
   readonly passwordHash: string;
   readonly changedAt: Temporal.Instant;
+  /**
+   * False when `passwordHash` is the hash of a random secret nobody holds: a customer account made
+   * with an emailed code or through a sign-in provider, or claimed with a code, that never chose a
+   * password. Absent or true: a password its holder chose. Settings then offers "Set a password"
+   * (through the reset link) instead of a change that asks for a current password nobody knows.
+   */
+  readonly isSet?: boolean;
 }
 
 /** The state of an {@link Account} (identity design 2.1; data design 3.3). */
@@ -102,9 +111,22 @@ export type SignUpAgainOutcome = 'unverified-replaced' | 'verified-notice' | 'un
 /** A state that breaks an invariant of 2.1: a bug of the caller or a corrupt row. */
 export class AccountInvariantError extends Error {
   override readonly name = 'AccountInvariantError';
-  constructor(readonly invariant: 'display-name-required') {
+  constructor(readonly invariant: 'display-name-required' | 'agent-account-event-not-published') {
     super(`Account invariant broken: ${invariant}`);
   }
+}
+
+/**
+ * The population a `v1` account event names. An agent account has no `v1` account event (agents
+ * A1): the change throws before the aggregate's state changes, until B1 publishes the `v2`
+ * events.
+ */
+function v1EventPopulation(population: Population): V1AccountEventPopulation {
+  const known: readonly string[] = V1_ACCOUNT_EVENT_POPULATIONS;
+  if (!known.includes(population)) {
+    throw new AccountInvariantError('agent-account-event-not-published');
+  }
+  return population as V1AccountEventPopulation;
 }
 
 /**
@@ -188,7 +210,11 @@ export class Account {
     readonly now: Temporal.Instant;
   }): Account {
     const account = Account.registerCustomer(input);
-    account.#state = Object.freeze({ ...account.#state, emailVerifiedAt: input.now });
+    account.#state = Object.freeze({
+      ...account.#state,
+      emailVerifiedAt: input.now,
+      credential: Object.freeze({ ...account.#state.credential, isSet: false }),
+    });
     return account;
   }
 
@@ -212,6 +238,7 @@ export class Account {
       ...account.#state,
       emailVerifiedAt: input.now,
       displayName: input.displayName,
+      credential: Object.freeze({ ...account.#state.credential, isSet: false }),
     });
     return account;
   }
@@ -299,6 +326,14 @@ export class Account {
     return this.#state;
   }
 
+  /**
+   * Whether the holder chose a password (false: only a random secret nobody holds, see
+   * {@link PasswordCredential.isSet}). A change or reset sets one.
+   */
+  get hasPassword(): boolean {
+    return this.#state.credential.isSet !== false;
+  }
+
   /** Whether the owner confirmed the email (identity design 3.2). */
   get isEmailVerified(): boolean {
     return this.#state.emailVerifiedAt !== null;
@@ -380,13 +415,17 @@ export class Account {
   verifyEmail(now: Temporal.Instant): boolean {
     if (this.#state.emailVerifiedAt !== null) return false;
     const version = this.#state.version + 1;
+    const eventPopulation = v1EventPopulation(this.#state.population);
     this.#state = Object.freeze({ ...this.#state, emailVerifiedAt: now, version });
     this.#events.push(
       AccountEmailVerified.record({
         aggregateId: this.#state.id,
         aggregateVersion: version,
         occurredAt: now,
-        payload: { accountId: this.#state.id, population: this.#state.population },
+        payload: {
+          accountId: this.#state.id,
+          population: eventPopulation,
+        },
       }),
     );
     return true;
@@ -416,7 +455,7 @@ export class Account {
       {
         displayName,
         signedUpAt: now,
-        credential: Object.freeze({ passwordHash, changedAt: now }),
+        credential: Object.freeze({ passwordHash, changedAt: now, isSet: false }),
       },
       now,
       'unverified-replaced',
@@ -465,6 +504,7 @@ export class Account {
     }
     if (email.normalized === state.email.normalized) return ok(false);
     const version = state.version + 1;
+    const eventPopulation = v1EventPopulation(this.#state.population);
     this.#state = Object.freeze({
       ...state,
       pendingEmail: Object.freeze({ typed: email.typed, normalized: email.normalized }),
@@ -476,7 +516,7 @@ export class Account {
         aggregateId: state.id,
         aggregateVersion: version,
         occurredAt: now,
-        payload: { accountId: state.id, population: state.population },
+        payload: { accountId: state.id, population: eventPopulation },
       }),
     );
     return ok(true);
@@ -539,6 +579,7 @@ export class Account {
     }
     const previous = state.email;
     const version = state.version + 1;
+    const eventPopulation = v1EventPopulation(this.#state.population);
     this.#state = Object.freeze({
       ...state,
       email: pending,
@@ -552,7 +593,7 @@ export class Account {
         aggregateId: state.id,
         aggregateVersion: version,
         occurredAt: now,
-        payload: { accountId: state.id, population: state.population },
+        payload: { accountId: state.id, population: eventPopulation },
       }),
     );
     return ok(previous);
@@ -569,7 +610,7 @@ export class Account {
     if (passwordHash === credential.passwordHash) return;
     this.#state = Object.freeze({
       ...this.#state,
-      credential: Object.freeze({ passwordHash, changedAt: credential.changedAt }),
+      credential: Object.freeze({ ...credential, passwordHash }),
       version: this.#state.version + 1,
     });
   }
@@ -628,13 +669,14 @@ export class Account {
     if (displayName.trim() === '') throw new AccountInvariantError('display-name-required');
     if (state.displayName === displayName) return ok(false);
     const version = state.version + 1;
+    const eventPopulation = v1EventPopulation(this.#state.population);
     this.#state = Object.freeze({ ...state, displayName, version });
     this.#events.push(
       AccountDisplayNameChanged.record({
         aggregateId: state.id,
         aggregateVersion: version,
         occurredAt: now,
-        payload: { accountId: state.id, population: state.population },
+        payload: { accountId: state.id, population: eventPopulation },
       }),
     );
     return ok(true);
@@ -761,6 +803,7 @@ export class Account {
 
   private changeStatus(status: 'active' | 'disabled', now: Temporal.Instant): void {
     const version = this.#state.version + 1;
+    const eventPopulation = v1EventPopulation(this.#state.population);
     this.#state = Object.freeze({ ...this.#state, status, version });
     const definition = status === 'disabled' ? AccountDisabled : AccountEnabled;
     this.#events.push(
@@ -768,7 +811,10 @@ export class Account {
         aggregateId: this.#state.id,
         aggregateVersion: version,
         occurredAt: now,
-        payload: { accountId: this.#state.id, population: this.#state.population },
+        payload: {
+          accountId: this.#state.id,
+          population: eventPopulation,
+        },
       }),
     );
   }

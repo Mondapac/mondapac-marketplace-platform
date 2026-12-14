@@ -491,9 +491,10 @@ export class ChangePassword extends UseCase<
    * it never outlives the session's absolute expiry, which never moves (3.5).
    */
   private cookieMaxAge(context: CallContext, session: Session): number | null {
-    // An admin session is never persistent (6.1; Hassan L1, PR #162): no inference from a
-    // lifetime, which a later change of `sessions.admin` could make look "kept".
-    if (session.population === 'admin') return null;
+    // An admin or agent session is never persistent (6.1; Hassan L1, PR #162; ADR-0045
+    // decision 5): no inference from a lifetime, which a later change of `sessions.admin` or
+    // `sessions.agent` could make look "kept".
+    if (session.population === 'admin' || session.population === 'agent') return null;
     const standard = this.deps.policy.sessionLifetime(context.market, session.population);
     const lifetime = session.createdAt.until(session.absoluteExpiresAt).total({ unit: 'seconds' });
     const persistent =

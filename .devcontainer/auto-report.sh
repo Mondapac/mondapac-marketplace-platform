@@ -19,7 +19,7 @@ if [ ! -f "$SHARE/enabled" ]; then
   for _ in $(seq 1 540); do
     alive=0
     for pidfile in "$LOGS"/ops-data*.pid; do
-      [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null && alive=1
+      p="$(cat "$pidfile" 2>/dev/null)"; [ -n "$p" ] && [ -r "/proc/$p/stat" ] && [ "$(awk '{print $3}' "/proc/$p/stat")" != Z ] && alive=1
     done
     [ "$alive" = 0 ] && break
     sleep 10

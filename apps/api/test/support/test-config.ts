@@ -31,8 +31,10 @@ export const TEST_LOCALE_CONFIG_DIRS = [
 ] as const;
 
 interface RawMarketFile {
-  allowedOrigins: Record<'admin' | 'seller' | 'customer', string[]>;
-  identity: { links: { targets: Partial<Record<'admin' | 'seller', Record<string, string>>> } };
+  allowedOrigins: Record<'admin' | 'seller' | 'customer' | 'agent', string[]>;
+  identity: {
+    links: { targets: Partial<Record<'admin' | 'seller' | 'agent', Record<string, string>>> };
+  };
 }
 
 function readMarketFiles(): Map<string, RawMarketFile> {
@@ -49,7 +51,7 @@ function readMarketFiles(): Map<string, RawMarketFile> {
 }
 
 /** The origin of a panel population's link pages in a Market's checked-in configuration. */
-function panelOriginOf(file: RawMarketFile, population: 'admin' | 'seller'): string {
+function panelOriginOf(file: RawMarketFile, population: 'admin' | 'seller' | 'agent'): string {
   const pages = Object.values(file.identity.links.targets[population] ?? {});
   const origins = new Set(pages.map((page) => new URL(page).origin));
   if (origins.size !== 1) {
@@ -61,13 +63,13 @@ function panelOriginOf(file: RawMarketFile, population: 'admin' | 'seller'): str
 let panelDirs: readonly string[] | undefined;
 
 /**
- * Test-only Market configuration for HTTP tests of admin and seller routes (identity design 6.4,
- * Ali's ruling of 2026-10-08). Admin and seller routes refuse every unsafe request whose
+ * Test-only Market configuration for HTTP tests of admin, seller and agent routes (identity design
+ * 6.4, Ali's ruling of 2026-10-08; ADR-0045 decision 7). Admin, seller and agent routes refuse every unsafe request whose
  * `Origin` is not on the population's list, and AU's lists stay empty until D2, so the real AU
  * file refuses them all (tested against the checked-in files in
  * `src/platform/call-context/call-context.spec.ts`, "is refused with the checked-in
  * configuration while its list is empty", and `test/route-population.e2e.spec.ts`, "applies
- * the checked-in list"). Here an empty admin or seller list is filled with the origin of that
+ * the checked-in list"). Here an empty admin, seller or agent list is filled with the origin of that
  * population's own link pages, the value D2 is expected to configure; every other value is the
  * checked-in one, and a list that is already set (ZZ) is kept. Written once per test process to
  * a temporary folder. Tests only: no path under `src/` may import it (Ali, PR #179).
@@ -76,7 +78,7 @@ export function panelOriginMarketConfigDirs(): readonly string[] {
   if (panelDirs !== undefined) return panelDirs;
   const directory = mkdtempSync(path.join(tmpdir(), 'markets-panel-'));
   for (const [code, file] of readMarketFiles()) {
-    for (const population of ['admin', 'seller'] as const) {
+    for (const population of ['admin', 'seller', 'agent'] as const) {
       if (file.allowedOrigins[population].length === 0) {
         file.allowedOrigins[population] = [panelOriginOf(file, population)];
       }
@@ -94,7 +96,7 @@ export function panelOriginMarketConfigDirs(): readonly string[] {
  */
 export function panelHeaders(
   code: string,
-  population: 'admin' | 'seller',
+  population: 'admin' | 'seller' | 'agent',
 ): { readonly origin: string; readonly 'sec-fetch-site': 'same-origin' } {
   const file = readMarketFiles().get(code);
   if (file === undefined) throw new Error(`panelHeaders: no Market file for ${code}`);

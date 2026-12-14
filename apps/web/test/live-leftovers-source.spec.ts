@@ -5,7 +5,7 @@ import type * as MapConfigModule from '../src/delivery/map-config.ts';
 // account has no sample lists or email choices, and the Deliver to stub offers no made-up
 // addresses or suburbs. Without the API the preview keeps its samples.
 
-const world = vi.hoisted(() => ({ api: true }));
+const world = vi.hoisted(() => ({ api: true, session: {} }));
 
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('next-intl/server', () => ({
@@ -21,7 +21,11 @@ vi.mock('../src/delivery/map-config.ts', async (actual) => ({
   mapConfig: () => null,
 }));
 vi.mock('../src/storefront/session.ts', () => ({
-  sessionGet: () => Promise.resolve({ kind: 'ok', body: { items: [] } }),
+  sessionGet: (path: string) =>
+    Promise.resolve({
+      kind: 'ok',
+      body: path === 'identity/customer/session' ? world.session : { items: [] },
+    }),
 }));
 vi.mock('../src/storefront/config.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -36,6 +40,7 @@ const { loadAccount, loadClosedStore, loadDeliveryLocator } =
 
 beforeEach(() => {
   world.api = true;
+  world.session = {};
 });
 
 describe('with the API on', () => {
@@ -52,6 +57,16 @@ describe('with the API on', () => {
       recommendations: false,
       sellerMessages: false,
     });
+  });
+
+  it('marks a buyer without a password only when the session says false', async () => {
+    expect((await loadAccount()).passwordSet).toBeUndefined();
+    world.session = { passwordSet: true };
+    expect((await loadAccount()).passwordSet).toBeUndefined();
+    world.session = { passwordSet: 'false' };
+    expect((await loadAccount()).passwordSet).toBeUndefined();
+    world.session = { passwordSet: false };
+    expect((await loadAccount()).passwordSet).toBe(false);
   });
 
   it('offers no made-up address or suburb to the Deliver to stub', async () => {

@@ -23,6 +23,14 @@ MARKET="${MARKET:-AU}"
 mkdir -p "$SHARE" "$LOGS"
 
 stop_tunnels() {
+  # A tunnel pid file from before the container last started names a process that is gone; its
+  # number may now belong to another process (same check as start.sh).
+  local container_start
+  container_start="$(cat /proc/sys/kernel/random/boot_id)-$(sed 's/.*) //' /proc/1/stat | awk '{print $20}')"
+  if [ "$(cat "$SHARE/container-start" 2>/dev/null)" != "$container_start" ]; then
+    rm -f "$SHARE"/tunnel-*.pid
+    echo "$container_start" >"$SHARE/container-start"
+  fi
   for pidfile in "$SHARE"/tunnel-*.pid; do
     [ -f "$pidfile" ] || continue
     kill -TERM -- "-$(cat "$pidfile")" 2>/dev/null || true

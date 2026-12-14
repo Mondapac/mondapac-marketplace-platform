@@ -52,6 +52,12 @@ export interface ActorSummary {
   readonly marketTimezone: string;
   /** A customer's kept storefront look, or null when none was chosen (always null otherwise). */
   readonly appearance: StorefrontAppearance | null;
+  /**
+   * Whether the holder chose a password. False for a customer who signed up with an emailed code
+   * or a sign-in provider and never set one: the buyer's Settings then offers "Set a password"
+   * (the emailed link) instead of a change that asks for the current one. Customer answer only.
+   */
+  readonly passwordSet: boolean;
   /** The panel counts idle time from its own last request (8.6 row 9). */
   readonly session: {
     readonly idleTimeoutSeconds: number;
@@ -106,63 +112,71 @@ export class DescribeActor extends UseCase<
   protected async handle(
     context: CallContext,
   ): Promise<Result<ActorSummary, DescribeActorFailure>> {
-    const { market, actor } = context;
-    if (actor.kind !== 'authenticated') return err({ code: 'access.denied' });
-    const read = await this.deps.unitOfWork.run(
-      market,
-      async () =>
-        ok({
-          account: await this.deps.accounts.findById(market, actor.accountId),
-          session: await this.deps.sessions.findById(market, actor.sessionId),
-          grant:
-            (await this.deps.grants.grantsOf(market, [actor.accountId])).get(actor.accountId) ??
-            null,
-          seller:
-            actor.sellerId === null
-              ? null
-              : await this.deps.sellerAccess.findById(market, actor.sellerId),
-          factorActive: (await this.deps.factors.activeAmong(market, [actor.accountId])).has(
-            actor.accountId,
-          ),
-          lastSignIn: await this.deps.records.latestSuccessBefore(
-            market,
-            actor.accountId,
-            actor.sessionId,
-          ),
-        }),
-      { readOnly: true },
-    );
-    if (!read.ok) return err({ code: 'access.denied' });
-    const { account, session, seller, grant, factorActive, lastSignIn } = read.value;
-    if (account === null || session === null || session.accountId !== actor.accountId) {
-      return err({ code: 'access.denied' });
-    }
-    return ok({
-      accountId: actor.accountId,
-      population: actor.population,
-      sellerId: actor.sellerId,
-      roleId: grant?.roleId ?? null,
-      permissionKeys: [
-        ...this.deps.effectiveKeys({
-          population: actor.population,
-          accountId: actor.accountId,
-          sellerId: actor.sellerId,
-          grant,
-        }),
-      ].sort(),
-      sellerAccessState: seller?.state.state ?? null,
-      secondFactorActive: factorActive,
-      lastSignInAt: lastSignIn === null ? null : lastSignIn.toString(),
-      email: account.state.email.typed,
-      displayName: account.state.displayName,
-      timezone: account.state.timezone ?? null,
-      locale: account.state.locale ?? null,
-      marketTimezone: this.deps.policy.marketTimezone(market),
-      appearance: account.state.appearance ?? null,
-      session: {
-        idleTimeoutSeconds: session.idleTimeoutSeconds,
-        absoluteExpiresAt: session.absoluteExpiresAt.toString(),
-      },
-    });
+    return describeActorOf(this.deps, context);
   }
+}
+
+/**
+ * The summary of the calling actor (identity design 8.1, 8.6): the body of {@link DescribeActor},
+ * shared with the agent's own summary (`DescribeAgent`, agents A2), which declares another rule.
+ */
+export async function describeActorOf(
+  deps: DescribeActorDependencies,
+  context: CallContext,
+): Promise<Result<ActorSummary, DescribeActorFailure>> {
+  const { market, actor } = context;
+  if (actor.kind !== 'authenticated') return err({ code: 'access.denied' });
+  const read = await deps.unitOfWork.run(
+    market,
+    async () =>
+      ok({
+        account: await deps.accounts.findById(market, actor.accountId),
+        session: await deps.sessions.findById(market, actor.sessionId),
+        grant: (await deps.grants.grantsOf(market, [actor.accountId])).get(actor.accountId) ?? null,
+        seller:
+          actor.sellerId === null ? null : await deps.sellerAccess.findById(market, actor.sellerId),
+        factorActive: (await deps.factors.activeAmong(market, [actor.accountId])).has(
+          actor.accountId,
+        ),
+        lastSignIn: await deps.records.latestSuccessBefore(
+          market,
+          actor.accountId,
+          actor.sessionId,
+        ),
+      }),
+    { readOnly: true },
+  );
+  if (!read.ok) return err({ code: 'access.denied' });
+  const { account, session, seller, grant, factorActive, lastSignIn } = read.value;
+  if (account === null || session === null || session.accountId !== actor.accountId) {
+    return err({ code: 'access.denied' });
+  }
+  return ok({
+    accountId: actor.accountId,
+    population: actor.population,
+    sellerId: actor.sellerId,
+    roleId: grant?.roleId ?? null,
+    permissionKeys: [
+      ...deps.effectiveKeys({
+        population: actor.population,
+        accountId: actor.accountId,
+        sellerId: actor.sellerId,
+        grant,
+      }),
+    ].sort(),
+    sellerAccessState: seller?.state.state ?? null,
+    secondFactorActive: factorActive,
+    lastSignInAt: lastSignIn === null ? null : lastSignIn.toString(),
+    email: account.state.email.typed,
+    displayName: account.state.displayName,
+    timezone: account.state.timezone ?? null,
+    locale: account.state.locale ?? null,
+    marketTimezone: deps.policy.marketTimezone(market),
+    appearance: account.state.appearance ?? null,
+    passwordSet: account.hasPassword,
+    session: {
+      idleTimeoutSeconds: session.idleTimeoutSeconds,
+      absoluteExpiresAt: session.absoluteExpiresAt.toString(),
+    },
+  });
 }

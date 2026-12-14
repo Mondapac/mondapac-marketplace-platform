@@ -3,6 +3,8 @@
 **Status:** Accepted — 2026-10-08 (Ali, cto), with the deployment gates and known interim deviations
 below.
 **Amends:** ADR-0008 (layout block: adds `apps/seller`, `apps/admin`, `packages/ui`).
+**Amended by:** ADR-0045 (2026-12-13; decisions 1 and 2 and `allowedOrigins`: a third panel app
+`apps/agent` on its own host, and an `agent` origin list)
 **Relates to:** ADR-0008 (repository structure; `apps/web`), ADR-0018 and
 `docs/design/domain/identity.md` 6.4 (cookie, CSRF, HF7), ADR-0020 decision 3
 (`x-market-id`), ADR-0033 (UI base), board request 6.
