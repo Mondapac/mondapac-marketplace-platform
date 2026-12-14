@@ -115,6 +115,11 @@
     "reason": "Second step of admin sign-in with the pending sign-in ticket: no session exists until it passes."
   },
   {
+    "name": "identity.complete-agent-sign-in",
+    "rule": "anonymous",
+    "reason": "Second step of agent sign-in with the challenge token (ADR-0045): no session exists until it passes."
+  },
+  {
     "name": "identity.complete-email-sign-up",
     "rule": "anonymous",
     "reason": "Customer sign-up on the Welcome step after a correct emailed code: the caller has no session yet."
@@ -193,6 +198,11 @@
     "name": "identity.sign-in-admin",
     "rule": "anonymous",
     "reason": "Admin sign-in first step: the caller has no session."
+  },
+  {
+    "name": "identity.sign-in-agent",
+    "rule": "anonymous",
+    "reason": "Agent sign-in first step (ADR-0045): the caller has no session."
   },
   {
     "name": "identity.sign-in-customer",

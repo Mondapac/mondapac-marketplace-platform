@@ -1,4 +1,7 @@
-import type { AgentAccessReader } from '../../src/modules/identity/application/ports/agent-access.reader';
+import {
+  AGENT_ACCESS_READER,
+  type AgentAccessReader,
+} from '../../src/modules/identity/application/ports/agent-access.reader';
 import type { AgentAccessStateCode } from '../../src/modules/identity/domain/agent-access';
 import {
   EXTERNAL_IDENTITY_REPOSITORY,
@@ -292,6 +295,7 @@ export class IdentityFakes {
     this.review.reset();
     this.links.clear();
     this.sellerAccess.clear();
+    this.agentAccess.clear();
     this.memberships.clear();
     this.roles.clear();
     this.assignments.clear();
@@ -2260,6 +2264,8 @@ export class IdentityFakes {
       .overrideProvider(EXTERNAL_IDENTITY_REPOSITORY)
       .useValue(this.externalIdentityRepository)
       .overrideProvider(SIGN_IN_PROVIDERS_PORT)
-      .useValue(this.signInProviders);
+      .useValue(this.signInProviders)
+      .overrideProvider(AGENT_ACCESS_READER)
+      .useValue(this.agentAccessReader);
   }
 }

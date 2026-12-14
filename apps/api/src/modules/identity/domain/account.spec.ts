@@ -300,6 +300,7 @@ describe.each(['AU', 'ZZ'])('Account in market %s (identity design 2.1, 3.1, 3.2
         new AccountInvariantError('agent-account-event-not-published'),
       );
       expect(agent.pendingEvents).toEqual([]);
+      expect(agent.state.emailVerifiedAt).toBeNull();
     });
 
     it('accepts a seller account with a display name', () => {

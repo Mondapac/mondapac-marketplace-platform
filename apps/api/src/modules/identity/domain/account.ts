@@ -118,8 +118,8 @@ export class AccountInvariantError extends Error {
 
 /**
  * The population a `v1` account event names. An agent account has no `v1` account event (agents
- * A1): the aggregate throws, so the unit of work rolls back and nothing is stored, until B1
- * publishes the `v2` events.
+ * A1): the change throws before the aggregate's state changes, until B1 publishes the `v2`
+ * events.
  */
 function v1EventPopulation(population: Population): V1AccountEventPopulation {
   const known: readonly string[] = V1_ACCOUNT_EVENT_POPULATIONS;
@@ -415,6 +415,7 @@ export class Account {
   verifyEmail(now: Temporal.Instant): boolean {
     if (this.#state.emailVerifiedAt !== null) return false;
     const version = this.#state.version + 1;
+    const eventPopulation = v1EventPopulation(this.#state.population);
     this.#state = Object.freeze({ ...this.#state, emailVerifiedAt: now, version });
     this.#events.push(
       AccountEmailVerified.record({
@@ -423,7 +424,7 @@ export class Account {
         occurredAt: now,
         payload: {
           accountId: this.#state.id,
-          population: v1EventPopulation(this.#state.population),
+          population: eventPopulation,
         },
       }),
     );
@@ -503,6 +504,7 @@ export class Account {
     }
     if (email.normalized === state.email.normalized) return ok(false);
     const version = state.version + 1;
+    const eventPopulation = v1EventPopulation(this.#state.population);
     this.#state = Object.freeze({
       ...state,
       pendingEmail: Object.freeze({ typed: email.typed, normalized: email.normalized }),
@@ -514,7 +516,7 @@ export class Account {
         aggregateId: state.id,
         aggregateVersion: version,
         occurredAt: now,
-        payload: { accountId: state.id, population: v1EventPopulation(state.population) },
+        payload: { accountId: state.id, population: eventPopulation },
       }),
     );
     return ok(true);
@@ -577,6 +579,7 @@ export class Account {
     }
     const previous = state.email;
     const version = state.version + 1;
+    const eventPopulation = v1EventPopulation(this.#state.population);
     this.#state = Object.freeze({
       ...state,
       email: pending,
@@ -590,7 +593,7 @@ export class Account {
         aggregateId: state.id,
         aggregateVersion: version,
         occurredAt: now,
-        payload: { accountId: state.id, population: v1EventPopulation(state.population) },
+        payload: { accountId: state.id, population: eventPopulation },
       }),
     );
     return ok(previous);
@@ -666,13 +669,14 @@ export class Account {
     if (displayName.trim() === '') throw new AccountInvariantError('display-name-required');
     if (state.displayName === displayName) return ok(false);
     const version = state.version + 1;
+    const eventPopulation = v1EventPopulation(this.#state.population);
     this.#state = Object.freeze({ ...state, displayName, version });
     this.#events.push(
       AccountDisplayNameChanged.record({
         aggregateId: state.id,
         aggregateVersion: version,
         occurredAt: now,
-        payload: { accountId: state.id, population: v1EventPopulation(state.population) },
+        payload: { accountId: state.id, population: eventPopulation },
       }),
     );
     return ok(true);
@@ -799,6 +803,7 @@ export class Account {
 
   private changeStatus(status: 'active' | 'disabled', now: Temporal.Instant): void {
     const version = this.#state.version + 1;
+    const eventPopulation = v1EventPopulation(this.#state.population);
     this.#state = Object.freeze({ ...this.#state, status, version });
     const definition = status === 'disabled' ? AccountDisabled : AccountEnabled;
     this.#events.push(
@@ -808,7 +813,7 @@ export class Account {
         occurredAt: now,
         payload: {
           accountId: this.#state.id,
-          population: v1EventPopulation(this.#state.population),
+          population: eventPopulation,
         },
       }),
     );

@@ -108,13 +108,32 @@ PRs are built with Opus. Every test on AU and ZZ.
   is narrowed to `kind = 'admin'`, and `invitations_market_id_email_agent_pending_key` holds one
   pending agent invitation per Market and address. No agent route, sign-in, mail or invitation use
   case yet: A2 and B1.
+- Phase 1 A2a (agent sign-in in the API): `identity/agent` routes `sign-in`, `second-factor`
+  (anonymous), `sign-out` and `session` (`agent-self`), on the admin sequence (`SignInFlow`
+  with the factor step for `admin | agent`). A correct password never opens a session; an agent
+  with no active factor answers `second-factor.not-enrolled` and nothing is mailed; the code step
+  opens a session only for an active account whose `agent_access` is `active`
+  (`agent-access.suspended` otherwise) and audits `identity.agent-session.opened`. The session
+  answer lists allowed fields only (no role, no keys). Market config: `sessions.agent` needs the
+  challenge policy, the second-factor counter and the agent sign-in page. Start-up check: an
+  `agent` controller injects only `agent-self` or `anonymous` use cases, and no other controller
+  injects an `agent-self` one. HTTP test `test/agent-sign-in.e2e.spec.ts` (AU and ZZ), including
+  agent sessions refused on admin routes and the other way round.
 - Owed by later PRs (reviews of PR #1874, Hassan, Mohammad, Mojtaba):
-  - A2, with agent sign-in: a "configured whole or not at all" rule for the agent sign-in keys of
-    the Market config (sessions, challenges, second-factor throttles, enrolment link, agent pages,
-    agent invitation lifetime), as for admins; the HTTP contract test (agent routes refuse other
-    populations, other routes refuse agents) with the first `@RoutePopulation('agent')`
-    controller; the start-up check, beside `route-population.check.ts`, that refuses a permission
-    rule on an agent route.
+  - A2b: `apps/agent` (thin Next.js app, BFF allowlist of the `identity/agent` routes, nonce CSP,
+    sign-in pages, `pnpm dev:agent` on `agent.localhost:3004`, panel boundaries) and the dev
+    script's agent origin.
+  - With the agent second-factor reset (B phase): an agent enrolment link and its mail, so an
+    agent without an active factor can enrol again.
+  - B (suspend an agent): suspending takes the `agent_access` row lock and revokes the sessions in
+    the same unit, and `CompleteAgentSignIn` reads `agent_access` with that lock (the seller's
+    item H), closing the window where a suspension committed during the code step still opens one
+    session (refused on its next request today). Reviews of PR #1877, Mohammad and Hassan.
+  - Tidy-ups from the same reviews: rename `AdminSecondStep` to a factor-population name and move
+    the shared sign-in dependency and failure types from `sign-in-admin.use-case.ts` to
+    `sign-in/`; the start-up check of agent controllers also refuses an injected class that is
+    neither a use case nor on an allow-list (it reads constructor injection only today; the gate
+    refuses every other rule for an agent at run time).
   - B1, before the first agent invitation is written: the domain kind `agent` in invitations (until
     then the repository refuses such a row, which would also break a whole invitation listing);
     the `agent_access` writer asserts the account is of the agent population (no database guard,

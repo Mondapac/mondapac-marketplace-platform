@@ -706,6 +706,25 @@ const identitySchema = z
         });
       }
     }
+    // Agent sign-in likewise (ADR-0045 decisions 4, 5; agents A2): an agent session needs the
+    // challenge, the second-factor counter and the agent pages. No enrolment link: an agent enrols
+    // the factor when joining (B1), and a reset is an admin's act.
+    if (identity.sessions.agent !== undefined) {
+      const missing = [
+        identity.challenges === undefined ? 'challenges' : null,
+        identity.secondFactorThrottles === undefined ? 'secondFactorThrottles' : null,
+        identity.links.targets.agent?.['sign-in'] === undefined
+          ? 'links.targets.agent.sign-in'
+          : null,
+      ].filter((key) => key !== null);
+      if (missing.length > 0) {
+        context.addIssue({
+          code: 'custom',
+          message: `sessions.agent needs ${missing.join(', ')}`,
+          path: ['sessions', 'agent'],
+        });
+      }
+    }
   });
 
 /**

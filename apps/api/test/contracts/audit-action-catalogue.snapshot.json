@@ -2395,6 +2395,17 @@
     }
   },
   {
+    "action": "identity.agent-session.opened",
+    "targetType": "identity.account",
+    "targetId": "id",
+    "actors": ["anonymous"],
+    "before": null,
+    "after": {
+      "boundSubjectId": "id",
+      "sessionId": "id"
+    }
+  },
+  {
     "action": "identity.admin-step-up.refused",
     "targetType": "identity.account",
     "targetId": "id",
