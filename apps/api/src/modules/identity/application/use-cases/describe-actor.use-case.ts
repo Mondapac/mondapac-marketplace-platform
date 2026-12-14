@@ -52,6 +52,12 @@ export interface ActorSummary {
   readonly marketTimezone: string;
   /** A customer's kept storefront look, or null when none was chosen (always null otherwise). */
   readonly appearance: StorefrontAppearance | null;
+  /**
+   * Whether the holder chose a password. False for a customer who signed up with an emailed code
+   * or a sign-in provider and never set one: the buyer's Settings then offers "Set a password"
+   * (the emailed link) instead of a change that asks for the current one. Customer answer only.
+   */
+  readonly passwordSet: boolean;
   /** The panel counts idle time from its own last request (8.6 row 9). */
   readonly session: {
     readonly idleTimeoutSeconds: number;
@@ -159,6 +165,7 @@ export class DescribeActor extends UseCase<
       locale: account.state.locale ?? null,
       marketTimezone: this.deps.policy.marketTimezone(market),
       appearance: account.state.appearance ?? null,
+      passwordSet: account.hasPassword,
       session: {
         idleTimeoutSeconds: session.idleTimeoutSeconds,
         absoluteExpiresAt: session.absoluteExpiresAt.toString(),

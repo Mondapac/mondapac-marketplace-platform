@@ -47,6 +47,9 @@ export type SaveOutcome =
       readonly fields: readonly api.FieldProblem[];
     };
 
+/** How "Email me a link to set a password" ended (the Market's reset link, 60 minutes). */
+export type PasswordLinkOutcome = 'sent' | 'throttled' | 'failed';
+
 /** How a password change ended; each refusal has its own message. */
 export type PasswordOutcome =
   'ok' | 'current-incorrect' | 'rejected' | 'invalid' | 'throttled' | 'failed';
@@ -119,6 +122,11 @@ interface AccountState {
   readonly saveProfile: (profile: Profile) => Promise<SaveOutcome>;
   /** Changes the password. Sample: always done. */
   readonly changePassword: (current: string, next: string) => Promise<PasswordOutcome>;
+  /**
+   * Mails the account's own address the link to choose a password (the reset link, which proves
+   * the mailbox): how a buyer without a password sets one. Sample: always sent.
+   */
+  readonly sendPasswordLink: () => Promise<PasswordLinkOutcome>;
   readonly orders: readonly AccountOrder[];
   /** The Market's IANA time zone (live only), in which order days are counted; null: the sample's own dates. */
   readonly marketTimezone: string | null;
@@ -473,6 +481,12 @@ export function AccountProvider({
     },
     [live, setCustomer],
   );
+  const sendPasswordLink = useCallback(async (): Promise<PasswordLinkOutcome> => {
+    if (!live) return 'sent';
+    const result = await api.requestPasswordReset(profile.email);
+    if (result.kind === 'ok') return 'sent';
+    return result.kind === 'throttled' ? 'throttled' : 'failed';
+  }, [live, profile.email]);
   const createList = useCallback(
     (name: string) =>
       setLists((current) => [...current, { id: `list-${current.length + 1}`, name, offerIds: [] }]),
@@ -502,6 +516,7 @@ export function AccountProvider({
       profile,
       saveProfile,
       changePassword,
+      sendPasswordLink,
       orders,
       marketTimezone: source.marketTimezone ?? null,
       cancelOrder,
@@ -523,6 +538,7 @@ export function AccountProvider({
       profile,
       saveProfile,
       changePassword,
+      sendPasswordLink,
       orders,
       source.marketTimezone,
       cancelOrder,

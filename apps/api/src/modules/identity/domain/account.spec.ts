@@ -215,6 +215,35 @@ describe.each(['AU', 'ZZ'])('Account in market %s (identity design 2.1, 3.1, 3.2
     });
   });
 
+  describe('hasPassword (storefront: set a first password)', () => {
+    const LATER = NOW.add({ hours: 3 });
+    const input = { id: ACCOUNT_ID, marketId, email: EMAIL, passwordHash: HASH, now: NOW };
+
+    it('is true for a password sign-up, false after an emailed code or a provider', () => {
+      expect(register().hasPassword).toBe(true);
+      const byCode = Account.registerCustomerWithEmailCode({ ...input, displayName: null });
+      expect(byCode.hasPassword).toBe(false);
+      expect(byCode.state.credential).toEqual({ passwordHash: HASH, changedAt: NOW, isSet: false });
+      expect(Account.registerCustomerWithProvider(input).hasPassword).toBe(false);
+    });
+
+    it('is false after a claim with a code, and true again once a password is chosen', () => {
+      const account = Account.restore({ ...register().state, version: 2 });
+      account.claimWithEmailCode({ passwordHash: NEW_HASH, displayName: null, now: NOW });
+      expect(account.hasPassword).toBe(false);
+
+      const restored = Account.restore({ ...account.state });
+      // A rehash keeps what the credential is: still no chosen password.
+      restored.rehashPassword(HASH);
+      expect(restored.hasPassword).toBe(false);
+      expect(
+        restored.replacePassword({ passwordHash: NEW_HASH, now: LATER, cause: 'reset' }),
+      ).toEqual({ ok: true, value: undefined });
+      expect(restored.hasPassword).toBe(true);
+      expect(restored.state.credential.isSet).toBeUndefined();
+    });
+  });
+
   describe('claimWithEmailCode (buyer sign-in phase 1; Hassan, PR 1615)', () => {
     const LATER = NOW.add({ hours: 3 });
 

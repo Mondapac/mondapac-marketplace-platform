@@ -152,6 +152,14 @@ export class CustomerSessionSummary {
   appearance!: CustomerAppearance | null;
 
   @ApiProperty({
+    description:
+      'Whether the customer chose a password. False after a sign-up with an emailed code or ' +
+      'Google until one is set (through the reset link): Settings then offers "Set a password" ' +
+      'instead of a change that asks for the current one.',
+  })
+  passwordSet!: boolean;
+
+  @ApiProperty({
     type: String,
     nullable: true,
     pattern: '^[a-z]{2,3}$',

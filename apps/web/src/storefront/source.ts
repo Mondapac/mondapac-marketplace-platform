@@ -590,13 +590,16 @@ export async function loadAccount(): Promise<AccountSource> {
     sessionGet('orders/counts'),
     orderLabels(),
     loadDepartments(),
-    sessionGet<{ marketTimezone?: unknown }>('identity/customer/session'),
+    sessionGet<{ marketTimezone?: unknown; passwordSet?: unknown }>('identity/customer/session'),
   ]);
   const orders = read.kind === 'ok' ? accountOrdersOf(read.body, labels, departments) : null;
   const orderCounts = counted.kind === 'ok' ? orderTabCountsOf(counted.body) : null;
   // The Market's zone, in which order days are counted (BUG-F16); without it the UTC dates show.
   const zone = session.kind === 'ok' ? session.body.marketTimezone : undefined;
   const marketTimezone = isTimeZone(zone) ? zone : undefined;
+  // Only an explicit false switches Settings to "Set a password"; anything else keeps the change.
+  const passwordSet =
+    session.kind === 'ok' && session.body.passwordSet === false ? false : undefined;
   // Live, nothing of the sample reaches the page: the named lists and email choices have no API
   // yet (they show an honest "not available yet" state), and the profile and address book are the
   // session's (account-area.tsx replaces the sample customer and mobile).
@@ -606,6 +609,7 @@ export async function loadAccount(): Promise<AccountSource> {
     orders: orders ?? [],
     ...(orderCounts === null ? {} : { orderCounts }),
     ...(marketTimezone === undefined ? {} : { marketTimezone }),
+    ...(passwordSet === undefined ? {} : { passwordSet }),
     lists: [],
     emails: { offers: false, recommendations: false, sellerMessages: false },
   };

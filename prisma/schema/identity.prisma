@@ -111,6 +111,9 @@ model IdentityPasswordCredential {
   /// A PHC string (argon2id); never the password.
   passwordHash String          @map("password_hash")
   changedAt    DateTime        @map("changed_at") @db.Timestamptz(6)
+  /// False while the hash is of a random secret nobody holds (a customer who signed up with an
+  /// emailed code or Google and never chose a password); a change or reset makes it true.
+  isSet        Boolean         @default(true) @map("is_set")
   account      IdentityAccount @relation(fields: [marketId, accountId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
 
   @@id([marketId, accountId])

@@ -192,8 +192,9 @@ export class SellerSessionController {
     this.log('identity.seller-session', context, result.ok ? 'described' : result.error.code);
     if (!result.ok) throw this.denied(result.error);
     // A customer's storefront look is not a seller field (the DTO names none): left out.
-    const { appearance: _customerOnly, ...summary } = result.value;
+    const { appearance: _customerOnly, passwordSet: _customerField, ...summary } = result.value;
     void _customerOnly;
+    void _customerField;
     if (
       csrfToken === null ||
       summary.population !== 'seller' ||
