@@ -30,6 +30,7 @@ const toOptionalInstant = (date: Date | null): Temporal.Instant | null =>
 const PENDING_KEYS: ReadonlySet<string> = new Set([
   'invitations_market_id_seller_id_email_pending_key',
   'invitations_market_id_email_pending_platform_key',
+  'invitations_market_id_email_agent_pending_key',
   'invitations_market_id_seller_id_owner_pending_key',
   'invitations_market_id_email_seller_owner_pending_key',
 ]);
@@ -61,7 +62,8 @@ interface SelectedRow {
   readonly email: string | null;
   readonly emailNormalized: string | null;
   readonly displayName: string | null;
-  readonly roleId: string;
+  /** NULL only on an agent invitation (ADR-0045), which this repository does not restore yet. */
+  readonly roleId: string | null;
   readonly sellerId: string | null;
   readonly invitedByAccountId: string | null;
   readonly tokenHash: Uint8Array | null;
@@ -338,7 +340,10 @@ function restore(row: SelectedRow): Invitation {
     !marketId.ok ||
     !(INVITATION_KINDS as readonly string[]).includes(row.kind) ||
     !(INVITATION_STATES as readonly string[]).includes(row.state) ||
-    (row.email === null) !== (row.emailNormalized === null)
+    (row.email === null) !== (row.emailNormalized === null) ||
+    // The kind `agent` (no role) is stored from ADR-0045 phase 1 and joins the domain with the
+    // agent join (phase 2, B1); until then such a row is refused here, never read as another kind.
+    row.roleId === null
   ) {
     throw new Error('identity.invitations: a stored invitation is malformed');
   }

@@ -1,4 +1,14 @@
-import { defineEvent, eventField, POPULATIONS } from '@mondapac/shared-kernel';
+import { defineEvent, eventField } from '@mondapac/shared-kernel';
+
+/**
+ * The populations the `v1` account events name, frozen as they were published (event catalogue:
+ * a changed field is a new version). The agent population (ADR-0045, agents A1) is not among
+ * them: an agent account records none of these `v1` events, and the `Account` aggregate refuses
+ * to (fail closed). The agents phase that lets an agent account change (B1) publishes `v2`
+ * events that name it.
+ */
+export const V1_ACCOUNT_EVENT_POPULATIONS = ['customer', 'seller', 'admin'] as const;
+export type V1AccountEventPopulation = (typeof V1_ACCOUNT_EVENT_POPULATIONS)[number];
 import type { EventDefinition } from '@mondapac/shared-kernel';
 
 /**
@@ -80,7 +90,7 @@ export const AccountEmailVerified = defineEvent({
   aggregateType: 'account',
   payload: {
     accountId: eventField.id(),
-    population: eventField.enumOf(POPULATIONS),
+    population: eventField.enumOf(V1_ACCOUNT_EVENT_POPULATIONS),
   },
 });
 
@@ -95,7 +105,7 @@ export const AccountEmailChangeRequested = defineEvent({
   aggregateType: 'account',
   payload: {
     accountId: eventField.id(),
-    population: eventField.enumOf(POPULATIONS),
+    population: eventField.enumOf(V1_ACCOUNT_EVENT_POPULATIONS),
   },
 });
 
@@ -110,7 +120,7 @@ export const AccountEmailChanged = defineEvent({
   aggregateType: 'account',
   payload: {
     accountId: eventField.id(),
-    population: eventField.enumOf(POPULATIONS),
+    population: eventField.enumOf(V1_ACCOUNT_EVENT_POPULATIONS),
   },
 });
 
@@ -166,7 +176,7 @@ export const AccountDisplayNameChanged = defineEvent({
   aggregateType: 'account',
   payload: {
     accountId: eventField.id(),
-    population: eventField.enumOf(POPULATIONS),
+    population: eventField.enumOf(V1_ACCOUNT_EVENT_POPULATIONS),
   },
 });
 
@@ -254,7 +264,7 @@ export const AccountDisabled = defineEvent({
   aggregateType: 'account',
   payload: {
     accountId: eventField.id(),
-    population: eventField.enumOf(POPULATIONS),
+    population: eventField.enumOf(V1_ACCOUNT_EVENT_POPULATIONS),
   },
 });
 
@@ -264,7 +274,7 @@ export const AccountEnabled = defineEvent({
   aggregateType: 'account',
   payload: {
     accountId: eventField.id(),
-    population: eventField.enumOf(POPULATIONS),
+    population: eventField.enumOf(V1_ACCOUNT_EVENT_POPULATIONS),
   },
 });
 

@@ -53,6 +53,11 @@ export interface LinkPages {
     | 'accept-invitation'
     | 'enrol-second-factor'
     | 'reset-password';
+  /**
+   * The agent portal's pages (ADR-0045 decision 7), on its own host. Optional in the Market
+   * file: a Market without them answers null, and no agent mail is sent there.
+   */
+  readonly agent: 'sign-in' | 'accept-invitation' | 'enrol-second-factor' | 'reset-password';
 }
 
 /** A page of {@link LinkPages}: of one population, or of any when none is named. */

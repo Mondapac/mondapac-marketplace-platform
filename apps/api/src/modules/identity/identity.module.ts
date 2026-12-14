@@ -43,6 +43,11 @@ import { IDENTITY_CUSTOMER_LANGUAGE_COUNT } from './contracts/customer-language-
 import { customerLanguageCountProvider } from './infrastructure/prisma-customer-language-count';
 import { AccountAuthorisationCheck } from './application/access/account-authorisation-check';
 import {
+  AGENT_ACCESS_READER,
+  type AgentAccessReader,
+} from './application/ports/agent-access.reader';
+import { agentAccessProviders } from './infrastructure/agent-access/agent-access-providers';
+import {
   EFFECTIVE_KEY_RESOLVER,
   type EffectiveKeyResolver,
 } from './application/access/effective-keys';
@@ -683,6 +688,7 @@ function useCaseProvider<D, U>(
     ...sessionProviders,
     ...linkProviders,
     ...sellerProviders,
+    ...agentAccessProviders,
     ...reviewerProviders,
     ...roleProviders,
     ...secondFactorProviders,
@@ -733,6 +739,7 @@ function useCaseProvider<D, U>(
         ACCOUNT_REPOSITORY,
         SELLER_MEMBERSHIP_REPOSITORY,
         SELLER_ACCESS_REPOSITORY,
+        AGENT_ACCESS_READER,
         ROLE_GRANT_READER,
         EFFECTIVE_KEY_RESOLVER,
       ],
@@ -741,6 +748,7 @@ function useCaseProvider<D, U>(
         accounts: AccountRepository,
         memberships: SellerMembershipRepository,
         sellerAccess: SellerAccessRepository,
+        agentAccess: AgentAccessReader,
         grants: RoleGrantReader,
         effectiveKeys: EffectiveKeyResolver,
       ) =>
@@ -749,10 +757,12 @@ function useCaseProvider<D, U>(
           accounts,
           memberships,
           sellerAccess,
+          agentAccess,
           grants,
           effectiveKeys,
         }),
     },
+
     useCaseProvider(ViewPasswordRules, { policy: true }),
     useCaseProvider(RegisterCustomer, {
       unitOfWork: true,

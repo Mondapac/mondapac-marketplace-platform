@@ -94,6 +94,36 @@ shops' net sales.
 Then the combined QA (Sajad) and QC (Bagher) review. Identity, authorisation, money and raw SQL
 PRs are built with Opus. Every test on AU and ZZ.
 
+## Built
+
+- Phase 1 A1 (`agent` population): `POPULATIONS` gains `agent`; `identity` CHECKs on accounts,
+  sessions and sign-in records, invitation kind `agent` (no role, no seller), table
+  `identity.agent_access` (migrations 20261213130000 NOT VALID and 20261213130100 VALIDATE); rule
+  `agent-self` in the gate and `AccountAuthorisationCheck` (an agent is refused `permissions` and
+  `own-resources`, every other population `agent-self`); agent sessions need `agent_access`
+  `active`; cookie `__Host-session-agent-<MARKET>` `SameSite=Strict`; unsafe agent requests need
+  `Origin` and `Sec-Fetch-Site`; Market config `allowedOrigins.agent` (required, disjoint by host),
+  `identity.sessions.agent` (admin bounds) and the agent link pages (all four or none, own host).
+  The pending-invitation key is per population: `invitations_market_id_email_pending_platform_key`
+  is narrowed to `kind = 'admin'`, and `invitations_market_id_email_agent_pending_key` holds one
+  pending agent invitation per Market and address. No agent route, sign-in, mail or invitation use
+  case yet: A2 and B1.
+- Owed by later PRs (reviews of PR #1874, Hassan, Mohammad, Mojtaba):
+  - A2, with agent sign-in: a "configured whole or not at all" rule for the agent sign-in keys of
+    the Market config (sessions, challenges, second-factor throttles, enrolment link, agent pages,
+    agent invitation lifetime), as for admins; the HTTP contract test (agent routes refuse other
+    populations, other routes refuse agents) with the first `@RoutePopulation('agent')`
+    controller; the start-up check, beside `route-population.check.ts`, that refuses a permission
+    rule on an agent route.
+  - B1, before the first agent invitation is written: the domain kind `agent` in invitations (until
+    then the repository refuses such a row, which would also break a whole invitation listing);
+    the `agent_access` writer asserts the account is of the agent population (no database guard,
+    Mojtaba's choice) and agent accounts are created verified (the unverified purge would hit the
+    RESTRICT key). Before an agent account can change (verify, rename, email change, disable or
+    enable), identity publishes `v2` of the six account events that carry a population: their `v1`
+    stays frozen at customer, seller and admin (event catalogue contract), and the `Account`
+    aggregate throws for an agent account until then. The security events already name `agent`.
+
 ## Deferred (also in the register, `docs/future-enhancements/items/`)
 
 - FE-20261213-agents-phone-join-codes: join codes sent to a phone number, after SMS in identity.

@@ -14,7 +14,9 @@ import {
   AccountPasswordChanged,
   CustomerAccountRegistered,
   SignUpRepeated,
+  V1_ACCOUNT_EVENT_POPULATIONS,
 } from './events';
+import type { V1AccountEventPopulation } from './events';
 
 /** Why a password was replaced: a reset link, or the holder's own change (identity design 3.7). */
 export type PasswordChangeCause = (typeof PASSWORD_CHANGE_CAUSES)[number];
@@ -102,9 +104,22 @@ export type SignUpAgainOutcome = 'unverified-replaced' | 'verified-notice' | 'un
 /** A state that breaks an invariant of 2.1: a bug of the caller or a corrupt row. */
 export class AccountInvariantError extends Error {
   override readonly name = 'AccountInvariantError';
-  constructor(readonly invariant: 'display-name-required') {
+  constructor(readonly invariant: 'display-name-required' | 'agent-account-event-not-published') {
     super(`Account invariant broken: ${invariant}`);
   }
+}
+
+/**
+ * The population a `v1` account event names. An agent account has no `v1` account event (agents
+ * A1): the aggregate throws, so the unit of work rolls back and nothing is stored, until B1
+ * publishes the `v2` events.
+ */
+function v1EventPopulation(population: Population): V1AccountEventPopulation {
+  const known: readonly string[] = V1_ACCOUNT_EVENT_POPULATIONS;
+  if (!known.includes(population)) {
+    throw new AccountInvariantError('agent-account-event-not-published');
+  }
+  return population as V1AccountEventPopulation;
 }
 
 /**
@@ -386,7 +401,10 @@ export class Account {
         aggregateId: this.#state.id,
         aggregateVersion: version,
         occurredAt: now,
-        payload: { accountId: this.#state.id, population: this.#state.population },
+        payload: {
+          accountId: this.#state.id,
+          population: v1EventPopulation(this.#state.population),
+        },
       }),
     );
     return true;
@@ -476,7 +494,7 @@ export class Account {
         aggregateId: state.id,
         aggregateVersion: version,
         occurredAt: now,
-        payload: { accountId: state.id, population: state.population },
+        payload: { accountId: state.id, population: v1EventPopulation(state.population) },
       }),
     );
     return ok(true);
@@ -552,7 +570,7 @@ export class Account {
         aggregateId: state.id,
         aggregateVersion: version,
         occurredAt: now,
-        payload: { accountId: state.id, population: state.population },
+        payload: { accountId: state.id, population: v1EventPopulation(state.population) },
       }),
     );
     return ok(previous);
@@ -634,7 +652,7 @@ export class Account {
         aggregateId: state.id,
         aggregateVersion: version,
         occurredAt: now,
-        payload: { accountId: state.id, population: state.population },
+        payload: { accountId: state.id, population: v1EventPopulation(state.population) },
       }),
     );
     return ok(true);
@@ -768,7 +786,10 @@ export class Account {
         aggregateId: this.#state.id,
         aggregateVersion: version,
         occurredAt: now,
-        payload: { accountId: this.#state.id, population: this.#state.population },
+        payload: {
+          accountId: this.#state.id,
+          population: v1EventPopulation(this.#state.population),
+        },
       }),
     );
   }

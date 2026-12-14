@@ -260,6 +260,19 @@ describe.each(['AU', 'ZZ'])('Account in market %s (identity design 2.1, 3.1, 3.2
       },
     );
 
+    it('an agent account records no v1 account event: the change throws (agents A1)', () => {
+      const agent = Account.restore({
+        ...register().state,
+        population: 'agent',
+        displayName: 'Agent',
+      });
+
+      expect(() => agent.verifyEmail(NOW)).toThrow(
+        new AccountInvariantError('agent-account-event-not-published'),
+      );
+      expect(agent.pendingEvents).toEqual([]);
+    });
+
     it('accepts a seller account with a display name', () => {
       expect(
         Account.restore({ ...register().state, population: 'seller', displayName: 'Shop' }).state

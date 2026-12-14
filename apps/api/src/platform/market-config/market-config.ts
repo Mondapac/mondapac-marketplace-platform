@@ -282,8 +282,52 @@ const linkTargetsSchema = z
         'reset-password': pageUrl.optional(),
       })
       .optional(),
+    /**
+     * The agent portal's pages (ADR-0045 decision 7), on a host of its own: the four are given
+     * together or not at all; without them the Market sends no agent mail.
+     */
+    agent: z
+      .strictObject({
+        'sign-in': pageUrl,
+        'accept-invitation': pageUrl,
+        'enrol-second-factor': pageUrl,
+        'reset-password': pageUrl,
+      })
+      .optional(),
   })
   .superRefine((targets, context) => {
+    if (targets.agent !== undefined) {
+      // Every agent page is on the origin of the agent sign-in page, and the agent portal shares
+      // no host name with another population's pages (ADR-0045 decision 7; HF7), so an agent
+      // token is only ever mailed to the agent portal and no other mail points there.
+      const signIn = hostOf(targets.agent['sign-in']);
+      for (const [page, url] of Object.entries(targets.agent)) {
+        if (signIn !== null && hostOf(url)?.origin !== signIn.origin) {
+          context.addIssue({
+            code: 'custom',
+            message: 'an agent page must have the origin of the agent sign-in page',
+            path: ['agent', page],
+          });
+        }
+      }
+      const otherHosts = new Set(
+        [targets.customer, targets.seller, targets.admin]
+          .flatMap((pages) => (pages === undefined ? [] : Object.values(pages)))
+          .map(hostOf)
+          .filter((host) => host !== null)
+          .map((host) => host.hostname),
+      );
+      for (const [page, url] of Object.entries(targets.agent)) {
+        const host = hostOf(url);
+        if (host !== null && otherHosts.has(host.hostname)) {
+          context.addIssue({
+            code: 'custom',
+            message: "an agent page must not share its host name with another population's page",
+            path: ['agent', page],
+          });
+        }
+      }
+    }
     if (targets.seller !== undefined && targets.admin === undefined) {
       context.addIssue({
         code: 'custom',
@@ -406,6 +450,11 @@ const identitySchema = z
       seller: sessionLifetimeSchema.optional(),
       /** Admin side (6.1: 30 minutes idle, 12 hours absolute; slice 7b). */
       admin: adminSessionLifetimeSchema.optional(),
+      /**
+       * Agent side (ADR-0045 decision 5): the admin policy and bounds, 30 minutes idle and 12
+       * hours absolute at most; no "keep me signed in".
+       */
+      agent: adminSessionLifetimeSchema.optional(),
     }),
     /**
      * "Keep me signed in" (identity design 6.1, 14.4): per population that offers it, opt-in at
@@ -705,14 +754,15 @@ function hostnameOf(value: string): string | null {
  * The origins whose browsers may send an unsafe request to this Market's routes, per population
  * of the route (identity design 6.4, HF14; ADR-0034 decision 3; Ali's ruling of 2026-10-08): an
  * admin route checks only `admin`, a seller route only `seller`, a customer route only
- * `customer`. All three keys are required; an empty list fails closed (every request with an
- * `Origin` header is refused), and admin and seller routes also refuse a request without the
- * header (in code, `csrf.ts`). The three lists are disjoint by host name, so the same host on
+ * `customer`, an agent route only `agent` (ADR-0045 decision 7). All four keys are required; an
+ * empty list fails closed (every request with an `Origin` header is refused), and admin, seller
+ * and agent routes also refuse a request without the header (in code, `csrf.ts`). The four lists
+ * are disjoint by host name, so the same host on
  * another scheme or port is refused too: `__Host-` cookies are scoped to the host, not the port
  * (HF7). The hosts wait for D2.
  */
 const allowedOriginsSchema = z
-  .strictObject({ admin: originList, seller: originList, customer: originList })
+  .strictObject({ admin: originList, seller: originList, customer: originList, agent: originList })
   .superRefine((lists, context) => {
     POPULATIONS.forEach((population, index) => {
       const earlier = new Set(

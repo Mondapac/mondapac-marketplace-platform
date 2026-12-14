@@ -2,7 +2,7 @@ import type { MarketId, Population } from '@mondapac/shared-kernel';
 
 /**
  * The session cookie (identity design 6.4; platform-foundations I3): a `__Host-` cookie,
- * `Secure`, `HttpOnly`, `Path=/`, no `Domain`; `SameSite=Lax`, `Strict` for admins. Its name
+ * `Secure`, `HttpOnly`, `Path=/`, no `Domain`; `SameSite=Lax`, `Strict` for admins and agents. Its name
  * ends with the population and the Market code, so one browser can hold a seller and an admin
  * session, and sessions of two Markets never share a name.
  *
@@ -18,6 +18,8 @@ const SAME_SITE: Readonly<Record<Population, 'Lax' | 'Strict'>> = Object.freeze(
   customer: 'Lax',
   seller: 'Lax',
   admin: 'Strict',
+  // ADR-0045 decision 5: agent sessions follow the admin policy.
+  agent: 'Strict',
 });
 
 /** The attributes every session cookie carries, set or cleared. */

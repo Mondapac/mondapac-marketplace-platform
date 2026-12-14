@@ -162,6 +162,9 @@ config.allowedOrigins = {
           committedCustomer.every((origin) => typeof origin === 'string')
         ? committedCustomer
         : [],
+  // The agent portal (ADR-0045 decision 7) is not served locally yet: its list stays empty, so
+  // every unsafe agent request is refused (fail closed).
+  agent: [],
 };
 
 // Mail (email standard v1.0): the local panels and site are the Market's own origins, so the

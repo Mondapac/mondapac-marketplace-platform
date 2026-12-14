@@ -47,6 +47,7 @@ const PERMISSIONS = useCaseWith({
   name: 'identity.list-seller-access',
   rule: { kind: 'permissions', allOf: [KEY] },
 });
+const AGENT_SELF = useCaseWith({ name: 'agents.view-own-profile', rule: { kind: 'agent-self' } });
 
 class RecordingCheck implements AuthorisationCheck {
   readonly calls: { context: CallContext; declaration: AccessDeclaration }[] = [];
@@ -61,7 +62,7 @@ const ALLOW = () => Promise.resolve<AccessDecision>({ allowed: true });
 
 describe.each(TEST_MARKETS)('UseCaseGate in market %s', (code) => {
   const market: MarketContext = testMarketContext(code, PLATFORM_TENANT_ID);
-  const authenticated = (population: 'customer' | 'seller' | 'admin' = 'admin') =>
+  const authenticated = (population: 'customer' | 'seller' | 'admin' | 'agent' = 'admin') =>
     testCallContext(
       market,
       testAuthenticatedActor(market, {
@@ -221,6 +222,70 @@ describe.each(TEST_MARKETS)('UseCaseGate in market %s', (code) => {
 
     it('fails closed with access.unavailable while no check is bound (before identity slice 2)', async () => {
       await expect(gateWith(null).admit(useCase, authenticated())).resolves.toEqual({
+        ok: false,
+        error: { code: 'access.unavailable' },
+      });
+    });
+  });
+
+  describe('the agent population (ADR-0045 decision 6)', () => {
+    it.each([
+      ['own-resources', OWN],
+      ['permissions', PERMISSIONS],
+    ])(
+      'refuses an agent under %s with access.denied, without asking the check',
+      async (_kind, useCase) => {
+        const check = new RecordingCheck(ALLOW);
+
+        await expect(gateWith(check).admit(useCase, authenticated('agent'))).resolves.toEqual({
+          ok: false,
+          error: { code: 'access.denied' },
+        });
+        expect(check.calls).toEqual([]);
+      },
+    );
+
+    it.each(['customer', 'seller', 'admin'] as const)(
+      'refuses a %s under agent-self with access.denied, without asking the check',
+      async (population) => {
+        const check = new RecordingCheck(ALLOW);
+
+        await expect(gateWith(check).admit(AGENT_SELF, authenticated(population))).resolves.toEqual(
+          { ok: false, error: { code: 'access.denied' } },
+        );
+        expect(check.calls).toEqual([]);
+      },
+    );
+
+    it('asks the check for an agent under agent-self, and passes on its denial', async () => {
+      const check = new RecordingCheck(ALLOW);
+      const context = authenticated('agent');
+
+      await expect(gateWith(check).admit(AGENT_SELF, context)).resolves.toEqual({
+        ok: true,
+        value: context,
+      });
+      expect(check.calls).toHaveLength(1);
+      const denying = new RecordingCheck(() =>
+        Promise.resolve<AccessDecision>({ allowed: false, denial: { code: 'access.denied' } }),
+      );
+      await expect(gateWith(denying).admit(AGENT_SELF, context)).resolves.toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+    });
+
+    it('refuses the anonymous and the system actor under agent-self', async () => {
+      await expect(
+        gateWith().admit(AGENT_SELF, testCallContext(market, 'anonymous')),
+      ).resolves.toEqual({ ok: false, error: { code: 'access.unauthenticated' } });
+      await expect(
+        gateWith().admit(AGENT_SELF, testCallContext(market, 'system')),
+      ).resolves.toEqual({ ok: false, error: { code: 'access.denied' } });
+    });
+
+    it('fails closed with access.unavailable under agent-self while no check is bound', async () => {
+      await expect(gateWith(null).admit(AGENT_SELF, authenticated('agent'))).resolves.toEqual({
         ok: false,
         error: { code: 'access.unavailable' },
       });

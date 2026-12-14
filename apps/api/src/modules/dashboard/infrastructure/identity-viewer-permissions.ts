@@ -17,6 +17,8 @@ export class IdentityViewerPermissions implements ViewerPermissions {
       const described = await this.identity.describeActor(context);
       if (!described.ok) return err(described.error);
       const { population, sellerId, sellerAccessState, permissionKeys } = described.value;
+      // An agent has no dashboard (ADR-0045 decision 6); identity denies it first all the same.
+      if (population === 'agent') return err({ code: 'access.denied' });
       return ok({ population, sellerId, sellerAccessState, permissionKeys: [...permissionKeys] });
     } catch {
       return err({ code: 'access.unavailable' });

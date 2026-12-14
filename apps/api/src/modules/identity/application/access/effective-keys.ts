@@ -72,6 +72,8 @@ const SCOPE_OF: Readonly<Record<Population, PermissionScopeOfRole | null>> = Obj
   customer: null,
   seller: 'seller',
   admin: 'platform',
+  // ADR-0045 decision 6: an agent holds no key; its routes use the rule `agent-self`.
+  agent: null,
 });
 
 /**
