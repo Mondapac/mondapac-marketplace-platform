@@ -12,7 +12,12 @@ import { suggestOf } from '../src/storefront/suggest-source.ts';
 import { sampleSuggestions } from '../src/storefront/sample-suggest.ts';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: push }) }));
+const place = vi.hoisted(() => ({ path: '/', q: '' }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push, replace: push }),
+  usePathname: () => place.path,
+  useSearchParams: () => new URLSearchParams(place.q ? { q: place.q } : {}),
+}));
 
 const ANSWER: SuggestAnswer = {
   products: [
@@ -84,6 +89,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   push.mockClear();
   submitted = [];
+  place.path = '/';
+  place.q = '';
   fetchMock = vi.fn<Fetch>(() => reply(ANSWER));
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -91,6 +98,26 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe('phone search panel words', () => {
+  it('holds the words searched for on the results page and is empty on other pages', () => {
+    place.path = '/search';
+    place.q = 'lamb';
+    const { rerender } = mount(<SearchView popular={[]} />);
+    const input = () => screen.getByRole<HTMLInputElement>('combobox', { hidden: true });
+    expect(input().value).toBe('lamb');
+    // Going to another page of the site clears the box.
+    place.path = '/p/p1';
+    rerender(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider>
+          <SearchView popular={[]} />
+        </StoreProvider>
+      </NextIntlClientProvider>,
+    );
+    expect(input().value).toBe('');
+  });
 });
 
 describe('suggestions combobox', () => {

@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { useSearchSubmit } from '../search/search-focus.tsx';
@@ -10,10 +11,24 @@ import { useStore } from './store-context.tsx';
 
 /** The full-screen search of the phone and tablet layout. */
 export function SearchView({ popular }: { readonly popular: readonly string[] }) {
+  // Like the header box: on the results page it holds the words searched for, anywhere else it is
+  // empty. The panel stays mounted, so it starts again when those words change.
+  const searched = useSearchParams()?.get('q') ?? '';
+  const query = usePathname() === '/search' ? searched : '';
+  return <SearchPanel key={query} query={query} popular={popular} />;
+}
+
+function SearchPanel({
+  query,
+  popular,
+}: {
+  readonly query: string;
+  readonly popular: readonly string[];
+}) {
   const t = useTranslations('search');
   const placeholder = useTranslations('header')('search-placeholder');
   const { searchOpen, setSearchOpen } = useStore();
-  const box = useSuggestBox({ inline: true, onPick: () => setSearchOpen(false) });
+  const box = useSuggestBox({ initial: query, inline: true, onPick: () => setSearchOpen(false) });
   const { ref: input, ...inputProps } = box.inputProps;
   // Enter or the keyboard's Search key: the panel closes and focus lands on the results heading.
   const onSearch = useSearchSubmit(() => setSearchOpen(false));
