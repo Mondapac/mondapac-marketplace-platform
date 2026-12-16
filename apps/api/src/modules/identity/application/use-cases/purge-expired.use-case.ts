@@ -2,7 +2,7 @@ import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import { INVITATION_KINDS, type InvitationKind } from '../../domain/invitation';
+import { ALL_INVITATION_KINDS, type InvitationKind } from '../../domain/invitation';
 import type { EmailChangeStore } from '../ports/account.repository';
 import type { EmailSignInCodeRepository } from '../ports/email-sign-in-code.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
@@ -142,7 +142,7 @@ export class PurgeExpired extends UseCase<
     // Ali's ruling 4 (slice 7b, item G): a never-dispatched pending invitation goes once it is
     // older than its kind's lifetime; a kind the Market does not configure is left alone.
     const undispatchedCreatedBefore: Partial<Record<InvitationKind, Temporal.Instant>> = {};
-    for (const kind of INVITATION_KINDS) {
+    for (const kind of ALL_INVITATION_KINDS) {
       const minutes = this.deps.policy.invitationLifetimeMinutes(market, kind);
       if (minutes !== null) undispatchedCreatedBefore[kind] = now.subtract({ minutes });
     }

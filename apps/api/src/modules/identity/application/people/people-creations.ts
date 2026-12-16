@@ -38,6 +38,7 @@ import {
   type PeopleLabelReads,
   type PeopleReverterDependencies,
 } from './people-reverters';
+import { invitedRole } from '../../domain/invitation';
 
 // The creations and the delete of area people (owner decision of 18 Nov 2026, "mixed"): creating
 // a custom platform role and inviting an admin go live at once and are reviewed after (a reverter
@@ -148,7 +149,11 @@ export async function revertAdminInvitation(
     await deps.audit.record(
       context,
       InvitationRevertedAudit.entry(invitation.state.id, {
-        after: { kind: 'admin', roleId: invitation.state.roleId, requestId: request.requestId },
+        after: {
+          kind: 'admin',
+          roleId: invitedRole(invitation.state.roleId),
+          requestId: request.requestId,
+        },
       }),
     );
     return 'reverted';

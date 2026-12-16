@@ -37,19 +37,46 @@ export interface InvitationRepository {
    */
   lockForAcceptance(market: MarketContext, id: Id<'Invitation'>): Promise<void>;
 
+  /**
+   * The admin, seller-owner or staff invitation with this id, or null. Never an agent invitation
+   * (agents phase 2 B1): the paths of those kinds never hold one; {@link findAgentInvitation}
+   * reads it.
+   */
   findById(market: MarketContext, id: Id<'Invitation'>): Promise<Invitation | null>;
 
-  /** The invitation whose stored hash is this one, in this Market, or null. */
+  /**
+   * The admin, seller-owner or staff invitation whose stored hash is this one, in this Market, or
+   * null. Never an agent invitation: {@link findAgentInvitationByTokenHash} reads it.
+   */
   findByTokenHash(market: MarketContext, tokenHash: Uint8Array): Promise<Invitation | null>;
 
   /**
-   * The pending invitation for this address in this scope (a seller, or the platform when
-   * `sellerId` is null), or null: the row the partial unique keys of data design 8.4 allow at
-   * most one of. An issue reads it to replace it when stale (M7; item G).
+   * The pending invitation for this address in this scope (a seller, or the platform's admin
+   * invitations when `sellerId` is null; never an agent invitation), or null: the row the partial
+   * unique keys of data design 8.4 allow at most one of. An issue reads it to replace it when
+   * stale (M7; item G).
    */
   findPendingFor(
     market: MarketContext,
     sellerId: Id<'Seller'> | null,
+    emailNormalized: string,
+  ): Promise<Invitation | null>;
+
+  /** The agent invitation with this id, or null (ADR-0045 decision 3; agents phase 2 B1). */
+  findAgentInvitation(market: MarketContext, id: Id<'Invitation'>): Promise<Invitation | null>;
+
+  /** The agent invitation whose stored hash is this one, in this Market, or null. */
+  findAgentInvitationByTokenHash(
+    market: MarketContext,
+    tokenHash: Uint8Array,
+  ): Promise<Invitation | null>;
+
+  /**
+   * The pending agent invitation for this address, or null: at most one, by the partial unique key
+   * `invitations_market_id_email_agent_pending_key` (agents A1 migration).
+   */
+  findPendingAgentInvitationFor(
+    market: MarketContext,
     emailNormalized: string,
   ): Promise<Invitation | null>;
 

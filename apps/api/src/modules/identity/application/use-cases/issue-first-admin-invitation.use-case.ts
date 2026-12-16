@@ -15,6 +15,7 @@ import {
   type InvitationRepository,
 } from '../ports/invitation.repository';
 import type { RoleRepository } from '../ports/seller-team.repository';
+import { invitedRole, v1InvitationKind } from '../../domain/invitation';
 
 export interface IssueFirstAdminInvitationInput {
   /** The first admin's address, typed by the operator. Personal data: never logged. */
@@ -130,7 +131,10 @@ export class IssueFirstAdminInvitation extends UseCase<
             await this.deps.audit.record(
               context,
               InvitationRevokedAudit.entry(pending.state.id, {
-                after: { kind: pending.state.kind, roleId: pending.state.roleId },
+                after: {
+                  kind: v1InvitationKind(pending.state.kind),
+                  roleId: invitedRole(pending.state.roleId),
+                },
               }),
             );
             replaced = true;

@@ -133,6 +133,20 @@ PRs are built with Opus. Every test on AU and ZZ.
   address), a minimal signed-in shell (name, theme, sign-out, an empty home saying the portal is
   coming) and `/session-ended`. The dev script now lists the agent origin and points the agent
   link pages at it; `pnpm boundaries`, lint shards and the panel ESLint rules include `apps/agent`.
+- Phase 2 B1, identity part (domain and persistence; no route yet): the invitation kind `agent`
+  joins the domain (`ALL_INVITATION_KINDS`; `roleId` null for, and only for, an agent invitation;
+  no seller); an agent invitation records `identity.invitation-issued|accepted|revoked.v2`, the
+  other kinds keep `v1`. The repository restores agent rows, but `findById`, `findByTokenHash` and
+  `findPendingFor` never return one (`findPendingFor` with no seller reads `kind = 'admin'`): the
+  agent paths read through `findAgentInvitation`, `findAgentInvitationByTokenHash` and
+  `findPendingAgentInvitationFor`. The paths of the other kinds read the role with `invitedRole`
+  and the `v1` kind with `v1InvitationKind`, which throw on an agent invitation. An agent account
+  records `v2` of the six account events (population open to `agent`); customer, seller and admin
+  accounts keep `v1`. `Account.acceptInvitation` creates a verified, active agent account.
+  `AgentAccessWriter.grant` reads the stored account in the same unit and throws unless it is an
+  agent account. Market config `invitations.lifetimeMinutes.agent` (at most 7 days; AU 7 days,
+  ZZ 5); the purge of never-dispatched invitations covers agent invitations too. Agent invitation
+  issue, revoke, acceptance and their mail (on `v2`) come with the agents module (B1, part 3).
 - Owed by later PRs (reviews of PR #1874, Hassan, Mohammad, Mojtaba):
   - From A2b: the Codespaces `start.sh` and `share.sh` and the laptop `dev-local.bat` do not start
     or share the agent portal yet (run `pnpm dev:agent` by hand); the portal has no password
@@ -149,14 +163,8 @@ PRs are built with Opus. Every test on AU and ZZ.
     `sign-in/`; the start-up check of agent controllers also refuses an injected class that is
     neither a use case nor on an allow-list (it reads constructor injection only today; the gate
     refuses every other rule for an agent at run time).
-  - B1, before the first agent invitation is written: the domain kind `agent` in invitations (until
-    then the repository refuses such a row, which would also break a whole invitation listing);
-    the `agent_access` writer asserts the account is of the agent population (no database guard,
-    Mojtaba's choice) and agent accounts are created verified (the unverified purge would hit the
-    RESTRICT key). Before an agent account can change (verify, rename, email change, disable or
-    enable), identity publishes `v2` of the six account events that carry a population: their `v1`
-    stays frozen at customer, seller and admin (event catalogue contract), and the `Account`
-    aggregate throws for an agent account until then. The security events already name `agent`.
+  - B1 identity part: done (see "Phase 2 B1, identity part" above). A consumer that should see
+    agent accounts or agent invitations subscribes to the `v2` events too; none does yet.
 
 ## Deferred (also in the register, `docs/future-enhancements/items/`)
 

@@ -332,7 +332,8 @@
       "lifetimeMinutes": {
         "admin": 4320,
         "seller-owner": 10080,
-        "staff": 10080
+        "staff": 10080,
+        "agent": 10080
       }
     },
     "challenges": {

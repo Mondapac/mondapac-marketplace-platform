@@ -1,8 +1,12 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { ok } from '@mondapac/shared-kernel';
+import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { Client, DatabaseError } from 'pg';
+import { AgentAccessPopulationError } from '../../src/modules/identity/application/ports/agent-access.writer';
+import { Invitation } from '../../src/modules/identity/domain/invitation';
 import { PrismaAgentAccessReader } from '../../src/modules/identity/infrastructure/agent-access/prisma-agent-access.reader';
+import { PrismaAgentAccessWriter } from '../../src/modules/identity/infrastructure/agent-access/prisma-agent-access.writer';
+import { PrismaInvitationRepository } from '../../src/modules/identity/infrastructure/invitations/prisma-invitation.repository';
 import { PrismaSessionRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-session.repository';
 import { TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
@@ -314,6 +318,88 @@ describe('identity: the agent population (database)', () => {
           sellerAccessState: null,
         });
         expect(read.value.customerSession).toMatchObject({ agentAccessState: null });
+      });
+
+      it('is written by the agent access writer for an agent account only (agents phase 2 B1)', async () => {
+        const context = marketOf(market);
+        const writer = new PrismaAgentAccessWriter(db.service);
+        const now = Temporal.Instant.from(CREATED);
+        const agentId = await insertAccount(market, 'agent');
+        const adminId = await insertAccount(market, 'admin');
+        const customerId = await insertAccount(market, 'customer', null);
+
+        const granted = await db.unitOfWork.run(context, async () => {
+          await writer.grant(context, agentId as Id<'Account'>, now);
+          return ok(undefined);
+        });
+        expect(granted.ok).toBe(true);
+        for (const other of [adminId, customerId, randomUUID()]) {
+          await expect(
+            db.unitOfWork.run(context, async () => {
+              await writer.grant(context, other as Id<'Account'>, now);
+              return ok(undefined);
+            }),
+          ).rejects.toBeInstanceOf(AgentAccessPopulationError);
+        }
+
+        const { rows } = await sql.query<{ account_id: string; state: string; version: number }>(
+          `SELECT account_id, state, version FROM identity.agent_access
+            WHERE account_id = ANY($1::uuid[]) ORDER BY account_id`,
+          [[agentId, adminId, customerId]],
+        );
+        expect(rows).toEqual([{ account_id: agentId, state: 'active', version: 1 }]);
+      });
+    });
+
+    describe('the invitation repository and agent invitations (agents phase 2 B1)', () => {
+      it('stores and restores an agent invitation, read only through the agent reads', async () => {
+        const context = marketOf(market);
+        const repository = new PrismaInvitationRepository(db.service);
+        const now = Temporal.Instant.from(CREATED);
+        const address = `${randomUUID()}@example.com`;
+        const invitation = Invitation.issue({
+          id: randomUUID() as Id<'Invitation'>,
+          marketId: context.marketId,
+          kind: 'agent',
+          email: { typed: address, normalized: address },
+          roleId: null,
+          sellerId: null,
+          invitedByAccountId: null,
+          now,
+        });
+        const hash = randomBytes(32);
+        // An admin invitation for the same address: its own pending key (agents A1).
+        await insertInvitation(market, 'admin', randomUUID(), null, address);
+
+        const read = await db.unitOfWork.run(context, async () => {
+          await repository.add(context, invitation);
+          const stored = await repository.findAgentInvitation(context, invitation.state.id);
+          stored!.dispatch(hash, now, 60);
+          await repository.save(context, stored!);
+          return ok({
+            byId: await repository.findAgentInvitation(context, invitation.state.id),
+            byHash: await repository.findAgentInvitationByTokenHash(context, hash),
+            pending: await repository.findPendingAgentInvitationFor(context, address),
+            otherById: await repository.findById(context, invitation.state.id),
+            otherByHash: await repository.findByTokenHash(context, hash),
+            platformPending: await repository.findPendingFor(context, null, address),
+          });
+        });
+
+        expect(read.ok).toBe(true);
+        if (!read.ok) return;
+        expect(read.value.byId?.state).toMatchObject({
+          kind: 'agent',
+          roleId: null,
+          sellerId: null,
+          version: 2,
+        });
+        expect(read.value.byHash?.state.id).toBe(invitation.state.id);
+        expect(read.value.pending?.state.id).toBe(invitation.state.id);
+        // The paths of the other kinds never see it: the platform's pending read is the admin one.
+        expect(read.value.otherById).toBeNull();
+        expect(read.value.otherByHash).toBeNull();
+        expect(read.value.platformPending?.state.kind).toBe('admin');
       });
     });
   });

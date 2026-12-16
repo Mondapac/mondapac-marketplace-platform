@@ -22,6 +22,7 @@ import {
   sellerSubjectOf,
   staffInvitationResendVerdict,
 } from './seller-team';
+import { invitedRole, v1InvitationKind } from '../../domain/invitation';
 
 const RULE_KEYS = [TEAM_MEMBER_INVITE.key];
 
@@ -150,7 +151,9 @@ export async function changeStaffInvitation(
       const audited = change === 'resend' ? InvitationReissuedAudit : InvitationRevokedAudit;
       await deps.audit.record(
         context,
-        audited.entry(invitation.state.id, { after: { kind, roleId } }),
+        audited.entry(invitation.state.id, {
+          after: { kind: v1InvitationKind(kind), roleId: invitedRole(roleId) },
+        }),
       );
       return ok({
         code: change === 'resend' ? 'invitation.reissued' : 'invitation.revoked',

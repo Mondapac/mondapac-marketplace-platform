@@ -3,15 +3,24 @@ import type { Id, MarketId, PendingEvent, Result } from '@mondapac/shared-kernel
 import { parseDisplayName } from './display-name';
 import type { EmailAddress } from './email-address';
 import {
+  ALL_INVITATION_KINDS,
   INVITATION_KINDS,
   InvitationAccepted,
+  InvitationAcceptedV2,
   InvitationIssued,
+  InvitationIssuedV2,
   InvitationRevoked,
+  InvitationRevokedV2,
 } from './events';
 
-/** The three kinds (identity design 3.4): admin (slice 7), seller-owner (9), staff (11). */
-export { INVITATION_KINDS };
-export type InvitationKind = (typeof INVITATION_KINDS)[number];
+/**
+ * The kinds (identity design 3.4): admin (slice 7), seller-owner (9), staff (11) and agent
+ * (ADR-0045 decision 3, agents phase 2 B1). `INVITATION_KINDS` are the three the `v1` events name.
+ */
+export { ALL_INVITATION_KINDS, INVITATION_KINDS };
+export type InvitationKind = (typeof ALL_INVITATION_KINDS)[number];
+/** A kind the `v1` invitation events name: every kind but agent. */
+export type V1InvitationKind = (typeof INVITATION_KINDS)[number];
 
 /** Stored states (data design 3.10); `expired` is never stored, it is read from the clock. */
 export const INVITATION_STATES = ['pending', 'accepted', 'revoked'] as const;
@@ -29,9 +38,12 @@ export interface InvitationState {
   readonly email: EmailAddress | null;
   /** Personal; only on a pending seller-owner invitation (D 3.4, `ux.md` D6). */
   readonly displayName: string | null;
-  /** May dangle by design (R12): acceptance re-checks that the role exists. */
-  readonly roleId: Id<'Role'>;
-  /** The seller of a seller-owner or staff invitation; null for admin. */
+  /**
+   * May dangle by design (R12): acceptance re-checks that the role exists. Null for, and only for,
+   * an agent invitation: an agent holds no role (ADR-0045 decision 3).
+   */
+  readonly roleId: Id<'Role'> | null;
+  /** The seller of a seller-owner or staff invitation; null for admin and agent. */
   readonly sellerId: Id<'Seller'> | null;
   /** Null for the first-admin routine (D 7.4, HF5 (b)). */
   readonly invitedByAccountId: Id<'Account'> | null;
@@ -95,8 +107,9 @@ export interface IssueInput {
   readonly email: EmailAddress;
   /** Required for, and only for, a seller-owner invitation. */
   readonly displayName?: string | null;
-  readonly roleId: Id<'Role'>;
-  /** Required for seller-owner and staff; null for admin. */
+  /** Null for, and only for, an agent invitation. */
+  readonly roleId: Id<'Role'> | null;
+  /** Required for seller-owner and staff; null for admin and agent. */
   readonly sellerId: Id<'Seller'> | null;
   readonly invitedByAccountId: Id<'Account'> | null;
   readonly now: Temporal.Instant;
@@ -112,6 +125,25 @@ export class InvitationInvariantError extends Error {
   constructor(detail: string) {
     super(`identity.invitations: ${detail}`);
   }
+}
+
+/**
+ * The role of an invitation that has one: every kind but agent. A path of an admin, seller-owner
+ * or staff invitation never holds an agent invitation (the repository's reads for those paths
+ * leave agent rows out), so a null here is a bug, and it throws rather than read as no role.
+ */
+export function invitedRole(roleId: Id<'Role'> | null): Id<'Role'> {
+  if (roleId === null) throw new InvitationInvariantError('an agent invitation has no role');
+  return roleId;
+}
+
+/**
+ * The kind as the `v1` invitation events and audit entries name it: every kind but agent, which
+ * throws for the same reason as {@link invitedRole}.
+ */
+export function v1InvitationKind(kind: InvitationKind): V1InvitationKind {
+  if (kind === 'agent') throw new InvitationInvariantError('an agent invitation has no v1 kind');
+  return kind;
 }
 
 /**
@@ -133,7 +165,8 @@ export class InvitationInvariantError extends Error {
  * The email, role, seller and kind never change: a different one is a new invitation (3.4).
  * Times come from the caller's `Clock`; every change raises the version by one (C5). Events
  * (8.2, slice 7b): `identity.invitation-issued.v1` at issue (the mail handler dispatches on it)
- * and `identity.invitation-accepted.v1` at acceptance; a dispatch records none.
+ * and `identity.invitation-accepted.v1` at acceptance; a dispatch records none. An agent
+ * invitation records the `v2` of each (agents phase 2 B1); the other kinds keep `v1`.
  *
  * - `replaceableAt`: whether an issue for the same address and scope may replace this pending
  *   invitation (M7; item G, Ali 2026-10-08): it is past its expiry, or it was never dispatched
@@ -191,16 +224,18 @@ export class Invitation {
     );
   }
 
-  /** `identity.invitation-issued.v1` at the current version: the mail handler sends on it. */
+  /**
+   * `identity.invitation-issued.v1` at the current version: the mail handler sends on it. An
+   * agent invitation records `v2` instead (agents phase 2 B1), which the agent invitation mail
+   * consumes.
+   */
   private recordIssued(now: Temporal.Instant): void {
     const { id, kind, sellerId, version } = this.#state;
+    const base = { aggregateId: id, aggregateVersion: version, occurredAt: now };
     this.#events.push(
-      InvitationIssued.record({
-        aggregateId: id,
-        aggregateVersion: version,
-        occurredAt: now,
-        payload: { invitationId: id, kind, sellerId },
-      }),
+      kind === 'agent'
+        ? InvitationIssuedV2.record({ ...base, payload: { invitationId: id, kind, sellerId } })
+        : InvitationIssued.record({ ...base, payload: { invitationId: id, kind, sellerId } }),
     );
   }
 
@@ -289,18 +324,17 @@ export class Invitation {
       displayName: null,
     });
     const { id, kind, sellerId, version } = this.#state;
+    const base = { aggregateId: id, aggregateVersion: version, occurredAt: now };
     this.#events.push(
-      InvitationAccepted.record({
-        aggregateId: id,
-        aggregateVersion: version,
-        occurredAt: now,
-        payload: {
-          invitationId: id,
-          kind,
-          sellerId,
-          accountId,
-        },
-      }),
+      kind === 'agent'
+        ? InvitationAcceptedV2.record({
+            ...base,
+            payload: { invitationId: id, kind, sellerId, accountId },
+          })
+        : InvitationAccepted.record({
+            ...base,
+            payload: { invitationId: id, kind, sellerId, accountId },
+          }),
     );
     return ok(undefined);
   }
@@ -345,13 +379,11 @@ export class Invitation {
       heldForApproval: false,
     });
     const { id, kind, sellerId, version } = this.#state;
+    const base = { aggregateId: id, aggregateVersion: version, occurredAt: now };
     this.#events.push(
-      InvitationRevoked.record({
-        aggregateId: id,
-        aggregateVersion: version,
-        occurredAt: now,
-        payload: { invitationId: id, kind, sellerId },
-      }),
+      kind === 'agent'
+        ? InvitationRevokedV2.record({ ...base, payload: { invitationId: id, kind, sellerId } })
+        : InvitationRevoked.record({ ...base, payload: { invitationId: id, kind, sellerId } }),
     );
     return ok(undefined);
   }
@@ -365,7 +397,7 @@ export class Invitation {
   /** The CHECKs of data design 3.10, in memory: a broken invitation is never built. */
   private static check(state: InvitationState): void {
     const pending = state.state === 'pending';
-    if (!(INVITATION_KINDS as readonly string[]).includes(state.kind)) {
+    if (!(ALL_INVITATION_KINDS as readonly string[]).includes(state.kind)) {
       throw new InvitationInvariantError('unknown kind');
     }
     if (!(INVITATION_STATES as readonly string[]).includes(state.state)) {
@@ -374,8 +406,12 @@ export class Invitation {
     if (pending !== (state.email !== null)) {
       throw new InvitationInvariantError('the address is held while pending, and only then');
     }
-    if ((state.kind === 'admin') !== (state.sellerId === null)) {
+    const sellerSide = state.kind === 'seller-owner' || state.kind === 'staff';
+    if (sellerSide !== (state.sellerId !== null)) {
       throw new InvitationInvariantError('a seller on seller-owner and staff invitations only');
+    }
+    if ((state.kind === 'agent') !== (state.roleId === null)) {
+      throw new InvitationInvariantError('no role on an agent invitation, and only there');
     }
     const ownerName = state.kind === 'seller-owner' && pending;
     if (state.displayName !== null && !ownerName) {

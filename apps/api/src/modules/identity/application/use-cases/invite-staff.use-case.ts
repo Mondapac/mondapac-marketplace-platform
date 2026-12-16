@@ -31,6 +31,7 @@ import { roleGrantVerdict, roleIsInActorsReach } from '../roles/granting';
 import { reserveInvitationMail } from '../sellers/invitation-mail-budget';
 import { readActingSellerGrants, sellerSubjectOf } from '../sellers/seller-team';
 import type { FieldProblem } from './register-customer.use-case';
+import { invitedRole, v1InvitationKind } from '../../domain/invitation';
 
 const RULE_KEYS = [TEAM_MEMBER_INVITE.key];
 
@@ -220,7 +221,10 @@ export class InviteStaff extends UseCase<InviteStaffInput, InviteStaffOutput, In
             await audit.record(
               context,
               InvitationRevokedAudit.entry(pending.state.id, {
-                after: { kind: pending.state.kind, roleId: pending.state.roleId },
+                after: {
+                  kind: v1InvitationKind(pending.state.kind),
+                  roleId: invitedRole(pending.state.roleId),
+                },
               }),
             );
             replaced = true;

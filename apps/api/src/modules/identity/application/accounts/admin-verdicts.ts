@@ -22,6 +22,7 @@ import {
   type GrantSubject,
   type InviterRefusal,
 } from '../roles/granting';
+import { invitedRole } from '../../domain/invitation';
 
 // The decisions the admin team commands take after their gate (slices 8a-2, 8b), each in one
 // function, so the commands and the admin team list's per-row hints (slice 8c; identity design
@@ -147,7 +148,7 @@ export async function adminInvitationResendVerdict(
   if (inviterId === null || invitation.state !== 'pending') {
     return err({ code: 'invitation.rejected' });
   }
-  const role = await deps.roles.findById(market, invitation.roleId);
+  const role = await deps.roles.findById(market, invitedRole(invitation.roleId));
   if (role === null || !roleIsInActorsReach(role, actor.self)) {
     return err({ code: 'invitation.rejected' });
   }

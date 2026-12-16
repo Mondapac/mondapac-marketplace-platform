@@ -12,6 +12,7 @@ import type { AccountRepository } from '../ports/account.repository';
 import type { InvitationRepository } from '../ports/invitation.repository';
 import type { RoleGrantReader } from '../ports/role-grant-reader';
 import { readActingGrants } from '../roles/granting';
+import { invitedRole } from '../../domain/invitation';
 
 const RULE_KEYS = [ADMIN_ACCOUNT_INVITE.key];
 
@@ -90,7 +91,7 @@ export class RevokeAdminInvitation extends UseCase<
         if (invitation === null || invitation.state.kind !== 'admin') {
           return err({ code: 'invitation.unknown' });
         }
-        const roleId = invitation.state.roleId;
+        const roleId = invitedRole(invitation.state.roleId);
         if (!invitation.revoke(this.deps.clock.now()).ok) {
           return err({ code: 'invitation.rejected' });
         }

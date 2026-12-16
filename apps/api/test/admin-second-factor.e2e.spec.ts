@@ -86,6 +86,7 @@ function adminConfigOf(code: string) {
       admin: identity.invitations!.lifetimeMinutes.admin!,
       'seller-owner': identity.invitations!.lifetimeMinutes['seller-owner']!,
       staff: identity.invitations!.lifetimeMinutes.staff!,
+      agent: identity.invitations!.lifetimeMinutes.agent!,
     },
   };
 }
@@ -891,6 +892,7 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
           minutes: fixture.invitationMinutes['seller-owner'],
         }).toString(),
         staff: START.subtract({ minutes: fixture.invitationMinutes.staff }).toString(),
+        agent: START.subtract({ minutes: fixture.invitationMinutes.agent }).toString(),
       });
       purge.mockRestore();
     });
@@ -1150,7 +1152,7 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
       const token = await invited(code);
       const ready = await acceptAt(token, asIssued);
       const invitation = [...fakes.invitations.values()].at(-1)!;
-      const role = fakes.roles.get(invitation.roleId)!;
+      const role = fakes.roles.get(invitation.roleId!)!;
 
       // The role read in this Market's context is not found when it belongs to another Market.
       fakes.roles.set(role.id, { ...role, marketId: other as typeof role.marketId });

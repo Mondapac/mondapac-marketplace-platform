@@ -289,18 +289,58 @@ describe.each(['AU', 'ZZ'])('Account in market %s (identity design 2.1, 3.1, 3.2
       },
     );
 
-    it('an agent account records no v1 account event: the change throws (agents A1)', () => {
+    it('an agent account records the v2 account events, naming agent (agents phase 2 B1)', () => {
       const agent = Account.restore({
         ...register().state,
         population: 'agent',
         displayName: 'Agent',
       });
 
-      expect(() => agent.verifyEmail(NOW)).toThrow(
-        new AccountInvariantError('agent-account-event-not-published'),
-      );
+      expect(agent.verifyEmail(NOW)).toBe(true);
+      expect(agent.rename({ displayName: 'Agent Two', now: NOW }).ok).toBe(true);
+      expect(agent.disable(NOW).ok).toBe(true);
+      expect(agent.enable(NOW).ok).toBe(true);
+
+      expect(agent.pendingEvents.map((e) => [e.type, e.payload])).toEqual([
+        ['identity.account-email-verified.v2', { accountId: ACCOUNT_ID, population: 'agent' }],
+        [
+          'identity.account-display-name-changed.v2',
+          { accountId: ACCOUNT_ID, population: 'agent' },
+        ],
+        ['identity.account-disabled.v2', { accountId: ACCOUNT_ID, population: 'agent' }],
+        ['identity.account-enabled.v2', { accountId: ACCOUNT_ID, population: 'agent' }],
+      ]);
+    });
+
+    it('a customer, seller or admin account keeps recording the v1 events', () => {
+      for (const population of ['customer', 'seller', 'admin'] as const) {
+        const account = Account.restore({
+          ...register().state,
+          population,
+          displayName: 'Someone',
+        });
+        account.verifyEmail(NOW);
+        expect(account.pendingEvents.map((e) => [e.type, e.payload])).toEqual([
+          ['identity.account-email-verified.v1', { accountId: ACCOUNT_ID, population }],
+        ]);
+      }
+    });
+
+    it('accepts an invitation into a verified, active agent account', () => {
+      const agent = Account.acceptInvitation({
+        id: ACCOUNT_ID,
+        marketId,
+        population: 'agent',
+        email: EMAIL,
+        displayName: 'Agent',
+        passwordHash: HASH,
+        now: NOW,
+      });
+
+      expect(agent.state.population).toBe('agent');
+      expect(agent.state.status).toBe('active');
+      expect(agent.state.emailVerifiedAt).toEqual(NOW);
       expect(agent.pendingEvents).toEqual([]);
-      expect(agent.state.emailVerifiedAt).toBeNull();
     });
 
     it('accepts a seller account with a display name', () => {
