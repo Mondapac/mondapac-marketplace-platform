@@ -308,3 +308,46 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   link, in a fixed order, and the ABN. An unreadable store answers none. The buyer site reads it
   with the shell (`loadShellContent`), re-checks every link, and hides the whole icon row when none
   qualifies. The copyright line shows "ABN 12 345 678 901" only when one is set.
+
+## Agents (agents phase 2 B1, ADR-0045 decision 9)
+
+- Thirteen settings on one page, Settings › Marketing › Agents (owner request of 13 Dec 2026
+  10:32Z; data design `docs/design/data/agents.md` section 6): `agents-enabled` (off),
+  `agents-payout-automatic` (off), `agents-payout-manual` (off), `agents-default-rate-bps` (1000)
+  and `agents-max-rate-bps` (3000; both 0 to 10000), `agents-code-ttl-hours` (72) and
+  `agents-code-max-ttl-hours` (168; both 1 to 168), `agents-referral-backdate-days` (30; 0 to 90),
+  `agents-statement-close-day` (1; 1 to 28), `agents-statement-min-amount` (2000; 0 to 100000),
+  `agents-negative-balance-alert-months` (3; 1 to 12), `agents-payout-day` (10; 1 to 28) and
+  `agents-conversation-writes-per-hour` (30; 1 to 300). Safe values: every switch off, both rates
+  0, lifetimes 24 h, backdate 0, minimum 100000, alert after 1 month, payout day 28, 10 messages.
+- Routes `GET` and `PUT settings/admin/agents`. One pair of keys for the page, as Order acceptance
+  and Reviews: `settings.agents.view` and `settings.agents.manage`, both protected (the page holds
+  money values and the module switch; only the Platform Administrator holds them unless a senior
+  custom role is given them). Every save spends a fresh two-step code (`settings.agents.change`,
+  in place) and holds the page lock `agents`: the default rate may not pass the maximum rate, nor
+  the code lifetime the longest lifetime (`default-within-maximum`, against the stored other
+  value). The data design's "own keys per setting" is met at page level, as for the other pages.
+- The bounds are the hard bounds, in code (`domain/definitions.ts`), not in Market config: a wider
+  bound needs a release, which is stricter than the design's Market config bound.
+- `agents-statement-min-amount` is a whole number of minor units applied in each statement's
+  currency (statements are per currency), not the `<ISO 4217>:<minor units>` text of the monthly
+  revenue target: one value serves every currency of the Market, and the bounds of the design are
+  already minor units.
+- `agents` reads them through `SettingsFacade.agentsSettings`, never an error: rule `anonymous`
+  (the join, an admin, an agent) or the twin `settings.read-agents-settings-system` for a job. A
+  missing row is the default; an unreadable store or a throw answers every safe value (module off);
+  a stored default above its maximum is read as the maximum. Nothing reads them yet: B1's codes and
+  join are the first reader. The screen comes in phase 4 D1.
+- Review revert (Hassan, PR 1885): every Agents code is reviewed at high risk, and a rejected change
+  is never reverted to the looser side (a switch back on, a higher rate, maximum, lifetime,
+  backdate, alert delay or message limit, a lower minimum amount): that needs
+  `settings.agents.manage` and a fresh two-step code. Tightening and the closing and payout days
+  revert freely.
+- The minimum amount assumes a two-decimal currency (AU, ZZ today); before a Market with another
+  exponent gets agents, the value moves to per-currency amounts (`agents` refuses other
+  currencies until then).
+- The senior-admin mail of ADR-0026 decision 10 (named by ADR-0045 decision 9) is not built for
+  any setting yet; it must exist before `agents-enabled` or a payout switch is turned on in
+  production (phase 6 at the latest; owner switch-on checklist).
+- `agents` shows anonymous callers (the join) only whether the module is on and the code lifetime,
+  never the rates, payout switches or amounts, though the facade read is anonymous.

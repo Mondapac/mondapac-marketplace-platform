@@ -133,6 +133,12 @@ PRs are built with Opus. Every test on AU and ZZ.
   address), a minimal signed-in shell (name, theme, sign-out, an empty home saying the portal is
   coming) and `/session-ended`. The dev script now lists the agent origin and points the agent
   link pages at it; `pnpm boundaries`, lint shards and the panel ESLint rules include `apps/agent`.
+- Phase 2 B1, settings part: the thirteen Agents settings in the `settings` store with
+  `GET`/`PUT settings/admin/agents` (keys `settings.agents.view|manage`, both protected; every save
+  spends the two-step code `settings.agents.change`), read by `agents` through
+  `SettingsFacade.agentsSettings` (safe values on any failure: module off). Details and the two
+  small departures from the data design (one key pair for the page; the minimum amount as minor
+  units per currency) in `docs/modules/settings/notes.md`, section Agents. The screen is phase 4 D1.
 - Owed by later PRs (reviews of PR #1874, Hassan, Mohammad, Mojtaba):
   - From A2b: the Codespaces `start.sh` and `share.sh` and the laptop `dev-local.bat` do not start
     or share the agent portal yet (run `pnpm dev:agent` by hand); the portal has no password

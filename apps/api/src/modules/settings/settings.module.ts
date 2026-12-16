@@ -80,6 +80,10 @@ import { ViewOrderAcceptanceSettings } from './application/use-cases/view-order-
 import { ChangeOrderAcceptanceSettings } from './application/use-cases/change-order-acceptance-settings.use-case';
 import { ReadOrderAcceptance } from './application/use-cases/read-order-acceptance.use-case';
 import { ReadPublicOrderAcceptance } from './application/use-cases/read-public-order-acceptance.use-case';
+import { ViewAgentsSettings } from './application/use-cases/view-agents-settings.use-case';
+import { ChangeAgentsSettings } from './application/use-cases/change-agents-settings.use-case';
+import { ReadAgentsSettings } from './application/use-cases/read-agents-settings.use-case';
+import { ReadAgentsSettingsSystem } from './application/use-cases/read-agents-settings-system.use-case';
 import { ViewSocialMediaSettings } from './application/use-cases/view-social-media-settings.use-case';
 import { ChangeSocialMediaSettings } from './application/use-cases/change-social-media-settings.use-case';
 import { ReadPublicFooterDetails } from './application/use-cases/read-public-footer-details.use-case';
@@ -206,6 +210,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ChangeOrderAcceptanceSettings,
       ReadOrderAcceptance,
       ReadPublicOrderAcceptance,
+      ViewAgentsSettings,
+      ChangeAgentsSettings,
+      ReadAgentsSettings,
+      ReadAgentsSettingsSystem,
       ViewSocialMediaSettings,
       ChangeSocialMediaSettings,
       ReadPublicFooterDetails,
@@ -548,6 +556,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadReviewsSettings,
         ReadReviewsSettingsSystem,
         ReadReviewsBlockedWords,
+        ReadAgentsSettings,
+        ReadAgentsSettingsSystem,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -560,6 +570,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         reviews: ReadReviewsSettings,
         reviewsSystem: ReadReviewsSettingsSystem,
         reviewsBlockedWords: ReadReviewsBlockedWords,
+        agents: ReadAgentsSettings,
+        agentsSystem: ReadAgentsSettingsSystem,
       ) =>
         new SettingsFacadeImplementation(
           read,
@@ -572,6 +584,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           reviews,
           reviewsSystem,
           reviewsBlockedWords,
+          agents,
+          agentsSystem,
         ),
     },
   ],

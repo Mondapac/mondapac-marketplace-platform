@@ -1,11 +1,17 @@
 import type { CallContext, Money, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { CartMode } from '../domain/definitions';
+import type { AgentsSettings } from '../application/use-cases/read-agents-settings.use-case';
 import type { OfferReviewPolicySettings } from '../application/use-cases/read-offer-review-policy.use-case';
 import type { OrderAcceptanceSettings } from '../application/use-cases/read-order-acceptance.use-case';
 import type { ReviewsStoredSettings } from '../application/use-cases/read-reviews-settings.use-case';
 
-export type { OfferReviewPolicySettings, OrderAcceptanceSettings, ReviewsStoredSettings };
+export type {
+  AgentsSettings,
+  OfferReviewPolicySettings,
+  OrderAcceptanceSettings,
+  ReviewsStoredSettings,
+};
 
 /** The two limits of the Offer review queue backlog alert (whole numbers, both at least 1). */
 export interface OfferQueueBacklogLimits {
@@ -20,6 +26,14 @@ export interface OfferQueueBacklogLimits {
  * caller's `CallContext` unchanged and answers for its Market alone.
  */
 export interface SettingsFacade {
+  /**
+   * The Market's Agents settings (ADR-0045 decision 9), for any caller including the system actor
+   * of a job. Never an error: a store that cannot be read, a refusal or a throw answers every safe
+   * value (module off, payouts off). An anonymous caller (the join) may use only `enabled` and the
+   * code lifetimes; the rates, payout switches and amounts never reach an anonymous answer.
+   */
+  agentsSettings(context: CallContext): Promise<AgentsSettings>;
+
   /**
    * Whether the AI description writer is on in the Market (AIS-03). Never an error: a store that
    * cannot be read answers off (ADR-0019 R8). Its models are the Market's list for the write task

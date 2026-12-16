@@ -21,6 +21,15 @@ import {
   type SETTING_TARGET_IDS,
 } from '../domain/audit';
 import {
+  AGENTS_CODE_MAX_TTL_CODE,
+  AGENTS_CODE_TTL_CODE,
+  AGENTS_CODES,
+  AGENTS_CONVERSATION_WRITES_CODE,
+  AGENTS_DEFAULT_RATE_CODE,
+  AGENTS_MAX_RATE_CODE,
+  AGENTS_NEGATIVE_ALERT_MONTHS_CODE,
+  AGENTS_REFERRAL_BACKDATE_CODE,
+  AGENTS_STATEMENT_MIN_AMOUNT_CODE,
   acceptedValue,
   AI_CAP_CODES,
   AI_GATEWAY_CODES,
@@ -89,7 +98,39 @@ const HIGH_RISK_CODES: ReadonlySet<string> = new Set([
   REVIEWS_PUBLISH_MODE_CODE,
   // Who meets reviews while the status is internal.
   REVIEWS_TEAM_GROUP_CODE,
+  // Agents (ADR-0045 decision 9): the module and payout switches, the rates and the money values
+  // (Hassan, PR 1885 finding 1).
+  ...AGENTS_CODES,
 ]);
+
+/**
+ * The Agents numbers whose higher value is the looser one (more money, longer codes, more
+ * backdate, more messages, a later alert); for the minimum amount the lower value is looser. The
+ * closing and payout days are neither.
+ */
+const AGENTS_HIGHER_IS_LOOSER: ReadonlySet<string> = new Set([
+  AGENTS_DEFAULT_RATE_CODE,
+  AGENTS_MAX_RATE_CODE,
+  AGENTS_CODE_TTL_CODE,
+  AGENTS_CODE_MAX_TTL_CODE,
+  AGENTS_REFERRAL_BACKDATE_CODE,
+  AGENTS_NEGATIVE_ALERT_MONTHS_CODE,
+  AGENTS_CONVERSATION_WRITES_CODE,
+]);
+
+/**
+ * Whether restoring `restore` over `current` loosens an Agents setting: a switch going on, a
+ * number moving to its looser side. A revert never does that: it needs `settings.agents.manage`
+ * and a fresh two-step code (Hassan, PR 1885 finding 1); tightening goes ahead.
+ */
+export function loosensAgents(code: string, current: string, restore: string): boolean {
+  if (!AGENTS_CODES.includes(code)) return false;
+  const definition = findDefinition(code)!;
+  if (definition.integer === undefined) return restore === 'on' && current !== 'on';
+  if (AGENTS_HIGHER_IS_LOOSER.has(code)) return Number(restore) > Number(current);
+  if (code === AGENTS_STATEMENT_MIN_AMOUNT_CODE) return Number(restore) < Number(current);
+  return false;
+}
 
 /**
  * The value in force while a Market has no row of a setting, when it is the Market's own (Market
@@ -727,6 +768,7 @@ export async function revertSetting(
   // A revert never allows more AI (a cap raised or lifted, the stop switched off): that needs the
   // AI Gateway key and a fresh two-step code (design section 8); tightening goes ahead.
   if (loosensAi(definition.code, current, restore)) return 'not-permitted';
+  if (loosensAgents(definition.code, current, restore)) return 'not-permitted';
   // Nor does it take the model away from, or set the share to 0 for, a live in-house stage: a
   // stage is changed only with its checks (Hassan, G6b review 1). Switching the stage off is free.
   if (await strandsLiveInHouseStage(deps, context, definition.code, restore)) {
