@@ -261,3 +261,8 @@ per-line cap at the platform commission (Q1), the release gate (Q2), message len
 default rate applies to agents created afterwards; a lower maximum does not rewrite existing rates,
 and the page shows how many agents are above it. Built in phase 2 (API, with B1) and phase 4 D1
 (screen).
+
+As built in B1 (`docs/modules/settings/notes.md`, section Agents): one protected key pair for the
+whole page (`settings.agents.view|manage`, as the other settings pages), so every value is changed
+with the two-step code; the bounds above are hard bounds in code; the minimum amount is stored as
+minor units applied per currency.

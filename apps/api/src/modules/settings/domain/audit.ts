@@ -118,6 +118,10 @@ export const SETTING_TARGET_IDS = [
   'social-pinterest-enabled',
   'social-whatsapp-enabled',
   'social-telegram-enabled',
+  // Agents (ADR-0045 decision 9, phase 2 B1).
+  'agents-enabled',
+  'agents-payout-automatic',
+  'agents-payout-manual',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */
@@ -198,6 +202,17 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'reviews-quick-tags-max',
   // Reviews v2 phase 6.
   'reviews-photos-max',
+  // Agents (ADR-0045 decision 9, phase 2 B1).
+  'agents-default-rate-bps',
+  'agents-max-rate-bps',
+  'agents-code-ttl-hours',
+  'agents-code-max-ttl-hours',
+  'agents-referral-backdate-days',
+  'agents-statement-close-day',
+  'agents-statement-min-amount',
+  'agents-negative-balance-alert-months',
+  'agents-payout-day',
+  'agents-conversation-writes-per-hour',
 ] as const;
 
 /** An admin changed a Market setting. */

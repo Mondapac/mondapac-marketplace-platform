@@ -734,7 +734,7 @@ const LOCK_REVIEWS_ACCOUNT_TEXT = lockReviewsAccountStatement(
 ).sql;
 
 /** The settings pages whose saves are serialised by `settings.lock-page`. */
-export const SETTINGS_LOCKED_PAGES = ['order-acceptance', 'reviews'] as const;
+export const SETTINGS_LOCKED_PAGES = ['order-acceptance', 'reviews', 'agents'] as const;
 export type SettingsLockedPage = (typeof SETTINGS_LOCKED_PAGES)[number];
 
 /** The advisory-lock class of `settings.lock-page`. */

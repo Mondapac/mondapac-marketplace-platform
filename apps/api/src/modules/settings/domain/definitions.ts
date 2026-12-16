@@ -776,6 +776,165 @@ const SOCIAL_DEFINITIONS: readonly SettingDefinition[] = SOCIAL_NETWORKS.flatMap
   },
 ]);
 
+/**
+ * The Agents (marketers) module settings (ADR-0045 decision 9, data design `agents.md` section 6;
+ * owner request of 13 Dec 2026 10:32Z): the module switch, the two payout switches, the rates, the
+ * join code lifetimes, the referral backdate, the statement and payout days and the conversation
+ * write limit, on one page (Settings › Marketing › Agents). `agents` reads them through the
+ * settings facade; an unreadable store answers every safe value (module off, payouts off). The
+ * bounds here are the hard bounds an admin can never exceed (code, not Market config, so a
+ * release is needed to widen one). Every change is protected and spends a fresh two-step code.
+ */
+export const AGENTS_ENABLED_CODE = 'agents-enabled';
+export const AGENTS_PAYOUT_AUTOMATIC_CODE = 'agents-payout-automatic';
+export const AGENTS_PAYOUT_MANUAL_CODE = 'agents-payout-manual';
+/** Basis points (1000 = 10 %) given to a new agent when its join code carries no rate. */
+export const AGENTS_DEFAULT_RATE_CODE = 'agents-default-rate-bps';
+/** The highest rate, in basis points, an admin may give one agent (still capped per line, Q1). */
+export const AGENTS_MAX_RATE_CODE = 'agents-max-rate-bps';
+/** Default and longest lifetime of a join code, in hours. */
+export const AGENTS_CODE_TTL_CODE = 'agents-code-ttl-hours';
+export const AGENTS_CODE_MAX_TTL_CODE = 'agents-code-max-ttl-hours';
+/** How many days before now a referral may start. */
+export const AGENTS_REFERRAL_BACKDATE_CODE = 'agents-referral-backdate-days';
+/** Day of the month (Market zone) on which the previous month closes. */
+export const AGENTS_STATEMENT_CLOSE_DAY_CODE = 'agents-statement-close-day';
+/**
+ * Below this total (minor units of the statement's currency, applied per currency) a month rolls
+ * into the next one.
+ */
+export const AGENTS_STATEMENT_MIN_AMOUNT_CODE = 'agents-statement-min-amount';
+/** Months a negative balance may carry forward before admins are alerted. */
+export const AGENTS_NEGATIVE_ALERT_MONTHS_CODE = 'agents-negative-balance-alert-months';
+/** Day of the month approved statements are paid (after seller payouts). */
+export const AGENTS_PAYOUT_DAY_CODE = 'agents-payout-day';
+/** Messages one account may send in the agent conversation per hour. */
+export const AGENTS_CONVERSATION_WRITES_CODE = 'agents-conversation-writes-per-hour';
+export const AGENTS_ON_OFF_VALUES = ['off', 'on'] as const;
+
+/** Every code of the Agents settings page, in page order. */
+export const AGENTS_CODES: readonly string[] = Object.freeze([
+  AGENTS_ENABLED_CODE,
+  AGENTS_PAYOUT_AUTOMATIC_CODE,
+  AGENTS_PAYOUT_MANUAL_CODE,
+  AGENTS_DEFAULT_RATE_CODE,
+  AGENTS_MAX_RATE_CODE,
+  AGENTS_CODE_TTL_CODE,
+  AGENTS_CODE_MAX_TTL_CODE,
+  AGENTS_REFERRAL_BACKDATE_CODE,
+  AGENTS_STATEMENT_CLOSE_DAY_CODE,
+  AGENTS_STATEMENT_MIN_AMOUNT_CODE,
+  AGENTS_NEGATIVE_ALERT_MONTHS_CODE,
+  AGENTS_PAYOUT_DAY_CODE,
+  AGENTS_CONVERSATION_WRITES_CODE,
+]);
+
+const AGENTS_DEFINITIONS: readonly SettingDefinition[] = [
+  {
+    code: AGENTS_ENABLED_CODE,
+    label: 'Agents module',
+    values: AGENTS_ON_OFF_VALUES,
+    // Off by default (owner, 13 Dec 2026): no codes, no joins, no new lines, portal closed.
+    defaultValue: 'off',
+    safeValue: 'off',
+  },
+  {
+    code: AGENTS_PAYOUT_AUTOMATIC_CODE,
+    label: 'Agents: automatic payout by Stripe transfer',
+    values: AGENTS_ON_OFF_VALUES,
+    // Off until the tax adviser answers (owner decision Q3).
+    defaultValue: 'off',
+    safeValue: 'off',
+  },
+  {
+    code: AGENTS_PAYOUT_MANUAL_CODE,
+    label: 'Agents: manual mark-paid fallback',
+    values: AGENTS_ON_OFF_VALUES,
+    defaultValue: 'off',
+    safeValue: 'off',
+  },
+  {
+    code: AGENTS_DEFAULT_RATE_CODE,
+    label: 'Agents: default rate for new agents (basis points)',
+    values: [],
+    integer: { min: 0, max: 10000 },
+    defaultValue: '1000',
+    safeValue: '0',
+  },
+  {
+    code: AGENTS_MAX_RATE_CODE,
+    label: 'Agents: highest rate for one agent (basis points)',
+    values: [],
+    integer: { min: 0, max: 10000 },
+    defaultValue: '3000',
+    safeValue: '0',
+  },
+  {
+    code: AGENTS_CODE_TTL_CODE,
+    label: 'Agents: join code lifetime (hours)',
+    values: [],
+    integer: { min: 1, max: 168 },
+    defaultValue: '72',
+    safeValue: '24',
+  },
+  {
+    code: AGENTS_CODE_MAX_TTL_CODE,
+    label: 'Agents: longest join code lifetime (hours)',
+    values: [],
+    integer: { min: 1, max: 168 },
+    defaultValue: '168',
+    safeValue: '24',
+  },
+  {
+    code: AGENTS_REFERRAL_BACKDATE_CODE,
+    label: 'Agents: days a referral may be backdated',
+    values: [],
+    integer: { min: 0, max: 90 },
+    defaultValue: '30',
+    safeValue: '0',
+  },
+  {
+    code: AGENTS_STATEMENT_CLOSE_DAY_CODE,
+    label: 'Agents: statement closing day of the month',
+    values: [],
+    integer: { min: 1, max: 28 },
+    defaultValue: '1',
+    safeValue: '1',
+  },
+  {
+    code: AGENTS_STATEMENT_MIN_AMOUNT_CODE,
+    label: 'Agents: lowest statement total to pay (minor units)',
+    values: [],
+    integer: { min: 0, max: 100000 },
+    defaultValue: '2000',
+    safeValue: '100000',
+  },
+  {
+    code: AGENTS_NEGATIVE_ALERT_MONTHS_CODE,
+    label: 'Agents: months of negative balance before an alert',
+    values: [],
+    integer: { min: 1, max: 12 },
+    defaultValue: '3',
+    safeValue: '1',
+  },
+  {
+    code: AGENTS_PAYOUT_DAY_CODE,
+    label: 'Agents: payout day of the month',
+    values: [],
+    integer: { min: 1, max: 28 },
+    defaultValue: '10',
+    safeValue: '28',
+  },
+  {
+    code: AGENTS_CONVERSATION_WRITES_CODE,
+    label: 'Agents: conversation messages per account per hour',
+    values: [],
+    integer: { min: 1, max: 300 },
+    defaultValue: '30',
+    safeValue: '10',
+  },
+];
+
 export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
   {
     code: LIST_PAGING_CODE,
@@ -1497,6 +1656,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     safeValue: MONTHLY_REVENUE_TARGET_NONE,
   },
   ...SOCIAL_DEFINITIONS,
+  ...AGENTS_DEFINITIONS,
 ]);
 
 export const SETTING_CODES: readonly string[] = SETTING_DEFINITIONS.map((d) => d.code);

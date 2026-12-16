@@ -82,7 +82,10 @@ import { ChangeMonthlyRevenueTargetSetting } from '../application/use-cases/chan
 import { ViewMonthlyRevenueTargetSetting } from '../application/use-cases/view-monthly-revenue-target-setting.use-case';
 import { ViewOrderAcceptanceSettings } from '../application/use-cases/view-order-acceptance-settings.use-case';
 import { ChangeOrderAcceptanceSettings } from '../application/use-cases/change-order-acceptance-settings.use-case';
+import { ViewAgentsSettings } from '../application/use-cases/view-agents-settings.use-case';
+import { ChangeAgentsSettings } from '../application/use-cases/change-agents-settings.use-case';
 import {
+  SETTINGS_AGENTS_STEP_UP,
   SETTINGS_AI_EVALUATION_STEP_UP,
   SETTINGS_EMERGENCY_STOP_STEP_UP,
   SETTINGS_OFFER_REVIEW_STEP_UP,
@@ -227,6 +230,8 @@ export class AdminSettingsController {
     private readonly removeBlockedWord: RemoveReviewsBlockedWord,
     private readonly viewSocialMedia: ViewSocialMediaSettings,
     private readonly changeSocialMedia: ChangeSocialMediaSettings,
+    private readonly viewAgents: ViewAgentsSettings,
+    private readonly changeAgents: ChangeAgentsSettings,
   ) {}
 
   // The reviews blocked words (reviews v2 phase 0, PR 1b): their own list, per language.
@@ -1517,6 +1522,82 @@ export class AdminSettingsController {
     logRoute(
       this.#logger,
       'settings.change-order-acceptance-settings-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
+  @Get('agents')
+  @ApiOperation({
+    summary: 'The Agents settings of the Market (admin)',
+    description:
+      'Needs settings.agents.view (protected; ADR-0045 decision 9). agents-enabled (off by ' +
+      'default), agents-payout-automatic (off), agents-payout-manual (off), agents-default-rate-bps ' +
+      '(1000), agents-max-rate-bps (3000), agents-code-ttl-hours (72), agents-code-max-ttl-hours ' +
+      '(168), agents-referral-backdate-days (30), agents-statement-close-day (1), ' +
+      'agents-statement-min-amount (2000 minor units of the statement currency), ' +
+      'agents-negative-balance-alert-months (3), agents-payout-day (10) and ' +
+      'agents-conversation-writes-per-hour (30), each with its version (0 while the default is in ' +
+      'force). Numbers are decimal text.',
+  })
+  @ApiOkResponse({ type: SettingsListBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async agentsSettings(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewAgents.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-agents-settings-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsListBody(result.value);
+  }
+
+  @Put('agents')
+  @HttpCode(200)
+  @RequiresStepUp(SETTINGS_AGENTS_STEP_UP)
+  @ApiOperation({
+    summary: 'Change the Agents settings of the Market (admin)',
+    description:
+      'Needs settings.agents.manage (protected) and a fresh two-step proof of this admin ' +
+      '(`POST identity/admin/step-up/verify` for settings.agents.change; without it 403 ' +
+      'second-factor.required with details.actionKey); refused in an acting-as session. `changes` ' +
+      'lists each changed setting once with the version the admin saw. All or nothing: a stale ' +
+      'version of any of them is 409 settings.conflict and nothing is saved. The default rate may ' +
+      'not be above the maximum rate, nor the join code lifetime above the longest ' +
+      '(validation.failed, code default-within-maximum). Each change is audited and, where ' +
+      'reviewed, opens its own review request. ' +
+      REVIEWED,
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeOfferReviewRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: STEP_UP_FORBIDDEN })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putAgents(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['changes', 'note']);
+    if (invalid !== null) throw invalid;
+    const { changes, note } = requestBody as { changes?: unknown; note?: unknown };
+    const result = await this.changeAgents.execute(context, { changes, note });
+    logRoute(
+      this.#logger,
+      'settings.change-agents-settings-route',
       context,
       result.ok ? 'set' : result.error.code,
     );

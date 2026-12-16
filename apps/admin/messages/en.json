@@ -11233,6 +11233,9 @@
         "offer-review": {
           "change": "change the Offer review policy"
         },
+        "agents": {
+          "change": "change the Agents settings"
+        },
         "order-acceptance": {
           "change": "change the Order acceptance settings"
         },

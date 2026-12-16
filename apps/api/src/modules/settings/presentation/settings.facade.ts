@@ -1,4 +1,7 @@
 import type { CallContext } from '@mondapac/shared-kernel';
+import { AGENTS_SAFE_SETTINGS } from '../application/use-cases/read-agents-settings.use-case';
+import type { ReadAgentsSettings } from '../application/use-cases/read-agents-settings.use-case';
+import type { ReadAgentsSettingsSystem } from '../application/use-cases/read-agents-settings-system.use-case';
 import type { ReadAiDescriptionWriter } from '../application/use-cases/read-ai-description-writer.use-case';
 import type { ReadCartMode } from '../application/use-cases/read-cart-mode.use-case';
 import type { ReadOfferQueueBacklogLimits } from '../application/use-cases/read-offer-queue-backlog-limits.use-case';
@@ -28,7 +31,23 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readReviewsSettings?: ReadReviewsSettings,
     private readonly readReviewsSettingsSystem?: ReadReviewsSettingsSystem,
     private readonly readReviewsBlockedWords?: ReadReviewsBlockedWords,
+    private readonly readAgentsSettings?: ReadAgentsSettings,
+    private readonly readAgentsSettingsSystem?: ReadAgentsSettingsSystem,
   ) {}
+
+  async agentsSettings(context: CallContext) {
+    try {
+      // The gate admits the system actor under `system` rules only: a job reads its own twin.
+      const answer =
+        context.actor.kind === 'system'
+          ? await this.readAgentsSettingsSystem?.execute(context, {})
+          : await this.readAgentsSettings?.execute(context, {});
+      if (answer?.ok) return answer.value;
+    } catch {
+      // The safe values below.
+    }
+    return AGENTS_SAFE_SETTINGS;
+  }
 
   async reviewsBlockedWords(context: CallContext) {
     try {
