@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { encodeAuditFields, err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -125,22 +125,27 @@ class FakeInvitations implements AgentInvitations {
   refusal: AgentInvitationRefusal | null = null;
   fails = false;
   revokeAnswer = true;
+  revokeFails = false;
+  /** Runs while identity issues (another admin's revoke, say). */
+  duringIssue: (() => Promise<void>) | null = null;
   readonly issued: { invitationId: string; email: string; origin: string }[] = [];
   readonly revoked: string[] = [];
   lifetimeMinutes() {
     return Promise.resolve(this.lifetime);
   }
-  issue(
+  async issue(
     _context: CallContext,
     input: { invitationId: Id<'Invitation'>; email: string; origin: string },
-  ) {
-    if (this.fails) return Promise.reject(new Error('identity down'));
-    if (this.refusal !== null) return Promise.resolve(err(this.refusal));
+  ): Promise<Result<void, AgentInvitationRefusal>> {
+    if (this.fails) throw new Error('identity down');
+    if (this.refusal !== null) return err(this.refusal);
+    if (this.duringIssue !== null) await this.duringIssue();
     this.issued.push({ ...input });
-    return Promise.resolve(ok(undefined));
+    return ok(undefined);
   }
   revoke(_context: CallContext, invitationId: Id<'Invitation'>) {
     this.revoked.push(invitationId);
+    if (this.revokeFails) return Promise.reject(new Error('identity down'));
     return Promise.resolve(this.revokeAnswer);
   }
 }
@@ -456,6 +461,29 @@ describe.each([['AU'], ['ZZ']] as const)('agent join codes in market %s', (code)
       await expect(issue()).rejects.toThrow('identity down');
       expect([...codes.rows.values()][0]!.row.closedAt).toEqual(T0);
     });
+
+    it('revokes the new invitation when the code was revoked while identity issued it', async () => {
+      invitations.duringIssue = async () => {
+        const [entry] = [...codes.rows.values()];
+        await codes.revoke(market, entry!.row.codeId, T0, id<'Account'>(0xae));
+      };
+      expect(await issue()).toEqual({ ok: false, error: { code: 'agents.code-closed' } });
+      expect(invitations.revoked).toEqual([invitations.issued[0]!.invitationId]);
+    });
+
+    it('keeps the identity error when closing the code fails too', async () => {
+      invitations.fails = true;
+      const failingClose: JoinCodeRepository = {
+        findById: (m, c) => codes.findById(m, c),
+        openForEmail: (m, h) => codes.openForEmail(m, h),
+        add: (m, c) => codes.add(m, c),
+        close: () => Promise.reject(new Error('database down')),
+        revoke: (m, c, at, by) => codes.revoke(m, c, at, by),
+      };
+      deps = { ...deps, joinCodes: failingClose };
+      await expect(issue()).rejects.toThrow('identity down');
+      expect(JSON.stringify(logs)).toContain('close-failed');
+    });
   });
 
   describe('revoke', () => {
@@ -511,6 +539,17 @@ describe.each([['AU'], ['ZZ']] as const)('agent join codes in market %s', (code)
         error: { code: 'validation.failed', fields: [{ path: 'codeId', code: 'format' }] },
       });
       expect(invitations.revoked).toHaveLength(1);
+    });
+
+    it('answers invitationRevoked false when identity fails after the code is revoked', async () => {
+      const issued = await issue();
+      if (!issued.ok) throw new Error('issue');
+      invitations.revokeFails = true;
+      expect(await revoke(issued.value.codeId)).toEqual({
+        ok: true,
+        value: { codeId: issued.value.codeId, invitationRevoked: false },
+      });
+      expect(JSON.stringify(logs)).toContain('invitation-revoke-failed');
     });
 
     it('refuses an acting-as session', async () => {

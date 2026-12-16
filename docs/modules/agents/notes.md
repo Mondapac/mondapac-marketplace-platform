@@ -174,6 +174,17 @@ PRs are built with Opus. Every test on AU and ZZ.
   `identity.invitation-issued.v2` (subscriber `identity.agent-invitation-mail`, text approved by
   the owner 16 Dec 2026) to the agent portal's acceptance page. Departure from the data design:
   the `agents` table and the agents outbox come with part 3b, where they are first written.
+  Reviews (Hassan, Mojtaba; PR #1887): a closed code is final in the trigger too (no redemption,
+  revocation, attempt or new reservation; only its reservation may be cleared); a revoke that
+  lands while identity issues the invitation revokes that invitation and answers
+  `agents.code-closed`; a failed close or identity revoke is logged by class name only. The
+  key `agents.codes.issue` is checked by the gate before agents' unit and re-read by identity
+  in its unit before any invitation exists (identity's `AuthorisationCheck` opens its own unit,
+  and units do not nest), as memberships and settings do. Owed to 3b (Mojtaba): decide a
+  `redeemed_account_id = reserved_account_id` CHECK and a `failed_attempts < 5 OR closed_at`
+  CHECK in 3b's migration (increment and close in one UPDATE); look a code up by its HMAC under
+  every live key. A future admin list of codes is a super list and needs an index on
+  `(market_id, issued_at DESC, code_id)`.
 - Owed by later PRs (reviews of PR #1874, Hassan, Mohammad, Mojtaba):
   - From A2b: the Codespaces `start.sh` and `share.sh` and the laptop `dev-local.bat` do not start
     or share the agent portal yet (run `pnpm dev:agent` by hand); the portal has no password

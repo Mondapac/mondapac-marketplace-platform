@@ -114,6 +114,27 @@ function logOutcome(
   });
 }
 
+/**
+ * identity's revoke of a code's invitation, after the code is closed: an error is logged by class
+ * name and answered false (the invitation is useless without its code and expires on its own).
+ */
+async function revokeInvitationQuietly(
+  deps: AgentsDependencies,
+  context: CallContext,
+  invitationId: Id<'Invitation'>,
+  msg: string,
+): Promise<boolean> {
+  try {
+    return await deps.invitations.revoke(context, invitationId);
+  } catch (error) {
+    logOutcome(context, msg, 'invitation-revoke-failed', {
+      invitationId,
+      error: error instanceof Error ? error.name : 'unknown',
+    });
+    return false;
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Issue
 
@@ -260,7 +281,15 @@ export async function issueJoinCode(
       origin: input.origin,
     });
   } catch (error) {
-    await closeRefused();
+    // The identity error is what the caller sees; a failed close is only logged (by class name).
+    try {
+      await closeRefused();
+    } catch (closeError) {
+      logOutcome(context, 'agents.issue-join-code', 'close-failed', {
+        codeId: record.codeId,
+        error: closeError instanceof Error ? closeError.name : 'unknown',
+      });
+    }
     throw error;
   }
   if (!invited.ok) {
@@ -283,6 +312,16 @@ export async function issueJoinCode(
       default:
         return err({ code: 'access.denied' });
     }
+  }
+  // Another admin may have revoked the code while identity was issuing its invitation: then the
+  // invitation goes too, and the issuing admin is told the code is closed.
+  const after = await deps.unitOfWork.run(context.market, async () =>
+    ok(await deps.joinCodes.findById(context.market, record.codeId)),
+  );
+  if (!after.ok || after.value === null || after.value.closedAt !== null) {
+    await revokeInvitationQuietly(deps, context, record.invitationId, 'agents.issue-join-code');
+    logOutcome(context, 'agents.issue-join-code', 'agents.code-closed', { codeId: record.codeId });
+    return err({ code: 'agents.code-closed' });
   }
   logOutcome(context, 'agents.issue-join-code', 'issued', {
     codeId: record.codeId,
@@ -340,7 +379,12 @@ export async function revokeJoinCode(
     logOutcome(context, 'agents.revoke-join-code', revoked.error.code, { codeId });
     return err(revoked.error);
   }
-  const invitationRevoked = await deps.invitations.revoke(context, revoked.value.invitationId);
+  const invitationRevoked = await revokeInvitationQuietly(
+    deps,
+    context,
+    revoked.value.invitationId,
+    'agents.revoke-join-code',
+  );
   logOutcome(context, 'agents.revoke-join-code', 'revoked', {
     codeId,
     invitationRevoked: String(invitationRevoked),

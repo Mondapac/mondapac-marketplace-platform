@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { normalisedEmailAddress, type AgentInvitationsFacade } from '../../identity';
@@ -6,6 +7,8 @@ import type {
   AgentInvitations,
   EmailNormaliser,
 } from '../application/ports/agent-invitations';
+
+const logger = new Logger('AgentsInvitations');
 
 /** {@link AgentInvitations} on identity's `AgentInvitationsFacade`. */
 export class IdentityAgentInvitations implements AgentInvitations {
@@ -42,6 +45,16 @@ export class IdentityAgentInvitations implements AgentInvitations {
 
   async revoke(context: CallContext, invitationId: Id<'Invitation'>): Promise<boolean> {
     const revoked = await this.identity.revoke(context, invitationId);
+    if (!revoked.ok) {
+      // Not pending any more, or refused: the code only (no address), so the two can be told apart.
+      logger.log({
+        msg: 'agents.revoke-agent-invitation',
+        outcome: revoked.error.code,
+        invitationId,
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+    }
     return revoked.ok;
   }
 }

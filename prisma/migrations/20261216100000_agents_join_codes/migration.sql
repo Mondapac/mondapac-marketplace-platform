@@ -93,6 +93,20 @@ BEGIN
     RAISE EXCEPTION 'agents.join_codes: a closed, redeemed or revoked code never opens again'
       USING ERRCODE = 'restrict_violation';
   END IF;
+  -- A closed code is final: no redemption, revocation, attempt or new reservation afterwards
+  -- (redeem and revoke set closed_at in the same statement); only its reservation may be cleared.
+  IF OLD."closed_at" IS NOT NULL
+     AND (NEW."redeemed_at" IS DISTINCT FROM OLD."redeemed_at"
+       OR NEW."redeemed_account_id" IS DISTINCT FROM OLD."redeemed_account_id"
+       OR NEW."revoked_at" IS DISTINCT FROM OLD."revoked_at"
+       OR NEW."revoked_by" IS DISTINCT FROM OLD."revoked_by"
+       OR NEW."failed_attempts" IS DISTINCT FROM OLD."failed_attempts"
+       OR (NEW."reserved_until" IS DISTINCT FROM OLD."reserved_until" AND NEW."reserved_until" IS NOT NULL)
+       OR (NEW."reserved_account_id" IS DISTINCT FROM OLD."reserved_account_id"
+           AND NEW."reserved_account_id" IS NOT NULL)) THEN
+    RAISE EXCEPTION 'agents.join_codes: a closed code is final'
+      USING ERRCODE = 'restrict_violation';
+  END IF;
   RETURN NEW;
 END; $$;
 

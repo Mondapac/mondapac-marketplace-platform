@@ -172,6 +172,17 @@ describe.each(TEST_MARKETS)('agents join codes store in market %s (database)', (
     await expect(update('failed_attempts = 1')).rejects.toMatchObject({ code: RESTRICT });
     await update('closed_at = $2', [new Date(T0.add({ hours: 1 }).epochMilliseconds)]);
     await expect(update('closed_at = NULL')).rejects.toMatchObject({ code: RESTRICT });
+    // A closed code is final: no redemption, revocation, attempt or reservation afterwards.
+    await expect(
+      update('redeemed_at = now(), redeemed_account_id = $2', [ids.next()]),
+    ).rejects.toMatchObject({ code: RESTRICT });
+    await expect(update('revoked_at = now(), revoked_by = $2', [ids.next()])).rejects.toMatchObject(
+      { code: RESTRICT },
+    );
+    await expect(update('failed_attempts = 3')).rejects.toMatchObject({ code: RESTRICT });
+    await expect(
+      update('reserved_until = now(), reserved_account_id = $2', [ids.next()]),
+    ).rejects.toMatchObject({ code: RESTRICT });
 
     // Content columns: no column grant (the trigger is the second line for the owner role).
     await expect(update('expires_at = now()')).rejects.toMatchObject({ code: DENIED });
