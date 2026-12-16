@@ -170,6 +170,11 @@ import { DisableCustomerAccount } from './application/use-cases/disable-customer
 import { EnableAdminAccount } from './application/use-cases/enable-admin-account.use-case';
 import { EnableCustomerAccount } from './application/use-cases/enable-customer-account.use-case';
 import { InviteAdmin } from './application/use-cases/invite-admin.use-case';
+import { AgentInvitationLifetime } from './application/use-cases/agent-invitation-lifetime.use-case';
+import { IssueAgentInvitation } from './application/use-cases/issue-agent-invitation.use-case';
+import { RevokeAgentInvitation } from './application/use-cases/revoke-agent-invitation.use-case';
+import { IDENTITY_AGENT_INVITATIONS } from './contracts/agent-invitations.facade';
+import { AgentInvitationsFacadeImplementation } from './presentation/agent-invitations.facade';
 import { ResendAdminInvitation } from './application/use-cases/resend-admin-invitation.use-case';
 import { ResetOtherAdminSecondFactor } from './application/use-cases/reset-other-admin-second-factor.use-case';
 import { RevokeAdminInvitation } from './application/use-cases/revoke-admin-invitation.use-case';
@@ -1954,6 +1959,44 @@ function useCaseProvider<D, U>(
       policy: true,
       clock: true,
     }),
+    // Agents phase 2 B1, part 3a: the agent invitation of a join code, for the agents module.
+    useCaseProvider(AgentInvitationLifetime, { policy: true }),
+    useCaseProvider(IssueAgentInvitation, {
+      unitOfWork: true,
+      accounts: true,
+      grants: true,
+      effectiveKeys: true,
+      invitations: true,
+      throttles: true,
+      keys: true,
+      outbox: true,
+      audit: true,
+      policy: true,
+      clock: true,
+    }),
+    useCaseProvider(RevokeAgentInvitation, {
+      unitOfWork: true,
+      accounts: true,
+      grants: true,
+      effectiveKeys: true,
+      invitations: true,
+      throttles: true,
+      keys: true,
+      outbox: true,
+      audit: true,
+      policy: true,
+      clock: true,
+    }),
+    {
+      provide: IDENTITY_AGENT_INVITATIONS,
+      inject: [AgentInvitationLifetime, IssueAgentInvitation, RevokeAgentInvitation],
+      useFactory: (
+        lifetime: AgentInvitationLifetime,
+        issueInvitation: IssueAgentInvitation,
+        revokeInvitation: RevokeAgentInvitation,
+      ) =>
+        new AgentInvitationsFacadeImplementation({ lifetime, issueInvitation, revokeInvitation }),
+    },
     useCaseProvider(RevokeAdminInvitation, {
       unitOfWork: true,
       accounts: true,
@@ -2549,6 +2592,7 @@ function useCaseProvider<D, U>(
     customerLanguageCountProvider,
   ],
   exports: [
+    IDENTITY_AGENT_INVITATIONS,
     IDENTITY_CUSTOMER_LANGUAGE_COUNT,
     AUTHENTICATOR,
     AUTHORISATION_CHECK,

@@ -55,6 +55,7 @@ const SNAPSHOT = path.join(__dirname, 'audit-action-catalogue.snapshot.json');
  * daily exports of the dashboards, dashboards v2 PR 5).
  */
 const AUDITING_MODULES = [
+  'AgentsModule',
   'AssistantModule',
   'BlogModule',
   'CatalogModule',
@@ -345,6 +346,8 @@ describe('audit action catalogue of the booted application (PA 3.2)', () => {
       'identity.admin-session.opened',
       'identity.admin-step-up.refused',
       'identity.admin-step-up.verified',
+      'identity.agent-invitation.issued',
+      'identity.agent-invitation.revoked',
       'identity.agent-session.opened',
       'identity.invitation.accepted',
       'identity.invitation.approved',
@@ -538,6 +541,7 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
     await moduleRef.close();
 
     expect(binders.sort()).toEqual([
+      ['AgentsModule', 'agents'],
       ['AssistantModule', 'assistant'],
       ['BlogModule', 'blog'],
       ['CatalogModule', 'catalog'],
@@ -584,6 +588,8 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
     await moduleRef.close();
 
     expect(found.map((entry) => [entry.module, entry.kind]).sort()).toEqual([
+      ['AgentsModule', 'actions'],
+      ['AgentsModule', 'writer'],
       ['AssistantModule', 'actions'],
       ['AssistantModule', 'writer'],
       ['BlogModule', 'actions'],
@@ -713,6 +719,8 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
 
     expect(offenders).toEqual([]);
     expect(calls.sort()).toEqual([
+      `${path.join('modules', 'agents', 'agents.module.ts')}: auditWriterFor('agents')`,
+      `${path.join('modules', 'agents', 'agents.module.ts')}: registerAuditActions('agents')`,
       `${path.join('modules', 'assistant', 'assistant.module.ts')}: auditWriterFor('assistant')`,
       `${path.join('modules', 'assistant', 'assistant.module.ts')}: registerAuditActions('assistant')`,
       `${path.join('modules', 'blog', 'blog.module.ts')}: auditWriterFor('blog')`,

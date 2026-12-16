@@ -457,6 +457,33 @@ export const InvitationRevokedAudit = defineAuditAction({
 });
 
 /**
+ * A senior admin's join code issued an agent invitation (ADR-0045 decision 3; agents phase 2 B1,
+ * part 3a). Target: the invitation; the agents module audits the code itself. `replaced` when a
+ * stale pending agent invitation of the same address was revoked first. Never the address.
+ */
+export const AgentInvitationIssuedAudit = defineAuditAction({
+  action: 'identity.agent-invitation.issued',
+  targetType: 'identity.invitation',
+  actors: ['authenticated'],
+  after: {
+    replaced: auditField.boolean(),
+  },
+});
+
+/**
+ * An agent invitation was revoked: with its join code (`revoked`), or by a new issue for the same
+ * address (`replaced`). Target: the invitation.
+ */
+export const AgentInvitationRevokedAudit = defineAuditAction({
+  action: 'identity.agent-invitation.revoked',
+  targetType: 'identity.invitation',
+  actors: ['authenticated'],
+  after: {
+    cause: auditField.enumOf(['revoked', 'replaced'] as const),
+  },
+});
+
+/**
  * An admin invited someone with a sensitive role (the Platform Administrator, or a role with a
  * protected permission) where area people is reviewed: the invitation is stored held and waits
  * for another admin's approval in Admin Inbox › System requests (owner decision of 18 Nov 2026).
@@ -871,6 +898,8 @@ export const IDENTITY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.f
   InvitationRevokedAudit,
   InvitationRevertedAudit,
   InvitationProposedAudit,
+  AgentInvitationIssuedAudit,
+  AgentInvitationRevokedAudit,
   InvitationApprovedAudit,
   InvitationAcceptedAudit,
   SecondFactorActivatedAudit,

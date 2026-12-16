@@ -43,6 +43,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     reviews: ['USAGE'],
     lists: ['USAGE'],
     memberships: ['USAGE'],
+    agents: ['USAGE'],
     settings: ['USAGE'],
     promotions: ['USAGE'],
     reporting: ['USAGE'],
@@ -1359,6 +1360,21 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'memberships.overrides': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['ended_at', 'ended_by_account_id', 'version'],
+    },
+    // Agents B1 part 3a: a join code is written once; only its attempt count, reservation,
+    // redemption and closing change, and it is never deleted.
+    'agents.join_codes': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'closed_at',
+        'failed_attempts',
+        'redeemed_account_id',
+        'redeemed_at',
+        'reserved_account_id',
+        'reserved_until',
+        'revoked_at',
+        'revoked_by',
+      ],
     },
     // Legal (personalization 1b): the current marketing consent changes (granted, source, time)
     // and is never removed by the API; its history is append-only.

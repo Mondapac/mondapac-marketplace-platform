@@ -1400,6 +1400,8 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
         ['identity.existing-account-mail', 'identity.sign-up-repeated.v1'],
         ['identity.welcome-mail', 'identity.seller-registered.v1'],
         ['identity.invitation-mail', 'identity.invitation-issued.v1'],
+        // Agents B1 part 3a: the agent invitation mail, to the invited address.
+        ['identity.agent-invitation-mail', 'identity.invitation-issued.v2'],
         ['identity.second-factor-mail', 'identity.second-factor-changed.v1'],
         ['identity.password-changed-mail', 'identity.account-password-changed.v1'],
         [

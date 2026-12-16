@@ -1,0 +1,47 @@
+// The agents module's tables (ADR-0045; data design docs/design/data/agents.md). Every model is
+// named Agents<Name> and mapped to its table with @@map. The CHECKs, the trigger and the grants
+// are hand-written in the migration. No foreign key leaves the schema: account and invitation ids
+// are plain uuids, checked through identity's facade.
+
+/// Every join code ever issued (data design 2.1; agents phase 2 B1, part 3a). A senior admin
+/// issues one for one email; identity sends the agent invitation with it. Only HMACs of the code
+/// and of the email are stored, each made with the key named by `hmacKeyId`. The content is
+/// written once; only the attempt count, the reservation, the redemption and the closing change.
+model AgentsJoinCode {
+  /// UUIDv7; the audit target id.
+  codeId            String    @id @map("code_id") @db.Uuid
+  marketId          String    @map("market_id") @db.VarChar(8)
+  tenantId          String    @map("tenant_id")
+  /// The identity invitation of kind `agent` sent with this code: the join finds the row by it.
+  invitationId      String    @map("invitation_id") @db.Uuid
+  /// HMAC-SHA256 of the code (Market bound in the input); unique per key (a lookup tries the HMAC under every live key).
+  codeHmac          Bytes     @map("code_hmac")
+  /// HMAC-SHA256 of the normalised email (Market bound in the input).
+  emailHmac         Bytes     @map("email_hmac")
+  /// The key that made both HMACs, `k<version>`.
+  hmacKeyId         String    @map("hmac_key_id")
+  /// The rate the agent starts on, or null for the settings default at the join.
+  startingRateBps   Int?      @map("starting_rate_bps")
+  /// The senior admin who issued it.
+  issuedBy          String    @map("issued_by") @db.Uuid
+  issuedAt          DateTime  @map("issued_at") @db.Timestamptz(6)
+  /// Never after the invitation's own lifetime from the issue.
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
+  /// Wrong codes tried against this row; at 5 the code is dead.
+  failedAttempts    Int       @default(0) @map("failed_attempts") @db.SmallInt
+  /// The 10-minute reservation for one account while identity opens it (part 3b).
+  reservedUntil     DateTime? @map("reserved_until") @db.Timestamptz(6)
+  reservedAccountId String?   @map("reserved_account_id") @db.Uuid
+  redeemedAt        DateTime? @map("redeemed_at") @db.Timestamptz(6)
+  redeemedAccountId String?   @map("redeemed_account_id") @db.Uuid
+  /// Set when the code is redeemed, revoked, expired, dead or its invitation could not be issued.
+  closedAt          DateTime? @map("closed_at") @db.Timestamptz(6)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedBy         String?   @map("revoked_by") @db.Uuid
+
+  @@unique([marketId, codeId])
+  @@unique([marketId, invitationId])
+  @@unique([marketId, codeHmac])
+  @@map("join_codes")
+  @@schema("agents")
+}

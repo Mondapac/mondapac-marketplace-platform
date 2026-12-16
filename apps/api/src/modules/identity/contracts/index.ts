@@ -23,6 +23,16 @@ export {
 export { IDENTITY_AUDIT_ACTIONS } from '../domain/audit';
 export * from './permissions';
 export { IDENTITY_CUSTOMER_LANGUAGE_COUNT } from './customer-language-count';
+// Agents phase 2 B1, part 3a: the agent invitation of a join code.
+export {
+  IDENTITY_AGENT_INVITATIONS,
+  normalisedEmailAddress,
+  type AgentInvitationLifetimeFailure,
+  type AgentInvitationsFacade,
+  type IssueAgentInvitationFailure,
+  type IssueAgentInvitationOutput,
+  type RevokeAgentInvitationFailure,
+} from './agent-invitations.facade';
 export { IDENTITY_STEP_UP_ACTIONS, STEP_UP_PROOF_MINUTES, type StepUpFailure } from './step-up';
 export {
   IDENTITY_FACADE,
