@@ -90,3 +90,32 @@ no DELETE, so an erasure request needs a purge run as the migration role.
   is the control; widen the list when the next migration touches the table.
 - `page_templates` is checked for its six page types in the database; the keys and text bounds
   inside each page type are checked by the API only.
+
+## Buyer app (S5, phase 2: the site reads the settings)
+
+`apps/web/src/seo/seo-settings.ts` reads `GET storefront/seo` once a minute per Market (calls that
+arrive during a read share it). A failed, off or slow read (1.5 s) answers the code defaults and is
+tried again after ten seconds: the message catalogue's store title and description, the code title
+template, no share image and the leaf icon. Every field of the answer is checked again before use
+(plain text and its bounds, `{title}` in the title template, the share image path only on the API's
+`seo-images` route, the icon version a UUID).
+
+- **Titles and descriptions.** `siteName` is the site name in titles, `og:site_name` and the manifest;
+  `titleTemplate` wraps each page's own name (`{title} | {site}`); `defaultDescription` is the root
+  and manifest description. `pageMetadata` takes an optional `template` (page type and values): the
+  admin's template for that type fills the title and description the page has no text of its own
+  for (a category's or system page's own SEO text wins; a template with a placeholder that has no
+  value is skipped). The home template title is the whole title. Filled in one pass: a value that
+  holds `{x}` is never read again. `{count}` is not filled yet (future register).
+- **Share image.** `shareImage.url` (an API path) is linked on `STOREFRONT_IMAGE_ORIGIN` for `og:image`
+  and the Twitter card where a page has no image of its own; none without an image origin.
+- **Icons.** `siteIcon` (`{ version, hasIcon }`) switches the head and manifest icons to the
+  versioned files of `GET storefront/site-icons/<market>/<version>/<file>`. The fixed
+  `/favicon.ico` (`app/favicon.ico/route.ts`) serves the uploaded `favicon.ico`, else the leaf
+  `.ico` (`src/seo/default-favicon.ts`, made from `public/icons/icon-512.png`; the path was a
+  404), with a day of cache.
+- **System pages.** The SEO title and description an admin writes in the page editor for Home,
+  Offers and Sellers (`GET storefront/pages/<key>`, `page.seo`) are now used (they were saved but never
+  read); `src/storefront/system-page-seo.ts`.
+- **Not in this phase.** Verification tags, the analytics id, the indexing switch and the OnlineStore
+  business facts are phase 3; `indexingOn()` still follows `STOREFRONT_INDEXING` and sample data only.

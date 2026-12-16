@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261216-storefront-seo-template-counts-and-page-images",
+  "area": "storefront",
+  "title": "جای‌نگهدار {count} در قالب‌های SEO و عکس اشتراک صفحه‌های سیستمی",
+  "desc": "سایت قالب‌های نوع صفحه را با مقدارهایی پر می‌کند که head می‌تواند ارزان بخواند (category، parent، product، seller، city، summary، site). جای‌نگهدار {count} در قالب دسته، فروشنده و فهرست فروشندگان هنوز پر نمی‌شود (قالبی که آن را دارد متن کد را نگه می‌دارد)، و عکس اشتراکی که ادمین در ویرایشگر صفحه برای یک صفحهٔ سیستمی می‌گذارد (seo.image) نشان داده نمی‌شود؛ فقط عکس پیش‌فرض سایت.",
+  "src": "SEO settings فاز ۲، سایت (docs/modules/storefront/seo-settings.md)",
+  "date": "2026-12-16",
+  "trig": "وقتی ادمین قالبی با {count} بنویسد یا برای خانه، Offers یا Sellers عکس جدا بخواهد",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -14,6 +14,7 @@ import {
   type DescriptionKey,
 } from './defaults.ts';
 import { indexingOn } from './indexing.ts';
+import { fillTemplate, loadSiteSeo, type SiteSeo, type TemplateType } from './seo-settings.ts';
 
 /** What a page tells search engines and link previews about itself (SEO plan, package 1). */
 export interface PageSeo {
@@ -32,6 +33,23 @@ export interface PageSeo {
   readonly noindex?: boolean;
   /** The page's own image: a site path or an https URL. */
   readonly image?: string;
+  /**
+   * The whole title, for a page whose admin-written SEO title stands alone (the home page): no
+   * title template around it. Wins over `name`.
+   */
+  readonly absoluteTitle?: string;
+  /**
+   * The admin's template of this page type (SEO settings, Page types), used for the title and the
+   * description the page has no text of its own for. `values` fills its placeholders; a template
+   * with a placeholder that has no value is left out. Set `title` or `description` to false where
+   * the page already has its own text.
+   */
+  readonly template?: {
+    readonly type: TemplateType;
+    readonly values: Readonly<Record<string, string>>;
+    readonly title?: boolean;
+    readonly description?: boolean;
+  };
 }
 
 /** Fills a description template of `seo.descriptions`; `{store}` is the store title. */
@@ -39,11 +57,12 @@ export async function seoDescription(
   key: DescriptionKey,
   values: Record<string, string> = {},
 ): Promise<string> {
-  const [store, t] = await Promise.all([
+  const [store, t, site] = await Promise.all([
     getTranslations('store'),
     getTranslations('seo.descriptions'),
+    loadSiteSeo(),
   ]);
-  return t(DESCRIPTION_KEYS[key], { ...values, store: store('title') });
+  return t(DESCRIPTION_KEYS[key], { ...values, store: site.siteName ?? store('title') });
 }
 
 /** Any filter or an order other than the default makes a listing a copy of its plain page. */
@@ -130,12 +149,62 @@ export async function accountMetadata(page: AccountPage, path: string): Promise<
   return pageMetadata({ name: t(page), description, path, noindex: true });
 }
 
+/**
+ * The site's share image as an absolute URL on the image origin (the API origin as the browser
+ * reaches it, or its CDN); none when the Market has no image or no image origin is set.
+ */
+export function siteShareImage(
+  site: SiteSeo,
+): { readonly url: string; readonly alt: string } | undefined {
+  const origin = storefrontApiConfig()?.imageOrigin;
+  if (site.shareImage === null || origin === null || origin === undefined) return undefined;
+  try {
+    const url = new URL(site.shareImage.path, origin);
+    return url.origin === new URL(origin).origin
+      ? { url: url.href, alt: site.shareImage.alt }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The page's title and description once the page type's template has had its say. */
+function texts(
+  seo: PageSeo,
+  site: SiteSeo,
+  siteName: string,
+): { name?: string; absolute?: string; description: string } {
+  const template = seo.template;
+  const own = template === undefined ? undefined : site.templates[template.type];
+  const fromTemplate = (field: 'title' | 'description'): string | null =>
+    own === undefined || template === undefined || template[field] === false
+      ? null
+      : fillTemplate(own[field], { site: siteName, ...template.values });
+  const title = fromTemplate('title');
+  const description = fromTemplate('description') ?? seo.description;
+  // The home page has no name: its template title is the whole title.
+  const absolute = seo.absoluteTitle ?? (template?.type === 'home' ? title : null);
+  if (absolute !== null && absolute !== undefined) return { absolute, description };
+  const name = (template?.type === 'home' ? undefined : title) ?? seo.name;
+  return name === undefined ? { description } : { name, description };
+}
+
 /** The Metadata of a buyer-site page; every page builds its head tags here. */
 export async function pageMetadata(seo: PageSeo): Promise<Metadata> {
-  const [store, origin] = await Promise.all([getTranslations('store'), requestOrigin()]);
-  const storeTitle = store('title');
-  const title = seo.name === undefined ? storeTitle : pageTitle(cutTitle(seo.name), storeTitle);
-  const description = cutDescription(seo.description);
+  const [store, origin, site] = await Promise.all([
+    getTranslations('store'),
+    requestOrigin(),
+    loadSiteSeo(),
+  ]);
+  const storeTitle = site.siteName ?? store('title');
+  const pick = texts(seo, site, storeTitle);
+  const title =
+    pick.absolute !== undefined
+      ? cutTitle(pick.absolute)
+      : pick.name === undefined
+        ? storeTitle
+        : pageTitle(cutTitle(pick.name), storeTitle, site.titleTemplate ?? undefined);
+  const description = cutDescription(pick.description);
   const robots = robotsOf(seo.noindex === true);
   // Without a known host there is no absolute URL to give, so no canonical, og:url or image.
   if (origin === undefined) {
@@ -148,7 +217,9 @@ export async function pageMetadata(seo: PageSeo): Promise<Metadata> {
     };
   }
   const canonical = canonicalOf(seo, origin);
-  const image = imageUrl(seo.image ?? DEFAULT_IMAGE, origin);
+  const own = imageUrl(seo.image ?? DEFAULT_IMAGE, origin);
+  const shared = own === undefined ? siteShareImage(site) : undefined;
+  const image = own ?? shared?.url;
   return {
     metadataBase: new URL(origin),
     title: { absolute: title },
@@ -161,7 +232,9 @@ export async function pageMetadata(seo: PageSeo): Promise<Metadata> {
       title,
       description,
       ...(canonical === undefined ? {} : { url: canonical }),
-      ...(image === undefined ? {} : { images: [{ url: image }] }),
+      ...(image === undefined
+        ? {}
+        : { images: [shared === undefined ? { url: image } : { url: image, alt: shared.alt }] }),
     },
     twitter: {
       card: image === undefined ? 'summary' : 'summary_large_image',

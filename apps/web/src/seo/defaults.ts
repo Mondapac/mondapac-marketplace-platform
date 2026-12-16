@@ -2,8 +2,8 @@
 // lives here or, for the words, in messages/en.json under `seo`; admin package S5 swaps this source
 // for the Market's settings without touching the pages.
 
-/** `%s` is the page's own name, `{store}` the store title. */
-export const TITLE_TEMPLATE = '%s | {store}';
+/** `{title}` is the page's own name, `{site}` the site name (the admin's Title template, G3). */
+export const TITLE_TEMPLATE = '{title} | {site}';
 
 /** A page's own name in the title is cut at a word boundary to about this many characters. */
 export const TITLE_NAME_MAX = 60;
@@ -62,14 +62,24 @@ export const DESCRIPTION_KEYS = {
 
 export type DescriptionKey = keyof typeof DESCRIPTION_KEYS;
 
-/** The title template with the store title in it, as Next's `title.template` takes it. */
-export function titleTemplate(store: string): string {
-  return TITLE_TEMPLATE.replace('{store}', () => store);
+/**
+ * A template filled in one pass: a value that itself holds `{title}` or `%s` is never read again.
+ * `{title}` becomes `title`, `{site}` becomes `site`.
+ */
+function fill(template: string, title: string, site: string): string {
+  return template.replace(/\{(title|site)\}/gu, (_, key: string) =>
+    key === 'title' ? title : site,
+  );
 }
 
-/** A page's full title. A function replacer, so `$` in a name is never a pattern. */
-export function pageTitle(name: string, store: string): string {
-  return titleTemplate(store).replace('%s', () => name);
+/** The title template with the site name in it, as Next's `title.template` takes it (`%s`). */
+export function titleTemplate(site: string, template: string = TITLE_TEMPLATE): string {
+  return fill(template, '%s', site);
+}
+
+/** A page's full title. Single pass, so `$` or `%s` in a name is never a pattern. */
+export function pageTitle(name: string, site: string, template: string = TITLE_TEMPLATE): string {
+  return fill(template, name, site);
 }
 
 // eslint-disable-next-line no-control-regex
