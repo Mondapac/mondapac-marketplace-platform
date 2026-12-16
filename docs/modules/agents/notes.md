@@ -165,6 +165,11 @@ PRs are built with Opus. Every test on AU and ZZ.
     refuses every other rule for an agent at run time).
   - B1 identity part: done (see "Phase 2 B1, identity part" above). A consumer that should see
     agent accounts or agent invitations subscribes to the `v2` events too; none does yet.
+  - B1 part 3 (Hassan on PR #1886): the agent accept use case reads only through
+    `findAgentInvitationByTokenHash` and passes population `agent`, with tests that an agent token
+    is refused by the admin and seller acceptances and an admin token by the agent one; the
+    agents module reaches `AgentAccessWriter` only through an identity facade; when an agent
+    email change or disable path comes, the old-address notices subscribe to the `v2` events.
 
 ## Deferred (also in the register, `docs/future-enhancements/items/`)
 

@@ -1400,11 +1400,15 @@ export class IdentityFakes {
       Promise.resolve(this.agentAccessStateOf(market, accountId)),
   };
 
-  /** As the Prisma writer: the stored account must be an agent account, or nothing is written. */
+  /** As the Prisma writer: the stored account must be an active agent account, or nothing is written. */
   readonly agentAccessWriter: AgentAccessWriter = {
     grant: (market: MarketContext, accountId: Id<'Account'>) => {
       const account = this.accounts.get(accountId);
-      if (account?.marketId !== market.marketId || account.population !== 'agent') {
+      if (
+        account?.marketId !== market.marketId ||
+        account.population !== 'agent' ||
+        account.status !== 'active'
+      ) {
         return Promise.reject(new AgentAccessPopulationError());
       }
       this.agentAccess.set(accountId, { marketId: market.marketId, state: 'active' });

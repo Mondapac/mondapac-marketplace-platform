@@ -320,20 +320,24 @@ describe('identity: the agent population (database)', () => {
         expect(read.value.customerSession).toMatchObject({ agentAccessState: null });
       });
 
-      it('is written by the agent access writer for an agent account only (agents phase 2 B1)', async () => {
+      it('is written by the agent access writer for an active agent account only (agents phase 2 B1)', async () => {
         const context = marketOf(market);
         const writer = new PrismaAgentAccessWriter(db.service);
         const now = Temporal.Instant.from(CREATED);
         const agentId = await insertAccount(market, 'agent');
         const adminId = await insertAccount(market, 'admin');
         const customerId = await insertAccount(market, 'customer', null);
+        const disabledId = await insertAccount(market, 'agent');
+        await sql.query(`UPDATE identity.accounts SET status = 'disabled' WHERE id = $1`, [
+          disabledId,
+        ]);
 
         const granted = await db.unitOfWork.run(context, async () => {
           await writer.grant(context, agentId as Id<'Account'>, now);
           return ok(undefined);
         });
         expect(granted.ok).toBe(true);
-        for (const other of [adminId, customerId, randomUUID()]) {
+        for (const other of [adminId, customerId, disabledId, randomUUID()]) {
           await expect(
             db.unitOfWork.run(context, async () => {
               await writer.grant(context, other as Id<'Account'>, now);
@@ -345,7 +349,7 @@ describe('identity: the agent population (database)', () => {
         const { rows } = await sql.query<{ account_id: string; state: string; version: number }>(
           `SELECT account_id, state, version FROM identity.agent_access
             WHERE account_id = ANY($1::uuid[]) ORDER BY account_id`,
-          [[agentId, adminId, customerId]],
+          [[agentId, adminId, customerId, disabledId]],
         );
         expect(rows).toEqual([{ account_id: agentId, state: 'active', version: 1 }]);
       });

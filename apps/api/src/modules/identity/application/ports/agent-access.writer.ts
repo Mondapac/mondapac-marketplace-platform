@@ -1,6 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 
-/** The account named is not an agent account: a bug of the caller, never a user's error. */
+/** The account named is not an active agent account: a bug of the caller, never a user's error. */
 export class AgentAccessPopulationError extends Error {
   override readonly name = 'AgentAccessPopulationError';
   constructor() {
@@ -11,7 +11,7 @@ export class AgentAccessPopulationError extends Error {
 /**
  * The writes of `identity.agent_access` (ADR-0045 decision 5; agents phase 2 B1), in the caller's
  * open unit. Every write reads the stored account first and throws
- * {@link AgentAccessPopulationError} unless its population is `agent`, so no customer, seller or
+ * {@link AgentAccessPopulationError} unless it is an active account of the population `agent`, so no customer, seller or
  * admin account ever gains a row that the agent routes would read.
  */
 export interface AgentAccessWriter {
