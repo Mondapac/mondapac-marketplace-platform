@@ -50,6 +50,7 @@ export const STEP_UP_ACTION_KEYS = [
   'sellers.offer-review-stop.change',
   'sellers.offer-review-trust.change',
   'sellers.store-terms.change',
+  'settings.agents.change',
   'settings.ai-capability.resume',
   'settings.ai-evaluation.run',
   'settings.ai-gateway-emergency-stop.resume',

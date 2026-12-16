@@ -132,6 +132,29 @@ export const SETTINGS_AI_MODELS_MANAGE = definePermission('settings', {
   protected: true,
 });
 
+/**
+ * See the Agents settings page (ADR-0045 decision 9): the module switch, the payout switches, the
+ * rates, the join code lifetimes, the statement and payout days and the conversation limit.
+ * Protected: the page holds money values, so only the Platform Administrator holds it unless a
+ * senior custom role is given it (the Viewer role is not).
+ */
+export const SETTINGS_AGENTS_VIEW = definePermission('settings', {
+  key: 'settings.agents.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Change the Agents settings (ADR-0045 decision 9, agents phase 2 B1). Protected: the page turns
+ * the module and its payouts on and sets the agent rates, so only a senior admin holds it; every
+ * change also spends a fresh two-step code (`settings.agents.change`).
+ */
+export const SETTINGS_AGENTS_MANAGE = definePermission('settings', {
+  key: 'settings.agents.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 /** See the Order acceptance settings: manual or automatic, the acceptance times and hours. */
 export const SETTINGS_ORDER_ACCEPTANCE_VIEW = definePermission('settings', {
   key: 'settings.order-acceptance.view',
@@ -222,6 +245,8 @@ export const SETTINGS_CONTENT_MANAGE = definePermission('settings', {
 });
 
 export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
+  SETTINGS_AGENTS_MANAGE,
+  SETTINGS_AGENTS_VIEW,
   SETTINGS_AI_GATEWAY_MANAGE,
   SETTINGS_AI_GATEWAY_VIEW,
   SETTINGS_AI_MANAGE,

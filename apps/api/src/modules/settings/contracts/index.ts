@@ -3,6 +3,7 @@
 // ../index.ts.
 export { SETTINGS_AUDIT_ACTIONS } from '../domain/audit';
 export {
+  AGENTS_CODES,
   AI_DESCRIPTION_WRITER_CODE,
   CART_MODE_CODE,
   CART_MODE_VALUES,
@@ -87,6 +88,7 @@ export {
 } from '../domain/definitions';
 export {
   SETTINGS_FACADE,
+  type AgentsSettings,
   type OfferQueueBacklogLimits,
   type OfferReviewPolicySettings,
   type OrderAcceptanceSettings,
@@ -102,6 +104,8 @@ export {
   BlockedWordsChanged,
 } from '../domain/events';
 export {
+  SETTINGS_AGENTS_MANAGE,
+  SETTINGS_AGENTS_VIEW,
   SETTINGS_AI_MANAGE,
   SETTINGS_AI_MODELS_MANAGE,
   SETTINGS_AI_VIEW,

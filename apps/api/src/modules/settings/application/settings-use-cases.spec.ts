@@ -1,3 +1,4 @@
+import { SETTINGS_AGENTS_MANAGE, SETTINGS_AGENTS_VIEW } from '../contracts/permissions';
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
@@ -83,6 +84,11 @@ import { ViewAiGatewayHistory } from './use-cases/view-ai-gateway-history.use-ca
 import { ViewAiModelsHistory } from './use-cases/view-ai-models-history.use-case';
 import { ViewAiModels } from './use-cases/view-ai-models.use-case';
 import { ChangeOrderAcceptanceSettings } from './use-cases/change-order-acceptance-settings.use-case';
+import { ChangeAgentsSettings } from './use-cases/change-agents-settings.use-case';
+import { ViewAgentsSettings } from './use-cases/view-agents-settings.use-case';
+import { AGENTS_SAFE_SETTINGS } from './agents-settings';
+import { ReadAgentsSettings } from './use-cases/read-agents-settings.use-case';
+import { ReadAgentsSettingsSystem } from './use-cases/read-agents-settings-system.use-case';
 import { ReadOrderAcceptance } from './use-cases/read-order-acceptance.use-case';
 import { ReadPublicOrderAcceptance } from './use-cases/read-public-order-acceptance.use-case';
 import { ChangeSocialMediaSettings } from './use-cases/change-social-media-settings.use-case';
@@ -3142,6 +3148,262 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       } finally {
         warn.mockRestore();
       }
+    });
+  });
+
+  describe('Agents (ADR-0045 decision 9, agents phase 2 B1)', () => {
+    const saveAgents = (input: Record<string, unknown>, context = adminCtx()) =>
+      new ChangeAgentsSettings(gate, deps).execute(context, input);
+    const system = () => testCallContext(market, 'system', 'settings-sys-agents');
+    const facade = () =>
+      new SettingsFacadeImplementation(
+        new ReadAiDescriptionWriter(gate, deps),
+        new ReadCartMode(gate, deps),
+        new ReadMonthlyRevenueTarget(gate, deps),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        new ReadAgentsSettings(gate, deps),
+        new ReadAgentsSettingsSystem(gate, deps),
+      );
+    const DEFAULTS = {
+      enabled: false,
+      payoutAutomatic: false,
+      payoutManual: false,
+      defaultRateBps: 1000,
+      maxRateBps: 3000,
+      codeTtlHours: 72,
+      codeMaxTtlHours: 168,
+      referralBackdateDays: 30,
+      statementCloseDay: 1,
+      statementMinAmount: 2000,
+      negativeBalanceAlertMonths: 3,
+      payoutDay: 10,
+      conversationWritesPerHour: 30,
+    };
+
+    it('shows the module off and the launch values with version 0 before any change', async () => {
+      const view = await new ViewAgentsSettings(gate, deps).execute(adminCtx(), {});
+      expect(
+        view.ok && view.value.map(({ code, value, version }) => [code, value, version]),
+      ).toEqual([
+        ['agents-enabled', 'off', 0],
+        ['agents-payout-automatic', 'off', 0],
+        ['agents-payout-manual', 'off', 0],
+        ['agents-default-rate-bps', '1000', 0],
+        ['agents-max-rate-bps', '3000', 0],
+        ['agents-code-ttl-hours', '72', 0],
+        ['agents-code-max-ttl-hours', '168', 0],
+        ['agents-referral-backdate-days', '30', 0],
+        ['agents-statement-close-day', '1', 0],
+        ['agents-statement-min-amount', '2000', 0],
+        ['agents-negative-balance-alert-months', '3', 0],
+        ['agents-payout-day', '10', 0],
+        ['agents-conversation-writes-per-hour', '30', 0],
+      ]);
+    });
+
+    it('hands the same defaults to every caller, the system actor through its twin', async () => {
+      for (const context of [anonymous, sellerCtx(), adminCtx(), system()]) {
+        expect(await facade().agentsSettings(context)).toEqual(DEFAULTS);
+      }
+      expect(ReadAgentsSettings.access.rule).toEqual({ kind: 'anonymous' });
+      expect(ReadAgentsSettingsSystem.access.rule).toEqual({ kind: 'system' });
+    });
+
+    it('answers every safe value when the store cannot be read: module and payouts off', async () => {
+      await saveAgents({
+        changes: [
+          { code: 'agents-enabled', value: 'on', expectedVersion: 0 },
+          { code: 'agents-payout-manual', value: 'on', expectedVersion: 0 },
+        ],
+      });
+      store.failReads = true;
+      expect(await facade().agentsSettings(adminCtx())).toEqual(AGENTS_SAFE_SETTINGS);
+      expect(AGENTS_SAFE_SETTINGS).toEqual({
+        enabled: false,
+        payoutAutomatic: false,
+        payoutManual: false,
+        defaultRateBps: 0,
+        maxRateBps: 0,
+        codeTtlHours: 24,
+        codeMaxTtlHours: 24,
+        referralBackdateDays: 0,
+        statementCloseDay: 1,
+        statementMinAmount: 100000,
+        negativeBalanceAlertMonths: 1,
+        payoutDay: 28,
+        conversationWritesPerHour: 10,
+      });
+    });
+
+    it('answers the safe values when the read itself throws', async () => {
+      const throwing = new SettingsFacadeImplementation(
+        new ReadAiDescriptionWriter(gate, deps),
+        new ReadCartMode(gate, deps),
+        new ReadMonthlyRevenueTarget(gate, deps),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        {
+          execute: () => Promise.reject(new Error('boom')),
+        } as unknown as ReadAgentsSettings,
+      );
+      expect(await throwing.agentsSettings(adminCtx())).toEqual(AGENTS_SAFE_SETTINGS);
+    });
+
+    it('saves a page with a fresh two-step code under the page lock, audited per setting', async () => {
+      const saved = await saveAgents({
+        changes: [
+          { code: 'agents-enabled', value: 'on', expectedVersion: 0 },
+          { code: 'agents-default-rate-bps', value: 1500, expectedVersion: 0 },
+          { code: 'agents-code-ttl-hours', value: '48', expectedVersion: 0 },
+          { code: 'agents-statement-min-amount', value: '0', expectedVersion: 0 },
+        ],
+      });
+      expect(saved.ok && saved.value.map(({ code, value }) => [code, value])).toEqual([
+        ['agents-enabled', 'on'],
+        ['agents-default-rate-bps', '1500'],
+        ['agents-code-ttl-hours', '48'],
+        ['agents-statement-min-amount', '0'],
+      ]);
+      expect(spentProofs).toEqual(['settings.agents.change']);
+      expect(store.locked).toEqual([`${market.marketId}/agents`]);
+      expect(
+        audit.entries.map(({ action, targetId, before, after }) => [
+          action,
+          targetId,
+          before,
+          after,
+        ]),
+      ).toEqual([
+        [
+          'settings.market-setting.changed',
+          'agents-enabled',
+          { value: 'off' },
+          { value: 'on', version: 1 },
+        ],
+        [
+          'settings.market-setting.number-changed',
+          'agents-default-rate-bps',
+          { value: 1000 },
+          { value: 1500, version: 1 },
+        ],
+        [
+          'settings.market-setting.number-changed',
+          'agents-code-ttl-hours',
+          { value: 72 },
+          { value: 48, version: 1 },
+        ],
+        [
+          'settings.market-setting.number-changed',
+          'agents-statement-min-amount',
+          { value: 2000 },
+          { value: 0, version: 1 },
+        ],
+      ]);
+      expect(await facade().agentsSettings(system())).toEqual({
+        ...DEFAULTS,
+        enabled: true,
+        defaultRateBps: 1500,
+        codeTtlHours: 48,
+        statementMinAmount: 0,
+      });
+    });
+
+    it('saves nothing without a fresh two-step code, even switching the module off', async () => {
+      proofLeft = false;
+      expect(
+        await saveAgents({
+          changes: [{ code: 'agents-enabled', value: 'off', expectedVersion: 0 }],
+        }),
+      ).toEqual({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey: 'settings.agents.change' },
+      });
+      expect(store.written).toHaveLength(0);
+    });
+
+    it.each([
+      [
+        'a default rate above the maximum',
+        [{ code: 'agents-default-rate-bps', value: '3001' }],
+        'agents-default-rate-bps',
+      ],
+      [
+        'a maximum below the default',
+        [{ code: 'agents-max-rate-bps', value: '999' }],
+        'agents-max-rate-bps',
+      ],
+      [
+        'a code lifetime above the longest',
+        [{ code: 'agents-code-max-ttl-hours', value: '71' }],
+        'agents-code-max-ttl-hours',
+      ],
+    ])(
+      'refuses %s against the stored other value, before any proof is spent',
+      async (_name, changes, path) => {
+        const refused = await saveAgents({
+          changes: changes.map((change) => ({ ...change, expectedVersion: 0 })),
+        });
+        expect(refused).toEqual({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path, code: 'default-within-maximum' }] },
+        });
+        expect(store.written).toHaveLength(0);
+        expect(spentProofs).toEqual([]);
+      },
+    );
+
+    it('lowers both the maximum and the default in one save', async () => {
+      const saved = await saveAgents({
+        changes: [
+          { code: 'agents-max-rate-bps', value: '500', expectedVersion: 0 },
+          { code: 'agents-default-rate-bps', value: '500', expectedVersion: 0 },
+        ],
+      });
+      expect(saved.ok).toBe(true);
+    });
+
+    it.each([
+      ['a switch outside on and off', { code: 'agents-enabled', value: 'yes' }],
+      ['a rate above 100 %', { code: 'agents-max-rate-bps', value: '10001' }],
+      ['a negative rate', { code: 'agents-default-rate-bps', value: '-1' }],
+      ['a code lifetime of 0 hours', { code: 'agents-code-ttl-hours', value: '0' }],
+      ['a code lifetime above a week', { code: 'agents-code-max-ttl-hours', value: '169' }],
+      ['a backdate above 90 days', { code: 'agents-referral-backdate-days', value: '91' }],
+      ['a closing day 29', { code: 'agents-statement-close-day', value: '29' }],
+      ['a payout day 0', { code: 'agents-payout-day', value: '0' }],
+      ['a minimum above 100000', { code: 'agents-statement-min-amount', value: '100001' }],
+      ['an alert after 13 months', { code: 'agents-negative-balance-alert-months', value: '13' }],
+      ['301 messages an hour', { code: 'agents-conversation-writes-per-hour', value: '301' }],
+      ['a setting of another page', { code: 'list-paging', value: 'prev-next' }],
+    ])('refuses %s and saves nothing', async (_name, change) => {
+      const refused = await saveAgents({ changes: [{ ...change, expectedVersion: 0 }] });
+      expect(!refused.ok && refused.error.code).toBe('validation.failed');
+      expect(store.written).toHaveLength(0);
+      expect(spentProofs).toEqual([]);
+    });
+
+    it('declares protected keys on the view, the change and the two-step action', () => {
+      expect(ViewAgentsSettings.access.rule).toEqual({
+        kind: 'permissions',
+        allOf: ['settings.agents.view'],
+      });
+      expect(ChangeAgentsSettings.access.rule).toEqual({
+        kind: 'permissions',
+        allOf: ['settings.agents.manage'],
+      });
+      expect(SETTINGS_AGENTS_VIEW.protected).toBe(true);
+      expect(SETTINGS_AGENTS_MANAGE.protected).toBe(true);
     });
   });
 

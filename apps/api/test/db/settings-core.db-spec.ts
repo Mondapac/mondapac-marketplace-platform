@@ -58,6 +58,8 @@ import { ViewAiGatewayHistory } from '../../src/modules/settings/application/use
 import { ChangeSocialMediaSettings } from '../../src/modules/settings/application/use-cases/change-social-media-settings.use-case';
 import { ReadPublicFooterDetails } from '../../src/modules/settings/application/use-cases/read-public-footer-details.use-case';
 import { ChangeOrderAcceptanceSettings } from '../../src/modules/settings/application/use-cases/change-order-acceptance-settings.use-case';
+import { ChangeAgentsSettings } from '../../src/modules/settings/application/use-cases/change-agents-settings.use-case';
+import { ReadAgentsSettings } from '../../src/modules/settings/application/use-cases/read-agents-settings.use-case';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 import { AddReviewsBlockedWords } from '../../src/modules/settings/application/use-cases/add-reviews-blocked-words.use-case';
 import { RemoveReviewsBlockedWord } from '../../src/modules/settings/application/use-cases/remove-reviews-blocked-word.use-case';
@@ -612,6 +614,50 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
         [market.marketId],
       );
       expect(stored.rows).toEqual([{ code: 'order-acceptance-opens', value: '17:00' }]);
+    });
+
+    it("saves two admins' Agents default rate and maximum one after the other, so the default never passes the maximum", async () => {
+      // As the Order acceptance hours: the first save holds the page lock while it waits for its
+      // two-step code; the second checks against what the first committed (default 2000, maximum 1500).
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let calls = 0;
+      const slow: SettingsDependencies['stepUp'] = {
+        consume: async (context, action) => {
+          calls += 1;
+          if (calls === 1) await held;
+          return SPENT.consume(context, action);
+        },
+      };
+      const useCase = new ChangeAgentsSettings(gate, { ...deps, stepUp: slow });
+      const first = useCase.execute(admin('settings-db-agents-1'), {
+        changes: [{ code: 'agents-default-rate-bps', value: '2000', expectedVersion: 0 }],
+      });
+      while (calls === 0) await new Promise((resolve) => setTimeout(resolve, 10));
+      const second = useCase.execute(admin('settings-db-agents-2'), {
+        changes: [{ code: 'agents-max-rate-bps', value: '1500', expectedVersion: 0 }],
+      });
+      for (;;) {
+        const waiting = await owner.query(
+          "SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND classid = 1708 AND NOT granted",
+        );
+        if ((waiting.rows[0] as { n: number }).n > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      release();
+      const [saved, refused] = await Promise.all([first, second]);
+      expect(saved.ok).toBe(true);
+      expect(!refused.ok && refused.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'agents-max-rate-bps', code: 'default-within-maximum' }],
+      });
+      const read = await new ReadAgentsSettings(gate, deps).execute(
+        admin('settings-db-agents-3'),
+        {},
+      );
+      expect(
+        read.ok && [read.value.enabled, read.value.defaultRateBps, read.value.maxRateBps],
+      ).toEqual([false, 2000, 3000]);
     });
 
     it('stores a long social link and the footer reads only a network that is on with a link', async () => {

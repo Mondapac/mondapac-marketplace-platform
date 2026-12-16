@@ -1187,6 +1187,8 @@
   { "name": "sellers.selling-eligibility-system", "rule": "system" },
   { "name": "sellers.send-ai-access-notice", "rule": "system" },
   { "name": "sellers.sweep-orphan-store-image-files", "rule": "system" },
+  { "name": "settings.read-agents-settings", "rule": "anonymous" },
+  { "name": "settings.read-agents-settings-system", "rule": "system" },
   {
     "name": "settings.read-ai-description-writer",
     "rule": "own-resources",
