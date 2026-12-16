@@ -239,7 +239,7 @@ describe.each(TEST_MARKETS)('agents join store in market %s (database)', (code) 
     );
     await expect(
       value(market, () => codes.reserve(market, second.codeId, account, T0, until)),
-    ).rejects.toMatchObject({});
+    ).rejects.toThrow(/join_codes_market_id_reserved_account_id_open_key/u);
     // A live reservation of another account is not taken over; one that ran out is.
     const stranger = ids.next<'Account'>();
     expect(
@@ -280,7 +280,7 @@ describe.each(TEST_MARKETS)('agents join store in market %s (database)', (code) 
     const elsewhere = await newCode(other);
     await expect(
       value(market, () => agents.add(market, agentOf(elsewhere, ids.next<'Account'>()))),
-    ).rejects.toMatchObject({});
+    ).rejects.toThrow(/agents_market_id_joined_via_code_id_fkey/u);
     const { rows } = await sql.query<{ n: string }>(
       `SELECT count(*) AS n FROM agents.agents WHERE joined_via_code_id = $1`,
       [elsewhere.codeId],
@@ -343,7 +343,7 @@ describe.each(TEST_MARKETS)('agents join store in market %s (database)', (code) 
     const ghost = { ...(await newCode()), codeId: ids.next<'JoinCode'>() };
     await expect(
       value(market, () => agents.add(market, agentOf(ghost, ids.next<'Account'>()))),
-    ).rejects.toMatchObject({});
+    ).rejects.toThrow(/agents_market_id_joined_via_code_id_fkey/u);
     await expect(
       sql.query(
         `INSERT INTO agents.agents (agent_id, market_id, tenant_id, account_id, display_name,

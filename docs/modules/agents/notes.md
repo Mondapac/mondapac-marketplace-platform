@@ -227,7 +227,9 @@ PRs are built with Opus. Every test on AU and ZZ.
   valid token can be told from an invalid one; the token is long and counted per origin.
   Owed to B (suspend), Hassan: a revoke that lands between identity's accept and agents' redeem
   leaves an active agent account without an agents row (the redeem then refuses); B suspends that
-  account's `agent_access` when the redeem finds its code revoked. Owed to erasure (Mojtaba): the
+  account's `agent_access` when the redeem finds its code revoked. The same outcome follows when
+  identity's accept throws after committing and a retry takes the row once the kept reservation
+  ends (Mojtaba). Owed to erasure (Mojtaba): the
   agents row's `display_name` is overwritten when the agent account is erased.
   The join pages of the portal and its BFF routes come with phase E. Owed to B2: the starting
   rate of a new agent is the code's `starting_rate_bps`, read through `joined_via_code_id`.
