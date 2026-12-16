@@ -5,18 +5,22 @@ import type { StorefrontAppearance } from './storefront-appearance';
 import type { PASSWORD_CHANGE_CAUSES } from './events';
 import {
   AccountDisabled,
+  AccountDisabledV2,
   AccountEmailChanged,
+  AccountEmailChangedV2,
   AccountEmailChangeRequested,
+  AccountEmailChangeRequestedV2,
   AccountEmailVerified,
+  AccountEmailVerifiedV2,
   AccountEnabled,
+  AccountEnabledV2,
   AccountDisplayNameChanged,
+  AccountDisplayNameChangedV2,
   AccountOtherSessionsSignedOut,
   AccountPasswordChanged,
   CustomerAccountRegistered,
   SignUpRepeated,
-  V1_ACCOUNT_EVENT_POPULATIONS,
 } from './events';
-import type { V1AccountEventPopulation } from './events';
 
 /** Why a password was replaced: a reset link, or the holder's own change (identity design 3.7). */
 export type PasswordChangeCause = (typeof PASSWORD_CHANGE_CAUSES)[number];
@@ -111,22 +115,47 @@ export type SignUpAgainOutcome = 'unverified-replaced' | 'verified-notice' | 'un
 /** A state that breaks an invariant of 2.1: a bug of the caller or a corrupt row. */
 export class AccountInvariantError extends Error {
   override readonly name = 'AccountInvariantError';
-  constructor(readonly invariant: 'display-name-required' | 'agent-account-event-not-published') {
+  constructor(readonly invariant: 'display-name-required') {
     super(`Account invariant broken: ${invariant}`);
   }
 }
 
 /**
- * The population a `v1` account event names. An agent account has no `v1` account event (agents
- * A1): the change throws before the aggregate's state changes, until B1 publishes the `v2`
- * events.
+ * The account events, each as its `v1` and its `v2` (agents phase 2 B1). An agent account records
+ * the `v2`, every other account the `v1` it always recorded, so no consumer of a `v1` changes.
  */
-function v1EventPopulation(population: Population): V1AccountEventPopulation {
-  const known: readonly string[] = V1_ACCOUNT_EVENT_POPULATIONS;
-  if (!known.includes(population)) {
-    throw new AccountInvariantError('agent-account-event-not-published');
+const ACCOUNT_EVENTS = {
+  'email-verified': [AccountEmailVerified, AccountEmailVerifiedV2],
+  'email-change-requested': [AccountEmailChangeRequested, AccountEmailChangeRequestedV2],
+  'email-changed': [AccountEmailChanged, AccountEmailChangedV2],
+  'display-name-changed': [AccountDisplayNameChanged, AccountDisplayNameChangedV2],
+  disabled: [AccountDisabled, AccountDisabledV2],
+  enabled: [AccountEnabled, AccountEnabledV2],
+} as const;
+
+/**
+ * Records one account event in the version the account's population takes. A new population
+ * fails the type check here until it is given an event version.
+ */
+function accountEvent(
+  kind: keyof typeof ACCOUNT_EVENTS,
+  input: {
+    readonly accountId: Id<'Account'>;
+    readonly population: Population;
+    readonly version: number;
+    readonly now: Temporal.Instant;
+  },
+): PendingEvent {
+  const [v1, v2] = ACCOUNT_EVENTS[kind];
+  const { accountId, population, version, now } = input;
+  const base = { aggregateId: accountId, aggregateVersion: version, occurredAt: now };
+  if (population === 'agent') {
+    return v2.record({ ...base, payload: { accountId, population } });
   }
-  return population as V1AccountEventPopulation;
+  return v1.record({
+    ...base,
+    payload: { accountId, population },
+  });
 }
 
 /**
@@ -280,22 +309,23 @@ export class Account {
   /**
    * Acceptance of an invitation (identity design 3.1, 3.2, 3.4; AC 22, AC 29; slice 7b for
    * admins): an active account, verified now because the invitation's link proved the mailbox,
-   * with exactly the invited address and the display name the caller parsed (HF13). Seller-side
-   * and admin accounts only: a customer is never invited. No event: the invitation's
-   * `identity.invitation-accepted.v1` names the account (8.2).
+   * with exactly the invited address and the display name the caller parsed (HF13). Seller-side,
+   * admin and agent accounts only (agents phase 2 B1, ADR-0045): a customer is never invited. No
+   * event: the invitation's `identity.invitation-accepted.v1` (`v2` for an agent) names the
+   * account (8.2).
    */
   static acceptInvitation(input: {
     readonly id: Id<'Account'>;
     readonly marketId: MarketId;
-    readonly population: 'admin' | 'seller';
+    readonly population: 'admin' | 'seller' | 'agent';
     readonly email: EmailAddress;
     readonly displayName: string;
     readonly passwordHash: string;
     readonly now: Temporal.Instant;
   }): Account {
     const { id, marketId, population, email, displayName, passwordHash, now } = input;
-    if (population !== 'admin' && population !== 'seller') {
-      throw new TypeError('Account.acceptInvitation: only seller-side and admin accounts');
+    if (population !== 'admin' && population !== 'seller' && population !== 'agent') {
+      throw new TypeError('Account.acceptInvitation: only seller-side, admin and agent accounts');
     }
     if (displayName.trim() === '') throw new AccountInvariantError('display-name-required');
     return new Account(
@@ -415,19 +445,14 @@ export class Account {
   verifyEmail(now: Temporal.Instant): boolean {
     if (this.#state.emailVerifiedAt !== null) return false;
     const version = this.#state.version + 1;
-    const eventPopulation = v1EventPopulation(this.#state.population);
+    const event = accountEvent('email-verified', {
+      accountId: this.#state.id,
+      population: this.#state.population,
+      version,
+      now,
+    });
     this.#state = Object.freeze({ ...this.#state, emailVerifiedAt: now, version });
-    this.#events.push(
-      AccountEmailVerified.record({
-        aggregateId: this.#state.id,
-        aggregateVersion: version,
-        occurredAt: now,
-        payload: {
-          accountId: this.#state.id,
-          population: eventPopulation,
-        },
-      }),
-    );
+    this.#events.push(event);
     return true;
   }
 
@@ -504,21 +529,19 @@ export class Account {
     }
     if (email.normalized === state.email.normalized) return ok(false);
     const version = state.version + 1;
-    const eventPopulation = v1EventPopulation(this.#state.population);
+    const event = accountEvent('email-change-requested', {
+      accountId: this.#state.id,
+      population: this.#state.population,
+      version,
+      now,
+    });
     this.#state = Object.freeze({
       ...state,
       pendingEmail: Object.freeze({ typed: email.typed, normalized: email.normalized }),
       pendingEmailRequestedAt: now,
       version,
     });
-    this.#events.push(
-      AccountEmailChangeRequested.record({
-        aggregateId: state.id,
-        aggregateVersion: version,
-        occurredAt: now,
-        payload: { accountId: state.id, population: eventPopulation },
-      }),
-    );
+    this.#events.push(event);
     return ok(true);
   }
 
@@ -579,7 +602,12 @@ export class Account {
     }
     const previous = state.email;
     const version = state.version + 1;
-    const eventPopulation = v1EventPopulation(this.#state.population);
+    const event = accountEvent('email-changed', {
+      accountId: this.#state.id,
+      population: this.#state.population,
+      version,
+      now,
+    });
     this.#state = Object.freeze({
       ...state,
       email: pending,
@@ -588,14 +616,7 @@ export class Account {
       pendingEmailRequestedAt: null,
       version,
     });
-    this.#events.push(
-      AccountEmailChanged.record({
-        aggregateId: state.id,
-        aggregateVersion: version,
-        occurredAt: now,
-        payload: { accountId: state.id, population: eventPopulation },
-      }),
-    );
+    this.#events.push(event);
     return ok(previous);
   }
 
@@ -669,16 +690,14 @@ export class Account {
     if (displayName.trim() === '') throw new AccountInvariantError('display-name-required');
     if (state.displayName === displayName) return ok(false);
     const version = state.version + 1;
-    const eventPopulation = v1EventPopulation(this.#state.population);
+    const event = accountEvent('display-name-changed', {
+      accountId: this.#state.id,
+      population: this.#state.population,
+      version,
+      now,
+    });
     this.#state = Object.freeze({ ...state, displayName, version });
-    this.#events.push(
-      AccountDisplayNameChanged.record({
-        aggregateId: state.id,
-        aggregateVersion: version,
-        occurredAt: now,
-        payload: { accountId: state.id, population: eventPopulation },
-      }),
-    );
+    this.#events.push(event);
     return ok(true);
   }
 
@@ -803,20 +822,14 @@ export class Account {
 
   private changeStatus(status: 'active' | 'disabled', now: Temporal.Instant): void {
     const version = this.#state.version + 1;
-    const eventPopulation = v1EventPopulation(this.#state.population);
+    const event = accountEvent(status === 'disabled' ? 'disabled' : 'enabled', {
+      accountId: this.#state.id,
+      population: this.#state.population,
+      version,
+      now,
+    });
     this.#state = Object.freeze({ ...this.#state, status, version });
-    const definition = status === 'disabled' ? AccountDisabled : AccountEnabled;
-    this.#events.push(
-      definition.record({
-        aggregateId: this.#state.id,
-        aggregateVersion: version,
-        occurredAt: now,
-        payload: {
-          accountId: this.#state.id,
-          population: eventPopulation,
-        },
-      }),
-    );
+    this.#events.push(event);
   }
 
   private change(

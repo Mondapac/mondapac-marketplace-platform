@@ -19,6 +19,7 @@ import {
 } from '../roles/granting';
 import { isInvitee, type PeopleCreationDependencies } from './people-creations';
 import { adminOf, decider, idOf } from './people-reverters';
+import { invitedRole } from '../../domain/invitation';
 
 // An admin invitation to a sensitive role waits for another admin's approval (owner decision of
 // 18 Nov 2026, 14:06Z). `InviteAdmin` stores it held (pending, no issue event: no mail, no token)
@@ -67,7 +68,7 @@ async function roleOf(
   invitation: Invitation,
   self: GrantSubject,
 ): Promise<Role | null> {
-  const role = await deps.roles.findById(market, invitation.state.roleId);
+  const role = await deps.roles.findById(market, invitedRole(invitation.state.roleId));
   return role !== null && roleIsInActorsReach(role, self) ? role : null;
 }
 

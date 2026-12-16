@@ -1,15 +1,31 @@
-import { defineEvent, eventField } from '@mondapac/shared-kernel';
+import { defineEvent, eventField, POPULATIONS } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
 
 /**
  * The populations the `v1` account events name, frozen as they were published (event catalogue:
  * a changed field is a new version). The agent population (ADR-0045, agents A1) is not among
- * them: an agent account records none of these `v1` events, and the `Account` aggregate refuses
- * to (fail closed). The agents phase that lets an agent account change (B1) publishes `v2`
- * events that name it.
+ * them: an agent account records none of these `v1` events but their `v2` (agents phase 2 B1),
+ * which name every population.
  */
 export const V1_ACCOUNT_EVENT_POPULATIONS = ['customer', 'seller', 'admin'] as const;
 export type V1AccountEventPopulation = (typeof V1_ACCOUNT_EVENT_POPULATIONS)[number];
+
+/**
+ * The `v2` account events (agents phase 2 B1): the same payload as their `v1`, with the population
+ * open to every population of the shared kernel, `agent` included. Recorded only for an agent
+ * account: a customer, seller or admin account keeps recording `v1`, so no consumer of `v1`
+ * changes and none misses an event. A consumer that wants agent accounts subscribes to `v2` too.
+ */
+function accountEventV2(type: string) {
+  return defineEvent({
+    type,
+    aggregateType: 'account',
+    payload: {
+      accountId: eventField.id(),
+      population: eventField.enumOf(POPULATIONS),
+    },
+  });
+}
 
 /**
  * A customer account was created by sign-up (identity design 8.2; slice 1d). Ids only: the
@@ -94,6 +110,9 @@ export const AccountEmailVerified = defineEvent({
   },
 });
 
+/** `v2` of {@link AccountEmailVerified}: an agent account's (agents phase 2 B1). */
+export const AccountEmailVerifiedV2 = accountEventV2('identity.account-email-verified.v2');
+
 /**
  * An admin asked to change a customer's sign-in email (customers admin email change). The account
  * keeps its address; the new one waits as the pending address until the customer confirms it with
@@ -109,6 +128,11 @@ export const AccountEmailChangeRequested = defineEvent({
   },
 });
 
+/** `v2` of {@link AccountEmailChangeRequested}: an agent account's (agents phase 2 B1). */
+export const AccountEmailChangeRequestedV2 = accountEventV2(
+  'identity.account-email-change-requested.v2',
+);
+
 /**
  * The customer confirmed the change: the pending address became the sign-in email (verified now),
  * every session of the account ended and its other links stopped working, in the same unit.
@@ -123,6 +147,9 @@ export const AccountEmailChanged = defineEvent({
     population: eventField.enumOf(V1_ACCOUNT_EVENT_POPULATIONS),
   },
 });
+
+/** `v2` of {@link AccountEmailChanged}: an agent account's (agents phase 2 B1). */
+export const AccountEmailChangedV2 = accountEventV2('identity.account-email-changed.v2');
 
 /** The origins of a seller (identity design 2.1): self-registration or an owner invitation. */
 export const SELLER_ORIGINS = ['self', 'invitation'] as const;
@@ -180,6 +207,11 @@ export const AccountDisplayNameChanged = defineEvent({
   },
 });
 
+/** `v2` of {@link AccountDisplayNameChanged}: an agent account's (agents phase 2 B1). */
+export const AccountDisplayNameChangedV2 = accountEventV2(
+  'identity.account-display-name-changed.v2',
+);
+
 /**
  * The holder signed out every other session of the own account from "Signed-in devices"
  * (profile package 4; Hassan's follow-up). Recorded only when at least one session was ended.
@@ -192,8 +224,18 @@ export const AccountOtherSessionsSignedOut = defineEvent({
   payload: { accountId: eventField.id() },
 });
 
-/** The kinds of an invitation (identity design 3.4): admin (slice 7), seller-owner (9), staff (11). */
+/**
+ * The kinds the `v1` invitation events name (identity design 3.4): admin (slice 7), seller-owner
+ * (9), staff (11), frozen as published (event catalogue).
+ */
 export const INVITATION_KINDS = ['seller-owner', 'staff', 'admin'] as const;
+
+/**
+ * Every kind of an invitation: the `v1` kinds and `agent` (ADR-0045 decision 3, agents phase 2 B1),
+ * the only kind with no role and no seller. An agent invitation records the `v2` invitation
+ * events only; the other kinds keep recording `v1`.
+ */
+export const ALL_INVITATION_KINDS = [...INVITATION_KINDS, 'agent'] as const;
 
 /**
  * An invitation was issued (identity design 3.4, 8.2; slice 7b: the first-admin routine; a re-send
@@ -211,6 +253,17 @@ export const InvitationIssued = defineEvent({
   },
 });
 
+/** `v2` of {@link InvitationIssued}, naming every kind (agents phase 2 B1): an agent invitation's. */
+export const InvitationIssuedV2 = defineEvent({
+  type: 'identity.invitation-issued.v2',
+  aggregateType: 'invitation',
+  payload: {
+    invitationId: eventField.id(),
+    kind: eventField.enumOf(ALL_INVITATION_KINDS),
+    sellerId: eventField.optional(eventField.id()),
+  },
+});
+
 /**
  * An invitation was accepted (identity design 3.4, 8.2; slice 7b): the account named here was
  * created, with its assignment (and, for an admin, its active second factor), in the same unit.
@@ -221,6 +274,18 @@ export const InvitationAccepted = defineEvent({
   payload: {
     invitationId: eventField.id(),
     kind: eventField.enumOf(INVITATION_KINDS),
+    sellerId: eventField.optional(eventField.id()),
+    accountId: eventField.id(),
+  },
+});
+
+/** `v2` of {@link InvitationAccepted}, naming every kind (agents phase 2 B1): an agent invitation's. */
+export const InvitationAcceptedV2 = defineEvent({
+  type: 'identity.invitation-accepted.v2',
+  aggregateType: 'invitation',
+  payload: {
+    invitationId: eventField.id(),
+    kind: eventField.enumOf(ALL_INVITATION_KINDS),
     sellerId: eventField.optional(eventField.id()),
     accountId: eventField.id(),
   },
@@ -268,6 +333,9 @@ export const AccountDisabled = defineEvent({
   },
 });
 
+/** `v2` of {@link AccountDisabled}: an agent account's (agents phase 2 B1). */
+export const AccountDisabledV2 = accountEventV2('identity.account-disabled.v2');
+
 /** A disabled account was enabled again by an admin (identity design 3.1, 8.2; slice 8b). */
 export const AccountEnabled = defineEvent({
   type: 'identity.account-enabled.v1',
@@ -277,6 +345,9 @@ export const AccountEnabled = defineEvent({
     population: eventField.enumOf(V1_ACCOUNT_EVENT_POPULATIONS),
   },
 });
+
+/** `v2` of {@link AccountEnabled}: an agent account's (agents phase 2 B1). */
+export const AccountEnabledV2 = accountEventV2('identity.account-enabled.v2');
 
 /** The two scopes of a role (identity design 2.1, R2), as an event names them. */
 export const ROLE_ASSIGNMENT_SCOPES = ['platform', 'seller'] as const;
@@ -342,6 +413,17 @@ export const InvitationRevoked = defineEvent({
   payload: {
     invitationId: eventField.id(),
     kind: eventField.enumOf(INVITATION_KINDS),
+    sellerId: eventField.optional(eventField.id()),
+  },
+});
+
+/** `v2` of {@link InvitationRevoked}, naming every kind (agents phase 2 B1): an agent invitation's. */
+export const InvitationRevokedV2 = defineEvent({
+  type: 'identity.invitation-revoked.v2',
+  aggregateType: 'invitation',
+  payload: {
+    invitationId: eventField.id(),
+    kind: eventField.enumOf(ALL_INVITATION_KINDS),
     sellerId: eventField.optional(eventField.id()),
   },
 });
@@ -459,4 +541,14 @@ export const IDENTITY_EVENTS: readonly EventDefinition[] = [
   SellerAccessSuspended,
   SellerAccessReinstated,
   SellerAccessReapplied,
+  // Agents phase 2 B1: an agent account's and an agent invitation's events.
+  AccountEmailVerifiedV2,
+  AccountEmailChangeRequestedV2,
+  AccountEmailChangedV2,
+  AccountDisplayNameChangedV2,
+  AccountDisabledV2,
+  AccountEnabledV2,
+  InvitationIssuedV2,
+  InvitationAcceptedV2,
+  InvitationRevokedV2,
 ];

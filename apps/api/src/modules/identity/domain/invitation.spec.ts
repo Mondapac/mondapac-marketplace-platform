@@ -1,7 +1,13 @@
 import { parseId, parseMarketId, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketId } from '@mondapac/shared-kernel';
 import { parseEmailAddress } from './email-address';
-import { Invitation, InvitationInvariantError, type InvitationState } from './invitation';
+import {
+  Invitation,
+  InvitationInvariantError,
+  invitedRole,
+  v1InvitationKind,
+  type InvitationState,
+} from './invitation';
 import {
   challengeIsOpen,
   challengeMatchesCredential,
@@ -246,6 +252,92 @@ describe.each([
     expect(() => invitation.dispatch(new Uint8Array(31), NOW, lifetimeMinutes)).toThrow(RangeError);
     expect(() => invitation.dispatch(HASH, NOW, 0)).toThrow(RangeError);
     expect(() => invitation.dispatch(HASH, NOW, 1.5)).toThrow(RangeError);
+  });
+});
+
+// The agent's join invitation (ADR-0045 decision 3; agents phase 2 B1): no role, no seller, the
+// `v2` events. Each fixture Market has its own agent lifetime (AU 7 days, ZZ 5).
+describe.each([
+  ['AU', 10080],
+  ['ZZ', 7200],
+] as const)('Agent invitation in market %s (agents phase 2 B1)', (code, lifetimeMinutes) => {
+  const marketId = market(code);
+  const agent = () =>
+    Invitation.issue({
+      id: INVITATION_ID,
+      marketId,
+      kind: 'agent',
+      email: email('New.Agent@Example.test'),
+      roleId: null,
+      sellerId: null,
+      invitedByAccountId: ACCOUNT_ID,
+      now: NOW,
+    });
+  const AGENT_ACCOUNT = id<'Account'>('01990000-0000-7000-8000-000000000002');
+
+  it('is issued with no role and no seller, and records identity.invitation-issued.v2', () => {
+    const invitation = agent();
+    expect(invitation.state).toMatchObject({ kind: 'agent', roleId: null, sellerId: null });
+    expect(invitation.pendingEvents.map((e) => [e.type, e.payload])).toEqual([
+      [
+        'identity.invitation-issued.v2',
+        { invitationId: INVITATION_ID, kind: 'agent', sellerId: null },
+      ],
+    ]);
+  });
+
+  it('records identity.invitation-accepted.v2 at acceptance, naming the account', () => {
+    const invitation = Invitation.restore(agent().state);
+    expect(invitation.dispatch(HASH, NOW, lifetimeMinutes).ok).toBe(true);
+    const at = NOW.add({ minutes: lifetimeMinutes - 1 });
+    expect(invitation.accept(AGENT_ACCOUNT, at).ok).toBe(true);
+    expect(invitation.pendingEvents.map((e) => [e.type, e.payload])).toEqual([
+      [
+        'identity.invitation-accepted.v2',
+        { invitationId: INVITATION_ID, kind: 'agent', sellerId: null, accountId: AGENT_ACCOUNT },
+      ],
+    ]);
+    expect(invitation.state).toMatchObject({ email: null, acceptedAccountId: AGENT_ACCOUNT });
+  });
+
+  it('records identity.invitation-revoked.v2 when revoked', () => {
+    const invitation = Invitation.restore(agent().state);
+    expect(invitation.revoke(NOW).ok).toBe(true);
+    expect(invitation.pendingEvents.map((e) => e.type)).toEqual(['identity.invitation-revoked.v2']);
+  });
+
+  it('an admin invitation keeps recording the v1 event', () => {
+    const admin = Invitation.issue({
+      id: INVITATION_ID,
+      marketId,
+      kind: 'admin',
+      email: email('New.Admin@Example.test'),
+      roleId: ROLE_ID,
+      sellerId: null,
+      invitedByAccountId: null,
+      now: NOW,
+    });
+    expect(admin.pendingEvents.map((e) => e.type)).toEqual(['identity.invitation-issued.v1']);
+  });
+
+  it('refuses a role or a seller on an agent invitation, and a missing role on any other', () => {
+    const state = agent().state;
+    const broken: Partial<InvitationState>[] = [
+      { roleId: ROLE_ID },
+      { sellerId: SELLER_ID },
+      { kind: 'admin' },
+      { kind: 'staff', sellerId: SELLER_ID },
+    ];
+    for (const change of broken) {
+      expect(() => Invitation.restore({ ...state, ...change })).toThrow(InvitationInvariantError);
+    }
+  });
+
+  it('has no role and no v1 kind: the paths of the other kinds throw on it', () => {
+    expect(() => invitedRole(null)).toThrow(InvitationInvariantError);
+    expect(invitedRole(ROLE_ID)).toBe(ROLE_ID);
+    expect(() => v1InvitationKind('agent')).toThrow(InvitationInvariantError);
+    expect(v1InvitationKind('staff')).toBe('staff');
   });
 });
 

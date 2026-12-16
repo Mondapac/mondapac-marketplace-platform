@@ -10,7 +10,7 @@ import {
   type PendingStaffInvitation,
 } from '../../application/ports/invitation.repository';
 import {
-  INVITATION_KINDS,
+  ALL_INVITATION_KINDS,
   INVITATION_STATES,
   Invitation,
   type InvitationKind,
@@ -62,7 +62,7 @@ interface SelectedRow {
   readonly email: string | null;
   readonly emailNormalized: string | null;
   readonly displayName: string | null;
-  /** NULL only on an agent invitation (ADR-0045), which this repository does not restore yet. */
+  /** NULL only on an agent invitation (ADR-0045 decision 3). */
   readonly roleId: string | null;
   readonly sellerId: string | null;
   readonly invitedByAccountId: string | null;
@@ -92,16 +92,46 @@ export class PrismaInvitationRepository implements InvitationRepository {
 
   async findById(market: MarketContext, id: Id<'Invitation'>): Promise<Invitation | null> {
     const row = await this.prisma.tx(market).identityInvitation.findFirst({
-      where: { marketId: market.marketId, id },
+      where: { marketId: market.marketId, id, kind: { not: 'agent' } },
       select: SELECTED,
     });
     return row === null ? null : restore(row);
   }
 
-  async findByTokenHash(market: MarketContext, tokenHash: Uint8Array): Promise<Invitation | null> {
+  async findAgentInvitation(
+    market: MarketContext,
+    id: Id<'Invitation'>,
+  ): Promise<Invitation | null> {
+    const row = await this.prisma.tx(market).identityInvitation.findFirst({
+      where: { marketId: market.marketId, id, kind: 'agent' },
+      select: SELECTED,
+    });
+    return row === null ? null : restore(row);
+  }
+
+  findByTokenHash(market: MarketContext, tokenHash: Uint8Array): Promise<Invitation | null> {
+    return this.findByHash(market, tokenHash, false);
+  }
+
+  findAgentInvitationByTokenHash(
+    market: MarketContext,
+    tokenHash: Uint8Array,
+  ): Promise<Invitation | null> {
+    return this.findByHash(market, tokenHash, true);
+  }
+
+  private async findByHash(
+    market: MarketContext,
+    tokenHash: Uint8Array,
+    agent: boolean,
+  ): Promise<Invitation | null> {
     const presented = Uint8Array.from(tokenHash);
     const row = await this.prisma.tx(market).identityInvitation.findFirst({
-      where: { marketId: market.marketId, tokenHash: presented },
+      where: {
+        marketId: market.marketId,
+        tokenHash: presented,
+        kind: agent ? 'agent' : { not: 'agent' },
+      },
       select: SELECTED,
     });
     if (
@@ -120,9 +150,28 @@ export class PrismaInvitationRepository implements InvitationRepository {
     sellerId: Id<'Seller'> | null,
     emailNormalized: string,
   ): Promise<Invitation | null> {
-    // On the partial unique keys of data design 8.4 (pending, by scope and address).
+    // On the partial unique keys of data design 8.4 (pending, by scope and address). The
+    // platform's key holds admin invitations only since the agents A1 migration.
     const row = await this.prisma.tx(market).identityInvitation.findFirst({
-      where: { marketId: market.marketId, sellerId, emailNormalized, state: 'pending' },
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        emailNormalized,
+        state: 'pending',
+        kind: sellerId === null ? 'admin' : { in: ['seller-owner', 'staff'] },
+      },
+      select: SELECTED,
+    });
+    return row === null ? null : restore(row);
+  }
+
+  async findPendingAgentInvitationFor(
+    market: MarketContext,
+    emailNormalized: string,
+  ): Promise<Invitation | null> {
+    // The predicate of the partial unique key `invitations_market_id_email_agent_pending_key`.
+    const row = await this.prisma.tx(market).identityInvitation.findFirst({
+      where: { marketId: market.marketId, emailNormalized, state: 'pending', kind: 'agent' },
       select: SELECTED,
     });
     return row === null ? null : restore(row);
@@ -289,7 +338,7 @@ export class PrismaInvitationRepository implements InvitationRepository {
   ): Promise<number> {
     // A never-dispatched invitation (no token, so no expiry) still holds its pending keys; it
     // goes once it is older than its kind's lifetime (Ali 2026-10-08; data design 9).
-    const undispatched = INVITATION_KINDS.flatMap((kind) => {
+    const undispatched = ALL_INVITATION_KINDS.flatMap((kind) => {
       const before = undispatchedCreatedBefore[kind];
       return before === undefined
         ? []
@@ -338,12 +387,11 @@ function restore(row: SelectedRow): Invitation {
   const marketId = parseMarketId(row.marketId);
   if (
     !marketId.ok ||
-    !(INVITATION_KINDS as readonly string[]).includes(row.kind) ||
+    !(ALL_INVITATION_KINDS as readonly string[]).includes(row.kind) ||
     !(INVITATION_STATES as readonly string[]).includes(row.state) ||
     (row.email === null) !== (row.emailNormalized === null) ||
-    // The kind `agent` (no role) is stored from ADR-0045 phase 1 and joins the domain with the
-    // agent join (phase 2, B1); until then such a row is refused here, never read as another kind.
-    row.roleId === null
+    // Only an agent invitation has no role (the CHECK `invitations_role_id_check`).
+    (row.kind === 'agent') !== (row.roleId === null)
   ) {
     throw new Error('identity.invitations: a stored invitation is malformed');
   }
@@ -356,7 +404,7 @@ function restore(row: SelectedRow): Invitation {
         ? null
         : { typed: row.email, normalized: row.emailNormalized },
     displayName: row.displayName,
-    roleId: row.roleId as Id<'Role'>,
+    roleId: row.roleId as Id<'Role'> | null,
     sellerId: row.sellerId as Id<'Seller'> | null,
     invitedByAccountId: row.invitedByAccountId as Id<'Account'> | null,
     tokenHash: row.tokenHash === null ? null : Uint8Array.from(row.tokenHash),

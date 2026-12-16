@@ -5,7 +5,7 @@ import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { MailTransport } from '../../../../platform/mail/mail-transport';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import type { Invitation } from '../../domain/invitation';
+import { v1InvitationKind, type Invitation } from '../../domain/invitation';
 import type { IdentityMailComposer } from '../ports/identity-mails';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { InvitationRepository } from '../ports/invitation.repository';
@@ -109,7 +109,8 @@ export class SendInvitationMail extends UseCase<
     const { kind, email } = invitation!.state;
     // The panel the invitee joins: an admin's (E11), or the seller panel for a seller created by
     // an admin (E9, slice 9) or for a team member (E10, slice 11: the same acceptance page).
-    const population = kind === 'admin' ? 'admin' : 'seller';
+    // An agent invitation never reaches here (the repository leaves it out); it throws if it did.
+    const population = v1InvitationKind(kind) === 'admin' ? 'admin' : 'seller';
     const lifetimeMinutes = policy.invitationLifetimeMinutes(market, kind);
     const target =
       population === 'admin'

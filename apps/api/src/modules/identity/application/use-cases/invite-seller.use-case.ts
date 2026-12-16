@@ -27,6 +27,7 @@ import type { ThrottleKeys } from '../ports/session-secrets';
 import type { ThrottleRepository } from '../ports/throttle.repository';
 import { reserveInvitationMail } from '../sellers/invitation-mail-budget';
 import type { FieldProblem } from './register-customer.use-case';
+import { invitedRole, v1InvitationKind } from '../../domain/invitation';
 
 const RULE_KEYS = [SELLER_ACCOUNT_CREATE.key];
 
@@ -209,7 +210,10 @@ export class InviteSeller extends UseCase<
             await audit.record(
               context,
               InvitationRevokedAudit.entry(pending.state.id, {
-                after: { kind: pending.state.kind, roleId: pending.state.roleId },
+                after: {
+                  kind: v1InvitationKind(pending.state.kind),
+                  roleId: invitedRole(pending.state.roleId),
+                },
               }),
             );
             replaced = true;

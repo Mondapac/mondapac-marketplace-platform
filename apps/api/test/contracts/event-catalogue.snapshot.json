@@ -727,11 +727,27 @@
     }
   },
   {
+    "type": "identity.account-disabled.v2",
+    "aggregateType": "account",
+    "fields": {
+      "accountId": "id",
+      "population": "enumOf(customer|seller|admin|agent)"
+    }
+  },
+  {
     "type": "identity.account-display-name-changed.v1",
     "aggregateType": "account",
     "fields": {
       "accountId": "id",
       "population": "enumOf(customer|seller|admin)"
+    }
+  },
+  {
+    "type": "identity.account-display-name-changed.v2",
+    "aggregateType": "account",
+    "fields": {
+      "accountId": "id",
+      "population": "enumOf(customer|seller|admin|agent)"
     }
   },
   {
@@ -743,11 +759,27 @@
     }
   },
   {
+    "type": "identity.account-email-change-requested.v2",
+    "aggregateType": "account",
+    "fields": {
+      "accountId": "id",
+      "population": "enumOf(customer|seller|admin|agent)"
+    }
+  },
+  {
     "type": "identity.account-email-changed.v1",
     "aggregateType": "account",
     "fields": {
       "accountId": "id",
       "population": "enumOf(customer|seller|admin)"
+    }
+  },
+  {
+    "type": "identity.account-email-changed.v2",
+    "aggregateType": "account",
+    "fields": {
+      "accountId": "id",
+      "population": "enumOf(customer|seller|admin|agent)"
     }
   },
   {
@@ -759,11 +791,27 @@
     }
   },
   {
+    "type": "identity.account-email-verified.v2",
+    "aggregateType": "account",
+    "fields": {
+      "accountId": "id",
+      "population": "enumOf(customer|seller|admin|agent)"
+    }
+  },
+  {
     "type": "identity.account-enabled.v1",
     "aggregateType": "account",
     "fields": {
       "accountId": "id",
       "population": "enumOf(customer|seller|admin)"
+    }
+  },
+  {
+    "type": "identity.account-enabled.v2",
+    "aggregateType": "account",
+    "fields": {
+      "accountId": "id",
+      "population": "enumOf(customer|seller|admin|agent)"
     }
   },
   {
@@ -817,6 +865,16 @@
     }
   },
   {
+    "type": "identity.invitation-accepted.v2",
+    "aggregateType": "invitation",
+    "fields": {
+      "invitationId": "id",
+      "kind": "enumOf(seller-owner|staff|admin|agent)",
+      "sellerId": "optional(id)",
+      "accountId": "id"
+    }
+  },
+  {
     "type": "identity.invitation-issued.v1",
     "aggregateType": "invitation",
     "fields": {
@@ -826,11 +884,29 @@
     }
   },
   {
+    "type": "identity.invitation-issued.v2",
+    "aggregateType": "invitation",
+    "fields": {
+      "invitationId": "id",
+      "kind": "enumOf(seller-owner|staff|admin|agent)",
+      "sellerId": "optional(id)"
+    }
+  },
+  {
     "type": "identity.invitation-revoked.v1",
     "aggregateType": "invitation",
     "fields": {
       "invitationId": "id",
       "kind": "enumOf(seller-owner|staff|admin)",
+      "sellerId": "optional(id)"
+    }
+  },
+  {
+    "type": "identity.invitation-revoked.v2",
+    "aggregateType": "invitation",
+    "fields": {
+      "invitationId": "id",
+      "kind": "enumOf(seller-owner|staff|admin|agent)",
       "sellerId": "optional(id)"
     }
   },

@@ -23,6 +23,7 @@ import type { ThrottleKeys } from '../ports/session-secrets';
 import type { ThrottleRepository } from '../ports/throttle.repository';
 import { readActingGrants, type ActingGrantDependencies } from '../roles/granting';
 import { reserveInvitationMail } from './invitation-mail-budget';
+import { invitedRole, v1InvitationKind } from '../../domain/invitation';
 
 const RULE_KEYS = [SELLER_ACCOUNT_CREATE.key];
 
@@ -186,7 +187,9 @@ export async function changeSellerOwnerInvitation(
       const audited = change === 'resend' ? InvitationReissuedAudit : InvitationRevokedAudit;
       await deps.audit.record(
         context,
-        audited.entry(invitation.state.id, { after: { kind, roleId } }),
+        audited.entry(invitation.state.id, {
+          after: { kind: v1InvitationKind(kind), roleId: invitedRole(roleId) },
+        }),
       );
       return ok({
         code: change === 'resend' ? 'invitation.reissued' : 'invitation.revoked',

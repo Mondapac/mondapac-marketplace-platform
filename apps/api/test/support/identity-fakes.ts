@@ -2,6 +2,11 @@ import {
   AGENT_ACCESS_READER,
   type AgentAccessReader,
 } from '../../src/modules/identity/application/ports/agent-access.reader';
+import {
+  AGENT_ACCESS_WRITER,
+  AgentAccessPopulationError,
+  type AgentAccessWriter,
+} from '../../src/modules/identity/application/ports/agent-access.writer';
 import type { AgentAccessStateCode } from '../../src/modules/identity/domain/agent-access';
 import {
   EXTERNAL_IDENTITY_REPOSITORY,
@@ -136,7 +141,11 @@ import {
   SIGN_IN_CHALLENGE_REPOSITORY,
   type SignInChallengeRepository,
 } from '../../src/modules/identity/application/ports/sign-in-challenge.repository';
-import { Invitation, type InvitationState } from '../../src/modules/identity/domain/invitation';
+import {
+  Invitation,
+  invitedRole,
+  type InvitationState,
+} from '../../src/modules/identity/domain/invitation';
 import {
   SecondFactor,
   type SecondFactorState,
@@ -1391,6 +1400,22 @@ export class IdentityFakes {
       Promise.resolve(this.agentAccessStateOf(market, accountId)),
   };
 
+  /** As the Prisma writer: the stored account must be an active agent account, or nothing is written. */
+  readonly agentAccessWriter: AgentAccessWriter = {
+    grant: (market: MarketContext, accountId: Id<'Account'>) => {
+      const account = this.accounts.get(accountId);
+      if (
+        account?.marketId !== market.marketId ||
+        account.population !== 'agent' ||
+        account.status !== 'active'
+      ) {
+        return Promise.reject(new AgentAccessPopulationError());
+      }
+      this.agentAccess.set(accountId, { marketId: market.marketId, state: 'active' });
+      return Promise.resolve();
+    },
+  };
+
   readonly sessionRepository: SessionRepository = {
     add: (_market: MarketContext, session: Session, tokenHash: Uint8Array) => {
       this.sessions.set(session.id, { session, tokenHash: hex(tokenHash) });
@@ -1949,16 +1974,46 @@ export class IdentityFakes {
     findById: (market, id) => {
       const state = this.invitations.get(id);
       return Promise.resolve(
-        state === undefined || state.marketId !== market.marketId
+        state === undefined || state.marketId !== market.marketId || state.kind === 'agent'
           ? null
           : Invitation.restore(state),
       );
+    },
+    findAgentInvitation: (market, id) => {
+      const state = this.invitations.get(id);
+      return Promise.resolve(
+        state === undefined || state.marketId !== market.marketId || state.kind !== 'agent'
+          ? null
+          : Invitation.restore(state),
+      );
+    },
+    findAgentInvitationByTokenHash: (market, tokenHash) => {
+      const wanted = hex(tokenHash);
+      const state = [...this.invitations.values()].find(
+        (candidate) =>
+          candidate.marketId === market.marketId &&
+          candidate.kind === 'agent' &&
+          candidate.tokenHash !== null &&
+          hex(candidate.tokenHash) === wanted,
+      );
+      return Promise.resolve(state === undefined ? null : Invitation.restore(state));
+    },
+    findPendingAgentInvitationFor: (market, emailNormalized) => {
+      const state = [...this.invitations.values()].find(
+        (candidate) =>
+          candidate.marketId === market.marketId &&
+          candidate.state === 'pending' &&
+          candidate.kind === 'agent' &&
+          candidate.email?.normalized === emailNormalized,
+      );
+      return Promise.resolve(state === undefined ? null : Invitation.restore(state));
     },
     findByTokenHash: (market, tokenHash) => {
       const wanted = hex(tokenHash);
       const state = [...this.invitations.values()].find(
         (candidate) =>
           candidate.marketId === market.marketId &&
+          candidate.kind !== 'agent' &&
           candidate.tokenHash !== null &&
           hex(candidate.tokenHash) === wanted,
       );
@@ -1981,7 +2036,7 @@ export class IdentityFakes {
             id: state.id,
             state: 'pending' as const,
             email: state.email?.typed ?? '',
-            roleId: state.roleId,
+            roleId: invitedRole(state.roleId),
             invitedByAccountId: state.invitedByAccountId,
             expiresAt: state.expiresAt,
             heldForApproval: state.heldForApproval,
@@ -2005,7 +2060,7 @@ export class IdentityFakes {
             id: state.id,
             state: 'pending' as const,
             email: state.email?.typed ?? '',
-            roleId: state.roleId,
+            roleId: invitedRole(state.roleId),
             invitedByAccountId: state.invitedByAccountId,
             expiresAt: state.expiresAt,
             heldForApproval: state.heldForApproval,
@@ -2027,6 +2082,7 @@ export class IdentityFakes {
         (candidate) =>
           candidate.marketId === market.marketId &&
           candidate.state === 'pending' &&
+          candidate.kind !== 'agent' &&
           candidate.sellerId === sellerId &&
           candidate.email?.normalized === emailNormalized,
       );
@@ -2058,6 +2114,8 @@ export class IdentityFakes {
         (other) =>
           other.state === 'pending' &&
           other.marketId === state.marketId &&
+          // The platform key holds admin invitations, agent ones have their own (agents A1).
+          (other.kind === 'agent') === (state.kind === 'agent') &&
           ((other.sellerId === state.sellerId &&
             ((other.email !== null && other.email.normalized === state.email?.normalized) ||
               (state.kind === 'seller-owner' && other.kind === 'seller-owner'))) ||
@@ -2266,6 +2324,8 @@ export class IdentityFakes {
       .overrideProvider(SIGN_IN_PROVIDERS_PORT)
       .useValue(this.signInProviders)
       .overrideProvider(AGENT_ACCESS_READER)
-      .useValue(this.agentAccessReader);
+      .useValue(this.agentAccessReader)
+      .overrideProvider(AGENT_ACCESS_WRITER)
+      .useValue(this.agentAccessWriter);
   }
 }

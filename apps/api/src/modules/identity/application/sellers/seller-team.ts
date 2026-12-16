@@ -20,6 +20,7 @@ import type { RoleRepository } from '../ports/seller-team.repository';
 import type { SellerAccessRepository } from '../ports/seller-access.repository';
 import type { SellerMembershipRepository } from '../ports/seller-team.repository';
 import { isActingAsSession } from './access-decision-reads';
+import { invitedRole } from '../../domain/invitation';
 
 // What the seller team commands share after their gate (identity design 3.4, 5.4, 5.5; slice 11),
 // each in one function, so the commands, the acceptance and the team list's hints run the same
@@ -160,7 +161,7 @@ export async function staffInvitationResendVerdict(
   if (invitation.state !== 'pending' || sellerId === null || invitation.sellerId !== sellerId) {
     return err({ code: 'invitation.rejected' });
   }
-  const role = await deps.roles.findById(market, invitation.roleId);
+  const role = await deps.roles.findById(market, invitedRole(invitation.roleId));
   if (role === null || !roleIsInActorsReach(role, actor.self)) {
     return err({ code: 'invitation.rejected' });
   }

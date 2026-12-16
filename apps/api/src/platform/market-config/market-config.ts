@@ -503,7 +503,7 @@ const identitySchema = z
     /**
      * Invitations (identity design 3.4, 6.6; slice 7b): the lifetime per kind from the dispatch,
      * and the age at which a never-dispatched one is purged (Ali's ruling 4). HF15: an admin
-     * invitation lives at most 72 hours, the others at most 7 days. A kind without one is never
+     * invitation lives at most 72 hours, the others (agent included) at most 7 days. A kind without one is never
      * issued.
      */
     invitations: z
@@ -522,6 +522,14 @@ const identitySchema = z
             .max(7 * 24 * 60)
             .optional(),
           staff: z
+            .number()
+            .int()
+            .min(1)
+            .max(7 * 24 * 60)
+            .optional(),
+          // ADR-0045 decision 3: an agent's join invitation, at most 7 days; a join code never
+          // outlives it (the Agents settings bound the code to 168 hours).
+          agent: z
             .number()
             .int()
             .min(1)

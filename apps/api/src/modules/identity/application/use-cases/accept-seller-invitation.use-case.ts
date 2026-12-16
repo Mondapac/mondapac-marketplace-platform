@@ -54,6 +54,7 @@ import { sellerInviterStillStands } from '../sellers/seller-owner-invitation';
 import { staffInviterMayStillGrant } from '../sellers/seller-team';
 import type { SignInClient } from '../sign-in/sign-in-flow';
 import type { FieldProblem } from './register-customer.use-case';
+import { invitedRole } from '../../domain/invitation';
 
 export interface AcceptSellerInvitationInput {
   readonly token: string;
@@ -308,7 +309,7 @@ export class AcceptSellerInvitation extends UseCase<
         const sellerId = invitation.state.sellerId!;
         const inviterId = invitation.state.invitedByAccountId;
         const staff = invitationKind === 'staff';
-        const role = await this.deps.roles.findById(market, invitation.state.roleId);
+        const role = await this.deps.roles.findById(market, invitedRole(invitation.state.roleId));
         if (role === null || role.state.scope !== 'seller' || role.isSystem === staff) {
           return ok(null);
         }

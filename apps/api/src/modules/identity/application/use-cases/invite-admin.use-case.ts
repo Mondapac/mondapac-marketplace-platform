@@ -53,6 +53,7 @@ import {
   type GrantSubject,
 } from '../roles/granting';
 import type { FieldProblem } from './register-customer.use-case';
+import { invitedRole, v1InvitationKind } from '../../domain/invitation';
 
 const RULE_KEYS = [ADMIN_ACCOUNT_INVITE.key];
 
@@ -257,7 +258,10 @@ export class InviteAdmin extends UseCase<InviteAdminInput, InviteAdminOutput, In
             await this.deps.audit.record(
               context,
               InvitationRevokedAudit.entry(pending.state.id, {
-                after: { kind: pending.state.kind, roleId: pending.state.roleId },
+                after: {
+                  kind: v1InvitationKind(pending.state.kind),
+                  roleId: invitedRole(pending.state.roleId),
+                },
               }),
             );
             replaced = true;
