@@ -45,6 +45,18 @@ import { SLIDE_IMAGE_STORE } from './application/ports/slide-image.store';
 import { UploadStorefrontSlideImage } from './application/use-cases/upload-slide-image.use-case';
 import { ViewStorefrontSlideImage } from './application/use-cases/view-slide-image.use-case';
 import { AdminSlideImageController } from './presentation/admin-slide-image.controller';
+import { SITE_LOGO_PROCESSOR } from './application/ports/site-logo-processor';
+import { SITE_LOGO_STORE } from './application/ports/site-logo.store';
+import { SaveStorefrontLogo } from './application/use-cases/save-site-logo.use-case';
+import { UploadStorefrontLogoImage } from './application/use-cases/upload-site-logo-image.use-case';
+import { ViewPublicStorefrontLogo } from './application/use-cases/view-public-site-logo.use-case';
+import { ViewStorefrontLogoImage } from './application/use-cases/view-site-logo-image.use-case';
+import { ViewStorefrontLogo } from './application/use-cases/view-site-logo.use-case';
+import { AdminSiteLogoController } from './presentation/admin-site-logo.controller';
+import {
+  PublicSiteLogoController,
+  PublicSiteLogoImageController,
+} from './presentation/public-site-logo.controller';
 import { PAGE_REPOSITORY } from './application/ports/page.repository';
 import { LINK_TARGETS } from './application/ports/link-targets';
 import { PAGE_TRANSLATIONS } from './application/ports/page-translations';
@@ -56,6 +68,7 @@ import { POPUP_TERMS } from './application/ports/popup-terms';
 import { SLIDE_TARGETS } from './application/ports/slide-targets';
 import type {
   SeoDependencies,
+  SiteLogoDependencies,
   StorefrontDependencies,
 } from './application/storefront-dependencies';
 import { AddStorefrontModule } from './application/use-cases/add-module.use-case';
@@ -155,6 +168,33 @@ const SEO_PORTS: readonly [keyof SeoDependencies, InjectionToken][] = [
   ['seoManageProbe', SEO_MANAGE_PROBE],
 ];
 
+const LOGO_PORTS: readonly [keyof SiteLogoDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['audit', AUDIT_WRITER],
+  ['clock', CLOCK],
+  ['ids', ID_GENERATOR],
+  ['objectStore', OBJECT_STORE],
+  ['siteLogos', SITE_LOGO_STORE],
+  ['logoProcessor', SITE_LOGO_PROCESSOR],
+];
+
+/** The site logo use cases share their own dependency object (storefront settings, Logo tab). */
+function siteLogoUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: SiteLogoDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...LOGO_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          LOGO_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as SiteLogoDependencies,
+      ),
+  };
+}
+
 /** The SEO settings use cases share their own dependency object (package S1). */
 function seoUseCaseProvider<U>(
   type: new (gate: UseCaseGate, deps: SeoDependencies) => U,
@@ -217,6 +257,9 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
     AdminSlideController,
     AdminPopupController,
     AdminSlideImageController,
+    AdminSiteLogoController,
+    PublicSiteLogoController,
+    PublicSiteLogoImageController,
     PublicStorefrontController,
     PublicSlideImageController,
     AdminSeoController,
@@ -298,6 +341,17 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
       infoPageTextsSubscriptions(sync),
     ),
     exportPopupsProvider,
+    ...[
+      ViewStorefrontLogo,
+      SaveStorefrontLogo,
+      UploadStorefrontLogoImage,
+      ViewPublicStorefrontLogo,
+      ViewStorefrontLogoImage,
+    ].map((type) =>
+      siteLogoUseCaseProvider(
+        type as new (gate: UseCaseGate, deps: SiteLogoDependencies) => unknown,
+      ),
+    ),
     ...[
       ViewStorefrontSeoSettings,
       ViewStorefrontSeoSettingsHistory,

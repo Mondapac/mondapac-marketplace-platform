@@ -446,3 +446,68 @@ model StorefrontOutbox {
   @@map("outbox")
   @@schema("storefront")
 }
+
+/// A site logo picture (storefront settings, Logo tab): uploaded once by an admin for one slot (main,
+/// mark or footer) and named by a `site_logo_settings` row. Rows are insert-only; the raw upload is
+/// never stored. A new upload is a new id, so the picture's address is its version.
+model StorefrontSiteLogoImage {
+  marketId          String                        @map("market_id") @db.VarChar(8)
+  tenantId          String                        @map("tenant_id")
+  id                String                        @db.Uuid
+  /// main | mark | footer (CHECK).
+  slot              String
+  uploaderAccountId String                        @map("uploader_account_id") @db.Uuid
+  /// The size of the largest rendition.
+  pixelWidth        Int                           @map("pixel_width")
+  pixelHeight       Int                           @map("pixel_height")
+  /// The size of the upload in bytes (abuse review); the upload itself is not kept.
+  byteSize          Int                           @map("byte_size")
+  createdAt         DateTime                      @map("created_at") @db.Timestamptz(6)
+  renditions        StorefrontSiteLogoRendition[]
+
+  @@id([marketId, id])
+  @@map("site_logo_images")
+  @@schema("storefront")
+}
+
+/// One size and format of a site logo: h40 and h80 (main, footer) or m32 and m64 (mark), as PNG,
+/// WebP or AVIF. The key is `site-logos/<image id>/<size>` plus `-webp` or `-avif` (CHECK).
+model StorefrontSiteLogoRendition {
+  marketId    String                  @map("market_id") @db.VarChar(8)
+  tenantId    String                  @map("tenant_id")
+  imageId     String                  @map("image_id") @db.Uuid
+  sizeCode    String                  @map("size_code")
+  formatCode  String                  @map("format_code")
+  objectKey   String                  @map("object_key")
+  sha256      Bytes
+  byteSize    Int                     @map("byte_size")
+  pixelWidth  Int                     @map("pixel_width")
+  pixelHeight Int                     @map("pixel_height")
+  image       StorefrontSiteLogoImage @relation(fields: [marketId, imageId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, imageId, sizeCode, formatCode])
+  @@unique([marketId, objectKey])
+  @@map("site_logo_renditions")
+  @@schema("storefront")
+}
+
+/// One version of a Market's site logo settings. Insert-only: the settings in force are the row with
+/// the highest version; no row means version 0 (no logo, the built-in leaf icon). The primary key
+/// refuses two admins saving from the same version: the second one is told to reload.
+model StorefrontSiteLogoSettings {
+  marketId      String   @map("market_id") @db.VarChar(8)
+  version       Int
+  tenantId      String   @map("tenant_id")
+  mainImageId   String?  @map("main_image_id") @db.Uuid
+  markImageId   String?  @map("mark_image_id") @db.Uuid
+  footerImageId String?  @map("footer_image_id") @db.Uuid
+  /// Whether the footer shows its own logo; false: it shows the main one.
+  footerEnabled Boolean  @map("footer_enabled")
+  altText       String?  @map("alt_text") @db.VarChar(125)
+  changedAt     DateTime @map("changed_at") @db.Timestamptz(6)
+  changedBy     String   @map("changed_by") @db.Uuid
+
+  @@id([marketId, version])
+  @@map("site_logo_settings")
+  @@schema("storefront")
+}

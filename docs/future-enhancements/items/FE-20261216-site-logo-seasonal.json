@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261216-site-logo-seasonal",
+  "area": "storefront",
+  "title": "لوگوی مناسبتی زمان‌بندی‌شده",
+  "desc": "لوگوی ویژهٔ مناسبت (مثلاً عید) با تاریخ شروع و پایان؛ فعلاً فقط یک لوگوی فعال.",
+  "src": "design/storefront/site-logo/site-logo-design-fa.html (بخش ۷) و docs/modules/storefront/site-logo.md",
+  "date": "2026-12-16",
+  "trig": "پس از ساخت تب Appearance، تصمیم صاحب پروژه",
+  "prio": "پایین",
+  "status": "موکول"
+}

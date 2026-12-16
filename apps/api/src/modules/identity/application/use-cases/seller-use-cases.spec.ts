@@ -340,7 +340,11 @@ describe('the checked-in role seed (identity design 5.6)', () => {
     // So are the other owners' keys of one customer's page (phase 2b, part 2): the cart, the
     // reminders sent, the behaviour, the consent and the assistant conversation dates. So is
     // reviews' read of one customer's reviews, ratings, votes and reports (phase 2b, part 3).
+    // `storefront.appearance.view` is left out for another reason: the Viewer role is at the
+    // 40-key cap of a seeded role (role-seed-budget.ts), so the Platform Administrator grants it
+    // role by role until the Viewer design is widened (Storefront settings, Appearance tab).
     const DECRYPTING_VIEW_KEYS = [
+      'storefront.appearance.view',
       'identity.customer-sign-in.view',
       'reviews.customer-review.view',
       'cart.customer-cart.view',

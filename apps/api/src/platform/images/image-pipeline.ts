@@ -47,6 +47,11 @@ export interface ImagePipelineSpec {
   readonly jpegQuality?: number;
 }
 
+/** A spec that keeps transparency (a logo): see {@link processImage}. */
+export interface TransparentImagePipelineSpec extends Omit<ImagePipelineSpec, 'jpegQuality'> {
+  readonly transparent: true;
+}
+
 /** The formats written besides JPEG. */
 export type AlternateImageFormat = 'webp' | 'avif';
 export type ImageFormat = 'jpeg' | AlternateImageFormat;
@@ -54,6 +59,15 @@ export type ImageFormat = 'jpeg' | AlternateImageFormat;
 export interface ProcessedImageRendition {
   readonly name: string;
   readonly format: ImageFormat;
+  readonly bytes: Buffer;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A rendition of a transparent spec: the first format is PNG, not JPEG. */
+export interface ProcessedTransparentRendition {
+  readonly name: string;
+  readonly format: 'png' | AlternateImageFormat;
   readonly bytes: Buffer;
   readonly width: number;
   readonly height: number;
@@ -109,7 +123,12 @@ async function withSlot<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-function encode(image: sharp.Sharp, format: ImageFormat, jpegQuality = JPEG_QUALITY): sharp.Sharp {
+function encode(
+  image: sharp.Sharp,
+  format: ImageFormat | 'png',
+  jpegQuality = JPEG_QUALITY,
+): sharp.Sharp {
+  if (format === 'png') return image.png({ compressionLevel: 9, effort: 7 });
   if (format === 'webp') return image.webp({ quality: WEBP_QUALITY });
   if (format === 'avif') return image.avif({ quality: AVIF_QUALITY, effort: AVIF_EFFORT });
   return image.jpeg({ quality: jpegQuality });
@@ -136,11 +155,27 @@ function boxFor(spec: RenditionSpec, width: number, height: number): { w: number
  * are gone. Transparent pixels are flattened onto white. At most {@link MAX_CONCURRENT} decodes
  * run and {@link MAX_WAITING} wait for a slot; past that the upload is refused as `file.busy`
  * before any decoding (a flood of uploads cannot queue unbounded buffers).
+ *
+ * With `transparent: true` (a logo) nothing is flattened onto white: the first format of each
+ * rendition is PNG instead of JPEG and WebP and AVIF keep the alpha channel too.
  */
 export function processImage(
   bytes: Buffer,
+  spec: TransparentImagePipelineSpec,
+): Promise<Result<readonly ProcessedTransparentRendition[], { readonly code: ImageRefusalCode }>>;
+export function processImage(
+  bytes: Buffer,
   spec: ImagePipelineSpec,
-): Promise<Result<readonly ProcessedImageRendition[], { readonly code: ImageRefusalCode }>> {
+): Promise<Result<readonly ProcessedImageRendition[], { readonly code: ImageRefusalCode }>>;
+export function processImage(
+  bytes: Buffer,
+  spec: ImagePipelineSpec | TransparentImagePipelineSpec,
+): Promise<
+  Result<
+    readonly (ProcessedImageRendition | ProcessedTransparentRendition)[],
+    { readonly code: ImageRefusalCode }
+  >
+> {
   if (bytes.length === 0) return Promise.resolve(err({ code: 'file.unreadable' }));
   if (bytes.length > spec.maxUploadBytes) return Promise.resolve(err({ code: 'file.too-large' }));
   if (!hasAllowedSignature(bytes)) return Promise.resolve(err({ code: 'file.unsupported-type' }));
@@ -150,8 +185,13 @@ export function processImage(
 
 async function decode(
   bytes: Buffer,
-  spec: ImagePipelineSpec,
-): Promise<Result<readonly ProcessedImageRendition[], { readonly code: ImageRefusalCode }>> {
+  spec: ImagePipelineSpec | TransparentImagePipelineSpec,
+): Promise<
+  Result<
+    readonly (ProcessedImageRendition | ProcessedTransparentRendition)[],
+    { readonly code: ImageRefusalCode }
+  >
+> {
   try {
     const open = () =>
       sharp(bytes, { limitInputPixels: MAX_PIXELS, failOn: 'error', animated: false });
@@ -178,7 +218,9 @@ async function decode(
       return err({ code: 'file.too-small' });
     }
 
-    const renditions: ProcessedImageRendition[] = [];
+    const transparent = 'transparent' in spec;
+    const first = transparent ? ('png' as const) : ('jpeg' as const);
+    const renditions: (ProcessedImageRendition | ProcessedTransparentRendition)[] = [];
     // The upload is decoded once, for the first rendition; the later ones come from the output
     // before them.
     let source: { readonly bytes: Buffer; readonly width: number; readonly height: number } | null =
@@ -204,19 +246,20 @@ async function decode(
           background: WHITE,
         });
       }
-      const flat = resized.flatten({ background: WHITE });
+      const flat = transparent ? resized : resized.flatten({ background: WHITE });
       // The alternates are cloned before the JPEG is written, so every format comes from the same
       // pixels and the later renditions still come from the JPEG, as before.
       const alternates = (spec.alternateFormats ?? []).map((format) => ({
         format,
         pipeline: flat.clone(),
       }));
-      const { data, info } = await encode(flat, 'jpeg', spec.jpegQuality).toBuffer({
+      const jpegQuality = 'jpegQuality' in spec ? spec.jpegQuality : undefined;
+      const { data, info } = await encode(flat, first, jpegQuality).toBuffer({
         resolveWithObject: true,
       });
       renditions.push({
         name: rendition.name,
-        format: 'jpeg',
+        format: first as 'jpeg',
         bytes: data,
         width: info.width,
         height: info.height,

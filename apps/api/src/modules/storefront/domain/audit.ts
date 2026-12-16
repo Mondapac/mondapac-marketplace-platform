@@ -4,6 +4,7 @@ import { SEO_SETTING_CODES } from './seo-settings';
 import { POSITION_KEYS, SLIDE_SCOPES } from './slide-positions';
 import { POPUP_FORMATS } from './popups';
 import { MAX_REORDER_SLIDES, SLIDE_KINDS } from './slides';
+import { LOGO_SLOTS } from './site-logo';
 import { LINKED_TYPES, TEMPLATES } from './templates';
 
 // The audited actions of the storefront, registered at boot with
@@ -279,7 +280,37 @@ export const StorefrontSeoSettingsChanged = defineAuditAction({
   },
 });
 
+/** The audit target type of the site logo settings (one per Market). */
+export const SITE_LOGO_TARGET = 'storefront.site-logo';
+
+/** An admin uploaded a site logo picture for one slot. */
+export const StorefrontSiteLogoUploaded = defineAuditAction({
+  action: 'storefront.site-logo.upload',
+  targetType: 'storefront.site-logo-image',
+  actors: ['authenticated'],
+  after: { slot: auditField.enumOf(LOGO_SLOTS) },
+});
+
+/**
+ * An admin saved the site logo settings: who, when and which slots changed (the picture ids and the
+ * alt text are in the insert-only `storefront.site_logo_settings` history).
+ */
+export const StorefrontSiteLogoChanged = defineAuditAction({
+  action: 'storefront.site-logo.changed',
+  targetType: SITE_LOGO_TARGET,
+  targetId: auditField.enumOf(['site-logo'] as const),
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: {
+    version: auditField.integer(),
+    changed: auditField.listOf(auditField.enumOf(LOGO_SLOTS), LOGO_SLOTS.length),
+    altChanged: auditField.boolean(),
+  },
+});
+
 export const STOREFRONT_AUDIT_ACTIONS = [
+  StorefrontSiteLogoUploaded,
+  StorefrontSiteLogoChanged,
   StorefrontSeoSettingsChanged,
   StorefrontPageCreated,
   StorefrontPageUpdated,

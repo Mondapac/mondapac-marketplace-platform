@@ -156,7 +156,23 @@ export const STOREFRONT_SEO_MANAGE = definePermission('storefront', {
   protected: true,
 });
 
+/** See the Appearance tab of the Storefront settings (today the logo card): what the buyer site looks like. Read only. */
+export const STOREFRONT_APPEARANCE_VIEW = definePermission('storefront', {
+  key: 'storefront.appearance.view',
+  scope: 'platform',
+  protected: false,
+});
+
+/** Change the Appearance tab: upload logo pictures and change what the site header and footer show, at once. Later cards (colours, fonts) use the same key. */
+export const STOREFRONT_APPEARANCE_MANAGE = definePermission('storefront', {
+  key: 'storefront.appearance.manage',
+  scope: 'platform',
+  protected: false,
+});
+
 export const STOREFRONT_PERMISSIONS = declarePermissions('storefront', [
+  STOREFRONT_APPEARANCE_VIEW,
+  STOREFRONT_APPEARANCE_MANAGE,
   STOREFRONT_PAGE_READ,
   STOREFRONT_PAGE_EDIT,
   STOREFRONT_PAGE_CREATE,

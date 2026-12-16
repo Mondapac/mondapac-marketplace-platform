@@ -11,6 +11,8 @@ import type { PageTranslations } from './ports/page-translations';
 import type { PageSeeds } from './ports/page-seeds';
 import type { SlideImageProcessor } from './ports/slide-image-processor';
 import type { SlideImageStore } from './ports/slide-image.store';
+import type { SiteLogoProcessor } from './ports/site-logo-processor';
+import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
 import type { PopupTerms } from './ports/popup-terms';
 import type { PopupRepository } from './ports/popup.repository';
@@ -66,4 +68,13 @@ export interface SeoDependencies extends Pick<
   readonly stepUp: StepUpProofConsumer;
   /** Whether the caller holds `storefront.seo.manage` (a restore of a protected field asks). */
   readonly seoManageProbe: SeoManageProbe;
+}
+
+/** What the site logo use cases need (storefront settings, Logo tab). */
+export interface SiteLogoDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'audit' | 'clock' | 'ids' | 'objectStore'
+> {
+  readonly siteLogos: SiteLogoStore;
+  readonly logoProcessor: SiteLogoProcessor;
 }

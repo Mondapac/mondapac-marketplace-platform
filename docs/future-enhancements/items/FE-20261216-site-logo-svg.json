@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261216-site-logo-svg",
+  "area": "storefront",
+  "title": "پذیرش SVG برای لوگوی سایت",
+  "desc": "فاز دوم: SVG با پاک‌سازی (حذف اسکریپت و ارجاع بیرونی) پس از بازبینی حسن (امنیت)؛ فاز ۱ فقط PNG، WebP و JPEG.",
+  "src": "design/storefront/site-logo/site-logo-design-fa.html (بخش ۷) و docs/modules/storefront/site-logo.md",
+  "date": "2026-12-16",
+  "trig": "تصمیم صاحب پروژه ۱۶ دسامبر: SVG فاز ۲",
+  "prio": "متوسط",
+  "status": "موکول"
+}
