@@ -1,5 +1,15 @@
 [
   {
+    "name": "agents.complete-agent-join",
+    "rule": "anonymous",
+    "reason": "Agent join, second step, with the invitation link token and the join code: the invitee has no account or session yet."
+  },
+  {
+    "name": "agents.start-agent-join",
+    "rule": "anonymous",
+    "reason": "Agent join, first step, with the invitation link token and the join code: the invitee has no account or session yet."
+  },
+  {
     "name": "assistant.send-guest-message",
     "rule": "anonymous",
     "reason": "A guest's message to the buyer assistant: a guest has no account or session. The conversation answers only the assistant's own guest cookie that started it; Market settings decide whether guests may chat (off by default), and per-origin and per-guest message limits apply."

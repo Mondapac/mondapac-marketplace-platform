@@ -75,7 +75,8 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
       sql === LOCK_SELLER_ORDER_TEXT ||
       sql === LOCK_REVIEWS_ACCOUNT_TEXT ||
       sql === LOCK_ADDRESS_BOOK_TEXT ||
-      sql === LOCK_INVITATION_TEXT
+      sql === LOCK_INVITATION_TEXT ||
+      sql === LOCK_JOIN_CODE_TEXT
     ) {
       return (
         values.length === 3 &&
@@ -194,6 +195,11 @@ export interface LockedTranslationSync {
 /** The answer of `customers.lock-address-book`: the lock is held until the unit ends. */
 export interface LockedAddressBook {
   readonly locked: true;
+}
+
+/** The answer of `agents.lock-join-code`: the code row, locked until the unit ends. */
+export interface LockedJoinCode {
+  readonly codeId: string;
 }
 
 /** The answer of `identity.lock-invitation`: the lock is held until the unit ends. */
@@ -400,6 +406,17 @@ export interface NamedStatements {
   readonly 'identity.lock-invitation': {
     readonly params: { readonly invitationId: string };
     readonly row: LockedInvitation;
+  };
+  /**
+   * Takes `FOR UPDATE` on the join code row of one agent invitation in the unit's Market and
+   * tenant (agents phase 2 B1, part 3b; ADR-0045 decision 3), so a wrong code counts and a right
+   * one reserves or redeems the row one join at a time: two joins with the same link read the
+   * attempt count and the reservation after each other. No row: no code for that invitation.
+   * Released at COMMIT or ROLLBACK.
+   */
+  readonly 'agents.lock-join-code': {
+    readonly params: { readonly invitationId: string };
+    readonly row: LockedJoinCode;
   };
   /**
    * The buyer's earliest paid seller order of each of `sellerIds` in the unit's Market and tenant
@@ -935,6 +952,37 @@ const LOCK_INVITATION_TEXT = lockInvitationStatement(
   '',
 ).sql;
 
+/** The statement of `agents.lock-join-code`: Market, tenant, then the invitation. */
+export function lockJoinCodeStatement(market: MarketContext, invitationId: string): Prisma.Sql {
+  return Prisma.sql`
+    SELECT j.code_id
+      FROM "agents"."join_codes" AS j
+     WHERE j.market_id = ${market.marketId}
+       AND j.tenant_id = ${market.tenantId}
+       AND j.invitation_id = ${invitationId}::uuid
+       FOR UPDATE OF j`;
+}
+
+async function lockJoinCode(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'agents.lock-join-code'>,
+): Promise<LockedJoinCode[]> {
+  const name = 'agents.lock-join-code';
+  if (typeof params.invitationId !== 'string' || !UUID.test(params.invitationId)) {
+    throw new NamedStatementRefusedError(name, 'ids-malformed');
+  }
+  const rows = (await runner.query(lockJoinCodeStatement(market, params.invitationId))) as {
+    code_id: string;
+  }[];
+  return rows.map((row) => ({ codeId: row.code_id }));
+}
+
+const LOCK_JOIN_CODE_TEXT = lockJoinCodeStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+).sql;
+
 /** The statement of `ordering.buyer-first-with-sellers`: Market, tenant, account, then sellers. */
 export function buyerFirstWithSellersStatement(
   market: MarketContext,
@@ -1078,6 +1126,12 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'identity.lock-invitation'>,
+      );
+    case 'agents.lock-join-code':
+      return await lockJoinCode(
+        runner,
+        market,
+        params as NamedStatementParams<'agents.lock-join-code'>,
       );
     case 'ordering.buyer-first-with-sellers':
       return await buyerFirstWithSellers(

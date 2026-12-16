@@ -46,6 +46,7 @@ import {
   AGENT_ACCESS_READER,
   type AgentAccessReader,
 } from './application/ports/agent-access.reader';
+import { AGENT_ACCESS_WRITER } from './application/ports/agent-access.writer';
 import { agentAccessProviders } from './infrastructure/agent-access/agent-access-providers';
 import {
   EFFECTIVE_KEY_RESOLVER,
@@ -175,6 +176,12 @@ import { IssueAgentInvitation } from './application/use-cases/issue-agent-invita
 import { RevokeAgentInvitation } from './application/use-cases/revoke-agent-invitation.use-case';
 import { IDENTITY_AGENT_INVITATIONS } from './contracts/agent-invitations.facade';
 import { AgentInvitationsFacadeImplementation } from './presentation/agent-invitations.facade';
+import { AcceptAgentInvitation } from './application/use-cases/accept-agent-invitation.use-case';
+import { AgentJoinAccount } from './application/use-cases/agent-join-account.use-case';
+import { FindAgentJoinInvitation } from './application/use-cases/find-agent-join-invitation.use-case';
+import { StartAgentInvitationAcceptance } from './application/use-cases/start-agent-invitation-acceptance.use-case';
+import { IDENTITY_AGENT_JOIN } from './contracts/agent-join.facade';
+import { AgentJoinFacadeImplementation } from './presentation/agent-join.facade';
 import { ResendAdminInvitation } from './application/use-cases/resend-admin-invitation.use-case';
 import { ResetOtherAdminSecondFactor } from './application/use-cases/reset-other-admin-second-factor.use-case';
 import { RevokeAdminInvitation } from './application/use-cases/revoke-admin-invitation.use-case';
@@ -365,6 +372,7 @@ const PORT = {
   sellerTeam: SELLER_TEAM_READER,
   sessions: SESSION_REPOSITORY,
   agentAccess: AGENT_ACCESS_READER,
+  agentAccessWriter: AGENT_ACCESS_WRITER,
   throttles: THROTTLE_REPOSITORY,
   records: SIGN_IN_RECORD_REPOSITORY,
   securityEvents: SECURITY_EVENTS,
@@ -1997,6 +2005,63 @@ function useCaseProvider<D, U>(
       ) =>
         new AgentInvitationsFacadeImplementation({ lifetime, issueInvitation, revokeInvitation }),
     },
+    // Agents phase 2 B1, part 3b: the agent join, for the agents module's join routes.
+    useCaseProvider(FindAgentJoinInvitation, {
+      unitOfWork: true,
+      invitations: true,
+      throttles: true,
+      keys: true,
+      invitationTokens: true,
+      policy: true,
+      clock: true,
+    }),
+    useCaseProvider(StartAgentInvitationAcceptance, {
+      unitOfWork: true,
+      invitations: true,
+      throttles: true,
+      keys: true,
+      invitationTokens: true,
+      secrets: true,
+      enrolmentTags: true,
+      commonPasswords: true,
+      policy: true,
+      clock: true,
+    }),
+    useCaseProvider(AcceptAgentInvitation, {
+      unitOfWork: true,
+      accounts: true,
+      invitations: true,
+      agentAccessWriter: true,
+      factors: true,
+      throttles: true,
+      keys: true,
+      invitationTokens: true,
+      enrolmentTags: true,
+      secrets: true,
+      hasher: true,
+      commonPasswords: true,
+      outbox: true,
+      audit: true,
+      policy: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(AgentJoinAccount, { unitOfWork: true, accounts: true }),
+    {
+      provide: IDENTITY_AGENT_JOIN,
+      inject: [
+        FindAgentJoinInvitation,
+        StartAgentInvitationAcceptance,
+        AcceptAgentInvitation,
+        AgentJoinAccount,
+      ],
+      useFactory: (
+        find: FindAgentJoinInvitation,
+        start: StartAgentInvitationAcceptance,
+        accept: AcceptAgentInvitation,
+        ownAccount: AgentJoinAccount,
+      ) => new AgentJoinFacadeImplementation({ find, start, accept, ownAccount }),
+    },
     useCaseProvider(RevokeAdminInvitation, {
       unitOfWork: true,
       accounts: true,
@@ -2593,6 +2658,7 @@ function useCaseProvider<D, U>(
   ],
   exports: [
     IDENTITY_AGENT_INVITATIONS,
+    IDENTITY_AGENT_JOIN,
     IDENTITY_CUSTOMER_LANGUAGE_COUNT,
     AUTHENTICATOR,
     AUTHORISATION_CHECK,

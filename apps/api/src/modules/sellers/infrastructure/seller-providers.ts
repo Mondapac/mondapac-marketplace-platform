@@ -22,6 +22,11 @@ import {
   type LocationTimezoneResolver,
 } from '../application/ports/location-timezone-resolver';
 import {
+  SELLERS_BUSINESS_IDENTIFIER_CHECK,
+  type BusinessIdentifierCheck,
+} from '../contracts/business-identifier-check';
+import { SchemeBusinessIdentifierCheck } from './scheme-business-identifier-check';
+import {
   BUSINESS_IDENTIFIER_SCHEMES,
   type BusinessIdentifierSchemes,
 } from '../application/ports/business-identifier-scheme';
@@ -313,6 +318,13 @@ export const sellerProviders: readonly FactoryProvider[] = [
     provide: IDENTIFIER_INDEX,
     inject: [SELLERS_SECRET],
     useFactory: (secret: Uint8Array): IdentifierIndex => new HmacIdentifierIndex(secret),
+  },
+  {
+    // The same schemes for another module's business identifier (agents join, ADR-0045 d8).
+    provide: SELLERS_BUSINESS_IDENTIFIER_CHECK,
+    inject: [BUSINESS_IDENTIFIER_SCHEMES],
+    useFactory: (schemes: BusinessIdentifierSchemes): BusinessIdentifierCheck =>
+      new SchemeBusinessIdentifierCheck(schemes),
   },
   {
     // The start-up check of design 4.2: a hosted Market naming a scheme with no adapter throws here.

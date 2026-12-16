@@ -11,6 +11,11 @@ export interface JoinCodeSettings {
 /** The Market's Agents settings, from the settings store (adapter over `SettingsFacade`). */
 export interface AgentsSettingsReader {
   joinCodeSettings(context: CallContext): Promise<JoinCodeSettings>;
+  /**
+   * Whether the module switch is on, for the anonymous join and the redeem: the only setting an
+   * anonymous caller's path reads (Hassan, PR #1885).
+   */
+  joinOpen(context: CallContext): Promise<boolean>;
 }
 
 /** Nest token of the {@link AgentsSettingsReader}. */

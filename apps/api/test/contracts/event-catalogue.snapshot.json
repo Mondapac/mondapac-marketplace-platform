@@ -1,5 +1,13 @@
 [
   {
+    "type": "agents.agent-joined.v1",
+    "aggregateType": "agent",
+    "fields": {
+      "accountId": "id",
+      "codeId": "id"
+    }
+  },
+  {
     "type": "assistant.spend-cap-reached.v1",
     "aggregateType": "assistant-spend-day",
     "fields": {

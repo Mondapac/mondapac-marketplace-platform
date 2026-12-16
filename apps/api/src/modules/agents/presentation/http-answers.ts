@@ -13,6 +13,13 @@ export const AGENTS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'agents.code-open': 409,
   'agents.code-closed': 409,
   'agents.account-exists': 409,
+  'agents.code-rejected': 400,
+  'agents.already-joined': 409,
+  'password.rejected': 400,
+  'invitation.enrolment-expired': 400,
+  'second-factor.invalid': 400,
+  'second-factor.locked': 429,
+  'request.busy': 503,
   'request.throttled': 429,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
@@ -67,6 +74,7 @@ export function refusal(
   if (typeof error.actionKey === 'string') {
     return fail(status, error.code, { actionKey: error.actionKey });
   }
+  if (typeof error.rule === 'string') return fail(status, error.code, { rule: error.rule });
   if (typeof error.retryAfterSeconds === 'number') {
     return fail(status, error.code, { retryAfterSeconds: error.retryAfterSeconds });
   }

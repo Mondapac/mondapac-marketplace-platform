@@ -9,39 +9,114 @@
 /// written once; only the attempt count, the reservation, the redemption and the closing change.
 model AgentsJoinCode {
   /// UUIDv7; the audit target id.
-  codeId            String    @id @map("code_id") @db.Uuid
-  marketId          String    @map("market_id") @db.VarChar(8)
-  tenantId          String    @map("tenant_id")
+  codeId            String       @id @map("code_id") @db.Uuid
+  marketId          String       @map("market_id") @db.VarChar(8)
+  tenantId          String       @map("tenant_id")
   /// The identity invitation of kind `agent` sent with this code: the join finds the row by it.
-  invitationId      String    @map("invitation_id") @db.Uuid
+  invitationId      String       @map("invitation_id") @db.Uuid
   /// HMAC-SHA256 of the code (Market bound in the input); unique per key (a lookup tries the HMAC under every live key).
-  codeHmac          Bytes     @map("code_hmac")
+  codeHmac          Bytes        @map("code_hmac")
   /// HMAC-SHA256 of the normalised email (Market bound in the input).
-  emailHmac         Bytes     @map("email_hmac")
+  emailHmac         Bytes        @map("email_hmac")
   /// The key that made both HMACs, `k<version>`.
-  hmacKeyId         String    @map("hmac_key_id")
+  hmacKeyId         String       @map("hmac_key_id")
   /// The rate the agent starts on, or null for the settings default at the join.
-  startingRateBps   Int?      @map("starting_rate_bps")
+  startingRateBps   Int?         @map("starting_rate_bps")
   /// The senior admin who issued it.
-  issuedBy          String    @map("issued_by") @db.Uuid
-  issuedAt          DateTime  @map("issued_at") @db.Timestamptz(6)
+  issuedBy          String       @map("issued_by") @db.Uuid
+  issuedAt          DateTime     @map("issued_at") @db.Timestamptz(6)
   /// Never after the invitation's own lifetime from the issue.
-  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
+  expiresAt         DateTime     @map("expires_at") @db.Timestamptz(6)
   /// Wrong codes tried against this row; at 5 the code is dead.
-  failedAttempts    Int       @default(0) @map("failed_attempts") @db.SmallInt
+  failedAttempts    Int          @default(0) @map("failed_attempts") @db.SmallInt
   /// The 10-minute reservation for one account while identity opens it (part 3b).
-  reservedUntil     DateTime? @map("reserved_until") @db.Timestamptz(6)
-  reservedAccountId String?   @map("reserved_account_id") @db.Uuid
-  redeemedAt        DateTime? @map("redeemed_at") @db.Timestamptz(6)
-  redeemedAccountId String?   @map("redeemed_account_id") @db.Uuid
+  reservedUntil     DateTime?    @map("reserved_until") @db.Timestamptz(6)
+  reservedAccountId String?      @map("reserved_account_id") @db.Uuid
+  redeemedAt        DateTime?    @map("redeemed_at") @db.Timestamptz(6)
+  redeemedAccountId String?      @map("redeemed_account_id") @db.Uuid
   /// Set when the code is redeemed, revoked, expired, dead or its invitation could not be issued.
-  closedAt          DateTime? @map("closed_at") @db.Timestamptz(6)
-  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(6)
-  revokedBy         String?   @map("revoked_by") @db.Uuid
+  closedAt          DateTime?    @map("closed_at") @db.Timestamptz(6)
+  revokedAt         DateTime?    @map("revoked_at") @db.Timestamptz(6)
+  revokedBy         String?      @map("revoked_by") @db.Uuid
+  /// The agent who joined with this code (part 3b).
+  agent             AgentsAgent?
 
   @@unique([marketId, codeId])
   @@unique([marketId, invitationId])
   @@unique([marketId, codeHmac])
   @@map("join_codes")
+  @@schema("agents")
+}
+
+/// The agent profile (data design 2.2; agents phase 2 B1, part 3b): one row per agent account,
+/// written by the join (or by `POST agents/me/redeem` when the join was interrupted). The business
+/// identifier is sealed under the agent's own data key (subject key, label
+/// agents.agent.identifier) and indexed by an HMAC under the agents key ring; all four identifier
+/// columns are null only after erasure (CHECK agents_identifier_erased_check, hand-written).
+model AgentsAgent {
+  /// UUIDv7; the subject of the agent's data key and the audit target id.
+  agentId          String    @id @map("agent_id") @db.Uuid
+  marketId         String    @map("market_id") @db.VarChar(8)
+  tenantId         String    @map("tenant_id")
+  /// The identity account of population `agent`.
+  accountId        String    @map("account_id") @db.Uuid
+  /// Personal. The name the agent gave at the join, as identity accepted it.
+  displayName      String    @map("display_name")
+  /// The Market's business-identifier scheme (AU: abn), in clear.
+  identifierScheme String?   @map("identifier_scheme")
+  /// Personal. The normalised identifier, sealed (`v1.` envelope); never in an event or audit row.
+  identifierSealed String?   @map("identifier_sealed")
+  /// HMAC-SHA256 of scheme and normalised identifier (Market bound), to find duplicates.
+  identifierHmac   Bytes?    @map("identifier_hmac")
+  /// The key of the agents key ring that made `identifierHmac`, `k<version>`.
+  hmacKeyId        String?   @map("hmac_key_id")
+  /// The agent's declaration (AU: GST-registered); copied onto each statement.
+  taxRegistered    Boolean   @map("tax_registered")
+  /// Set when the identifier is erased; the four identifier columns are null from then on.
+  erasedAt         DateTime? @map("erased_at") @db.Timestamptz(6)
+  /// IANA id, for display only (statements use the Market zone).
+  timeZone         String    @map("time_zone")
+  joinedViaCodeId  String    @map("joined_via_code_id") @db.Uuid
+  /// Optimistic lock.
+  version          Int
+  createdAt        DateTime  @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @map("updated_at") @db.Timestamptz(6)
+
+  joinedViaCode AgentsJoinCode @relation(fields: [marketId, joinedViaCodeId], references: [marketId, codeId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, agentId])
+  @@unique([marketId, accountId])
+  @@unique([marketId, joinedViaCodeId])
+  @@map("agents")
+  @@schema("agents")
+}
+
+/// agents' outbox (part 3b): agents.agent-joined. Ids only, never a name, an address or the
+/// identifier. Every outbox of every module has exactly these fields.
+model AgentsOutbox {
+  /// UUIDv7 stamped by the outbox writer.
+  eventId          String    @id @map("event_id") @db.Uuid
+  /// "agents.<subject>-<verb>.v<N>"; the CHECK refuses another module's type.
+  type             String
+  /// The instant the use case took from Clock (UTC).
+  occurredAt       DateTime  @map("occurred_at") @db.Timestamptz(6)
+  /// Market of the unit that wrote the event (ADR-0003); stamped by the writer.
+  marketId         String    @map("market_id") @db.VarChar(8)
+  /// Tenant seam (ADR-0001); stamped by the writer, no database default.
+  tenantId         String    @map("tenant_id")
+  aggregateType    String    @map("aggregate_type")
+  aggregateId      String    @map("aggregate_id") @db.Uuid
+  /// The aggregate's version after the change; unique per aggregate (P 10).
+  aggregateVersion Int       @map("aggregate_version")
+  correlationId    String    @map("correlation_id")
+  /// The consumed event that caused this one, or null.
+  causationId      String?   @map("causation_id") @db.Uuid
+  payload          Json      @db.JsonB
+  /// Set by the relay when the event was handed to the bus; the only column that changes.
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
+
+  /// No two events of one aggregate share a version (I7); led by market_id (data design C7).
+  @@unique([marketId, aggregateId, aggregateVersion])
+  @@map("outbox")
   @@schema("agents")
 }

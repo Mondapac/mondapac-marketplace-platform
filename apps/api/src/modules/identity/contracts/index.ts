@@ -33,6 +33,19 @@ export {
   type IssueAgentInvitationOutput,
   type RevokeAgentInvitationFailure,
 } from './agent-invitations.facade';
+// Agents phase 2 B1, part 3b: the agent join.
+export {
+  IDENTITY_AGENT_JOIN,
+  type AcceptAgentInvitationFailure,
+  type AcceptAgentInvitationOutput,
+  type AgentJoinAccountFailure,
+  type AgentJoinAccountOutput,
+  type AgentJoinFacade,
+  type FindAgentJoinInvitationFailure,
+  type FindAgentJoinInvitationOutput,
+  type StartAgentInvitationAcceptanceFailure,
+  type StartAgentInvitationAcceptanceOutput,
+} from './agent-join.facade';
 export { IDENTITY_STEP_UP_ACTIONS, STEP_UP_PROOF_MINUTES, type StepUpFailure } from './step-up';
 export {
   IDENTITY_FACADE,

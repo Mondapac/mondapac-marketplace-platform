@@ -5,7 +5,7 @@ import {
   JoinCodeOpenError,
   type JoinCodeRepository,
 } from '../application/ports/join-code.repository';
-import type { JoinCodeRecord } from '../domain/join-code';
+import { JOIN_CODE_MAX_ATTEMPTS, type JoinCodeRecord } from '../domain/join-code';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -120,6 +120,94 @@ export class PrismaJoinCodeRepository implements JoinCodeRepository {
     const updated = await this.prisma.tx(market).agentsJoinCode.updateMany({
       where: { marketId: market.marketId, codeId, closedAt: null },
       data: { closedAt: toDate(at) },
+    });
+    return updated.count === 1;
+  }
+
+  async findOpenReservedFor(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+  ): Promise<JoinCodeRecord | null> {
+    const row = await this.prisma.tx(market).agentsJoinCode.findFirst({
+      where: { marketId: market.marketId, reservedAccountId: accountId, closedAt: null },
+    });
+    return row === null ? null : recordOf(row);
+  }
+
+  async lockForInvitation(
+    market: MarketContext,
+    invitationId: Id<'Invitation'>,
+  ): Promise<JoinCodeRecord | null> {
+    const locked = await this.prisma.namedQuery(market, 'agents.lock-join-code', {
+      invitationId,
+    });
+    if (locked.length === 0) return null;
+    // Read after the lock: the row as the last committed writer left it.
+    const row = await this.prisma.tx(market).agentsJoinCode.findFirst({
+      where: { marketId: market.marketId, codeId: locked[0]!.codeId, invitationId },
+    });
+    return row === null ? null : recordOf(row);
+  }
+
+  async countWrongCode(
+    market: MarketContext,
+    codeId: Id<'JoinCode'>,
+    seen: number,
+    at: Temporal.Instant,
+  ): Promise<number | null> {
+    const next = seen + 1;
+    // One UPDATE: the count and, at the limit, the closing (CHECK join_codes_dead_closed_check).
+    const updated = await this.prisma.tx(market).agentsJoinCode.updateMany({
+      where: { marketId: market.marketId, codeId, closedAt: null, failedAttempts: seen },
+      data: {
+        failedAttempts: next,
+        ...(next >= JOIN_CODE_MAX_ATTEMPTS ? { closedAt: toDate(at) } : {}),
+      },
+    });
+    return updated.count === 1 ? next : null;
+  }
+
+  async reserve(
+    market: MarketContext,
+    codeId: Id<'JoinCode'>,
+    accountId: Id<'Account'>,
+    until: Temporal.Instant,
+  ): Promise<boolean> {
+    const updated = await this.prisma.tx(market).agentsJoinCode.updateMany({
+      where: { marketId: market.marketId, codeId, closedAt: null },
+      data: { reservedAccountId: accountId, reservedUntil: toDate(until) },
+    });
+    return updated.count === 1;
+  }
+
+  async clearReservation(
+    market: MarketContext,
+    codeId: Id<'JoinCode'>,
+    accountId: Id<'Account'>,
+  ): Promise<boolean> {
+    const updated = await this.prisma.tx(market).agentsJoinCode.updateMany({
+      where: {
+        marketId: market.marketId,
+        codeId,
+        reservedAccountId: accountId,
+        redeemedAt: null,
+        // A closed row is final (the guard trigger); its reservation stays as a record.
+        closedAt: null,
+      },
+      data: { reservedAccountId: null, reservedUntil: null },
+    });
+    return updated.count === 1;
+  }
+
+  async redeem(
+    market: MarketContext,
+    codeId: Id<'JoinCode'>,
+    accountId: Id<'Account'>,
+    at: Temporal.Instant,
+  ): Promise<boolean> {
+    const updated = await this.prisma.tx(market).agentsJoinCode.updateMany({
+      where: { marketId: market.marketId, codeId, closedAt: null, reservedAccountId: accountId },
+      data: { redeemedAt: toDate(at), redeemedAccountId: accountId, closedAt: toDate(at) },
     });
     return updated.count === 1;
   }

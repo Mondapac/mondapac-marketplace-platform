@@ -17,6 +17,33 @@ export interface JoinCodeSecrets {
   codeHmac(keyId: string, market: MarketContext, canonicalCode: string): Uint8Array | null;
   /** HMAC-SHA256 (32 bytes) of a normalised email, or null when the key is not set. */
   emailHmac(keyId: string, market: MarketContext, normalisedEmail: string): Uint8Array | null;
+  /**
+   * Whether a canonical code's HMAC under `keyId` equals `stored`, compared in constant time
+   * (ADR-0045 decision 3). False when the key is not set.
+   */
+  codeMatches(
+    keyId: string,
+    market: MarketContext,
+    canonicalCode: string,
+    stored: Uint8Array,
+  ): boolean;
+  /** Whether a normalised email's HMAC under `keyId` equals `stored`, in constant time. */
+  emailMatches(
+    keyId: string,
+    market: MarketContext,
+    normalisedEmail: string,
+    stored: Uint8Array,
+  ): boolean;
+  /**
+   * HMAC-SHA256 (32 bytes) of a business identifier (scheme and normalised value, Market bound),
+   * to find duplicates without opening the sealed value; null when the key is not set.
+   */
+  identifierHmac(
+    keyId: string,
+    market: MarketContext,
+    scheme: string,
+    normalisedValue: string,
+  ): Uint8Array | null;
 }
 
 /** Nest token of the {@link JoinCodeSecrets}. */

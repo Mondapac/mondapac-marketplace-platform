@@ -78,8 +78,9 @@ trigger keeps the hashes, key id, rate, issuer and lifetime unchanged and never 
 | `account_id` | uuid | no | identity account; `UNIQUE (market_id, account_id)` |
 | `display_name` | text | no | **[PII]** CHECK `char_length BETWEEN 1 AND 120`, no control or bidi characters (domain) |
 | `identifier_scheme` | text | yes | the Market's business-identifier scheme (AU: `abn`), CHECK `~ '^[a-z0-9-]{2,32}$'` |
-| `identifier_sealed` | bytea | yes | **[PII]** the business identifier, sealed as `sellers` seals it; validated by the Market's scheme (owner Q3: required) |
-| `identifier_hmac` | bytea | yes | HMAC index (with `hmac_key_id`) to find duplicates without opening the value |
+| `identifier_sealed` | text | yes | **[PII]** the business identifier, the `v1.` envelope of the platform subject key service under the agent account's key (label `agents.agent.identifier`); validated by the Market's scheme (owner Q3: required) |
+| `identifier_hmac` | bytea | yes | HMAC index (with `hmac_key_id`) to find duplicates without opening the value; partial index where not null |
+| `hmac_key_id` | text | yes | the agents key that made the HMAC (`k1`..`k999`) |
 | `tax_registered` | boolean | no | the agent's declaration (AU: GST-registered); copied onto each statement |
 | `erased_at` | timestamptz(6) | yes | CHECK `(erased_at IS NULL) = (identifier_sealed IS NOT NULL)`, and the same for scheme and HMAC: erasure clears the identifier once no statement is open |
 | `time_zone` | text | no | IANA id, for display only (statements use the Market zone) |
@@ -90,7 +91,8 @@ trigger keeps the hashes, key id, rate, issuer and lifetime unchanged and never 
 The identifier is shown masked under `agents.agent.view`; the full value only through
 `agents.agent.reveal-identifier` (rate-limited, audited); it never enters an audit payload or an
 event. Privileges: `SELECT, INSERT, UPDATE (display_name, identifier_scheme, identifier_sealed,
-identifier_hmac, tax_registered, erased_at, time_zone, version, updated_at)`.
+identifier_hmac, hmac_key_id, tax_registered, erased_at, time_zone, version, updated_at)`. Built in
+B1 part 3b (migration `20261216130000_agents_join`), with the agents outbox.
 
 ### 2.3 `rates` (V2)
 `rate_id` uuid PK; `agent_id` FK -> `agents`; `rate_bps integer` CHECK `BETWEEN 0 AND 10000`;
