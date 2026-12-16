@@ -2,12 +2,12 @@ import type { FactoryProvider } from '@nestjs/common';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
+import { IDENTITY_AGENT_INVITATIONS, type AgentInvitationsFacade } from '../../identity';
+// A restricted contract of identity (not on its index): only this file and the join adapter.
 import {
-  IDENTITY_AGENT_INVITATIONS,
   IDENTITY_AGENT_JOIN,
-  type AgentInvitationsFacade,
   type AgentJoinFacade,
-} from '../../identity';
+} from '../../identity/contracts/agent-join.facade';
 import { SELLERS_BUSINESS_IDENTIFIER_CHECK, type BusinessIdentifierCheck } from '../../sellers';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
 import {

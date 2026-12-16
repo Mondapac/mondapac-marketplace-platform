@@ -1,6 +1,6 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
-import type { AgentJoinFacade } from '../../identity';
+import type { AgentJoinFacade } from '../../identity/contracts/agent-join.facade';
 import type {
   AgentJoin,
   AgentJoinRefusal,

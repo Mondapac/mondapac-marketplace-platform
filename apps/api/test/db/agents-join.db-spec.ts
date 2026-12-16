@@ -113,7 +113,7 @@ describe.each(TEST_MARKETS)('agents join store in market %s (database)', (code) 
     const accountId = ids.next<'Account'>();
     const agent = agentOf(row, accountId);
     await value(market, async () => {
-      await codes.reserve(market, row.codeId, accountId, T0.add({ minutes: 10 }));
+      await codes.reserve(market, row.codeId, accountId, T0, T0.add({ minutes: 10 }));
       await codes.redeem(market, row.codeId, accountId, T0);
       await agents.add(market, agent);
     });
@@ -183,8 +183,12 @@ describe.each(TEST_MARKETS)('agents join store in market %s (database)', (code) 
     const account = ids.next<'Account'>();
     const stranger = ids.next<'Account'>();
     const until = T0.add({ minutes: 10 });
-    expect(await value(other, () => codes.reserve(other, row.codeId, account, until))).toBe(false);
-    expect(await value(market, () => codes.reserve(market, row.codeId, account, until))).toBe(true);
+    expect(await value(other, () => codes.reserve(other, row.codeId, account, T0, until))).toBe(
+      false,
+    );
+    expect(await value(market, () => codes.reserve(market, row.codeId, account, T0, until))).toBe(
+      true,
+    );
     expect(await value(market, () => codes.findOpenReservedFor(market, account))).toMatchObject({
       codeId: row.codeId,
       reservedAccountId: account,
@@ -199,7 +203,7 @@ describe.each(TEST_MARKETS)('agents join store in market %s (database)', (code) 
     );
     expect(await value(market, () => codes.findOpenReservedFor(market, account))).toBeNull();
 
-    await value(market, () => codes.reserve(market, row.codeId, account, until));
+    await value(market, () => codes.reserve(market, row.codeId, account, T0, until));
     expect(await value(market, () => codes.redeem(market, row.codeId, stranger, T0))).toBe(false);
     expect(await value(market, () => codes.redeem(market, row.codeId, account, T0))).toBe(true);
     expect(await value(market, () => codes.findById(market, row.codeId))).toMatchObject({
@@ -216,10 +220,44 @@ describe.each(TEST_MARKETS)('agents join store in market %s (database)', (code) 
     expect(await value(market, () => codes.findOpenReservedFor(market, account))).toBeNull();
   });
 
+  it('keeps the reservation of a redeemed row, one open reservation per account, and a live one', async () => {
+    const { row } = await joined();
+    await expect(
+      sql.query(
+        `UPDATE agents.join_codes SET reserved_account_id = NULL, reserved_until = NULL
+           WHERE code_id = $1`,
+        [row.codeId],
+      ),
+    ).rejects.toMatchObject({ code: CHECK, constraint: 'join_codes_redeemed_reserved_check' });
+
+    const account = ids.next<'Account'>();
+    const first = await newCode();
+    const second = await newCode();
+    const until = T0.add({ minutes: 10 });
+    expect(await value(market, () => codes.reserve(market, first.codeId, account, T0, until))).toBe(
+      true,
+    );
+    await expect(
+      value(market, () => codes.reserve(market, second.codeId, account, T0, until)),
+    ).rejects.toMatchObject({});
+    // A live reservation of another account is not taken over; one that ran out is.
+    const stranger = ids.next<'Account'>();
+    expect(
+      await value(market, () => codes.reserve(market, first.codeId, stranger, T0, until)),
+    ).toBe(false);
+    expect(
+      await value(market, () =>
+        codes.reserve(market, first.codeId, stranger, until, until.add({ minutes: 10 })),
+      ),
+    ).toBe(true);
+  });
+
   it('leaves the reservation of a revoked row as it was', async () => {
     const row = await newCode();
     const account = ids.next<'Account'>();
-    await value(market, () => codes.reserve(market, row.codeId, account, T0.add({ minutes: 10 })));
+    await value(market, () =>
+      codes.reserve(market, row.codeId, account, T0, T0.add({ minutes: 10 })),
+    );
     await value(market, () => codes.revoke(market, row.codeId, T0, ids.next<'Account'>()));
     expect(await value(market, () => codes.clearReservation(market, row.codeId, account))).toBe(
       false,

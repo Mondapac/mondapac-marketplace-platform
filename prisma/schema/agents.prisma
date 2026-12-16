@@ -14,7 +14,7 @@ model AgentsJoinCode {
   tenantId          String       @map("tenant_id")
   /// The identity invitation of kind `agent` sent with this code: the join finds the row by it.
   invitationId      String       @map("invitation_id") @db.Uuid
-  /// HMAC-SHA256 of the code (Market bound in the input); unique per key (a lookup tries the HMAC under every live key).
+  /// HMAC-SHA256 of the code (Market bound in the input); unique per key (a guard at issue; the join compares it under the row's own key, the row found by its invitation).
   codeHmac          Bytes        @map("code_hmac")
   /// HMAC-SHA256 of the normalised email (Market bound in the input).
   emailHmac         Bytes        @map("email_hmac")

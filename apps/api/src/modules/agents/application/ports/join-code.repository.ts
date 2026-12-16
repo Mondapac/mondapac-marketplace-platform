@@ -51,11 +51,15 @@ export interface JoinCodeRepository {
     at: Temporal.Instant,
   ): Promise<number | null>;
 
-  /** Reserves an open row for one account until `until`; false when it was closed meanwhile. */
+  /**
+   * Reserves an open row for one account until `until`; false when it was closed meanwhile or
+   * another reservation is still live at `now` (the statement's own backstop to the lock).
+   */
   reserve(
     market: MarketContext,
     codeId: Id<'JoinCode'>,
     accountId: Id<'Account'>,
+    now: Temporal.Instant,
     until: Temporal.Instant,
   ): Promise<boolean>;
 

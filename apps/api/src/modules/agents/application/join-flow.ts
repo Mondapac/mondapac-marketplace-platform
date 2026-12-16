@@ -177,6 +177,12 @@ async function checkCode(
     logOutcome(context, 'agents.join-code-check', 'not-open', { codeId: row.codeId });
     return 'refused';
   }
+  // A key version no longer set cannot tell a right code from a wrong one: refused, not counted,
+  // so a retired key never kills a valid code (Mojtaba, part 3b).
+  if (!deps.secrets.keyIds().includes(row.hmacKeyId)) {
+    logOutcome(context, 'agents.join-code-check', 'key-unavailable', { codeId: row.codeId });
+    return 'refused';
+  }
   if (
     canonical !== null &&
     deps.secrets.codeMatches(row.hmacKeyId, context.market, canonical, row.codeHmac)
@@ -218,22 +224,13 @@ async function writeAgent(
   input: {
     readonly accountId: Id<'Account'>;
     readonly displayName: string;
-    readonly identifier: CheckedIdentifier;
+    readonly identifier: AgentRecord['identifier'];
     readonly taxRegistered: boolean;
     readonly timeZone: string;
     readonly path: 'join' | 'redeem';
   },
 ): Promise<Result<Id<'Agent'>, JoinFailure>> {
   const { market } = context;
-  const keyId = deps.secrets.currentKeyId();
-  if (keyId === null) return err(UNAVAILABLE);
-  const hmac = deps.secrets.identifierHmac(
-    keyId,
-    market,
-    input.identifier.scheme,
-    input.identifier.value,
-  );
-  if (hmac === null) return err(UNAVAILABLE);
   if (await deps.agents.existsForAccount(market, input.accountId)) {
     return err({ code: 'agents.already-joined' });
   }
@@ -241,13 +238,11 @@ async function writeAgent(
   if (!(await deps.joinCodes.redeem(market, row.codeId, input.accountId, now))) {
     return err(REJECTED);
   }
-  const sealed = await deps.sealer.seal(market, input.accountId, input.identifier);
-  if (!sealed.ok) return err(REJECTED);
   const agent: AgentRecord = {
     agentId: deps.ids.next<'Agent'>(),
     accountId: input.accountId,
     displayName: input.displayName,
-    identifier: { scheme: input.identifier.scheme, sealed: sealed.value, hmac, hmacKeyId: keyId },
+    identifier: input.identifier,
     taxRegistered: input.taxRegistered,
     timeZone: input.timeZone,
     joinedViaCodeId: row.codeId,
@@ -275,6 +270,32 @@ async function writeAgent(
     }),
   );
   return ok(agent.agentId);
+}
+
+/**
+ * The identifier as the agents row stores it: sealed under the account's data key and its HMAC
+ * under the current agents key. Done before agents' unit opens, so the key service's round trip
+ * never holds the code row's lock (Mojtaba, part 3b): the account and its key were committed by
+ * identity. `subject-key.destroyed` (the account was erased meanwhile) is `agents.code-rejected`.
+ */
+async function prepareIdentifier(
+  deps: AgentsDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+  identifier: CheckedIdentifier,
+): Promise<Result<AgentRecord['identifier'], JoinFailure>> {
+  const keyId = deps.secrets.currentKeyId();
+  if (keyId === null) return err(UNAVAILABLE);
+  const hmac = deps.secrets.identifierHmac(
+    keyId,
+    context.market,
+    identifier.scheme,
+    identifier.value,
+  );
+  if (hmac === null) return err(UNAVAILABLE);
+  const sealed = await deps.sealer.seal(context.market, accountId, identifier);
+  if (!sealed.ok) return err(REJECTED);
+  return ok({ scheme: identifier.scheme, sealed: sealed.value, hmac, hmacKeyId: keyId });
 }
 
 /** Runs a unit; an `AgentExistsError` (a concurrent redeem won) is `agents.already-joined`. */
@@ -431,7 +452,7 @@ export async function completeJoin(
       const now = deps.clock.now();
       if ((await checkCode(deps, context, row, canonical, now)) !== 'match') return ok(null);
       const until = now.add({ minutes: JOIN_RESERVATION_MINUTES });
-      if (!(await deps.joinCodes.reserve(context.market, row!.codeId, accountId, until))) {
+      if (!(await deps.joinCodes.reserve(context.market, row!.codeId, accountId, now, until))) {
         return ok(null);
       }
       return ok(row!);
@@ -471,7 +492,12 @@ export async function completeJoin(
       origin: input.origin,
     });
   } catch (error) {
-    await clear();
+    // Not cleared: identity may have committed the account before the error, and the redeem then
+    // needs this reservation. It ends on its own after its minutes (Hassan, part 3b).
+    logOutcome(context, 'agents.complete-join', 'identity-failed', {
+      codeId: row.codeId,
+      error: error instanceof Error ? error.name : 'unknown',
+    });
     throw error;
   }
   if (!accepted.ok) {
@@ -486,18 +512,21 @@ export async function completeJoin(
   // 4. The code redeemed and the agents row written.
   let agentReady = false;
   try {
-    const written = await runWriting(deps, context, async () => {
-      const locked = await deps.joinCodes.lockForInvitation(context.market, invitationId);
-      if (locked === null || locked.codeId !== row.codeId) return err(REJECTED);
-      return writeAgent(deps, context, locked, {
-        accountId: account.accountId,
-        displayName: account.displayName,
-        identifier: profile.identifier,
-        taxRegistered: profile.taxRegistered,
-        timeZone: profile.timeZone,
-        path: 'join',
-      });
-    });
+    const prepared = await prepareIdentifier(deps, context, account.accountId, profile.identifier);
+    const written = !prepared.ok
+      ? prepared
+      : await runWriting(deps, context, async () => {
+          const locked = await deps.joinCodes.lockForInvitation(context.market, invitationId);
+          if (locked === null || locked.codeId !== row.codeId) return err(REJECTED);
+          return writeAgent(deps, context, locked, {
+            accountId: account.accountId,
+            displayName: account.displayName,
+            identifier: prepared.value,
+            taxRegistered: profile.taxRegistered,
+            timeZone: profile.timeZone,
+            path: 'join',
+          });
+        });
     agentReady = written.ok;
     logOutcome(context, 'agents.complete-join', written.ok ? 'joined' : written.error.code, {
       codeId: row.codeId,
@@ -543,6 +572,8 @@ export async function redeemJoin(
   if (profile === null) return err(UNAVAILABLE);
   const own = await deps.join.ownAccount(context);
   if (own === null || own.accountId !== actor.accountId) return err({ code: 'access.denied' });
+  const prepared = await prepareIdentifier(deps, context, own.accountId, profile.identifier);
+  if (!prepared.ok) return prepared;
 
   const written = await runWriting(deps, context, async () => {
     if (await deps.agents.existsForAccount(context.market, own.accountId)) {
@@ -562,7 +593,7 @@ export async function redeemJoin(
     return writeAgent(deps, context, row, {
       accountId: own.accountId,
       displayName: own.displayName,
-      identifier: profile.identifier,
+      identifier: prepared.value,
       taxRegistered: profile.taxRegistered,
       timeZone: profile.timeZone,
       path: 'redeem',

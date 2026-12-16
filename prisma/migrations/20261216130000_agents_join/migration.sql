@@ -8,15 +8,20 @@ SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
 -- Mojtaba (PR #1887): a redemption is by the reserved account, and five wrong codes close the row
--- in the same UPDATE. No row breaks either today (part 3a never redeems or counts an attempt).
+-- in the same UPDATE. No row breaks either today (part 3a never redeems or counts an attempt). A
+-- redeemed row keeps its reservation: NULL never passes the first check (Mojtaba, part 3b).
 ALTER TABLE "agents"."join_codes"
   ADD CONSTRAINT "join_codes_redeemed_reserved_check"
-    CHECK ("redeemed_account_id" IS NULL OR "redeemed_account_id" = "reserved_account_id"),
+    CHECK (
+      "redeemed_account_id" IS NULL
+      OR ("reserved_account_id" IS NOT NULL AND "redeemed_account_id" = "reserved_account_id")
+    ),
   ADD CONSTRAINT "join_codes_dead_closed_check"
     CHECK ("failed_attempts" < 5 OR "closed_at" IS NOT NULL);
 
--- The redeem finds the open row reserved for the signed-in agent account.
-CREATE INDEX "join_codes_market_id_reserved_account_id_open_idx"
+-- The redeem finds the open row reserved for the signed-in agent account: at most one (a new
+-- account id per reservation).
+CREATE UNIQUE INDEX "join_codes_market_id_reserved_account_id_open_key"
   ON "agents"."join_codes" ("market_id", "reserved_account_id")
   WHERE "reserved_account_id" IS NOT NULL AND "closed_at" IS NULL;
 

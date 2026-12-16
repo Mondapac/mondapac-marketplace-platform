@@ -10,7 +10,7 @@ DROP TABLE "agents"."outbox";
 REVOKE ALL ON TABLE "agents"."agents" FROM "mondapac_app";
 DROP TABLE "agents"."agents";
 
-DROP INDEX "agents"."join_codes_market_id_reserved_account_id_open_idx";
+DROP INDEX "agents"."join_codes_market_id_reserved_account_id_open_key";
 
 ALTER TABLE "agents"."join_codes"
   DROP CONSTRAINT "join_codes_dead_closed_check",

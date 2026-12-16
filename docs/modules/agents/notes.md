@@ -216,8 +216,19 @@ PRs are built with Opus. Every test on AU and ZZ.
   `identity.agent-invitation.accepted`) and `AgentJoinAccount` (`agent-self`), behind
   `IDENTITY_AGENT_JOIN`; agents never reaches `AgentAccessWriter` itself. Tests: an agent token
   is refused by the admin and seller acceptances, an admin token by every step of the agent join.
-  Edge left as it is: a revoke that lands between identity's accept and agents' redeem leaves an
-  agent account without an agents row (the redeem then refuses); B (suspend) can close it.
+  Reviews (Hassan APPROVE, Mojtaba; part 3b): the redeemed-by-reserved CHECK also refuses a
+  NULL reservation on a redeemed row; one open reservation per account (unique partial key);
+  `reserve` never takes over a live reservation; the identifier is sealed before agents' unit
+  opens (no key-service call under the row lock); a code under a key version no longer set is
+  refused without counting (keep a retired key until every code under it has expired); when
+  identity's accept throws, the reservation is kept (the account may exist) and ends on its own;
+  `AgentJoinFacade` is a restricted contract (not on identity's index; only agents' join adapter
+  imports it, `pnpm boundaries`). Accepted: the start checks the password before the code, so a
+  valid token can be told from an invalid one; the token is long and counted per origin.
+  Owed to B (suspend), Hassan: a revoke that lands between identity's accept and agents' redeem
+  leaves an active agent account without an agents row (the redeem then refuses); B suspends that
+  account's `agent_access` when the redeem finds its code revoked. Owed to erasure (Mojtaba): the
+  agents row's `display_name` is overwritten when the agent account is erased.
   The join pages of the portal and its BFF routes come with phase E. Owed to B2: the starting
   rate of a new agent is the code's `starting_rate_bps`, read through `joined_via_code_id`.
 - Owed by later PRs (reviews of PR #1874, Hassan, Mohammad, Mojtaba):

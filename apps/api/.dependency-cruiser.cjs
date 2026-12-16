@@ -20,6 +20,8 @@ const SELLER_ACCESS_CONTRACT_FILE =
 // The approved-seller-zones contract of sellers (ApprovedSellerZonesReader, APPROVED_SELLER_ZONES):
 // the second file besides index.ts that another module may import, and only certification's
 // application layer does (sellers design 7.1a; Hassan L4). It is not exported by sellers' index.ts.
+// identity's agent join facade: a restricted contract, only for agents' join adapter (part 3b).
+const AGENT_JOIN_CONTRACT_FILE = '^src/modules/identity/contracts/agent-join\\.facade\\.ts$';
 const APPROVED_SELLER_ZONES_CONTRACT_FILE =
   '^src/modules/sellers/contracts/approved-seller-zones\\.contract\\.ts$';
 
@@ -653,6 +655,7 @@ module.exports = {
           '^src/modules/[^/]+/index\\.ts$',
           SELLER_ACCESS_CONTRACT_FILE,
           APPROVED_SELLER_ZONES_CONTRACT_FILE,
+          AGENT_JOIN_CONTRACT_FILE,
           INVENTORY_ORDERING_PORT_FILE,
           CULTURE_DEMOTE_PORT_FILE,
           ASSISTANT_ADMIN_NOTICE_CONTRACT_FILE,
@@ -739,6 +742,25 @@ module.exports = {
         ],
       },
       to: { path: APPROVED_SELLER_ZONES_CONTRACT_FILE },
+    },
+    {
+      name: 'agent-join-contract-is-for-agents-join-adapter',
+      comment:
+        "Only identity itself and agents' join adapter (and its provider file) import identity's " +
+        'agent join facade (IDENTITY_AGENT_JOIN). Its accept opens an agent account from the ' +
+        'invitation token alone; the join code is checked by agents before the call, so no other ' +
+        'consumer may reach it (ADR-0045 decision 3; Hassan, agents B1 part 3b). Restricted ' +
+        "contract file, as the approved-seller-zones one; identity's contracts index does not " +
+        'export it.',
+      severity: 'error',
+      from: {
+        pathNot: [
+          '^src/modules/identity/',
+          '^src/modules/agents/infrastructure/identity-agent-join\\.ts$',
+          '^src/modules/agents/infrastructure/agents-providers\\.ts$',
+        ],
+      },
+      to: { path: AGENT_JOIN_CONTRACT_FILE },
     },
     {
       name: 'approved-seller-zones-use-cases-stay-in-sellers-reader',

@@ -64,7 +64,7 @@ const delegating = (
   findOpenReservedFor: (m, a) => codes.findOpenReservedFor(m, a),
   lockForInvitation: (m, i) => codes.lockForInvitation(m, i),
   countWrongCode: (m, c, seen, at) => codes.countWrongCode(m, c, seen, at),
-  reserve: (m, c, a, until) => codes.reserve(m, c, a, until),
+  reserve: (m, c, a, now, until) => codes.reserve(m, c, a, now, until),
   clearReservation: (m, c, a) => codes.clearReservation(m, c, a),
   redeem: (m, c, a, at) => codes.redeem(m, c, a, at),
   ...overrides,

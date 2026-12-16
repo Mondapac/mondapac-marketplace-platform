@@ -123,6 +123,7 @@ describe('architecture boundaries (ADR-0008 decision 6)', () => {
       const rules = cruise.summary.ruleSetUsed.forbidden;
 
       expect(rules.map((rule) => rule.name).sort()).toEqual([
+        'agent-join-contract-is-for-agents-join-adapter',
         'ai-capability-spec-only-from-contracts',
         'ai-evaluation-control-only-from-settings',
         'ai-evaluation-gateway-only-from-evaluations',
@@ -189,6 +190,7 @@ describe('architecture boundaries (ADR-0008 decision 6)', () => {
 
     it('reports every deliberate violation in the fixtures, and nothing else', () => {
       expect(found).toEqual([
+        'agent-join-contract-is-for-agents-join-adapter: src/modules/alpha/application/reads-agent-join-facade.ts',
         'ai-capability-spec-only-from-contracts: src/modules/alpha/application/declares-capability.ts',
         'ai-capability-spec-only-from-contracts: src/modules/identity/application/uses-ai.ts',
         'ai-evaluation-control-only-from-settings: src/modules/alpha/application/reads-ai-evaluation-control.ts',

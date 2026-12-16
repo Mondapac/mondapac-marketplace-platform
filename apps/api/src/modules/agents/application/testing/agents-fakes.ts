@@ -221,11 +221,18 @@ export class InMemoryJoinCodes implements JoinCodeRepository, Transactional {
     market: MarketContext,
     codeId: Id<'JoinCode'>,
     accountId: Id<'Account'>,
+    now: Temporal.Instant,
     until: Temporal.Instant,
   ) {
-    return Promise.resolve(
-      this.update(market, codeId, { reservedAccountId: accountId, reservedUntil: until }),
-    );
+    const row = this.openRow(market, codeId);
+    if (
+      row === null ||
+      (row.reservedUntil !== null && Temporal.Instant.compare(row.reservedUntil, now) > 0)
+    ) {
+      return Promise.resolve(false);
+    }
+    this.set(codeId, { reservedAccountId: accountId, reservedUntil: until });
+    return Promise.resolve(true);
   }
   clearReservation(market: MarketContext, codeId: Id<'JoinCode'>, accountId: Id<'Account'>) {
     const row = this.openRow(market, codeId);

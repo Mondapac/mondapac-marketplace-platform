@@ -18,8 +18,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'agents.agents_market_id_identifier_hmac_idx':
     'CREATE INDEX agents_market_id_identifier_hmac_idx ON agents.agents USING btree (market_id, identifier_hmac) WHERE (identifier_hmac IS NOT NULL)',
   // The redeem finds the open code reserved for the signed-in agent's account.
-  'agents.join_codes_market_id_reserved_account_id_open_idx':
-    'CREATE INDEX join_codes_market_id_reserved_account_id_open_idx ON agents.join_codes USING btree (market_id, reserved_account_id) WHERE ((reserved_account_id IS NOT NULL) AND (closed_at IS NULL))',
+  'agents.join_codes_market_id_reserved_account_id_open_key':
+    'CREATE UNIQUE INDEX join_codes_market_id_reserved_account_id_open_key ON agents.join_codes USING btree (market_id, reserved_account_id) WHERE ((reserved_account_id IS NOT NULL) AND (closed_at IS NULL))',
   'agents.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON agents.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // Agents B1 part 3a: one open join code per email in the Market.

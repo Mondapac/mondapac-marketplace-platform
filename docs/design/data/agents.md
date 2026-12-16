@@ -76,7 +76,7 @@ trigger keeps the hashes, key id, rate, issuer and lifetime unchanged and never 
 |---|---|---|---|
 | `agent_id` | uuid | no | PK; `UNIQUE (market_id, agent_id)` (FK target) |
 | `account_id` | uuid | no | identity account; `UNIQUE (market_id, account_id)` |
-| `display_name` | text | no | **[PII]** CHECK `char_length BETWEEN 1 AND 120`, no control or bidi characters (domain) |
+| `display_name` | text | no | **[PII]** CHECK `char_length BETWEEN 1 AND 120`, no control or bidi characters (domain); overwritten with a placeholder when the agent account is erased (owed with erasure) |
 | `identifier_scheme` | text | yes | the Market's business-identifier scheme (AU: `abn`), CHECK `~ '^[a-z0-9-]{2,32}$'` |
 | `identifier_sealed` | text | yes | **[PII]** the business identifier, the `v1.` envelope of the platform subject key service under the agent account's key (label `agents.agent.identifier`); validated by the Market's scheme (owner Q3: required) |
 | `identifier_hmac` | bytea | yes | HMAC index (with `hmac_key_id`) to find duplicates without opening the value; partial index where not null |

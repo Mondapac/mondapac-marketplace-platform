@@ -425,10 +425,24 @@ describe.each([['AU'], ['ZZ']] as const)('agent join in market %s', (marketCode)
       expect(row().reservedAccountId).toBeNull();
     });
 
-    it('clears the reservation and rethrows when identity throws', async () => {
+    it('keeps the reservation and rethrows when identity throws (the account may exist)', async () => {
       join.acceptThrows = true;
       await expect(complete()).rejects.toThrow('identity down');
-      expect(row().reservedAccountId).toBeNull();
+      expect(row().reservedAccountId).not.toBeNull();
+      expect(row().redeemedAt).toBeNull();
+      // It ends on its own: after its minutes the code can be used again.
+      join.acceptThrows = false;
+      expect(await complete()).toEqual(REJECTED);
+      clock.advance(Temporal.Duration.from({ minutes: JOIN_RESERVATION_MINUTES }));
+      expect((await complete()).ok).toBe(true);
+    });
+
+    it('refuses without counting a code stored under a key version no longer set', async () => {
+      seed({ hmacKeyId: 'k3' });
+      expect(await complete()).toEqual(REJECTED);
+      expect(await start()).toEqual(REJECTED);
+      expect(row()).toMatchObject({ failedAttempts: 0, closedAt: null, reservedAccountId: null });
+      expect(logText()).toContain('key-unavailable');
     });
 
     it('opens the account but answers agentReady false when the code was revoked meanwhile', async () => {
@@ -460,6 +474,8 @@ describe.each([['AU'], ['ZZ']] as const)('agent join in market %s', (marketCode)
         redeemedAt: null,
         closedAt: null,
       });
+      // The seal ran before agents' unit opened: no lock is held over the key service.
+      expect(codes.locked).toEqual([INVITATION]);
       expect(agents.rows).toEqual([]);
       expect(audit.rows).toEqual([]);
       expect(logText()).toContain('agent-write-failed');

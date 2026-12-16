@@ -171,10 +171,16 @@ export class PrismaJoinCodeRepository implements JoinCodeRepository {
     market: MarketContext,
     codeId: Id<'JoinCode'>,
     accountId: Id<'Account'>,
+    now: Temporal.Instant,
     until: Temporal.Instant,
   ): Promise<boolean> {
     const updated = await this.prisma.tx(market).agentsJoinCode.updateMany({
-      where: { marketId: market.marketId, codeId, closedAt: null },
+      where: {
+        marketId: market.marketId,
+        codeId,
+        closedAt: null,
+        OR: [{ reservedUntil: null }, { reservedUntil: { lte: toDate(now) } }],
+      },
       data: { reservedAccountId: accountId, reservedUntil: toDate(until) },
     });
     return updated.count === 1;

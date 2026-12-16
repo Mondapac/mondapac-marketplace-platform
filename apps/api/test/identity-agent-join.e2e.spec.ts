@@ -14,7 +14,10 @@ import { IssueFirstAdminInvitation } from '../src/modules/identity/application/u
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import { SendInvitationMail } from '../src/modules/identity/application/use-cases/send-invitation-mail.use-case';
 import { StartAdminInvitationAcceptance } from '../src/modules/identity/application/use-cases/start-admin-invitation-acceptance.use-case';
-import { IDENTITY_AGENT_JOIN, type AgentJoinFacade } from '../src/modules/identity/contracts';
+import {
+  IDENTITY_AGENT_JOIN,
+  type AgentJoinFacade,
+} from '../src/modules/identity/contracts/agent-join.facade';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { decodeBase32Secret } from '../src/modules/identity/domain/otpauth';
 import { TOTP } from '../src/modules/identity/domain/totp';
