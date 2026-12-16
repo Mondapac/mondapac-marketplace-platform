@@ -37,6 +37,10 @@ const VALUES = [
   'required-low-stars',
   // Order acceptance (seller accept flow phase 2): the mode ('automatic' is listed above).
   'manual',
+  // Storefront product listings (lazy load phase 1): the loading style.
+  'numbered',
+  'load-more',
+  'auto',
 ] as const;
 
 /** Every setting code, the audit row's target id. */
@@ -122,6 +126,8 @@ export const SETTING_TARGET_IDS = [
   'agents-enabled',
   'agents-payout-automatic',
   'agents-payout-manual',
+  // Storefront product listings (lazy load phase 1).
+  'storefront-listing-style',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */
@@ -213,6 +219,10 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'agents-negative-balance-alert-months',
   'agents-payout-day',
   'agents-conversation-writes-per-hour',
+  // Storefront product listings (lazy load phase 1).
+  'storefront-listing-page-size',
+  'storefront-listing-auto-loads',
+  'storefront-listing-max-products',
 ] as const;
 
 /** An admin changed a Market setting. */

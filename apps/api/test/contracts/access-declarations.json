@@ -1212,6 +1212,7 @@
   { "name": "settings.read-order-acceptance", "rule": "system" },
   { "name": "settings.read-public-footer-details", "rule": "anonymous" },
   { "name": "settings.read-public-order-acceptance", "rule": "anonymous" },
+  { "name": "settings.read-public-storefront-listing", "rule": "anonymous" },
   { "name": "settings.read-reviews-blocked-words", "rule": "anonymous" },
   { "name": "settings.read-reviews-settings", "rule": "anonymous" },
   { "name": "settings.read-reviews-settings-system", "rule": "system" },

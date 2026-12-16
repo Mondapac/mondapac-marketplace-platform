@@ -815,3 +815,25 @@ export const footerDetailsBody = (details: {
   social: details.social.map(({ network, url }) => ({ network, url })),
   abn: details.abn,
 });
+
+export class StorefrontListingBody {
+  @ApiProperty({ enum: ['numbered', 'load-more', 'auto'] }) style!: string;
+  @ApiProperty({ description: 'Products per load; also the page size of the numbered pages.' })
+  pageSize!: number;
+  @ApiProperty({ description: 'Automatic loads before the Load more button; 0 = never a button.' })
+  autoLoads!: number;
+  @ApiProperty({ description: 'The most products one page holds before a Next page link.' })
+  maxProducts!: number;
+}
+
+export const storefrontListingBody = (listing: {
+  readonly style: string;
+  readonly pageSize: number;
+  readonly autoLoads: number;
+  readonly maxProducts: number;
+}): StorefrontListingBody => ({
+  style: listing.style,
+  pageSize: listing.pageSize,
+  autoLoads: listing.autoLoads,
+  maxProducts: listing.maxProducts,
+});
