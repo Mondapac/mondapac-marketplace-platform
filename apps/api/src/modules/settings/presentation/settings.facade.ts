@@ -1,5 +1,5 @@
 import type { CallContext } from '@mondapac/shared-kernel';
-import { AGENTS_SAFE_SETTINGS } from '../application/agents-settings';
+import { AGENTS_SAFE_SETTINGS } from '../application/use-cases/read-agents-settings.use-case';
 import type { ReadAgentsSettings } from '../application/use-cases/read-agents-settings.use-case';
 import type { ReadAgentsSettingsSystem } from '../application/use-cases/read-agents-settings-system.use-case';
 import type { ReadAiDescriptionWriter } from '../application/use-cases/read-ai-description-writer.use-case';

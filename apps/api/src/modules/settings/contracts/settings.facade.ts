@@ -1,7 +1,7 @@
 import type { CallContext, Money, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { CartMode } from '../domain/definitions';
-import type { AgentsSettings } from '../application/agents-settings';
+import type { AgentsSettings } from '../application/use-cases/read-agents-settings.use-case';
 import type { OfferReviewPolicySettings } from '../application/use-cases/read-offer-review-policy.use-case';
 import type { OrderAcceptanceSettings } from '../application/use-cases/read-order-acceptance.use-case';
 import type { ReviewsStoredSettings } from '../application/use-cases/read-reviews-settings.use-case';

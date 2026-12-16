@@ -86,7 +86,7 @@ import { ViewAiModels } from './use-cases/view-ai-models.use-case';
 import { ChangeOrderAcceptanceSettings } from './use-cases/change-order-acceptance-settings.use-case';
 import { ChangeAgentsSettings } from './use-cases/change-agents-settings.use-case';
 import { ViewAgentsSettings } from './use-cases/view-agents-settings.use-case';
-import { AGENTS_SAFE_SETTINGS } from './agents-settings';
+import { AGENTS_SAFE_SETTINGS } from './use-cases/read-agents-settings.use-case';
 import { ReadAgentsSettings } from './use-cases/read-agents-settings.use-case';
 import { ReadAgentsSettingsSystem } from './use-cases/read-agents-settings-system.use-case';
 import { ReadOrderAcceptance } from './use-cases/read-order-acceptance.use-case';
