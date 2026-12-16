@@ -67,7 +67,11 @@ export function AuthForms({
 }: {
   /** `new` opens on Create account (an invite link's button does). */
   readonly startMode?: 'login' | 'new';
-  readonly heading: (title: string) => ReactNode;
+  /**
+   * Draws a step's title. `back` is given on a step that has one before it (the log-in dialog
+   * draws it as an arrow beside the title; the log-in page leaves it out, its links do the same).
+   */
+  readonly heading: (title: string, back?: () => void) => ReactNode;
   readonly onSignedIn: () => void;
   readonly social?: boolean;
   readonly startSocial?: (provider: SocialProvider) => Promise<SocialResult>;
@@ -265,7 +269,7 @@ export function AuthForms({
     if (mode === 'check')
       return (
         <>
-          {heading(t('check.title'))}
+          {heading(t('check.title'), () => setMode('login'))}
           <div className="ac-note" role="status" tabIndex={-1}>
             <Icon name="check" />
             <span>{t('check.body', { email: checkEmail })}</span>
@@ -303,7 +307,10 @@ export function AuthForms({
     if (mode === 'forgot' || mode === 'sent')
       return (
         <>
-          {heading(t('reset-title'))}
+          {heading(t('reset-title'), () => {
+            clearProblems();
+            setMode('login');
+          })}
           {mode === 'sent' ? (
             <>
               <div className="ac-note" role="status" tabIndex={-1}>
@@ -390,7 +397,15 @@ export function AuthForms({
     const login = mode === 'login';
     return (
       <>
-        {heading(login ? t('log-in') : t('create-title'))}
+        {heading(
+          login ? t('log-in') : t('create-title'),
+          codeFirst
+            ? () => {
+                clearProblems();
+                setMode('code');
+              }
+            : undefined,
+        )}
         <div className="ac-tabs" role="group" aria-label={t('tabs')}>
           <button
             type="button"

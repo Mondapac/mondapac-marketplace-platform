@@ -57,7 +57,8 @@ export function EmailCodeSignIn({
   onUnavailable,
   children,
 }: {
-  readonly heading: (title: string) => ReactNode;
+  /** Draws a step's title; `back` is given on the code step (back to the email). */
+  readonly heading: (title: string, back?: () => void) => ReactNode;
   readonly onSignedIn: () => void;
   /** Reads the session the API just opened and sets the signed-in customer. */
   readonly finishSignIn: () => Promise<'ok' | 'failed'>;
@@ -66,6 +67,7 @@ export function EmailCodeSignIn({
   readonly children?: ReactNode;
 }) {
   const t = useTranslations('account.auth.code');
+  const tAuth = useTranslations('account.auth');
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState<Step>('email');
@@ -207,6 +209,13 @@ export function EmailCodeSignIn({
     });
   }
 
+  /** Back from the code step to the email (Change email and the dialog's back arrow). */
+  function changeEmail() {
+    setProblem(null);
+    setDigits('');
+    setStep('email');
+  }
+
   const note = (kind: Problem['kind'], values?: Record<string, number>): string =>
     t(`problem.${kind}`, values);
   const message =
@@ -269,7 +278,7 @@ export function EmailCodeSignIn({
   if (step === 'code')
     return (
       <div ref={box} className="ac-dc">
-        {heading(t('title'))}
+        {heading(t('title'), changeEmail)}
         <form
           className="ac-f"
           onSubmit={(event) => {
@@ -323,15 +332,7 @@ export function EmailCodeSignIn({
             </div>
           </div>
           <p>{t('spam')}</p>
-          <button
-            className="lnk"
-            type="button"
-            onClick={() => {
-              setProblem(null);
-              setDigits('');
-              setStep('email');
-            }}
-          >
+          <button className="lnk" type="button" onClick={changeEmail}>
             {t('change-email')}
           </button>
           <button className="lnk" type="button" onClick={onUsePassword}>
@@ -377,6 +378,10 @@ export function EmailCodeSignIn({
         <button className="lnk" type="button" onClick={onUsePassword}>
           {t('use-password')}
         </button>
+        <div className="ac-note">
+          <Icon name="info" />
+          <span>{tAuth('cart-kept')}</span>
+        </div>
       </form>
     </div>
   );

@@ -7711,10 +7711,67 @@ button.login {
   line-height: calc(26px * var(--fs));
   font-weight: 800;
 }
+.amh h2 {
+  flex: 1;
+  min-width: 0;
+}
+/* The back arrow of a step after the first, beside the title. */
+.amback {
+  flex: none;
+  margin-inline-start: -12px;
+}
+/* Phone and tablet: the log-in dialog is a side drawer in the cart drawer's frame (.fpanel): from
+   the inline end (the left in RTL), 380px, full width on a phone, the same slide and shadow. */
+@media (max-width: 899.98px) {
+  .ambox {
+    inset: 0 0 0 auto;
+    display: block;
+    width: min(100%, 380px);
+    padding: env(safe-area-inset-top, 0px) 0 0;
+    background: var(--sf-white);
+    box-shadow: -8px 0 28px var(--sf-shadow-panel);
+    transform: translateX(102%);
+    transition:
+      transform 0.26s ease,
+      visibility 0s 0.26s;
+  }
+  :dir(rtl) .ambox {
+    inset: 0 auto 0 0;
+    box-shadow: 8px 0 28px var(--sf-shadow-panel);
+    transform: translateX(-102%);
+  }
+  .amw.open .ambox {
+    transform: none;
+    transition: transform 0.26s ease;
+  }
+  .amdlg {
+    align-content: start;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    padding: 0 20px calc(20px + env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+    box-shadow: none;
+    overscroll-behavior: contain;
+  }
+  /* The cart drawer's head (.dh): title and close on a line, kept in view while the body scrolls. */
+  .amh {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    min-height: 56px;
+    margin-inline: -20px;
+    padding-block: 8px;
+    padding-inline: 20px 8px;
+    border-bottom: 1px solid var(--sf-line);
+    background: var(--sf-white);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .adp,
   .adscrim,
-  .amscrim {
+  .amscrim,
+  .ambox {
     transition: none;
   }
 }

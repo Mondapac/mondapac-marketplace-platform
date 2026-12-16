@@ -148,14 +148,26 @@ describe('global account menu', () => {
 });
 
 describe('log in', () => {
-  it('signs in from the dialog and opens the overview', () => {
+  it('signs in from the dialog and stays on the page the buyer was on', () => {
     renderStore(<AccountOverview />, false);
     fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Log in' }));
     const dialog = screen.getByRole('dialog', { name: 'Log in' });
     fireEvent.submit(within(dialog).getByLabelText('Email').closest('form')!);
-    expect(nav.push).toHaveBeenCalledWith('/account');
+    expect(nav.push).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog', { name: 'Log in' })).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Alex Nguyen' })).toBeTruthy();
+  });
+
+  it('a step after the first has a back arrow beside its title in the dialog', () => {
+    renderStore(<AccountOverview />, false);
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Log in' }));
+    const dialog = () => document.querySelector<HTMLElement>('.amdlg')!;
+    // Sample mode opens on the password form, the first step: no back arrow.
+    expect(within(dialog()).queryByRole('button', { name: 'Back' })).toBeNull();
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Forgot password?' }));
+    expect(within(dialog()).getByRole('heading', { name: 'Reset your password' })).toBeTruthy();
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Back' }));
+    expect(within(dialog()).getByRole('heading', { name: 'Log in' })).toBeTruthy();
   });
 
   it('shows the password on request and resets without saying whether the email exists', () => {

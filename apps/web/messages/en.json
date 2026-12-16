@@ -221,6 +221,7 @@
       "agree": "By creating an account you agree to the <terms>Terms of use</terms> and <privacy>Privacy policy</privacy>.",
       "cart-kept": "Your cart is kept. Items you added before logging in are merged into your account cart.",
       "close": "Close",
+      "back": "Back",
       "show-password": "Show password",
       "hide-password": "Hide password",
       "providers": {

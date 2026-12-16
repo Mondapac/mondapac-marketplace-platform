@@ -13,8 +13,13 @@ import { useDialog } from './use-dialog.ts';
 
 /**
  * The log-in dialog (header Log in, the rail's My Account, the Account tab signed out): Log in,
- * Create account and Forgot password. Signing in opens the account overview. Sample: it signs in
- * to `customer` until customer sessions are wired.
+ * Create account and Forgot password. On the phone and tablet layout (below 900px) it is a side
+ * drawer in the cart drawer's frame, opening from the same edge (the right, the left in RTL); at
+ * the desktop layout it is the centred dialog. The CSS alone switches the frame, so a rotation
+ * keeps the step and what was typed. Steps after the first show a back arrow beside the title.
+ * Signing in closes it and the buyer stays on the page they were on (john, 15 Dec 2026), at every
+ * width; a Follow that waited for the sign-in goes back to its page. Sample: it signs in to
+ * `customer` until customer sessions are wired.
  */
 export function LoginModal({ customer }: { readonly customer: CheckoutCustomer }) {
   const t = useTranslations('account.auth');
@@ -46,8 +51,18 @@ export function LoginModal({ customer }: { readonly customer: CheckoutCustomer }
         >
           {open ? (
             <AuthForms
-              heading={(title) => (
+              heading={(title, back) => (
                 <div className="amh">
+                  {back ? (
+                    <button
+                      className="iconbtn amback"
+                      type="button"
+                      aria-label={t('back')}
+                      onClick={back}
+                    >
+                      <Icon name="chevl" />
+                    </button>
+                  ) : null}
                   <h2 id="login-title">{title}</h2>
                   <button
                     className="iconbtn"
@@ -63,10 +78,11 @@ export function LoginModal({ customer }: { readonly customer: CheckoutCustomer }
               onSignedIn={() => {
                 // Live: the store already holds the signed-in customer.
                 if (!live) setCustomer(customer);
-                // A Follow that waited for the sign-in sends the buyer back to its page.
+                // The buyer stays where they were; a Follow that waited for the sign-in sends
+                // them back to its page.
                 const back = readFollowIntent()?.path;
                 close();
-                router.push(back ?? '/account');
+                if (back !== undefined) router.push(back);
               }}
             />
           ) : null}
