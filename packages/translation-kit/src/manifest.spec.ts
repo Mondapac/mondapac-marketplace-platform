@@ -29,6 +29,8 @@ describe('isBuyerIdentityMailKey', () => {
     ['identity.mail.common.account-line.customer', true],
     ['identity.mail.common.account-line.seller', false],
     ['identity.mail.common.account-line.admin', false],
+    ['identity.mail.common.account-line.agent', false],
+    ['identity.mail.invitation.agent.body', false],
     ['identity.mail.confirm-email.seller.body', false],
     ['store.name', false],
   ])('%s -> %s', (key, expected) => {

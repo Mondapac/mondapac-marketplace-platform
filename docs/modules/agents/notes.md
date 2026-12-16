@@ -153,6 +153,27 @@ PRs are built with Opus. Every test on AU and ZZ.
   agent account. Market config `invitations.lifetimeMinutes.agent` (at most 7 days; AU 7 days,
   ZZ 5); the purge of never-dispatched invitations covers agent invitations too. Agent invitation
   issue, revoke, acceptance and their mail (on `v2`) come with the agents module (B1, part 3).
+- Phase 2 B1, part 3a (join codes): schema `agents` with `agents.join_codes` (migration
+  `20261216100000_agents_join_codes`): the code and the email are stored only as HMAC-SHA256
+  under the key ring `AGENTS_HMAC_KEY_K1..K3` + `AGENTS_HMAC_CURRENT_VERSION` (purpose and Market
+  id bound in the input; `hmac_key_id` per row; a lookup tries every key that is set). One open
+  code per email (partial unique key on `closed_at IS NULL`); a trigger keeps the content and a
+  closed, redeemed or revoked code from changing and the attempt count from going down; column
+  grants, no DELETE. Permission `agents.codes.issue` (platform, protected) and step-up
+  `agents.join-code.issue`. `POST agents/admin/join-codes` (body `email`, `startingRateBps`,
+  `expiresInHours`; refused while the module switch is off) answers the code `XXXX-XXXX-XXXX`
+  (Crockford letters, 60 random bits) once; `POST agents/admin/join-codes/:codeId/revoke` revokes
+  the code and its invitation (allowed while the module is off, no step-up). Units do not nest:
+  the code row is stored first in agents' unit, then identity's `AgentInvitationsFacade` issues
+  the agent invitation in its own unit; on a refusal or an error the code is closed
+  (`agents.join-code.closed`, cause `invitation-refused`). An expired or dead code of the email
+  is closed when a new one is issued. The code never outlives the Market's agent invitation
+  lifetime. identity: `IssueAgentInvitation`, `RevokeAgentInvitation`,
+  `AgentInvitationLifetime` (rule `permissions [agents.codes.issue]`, admin only, no acting-as),
+  audits `identity.agent-invitation.issued|revoked`, and the agent invitation mail on
+  `identity.invitation-issued.v2` (subscriber `identity.agent-invitation-mail`, text approved by
+  the owner 16 Dec 2026) to the agent portal's acceptance page. Departure from the data design:
+  the `agents` table and the agents outbox come with part 3b, where they are first written.
 - Owed by later PRs (reviews of PR #1874, Hassan, Mohammad, Mojtaba):
   - From A2b: the Codespaces `start.sh` and `share.sh` and the laptop `dev-local.bat` do not start
     or share the agent portal yet (run `pnpm dev:agent` by hand); the portal has no password

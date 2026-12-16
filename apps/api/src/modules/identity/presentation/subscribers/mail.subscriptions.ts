@@ -25,6 +25,7 @@ import {
   AccountPasswordChanged,
   EmailSignInCodeRequested,
   InvitationIssued,
+  InvitationIssuedV2,
   OneTimeLinkRequested,
   SecondFactorChanged,
   SellerAccessApproved,
@@ -44,6 +45,8 @@ export const PASSWORD_CHANGED_MAIL_SUBSCRIBER = 'identity.password-changed-mail'
 export const OTHER_SESSIONS_SIGNED_OUT_MAIL_SUBSCRIBER = 'identity.other-sessions-signed-out-mail';
 /** Slice 7b: the invitation mail and the second-factor notice. */
 export const INVITATION_MAIL_SUBSCRIBER = 'identity.invitation-mail';
+/** Agents phase 2 B1, part 3a: the agent invitation mail, on `identity.invitation-issued.v2`. */
+export const AGENT_INVITATION_MAIL_SUBSCRIBER = 'identity.agent-invitation-mail';
 export const SECOND_FACTOR_MAIL_SUBSCRIBER = 'identity.second-factor-mail';
 /** Slice 9: the result mails of the access decisions (`ux.md` E4 to E7), one per event. */
 export const SELLER_APPROVED_MAIL_SUBSCRIBER = 'identity.seller-approved-mail';
@@ -196,6 +199,21 @@ export function identityMailSubscriptions(
         });
         if (!result.ok) {
           throw new Error(`${INVITATION_MAIL_SUBSCRIBER} refused: ${result.error.code}`);
+        }
+      },
+    }),
+    subscription({
+      name: AGENT_INVITATION_MAIL_SUBSCRIBER,
+      event: InvitationIssuedV2,
+      async handle(event, delivery, context) {
+        const result = await sendInvitationMail.execute(context, {
+          delivery,
+          invitationId: event.payload.invitationId,
+          aggregateVersion: event.aggregateVersion,
+          agent: true,
+        });
+        if (!result.ok) {
+          throw new Error(`${AGENT_INVITATION_MAIL_SUBSCRIBER} refused: ${result.error.code}`);
         }
       },
     }),

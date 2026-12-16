@@ -53,6 +53,7 @@ describe('loadAppConfig', () => {
       stripeWebhookSecrets: {},
       stripeConnectWebhookSecrets: {},
       externalAccountHmac: { keys: {}, currentVersion: null },
+      agentsHmac: { keys: {}, currentVersion: null },
       promotionsCodePepper: null,
       assistantPreviewTokenKey: null,
       securityOnCallFile: null,
@@ -447,6 +448,43 @@ describe('loadAppConfig', () => {
           PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K2: K1,
         }),
       ).toThrow(/K2: must differ from the key of another version/);
+    });
+  });
+
+  describe('the agents key ring (join codes, agents phase 2 B1)', () => {
+    const K1 = 'agents-k1-0123456789abcdefghijABCDEF';
+    const K2 = 'agents-k2-0123456789abcdefghijABCDEF';
+
+    it('is empty without keys: no join code is issued', () => {
+      expect(loadAppConfig({ HOSTED_MARKETS: 'AU' }).agentsHmac).toEqual({
+        keys: {},
+        currentVersion: null,
+      });
+    });
+
+    it('reads the keys by version, the highest current unless one is named with a key', () => {
+      const env = { HOSTED_MARKETS: 'AU', AGENTS_HMAC_KEY_K1: K1, AGENTS_HMAC_KEY_K2: K2 };
+      expect(loadAppConfig(env).agentsHmac).toEqual({ keys: { 1: K1, 2: K2 }, currentVersion: 2 });
+      expect(
+        loadAppConfig({ ...env, AGENTS_HMAC_CURRENT_VERSION: '1' }).agentsHmac.currentVersion,
+      ).toBe(1);
+      expect(() => loadAppConfig({ ...env, AGENTS_HMAC_CURRENT_VERSION: '3' })).toThrow(
+        /AGENTS_HMAC_CURRENT_VERSION: no key is set for version 3/,
+      );
+    });
+
+    it('refuses a short key and the same key twice, and never echoes a key', () => {
+      let message = '';
+      try {
+        loadAppConfig({ HOSTED_MARKETS: 'AU', AGENTS_HMAC_KEY_K1: 'short' });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toMatch(/AGENTS_HMAC_KEY_K1: must be 32 to 200/);
+      expect(message).not.toContain('short');
+      expect(() =>
+        loadAppConfig({ HOSTED_MARKETS: 'AU', AGENTS_HMAC_KEY_K1: K1, AGENTS_HMAC_KEY_K2: K1 }),
+      ).toThrow(/AGENTS_HMAC_KEY_K2: must differ from the key of another version/);
     });
   });
 

@@ -12,10 +12,19 @@ import type { InvitationRepository } from '../ports/invitation.repository';
 import type { LinkTargets } from '../ports/link-secrets';
 import type { OpaqueTokens } from '../ports/second-factor-tokens';
 
-/** One delivery of `identity.invitation-issued.v1` (identity design 3.4, 6.6, 9). */
+/**
+ * One delivery of `identity.invitation-issued.v1` (identity design 3.4, 6.6, 9), or of `v2` for an
+ * agent invitation (agents phase 2 B1, part 3a).
+ */
 export interface SendInvitationMailInput {
   readonly delivery: EventDelivery;
   readonly invitationId: Id;
+  /**
+   * The delivery came from `identity.invitation-issued.v2`: the invitation is read only through
+   * the agent reads and mailed to the agent portal. Absent or false: `v1`, which never reads an
+   * agent invitation.
+   */
+  readonly agent?: boolean;
   /** The invitation's version after the issue the event announced (P 10). */
   readonly aggregateVersion: number;
 }
@@ -86,11 +95,13 @@ export class SendInvitationMail extends UseCase<
     const { unitOfWork, invitations, policy } = this.deps;
     const invitationId = input.invitationId as Id<'Invitation'>;
 
-    const loaded = await unitOfWork.run(
-      market,
-      async () => ok(await invitations.findById(market, invitationId)),
-      { readOnly: true },
-    );
+    const agent = input.agent === true;
+    // Each event version reads only its own kinds: `v2` an agent invitation, `v1` every other.
+    const read = (id: Id<'Invitation'>) =>
+      agent ? invitations.findAgentInvitation(market, id) : invitations.findById(market, id);
+    const loaded = await unitOfWork.run(market, async () => ok(await read(invitationId)), {
+      readOnly: true,
+    });
     if (!loaded.ok) throw new Error('send-invitation-mail: the read unit failed');
     const invitation = loaded.value;
     const skipped = this.skipReason(invitation, input);
@@ -109,13 +120,17 @@ export class SendInvitationMail extends UseCase<
     const { kind, email } = invitation!.state;
     // The panel the invitee joins: an admin's (E11), or the seller panel for a seller created by
     // an admin (E9, slice 9) or for a team member (E10, slice 11: the same acceptance page).
-    // An agent invitation never reaches here (the repository leaves it out); it throws if it did.
-    const population = v1InvitationKind(kind) === 'admin' ? 'admin' : 'seller';
+    // An agent invitation (`v2`) goes to the agent portal's acceptance page, where the invitee
+    // also enters the join code given apart from this mail (ADR-0045 decision 3). On `v1` an
+    // agent invitation never reaches here (the repository leaves it out); it throws if it did.
+    const population = agent ? 'agent' : v1InvitationKind(kind) === 'admin' ? 'admin' : 'seller';
     const lifetimeMinutes = policy.invitationLifetimeMinutes(market, kind);
     const target =
-      population === 'admin'
-        ? this.deps.targets.target(market, 'admin', 'accept-invitation')
-        : this.deps.targets.target(market, 'seller', 'accept-invitation');
+      population === 'agent'
+        ? this.deps.targets.target(market, 'agent', 'accept-invitation')
+        : population === 'admin'
+          ? this.deps.targets.target(market, 'admin', 'accept-invitation')
+          : this.deps.targets.target(market, 'seller', 'accept-invitation');
     if (lifetimeMinutes === null || target === null || email === null) {
       throw new Error(
         `send-invitation-mail: no lifetime or page for ${kind} in ${market.marketId}`,
@@ -145,7 +160,7 @@ export class SendInvitationMail extends UseCase<
     });
 
     const stored = await unitOfWork.runOnce(market, input.delivery, async () => {
-      const current = await invitations.findById(market, invitationId);
+      const current = await read(invitationId);
       if (current === null || current.state.version !== input.aggregateVersion) return ok(false);
       const dispatched = current.dispatch(minted.tokenHash, this.deps.clock.now(), lifetimeMinutes);
       if (!dispatched.ok) return ok(false);
@@ -166,6 +181,8 @@ export class SendInvitationMail extends UseCase<
     input: SendInvitationMailInput,
   ): InvitationMailSkipped | null {
     if (invitation === null) return 'invitation.gone';
+    // Belt and braces: the agent reads hold only agent invitations, the others never one.
+    if ((invitation.state.kind === 'agent') !== (input.agent === true)) return 'invitation.gone';
     // A held invitation (waiting for approval) is never mailed: no token exists before it.
     if (
       invitation.state.version !== input.aggregateVersion ||

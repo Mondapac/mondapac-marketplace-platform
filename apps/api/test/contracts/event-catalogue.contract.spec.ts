@@ -155,6 +155,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'customers.timeline-review-hidden',
       'customers.timeline-review-published',
       'customers.timeline-review-restored',
+      // Agents phase 2 B1, part 3a: the agent invitation mail, on identity.invitation-issued.v2.
+      'identity.agent-invitation-mail',
       // Customers admin email change: the warning to the current address, the notice to the old.
       'identity.email-change-requested-mail',
       'identity.email-changed-mail',
@@ -435,6 +437,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     ]);
     expect(subscriptions.subscribersOf('identity.invitation-issued.v1')).toEqual([
       'identity.invitation-mail',
+    ]);
+    expect(subscriptions.subscribersOf('identity.invitation-issued.v2')).toEqual([
+      'identity.agent-invitation-mail',
     ]);
     expect(subscriptions.subscribersOf('identity.second-factor-changed.v1')).toEqual([
       'identity.second-factor-mail',

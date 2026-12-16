@@ -52,10 +52,10 @@ export interface ManifestSources {
   readonly release: number;
 }
 
-/** A text of the identity mail catalogue that a buyer may receive (not a seller's or an admin's). */
+/** A text of the identity mail catalogue that a buyer may receive (not a seller's, an admin's or an agent's). */
 export function isBuyerIdentityMailKey(key: string): boolean {
   if (!key.startsWith('identity.mail.')) return false;
-  if (/\.(seller|admin)(\.|$)/u.test(key)) return false;
+  if (/\.(seller|admin|agent)(\.|$)/u.test(key)) return false;
   return /\.customer(\.|$)/u.test(key) || key.startsWith('identity.mail.common.');
 }
 

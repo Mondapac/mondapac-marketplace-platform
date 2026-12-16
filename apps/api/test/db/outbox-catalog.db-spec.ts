@@ -13,6 +13,9 @@ import { testDatabaseUrl } from './test-database';
  * PostgreSQL prints it. A migration that adds, drops or changes one changes this list.
  */
 const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
+  // Agents B1 part 3a: one open join code per email in the Market.
+  'agents.join_codes_market_id_email_hmac_open_key':
+    'CREATE UNIQUE INDEX join_codes_market_id_email_hmac_open_key ON agents.join_codes USING btree (market_id, email_hmac) WHERE (closed_at IS NULL)',
   // Buyer assistant insights (B3): the admin reads assistant replies by Market and time, and the
   // flagged ones (unavailable, tool-failed, empty search) through their own small index.
   'assistant.messages_market_id_created_at_idx':
