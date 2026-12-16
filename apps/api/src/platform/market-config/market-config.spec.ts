@@ -1025,7 +1025,12 @@ describe('loadMarketConfigs', () => {
       expect(au.sessions.admin).toEqual({ idleTimeoutMinutes: 30, absoluteLifetimeMinutes: 720 });
       expect(au.links.lifetimeMinutes['enrol-second-factor']).toBe(60);
       expect(au.invitations).toEqual({
-        lifetimeMinutes: { admin: 72 * 60, 'seller-owner': 7 * 24 * 60, staff: 7 * 24 * 60 },
+        lifetimeMinutes: {
+          admin: 72 * 60,
+          'seller-owner': 7 * 24 * 60,
+          staff: 7 * 24 * 60,
+          agent: 7 * 24 * 60,
+        },
       });
       expect(au.challenges).toEqual({ maxAttempts: 5, lifetimeSeconds: 300 });
       expect(au.secondFactorThrottles).toEqual({
@@ -1136,6 +1141,11 @@ describe('loadMarketConfigs', () => {
         'a staff invitation of more than 7 days',
         (c) => (at(c, 'invitations', 'lifetimeMinutes').staff = 10_081),
         /identity\.invitations\.lifetimeMinutes\.staff/,
+      ],
+      [
+        'an agent invitation of more than 7 days (ADR-0045 decision 3)',
+        (c) => (at(c, 'invitations', 'lifetimeMinutes').agent = 10_081),
+        /identity\.invitations\.lifetimeMinutes\.agent/,
       ],
       [
         'an invitation kind that does not exist',
@@ -1287,6 +1297,7 @@ describe('loadMarketConfigs', () => {
       ['the admin invitation', ['invitations', 'lifetimeMinutes', 'admin'], 0, 1],
       ['the seller-owner invitation', ['invitations', 'lifetimeMinutes', 'seller-owner'], 0, 1],
       ['the staff invitation', ['invitations', 'lifetimeMinutes', 'staff'], 0, 1],
+      ['the agent invitation', ['invitations', 'lifetimeMinutes', 'agent'], 0, 1],
       ['the challenge attempts', ['challenges', 'maxAttempts'], 0, 1],
       ['the challenge lifetime', ['challenges', 'lifetimeSeconds'], 29, 30],
       ['the second-factor limit', ['secondFactorThrottles', 'account', 'limit'], 0, 1],
