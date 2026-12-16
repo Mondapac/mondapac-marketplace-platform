@@ -2219,11 +2219,14 @@ html[data-tile-bg] .tile .photo {
     min-height: 0;
     margin-bottom: 14px;
     display: block;
+    /* The heading box hugs its text, so the bar under it is exactly as long as the heading. */
+    width: fit-content;
+    max-width: 100%;
   }
   .fcol summary::after {
     content: '';
     display: block;
-    width: 44px;
+    width: 100%;
     height: 3px;
     border-radius: 2px;
     background: var(--sf-saffron);
