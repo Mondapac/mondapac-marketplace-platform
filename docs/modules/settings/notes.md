@@ -338,3 +338,16 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   missing row is the default; an unreadable store or a throw answers every safe value (module off);
   a stored default above its maximum is read as the maximum. Nothing reads them yet: B1's codes and
   join are the first reader. The screen comes in phase 4 D1.
+- Review revert (Hassan, PR 1885): every Agents code is reviewed at high risk, and a rejected change
+  is never reverted to the looser side (a switch back on, a higher rate, maximum, lifetime,
+  backdate, alert delay or message limit, a lower minimum amount): that needs
+  `settings.agents.manage` and a fresh two-step code. Tightening and the closing and payout days
+  revert freely.
+- The minimum amount assumes a two-decimal currency (AU, ZZ today); before a Market with another
+  exponent gets agents, the value moves to per-currency amounts (`agents` refuses other
+  currencies until then).
+- The senior-admin mail of ADR-0026 decision 10 (named by ADR-0045 decision 9) is not built for
+  any setting yet; it must exist before `agents-enabled` or a payout switch is turned on in
+  production (phase 6 at the latest; owner switch-on checklist).
+- `agents` shows anonymous callers (the join) only whether the module is on and the code lifetime,
+  never the rates, payout switches or amounts, though the facade read is anonymous.

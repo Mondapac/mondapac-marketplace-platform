@@ -3393,6 +3393,55 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(spentProofs).toEqual([]);
     });
 
+    it('refuses acting-as and a seller, and writes nothing', async () => {
+      for (const context of [actingAs(adminCtx()), sellerCtx()]) {
+        const refused = await saveAgents(
+          { changes: [{ code: 'agents-enabled', value: 'on', expectedVersion: 0 }] },
+          context,
+        );
+        expect(!refused.ok && refused.error.code).toBe('access.denied');
+      }
+      expect(store.written).toHaveLength(0);
+      expect(spentProofs).toEqual([]);
+    });
+
+    it('never loosens by a review revert; tightening and the neutral days go ahead', async () => {
+      const reviewRevert = (subjectRef: string, before: string, after: string) =>
+        new SettingsReverter(deps).revert(adminCtx(), {
+          requestId: id<'SystemRequest'>(0x5e6),
+          subjectRef,
+          before: { value: before },
+          after: { value: after },
+        });
+      await saveAgents({
+        changes: [
+          { code: 'agents-enabled', value: 'on', expectedVersion: 0 },
+          { code: 'agents-payout-manual', value: 'on', expectedVersion: 0 },
+          { code: 'agents-max-rate-bps', value: '2000', expectedVersion: 0 },
+          { code: 'agents-statement-min-amount', value: '5000', expectedVersion: 0 },
+          { code: 'agents-payout-day', value: '12', expectedVersion: 0 },
+        ],
+      });
+      // Restoring the looser side: a switch back on, a higher maximum, a lower minimum.
+      await saveAgents({ changes: [{ code: 'agents-enabled', value: 'off', expectedVersion: 1 }] });
+      expect(await reviewRevert('agents-enabled', 'on', 'off')).toBe('not-permitted');
+      expect(await reviewRevert('agents-max-rate-bps', '3000', '2000')).toBe('not-permitted');
+      expect(await reviewRevert('agents-statement-min-amount', '2000', '5000')).toBe(
+        'not-permitted',
+      );
+      // Restoring the tighter side, and a neutral day, are reverted.
+      expect(await reviewRevert('agents-payout-manual', 'off', 'on')).toBe('reverted');
+      expect(await reviewRevert('agents-payout-day', '10', '12')).toBe('reverted');
+      const read = await facade().agentsSettings(adminCtx());
+      expect([
+        read.enabled,
+        read.payoutManual,
+        read.maxRateBps,
+        read.statementMinAmount,
+        read.payoutDay,
+      ]).toEqual([false, false, 2000, 5000, 10]);
+    });
+
     it('declares protected keys on the view, the change and the two-step action', () => {
       expect(ViewAgentsSettings.access.rule).toEqual({
         kind: 'permissions',
