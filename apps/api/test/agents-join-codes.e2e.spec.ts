@@ -41,7 +41,7 @@ const CODE = 'ABCD-1234-EFGH';
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
 
-it('maps every refusal code of the join code routes to its exact status', () => {
+it('maps every refusal code of the agents routes to its exact status', () => {
   expect(AGENTS_STATUS).toEqual({
     'validation.failed': 400,
     'agents.code-not-found': 404,
@@ -49,6 +49,13 @@ it('maps every refusal code of the join code routes to its exact status', () => 
     'agents.code-open': 409,
     'agents.code-closed': 409,
     'agents.account-exists': 409,
+    'agents.code-rejected': 400,
+    'agents.already-joined': 409,
+    'password.rejected': 400,
+    'invitation.enrolment-expired': 400,
+    'second-factor.invalid': 400,
+    'second-factor.locked': 429,
+    'request.busy': 503,
     'request.throttled': 429,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,

@@ -185,6 +185,54 @@ PRs are built with Opus. Every test on AU and ZZ.
   CHECK in 3b's migration (increment and close in one UPDATE); look a code up by its HMAC under
   every live key. A future admin list of codes is a super list and needs an index on
   `(market_id, issued_at DESC, code_id)`.
+- Phase 2 B1, part 3b (the join): migration `20261216130000_agents_join` adds `agents.agents`
+  (one row per account and per join code in a Market, FK to the code; the business identifier
+  sealed under the agent account's subject key, label `agents.agent.identifier`, a clear scheme
+  column and an HMAC under the agents key ring for duplicate checks; all four null exactly when
+  erased; column grants, no DELETE), `agents.outbox` (type `agents.*`) and the event
+  `agents.agent-joined.v1` (ids only: account and code). Mojtaba's two CHECKs of PR #1887 are in:
+  `redeemed_account_id = reserved_account_id`, and `failed_attempts < 5 OR closed_at IS NOT NULL`
+  (one UPDATE counts a wrong code and closes the row at the fifth). Routes on the agent host
+  (population `agent`, agent `Origin` and `Sec-Fetch-Site`, closed JSON body, `no-store`):
+  `POST agents/join/start` and `POST agents/join/complete` (anonymous, class
+  `anonymous-identity`) and `POST agents/me/redeem` (`agent-self`, session and CSRF). Units do
+  not nest, so the completion runs four steps: identity finds the agent invitation of the token;
+  agents locks the code row of that invitation `FOR UPDATE`, checks the code (constant time,
+  under the row's own key version) and reserves the row for a new account id for 10 minutes;
+  identity's `AgentJoinFacade.accept` opens the agent account with that id (verified, active
+  second factor, active `agent_access`, invitation accepted; an id already used is refused), and
+  a refusal clears the reservation; agents locks again, redeems, writes the agents row, the event
+  and audit `agents.agent.joined` (path `join`). If that last step fails the answer is
+  `agentReady: false` and the signed-in agent finishes with the redeem (the open row reserved for
+  its account, its email HMAC checked; path `redeem`). Every cause about the link or the code
+  answers `agents.code-rejected` (400), also while the module is off; the redeem answers
+  `agents.disabled` then. A wrong code is counted in a unit that commits (a refusal is never an
+  `err` of that unit); the fifth closes the row and audits `agents.join-code.dead`. The code row
+  is found by the invitation of the link, so the code's HMAC is compared under that row's key
+  version only (a key that is no longer set refuses). The Market's identifier scheme comes from
+  sellers' new pure contract `BusinessIdentifierCheck` (the schemes of the seller file). identity
+  gains `FindAgentJoinInvitation`, `StartAgentInvitationAcceptance`, `AcceptAgentInvitation`
+  (anonymous; agent token reads only, `sign-in.origin` counted, audit
+  `identity.agent-invitation.accepted`) and `AgentJoinAccount` (`agent-self`), behind
+  `IDENTITY_AGENT_JOIN`; agents never reaches `AgentAccessWriter` itself. Tests: an agent token
+  is refused by the admin and seller acceptances, an admin token by every step of the agent join.
+  Reviews (Hassan APPROVE, Mojtaba; part 3b): the redeemed-by-reserved CHECK also refuses a
+  NULL reservation on a redeemed row; one open reservation per account (unique partial key);
+  `reserve` never takes over a live reservation; the identifier is sealed before agents' unit
+  opens (no key-service call under the row lock); a code under a key version no longer set is
+  refused without counting (keep a retired key until every code under it has expired); when
+  identity's accept throws, the reservation is kept (the account may exist) and ends on its own;
+  `AgentJoinFacade` is a restricted contract (not on identity's index; only agents' join adapter
+  imports it, `pnpm boundaries`). Accepted: the start checks the password before the code, so a
+  valid token can be told from an invalid one; the token is long and counted per origin.
+  Owed to B (suspend), Hassan: a revoke that lands between identity's accept and agents' redeem
+  leaves an active agent account without an agents row (the redeem then refuses); B suspends that
+  account's `agent_access` when the redeem finds its code revoked. The same outcome follows when
+  identity's accept throws after committing and a retry takes the row once the kept reservation
+  ends (Mojtaba). Owed to erasure (Mojtaba): the
+  agents row's `display_name` is overwritten when the agent account is erased.
+  The join pages of the portal and its BFF routes come with phase E. Owed to B2: the starting
+  rate of a new agent is the code's `starting_rate_bps`, read through `joined_via_code_id`.
 - Owed by later PRs (reviews of PR #1874, Hassan, Mohammad, Mojtaba):
   - From A2b: the Codespaces `start.sh` and `share.sh` and the laptop `dev-local.bat` do not start
     or share the agent portal yet (run `pnpm dev:agent` by hand); the portal has no password
@@ -203,11 +251,8 @@ PRs are built with Opus. Every test on AU and ZZ.
     refuses every other rule for an agent at run time).
   - B1 identity part: done (see "Phase 2 B1, identity part" above). A consumer that should see
     agent accounts or agent invitations subscribes to the `v2` events too; none does yet.
-  - B1 part 3 (Hassan on PR #1886): the agent accept use case reads only through
-    `findAgentInvitationByTokenHash` and passes population `agent`, with tests that an agent token
-    is refused by the admin and seller acceptances and an admin token by the agent one; the
-    agents module reaches `AgentAccessWriter` only through an identity facade; when an agent
-    email change or disable path comes, the old-address notices subscribe to the `v2` events.
+  - B1 part 3 (Hassan on PR #1886): done in part 3b, except that when an agent email change or
+    disable path comes, the old-address notices subscribe to the `v2` events.
 
 ## Deferred (also in the register, `docs/future-enhancements/items/`)
 

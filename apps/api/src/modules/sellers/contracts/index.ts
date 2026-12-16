@@ -49,3 +49,10 @@ export {
   SELLERS_WORK_QUEUE_FACADE,
   type SellersWorkQueueFacade,
 } from './sellers-work-queue.facade';
+// Agents phase 2 B1, part 3b: the Market's business-identifier check for the agent join.
+export {
+  SELLERS_BUSINESS_IDENTIFIER_CHECK,
+  type BusinessIdentifierCheck,
+  type BusinessIdentifierRefusal,
+  type CheckedBusinessIdentifier,
+} from './business-identifier-check';

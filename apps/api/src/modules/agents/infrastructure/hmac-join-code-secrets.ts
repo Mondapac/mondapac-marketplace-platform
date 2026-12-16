@@ -1,4 +1,4 @@
-import { createHmac, randomInt } from 'node:crypto';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { JoinCodeSecrets } from '../application/ports/join-code-secrets';
 import { JOIN_CODE_ALPHABET, JOIN_CODE_LENGTH } from '../domain/join-code';
@@ -6,6 +6,7 @@ import { JOIN_CODE_ALPHABET, JOIN_CODE_LENGTH } from '../domain/join-code';
 /** Separates each hash from any other use of the same key. */
 const CODE_PURPOSE = 'agents.join-code.code';
 const EMAIL_PURPOSE = 'agents.join-code.email';
+const IDENTIFIER_PURPOSE = 'agents.agent.identifier';
 
 /**
  * HMAC-SHA256 under the agents key ring (`AGENTS_HMAC_KEY_K<version>`, current version
@@ -50,6 +51,34 @@ export class HmacJoinCodeSecrets implements JoinCodeSecrets {
     return this.hmac(keyId, EMAIL_PURPOSE, market, normalisedEmail);
   }
 
+  codeMatches(
+    keyId: string,
+    market: MarketContext,
+    canonicalCode: string,
+    stored: Uint8Array,
+  ): boolean {
+    return equalInConstantTime(this.codeHmac(keyId, market, canonicalCode), stored);
+  }
+
+  emailMatches(
+    keyId: string,
+    market: MarketContext,
+    normalisedEmail: string,
+    stored: Uint8Array,
+  ): boolean {
+    return equalInConstantTime(this.emailHmac(keyId, market, normalisedEmail), stored);
+  }
+
+  identifierHmac(
+    keyId: string,
+    market: MarketContext,
+    scheme: string,
+    normalisedValue: string,
+  ): Uint8Array | null {
+    // The scheme is bound in the input with a separator no scheme code holds (`^[a-z0-9-]+$`).
+    return this.hmac(keyId, IDENTIFIER_PURPOSE, market, `${scheme}\0${normalisedValue}`);
+  }
+
   private hmac(
     keyId: string,
     purpose: string,
@@ -66,4 +95,10 @@ export class HmacJoinCodeSecrets implements JoinCodeSecrets {
         .digest(),
     );
   }
+}
+
+/** Whether two HMACs are equal, compared in constant time; false for a missing or short one. */
+function equalInConstantTime(computed: Uint8Array | null, stored: Uint8Array): boolean {
+  if (computed === null || computed.length !== stored.length) return false;
+  return timingSafeEqual(computed, stored);
 }

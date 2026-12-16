@@ -5510,5 +5510,41 @@
     "after": {
       "cause": "enumOf(revoked|replaced)"
     }
+  },
+  {
+    "action": "agents.agent.joined",
+    "targetType": "agents.agent",
+    "targetId": "id",
+    "actors": ["anonymous", "authenticated"],
+    "before": null,
+    "after": {
+      "accountId": "id",
+      "boundSubjectId": "id",
+      "codeId": "id",
+      "issuedBy": "id",
+      "path": "enumOf(join|redeem)"
+    }
+  },
+  {
+    "action": "agents.join-code.dead",
+    "targetType": "agents.join-code",
+    "targetId": "id",
+    "actors": ["anonymous"],
+    "before": null,
+    "after": {
+      "boundSubjectId": "id",
+      "failedAttempts": "integer"
+    }
+  },
+  {
+    "action": "identity.agent-invitation.accepted",
+    "targetType": "identity.invitation",
+    "targetId": "id",
+    "actors": ["anonymous"],
+    "before": null,
+    "after": {
+      "accountId": "id",
+      "boundSubjectId": "id"
+    }
   }
 ]

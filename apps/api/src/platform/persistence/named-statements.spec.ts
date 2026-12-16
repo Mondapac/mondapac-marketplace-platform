@@ -604,6 +604,38 @@ describe.each(['AU', 'ZZ'] as const)('identity.lock-invitation in market %s', (c
   });
 });
 
+describe.each(['AU', 'ZZ'] as const)('agents.lock-join-code in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+
+  it('locks the join code row of one invitation in the unit Market and tenant', async () => {
+    const { runner, seen } = runnerAnswering([{ code_id: ID(7) }]);
+    const rows = await runNamedStatement(runner, market, 'agents.lock-join-code', {
+      invitationId: ID(6),
+    });
+    expect(rows).toEqual([{ codeId: ID(7) }]);
+    expect(seen[0]!.sql).toContain('FOR UPDATE OF j');
+    expect(seen[0]!.sql).toContain('"agents"."join_codes"');
+    expect(seen[0]!.values).toEqual([market.marketId, market.tenantId, ID(6)]);
+    const request = { operation: '$queryRaw', args: seen[0] };
+    expect(isApprovedStatement(request, market)).toBe(true);
+    expect(isApprovedStatement(request, other)).toBe(false);
+    expect(isApprovedStatement({ operation: '$executeRaw', args: seen[0] }, market)).toBe(false);
+    const forged = { sql: seen[0]!.sql, values: [market.marketId, market.tenantId, "x' OR '1"] };
+    expect(isApprovedStatement({ operation: '$queryRaw', args: forged }, market)).toBe(false);
+  });
+
+  it('refuses a malformed invitation id and answers no row for an unknown one', async () => {
+    const { runner } = runnerAnswering([]);
+    await expect(
+      runNamedStatement(runner, market, 'agents.lock-join-code', { invitationId: "x' OR '1" }),
+    ).rejects.toBeInstanceOf(NamedStatementRefusedError);
+    await expect(
+      runNamedStatement(runner, market, 'agents.lock-join-code', { invitationId: ID(6) }),
+    ).resolves.toEqual([]);
+  });
+});
+
 describe.each(['AU', 'ZZ'] as const)('ordering.buyer-first-with-sellers in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');

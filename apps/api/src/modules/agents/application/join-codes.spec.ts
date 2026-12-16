@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
-import { encodeAuditFields, err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { AuditEntry, CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -10,25 +10,33 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
-import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { StepUpProofConsumer } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { AGENTS_AUDIT_ACTIONS } from '../domain/audit';
 import {
   formatJoinCode,
   isCanonicalJoinCode,
   joinCodeStatusAt,
   parseJoinCode,
-  type JoinCodeRecord,
 } from '../domain/join-code';
 import { HmacJoinCodeSecrets } from '../infrastructure/hmac-join-code-secrets';
 import { identityEmailNormaliser } from '../infrastructure/identity-agent-invitations';
 import type { AgentsDependencies } from './agents-dependencies';
 import type { AgentInvitationRefusal, AgentInvitations } from './ports/agent-invitations';
 import type { JoinCodeSettings } from './ports/agents-settings';
-import { JoinCodeOpenError, type JoinCodeRepository } from './ports/join-code.repository';
+import type { JoinCodeRepository } from './ports/join-code.repository';
+import {
+  FakeAgentJoin,
+  FakeIdentifierCheck,
+  FakeSealer,
+  InMemoryAgents,
+  InMemoryJoinCodes,
+  RecordingAudit,
+  RecordingOutbox,
+  sameBytes,
+  testId,
+} from './testing/agents-fakes';
 import { IssueJoinCode } from './use-cases/issue-join-code.use-case';
 import { RevokeJoinCode } from './use-cases/revoke-join-code.use-case';
 
@@ -39,86 +47,28 @@ import { RevokeJoinCode } from './use-cases/revoke-join-code.use-case';
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-12-16T09:00:00Z');
-const id = <T extends string>(n: number): Id<T> => {
-  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
-  if (!parsed.ok) throw new Error('bad id');
-  return parsed.value as Id<T>;
-};
+const id = testId;
 const ADMIN = id<'Account'>(0xad);
 const EMAIL = 'New.Agent@Example.com';
 
-class RecordingAudit implements AuditWriter {
-  readonly rows: AuditEntry[] = [];
-  record(context: CallContext, entry: AuditEntry): Promise<void> {
-    const definition = AGENTS_AUDIT_ACTIONS.find((d) => d.action === entry.action);
-    if (definition === undefined) throw new Error(`audit: unknown action ${entry.action}`);
-    if (!definition.actors.includes(context.actor.kind)) throw new Error('audit: actor');
-    for (const [fields, values] of [
-      [definition.before, entry.before],
-      [definition.after, entry.after],
-    ] as const) {
-      if (fields === null) continue;
-      const checked = encodeAuditFields(fields, values, { isKnownPermissionKey: () => false });
-      if (!checked.ok) throw new Error(`audit: ${JSON.stringify(checked.error)}`);
-    }
-    this.rows.push(entry);
-    return Promise.resolve();
-  }
-}
-
-const sameBytes = (a: Uint8Array, b: Uint8Array) =>
-  a.length === b.length && a.every((value, index) => value === b[index]);
-
-/** The join_codes table as the repository port promises it (Market scoped, partial unique). */
-class InMemoryJoinCodes implements JoinCodeRepository {
-  readonly rows = new Map<string, { market: string; row: JoinCodeRecord }>();
-
-  private inMarket(market: MarketContext) {
-    return [...this.rows.values()].filter((x) => x.market === market.marketId).map((x) => x.row);
-  }
-  findById(market: MarketContext, codeId: Id<'JoinCode'>) {
-    return Promise.resolve(this.inMarket(market).find((r) => r.codeId === codeId) ?? null);
-  }
-  openForEmail(market: MarketContext, emailHmacs: readonly Uint8Array[]) {
-    return Promise.resolve(
-      this.inMarket(market).filter(
-        (r) => r.closedAt === null && emailHmacs.some((h) => sameBytes(h, r.emailHmac)),
-      ),
-    );
-  }
-  add(market: MarketContext, code: JoinCodeRecord) {
-    if (
-      this.inMarket(market).some(
-        (r) => r.closedAt === null && sameBytes(r.emailHmac, code.emailHmac),
-      )
-    ) {
-      return Promise.reject(new JoinCodeOpenError());
-    }
-    this.rows.set(code.codeId, { market: market.marketId, row: code });
-    return Promise.resolve();
-  }
-  private update(market: MarketContext, codeId: string, change: Partial<JoinCodeRecord>) {
-    const entry = this.rows.get(codeId);
-    if (entry === undefined || entry.market !== market.marketId || entry.row.closedAt !== null) {
-      return false;
-    }
-    this.rows.set(codeId, { market: entry.market, row: { ...entry.row, ...change } });
-    return true;
-  }
-  close(market: MarketContext, codeId: Id<'JoinCode'>, at: Temporal.Instant) {
-    return Promise.resolve(this.update(market, codeId, { closedAt: at }));
-  }
-  revoke(market: MarketContext, codeId: Id<'JoinCode'>, at: Temporal.Instant, by: Id<'Account'>) {
-    return Promise.resolve(
-      this.update(market, codeId, { closedAt: at, revokedAt: at, revokedBy: by }),
-    );
-  }
-  /** Test helper: change a stored row (a join that went wrong 5 times, say). */
-  patch(codeId: string, change: Partial<JoinCodeRecord>) {
-    const entry = this.rows.get(codeId)!;
-    this.rows.set(codeId, { market: entry.market, row: { ...entry.row, ...change } });
-  }
-}
+/** The fake repository with some methods replaced. */
+const delegating = (
+  codes: InMemoryJoinCodes,
+  overrides: Partial<JoinCodeRepository>,
+): JoinCodeRepository => ({
+  findById: (m, c) => codes.findById(m, c),
+  openForEmail: (m, h) => codes.openForEmail(m, h),
+  add: (m, c) => codes.add(m, c),
+  close: (m, c, at) => codes.close(m, c, at),
+  revoke: (m, c, at, by) => codes.revoke(m, c, at, by),
+  findOpenReservedFor: (m, a) => codes.findOpenReservedFor(m, a),
+  lockForInvitation: (m, i) => codes.lockForInvitation(m, i),
+  countWrongCode: (m, c, seen, at) => codes.countWrongCode(m, c, seen, at),
+  reserve: (m, c, a, now, until) => codes.reserve(m, c, a, now, until),
+  clearReservation: (m, c, a) => codes.clearReservation(m, c, a),
+  redeem: (m, c, a, at) => codes.redeem(m, c, a, at),
+  ...overrides,
+});
 
 class FakeInvitations implements AgentInvitations {
   lifetime: number | null = 7 * 24 * 60;
@@ -246,7 +196,15 @@ describe.each([['AU'], ['ZZ']] as const)('agent join codes in market %s', (code)
       secrets: new HmacJoinCodeSecrets({ 1: 'old-key-0123456789', 2: 'new-key-0123456789' }, 2),
       invitations,
       emails: identityEmailNormaliser,
-      settings: { joinCodeSettings: () => Promise.resolve(settings) },
+      settings: {
+        joinCodeSettings: () => Promise.resolve(settings),
+        joinOpen: () => Promise.resolve(settings.enabled),
+      },
+      agents: new InMemoryAgents(),
+      join: new FakeAgentJoin(),
+      identifiers: new FakeIdentifierCheck(),
+      sealer: new FakeSealer(),
+      outbox: new RecordingOutbox(),
       audit,
       stepUp,
       ids: new SequenceIdGenerator(clock),
@@ -417,13 +375,7 @@ describe.each([['AU'], ['ZZ']] as const)('agent join codes in market %s', (code)
     it('answers code-open when the partial unique key refuses a race', async () => {
       expect((await issue()).ok).toBe(true);
       // The second issue read no open code (the first was not committed yet when it read).
-      const racing: JoinCodeRepository = {
-        findById: (m, c) => codes.findById(m, c),
-        openForEmail: () => Promise.resolve([]),
-        add: (m, c) => codes.add(m, c),
-        close: (m, c, at) => codes.close(m, c, at),
-        revoke: (m, c, at, by) => codes.revoke(m, c, at, by),
-      };
+      const racing = delegating(codes, { openForEmail: () => Promise.resolve([]) });
       deps = { ...deps, joinCodes: racing };
       expect(await issue()).toEqual({ ok: false, error: { code: 'agents.code-open' } });
     });
@@ -473,13 +425,9 @@ describe.each([['AU'], ['ZZ']] as const)('agent join codes in market %s', (code)
 
     it('keeps the identity error when closing the code fails too', async () => {
       invitations.fails = true;
-      const failingClose: JoinCodeRepository = {
-        findById: (m, c) => codes.findById(m, c),
-        openForEmail: (m, h) => codes.openForEmail(m, h),
-        add: (m, c) => codes.add(m, c),
+      const failingClose = delegating(codes, {
         close: () => Promise.reject(new Error('database down')),
-        revoke: (m, c, at, by) => codes.revoke(m, c, at, by),
-      };
+      });
       deps = { ...deps, joinCodes: failingClose };
       await expect(issue()).rejects.toThrow('identity down');
       expect(JSON.stringify(logs)).toContain('close-failed');

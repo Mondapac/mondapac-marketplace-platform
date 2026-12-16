@@ -1376,6 +1376,24 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'revoked_by',
       ],
     },
+    // Agents B1 part 3b: an agent row is written at the join; its account, code and creation
+    // never change and it is never deleted. agents' outbox as every module's.
+    'agents.agents': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'display_name',
+        'erased_at',
+        'hmac_key_id',
+        'identifier_hmac',
+        'identifier_scheme',
+        'identifier_sealed',
+        'tax_registered',
+        'time_zone',
+        'updated_at',
+        'version',
+      ],
+    },
+    'agents.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Legal (personalization 1b): the current marketing consent changes (granted, source, time)
     // and is never removed by the API; its history is append-only.
     'legal.marketing_consents': {

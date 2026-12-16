@@ -246,6 +246,7 @@ import { OwnZoneController } from './presentation/own-zone.controller';
 import { StoreSettingsController } from './presentation/store-settings.controller';
 import { SELLERS_EVENTS } from './domain/events';
 import { sellerProviders } from './infrastructure/seller-providers';
+import { SELLERS_BUSINESS_IDENTIFIER_CHECK } from './contracts/business-identifier-check';
 import { purgeExpiredJob } from './presentation/jobs/purge-expired.job';
 import { sweepOrphanStoreImageFilesJob } from './presentation/jobs/sweep-orphan-store-image-files.job';
 import { reconcileDecisionsJob } from './presentation/jobs/reconcile-decisions.job';
@@ -1458,6 +1459,7 @@ const REVIEW_DECISION_PORTS = {
   // SELLER_HEALTH_SIGNALS: SellerHealthModule binds the three feeds to it at start.
   exports: [
     SELLERS_WORK_QUEUE_FACADE,
+    SELLERS_BUSINESS_IDENTIFIER_CHECK,
     SELLERS_FACADE,
     // platform/ai's seller-switch port (ADR-0019 decision 7), bound by AiModule.register.
     SELLER_AI_SWITCH,

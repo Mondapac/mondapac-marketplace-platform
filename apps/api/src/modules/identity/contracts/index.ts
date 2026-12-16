@@ -33,6 +33,8 @@ export {
   type IssueAgentInvitationOutput,
   type RevokeAgentInvitationFailure,
 } from './agent-invitations.facade';
+// Agents phase 2 B1, part 3b: the agent join facade (`./agent-join.facade`) is a restricted
+// contract, not exported here: only agents' adapter of the join imports it (pnpm boundaries).
 export { IDENTITY_STEP_UP_ACTIONS, STEP_UP_PROOF_MINUTES, type StepUpFailure } from './step-up';
 export {
   IDENTITY_FACADE,

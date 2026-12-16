@@ -18,4 +18,8 @@ export class SettingsAgentsSettings implements AgentsSettingsReader {
       codeMaxTtlHours: read.codeMaxTtlHours,
     };
   }
+
+  async joinOpen(context: CallContext): Promise<boolean> {
+    return (await this.settings.agentsSettings(context)).enabled;
+  }
 }

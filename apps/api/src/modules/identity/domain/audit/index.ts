@@ -484,6 +484,22 @@ export const AgentInvitationRevokedAudit = defineAuditAction({
 });
 
 /**
+ * An agent invitation was accepted at the agent join (ADR-0045 decision 3; agents phase 2 B1,
+ * part 3b): the agent account exists, verified, with its active second factor and its active
+ * agent access. Target: the invitation. The actor is `ANONYMOUS`, bound to the invitation
+ * (`boundSubjectId`); `accountId` is the account created. No role: an agent holds none.
+ */
+export const AgentInvitationAcceptedAudit = defineAuditAction({
+  action: 'identity.agent-invitation.accepted',
+  targetType: 'identity.invitation',
+  actors: ['anonymous'],
+  after: {
+    accountId: auditField.id(),
+    boundSubjectId: auditField.id(),
+  },
+});
+
+/**
  * An admin invited someone with a sensitive role (the Platform Administrator, or a role with a
  * protected permission) where area people is reviewed: the invitation is stored held and waits
  * for another admin's approval in Admin Inbox › System requests (owner decision of 18 Nov 2026).
@@ -900,6 +916,7 @@ export const IDENTITY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.f
   InvitationProposedAudit,
   AgentInvitationIssuedAudit,
   AgentInvitationRevokedAudit,
+  AgentInvitationAcceptedAudit,
   InvitationApprovedAudit,
   InvitationAcceptedAudit,
   SecondFactorActivatedAudit,
