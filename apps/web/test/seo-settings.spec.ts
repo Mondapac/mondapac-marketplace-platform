@@ -289,12 +289,13 @@ describe('icons', () => {
     expect(manifestIcons(uploaded)[0]?.src).toBe('/icons/icon-192.png');
   });
 
-  it('answers /favicon.ico with the leaf icon (it was a 404) and a day of cache', async () => {
+  it('answers /favicon.ico with the leaf icon (it was a 404) and five minutes of cache', async () => {
     world.site = settings.DEFAULT_SITE_SEO;
     const response = await favicon.GET();
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('image/x-icon');
-    expect(response.headers.get('cache-control')).toBe('public, max-age=86400');
+    expect(response.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     const bytes = new Uint8Array(await response.arrayBuffer());
     // An .ico starts with reserved 0, type 1 and three sizes (16, 32, 48).
     expect(Array.from(bytes.slice(0, 6))).toEqual([0, 0, 1, 0, 3, 0]);

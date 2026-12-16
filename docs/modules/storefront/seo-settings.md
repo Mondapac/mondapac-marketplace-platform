@@ -113,7 +113,7 @@ template, no share image and the leaf icon. Every field of the answer is checked
   versioned files of `GET storefront/site-icons/<market>/<version>/<file>`. The fixed
   `/favicon.ico` (`app/favicon.ico/route.ts`) serves the uploaded `favicon.ico`, else the leaf
   `.ico` (`src/seo/default-favicon.ts`, made from `public/icons/icon-512.png`; the path was a
-  404), with a day of cache.
+  404), a day of cache for the upload, five minutes for the leaf.
 - **System pages.** The SEO title and description an admin writes in the page editor for Home,
   Offers and Sellers (`GET storefront/pages/<key>`, `page.seo`) are now used (they were saved but never
   read); `src/storefront/system-page-seo.ts`.
