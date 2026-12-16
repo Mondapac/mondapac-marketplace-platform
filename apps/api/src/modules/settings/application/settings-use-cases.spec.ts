@@ -1,4 +1,5 @@
 import { SETTINGS_AGENTS_MANAGE, SETTINGS_AGENTS_VIEW } from '../contracts/permissions';
+import { loosensAgents } from './settings-flow';
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
@@ -3440,6 +3441,26 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         read.statementMinAmount,
         read.payoutDay,
       ]).toEqual([false, false, 2000, 5000, 10]);
+    });
+
+    it.each([
+      ['agents-enabled', 'off', 'on', true],
+      ['agents-payout-automatic', 'off', 'on', true],
+      ['agents-payout-manual', 'on', 'off', false],
+      ['agents-default-rate-bps', '1000', '1001', true],
+      ['agents-max-rate-bps', '3000', '2999', false],
+      ['agents-code-ttl-hours', '24', '72', true],
+      ['agents-code-max-ttl-hours', '168', '24', false],
+      ['agents-referral-backdate-days', '0', '30', true],
+      ['agents-negative-balance-alert-months', '3', '4', true],
+      ['agents-conversation-writes-per-hour', '30', '31', true],
+      ['agents-statement-min-amount', '2000', '1999', true],
+      ['agents-statement-min-amount', '2000', '2001', false],
+      ['agents-statement-close-day', '1', '28', false],
+      ['agents-payout-day', '10', '28', false],
+      ['list-paging', 'prev-next', 'pages', false],
+    ])('%s from %s to %s loosens: %s', (code, current, restore, looser) => {
+      expect(loosensAgents(code, current, restore)).toBe(looser);
     });
 
     it('declares protected keys on the view, the change and the two-step action', () => {

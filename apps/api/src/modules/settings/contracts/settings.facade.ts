@@ -29,7 +29,8 @@ export interface SettingsFacade {
   /**
    * The Market's Agents settings (ADR-0045 decision 9), for any caller including the system actor
    * of a job. Never an error: a store that cannot be read, a refusal or a throw answers every safe
-   * value (module off, payouts off).
+   * value (module off, payouts off). An anonymous caller (the join) may use only `enabled` and the
+   * code lifetimes; the rates, payout switches and amounts never reach an anonymous answer.
    */
   agentsSettings(context: CallContext): Promise<AgentsSettings>;
 
