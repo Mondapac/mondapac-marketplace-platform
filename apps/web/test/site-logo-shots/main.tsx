@@ -53,7 +53,7 @@ createRoot(document.getElementById('root')!).render(
       live={false}
     >
       <div className="page">
-        <Header delivery={{ label: 'Brisbane' } as never} logo={logo} />
+        <Header delivery={{ label: 'Brisbane' }} logo={logo} />
         <div style={{ height: 120 }} />
         <Footer area="Brisbane" logo={logo} />
       </div>
