@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
@@ -86,8 +86,18 @@ const mount = () =>
     </NextIntlClientProvider>,
   );
 
-beforeEach(() => callApi.mockReset());
-afterEach(() => cleanup());
+// The first render of this file is cold (module graph, next-intl, the staged-suggestion hooks) and
+// the page then chains three mocked calls (the set, the names, the previews). On a busy CI runner
+// that chain went past Testing Library's 1 s default wait before the Offer names arrived (main red
+// on ef60271). The assertions stay the same; only the wait budget for async renders is wider.
+beforeEach(() => {
+  configure({ asyncUtilTimeout: 5000 });
+  callApi.mockReset();
+});
+afterEach(() => {
+  cleanup();
+  configure({ asyncUtilTimeout: 1000 });
+});
 
 describe('the bulk edit logic', () => {
   it('numbers values by Offer and tells the change of each', () => {
@@ -144,9 +154,12 @@ describe('the bulk edit review page', () => {
   it('filters the changes over 20%', async () => {
     routes(view([priceRow(1, '1000', '1100'), priceRow(2, '2000', '2600')]));
     mount();
+    // Wait for the names first: before they arrive the links read "Offer", and "Tea 1 is gone"
+    // would already be true.
+    await screen.findByRole('link', { name: 'Tea 1' });
     fireEvent.click(await screen.findByRole('button', { name: 'Over 20% · 1' }));
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Tea 1' })).toBeNull());
-    expect(screen.getByRole('link', { name: 'Tea 2' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Tea 2' })).toBeTruthy();
   });
 
   it('asks for a second look before a big change is sent, then saves at the version read', async () => {
