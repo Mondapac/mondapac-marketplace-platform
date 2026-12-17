@@ -62,7 +62,11 @@ const BUILT_IN_NAMES: Record<string, string> = {
 
 function builtInPalettes(): LookPalette[] {
   return PALETTES.map((code) => {
-    const [primary, secondary, highlight] = PALETTE_SWATCHES[code];
+    const [primary, secondary, highlight] = PALETTE_SWATCHES[code].map((c) => c.toLowerCase()) as [
+      string,
+      string,
+      string,
+    ];
     return {
       code,
       name: BUILT_IN_NAMES[code]!,

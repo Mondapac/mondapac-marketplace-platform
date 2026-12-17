@@ -51,7 +51,7 @@ for (const scenario of ['default', 'custom']) {
     await page.waitForTimeout(500);
     const png = await page.screenshot({ fullPage: true });
     await sharp(png)
-      .png({ palette: true, quality: 70, effort: 8, colours: 64 })
+      .png({ palette: true, quality: 70, effort: 8, colours: 256 })
       .toFile(join(out, `appearance-${scenario}-${width}.png`));
     await ctx.close();
   }

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -14,6 +16,7 @@ import {
 } from '../src/preferences/appearance.ts';
 import { AppearanceProvider } from '../src/preferences/appearance-client.tsx';
 import { PalettePicker } from '../src/preferences/palette-picker.tsx';
+import { PALETTES, PALETTE_SWATCHES } from '../src/preferences/preferences.ts';
 import messages from '../messages/en.json';
 
 const built = (code: string, name: string) => ({
@@ -156,5 +159,32 @@ describe('PalettePicker', () => {
   it('keeps today’s four when the API cannot be read', () => {
     show(DEFAULT_LOOK);
     expect(screen.getAllByRole('radio')).toHaveLength(4);
+  });
+});
+
+describe('built-in palette colours', () => {
+  // One colour per built-in palette in the buyer site, whichever way it is read: the API's answer
+  // (domain/appearance-look.ts, the source of the admin and public routes) equals the swatches
+  // that today's look (no API) and the style sheet use.
+  const source = readFileSync(
+    resolve(process.cwd(), '../api/src/modules/storefront/domain/appearance-look.ts'),
+    'utf8',
+  );
+  it.each(PALETTES)('palette %s equals the API domain colours', (code) => {
+    const block = source.slice(source.indexOf(`code: '${code}',`));
+    const pick = (role: string) =>
+      new RegExp(`${role}: '(#[0-9a-f]{6})'`, 'u').exec(block)![1]!.toLowerCase();
+    const [primary, secondary, highlight] = PALETTE_SWATCHES[code].map((c) => c.toLowerCase());
+    expect([pick('primary'), pick('secondary'), pick('highlight')]).toEqual([
+      primary,
+      secondary,
+      highlight,
+    ]);
+    const fallback = DEFAULT_LOOK.palettes.find((p) => p.code === code)!.colours;
+    expect([fallback.primary, fallback.secondary, fallback.highlight]).toEqual([
+      primary,
+      secondary,
+      highlight,
+    ]);
   });
 });
