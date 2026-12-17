@@ -26,8 +26,8 @@ import {
 
 // The pictures of the SEO tab (SEO tab, phase 1): the default share image and the site icon. An
 // editor uploads a picture, the server writes new files from its pixels and answers an id. The
-// share image is named by `defaultShareImage.ref` of the SEO settings; the site icon takes effect
-// when uploaded (a new choice row) and is shown by the buyer site from versioned public paths.
+// share image is named by `defaultShareImage.ref` of the SEO settings; the site icon is chosen
+// when the tab is saved (a new choice row) and is shown by the buyer site from versioned public paths.
 
 const logger = new Logger('StorefrontSeoImage');
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -147,19 +147,6 @@ async function store(
         context,
         StorefrontSeoImageUploaded.entry(imageId, { after: { kind } }),
       );
-      if (kind === 'icon') {
-        const choiceId = deps.ids.next<'SiteIconChoice'>();
-        await deps.seoImages.chooseSiteIcon(market, {
-          id: choiceId,
-          imageId,
-          chosenByAccountId: admin.accountId,
-          chosenAt: deps.clock.now(),
-        });
-        await deps.audit.record(
-          context,
-          StorefrontSiteIconChanged.entry(choiceId, { after: { removed: false, imageId } }),
-        );
-      }
       return ok(true);
     });
   } catch (error) {
@@ -197,7 +184,7 @@ export async function uploadShareImage(
   return store(deps, context, 'share', processed.value, bytes.length, admin);
 }
 
-/** An editor uploads the site icon: `{ image }`, a square base64 picture of 512 pixels or more. It takes effect at once. */
+/** An editor uploads a site icon: `{ image }`, a square base64 picture of 512 pixels or more. It is only stored; saving the SEO tab chooses it ({@link chooseSiteIcon}). */
 export async function uploadSiteIcon(
   deps: SeoImageDependencies,
   context: CallContext,
@@ -243,34 +230,88 @@ export async function viewSiteIcon(
   }
 }
 
-/** An editor removes the site icon: the buyer site shows the leaf icon again. The same state again changes nothing. */
-export async function removeSiteIcon(
+/**
+ * An editor chooses which uploaded icon is the site icon (`{ imageId }`), or none (`{ imageId: null }`:
+ * the leaf icon is shown again). The same choice again changes nothing (no row, no audit entry). An
+ * id that is not an icon of this Market is `validation.failed`.
+ */
+export async function chooseSiteIcon(
   deps: SeoImageDependencies,
   context: CallContext,
+  input: unknown,
 ): Promise<Result<SiteIconView, SeoImageFailure>> {
   const admin = adminOf(context);
   if (admin === null) return err({ code: 'access.denied' });
+  const body =
+    typeof input === 'object' && input !== null && !Array.isArray(input)
+      ? (input as Record<string, unknown>)
+      : null;
+  const fields: Problems = [];
+  if (body === null) problem(fields, '', 'type');
+  else {
+    for (const key of Object.keys(body)) if (key !== 'imageId') problem(fields, key, 'unknown');
+    const value = body['imageId'];
+    if (value === undefined) problem(fields, 'imageId', 'required');
+    else if (value !== null && (typeof value !== 'string' || !isSeoImageId(value))) {
+      problem(fields, 'imageId', 'format');
+    }
+  }
+  if (fields.length > 0 || body === null) return err({ code: 'validation.failed', fields });
+  const wanted = body['imageId'] as Id<'SeoImage'> | null;
   const { market } = context;
   try {
     return await deps.unitOfWork.run<SiteIconView, SeoImageFailure>(market, async () => {
-      if ((await deps.seoImages.currentSiteIcon(market)) !== null) {
+      if (wanted !== null && (await deps.seoImages.kindOf(market, wanted)) !== 'icon') {
+        return err({
+          code: 'validation.failed',
+          fields: [{ path: 'imageId', code: 'format' }],
+        } as const);
+      }
+      if ((await deps.seoImages.currentSiteIcon(market)) !== wanted) {
         const choiceId = deps.ids.next<'SiteIconChoice'>();
         await deps.seoImages.chooseSiteIcon(market, {
           id: choiceId,
-          imageId: null,
+          imageId: wanted,
           chosenByAccountId: admin.accountId,
           chosenAt: deps.clock.now(),
         });
         await deps.audit.record(
           context,
-          StorefrontSiteIconChanged.entry(choiceId, { after: { removed: true, imageId: null } }),
+          StorefrontSiteIconChanged.entry(choiceId, {
+            after: { removed: wanted === null, imageId: wanted },
+          }),
         );
       }
-      return ok({ version: null, files: {} });
+      return ok({
+        version: wanted,
+        files: wanted === null ? {} : siteIconFiles(market.marketId, wanted),
+      });
     });
   } catch {
     return err({ code: 'access.unavailable' });
   }
+}
+
+/** The files an admin preview may read, by name: the share picture and three icon sizes. */
+const PREVIEW_SIZES: readonly SeoImageSize[] = ['share', 'icon-96', 'icon-192', 'icon-512'];
+
+/**
+ * One stored file of an uploaded SEO image, for the admin panel's preview before the picture is
+ * saved or chosen (the public routes only serve what is in use). Needs `storefront.seo.view`;
+ * an id of another Market or a size that was not made is not found.
+ */
+export async function readPreviewImage(
+  deps: SeoImageDependencies,
+  context: CallContext,
+  input: { readonly imageId: unknown; readonly size: unknown },
+): Promise<Result<SeoImageBytes, SeoImageFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const id = typeof input.imageId === 'string' ? parseId<'SeoImage'>(input.imageId) : null;
+  const size = PREVIEW_SIZES.find((candidate) => candidate === input.size);
+  if (id === null || !id.ok || size === undefined) {
+    return err({ code: 'storefront.seo-image-not-found' });
+  }
+  return readFile(deps, context, id.value, size, size === 'share' ? 'share' : 'icon');
 }
 
 async function readFile(

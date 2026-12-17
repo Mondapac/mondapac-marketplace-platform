@@ -66,6 +66,7 @@ import {
   MEMBERSHIPS_VIEW_PERMISSION,
 } from '../memberships/types.ts';
 import { APPEARANCE_MANAGE_PERMISSION, APPEARANCE_VIEW_PERMISSION } from '../appearance/types.ts';
+import { SEO_EDIT_PERMISSION, SEO_VIEW_PERMISSION } from '../seo/types.ts';
 import { SUPPORT_MANAGE_PERMISSION, SUPPORT_VIEW_PERMISSION } from './types.ts';
 
 // The one map of the admin Settings pages (settings UX design, hub and roles sections). The hub,
@@ -255,6 +256,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/storefront/appearance',
         view: [APPEARANCE_VIEW_PERMISSION],
         manage: [APPEARANCE_MANAGE_PERMISSION],
+      },
+      {
+        id: 'seo',
+        labelKey: 'settings.hub.link.seo',
+        descriptionKey: 'settings.hub.about.seo',
+        keywordsKey: 'settings.hub.words.seo',
+        href: '/settings/storefront/seo',
+        view: [SEO_VIEW_PERMISSION],
+        manage: [SEO_EDIT_PERMISSION],
       },
     ],
   },

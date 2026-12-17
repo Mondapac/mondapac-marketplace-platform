@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-seo-site-icon-from-logo-mark",
+  "area": "storefront",
+  "title": "ساخت آیکون سایت از نشان مربع تب Logo",
+  "desc": "دکمهٔ «استفاده از نشان مربع Logo» در کارت آیکون سایت: سرور نشان تب Logo را بخواند و به‌عنوان آیکون سایت بسازد. فاز ۱ فقط آپلود دستی دارد.",
+  "src": "SEO settings tab, phase 1 admin tab (docs/modules/storefront/seo-settings.md)",
+  "date": "2026-12-17",
+  "trig": "بعد از ادغام تب SEO و تأیید john",
+  "prio": "پایین",
+  "status": "موکول"
+}

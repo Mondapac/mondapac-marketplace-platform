@@ -40,7 +40,8 @@ import { STOREFRONT_STEP_UP_ACTIONS } from './contracts/step-up';
 import { STOREFRONT_EVENTS } from './domain/events';
 import { SEO_IMAGE_PROCESSOR } from './application/ports/seo-image-processor';
 import { SEO_IMAGE_STORE } from './application/ports/seo-image.store';
-import { RemoveStorefrontSiteIcon } from './application/use-cases/remove-site-icon.use-case';
+import { ChooseStorefrontSiteIcon } from './application/use-cases/choose-site-icon.use-case';
+import { ViewStorefrontSeoImagePreview } from './application/use-cases/view-seo-image-preview.use-case';
 import { UploadStorefrontSeoShareImage } from './application/use-cases/upload-seo-share-image.use-case';
 import { UploadStorefrontSiteIcon } from './application/use-cases/upload-site-icon.use-case';
 import { ViewPublicStorefrontSeoMedia } from './application/use-cases/view-public-seo-media.use-case';
@@ -408,7 +409,8 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
     ...[
       UploadStorefrontSeoShareImage,
       UploadStorefrontSiteIcon,
-      RemoveStorefrontSiteIcon,
+      ChooseStorefrontSiteIcon,
+      ViewStorefrontSeoImagePreview,
       ViewStorefrontSiteIcon,
       ViewStorefrontSeoShareImage,
       ViewStorefrontSiteIconFile,

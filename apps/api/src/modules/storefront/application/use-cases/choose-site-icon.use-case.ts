@@ -2,20 +2,16 @@ import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { STOREFRONT_SEO_EDIT } from '../../contracts/permissions';
 import {
-  removeSiteIcon,
+  chooseSiteIcon,
   type SeoImageFailure,
   type SiteIconView,
 } from '../seo-images/seo-image-flow';
 import type { SeoImageDependencies } from '../storefront-dependencies';
 
-/** `storefront.remove-site-icon`: back to the leaf icon, key `storefront.seo.edit`. */
-export class RemoveStorefrontSiteIcon extends UseCase<
-  Record<string, never>,
-  SiteIconView,
-  SeoImageFailure
-> {
+/** `storefront.choose-site-icon`: which uploaded icon is the site icon, or none (the leaf icon), key `storefront.seo.edit`. */
+export class ChooseStorefrontSiteIcon extends UseCase<unknown, SiteIconView, SeoImageFailure> {
   static override readonly access: AccessDeclaration = {
-    name: 'storefront.remove-site-icon',
+    name: 'storefront.choose-site-icon',
     rule: { kind: 'permissions', allOf: [STOREFRONT_SEO_EDIT.key] },
   };
 
@@ -25,7 +21,7 @@ export class RemoveStorefrontSiteIcon extends UseCase<
   ) {
     super(gate);
   }
-  protected handle(context: CallContext) {
-    return removeSiteIcon(this.deps, context);
+  protected handle(context: CallContext, input: unknown) {
+    return chooseSiteIcon(this.deps, context, input);
   }
 }
