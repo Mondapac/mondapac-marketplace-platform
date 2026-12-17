@@ -26,6 +26,7 @@ the same permission pair.
 | `GET storefront/admin/appearance/logo` | `storefront.appearance.view` | settings in force and the pictures |
 | `PUT storefront/admin/appearance/logo` | `storefront.appearance.manage` | save all slots, switch and alt (`expectedVersion`) |
 | `POST storefront/admin/appearance/logo/images` | `storefront.appearance.manage` | upload one picture for a slot (base64 JSON) |
+| `GET storefront/admin/appearance/logo/images/:imageId/:size[.webp\|.avif]` | `storefront.appearance.view` | one rendition for the admin preview (private cache) |
 | `GET storefront/appearance` | none | `{ logo }` for the buyer app (later also palette and fonts) |
 | `GET storefront/site-logo-images/:market/:imageId/:size[.webp\|.avif]` | none | one rendition |
 

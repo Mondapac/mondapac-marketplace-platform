@@ -51,6 +51,7 @@ import { SaveStorefrontLogo } from './application/use-cases/save-site-logo.use-c
 import { UploadStorefrontLogoImage } from './application/use-cases/upload-site-logo-image.use-case';
 import { ViewPublicStorefrontLogo } from './application/use-cases/view-public-site-logo.use-case';
 import { ViewStorefrontLogoImage } from './application/use-cases/view-site-logo-image.use-case';
+import { ViewStorefrontLogoPicture } from './application/use-cases/view-site-logo-picture.use-case';
 import { ViewStorefrontLogo } from './application/use-cases/view-site-logo.use-case';
 import { AdminSiteLogoController } from './presentation/admin-site-logo.controller';
 import {
@@ -347,6 +348,7 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
       UploadStorefrontLogoImage,
       ViewPublicStorefrontLogo,
       ViewStorefrontLogoImage,
+      ViewStorefrontLogoPicture,
     ].map((type) =>
       siteLogoUseCaseProvider(
         type as new (gate: UseCaseGate, deps: SiteLogoDependencies) => unknown,

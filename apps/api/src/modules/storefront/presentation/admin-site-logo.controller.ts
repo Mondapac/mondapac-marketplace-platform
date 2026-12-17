@@ -1,4 +1,16 @@
-import { Body, Controller, Get, HttpCode, Logger, Post, Put, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Logger,
+  Param,
+  Post,
+  Put,
+  Req,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -25,6 +37,7 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { SaveStorefrontLogo } from '../application/use-cases/save-site-logo.use-case';
 import { UploadStorefrontLogoImage } from '../application/use-cases/upload-site-logo-image.use-case';
+import { ViewStorefrontLogoPicture } from '../application/use-cases/view-site-logo-picture.use-case';
 import { ViewStorefrontLogo } from '../application/use-cases/view-site-logo.use-case';
 import { closedBody, fail, refusal } from './http-answers';
 
@@ -112,6 +125,7 @@ export class AdminSiteLogoController {
     private readonly view: ViewStorefrontLogo,
     private readonly save: SaveStorefrontLogo,
     private readonly upload: UploadStorefrontLogoImage,
+    private readonly picture: ViewStorefrontLogoPicture,
   ) {}
 
   @Get()
@@ -131,6 +145,35 @@ export class AdminSiteLogoController {
     this.#log('storefront.view-logo-route', context, result.ok ? 'read' : result.error.code);
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return result.value;
+  }
+
+  @Get('images/:imageId/:size')
+  @ApiOperation({
+    summary: 'One rendition of a site logo picture (admin)',
+    description:
+      'Needs storefront.appearance.view. The same bytes as the public picture route, for the ' +
+      'preview of a picture an admin uploaded and has not saved yet. `size` is h40 or h80 (m32 ' +
+      'or m64), with `.webp` or `.avif` after it for those formats. Private cache for a year.',
+  })
+  @ApiOkResponse({ description: 'image/png, image/webp or image/avif bytes' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async file(
+    @Call() context: CallContext,
+    @Param('imageId') imageId: string,
+    @Param('size') size: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    const result = await this.picture.execute(context, { imageId, size });
+    this.#log('storefront.view-logo-picture-route', context, result.ok ? 'ok' : result.error.code);
+    if (!result.ok) {
+      response.setHeader('Cache-Control', 'no-store');
+      throw refusal(result.error, context, this.#logger);
+    }
+    response.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+    return new StreamableFile(result.value.bytes, { type: result.value.contentType });
   }
 
   @Put()
