@@ -24113,7 +24113,8 @@
       "ceiling": "This environment keeps every page out of search engines whatever the switch says.",
       "not-in-force": "Not in force here",
       "switch-help": "Asks for a launch check. Takes effect when you save, with your two-step code.",
-      "switch-text": "On"
+      "switch-text": "On",
+      "switch-text-off": "Off"
     },
     "search": {
       "title": "Search appearance",

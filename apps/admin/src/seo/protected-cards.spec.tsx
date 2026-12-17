@@ -243,7 +243,7 @@ describe('protected cards', () => {
     expect(writes()).toEqual([]);
   });
 
-  it('does not loop on a value the API stores normalised (email lower case, country upper)', async () => {
+  it('does not loop on a value the API stores normalised (email in lower case)', async () => {
     const saved = answer({ contactEmail: 'info@shop.example' }, { version: 4 });
     route([{ ok: true, status: 200, body: body(saved) }]);
     mount();

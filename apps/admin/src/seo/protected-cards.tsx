@@ -231,7 +231,7 @@ export function IndexingCard({ draft, saved, answer, canManage, onChange }: Card
         >
           <SettingCheckbox
             checked={draft.indexing === 'on'}
-            text={t(`${P}.status.switch-text`)}
+            text={t(`${P}.status.${draft.indexing === 'on' ? 'switch-text' : 'switch-text-off'}`)}
             onChange={(event) => {
               if (!event.target.checked) onChange({ indexing: 'off' });
               // Back to the saved `on` needs no checklist again.

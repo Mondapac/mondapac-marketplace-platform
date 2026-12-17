@@ -138,8 +138,8 @@ The one save bar writes `PUT seo` (when an edit field changed), then `PUT seo/pr
 protected field on the version the first call answered, then the site icon. The protected call goes
 through the shared step-up dialog (`useGuardedCall`, action `storefront.seo.change-protected`), so the
 two-step code is asked only when a protected field changed. When the edit part saved and the protected
-part did not, the protected changes stay in the draft with a message; closing the code dialog keeps the
-draft and shows nothing. Without the manage key the cards are read only and there is no switch.
+part did not (refused, a version clash or a closed code dialog), the protected changes stay in the
+draft with a message. When nothing saved yet, closing the code dialog keeps the draft and shows nothing. Without the manage key the cards are read only and there is no switch.
 
 The page compares protected values the way the API stores them (NFC, trimmed, email in lower case,
 country and GA4 id in upper case), so a saved value never shows as a change again. The switch is a

@@ -479,7 +479,7 @@ export function SeoPanel({
       </Banner>
     ),
     canSave && !canEdit ? (
-      <Banner key="edit-only" tone="info">
+      <Banner key="manage-only" tone="info">
         {t(`${P}.read-only-edit`)}
       </Banner>
     ) : null,
