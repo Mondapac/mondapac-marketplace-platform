@@ -257,9 +257,10 @@ export class RaiseOfferQueueBacklogAlert extends UseCase<
 /**
  * Sends one message after another within the budget, which starts with the first send. A send
  * that has not settled within its timeout counts as failed and is no longer awaited; once the
- * budget is spent no further send starts, and every timer is cleared before it returns.
+ * budget is spent no further send starts, and every timer is cleared before it returns. The SEO
+ * indexing mail sends the same way.
  */
-async function fanOut(
+export async function fanOut(
   transport: MailTransport,
   messages: readonly MailMessage[],
 ): Promise<{ sent: number; failed: number; notAttempted: number }> {

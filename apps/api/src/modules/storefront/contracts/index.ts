@@ -2,6 +2,8 @@
 // the read-only facade. Other modules may import only what this file exports, through ../index.ts.
 export { STOREFRONT_FACADE, type StorefrontFacade } from './storefront.facade';
 export { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
+// The indexing switch changed (SEO settings phase 3): notifications mails the senior admins.
+export { StorefrontSeoIndexingChangedV2Event } from '../domain/events';
 export {
   STOREFRONT_APPEARANCE_MANAGE,
   STOREFRONT_APPEARANCE_VIEW,

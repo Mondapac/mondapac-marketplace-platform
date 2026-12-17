@@ -1472,6 +1472,14 @@
     }
   },
   {
+    "type": "storefront.seo-indexing-changed.v2",
+    "aggregateType": "seo-settings",
+    "fields": {
+      "version": "integer",
+      "indexing": "enumOf(on|off)"
+    }
+  },
+  {
     "type": "system-requests.request-overdue.v1",
     "aggregateType": "request-reminder",
     "fields": {
