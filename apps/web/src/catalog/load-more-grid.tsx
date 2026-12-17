@@ -217,20 +217,6 @@ export function LoadMoreGrid({
       </div>
       <div className="lm">
         <p className="lm-count num">{count}</p>
-        {more && atCap ? (
-          <Link className="btn ghost lm-btn" href={listingHref(path, { ...state, page: last + 1 })}>
-            {t('next-page')}
-          </Link>
-        ) : showButton || showFallbackButton ? (
-          <button
-            className="btn ghost lm-btn"
-            type="button"
-            onClick={() => void loadMore(true)}
-            aria-busy={busy}
-          >
-            {busy ? t('loading-more') : t('load-more')}
-          </button>
-        ) : null}
         {failed ? (
           <div className="lm-error">
             <p role="alert">{t('load-more-failed')}</p>
@@ -245,13 +231,27 @@ export function LoadMoreGrid({
             ) : null}
           </div>
         ) : null}
+        {more && atCap ? (
+          <Link className="btn ghost lm-btn" href={listingHref(path, { ...state, page: last + 1 })}>
+            {t('next-page')}
+          </Link>
+        ) : showButton || showFallbackButton ? (
+          <button
+            className="btn ghost lm-btn"
+            type="button"
+            onClick={() => void loadMore(true)}
+            aria-busy={busy}
+          >
+            {busy ? t('loading-more') : t('load-more')}
+          </button>
+        ) : null}
         {!more ? (
-          <p className="lm-end">
-            {total !== undefined ? t('seen-all', { total }) : t('seen-all-some', { shown })}{' '}
+          <div className="lm-end">
+            <p>{total !== undefined ? t('seen-all', { total }) : t('seen-all-some', { shown })}</p>
             <button type="button" className="lm-top" onClick={() => window.scrollTo({ top: 0 })}>
               {t('back-to-top')}
             </button>
-          </p>
+          </div>
         ) : null}
         <p className="sr-only" role="status" aria-live="polite">
           {announcement}

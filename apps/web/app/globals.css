@@ -11378,11 +11378,28 @@ button.login {
   color: var(--sf-slate);
   text-align: center;
 }
+.lm-end {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.lm-top:focus-visible {
+  outline: 2px solid var(--sf-teal);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.lm-btn[aria-busy='true'] {
+  cursor: progress;
+  opacity: 0.7;
+}
 .lm-top {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
   appearance: none;
   background: none;
   border: 0;
-  padding: 0;
+  padding: 0 16px;
   color: var(--sf-teal);
   font: inherit;
   font-weight: 600;
