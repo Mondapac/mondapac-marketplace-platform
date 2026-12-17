@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import type { ApiRead } from '../src/storefront/api.ts';
+import type * as SeoSettings from '../src/seo/seo-settings.ts';
 
 // The category page on the live tree (categories C6): filter chips of the children shown with
 // their counts and "Other {name}" on a level-3 category, the short description, the deep crumbs,
@@ -18,6 +19,14 @@ const api = vi.hoisted(() => ({
   settings: null as Record<string, unknown> | null,
 }));
 
+// The Market's panel switch (SEO settings, phase 3), the third condition of the indexing rule.
+vi.mock('../src/seo/seo-settings.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof SeoSettings>();
+  return {
+    ...actual,
+    loadSiteSeo: async () => ({ ...(await actual.loadSiteSeo()), indexing: true }),
+  };
+});
 vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers({ host: 'shop.example' })),
   cookies: () => Promise.resolve({ get: () => undefined }),
