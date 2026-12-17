@@ -86,6 +86,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/languages/[language]', slug: 'settings-languages-language' },
     { route: '/settings/lists', slug: 'settings-lists' },
     { route: '/settings/social-media', slug: 'settings-social-media' },
+    { route: '/settings/storefront/appearance', slug: 'settings-storefront-appearance' },
     { route: '/settings/order-acceptance', slug: 'settings-order-acceptance' },
     { route: '/settings/offer-review', slug: 'settings-offer-review' },
     { route: '/settings/emergency-stop', slug: 'settings-emergency-stop' },

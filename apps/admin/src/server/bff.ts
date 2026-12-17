@@ -340,6 +340,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/order-acceptance',
     // The footer Social media settings (settings; keys settings.social-media.view / .manage).
     'settings/admin/social-media',
+    // The storefront Appearance logo (storefront; keys storefront.appearance.view / .manage).
+    'storefront/admin/appearance/logo',
     // Whether the Offer review emergency stop is on (settings; any admin, the banner).
     'settings/admin/offer-review/emergency-stop',
     // The Market's photo cutout switch (catalog; any admin, the red banner; the page asks
@@ -429,6 +431,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The footer Social media settings (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.social-media.manage.
     'settings/admin/social-media',
+    // The storefront Appearance logo (storefront): the slots, the footer switch, the alt text and
+    // `expectedVersion`.
+    'storefront/admin/appearance/logo',
     // The Offer review emergency stop (settings): value, `expectedVersion` and a required note;
     // protected key `settings.offer-review.emergency-stop`, so it may ask a fresh two-step code.
     'settings/admin/offer-review/emergency-stop',
@@ -555,6 +560,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A new tax strategy, and the choice of the active one (tax; protected key).
     'tax/admin/strategies',
     'tax/admin/strategies/active',
+    // One base64 picture for a site logo slot (storefront Appearance): the body cap of this path
+    // is the larger image one.
+    'storefront/admin/appearance/logo/images',
     // A new storefront slide, as a draft (storefront).
     'storefront/admin/slides',
     // A new storefront popup, as a draft (storefront).
@@ -1099,6 +1107,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/products/:id/images/:id/large',
     // The current image of a category, medium size only (catalog, categories C3c).
     'catalog/admin/categories/:id/images/:id/medium',
+    // A site logo picture for the Appearance preview, PNG sizes only (storefront).
+    'storefront/admin/appearance/logo/images/:id/h80',
+    'storefront/admin/appearance/logo/images/:id/m64',
     // A photo of a buyer review, for its moderation (reviews v2 phase 6): a JPEG the API wrote.
     'reviews/admin/moderation/photos/:id/thumb',
     'reviews/admin/moderation/photos/:id/large',
@@ -3837,6 +3848,8 @@ const CERT_DOCUMENT_PATH =
 const PRODUCT_IMAGE_PATH = /^catalog\/admin\/platform-products\/[0-9a-f-]{36}\/images$/i;
 /** A blog media library upload (blog): the same base64 picture cap. */
 const BLOG_MEDIA_PATH = 'blog/admin/media';
+/** A site logo picture upload (storefront Appearance): the same base64 picture cap. */
+const SITE_LOGO_IMAGES_PATH = 'storefront/admin/appearance/logo/images';
 /** Check a photo (catalog, photo studio 3g): the same base64 picture cap. */
 const PHOTO_MARK_CHECK_PATH = 'catalog/admin/photo-studio/check-photo';
 /** One picture of an import's photo step (catalog, photo studio phase 3h): the same base64 cap. */
@@ -3876,6 +3889,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && CERT_DOCUMENT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'POST' && PRODUCT_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === BLOG_MEDIA_PATH) return MAX_IMAGE_BODY_BYTES;
+  if (method === 'POST' && target === SITE_LOGO_IMAGES_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === PHOTO_MARK_CHECK_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && IMPORT_PHOTO_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && LEGAL_SIGN_OFF_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;

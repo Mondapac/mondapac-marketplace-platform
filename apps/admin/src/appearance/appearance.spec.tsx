@@ -1,0 +1,169 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '../../messages/en.json';
+
+vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+
+import { callApi } from '../api/client.ts';
+import { AppearancePanel } from './appearance-panel.tsx';
+import { appearanceProblemOf } from './errors.ts';
+import { logoAnswerOf, previewUrl, type LogoAnswer } from './types.ts';
+
+const call = vi.mocked(callApi);
+const wrap = (node: ReactNode) => (
+  <NextIntlClientProvider locale="en-AU" messages={messages}>
+    {node}
+  </NextIntlClientProvider>
+);
+const picture = (imageId: string) => ({ imageId, width: 400, height: 80 });
+const defaults = (): LogoAnswer => ({
+  version: 0,
+  main: null,
+  mark: null,
+  footer: null,
+  footerEnabled: false,
+  altText: null,
+});
+const mount = (initial = defaults(), canManage = true) =>
+  render(wrap(<AppearancePanel initial={initial} canManage={canManage} csrfToken="csrf" />));
+const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+const pngFile = (name = 'logo.png', bytes = 10, type = 'image/png') =>
+  new File([new Uint8Array(bytes)], name, { type });
+
+beforeEach(() => vi.clearAllMocks());
+afterEach(cleanup);
+
+describe('appearance answers', () => {
+  it('reads the settings and refuses another shape', () => {
+    expect(
+      logoAnswerOf({
+        version: 2,
+        main: picture('11111111-1111-4111-8111-111111111111'),
+        mark: null,
+        footer: null,
+        footerEnabled: false,
+        altText: 'Mondapac',
+      }),
+    ).toMatchObject({ version: 2, altText: 'Mondapac' });
+    expect(logoAnswerOf(null)).toBeNull();
+    expect(logoAnswerOf({ version: 'x' })).toBeNull();
+  });
+
+  it('builds the admin preview URL per slot size', () => {
+    expect(previewUrl('main', 'abc')).toBe('/api/storefront/admin/appearance/logo/images/abc/h80');
+    expect(previewUrl('mark', 'abc')).toBe('/api/storefront/admin/appearance/logo/images/abc/m64');
+  });
+
+  it('maps API failures to message keys', () => {
+    expect(appearanceProblemOf({ status: 409, code: 'storefront.conflict' })).toBe('conflict');
+    expect(appearanceProblemOf({ status: 422, code: 'file.bad-shape' })).toBe('file-bad-shape');
+    expect(appearanceProblemOf({ status: 0, code: 'network' })).toBe('unavailable');
+  });
+});
+
+describe('AppearancePanel', () => {
+  it('shows the Appearance tab, the empty logo slots and no save bar until a change', () => {
+    mount();
+    expect(screen.getByRole('heading', { name: 'Appearance' })).toBeTruthy();
+    expect(screen.getByText('Main logo')).toBeTruthy();
+    expect(screen.getByText('Small mark')).toBeTruthy();
+    expect(screen.getAllByText('Built-in icon and store name').length).toBe(3);
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  });
+
+  it('is read-only without the manage permission', () => {
+    mount(defaults(), false);
+    expect(screen.getByText('You can view these settings but not change them.')).toBeTruthy();
+    expect(screen.queryByText('Choose a picture')).toBeNull();
+  });
+
+  it('uploads a picture when chosen and saves the slot with the version seen', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    call
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        body: { imageId: id, slot: 'main', width: 400, height: 80 },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        body: {
+          version: 1,
+          main: picture(id),
+          mark: null,
+          footer: null,
+          footerEnabled: false,
+          altText: 'Mondapac',
+        },
+      });
+    mount();
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [pngFile()] } });
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(call.mock.calls[0]).toEqual([
+      'POST',
+      'storefront/admin/appearance/logo/images',
+      { slot: 'main', image: expect.stringMatching(/^[A-Za-z0-9+/=]+$/) as string },
+      'csrf',
+    ]);
+    fireEvent.change(screen.getByLabelText('Logo description'), {
+      target: { value: ' Mondapac ' },
+    });
+    await waitFor(() => screen.getByRole('button', { name: 'Save changes' }));
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+    expect(call.mock.calls[1]).toEqual([
+      'PUT',
+      'storefront/admin/appearance/logo',
+      {
+        expectedVersion: 0,
+        mainImageId: id,
+        markImageId: null,
+        footerImageId: null,
+        footerEnabled: false,
+        altText: 'Mondapac',
+      },
+      'csrf',
+    ]);
+  });
+
+  it('refuses a wrong type or a too large file before any call', async () => {
+    mount();
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [pngFile('a.gif', 10, 'image/gif')] } });
+    await screen.findByText('Use a PNG, WebP or JPEG picture.');
+    fireEvent.change(input, { target: { files: [pngFile('big.png', 2 * 1024 * 1024 + 1)] } });
+    await screen.findByText('That picture is larger than 2 MB.');
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('shows the API refusal of an upload', async () => {
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 422, code: 'file.bad-shape' },
+    });
+    mount();
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [pngFile()] } });
+    await screen.findByText('That logo is too wide. It can be at most 8 times wider than tall.');
+  });
+
+  it('keeps the draft and says so when someone saved first', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 409, code: 'storefront.conflict' },
+    });
+    call.mockResolvedValueOnce({ ok: false, failure: { status: 503, code: 'network' } });
+    mount({ ...defaults(), version: 1, main: picture(id) });
+    fireEvent.change(screen.getByLabelText('Logo description'), { target: { value: 'New' } });
+    await waitFor(() => screen.getByRole('button', { name: 'Save changes' }));
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+    expect(screen.getByLabelText<HTMLInputElement>('Logo description').value).toBe('New');
+  });
+});
