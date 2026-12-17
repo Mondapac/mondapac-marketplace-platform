@@ -89,3 +89,17 @@ version keeps the draft and shows a compare view for that part. The BFF allows
 - Screenshots: `apps/admin/test/appearance-shots` (harness) and
   `/mnt/project-files/design/storefront/appearance/shots-phase2/`.
 Not done (register): nearest-colour suggestion in the drawer, preview beside the cards on desktop.
+
+### Phase 4b: the buyer site renders the fonts
+
+- `apps/web/src/preferences/appearance.ts` reads `fonts` (a closed list again, `FONT_IDS`; an id outside it
+  is `default`) and writes the chosen stacks inline on `<html>` as `--sf-head-font`, `--sf-body-font`,
+  `--sf-fa-font`, `--sf-ar-font`; `app/globals.css` builds `--sf-font-head/body` from them (script font after
+  the English font, so Latin letters and prices keep the English fonts on fa and ar pages).
+- `src/i18n/fonts.ts` declares every font with `next/font/local` (files and licence text in
+  `src/i18n/font-files`), none preloaded except the shipped ones, and `fontClassNames(locale, picks)` puts
+  only the chosen fonts' variables on `<html>`: a font that is not chosen is never downloaded.
+- Adding a font: files and `LICENSE-*.txt` to `font-files`, a `localFont` and a `VARIABLE` entry in
+  `fonts.ts`, an id in `FONT_IDS` and `FONT_STACKS`, the API's `FONT_CHOICES`, the admin name.
+- Specimen picture of every font in the three scripts:
+  `/mnt/project-files/design/storefront/appearance/shots-phase4/fonts-specimen.webp`.
