@@ -4,6 +4,7 @@ import {
   isCategoryImportUploadRequest,
   isLegalSignOffUploadRequest,
   isTranslationImportUploadRequest,
+  isSiteLogoUploadRequest,
   isSlideImageUploadRequest,
   isPhotoMarkCheckRequest,
   isPlatformImportPhotoRequest,
@@ -118,6 +119,31 @@ describe('isSlideImageUploadRequest', () => {
     ],
   ])('keeps the small body for %s', (_name, method, url, headers) => {
     expect(isSlideImageUploadRequest(method, url, headers)).toBe(false);
+  });
+});
+
+describe('isSiteLogoUploadRequest', () => {
+  const ADMIN_OK = { cookie: '__Host-session-admin-AU=abc123_-XYZ', 'x-csrf-token': 'token' };
+  const PATH = '/storefront/admin/appearance/logo/images';
+
+  it('takes the large body of a POST of a logo picture with an admin session and CSRF header', () => {
+    expect(isSiteLogoUploadRequest('POST', PATH, ADMIN_OK)).toBe(true);
+    expect(isSiteLogoUploadRequest('POST', `${PATH}/?x=1`, ADMIN_OK)).toBe(true);
+  });
+
+  it.each([
+    ['a GET', 'GET', PATH, ADMIN_OK],
+    ['the save route', 'PUT', '/storefront/admin/appearance/logo', ADMIN_OK],
+    ['no headers', 'POST', PATH, undefined],
+    ['no CSRF header', 'POST', PATH, { cookie: ADMIN_OK.cookie }],
+    [
+      'a seller cookie',
+      'POST',
+      PATH,
+      { cookie: '__Host-session-seller-AU=abc', 'x-csrf-token': 't' },
+    ],
+  ])('keeps the small body for %s', (_name, method, url, headers) => {
+    expect(isSiteLogoUploadRequest(method, url, headers)).toBe(false);
   });
 });
 
