@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-seo-product-seller-overrides",
+  "area": "storefront",
+  "title": "بازنویسی SEO برای هر محصول و فروشنده",
+  "desc": "امکان تعیین عنوان و توضیح SEO دستی برای یک محصول یا صفحهٔ فروشنده، بالاتر از قالب نوع صفحه.",
+  "src": "SEO settings tab, phase 1 (docs/modules/storefront/seo-settings.md)",
+  "date": "2026-12-17",
+  "trig": "وقتی ادمین‌ها نیاز به تنظیم دستی صفحه‌های مهم داشته باشند",
+  "prio": "پایین",
+  "status": "موکول"
+}

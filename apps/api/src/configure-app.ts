@@ -131,6 +131,9 @@ const SLIDE_IMAGE_PATH = /^\/storefront\/admin\/slide-images\/?(?:\?.*)?$/;
 /** An admin's site logo picture (Appearance tab): `POST /storefront/admin/appearance/logo/images`. */
 const SITE_LOGO_IMAGE_PATH = /^\/storefront\/admin\/appearance\/logo\/images\/?(?:\?.*)?$/;
 
+/** An admin's SEO tab pictures (SEO tab, phase 1): the share image and the site icon. */
+const SEO_IMAGE_PATH = /^\/storefront\/admin\/seo-images\/(?:share|site-icon)\/?(?:\?.*)?$/;
+
 /** An admin session cookie of any Market: `__Host-session-admin-<MARKET>=...`. */
 const ADMIN_SESSION_COOKIE = /(?:^|;\s*)__Host-session-admin-[A-Z][A-Z0-9_]{1,7}=[^;\s]/;
 
@@ -185,6 +188,26 @@ export function isSiteLogoUploadRequest(
   headers: IncomingHttpHeaders = {},
 ): boolean {
   if (method !== 'POST' || url === undefined || !SITE_LOGO_IMAGE_PATH.test(url)) return false;
+  const csrf = headers[CSRF_HEADER];
+  return (
+    typeof headers.cookie === 'string' &&
+    ADMIN_SESSION_COOKIE.test(headers.cookie) &&
+    typeof csrf === 'string' &&
+    csrf.length > 0
+  );
+}
+
+/**
+ * True for an SEO tab picture upload (share image or site icon) that may carry the large body: a
+ * POST to one of the two routes that holds an admin session cookie and the CSRF header, the same
+ * pre-filter as the slide images. A cheap pre-filter only: the actor guard still checks both.
+ */
+export function isSeoImageUploadRequest(
+  method: string | undefined,
+  url: string | undefined,
+  headers: IncomingHttpHeaders = {},
+): boolean {
+  if (method !== 'POST' || url === undefined || !SEO_IMAGE_PATH.test(url)) return false;
   const csrf = headers[CSRF_HEADER];
   return (
     typeof headers.cookie === 'string' &&
@@ -601,6 +624,12 @@ export function configureApp(app: NestExpressApplication): void {
   app.useBodyParser('raw', {
     type: (request) => isSiteLogoUploadRequest(request.method, request.url, request.headers),
     limit: SITE_LOGO_BODY_LIMIT,
+    inflate: false,
+  });
+  // An admin's SEO tab picture (share image, site icon): one base64 picture, same pre-filter.
+  app.useBodyParser('raw', {
+    type: (request) => isSeoImageUploadRequest(request.method, request.url, request.headers),
+    limit: STORE_PROFILE_SAVE_BODY_LIMIT,
     inflate: false,
   });
   // An admin's photo of a PLATFORM product takes the same body, under the same pre-filter (P1).

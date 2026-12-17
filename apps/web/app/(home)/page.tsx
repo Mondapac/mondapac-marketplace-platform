@@ -5,9 +5,22 @@ import { JsonLd } from '../../src/seo/json-ld.tsx';
 import { pageMetadata, requestOrigin, seoDescription } from '../../src/seo/metadata.ts';
 import { homeStructuredData } from '../../src/seo/structured-data.ts';
 import { loadHomeContent } from '../../src/storefront/source.ts';
+import { loadSystemPageSeo } from '../../src/storefront/system-page-seo.ts';
 
 export async function generateMetadata() {
-  return pageMetadata({ description: await seoDescription('home'), path: '/' });
+  const [fallback, own] = await Promise.all([seoDescription('home'), loadSystemPageSeo('home')]);
+  return pageMetadata({
+    // What the admin wrote in the page editor wins over the page type's template and the code text.
+    description: own.description ?? fallback,
+    ...(own.title === undefined ? {} : { absoluteTitle: own.title }),
+    template: {
+      type: 'home',
+      values: {},
+      title: own.title === undefined,
+      description: own.description === undefined,
+    },
+    path: '/',
+  });
 }
 
 export default async function HomePage({

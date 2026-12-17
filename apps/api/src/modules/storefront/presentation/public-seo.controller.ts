@@ -5,6 +5,7 @@ import type { Response } from 'express';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { RoutePopulation } from '../../../platform/call-context/route-population.decorator';
 import { ViewPublicStorefrontSeo } from '../application/use-cases/view-public-seo.use-case';
+import { ViewPublicStorefrontSeoMedia } from '../application/use-cases/view-public-seo-media.use-case';
 import { PublicSeoBody } from './seo.dto';
 
 /**
@@ -18,14 +19,20 @@ import { PublicSeoBody } from './seo.dto';
 export class PublicSeoController {
   readonly #logger = new Logger('PublicSeoController');
 
-  constructor(private readonly view: ViewPublicStorefrontSeo) {}
+  constructor(
+    private readonly view: ViewPublicStorefrontSeo,
+    private readonly media: ViewPublicStorefrontSeoMedia,
+  ) {}
 
   @Get()
   @ApiOperation({
     summary: 'The SEO settings of the Market (public)',
     description:
       'No session needed. Answers the code defaults (indexing off) while an admin has saved nothing. ' +
-      'The effective indexing rule (env ceiling, this setting, sample data) is applied by the buyer app.',
+      'The effective indexing rule (env ceiling, this setting, sample data) is applied by the buyer app. ' +
+      '`shareImage.url` is the public path of an uploaded share picture (absent for a ready-made ' +
+      'key); `siteIcon` is null (leaf icon) or `{ version, hasIcon: true }` for the files under ' +
+      '/storefront/site-icons/{market}/{version}/{file}.',
   })
   @ApiOkResponse({ type: PublicSeoBody })
   async read(@Call() context: CallContext, @Res({ passthrough: true }) response: Response) {
@@ -39,6 +46,19 @@ export class PublicSeoController {
     });
     // The use case cannot fail ("never"); a refusal here would be the gate's.
     if (!result.ok) throw new Error('storefront.view-public-seo refused');
-    return { seo: result.value };
+    const seo = result.value;
+    const media = await this.media.execute(context, { shareRef: seo.shareImage?.ref ?? null });
+    const { shareImageUrl, siteIcon } = media.ok
+      ? media.value
+      : { shareImageUrl: null, siteIcon: null };
+    return {
+      seo: {
+        ...seo,
+        shareImage: seo.shareImage
+          ? { ...seo.shareImage, ...(shareImageUrl === null ? {} : { url: shareImageUrl }) }
+          : seo.shareImage,
+        siteIcon,
+      },
+    };
   }
 }

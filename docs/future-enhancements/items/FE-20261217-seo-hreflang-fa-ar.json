@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-seo-hreflang-fa-ar",
+  "area": "storefront",
+  "title": "برچسب hreflang برای فارسی و عربی",
+  "desc": "وقتی سایت به زبان دوم منتشر شود، هر صفحه آدرس‌های جایگزین زبانی را در head اعلام کند.",
+  "src": "SEO settings tab, phase 1 (docs/modules/storefront/seo-settings.md)",
+  "date": "2026-12-17",
+  "trig": "وقتی زبان دوم برای خریداران منتشر شود",
+  "prio": "پایین",
+  "status": "موکول"
+}

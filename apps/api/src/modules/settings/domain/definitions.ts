@@ -650,6 +650,8 @@ export function familiesOf(value: string): readonly string[] {
 export interface IntegerBounds {
   readonly min: number;
   readonly max: number;
+  /** When set, the value must be a multiple of it (the listing sizes, so grid rows stay full). */
+  readonly multipleOf?: number;
 }
 
 export interface SettingDefinition {
@@ -932,6 +934,65 @@ const AGENTS_DEFINITIONS: readonly SettingDefinition[] = [
     integer: { min: 1, max: 300 },
     defaultValue: '30',
     safeValue: '10',
+  },
+];
+
+/**
+ * The buyer site's product listings (lazy load phase 1, design 16 Dec 2026): how the category,
+ * search, brand, store and offers pages bring more products, one setting for every device.
+ * `numbered` is numbered pages (today on desktop), `load-more` a button, `auto` loading on scroll
+ * with the button after `storefront-listing-auto-loads` loads (0: never a button). The first batch
+ * is always in the server HTML, so the numbered links stay for crawlers. The public route
+ * `GET settings/public/storefront-listing` answers these four numbers and the style to the site.
+ */
+export const STOREFRONT_LISTING_STYLE_VALUES = ['numbered', 'load-more', 'auto'] as const;
+export type StorefrontListingStyle = (typeof STOREFRONT_LISTING_STYLE_VALUES)[number];
+export const STOREFRONT_LISTING_STYLE_CODE = 'storefront-listing-style';
+export const STOREFRONT_LISTING_PAGE_SIZE_CODE = 'storefront-listing-page-size';
+export const STOREFRONT_LISTING_AUTO_LOADS_CODE = 'storefront-listing-auto-loads';
+export const STOREFRONT_LISTING_MAX_PRODUCTS_CODE = 'storefront-listing-max-products';
+
+/** Every code of the Product listings tab, in page order. */
+export const STOREFRONT_LISTING_CODES: readonly string[] = Object.freeze([
+  STOREFRONT_LISTING_STYLE_CODE,
+  STOREFRONT_LISTING_PAGE_SIZE_CODE,
+  STOREFRONT_LISTING_AUTO_LOADS_CODE,
+  STOREFRONT_LISTING_MAX_PRODUCTS_CODE,
+]);
+
+const STOREFRONT_LISTING_DEFINITIONS: readonly SettingDefinition[] = [
+  {
+    code: STOREFRONT_LISTING_STYLE_CODE,
+    label: 'Storefront listing loading style',
+    values: STOREFRONT_LISTING_STYLE_VALUES,
+    defaultValue: 'auto',
+    // An unreadable store keeps the numbered pages every crawler and browser already handles.
+    safeValue: 'numbered',
+  },
+  {
+    code: STOREFRONT_LISTING_PAGE_SIZE_CODE,
+    label: 'Storefront listing products per load',
+    values: [],
+    // 12 to 60 in steps of 12, so rows of 2, 3, 4 and 6 columns are always full.
+    integer: { min: 12, max: 60, multipleOf: 12 },
+    defaultValue: '24',
+    safeValue: '24',
+  },
+  {
+    code: STOREFRONT_LISTING_AUTO_LOADS_CODE,
+    label: 'Storefront listing automatic loads before the button (0 = never)',
+    values: [],
+    integer: { min: 0, max: 10 },
+    defaultValue: '3',
+    safeValue: '3',
+  },
+  {
+    code: STOREFRONT_LISTING_MAX_PRODUCTS_CODE,
+    label: 'Storefront listing maximum products on one page',
+    values: [],
+    integer: { min: 96, max: 480, multipleOf: 12 },
+    defaultValue: '240',
+    safeValue: '240',
   },
 ];
 
@@ -1657,6 +1718,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
   },
   ...SOCIAL_DEFINITIONS,
   ...AGENTS_DEFINITIONS,
+  ...STOREFRONT_LISTING_DEFINITIONS,
 ]);
 
 export const SETTING_CODES: readonly string[] = SETTING_DEFINITIONS.map((d) => d.code);
@@ -1683,5 +1745,7 @@ export function acceptedValue(definition: SettingDefinition, value: unknown): st
   const text = typeof value === 'number' && Number.isSafeInteger(value) ? String(value) : value;
   if (typeof text !== 'string' || !DECIMAL.test(text)) return null;
   const number = Number(text);
-  return number >= definition.integer.min && number <= definition.integer.max ? text : null;
+  const { min, max, multipleOf } = definition.integer;
+  if (multipleOf !== undefined && number % multipleOf !== 0) return null;
+  return number >= min && number <= max ? text : null;
 }

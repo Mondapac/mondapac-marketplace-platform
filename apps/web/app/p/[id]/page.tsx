@@ -50,6 +50,16 @@ export async function generateMetadata({ params }: Props) {
     name: product.name,
     description,
     path,
+    // The admin's template for product pages; price and stock are never in it.
+    template: {
+      type: 'product',
+      values: {
+        product: product.name,
+        seller: product.offers[0].seller.name,
+        category: product.categoryTrail?.at(-1)?.name ?? '',
+        summary: product.description,
+      },
+    },
     // The link preview (1200 x 630, photo studio 3f), else the first large photo.
     ...((product.previewImage ?? product.photos[0]) === undefined
       ? {}

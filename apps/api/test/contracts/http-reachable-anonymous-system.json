@@ -410,6 +410,11 @@
     "reason": "The buyer site's footer reads the social links the admin switched on and the company ABN on every page, signed in or not: both are public by nature (the same links and number are printed in the footer). No input is taken; the answer holds only networks that are on AND have an https link on that network's own host, and an unreadable store answers none."
   },
   {
+    "name": "settings.read-public-storefront-listing",
+    "rule": "anonymous",
+    "reason": "The buyer site's product pages read how they bring more products (loading style, products per load, automatic loads, page cap) for any visitor, signed in or not: the numbers are public by nature, the answer is the same for every caller and nothing about a person is read or stored. An unreadable store answers the numbered pages."
+  },
+  {
     "name": "shipping.delivery-area",
     "rule": "anonymous",
     "reason": "The buyer site asks whether the Market delivers to a postcode before sign-in (cart, checkout, Deliver to): the answer is the public ServiceArea configuration; nothing about a person is read or stored."
@@ -445,6 +450,11 @@
     "reason": "The buyer site reads the Market's SEO settings (site name, title templates, organisation details, indexing switch) for a visitor with no session: public fields only, never the version, the editor or a focus keyword; the code defaults while nothing is saved."
   },
   {
+    "name": "storefront.view-public-seo-media",
+    "rule": "anonymous",
+    "reason": "The public SEO read adds the URL of the uploaded share picture and the version of the site icon in force, for a visitor with no session: only the id of an image of the request's Market that is already public by its own routes; a fault answers none of them, never an error."
+  },
+  {
     "name": "storefront.view-public-site-logo",
     "rule": "anonymous",
     "reason": "The buyer site header and footer read the site logo for a visitor with no session: only pictures the request's Market settings name (the footer picture only when the footer has its own), as paths of stored sizes; nothing else is returned."
@@ -473,6 +483,16 @@
     "name": "storefront.view-published-slides",
     "rule": "anonymous",
     "reason": "The buyer site draws the slider of a position (home hero, ...) for a visitor with no session: only approved slides of the request's Market inside their window whose link target is alive in that Market (a suspended seller or a dead link drops the slide); plain texts, ready-made image keys and site paths only; cache-control at most 60 seconds and never past the next start or end."
+  },
+  {
+    "name": "storefront.view-seo-share-image",
+    "rule": "anonymous",
+    "reason": "Crawlers and chat apps load the default share picture for a visitor with no session: the single stored JPEG of a share image of the request's Market, found by its unguessable id (an icon id is not found); server-written and metadata-free, hash checked, cached five minutes; nothing else is returned."
+  },
+  {
+    "name": "storefront.view-site-icon-file",
+    "rule": "anonymous",
+    "reason": "Browsers load the site icon files (favicon, touch and app icons) for a visitor with no session: one of seven fixed file names of an icon image of the request's Market, found by its unguessable version id; server-written PNG or ICO, metadata-free, hash checked, cached a day (a new icon is a new version in the path); nothing else is returned."
   },
   {
     "name": "storefront.view-site-logo-image",

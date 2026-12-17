@@ -48,6 +48,7 @@ export async function generateMetadata({ params, searchParams }: Props) {
         about: shop.about ?? '',
       }),
       path,
+      template: { type: 'seller', values: { seller: shop.name, city: shop.location } },
       // Only a seller with at least one listed product is indexed (SEO plan, decision 5). A failed
       // products read leaves the page out.
       noindex: !hasListedProducts(shop),

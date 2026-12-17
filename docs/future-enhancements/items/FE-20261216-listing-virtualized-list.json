@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261216-listing-virtualized-list",
+  "area": "storefront",
+  "title": "فهرست مجازی (virtualized) برای فهرست‌های بسیار بلند",
+  "desc": "تا حافظهٔ گوشی‌های ضعیف با هزاران کارت پر نشود؛ امروز سقف «Maximum products on one page» این خطر را محدود می‌کند.",
+  "src": "design/storefront/lazy-load/storefront-lazy-load-design-fa.html",
+  "date": "2026-12-16",
+  "trig": "اگر اندازه‌گیری حافظه یا کندی روی گوشی‌های ضعیف مشکل نشان داد",
+  "prio": "پایین",
+  "status": "موکول"
+}

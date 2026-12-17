@@ -83,6 +83,31 @@ business identity data, which for a sole trader can be personal data. The public
 them on purpose (organisation markup). Every version keeps a copy and the application role has
 no DELETE, so an erasure request needs a purge run as the migration role.
 
+## Pictures of the SEO tab (SEO tab, phase 1)
+
+Two pictures belong to the SEO tab. Both are uploaded as base64 JSON through the shared image
+pipeline (type by content, bounded decode, orientation applied, every metadata block dropped; the
+upload is never stored) and kept in `storefront.seo_images` and `seo_image_renditions`, with
+`site_icon_choices` as the insert-only history of which icon is current (migration
+`20261217010000_storefront_seo_images`). The key of a file is `seo-images/<image id>/<size>` (CHECK).
+
+| Route | Needs | What |
+| --- | --- | --- |
+| `POST /storefront/admin/seo-images/share` | edit | `{ image }`, JPEG, PNG or WebP, at least 1200 x 630, at most 5 MiB. Written as a 1200 x 630 JPEG. Answers `{ imageId, width, height }`; save `imageId` as `defaultShareImage.ref` with alt text. |
+| `POST /storefront/admin/seo-images/site-icon` | edit | `{ image }`, a square picture (2 per cent tolerance), at least 512, at most 2 MiB. Writes `favicon.ico` (16, 32, 48), PNG 48, 96, 192, 512, the Apple touch icon 180 (on white) and a maskable 512 (mark in the middle 80 per cent, on white). Takes effect at once. |
+| `GET /storefront/admin/seo-images/site-icon` | view | `{ version, files }`; `version` null while the leaf icon is shown. |
+| `DELETE /storefront/admin/seo-images/site-icon` | edit | Back to the leaf icon (a choice row with no image). Twice changes nothing. |
+| `GET /storefront/seo-images/{market}/{imageId}/share` | none | The share JPEG, `public, max-age=300`. |
+| `GET /storefront/site-icons/{market}/{version}/{file}` | none | One of `favicon.ico`, `icon-48.png`, `icon-96.png`, `apple-180.png`, `icon-192.png`, `icon-512.png`, `maskable-512.png`; `public, max-age=86400`. A new icon is a new version, so a new URL. |
+
+The public `GET /storefront/seo` gains `shareImage.url` (only when the setting's ref is an uploaded
+share image of this Market; a ready-made key keeps no url) and `siteIcon` (`null` or
+`{ version, hasIcon: true }`). Both come from a separate use case, so a fault there never takes the
+SEO read down. Audit: `storefront.seo-image.upload` (`kind`) and `storefront.site-icon.change`
+(`removed`, `imageId`). The raw body is read as bytes for the two POST routes only (admin cookie and
+CSRF header pre-filter in `configure-app.ts`, like the slide images). Not built here (register):
+SVG icons.
+
 ## Known gaps (tracked)
 
 - The database CHECK for invisible characters lists the common `Cf` ranges by hand; the API's
@@ -90,3 +115,32 @@ no DELETE, so an erasure request needs a purge run as the migration role.
   is the control; widen the list when the next migration touches the table.
 - `page_templates` is checked for its six page types in the database; the keys and text bounds
   inside each page type are checked by the API only.
+
+## Buyer app (S5, phase 2: the site reads the settings)
+
+`apps/web/src/seo/seo-settings.ts` reads `GET storefront/seo` once a minute per Market (calls that
+arrive during a read share it). A failed, off or slow read (1.5 s) answers the code defaults and is
+tried again after ten seconds: the message catalogue's store title and description, the code title
+template, no share image and the leaf icon. Every field of the answer is checked again before use
+(plain text and its bounds, `{title}` in the title template, the share image path only on the API's
+`seo-images` route, the icon version a UUID).
+
+- **Titles and descriptions.** `siteName` is the site name in titles, `og:site_name` and the manifest;
+  `titleTemplate` wraps each page's own name (`{title} | {site}`); `defaultDescription` is the root
+  and manifest description. `pageMetadata` takes an optional `template` (page type and values): the
+  admin's template for that type fills the title and description the page has no text of its own
+  for (a category's or system page's own SEO text wins; a template with a placeholder that has no
+  value is skipped). The home template title is the whole title. Filled in one pass: a value that
+  holds `{x}` is never read again. `{count}` is not filled yet (future register).
+- **Share image.** `shareImage.url` (an API path) is linked on `STOREFRONT_IMAGE_ORIGIN` for `og:image`
+  and the Twitter card where a page has no image of its own; none without an image origin.
+- **Icons.** `siteIcon` (`{ version, hasIcon }`) switches the head and manifest icons to the
+  versioned files of `GET storefront/site-icons/<market>/<version>/<file>`. The fixed
+  `/favicon.ico` (`app/favicon.ico/route.ts`) serves the uploaded `favicon.ico`, else the leaf
+  `.ico` (`src/seo/default-favicon.ts`, made from `public/icons/icon-512.png`; the path was a
+  404), a day of cache for the upload, five minutes for the leaf.
+- **System pages.** The SEO title and description an admin writes in the page editor for Home,
+  Offers and Sellers (`GET storefront/pages/<key>`, `page.seo`) are now used (they were saved but never
+  read); `src/storefront/system-page-seo.ts`.
+- **Not in this phase.** Verification tags, the analytics id, the indexing switch and the OnlineStore
+  business facts are phase 3; `indexingOn()` still follows `STOREFRONT_INDEXING` and sample data only.

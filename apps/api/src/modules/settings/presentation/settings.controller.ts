@@ -39,6 +39,12 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { ChangeSocialMediaSettings } from '../application/use-cases/change-social-media-settings.use-case';
 import { ViewSocialMediaSettings } from '../application/use-cases/view-social-media-settings.use-case';
+import { ViewStorefrontListingSettings } from '../application/use-cases/view-storefront-listing-settings.use-case';
+import { ChangeStorefrontListingSettings } from '../application/use-cases/change-storefront-listing-settings.use-case';
+import {
+  ReadPublicStorefrontListing,
+  STOREFRONT_LISTING_SAFE,
+} from '../application/use-cases/read-public-storefront-listing.use-case';
 import { ReadPublicFooterDetails } from '../application/use-cases/read-public-footer-details.use-case';
 import { ChangeAiGatewayEmergencyStop } from '../application/use-cases/change-ai-gateway-emergency-stop.use-case';
 import { ChangeAiGatewayLimits } from '../application/use-cases/change-ai-gateway-limits.use-case';
@@ -146,6 +152,8 @@ import {
   reviewsBlockedWordBody,
   FooterDetailsBody,
   footerDetailsBody,
+  StorefrontListingBody,
+  storefrontListingBody,
 } from './settings.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
@@ -232,6 +240,8 @@ export class AdminSettingsController {
     private readonly changeSocialMedia: ChangeSocialMediaSettings,
     private readonly viewAgents: ViewAgentsSettings,
     private readonly changeAgents: ChangeAgentsSettings,
+    private readonly viewStorefrontListing: ViewStorefrontListingSettings,
+    private readonly changeStorefrontListing: ChangeStorefrontListingSettings,
   ) {}
 
   // The reviews blocked words (reviews v2 phase 0, PR 1b): their own list, per language.
@@ -1675,6 +1685,75 @@ export class AdminSettingsController {
     return settingsChangeListBody(result.value);
   }
 
+  @Get('storefront-listing')
+  @ApiOperation({
+    summary: 'The Storefront settings Product listings tab of the Market (admin)',
+    description:
+      'Needs settings.storefront-listing.view (lazy load phase 1). storefront-listing-style ' +
+      '(numbered, load-more or auto; auto by default), storefront-listing-page-size (12 to 60 in ' +
+      'steps of 12; 24), storefront-listing-auto-loads (0 to 10; 3) and ' +
+      'storefront-listing-max-products (96 to 480 in steps of 12; 240), each with its version ' +
+      '(0 while the default is in force).',
+  })
+  @ApiOkResponse({ type: SettingsListBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async storefrontListingSettings(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewStorefrontListing.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-storefront-listing-settings-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsListBody(result.value);
+  }
+
+  @Put('storefront-listing')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Change the Product listings tab of the Market (admin)',
+    description:
+      'Needs settings.storefront-listing.manage (protected); refused in an acting-as session. ' +
+      '`changes` lists each changed setting once with the version the admin saw. All or nothing: ' +
+      'a stale version of any of them is 409 settings.conflict and nothing is saved. A value ' +
+      'outside its bounds or not a multiple of 12 is validation.failed. Each change is audited ' +
+      'and, where reviewed, opens its own review request. ' +
+      REVIEWED,
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeOfferReviewRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putStorefrontListing(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['changes', 'note']);
+    if (invalid !== null) throw invalid;
+    const { changes, note } = requestBody as { changes?: unknown; note?: unknown };
+    const result = await this.changeStorefrontListing.execute(context, { changes, note });
+    logRoute(
+      this.#logger,
+      'settings.change-storefront-listing-settings-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
   @Get('ai')
   @ApiOperation({
     summary: 'The AI settings of the Market (admin)',
@@ -1924,7 +2003,10 @@ export class SellerSettingsController {
 @RoutePopulation('customer')
 @Controller('settings/public')
 export class PublicSettingsController {
-  constructor(private readonly footer: ReadPublicFooterDetails) {}
+  constructor(
+    private readonly footer: ReadPublicFooterDetails,
+    private readonly listing: ReadPublicStorefrontListing,
+  ) {}
 
   @Get('footer')
   @ApiOperation({
@@ -1942,5 +2024,23 @@ export class PublicSettingsController {
     const result = await this.footer.execute(context, {});
     // The use case never fails (its error type is never).
     return footerDetailsBody(result.ok ? result.value : { social: [], abn: null });
+  }
+
+  @Get('storefront-listing')
+  @ApiOperation({
+    summary: 'How the product pages bring more products (public)',
+    description:
+      'No session needed. The loading style, products per load, automatic loads before the ' +
+      'button and the page cap of the Market. An unreadable store answers the numbered pages.',
+  })
+  @ApiOkResponse({ type: StorefrontListingBody })
+  async storefrontListing(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.listing.execute(context, {});
+    // The use case never fails (its error type is never); the safe value is the numbered pages.
+    return storefrontListingBody(result.ok ? result.value : STOREFRONT_LISTING_SAFE);
   }
 }

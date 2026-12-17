@@ -199,6 +199,27 @@ export const SETTINGS_SOCIAL_MEDIA_MANAGE = definePermission('settings', {
 });
 
 /**
+ * See the Storefront settings › Product listings tab: how the buyer site's product pages bring
+ * more products. Protected like the Social media view key: the Viewer default role already holds
+ * the most keys a seeded role may list, so it is given through a custom role.
+ */
+export const SETTINGS_STOREFRONT_LISTING_VIEW = definePermission('settings', {
+  key: 'settings.storefront-listing.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Change the Product listings tab (lazy load phase 1). Protected: it changes how every product
+ * page of the buyer site loads. Audited per setting and reviewed where the Market reviews the area.
+ */
+export const SETTINGS_STOREFRONT_LISTING_MANAGE = definePermission('settings', {
+  key: 'settings.storefront-listing.manage',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
  * See the Market's buyer reviews settings (reviews v2 phase 0): the status, the emergency stop,
  * the windows, the publish mode, the automatic checks and the seller tools, with their history.
  * Protected, like the old reviews switch's `reviews.settings.view`: only the Platform
@@ -269,4 +290,6 @@ export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_REVIEWS_VIEW,
   SETTINGS_SOCIAL_MEDIA_MANAGE,
   SETTINGS_SOCIAL_MEDIA_VIEW,
+  SETTINGS_STOREFRONT_LISTING_MANAGE,
+  SETTINGS_STOREFRONT_LISTING_VIEW,
 ]);

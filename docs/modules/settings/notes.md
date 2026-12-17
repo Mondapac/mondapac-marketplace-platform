@@ -351,3 +351,22 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   production (phase 6 at the latest; owner switch-on checklist).
 - `agents` shows anonymous callers (the join) only whether the module is on and the code lifetime,
   never the rates, payout switches or amounts, though the facade read is anonymous.
+
+## Storefront product listings (lazy load, phase 1)
+
+- Design: `design/storefront/lazy-load/storefront-lazy-load-design-fa.html` (john: automatic with a button
+  after 3 loads, 24 per load, one setting for every device). The admin tab (Settings › Storefront settings ›
+  Product listings, phase 2) and the buyer pages (phases 3 and 4) are built later; this phase is the API only.
+- Four settings, no migration (definitions in code, rows in `market_settings`):
+  `storefront-listing-style` (`numbered`, `load-more`, `auto`; default `auto`, safe `numbered`),
+  `storefront-listing-page-size` (12 to 60 in steps of 12; 24), `storefront-listing-auto-loads`
+  (0 to 10, 0 = never a button; 3) and `storefront-listing-max-products` (96 to 480 in steps of 12; 240).
+  `IntegerBounds.multipleOf` is new: a value that is not a multiple is refused.
+- Keys `settings.storefront-listing.view` and `.manage`, both protected (the Viewer role is at its key
+  limit, like Social media). `GET` and `PUT settings/admin/storefront-listing` (`changes` + `note`, all or
+  nothing, audited per setting: the style as `market-setting.changed`, the numbers as `number-changed`).
+- Public read: `GET settings/public/storefront-listing` (anonymous, `no-store`) answers
+  `{ style, pageSize, autoLoads, maxProducts }`. A missing row is the default; an unreadable store answers
+  the numbered pages with today's 24. `maxProducts` is never below `pageSize`.
+- Deferred (register): separate setting per device, per category, virtualized list.
+

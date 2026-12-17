@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-seo-site-icon-svg",
+  "area": "storefront",
+  "title": "آیکون سایت به‌صورت SVG",
+  "desc": "پذیرش SVG برای آیکون سایت (نیاز به پاک‌سازی امن SVG)؛ امروز فقط PNG یا WebP مربع از ۵۱۲ پیکسل.",
+  "src": "SEO settings tab, phase 1 (docs/modules/storefront/seo-settings.md)",
+  "date": "2026-12-17",
+  "trig": "بعد از بررسی امنیتی پاک‌سازی SVG",
+  "prio": "پایین",
+  "status": "موکول"
+}

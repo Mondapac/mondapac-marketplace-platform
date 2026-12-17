@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261216-listing-style-per-category",
+  "area": "storefront",
+  "title": "تنظیم جدا برای هر دستهٔ محصول در بارگذاری فهرست",
+  "desc": "مثلاً دستهٔ گوشت با ۱۲ محصول در هر بار و عکس بزرگ‌تر.",
+  "src": "design/storefront/lazy-load/storefront-lazy-load-design-fa.html",
+  "date": "2026-12-16",
+  "trig": "پس از ساخت فاز ۳ و ۴ و اگر دسته‌ها نیاز متفاوت داشتند",
+  "prio": "پایین",
+  "status": "موکول"
+}

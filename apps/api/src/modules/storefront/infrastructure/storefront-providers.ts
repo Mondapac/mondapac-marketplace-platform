@@ -40,6 +40,13 @@ import {
   type SlideImageProcessor,
 } from '../application/ports/slide-image-processor';
 import { SLIDE_IMAGE_STORE, type SlideImageStore } from '../application/ports/slide-image.store';
+import {
+  SEO_IMAGE_PROCESSOR,
+  type SeoImageProcessor,
+} from '../application/ports/seo-image-processor';
+import { SEO_IMAGE_STORE, type SeoImageStore } from '../application/ports/seo-image.store';
+import { PrismaSeoImageStore } from './prisma-seo-image.store';
+import { SharpSeoImageProcessor } from './sharp-seo-image-processor';
 import { PrismaSlideImageStore } from './prisma-slide-image.store';
 import {
   SITE_LOGO_PROCESSOR,
@@ -111,6 +118,15 @@ export const storefrontProviders: readonly FactoryProvider[] = [
   {
     provide: SITE_LOGO_PROCESSOR,
     useFactory: (): SiteLogoProcessor => new SharpSiteLogoProcessor(),
+  },
+  {
+    provide: SEO_IMAGE_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SeoImageStore => new PrismaSeoImageStore(prisma),
+  },
+  {
+    provide: SEO_IMAGE_PROCESSOR,
+    useFactory: (): SeoImageProcessor => new SharpSeoImageProcessor(),
   },
   {
     provide: SLIDE_TARGETS,

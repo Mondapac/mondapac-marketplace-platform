@@ -361,6 +361,64 @@ model StorefrontSlideImageRendition {
   @@schema("storefront")
 }
 
+/// An image an admin uploaded for the SEO tab: the default share image (kind `share`, one JPEG
+/// rendition) or a site icon (kind `icon`, the favicon and app icon files). Insert-only; the raw
+/// upload is never stored.
+model StorefrontSeoImage {
+  marketId          String                         @map("market_id") @db.VarChar(8)
+  tenantId          String                         @map("tenant_id")
+  id                String                         @db.Uuid
+  /// share | icon (CHECK).
+  kind              String
+  uploaderAccountId String                         @map("uploader_account_id") @db.Uuid
+  pixelWidth        Int                            @map("pixel_width")
+  pixelHeight       Int                            @map("pixel_height")
+  /// The size of the upload in bytes (abuse review); the upload itself is not kept.
+  byteSize          Int                            @map("byte_size")
+  createdAt         DateTime                       @map("created_at") @db.Timestamptz(6)
+  renditions        StorefrontSeoImageRendition[]
+
+  @@id([marketId, id])
+  @@map("seo_images")
+  @@schema("storefront")
+}
+
+/// One file of an SEO image. The key is `seo-images/<image id>/<size code>` (CHECK).
+model StorefrontSeoImageRendition {
+  marketId    String             @map("market_id") @db.VarChar(8)
+  tenantId    String             @map("tenant_id")
+  imageId     String             @map("image_id") @db.Uuid
+  sizeCode    String             @map("size_code")
+  objectKey   String             @map("object_key")
+  sha256      Bytes
+  byteSize    Int                @map("byte_size")
+  pixelWidth  Int                @map("pixel_width")
+  pixelHeight Int                @map("pixel_height")
+  image       StorefrontSeoImage @relation(fields: [marketId, imageId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, imageId, sizeCode])
+  @@unique([marketId, objectKey])
+  @@map("seo_image_renditions")
+  @@schema("storefront")
+}
+
+/// Which uploaded icon is the Market's site icon. Insert-only history: the newest `chosenAt` wins and
+/// a row with no `imageId` means "no icon" (the leaf icon). `imageId` is an icon of the same Market
+/// (checked by the use case).
+model StorefrontSiteIconChoice {
+  marketId          String   @map("market_id") @db.VarChar(8)
+  tenantId          String   @map("tenant_id")
+  id                String   @db.Uuid
+  imageId           String?  @map("image_id") @db.Uuid
+  chosenByAccountId String   @map("chosen_by_account_id") @db.Uuid
+  chosenAt          DateTime @map("chosen_at") @db.Timestamptz(6)
+
+  @@id([marketId, id])
+  @@index([marketId, chosenAt(sort: Desc)])
+  @@map("site_icon_choices")
+  @@schema("storefront")
+}
+
 /// One version of a Market's SEO settings (SEO admin plan, package S1). Insert-only: the settings in
 /// force are the row with the highest version, and the rows before it are the history (who, when,
 /// what) that "restore" copies from. No row means version 0, the code defaults. The columns hold the
