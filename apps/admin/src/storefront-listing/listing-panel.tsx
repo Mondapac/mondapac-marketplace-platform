@@ -112,13 +112,18 @@ export function ListingPanel({
   const baseDraft = toDraft(baseline);
   const moved = (code: string) =>
     comparable(code, form.draft[code]!) !== comparable(code, baseDraft[code]!);
+  const style = form.draft[STYLE_CODE];
+  const autoOn = style === 'auto';
+  const maxOn = style !== 'numbered';
+  /** A field the chosen style does not use is greyed out, so it can never block a save. */
+  const usedBy = (code: string) =>
+    code === AUTO_LOADS_CODE ? autoOn : code === MAX_PRODUCTS_CODE ? maxOn : true;
   const failing: readonly string[] = CODES.filter(
-    (code) => moved(code) && sentValue(code, form.draft[code]!) === null,
+    (code) => usedBy(code) && moved(code) && sentValue(code, form.draft[code]!) === null,
   );
   const live = useLiveErrors<string>(failing);
   const count = canManage ? form.count : 0;
   const reviewed = CODES.some((code) => settingOf(form.saved, code).review?.reviewed === true);
-  const autoOn = form.draft[STYLE_CODE] === 'auto';
 
   const setValue = (code: string, value: string) =>
     form.setDraft((current) => ({ ...current, [code]: value }));
@@ -301,10 +306,10 @@ export function ListingPanel({
           id={`setting-${MAX_PRODUCTS_CODE}`}
           settingId={MAX_PRODUCTS_CODE}
           label={labelOf(MAX_PRODUCTS_CODE)}
-          help={t(`${P}.field.${MAX_PRODUCTS_CODE}.help`)}
+          help={t(`${P}.field.${MAX_PRODUCTS_CODE}.${maxOn ? 'help' : 'help-off'}`)}
           error={errorOf(MAX_PRODUCTS_CODE)}
           changed={moved(MAX_PRODUCTS_CODE)}
-          disabled={!canManage || form.draft[STYLE_CODE] === 'numbered'}
+          disabled={!canManage || !maxOn}
         >
           <SettingInput
             name={MAX_PRODUCTS_CODE}

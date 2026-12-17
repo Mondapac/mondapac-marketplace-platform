@@ -101,6 +101,17 @@ describe('ListingPanel', () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  it('does not let a greyed-out field block a save', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: { settings: [] } } as never);
+    mount();
+    fireEvent.change(field('Automatic loads before the button'), { target: { value: '99' } });
+    fireEvent.click(screen.getByLabelText('Load more button'));
+    expect(field('Automatic loads before the button').disabled).toBe(true);
+    expect(screen.queryByText(/needs fixing|setting needs/)).toBeNull();
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalled());
+  });
+
   it('saves only the changed settings with the version the admin saw', async () => {
     call.mockResolvedValue({
       ok: true,

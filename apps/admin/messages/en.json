@@ -23706,7 +23706,8 @@
       },
       "storefront-listing-max-products": {
         "label": "Maximum products on one page",
-        "help": "After this many products a Next page link opens the next numbered page, so a phone never holds a very long list. 96 to 480, in steps of 12."
+        "help": "After this many products a Next page link opens the next numbered page, so a phone never holds a very long list. 96 to 480, in steps of 12.",
+        "help-off": "Not used with Numbered pages, which always show one page at a time."
       }
     },
     "error": {
