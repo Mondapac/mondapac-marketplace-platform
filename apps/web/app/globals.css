@@ -2248,6 +2248,28 @@ html[data-tile-bg] .tile .photo {
     margin-inline-start: 0;
   }
 }
+/* The admin's logo picture: it keeps its own colours at a fixed height, never stretched. The phone
+   shows the small mark instead of the wide logo when the admin gave one. */
+.logo-img {
+  display: block;
+  height: 36px;
+  width: auto;
+  max-width: 220px;
+  object-fit: contain;
+}
+.logo-mark {
+  display: none;
+  width: 32px;
+  height: 32px;
+}
+@media (max-width: 899.98px) {
+  .logo-wide {
+    display: none;
+  }
+  .logo-mark {
+    display: block;
+  }
+}
 /* Touch targets (44px minimum) of the shell on phone and tablet; from 900px the mouse layout keeps
    its tighter rows. The logo's hit area is 44px at every width (it sits in a 44px row). */
 .logo {

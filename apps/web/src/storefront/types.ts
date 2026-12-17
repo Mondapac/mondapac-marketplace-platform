@@ -245,6 +245,8 @@ export interface FooterDetails {
   readonly abn: string | null;
 }
 
+import type { SiteLogo } from './site-logo.ts';
+
 export interface StorefrontContent {
   readonly delivery: DeliveryArea;
   readonly popularSearches: readonly string[];
@@ -253,6 +255,8 @@ export interface StorefrontContent {
   readonly home: readonly HomeSection[];
   /** Footer links and ABN from the admin's settings; absent shows none. */
   readonly footer?: FooterDetails;
+  /** The site logo from the admin's Appearance settings; absent shows the built-in icon and name. */
+  readonly logo?: SiteLogo;
 }
 
 /** The optional promotion banner above a product listing (an admin-managed content slot). */

@@ -3,6 +3,8 @@ import type { ApiRead } from './api.ts';
 import { readOnce, topCategories, treeOf } from './category-tree.ts';
 import { footerDetailsOf, NO_FOOTER_DETAILS } from './footer-details.ts';
 import { navigationOf } from './navigation.ts';
+import { siteLogoOf } from './site-logo.ts';
+import { storefrontApiConfig } from './config.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
 import type { StorefrontContent } from './types.ts';
 
@@ -20,12 +22,15 @@ export interface ShellReads {
   readonly navigation: ApiRead<unknown>;
   /** `GET settings/public/footer`; absent or failed shows no social links and no ABN. */
   readonly footer?: ApiRead<unknown>;
+  /** `GET storefront/appearance`; absent or failed shows the built-in icon and store name. */
+  readonly appearance?: ApiRead<unknown>;
 }
 
 /** The shell content from the API's answers (see the rules above). */
 export function shellFrom(
   reads: ShellReads,
   sample: StorefrontContent = SAMPLE_CONTENT,
+  mediaOrigin: string | null = null,
 ): StorefrontContent {
   const rows = reads.tree.kind === 'ok' ? treeOf(reads.tree.body) : null;
   // Entries name categories by id, so they can only be read together with the tree.
@@ -39,7 +44,17 @@ export function shellFrom(
   // Only the delivery area is the sample's; no sample sellers or home sections leak.
   const footer =
     reads.footer?.kind === 'ok' ? footerDetailsOf(reads.footer.body) : NO_FOOTER_DETAILS;
-  return { delivery: sample.delivery, popularSearches, categories, sellers: [], home: [], footer };
+  const logo =
+    reads.appearance?.kind === 'ok' ? siteLogoOf(reads.appearance.body, mediaOrigin) : undefined;
+  return {
+    delivery: sample.delivery,
+    popularSearches,
+    categories,
+    sellers: [],
+    home: [],
+    footer,
+    ...(logo === undefined ? {} : { logo }),
+  };
 }
 
 /** A read of one public route, as `apiGet` answers it. */
@@ -51,13 +66,18 @@ const log = (line: Readonly<Record<string, unknown>>): void => {
 
 /** The shell's content: from the API when API_BASE_URL is set, else the sample. */
 export async function loadShellContent(read: ShellReader = readOnce): Promise<StorefrontContent> {
-  const [tree, navigation, footer] = await Promise.all([
+  const [tree, navigation, footer, appearance] = await Promise.all([
     read('catalog/categories'),
     read('storefront/navigation'),
     read('settings/public/footer'),
+    read('storefront/appearance'),
   ]);
   if (tree.kind === 'off' && navigation.kind === 'off') return SAMPLE_CONTENT;
-  const content = shellFrom({ tree, navigation, footer });
+  const content = shellFrom(
+    { tree, navigation, footer, appearance },
+    SAMPLE_CONTENT,
+    storefrontApiConfig()?.imageOrigin ?? null,
+  );
   // `apiGet` logs a refused or unreachable read; this line says the shell showed less.
   const rows = tree.kind === 'ok' ? treeOf(tree.body) : null;
   if (rows === null) log({ msg: 'storefront.shell-categories-unusable' });

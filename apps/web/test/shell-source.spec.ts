@@ -281,6 +281,7 @@ describe('shell content', () => {
     expect(paths.sort()).toEqual([
       'catalog/categories',
       'settings/public/footer',
+      'storefront/appearance',
       'storefront/navigation',
     ]);
     expect(shell.categories.map((c) => c.code)).toEqual(['meat', 'bakery']);

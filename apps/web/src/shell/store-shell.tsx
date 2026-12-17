@@ -90,7 +90,7 @@ export function StoreShell({
         <AccountDrawer />
         <SearchView popular={content.popularSearches} />
         <PageFrame>
-          <Header delivery={content.delivery} />
+          <Header delivery={content.delivery} logo={content.logo} />
           <FocusHeader />
           <div className="body">
             <Rail />
@@ -101,7 +101,7 @@ export function StoreShell({
               {children}
             </main>
           </div>
-          <Footer area={content.delivery.label} details={content.footer} />
+          <Footer area={content.delivery.label} details={content.footer} logo={content.logo} />
           <Dock>
             <ConsentBar initial={consent} analyticsAvailable={analyticsAvailable} />
             <TabBar />

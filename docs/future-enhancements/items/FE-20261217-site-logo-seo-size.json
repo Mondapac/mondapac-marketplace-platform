@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-site-logo-seo-size",
+  "area": "storefront",
+  "title": "اندازهٔ بزرگ لوگو برای داده ساختاریافتهٔ گوگل",
+  "desc": "گوگل برای لوگوی OnlineStore حداقل ۱۱۲ در ۱۱۲ پیکسل می‌خواهد؛ بزرگ‌ترین اندازهٔ ذخیره‌شده ۸۰ پیکسل ارتفاع دارد، پس STORE_LOGO در داده ساختاریافته خالی می‌ماند. یک اندازهٔ بزرگ‌تر (مثلاً مربع ۵۱۲) باید ساخته شود.",
+  "src": "docs/modules/storefront/site-logo.md و apps/web/src/seo/structured-data.ts",
+  "date": "2026-12-17",
+  "trig": "همزمان با کارت Site icon در تب SEO",
+  "prio": "پایین",
+  "status": "موکول"
+}
