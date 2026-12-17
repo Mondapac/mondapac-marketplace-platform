@@ -84,8 +84,15 @@ beforeEach(() => {
     'IntersectionObserver',
     class {
       private readonly record: { fire: () => void; live: boolean };
-      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
-        this.record = { fire: () => callback([{ isIntersecting: true }]), live: true };
+      constructor(
+        callback: (
+          entries: { isIntersecting: boolean; boundingClientRect: { top: number } }[],
+        ) => void,
+      ) {
+        this.record = {
+          fire: () => callback([{ isIntersecting: true, boundingClientRect: { top: 0 } }]),
+          live: true,
+        };
         observers.push(this.record);
       }
       observe() {}
@@ -160,6 +167,15 @@ describe('lazy load listing', () => {
     await fireLive();
     expect(loadMore).toHaveBeenCalledTimes(2);
     expect(window.location.search).toBe('?through=3');
+  });
+
+  it('also loads after a jump past the end marker, which an observer does not report', async () => {
+    loadMore.mockResolvedValueOnce(page(13, { page: 2 }));
+    show(settings());
+    const marker = document.querySelector('.lm-end-marker') as HTMLElement;
+    marker.getBoundingClientRect = () => ({ top: -300 }) as DOMRect;
+    fireEvent.scroll(window);
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(24));
   });
 
   it('stops after a failure, says so and retries by the button', async () => {

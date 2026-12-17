@@ -46,6 +46,9 @@ function queryOf(path: string, state: ListingState): string {
   return href.split('?', 2)[1] ?? '';
 }
 
+/** How far before the end of the list (px, about two rows) the next batch starts loading. */
+const NEAR_END = 480;
+
 export function LoadMoreGrid({
   items,
   through,
@@ -165,15 +168,33 @@ export function LoadMoreGrid({
   useEffect(() => {
     const marker = end.current;
     if (!ready || !automatic || !more || atCap || failed || busy || marker === null) return;
-    if (typeof IntersectionObserver === 'undefined') return;
-    const watcher = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void loadMore(false);
-      },
-      { rootMargin: '0px 0px 480px 0px' },
-    );
-    watcher.observe(marker);
-    return () => watcher.disconnect();
+    const near = () => marker.getBoundingClientRect().top < window.innerHeight + NEAR_END;
+    const watcher =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver(
+            (entries) => {
+              if (entries.some((entry) => entry.isIntersecting)) void loadMore(false);
+            },
+            { rootMargin: `0px 0px ${NEAR_END}px 0px` },
+          );
+    watcher?.observe(marker);
+    // A jump to the footer (End key, dragging the scrollbar) passes the marker without it ever
+    // being seen, which an observer does not report: a scroll check covers that.
+    let frame = 0;
+    const onScroll = () => {
+      if (frame !== 0) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        if (near()) void loadMore(false);
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      watcher?.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      if (frame !== 0) window.cancelAnimationFrame(frame);
+    };
     // `loadMore` closes over the list it appends to, which these dependencies change with.
   }, [ready, automatic, more, atCap, failed, busy, last]);
 
