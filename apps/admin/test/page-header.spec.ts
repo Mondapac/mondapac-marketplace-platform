@@ -30,6 +30,7 @@ const REDIRECT_ONLY = new Set([
   '/security',
   '/catalog/feature-sets',
   '/catalog/feature-sets/[code]',
+  '/settings/storefront',
 ]);
 
 describe('page header', () => {

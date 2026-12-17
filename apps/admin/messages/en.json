@@ -5163,6 +5163,7 @@
         "orders": "Orders",
         "delivery": "Delivery",
         "catalogue": "Catalogue",
+        "storefront": "Storefront",
         "money": "Money & tax",
         "marketing": "Marketing",
         "ai": "AI",
@@ -5197,6 +5198,7 @@
         "languages": "Languages",
         "blocked-words": "Blocked words",
         "social-media": "Social media",
+        "appearance": "Appearance",
         "photo-studio": "Photo studio"
       },
       "words": {
@@ -5217,6 +5219,7 @@
         "reviews": "Reviews,ratings,stars,buyer reviews,moderation,publish,seller reply,emergency stop",
         "languages": "Languages,translation,Persian,Arabic,fa,ar,right-to-left,RTL,locale,buyer language",
         "blocked-words": "Profanity,bad language,swear words,banned words,moderation,filter,political,religious",
+        "appearance": "Logo,header logo,footer logo,brand,favicon,look,colours,fonts,theme",
         "social-media": "Instagram,Facebook,TikTok,YouTube,X,Twitter,LinkedIn,Pinterest,WhatsApp,Telegram,footer,links,ABN,social links",
         "photo-studio": "Photo,studio,cutout,background,remove,engine,images,CPU,shadow,retouch,colour,preview"
       },
@@ -5248,6 +5251,7 @@
         "languages": "The languages buyers can choose, and their state",
         "blocked-words": "Words the catalogue, reviews and assistant refuse or hold, by language and category",
         "social-media": "The social networks shown in the storefront footer, their links and the company ABN",
+        "appearance": "How the buyer site looks: the logo in the header and footer, and later its colours and fonts",
         "photo-studio": "Turn the photo studio on or off, set how product photos look, and switch the cutout engine"
       }
     },
@@ -21276,6 +21280,16 @@
         ],
         "related": []
       },
+      "settings-storefront-appearance": {
+        "title": "Appearance",
+        "about": "How the buyer site looks. For now the logo in the header and footer; colours and fonts will join it here.",
+        "good": [
+          "A new picture goes live on the buyer site when you save, not when you upload it.",
+          "The small mark is for the phone header and is cut to a square from the centre.",
+          "Each change is kept in the history and the audit log."
+        ],
+        "related": []
+      },
       "settings-social-media": {
         "title": "Social media",
         "about": "Which social networks the storefront footer shows, their links, and the company ABN in the footer copyright line.",
@@ -23635,6 +23649,82 @@
       "file": "The file could not be read. Use an .xlsx file made from the export.",
       "batch": "Too many words at once. Choose up to 200.",
       "generic": "Something went wrong. Try again."
+    }
+  },
+  "storefront-settings": {
+    "tabs": {
+      "label": "Storefront settings",
+      "appearance": "Appearance"
+    }
+  },
+  "appearance-settings": {
+    "title": "Appearance",
+    "permission-view": "Appearance: view",
+    "load-failed": "Couldn't load the appearance settings.",
+    "read-only": "You can view these settings but not change them.",
+    "version-defaults": "Not changed yet. The buyer site shows its built-in icon and store name.",
+    "changed-before": "Changed by an admin. Each change is in the audit log.",
+    "saved": "Saved. The buyer site shows the new logo.",
+    "not-set": "Not set",
+    "choose": "Choose a picture",
+    "replace": "Replace",
+    "remove": "Remove",
+    "uploading": "Uploading…",
+    "logo": {
+      "title": "Logo",
+      "intro": "PNG, WebP or JPEG, up to 2 MB and at least 120 px tall. A transparent PNG works best. The picture goes live on the buyer site when you save. The logo keeps its own colours and does not follow the buyer's colour palette."
+    },
+    "slot": {
+      "main": {
+        "label": "Main logo",
+        "help": "Shown in the header, and in the footer unless the footer has its own. Wide shapes work best, up to 8 times wider than tall."
+      },
+      "mark": {
+        "label": "Small mark",
+        "help": "A square symbol for the phone header. It is cut to a square from the centre, so keep the symbol in the middle. Without it, the phone shows the main logo."
+      },
+      "footer": {
+        "label": "Footer logo",
+        "help": "Used in the footer when the switch above is on, for example a version for a darker or simpler footer."
+      }
+    },
+    "footer-switch": {
+      "label": "Use a separate footer logo",
+      "help": "Off: the footer shows the main logo.",
+      "on": "On",
+      "off": "Off",
+      "needs-picture": "Choose a footer logo, or switch this off."
+    },
+    "alt": {
+      "label": "Logo description",
+      "help": "Read aloud instead of the picture, at most {max} characters. Leave empty to use the store name.",
+      "placeholder": "For example: Mondapac",
+      "too-long": "Use at most 125 characters."
+    },
+    "preview": {
+      "title": "Preview",
+      "intro": "How the logo looks on the buyer site. The buyer site is always light; in dark mode this preview uses the dark panel colour.",
+      "header": "Header, wide screen",
+      "phone": "Header, phone",
+      "footer": "Footer",
+      "built-in": "Built-in icon and store name"
+    },
+    "error": {
+      "invalid": "One of these values isn't allowed.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "image-missing": "A chosen picture is no longer available. Choose it again.",
+      "file-type": "Use a PNG, WebP or JPEG picture.",
+      "file-too-large": "That picture is larger than 2 MB.",
+      "file-too-small": "That picture is too small. It must be at least 120 px tall.",
+      "file-too-many-pixels": "That picture has too many pixels. Use a smaller one.",
+      "file-bad-shape": "That logo is too wide. It can be at most 8 times wider than tall.",
+      "file-unreadable": "That file can't be read as a picture.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
     }
   },
   "social-media-settings": {
