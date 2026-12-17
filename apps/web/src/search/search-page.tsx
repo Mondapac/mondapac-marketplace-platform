@@ -9,6 +9,7 @@ import {
   type ListingState,
 } from '../catalog/listing-state.ts';
 import { ActiveFilters, NumberedPager, ResultCount } from '../catalog/listing.tsx';
+import type { ListingSettings } from '../catalog/listing-settings.ts';
 import { ProductResults } from '../catalog/results.tsx';
 import { StoreCard } from '../sellers/store-card.tsx';
 import type { Sort } from '../catalog/listing-state.ts';
@@ -152,6 +153,8 @@ export interface SearchResultsProps {
   readonly state: ListingState;
   /** The last page a phone's Load more has shown (the listing's page when none). */
   readonly through?: number;
+  /** How the listing loads more products; without it the phone's Load more button. */
+  readonly settings?: ListingSettings;
   readonly products: ProductPage;
   readonly pageSize: number;
   readonly facets: ListingFacets;
@@ -207,6 +210,7 @@ export interface LiveSearchResultsProps {
   readonly categories: readonly Category[];
   readonly state: ListingState;
   readonly through?: number;
+  readonly settings?: ListingSettings;
   readonly products: ProductPage;
   /** What the filters offer, which is nothing with the API on; only the category chip uses it. */
   readonly facets: ListingFacets;
@@ -226,6 +230,7 @@ export function LiveSearchResults({
   categories,
   state,
   through = state.page,
+  settings,
   products,
   facets,
   popular,
@@ -261,7 +266,13 @@ export function LiveSearchResults({
       <ProductResults
         result={products}
         hrefFor={(page) => listingHref(path, { ...state, page })}
-        loadMore={{ scope: scopeOf(query, category), state, path, through }}
+        loadMore={{
+          scope: scopeOf(query, category),
+          state,
+          path,
+          through,
+          ...(settings === undefined ? {} : { settings }),
+        }}
         empty={
           filtered ? (
             <div className="empty rich">
@@ -294,6 +305,7 @@ function ProductsPanel({
   counts,
   state,
   through = state.page,
+  settings,
   products,
   pageSize,
   facets,
@@ -361,7 +373,13 @@ function ProductsPanel({
       <ProductResults
         result={products}
         hrefFor={(page) => listingHref(path, { ...state, page })}
-        loadMore={{ scope: scopeOf(query, category), state, path, through }}
+        loadMore={{
+          scope: scopeOf(query, category),
+          state,
+          path,
+          through,
+          ...(settings === undefined ? {} : { settings }),
+        }}
         pager={<NumberedPager path={path} state={state} pages={Math.ceil(total / pageSize)} />}
         empty={
           filtered ? (
