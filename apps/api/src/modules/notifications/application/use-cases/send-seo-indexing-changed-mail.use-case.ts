@@ -8,7 +8,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import type { IdentityFacade } from '../../../identity';
 import { seoIndexingChangedMail } from '../../domain/seo-indexing-mail';
 import type { NotificationsPolicy } from '../ports/notifications-policy';
-import { fanOut } from './raise-offer-queue-backlog-alert.use-case';
+import { fanOut } from '../mail-fan-out';
 
 export interface SeoIndexingMailDependencies {
   readonly unitOfWork: UnitOfWork;
@@ -36,6 +36,11 @@ export type SeoIndexingMailOutput =
     }
   | { readonly code: 'seo-indexing-mail.already-handled' };
 
+/** One send may take this long; then it counts as failed and the next one starts. */
+export const SEO_INDEXING_MAIL_SEND_TIMEOUT_MS = 5_000;
+/** All sends of one change, from the first, may take this long. */
+export const SEO_INDEXING_MAIL_BUDGET_MS = 20_000;
+
 export type SeoIndexingMailFailure = { readonly code: 'access.denied' };
 
 /**
@@ -49,7 +54,7 @@ export type SeoIndexingMailFailure = { readonly code: 'access.denied' };
  * At most once: the recipients are read first (a failed read throws, so the delivery is retried),
  * then the delivery is recorded in the inbox, and only the run that recorded it sends. A failed
  * send is therefore not repeated (the change itself is in the SEO tab's history and the audit log);
- * sends run one after another within the backlog mail's timeout and budget. Logs carry counts
+ * sends run one after another, each within its timeout and all within the budget. Logs carry counts
  * only, never an address.
  */
 export class SendSeoIndexingChangedMail extends UseCase<
@@ -120,6 +125,7 @@ export class SendSeoIndexingChangedMail extends UseCase<
         family: composed.family,
         marketId: market.marketId,
       })),
+      { sendTimeoutMs: SEO_INDEXING_MAIL_SEND_TIMEOUT_MS, budgetMs: SEO_INDEXING_MAIL_BUDGET_MS },
     );
     const output = {
       code: 'seo-indexing-mail.sent' as const,

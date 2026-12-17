@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import type { MailMessage, MailTransport } from '../../../../platform/mail/mail-transport';
+import type { MailTransport } from '../../../../platform/mail/mail-transport';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { CatalogWorkQueueFacade } from '../../../catalog';
 import type { IdentityFacade } from '../../../identity';
@@ -14,6 +14,7 @@ import {
   type OfferQueueBacklogReason,
 } from '../../domain/offer-queue-backlog';
 import { offerQueueBacklogMail } from '../../domain/offer-queue-backlog-mail';
+import { fanOut } from '../mail-fan-out';
 import type { InAppNoticeRepository } from '../ports/in-app-notice.repository';
 import type { NotificationsPolicy } from '../ports/notifications-policy';
 import type { OfferQueueBacklogRepository } from '../ports/offer-queue-backlog.repository';
@@ -245,64 +246,12 @@ export class RaiseOfferQueueBacklogAlert extends UseCase<
         family: composed.family,
         marketId: market.marketId,
       })),
+      { sendTimeoutMs: BACKLOG_MAIL_SEND_TIMEOUT_MS, budgetMs: BACKLOG_MAIL_BUDGET_MS },
     );
     const outcome = { recipients: recipients.length, ...counts, unavailable: false };
     const log = { msg: 'notifications.backlog-mail.sent', ...outcome, ...fields };
     if (counts.failed > 0 || counts.notAttempted > 0) this.#logger.warn(log);
     else this.#logger.log(log);
     return outcome;
-  }
-}
-
-/**
- * Sends one message after another within the budget, which starts with the first send. A send
- * that has not settled within its timeout counts as failed and is no longer awaited; once the
- * budget is spent no further send starts, and every timer is cleared before it returns. The SEO
- * indexing mail sends the same way.
- */
-export async function fanOut(
-  transport: MailTransport,
-  messages: readonly MailMessage[],
-): Promise<{ sent: number; failed: number; notAttempted: number }> {
-  const budget = new AbortController();
-  const budgetTimer = setTimeout(() => budget.abort(), BACKLOG_MAIL_BUDGET_MS);
-  let sent = 0;
-  let failed = 0;
-  let attempted = 0;
-  try {
-    for (const message of messages) {
-      if (budget.signal.aborted) break;
-      attempted += 1;
-      if ((await sendWithin(transport, message, budget.signal)) === 'sent') sent += 1;
-      else failed += 1;
-    }
-  } finally {
-    clearTimeout(budgetTimer);
-  }
-  return { sent, failed, notAttempted: messages.length - attempted };
-}
-
-async function sendWithin(
-  transport: MailTransport,
-  message: MailMessage,
-  budget: AbortSignal,
-): Promise<'sent' | 'failed'> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let onAbort: (() => void) | undefined;
-  // Never rejects: a failure is a count, and an abandoned send cannot surface later.
-  const attempt = transport.send(message).then(
-    () => 'sent' as const,
-    () => 'failed' as const,
-  );
-  const cutOff = new Promise<'failed'>((resolve) => {
-    timer = setTimeout(() => resolve('failed'), BACKLOG_MAIL_SEND_TIMEOUT_MS);
-    onAbort = () => resolve('failed');
-    budget.addEventListener('abort', onAbort, { once: true });
-  });
-  try {
-    return await Promise.race([attempt, cutOff]);
-  } finally {
-    clearTimeout(timer);
-    if (onAbort !== undefined) budget.removeEventListener('abort', onAbort);
   }
 }

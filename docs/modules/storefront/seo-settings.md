@@ -85,7 +85,11 @@ A contract spec keeps that key equal to storefront's declaration.
   value, the Market and the settings version. No person, no address and no link; the tab's history
   names who changed it.
 - At most once: a failed recipient read throws (the delivery is retried); after the inbox mark, a
-  failed send is counted and not repeated. Sends use the Offer backlog mail's timeout and budget.
+  failed send is counted and not repeated, and a crash between the mark and the sends loses the
+  mail. Accepted (Hassan, Mohammad): the mail is a notice, not the control; step-up, the audit row
+  and the tab's history are. Sends share `application/mail-fan-out.ts` with the Offer backlog mail.
+- Two quick changes can arrive out of order; the version in each mail tells them apart. A v1 event
+  still unpublished at the deploy of phase 3 sends no mail.
 - Logs carry counts and ids only. English only (the admin panel is English); a translated mail is
   register item FE-20261217-seo-indexing-mail-languages.
 
