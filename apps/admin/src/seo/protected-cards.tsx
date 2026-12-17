@@ -5,10 +5,10 @@ import {
   Button,
   CheckboxRow,
   Dialog,
+  SettingCheckbox,
   SettingInput,
   SettingRow,
   SettingsSection,
-  Switch,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -83,13 +83,24 @@ export function manageDraftOf(m: ManageSettings): ManageDraft {
   };
 }
 
-export function sameManage(a: ManageDraft, b: ManageDraft): boolean {
-  return (
-    a.indexing === b.indexing && MANAGE_TEXT_KEYS.every((key) => a[key].trim() === b[key].trim())
-  );
+/**
+ * A text as the API stores it: trimmed and NFC; the email in lower case, the country code and
+ * the GA4 id in upper case. Comparing stored forms keeps a save that the API normalised from
+ * looking unsaved.
+ */
+export function normalised(key: ManageTextKey, text: string): string {
+  const value = text.normalize('NFC').trim();
+  if (key === 'contactEmail') return value.toLowerCase();
+  if (key === 'country' || key === 'analyticsId') return value.toUpperCase();
+  return value;
 }
 
-const orNull = (text: string): string | null => (text.trim() === '' ? null : text.trim());
+export function sameManage(a: ManageDraft, b: ManageDraft): boolean {
+  return (
+    a.indexing === b.indexing &&
+    MANAGE_TEXT_KEYS.every((key) => normalised(key, a[key]) === normalised(key, b[key]))
+  );
+}
 
 const ADDRESS_KEYS = ['street', 'city', 'state', 'postcode', 'country'] as const;
 
@@ -98,27 +109,31 @@ const ADDRESS_KEYS = ['street', 'city', 'state', 'postcode', 'country'] as const
  * saved (not edited here, decision Q1).
  */
 export function manageBody(draft: ManageDraft, saved: ManageSettings): ManageSettings {
+  const value = (key: ManageTextKey): string | null => {
+    const text = normalised(key, draft[key]);
+    return text === '' ? null : text;
+  };
   const anyAddress = ADDRESS_KEYS.some((key) => draft[key].trim() !== '');
   return {
     indexing: draft.indexing,
     logo: saved.logo,
-    tradingName: orNull(draft.tradingName),
-    legalName: orNull(draft.legalName),
+    tradingName: value('tradingName'),
+    legalName: value('legalName'),
     abn: saved.abn,
     postalAddress: anyAddress
       ? {
-          street: draft.street.trim(),
-          city: draft.city.trim(),
-          state: draft.state.trim(),
-          postcode: draft.postcode.trim(),
-          country: draft.country.trim().toUpperCase(),
+          street: normalised('street', draft.street),
+          city: normalised('city', draft.city),
+          state: normalised('state', draft.state),
+          postcode: normalised('postcode', draft.postcode),
+          country: normalised('country', draft.country),
         }
       : null,
-    contactEmail: orNull(draft.contactEmail),
-    contactPhone: orNull(draft.contactPhone),
-    googleVerification: orNull(draft.googleVerification),
-    bingVerification: orNull(draft.bingVerification),
-    analyticsId: orNull(draft.analyticsId),
+    contactEmail: value('contactEmail'),
+    contactPhone: value('contactPhone'),
+    googleVerification: value('googleVerification'),
+    bingVerification: value('bingVerification'),
+    analyticsId: value('analyticsId'),
   };
 }
 
@@ -139,10 +154,10 @@ export function manageProblems(d: ManageDraft): readonly ManageTextKey[] {
     text('city', BOUNDS.city, 1);
     text('state', BOUNDS.state, 1);
     if (!POSTCODE.test(d.postcode.trim())) out.push('postcode');
-    if (!COUNTRY.test(d.country.trim().toUpperCase())) out.push('country');
+    if (!COUNTRY.test(normalised('country', d.country))) out.push('country');
   }
   const pattern = (key: ManageTextKey, rule: RegExp, max = Infinity) => {
-    const value = d[key].trim();
+    const value = normalised(key, d[key]);
     if (value !== '' && (!rule.test(value) || value.length > max)) out.push(key);
   };
   pattern('contactEmail', EMAIL, BOUNDS.contactEmail);
@@ -198,7 +213,9 @@ export function IndexingCard({ draft, saved, answer, canManage, onChange }: Card
         <p className="text-fg-secondary">
           {state === 'on' ? t(`${P}.status.on-text`) : t(`${P}.status.off-text`)}
         </p>
-        {answer.sampleDataLock ? <p className="text-fg-muted">{t(`${P}.status.sample`)}</p> : null}
+        {answer.sampleDataLock && !canManage ? (
+          <p className="text-fg-muted">{t(`${P}.status.sample`)}</p>
+        ) : null}
         {answer.envCeiling === 'off' ? (
           <p className="text-fg-muted">{t(`${P}.status.ceiling`)}</p>
         ) : null}
@@ -208,16 +225,15 @@ export function IndexingCard({ draft, saved, answer, canManage, onChange }: Card
           id="setting-indexing"
           settingId="indexing"
           label={t(`${P}.field.indexing`)}
-          help={t(`${P}.status.switch-help`)}
+          help={locked ? t(`${P}.status.sample`) : t(`${P}.status.switch-help`)}
           changed={draft.indexing !== saved.indexing}
           disabled={locked}
         >
-          <Switch
+          <SettingCheckbox
             checked={draft.indexing === 'on'}
-            disabled={locked}
-            aria-label={t(`${P}.field.indexing`)}
-            onCheckedChange={(on) => {
-              if (!on) onChange({ indexing: 'off' });
+            text={t(`${P}.status.switch-text`)}
+            onChange={(event) => {
+              if (!event.target.checked) onChange({ indexing: 'off' });
               // Back to the saved `on` needs no checklist again.
               else if (saved.indexing === 'on') onChange({ indexing: 'on' });
               else setAsking(true);
@@ -328,7 +344,10 @@ export function BusinessCard(props: CardsProps) {
     extra: { ltr?: boolean; inputMode?: 'email' | 'tel'; help?: string } = {},
   ) => <TextRow key={name} {...props} name={name} maxLength={maxLength} {...extra} />;
   return (
-    <SettingsSection title={t(`${P}.business.title`)} description={t(`${P}.business.intro`)}>
+    <SettingsSection
+      title={t(`${P}.business.title`)}
+      description={`${t(`${P}.business.intro`)}${props.canManage ? '' : ` ${t(`${P}.manage-only`)}`}`}
+    >
       {row('legalName', BOUNDS.legalName + 40, { help: t(`${P}.business.legal-help`) })}
       {row('tradingName', BOUNDS.tradingName + 40, { help: t(`${P}.business.trading-help`) })}
       {row('street', BOUNDS.street + 40, { help: t(`${P}.business.address-help`) })}
@@ -351,7 +370,10 @@ export function BusinessCard(props: CardsProps) {
 export function ToolsCard(props: CardsProps) {
   const t = useTranslations();
   return (
-    <SettingsSection title={t(`${P}.tools.title`)} description={t(`${P}.tools.intro`)}>
+    <SettingsSection
+      title={t(`${P}.tools.title`)}
+      description={`${t(`${P}.tools.intro`)}${props.canManage ? '' : ` ${t(`${P}.manage-only`)}`}`}
+    >
       <TextRow
         {...props}
         name="googleVerification"

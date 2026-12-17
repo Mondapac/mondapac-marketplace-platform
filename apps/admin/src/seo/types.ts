@@ -68,7 +68,7 @@ export interface PostalAddress {
  */
 export interface ManageSettings {
   readonly indexing: 'on' | 'off';
-  readonly logo: unknown;
+  readonly logo: { readonly ref: string; readonly alt: string } | null;
   readonly tradingName: string | null;
   readonly legalName: string | null;
   readonly abn: string | null;
@@ -158,7 +158,10 @@ function addressOf(value: unknown): PostalAddress | null {
 function manageOf(s: Record<string, unknown>): ManageSettings {
   return {
     indexing: s.indexing === 'on' ? 'on' : 'off',
-    logo: s.logo ?? null,
+    logo:
+      isRecord(s.logo) && typeof s.logo.ref === 'string' && typeof s.logo.alt === 'string'
+        ? { ref: s.logo.ref, alt: s.logo.alt }
+        : null,
     tradingName: textOrNull(s.tradingName),
     legalName: textOrNull(s.legalName),
     abn: textOrNull(s.abn),

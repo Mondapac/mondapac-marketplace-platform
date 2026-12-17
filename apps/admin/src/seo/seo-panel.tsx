@@ -19,7 +19,7 @@ import {
   type SaveResult,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { StorefrontTabs } from '../appearance/storefront-tabs.tsx';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
@@ -38,6 +38,7 @@ import {
   manageBody,
   manageDraftOf,
   manageProblems,
+  normalised,
   sameManage,
   type ManageDraft,
 } from './protected-cards.tsx';
@@ -141,6 +142,8 @@ export function SeoPanel({
   const guarded = useGuardedCall();
   // The page saves when either part can be changed; each card follows its own permission.
   const canSave = canEdit || canManage;
+  // Whether the last save left the protected part unsaved (set inside the save run).
+  const manageLeftRef = useRef(false);
   const chrome = useSettingsChrome();
   const [problem, setProblem] = useState<string | null>(null);
   const [uploading, setUploading] = useState<UploadKind | null>(null);
@@ -170,12 +173,12 @@ export function SeoPanel({
         });
       }
       for (const key of MANAGE_TEXT_KEYS) {
-        if (before.manage[key].trim() !== draft.manage[key].trim()) {
+        if (normalised(key, before.manage[key]) !== normalised(key, draft.manage[key])) {
           rows.push({
             key,
             label: t(`${P}.field.${key}`),
-            saved: shown(before.manage[key].trim()),
-            yours: shown(draft.manage[key].trim()),
+            saved: shown(normalised(key, before.manage[key])),
+            yours: shown(normalised(key, draft.manage[key])),
           });
         }
       }
@@ -358,6 +361,7 @@ export function SeoPanel({
         }
         seo = next;
       }
+      let manageFailed = false;
       if (!sameManage(texts.manage, draft.manage)) {
         // The code dialog opens here when the API asks for it; the request is then repeated once.
         const answer = await guarded<unknown>(
@@ -382,9 +386,12 @@ export function SeoPanel({
             return { status: 'conflict' };
           setProblem(answer.ok ? 'unknown' : seoProblemOf(answer.failure));
           return { status: 'failed' };
-        } else if (answer.ok || !isStepUpCancelled(answer)) {
-          // The texts are saved; the protected part is not. It stays in the draft for Save.
-          setProblem('protected-failed');
+        } else {
+          // The texts are saved; the protected part is not (refused, conflict or a closed code
+          // dialog). It stays in the draft for Save, and the admin is told which part is missing.
+          manageFailed = true;
+          const code = answer.ok ? 'unknown' : seoProblemOf(answer.failure);
+          setProblem(code === 'conflict' ? 'protected-conflict' : 'protected-failed');
         }
       }
       let iconId = before.iconId;
@@ -404,13 +411,18 @@ export function SeoPanel({
           setProblem('icon-failed');
         }
       }
+      manageLeftRef.current = manageFailed;
       return { status: 'saved', saved: { seo, iconId } };
     });
     if (result.status === 'saved') {
-      const manageLeft = !sameManage(manageDraftOf(result.saved.seo.settings.manage), draft.manage);
+      const manageLeft = manageLeftRef.current;
       if (result.saved.iconId !== draft.iconId || manageLeft) {
         // A part did not save: keep it in the draft so Save tries it again.
-        form.setDraft((current) => ({ ...current, iconId: draft.iconId, manage: draft.manage }));
+        form.setDraft((current) => ({
+          ...current,
+          iconId: draft.iconId,
+          manage: manageLeft ? draft.manage : current.manage,
+        }));
       } else {
         live.reset();
         toast.success(t(`${P}.saved`));
@@ -466,6 +478,11 @@ export function SeoPanel({
         {t(`${P}.read-only`)}
       </Banner>
     ),
+    canSave && !canEdit ? (
+      <Banner key="edit-only" tone="info">
+        {t(`${P}.read-only-edit`)}
+      </Banner>
+    ) : null,
     live.shown.length === 0 ? null : (
       <SettingsErrorSummary
         key="invalid"

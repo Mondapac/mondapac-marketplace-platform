@@ -162,7 +162,7 @@ describe('protected cards', () => {
     mount(answer(), false);
     expect(screen.getByText('Business details')).toBeTruthy();
     expect(screen.getByText('Verification & analytics')).toBeTruthy();
-    expect(screen.queryByRole('switch', { name: 'Let search engines list the site' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Let search engines list the site' })).toBeNull();
     expect(screen.getByLabelText<HTMLInputElement>('Legal name').disabled).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>('Google Analytics 4 ID').disabled).toBe(true);
   });
@@ -171,7 +171,7 @@ describe('protected cards', () => {
     const saved = answer({ indexing: 'on' }, { version: 4 });
     route([{ ok: true, status: 200, body: body(saved) }]);
     mount();
-    fireEvent.click(screen.getByRole('switch', { name: 'Let search engines list the site' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Let search engines list the site' }));
     const dialog = screen.getByRole('dialog', { name: 'Let search engines list the buyer site?' });
     const turnOn = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Turn on' });
     expect(turnOn.disabled).toBe(true);
@@ -187,14 +187,14 @@ describe('protected cards', () => {
 
   it('cannot turn indexing on while the shop runs on sample data', () => {
     mount(answer({}, { sampleDataLock: true }));
-    const toggle = screen.getByRole('switch', { name: 'Let search engines list the site' });
-    expect((toggle as HTMLButtonElement).disabled).toBe(true);
+    const toggle = screen.getByRole('checkbox', { name: 'Let search engines list the site' });
+    expect((toggle as HTMLInputElement).disabled).toBe(true);
   });
 
   it('turns indexing off with no checklist', async () => {
     route([{ ok: true, status: 200, body: body(answer({}, { version: 4 })) }]);
     mount(answer({ indexing: 'on' }));
-    fireEvent.click(screen.getByRole('switch', { name: 'Let search engines list the site' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Let search engines list the site' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     await save();
     await waitFor(() => expect(writes().length).toBe(1));
@@ -229,7 +229,7 @@ describe('protected cards', () => {
     type('Legal name', 'MONDA PAC PTY LTD');
     await save();
     await screen.findByText(
-      'The other changes are saved, but the protected settings are not. Try saving again.',
+      'The other changes are saved, but the protected settings are not. Save again to enter your code.',
     );
     expect(screen.getByLabelText<HTMLInputElement>('Legal name').value).toBe('MONDA PAC PTY LTD');
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
@@ -241,5 +241,56 @@ describe('protected cards', () => {
     await save();
     await screen.findAllByText('Use the measurement ID of a GA4 web stream, such as G-ABC123XYZ9.');
     expect(writes()).toEqual([]);
+  });
+
+  it('does not loop on a value the API stores normalised (email lower case, country upper)', async () => {
+    const saved = answer({ contactEmail: 'info@shop.example' }, { version: 4 });
+    route([{ ok: true, status: 200, body: body(saved) }]);
+    mount();
+    type('Contact email', 'Info@Shop.example');
+    await save();
+    await waitFor(() => expect(writes().length).toBe(1));
+    expect(writes()[0]![2]).toMatchObject({ settings: { contactEmail: 'info@shop.example' } });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
+  });
+
+  it('makes no protected call when only edit fields changed', async () => {
+    route([{ ok: true, status: 200, body: body(answer({}, { version: 4 })) }]);
+    mount();
+    type('Site name', 'Mondapac AU');
+    await save();
+    await waitFor(() => expect(writes().length).toBe(1));
+    expect(writes()[0]![1]).toBe('storefront/admin/seo');
+  });
+
+  it('lets a manage-only admin save the protected part alone, and says what is read only', async () => {
+    route([
+      { ok: true, status: 200, body: body(answer({ legalName: 'X PTY LTD' }, { version: 4 })) },
+    ]);
+    mount(answer(), true, false);
+    expect(
+      screen.getByText(
+        'You can change the indexing switch, business details and codes, but not the other settings.',
+      ),
+    ).toBeTruthy();
+    type('Legal name', 'X PTY LTD');
+    await save();
+    await waitFor(() => expect(writes().length).toBe(1));
+    expect(writes()[0]![1]).toBe('storefront/admin/seo/protected');
+  });
+
+  it('tells the admin when the protected part met a conflict after the texts were saved', async () => {
+    route([
+      { ok: true, status: 200, body: body(answer({}, { version: 4 })) },
+      { ok: false, failure: { status: 409, code: 'storefront.conflict' } },
+    ]);
+    mount();
+    type('Site name', 'Mondapac AU');
+    type('Legal name', 'MONDA PAC PTY LTD');
+    await save();
+    await screen.findByText(
+      'The other changes are saved, but someone changed the protected settings meanwhile. Reload the page and try again.',
+    );
+    expect(screen.getByLabelText<HTMLInputElement>('Legal name').value).toBe('MONDA PAC PTY LTD');
   });
 });

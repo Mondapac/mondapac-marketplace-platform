@@ -24112,7 +24112,8 @@
       "sample": "The shop still runs on sample data, so listing cannot be switched on yet.",
       "ceiling": "This environment keeps every page out of search engines whatever the switch says.",
       "not-in-force": "Not in force here",
-      "switch-help": "Turning this on asks for a short launch check. It takes effect when you save, and the save asks for your two-step code."
+      "switch-help": "Asks for a launch check. Takes effect when you save, with your two-step code.",
+      "switch-text": "On"
     },
     "search": {
       "title": "Search appearance",
@@ -24226,7 +24227,8 @@
       "unavailable": "The service is unavailable. Try again in a moment.",
       "unknown": "Something went wrong. Try again.",
       "icon-failed": "The texts are saved, but the site icon was not. Choose the icon again and save.",
-      "protected-failed": "The other changes are saved, but the protected settings are not. Try saving again."
+      "protected-failed": "The other changes are saved, but the protected settings are not. Save again to enter your code.",
+      "protected-conflict": "The other changes are saved, but someone changed the protected settings meanwhile. Reload the page and try again."
     },
     "launch": {
       "title": "Let search engines list the buyer site?",
@@ -24234,7 +24236,7 @@
       "check": {
         "catalogue": "The catalogue holds real products and sellers, not test data.",
         "texts": "The site name, description and share picture are final.",
-        "business": "The business details below are correct.",
+        "business": "The business details on this page are correct.",
         "search-console": "The site is verified in Google Search Console, so its listing can be watched."
       },
       "save-note": "Nothing changes until you save. You can turn it off again at any time.",
@@ -24257,7 +24259,9 @@
       "intro": "Codes that prove the site is yours to search engine tools, and the analytics measurement ID.",
       "google-help": "From Search Console › Add property › HTML tag: paste only the content value. It is placed on the home page.",
       "bing-help": "From Bing Webmaster Tools › Add a site › HTML meta tag: paste only the content value.",
-      "analytics-help": "The GA4 measurement ID. It replaces the ID set for this Market in the server settings. In GA4 keep enhanced measurement on for page changes based on browser history, and off for site search."
-    }
+      "analytics-help": "The GA4 measurement ID, such as G-ABC123XYZ9. It replaces the server default."
+    },
+    "manage-only": "Only admins who manage SEO can change these.",
+    "read-only-edit": "You can change the indexing switch, business details and codes, but not the other settings."
   }
 }

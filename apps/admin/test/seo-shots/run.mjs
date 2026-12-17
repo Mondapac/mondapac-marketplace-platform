@@ -76,8 +76,8 @@ const views = [
     'launch',
     'filled',
     async (page) => {
-      await page.getByRole('switch', { name: 'Let search engines list the site' }).click();
-      await page.getByRole('checkbox').first().check();
+      await page.getByRole('checkbox', { name: 'Let search engines list the site' }).click();
+      await page.getByRole('dialog').getByRole('checkbox').first().check();
     },
   ],
   [
@@ -118,7 +118,8 @@ for (const [name, scenario, act] of views) {
       continue;
     }
     await page.waitForTimeout(600);
-    const png = await page.screenshot({ fullPage: true });
+    // A dialog view is the window only; the page behind it adds nothing.
+    const png = await page.screenshot({ fullPage: name !== 'launch' });
     // WebP at full colour (no palette), small enough to send.
     await sharp(png)
       .webp({ quality: 72, effort: 6 })
