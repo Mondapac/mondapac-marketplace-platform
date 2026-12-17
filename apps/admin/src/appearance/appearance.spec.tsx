@@ -311,7 +311,7 @@ describe('Colours and Shape cards', () => {
 
   it('turning buyer choice off disables the buyer ticks', () => {
     mount();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Let buyers change the palette' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Let buyers change the palette' }));
     expect(screen.getByRole('checkbox', { name: 'Let buyers choose Shared Table' })).toHaveProperty(
       'disabled',
       true,
