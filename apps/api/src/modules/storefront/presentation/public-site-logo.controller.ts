@@ -56,7 +56,9 @@ export class PublicSiteLogoController {
 /**
  * The buyer-facing site logo picture route. No session is read; the Market is in the path (an
  * `<img>` cannot send a header). The picture id is unguessable and a new upload has a new id, so
- * the answer is cached for a year.
+ * the answer is cached for a year. It serves any uploaded picture by id, saved or not: a logo is
+ * not secret, and an uploaded but never saved picture is reachable only by whoever holds its id
+ * (the uploading admin). The admin preview route needs a permission instead.
  */
 @ApiTags('storefront')
 @RoutePopulation('customer')
