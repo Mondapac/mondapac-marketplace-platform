@@ -37,7 +37,7 @@ export const SWITCH_CHANGED_RING = 'outline-2 outline-offset-2 outline-attention
  * hit area. The row itself reserves the space, so rows never overlap.
  */
 export const SWITCH_HIT_AREA =
-  "relative after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-['']";
+  "relative max-lg:after:absolute max-lg:after:-inset-x-1 max-lg:after:-inset-y-2.5 max-lg:after:content-['']";
 
 /** The state in words, always shown next to a switch. */
 export function SwitchStateText({
