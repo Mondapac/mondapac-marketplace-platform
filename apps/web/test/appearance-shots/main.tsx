@@ -77,7 +77,7 @@ const body =
 // Font scenarios: the admin's choices (Lora headings, Inter body, IBM Plex Sans Arabic for Persian,
 // Cairo for Arabic) on an English, a Persian and an Arabic page. `next/font` does not run under Vite,
 // so the files are loaded with plain @font-face and the `--font-*` variables name the families.
-const fontScenario = /^fonts-(en|fa|ar)$/u.exec(scenario)?.[1];
+const fontScenario = /^fonts-(en|fa|ar)$/u.exec(scenario)?.[1] as 'en' | 'fa' | 'ar' | undefined;
 const FONT_FILES: Record<string, [string, number[]]> = {
   Lora: ['lora-latin', [600, 700]],
   Inter: ['inter-latin', [400, 500, 600, 700]],
