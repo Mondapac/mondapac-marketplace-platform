@@ -4642,6 +4642,19 @@
     }
   },
   {
+    "action": "storefront.appearance.changed",
+    "targetType": "storefront.appearance-look",
+    "targetId": "enumOf(appearance-look)",
+    "actors": ["authenticated"],
+    "before": {
+      "version": "integer"
+    },
+    "after": {
+      "changed": "listOf(enumOf(colours|shape|fonts), max 3)",
+      "version": "integer"
+    }
+  },
+  {
     "action": "storefront.site-logo.changed",
     "targetType": "storefront.site-logo",
     "targetId": "enumOf(site-logo)",

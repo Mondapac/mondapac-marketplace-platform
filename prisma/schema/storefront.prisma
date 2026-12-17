@@ -511,3 +511,31 @@ model StorefrontSiteLogoSettings {
   @@map("site_logo_settings")
   @@schema("storefront")
 }
+
+/// One version of a Market's appearance look (Storefront settings, Appearance tab): the default and
+/// buyer-selectable palettes, the admin's own palettes, corner shape, text size and fonts.
+/// Insert-only: the look in force is the row with the highest version; no row means version 0 (the
+/// look the site ships with). The primary key refuses two admins saving from the same version.
+model StorefrontAppearanceSettings {
+  marketId       String   @map("market_id") @db.VarChar(8)
+  version        Int
+  tenantId       String   @map("tenant_id")
+  defaultPalette String   @map("default_palette") @db.VarChar(4)
+  buyerChoice    Boolean  @map("buyer_choice")
+  /// The palette codes buyers may pick (built-in A-D or custom P1-P8).
+  buyerPalettes  String[] @map("buyer_palettes")
+  /// The admin's own palettes: a JSON array of {code, name, colors, archived}, at most 8.
+  customPalettes Json     @map("custom_palettes")
+  corners        String   @db.VarChar(8)
+  textSize       String   @map("text_size") @db.VarChar(8)
+  fontEnHeading  String   @map("font_en_heading") @db.VarChar(32)
+  fontEnBody     String   @map("font_en_body") @db.VarChar(32)
+  fontFa         String   @map("font_fa") @db.VarChar(32)
+  fontAr         String   @map("font_ar") @db.VarChar(32)
+  changedAt      DateTime @map("changed_at") @db.Timestamptz(6)
+  changedBy      String   @map("changed_by") @db.Uuid
+
+  @@id([marketId, version])
+  @@map("appearance_settings")
+  @@schema("storefront")
+}

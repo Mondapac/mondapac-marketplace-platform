@@ -12,6 +12,7 @@ import type { PageSeeds } from './ports/page-seeds';
 import type { SlideImageProcessor } from './ports/slide-image-processor';
 import type { SlideImageStore } from './ports/slide-image.store';
 import type { SiteLogoProcessor } from './ports/site-logo-processor';
+import type { AppearanceLookStore } from './ports/appearance-look.store';
 import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
 import type { PopupTerms } from './ports/popup-terms';
@@ -77,4 +78,12 @@ export interface SiteLogoDependencies extends Pick<
 > {
   readonly siteLogos: SiteLogoStore;
   readonly logoProcessor: SiteLogoProcessor;
+}
+
+/** What the appearance look use cases need (storefront settings, Appearance tab). */
+export interface AppearanceLookDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'audit' | 'clock'
+> {
+  readonly appearanceLooks: AppearanceLookStore;
 }

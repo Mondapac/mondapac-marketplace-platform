@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-appearance-history-restore",
+  "area": "storefront",
+  "title": "تاریخچه و بازگردانی ظاهر",
+  "desc": "نسخه‌های ظاهر (بی‌تغییر، فقط افزودنی) در پایگاه‌داده ذخیره می‌شوند؛ صفحهٔ دیدن تاریخچه و دکمهٔ بازگردانی ساخته نشده است.",
+  "src": "docs/modules/storefront/appearance.md",
+  "date": "2026-12-17",
+  "trig": "پس از فاز ۴ Appearance",
+  "prio": "پایین",
+  "status": "موکول"
+}

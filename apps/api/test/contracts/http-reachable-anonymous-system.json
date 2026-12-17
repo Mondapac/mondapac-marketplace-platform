@@ -440,6 +440,11 @@
     "reason": "The buyer site reads the Market's SEO settings (site name, title templates, organisation details, indexing switch) for a visitor with no session: public fields only, never the version, the editor or a focus keyword; the code defaults while nothing is saved."
   },
   {
+    "name": "storefront.view-public-appearance-look",
+    "rule": "anonymous",
+    "reason": "The buyer site reads the look an admin set (palettes that are not archived, default palette, whether buyers may choose, corner shape, text size, font ids) for a visitor with no session, to paint the page; colours are validated hex and no personal data is returned."
+  },
+  {
     "name": "storefront.view-public-site-logo",
     "rule": "anonymous",
     "reason": "The buyer site header and footer read the site logo for a visitor with no session: only pictures the request's Market settings name (the footer picture only when the footer has its own), as paths of stored sizes; nothing else is returned."

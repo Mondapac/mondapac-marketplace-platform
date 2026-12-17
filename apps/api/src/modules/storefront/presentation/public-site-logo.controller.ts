@@ -12,6 +12,7 @@ import { Call } from '../../../platform/call-context/call-context.decorator';
 import { RoutePopulation } from '../../../platform/call-context/route-population.decorator';
 import { MarketFromPath } from '../../../platform/http/market-from-path.decorator';
 import { RateLimit } from '../../../platform/rate-limit/rate-limit.decorator';
+import { ViewPublicStorefrontLook } from '../application/use-cases/view-public-appearance-look.use-case';
 import { ViewPublicStorefrontLogo } from '../application/use-cases/view-public-site-logo.use-case';
 import { ViewStorefrontLogoImage } from '../application/use-cases/view-site-logo-image.use-case';
 import { refusal } from './http-answers';
@@ -26,18 +27,24 @@ const SIZES = ['h40', 'h80', 'm32', 'm64'].flatMap((s) => [s, `${s}.webp`, `${s}
 export class PublicSiteLogoController {
   readonly #logger = new Logger('PublicSiteLogoController');
 
-  constructor(private readonly view: ViewPublicStorefrontLogo) {}
+  constructor(
+    private readonly view: ViewPublicStorefrontLogo,
+    private readonly look: ViewPublicStorefrontLook,
+  ) {}
 
   @Get()
   @ApiOperation({
-    summary: 'The storefront appearance (public): today the logo',
+    summary: 'The storefront appearance (public): logo and look',
     description:
       'No session needed. Each slot is null until an admin saves a picture for it. `footer` is ' +
       'null unless the footer has its own logo (then the footer shows `main`). `altText` null ' +
       'means: read the store name. Picture paths carry the picture id, which changes with each ' +
-      'upload. Not cacheable here (`no-store`); the buyer app caches.',
+      'upload. `palettes` (not archived), `defaultPalette`, `buyerChoice`, `shape` and `fonts` are the ' +
+      'look an admin set (the code values until one is saved). Not cacheable here (`no-store`); the buyer app caches for a minute.',
   })
-  @ApiOkResponse({ description: '{ logo: SiteLogoBody }' })
+  @ApiOkResponse({
+    description: '{ logo, version, defaultPalette, buyerChoice, palettes, shape, fonts }',
+  })
   async read(@Call() context: CallContext, @Res({ passthrough: true }) response: Response) {
     response.setHeader('Cache-Control', 'no-store');
     const result = await this.view.execute(context, undefined);
@@ -48,8 +55,10 @@ export class PublicSiteLogoController {
       correlationId: context.correlationId,
     });
     if (!result.ok) throw refusal(result.error, context, this.#logger);
-    // Later cards of the Appearance tab (palette, fonts) sit beside `logo`.
-    return { logo: result.value };
+    const look = await this.look.execute(context, undefined);
+    if (!look.ok) throw refusal(look.error, context, this.#logger);
+    // The cards of the Appearance tab sit beside `logo`; `version` is the look's.
+    return { logo: result.value, ...look.value };
   }
 }
 

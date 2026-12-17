@@ -1253,6 +1253,7 @@
   { "name": "shipping.record-fleet-fee", "rule": "system" },
   { "name": "storefront.sync-info-page-texts", "rule": "system" },
   { "name": "storefront.view-public-seo", "rule": "anonymous" },
+  { "name": "storefront.view-public-appearance-look", "rule": "anonymous" },
   { "name": "storefront.view-public-site-logo", "rule": "anonymous" },
   { "name": "storefront.view-published-landing-page", "rule": "anonymous" },
   { "name": "storefront.view-published-navigation", "rule": "anonymous" },

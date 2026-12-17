@@ -1223,6 +1223,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'storefront.site_logo_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.site_logo_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.site_logo_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Storefront settings, Appearance tab: the look versions are insert-only.
+    'storefront.appearance_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.slide_saved_orders': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.slide_position_locks': {
       table: ['INSERT', 'SELECT'],

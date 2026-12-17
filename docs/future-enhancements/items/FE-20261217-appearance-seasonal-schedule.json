@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-appearance-seasonal-schedule",
+  "area": "storefront",
+  "title": "زمان‌بندی ظاهر فصلی",
+  "desc": "فعال شدن خودکار یک پلت یا لوگوی ویژه در بازهٔ مشخص (مثلاً رمضان) و بازگشت خودکار؛ همراه با مورد لوگوی فصلی.",
+  "src": "docs/modules/storefront/appearance.md",
+  "date": "2026-12-17",
+  "trig": "پس از فاز ۳ Appearance",
+  "prio": "متوسط",
+  "status": "موکول"
+}

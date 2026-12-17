@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-appearance-font-upload",
+  "area": "storefront",
+  "title": "بارگذاری فایل فونت توسط ادمین",
+  "desc": "فعلاً فقط فهرست بستهٔ فونت‌های آزاد روی سایت خودمان. بارگذاری فایل نیازمند بازبینی امنیتی حسن و بررسی مجوز هر فایل است.",
+  "src": "docs/modules/storefront/appearance.md",
+  "date": "2026-12-17",
+  "trig": "پس از فاز ۴ Appearance و درخواست john",
+  "prio": "پایین",
+  "status": "موکول"
+}

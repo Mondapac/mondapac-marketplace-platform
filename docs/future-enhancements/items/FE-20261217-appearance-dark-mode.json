@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-appearance-dark-mode",
+  "area": "storefront",
+  "title": "حالت تاریک سایت فروشگاه",
+  "desc": "یک پلت تاریک برای خریدار؛ نیازمند طراحی توکن‌های سطح و خط و بازبینی خوانایی همهٔ صفحه‌ها.",
+  "src": "docs/modules/storefront/appearance.md",
+  "date": "2026-12-17",
+  "trig": "پس از پایان فاز ۴ Appearance و درخواست john",
+  "prio": "متوسط",
+  "status": "موکول"
+}

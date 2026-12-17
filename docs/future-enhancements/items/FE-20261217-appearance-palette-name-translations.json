@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-appearance-palette-name-translations",
+  "area": "storefront",
+  "title": "ترجمهٔ نام پلت‌های ساخت ادمین",
+  "desc": "نام پلت‌های سفارشی فعلاً یک متن ساده است؛ نام پلت‌های آماده هم در کد انگلیسی است و ترجمه از Translations می‌آید. نام سفارشی باید کلید ترجمه شود.",
+  "src": "docs/modules/storefront/appearance.md",
+  "date": "2026-12-17",
+  "trig": "پس از فاز ۳ Appearance",
+  "prio": "پایین",
+  "status": "موکول"
+}
