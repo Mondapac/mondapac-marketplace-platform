@@ -13,6 +13,7 @@ export class PrismaSpecialsInForceReader implements SpecialsInForceReader {
     market: MarketContext,
     now: Temporal.Instant,
     limit: number,
+    offset = 0,
   ): Promise<readonly { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> }[]> {
     const at = new Date(now.epochMilliseconds);
     const rows = await this.prisma.tx(market).pricingSpecialPriceRecord.findMany({
@@ -25,6 +26,7 @@ export class PrismaSpecialsInForceReader implements SpecialsInForceReader {
         series: { marketId: market.marketId, retiredAt: null },
       },
       orderBy: [{ effectiveFrom: 'desc' }, { id: 'asc' }],
+      skip: offset,
       take: limit,
       select: { series: { select: { offerId: true, variantId: true } } },
     });

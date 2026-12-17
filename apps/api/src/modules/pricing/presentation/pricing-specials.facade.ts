@@ -6,7 +6,10 @@ import type { PricingSpecialsFacade } from '../contracts/pricing-specials.facade
 export class PricingSpecialsFacadeImplementation implements PricingSpecialsFacade {
   constructor(private readonly specials: SpecialsInForceQuery) {}
 
-  specialsInForce(context: CallContext, request: { readonly limit: number }) {
+  specialsInForce(
+    context: CallContext,
+    request: { readonly limit: number; readonly offset?: number },
+  ) {
     return this.specials.execute(context, request);
   }
 }

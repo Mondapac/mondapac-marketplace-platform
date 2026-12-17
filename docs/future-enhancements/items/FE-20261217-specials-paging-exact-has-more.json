@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-specials-paging-exact-has-more",
+  "area": "storefront",
+  "title": "specials: hasMore دقیق و خواندن دسته‌ای",
+  "desc": "صفحهٔ specials با offset روی کاندیداهای pricing کار می‌کند و hasMore را از یک کاندیدای اضافه می‌خواند؛ اگر کاندیدایی در pricing حذف شود (قیمت ویژه دیگر معتبر نیست) یا پیش از نمایش کنار برود (نامرئی)، صفحه کوتاه‌تر می‌شود و hasMore ممکن است کمی ناقص باشد. با خواندن دسته‌ای قیمت‌ها و شمارش دقیق، صفحه‌بندی دقیق شود.",
+  "src": "apps/api/src/modules/search/application/use-cases/list-specials.use-case.ts",
+  "date": "2026-12-17",
+  "trig": "فاز ۴ lazy load، PR صفحه‌بندی specials",
+  "prio": "پایین",
+  "status": "موکول"
+}
