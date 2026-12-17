@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-appearance-pwa-theme-colour",
+  "area": "storefront",
+  "title": "رنگ نوار برنامهٔ نصب‌شده (PWA) هماهنگ با پلت پیش‌فرض",
+  "desc": "theme-color و manifest همچنان رنگ پلت B هستند؛ می‌توانند از پلت پیش‌فرض ادمین پیروی کنند (نیازمند manifest پویا برای هر درخواست).",
+  "src": "docs/modules/storefront/appearance.md",
+  "date": "2026-12-17",
+  "trig": "ادمین پلت پیش‌فرض را عوض کند و نوار برنامهٔ نصب‌شده نامتناسب شود",
+  "prio": "پایین",
+  "status": "موکول"
+}

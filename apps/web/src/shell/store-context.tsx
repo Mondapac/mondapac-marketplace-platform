@@ -44,7 +44,8 @@ import type {
   Money,
 } from '../storefront/types.ts';
 import { clearInvite } from '../invite/invite-cookie.ts';
-import { PALETTE_COOKIE, TEXT_SIZE_COOKIE, savePreference } from '../preferences/preferences.ts';
+import { TEXT_SIZE_COOKIE, savePreference } from '../preferences/preferences.ts';
+import { applyPalette } from '../preferences/appearance-client.tsx';
 import { checkReachable, reachable } from './connection.ts';
 
 /** How a live sign-in ended; the log-in form shows a message for each refusal. */
@@ -714,7 +715,7 @@ async function readCustomer(): Promise<CheckoutCustomer | null> {
   const book = await api.listAddresses();
   if (book.kind !== 'ok') return null;
   const look = session.value.appearance;
-  if (look?.palette) savePreference(PALETTE_COOKIE, 'palette', look.palette);
+  if (look?.palette) applyPalette(look.palette);
   if (look?.textSize) savePreference(TEXT_SIZE_COOKIE, 'textSize', look.textSize);
   return api.customerOf(session.value, book.value);
 }
