@@ -18,6 +18,7 @@ import {
   textLength,
   previewUrl,
   seoAnswerOf,
+  EMPTY_MANAGE,
   type SeoAnswer,
   type SeoPageData,
 } from './types.ts';
@@ -51,6 +52,7 @@ const answer = (patch: Partial<SeoAnswer> = {}): SeoAnswer => ({
       sellers: NONE,
       landing: NONE,
     },
+    manage: EMPTY_MANAGE,
   },
   sampleDataLock: true,
   envCeiling: 'on',
