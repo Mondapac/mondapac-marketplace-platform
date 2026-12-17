@@ -99,6 +99,8 @@ const NOTIFICATION_VALUES: Readonly<Record<string, string>> = {
   summary: 'More Offers are waiting than the limit you set.',
   count: '12',
   hours: '30 hours',
+  state: 'on',
+  version: '7',
 };
 
 function notificationSamples(): Sample[] {

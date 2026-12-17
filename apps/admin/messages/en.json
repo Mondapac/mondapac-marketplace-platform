@@ -24188,13 +24188,38 @@
       "shareImage": "Share picture",
       "shareAlt": "Share picture description",
       "sellerPages": "Seller pages",
-      "siteIcon": "Site icon"
+      "siteIcon": "Site icon",
+      "indexing": "Let search engines list the site",
+      "tradingName": "Trading name",
+      "legalName": "Legal name",
+      "street": "Street address",
+      "city": "Suburb or city",
+      "state": "State",
+      "postcode": "Postcode",
+      "country": "Country code",
+      "contactEmail": "Contact email",
+      "contactPhone": "Contact phone",
+      "googleVerification": "Google Search Console code",
+      "bingVerification": "Bing Webmaster code",
+      "analyticsId": "Google Analytics 4 ID"
     },
     "invalid": {
       "siteName": "Enter the site name, at most 60 characters.",
       "titleTemplate": "Keep '{title}' in the template, use only '{title}' and '{site}', at most 40 characters.",
       "defaultDescription": "Use 50 to 160 characters.",
-      "shareAlt": "Describe the picture in 1 to 125 characters."
+      "shareAlt": "Describe the picture in 1 to 125 characters.",
+      "tradingName": "Use at most 100 characters, with no special characters such as < and >.",
+      "legalName": "Use at most 150 characters, with no special characters such as < and >.",
+      "street": "Enter the street, at most 100 characters, or leave the whole address empty.",
+      "city": "Enter the suburb or city, at most 60 characters, or leave the whole address empty.",
+      "state": "Enter the state, at most 30 characters, or leave the whole address empty.",
+      "postcode": "Use 3 to 10 letters, digits, spaces or dashes.",
+      "country": "Use the two-letter country code, for example AU.",
+      "contactEmail": "Enter an email address, such as support@example.com.",
+      "contactPhone": "Use the international form with + and the country code, for example +61712345678.",
+      "googleVerification": "Paste only the code: 10 to 100 letters, digits, dashes or underscores.",
+      "bingVerification": "Paste only the code: 10 to 100 letters, digits, dashes or underscores.",
+      "analyticsId": "Use the measurement ID of a GA4 web stream, such as G-ABC123XYZ9."
     },
     "status": {
       "title": "Status",
@@ -24205,7 +24230,11 @@
       "on-text": "Search engines may list the buyer site.",
       "off-text": "The buyer site asks search engines not to list it.",
       "sample": "The shop still runs on sample data, so listing cannot be switched on yet.",
-      "ceiling": "This environment keeps every page out of search engines whatever the switch says."
+      "ceiling": "This environment keeps every page out of search engines whatever the switch says.",
+      "not-in-force": "Not in force here",
+      "switch-help": "Asks for a launch check. Takes effect when you save, with your two-step code.",
+      "switch-text": "On",
+      "switch-text-off": "Off"
     },
     "search": {
       "title": "Search appearance",
@@ -24318,7 +24347,42 @@
       "throttled": "Too many tries. Wait a moment and try again.",
       "unavailable": "The service is unavailable. Try again in a moment.",
       "unknown": "Something went wrong. Try again.",
-      "icon-failed": "The texts are saved, but the site icon was not. Choose the icon again and save."
-    }
+      "icon-failed": "The texts are saved, but the site icon was not. Choose the icon again and save.",
+      "protected-failed": "The other changes are saved, but the protected settings are not. Save again to enter your code.",
+      "protected-conflict": "The other changes are saved, but someone changed the protected settings meanwhile. Reload the page and try again."
+    },
+    "launch": {
+      "title": "Let search engines list the buyer site?",
+      "intro": "Once saved, Google and other search engines may list every public page of the buyer site. Check these first.",
+      "check": {
+        "catalogue": "The catalogue holds real products and sellers, not test data.",
+        "texts": "The site name, description and share picture are final.",
+        "business": "The business details on this page are correct.",
+        "search-console": "The site is verified in Google Search Console, so its listing can be watched."
+      },
+      "save-note": "Nothing changes until you save. You can turn it off again at any time.",
+      "tick-all": "Tick every item to go on.",
+      "cancel": "Cancel",
+      "confirm": "Turn on"
+    },
+    "business": {
+      "title": "Business details",
+      "intro": "Who runs the shop, as search engines show it. These facts go into the site's structured data.",
+      "legal-help": "The registered company name, for example MONDA PAC PTY LTD.",
+      "trading-help": "The name the shop trades under, when it differs from the legal name.",
+      "address-help": "The postal address of the business. Fill in every line, or leave them all empty.",
+      "country-help": "Two letters, for example AU.",
+      "phone-help": "In international form, for example +61712345678.",
+      "elsewhere": "The ABN and the social media links come from Settings › Social media, and the logo from the Site icon card above."
+    },
+    "tools": {
+      "title": "Verification & analytics",
+      "intro": "Codes that prove the site is yours to search engine tools, and the analytics measurement ID.",
+      "google-help": "From Search Console › Add property › HTML tag: paste only the content value. It is placed on the home page.",
+      "bing-help": "From Bing Webmaster Tools › Add a site › HTML meta tag: paste only the content value.",
+      "analytics-help": "The GA4 measurement ID, such as G-ABC123XYZ9. It replaces the server default."
+    },
+    "manage-only": "Only admins who manage SEO can change these.",
+    "read-only-edit": "You can change the indexing switch, business details and codes, but not the other settings."
   }
 }

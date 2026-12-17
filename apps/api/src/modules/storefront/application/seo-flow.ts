@@ -5,7 +5,7 @@ import type { ChangeScope, LastChanged } from '../../../platform/audit/change-tr
 import type { StepUpRefusal } from '../../../platform/authz';
 import { STOREFRONT_SEO_PROTECTED_STEP_UP } from '../contracts/step-up';
 import { StorefrontSeoSettingsChanged } from '../domain/audit';
-import { StorefrontSeoIndexingChangedEvent } from '../domain/events';
+import { StorefrontSeoIndexingChangedV2Event } from '../domain/events';
 import {
   changedKeys,
   DEFAULT_SEO_SETTINGS,
@@ -259,11 +259,11 @@ async function saveChange(
     );
     if (before.indexing !== next.indexing) {
       await deps.outbox.append(context, [
-        StorefrontSeoIndexingChangedEvent.record({
+        StorefrontSeoIndexingChangedV2Event.record({
           aggregateId: seoAggregateId(context.market),
           aggregateVersion: version,
           occurredAt: now,
-          payload: { version },
+          payload: { version, indexing: next.indexing },
         }),
       ]);
     }

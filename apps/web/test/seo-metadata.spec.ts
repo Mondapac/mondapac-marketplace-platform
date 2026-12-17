@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import type { SellerShop } from '../src/storefront/types.ts';
+import type * as SeoSettings from '../src/seo/seo-settings.ts';
 
 // The request: its Host header and the listed hosts (none on sample data).
 const request = vi.hoisted((): { host: string | null; listed: boolean } => ({
@@ -16,6 +17,19 @@ const lock = vi.hoisted((): { sampleData: boolean; seller?: SellerShop } => ({
   sampleData: true,
 }));
 
+// The Market's panel switch (SEO settings, phase 3), the third condition of the indexing rule.
+const panel = vi.hoisted(() => ({ indexing: true }));
+vi.mock('../src/seo/seo-settings.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof SeoSettings>();
+  return {
+    ...actual,
+    loadSiteSeo: async () => ({ ...(await actual.loadSiteSeo()), indexing: panel.indexing }),
+    readSiteSeoWith: async (...args: Parameters<typeof actual.readSiteSeoWith>) => ({
+      ...(await actual.readSiteSeoWith(...args)),
+      indexing: panel.indexing,
+    }),
+  };
+});
 vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers(request.host === null ? {} : { host: request.host })),
 }));
@@ -332,10 +346,27 @@ describe('the root rule wins while indexing is off', () => {
       expect((await metadataOf(row)).robots).toEqual({ index: false, follow: false });
   });
 
-  it('keeps every account page out of the index from its layout too', () => {
-    expect(accountLayout.generateMetadata().robots).toEqual({ index: false, follow: false });
+  it('holds with the env on and real data while the panel switch is off', async () => {
     switchOn();
-    expect(accountLayout.generateMetadata().robots).toEqual({ index: false, follow: true });
+    panel.indexing = false;
+    try {
+      for (const row of ROWS)
+        expect((await metadataOf(row)).robots).toEqual({ index: false, follow: false });
+    } finally {
+      panel.indexing = true;
+    }
+  });
+
+  it('keeps every account page out of the index from its layout too', async () => {
+    expect((await accountLayout.generateMetadata()).robots).toEqual({
+      index: false,
+      follow: false,
+    });
+    switchOn();
+    expect((await accountLayout.generateMetadata()).robots).toEqual({
+      index: false,
+      follow: true,
+    });
   });
 });
 

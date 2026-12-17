@@ -226,6 +226,7 @@ import { ListRegisteredSellers } from './application/use-cases/list-registered-s
 import { ContactEmailOf } from './application/use-cases/contact-email-of.use-case';
 import { CustomerLanguageOf } from './application/use-cases/customer-language-of.use-case';
 import { OfferReviewAlertRecipients } from './application/use-cases/offer-review-alert-recipients.use-case';
+import { SeoIndexingAlertRecipients } from './application/use-cases/seo-indexing-alert-recipients.use-case';
 import { OwnOwnerEmail } from './application/use-cases/own-owner-email.use-case';
 import { CustomerAccountOf } from './application/use-cases/customer-account-of.use-case';
 import { AdminRequestCustomerEmailChange } from './application/use-cases/admin-request-customer-email-change.use-case';
@@ -1275,6 +1276,7 @@ function useCaseProvider<D, U>(
     }),
     useCaseProvider(CustomerLanguageOf, { unitOfWork: true, accounts: true }),
     useCaseProvider(OfferReviewAlertRecipients, { keyHolders: true }),
+    useCaseProvider(SeoIndexingAlertRecipients, { keyHolders: true }),
     useCaseProvider(OwnOwnerEmail, {
       unitOfWork: true,
       accounts: true,
@@ -2453,6 +2455,7 @@ function useCaseProvider<D, U>(
         ContactEmailOf,
         CustomerLanguageOf,
         OfferReviewAlertRecipients,
+        SeoIndexingAlertRecipients,
         OwnOwnerEmail,
         RequireStepUp,
         CustomerAccountOf,
@@ -2489,6 +2492,7 @@ function useCaseProvider<D, U>(
         contactEmailOf: ContactEmailOf,
         customerLanguageOf: CustomerLanguageOf,
         offerReviewAlertRecipients: OfferReviewAlertRecipients,
+        seoIndexingAlertRecipients: SeoIndexingAlertRecipients,
         ownOwnerEmail: OwnOwnerEmail,
         requireStepUp: RequireStepUp,
         customerAccountOf: CustomerAccountOf,
@@ -2525,6 +2529,7 @@ function useCaseProvider<D, U>(
           contactEmailOf,
           customerLanguageOf,
           offerReviewAlertRecipients,
+          seoIndexingAlertRecipients,
           ownOwnerEmail,
           requireStepUp,
           customerAccountOf,

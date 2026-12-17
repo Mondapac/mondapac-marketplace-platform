@@ -2,7 +2,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Ga4, GA4_SCRIPT_ID } from '../src/analytics/ga4.tsx';
-import { ga4IdFor, parseGa4Ids } from '../src/analytics/ga4-config.ts';
+import { analyticsIdOf, ga4IdFor, parseGa4Ids } from '../src/analytics/ga4-config.ts';
 import { reportedPath, reportedReferrer, reportedTitle } from '../src/analytics/page-path.ts';
 import { nonceOf } from '../src/security/nonce.ts';
 import { storefrontCsp } from '../src/security/storefront-csp.ts';
@@ -23,6 +23,26 @@ const ENV = {
   STOREFRONT_HOSTS: 'http://storefront.localhost:3003=AU,http://nz.localhost:3003=NZ',
   STOREFRONT_GA4_IDS: 'AU=G-ABC123XYZ9',
 };
+
+describe('measurement ID from the SEO settings', () => {
+  it('takes the panel id over the env', () => {
+    const site = { analyticsId: 'G-PANEL12345' };
+    expect(analyticsIdOf(site, 'storefront.localhost:3003', ENV)).toBe('G-PANEL12345');
+    // The panel's id is the Market's own (read for that host), so it needs no env at all.
+    expect(analyticsIdOf(site, 'storefront.localhost:3003', {})).toBe('G-PANEL12345');
+  });
+
+  it('falls back to the env while the panel has none', () => {
+    expect(analyticsIdOf({ analyticsId: null }, 'storefront.localhost:3003', ENV)).toBe(
+      'G-ABC123XYZ9',
+    );
+    expect(analyticsIdOf({ analyticsId: null }, 'nz.localhost:3003', ENV)).toBeNull();
+  });
+
+  it('never uses a panel value that is not a GA4 id', () => {
+    expect(analyticsIdOf({ analyticsId: "G-1'><x" }, 'nz.localhost:3003', ENV)).toBeNull();
+  });
+});
 
 describe('measurement ID of a Market', () => {
   it('is the ID of the Market the host belongs to', () => {

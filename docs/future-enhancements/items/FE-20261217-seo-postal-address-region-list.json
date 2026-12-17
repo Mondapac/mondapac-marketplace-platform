@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-seo-postal-address-region-list",
+  "area": "storefront",
+  "title": "فهرست ایالت و کشور برای نشانی پستی کسب‌وکار در SEO",
+  "desc": "رضا (UI/UX) پیشنهاد داد ایالت و کشور در کارت Business details از فهرست انتخاب شوند؛ چون فهرست ایالت‌ها به هر بازار وابسته است، باید از پیکربندی بازار بیاید نه کد. فعلاً کد دوحرفی کشور با نمونه.",
+  "src": "SEO settings phase 3 admin, PR 1904 (docs/modules/storefront/seo-settings.md)",
+  "date": "2026-12-17",
+  "trig": "وقتی ماژول نشانی فهرست مناطق هر بازار را داشته باشد",
+  "prio": "پایین",
+  "status": "موکول"
+}
