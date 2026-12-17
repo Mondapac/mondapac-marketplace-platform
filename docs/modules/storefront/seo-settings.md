@@ -154,5 +154,29 @@ template, no share image and the leaf icon. Every field of the answer is checked
 - **System pages.** The SEO title and description an admin writes in the page editor for Home,
   Offers and Sellers (`GET storefront/pages/<key>`, `page.seo`) are now used (they were saved but never
   read); `src/storefront/system-page-seo.ts`.
-- **Not in this phase.** Verification tags, the analytics id, the indexing switch and the OnlineStore
-  business facts are phase 3; `indexingOn()` still follows `STOREFRONT_INDEXING` and sample data only.
+- **Phase 3 (buyer site).** See the next section.
+
+## Buyer app (phase 3: indexing rule, verification, analytics, OnlineStore)
+
+- **Indexing rule.** `src/seo/indexing.ts`: the site is indexable only when all three hold:
+  `STOREFRONT_INDEXING=on` (the env ceiling), no sample data (`SAMPLE_DATA`), and the Market's panel
+  switch `indexing` is `on` in `GET storefront/seo` (any other value is off). The settings are read
+  only when the first two hold. The proxy (`X-Robots-Tag`), the root and page metadata, robots.txt and
+  the sitemap all use it; the proxy reads the settings through the same 60 s cache
+  (`readSiteSeoWith`, 1 s time-out).
+- **Faults.** A failed refresh keeps the last good answer for at most ten minutes (`SEO_STALE_MS`), so
+  a short API fault never sends `noindex` to a crawler; past that, or with no good answer yet, the code
+  defaults apply and indexing is off. A failure never turns indexing on.
+- **Verification.** The Google (`google-site-verification`) and Bing (`msvalidate.01`) codes are in
+  the home page head only (`src/seo/home-seo.ts`), whatever the indexing state, so a site can be
+  verified before launch.
+- **Analytics.** `analyticsIdOf` (`src/analytics/ga4-config.ts`): the panel's GA4 id for the request's
+  Market wins; `STOREFRONT_GA4_IDS` is the fallback while the panel has none. The proxy's CSP, the
+  layout's tag, the cookie settings page and the consent action all use it.
+- **OnlineStore.** The home page node gets `legalName`, `alternateName` (the trading name when it
+  differs from the site name), `address`, `email`, `telephone` from Business details; `taxID` (the ABN)
+  and `sameAs` (the enabled links) from the Social media settings, through the footer's answer, so the
+  two never differ (Q1, option A); `logo` is the uploaded site icon at 512 px on an https image
+  origin. The Appearance logo is not used: its largest size is 80 px high and Google needs at least
+  112 px (register item FE-20261217-site-logo-seo-size). The S1 columns `logo`, `abn` and `sameAs`
+  are not read by the buyer site.

@@ -367,6 +367,62 @@ describe('Home structured data', () => {
     expect(site).toEqual({ '@type': 'WebSite', name: 'Mondapac', url: `${ORIGIN}/` });
     expect(store).toEqual({ '@type': 'OnlineStore', name: 'Mondapac', url: `${ORIGIN}/` });
   });
+
+  it('adds the business facts that are known, and nothing empty', () => {
+    const [, store] = homeStructuredData('Mondapac', ORIGIN, {
+      organization: {
+        tradingName: 'Monda Pac',
+        legalName: 'MONDA PAC PTY LTD',
+        postalAddress: {
+          street: 'U 10 80 Hornibrook Esp',
+          city: 'Clontarf',
+          state: 'QLD',
+          postcode: '4019',
+          country: 'AU',
+        },
+        contactEmail: 'support@mondapac.com.au',
+        contactPhone: '+61712345678',
+      },
+      abn: '53004085616',
+      sameAs: ['https://www.instagram.com/mondapac'],
+      logo: 'https://img.shop.example/storefront/site-icons/AU/v/icon-512.png',
+    });
+    expect(store).toEqual({
+      '@type': 'OnlineStore',
+      name: 'Mondapac',
+      url: `${ORIGIN}/`,
+      logo: 'https://img.shop.example/storefront/site-icons/AU/v/icon-512.png',
+      alternateName: 'Monda Pac',
+      legalName: 'MONDA PAC PTY LTD',
+      taxID: '53004085616',
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: 'U 10 80 Hornibrook Esp',
+        addressLocality: 'Clontarf',
+        addressRegion: 'QLD',
+        postalCode: '4019',
+        addressCountry: 'AU',
+      },
+      email: 'support@mondapac.com.au',
+      telephone: '+61712345678',
+      sameAs: ['https://www.instagram.com/mondapac'],
+    });
+  });
+
+  it('gives no alternate name equal to the name, and no empty sameAs', () => {
+    const [, store] = homeStructuredData('Mondapac', ORIGIN, {
+      organization: {
+        tradingName: 'Mondapac',
+        legalName: null,
+        postalAddress: null,
+        contactEmail: null,
+        contactPhone: null,
+      },
+      abn: null,
+      sameAs: [],
+    });
+    expect(store).toEqual({ '@type': 'OnlineStore', name: 'Mondapac', url: `${ORIGIN}/` });
+  });
 });
 
 describe('Escaping', () => {

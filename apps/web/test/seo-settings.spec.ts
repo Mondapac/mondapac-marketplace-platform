@@ -103,6 +103,76 @@ describe('reading the public SEO answer', () => {
   });
 });
 
+describe('the phase 3 fields of the answer', () => {
+  const FULL = {
+    indexing: 'on',
+    verification: { google: 'abcDEF_123-xyz', bing: '0123456789ABCDEF' },
+    analyticsId: 'G-ABC123XYZ9',
+    organization: {
+      tradingName: 'Mondapac',
+      legalName: 'MONDA PAC PTY LTD',
+      abn: '53004085616',
+      postalAddress: {
+        street: 'U 10 80 Hornibrook Esp',
+        city: 'Clontarf',
+        state: 'QLD',
+        postcode: '4019',
+        country: 'AU',
+      },
+      contactEmail: 'support@mondapac.com.au',
+      contactPhone: '+61712345678',
+      sameAs: ['https://www.instagram.com/x'],
+    },
+  };
+
+  it('reads the switch, the verification codes, the analytics id and the business facts', () => {
+    const site = settings.siteSeoOf(answer(FULL), 'AU');
+    expect(site.indexing).toBe(true);
+    expect(site.verification).toEqual({ google: 'abcDEF_123-xyz', bing: '0123456789ABCDEF' });
+    expect(site.analyticsId).toBe('G-ABC123XYZ9');
+    expect(site.organization).toEqual({
+      tradingName: 'Mondapac',
+      legalName: 'MONDA PAC PTY LTD',
+      postalAddress: FULL.organization.postalAddress,
+      contactEmail: 'support@mondapac.com.au',
+      contactPhone: '+61712345678',
+    });
+  });
+
+  it('opens the index only for a confirmed `on`', () => {
+    for (const indexing of ['off', 'ON', true, 1, null, undefined, 'on ']) {
+      expect(settings.siteSeoOf(answer({ ...FULL, indexing }), 'AU').indexing).toBe(false);
+    }
+    expect(settings.DEFAULT_SITE_SEO.indexing).toBe(false);
+  });
+
+  it('leaves out a code, an id or a fact outside the API bounds', () => {
+    const site = settings.siteSeoOf(
+      answer({
+        verification: { google: '"><script>', bing: 'short' },
+        analyticsId: 'UA-12345-1',
+        organization: {
+          legalName: 'x'.repeat(151),
+          tradingName: 'y'.repeat(101),
+          postalAddress: { ...FULL.organization.postalAddress, country: 'Australia' },
+          contactEmail: 'not an email',
+          contactPhone: '0712345678',
+        },
+      }),
+      'AU',
+    );
+    expect(site.verification).toEqual({ google: null, bing: null });
+    expect(site.analyticsId).toBeNull();
+    expect(site.organization).toEqual({
+      legalName: null,
+      tradingName: null,
+      postalAddress: null,
+      contactEmail: null,
+      contactPhone: null,
+    });
+  });
+});
+
 describe('the 60 second cache', () => {
   beforeEach(() => settings.clearSiteSeoCache());
   const ok = (name: string): ApiRead<unknown> => ({ kind: 'ok', body: answer({ siteName: name }) });
@@ -131,13 +201,42 @@ describe('the 60 second cache', () => {
     ['refused', (): Promise<ApiRead<unknown>> => Promise.resolve({ kind: 'failed', status: 500 })],
     ['off', (): Promise<ApiRead<unknown>> => Promise.resolve({ kind: 'off' })],
     ['broken', (): Promise<ApiRead<unknown>> => Promise.reject(new Error('down'))],
-  ])('answers the defaults on a %s read and tries again after ten seconds', async (_, fail) => {
-    const read = vi.fn(fail);
-    expect(await settings.readSiteSeo('AU', read, 0)).toEqual(settings.DEFAULT_SITE_SEO);
-    await settings.readSiteSeo('AU', read, settings.SEO_FAILURE_TTL_MS - 1);
-    expect(read).toHaveBeenCalledTimes(1);
-    await settings.readSiteSeo('AU', read, settings.SEO_FAILURE_TTL_MS);
-    expect(read).toHaveBeenCalledTimes(2);
+  ])(
+    'answers the defaults on a %s first read and tries again after ten seconds',
+    async (_, fail) => {
+      const read = vi.fn(fail);
+      expect(await settings.readSiteSeo('AU', read, 0)).toEqual(settings.DEFAULT_SITE_SEO);
+      await settings.readSiteSeo('AU', read, settings.SEO_FAILURE_TTL_MS - 1);
+      expect(read).toHaveBeenCalledTimes(1);
+      await settings.readSiteSeo('AU', read, settings.SEO_FAILURE_TTL_MS);
+      expect(read).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('keeps the last good answer through a short fault, never past ten minutes', async () => {
+    const on: ApiRead<unknown> = { kind: 'ok', body: answer({ indexing: 'on', siteName: 'Kept' }) };
+    const failed: ApiRead<unknown> = { kind: 'failed', status: 503 };
+    expect((await settings.readSiteSeo('AU', () => Promise.resolve(on), 0)).indexing).toBe(true);
+    // The refresh fails: the last good answer (indexing on) stands, so no crawler sees noindex.
+    const t1 = settings.SEO_TTL_MS;
+    const kept = await settings.readSiteSeo('AU', () => Promise.resolve(failed), t1);
+    expect(kept.indexing).toBe(true);
+    expect(kept.siteName).toBe('Kept');
+    // Still failing after the ten minutes: the defaults, indexing off.
+    const late = settings.SEO_STALE_MS;
+    const gone = await settings.readSiteSeo('AU', () => Promise.reject(new Error('down')), late);
+    expect(gone).toEqual(settings.DEFAULT_SITE_SEO);
+  });
+
+  it('never turns indexing on from a failure', async () => {
+    const off: ApiRead<unknown> = { kind: 'ok', body: answer({ indexing: 'off' }) };
+    await settings.readSiteSeo('AU', () => Promise.resolve(off), 0);
+    const site = await settings.readSiteSeo(
+      'AU',
+      () => Promise.resolve({ kind: 'failed', status: 500 }),
+      settings.SEO_TTL_MS,
+    );
+    expect(site.indexing).toBe(false);
   });
 });
 
