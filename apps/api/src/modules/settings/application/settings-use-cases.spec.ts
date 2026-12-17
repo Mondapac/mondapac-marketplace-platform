@@ -1,4 +1,9 @@
-import { SETTINGS_AGENTS_MANAGE, SETTINGS_AGENTS_VIEW } from '../contracts/permissions';
+import {
+  SETTINGS_AGENTS_MANAGE,
+  SETTINGS_AGENTS_VIEW,
+  SETTINGS_STOREFRONT_LISTING_MANAGE,
+  SETTINGS_STOREFRONT_LISTING_VIEW,
+} from '../contracts/permissions';
 import { loosensAgents } from './settings-flow';
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
@@ -31,7 +36,12 @@ import type {
   MarketSettingRepository,
 } from './ports/market-setting.repository';
 import type { SettingsDependencies } from './settings-dependencies';
-import { REVIEWS_CODES, SETTING_DEFINITIONS, SOCIAL_CODES } from '../domain/definitions';
+import {
+  REVIEWS_CODES,
+  SETTING_DEFINITIONS,
+  SOCIAL_CODES,
+  STOREFRONT_LISTING_CODES,
+} from '../domain/definitions';
 import { readSettingValue, SETTING_SUBJECT_KIND } from './settings-flow';
 import type { ContentWordsDependencies } from './content-blocked-words';
 import { AddContentBlockedWords } from './use-cases/add-content-blocked-words.use-case';
@@ -95,6 +105,9 @@ import { ReadPublicOrderAcceptance } from './use-cases/read-public-order-accepta
 import { ChangeSocialMediaSettings } from './use-cases/change-social-media-settings.use-case';
 import { ViewSocialMediaSettings } from './use-cases/view-social-media-settings.use-case';
 import { ReadPublicFooterDetails } from './use-cases/read-public-footer-details.use-case';
+import { ChangeStorefrontListingSettings } from './use-cases/change-storefront-listing-settings.use-case';
+import { ReadPublicStorefrontListing } from './use-cases/read-public-storefront-listing.use-case';
+import { ViewStorefrontListingSettings } from './use-cases/view-storefront-listing-settings.use-case';
 import { ViewOrderAcceptanceSettings } from './use-cases/view-order-acceptance-settings.use-case';
 import { ViewReviewsSettings } from './use-cases/view-reviews-settings.use-case';
 import { ChangeReviewsSettings } from './use-cases/change-reviews-settings.use-case';
@@ -3657,6 +3670,108 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
     });
   });
 
+  describe('Storefront product listings (lazy load, phase 1)', () => {
+    const saveListing = (input: Record<string, unknown>, context = adminCtx()) =>
+      new ChangeStorefrontListingSettings(gate, deps).execute(context, input);
+    const listing = () => new ReadPublicStorefrontListing(gate, deps).execute(anonymous, {});
+
+    it('shows the defaults at version 0 and the public read answers them', async () => {
+      const view = await new ViewStorefrontListingSettings(gate, deps).execute(adminCtx(), {});
+      expect(view.ok && view.value.map((row) => [row.code, row.value, row.version])).toEqual([
+        ['storefront-listing-style', 'auto', 0],
+        ['storefront-listing-page-size', '24', 0],
+        ['storefront-listing-auto-loads', '3', 0],
+        ['storefront-listing-max-products', '240', 0],
+      ]);
+      expect(await listing()).toEqual({
+        ok: true,
+        value: { style: 'auto', pageSize: 24, autoLoads: 3, maxProducts: 240 },
+      });
+      expect(ReadPublicStorefrontListing.access.rule).toEqual({ kind: 'anonymous' });
+    });
+
+    it('saves the four settings together, audits each and the site reads them', async () => {
+      const saved = await saveListing({
+        changes: [
+          { code: 'storefront-listing-style', value: 'load-more', expectedVersion: 0 },
+          { code: 'storefront-listing-page-size', value: '48', expectedVersion: 0 },
+          { code: 'storefront-listing-auto-loads', value: 0, expectedVersion: 0 },
+          { code: 'storefront-listing-max-products', value: '96', expectedVersion: 0 },
+        ],
+      });
+      expect(saved.ok).toBe(true);
+      expect(await listing()).toEqual({
+        ok: true,
+        value: { style: 'load-more', pageSize: 48, autoLoads: 0, maxProducts: 96 },
+      });
+      expect(audit.entries.map(({ action, targetId }) => [action, targetId])).toEqual([
+        ['settings.market-setting.changed', 'storefront-listing-style'],
+        ['settings.market-setting.number-changed', 'storefront-listing-page-size'],
+        ['settings.market-setting.number-changed', 'storefront-listing-auto-loads'],
+        ['settings.market-setting.number-changed', 'storefront-listing-max-products'],
+      ]);
+    });
+
+    it.each([
+      ['an unknown style', 'storefront-listing-style', 'infinite'],
+      ['a size that is not a multiple of 12', 'storefront-listing-page-size', '25'],
+      ['a size below 12', 'storefront-listing-page-size', '0'],
+      ['a size above 60', 'storefront-listing-page-size', '72'],
+      ['more than 10 automatic loads', 'storefront-listing-auto-loads', '11'],
+      ['a negative number of automatic loads', 'storefront-listing-auto-loads', '-1'],
+      ['a cap below 96', 'storefront-listing-max-products', '84'],
+      ['a cap above 480', 'storefront-listing-max-products', '492'],
+      ['a decimal', 'storefront-listing-page-size', '24.0'],
+    ])('refuses %s', async (_name, code, value) => {
+      const result = await saveListing({ changes: [{ code, value, expectedVersion: 0 }] });
+      expect(result).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+      expect(store.written).toHaveLength(0);
+    });
+
+    it('refuses a stale version, a code of another page, an acting-as session and a seller', async () => {
+      await saveListing({
+        changes: [{ code: 'storefront-listing-style', value: 'numbered', expectedVersion: 0 }],
+      });
+      expect(
+        await saveListing({
+          changes: [{ code: 'storefront-listing-style', value: 'auto', expectedVersion: 0 }],
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'settings.conflict' } });
+      expect(
+        await saveListing({
+          changes: [{ code: 'cart-mode', value: 'single-store', expectedVersion: 0 }],
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+      const changes = [{ code: 'storefront-listing-style', value: 'auto', expectedVersion: 1 }];
+      expect(await saveListing({ changes }, actingAs(adminCtx()))).toMatchObject({ ok: false });
+      expect(await saveListing({ changes }, sellerCtx())).toMatchObject({ ok: false });
+    });
+
+    it('answers the numbered pages when the store cannot be read', async () => {
+      await saveListing({
+        changes: [{ code: 'storefront-listing-style', value: 'load-more', expectedVersion: 0 }],
+      });
+      store.failReads = true;
+      expect(await listing()).toEqual({
+        ok: true,
+        value: { style: 'numbered', pageSize: 24, autoLoads: 3, maxProducts: 240 },
+      });
+    });
+
+    it('declares protected keys on the view and the change', () => {
+      expect(ViewStorefrontListingSettings.access.rule).toEqual({
+        kind: 'permissions',
+        allOf: ['settings.storefront-listing.view'],
+      });
+      expect(ChangeStorefrontListingSettings.access.rule).toEqual({
+        kind: 'permissions',
+        allOf: ['settings.storefront-listing.manage'],
+      });
+      expect(SETTINGS_STOREFRONT_LISTING_VIEW.protected).toBe(true);
+      expect(SETTINGS_STOREFRONT_LISTING_MANAGE.protected).toBe(true);
+    });
+  });
+
   describe('buyer reviews (reviews v2 phase 0)', () => {
     const config = markets.get(market.marketId).reviews;
     const defaultOf = () => reviewsDefaultOf(config);
@@ -4672,6 +4787,21 @@ describe('reviews settings audit targets', () => {
           code !== 'reviews-team-group' &&
           !(SETTING_TARGET_IDS as readonly string[]).includes(code),
       ),
+    ).toEqual([]);
+  });
+});
+
+describe('storefront listing settings audit targets', () => {
+  it('lists the style among the choice targets and every number among the number targets', () => {
+    const rows = SETTING_DEFINITIONS.filter((d) => STOREFRONT_LISTING_CODES.includes(d.code));
+    expect(rows).toHaveLength(4);
+    const numbers = rows.filter((d) => d.integer !== undefined).map((d) => d.code);
+    const choices = rows.filter((d) => d.integer === undefined).map((d) => d.code);
+    expect(
+      numbers.filter((code) => !(NUMBER_SETTING_TARGET_IDS as readonly string[]).includes(code)),
+    ).toEqual([]);
+    expect(
+      choices.filter((code) => !(SETTING_TARGET_IDS as readonly string[]).includes(code)),
     ).toEqual([]);
   });
 });
