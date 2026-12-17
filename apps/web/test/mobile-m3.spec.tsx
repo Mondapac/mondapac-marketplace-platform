@@ -189,12 +189,25 @@ describe('listing address and server side', () => {
     const real = await vi.importActual<typeof Actions>('../src/catalog/load-more.ts');
     expect(await real.loadMoreProducts('x')).toBeNull();
     expect(
-      await real.loadMoreProducts({ scope: { category: '../x' }, query: '', page: 2 }),
+      await real.loadMoreProducts({
+        scope: { category: '../x' },
+        query: '',
+        page: 2,
+        pageSize: 24,
+      }),
     ).toBeNull();
-    expect(await real.loadMoreProducts({ scope: {}, query: '', page: 1 })).toBeNull();
+    expect(await real.loadMoreProducts({ scope: {}, query: '', page: 1, pageSize: 24 })).toBeNull();
+    // The page size is one of the setting's values (multiples of 12 up to 60).
+    for (const pageSize of [undefined, 0, 7, 72, '24'])
+      expect(await real.loadMoreProducts({ scope: {}, query: '', page: 2, pageSize })).toBeNull();
     // The sample pantry holds fewer products than one listing page (24), so page 2 is a valid,
     // empty page: not a refusal.
-    const page = await real.loadMoreProducts({ scope: { category: 'pantry' }, query: '', page: 2 });
+    const page = await real.loadMoreProducts({
+      scope: { category: 'pantry' },
+      query: '',
+      page: 2,
+      pageSize: 24,
+    });
     expect(page?.page).toBe(2);
     expect(page?.items).toEqual([]);
     expect(page?.hasMore).toBe(false);
@@ -256,6 +269,7 @@ describe.each(MARKETS)('Load more in the $name market', ({ currency }) => {
       scope: { category: 'pantry' },
       query: '',
       page: 2,
+      pageSize: PAGE_SIZE,
     });
     // Same list, replaceState (no history entry), `through` names the last page loaded.
     expect(replace).toHaveBeenCalledTimes(1);

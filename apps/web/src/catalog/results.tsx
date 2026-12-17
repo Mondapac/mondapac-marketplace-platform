@@ -7,11 +7,20 @@ import type { ProductPage } from '../storefront/catalog.ts';
 import { BrowseCrumb } from './browse-crumb.tsx';
 import { LoadMoreGrid } from './load-more-grid.tsx';
 import type { LoadMoreRequest } from './load-more.ts';
-import type { ListingState } from './listing-state.ts';
+import { MAX_THROUGH, type ListingState } from './listing-state.ts';
+import type { ListingSettings } from './listing-settings.ts';
 
 // The parts the category and search pages share: breadcrumb, heading row, filter chips, the
 // product grid of v29 and the pager. The API gives `hasMore` and no total, so the pager offers
 // the previous and the next page only.
+
+/** Load more as the phone had it before the setting: a button, eight pages at most. */
+const legacyLoadMore = (pageSize: number): ListingSettings => ({
+  style: 'load-more',
+  pageSize,
+  autoLoads: 3,
+  maxProducts: pageSize * MAX_THROUGH,
+});
 
 /** A link of the trail, or the "Browse products" step that opens the Browse panel. */
 export type Crumb =
@@ -95,6 +104,8 @@ export function ProductResults({
     readonly state: ListingState;
     readonly path: string;
     readonly through: number;
+    /** How the listing loads more; without it the phone's Load more button (the first design). */
+    readonly settings?: ListingSettings;
   };
 }) {
   const t = useTranslations('catalog');
@@ -142,7 +153,7 @@ export function ProductResults({
       <h2 id="results-heading" className="sr-only">
         {t('results')}
       </h2>
-      {loadMore ? (
+      {loadMore && loadMore.settings?.style !== 'numbered' ? (
         <LoadMoreGrid
           key={`${loadMore.path}|${JSON.stringify(loadMore.state)}|${loadMore.through}`}
           items={result.items}
@@ -150,6 +161,7 @@ export function ProductResults({
           hasMore={result.hasMore}
           {...(result.total === undefined ? {} : { total: result.total })}
           pageSize={result.pageSize}
+          settings={loadMore.settings ?? legacyLoadMore(result.pageSize)}
           scope={loadMore.scope}
           state={loadMore.state}
           path={loadMore.path}

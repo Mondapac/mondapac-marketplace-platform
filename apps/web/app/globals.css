@@ -11174,8 +11174,10 @@ button.login {
 /* Buyer mobile M3: the phone home search field, the sticky filter bar and "Load more".
    Widths are the canonical breakpoints (shell/breakpoints.ts); logical properties except the gutters, which are physical insets (--gl, --gr). */
 .hs,
-.lm,
 .sortw.in-bar {
+  display: none;
+}
+.lm-wrap[data-lm='off'] .lm {
   display: none;
 }
 @media (max-width: 699.98px) {
@@ -11359,30 +11361,49 @@ button.login {
     white-space: normal;
     overflow-wrap: anywhere;
   }
-
-  /* Load more replaces the numbered pager once the script runs; without it the pager stays. */
-  .lm-wrap[data-lm='on'] .lm {
-    display: grid;
-    justify-items: center;
-    gap: 12px;
-    margin-block-start: 24px;
-  }
-  .lm-wrap[data-lm='on'] .pager {
-    display: none;
-  }
-  .lm-count {
-    color: var(--sf-slate);
-  }
-  .lm-btn {
-    min-height: 48px;
-    min-width: min(100%, 240px);
-    padding-inline: 24px;
-  }
-  .lm-error {
-    color: var(--sf-error-ink);
-    font-weight: 600;
-    text-align: center;
-  }
+}
+/* Load more and the automatic load (storefront lazy load) replace the numbered pager once the
+   script runs, on every width; without it the pager stays (and stays in the HTML for crawlers). */
+.lm-wrap[data-lm='on'] .lm {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-block-start: 24px;
+}
+.lm-wrap[data-lm='on'] .pager {
+  display: none;
+}
+.lm-count,
+.lm-end {
+  color: var(--sf-slate);
+  text-align: center;
+}
+.lm-top {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--sf-teal);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lm-btn {
+  min-height: 48px;
+  min-width: min(100%, 240px);
+  padding-inline: 24px;
+}
+.lm-error {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: var(--sf-error-ink);
+  font-weight: 600;
+  text-align: center;
+}
+.lm-end-marker {
+  block-size: 1px;
 }
 @media (min-width: 700px) {
   /* The Filters button comes first in the markup (phone order); on larger screens it stays last. */

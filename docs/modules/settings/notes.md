@@ -370,3 +370,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   the numbered pages with today's 24. `maxProducts` is never below `pageSize`.
 - Deferred (register): separate setting per device, per category, virtualized list.
 
+- Storefront use (lazy load phase 3): `/c/[slug]` and `/search` read the public route once per request
+  (`apps/web/src/catalog/listing-settings-source.ts`); a failed or malformed read, or the API off, means
+  numbered pages of 24. The first batch and the numbered pager are always in the HTML; `through` is capped
+  at `maxProducts / pageSize`, and a `?through=` address is `noindex`. Brand, store and offers pages follow in phase 4.
