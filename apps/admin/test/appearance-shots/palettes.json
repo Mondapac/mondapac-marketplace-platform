@@ -1,0 +1,54 @@
+[
+  {
+    "code": "B",
+    "name": "Trusted Teal",
+    "colors": {
+      "primary": "#0e5a57",
+      "secondary": "#237a72",
+      "highlight": "#f2a93b",
+      "tint": "#dceae6",
+      "text": "#14211f",
+      "muted": "#52615e",
+      "onAccent": "text"
+    }
+  },
+  {
+    "code": "A",
+    "name": "Shared Table",
+    "colors": {
+      "primary": "#b4462b",
+      "secondary": "#4a2545",
+      "highlight": "#66733a",
+      "tint": "#efe3cf",
+      "text": "#2b201b",
+      "muted": "#6b5a4e",
+      "onAccent": "white"
+    }
+  },
+  {
+    "code": "C",
+    "name": "Midnight Bazaar",
+    "colors": {
+      "primary": "#283372",
+      "secondary": "#b0305a",
+      "highlight": "#a8c56a",
+      "tint": "#e4e2f1",
+      "text": "#151831",
+      "muted": "#5a5c72",
+      "onAccent": "text"
+    }
+  },
+  {
+    "code": "D",
+    "name": "Electric Bazaar",
+    "colors": {
+      "primary": "#4b22d6",
+      "secondary": "#ff5c4d",
+      "highlight": "#ffb627",
+      "tint": "#e8e1ff",
+      "text": "#170b3b",
+      "muted": "#5b5478",
+      "onAccent": "text"
+    }
+  }
+]

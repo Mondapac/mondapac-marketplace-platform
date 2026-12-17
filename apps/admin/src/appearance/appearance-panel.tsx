@@ -456,9 +456,6 @@ export function AppearancePanel({
     <>
       <SettingsPage
         title={t(`${P}.title`)}
-        lastChanged={{
-          text: form.saved.version === 0 ? t(`${P}.version-defaults`) : t(`${P}.changed-before`),
-        }}
         banner={
           <div className="flex flex-col gap-3">
             <StorefrontTabs active="appearance" />

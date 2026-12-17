@@ -23730,8 +23730,6 @@
     "permission-view": "Appearance: view",
     "load-failed": "Couldn't load the appearance settings.",
     "read-only": "You can view these settings but not change them.",
-    "version-defaults": "Not changed yet. The buyer site shows its built-in icon and store name.",
-    "changed-before": "Changed by an admin. Each change is in the audit log.",
     "saved": "Saved. The buyer site shows the change within a minute.",
     "not-set": "Not set",
     "choose": "Choose a picture",

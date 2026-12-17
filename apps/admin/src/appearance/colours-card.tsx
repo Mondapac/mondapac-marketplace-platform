@@ -106,132 +106,109 @@ export function ColoursCard({
   return (
     <SettingsSection title={t('title')} description={t('intro')}>
       <div className="flex flex-col gap-3 px-5 py-4">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[34rem] border-collapse text-start text-sm">
-            <caption className="sr-only">{t('table')}</caption>
-            <thead>
-              <tr className="text-fg-muted">
-                <th scope="col" className="py-2 pe-3 text-start font-medium">
-                  {t('col.palette')}
-                </th>
-                <th scope="col" className="px-3 py-2 text-start font-medium">
-                  {t('col.default')}
-                </th>
-                <th scope="col" className="px-3 py-2 text-start font-medium">
-                  {t('col.buyers')}
-                </th>
-                <th scope="col" className="py-2 ps-3 text-start font-medium">
-                  <span className="sr-only">{t('col.actions')}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const isDefault = draft.defaultPalette === row.code;
-                const live = !row.archived;
-                const own = !row.builtIn;
-                return (
-                  <tr key={row.code} className="border-t border-line-row align-middle">
-                    <th scope="row" className="py-2 pe-3 text-start font-normal">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <Swatches colors={row.colors} />
-                        <span className="font-medium text-fg">{row.name}</span>
-                        <Badge tone={row.builtIn ? 'neutral' : row.archived ? 'attention' : 'info'}>
-                          {row.builtIn ? t('built-in') : row.archived ? t('archived') : t('custom')}
-                        </Badge>
-                      </span>
-                    </th>
-                    <td className="px-3 py-2">
-                      <input
-                        type="radio"
-                        name="default-palette"
-                        className="size-5 accent-accent"
-                        aria-label={t('default-for', { name: row.name })}
-                        checked={isDefault}
-                        disabled={!canManage || !live}
-                        onChange={() => setDraft((d) => ({ ...d, defaultPalette: row.code }))}
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        type="checkbox"
-                        className="size-5 accent-accent"
-                        aria-label={t('buyers-for', { name: row.name })}
-                        checked={live && draft.buyerPalettes.includes(row.code)}
-                        disabled={!canManage || !live || !draft.buyerChoice}
-                        onChange={(event) => choose(row.code, event.target.checked)}
-                      />
-                    </td>
-                    <td className="py-2 ps-3">
-                      {canManage ? (
-                        <span className="flex flex-wrap gap-2">
+        <ul aria-label={t('table')} className="flex flex-col">
+          {rows.map((row) => {
+            const isDefault = draft.defaultPalette === row.code;
+            const live = !row.archived;
+            const own = !row.builtIn;
+            return (
+              <li
+                key={row.code}
+                className="flex flex-col gap-2 border-t border-line-row py-3 first:border-t-0"
+              >
+                <span className="flex flex-wrap items-center gap-2">
+                  <Swatches colors={row.colors} />
+                  <span className="font-medium text-fg">{row.name}</span>
+                  <Badge tone={row.builtIn ? 'neutral' : row.archived ? 'attention' : 'info'}>
+                    {row.builtIn ? t('built-in') : row.archived ? t('archived') : t('custom')}
+                  </Badge>
+                </span>
+                <span className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+                  <label className="inline-flex min-h-(--mp-size-control-sm) items-center gap-2">
+                    <input
+                      type="radio"
+                      name="default-palette"
+                      className="size-5 accent-accent"
+                      aria-label={t('default-for', { name: row.name })}
+                      checked={isDefault}
+                      disabled={!canManage || !live}
+                      onChange={() => setDraft((d) => ({ ...d, defaultPalette: row.code }))}
+                    />
+                    <span aria-hidden="true">{t('col.default')}</span>
+                  </label>
+                  <label className="inline-flex min-h-(--mp-size-control-sm) items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-accent"
+                      aria-label={t('buyers-for', { name: row.name })}
+                      checked={live && draft.buyerPalettes.includes(row.code)}
+                      disabled={!canManage || !live || !draft.buyerChoice}
+                      onChange={(event) => choose(row.code, event.target.checked)}
+                    />
+                    <span aria-hidden="true">{t('col.buyers')}</span>
+                  </label>
+                </span>
+                {canManage ? (
+                  <span className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={free === null}
+                      onClick={() => duplicate(row)}
+                      aria-label={t('duplicate-for', { name: row.name })}
+                    >
+                      {t('duplicate')}
+                    </Button>
+                    {own ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            onEdit(
+                              draft.custom.find((p) => p.code === row.code)!,
+                              false,
+                            )
+                          }
+                          aria-label={t('edit-for', { name: row.name })}
+                        >
+                          {t('edit')}
+                        </Button>
+                        {row.archived ? (
                           <Button
                             size="sm"
-                            variant="secondary"
-                            disabled={free === null}
-                            onClick={() => duplicate(row)}
-                            aria-label={t('duplicate-for', { name: row.name })}
+                            variant="quiet"
+                            onClick={() => patchCustom(row.code, { archived: false })}
+                            aria-label={t('restore-for', { name: row.name })}
                           >
-                            {t('duplicate')}
+                            {t('restore')}
                           </Button>
-                          {own ? (
-                            <>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() =>
-                                  onEdit(
-                                    draft.custom.find((p) => p.code === row.code)!,
-                                    false,
-                                  )
-                                }
-                                aria-label={t('edit-for', { name: row.name })}
-                              >
-                                {t('edit')}
-                              </Button>
-                              {row.archived ? (
-                                <Button
-                                  size="sm"
-                                  variant="quiet"
-                                  onClick={() => patchCustom(row.code, { archived: false })}
-                                  aria-label={t('restore-for', { name: row.name })}
-                                >
-                                  {t('restore')}
-                                </Button>
-                              ) : savedCodes.has(row.code) ? (
-                                <Button
-                                  size="sm"
-                                  variant="quiet"
-                                  disabled={isDefault}
-                                  title={isDefault ? t('archive-default') : undefined}
-                                  onClick={() => archive(row)}
-                                  aria-label={t('archive-for', { name: row.name })}
-                                >
-                                  {t('archive')}
-                                </Button>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  variant="quiet"
-                                  disabled={isDefault}
-                                  title={isDefault ? t('archive-default') : undefined}
-                                  onClick={() => remove(row.code)}
-                                  aria-label={t('remove-for', { name: row.name })}
-                                >
-                                  {t('remove')}
-                                </Button>
-                              )}
-                            </>
-                          ) : null}
-                        </span>
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="quiet"
+                            disabled={isDefault}
+                            title={isDefault ? t('archive-default') : undefined}
+                            onClick={() =>
+                              savedCodes.has(row.code) ? archive(row) : remove(row.code)
+                            }
+                            aria-label={
+                              savedCodes.has(row.code)
+                                ? t('archive-for', { name: row.name })
+                                : t('remove-for', { name: row.name })
+                            }
+                          >
+                            {savedCodes.has(row.code) ? t('archive') : t('remove')}
+                          </Button>
+                        )}
+                      </>
+                    ) : null}
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
         {paletteError === undefined ? null : (
           <p role="alert" className="text-sm text-critical-fg">
             {paletteError}

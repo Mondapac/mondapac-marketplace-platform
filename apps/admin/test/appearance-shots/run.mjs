@@ -109,7 +109,7 @@ for (const [name, scenario, act] of views) {
     await page.waitForTimeout(600);
     const png = await page.screenshot({ fullPage: true });
     await sharp(png)
-      .png({ palette: true, quality: 70, effort: 8, colours: 64 })
+      .png({ palette: true, quality: 70, effort: 8, colours: 256, dither: 0 })
       .toFile(join(out, `appearance-${name}-${width}.png`));
     await ctx.close();
   }
