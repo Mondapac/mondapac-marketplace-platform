@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-seo-focus-keywords",
+  "area": "storefront",
+  "title": "کلمهٔ کلیدی اصلی (Focus keyword) برای SEO",
+  "desc": "ثبت کلمهٔ کلیدی اصلی هر صفحه یا دسته و امتیازدهی ساده (S2 طرح SEO)؛ هرگز در پاسخ عمومی نمی‌آید.",
+  "src": "SEO settings tab, phase 1 (docs/modules/storefront/seo-settings.md)",
+  "date": "2026-12-17",
+  "trig": "همراه فهرست سلامت SEO",
+  "prio": "پایین",
+  "status": "موکول"
+}

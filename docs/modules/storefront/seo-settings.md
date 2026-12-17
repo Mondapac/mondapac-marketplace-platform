@@ -83,6 +83,31 @@ business identity data, which for a sole trader can be personal data. The public
 them on purpose (organisation markup). Every version keeps a copy and the application role has
 no DELETE, so an erasure request needs a purge run as the migration role.
 
+## Pictures of the SEO tab (SEO tab, phase 1)
+
+Two pictures belong to the SEO tab. Both are uploaded as base64 JSON through the shared image
+pipeline (type by content, bounded decode, orientation applied, every metadata block dropped; the
+upload is never stored) and kept in `storefront.seo_images` and `seo_image_renditions`, with
+`site_icon_choices` as the insert-only history of which icon is current (migration
+`20261217010000_storefront_seo_images`). The key of a file is `seo-images/<image id>/<size>` (CHECK).
+
+| Route | Needs | What |
+| --- | --- | --- |
+| `POST /storefront/admin/seo-images/share` | edit | `{ image }`, JPEG, PNG or WebP, at least 1200 x 630, at most 5 MiB. Written as a 1200 x 630 JPEG. Answers `{ imageId, width, height }`; save `imageId` as `defaultShareImage.ref` with alt text. |
+| `POST /storefront/admin/seo-images/site-icon` | edit | `{ image }`, a square picture (2 per cent tolerance), at least 512, at most 2 MiB. Writes `favicon.ico` (16, 32, 48), PNG 48, 96, 192, 512, the Apple touch icon 180 (on white) and a maskable 512 (mark in the middle 80 per cent, on white). Takes effect at once. |
+| `GET /storefront/admin/seo-images/site-icon` | view | `{ version, files }`; `version` null while the leaf icon is shown. |
+| `DELETE /storefront/admin/seo-images/site-icon` | edit | Back to the leaf icon (a choice row with no image). Twice changes nothing. |
+| `GET /storefront/seo-images/{market}/{imageId}/share` | none | The share JPEG, `public, max-age=300`. |
+| `GET /storefront/site-icons/{market}/{version}/{file}` | none | One of `favicon.ico`, `icon-48.png`, `icon-96.png`, `apple-180.png`, `icon-192.png`, `icon-512.png`, `maskable-512.png`; `public, max-age=86400`. A new icon is a new version, so a new URL. |
+
+The public `GET /storefront/seo` gains `shareImage.url` (only when the setting's ref is an uploaded
+share image of this Market; a ready-made key keeps no url) and `siteIcon` (`null` or
+`{ version, hasIcon: true }`). Both come from a separate use case, so a fault there never takes the
+SEO read down. Audit: `storefront.seo-image.upload` (`kind`) and `storefront.site-icon.change`
+(`removed`, `imageId`). The raw body is read as bytes for the two POST routes only (admin cookie and
+CSRF header pre-filter in `configure-app.ts`, like the slide images). Not built here (register):
+SVG icons.
+
 ## Known gaps (tracked)
 
 - The database CHECK for invisible characters lists the common `Cf` ranges by hand; the API's

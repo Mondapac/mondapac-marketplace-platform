@@ -321,3 +321,155 @@ export function deriveFormats(
     }
   });
 }
+
+// ---------------------------------------------------------------------------------------------
+// The site icon (SEO tab): one square upload becomes the favicon and the app icons.
+
+/** The refusals of a site icon: those of any picture, and a picture that is not square. */
+export type IconRefusalCode = ImageRefusalCode | 'file.not-square';
+
+/** One file of a site icon: a PNG or the packed `favicon.ico`. */
+export interface ProcessedIconFile {
+  readonly name: IconFileName;
+  readonly bytes: Buffer;
+  readonly width: number;
+  readonly height: number;
+}
+
+export const ICON_FILE_NAMES = [
+  'favicon-ico',
+  'icon-48',
+  'icon-96',
+  'apple-180',
+  'icon-192',
+  'icon-512',
+  'maskable-512',
+] as const;
+export type IconFileName = (typeof ICON_FILE_NAMES)[number];
+
+export interface IconPipelineSpec {
+  readonly maxUploadBytes: number;
+  /** Both sides of the upload, after the orientation is applied. */
+  readonly minSide: number;
+}
+
+/** The share of the side that the picture may be off square, as a fraction. */
+const SQUARE_TOLERANCE = 0.02;
+/** The mark of a maskable icon stays inside the middle 80 per cent (10 per cent safe area each side). */
+const MASKABLE_CONTENT = 0.8;
+const ICO_SIZES = [16, 32, 48] as const;
+
+/** An ICO file holding PNG images (every browser reads this form). */
+export function packIco(
+  images: readonly { readonly size: number; readonly png: Buffer }[],
+): Buffer {
+  const header = Buffer.alloc(6 + 16 * images.length);
+  header.writeUInt16LE(0, 0);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(images.length, 4);
+  let offset = header.length;
+  images.forEach((image, index) => {
+    const at = 6 + 16 * index;
+    header.writeUInt8(image.size >= 256 ? 0 : image.size, at);
+    header.writeUInt8(image.size >= 256 ? 0 : image.size, at + 1);
+    header.writeUInt8(0, at + 2);
+    header.writeUInt8(0, at + 3);
+    header.writeUInt16LE(1, at + 4);
+    header.writeUInt16LE(32, at + 6);
+    header.writeUInt32LE(image.png.length, at + 8);
+    header.writeUInt32LE(offset, at + 12);
+    offset += image.png.length;
+  });
+  return Buffer.concat([header, ...images.map((image) => image.png)]);
+}
+
+/**
+ * Makes the site icon files from one square picture: `favicon.ico` (16, 32 and 48), PNG 48, 96,
+ * 192 and 512, the Apple touch icon (180, flattened onto white) and a maskable 512 (the mark scaled
+ * into the middle 80 per cent on white). Same guarantees as {@link processImage}: type by content,
+ * bounded decode, no animation, orientation applied, every metadata block dropped, and the same
+ * decode slots (`file.busy` when none is free).
+ */
+export function processSiteIcon(
+  bytes: Buffer,
+  spec: IconPipelineSpec,
+): Promise<Result<readonly ProcessedIconFile[], { readonly code: IconRefusalCode }>> {
+  if (bytes.length === 0) return Promise.resolve(err({ code: 'file.unreadable' }));
+  if (bytes.length > spec.maxUploadBytes) return Promise.resolve(err({ code: 'file.too-large' }));
+  if (!hasAllowedSignature(bytes)) return Promise.resolve(err({ code: 'file.unsupported-type' }));
+  if (isSaturated()) return Promise.resolve(err({ code: 'file.busy' }));
+  return withSlot(() => decodeIcon(bytes, spec));
+}
+
+async function decodeIcon(
+  bytes: Buffer,
+  spec: IconPipelineSpec,
+): Promise<Result<readonly ProcessedIconFile[], { readonly code: IconRefusalCode }>> {
+  try {
+    const open = () =>
+      sharp(bytes, { limitInputPixels: MAX_PIXELS, failOn: 'error', animated: false });
+    const meta = await open().metadata();
+    if (meta.format === undefined || !ALLOWED.has(meta.format)) {
+      return err({ code: 'file.unsupported-type' });
+    }
+    if ((meta.pages ?? 1) > 1) return err({ code: 'file.unsupported-type' });
+    const rawWidth = meta.width ?? 0;
+    const rawHeight = meta.height ?? 0;
+    if (rawWidth < 1 || rawHeight < 1) return err({ code: 'file.unreadable' });
+    if (rawWidth > MAX_SIDE || rawHeight > MAX_SIDE || rawWidth * rawHeight > MAX_PIXELS) {
+      return err({ code: 'file.too-many-pixels' });
+    }
+    const turned = (meta.orientation ?? 1) >= 5;
+    const width = turned ? rawHeight : rawWidth;
+    const height = turned ? rawWidth : rawHeight;
+    if (width < spec.minSide || height < spec.minSide) return err({ code: 'file.too-small' });
+    if (Math.abs(width - height) > Math.max(width, height) * SQUARE_TOLERANCE) {
+      return err({ code: 'file.not-square' });
+    }
+    const png = (image: sharp.Sharp) =>
+      image.png({ compressionLevel: 9 }).toBuffer({ resolveWithObject: true });
+    // The master keeps transparency; the touch and maskable icons are flattened onto white.
+    const master = await png(
+      open().rotate().resize(512, 512, { fit: 'cover', position: 'centre' }),
+    );
+    const fromMaster = () => sharp(master.data);
+    const side = async (size: number) =>
+      (await png(fromMaster().resize(size, size, { fit: 'cover' }))).data;
+    const files: ProcessedIconFile[] = [];
+    const add = (name: IconFileName, data: Buffer, size: number) =>
+      files.push({ name, bytes: data, width: size, height: size });
+    const ico = await Promise.all(ICO_SIZES.map(async (size) => ({ size, png: await side(size) })));
+    files.push({ name: 'favicon-ico', bytes: packIco(ico), width: 48, height: 48 });
+    add('icon-48', ico[2]!.png, 48);
+    add('icon-96', await side(96), 96);
+    const apple = await png(
+      fromMaster().resize(180, 180, { fit: 'cover' }).flatten({ background: WHITE }),
+    );
+    add('apple-180', apple.data, 180);
+    add('icon-192', await side(192), 192);
+    add('icon-512', master.data, 512);
+    const inner = Math.round(512 * MASKABLE_CONTENT);
+    const margin = Math.round((512 - inner) / 2);
+    const mark = await fromMaster()
+      .resize(inner, inner, { fit: 'cover' })
+      .flatten({ background: WHITE })
+      .png()
+      .toBuffer();
+    const maskable = await png(
+      sharp(mark).extend({
+        top: margin,
+        bottom: 512 - inner - margin,
+        left: margin,
+        right: 512 - inner - margin,
+        background: WHITE,
+      }),
+    );
+    add('maskable-512', maskable.data, 512);
+    return ok(files);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    if (/pixel limit|exceeds/i.test(message)) return err({ code: 'file.too-many-pixels' });
+    if (/unsupported image format/i.test(message)) return err({ code: 'file.unsupported-type' });
+    return err({ code: 'file.unreadable' });
+  }
+}

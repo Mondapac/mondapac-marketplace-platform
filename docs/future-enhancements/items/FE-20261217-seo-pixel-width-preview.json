@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-seo-pixel-width-preview",
+  "area": "storefront",
+  "title": "پیش‌نمایش گوگل با عرض پیکسلی",
+  "desc": "پیش‌نمایش نتیجهٔ گوگل با برش بر اساس عرض پیکسل به‌جای تعداد حرف.",
+  "src": "SEO settings tab, phase 1 (docs/modules/storefront/seo-settings.md)",
+  "date": "2026-12-17",
+  "trig": "پس از بازخورد ادمین‌ها از پیش‌نمایش حرفی",
+  "prio": "پایین",
+  "status": "موکول"
+}

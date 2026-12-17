@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-seo-health-super-list",
+  "area": "storefront",
+  "title": "فهرست سلامت SEO (سوپر لیست)",
+  "desc": "فهرست همهٔ محصول‌ها، دسته‌ها و صفحه‌ها با وضعیت SEO (عنوان، توضیح، تصویر) و فیلتر کم‌کاری‌ها؛ با همهٔ امکانات سوپر لیست.",
+  "src": "SEO settings tab, phase 1 (docs/modules/storefront/seo-settings.md)",
+  "date": "2026-12-17",
+  "trig": "بعد از فاز ۳ تنظیمات SEO و وقتی تعداد صفحه‌ها زیاد شود",
+  "prio": "متوسط",
+  "status": "موکول"
+}

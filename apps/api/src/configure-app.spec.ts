@@ -5,6 +5,7 @@ import {
   isLegalSignOffUploadRequest,
   isTranslationImportUploadRequest,
   isSiteLogoUploadRequest,
+  isSeoImageUploadRequest,
   isSlideImageUploadRequest,
   isPhotoMarkCheckRequest,
   isPlatformImportPhotoRequest,
@@ -478,5 +479,31 @@ describe('isPlatformImportPhotoRequest (photo studio 3h)', () => {
     ['POST', undefined],
   ])('is false for %s %s even with a session', (method, url) => {
     expect(isPlatformImportPhotoRequest(method, url, ADMIN_OK)).toBe(false);
+  });
+});
+
+describe('isSeoImageUploadRequest', () => {
+  const ADMIN_OK = { cookie: '__Host-session-admin-AU=abc123_-XYZ', 'x-csrf-token': 'token' };
+
+  it.each(['/storefront/admin/seo-images/share', '/storefront/admin/seo-images/site-icon/?x=1'])(
+    'takes the large body of a POST of %s with an admin session and CSRF header',
+    (url) => {
+      expect(isSeoImageUploadRequest('POST', url, ADMIN_OK)).toBe(true);
+    },
+  );
+
+  it.each([
+    ['a GET', 'GET', '/storefront/admin/seo-images/share', ADMIN_OK],
+    ['another path', 'POST', '/storefront/admin/seo-images/other', ADMIN_OK],
+    ['no headers', 'POST', '/storefront/admin/seo-images/share', undefined],
+    ['no CSRF header', 'POST', '/storefront/admin/seo-images/share', { cookie: ADMIN_OK.cookie }],
+    [
+      'a seller cookie',
+      'POST',
+      '/storefront/admin/seo-images/site-icon',
+      { cookie: '__Host-session-seller-AU=abc', 'x-csrf-token': 't' },
+    ],
+  ])('keeps the small body for %s', (_name, method, url, headers) => {
+    expect(isSeoImageUploadRequest(method, url, headers)).toBe(false);
   });
 });
