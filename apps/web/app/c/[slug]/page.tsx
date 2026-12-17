@@ -114,6 +114,13 @@ export async function generateMetadata({ params, searchParams }: Props) {
     description: facts?.seo?.description ?? facts?.shortDescription ?? fallback,
     // Canonical to the plain page: a later page, a filter, another order or "Other" is a view of it.
     path: categoryHref(current.code),
+    // The admin's template for category pages, where the category has no SEO text of its own.
+    template: {
+      type: 'category',
+      values: { category: current.name, ...(parent ? { parent: parent.name } : {}) },
+      title: facts?.seo?.title === undefined,
+      description: facts?.seo?.description === undefined && facts?.shortDescription === undefined,
+    },
     noindex:
       listingNoindex(state) ||
       liveFiltered ||

@@ -4,21 +4,31 @@ import { sellersStateOf } from '../../src/sellers/sellers-state.ts';
 import { pageMetadata, sellersNoindex, seoDescription } from '../../src/seo/metadata.ts';
 import { SELLER_RATINGS_SHOWN } from '../../src/storefront/features.ts';
 import { loadSellers } from '../../src/storefront/source.ts';
+import { loadSystemPageSeo } from '../../src/storefront/system-page-seo.ts';
 
 interface Props {
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata({ searchParams }: Props) {
-  const [t, description, query] = await Promise.all([
+  const [t, fallback, query, own] = await Promise.all([
     getTranslations('sellers'),
     seoDescription('sellers'),
     searchParams,
+    loadSystemPageSeo('sellers'),
   ]);
   // "Show more" adds stores to the same list, so every page of it has the plain list as canonical.
   return pageMetadata({
-    name: t('title'),
-    description,
+    name: own.title ?? t('title'),
+    description: own.description ?? fallback,
+    // The page type's template (SEO settings); the count is not known here, so a template that
+    // uses it keeps the code text.
+    template: {
+      type: 'sellers',
+      values: {},
+      title: own.title === undefined,
+      description: own.description === undefined,
+    },
     path: '/sellers',
     noindex: sellersNoindex(sellersStateOf(query, true)),
   });
