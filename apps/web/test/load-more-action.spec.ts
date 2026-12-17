@@ -4,7 +4,10 @@ import { FALLBACK_LISTING_SETTINGS } from '../src/catalog/listing-settings.ts';
 // The server action behind Load more: the page size must be one the setting allows and the page
 // stays within the setting's cap, read fresh on every call.
 
-const state = vi.hoisted(() => ({ settings: null, calls: [] as unknown[] }));
+const state = vi.hoisted(() => ({
+  settings: null as Record<string, unknown> | null,
+  calls: [] as unknown[],
+}));
 
 vi.mock('server-only', () => ({}));
 vi.mock('../src/catalog/listing-settings-source.ts', () => ({
@@ -42,7 +45,7 @@ describe('loadMoreProducts bounds', () => {
   });
 
   it('follows a changed setting at once', async () => {
-    state.settings = { ...(state.settings as object), maxProducts: 96 };
+    state.settings = { ...state.settings, maxProducts: 96 };
     expect(await ask(5, 24)).toBeNull();
     expect(await ask(4, 24)).not.toBeNull();
   });

@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
   items: [] as unknown[],
   extra: {},
   /** The answer of the listing settings route; null = refused. */
-  settings: null,
+  settings: null as Record<string, unknown> | null,
 }));
 
 vi.mock('next/headers', () => ({
