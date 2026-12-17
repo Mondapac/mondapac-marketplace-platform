@@ -310,7 +310,7 @@ export function readSession(): Promise<ApiResult<SessionView>> {
       displayName: orNull(json.displayName),
       appearance: look
         ? {
-            palette: isPaletteCodelook.palette ? look.palette : null,
+            palette: paletteOrNull(look.palette),
             textSize: TEXT_SIZES.includes(String(look.textSize))
               ? (look.textSize as TextSize)
               : null,
