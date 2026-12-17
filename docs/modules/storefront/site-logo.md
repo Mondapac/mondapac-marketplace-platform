@@ -28,7 +28,7 @@ the same permission pair.
 | `POST storefront/admin/appearance/logo/images` | `storefront.appearance.manage` | upload one picture for a slot (base64 JSON) |
 | `GET storefront/admin/appearance/logo/images/:imageId/:size[.webp\|.avif]` | `storefront.appearance.view` | one rendition for the admin preview (private cache) |
 | `GET storefront/appearance` | none | `{ logo }` for the buyer app (later also palette and fonts) |
-| `GET storefront/site-logo-images/:market/:imageId/:size[.webp\|.avif]` | none | one rendition |
+| `GET storefront/site-logo-images/:market/:imageId/:size[.webp\|.avif]` | none | one rendition; served by id whether saved or not (an unsaved upload is reachable only by its id, which only the uploading admin has) |
 
 Settings are insert-only versions (`storefront.site_logo_settings`); two admins saving from one
 version conflict (409 `storefront.conflict`). Audit: `storefront.site-logo.upload` and
