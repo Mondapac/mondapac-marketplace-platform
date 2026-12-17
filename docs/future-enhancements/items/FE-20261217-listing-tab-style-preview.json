@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-listing-tab-style-preview",
+  "area": "storefront",
+  "title": "Product listings tab: live preview of the loading style",
+  "desc": "The tab uses a select and help text. A small animated preview of numbered pages, Load more and automatic loading beside the select would show the difference at once.",
+  "src": "lazy load phase 2, admin tab (17 Dec 2026)",
+  "date": "2026-12-17",
+  "trig": "Admins ask what each loading style looks like",
+  "prio": "پایین",
+  "status": "موکول"
+}

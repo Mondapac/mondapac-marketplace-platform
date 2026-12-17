@@ -21290,6 +21290,16 @@
         ],
         "related": []
       },
+      "settings-storefront-listings": {
+        "title": "Product listings",
+        "about": "How the buyer site's product lists bring more products: numbered pages, a Load more button, or automatically on scroll.",
+        "good": [
+          "The first products and the page links are always in the page, so search engines see every list.",
+          "The same setting applies to category, search, brand, store and offers pages.",
+          "Each change is kept in the history and the audit log."
+        ],
+        "related": []
+      },
       "settings-social-media": {
         "title": "Social media",
         "about": "Which social networks the storefront footer shows, their links, and the company ABN in the footer copyright line.",
@@ -23654,7 +23664,64 @@
   "storefront-settings": {
     "tabs": {
       "label": "Storefront settings",
-      "appearance": "Appearance"
+      "appearance": "Appearance",
+      "listings": "Product listings"
+    }
+  },
+  "storefront-listing-settings": {
+    "title": "Product listings",
+    "permission-view": "Product listings: view",
+    "load-failed": "Couldn't load the product listing settings.",
+    "read-only": "You can view these settings but not change them.",
+    "intro": "How the buyer site's product lists bring more products: category, search, brand, store and offers pages, on phone, tablet and desktop. The first products and the numbered page links are always in the page, so search engines see them.",
+    "version-defaults": "Not changed yet. The buyer site loads products automatically on scroll.",
+    "changed-before": "Changed by an admin. Each change is in the audit log.",
+    "saved": "Saved.",
+    "review-section": "Review",
+    "section": {
+      "loading": "Loading more products"
+    },
+    "style": {
+      "numbered": "Numbered pages",
+      "load-more": "Load more button",
+      "auto": "Automatic on scroll",
+      "help": {
+        "numbered": "Buyers move between numbered pages (Previous, 1 2 3, Next).",
+        "load-more": "A Load more button adds the next products to the list.",
+        "auto": "The next products load as the buyer nears the end of the list, then a Load more button appears so the footer stays reachable."
+      }
+    },
+    "field": {
+      "storefront-listing-style": {
+        "label": "Loading style"
+      },
+      "storefront-listing-page-size": {
+        "label": "Products per load",
+        "help": "12, 24, 36, 48 or 60, so rows of 2, 3, 4 and 6 columns are always full. Also the page size of the numbered pages."
+      },
+      "storefront-listing-auto-loads": {
+        "label": "Automatic loads before the button",
+        "help": "After this many automatic loads the Load more button appears. 0 means the button never appears.",
+        "help-off": "Used only with Automatic on scroll."
+      },
+      "storefront-listing-max-products": {
+        "label": "Maximum products on one page",
+        "help": "After this many products a Next page link opens the next numbered page, so a phone never holds a very long list. 96 to 480, in steps of 12."
+      }
+    },
+    "error": {
+      "storefront-listing-style": "Choose one of the loading styles.",
+      "storefront-listing-page-size": "Choose 12, 24, 36, 48 or 60.",
+      "storefront-listing-auto-loads": "Enter a whole number from 0 to {autoMax}.",
+      "storefront-listing-max-products": "Enter a number from {min} to {max} in steps of {step}.",
+      "invalid": "One of these values isn't allowed.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
     }
   },
   "appearance-settings": {
