@@ -14,7 +14,9 @@ import {
   BOUNDS,
   PAGE_TYPES,
   PLACEHOLDERS,
-  placeholdersIn,
+  badPlaceholder,
+  hasForbiddenText,
+  textLength,
   type PageTemplate,
   type PageType,
 } from './types.ts';
@@ -23,15 +25,15 @@ const P = 'seo-settings.page-types';
 
 type Templates = Readonly<Record<PageType, PageTemplate>>;
 
-/** The reason a template text is refused, or null: too long or a placeholder the page type lacks. */
+/** The reason a template text is refused, or null: too long, a bad character or a bad placeholder. */
 export function templateProblem(
   type: PageType,
   text: string,
   max: number,
-): 'too-long' | 'placeholder' | null {
-  if (text.trim().length > max) return 'too-long';
-  const allowed = PLACEHOLDERS[type];
-  return placeholdersIn(text).every((name) => allowed.includes(name)) ? null : 'placeholder';
+): 'too-long' | 'character' | 'placeholder' | null {
+  if (textLength(text) > max) return 'too-long';
+  if (hasForbiddenText(text)) return 'character';
+  return badPlaceholder(text, PLACEHOLDERS[type]) ? 'placeholder' : null;
 }
 
 const same = (a: PageTemplate, b: PageTemplate) =>
@@ -91,8 +93,38 @@ export function usePageTypes({
 
   const section = (
     <SettingsSection title={t('title')} description={t('intro')}>
-      <div className="overflow-x-auto px-5 py-2">
-        <table className="w-full min-w-[40rem] border-collapse text-start text-sm">
+      <ul className="flex flex-col divide-y divide-line px-5 md:hidden">
+        {PAGE_TYPES.map((type) => (
+          <li key={type} className="flex flex-col gap-1 py-3 text-sm">
+            <span className="flex flex-wrap items-center gap-2 font-medium">
+              {t(`type.${type}`)}
+              {same(templates[type], saved[type]) ? null : (
+                <Badge tone="info">{tc('changed')}</Badge>
+              )}
+            </span>
+            <span dir="ltr" className="text-start">
+              <span className="text-fg-muted">{t('col.title')}: </span>
+              {shown(templates[type].title)}
+            </span>
+            <span dir="ltr" className="text-start">
+              <span className="text-fg-muted">{t('col.description')}: </span>
+              {shown(templates[type].description)}
+            </span>
+            {canEdit ? (
+              <Button
+                variant="secondary"
+                className="w-full"
+                aria-label={t('edit-type', { type: t(`type.${type}`) })}
+                onClick={() => open(type)}
+              >
+                {t('edit')}
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto px-5 py-2 md:block">
+        <table className="w-full border-collapse text-start text-sm">
           <thead>
             <tr className="border-b border-line text-fg-secondary">
               <th scope="col" className="py-2 pe-3 text-start font-medium">
@@ -128,7 +160,11 @@ export function usePageTypes({
                 </td>
                 <td className="py-3 text-end">
                   {canEdit ? (
-                    <Button variant="secondary" onClick={() => open(type)}>
+                    <Button
+                      variant="secondary"
+                      aria-label={t('edit-type', { type: t(`type.${type}`) })}
+                      onClick={() => open(type)}
+                    >
                       {t('edit')}
                     </Button>
                   ) : null}

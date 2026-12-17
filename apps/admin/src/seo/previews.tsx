@@ -55,7 +55,7 @@ export function SharePreview({
         />
       )}
       <div className="flex flex-col gap-0.5 p-3">
-        <span className="truncate text-xs uppercase text-fg-muted">{site}</span>
+        <span className="truncate text-xs text-fg-muted">{site}</span>
         <span className="line-clamp-1 text-sm font-medium text-fg">{title}</span>
         <span className="line-clamp-2 text-xs text-fg-secondary">{description}</span>
       </div>

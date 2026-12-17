@@ -152,11 +152,23 @@ export const MAX_ICON_BYTES = 2 * 1024 * 1024;
 export const previewUrl = (imageId: string, size: 'share' | 'icon-96' | 'icon-192'): string =>
   `/api/storefront/admin/seo-images/${imageId}/${size}`;
 
-/** The placeholders of a template text, as `{name}` words. */
-export const placeholdersIn = (text: string): readonly string[] =>
-  [...text.matchAll(/\{([a-z]+)\}/gu)].map((match) => match[1] ?? '');
+/** Text length as the API counts it: code points of the NFC-normalised, trimmed text. */
+export const textLength = (text: string): number => Array.from(text.normalize('NFC').trim()).length;
+
+// Controls, invisible format characters (U+200C stays), line and paragraph separators and markup.
+const FORBIDDEN_TEXT = /(?!\u200c)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]/u;
+export const hasForbiddenText = (text: string): boolean =>
+  FORBIDDEN_TEXT.test(text.normalize('NFC').trim());
+
+/** True when a template uses a word the page type lacks, or has an unbalanced or empty brace. */
+export function badPlaceholder(template: string, allowed: readonly string[]): boolean {
+  const stripped = template.replace(/\{([^{}]*)\}/gu, (_, name: string) =>
+    allowed.includes(name) ? '' : '\u0000',
+  );
+  return stripped.includes('\u0000') || /[{}]/u.test(stripped);
+}
 
 /** Fills a template with sample words; unknown words stay as they are. */
 export function fillTemplate(template: string, values: Readonly<Record<string, string>>): string {
-  return template.replace(/\{([a-z]+)\}/gu, (whole, name: string) => values[name] ?? whole);
+  return template.replace(/\{([^{}]*)\}/gu, (whole, name: string) => values[name] ?? whole);
 }

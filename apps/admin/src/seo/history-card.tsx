@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Badge,
   Banner,
   Button,
   Dialog,
@@ -130,41 +131,51 @@ export function useHistory({
       ) : rows.length === 0 ? (
         <p className="px-5 py-4 text-fg-muted">{t('empty')}</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-line px-5">
-          {rows.map((row) => (
-            <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="font-medium">
-                  {t('row-title', { version: row.version })}
-                  {row.version === version ? (
-                    <span className="ms-2 text-xs font-normal text-fg-muted">{t('current')}</span>
-                  ) : null}
-                </span>
-                <span className="text-sm text-fg-secondary">
-                  {t('row-who', { who: whoOf(row), when: relativeTime(row.at, locale) })}
-                </span>
-                <span className="text-sm text-fg-muted">
-                  {row.fields.length === 0
-                    ? ts('history.saved')
-                    : ts('history.changed', { fields: row.fields.map(humanField).join(', ') })}
-                </span>
-              </div>
-              {canEdit && row.version !== version ? (
-                <Button
-                  variant="secondary"
-                  disabled={dirty}
-                  title={dirty ? t('restore-blocked') : undefined}
-                  onClick={() => {
-                    setProblem(null);
-                    setTarget(row);
-                  }}
-                >
-                  {t('restore')}
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <>
+          {dirty ? (
+            <p id="seo-restore-blocked" className="px-5 pt-3 text-sm text-fg-muted">
+              {t('restore-blocked')}
+            </p>
+          ) : null}
+          <ul className="flex flex-col divide-y divide-line px-5">
+            {rows.map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="font-medium">
+                    {t('row-title', { version: row.version })}
+                    {row.version === version ? (
+                      <span className="ms-2 inline-block">
+                        <Badge tone="info">{t('current')}</Badge>
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="text-sm text-fg-secondary">
+                    {t('row-who', { who: whoOf(row), when: relativeTime(row.at, locale) })}
+                  </span>
+                  <span className="text-sm text-fg-muted">
+                    {row.fields.length === 0
+                      ? ts('history.saved')
+                      : ts('history.changed', { fields: row.fields.map(humanField).join(', ') })}
+                  </span>
+                </div>
+                {canEdit && row.version !== version ? (
+                  <Button
+                    variant="secondary"
+                    disabled={dirty}
+                    aria-label={t('restore-version', { version: row.version })}
+                    aria-describedby={dirty ? 'seo-restore-blocked' : undefined}
+                    onClick={() => {
+                      setProblem(null);
+                      setTarget(row);
+                    }}
+                  >
+                    {t('restore')}
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </SettingsSection>
   );

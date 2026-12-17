@@ -32,7 +32,9 @@ import { usePageTypes } from './page-types-card.tsx';
 import { GooglePreview, SharePreview } from './previews.tsx';
 import {
   BOUNDS,
+  badPlaceholder,
   fillTemplate,
+  hasForbiddenText,
   ICON_ACCEPT,
   ICON_TYPES,
   iconIdOf,
@@ -44,6 +46,7 @@ import {
   SEO_ICON_PATH,
   SEO_PATH,
   SEO_SHARE_IMAGE_PATH,
+  textLength,
   SHARE_ACCEPT,
   SHARE_TYPES,
   seoAnswerOf,
@@ -189,14 +192,22 @@ export function SeoPanel({
   });
 
   const d = form.draft;
-  const nameBad = d.siteName.trim() === '' || d.siteName.trim().length > BOUNDS.siteName;
+  const nameLength = textLength(d.siteName);
+  const nameBad = nameLength === 0 || nameLength > BOUNDS.siteName || hasForbiddenText(d.siteName);
   const templateBad =
-    !d.titleTemplate.includes('{title}') || d.titleTemplate.trim().length > BOUNDS.titleTemplate;
-  const descriptionLength = d.defaultDescription.trim().length;
+    textLength(d.titleTemplate) > BOUNDS.titleTemplate ||
+    hasForbiddenText(d.titleTemplate) ||
+    !d.titleTemplate.includes('{title}') ||
+    badPlaceholder(d.titleTemplate, ['title', 'site']);
+  const descriptionLength = textLength(d.defaultDescription);
   const descriptionBad =
-    descriptionLength < BOUNDS.descriptionMin || descriptionLength > BOUNDS.descriptionMax;
+    descriptionLength < BOUNDS.descriptionMin ||
+    descriptionLength > BOUNDS.descriptionMax ||
+    hasForbiddenText(d.defaultDescription);
+  const altLength = textLength(d.shareAlt);
   const altBad =
-    d.shareImageId !== null && (d.shareAlt.trim() === '' || d.shareAlt.trim().length > BOUNDS.alt);
+    d.shareImageId !== null &&
+    (altLength === 0 || altLength > BOUNDS.alt || hasForbiddenText(d.shareAlt));
   const failing: readonly string[] = [
     ...(nameBad ? ['siteName'] : []),
     ...(templateBad ? ['titleTemplate'] : []),
@@ -395,7 +406,12 @@ export function SeoPanel({
     ),
   ].filter((node) => node !== null);
 
-  const pictureRow = (kind: UploadKind, id: string | null, label: string, help: string) => {
+  const pictureRow = (
+    kind: UploadKind,
+    id: string | null,
+    label: string,
+    help: string | undefined,
+  ) => {
     const busy = uploading === kind;
     const error = uploadProblem[kind];
     return (
@@ -436,6 +452,7 @@ export function SeoPanel({
               {id === null ? null : (
                 <Button
                   variant="secondary"
+                  aria-label={t(`${P}.remove-kind.${kind}`)}
                   onClick={() =>
                     kind === 'share' ? setDraft({ shareImageId: null }) : setDraft({ iconId: null })
                   }
@@ -611,8 +628,12 @@ export function SeoPanel({
             onChange={(event) => setDraft({ sellerPages: event.target.value as SellerPages })}
           />
         </SettingRow>
-        <div className="flex flex-wrap gap-6 px-5 py-4" aria-label={t(`${P}.previews.title`)}>
-          <div className="flex min-w-64 flex-1 flex-col gap-2">
+        <div
+          role="group"
+          className="flex flex-col gap-6 px-5 py-4 md:flex-row"
+          aria-label={t(`${P}.previews.title`)}
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
             <span className="text-sm font-medium">{t(`${P}.previews.google`)}</span>
             <GooglePreview
               address={t(`${P}.previews.address`)}
@@ -620,7 +641,7 @@ export function SeoPanel({
               description={d.defaultDescription.trim()}
             />
           </div>
-          <div className="flex min-w-64 flex-1 flex-col gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
             <span className="text-sm font-medium">{t(`${P}.previews.share`)}</span>
             <SharePreview
               imageId={d.shareImageId}
@@ -635,7 +656,7 @@ export function SeoPanel({
       </SettingsSection>
 
       <SettingsSection title={t(`${P}.icon.title`)} description={t(`${P}.icon.intro`)}>
-        {pictureRow('icon', d.iconId, t(`${P}.field.siteIcon`), t(`${P}.icon.help`))}
+        {pictureRow('icon', d.iconId, t(`${P}.field.siteIcon`), undefined)}
       </SettingsSection>
 
       {pageTypes.section}

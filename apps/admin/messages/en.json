@@ -23684,6 +23684,10 @@
     "choose": "Choose a picture",
     "replace": "Replace",
     "remove": "Remove",
+    "remove-kind": {
+      "share": "Remove the share picture",
+      "icon": "Remove the site icon"
+    },
     "uploading": "Uploading…",
     "changed": "Changed",
     "field": {
@@ -23697,7 +23701,7 @@
     },
     "invalid": {
       "siteName": "Enter the site name, at most 60 characters.",
-      "titleTemplate": "Keep '{title}' in the template, at most 40 characters.",
+      "titleTemplate": "Keep '{title}' in the template, use only '{title}' and '{site}', at most 40 characters.",
       "defaultDescription": "Use 50 to 160 characters.",
       "shareAlt": "Describe the picture in 1 to 125 characters."
     },
@@ -23708,7 +23712,7 @@
       "on": "On",
       "off": "Off",
       "on-text": "Search engines may list the buyer site.",
-      "off-text": "The buyer site asks search engines not to list it. The switch to turn it on comes in a later step.",
+      "off-text": "The buyer site asks search engines not to list it.",
       "sample": "The shop still runs on sample data, so listing cannot be switched on yet.",
       "ceiling": "This environment keeps every page out of search engines whatever the switch says."
     },
@@ -23741,7 +23745,6 @@
     "icon": {
       "title": "Site icon",
       "intro": "The small picture in browser tabs, bookmarks and on a phone's home screen. Use a square PNG or WebP of at least 512 by 512 px, up to 2 MB. All sizes are made from it. The icon is used when you save.",
-      "help": "Square, at least 512 by 512 px. A solid background looks best on phone home screens.",
       "leaf": "Built-in leaf icon"
     },
     "page-types": {
@@ -23763,6 +23766,7 @@
       },
       "default": "Default",
       "edit": "Edit",
+      "edit-type": "Edit {type}",
       "apply": "Apply",
       "drawer-title": "{type} templates",
       "drawer-intro": "You can use these words in a template: {words}. They are replaced for each page.",
@@ -23774,7 +23778,8 @@
       },
       "problem": {
         "too-long": "This is too long.",
-        "placeholder": "This page type does not have one of these words."
+        "character": "Remove the special characters, such as < and >.",
+        "placeholder": "Use only the words listed above, each in braces."
       }
     },
     "history": {
@@ -23786,6 +23791,7 @@
       "current": "Current",
       "row-who": "{who} · {when}",
       "restore": "Restore",
+      "restore-version": "Restore version {version}",
       "restore-blocked": "Save or discard your changes first.",
       "confirm-title": "Restore version {version}?",
       "confirm-body": "Version {version} becomes the settings in force, as a new version. The current settings stay in the history.",

@@ -14,7 +14,8 @@ import { SeoPanel } from './seo-panel.tsx';
 import {
   fillTemplate,
   iconIdOf,
-  placeholdersIn,
+  badPlaceholder,
+  textLength,
   previewUrl,
   seoAnswerOf,
   type SeoAnswer,
@@ -128,13 +129,19 @@ describe('SEO answers and helpers', () => {
 
   it('fills templates and finds placeholders', () => {
     expect(fillTemplate('{title} | {site} {x}', { title: 'A', site: 'B' })).toBe('A | B {x}');
-    expect(placeholdersIn('{a} and {b}')).toEqual(['a', 'b']);
+    expect(badPlaceholder('{title} | {site}', ['title', 'site'])).toBe(false);
+    for (const bad of ['{title} {foo}', '{title} {site', '{title} {}', '{Title}', 'a } b']) {
+      expect(badPlaceholder(bad, ['title', 'site'])).toBe(true);
+    }
+    expect(textLength(' 😀😀 ')).toBe(2);
     expect(previewUrl('abc', 'share')).toBe('/api/storefront/admin/seo-images/abc/share');
   });
 
   it('checks the placeholders of a page type and the length', () => {
     expect(templateProblem('home', '{site}', 120)).toBeNull();
     expect(templateProblem('home', '{product}', 120)).toBe('placeholder');
+    expect(templateProblem('home', '{site', 120)).toBe('placeholder');
+    expect(templateProblem('home', '<b>{site}</b>', 120)).toBe('character');
     expect(templateProblem('landing', 'x'.repeat(121), 120)).toBe('too-long');
   });
 
@@ -162,7 +169,7 @@ describe('SeoPanel', () => {
     expect(screen.getByText('You can view these settings but not change them.')).toBeTruthy();
     expect(screen.queryByText('Choose a picture')).toBeNull();
     await screen.findByText('Version 3');
-    expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Restore version/ })).toBeNull();
   });
 
   it('shows the previews from the draft', () => {
@@ -251,7 +258,7 @@ describe('SeoPanel', () => {
     route([{ ok: true, status: 200, body: answer({ version: 4 }) }]);
     mount();
     const row = screen.getByRole('row', { name: /Home page/ });
-    fireEvent.click(within(row).getByRole('button', { name: 'Edit' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit Home page' }));
     fireEvent.change(await screen.findByLabelText('Page title'), {
       target: { value: 'Buy online | {site}' },
     });
@@ -269,7 +276,7 @@ describe('SeoPanel', () => {
     route([{ ok: true, status: 200, body: answer({ version: 4 }) }]);
     mount();
     await screen.findByText('Version 2');
-    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore version 2' }));
     const dialog = (await screen.findByText('Restore version 2?')).closest('dialog')!;
     fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
     await waitFor(() => expect(writes().length).toBe(1));
@@ -279,6 +286,89 @@ describe('SeoPanel', () => {
       { expectedVersion: 3, version: 2 },
       'csrf',
     ]);
+  });
+
+  it('refuses a title template with an unknown word before any call', async () => {
+    mount();
+    fireEvent.change(screen.getByLabelText('Title template'), {
+      target: { value: '{title} {foo}' },
+    });
+    await waitFor(() => screen.getByRole('button', { name: 'Save changes' }));
+    save();
+    await screen.findAllByText(/Keep '?\{title\}'? in the template/);
+    expect(writes().length).toBe(0);
+  });
+
+  it('refuses markup characters in the description before any call', async () => {
+    mount();
+    fireEvent.change(screen.getByLabelText('Default description'), {
+      target: { value: 'x'.repeat(60) + '<b>' },
+    });
+    await waitFor(() => screen.getByRole('button', { name: 'Save changes' }));
+    save();
+    await screen.findAllByText('Use 50 to 160 characters.');
+    expect(writes().length).toBe(0);
+  });
+
+  it('keeps the icon in the draft when the texts are saved but the icon is refused', async () => {
+    route([
+      { ok: true, status: 201, body: { imageId: ICON } },
+      { ok: true, status: 200, body: answer({ version: 4 }) },
+      { ok: false, failure: { status: 422, code: 'validation.failed' } },
+      { ok: true, status: 200, body: { version: ICON, files: {} } },
+    ]);
+    mount();
+    const inputs = document.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    fireEvent.change(inputs[1]!, { target: { files: [file('icon.png', 10, 'image/png')] } });
+    await waitFor(() => expect(writes().length).toBe(1));
+    fireEvent.change(screen.getByLabelText('Site name'), { target: { value: 'Mondapac AU' } });
+    await waitFor(() => screen.getByRole('button', { name: 'Save changes' }));
+    save();
+    await waitFor(() => expect(writes().length).toBe(3));
+    await screen.findByText(/The texts are saved, but the site icon was not/);
+    // Still dirty (the icon), and a second save sends only the icon.
+    await waitFor(() => screen.getByRole('button', { name: 'Save changes' }));
+    save();
+    await waitFor(() => expect(writes().length).toBe(4));
+    expect(writes()[3]).toEqual([
+      'PUT',
+      'storefront/admin/seo-images/site-icon',
+      { imageId: ICON },
+      'csrf',
+    ]);
+  });
+
+  it('turns Restore off while the tab has unsaved edits', async () => {
+    mount();
+    await screen.findByText('Version 2');
+    fireEvent.change(screen.getByLabelText('Site name'), { target: { value: 'Other' } });
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Restore version 2' }).disabled,
+      ).toBe(true),
+    );
+  });
+
+  it('shows why a restore was refused', async () => {
+    route([{ ok: false, failure: { status: 422, code: 'storefront.seo-version-not-found' } }]);
+    mount();
+    await screen.findByText('Version 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Restore version 2' }));
+    const dialog = (await screen.findByText('Restore version 2?')).closest('dialog')!;
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
+    await screen.findByText('That version no longer exists.');
+  });
+
+  it('sends the visitor to the signed-out page on a 401 while saving', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    route([{ ok: false, failure: { status: 401, code: 'access.unauthenticated' } }]);
+    mount();
+    fireEvent.change(screen.getByLabelText('Site name'), { target: { value: 'New' } });
+    await waitFor(() => screen.getByRole('button', { name: 'Save changes' }));
+    save();
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/session-ended'));
+    vi.unstubAllGlobals();
   });
 
   it('keeps the draft and says so when someone saved first', async () => {
