@@ -17,7 +17,12 @@ export interface ShelfSpecial {
  */
 export interface ShelfSources {
   bestSellingOfferIds(context: CallContext, limit: number): Promise<readonly Id<'Offer'>[] | null>;
-  specials(context: CallContext, limit: number): Promise<readonly ShelfSpecial[] | null>;
+  /** `offset` skips that many of pricing's newest-first candidates (paged shelf); default 0. */
+  specials(
+    context: CallContext,
+    limit: number,
+    offset?: number,
+  ): Promise<readonly ShelfSpecial[] | null>;
   /** Ordering's Offers bought with `offerId`, most orders first (ids only), or null as above. */
   boughtTogetherOfferIds(
     context: CallContext,

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,13 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../api/client.ts';
 import { AppearancePanel } from './appearance-panel.tsx';
 import { appearanceProblemOf } from './errors.ts';
+import {
+  checksOf,
+  contrast,
+  lookAnswerOf,
+  type LookAnswer,
+  type PaletteColors,
+} from './look-types.ts';
 import { logoAnswerOf, previewUrl, type LogoAnswer } from './types.ts';
 
 const call = vi.mocked(callApi);
@@ -27,13 +34,70 @@ const defaults = (): LogoAnswer => ({
   footerEnabled: false,
   altText: null,
 });
-const mount = (initial = defaults(), canManage = true) =>
-  render(wrap(<AppearancePanel initial={initial} canManage={canManage} csrfToken="csrf" />));
+const hex = (value: string) => `#${value}`;
+const teal: PaletteColors = {
+  primary: hex('0e5a57'),
+  secondary: hex('237a72'),
+  highlight: hex('f2a93b'),
+  tint: hex('dceae6'),
+  text: hex('14211f'),
+  muted: hex('52615e'),
+  onAccent: 'text',
+};
+const builtIn = (code: string, name: string, buyerChoosable = true) => ({
+  code,
+  name,
+  builtIn: true,
+  archived: false,
+  buyerChoosable,
+  colors: teal,
+});
+const lookBody = (extra: Partial<Record<string, unknown>> = {}, own: unknown[] = []) => ({
+  version: 0,
+  defaultPalette: 'B',
+  buyerChoice: true,
+  palettes: [
+    builtIn('B', 'Trusted Teal'),
+    builtIn('A', 'Shared Table'),
+    builtIn('C', 'Midnight Bazaar'),
+    builtIn('D', 'Electric Bazaar'),
+    ...own,
+  ],
+  shape: {
+    corners: 'soft',
+    textSize: 'standard',
+    radii: { card: 5, tile: 14, hero: 18 },
+    textScale: 1,
+  },
+  fonts: { enHeading: 'default', enBody: 'default', fa: 'default', ar: 'default' },
+  ...extra,
+});
+const look = (extra?: Partial<Record<string, unknown>>, own?: unknown[]): LookAnswer =>
+  lookAnswerOf(lookBody(extra, own))!;
+const mount = (initial = defaults(), canManage = true, initialLook = look()) =>
+  render(
+    wrap(
+      <AppearancePanel
+        initial={initial}
+        initialLook={initialLook}
+        canManage={canManage}
+        csrfToken="csrf"
+      />,
+    ),
+  );
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 const pngFile = (name = 'logo.png', bytes = 10, type = 'image/png') =>
   new File([new Uint8Array(bytes)], name, { type });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+});
 afterEach(cleanup);
 
 describe('appearance answers', () => {
@@ -165,5 +229,161 @@ describe('AppearancePanel', () => {
     save();
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
     expect(screen.getByLabelText<HTMLInputElement>('Logo description').value).toBe('New');
+  });
+});
+
+describe('look answers and readability', () => {
+  it('reads the look and refuses another shape', () => {
+    expect(look()).toMatchObject({ version: 0, defaultPalette: 'B', corners: 'soft' });
+    expect(lookAnswerOf({ version: 1 })).toBeNull();
+    expect(lookAnswerOf(lookBody({ palettes: [{ code: 'B' }] }))).toBeNull();
+  });
+
+  it('measures contrast like the API gate', () => {
+    expect(contrast(hex('ffffff'), hex('000000'))).toBeCloseTo(21, 0);
+    expect(checksOf(teal).every((check) => check.ok)).toBe(true);
+    const weak = checksOf({ ...teal, primary: hex('f2a93b') }).find((c) => c.role === 'primary')!;
+    expect(weak.ok).toBe(false);
+  });
+});
+
+describe('Colours and Shape cards', () => {
+  it('lists the four built-in palettes, locked, with the shop palette chosen', () => {
+    mount();
+    expect(screen.getByRole('heading', { name: 'Colours' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Shape' })).toBeTruthy();
+    expect(
+      screen.getByRole('radio', { name: 'Use Trusted Teal as the shop palette' }),
+    ).toHaveProperty('checked', true);
+    expect(screen.queryByRole('button', { name: 'Edit Trusted Teal' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Duplicate Trusted Teal' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  });
+
+  it('saves a changed shape and shop palette in one look call with the version seen', async () => {
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: lookBody({
+        version: 1,
+        defaultPalette: 'C',
+        shape: {
+          corners: 'round',
+          textSize: 'standard',
+          radii: { card: 10, tile: 20, hero: 24 },
+          textScale: 1,
+        },
+      }),
+    });
+    mount();
+    fireEvent.click(screen.getByRole('radio', { name: 'Round' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Use Midnight Bazaar as the shop palette' }));
+    await waitFor(() => screen.getByRole('button', { name: 'Save changes' }));
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(call.mock.calls[0]).toEqual([
+      'PUT',
+      'storefront/admin/appearance/look',
+      {
+        expectedVersion: 0,
+        defaultPalette: 'C',
+        buyerChoice: true,
+        buyerPalettes: ['B', 'A', 'C', 'D'],
+        customPalettes: [],
+        corners: 'round',
+        textSize: 'standard',
+        fonts: { enHeading: 'default', enBody: 'default', fa: 'default', ar: 'default' },
+      },
+      'csrf',
+    ]);
+  });
+
+  it('does not save while buyers may choose but no palette is ticked', async () => {
+    mount();
+    for (const name of ['Trusted Teal', 'Shared Table', 'Midnight Bazaar', 'Electric Bazaar']) {
+      fireEvent.click(screen.getByRole('checkbox', { name: `Let buyers choose ${name}` }));
+    }
+    await waitFor(() => screen.getByRole('button', { name: 'Save changes' }));
+    save();
+    expect(await screen.findAllByText(/Tick at least one palette/)).not.toHaveLength(0);
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('turning buyer choice off disables the buyer ticks', () => {
+    mount();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Let buyers change the palette' }));
+    expect(screen.getByRole('checkbox', { name: 'Let buyers choose Shared Table' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it('makes a palette from a copy, refusing a weak colour until it is readable', async () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate Trusted Teal' }));
+    const dialog = await screen.findByRole('dialog');
+    const primary = within(dialog).getByLabelText('Primary');
+    fireEvent.change(primary, { target: { value: hex('f2a93b') } });
+    expect(within(dialog).getByTestId('ratio-primary').textContent).toMatch(/Too weak/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use palette' }));
+    expect(within(dialog).getByText(/White text on Primary is/)).toBeTruthy();
+    fireEvent.change(primary, { target: { value: hex('0e5a57') } });
+    expect(within(dialog).getByTestId('ratio-primary').textContent).toMatch(/Readable/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use palette' }));
+    await waitFor(() => expect(screen.getByText('Copy of Trusted Teal')).toBeTruthy());
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: lookBody({ version: 1 }) });
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(call.mock.calls[0]![2]).toMatchObject({
+      customPalettes: [{ code: 'P1', name: 'Copy of Trusted Teal', archived: false }],
+    });
+  });
+
+  it('archives a saved palette of its own and keeps the shop palette from being archived', () => {
+    const own = {
+      code: 'P1',
+      name: 'Ramadan Gold',
+      builtIn: false,
+      archived: false,
+      buyerChoosable: true,
+      colors: teal,
+    };
+    mount(defaults(), true, look({ version: 1 }, [own]));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive Ramadan Gold' }));
+    expect(screen.getByRole('button', { name: 'Restore Ramadan Gold' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Let buyers choose Ramadan Gold' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(
+      screen.getByRole('radio', { name: 'Use Ramadan Gold as the shop palette' }),
+    ).toHaveProperty('disabled', true);
+  });
+
+  it('keeps the draft when someone saved the look first', async () => {
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 409, code: 'storefront.conflict' },
+    });
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: lookBody({ version: 3, defaultPalette: 'A' }),
+    });
+    mount();
+    fireEvent.click(screen.getByRole('radio', { name: 'Sharp' }));
+    await waitFor(() => screen.getByRole('button', { name: 'Save changes' }));
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('radio', { name: 'Sharp' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('is read-only without the manage permission', () => {
+    mount(defaults(), false);
+    expect(screen.queryByRole('button', { name: 'New palette' })).toBeNull();
+    expect(
+      screen.getByRole('radio', { name: 'Use Shared Table as the shop palette' }),
+    ).toHaveProperty('disabled', true);
   });
 });

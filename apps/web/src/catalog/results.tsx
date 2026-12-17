@@ -93,11 +93,14 @@ export function ProductResults({
   empty,
   pager,
   loadMore,
+  gridClass = 'grid',
 }: {
   readonly result: ProductPage;
   readonly hrefFor: (page: number) => string;
   readonly empty: ReactNode;
   readonly pager?: ReactNode;
+  /** The class of the product grid (a page that lists in `shop-grid` cards says so). */
+  readonly gridClass?: string;
   /** Gives the phone a "Load more" button; `result` then holds the pages `state.page` to `through`. */
   readonly loadMore?: {
     readonly scope: LoadMoreRequest['scope'];
@@ -165,12 +168,13 @@ export function ProductResults({
           scope={loadMore.scope}
           state={loadMore.state}
           path={loadMore.path}
+          gridClass={gridClass}
         >
           {pagerNode}
         </LoadMoreGrid>
       ) : (
         <>
-          <div className="grid">
+          <div className={gridClass}>
             {result.items.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}

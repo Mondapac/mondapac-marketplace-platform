@@ -65,3 +65,27 @@ buyers choose among A to D, Soft corners, Standard text). Nothing but those valu
   choice off, or none selectable, the colour section is hidden. A choice applies at once
   (`applyPalette` in `appearance-client.tsx`, also used when the account's palette is read after sign-in).
 - Not here: fonts (phase 4); the PWA `theme-color` and manifest stay palette B (item in the register).
+
+## Admin cards (phase 2)
+
+The Appearance tab (`apps/admin/src/appearance/`) now holds Logo, Colours, Shape and a live preview
+under one save bar. The Logo and the look are two resources with their own versions: one Save writes
+the part that changed (logo first, then the look), each with the version the admin saw; a stale
+version keeps the draft and shows a compare view for that part. The BFF allows
+`storefront/admin/appearance/look` (GET and PUT).
+
+- Colours: a table of the four built-in palettes (locked, can be duplicated) and the admin's own, with
+  the shop palette radio and a Buyers-can-choose tick per row, a "Let buyers change the palette" switch
+  and a New palette button. A saved own palette is archived or restored, never removed (the API refuses
+  dropping it); an unsaved one can be removed. The shop palette cannot be archived.
+- The palette drawer holds the name, six colours (colour picker plus `#RRGGBB` field) and the Text on
+  Highlight choice. It shows each pair's contrast ratio at once, using the same gate as the API
+  (`look-types.ts` repeats the maths); a weak or unnamed palette is not accepted and the drawer names
+  the pair. The drawer is rendered outside the page form (a form cannot hold a form).
+- Shape: Corners (Sharp, Soft, Round) and Base text size (Standard, Larger) as segmented controls.
+- Fonts stay as saved (`default`) until phase 4; the look is sent back unchanged.
+- Panel code writes no raw colour: sample colours in specs and the screenshot harness are built from
+  their digits (`#${digits}`).
+- Screenshots: `apps/admin/test/appearance-shots` (harness) and
+  `/mnt/project-files/design/storefront/appearance/shots-phase2/`.
+Not done (register): nearest-colour suggestion in the drawer, preview beside the cards on desktop.

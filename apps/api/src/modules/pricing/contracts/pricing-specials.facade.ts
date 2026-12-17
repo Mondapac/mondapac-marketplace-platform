@@ -5,6 +5,9 @@ import type { PricingValidationFailed } from './pricing.facade';
 /** The most specials one call answers; a larger `limit` is refused. */
 export const MAX_SPECIALS = 200;
 
+/** The most candidates a call may skip (a shelf of 100 pages of 24). */
+export const MAX_SPECIALS_OFFSET = 2400;
+
 /**
  * One (Offer, Variant) whose effective price is a special right now (pricing design 4.1): the
  * special in force is below the regular price in force. Both amounts are buyer-facing prices,
@@ -29,11 +32,12 @@ export interface PricingSpecialsFacade {
   /**
    * The (Offer, Variant) keys of the context's Market whose effective price is a special now
    * (Clock time), newest special first (by effective start, then record id), at most `limit`
-   * (1 to {@link MAX_SPECIALS}). Rule `anonymous`.
+   * (1 to {@link MAX_SPECIALS}), after skipping the first `offset` candidates (0 to
+   * {@link MAX_SPECIALS_OFFSET}, default 0). Rule `anonymous`.
    */
   specialsInForce(
     context: CallContext,
-    request: { readonly limit: number },
+    request: { readonly limit: number; readonly offset?: number },
   ): Promise<Result<readonly SpecialInForce[], AccessDenied | PricingValidationFailed>>;
 }
 

@@ -1,11 +1,25 @@
-import { Body, Controller, Delete, Get, HttpCode, Logger, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Logger,
+  Param,
+  Post,
+  Put,
+  Req,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
+  ApiNotFoundResponse,
   ApiOkResponse,
+  ApiParam,
   ApiOperation,
   ApiPayloadTooLargeResponse,
   ApiProperty,
@@ -23,11 +37,12 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
-import { RemoveStorefrontSiteIcon } from '../application/use-cases/remove-site-icon.use-case';
+import { ChooseStorefrontSiteIcon } from '../application/use-cases/choose-site-icon.use-case';
+import { ViewStorefrontSeoImagePreview } from '../application/use-cases/view-seo-image-preview.use-case';
 import { UploadStorefrontSeoShareImage } from '../application/use-cases/upload-seo-share-image.use-case';
 import { UploadStorefrontSiteIcon } from '../application/use-cases/upload-site-icon.use-case';
 import { ViewStorefrontSiteIcon } from '../application/use-cases/view-site-icon.use-case';
-import { fail, refusal } from './http-answers';
+import { closedBody, fail, refusal } from './http-answers';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
 const ERROR = { type: Object };
@@ -35,6 +50,15 @@ const ERROR = { type: Object };
 export class SeoImageRequest {
   @ApiProperty({ description: 'The picture, base64 (JPEG, PNG or WebP).' })
   image!: string;
+}
+
+export class SiteIconChoiceRequest {
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    description: 'An uploaded icon, or null for none (the leaf icon).',
+  })
+  imageId!: string | null;
 }
 
 export class SeoImageUploadBody {
@@ -86,7 +110,8 @@ export class AdminSeoImageController {
   constructor(
     private readonly uploadShare: UploadStorefrontSeoShareImage,
     private readonly uploadIcon: UploadStorefrontSiteIcon,
-    private readonly removeIcon: RemoveStorefrontSiteIcon,
+    private readonly chooseIcon: ChooseStorefrontSiteIcon,
+    private readonly preview: ViewStorefrontSeoImagePreview,
     private readonly viewIcon: ViewStorefrontSiteIcon,
   ) {}
 
@@ -140,7 +165,7 @@ export class AdminSeoImageController {
       'Needs storefront.seo.edit. A square JPEG, PNG or WebP of at least 512 x 512 and at most 2 MiB. ' +
       'The server writes favicon.ico (16, 32, 48), PNG 48, 96, 192 and 512, the Apple touch icon ' +
       '(180, on white) and a maskable 512, all metadata-free; the upload is not kept. The new icon ' +
-      'takes effect at once (a new version, so a new URL). Audited.',
+      'is only stored: choose it with PUT site-icon (the SEO tab does so when saved). Audited.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: SeoImageRequest })
@@ -192,26 +217,60 @@ export class AdminSeoImageController {
     return { version: result.value.version, files: { ...result.value.files } };
   }
 
-  @Delete('site-icon')
+  @Put('site-icon')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Remove the site icon (admin)',
+    summary: 'Choose the site icon (admin)',
     description:
-      'Needs storefront.seo.edit. The buyer site shows the leaf icon again. Removing it twice ' +
-      'changes nothing. Audited.',
+      'Needs storefront.seo.edit. `{ imageId }` names an icon uploaded earlier (it takes effect on ' +
+      'the buyer site now); `{ imageId: null }` removes the icon, so the leaf icon is shown again. ' +
+      'The same choice again changes nothing. Audited.',
   })
   @ApiHeader(CSRF)
+  @ApiBody({ type: SiteIconChoiceRequest })
   @ApiOkResponse({ type: SiteIconBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
-  async deleteSiteIcon(
+  async putSiteIcon(
     @Call() context: CallContext,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
   ): Promise<SiteIconBody> {
     response.setHeader('Cache-Control', 'no-store');
-    const result = await this.removeIcon.execute(context, {});
-    this.#log('storefront.remove-site-icon-route', context, result);
+    const bad = closedBody(request, body, ['imageId']);
+    if (bad !== null) throw bad;
+    const result = await this.chooseIcon.execute(context, body);
+    this.#log('storefront.choose-site-icon-route', context, result);
     if (!result.ok) throw this.#refuse(result.error, context, response);
     return { version: result.value.version, files: { ...result.value.files } };
+  }
+
+  @Get(':imageId/:size')
+  @ApiOperation({
+    summary: 'A picture for the panel preview (admin)',
+    description:
+      'Needs storefront.seo.view. One stored file of an uploaded SEO image: `share`, or `icon-96`, ' +
+      '`icon-192` or `icon-512` for an icon. Serves a picture before it is saved or chosen; the ' +
+      'public routes only serve what is in use. `no-store`, `nosniff`, sandboxed.',
+  })
+  @ApiParam({ name: 'imageId', description: 'An SEO image id' })
+  @ApiParam({ name: 'size', enum: ['share', 'icon-96', 'icon-192', 'icon-512'] })
+  @ApiOkResponse({ description: 'image/jpeg or image/png bytes' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'storefront.seo-image-not-found' })
+  async previewFile(
+    @Call() context: CallContext,
+    @Param('imageId') imageId: string,
+    @Param('size') size: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    const result = await this.preview.execute(context, { imageId, size });
+    this.#log('storefront.view-seo-image-preview-route', context, result);
+    if (!result.ok) throw this.#refuse(result.error, context, response);
+    return new StreamableFile(result.value.bytes, { type: result.value.contentType });
   }
 
   #log(

@@ -109,7 +109,7 @@ class StubSources implements ShelfSources {
   ranked: Id<'Offer'>[] | null = [];
   specials_: ShelfSpecial[] | null = [];
   partners: Id<'Offer'>[] | null = [];
-  readonly asked: { kind: string; actor: string; limit: number }[] = [];
+  readonly asked: { kind: string; actor: string; limit: number; offset?: number }[] = [];
   readonly askedFor: Id<'Offer'>[] = [];
   boughtTogetherOfferIds(context: CallContext, offerId: Id<'Offer'>, limit: number) {
     this.asked.push({ kind: 'bought-together', actor: context.actor.kind, limit });
@@ -120,8 +120,13 @@ class StubSources implements ShelfSources {
     this.asked.push({ kind: 'bestsellers', actor: context.actor.kind, limit });
     return Promise.resolve(this.ranked);
   }
-  specials(context: CallContext, limit: number) {
-    this.asked.push({ kind: 'specials', actor: context.actor.kind, limit });
+  specials(context: CallContext, limit: number, offset?: number) {
+    this.asked.push({
+      kind: 'specials',
+      actor: context.actor.kind,
+      limit,
+      ...(offset === undefined ? {} : { offset }),
+    });
     return Promise.resolve(this.specials_);
   }
 }
@@ -583,6 +588,51 @@ describe.each([
           onlyLeft: 2,
         }),
       ]);
+    });
+
+    it('reads a page after the earlier ones, one candidate past it, and says if more follow', async () => {
+      shelves.documents = [hit(1), hit(2), hit(3)];
+      sources.specials_ = [special(1), special(2), special(3)];
+
+      const result = await run({ limit: 2, page: 3 });
+
+      expect(sources.asked.at(-1)).toEqual({
+        kind: 'specials',
+        actor: 'anonymous',
+        limit: 3,
+        offset: 4,
+      });
+      expect(result.ok && result.value.items.map((i) => i.offerId)).toEqual([offer(1), offer(2)]);
+      expect(result.ok && result.value.hasMore).toBe(true);
+    });
+
+    it('says no more follow the last page', async () => {
+      shelves.documents = [hit(1)];
+      sources.specials_ = [special(1)];
+
+      const result = await run({ limit: 2, page: 2 });
+
+      expect(result.ok && result.value.hasMore).toBe(false);
+      expect(result.ok && result.value.items).toHaveLength(1);
+    });
+
+    it('does not say hasMore for a shelf that was not paged, and reads from the start', async () => {
+      shelves.documents = [hit(1)];
+      sources.specials_ = [special(1)];
+
+      const result = await run({});
+
+      expect(sources.asked.at(-1)?.offset).toBeUndefined();
+      expect(result.ok && 'hasMore' in result.value).toBe(false);
+    });
+
+    it.each([0, 101, 1.5, -1])('refuses page %s', async (page) => {
+      const result = await run({ page });
+
+      expect(!result.ok && result.error).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'page', code: 'range' }],
+      });
     });
 
     it('shows each Offer once with its special and regular price in the Market currency', async () => {

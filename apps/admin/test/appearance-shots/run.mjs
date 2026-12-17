@@ -61,7 +61,7 @@ const views = [
     'footer-error',
     'empty',
     async (page) => {
-      await page.getByRole('checkbox').check();
+      await page.getByRole('checkbox', { name: 'Use a separate footer logo' }).check();
       await page.getByRole('button', { name: 'Save changes' }).click();
     },
   ],
@@ -69,6 +69,22 @@ const views = [
     'file-error',
     'empty',
     async (page) => page.locator('input[type=file]').first().setInputFiles(gif),
+  ],
+  [
+    'colours-drawer-weak',
+    'filled',
+    async (page) => {
+      await page.getByRole('button', { name: 'Duplicate Trusted Teal' }).click();
+      await page.getByLabel('Primary', { exact: true }).fill('#f2a93b');
+      await page.getByRole('button', { name: 'Use palette' }).click();
+    },
+  ],
+  [
+    'colours-drawer-ok',
+    'filled',
+    async (page) => {
+      await page.getByRole('button', { name: 'Edit Ramadan Gold' }).click();
+    },
   ],
   [
     'conflict',
@@ -93,7 +109,7 @@ for (const [name, scenario, act] of views) {
     await page.waitForTimeout(600);
     const png = await page.screenshot({ fullPage: true });
     await sharp(png)
-      .png({ palette: true, quality: 70, effort: 8, colours: 64 })
+      .png({ palette: true, quality: 70, effort: 8, colours: 256, dither: 0 })
       .toFile(join(out, `appearance-${name}-${width}.png`));
     await ctx.close();
   }

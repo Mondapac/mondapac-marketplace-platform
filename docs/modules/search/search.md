@@ -59,7 +59,10 @@ PostgreSQL full-text search only (ADR-0004 decision 1); Elasticsearch needs a ne
 - **Routes:** `GET /search/bestsellers?category=&limit=` and `GET /search/specials?category=&limit=`
   (anonymous, `@RoutePopulation('customer')`, default rate-limit class, `no-store`). `limit` 1 to 24
   (storefront's `MAX_SHELF_PRODUCTS`, default 12); `category` is a platform category id; unknown
-  parameters are 400.
+  parameters are 400. `GET /search/specials` also takes `page` (1 to 100, lazy-load phase 4): page N
+  reads the next `limit` candidates after the earlier pages (pricing `offset`, one more to see if
+  any follow) and answers `hasMore`; a page can hold fewer than `limit` when some are not shown.
+  Without `page` the shelf is the first 24 as before (no `hasMore`).
 - **Personal shelves (personalization 1d-1):** `GET /search/for-you?limit=` and `GET
   /engagement/recommendations/recently-viewed?limit=` (limit 1 to 24, default 12; no other query
   field; `no-store`; customer route population, session read; never set a cookie). The shopper is the

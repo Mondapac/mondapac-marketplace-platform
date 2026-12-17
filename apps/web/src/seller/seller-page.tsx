@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { arrowInReadingOrder } from '../i18n/locale.ts';
+import type { ListingSettings } from '../catalog/listing-settings.ts';
 import type { SellerShop } from '../storefront/types.ts';
 import { AboutPane, CertificatesPane } from './seller-panes.tsx';
 import { ProductsPane } from './seller-products.tsx';
@@ -21,11 +22,14 @@ export function SellerPage({
   shop,
   ratingsShown,
   backToCheckout = false,
+  listing,
 }: {
   readonly shop: SellerShop;
   readonly ratingsShown: boolean;
   /** Opened from the checkout summary (`?from=checkout`): shows the way back at the top. */
   readonly backToCheckout?: boolean;
+  /** How a real store's Products tab loads more, and the last page it holds. */
+  readonly listing?: { readonly settings: ListingSettings; readonly through: number };
 }) {
   const t = useTranslations('seller');
   // A part the seller read does not know yet has no tab (never "no products" or "no certificates").
@@ -69,7 +73,7 @@ export function SellerPage({
     tab === 'products' && products !== undefined ? (
       <ProductsPane shop={{ ...shop, products, categories: shop.categories ?? [] }} />
     ) : tab === 'products' && storeProducts !== undefined ? (
-      <StoreProductsPane shop={shop} products={storeProducts} />
+      <StoreProductsPane shop={shop} products={storeProducts} listing={listing} />
     ) : tab === 'certificates' && certificates !== undefined ? (
       <CertificatesPane shop={shop} certificates={certificates} />
     ) : (

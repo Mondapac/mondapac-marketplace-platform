@@ -343,6 +343,11 @@ export class SpecialItemBody extends CardItemBody {
 export class SpecialsPageBody {
   @ApiProperty({ type: [SpecialItemBody], description: 'Newest special first.' })
   items!: SpecialItemBody[];
+  @ApiProperty({
+    required: false,
+    description: 'Only when `page` was asked: whether more specials follow this page.',
+  })
+  hasMore?: boolean;
 }
 
 // Body of the product page route (storefront reads package).

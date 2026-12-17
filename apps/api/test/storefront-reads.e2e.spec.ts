@@ -305,6 +305,16 @@ describe.each(TEST_MARKETS)('storefront reads over HTTP in market %s', (code) =>
     expect(calls[0]).toMatchObject({ route: 'specials', actor: 'anonymous', input: {} });
   });
 
+  it('hands the specials page to the use case and answers hasMore', async () => {
+    next.specials = ok({ items: [], hasMore: true });
+
+    const response = await get('/search/specials?limit=6&page=2');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ items: [], hasMore: true });
+    expect(calls[0]).toMatchObject({ route: 'specials', input: { limit: 6, page: 2 } });
+  });
+
   it('answers a special whose regular price the was-price rule does not allow with regularPrice null', async () => {
     next.specials = ok({
       items: [
@@ -432,6 +442,9 @@ describe.each(TEST_MARKETS)('storefront reads over HTTP in market %s', (code) =>
     ['/search/bestsellers?sort=price', 'sort'],
     ['/search/bestsellers?limit=six', 'limit'],
     ['/search/bestsellers?limit=-1', 'limit'],
+    ['/search/bestsellers?page=2', 'page'],
+    ['/search/specials?page=two', 'page'],
+    ['/search/specials?page=2&page=3', 'page'],
     ['/search/specials?category=a&category=b', 'category'],
     ['/search/specials?limit[a]=1', 'limit[a]'],
     [`/search/product-detail/${PRODUCT}?locale=fr`, 'locale'],

@@ -1,6 +1,9 @@
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { BrandPage } from '../../../src/brands/brand-page.tsx';
+import { maxThroughOf } from '../../../src/catalog/listing-settings.ts';
+import { loadListingSettings } from '../../../src/catalog/listing-settings-source.ts';
+import { throughOf } from '../../../src/catalog/listing-state.ts';
 import { JsonLd } from '../../../src/seo/json-ld.tsx';
 import {
   canonicalOf,
@@ -24,9 +27,20 @@ const brandPath = (slug: string) => `/brands/${encodeURIComponent(slug)}`;
 async function resolve({ params, searchParams }: Props) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const all = brandAllOf(query['all']);
-  const page = await loadBrand(slug, all ? brandPageNumber(query['page']) : 1, all);
+  const number = all ? brandPageNumber(query['page']) : 1;
+  // The full list loads more by the Market's setting; `?through=N` is the last page Load more
+  // reached, so back, refresh and a shared link keep the list.
+  const settings = await loadListingSettings();
+  const through =
+    !all || settings.style === 'numbered'
+      ? number
+      : throughOf(query, number, maxThroughOf(settings));
+  const page = await loadBrand(slug, number, all, {
+    pageSize: settings.pageSize,
+    span: through - number + 1,
+  });
   if (!page) notFound();
-  return { page, slug } as const;
+  return { page, slug, listing: { settings, through } } as const;
 }
 
 export async function generateMetadata(props: Props) {
@@ -44,7 +58,7 @@ export async function generateMetadata(props: Props) {
 }
 
 export default async function BrandRoute(props: Props) {
-  const [{ page, slug }, origin, t, tb] = await Promise.all([
+  const [{ page, slug, listing }, origin, t, tb] = await Promise.all([
     resolve(props),
     requestOrigin(),
     getTranslations('catalog'),
@@ -69,7 +83,7 @@ export default async function BrandRoute(props: Props) {
   return (
     <>
       <JsonLd data={data} />
-      <BrandPage page={page} />
+      <BrandPage page={page} listing={listing} />
     </>
   );
 }

@@ -35,6 +35,10 @@ interface Props {
   readonly path: string;
   /** The numbered pager, which the phone hides once Load more works. */
   readonly children?: ReactNode;
+  /** The class of the product grid: the listings' `grid`, or a store's and brand's `shop-grid`. */
+  readonly gridClass?: string;
+  /** The store the cards are listed in (a store's Products tab), for the card's link. */
+  readonly sellerId?: string;
 }
 
 /**
@@ -60,6 +64,8 @@ export function LoadMoreGrid({
   state,
   path,
   children,
+  gridClass = 'grid',
+  sellerId,
 }: Props) {
   const t = useTranslations('catalog');
   const [loaded, setLoaded] = useState(items);
@@ -104,7 +110,9 @@ export function LoadMoreGrid({
   }, []);
 
   const remember = (event: MouseEvent<HTMLDivElement>) => {
-    const card = (event.target as HTMLElement).closest('.grid > *');
+    // The card the click is in: the ancestor that is a direct child of the grid.
+    let card: HTMLElement | null = event.target as HTMLElement;
+    while (card !== null && card.parentElement !== grid.current) card = card.parentElement;
     const index = card === null ? -1 : Array.prototype.indexOf.call(grid.current?.children, card);
     if (index < 0) return;
     window.history.replaceState(
@@ -205,9 +213,9 @@ export function LoadMoreGrid({
 
   return (
     <div className="lm-wrap" data-lm={ready ? 'on' : 'off'}>
-      <div className="grid" ref={grid} onClickCapture={remember}>
+      <div className={gridClass} ref={grid} onClickCapture={remember}>
         {loaded.map((p) => (
-          <ProductCard key={p.id} product={p} />
+          <ProductCard key={p.id} product={p} sellerId={sellerId} />
         ))}
         {busy
           ? Array.from({ length: Math.min(pageSize, 6) }, (_, i) => (

@@ -33,6 +33,8 @@ export interface SpecialItem extends ProductSearchItem, CardFacts {
 
 export interface SpecialsPage {
   readonly items: readonly SpecialItem[];
+  /** Only when the request asked for a page: whether pricing has specials after it. */
+  readonly hasMore?: boolean;
 }
 
 /**
@@ -68,15 +70,21 @@ export class ListSpecials extends UseCase<ShelfRequest, SpecialsPage, ShelfFailu
   ): Promise<Result<SpecialsPage, ShelfFailure>> {
     const query = parseShelfQuery(input);
     if (!query.ok) return query;
-    const { categoryId, limit } = query.value;
+    const { categoryId, limit, page } = query.value;
     const { market } = context;
 
     const categoryIds =
       categoryId === null ? null : await this.deps.categories.subtreeOf(context, categoryId);
     if (categoryId !== null && categoryIds === null) return err({ code: 'search.unavailable' });
     const inCategory = inAnyOf(categoryIds);
-    const specials = await this.deps.sources.specials(context, SPECIALS_DEPTH);
-    if (specials === null) return err({ code: 'search.unavailable' });
+    // A page reads `limit` candidates after the earlier pages, and one more to know if any follow.
+    const read =
+      page === null
+        ? await this.deps.sources.specials(context, SPECIALS_DEPTH)
+        : await this.deps.sources.specials(context, limit + 1, (page - 1) * limit);
+    if (read === null) return err({ code: 'search.unavailable' });
+    const hasMore = page !== null && read.length > limit;
+    const specials = page === null ? read : read.slice(0, limit);
     const published = await this.deps.variants.published(context, [
       ...new Set(specials.map((special) => special.offerId)),
     ]);
@@ -87,13 +95,13 @@ export class ListSpecials extends UseCase<ShelfRequest, SpecialsPage, ShelfFailu
       if (published.get(special.offerId)?.has(special.variantId) !== true) continue;
       firstOf.set(special.offerId, special);
     }
-    const read = await this.deps.unitOfWork.run(
+    const hits = await this.deps.unitOfWork.run(
       market,
       async () => ok(await this.deps.shelves.byOfferIds(market, [...firstOf.keys()])),
       { readOnly: true },
     );
-    if (!read.ok) return err({ code: 'search.unavailable' });
-    const byId = new Map(read.value.map((hit) => [hit.offerId, hit] as const));
+    if (!hits.ok) return err({ code: 'search.unavailable' });
+    const byId = new Map(hits.value.map((hit) => [hit.offerId, hit] as const));
     const candidates = [...firstOf.keys()].flatMap((offerId) => {
       const hit = byId.get(offerId);
       return hit !== undefined && inCategory(hit) ? [hit] : [];
@@ -127,7 +135,7 @@ export class ListSpecials extends UseCase<ShelfRequest, SpecialsPage, ShelfFailu
       const { sellerName, badges, onlyLeft } = described[index]!;
       return { ...item, sellerName, badges, onlyLeft };
     });
-    return ok({ items });
+    return ok(page === null ? { items } : { items, hasMore });
   }
 
   /** The regular price to show struck through beside the special, or null (see the class note). */
