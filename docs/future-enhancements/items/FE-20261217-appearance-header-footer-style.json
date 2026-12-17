@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-appearance-header-footer-style",
+  "area": "storefront",
+  "title": "سبک رنگ سربرگ و پاورقی",
+  "desc": "انتخاب جدا برای رنگ سربرگ و پاورقی (روشن، رنگ اصلی، تیره) به‌جای یک رنگ برای همه.",
+  "src": "docs/modules/storefront/appearance.md",
+  "date": "2026-12-17",
+  "trig": "پس از فاز ۳ Appearance",
+  "prio": "پایین",
+  "status": "موکول"
+}

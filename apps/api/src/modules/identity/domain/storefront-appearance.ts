@@ -8,7 +8,22 @@ import { err, ok, type Result } from '@mondapac/shared-kernel';
  * (the database keeps the same closed lists). Neither is personal data worth hiding, but both
  * are shown only to their holder.
  */
-export const STOREFRONT_PALETTES = ['A', 'B', 'C', 'D'] as const;
+export const STOREFRONT_PALETTES = [
+  'A',
+  'B',
+  'C',
+  'D',
+  // The admin's own palettes (Storefront settings, Appearance tab); which of them exist is the
+  // storefront's to say, so the account keeps the code only (the buyer app falls back to the default).
+  'P1',
+  'P2',
+  'P3',
+  'P4',
+  'P5',
+  'P6',
+  'P7',
+  'P8',
+] as const;
 export const STOREFRONT_TEXT_SIZES = ['auto', 'large', 'small'] as const;
 
 export type StorefrontPalette = (typeof STOREFRONT_PALETTES)[number];

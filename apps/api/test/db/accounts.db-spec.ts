@@ -243,12 +243,17 @@ describe('identity.accounts and password_credentials (database constraints)', ()
         expect(await violated(setLook(id, null, 'small'))).toBeNull();
         expect(await violated(setLook(id, null, null))).toBeNull();
         expect(await violated(setLook(id, 'B', null))).toBeNull();
+        // The admin's own palettes (P1 to P8) are kept as codes.
+        expect(await violated(setLook(id, 'P1', null))).toBeNull();
+        expect(await violated(setLook(id, 'P8', null))).toBeNull();
       });
 
       it('refuses an unknown palette or text size', async () => {
         const id = await insertAccount(market, { population: 'customer' });
         expect(await violated(setLook(id, 'E', null))).toBe('accounts_storefront_palette_check');
         expect(await violated(setLook(id, 'b', null))).toBe('accounts_storefront_palette_check');
+        expect(await violated(setLook(id, 'P0', null))).toBe('accounts_storefront_palette_check');
+        expect(await violated(setLook(id, 'P9', null))).toBe('accounts_storefront_palette_check');
         expect(await violated(setLook(id, null, 'huge'))).toBe(
           'accounts_storefront_text_size_check',
         );

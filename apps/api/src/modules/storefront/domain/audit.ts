@@ -4,6 +4,7 @@ import { SEO_SETTING_CODES } from './seo-settings';
 import { POSITION_KEYS, SLIDE_SCOPES } from './slide-positions';
 import { POPUP_FORMATS } from './popups';
 import { MAX_REORDER_SLIDES, SLIDE_KINDS } from './slides';
+import { LOOK_SECTIONS } from './appearance-look';
 import { LOGO_SLOTS } from './site-logo';
 import { LINKED_TYPES, TEMPLATES } from './templates';
 
@@ -330,7 +331,27 @@ export const StorefrontSiteLogoChanged = defineAuditAction({
   },
 });
 
+/** The audit target type of the appearance look (one per Market). */
+export const APPEARANCE_LOOK_TARGET = 'storefront.appearance-look';
+
+/**
+ * An admin saved the appearance look (palettes, shape, fonts): who, when and which sections changed
+ * (the values are in the insert-only `storefront.appearance_settings` history).
+ */
+export const StorefrontAppearanceChanged = defineAuditAction({
+  action: 'storefront.appearance.changed',
+  targetType: APPEARANCE_LOOK_TARGET,
+  targetId: auditField.enumOf(['appearance-look'] as const),
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: {
+    version: auditField.integer(),
+    changed: auditField.listOf(auditField.enumOf(LOOK_SECTIONS), LOOK_SECTIONS.length),
+  },
+});
+
 export const STOREFRONT_AUDIT_ACTIONS = [
+  StorefrontAppearanceChanged,
   StorefrontSiteLogoUploaded,
   StorefrontSiteLogoChanged,
   StorefrontSeoSettingsChanged,
