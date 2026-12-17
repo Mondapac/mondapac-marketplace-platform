@@ -4642,6 +4642,30 @@
     }
   },
   {
+    "action": "storefront.site-logo.changed",
+    "targetType": "storefront.site-logo",
+    "targetId": "enumOf(site-logo)",
+    "actors": ["authenticated"],
+    "before": {
+      "version": "integer"
+    },
+    "after": {
+      "altChanged": "boolean",
+      "changed": "listOf(enumOf(main|mark|footer), max 3)",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "storefront.site-logo.upload",
+    "targetType": "storefront.site-logo-image",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "slot": "enumOf(main|mark|footer)"
+    }
+  },
+  {
     "action": "storefront.slide.create",
     "targetType": "storefront.slide",
     "targetId": "id",

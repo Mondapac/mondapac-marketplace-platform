@@ -44,6 +44,8 @@ export function isCarrierWebhookPath(url: string | undefined): boolean {
 
 /** A base64 photo of 4 MiB is 5.6 million characters; the rest is the JSON around it. */
 const PRODUCT_IMAGE_BODY_LIMIT = '5800kb';
+/** One site logo picture of at most 2 MiB as base64 (about 2.8 MB), plus the closed body. */
+const SITE_LOGO_BODY_LIMIT = '3000kb';
 const PRODUCT_IMAGE_PATH = /^\/catalog\/seller\/products\/[0-9a-fA-F-]{36}\/images\/?(?:\?.*)?$/;
 
 export function isProductImageUploadRequest(
@@ -126,6 +128,9 @@ const TRANSLATION_IMPORT_PATH = /^\/languages\/admin\/translations\/import\/?(?:
 /** An admin's slide image (file storage pilot F9): `POST /storefront/admin/slide-images`. */
 const SLIDE_IMAGE_PATH = /^\/storefront\/admin\/slide-images\/?(?:\?.*)?$/;
 
+/** An admin's site logo picture (Appearance tab): `POST /storefront/admin/appearance/logo/images`. */
+const SITE_LOGO_IMAGE_PATH = /^\/storefront\/admin\/appearance\/logo\/images\/?(?:\?.*)?$/;
+
 /** An admin session cookie of any Market: `__Host-session-admin-<MARKET>=...`. */
 const ADMIN_SESSION_COOKIE = /(?:^|;\s*)__Host-session-admin-[A-Z][A-Z0-9_]{1,7}=[^;\s]/;
 
@@ -160,6 +165,26 @@ export function isSlideImageUploadRequest(
   headers: IncomingHttpHeaders = {},
 ): boolean {
   if (method !== 'POST' || url === undefined || !SLIDE_IMAGE_PATH.test(url)) return false;
+  const csrf = headers[CSRF_HEADER];
+  return (
+    typeof headers.cookie === 'string' &&
+    ADMIN_SESSION_COOKIE.test(headers.cookie) &&
+    typeof csrf === 'string' &&
+    csrf.length > 0
+  );
+}
+
+/**
+ * True for a site logo picture upload that may carry the large body (one picture of at most 2 MiB as
+ * base64): a POST to the route that holds an admin session cookie and the CSRF header, the same
+ * pre-filter as the slide images. A cheap pre-filter only: the actor guard still checks both.
+ */
+export function isSiteLogoUploadRequest(
+  method: string | undefined,
+  url: string | undefined,
+  headers: IncomingHttpHeaders = {},
+): boolean {
+  if (method !== 'POST' || url === undefined || !SITE_LOGO_IMAGE_PATH.test(url)) return false;
   const csrf = headers[CSRF_HEADER];
   return (
     typeof headers.cookie === 'string' &&
@@ -570,6 +595,12 @@ export function configureApp(app: NestExpressApplication): void {
   app.useBodyParser('raw', {
     type: (request) => isSlideImageUploadRequest(request.method, request.url, request.headers),
     limit: STORE_PROFILE_SAVE_BODY_LIMIT,
+    inflate: false,
+  });
+  // An admin's site logo picture takes one such picture, under the same pre-filter (Appearance tab).
+  app.useBodyParser('raw', {
+    type: (request) => isSiteLogoUploadRequest(request.method, request.url, request.headers),
+    limit: SITE_LOGO_BODY_LIMIT,
     inflate: false,
   });
   // An admin's photo of a PLATFORM product takes the same body, under the same pre-filter (P1).

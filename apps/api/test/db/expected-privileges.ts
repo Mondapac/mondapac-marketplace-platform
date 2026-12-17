@@ -1219,6 +1219,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'storefront.seo_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'storefront.slide_image_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Storefront settings, Logo tab: pictures, their renditions and the settings versions are insert-only.
+    'storefront.site_logo_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'storefront.site_logo_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'storefront.site_logo_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.slide_saved_orders': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.slide_position_locks': {
       table: ['INSERT', 'SELECT'],

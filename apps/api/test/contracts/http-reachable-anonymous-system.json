@@ -440,6 +440,11 @@
     "reason": "The buyer site reads the Market's SEO settings (site name, title templates, organisation details, indexing switch) for a visitor with no session: public fields only, never the version, the editor or a focus keyword; the code defaults while nothing is saved."
   },
   {
+    "name": "storefront.view-public-site-logo",
+    "rule": "anonymous",
+    "reason": "The buyer site header and footer read the site logo for a visitor with no session: only pictures the request's Market settings name (the footer picture only when the footer has its own), as paths of stored sizes; nothing else is returned."
+  },
+  {
     "name": "storefront.view-published-landing-page",
     "rule": "anonymous",
     "reason": "A visitor with no session reads a live landing page at /l/<slug>: only a published, unarchived page inside its live window, or the site path an old or archived slug now sends to; layout and settings only, no product data."
@@ -463,6 +468,11 @@
     "name": "storefront.view-published-slides",
     "rule": "anonymous",
     "reason": "The buyer site draws the slider of a position (home hero, ...) for a visitor with no session: only approved slides of the request's Market inside their window whose link target is alive in that Market (a suspended seller or a dead link drops the slide); plain texts, ready-made image keys and site paths only; cache-control at most 60 seconds and never past the next start or end."
+  },
+  {
+    "name": "storefront.view-site-logo-image",
+    "rule": "anonymous",
+    "reason": "The buyer site loads a site logo picture for a visitor with no session: one stored size of an image of the request's Market, found by its unguessable id; always a server-written PNG, WebP or AVIF, hash checked, cached for a year because a new upload has a new id; nothing else is returned."
   },
   {
     "name": "storefront.view-slide-image",
