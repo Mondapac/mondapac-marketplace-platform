@@ -144,9 +144,10 @@ draft with a message. When nothing saved yet, closing the code dialog keeps the 
 The page compares protected values the way the API stores them (NFC, trimmed, email in lower case,
 country and GA4 id in upper case), so a saved value never shows as a change again. The switch is a
 checkbox row, like the other settings rows. A user with only `storefront.seo.manage` can save the
-protected cards; the edit fields then show read only. The brief's prefill of the company details from
-the seller agreement is not built: the fields show examples instead (no source holds the platform's
-own company details yet).
+protected cards; the edit fields then show read only. The brief's prefill of the company details
+(MONDA PAC PTY LTD and its address) is not built into the code, which keeps no company data per
+Market: the fields start empty and the help text shows those values as examples; the admin enters
+them once.
 
 ## Known gaps (tracked)
 
