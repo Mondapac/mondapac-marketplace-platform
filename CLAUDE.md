@@ -224,6 +224,11 @@ strategy implementation, not in core logic.
     rows must be a super list, whether or not a request says so. A list scoped to one
     record (for example one customer's orders) counts too. When the Products list gains a
     feature, the other super lists get it as well.
+15. On/off controls (owner decision 2026-12-17): an on/off state of a thing in the admin or
+    seller panel is a toggle (`SettingSwitch`, `SwitchRow`, `Switch` from packages/ui), never a
+    checkbox. Checkboxes stay only for selecting rows, several choices from one list, and a
+    confirmation before a button. Rules and when a toggle saves: docs/design/boolean-controls.md;
+    `scripts/check-boolean-controls.mjs` (part of `pnpm boundaries`) enforces it in CI.
 
 ## Speed mode (owner decision 2026-10-09, overrides the rules it names)
 The owner approved docs/process/speed-mode.md. Until the owner lifts it:
