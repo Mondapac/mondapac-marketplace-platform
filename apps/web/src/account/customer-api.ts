@@ -294,6 +294,10 @@ function takeToken(json: Record<string, unknown>): void {
 
 const TEXT_SIZES: readonly string[] = ['auto', 'large', 'small'];
 
+function paletteOrNull(value: unknown): Palette | null {
+  return isPaletteCode(value) ? value : null;
+}
+
 /** `GET identity/customer/session`: who is signed in; also keeps the session's CSRF token. */
 export function readSession(): Promise<ApiResult<SessionView>> {
   return call('GET', 'identity/customer/session', undefined, (json) => {
