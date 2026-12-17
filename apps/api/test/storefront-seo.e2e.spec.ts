@@ -6,6 +6,7 @@ import request from 'supertest';
 import { RestoreStorefrontSeoSettings } from '../src/modules/storefront/application/use-cases/restore-seo-settings.use-case';
 import { SetStorefrontProtectedSeoSettings } from '../src/modules/storefront/application/use-cases/set-protected-seo-settings.use-case';
 import { SetStorefrontSeoSettings } from '../src/modules/storefront/application/use-cases/set-seo-settings.use-case';
+import { ViewPublicStorefrontSeoMedia } from '../src/modules/storefront/application/use-cases/view-public-seo-media.use-case';
 import { ViewPublicStorefrontSeo } from '../src/modules/storefront/application/use-cases/view-public-seo.use-case';
 import { ViewStorefrontSeoSettings } from '../src/modules/storefront/application/use-cases/view-seo-settings.use-case';
 import { ViewStorefrontSeoSettingsHistory } from '../src/modules/storefront/application/use-cases/view-seo-settings-history.use-case';
@@ -69,7 +70,9 @@ describe.each(TEST_MARKETS)('SEO settings routes over HTTP in market %s', (code)
           .overrideProvider(RestoreStorefrontSeoSettings)
           .useValue(stub('restore'))
           .overrideProvider(ViewPublicStorefrontSeo)
-          .useValue(stub('public')),
+          .useValue(stub('public'))
+          .overrideProvider(ViewPublicStorefrontSeoMedia)
+          .useValue(stub('media')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'seo-seed-0001'), {});
     fakes.seedAccount({
@@ -231,11 +234,15 @@ describe.each(TEST_MARKETS)('SEO settings routes over HTTP in market %s', (code)
 
   it('answers the public read with no session and no cache', async () => {
     await boot();
-    next = ok({ siteName: 'Shop', indexing: false });
+    next = ok({ siteName: 'Shop', indexing: false, shareImage: null });
     const res = await http().get('/storefront/seo').set({ 'x-market-id': code });
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
-    expect(res.body).toEqual({ seo: { siteName: 'Shop', indexing: false } });
-    expect(calls).toEqual([{ name: 'public', input: {} }]);
+    // The stub answers the same value for the media use case, which has neither field: no url, no icon.
+    expect(res.body).toEqual({ seo: { siteName: 'Shop', indexing: false, shareImage: null } });
+    expect(calls).toEqual([
+      { name: 'public', input: {} },
+      { name: 'media', input: { shareRef: null } },
+    ]);
   });
 });

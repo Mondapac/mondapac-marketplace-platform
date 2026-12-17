@@ -21,6 +21,8 @@ import type { SlideRepository } from './ports/slide.repository';
 import type { SlideTargets } from './ports/slide-targets';
 import type { SeoEnvironment, SeoManageProbe } from './ports/seo-environment';
 import type { SeoSettingsRepository } from './ports/seo-settings.repository';
+import type { SeoImageProcessor } from './ports/seo-image-processor';
+import type { SeoImageStore } from './ports/seo-image.store';
 
 /** What every storefront use case may need; one object built from the same ports. */
 export interface StorefrontDependencies {
@@ -77,4 +79,13 @@ export interface SiteLogoDependencies extends Pick<
 > {
   readonly siteLogos: SiteLogoStore;
   readonly logoProcessor: SiteLogoProcessor;
+}
+
+/** What the SEO tab picture use cases need (SEO tab, phase 1): the share image and the site icon. */
+export interface SeoImageDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'audit' | 'clock' | 'ids' | 'objectStore'
+> {
+  readonly seoImages: SeoImageStore;
+  readonly seoImageProcessor: SeoImageProcessor;
 }

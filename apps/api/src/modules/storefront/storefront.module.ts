@@ -38,6 +38,17 @@ import { ViewStorefrontSeoSettings } from './application/use-cases/view-seo-sett
 import { ViewStorefrontSeoSettingsHistory } from './application/use-cases/view-seo-settings-history.use-case';
 import { STOREFRONT_STEP_UP_ACTIONS } from './contracts/step-up';
 import { STOREFRONT_EVENTS } from './domain/events';
+import { SEO_IMAGE_PROCESSOR } from './application/ports/seo-image-processor';
+import { SEO_IMAGE_STORE } from './application/ports/seo-image.store';
+import { RemoveStorefrontSiteIcon } from './application/use-cases/remove-site-icon.use-case';
+import { UploadStorefrontSeoShareImage } from './application/use-cases/upload-seo-share-image.use-case';
+import { UploadStorefrontSiteIcon } from './application/use-cases/upload-site-icon.use-case';
+import { ViewPublicStorefrontSeoMedia } from './application/use-cases/view-public-seo-media.use-case';
+import { ViewStorefrontSeoShareImage } from './application/use-cases/view-seo-share-image.use-case';
+import { ViewStorefrontSiteIcon } from './application/use-cases/view-site-icon.use-case';
+import { ViewStorefrontSiteIconFile } from './application/use-cases/view-site-icon-file.use-case';
+import { AdminSeoImageController } from './presentation/admin-seo-image.controller';
+import { PublicSeoImageController } from './presentation/public-seo-image.controller';
 import { AdminSeoController } from './presentation/admin-seo.controller';
 import { PublicSeoController } from './presentation/public-seo.controller';
 import { SLIDE_IMAGE_PROCESSOR } from './application/ports/slide-image-processor';
@@ -70,6 +81,7 @@ import { SLIDE_TARGETS } from './application/ports/slide-targets';
 import type {
   SeoDependencies,
   SiteLogoDependencies,
+  SeoImageDependencies,
   StorefrontDependencies,
 } from './application/storefront-dependencies';
 import { AddStorefrontModule } from './application/use-cases/add-module.use-case';
@@ -196,6 +208,33 @@ function siteLogoUseCaseProvider<U>(
   };
 }
 
+const SEO_IMAGE_PORTS: readonly [keyof SeoImageDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['audit', AUDIT_WRITER],
+  ['clock', CLOCK],
+  ['ids', ID_GENERATOR],
+  ['objectStore', OBJECT_STORE],
+  ['seoImages', SEO_IMAGE_STORE],
+  ['seoImageProcessor', SEO_IMAGE_PROCESSOR],
+];
+
+/** The SEO tab picture use cases share their own dependency object (SEO tab, phase 1). */
+function seoImageUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: SeoImageDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...SEO_IMAGE_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          SEO_IMAGE_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as SeoImageDependencies,
+      ),
+  };
+}
+
 /** The SEO settings use cases share their own dependency object (package S1). */
 function seoUseCaseProvider<U>(
   type: new (gate: UseCaseGate, deps: SeoDependencies) => U,
@@ -264,7 +303,9 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
     PublicStorefrontController,
     PublicSlideImageController,
     AdminSeoController,
+    AdminSeoImageController,
     PublicSeoController,
+    PublicSeoImageController,
   ],
   providers: [
     { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
@@ -363,6 +404,19 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
       ViewPublicStorefrontSeo,
     ].map((type) =>
       seoUseCaseProvider(type as new (gate: UseCaseGate, deps: SeoDependencies) => unknown),
+    ),
+    ...[
+      UploadStorefrontSeoShareImage,
+      UploadStorefrontSiteIcon,
+      RemoveStorefrontSiteIcon,
+      ViewStorefrontSiteIcon,
+      ViewStorefrontSeoShareImage,
+      ViewStorefrontSiteIconFile,
+      ViewPublicStorefrontSeoMedia,
+    ].map((type) =>
+      seoImageUseCaseProvider(
+        type as new (gate: UseCaseGate, deps: SeoImageDependencies) => unknown,
+      ),
     ),
     {
       provide: STOREFRONT_FACADE,

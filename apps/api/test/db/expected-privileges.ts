@@ -1223,6 +1223,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'storefront.site_logo_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.site_logo_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.site_logo_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // SEO tab phase 1: share image, site icon files and the icon choice, all insert-only.
+    'storefront.seo_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'storefront.seo_image_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'storefront.site_icon_choices': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.slide_saved_orders': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.slide_position_locks': {
       table: ['INSERT', 'SELECT'],

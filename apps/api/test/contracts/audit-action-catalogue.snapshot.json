@@ -5570,5 +5570,26 @@
       "accountId": "id",
       "boundSubjectId": "id"
     }
+  },
+  {
+    "action": "storefront.seo-image.upload",
+    "targetType": "storefront.seo-image",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "kind": "enumOf(share|icon)"
+    }
+  },
+  {
+    "action": "storefront.site-icon.change",
+    "targetType": "storefront.site-icon",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "imageId": "optional(id)",
+      "removed": "boolean"
+    }
   }
 ]

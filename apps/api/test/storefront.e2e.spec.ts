@@ -97,6 +97,8 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
     'storefront.slide-order-mismatch': 409,
     'storefront.slide-image-not-found': 404,
     'storefront.site-logo-image-not-found': 404,
+    'storefront.seo-image-not-found': 404,
+    'file.not-square': 422,
     'file.too-large': 413,
     'file.unsupported-type': 415,
     'file.too-many-pixels': 422,

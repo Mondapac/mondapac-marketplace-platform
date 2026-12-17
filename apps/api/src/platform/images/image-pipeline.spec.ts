@@ -1,5 +1,6 @@
 import sharp from 'sharp';
-import { processImage, type ImagePipelineSpec } from './image-pipeline';
+import { err } from '@mondapac/shared-kernel';
+import { processImage, processSiteIcon, type ImagePipelineSpec } from './image-pipeline';
 
 // The shared image core (catalog photos, store logos and banners). Catalog's own sizes and refusals
 // are pinned in modules/catalog/infrastructure/sharp-image-processor.spec.ts; this file covers the
@@ -235,5 +236,84 @@ describe('processImage', () => {
       ]);
       await Promise.all(flood);
     });
+  });
+});
+
+describe('processSiteIcon', () => {
+  const SPEC = { maxUploadBytes: 2 * 1024 * 1024, minSide: 512 };
+
+  it('makes the favicon, the PNG sizes, the touch icon and the maskable icon from one square picture', async () => {
+    const result = await processSiteIcon(await picture(600, 600, '#1a7f37'), SPEC);
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.map((f) => [f.name, f.width, f.height])).toEqual([
+      ['favicon-ico', 48, 48],
+      ['icon-48', 48, 48],
+      ['icon-96', 96, 96],
+      ['apple-180', 180, 180],
+      ['icon-192', 192, 192],
+      ['icon-512', 512, 512],
+      ['maskable-512', 512, 512],
+    ]);
+    for (const file of result.value.filter((f) => f.name !== 'favicon-ico')) {
+      const meta = await sharp(file.bytes).metadata();
+      expect([meta.format, meta.width, meta.height]).toEqual(['png', file.width, file.height]);
+      expect(meta.exif).toBeUndefined();
+    }
+  });
+
+  it('packs 16, 32 and 48 pixel images into the ICO', async () => {
+    const result = await processSiteIcon(await picture(512, 512, '#000000'), SPEC);
+    if (!result.ok) throw new Error(result.error.code);
+    const ico = result.value.find((f) => f.name === 'favicon-ico')!.bytes;
+    expect([ico.readUInt16LE(0), ico.readUInt16LE(2), ico.readUInt16LE(4)]).toEqual([0, 1, 3]);
+    const entries = [0, 1, 2].map((i) => ({
+      size: ico[6 + 16 * i],
+      length: ico.readUInt32LE(6 + 16 * i + 8),
+      offset: ico.readUInt32LE(6 + 16 * i + 12),
+    }));
+    expect(entries.map((e) => e.size)).toEqual([16, 32, 48]);
+    for (const entry of entries) {
+      const png = ico.subarray(entry.offset, entry.offset + entry.length);
+      expect((await sharp(png).metadata()).width).toBe(entry.size);
+    }
+  });
+
+  it('flattens the touch icon onto white and keeps the maskable mark inside the middle 80 per cent', async () => {
+    const transparent = await sharp({
+      create: { width: 512, height: 512, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+    })
+      .png()
+      .toBuffer();
+    const result = await processSiteIcon(transparent, SPEC);
+    if (!result.ok) throw new Error(result.error.code);
+    const apple = result.value.find((f) => f.name === 'apple-180')!.bytes;
+    expect(await pixel(apple, 90, 90)).toBe('ffffff');
+    const opaque = await processSiteIcon(await picture(512, 512, '#ff0000'), SPEC);
+    if (!opaque.ok) throw new Error(opaque.error.code);
+    const maskable = opaque.value.find((f) => f.name === 'maskable-512')!.bytes;
+    expect(await pixel(maskable, 5, 5)).toBe('ffffff');
+    expect(await pixel(maskable, 256, 256)).toBe('ff0000');
+  });
+
+  it('refuses a picture that is small, not square, too big or not a picture', async () => {
+    expect(await processSiteIcon(await picture(400, 400, '#000'), SPEC)).toEqual(
+      err({ code: 'file.too-small' }),
+    );
+    expect(await processSiteIcon(await picture(800, 600, '#000'), SPEC)).toEqual(
+      err({ code: 'file.not-square' }),
+    );
+    expect(
+      await processSiteIcon(await picture(600, 600, '#000'), { ...SPEC, maxUploadBytes: 100 }),
+    ).toEqual(err({ code: 'file.too-large' }));
+    expect(await processSiteIcon(Buffer.from('GIF89a....'), SPEC)).toEqual(
+      err({ code: 'file.unsupported-type' }),
+    );
+    expect(await processSiteIcon(Buffer.alloc(0), SPEC)).toEqual(err({ code: 'file.unreadable' }));
+  });
+
+  it('accepts a picture a few pixels off square (rounding) and WebP and JPEG uploads', async () => {
+    expect((await processSiteIcon(await picture(520, 512, '#123456'), SPEC)).ok).toBe(true);
+    expect((await processSiteIcon(await picture(600, 600, '#123456', 'webp'), SPEC)).ok).toBe(true);
+    expect((await processSiteIcon(await picture(600, 600, '#123456', 'jpeg'), SPEC)).ok).toBe(true);
   });
 });

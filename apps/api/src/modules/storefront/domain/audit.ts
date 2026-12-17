@@ -226,6 +226,28 @@ export const StorefrontSlideImageUploaded = defineAuditAction({
   after: { hasMobile: auditField.boolean() },
 });
 
+/** The audit target type of an SEO tab image (share picture or site icon). */
+export const STOREFRONT_SEO_IMAGE_TARGET = 'storefront.seo-image';
+
+/** An editor uploaded an SEO image; `kind` says whether it is the share picture or a site icon. */
+export const StorefrontSeoImageUploaded = defineAuditAction({
+  action: 'storefront.seo-image.upload',
+  targetType: STOREFRONT_SEO_IMAGE_TARGET,
+  actors: ['authenticated'],
+  after: { kind: auditField.enumOf(['share', 'icon'] as const) },
+});
+
+/** The audit target type of a change of the Market's site icon. */
+export const STOREFRONT_SITE_ICON_TARGET = 'storefront.site-icon';
+
+/** An editor set a new site icon, or removed it (then the leaf icon is shown). */
+export const StorefrontSiteIconChanged = defineAuditAction({
+  action: 'storefront.site-icon.change',
+  targetType: STOREFRONT_SITE_ICON_TARGET,
+  actors: ['authenticated'],
+  after: { removed: auditField.boolean(), imageId: auditField.optional(auditField.id()) },
+});
+
 /** The audit target type of the order of the live slides at one position (and scope). */
 export const STOREFRONT_SLIDE_ORDER_TARGET = 'storefront.slide-order';
 
@@ -326,6 +348,8 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontSlideArchived,
   StorefrontSlideReordered,
   StorefrontSlideImageUploaded,
+  StorefrontSeoImageUploaded,
+  StorefrontSiteIconChanged,
   StorefrontPopupCreated,
   StorefrontPopupDraftChanged,
   StorefrontPopupSubmitted,
