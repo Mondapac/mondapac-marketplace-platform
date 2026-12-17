@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { SeoPanel } from '../../src/seo/seo-panel.tsx';
-import type { SeoPageData } from '../../src/seo/types.ts';
+import { EMPTY_MANAGE, type SeoPageData } from '../../src/seo/types.ts';
 
 // Scenarios: `defaults` (version 0, nothing chosen), `filled` (share picture, icon, templates).
 const scenario = new URLSearchParams(window.location.search).get('s') ?? 'defaults';
@@ -25,6 +25,7 @@ const base = {
     sellers: none,
     landing: none,
   },
+  manage: EMPTY_MANAGE,
 };
 const defaults: SeoPageData = {
   seo: {
@@ -44,6 +45,22 @@ const filled: SeoPageData = {
       defaultShareImage: {
         ref: '11111111-1111-4111-8111-111111111111',
         alt: 'Mondapac marketplace',
+      },
+      manage: {
+        ...EMPTY_MANAGE,
+        legalName: 'MONDA PAC PTY LTD',
+        tradingName: 'Mondapac',
+        postalAddress: {
+          street: 'U 10 80 Hornibrook Esp',
+          city: 'Clontarf',
+          state: 'QLD',
+          postcode: '4019',
+          country: 'AU',
+        },
+        contactEmail: 'support@mondapac.com.au',
+        contactPhone: '+61712345678',
+        googleVerification: 'abcDEF123_googleCode',
+        analyticsId: 'G-ABC123XYZ9',
       },
       pageTemplates: {
         ...base.pageTemplates,
@@ -104,7 +121,12 @@ globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <div style={{ maxWidth: 1080, margin: '0 auto', padding: 16 }}>
-      <SeoPanel initial={scenario === 'defaults' ? defaults : filled} canEdit csrfToken="csrf" />
+      <SeoPanel
+        initial={scenario === 'defaults' ? defaults : filled}
+        canEdit
+        canManage
+        csrfToken="csrf"
+      />
     </div>
   </NextIntlClientProvider>,
 );

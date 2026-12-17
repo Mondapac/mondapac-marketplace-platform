@@ -120,6 +120,35 @@ is sent back unchanged because the edit PUT needs every edit field) and then, wh
 `PUT .../site-icon`. Only `storefront.seo.edit` fields are in this phase, so there is no step-up.
 Not built (register): a "use the square mark from Logo" button for the icon.
 
+## Admin tab, phase 3 (protected cards)
+
+With `storefront.seo.manage` the tab also changes the protected fields (`src/seo/protected-cards.tsx`):
+
+- **Status** gains the switch "Let search engines list the site". Turning it on opens a launch check
+  (four items, all to be ticked); turning it off needs none. It is disabled while `sampleDataLock` is
+  true. A badge says when a saved `on` is not in force here (env ceiling off or sample data).
+- **Business details**: legal name, trading name, postal address (all five lines or none; country as
+  two letters), contact email and phone (E.164). The ABN and social links stay in Settings › Social
+  media and the logo is the Site icon (decision Q1): the tab sends `logo` and `abn` back unchanged and
+  the buyer site does not read them.
+- **Verification & analytics**: the Google and Bing codes and the GA4 id, with the note on GA4
+  enhanced measurement.
+
+The one save bar writes `PUT seo` (when an edit field changed), then `PUT seo/protected` with every
+protected field on the version the first call answered, then the site icon. The protected call goes
+through the shared step-up dialog (`useGuardedCall`, action `storefront.seo.change-protected`), so the
+two-step code is asked only when a protected field changed. When the edit part saved and the protected
+part did not (refused, a version clash or a closed code dialog), the protected changes stay in the
+draft with a message. When nothing saved yet, closing the code dialog keeps the draft and shows nothing. Without the manage key the cards are read only and there is no switch.
+
+The page compares protected values the way the API stores them (NFC, trimmed, email in lower case,
+country and GA4 id in upper case), so a saved value never shows as a change again. The switch is a
+checkbox row, like the other settings rows. A user with only `storefront.seo.manage` can save the
+protected cards; the edit fields then show read only. The brief's prefill of the company details
+(MONDA PAC PTY LTD and its address) is not built into the code, which keeps no company data per
+Market: the fields start empty and the help text shows those values as examples; the admin enters
+them once.
+
 ## Known gaps (tracked)
 
 - The database CHECK for invisible characters lists the common `Cf` ranges by hand; the API's

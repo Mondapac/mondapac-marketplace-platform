@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Badge,
   Banner,
   Button,
   FileButton,
@@ -20,16 +19,29 @@ import {
   type SaveResult,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { StorefrontTabs } from '../appearance/storefront-tabs.tsx';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import { useChangeHistory } from '../settings/last-changed.tsx';
+import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { seoProblemOf } from './errors.ts';
 import { useHistory } from './history-card.tsx';
 import { usePageTypes } from './page-types-card.tsx';
 import { GooglePreview, SharePreview } from './previews.tsx';
+import {
+  BusinessCard,
+  IndexingCard,
+  MANAGE_TEXT_KEYS,
+  ToolsCard,
+  manageBody,
+  manageDraftOf,
+  manageProblems,
+  normalised,
+  sameManage,
+  type ManageDraft,
+} from './protected-cards.tsx';
 import {
   BOUNDS,
   badPlaceholder,
@@ -45,6 +57,7 @@ import {
   SELLER_PAGES,
   SEO_ICON_PATH,
   SEO_PATH,
+  SEO_PROTECTED_PATH,
   SEO_SHARE_IMAGE_PATH,
   textLength,
   SHARE_ACCEPT,
@@ -60,8 +73,9 @@ import { base64Of } from './upload.ts';
 
 const P = 'seo-settings';
 
-/** What the admin edits in this tab (phase 1: no business details, no tools, no indexing switch). */
+/** What the admin edits in this tab; `manage` is the protected part (phase 3). */
 interface Draft {
+  readonly manage: ManageDraft;
   readonly siteName: string;
   readonly titleTemplate: string;
   readonly defaultDescription: string;
@@ -75,6 +89,7 @@ interface Draft {
 const toDraft = (data: SeoPageData): Draft => {
   const s = data.seo.settings;
   return {
+    manage: manageDraftOf(s.manage),
     siteName: s.siteName,
     titleTemplate: s.titleTemplate,
     defaultDescription: s.defaultDescription,
@@ -103,22 +118,32 @@ const sameTemplate = (a: PageTemplate, b: PageTemplate) =>
 type UploadKind = 'share' | 'icon';
 
 /**
- * Settings › Storefront › SEO (phase 1, 17 Dec 2026). A page of cards with ONE save bar for the
- * whole tab: Status (read only), Search appearance with its two previews, Site icon, Page types
- * and History. A save writes the texts, the share picture and the templates in one call, then the
- * chosen site icon in a second (both with edit permission; no protected field is in this phase,
- * so there is no step-up). Pictures are uploaded when chosen but only take effect when saved.
+ * Settings › Storefront › SEO (phases 1 and 3, 17 Dec 2026). A page of cards with ONE save bar for
+ * the whole tab: Status with the indexing switch, Search appearance with its two previews, Site
+ * icon, Page types, Business details, Verification & analytics and History. A save writes the
+ * texts, the share picture and the templates (`PUT seo`, edit permission), then the protected
+ * fields (`PUT seo/protected`, manage permission and the admin's two-step code, asked only when a
+ * protected field changed), then the chosen site icon. Pictures are uploaded when chosen but only
+ * take effect when saved.
  */
 export function SeoPanel({
   initial,
   canEdit,
+  canManage = false,
   csrfToken,
 }: {
   readonly initial: SeoPageData;
   readonly canEdit: boolean;
+  /** `storefront.seo.manage`: the protected cards can be changed. */
+  readonly canManage?: boolean;
   readonly csrfToken: string;
 }) {
   const t = useTranslations();
+  const guarded = useGuardedCall();
+  // The page saves when either part can be changed; each card follows its own permission.
+  const canSave = canEdit || canManage;
+  // Whether the last save left the protected part unsaved (set inside the save run).
+  const manageLeftRef = useRef(false);
   const chrome = useSettingsChrome();
   const [problem, setProblem] = useState<string | null>(null);
   const [uploading, setUploading] = useState<UploadKind | null>(null);
@@ -139,6 +164,24 @@ export function SeoPanel({
     changes: (saved, draft): readonly FieldChange[] => {
       const before = toDraft(saved);
       const rows: FieldChange[] = [];
+      if (before.manage.indexing !== draft.manage.indexing) {
+        rows.push({
+          key: 'indexing',
+          label: t(`${P}.field.indexing`),
+          saved: t(`${P}.status.${before.manage.indexing}`),
+          yours: t(`${P}.status.${draft.manage.indexing}`),
+        });
+      }
+      for (const key of MANAGE_TEXT_KEYS) {
+        if (normalised(key, before.manage[key]) !== normalised(key, draft.manage[key])) {
+          rows.push({
+            key,
+            label: t(`${P}.field.${key}`),
+            saved: shown(normalised(key, before.manage[key])),
+            yours: shown(normalised(key, draft.manage[key])),
+          });
+        }
+      }
       const text = (key: 'siteName' | 'titleTemplate' | 'defaultDescription' | 'shareAlt') => {
         if (before[key].trim() !== draft[key].trim()) {
           rows.push({
@@ -209,17 +252,20 @@ export function SeoPanel({
     d.shareImageId !== null &&
     (altLength === 0 || altLength > BOUNDS.alt || hasForbiddenText(d.shareAlt));
   const failing: readonly string[] = [
+    ...manageProblems(d.manage),
     ...(nameBad ? ['siteName'] : []),
     ...(templateBad ? ['titleTemplate'] : []),
     ...(descriptionBad ? ['defaultDescription'] : []),
     ...(altBad ? ['shareAlt'] : []),
   ];
   const live = useLiveErrors<string>(failing);
-  const count = canEdit ? form.count : 0;
+  const count = canSave ? form.count : 0;
   const savedDraft = toDraft(form.saved);
 
   const setDraft = (patch: Partial<Draft>) =>
     form.setDraft((current) => ({ ...current, ...patch }));
+  const setManage = (patch: Partial<ManageDraft>) =>
+    form.setDraft((current) => ({ ...current, manage: { ...current.manage, ...patch } }));
 
   function discard() {
     form.discard();
@@ -315,6 +361,39 @@ export function SeoPanel({
         }
         seo = next;
       }
+      let manageFailed = false;
+      if (!sameManage(texts.manage, draft.manage)) {
+        // The code dialog opens here when the API asks for it; the request is then repeated once.
+        const answer = await guarded<unknown>(
+          'PUT',
+          SEO_PROTECTED_PATH,
+          {
+            expectedVersion: seo.version,
+            settings: manageBody(draft.manage, before.seo.settings.manage),
+          },
+          csrfToken,
+        );
+        const next = answer.ok ? seoAnswerOf(answer.body) : null;
+        if (next !== null) {
+          seo = next;
+        } else if (!answer.ok && answer.failure.status === 401) {
+          window.location.assign('/session-ended');
+          return { status: 'failed' };
+        } else if (seo === before.seo) {
+          // Nothing was saved yet: the whole save stops here.
+          if (!answer.ok && isStepUpCancelled(answer)) return { status: 'failed' };
+          if (!answer.ok && seoProblemOf(answer.failure) === 'conflict')
+            return { status: 'conflict' };
+          setProblem(answer.ok ? 'unknown' : seoProblemOf(answer.failure));
+          return { status: 'failed' };
+        } else {
+          // The texts are saved; the protected part is not (refused, conflict or a closed code
+          // dialog). It stays in the draft for Save, and the admin is told which part is missing.
+          manageFailed = true;
+          const code = answer.ok ? 'unknown' : seoProblemOf(answer.failure);
+          setProblem(code === 'conflict' ? 'protected-conflict' : 'protected-failed');
+        }
+      }
       let iconId = before.iconId;
       if (before.iconId !== draft.iconId) {
         const answer = await callApi<unknown>(
@@ -332,11 +411,18 @@ export function SeoPanel({
           setProblem('icon-failed');
         }
       }
+      manageLeftRef.current = manageFailed;
       return { status: 'saved', saved: { seo, iconId } };
     });
     if (result.status === 'saved') {
-      if (result.saved.iconId !== draft.iconId) {
-        form.setDraft((current) => ({ ...current, iconId: draft.iconId }));
+      const manageLeft = manageLeftRef.current;
+      if (result.saved.iconId !== draft.iconId || manageLeft) {
+        // A part did not save: keep it in the draft so Save tries it again.
+        form.setDraft((current) => ({
+          ...current,
+          iconId: draft.iconId,
+          manage: manageLeft ? draft.manage : current.manage,
+        }));
       } else {
         live.reset();
         toast.success(t(`${P}.saved`));
@@ -375,15 +461,28 @@ export function SeoPanel({
   const sampleTitle = fillTemplate(d.titleTemplate, sample);
   const settings = form.saved.seo;
 
+  const manageProps = {
+    draft: d.manage,
+    saved: savedDraft.manage,
+    answer: settings,
+    canManage,
+    live,
+    onChange: setManage,
+  };
   const errorLabel = (code: string) => t(`${P}.field.${code}`);
   const errorReason = (code: string) => t(`${P}.invalid.${code}`);
 
   const banners = [
-    canEdit ? null : (
+    canSave ? null : (
       <Banner key="read-only" tone="info">
         {t(`${P}.read-only`)}
       </Banner>
     ),
+    canSave && !canEdit ? (
+      <Banner key="manage-only" tone="info">
+        {t(`${P}.read-only-edit`)}
+      </Banner>
+    ) : null,
     live.shown.length === 0 ? null : (
       <SettingsErrorSummary
         key="invalid"
@@ -484,12 +583,12 @@ export function SeoPanel({
           {banners}
         </div>
       }
-      onSubmit={canEdit ? () => void save() : undefined}
-      dirty={canEdit && form.dirty}
+      onSubmit={canSave ? () => void save() : undefined}
+      dirty={canSave && form.dirty}
       dirtyCount={count}
       leave={chrome.leave}
       saveBar={
-        canEdit ? (
+        canSave ? (
           <SaveBar
             {...chrome.saveBar({
               count,
@@ -501,27 +600,7 @@ export function SeoPanel({
         ) : null
       }
     >
-      <SettingsSection title={t(`${P}.status.title`)} description={t(`${P}.status.intro`)}>
-        <div className="flex flex-col gap-2 px-5 py-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{t(`${P}.status.indexing`)}</span>
-            <Badge tone={settings.settings.indexing === 'on' ? 'success' : 'neutral'}>
-              {t(`${P}.status.${settings.settings.indexing}`)}
-            </Badge>
-          </div>
-          <p className="text-fg-secondary">
-            {settings.settings.indexing === 'on'
-              ? t(`${P}.status.on-text`)
-              : t(`${P}.status.off-text`)}
-          </p>
-          {settings.sampleDataLock ? (
-            <p className="text-fg-muted">{t(`${P}.status.sample`)}</p>
-          ) : null}
-          {settings.envCeiling === 'off' ? (
-            <p className="text-fg-muted">{t(`${P}.status.ceiling`)}</p>
-          ) : null}
-        </div>
-      </SettingsSection>
+      <IndexingCard {...manageProps} />
 
       <SettingsSection title={t(`${P}.search.title`)} description={t(`${P}.search.intro`)}>
         <SettingRow
@@ -660,6 +739,8 @@ export function SeoPanel({
       </SettingsSection>
 
       {pageTypes.section}
+      <BusinessCard {...manageProps} />
+      <ToolsCard {...manageProps} />
       {history.section}
     </SettingsPage>
   );
