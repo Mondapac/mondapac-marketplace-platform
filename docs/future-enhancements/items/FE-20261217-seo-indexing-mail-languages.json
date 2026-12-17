@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-seo-indexing-mail-languages",
+  "area": "storefront",
+  "title": "ایمیل تغییر ایندکس به زبان ادمین",
+  "desc": "ایمیل هشدار تغییر ایندکس به ادمین‌های ارشد فقط انگلیسی است (پنل ادمین انگلیسی است)؛ اگر زبان ادمین‌ها افزوده شد، متن ترجمه شود.",
+  "src": "SEO settings phase 3 indexing mail (docs/modules/storefront/seo-settings.md)",
+  "date": "2026-12-17",
+  "trig": "وقتی پنل ادمین چندزبانه شود",
+  "prio": "پایین",
+  "status": "موکول"
+}

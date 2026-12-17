@@ -2,6 +2,7 @@ import { resolveRobots } from 'next/dist/build/webpack/loaders/metadata/resolve-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRead } from '../src/storefront/api.ts';
 import { productHref } from '../src/storefront/links.ts';
+import type * as SeoSettings from '../src/seo/seo-settings.ts';
 
 // The request's Host header and what the API answers per path.
 const request = vi.hoisted(
@@ -18,6 +19,19 @@ const request = vi.hoisted(
   }),
 );
 
+// The Market's panel switch (SEO settings, phase 3), the third condition of the indexing rule.
+const panel = vi.hoisted(() => ({ indexing: true }));
+vi.mock('../src/seo/seo-settings.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof SeoSettings>();
+  return {
+    ...actual,
+    loadSiteSeo: async () => ({ ...(await actual.loadSiteSeo()), indexing: panel.indexing }),
+    readSiteSeoWith: async (...args: Parameters<typeof actual.readSiteSeoWith>) => ({
+      ...(await actual.readSiteSeoWith(...args)),
+      indexing: panel.indexing,
+    }),
+  };
+});
 vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers(request.host === null ? {} : { host: request.host })),
 }));

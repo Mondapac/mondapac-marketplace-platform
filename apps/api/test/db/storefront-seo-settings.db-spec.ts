@@ -354,7 +354,7 @@ describe.each(TEST_MARKETS)('storefront SEO settings store in market %s (databas
     const eventRows = (target: MarketContext) =>
       count(
         `SELECT count(*) AS n FROM storefront.outbox
-        WHERE market_id = $1 AND type = 'storefront.seo-indexing-changed.v1'`,
+        WHERE market_id = $1 AND type = 'storefront.seo-indexing-changed.v2'`,
         target,
       );
 

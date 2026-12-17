@@ -1,7 +1,8 @@
 'use server';
 
 import { cookies, headers } from 'next/headers';
-import { ga4IdFor } from '../analytics/ga4-config.ts';
+import { analyticsIdOf } from '../analytics/ga4-config.ts';
+import { loadSiteSeo } from '../seo/seo-settings.ts';
 import {
   CONSENT_COOKIE,
   CONSENT_MAX_AGE_SECONDS,
@@ -22,8 +23,8 @@ export async function saveConsent(personalization: boolean, analytics: boolean):
   if (typeof personalization !== 'boolean' || typeof analytics !== 'boolean') {
     throw new TypeError('consent');
   }
-  const [jar, incoming] = await Promise.all([cookies(), headers()]);
-  const analyticsOn = analytics && ga4IdFor(incoming.get('host')) !== null;
+  const [jar, incoming, site] = await Promise.all([cookies(), headers(), loadSiteSeo()]);
+  const analyticsOn = analytics && analyticsIdOf(site, incoming.get('host')) !== null;
   jar.set(CONSENT_COOKIE, consentValue({ personalization, analytics: analyticsOn }), {
     path: '/',
     maxAge: CONSENT_MAX_AGE_SECONDS,

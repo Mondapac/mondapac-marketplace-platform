@@ -13,7 +13,7 @@ import {
   pageTitle,
   type DescriptionKey,
 } from './defaults.ts';
-import { indexingOn } from './indexing.ts';
+import { indexingOnFor } from './indexing.ts';
 import { fillTemplate, loadSiteSeo, type SiteSeo, type TemplateType } from './seo-settings.ts';
 
 /** What a page tells search engines and link previews about itself (SEO plan, package 1). */
@@ -118,14 +118,14 @@ export function canonicalOf(
  * The page-level robots rule. Next takes a page's robots instead of the layout's, so the root
  * rule is repeated here: while indexing is off every page is `noindex, nofollow`.
  */
-function robotsOf(noindex: boolean): Pick<Metadata, 'robots'> {
-  if (!indexingOn()) return { robots: { index: false, follow: false } };
+function robotsOf(noindex: boolean, site: SiteSeo): Pick<Metadata, 'robots'> {
+  if (!indexingOnFor(site)) return { robots: { index: false, follow: false } };
   return noindex ? { robots: { index: false, follow: true } } : {};
 }
 
 /** The robots rule alone, for a layout whose every page stays out of the index. */
-export function noindexMetadata(): Metadata {
-  return robotsOf(true);
+export async function noindexMetadata(): Promise<Metadata> {
+  return robotsOf(true, await loadSiteSeo());
 }
 
 type AccountPage =
@@ -205,7 +205,7 @@ export async function pageMetadata(seo: PageSeo): Promise<Metadata> {
         ? storeTitle
         : pageTitle(cutTitle(pick.name), storeTitle, site.titleTemplate ?? undefined);
   const description = cutDescription(pick.description);
-  const robots = robotsOf(seo.noindex === true);
+  const robots = robotsOf(seo.noindex === true, site);
   // Without a known host there is no absolute URL to give, so no canonical, og:url or image.
   if (origin === undefined) {
     return {

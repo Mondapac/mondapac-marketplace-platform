@@ -5,6 +5,7 @@ import type { ConfirmSellerSecondFactor } from '../application/use-cases/confirm
 import type { ContactEmailOf } from '../application/use-cases/contact-email-of.use-case';
 import type { CustomerLanguageOf } from '../application/use-cases/customer-language-of.use-case';
 import type { OfferReviewAlertRecipients } from '../application/use-cases/offer-review-alert-recipients.use-case';
+import type { SeoIndexingAlertRecipients } from '../application/use-cases/seo-indexing-alert-recipients.use-case';
 import type { OwnOwnerEmail } from '../application/use-cases/own-owner-email.use-case';
 import type { CustomerAccountOf } from '../application/use-cases/customer-account-of.use-case';
 import type { AdminRequestCustomerEmailChange } from '../application/use-cases/admin-request-customer-email-change.use-case';
@@ -65,6 +66,7 @@ export interface IdentityFacadeUseCases {
   readonly contactEmailOf: ContactEmailOf;
   readonly customerLanguageOf: CustomerLanguageOf;
   readonly offerReviewAlertRecipients: OfferReviewAlertRecipients;
+  readonly seoIndexingAlertRecipients: SeoIndexingAlertRecipients;
   readonly ownOwnerEmail: OwnOwnerEmail;
   readonly requireStepUp: RequireStepUp;
   readonly customerAccountOf: CustomerAccountOf;
@@ -160,6 +162,12 @@ export class IdentityFacadeImplementation implements IdentityFacade {
     context: CallContext,
   ): Promise<Result<readonly string[], AccessDenied | { readonly code: 'access.unavailable' }>> {
     return this.useCases.offerReviewAlertRecipients.execute(context, {});
+  }
+
+  seoIndexingAlertRecipients(
+    context: CallContext,
+  ): Promise<Result<readonly string[], AccessDenied | { readonly code: 'access.unavailable' }>> {
+    return this.useCases.seoIndexingAlertRecipients.execute(context, {});
   }
 
   ownOwnerEmail(context: CallContext): Promise<Result<string | null, AccessDenied>> {

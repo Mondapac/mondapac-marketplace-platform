@@ -13,7 +13,7 @@ import {
   textSizeOf,
 } from '../src/preferences/preferences.ts';
 import { Ga4 } from '../src/analytics/ga4.tsx';
-import { ga4IdFor } from '../src/analytics/ga4-config.ts';
+import { analyticsIdOf } from '../src/analytics/ga4-config.ts';
 import { nonceOf } from '../src/security/nonce.ts';
 import { CONSENT_COOKIE, consentOf } from '../src/consent/consent.ts';
 import { fontClassNames } from '../src/i18n/fonts.ts';
@@ -28,7 +28,7 @@ import { THEME_COLOR } from '../src/pwa/pwa-config.ts';
 import { titleTemplate } from '../src/seo/defaults.ts';
 import { loadSiteSeo } from '../src/seo/seo-settings.ts';
 import { headIcons } from '../src/seo/site-icons.ts';
-import { indexingOn } from '../src/seo/indexing.ts';
+import { indexingOnFor } from '../src/seo/indexing.ts';
 import { StoreShell } from '../src/shell/store-shell.tsx';
 import {
   loadAssistant,
@@ -60,7 +60,7 @@ export async function generateMetadata(): Promise<Metadata> {
     // Next emits only the unprefixed mobile-web-app-capable; older iOS reads the apple- one.
     other: { 'apple-mobile-web-app-capable': 'yes' },
     icons: headIcons(site),
-    ...(indexingOn() ? {} : { robots: { index: false, follow: false } }),
+    ...(indexingOnFor(site) ? {} : { robots: { index: false, follow: false } }),
   };
 }
 
@@ -88,6 +88,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     preview,
     tileBackground,
     look,
+    site,
   ] = await Promise.all([
     getMessages(),
     getLocale(),
@@ -104,8 +105,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     readPreview(),
     loadTileBackground(),
     loadLook(),
+    loadSiteSeo(),
   ]);
-  const ga4Id = ga4IdFor(incoming.get('host'));
+  const ga4Id = analyticsIdOf(site, incoming.get('host'));
   const deliverTo = deliverToOf(jar.get(DELIVER_TO_COOKIE)?.value);
   // First visit: the edge's approximate area, shown as "Near …" until the buyer confirms one. Only
   // in the country the host's Market searches, so the live lookup can find it.

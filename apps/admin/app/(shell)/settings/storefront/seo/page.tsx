@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import {
   SEO_EDIT_PERMISSION,
   SEO_ICON_PATH,
+  SEO_MANAGE_PERMISSION,
   SEO_PATH,
   SEO_VIEW_PERMISSION,
   iconIdOf,
@@ -68,6 +69,7 @@ export default async function SeoSettingsPage() {
     <SeoPanel
       initial={{ seo: answer, iconId }}
       canEdit={permissionKeys.includes(SEO_EDIT_PERMISSION)}
+      canManage={permissionKeys.includes(SEO_MANAGE_PERMISSION)}
       csrfToken={csrfToken}
     />,
   );
