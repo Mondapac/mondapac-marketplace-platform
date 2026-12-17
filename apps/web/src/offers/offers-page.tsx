@@ -62,7 +62,9 @@ function Body({
     </div>
   );
   // The whole shelf fits one page: its size is known, so it is said.
-  const whole = page.page === 1 && !page.hasMore && page.items.length > 0;
+  // The lazy styles say it themselves ("Showing N"), so the line is the numbered style's.
+  const whole =
+    settings.style === 'numbered' && page.page === 1 && !page.hasMore && page.items.length > 0;
   return (
     <>
       {whole ? <p className="offers-count">{t('count', { count: page.items.length })}</p> : null}

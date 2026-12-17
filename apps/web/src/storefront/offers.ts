@@ -11,8 +11,6 @@ import type { ShelfCard } from './types.ts';
 
 /** The most the specials route answers in one chunk. */
 export const OFFERS_CHUNK = 24;
-/** The API refuses a page beyond this (search `MAX_SHELF_PAGE`). */
-export const OFFERS_MAX_PAGE = 100;
 
 /** The API path of one chunk of the specials shelf. */
 export const offersPath = (apiPage: number): string =>
