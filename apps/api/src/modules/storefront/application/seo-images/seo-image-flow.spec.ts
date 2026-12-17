@@ -15,9 +15,10 @@ import type { SeoImageDependencies } from '../storefront-dependencies';
 import { MemorySeoImageStore } from './memory-seo-image-store';
 import { SITE_ICON_SIZES, type SeoImageSize } from './seo-image';
 import {
+  chooseSiteIcon,
+  readPreviewImage,
   readShareImage,
   readSiteIconFile,
-  removeSiteIcon,
   uploadShareImage,
   uploadSiteIcon,
   viewPublicSeoMedia,
@@ -193,17 +194,111 @@ describe.each([
   });
 
   describe('site icon', () => {
-    it('stores every file, makes the icon current and audits both steps', async () => {
+    it('stores every file and audits the upload, but does not choose the icon yet', async () => {
       const result = await uploadSiteIcon(deps, contextIn(market), { image: b64('ic') });
       if (!result.ok) throw new Error('refused');
       expect(objects.objects.size).toBe(SITE_ICON_SIZES.length);
-      expect(audit).toEqual(['storefront.seo-image.upload', 'storefront.site-icon.change']);
-      const view = await viewSiteIcon(deps, contextIn(market));
-      if (!view.ok) throw new Error('refused');
-      expect(view.value.version).toBe(result.value.imageId);
-      expect(view.value.files['favicon.ico']).toBe(
-        `/storefront/site-icons/${market.marketId}/${result.value.imageId}/favicon.ico`,
+      expect(audit).toEqual(['storefront.seo-image.upload']);
+      expect(await store.currentSiteIcon(market)).toBeNull();
+    });
+
+    it('chooses an uploaded icon, audited once, and the same choice again changes nothing', async () => {
+      const up = await uploadSiteIcon(deps, contextIn(market), { image: b64('ic') });
+      if (!up.ok) throw new Error('refused');
+      audit.length = 0;
+      const chosen = await chooseSiteIcon(deps, contextIn(market), { imageId: up.value.imageId });
+      if (!chosen.ok) throw new Error('refused');
+      expect(chosen.value.version).toBe(up.value.imageId);
+      expect(chosen.value.files['favicon.ico']).toBe(
+        `/storefront/site-icons/${market.marketId}/${up.value.imageId}/favicon.ico`,
       );
+      expect(audit).toEqual(['storefront.site-icon.change']);
+      await chooseSiteIcon(deps, contextIn(market), { imageId: up.value.imageId });
+      expect(audit).toEqual(['storefront.site-icon.change']);
+      const view = await viewSiteIcon(deps, contextIn(market));
+      expect(view.ok && view.value.version).toBe(up.value.imageId);
+    });
+
+    it("refuses to choose a share image, an unknown id, another Market's icon or a bad body", async () => {
+      const share = await uploadShareImage(deps, contextIn(market), { image: b64('s') });
+      const icon = await uploadSiteIcon(deps, contextIn(market), { image: b64('i') });
+      if (!share.ok || !icon.ok) throw new Error('refused');
+      const bad = (input: unknown, context = contextIn(market)) =>
+        chooseSiteIcon(deps, context, input).then((r) => (r.ok ? 'allowed' : r.error.code));
+      expect(await bad({ imageId: share.value.imageId })).toBe('validation.failed');
+      expect(await bad({ imageId: '01990000-0000-7000-8000-0000000000aa' })).toBe(
+        'validation.failed',
+      );
+      expect(await bad({ imageId: icon.value.imageId }, contextIn(other))).toBe(
+        'validation.failed',
+      );
+      for (const input of [
+        null,
+        [],
+        {},
+        { imageId: 5 },
+        { imageId: 'x' },
+        { imageId: null, x: 1 },
+      ]) {
+        expect(await bad(input)).toBe('validation.failed');
+      }
+      expect(await bad({ imageId: icon.value.imageId }, contextIn(market, 'seller'))).toBe(
+        'access.denied',
+      );
+      expect(await store.currentSiteIcon(market)).toBeNull();
+    });
+
+    it('a newer choice replaces the older one; another Market keeps its own', async () => {
+      const first = await uploadSiteIcon(deps, contextIn(market), { image: b64('one') });
+      const second = await uploadSiteIcon(deps, contextIn(market), { image: b64('two') });
+      if (!first.ok || !second.ok) throw new Error('refused');
+      await chooseSiteIcon(deps, contextIn(market), { imageId: first.value.imageId });
+      await chooseSiteIcon(deps, contextIn(market), { imageId: second.value.imageId });
+      expect(await store.currentSiteIcon(market)).toBe(second.value.imageId);
+      expect(await store.currentSiteIcon(other)).toBeNull();
+    });
+
+    it('previews an uploaded file before it is chosen, for an admin of this Market only', async () => {
+      const share = await uploadShareImage(deps, contextIn(market), { image: b64('s') });
+      const icon = await uploadSiteIcon(deps, contextIn(market), { image: b64('i') });
+      if (!share.ok || !icon.ok) throw new Error('refused');
+      expect(
+        await readPreviewImage(deps, contextIn(market), {
+          imageId: share.value.imageId,
+          size: 'share',
+        }),
+      ).toEqual(ok({ bytes: Buffer.from('share:s'), contentType: 'image/jpeg' }));
+      expect(
+        await readPreviewImage(deps, contextIn(market), {
+          imageId: icon.value.imageId,
+          size: 'icon-96',
+        }),
+      ).toEqual(ok({ bytes: Buffer.from('icon-96:i'), contentType: 'image/png' }));
+      const notFound = err({ code: 'storefront.seo-image-not-found' });
+      // A size that is not for previews, a size of the other kind, and another Market.
+      for (const [imageId, size] of [
+        [icon.value.imageId, 'favicon-ico'],
+        [icon.value.imageId, 'share'],
+        [share.value.imageId, 'icon-96'],
+        [share.value.imageId, 'nope'],
+        ['x', 'share'],
+      ] as const) {
+        expect(await readPreviewImage(deps, contextIn(market), { imageId, size })).toEqual(
+          notFound,
+        );
+      }
+      expect(
+        await readPreviewImage(deps, contextIn(other), {
+          imageId: share.value.imageId,
+          size: 'share',
+        }),
+      ).toEqual(notFound);
+      expect(
+        await readPreviewImage(deps, contextIn(market, 'seller'), {
+          imageId: share.value.imageId,
+          size: 'share',
+        }),
+      ).toEqual(err({ code: 'access.denied' }));
     });
 
     it('refuses a picture that is not square and writes nothing', async () => {
@@ -213,14 +308,6 @@ describe.each([
       );
       expect(objects.objects.size).toBe(0);
       expect(store.choices).toHaveLength(0);
-    });
-
-    it('a newer icon replaces the older one; another Market keeps its own', async () => {
-      const first = await uploadSiteIcon(deps, contextIn(market), { image: b64('one') });
-      const second = await uploadSiteIcon(deps, contextIn(market), { image: b64('two') });
-      if (!first.ok || !second.ok) throw new Error('refused');
-      expect(await store.currentSiteIcon(market)).toBe(second.value.imageId);
-      expect(await store.currentSiteIcon(other)).toBeNull();
     });
 
     it('serves each named file, never an unknown name, a share id or another Market', async () => {
@@ -254,18 +341,20 @@ describe.each([
     });
 
     it('removing it shows the leaf icon again, audited once, and twice changes nothing', async () => {
-      await uploadSiteIcon(deps, contextIn(market), { image: b64('ic') });
+      const up = await uploadSiteIcon(deps, contextIn(market), { image: b64('ic') });
+      if (!up.ok) throw new Error('refused');
+      await chooseSiteIcon(deps, contextIn(market), { imageId: up.value.imageId });
       audit.length = 0;
-      const removed = await removeSiteIcon(deps, contextIn(market));
+      const removed = await chooseSiteIcon(deps, contextIn(market), { imageId: null });
       expect(removed).toEqual(ok({ version: null, files: {} }));
       expect(audit).toEqual(['storefront.site-icon.change']);
-      await removeSiteIcon(deps, contextIn(market));
+      await chooseSiteIcon(deps, contextIn(market), { imageId: null });
       expect(audit).toEqual(['storefront.site-icon.change']);
       expect(await store.currentSiteIcon(market)).toBeNull();
     });
 
     it('is refused for a caller who is not an admin', async () => {
-      expect(await removeSiteIcon(deps, contextIn(market, 'seller'))).toEqual(
+      expect(await chooseSiteIcon(deps, contextIn(market, 'seller'), { imageId: null })).toEqual(
         err({ code: 'access.denied' }),
       );
       expect(await viewSiteIcon(deps, contextIn(market, 'seller'))).toEqual(
@@ -279,6 +368,7 @@ describe.each([
       const share = await uploadShareImage(deps, contextIn(market), { image: b64('s') });
       const icon = await uploadSiteIcon(deps, contextIn(market), { image: b64('i') });
       if (!share.ok || !icon.ok) throw new Error('refused');
+      await chooseSiteIcon(deps, contextIn(market), { imageId: icon.value.imageId });
       const media = await viewPublicSeoMedia(deps, anonymous(), { shareRef: share.value.imageId });
       expect(media).toEqual(
         ok({
