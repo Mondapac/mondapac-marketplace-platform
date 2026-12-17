@@ -4,7 +4,7 @@ import type * as SeoSettings from '../src/seo/seo-settings.ts';
 
 // The proxy's policy follows the GA4 id of the SEO settings (phase 3), with no env id at all.
 
-const panel = vi.hoisted(() => ({ analyticsId: 'G-PANEL12345' }));
+const panel = vi.hoisted((): { analyticsId: string | null } => ({ analyticsId: 'G-PANEL12345' }));
 vi.mock('../src/seo/seo-settings.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof SeoSettings>();
   return {
