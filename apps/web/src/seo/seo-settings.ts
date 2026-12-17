@@ -1,5 +1,5 @@
 import { headers } from 'next/headers';
-import { PROXY_READ_TIMEOUT_MS, apiGet, apiGetWith, type ApiRead } from '../storefront/api.ts';
+import { apiGet, apiGetWith, type ApiRead } from '../storefront/api.ts';
 import {
   storefrontApiConfig,
   storefrontHostFor,
@@ -218,6 +218,11 @@ export const SEO_FAILURE_TTL_MS = 10_000;
  * answer that said `on` within this window keeps it on.
  */
 export const SEO_STALE_MS = 10 * 60_000;
+/**
+ * The time-out of a settings read, the same for the proxy and the pages: they share one cache
+ * entry, so a shorter proxy read would decide for both.
+ */
+export const SEO_READ_TIMEOUT_MS = 1500;
 
 interface Entry {
   readonly value: Promise<SiteSeo>;
@@ -252,6 +257,7 @@ export function readSiteSeo(
   const map = entries();
   const kept = map.get(marketId);
   if (kept !== undefined && kept.expires > now) return kept.value;
+  // The age of an answer counts from the start of its read (at most the read time-out earlier).
   const good = kept?.settled ?? kept?.good;
   const fallback = (): SiteSeo => {
     entry.expires = now + SEO_FAILURE_TTL_MS;
@@ -290,7 +296,7 @@ interface Incoming {
 export function readSiteSeoWith(
   config: StorefrontApiConfig | null,
   incoming: Incoming,
-  timeoutMs: number = PROXY_READ_TIMEOUT_MS,
+  timeoutMs: number = SEO_READ_TIMEOUT_MS,
 ): Promise<SiteSeo> {
   if (config === null) return Promise.resolve(DEFAULT_SITE_SEO);
   const host = storefrontHostFor(config, incoming.get('host'));
@@ -306,7 +312,9 @@ export async function loadSiteSeo(): Promise<SiteSeo> {
   if (config === null) return DEFAULT_SITE_SEO;
   const host = storefrontHostFor(config, (await headers()).get('host'));
   if (host === undefined) return DEFAULT_SITE_SEO;
-  return readSiteSeo(host.marketId, () => apiGet('storefront/seo', { timeoutMs: 1500 }));
+  return readSiteSeo(host.marketId, () =>
+    apiGet('storefront/seo', { timeoutMs: SEO_READ_TIMEOUT_MS }),
+  );
 }
 
 const PLACEHOLDER = /\{([a-z]+)\}/gu;

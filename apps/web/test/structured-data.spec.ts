@@ -362,7 +362,7 @@ describe('BreadcrumbList', () => {
 });
 
 describe('Home structured data', () => {
-  it('gives WebSite and OnlineStore, with no business fields and no logo yet', () => {
+  it('gives the WebSite and OnlineStore nodes, with no logo or business facts without settings', () => {
     const [site, store] = homeStructuredData('Mondapac', ORIGIN);
     expect(site).toEqual({ '@type': 'WebSite', name: 'Mondapac', url: `${ORIGIN}/` });
     expect(store).toEqual({ '@type': 'OnlineStore', name: 'Mondapac', url: `${ORIGIN}/` });

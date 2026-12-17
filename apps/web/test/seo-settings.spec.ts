@@ -228,6 +228,25 @@ describe('the 60 second cache', () => {
     expect(gone).toEqual(settings.DEFAULT_SITE_SEO);
   });
 
+  it('keeps the last good answer through a chain of failures, then takes a new answer', async () => {
+    const good: ApiRead<unknown> = { kind: 'ok', body: answer({ siteName: 'First' }) };
+    const failed = (): Promise<ApiRead<unknown>> =>
+      Promise.resolve({ kind: 'failed', status: 503 });
+    await settings.readSiteSeo('AU', () => Promise.resolve(good), 0);
+    let at = settings.SEO_TTL_MS;
+    // Refreshes every ten seconds keep failing; the first answer stands while it is young enough.
+    while (at < settings.SEO_STALE_MS) {
+      expect((await settings.readSiteSeo('AU', failed, at)).siteName).toBe('First');
+      at += settings.SEO_FAILURE_TTL_MS;
+    }
+    expect(await settings.readSiteSeo('AU', failed, at)).toEqual(settings.DEFAULT_SITE_SEO);
+    at += settings.SEO_FAILURE_TTL_MS;
+    const next: ApiRead<unknown> = { kind: 'ok', body: answer({ siteName: 'Back' }) };
+    expect((await settings.readSiteSeo('AU', () => Promise.resolve(next), at)).siteName).toBe(
+      'Back',
+    );
+  });
+
   it('never turns indexing on from a failure', async () => {
     const off: ApiRead<unknown> = { kind: 'ok', body: answer({ indexing: 'off' }) };
     await settings.readSiteSeo('AU', () => Promise.resolve(off), 0);

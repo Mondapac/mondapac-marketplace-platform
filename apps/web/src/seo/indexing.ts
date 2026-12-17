@@ -1,7 +1,6 @@
 import 'server-only';
 import { SAMPLE_DATA } from '../storefront/source.ts';
-import { storefrontApiConfig } from '../storefront/config.ts';
-import { loadSiteSeo, readSiteSeoWith, type SiteSeo } from './seo-settings.ts';
+import { loadSiteSeo, type SiteSeo } from './seo-settings.ts';
 
 /**
  * Whether search engines may index the buyer site (SEO settings, phase 3). All three must hold:
@@ -44,14 +43,4 @@ export function indexingOnFor(
 export async function indexingOn(): Promise<boolean> {
   if (!indexingAllowed()) return false;
   return indexingOnFor(await loadSiteSeo());
-}
-
-interface Incoming {
-  get(name: string): string | null;
-}
-
-/** The rule for a request the proxy holds (its headers in hand). */
-export async function indexingOnWith(incoming: Incoming): Promise<boolean> {
-  if (!indexingAllowed()) return false;
-  return indexingOnFor(await readSiteSeoWith(storefrontApiConfig(), incoming));
 }
