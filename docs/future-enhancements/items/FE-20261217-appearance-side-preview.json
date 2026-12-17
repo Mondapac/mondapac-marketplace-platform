@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-appearance-side-preview",
+  "area": "admin",
+  "title": "پیش‌نمایش زندهٔ Appearance کنار کارت‌ها در دسکتاپ",
+  "desc": "طرح نسخهٔ ۲ (بخش ۳) پیش‌نمایش را کنار کارت‌ها در دسکتاپ و زیر هر کارت در گوشی می‌خواهد. فاز ۲ یک کارت پیش‌نمایش زیر Shape برای همهٔ عرض‌ها دارد.",
+  "src": "docs/modules/storefront/appearance.md",
+  "date": "2026-12-17",
+  "trig": "همراه فاز ۳ (Preview on storefront) یا درخواست ادمین‌ها",
+  "prio": "پایین",
+  "status": "موکول"
+}
