@@ -8,6 +8,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../../test/support/pricing-fakes';
 import type { AppearanceLookDependencies } from '../storefront-dependencies';
+import { FONT_CHOICES } from '../../domain/appearance-look';
 import { saveLook, viewAdminLook, viewPublicLook } from './appearance-look-flow';
 import { MemoryAppearanceLookStore } from './memory-appearance-look-store';
 
@@ -219,6 +220,14 @@ describe.each([
     expect((await save({ expectedVersion: 1, fonts: { ...fonts, ar: 'noto-naskh' } })).ok).toBe(
       true,
     );
+  });
+
+  it('keeps every font id inside the column CHECK pattern, so a new id needs no migration', () => {
+    for (const ids of Object.values(FONT_CHOICES)) {
+      for (const id of ids) expect(id).toMatch(/^[a-z][a-z0-9-]{0,31}$/u);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids[0]).toBe('default');
+    }
   });
 
   it('refuses a stale version and does not drop a saved palette', async () => {

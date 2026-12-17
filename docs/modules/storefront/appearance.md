@@ -92,3 +92,11 @@ migration (the column CHECK is a pattern): add it to the list, the files and lic
 `apps/web/src/i18n/font-files`, and the name to the admin messages. A stored id that is no longer in
 the list is answered as `default`, so the site never shows a bare system font. Deferred (register):
 font samples in the panel, latin-ext subset, per-font size and line height, variable files, pair hint.
+
+Font licences: every file is SIL OFL 1.1 and is the unmodified subset woff2 that `@fontsource` publishes
+(we do not re-subset or edit glyphs), with the licence text beside it. Only Lora declares a Reserved
+Font Name ("Lora"). The OFL forbids using a reserved name for a *modified* version, so if a font with
+a Reserved Font Name is ever re-subset or edited by us, its family name must be changed first; the
+files we ship are the publisher's own, so they keep the name. The font-id column CHECK is
+`^[a-z][a-z0-9-]{0,31}$`, which accepts every id in the list (`source-sans-3`, `plex-arabic`, `noto-naskh`,
+`dm-sans`, ...), and a spec in the API keeps the list inside that pattern.
