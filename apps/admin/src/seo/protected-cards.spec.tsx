@@ -162,7 +162,7 @@ describe('protected cards', () => {
     mount(answer(), false);
     expect(screen.getByText('Business details')).toBeTruthy();
     expect(screen.getByText('Verification & analytics')).toBeTruthy();
-    expect(screen.queryByRole('checkbox', { name: 'Let search engines list the site' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Let search engines list the site' })).toBeNull();
     expect(screen.getByLabelText<HTMLInputElement>('Legal name').disabled).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>('Google Analytics 4 ID').disabled).toBe(true);
   });
@@ -171,7 +171,7 @@ describe('protected cards', () => {
     const saved = answer({ indexing: 'on' }, { version: 4 });
     route([{ ok: true, status: 200, body: body(saved) }]);
     mount();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Let search engines list the site' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Let search engines list the site' }));
     const dialog = screen.getByRole('dialog', { name: 'Let search engines list the buyer site?' });
     const turnOn = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Turn on' });
     expect(turnOn.disabled).toBe(true);
@@ -187,14 +187,14 @@ describe('protected cards', () => {
 
   it('cannot turn indexing on while the shop runs on sample data', () => {
     mount(answer({}, { sampleDataLock: true }));
-    const toggle = screen.getByRole('checkbox', { name: 'Let search engines list the site' });
-    expect((toggle as HTMLInputElement).disabled).toBe(true);
+    const toggle = screen.getByRole('switch', { name: 'Let search engines list the site' });
+    expect((toggle as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('turns indexing off with no checklist', async () => {
     route([{ ok: true, status: 200, body: body(answer({}, { version: 4 })) }]);
     mount(answer({ indexing: 'on' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Let search engines list the site' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Let search engines list the site' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     await save();
     await waitFor(() => expect(writes().length).toBe(1));
