@@ -30,14 +30,17 @@ export interface WalkedPage {
  * Offer in chunks, made of distinct products, and page N is cut from it. `hasMore` is true when a
  * product follows the page, and also when the read budget ran out with the route still having
  * more (a link to a later page rather than a silent end). Undefined when a chunk failed.
+ * `span` pages (default 1) are cut as one list: a listing that loaded more shows pages `page`
+ * to `page + span - 1`.
  */
 export async function walkPage(
   readChunk: (apiPage: number) => Promise<WalkChunk | undefined>,
   page: number,
   pageSize: number,
+  span = 1,
 ): Promise<WalkedPage | undefined> {
   const start = (page - 1) * pageSize;
-  const end = start + pageSize;
+  const end = start + pageSize * span;
   const seen = new Set<string>();
   const cards: ShelfCard[] = [];
   let first: WalkChunk | undefined;
@@ -81,6 +84,7 @@ export async function productsPage(
   pageSize: number,
   slugs: Promise<ReadonlyMap<string, string>>,
   photo: Promise<PhotoUrl | null>,
+  span = 1,
 ): Promise<StoreProducts> {
   const walked = await walkPage(
     async (n) => {
@@ -94,6 +98,7 @@ export async function productsPage(
     },
     page,
     pageSize,
+    span,
   );
   if (walked === undefined) return { kind: 'failed', page };
   return { kind: 'ok', items: walked.items, page, hasMore: walked.hasMore };

@@ -3,6 +3,9 @@
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
+import { LoadMoreGrid } from '../catalog/load-more-grid.tsx';
+import type { ListingSettings } from '../catalog/listing-settings.ts';
+import { NO_FILTERS } from '../catalog/listing-state.ts';
 import { ProductCard } from '../home/product-card.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { SellerShop, StoreProducts } from '../storefront/types.ts';
@@ -24,9 +27,12 @@ const href = (shop: SellerShop, page: number): string =>
 export function StoreProductsPane({
   shop,
   products,
+  listing,
 }: {
   readonly shop: SellerShop;
   readonly products: StoreProducts;
+  /** How the tab loads more and the last page it holds; absent means numbered pages. */
+  readonly listing?: { readonly settings: ListingSettings; readonly through: number } | undefined;
 }) {
   const t = useTranslations('seller');
   const target = useRef<HTMLDivElement>(null);
@@ -67,6 +73,56 @@ export function StoreProductsPane({
           </Link>
         </div>
       );
+    const pager =
+      page > 1 || hasMore ? (
+        <nav className="pager nums shop-pager" aria-label={t('page-nav')}>
+          {page > 1 ? (
+            <Link href={href(shop, page - 1)} rel="prev" aria-label={t('previous-page')}>
+              <Icon name="chevl" />
+            </Link>
+          ) : (
+            <span aria-disabled="true" aria-label={t('previous-page')} role="link">
+              <Icon name="chevl" />
+            </span>
+          )}
+          <Link
+            href={href(shop, page)}
+            className="num"
+            aria-current="page"
+            aria-label={t('page-number', { page })}
+          >
+            {page}
+          </Link>
+          {hasMore ? (
+            <Link href={href(shop, page + 1)} rel="next" aria-label={t('next-page')}>
+              <Icon name="chevr" />
+            </Link>
+          ) : (
+            <span aria-disabled="true" aria-label={t('next-page')} role="link">
+              <Icon name="chevr" />
+            </span>
+          )}
+        </nav>
+      ) : null;
+    // A real store's tab loads more by the Market's setting (lazy load); numbered pages otherwise.
+    if (listing !== undefined && listing.settings.style !== 'numbered')
+      return (
+        <LoadMoreGrid
+          key={`${shop.id}|${page}|${listing.through}`}
+          items={items}
+          through={listing.through}
+          hasMore={hasMore}
+          pageSize={listing.settings.pageSize}
+          settings={listing.settings}
+          scope={{ store: shop.id }}
+          state={{ filters: NO_FILTERS, sort: 'recommended', page }}
+          path={`/s/${shop.id}`}
+          gridClass="shop-grid"
+          sellerId={shop.sellerId ?? shop.id}
+        >
+          {pager}
+        </LoadMoreGrid>
+      );
     return (
       <>
         <div className="shop-grid">
@@ -74,36 +130,7 @@ export function StoreProductsPane({
             <ProductCard key={p.id} product={p} sellerId={shop.sellerId ?? shop.id} />
           ))}
         </div>
-        {page > 1 || hasMore ? (
-          <nav className="pager nums shop-pager" aria-label={t('page-nav')}>
-            {page > 1 ? (
-              <Link href={href(shop, page - 1)} rel="prev" aria-label={t('previous-page')}>
-                <Icon name="chevl" />
-              </Link>
-            ) : (
-              <span aria-disabled="true" aria-label={t('previous-page')} role="link">
-                <Icon name="chevl" />
-              </span>
-            )}
-            <Link
-              href={href(shop, page)}
-              className="num"
-              aria-current="page"
-              aria-label={t('page-number', { page })}
-            >
-              {page}
-            </Link>
-            {hasMore ? (
-              <Link href={href(shop, page + 1)} rel="next" aria-label={t('next-page')}>
-                <Icon name="chevr" />
-              </Link>
-            ) : (
-              <span aria-disabled="true" aria-label={t('next-page')} role="link">
-                <Icon name="chevr" />
-              </span>
-            )}
-          </nav>
-        ) : null}
+        {pager}
       </>
     );
   })();

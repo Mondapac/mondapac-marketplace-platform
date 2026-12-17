@@ -1,6 +1,9 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { BrowseCrumb } from '../catalog/browse-crumb.tsx';
+import { LoadMoreGrid } from '../catalog/load-more-grid.tsx';
+import type { ListingSettings } from '../catalog/listing-settings.ts';
+import { NO_FILTERS } from '../catalog/listing-state.ts';
 import { Crumbs } from '../catalog/results.tsx';
 import { ProductCard } from '../home/product-card.tsx';
 import { Icon } from '../icons/icon.tsx';
@@ -32,7 +35,20 @@ function countryName(code: string, locale: string): string | undefined {
   }
 }
 
-export function BrandPage({ page }: { readonly page: BrandPageData }) {
+/** How the full list loads more, and the last page it holds (`?through=N` after Load more). */
+export interface BrandListing {
+  readonly settings: ListingSettings;
+  readonly through: number;
+}
+
+export function BrandPage({
+  page,
+  listing,
+}: {
+  readonly page: BrandPageData;
+  /** Absent (a test, a short list) means numbered pages as before. */
+  readonly listing?: BrandListing;
+}) {
   const t = useTranslations('brands');
   const locale = useLocale();
   const { brand, products, all } = page;
@@ -85,13 +101,19 @@ export function BrandPage({ page }: { readonly page: BrandPageData }) {
           ) : null}
           {all ? <Link href={brandHref(brand.slug, false, 1)}>{t('back-to-brand')}</Link> : null}
         </div>
-        <Products page={page} />
+        <Products page={page} listing={listing} />
       </section>
     </div>
   );
 }
 
-function Products({ page }: { readonly page: BrandPageData }) {
+function Products({
+  page,
+  listing,
+}: {
+  readonly page: BrandPageData;
+  readonly listing: BrandListing | undefined;
+}) {
   const t = useTranslations('brands');
   const { brand, products, all } = page;
   if (products.kind === 'failed')
@@ -127,6 +149,63 @@ function Products({ page }: { readonly page: BrandPageData }) {
         </Link>
       </div>
     );
+  const pager =
+    all && (current > 1 || hasMore) ? (
+      <nav className="pager nums shop-pager" aria-label={t('page-nav')}>
+        {current > 1 ? (
+          <Link
+            href={brandHref(brand.slug, true, current - 1)}
+            rel="prev"
+            aria-label={t('previous-page')}
+          >
+            <Icon name="chevl" />
+          </Link>
+        ) : (
+          <span aria-disabled="true" aria-label={t('previous-page')}>
+            <Icon name="chevl" />
+          </span>
+        )}
+        <Link
+          href={brandHref(brand.slug, true, current)}
+          className="num"
+          aria-current="page"
+          aria-label={t('page-number', { page: current })}
+        >
+          {current}
+        </Link>
+        {hasMore ? (
+          <Link
+            href={brandHref(brand.slug, true, current + 1)}
+            rel="next"
+            aria-label={t('next-page')}
+          >
+            <Icon name="chevr" />
+          </Link>
+        ) : (
+          <span aria-disabled="true" aria-label={t('next-page')}>
+            <Icon name="chevr" />
+          </span>
+        )}
+      </nav>
+    ) : null;
+  // The full list loads more by the Market's setting; the short list under the header never does.
+  if (all && listing !== undefined && listing.settings.style !== 'numbered')
+    return (
+      <LoadMoreGrid
+        key={`${brand.slug}|${current}|${listing.through}`}
+        items={items}
+        through={listing.through}
+        hasMore={hasMore}
+        pageSize={listing.settings.pageSize}
+        settings={listing.settings}
+        scope={{ brand: brand.slug }}
+        state={{ filters: NO_FILTERS, sort: 'recommended', page: current }}
+        path={`/brands/${encodeURIComponent(brand.slug)}?all=1`}
+        gridClass="shop-grid"
+      >
+        {pager}
+      </LoadMoreGrid>
+    );
   return (
     <>
       <div className="shop-grid">
@@ -134,44 +213,7 @@ function Products({ page }: { readonly page: BrandPageData }) {
           <ProductCard key={p.id} product={p} />
         ))}
       </div>
-      {all && (current > 1 || hasMore) ? (
-        <nav className="pager nums shop-pager" aria-label={t('page-nav')}>
-          {current > 1 ? (
-            <Link
-              href={brandHref(brand.slug, true, current - 1)}
-              rel="prev"
-              aria-label={t('previous-page')}
-            >
-              <Icon name="chevl" />
-            </Link>
-          ) : (
-            <span aria-disabled="true" aria-label={t('previous-page')}>
-              <Icon name="chevl" />
-            </span>
-          )}
-          <Link
-            href={brandHref(brand.slug, true, current)}
-            className="num"
-            aria-current="page"
-            aria-label={t('page-number', { page: current })}
-          >
-            {current}
-          </Link>
-          {hasMore ? (
-            <Link
-              href={brandHref(brand.slug, true, current + 1)}
-              rel="next"
-              aria-label={t('next-page')}
-            >
-              <Icon name="chevr" />
-            </Link>
-          ) : (
-            <span aria-disabled="true" aria-label={t('next-page')}>
-              <Icon name="chevr" />
-            </span>
-          )}
-        </nav>
-      ) : null}
+      {pager}
     </>
   );
 }

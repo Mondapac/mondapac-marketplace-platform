@@ -1,25 +1,45 @@
 import { useTranslations } from 'next-intl';
 import { BrowseCrumb } from '../catalog/browse-crumb.tsx';
-import { Crumbs } from '../catalog/results.tsx';
-import { ProductCard } from '../home/product-card.tsx';
+import type { ListingSettings } from '../catalog/listing-settings.ts';
+import { NO_FILTERS } from '../catalog/listing-state.ts';
+import { Crumbs, ProductResults } from '../catalog/results.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { OffersPage as OffersData } from '../storefront/offers.ts';
 
 // The Offers page (`/offers`): every product on special right now, newest special first, as the
-// site's card grid. The route has no paging yet, so the page is one read of up to 24 cards.
+// site's card grid. It lists like a category does (storefront lazy load, phase 4): numbered pages,
+// a Load more button or automatic loading, by the Market's Product listings setting. The route
+// gives no total, so the pager offers the previous and the next page only.
 
-export function OffersPage({ page }: { readonly page: OffersData }) {
+export function OffersPage({
+  page,
+  settings,
+  through,
+}: {
+  readonly page: OffersData;
+  readonly settings: ListingSettings;
+  /** The last page the list holds (`?through=N` after Load more); `page` when it did not load more. */
+  readonly through: number;
+}) {
   const t = useTranslations('offers');
   return (
     <div className="offers">
       <Crumbs trail={[{ label: t('home'), href: '/' }]} current={t('title')} />
       <h1>{t('title')}</h1>
-      <Body page={page} />
+      <Body page={page} settings={settings} through={through} />
     </div>
   );
 }
 
-function Body({ page }: { readonly page: OffersData }) {
+function Body({
+  page,
+  settings,
+  through,
+}: {
+  readonly page: OffersData;
+  readonly settings: ListingSettings;
+  readonly through: number;
+}) {
   const t = useTranslations('offers');
   if (page.kind === 'failed')
     return (
@@ -33,24 +53,40 @@ function Body({ page }: { readonly page: OffersData }) {
         </a>
       </div>
     );
-  if (page.items.length === 0)
-    return (
-      <div className="shop-empty">
-        <Icon name="tag" />
-        <h2>{t('none')}</h2>
-        <p>{t('none-body')}</p>
-        <BrowseCrumb className="btn" label={t('browse-products')} />
-      </div>
-    );
+  const none = (
+    <div className="shop-empty">
+      <Icon name="tag" />
+      <h2>{t('none')}</h2>
+      <p>{t('none-body')}</p>
+      <BrowseCrumb className="btn" label={t('browse-products')} />
+    </div>
+  );
+  // The whole shelf fits one page: its size is known, so it is said.
+  // The lazy styles say it themselves ("Showing N"), so the line is the numbered style's.
+  const whole =
+    settings.style === 'numbered' && page.page === 1 && !page.hasMore && page.items.length > 0;
   return (
-    <section aria-label={t('title')}>
-      <p className="offers-count">{t('count', { count: page.items.length })}</p>
-      <div className="shop-grid">
-        {page.items.map((p) => (
-          <ProductCard key={p.id} product={p} />
-        ))}
-      </div>
-    </section>
+    <>
+      {whole ? <p className="offers-count">{t('count', { count: page.items.length })}</p> : null}
+      <ProductResults
+        result={{
+          items: page.items,
+          page: page.page,
+          pageSize: page.pageSize,
+          hasMore: page.hasMore,
+        }}
+        hrefFor={(n) => (n === 1 ? '/offers' : `/offers?page=${n}`)}
+        empty={none}
+        gridClass="shop-grid"
+        loadMore={{
+          scope: { offers: true },
+          state: { filters: NO_FILTERS, sort: 'recommended', page: page.page },
+          path: '/offers',
+          through,
+          settings,
+        }}
+      />
+    </>
   );
 }
 
