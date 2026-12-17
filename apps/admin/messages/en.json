@@ -23732,7 +23732,7 @@
     "read-only": "You can view these settings but not change them.",
     "version-defaults": "Not changed yet. The buyer site shows its built-in icon and store name.",
     "changed-before": "Changed by an admin. Each change is in the audit log.",
-    "saved": "Saved. The buyer site shows the new logo.",
+    "saved": "Saved. The buyer site shows the change within a minute.",
     "not-set": "Not set",
     "choose": "Choose a picture",
     "replace": "Replace",
@@ -23776,6 +23776,128 @@
       "phone": "Header, phone",
       "footer": "Footer",
       "built-in": "Built-in icon and store name"
+    },
+    "colours": {
+      "title": "Colours",
+      "intro": "The palette every new visitor sees, which palettes buyers may choose, and palettes of your own. The four built-in palettes are locked; duplicate one to start your own.",
+      "table": "Palettes",
+      "col": {
+        "palette": "Palette",
+        "default": "Shop palette",
+        "buyers": "Buyers can choose",
+        "actions": "Actions"
+      },
+      "built-in": "Built in",
+      "custom": "Your own",
+      "archived": "Archived",
+      "default-for": "Use {name} as the shop palette",
+      "buyers-for": "Let buyers choose {name}",
+      "duplicate": "Duplicate",
+      "duplicate-for": "Duplicate {name}",
+      "edit": "Edit",
+      "edit-for": "Edit {name}",
+      "archive": "Archive",
+      "archive-for": "Archive {name}",
+      "archive-default": "The shop palette can't be archived. Choose another shop palette first.",
+      "restore": "Restore",
+      "restore-for": "Restore {name}",
+      "remove": "Remove",
+      "remove-for": "Remove {name}",
+      "new": "New palette",
+      "max": "You have 8 palettes of your own, the most allowed. Archive one to make room.",
+      "copy-of": "Copy of {name}",
+      "weak": "A palette of yours can't be saved yet. Open it and fix what is marked.",
+      "buyer-choice": {
+        "label": "Let buyers change the palette",
+        "help": "In their account, under Personalization. Off: everyone sees the shop palette and the colour section is hidden for buyers.",
+        "on": "On",
+        "off": "Off",
+        "needs-one": "Tick at least one palette buyers can choose, or switch this off."
+      },
+      "changes": {
+        "default": "Shop palette",
+        "buyers": "Palettes buyers can choose",
+        "own": "Your own palettes"
+      },
+      "drawer": {
+        "title-new": "New palette",
+        "title-edit": "Edit {name}",
+        "intro": "Six colours and the colour of text on the Highlight. Each colour shows how readable it is; a palette can be saved only when every pair is readable.",
+        "save": "Use palette",
+        "name": "Palette name",
+        "picker": "{role}: pick a colour",
+        "ratio-ok": "Readable ({ratio})",
+        "ratio-weak": "Too weak: {ratio}, needs {min}:1",
+        "error": {
+          "name": "Give the palette a name.",
+          "hex": "Type a colour as #RRGGBB, for example #0e5a57.",
+          "weak": {
+            "primary": "White text on Primary is {ratio}; it needs at least {min}:1.",
+            "secondary": "Secondary on white is {ratio}; it needs at least {min}:1.",
+            "highlight": "Text on Highlight is {ratio}; it needs at least {min}:1.",
+            "tint": "Text on Tint is {ratio}; it needs at least {min}:1.",
+            "text": "Text on white or on Tint is {ratio}; it needs at least {min}:1.",
+            "muted": "Muted text on white is {ratio}; it needs at least {min}:1."
+          }
+        }
+      }
+    },
+    "role": {
+      "primary": {
+        "label": "Primary",
+        "help": "Main buttons, links and the focus ring. White text on it must be easy to read."
+      },
+      "secondary": {
+        "label": "Secondary",
+        "help": "Coloured headings and badges, on white."
+      },
+      "highlight": {
+        "label": "Highlight",
+        "help": "Discount labels and stars. Text on it uses the choice below."
+      },
+      "tint": {
+        "label": "Tint",
+        "help": "Very light backgrounds. The main text sits on it."
+      },
+      "text": {
+        "label": "Text",
+        "help": "All body text, on white and on the tint."
+      },
+      "muted": {
+        "label": "Muted text",
+        "help": "Helper text, on white."
+      },
+      "onAccent": {
+        "label": "Text on Highlight",
+        "text": "The palette's Text colour",
+        "white": "White"
+      }
+    },
+    "shape": {
+      "title": "Shape",
+      "intro": "How rounded the cards are and how big the text is. Buttons stay pill-shaped.",
+      "corners": {
+        "label": "Corners",
+        "help": "Cards {card} px, tiles {tile} px, slides {hero} px.",
+        "sharp": "Sharp",
+        "soft": "Soft (today)",
+        "round": "Round"
+      },
+      "text-size": {
+        "label": "Base text size",
+        "help": "Larger makes text 8% bigger on every device. A buyer's own text size choice still applies on top.",
+        "standard": "Standard (today)",
+        "larger": "Larger"
+      }
+    },
+    "look-preview": {
+      "title": "Live preview",
+      "intro": "The shop palette ({name}), corners and text size as they are in the form now. Nothing is live until you save.",
+      "sign-in": "Sign in",
+      "product": "Lamb shoulder 1 kg",
+      "offer": "Offer",
+      "muted": "From a local butcher",
+      "add": "Add to cart"
     },
     "error": {
       "invalid": "One of these values isn't allowed.",

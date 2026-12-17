@@ -61,7 +61,7 @@ const views = [
     'footer-error',
     'empty',
     async (page) => {
-      await page.getByRole('checkbox').check();
+      await page.getByRole('checkbox', { name: 'Use a separate footer logo' }).check();
       await page.getByRole('button', { name: 'Save changes' }).click();
     },
   ],
@@ -69,6 +69,22 @@ const views = [
     'file-error',
     'empty',
     async (page) => page.locator('input[type=file]').first().setInputFiles(gif),
+  ],
+  [
+    'colours-drawer-weak',
+    'filled',
+    async (page) => {
+      await page.getByRole('button', { name: 'Duplicate Trusted Teal' }).click();
+      await page.getByLabel('Primary', { exact: true }).fill('#f2a93b');
+      await page.getByRole('button', { name: 'Use palette' }).click();
+    },
+  ],
+  [
+    'colours-drawer-ok',
+    'filled',
+    async (page) => {
+      await page.getByRole('button', { name: 'Edit Ramadan Gold' }).click();
+    },
   ],
   [
     'conflict',

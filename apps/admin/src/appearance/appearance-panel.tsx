@@ -22,8 +22,22 @@ import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
+import { ColoursCard, palettesOf } from './colours-card.tsx';
 import { appearanceProblemOf } from './errors.ts';
+import {
+  failingPalettes,
+  lookBodyOf,
+  lookChanges,
+  lookToDraft,
+  type CustomDraft,
+  type LookChangeNames,
+  type LookDraft,
+} from './look-form.ts';
+import { LookPreview } from './look-preview.tsx';
 import { LogoPreview } from './logo-preview.tsx';
+import { LOOK_PATH, lookAnswerOf, type LookAnswer } from './look-types.ts';
+import { PaletteDrawer } from './palette-drawer.tsx';
+import { ShapeCard } from './shape-card.tsx';
 import { StorefrontTabs } from './storefront-tabs.tsx';
 import {
   LOGO_ACCEPT,
@@ -64,6 +78,11 @@ async function reload(): Promise<LogoAnswer | null> {
   return fresh.ok ? logoAnswerOf(fresh.body) : null;
 }
 
+async function reloadLook(): Promise<LookAnswer | null> {
+  const fresh = await callApi<unknown>('GET', LOOK_PATH);
+  return fresh.ok ? lookAnswerOf(fresh.body) : null;
+}
+
 /** The picture's base64 without the data-URL prefix, or null when the file cannot be read. */
 function base64Of(file: File): Promise<string | null> {
   return new Promise((resolve) => {
@@ -81,19 +100,21 @@ function base64Of(file: File): Promise<string | null> {
 const sameId = (a: LogoPicture | null, b: LogoPicture | null) => a?.imageId === b?.imageId;
 
 /**
- * Settings › Storefront › Appearance (site logo, 16 Dec 2026). The tab is a page of cards; the
- * Logo card is the first (colours, fonts and shape follow as cards of their own), and the one
- * save bar belongs to the whole tab. A picture is uploaded when chosen (the server rebuilds it
- * as PNG, WebP and AVIF) and only takes effect on the buyer site when the tab is saved. One save
- * writes every slot with the version the admin saw; a stale version keeps the draft and compares
- * it with what is saved now.
+ * Settings › Storefront › Appearance (16 Dec 2026). The tab is a page of cards: Logo, Colours and
+ * Shape (Fonts follows as a card of its own), a live preview of the look, and one save bar for the
+ * whole tab. A picture is uploaded when chosen (the server rebuilds it as PNG, WebP and AVIF) and
+ * only takes effect on the buyer site when the tab is saved. The logo and the look are two
+ * resources with a version each: one save writes the part that changed, logo first, with the
+ * version the admin saw; a stale version keeps the draft and compares it with what is saved now.
  */
 export function AppearancePanel({
   initial,
+  initialLook,
   canManage,
   csrfToken,
 }: {
   readonly initial: LogoAnswer;
+  readonly initialLook: LookAnswer;
   readonly canManage: boolean;
   readonly csrfToken: string;
 }) {
@@ -145,20 +166,63 @@ export function AppearancePanel({
     },
   });
 
+  const lookNames: LookChangeNames = {
+    defaultPalette: t(`${P}.colours.changes.default`),
+    buyerChoice: t(`${P}.colours.buyer-choice.label`),
+    buyerPalettes: t(`${P}.colours.changes.buyers`),
+    custom: t(`${P}.colours.changes.own`),
+    corners: t(`${P}.shape.corners.label`),
+    textSize: t(`${P}.shape.text-size.label`),
+  };
+  const lookForm = useSettingsForm<LookAnswer, LookDraft>({
+    initial: initialLook,
+    toDraft: lookToDraft,
+    versionOf: (answer) => answer.version,
+    reload: reloadLook,
+    changes: (saved, draft) => {
+      const nameOf = (code: string, d: LookDraft) =>
+        palettesOf(initialLook, d).find((p) => p.code === code)?.name ?? code;
+      return lookChanges(lookToDraft(saved), draft, lookNames, (field, d) => {
+        if (field === 'defaultPalette') return nameOf(d.defaultPalette, d);
+        if (field === 'buyerChoice')
+          return t(`${P}.colours.buyer-choice.${d.buyerChoice ? 'on' : 'off'}`);
+        if (field === 'buyerPalettes')
+          return d.buyerPalettes.map((code) => nameOf(code, d)).join(', ') || t(`${P}.not-set`);
+        if (field === 'custom')
+          return (
+            d.custom
+              .map((p) => (p.archived ? `${p.name} (${t(`${P}.colours.archived`)})` : p.name))
+              .join(', ') || t(`${P}.not-set`)
+          );
+        if (field === 'corners') return t(`${P}.shape.corners.${d.corners}`);
+        return t(`${P}.shape.text-size.${d.textSize}`);
+      });
+    },
+  });
+  const [editing, setEditing] = useState<{ palette: CustomDraft; isNew: boolean } | null>(null);
+  const lookDraft = lookForm.draft;
+  const setLook = (patch: (d: LookDraft) => LookDraft) => lookForm.setDraft(patch);
+  const savedCodes = new Set(lookToDraft(lookForm.saved).custom.map((p) => p.code));
+  const buyerNeedsOne = lookDraft.buyerChoice && lookDraft.buyerPalettes.length === 0;
+  const weakPalettes = failingPalettes(lookDraft);
+
   const footerWithoutPicture = form.draft.footerEnabled && form.draft.footer === null;
   const altTooLong = form.draft.altText.trim().length > MAX_ALT;
   const failing: readonly string[] = [
     ...(footerWithoutPicture ? ['footer'] : []),
     ...(altTooLong ? ['altText'] : []),
+    ...(buyerNeedsOne ? ['buyerPalettes'] : []),
+    ...weakPalettes.map((code) => `palette-${code}`),
   ];
   const live = useLiveErrors<string>(failing);
-  const count = canManage ? form.count : 0;
+  const count = canManage ? form.count + lookForm.count : 0;
 
   const setDraft = (patch: Partial<Draft>) =>
     form.setDraft((current) => ({ ...current, ...patch }));
 
   function discard() {
     form.discard();
+    lookForm.discard();
     live.reset();
     setProblem(null);
     setSlotProblem({});
@@ -199,7 +263,32 @@ export function AppearancePanel({
       live.attempt();
       return;
     }
-    const result = await form.run(async (expectedVersion): Promise<SaveResult<LogoAnswer>> => {
+    let saved = true;
+    let sawConflict = false;
+    if (form.dirty) {
+      const result = await saveLogo();
+      if (result.status !== 'saved') saved = false;
+      if (result.status === 'conflict') {
+        sawConflict = true;
+        if (result.reloaded === false) setProblem('conflict');
+      }
+    }
+    if (saved && lookForm.dirty) {
+      const result = await saveLook();
+      if (result.status !== 'saved') saved = false;
+      if (result.status === 'conflict') {
+        sawConflict = true;
+        if (result.reloaded === false) setProblem('conflict');
+      }
+    }
+    if (saved && !sawConflict) {
+      live.reset();
+      toast.success(t(`${P}.saved`));
+    }
+  }
+
+  function saveLogo() {
+    return form.run(async (expectedVersion): Promise<SaveResult<LogoAnswer>> => {
       const draft = form.draft;
       const answer = await callApi<unknown>(
         'PUT',
@@ -215,8 +304,8 @@ export function AppearancePanel({
         csrfToken,
       );
       if (answer.ok) {
-        const saved = logoAnswerOf(answer.body);
-        if (saved !== null) return { status: 'saved', saved };
+        const next = logoAnswerOf(answer.body);
+        if (next !== null) return { status: 'saved', saved: next };
         setProblem('unknown');
         return { status: 'failed' };
       }
@@ -225,10 +314,27 @@ export function AppearancePanel({
       else setProblem(appearanceProblemOf(answer.failure));
       return { status: 'failed' };
     });
-    if (result.status === 'saved') {
-      live.reset();
-      toast.success(t(`${P}.saved`));
-    } else if (result.status === 'conflict' && result.reloaded === false) setProblem('conflict');
+  }
+
+  function saveLook() {
+    return lookForm.run(async (expectedVersion): Promise<SaveResult<LookAnswer>> => {
+      const answer = await callApi<unknown>(
+        'PUT',
+        LOOK_PATH,
+        lookBodyOf(lookForm.draft, expectedVersion),
+        csrfToken,
+      );
+      if (answer.ok) {
+        const next = lookAnswerOf(answer.body);
+        if (next !== null) return { status: 'saved', saved: next };
+        setProblem('unknown');
+        return { status: 'failed' };
+      }
+      if (answer.failure.status === 401) window.location.assign('/session-ended');
+      else if (appearanceProblemOf(answer.failure) === 'conflict') return { status: 'conflict' };
+      else setProblem(appearanceProblemOf(answer.failure));
+      return { status: 'failed' };
+    });
   }
 
   const banners = [
@@ -241,17 +347,47 @@ export function AppearancePanel({
       <SettingsErrorSummary
         key="invalid"
         title={t('settings.errors.title', { count: live.shown.length })}
-        items={live.shown.map((code) => ({
-          id: `setting-${code}`,
-          label: code === 'footer' ? slotName('footer') : t(`${P}.alt.label`),
-          reason:
-            code === 'footer' ? t(`${P}.footer-switch.needs-picture`) : t(`${P}.alt.too-long`),
-        }))}
+        items={live.shown.map((code) => {
+          if (code === 'footer') {
+            return {
+              id: 'setting-footer',
+              label: slotName('footer'),
+              reason: t(`${P}.footer-switch.needs-picture`),
+            };
+          }
+          if (code === 'buyerPalettes') {
+            return {
+              id: 'setting-buyerChoice',
+              label: t(`${P}.colours.buyer-choice.label`),
+              reason: t(`${P}.colours.buyer-choice.needs-one`),
+            };
+          }
+          if (code.startsWith('palette-')) {
+            const own = lookDraft.custom.find((p) => `palette-${p.code}` === code);
+            return {
+              id: 'setting-buyerChoice',
+              label: own?.name ?? t(`${P}.colours.title`),
+              reason: t(`${P}.colours.weak`),
+            };
+          }
+          return {
+            id: 'setting-altText',
+            label: t(`${P}.alt.label`),
+            reason: t(`${P}.alt.too-long`),
+          };
+        })}
         focusSignal={live.attempts}
       />
     ),
     form.theirs === null ? null : (
       <SettingsConflictView key="conflict" conflictId={form.conflictId} changes={form.changes} />
+    ),
+    lookForm.theirs === null ? null : (
+      <SettingsConflictView
+        key="look-conflict"
+        conflictId={lookForm.conflictId}
+        changes={lookForm.changes}
+      />
     ),
     problem === null ? null : (
       <Banner key="problem" tone="critical">
@@ -317,83 +453,119 @@ export function AppearancePanel({
   };
 
   return (
-    <SettingsPage
-      title={t(`${P}.title`)}
-      lastChanged={{
-        text: form.saved.version === 0 ? t(`${P}.version-defaults`) : t(`${P}.changed-before`),
-      }}
-      banner={
-        <div className="flex flex-col gap-3">
-          <StorefrontTabs active="appearance" />
-          {banners}
-        </div>
-      }
-      onSubmit={canManage ? () => void save() : undefined}
-      dirty={canManage && form.dirty}
-      dirtyCount={count}
-      leave={chrome.leave}
-      saveBar={
-        canManage ? (
-          <SaveBar
-            {...chrome.saveBar({
-              count,
-              errorCount: live.shown.length,
-              saving: form.saving || uploading !== null,
-              onDiscard: discard,
-            })}
-          />
-        ) : null
-      }
-    >
-      <SettingsSection title={t(`${P}.logo.title`)} description={t(`${P}.logo.intro`)}>
-        {pickerRow('main', true)}
-        {pickerRow('mark', true)}
-        <SettingRow
-          settingId="footerEnabled"
-          label={t(`${P}.footer-switch.label`)}
-          help={t(`${P}.footer-switch.help`)}
-          changed={form.draft.footerEnabled !== savedDraft.footerEnabled}
-          disabled={!canManage}
-        >
-          <SettingCheckbox
-            name="footerEnabled"
-            text={t(`${P}.footer-switch.${form.draft.footerEnabled ? 'on' : 'off'}`)}
-            checked={form.draft.footerEnabled}
-            onChange={(event) => setDraft({ footerEnabled: event.target.checked })}
-          />
-        </SettingRow>
-        {pickerRow('footer', form.draft.footerEnabled)}
-        <SettingRow
-          id="setting-altText"
-          settingId="altText"
-          label={t(`${P}.alt.label`)}
-          help={t(`${P}.alt.help`, { max: MAX_ALT })}
-          error={live.has('altText') ? t(`${P}.alt.too-long`) : undefined}
-          changed={form.draft.altText.trim() !== savedDraft.altText.trim()}
-          disabled={!canManage}
-        >
-          <SettingInput
-            name="altText"
-            autoComplete="off"
-            maxLength={MAX_ALT + 40}
-            placeholder={t(`${P}.alt.placeholder`)}
-            value={form.draft.altText}
-            onChange={(event) => setDraft({ altText: event.target.value })}
-            onBlur={() => live.touch('altText')}
-          />
-        </SettingRow>
-      </SettingsSection>
-      <SettingsSection title={t(`${P}.preview.title`)} description={t(`${P}.preview.intro`)}>
-        <LogoPreview
-          main={form.draft.main}
-          mark={form.draft.mark}
-          footer={form.draft.footerEnabled ? form.draft.footer : null}
-          mainLabel={t(`${P}.preview.header`)}
-          phoneLabel={t(`${P}.preview.phone`)}
-          footerLabel={t(`${P}.preview.footer`)}
-          emptyLabel={t(`${P}.preview.built-in`)}
+    <>
+      <SettingsPage
+        title={t(`${P}.title`)}
+        lastChanged={{
+          text: form.saved.version === 0 ? t(`${P}.version-defaults`) : t(`${P}.changed-before`),
+        }}
+        banner={
+          <div className="flex flex-col gap-3">
+            <StorefrontTabs active="appearance" />
+            {banners}
+          </div>
+        }
+        onSubmit={canManage ? () => void save() : undefined}
+        dirty={canManage && form.dirty}
+        dirtyCount={count}
+        leave={chrome.leave}
+        saveBar={
+          canManage ? (
+            <SaveBar
+              {...chrome.saveBar({
+                count,
+                errorCount: live.shown.length,
+                saving: form.saving || lookForm.saving || uploading !== null,
+                onDiscard: discard,
+              })}
+            />
+          ) : null
+        }
+      >
+        <SettingsSection title={t(`${P}.logo.title`)} description={t(`${P}.logo.intro`)}>
+          {pickerRow('main', true)}
+          {pickerRow('mark', true)}
+          <SettingRow
+            settingId="footerEnabled"
+            label={t(`${P}.footer-switch.label`)}
+            help={t(`${P}.footer-switch.help`)}
+            changed={form.draft.footerEnabled !== savedDraft.footerEnabled}
+            disabled={!canManage}
+          >
+            <SettingCheckbox
+              name="footerEnabled"
+              text={t(`${P}.footer-switch.${form.draft.footerEnabled ? 'on' : 'off'}`)}
+              checked={form.draft.footerEnabled}
+              onChange={(event) => setDraft({ footerEnabled: event.target.checked })}
+            />
+          </SettingRow>
+          {pickerRow('footer', form.draft.footerEnabled)}
+          <SettingRow
+            id="setting-altText"
+            settingId="altText"
+            label={t(`${P}.alt.label`)}
+            help={t(`${P}.alt.help`, { max: MAX_ALT })}
+            error={live.has('altText') ? t(`${P}.alt.too-long`) : undefined}
+            changed={form.draft.altText.trim() !== savedDraft.altText.trim()}
+            disabled={!canManage}
+          >
+            <SettingInput
+              name="altText"
+              autoComplete="off"
+              maxLength={MAX_ALT + 40}
+              placeholder={t(`${P}.alt.placeholder`)}
+              value={form.draft.altText}
+              onChange={(event) => setDraft({ altText: event.target.value })}
+              onBlur={() => live.touch('altText')}
+            />
+          </SettingRow>
+        </SettingsSection>
+        <ColoursCard
+          saved={lookForm.saved}
+          draft={lookDraft}
+          setDraft={setLook}
+          canManage={canManage}
+          savedCodes={savedCodes}
+          onEdit={(palette, isNew) => setEditing({ palette, isNew })}
+          buyerError={live.has('buyerPalettes')}
+          paletteError={
+            weakPalettes.length > 0 && live.shown.length > 0 ? t(`${P}.colours.weak`) : undefined
+          }
         />
-      </SettingsSection>
-    </SettingsPage>
+        <ShapeCard
+          saved={lookForm.saved}
+          draft={lookDraft}
+          setDraft={setLook}
+          canManage={canManage}
+        />
+        <LookPreview saved={lookForm.saved} draft={lookDraft} />
+        <SettingsSection title={t(`${P}.preview.title`)} description={t(`${P}.preview.intro`)}>
+          <LogoPreview
+            main={form.draft.main}
+            mark={form.draft.mark}
+            footer={form.draft.footerEnabled ? form.draft.footer : null}
+            mainLabel={t(`${P}.preview.header`)}
+            phoneLabel={t(`${P}.preview.phone`)}
+            footerLabel={t(`${P}.preview.footer`)}
+            emptyLabel={t(`${P}.preview.built-in`)}
+          />
+        </SettingsSection>
+      </SettingsPage>
+      <PaletteDrawer
+        open={editing !== null}
+        initial={editing?.palette ?? null}
+        isNew={editing?.isNew ?? true}
+        onClose={() => setEditing(null)}
+        onApply={(palette) => {
+          setLook((d) => ({
+            ...d,
+            custom: d.custom.some((c) => c.code === palette.code)
+              ? d.custom.map((c) => (c.code === palette.code ? palette : c))
+              : [...d.custom, palette],
+          }));
+          setEditing(null);
+        }}
+      />
+    </>
   );
 }

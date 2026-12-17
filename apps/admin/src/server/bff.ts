@@ -344,6 +344,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/storefront-listing',
     // The storefront Appearance logo (storefront; keys storefront.appearance.view / .manage).
     'storefront/admin/appearance/logo',
+    // The storefront Appearance look: palettes, buyer choice, corners, text size.
+    'storefront/admin/appearance/look',
     // Whether the Offer review emergency stop is on (settings; any admin, the banner).
     'settings/admin/offer-review/emergency-stop',
     // The Market's photo cutout switch (catalog; any admin, the red banner; the page asks
@@ -439,6 +441,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The storefront Appearance logo (storefront): the slots, the footer switch, the alt text and
     // `expectedVersion`.
     'storefront/admin/appearance/logo',
+    'storefront/admin/appearance/look',
     // The Offer review emergency stop (settings): value, `expectedVersion` and a required note;
     // protected key `settings.offer-review.emergency-stop`, so it may ask a fresh two-step code.
     'settings/admin/offer-review/emergency-stop',
