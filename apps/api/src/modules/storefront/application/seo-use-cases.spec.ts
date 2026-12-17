@@ -21,7 +21,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { STOREFRONT_SEO_PROTECTED_STEP_UP } from '../contracts/step-up';
 import { StorefrontSeoSettingsChanged } from '../domain/audit';
-import { StorefrontSeoIndexingChangedEvent } from '../domain/events';
+import { StorefrontSeoIndexingChangedV2Event } from '../domain/events';
 import { DEFAULT_SEO_SETTINGS, type SeoSettings } from '../domain/seo-settings';
 import type { SeoEnvironment } from './ports/seo-environment';
 import type { SeoSettingsRecord, SeoSettingsRepository } from './ports/seo-settings.repository';
@@ -540,16 +540,16 @@ describe.each(TEST_MARKET_IDS)('SEO settings use cases in market %s', (code) => 
   });
 
   describe('the indexing switch', () => {
-    it('turns on with a version, an audit row and one event that carries the version only', async () => {
+    it('turns on with a version, an audit row and one event that carries the version and the new value', async () => {
       const saved = await setProtected(managePart({ indexing: 'on' }));
       expect(saved.ok && saved.value.settings.indexing).toBe('on');
-      expect(outbox.types).toEqual(['storefront.seo-indexing-changed.v1']);
+      expect(outbox.types).toEqual(['storefront.seo-indexing-changed.v2']);
       expect(outbox.appended).toEqual([
-        StorefrontSeoIndexingChangedEvent.record({
+        StorefrontSeoIndexingChangedV2Event.record({
           aggregateId: seoAggregateId(market),
           aggregateVersion: 1,
           occurredAt: T0,
-          payload: { version: 1 },
+          payload: { version: 1, indexing: 'on' },
         }),
       ]);
       expect(JSON.stringify(outbox.appended)).not.toContain(ADMIN);
@@ -560,6 +560,10 @@ describe.each(TEST_MARKET_IDS)('SEO settings use cases in market %s', (code) => 
       await setProtected(managePart({ indexing: 'on', tradingName: 'Mondapac' }), 1);
       await setProtected(managePart({ indexing: 'off', tradingName: 'Mondapac' }), 2);
       expect(outbox.appended.map((event) => event.aggregateVersion)).toEqual([1, 3]);
+      expect(outbox.appended.map((event) => event.payload)).toEqual([
+        { version: 1, indexing: 'on' },
+        { version: 3, indexing: 'off' },
+      ]);
     });
 
     it('is locked while the storefront runs on sample data, and nothing is spent', async () => {

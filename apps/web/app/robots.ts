@@ -30,7 +30,7 @@ function filterRules(): string[] {
  * Sitemap line (SEO plan, package 4).
  */
 export default async function robots(): Promise<MetadataRoute.Robots> {
-  if (!indexingOn()) return { rules: { userAgent: '*', allow: '/' } };
+  if (!(await indexingOn())) return { rules: { userAgent: '*', allow: '/' } };
   const host = await sitemapHost();
   return {
     rules: {

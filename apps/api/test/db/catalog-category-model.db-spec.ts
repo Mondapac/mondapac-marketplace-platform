@@ -72,7 +72,11 @@ describe('catalog category management model, migration C2 (database integration)
   let app: Client;
   const trees: Tree[] = [];
 
-  const slugOf = (tag: string) => `${tag}-${randomUUID().slice(0, 6)}`;
+  // A slug is unique per Market. A counter makes it unique within the run by construction; the random
+  // part only keeps it apart from slugs of other runs. (Six random hex digits alone could collide
+  // between two of the ~50 categories this file inserts in one Market.)
+  let slugSeq = 0;
+  const slugOf = (tag: string) => `${tag}-${(slugSeq += 1)}-${randomUUID().slice(0, 6)}`;
 
   async function category(
     marketId: string,

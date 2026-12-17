@@ -9,6 +9,7 @@ import type {
 } from '../storefront/types.ts';
 import { plainText } from './defaults.ts';
 import { imageUrl } from './metadata.ts';
+import type { SiteOrganization } from './seo-settings.ts';
 
 // Structured data (JSON-LD) of the buyer site (SEO plan, package 3). Pure builders that return
 // plain schema.org nodes from the same read object the page renders, so the price and the
@@ -24,20 +25,49 @@ const SCHEMA = 'https://schema.org';
 const DESCRIPTION_MAX = 5000;
 
 /**
- * The business facts of the store (legal name, ABN, address, contact, return and shipping
- * policies). Not built in this package: they come from the Market's settings.
- * TODO(admin S5): fill from the S1/S5 store settings and pass to {@link homeStructuredData}.
+ * The business facts of the OnlineStore node (SEO settings, phase 3). The texts come from the SEO
+ * tab's Business details card; the ABN and the social links from the Social media settings (the
+ * footer's answer, so the two never differ); the logo from the Market's site icon. Every value
+ * has already been checked by its reader (`seo-settings.ts`, `footer-details.ts`).
  */
 export interface StoreBusinessInfo {
-  readonly legalName?: string;
-  readonly taxID?: string;
+  readonly organization?: SiteOrganization;
+  /** Eleven digits. */
+  readonly abn?: string | null;
+  /** The enabled social links, https on their network's own host. */
+  readonly sameAs?: readonly string[];
+  /**
+   * An absolute https URL of a square picture of at least 112 px (Google's minimum for `logo`):
+   * the uploaded site icon at 512 px. The header logo is at most 80 px high, so it is not used.
+   */
+  readonly logo?: string;
 }
 
-/**
- * The store's logo for the OnlineStore node: an image of at least 112x112 px. None yet (the brand
- * is not settled, the PWA icons are app icons, not a logo), so the node has no `logo`.
- */
-export const STORE_LOGO: string | undefined = undefined;
+/** The node's business properties; only what is known, nothing empty. */
+function businessProperties(business: StoreBusinessInfo, name: string): Record<string, unknown> {
+  const org = business.organization;
+  const out: Record<string, unknown> = {};
+  if (business.logo !== undefined) out.logo = business.logo;
+  if (org?.tradingName != null && org.tradingName !== name) out.alternateName = org.tradingName;
+  if (org?.legalName != null) out.legalName = org.legalName;
+  if (business.abn != null) out.taxID = business.abn;
+  const address = org?.postalAddress;
+  if (address != null) {
+    out.address = {
+      '@type': 'PostalAddress',
+      streetAddress: address.street,
+      addressLocality: address.city,
+      addressRegion: address.state,
+      postalCode: address.postcode,
+      addressCountry: address.country,
+    };
+  }
+  if (org?.contactEmail != null) out.email = org.contactEmail;
+  if (org?.contactPhone != null) out.telephone = org.contactPhone;
+  if (business.sameAs !== undefined && business.sameAs.length > 0)
+    out.sameAs = [...business.sameAs];
+  return out;
+}
 
 /**
  * The JSON text for a `<script type="application/ld+json">`: one node, or several as `@graph`.
@@ -266,26 +296,16 @@ export function productPageStructuredData(
   return trail === null ? [node] : [node, trail];
 }
 
-/**
- * The home page's WebSite and OnlineStore nodes. Business facts are not built here: see
- * {@link StoreBusinessInfo}; until S5 the slot stays empty.
- */
+/** The home page's WebSite and OnlineStore nodes, with the business facts that are known. */
 export function homeStructuredData(
   store: string,
   origin: string,
   business: StoreBusinessInfo = {},
 ): JsonLdNode[] {
   const url = absolute('/', origin);
-  const logo = imageUrl(STORE_LOGO, origin);
   return [
     { '@type': 'WebSite', name: store, url },
-    {
-      '@type': 'OnlineStore',
-      name: store,
-      url,
-      ...(logo === undefined ? {} : { logo }),
-      ...business,
-    },
+    { '@type': 'OnlineStore', name: store, url, ...businessProperties(business, store) },
   ];
 }
 

@@ -4,13 +4,28 @@ import type { EventDefinition } from '@mondapac/shared-kernel';
 /**
  * An admin changed the Market's search-engine indexing switch (SEO admin plan, decision 6). Carries
  * the new version of the SEO settings and nothing else: the Market is on the envelope, there is no
- * actor (events carry none, ADR-0018 decision 4) and no value (a consumer reads the setting). The
- * senior-admin mail of package S6 listens to it.
+ * actor (events carry none, ADR-0018 decision 4) and no value. No longer recorded: version 2
+ * below replaced it in SEO settings phase 3.
  */
 export const StorefrontSeoIndexingChangedEvent = defineEvent({
   type: 'storefront.seo-indexing-changed.v1',
   aggregateType: 'seo-settings',
   payload: { version: eventField.integer() },
+});
+
+/**
+ * Version 2 of {@link StorefrontSeoIndexingChangedEvent} (SEO settings phase 3): the same change,
+ * with the switch's new value, so the senior admins' mail says whether it was turned on or off
+ * without reading the settings again. Only this version is recorded from phase 3; v1 stays
+ * registered so a v1 row written before still decodes, and nothing subscribes to it.
+ */
+export const StorefrontSeoIndexingChangedV2Event = defineEvent({
+  type: 'storefront.seo-indexing-changed.v2',
+  aggregateType: 'seo-settings',
+  payload: {
+    version: eventField.integer(),
+    indexing: eventField.enumOf(['on', 'off'] as const),
+  },
 });
 
 /**
@@ -27,5 +42,6 @@ export const StorefrontInfoPagePublishedEvent = defineEvent({
 
 export const STOREFRONT_EVENTS: readonly EventDefinition[] = [
   StorefrontSeoIndexingChangedEvent,
+  StorefrontSeoIndexingChangedV2Event,
   StorefrontInfoPagePublishedEvent,
 ];

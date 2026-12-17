@@ -73,6 +73,24 @@ const views = [
     },
   ],
   [
+    'launch',
+    'filled',
+    async (page) => {
+      await page.getByRole('checkbox', { name: 'Let search engines list the site' }).click();
+      await page.getByRole('dialog').getByRole('checkbox').first().check();
+    },
+  ],
+  [
+    'invalid',
+    'filled',
+    async (page) => {
+      await page.getByLabel('Google Analytics 4 ID').fill('UA-12345-1');
+      await page.getByLabel('Google Analytics 4 ID').press('Tab');
+      await page.getByLabel('Postcode').fill('4');
+      await page.getByLabel('Postcode').press('Tab');
+    },
+  ],
+  [
     'conflict',
     'filled',
     async (page) => {
@@ -91,12 +109,21 @@ for (const [name, scenario, act] of views) {
     const page = await ctx.newPage();
     await page.goto(`http://localhost:${port}/?s=${scenario}`);
     await page.getByRole('heading', { level: 1, name: 'SEO' }).waitFor();
-    await act(page);
+    // A view that does not exist at a width (the page types table is a list on a phone) is skipped.
+    try {
+      await act(page);
+    } catch (error) {
+      console.log(`skipped ${name} at ${width}: ${String(error).split('\n')[0]}`);
+      await ctx.close();
+      continue;
+    }
     await page.waitForTimeout(600);
-    const png = await page.screenshot({ fullPage: true });
+    // A dialog view is the window only; the page behind it adds nothing.
+    const png = await page.screenshot({ fullPage: name !== 'launch' });
+    // WebP at full colour (no palette), small enough to send.
     await sharp(png)
-      .png({ palette: true, quality: 70, effort: 8, colours: 64 })
-      .toFile(join(out, `seo-${name}-${width}.png`));
+      .webp({ quality: 72, effort: 6 })
+      .toFile(join(out, `seo-${name}-${width}.webp`));
     await ctx.close();
   }
 }

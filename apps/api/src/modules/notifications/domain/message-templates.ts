@@ -29,7 +29,8 @@ export type TemplateId =
   | 'cart-reminder-second'
   | 'review-request-first'
   | 'review-request-second'
-  | 'offer-queue-backlog-alert';
+  | 'offer-queue-backlog-alert'
+  | 'seo-indexing-changed';
 
 /**
  * The family of the Mondapac email standard v1.0 (section 3) each mail belongs to: the pill of its
@@ -61,6 +62,7 @@ export const TEMPLATE_FAMILY: Readonly<Record<TemplateId, MessageFamily>> = {
   'review-request-first': 'marketing',
   'review-request-second': 'marketing',
   'offer-queue-backlog-alert': 'account',
+  'seo-indexing-changed': 'account',
 };
 
 export interface TemplateText {
@@ -503,6 +505,25 @@ const TEMPLATES: Readonly<Record<TemplateId, TemplateSet>> = {
         'You get this email because you can approve Offers in this Market.',
         'You get one email each time the queue goes past a limit. The next one comes only after the queue is back within both limits in Settings > Catalogue > Offer review > Queue alert.',
         'Business hours are Monday to Friday, Market time.',
+        '',
+      ),
+    },
+  },
+  'seo-indexing-changed': {
+    en: {
+      subject: 'Search engine listing turned {state} ({marketId})',
+      body: lines(
+        'Search engine listing turned {state}',
+        '',
+        '{summary}',
+        '',
+        'Market: {marketId}',
+        'SEO settings version: {version}',
+        '',
+        'In the admin panel, open Settings > Storefront > SEO. Its history shows who made the change.',
+        '',
+        'You get this email because you can change the search engine settings in this Market.',
+        'If you did not expect this change, check it with your team now.',
         '',
       ),
     },

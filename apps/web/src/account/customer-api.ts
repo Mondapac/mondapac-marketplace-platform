@@ -1,4 +1,4 @@
-import type { Palette, TextSize } from '../preferences/preferences.ts';
+import { isPaletteCode, type Palette, type TextSize } from '../preferences/preferences.ts';
 import type {
   CheckoutCustomer,
   DeliveryMethod,
@@ -292,8 +292,11 @@ function takeToken(json: Record<string, unknown>): void {
   if (token !== undefined) csrfToken = token;
 }
 
-const PALETTES: readonly string[] = ['A', 'B', 'C', 'D'];
 const TEXT_SIZES: readonly string[] = ['auto', 'large', 'small'];
+
+function paletteOrNull(value: unknown): Palette | null {
+  return isPaletteCode(value) ? value : null;
+}
 
 /** `GET identity/customer/session`: who is signed in; also keeps the session's CSRF token. */
 export function readSession(): Promise<ApiResult<SessionView>> {
@@ -307,7 +310,7 @@ export function readSession(): Promise<ApiResult<SessionView>> {
       displayName: orNull(json.displayName),
       appearance: look
         ? {
-            palette: PALETTES.includes(String(look.palette)) ? (look.palette as Palette) : null,
+            palette: paletteOrNull(look.palette),
             textSize: TEXT_SIZES.includes(String(look.textSize))
               ? (look.textSize as TextSize)
               : null,

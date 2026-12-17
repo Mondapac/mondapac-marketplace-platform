@@ -270,6 +270,17 @@ export interface IdentityFacade {
   ): Promise<Result<readonly string[], AccessDenied | { readonly code: 'access.unavailable' }>>;
 
   /**
+   * The addresses of the mail about a change of the Market's search-engine indexing switch (SEO
+   * settings phase 3), for the `system` caller only: admins of the context's Market who hold
+   * `storefront.seo.manage` (senior admins), are active, have a verified email and an active
+   * second factor; at most 50, by account id. `access.unavailable` when the read fails. Personal
+   * data: each address is used for one send and never logged, stored or put in an event.
+   */
+  seoIndexingAlertRecipients(
+    context: CallContext,
+  ): Promise<Result<readonly string[], AccessDenied | { readonly code: 'access.unavailable' }>>;
+
+  /**
    * The caller's own sign-in address when the caller is the Seller Owner of an approved seller,
    * its account active and its email verified; otherwise `null` (payments: Stripe requires a
    * contact email to create the payout account). Rule `own-resources`; the account is the

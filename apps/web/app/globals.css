@@ -104,7 +104,8 @@
   /* The notch inset at the end side of the page: the right in LTR, the left in RTL. */
   --sa-end: env(safe-area-inset-right, 0px);
   /* Text scale: Large from the desktop breakpoint, Small below; the footer toggle overrides it. */
-  --fs: 1.15;
+  --sf-text-scale: 1;
+  --fs: calc(1.15 * var(--sf-text-scale));
   color-scheme: light;
 }
 /* Palettes a customer can pick in Personalization (john, 18 Oct 2026); B is the default. Only
@@ -136,7 +137,7 @@
 }
 @media (max-width: 899.98px) {
   :root {
-    --fs: 1;
+    --fs: var(--sf-text-scale);
   }
 }
 @media (min-width: 900px) {
@@ -154,10 +155,10 @@
   }
 }
 :root[data-text-size='large'] {
-  --fs: 1.15;
+  --fs: calc(1.15 * var(--sf-text-scale));
 }
 :root[data-text-size='small'] {
-  --fs: 1;
+  --fs: var(--sf-text-scale);
 }
 
 * {

@@ -35,7 +35,7 @@ export class SitemapReadFailed extends Error {}
  * the robots Sitemap line) do not exist. Indexing and the host are read per request.
  */
 export async function sitemapHost(): Promise<StorefrontHost | undefined> {
-  if (!indexingOn()) return undefined;
+  if (!(await indexingOn())) return undefined;
   const config = storefrontApiConfig();
   if (config === null) return undefined;
   const host = storefrontHostFor(config, (await headers()).get('host'));

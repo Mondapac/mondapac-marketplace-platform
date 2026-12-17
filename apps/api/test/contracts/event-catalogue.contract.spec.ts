@@ -232,6 +232,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.seller-tag-removed-notice',
       'notifications.seller-tag-restored-notice',
       'notifications.seller-tag-suspended-notice',
+      // SEO settings phase 3: the senior admins are mailed when the indexing switch changes.
+      'notifications.seo-indexing-changed-mail',
       'ordering.book-accepted-carrier-delivery',
       'ordering.book-ready-carrier-delivery',
       'ordering.cancel-carrier-after-refund',

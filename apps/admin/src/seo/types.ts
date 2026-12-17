@@ -4,10 +4,13 @@
 
 export const SEO_VIEW_PERMISSION = 'storefront.seo.view';
 export const SEO_EDIT_PERMISSION = 'storefront.seo.edit';
+/** Protected: the indexing switch, business details and tool codes (phase 3; step-up on save). */
+export const SEO_MANAGE_PERMISSION = 'storefront.seo.manage';
 
 export const SEO_PATH = 'storefront/admin/seo';
 export const SEO_HISTORY_PATH = `${SEO_PATH}/history`;
 export const SEO_RESTORE_PATH = `${SEO_PATH}/restore`;
+export const SEO_PROTECTED_PATH = `${SEO_PATH}/protected`;
 export const SEO_SHARE_IMAGE_PATH = 'storefront/admin/seo-images/share';
 export const SEO_ICON_PATH = 'storefront/admin/seo-images/site-icon';
 
@@ -32,7 +35,50 @@ export const BOUNDS = {
   alt: 125,
   templateTitle: 120,
   templateDescription: 160,
+  tradingName: 100,
+  legalName: 150,
+  street: 100,
+  city: 60,
+  state: 30,
+  contactEmail: 254,
 } as const;
+
+// The API's patterns (apps/api storefront domain/seo-settings.ts), checked here only so an obvious
+// mistake never leaves the page.
+export const POSTCODE = /^[A-Za-z0-9 -]{3,10}$/u;
+export const COUNTRY = /^[A-Z]{2}$/u;
+export const E164 = /^\+[1-9][0-9]{7,14}$/u;
+export const EMAIL =
+  /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/u;
+export const VERIFICATION = /^[A-Za-z0-9_-]{10,100}$/u;
+export const GA4 = /^G-[A-Z0-9]{6,12}$/u;
+
+export interface PostalAddress {
+  readonly street: string;
+  readonly city: string;
+  readonly state: string;
+  readonly postcode: string;
+  readonly country: string;
+}
+
+/**
+ * The protected fields (`storefront.seo.manage`), sent together to `PUT .../protected`: the route
+ * needs every one of them. `logo` and `abn` are not edited in this tab (the logo comes from the
+ * site icon, the ABN from Social media: decision Q1); they are sent back as they are.
+ */
+export interface ManageSettings {
+  readonly indexing: 'on' | 'off';
+  readonly logo: { readonly ref: string; readonly alt: string } | null;
+  readonly tradingName: string | null;
+  readonly legalName: string | null;
+  readonly abn: string | null;
+  readonly postalAddress: PostalAddress | null;
+  readonly contactEmail: string | null;
+  readonly contactPhone: string | null;
+  readonly googleVerification: string | null;
+  readonly bingVerification: string | null;
+  readonly analyticsId: string | null;
+}
 
 export const SELLER_PAGES = ['with-products', 'none'] as const;
 export type SellerPages = (typeof SELLER_PAGES)[number];
@@ -51,6 +97,7 @@ export interface SeoSettings {
   readonly sellerPages: SellerPages;
   readonly sameAs: readonly string[];
   readonly pageTemplates: Readonly<Record<PageType, PageTemplate>>;
+  readonly manage: ManageSettings;
 }
 
 export interface LastChanged {
@@ -75,6 +122,57 @@ export interface SeoPageData {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
+
+/** The protected fields before anything is saved (version 0). */
+export const EMPTY_MANAGE: ManageSettings = {
+  indexing: 'off',
+  logo: null,
+  tradingName: null,
+  legalName: null,
+  abn: null,
+  postalAddress: null,
+  contactEmail: null,
+  contactPhone: null,
+  googleVerification: null,
+  bingVerification: null,
+  analyticsId: null,
+};
+
+const textOrNull = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+
+function addressOf(value: unknown): PostalAddress | null {
+  if (!isRecord(value)) return null;
+  const { street, city, state, postcode, country } = value;
+  if (
+    typeof street !== 'string' ||
+    typeof city !== 'string' ||
+    typeof state !== 'string' ||
+    typeof postcode !== 'string' ||
+    typeof country !== 'string'
+  ) {
+    return null;
+  }
+  return { street, city, state, postcode, country };
+}
+
+function manageOf(s: Record<string, unknown>): ManageSettings {
+  return {
+    indexing: s.indexing === 'on' ? 'on' : 'off',
+    logo:
+      isRecord(s.logo) && typeof s.logo.ref === 'string' && typeof s.logo.alt === 'string'
+        ? { ref: s.logo.ref, alt: s.logo.alt }
+        : null,
+    tradingName: textOrNull(s.tradingName),
+    legalName: textOrNull(s.legalName),
+    abn: textOrNull(s.abn),
+    postalAddress: addressOf(s.postalAddress),
+    contactEmail: textOrNull(s.contactEmail),
+    contactPhone: textOrNull(s.contactPhone),
+    googleVerification: textOrNull(s.googleVerification),
+    bingVerification: textOrNull(s.bingVerification),
+    analyticsId: textOrNull(s.analyticsId),
+  };
+}
 
 function templateOf(value: unknown): PageTemplate {
   const row = isRecord(value) ? value : {};
@@ -117,6 +215,7 @@ export function seoAnswerOf(body: unknown): SeoAnswer | null {
       pageTemplates: Object.fromEntries(
         PAGE_TYPES.map((type) => [type, templateOf(templates[type])]),
       ) as Record<PageType, PageTemplate>,
+      manage: manageOf(s),
     },
     sampleDataLock: body.sampleDataLock === true,
     envCeiling: body.envCeiling === 'on' ? 'on' : 'off',
