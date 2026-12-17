@@ -136,15 +136,30 @@ describe.each(TEST_MARKETS)('appearance look in market %s (database)', (code) =>
         ],
       );
     };
-    await expect(insert({ default_palette: 'E' })).rejects.toThrow();
-    await expect(insert({ default_palette: 'P9' })).rejects.toThrow();
-    await expect(insert({ buyer_palettes: ['B', 'Z'] })).rejects.toThrow();
-    await expect(insert({ custom_palettes: '{}' })).rejects.toThrow();
-    await expect(insert({ custom_palettes: JSON.stringify(Array(9).fill({})) })).rejects.toThrow();
-    await expect(insert({ corners: 'pill' })).rejects.toThrow();
-    await expect(insert({ text_size: 'huge' })).rejects.toThrow();
-    await expect(insert({ font_fa: 'Bad Font' })).rejects.toThrow();
-    await expect(insert({ version: 0 })).rejects.toThrow();
+    await expect(insert({ default_palette: 'E' })).rejects.toThrow(
+      /appearance_settings_default_palette_check/,
+    );
+    await expect(insert({ default_palette: 'P9' })).rejects.toThrow(
+      /appearance_settings_default_palette_check/,
+    );
+    await expect(insert({ buyer_palettes: ['B', 'Z'] })).rejects.toThrow(
+      /appearance_settings_buyer_palettes_check/,
+    );
+    await expect(insert({ custom_palettes: '{}' })).rejects.toThrow(
+      /appearance_settings_custom_palettes_check/,
+    );
+    await expect(insert({ custom_palettes: JSON.stringify(Array(9).fill({})) })).rejects.toThrow(
+      /appearance_settings_custom_palettes_check/,
+    );
+    await expect(insert({ corners: 'pill' })).rejects.toThrow(/appearance_settings_corners_check/);
+    await expect(insert({ text_size: 'huge' })).rejects.toThrow(
+      /appearance_settings_text_size_check/,
+    );
+    await expect(insert({ font_fa: 'Bad Font' })).rejects.toThrow(
+      /appearance_settings_fonts_check/,
+    );
+    await expect(insert({ version: 0 })).rejects.toThrow(/appearance_settings_version_check/);
+    await expect(insert({ buyer_palettes: null })).rejects.toThrow(/null value/);
     await expect(insert({})).resolves.toBeDefined();
   });
 });

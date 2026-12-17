@@ -12,7 +12,7 @@ CREATE TABLE "storefront"."appearance_settings" (
     "tenant_id" TEXT NOT NULL,
     "default_palette" VARCHAR(4) NOT NULL,
     "buyer_choice" BOOLEAN NOT NULL,
-    "buyer_palettes" TEXT[],
+    "buyer_palettes" TEXT[] NOT NULL,
     "custom_palettes" JSONB NOT NULL,
     "corners" VARCHAR(8) NOT NULL,
     "text_size" VARCHAR(8) NOT NULL,
@@ -46,9 +46,13 @@ ALTER TABLE "storefront"."appearance_settings"
 -- Grants: inserted and read, never updated or deleted by the application.
 GRANT SELECT, INSERT ON TABLE "storefront"."appearance_settings" TO "mondapac_app";
 
--- A customer may keep one of the admin's own palettes (P1-P8) as well as A-D. The earlier CHECK
--- named only A-D; the new one validates under the ALTER's lock (no row can fail it).
+-- A customer may keep one of the admin's own palettes (P1-P8) as well as A-D. The accounts table is
+-- hot (every sign-in reads it), so the new CHECK is added NOT VALID (no table scan under the lock)
+-- and validated afterwards, which only takes SHARE UPDATE EXCLUSIVE. This storefront migration
+-- changes an identity-owned constraint on purpose: the column exists for this feature (buyer account
+-- Settings), and its list of palettes now grows with the storefront's.
 ALTER TABLE "identity"."accounts" DROP CONSTRAINT "accounts_storefront_palette_check";
 ALTER TABLE "identity"."accounts"
   ADD CONSTRAINT "accounts_storefront_palette_check"
-    CHECK ("storefront_palette" IS NULL OR "storefront_palette" ~ '^([A-D]|P[1-8])$');
+    CHECK ("storefront_palette" IS NULL OR "storefront_palette" ~ '^([A-D]|P[1-8])$') NOT VALID;
+ALTER TABLE "identity"."accounts" VALIDATE CONSTRAINT "accounts_storefront_palette_check";

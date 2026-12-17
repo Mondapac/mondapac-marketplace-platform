@@ -33,6 +33,7 @@ export class PublicSiteLogoController {
   ) {}
 
   @Get()
+  @RateLimit('public-catalogue')
   @ApiOperation({
     summary: 'The storefront appearance (public): logo and look',
     description:

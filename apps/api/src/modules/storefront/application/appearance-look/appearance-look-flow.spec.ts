@@ -222,6 +222,56 @@ describe.each([
     expect(admin.ok && admin.value.palettes.find((p) => p.code === 'P1')?.archived).toBe(true);
   });
 
+  it('lets the default move off a palette in the same save that archives it', async () => {
+    expect(
+      (await save({ customPalettes: [custom()], defaultPalette: 'P1', buyerPalettes: ['P1', 'B'] }))
+        .ok,
+    ).toBe(true);
+    // Archiving a palette that is still the default or still offered to buyers is refused...
+    const stillDefault = await save({
+      expectedVersion: 1,
+      customPalettes: [custom({ archived: true })],
+      defaultPalette: 'P1',
+      buyerPalettes: ['P1', 'B'],
+    });
+    expect(fieldsOf(stillDefault)).toEqual([
+      { path: 'defaultPalette', code: 'value' },
+      { path: 'buyerPalettes', code: 'value' },
+    ]);
+    // ...and accepted once both name another palette; buyers then see the new default.
+    const moved = await save({
+      expectedVersion: 1,
+      customPalettes: [custom({ archived: true })],
+      defaultPalette: 'A',
+      buyerPalettes: ['A', 'B'],
+    });
+    expect(moved.ok).toBe(true);
+    const pub = await viewPublicLook(deps, contextIn(market, 'customer'));
+    expect(pub.ok && pub.value.defaultPalette).toBe('A');
+    expect(pub.ok && pub.value.palettes.map((p) => p.code)).toEqual(['B', 'A', 'C', 'D']);
+  });
+
+  it('leaves archived colours unchecked (the gate runs again when it is brought back)', async () => {
+    expect((await save({ customPalettes: [custom()] })).ok).toBe(true);
+    const bad = { primary: '#f2a93b' };
+    const archived = await save({
+      expectedVersion: 1,
+      customPalettes: [custom({ archived: true }, bad)],
+    });
+    expect(archived.ok).toBe(true);
+    const back = await save({ expectedVersion: 2, customPalettes: [custom({}, bad)] });
+    expect(fieldsOf(back)).toEqual([{ path: 'customPalettes.0.colors.primary', code: 'contrast' }]);
+  });
+
+  it('shows the public side nothing of who changed the look, or the admin-only font list', async () => {
+    expect((await save({ customPalettes: [custom()] })).ok).toBe(true);
+    const pub = await viewPublicLook(deps, contextIn(market, 'customer'));
+    const text = JSON.stringify(pub.ok ? pub.value : null);
+    expect(text).not.toMatch(/changedBy|changedAt|fontChoices|accountId/u);
+    const admin = await viewAdminLook(deps, contextIn(market));
+    expect(admin.ok && admin.value.fontChoices).toBeDefined();
+  });
+
   it('writes nothing and no audit when nothing changed', async () => {
     const result = await save({});
     expect(result.ok && result.value.version).toBe(0);
