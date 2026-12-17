@@ -141,6 +141,13 @@ two-step code is asked only when a protected field changed. When the edit part s
 part did not, the protected changes stay in the draft with a message; closing the code dialog keeps the
 draft and shows nothing. Without the manage key the cards are read only and there is no switch.
 
+The page compares protected values the way the API stores them (NFC, trimmed, email in lower case,
+country and GA4 id in upper case), so a saved value never shows as a change again. The switch is a
+checkbox row, like the other settings rows. A user with only `storefront.seo.manage` can save the
+protected cards; the edit fields then show read only. The brief's prefill of the company details from
+the seller agreement is not built: the fields show examples instead (no source holds the platform's
+own company details yet).
+
 ## Known gaps (tracked)
 
 - The database CHECK for invisible characters lists the common `Cf` ranges by hand; the API's
