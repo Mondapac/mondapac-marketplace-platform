@@ -57,6 +57,10 @@ import { SendOrderReadyMail } from './application/use-cases/send-order-ready-mai
 import { SendOrderShippedMail } from './application/use-cases/send-order-shipped-mail.use-case';
 import { SendItemUnavailableRefundMail } from './application/use-cases/send-item-unavailable-refund-mail.use-case';
 import { SendSellerNewOrderMail } from './application/use-cases/send-seller-new-order-mail.use-case';
+import {
+  SendSeoIndexingChangedMail,
+  type SeoIndexingMailDependencies,
+} from './application/use-cases/send-seo-indexing-changed-mail.use-case';
 import { SendSellerOrderDisputedMail } from './application/use-cases/send-seller-order-disputed-mail.use-case';
 import { disputeNoticeSubscriptions } from './presentation/subscribers/dispute-notice.subscriptions';
 import { acceptanceReminderNoticeSubscriptions } from './presentation/subscribers/acceptance-reminder-notice.subscriptions';
@@ -104,6 +108,7 @@ import { customerReviewNoticeSubscriptions } from './presentation/subscribers/cu
 import { payoutNoticeSubscriptions } from './presentation/subscribers/payout-notice.subscriptions';
 import { inAppNoticeSubscriptions } from './presentation/subscribers/in-app-notice.subscriptions';
 import { orderMailSubscriptions } from './presentation/subscribers/order-mail.subscriptions';
+import { seoIndexingMailSubscriptions } from './presentation/subscribers/seo-indexing-mail.subscriptions';
 import { AdminSupportContactController } from './presentation/support-contact.controller';
 import { PublicSupportContactController } from './presentation/public-support-contact.controller';
 import { SupportMessageController } from './presentation/support-message.controller';
@@ -319,6 +324,26 @@ const OFFER_QUEUE_BACKLOG_PORTS: readonly [keyof OfferQueueBacklogDependencies, 
     ['transport', MAIL_TRANSPORT],
   ];
 
+const SEO_INDEXING_MAIL_PORTS: readonly [keyof SeoIndexingMailDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['identity', IDENTITY_FACADE],
+  ['transport', MAIL_TRANSPORT],
+  ['policy', NOTIFICATIONS_POLICY],
+];
+
+/** The senior admins' mail when the SEO indexing switch changes (SEO settings phase 3). */
+const seoIndexingMailProvider: FactoryProvider<SendSeoIndexingChangedMail> = {
+  provide: SendSeoIndexingChangedMail,
+  inject: [USE_CASE_GATE, ...SEO_INDEXING_MAIL_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new SendSeoIndexingChangedMail(
+      gate,
+      Object.fromEntries(
+        SEO_INDEXING_MAIL_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as SeoIndexingMailDependencies,
+    ),
+};
+
 /** The Offer queue backlog alert (risk-based Offer approval, slice 8). */
 const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = {
   provide: RaiseOfferQueueBacklogAlert,
@@ -400,6 +425,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     reviewHelpfulProvider,
     recordReviewRequestProvider,
     offerQueueBacklogProvider,
+    seoIndexingMailProvider,
     ...[
       RecordSellerOrderNotices,
       RecordAdminReviewNotice,
@@ -480,6 +506,12 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       'notifications',
       [RecordAdminReviewNotice],
       (adminNotice: RecordAdminReviewNotice) => systemRequestNoticeSubscriptions(adminNotice),
+    ),
+    // SEO settings phase 3: the senior admins are mailed when the indexing switch changes.
+    registerSubscriptionsFrom(
+      'notifications',
+      [SendSeoIndexingChangedMail],
+      (mail: SendSeoIndexingChangedMail) => seoIndexingMailSubscriptions(mail),
     ),
     // Reviews v2 phase 5: a delivered seller order is kept for the "How was your order?" mail.
     registerSubscriptionsFrom(

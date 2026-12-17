@@ -3,7 +3,7 @@
 The Market's SEO settings: the store, the admin API and the public read. Plan:
 `seo-admin-settings.md` (sections 2 to 5). Category overrides and focus keywords are S2, the
 admin UI is S3 and S4, the buyer app reads in S5, and the effective indexing rule plus the
-senior-admin mail are S6.
+senior-admin mail are S6 (built in SEO settings phase 3).
 
 ## Store
 
@@ -65,10 +65,33 @@ focus keyword. Defaults while nothing is saved. `no-store`; the buyer app caches
 - Audit `storefront.seo-settings.changed`: before `{version, indexing}`, after `{version,
 indexing, changed[], restoredFrom?, stepUpSessionId?, stepUpVerifiedAt?}`. Changed fields are
   names only.
-- Event `storefront.seo-indexing-changed.v1` (aggregate `seo-settings`, payload `{version}`),
-  written only when the indexing value moved (including by a restore). The name differs from the
-  brief (`storefront.seo-indexing.changed.v1`) because the event-name rule allows one verb
-  segment.
+- Event `storefront.seo-indexing-changed.v2` (aggregate `seo-settings`, payload
+  `{version, indexing}`), written only when the indexing value moved (including by a restore).
+  Phase 3 replaced v1 (payload `{version}`), which stays registered so an older row still decodes
+  and is no longer written: the senior admins' mail says on or off without reading the settings
+  again. The name differs from the brief (`storefront.seo-indexing.changed.v1`) because the
+  event-name rule allows one verb segment.
+
+## Senior admins' mail (phase 3)
+
+When the indexing switch moves, notifications mails the Market's senior admins
+(`notifications.seo-indexing-changed-mail` on the v2 event, use case
+`notifications.send-seo-indexing-changed-mail`, rule `system`). The recipients come from identity's
+`seoIndexingAlertRecipients`: admins of the Market who hold `storefront.seo.manage` (a protected key,
+so senior admins only), are active, have a verified email and an active second factor; at most 50.
+A contract spec keeps that key equal to storefront's declaration.
+
+- One plain-text mail per recipient, family `account`, template `seo-indexing-changed`: the new
+  value, the Market and the settings version. No person, no address and no link; the tab's history
+  names who changed it.
+- At most once: a failed recipient read throws (the delivery is retried); after the inbox mark, a
+  failed send is counted and not repeated, and a crash between the mark and the sends loses the
+  mail. Accepted (Hassan, Mohammad): the mail is a notice, not the control; step-up, the audit row
+  and the tab's history are. Sends share `application/mail-fan-out.ts` with the Offer backlog mail.
+- Two quick changes can arrive out of order; the version in each mail tells them apart. A v1 event
+  still unpublished at the deploy of phase 3 sends no mail.
+- Logs carry counts and ids only. English only (the admin panel is English); a translated mail is
+  register item FE-20261217-seo-indexing-mail-languages.
 
 ## Environment
 
