@@ -10,13 +10,20 @@ export const DEFAULT_SHELF_SIZE = 12;
 export interface ShelfRequest {
   readonly category?: string | undefined;
   readonly limit?: number | undefined;
+  /** Only the specials shelf pages: the page number (1 and up); absent = the first shelf. */
+  readonly page?: number | undefined;
 }
+
+/** The most pages the specials shelf answers. */
+export const MAX_SHELF_PAGE = 100;
 
 /** A checked shelf request. */
 export interface ShelfQuery {
   /** Only Offers of this platform category, or null for the whole Market. */
   readonly categoryId: Id<'Category'> | null;
   readonly limit: number;
+  /** The asked page, or null when the request did not page (the first shelf, as before). */
+  readonly page: number | null;
 }
 
 /** Checks a shelf request (pure): an optional category id and a limit of 1 to 24 (default 12). */
@@ -34,7 +41,11 @@ export function parseShelfQuery(request: ShelfRequest): Result<ShelfQuery, Searc
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_SHELF_SIZE) {
     return err({ code: 'validation.failed', fields: [{ path: 'limit', code: 'range' }] });
   }
-  return ok({ categoryId, limit });
+  const page = request.page ?? null;
+  if (page !== null && (!Number.isInteger(page) || page < 1 || page > MAX_SHELF_PAGE)) {
+    return err({ code: 'validation.failed', fields: [{ path: 'page', code: 'range' }] });
+  }
+  return ok({ categoryId, limit, page });
 }
 
 /** How many partner Offers are asked of ordering: its most, enough to fill a shelf after drops. */

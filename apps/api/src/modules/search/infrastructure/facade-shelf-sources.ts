@@ -38,9 +38,13 @@ export class FacadeShelfSources implements ShelfSources {
     }
   }
 
-  async specials(context: CallContext, limit: number): Promise<readonly ShelfSpecial[] | null> {
+  async specials(
+    context: CallContext,
+    limit: number,
+    offset = 0,
+  ): Promise<readonly ShelfSpecial[] | null> {
     try {
-      const result = await this.pricing.specialsInForce(context, { limit });
+      const result = await this.pricing.specialsInForce(context, { limit, offset });
       return result.ok ? result.value : null;
     } catch {
       return null;

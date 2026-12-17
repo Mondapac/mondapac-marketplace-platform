@@ -3,7 +3,11 @@ import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { PricingValidationFailed } from '../../contracts/pricing.facade';
-import { MAX_SPECIALS, type SpecialInForce } from '../../contracts/pricing-specials.facade';
+import {
+  MAX_SPECIALS,
+  MAX_SPECIALS_OFFSET,
+  type SpecialInForce,
+} from '../../contracts/pricing-specials.facade';
 import { effectivePriceAt, effectiveRegular } from '../../domain/price-series';
 import type { PriceSeriesRepository } from '../ports/price-series.repository';
 import type { SpecialsInForceReader } from '../ports/specials-in-force.reader';
@@ -23,7 +27,7 @@ export interface SpecialsInForceDependencies {
  * regular price beside it. A key appears once, so a list can be shorter than `limit`.
  */
 export class SpecialsInForceQuery extends UseCase<
-  { readonly limit: number },
+  { readonly limit: number; readonly offset?: number },
   readonly SpecialInForce[],
   PricingValidationFailed
 > {
@@ -41,11 +45,15 @@ export class SpecialsInForceQuery extends UseCase<
 
   protected async handle(
     context: CallContext,
-    input: { readonly limit: number },
+    input: { readonly limit: number; readonly offset?: number },
   ): Promise<Result<readonly SpecialInForce[], PricingValidationFailed>> {
     const limit = input?.limit;
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_SPECIALS) {
       return err({ code: 'validation.failed', fields: [{ path: 'limit', code: 'range' }] });
+    }
+    const offset = input.offset ?? 0;
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > MAX_SPECIALS_OFFSET) {
+      return err({ code: 'validation.failed', fields: [{ path: 'offset', code: 'range' }] });
     }
     const { market } = context;
     const now = this.deps.clock.now();
@@ -54,7 +62,7 @@ export class SpecialsInForceQuery extends UseCase<
       async () => {
         const found: SpecialInForce[] = [];
         const seen = new Set<string>();
-        for (const key of await this.deps.specials.candidates(market, now, limit)) {
+        for (const key of await this.deps.specials.candidates(market, now, limit, offset)) {
           const mapKey = `${key.offerId}/${key.variantId}`;
           if (seen.has(mapKey)) continue;
           seen.add(mapKey);

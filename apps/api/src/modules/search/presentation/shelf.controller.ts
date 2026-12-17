@@ -39,6 +39,9 @@ const cardFactsOf = ({
 const requestOf = (query: Record<string, unknown>): ShelfRequest =>
   shelfRequestOf(query, ['category', 'limit']);
 
+const specialsRequestOf = (query: Record<string, unknown>): ShelfRequest =>
+  shelfRequestOf(query, ['category', 'limit', 'page']);
+
 /**
  * The storefront's product shelves (storefront reads package): best sellers and specials. No
  * session is read: the actor is the Market's anonymous actor and the Market is the request's. In
@@ -110,10 +113,13 @@ export class ShelfController {
       'each with the special and the regular price (Money: minor units as a string and the ' +
       "currency). `regularPrice` is null unless the Market's was-price rule allows showing " +
       "it struck through (the unit sold at that price on enough days of the Market's window). " +
-      '`category` and `limit` as for best sellers.',
+      '`category` and `limit` as for best sellers. With `page` (1 to 100) the shelf is paged: ' +
+      'page N holds the next `limit` specials after the earlier pages (a page can hold fewer when ' +
+      'some are not shown) and the answer says `hasMore`.',
   })
   @ApiQuery({ name: 'category', required: false, description: 'A platform category id.' })
   @ApiQuery({ name: 'limit', required: false, description: '1 to 24, default 12.' })
+  @ApiQuery({ name: 'page', required: false, description: '1 to 100; omit for the first shelf.' })
   @ApiOkResponse({ type: SpecialsPageBody })
   @ApiBadRequestResponse({ description: 'validation.failed (details.fields)' })
   @ApiTooManyRequestsResponse({ description: 'request.throttled' })
@@ -122,8 +128,12 @@ export class ShelfController {
     @Call() context: CallContext,
     @Query() query: Record<string, unknown>,
   ): Promise<SpecialsPageBody> {
-    const page = this.answer(context, await this.specials.execute(context, requestOf(query)));
+    const page = this.answer(
+      context,
+      await this.specials.execute(context, specialsRequestOf(query)),
+    );
     return {
+      ...(page.hasMore === undefined ? {} : { hasMore: page.hasMore }),
       items: page.items.map((item) => ({
         offerId: item.offerId,
         productId: item.productId,

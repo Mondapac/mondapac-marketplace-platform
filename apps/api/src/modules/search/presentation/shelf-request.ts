@@ -13,10 +13,10 @@ export const fail = (status: number, code: string, details?: object): HttpExcept
  */
 export function shelfRequestOf(
   query: Record<string, unknown>,
-  allowed: readonly ('category' | 'limit')[],
+  allowed: readonly ('category' | 'limit' | 'page')[],
 ): ShelfRequest {
-  const { category, limit } = readQuery(query, allowed);
-  return { category, limit };
+  const { category, limit, page } = readQuery(query, allowed);
+  return { category, limit, ...(page === undefined ? {} : { page }) };
 }
 
 /** The query string of the bought-together route: `offer` and `limit`, nothing else. */
@@ -27,8 +27,13 @@ export function boughtTogetherRequestOf(query: Record<string, unknown>): BoughtT
 
 function readQuery(
   query: Record<string, unknown>,
-  allowed: readonly ('category' | 'offer' | 'limit')[],
-): { category: string | undefined; offer: string | undefined; limit: number | undefined } {
+  allowed: readonly ('category' | 'offer' | 'limit' | 'page')[],
+): {
+  category: string | undefined;
+  offer: string | undefined;
+  limit: number | undefined;
+  page: number | undefined;
+} {
   const fields = Object.keys(query)
     .filter((key) => !(allowed as readonly string[]).includes(key))
     .sort()
@@ -37,7 +42,7 @@ function readQuery(
       path: Array.from(key).slice(0, 64).join('').replace(/\p{C}/gu, '�'),
       code: 'unknown-field',
     }));
-  const text = (name: 'category' | 'offer' | 'limit'): string | undefined => {
+  const text = (name: 'category' | 'offer' | 'limit' | 'page'): string | undefined => {
     const value = query[name];
     if (value === undefined || !allowed.includes(name)) return undefined;
     if (typeof value !== 'string') {
@@ -54,6 +59,12 @@ function readQuery(
     if (WHOLE_NUMBER.test(limitText)) limit = Number(limitText);
     else fields.push({ path: 'limit', code: 'range' });
   }
+  const pageText = text('page');
+  let page: number | undefined;
+  if (pageText !== undefined) {
+    if (WHOLE_NUMBER.test(pageText)) page = Number(pageText);
+    else fields.push({ path: 'page', code: 'range' });
+  }
   if (fields.length > 0) throw fail(400, 'validation.failed', { fields });
-  return { category, offer, limit };
+  return { category, offer, limit, page };
 }
