@@ -2,6 +2,7 @@
 
 import {
   Banner,
+  RadioGroup,
   SaveBar,
   SettingInput,
   SettingRow,
@@ -246,20 +247,20 @@ export function ListingPanel({
       }
     >
       <SettingsSection title={t(`${P}.section.loading`)} description={t(`${P}.intro`)}>
-        <SettingRow
-          settingId={STYLE_CODE}
-          label={labelOf(STYLE_CODE)}
-          help={t(`${P}.style.help.${form.draft[STYLE_CODE]}`)}
-          changed={moved(STYLE_CODE)}
-          disabled={!canManage}
-        >
-          <SettingSelect
+        <div className="px-5 py-4">
+          <RadioGroup
+            legend={labelOf(STYLE_CODE)}
             name={STYLE_CODE}
-            value={form.draft[STYLE_CODE]}
-            onChange={(event) => setValue(STYLE_CODE, event.target.value)}
-            options={STYLES.map((style) => ({ value: style, label: t(`${P}.style.${style}`) }))}
+            value={form.draft[STYLE_CODE]!}
+            disabled={!canManage}
+            onChange={(style) => setValue(STYLE_CODE, style)}
+            options={STYLES.map((style) => ({
+              value: style,
+              label: t(`${P}.style.${style}`),
+              help: t(`${P}.style.help.${style}`),
+            }))}
           />
-        </SettingRow>
+        </div>
         <SettingRow
           settingId={PAGE_SIZE_CODE}
           label={labelOf(PAGE_SIZE_CODE)}

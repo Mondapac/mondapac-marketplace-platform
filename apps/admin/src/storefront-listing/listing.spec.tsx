@@ -85,7 +85,7 @@ describe('ListingPanel', () => {
 
   it('turns the automatic loads off outside the automatic style', () => {
     mount();
-    fireEvent.change(screen.getByLabelText('Loading style'), { target: { value: 'load-more' } });
+    fireEvent.click(screen.getByLabelText('Load more button'));
     expect(field('Automatic loads before the button').disabled).toBe(true);
   });
 
