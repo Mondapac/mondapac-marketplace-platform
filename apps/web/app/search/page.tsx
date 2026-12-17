@@ -3,6 +3,8 @@ import { SEARCH_SORTS, listingStateOf, throughOf } from '../../src/catalog/listi
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { findProductsThrough } from '../../src/catalog/through.ts';
+import { maxThroughOf } from '../../src/catalog/listing-settings.ts';
+import { loadListingSettings } from '../../src/catalog/listing-settings-source.ts';
 import {
   LiveSearchResults,
   ResultsHeading,
@@ -11,7 +13,6 @@ import {
   SearchResults,
 } from '../../src/search/search-page.tsx';
 import {
-  LISTING_PAGE_SIZE,
   QUERY_MIN,
   findStores,
   listingFacets,
@@ -84,13 +85,17 @@ async function Results({
     SEARCH_SORTS.includes(asked.sort) || (asked.sort === 'top-rated' && TOP_RATED_SORT_SHOWN)
       ? asked
       : { ...asked, sort: 'recommended' as const };
-  const through = throughOf(query, sorted.page);
+  const settings = await loadListingSettings();
+  const through =
+    settings.style === 'numbered'
+      ? sorted.page
+      : throughOf(query, sorted.page, maxThroughOf(settings));
   const scope = { q, ...(category ? { category: category.code } : {}) };
   const facets = await listingFacets(scope);
   if (live) {
     // The API gives no counts, filters, sort or store search: the results page is the grid alone.
     const products = await findProductsThrough(
-      { ...scope, ...sorted, pageSize: LISTING_PAGE_SIZE },
+      { ...scope, ...sorted, pageSize: settings.pageSize },
       through,
     );
     // A GTIN of a published variant opens that variant's product page (variants V8).
@@ -104,6 +109,7 @@ async function Results({
         categories={content.categories}
         state={sorted}
         through={through}
+        settings={settings}
         products={products}
         facets={facets}
         popular={content.popularSearches}
@@ -119,7 +125,7 @@ async function Results({
     },
   };
   const [products, counts, stores] = await Promise.all([
-    findProductsThrough({ ...scope, ...shown, pageSize: LISTING_PAGE_SIZE }, through),
+    findProductsThrough({ ...scope, ...shown, pageSize: settings.pageSize }, through),
     searchCategories(q),
     findStores(q),
   ]);
@@ -132,7 +138,8 @@ async function Results({
       state={shown}
       through={through}
       products={products}
-      pageSize={LISTING_PAGE_SIZE}
+      pageSize={settings.pageSize}
+      settings={settings}
       facets={facets}
       stores={stores}
       tab={query.tab === 'stores' ? 'stores' : 'products'}

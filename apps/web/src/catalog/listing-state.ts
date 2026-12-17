@@ -164,7 +164,7 @@ export function withPage(state: ListingState, page: number): ListingState {
   return { ...state, page };
 }
 
-/** The last page number a phone list may reach by Load more (absolute, not counted from `page`). */
+/** The last page number a list may reach by loading more when no setting says (absolute). */
 export const MAX_THROUGH = 8;
 
 /**
@@ -173,9 +173,9 @@ export const MAX_THROUGH = 8;
  * `through`, or with one that is not after `page` or is past MAX_THROUGH, it is just `page`.
  * Desktop links never carry it. At MAX_THROUGH the phone offers a "Next page" link instead.
  */
-export function throughOf(query: Query, page: number): number {
+export function throughOf(query: Query, page: number, maxThrough: number = MAX_THROUGH): number {
   const text = first(query.through);
-  if (text === undefined || !/^[0-9]{1,2}$/u.test(text)) return page;
+  if (text === undefined || !/^[0-9]{1,3}$/u.test(text)) return page;
   const through = Number(text);
-  return through > page && through <= MAX_THROUGH ? through : page;
+  return through > page && through <= maxThrough ? through : page;
 }

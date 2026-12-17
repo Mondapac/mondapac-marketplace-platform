@@ -340,6 +340,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/order-acceptance',
     // The footer Social media settings (settings; keys settings.social-media.view / .manage).
     'settings/admin/social-media',
+    // The storefront Product listings tab (settings; keys settings.storefront-listing.view / .manage).
+    'settings/admin/storefront-listing',
     // The storefront Appearance logo (storefront; keys storefront.appearance.view / .manage).
     'storefront/admin/appearance/logo',
     // The storefront SEO tab (storefront; keys storefront.seo.view / .edit): the settings, their
@@ -436,6 +438,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The footer Social media settings (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.social-media.manage.
     'settings/admin/social-media',
+    // The storefront Product listings tab (settings): every changed setting with its
+    // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
+    'settings/admin/storefront-listing',
     // The storefront Appearance logo (storefront): the slots, the footer switch, the alt text and
     // `expectedVersion`.
     'storefront/admin/appearance/logo',

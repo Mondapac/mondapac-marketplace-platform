@@ -32,8 +32,9 @@ import {
   type Crumb,
 } from '../../../src/catalog/results.tsx';
 import { findProductsThrough } from '../../../src/catalog/through.ts';
+import { maxThroughOf } from '../../../src/catalog/listing-settings.ts';
+import { loadListingSettings } from '../../../src/catalog/listing-settings-source.ts';
 import {
-  LISTING_PAGE_SIZE,
   categoryIsEmpty,
   childCounts,
   listingBanner,
@@ -125,6 +126,7 @@ export async function generateMetadata({ params, searchParams }: Props) {
       listingNoindex(state) ||
       liveFiltered ||
       state.page > 1 ||
+      query.through !== undefined ||
       direct ||
       empty ||
       facts?.seo?.noindex === true,
@@ -148,10 +150,14 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const basePath = direct ? `${path}?direct=1` : path;
   const listPath = withLiveParams(basePath, liveFilters);
   // A phone that pressed Load more has `?through=N`: pages `page` to N are one list.
-  const through = throughOf(query, state.page);
+  const settings = await loadListingSettings();
+  const through =
+    settings.style === 'numbered'
+      ? state.page
+      : throughOf(query, state.page, maxThroughOf(settings));
   const [result, facets, banner, origin] = await Promise.all([
     findProductsThrough(
-      { ...scope, ...state, live: liveFilters, pageSize: LISTING_PAGE_SIZE },
+      { ...scope, ...state, live: liveFilters, pageSize: settings.pageSize },
       through,
     ),
     listingFacets(baseScope),
@@ -173,7 +179,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const shown = children.filter((child) => counts?.get(child.code) !== 0);
   const other = facts?.depth === OTHER_DEPTH && facts.directCount !== 0;
   const total = result.total ?? 0;
-  const pages = Math.ceil(total / LISTING_PAGE_SIZE);
+  const pages = Math.ceil(total / settings.pageSize);
   const filtered = activeFilterCount(state.filters) > 0 || liveFilterCount(liveFilters) > 0;
   // The listing's currency, for the price bands: the API's prices carry it.
   const currency = result.items.find((item) => item.price !== undefined)?.price?.currency;
@@ -210,6 +216,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     !listingNoindex(state) &&
     liveFilterCount(liveFilters) === 0 &&
     state.page === 1 &&
+    through === state.page &&
     !direct &&
     !empty &&
     facts?.seo?.noindex !== true;
@@ -286,7 +293,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           <div className="rbar">
             <ResultCount
               page={state.page}
-              pageSize={LISTING_PAGE_SIZE}
+              pageSize={settings.pageSize}
               total={total}
               through={through}
             />
@@ -297,7 +304,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       <ProductResults
         result={result}
         hrefFor={(page) => listingHref(listPath, withPage(state, page))}
-        loadMore={{ scope, state, path: listPath, through }}
+        loadMore={{ scope, state, path: listPath, through, settings }}
         {...(live ? {} : { pager: <NumberedPager path={listPath} state={state} pages={pages} /> })}
         empty={
           filtered ? (

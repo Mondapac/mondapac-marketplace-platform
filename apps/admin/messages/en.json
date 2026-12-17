@@ -2184,7 +2184,10 @@
         "failed": "Failed",
         "waiting": "Waiting"
       },
-      "market": { "on": "On", "off": "Off" },
+      "market": {
+        "on": "On",
+        "off": "Off"
+      },
       "per-month": "{formatted} photos a month",
       "override-until": "Override until {when}",
       "used-value": "{used} of {limit}, starts again {when}",
@@ -5199,8 +5202,8 @@
         "blocked-words": "Blocked words",
         "social-media": "Social media",
         "appearance": "Appearance",
-        "seo": "SEO",
-        "photo-studio": "Photo studio"
+        "photo-studio": "Photo studio",
+        "seo": "SEO"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
@@ -5221,9 +5224,9 @@
         "languages": "Languages,translation,Persian,Arabic,fa,ar,right-to-left,RTL,locale,buyer language",
         "blocked-words": "Profanity,bad language,swear words,banned words,moderation,filter,political,religious",
         "appearance": "Logo,header logo,footer logo,brand,favicon,look,colours,fonts,theme",
-        "seo": "SEO,search,google,title,description,share image,site icon,favicon,sitemap,meta,templates",
         "social-media": "Instagram,Facebook,TikTok,YouTube,X,Twitter,LinkedIn,Pinterest,WhatsApp,Telegram,footer,links,ABN,social links",
-        "photo-studio": "Photo,studio,cutout,background,remove,engine,images,CPU,shadow,retouch,colour,preview"
+        "photo-studio": "Photo,studio,cutout,background,remove,engine,images,CPU,shadow,retouch,colour,preview",
+        "seo": "SEO,search,google,title,description,share image,site icon,favicon,sitemap,meta,templates"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -5254,8 +5257,8 @@
         "blocked-words": "Words the catalogue, reviews and assistant refuse or hold, by language and category",
         "social-media": "The social networks shown in the storefront footer, their links and the company ABN",
         "appearance": "How the buyer site looks: the logo in the header and footer, and later its colours and fonts",
-        "seo": "How the buyer site appears in search results and when a link is shared: names, descriptions, the share picture, the site icon and page templates",
-        "photo-studio": "Turn the photo studio on or off, set how product photos look, and switch the cutout engine"
+        "photo-studio": "Turn the photo studio on or off, set how product photos look, and switch the cutout engine",
+        "seo": "How the buyer site appears in search results and when a link is shared: names, descriptions, the share picture, the site icon and page templates"
       }
     },
     "sub": {
@@ -21293,13 +21296,12 @@
         ],
         "related": []
       },
-      "settings-storefront-seo": {
-        "title": "SEO",
-        "about": "How the buyer site appears in search results and when a link to it is shared: the store name, the title and description, the share picture, the site icon and the title templates of each page type.",
+      "settings-storefront-listings": {
+        "title": "Product listings",
+        "about": "How the buyer site's product lists bring more products: numbered pages, a Load more button, or automatically on scroll.",
         "good": [
-          "One Save at the bottom saves the whole tab. Pictures are uploaded when you choose them but only take effect when you save.",
-          "The previews show roughly how a search result and a shared link look. Search engines may still choose their own text.",
-          "Restoring an older version makes it a new version; the older one stays in the history.",
+          "The first products and the page links are always in the page, so search engines see every list.",
+          "The same setting applies to category, search, brand, store and offers pages.",
           "Each change is kept in the history and the audit log."
         ],
         "related": []
@@ -21310,6 +21312,17 @@
         "good": [
           "A network shows only when it is switched on and has a link.",
           "Links must be https and on the network's own address.",
+          "Each change is kept in the history and the audit log."
+        ],
+        "related": []
+      },
+      "settings-storefront-seo": {
+        "title": "SEO",
+        "about": "How the buyer site appears in search results and when a link to it is shared: the store name, the title and description, the share picture, the site icon and the title templates of each page type.",
+        "good": [
+          "One Save at the bottom saves the whole tab. Pictures are uploaded when you choose them but only take effect when you save.",
+          "The previews show roughly how a search result and a shared link look. Search engines may still choose their own text.",
+          "Restoring an older version makes it a new version; the older one stays in the history.",
           "Each change is kept in the history and the audit log."
         ],
         "related": []
@@ -23669,165 +23682,65 @@
     "tabs": {
       "label": "Storefront settings",
       "appearance": "Appearance",
+      "listings": "Product listings",
       "seo": "SEO"
     }
   },
-  "seo-settings": {
-    "title": "SEO",
-    "permission-view": "SEO: view",
-    "load-failed": "Couldn't load the SEO settings.",
+  "storefront-listing-settings": {
+    "title": "Product listings",
+    "permission-view": "Product listings: view",
+    "load-failed": "Couldn't load the product listing settings.",
     "read-only": "You can view these settings but not change them.",
-    "version-defaults": "Not changed yet. The buyer site uses the built-in values.",
-    "saved": "Saved. The buyer site uses the new SEO settings.",
-    "not-set": "Not set",
-    "picture-set": "A picture",
-    "choose": "Choose a picture",
-    "replace": "Replace",
-    "remove": "Remove",
-    "remove-kind": {
-      "share": "Remove the share picture",
-      "icon": "Remove the site icon"
+    "intro": "How the buyer site's product lists bring more products: category, search, brand, store and offers pages, on phone, tablet and desktop. The first products and the numbered page links are always in the page, so search engines see them.",
+    "version-defaults": "Not changed yet. The buyer site loads products automatically on scroll.",
+    "changed-before": "Changed by an admin. Each change is in the audit log.",
+    "saved": "Saved.",
+    "review-section": "Review",
+    "section": {
+      "loading": "Loading more products"
     },
-    "uploading": "Uploading…",
-    "changed": "Changed",
-    "field": {
-      "siteName": "Site name",
-      "titleTemplate": "Title template",
-      "defaultDescription": "Default description",
-      "shareImage": "Share picture",
-      "shareAlt": "Share picture description",
-      "sellerPages": "Seller pages",
-      "siteIcon": "Site icon"
-    },
-    "invalid": {
-      "siteName": "Enter the site name, at most 60 characters.",
-      "titleTemplate": "Keep '{title}' in the template, use only '{title}' and '{site}', at most 40 characters.",
-      "defaultDescription": "Use 50 to 160 characters.",
-      "shareAlt": "Describe the picture in 1 to 125 characters."
-    },
-    "status": {
-      "title": "Status",
-      "intro": "Whether search engines may list the buyer site.",
-      "indexing": "Search engines",
-      "on": "On",
-      "off": "Off",
-      "on-text": "Search engines may list the buyer site.",
-      "off-text": "The buyer site asks search engines not to list it.",
-      "sample": "The shop still runs on sample data, so listing cannot be switched on yet.",
-      "ceiling": "This environment keeps every page out of search engines whatever the switch says."
-    },
-    "search": {
-      "title": "Search appearance",
-      "intro": "How the site shows in search results and in a link someone shares in a chat. A product, category or seller page can have its own text in the page types below.",
-      "site-name-help": "The name search engines and shared links show, at most {max} characters.",
-      "title-template-help": "How a page title is built, at most {max} characters. '{title}' is the page's own title and '{site}' the site name, for example '{title} | {site}'.",
-      "description-help": "Used when a page has no description of its own, {min} to {max} characters. Write one or two plain sentences about the shop.",
-      "counter": "{count} of {max}",
-      "share-help": "The picture shown when a link to the site is shared. PNG, WebP or JPEG up to 5 MB, at least 1200 by 630 px; it is cut to that shape from the centre.",
-      "alt-help": "Read aloud instead of the picture, 1 to {max} characters.",
-      "seller-pages-help": "Whether seller pages may be listed by search engines."
-    },
-    "seller-pages": {
-      "with-products": "Only sellers with products",
-      "none": "None"
-    },
-    "previews": {
-      "title": "Previews",
-      "google": "Search result",
-      "share": "Shared link",
-      "address": "mondapac.com.au › example",
-      "no-picture": "No share picture yet"
-    },
-    "sample": {
-      "title": "Fresh dates 500 g",
-      "site": "Your site"
-    },
-    "icon": {
-      "title": "Site icon",
-      "intro": "The small picture in browser tabs, bookmarks and on a phone's home screen. Use a square PNG or WebP of at least 512 by 512 px, up to 2 MB. All sizes are made from it. The icon is used when you save.",
-      "leaf": "Built-in leaf icon"
-    },
-    "page-types": {
-      "title": "Page types",
-      "intro": "The title and description template of each kind of page. Leave a template empty to use the built-in text.",
-      "col": {
-        "type": "Page type",
-        "title": "Title",
-        "description": "Description",
-        "action": "Edit"
-      },
-      "type": {
-        "home": "Home page",
-        "category": "Category page",
-        "product": "Product page",
-        "seller": "Seller page",
-        "sellers": "Sellers list",
-        "landing": "Landing page"
-      },
-      "default": "Default",
-      "edit": "Edit",
-      "edit-type": "Edit {type}",
-      "apply": "Apply",
-      "drawer-title": "{type} templates",
-      "drawer-intro": "You can use these words in a template: {words}. They are replaced for each page.",
-      "field": {
-        "title": "Page title",
-        "title-help": "At most {max} characters.",
-        "description": "Page description",
-        "description-help": "At most {max} characters."
-      },
-      "problem": {
-        "too-long": "This is too long.",
-        "character": "Remove the special characters, such as < and >.",
-        "placeholder": "Use only the words listed above, each in braces."
+    "style": {
+      "numbered": "Numbered pages",
+      "load-more": "Load more button",
+      "auto": "Automatic on scroll",
+      "help": {
+        "numbered": "Buyers move between numbered pages (Previous, 1 2 3, Next).",
+        "load-more": "A Load more button adds the next products to the list.",
+        "auto": "The next products load as the buyer nears the end of the list, then a Load more button appears so the footer stays reachable."
       }
     },
-    "history": {
-      "title": "History",
-      "intro": "The last versions of these settings. Restore brings an older version back as a new one.",
-      "empty": "No saved versions yet.",
-      "load-failed": "Couldn't load the history.",
-      "row-title": "Version {version}",
-      "current": "Current",
-      "row-who": "{who} · {when}",
-      "restore": "Restore",
-      "restore-version": "Restore version {version}",
-      "restore-blocked": "Save or discard your changes first.",
-      "confirm-title": "Restore version {version}?",
-      "confirm-body": "Version {version} becomes the settings in force, as a new version. The current settings stay in the history.",
-      "confirm-restore": "Restore",
-      "restoring": "Restoring…",
-      "cancel": "Cancel",
-      "restored": "Restored."
-    },
-    "drawer": {
-      "close": "Close",
-      "cancel": "Cancel",
-      "discard-title": "Discard changes?",
-      "discard-message": "You have unsaved input. If you close now, it is lost.",
-      "keep-editing": "Keep editing",
-      "discard": "Discard"
+    "field": {
+      "storefront-listing-style": {
+        "label": "Loading style"
+      },
+      "storefront-listing-page-size": {
+        "label": "Products per load",
+        "help": "12, 24, 36, 48 or 60, so rows of 2, 3, 4 and 6 columns are always full. Also the page size of the numbered pages."
+      },
+      "storefront-listing-auto-loads": {
+        "label": "Automatic loads before the button",
+        "help": "After this many automatic loads the Load more button appears. 0 means the button never appears.",
+        "help-off": "Used only with Automatic on scroll."
+      },
+      "storefront-listing-max-products": {
+        "label": "Maximum products on one page",
+        "help": "After this many products a Next page link opens the next numbered page, so a phone never holds a very long list. 96 to 480, in steps of 12.",
+        "help-off": "Not used with Numbered pages, which always show one page at a time."
+      }
     },
     "error": {
+      "storefront-listing-style": "Choose one of the loading styles.",
+      "storefront-listing-page-size": "Choose 12, 24, 36, 48 or 60.",
+      "storefront-listing-auto-loads": "Enter a whole number from 0 to {autoMax}.",
+      "storefront-listing-max-products": "Enter a number from {min} to {max} in steps of {step}.",
       "invalid": "One of these values isn't allowed.",
       "conflict": "Someone changed these settings. Reload the page and try again.",
-      "version-missing": "That version no longer exists.",
-      "image-missing": "A chosen picture is no longer available. Choose it again.",
-      "protected": "That version changes protected settings. Ask an administrator who can manage them.",
-      "file-type": "Use a PNG or WebP picture (a JPEG is fine for the share picture).",
-      "file-too-large": "That picture is too large.",
-      "file-too-small": "That picture is too small.",
-      "file-too-many-pixels": "That picture has too many pixels. Use a smaller one.",
-      "file-not-square": "The site icon must be square.",
-      "file-busy": "The server is busy. Try again in a moment.",
-      "file-unreadable": "That file could not be read as a picture.",
-      "denied": "You don't have permission to do that.",
-      "acting-as": "You can't change settings while acting as a seller.",
-      "csrf": "Your session needs a refresh. Reload the page and try again.",
-      "throttled": "Too many tries. Wait a moment and try again.",
-      "unavailable": "The service is unavailable. Try again in a moment.",
-      "unknown": "Something went wrong. Try again.",
-      "icon-failed": "The texts are saved, but the site icon was not. Choose the icon again and save."
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
     }
   },
   "appearance-settings": {
@@ -24002,7 +23915,7 @@
         "unknown": "The change could not be saved. Try again."
       },
       "save": "Save",
-      "saving": "Saving\u2026",
+      "saving": "Saving…",
       "saved": "Saved.",
       "saved-off": "The photo studio is off.",
       "applies-note": "Changes apply to photos uploaded from now on. Photos already processed keep their look until they are processed again.",
@@ -24011,8 +23924,8 @@
     "check": {
       "section": "Check a photo",
       "intro": "Found a product photo on another website? Check whether it is one of ours: studio photos carry an invisible Mondapac mark that tells which product and seller it came from.",
-      "choose": "Choose a picture\u2026",
-      "checking": "Checking\u2026",
+      "choose": "Choose a picture…",
+      "checking": "Checking…",
       "choose-help": "JPEG, PNG, WebP or AVIF, up to 4 MB. Use the file as you found it: don't resize or crop it.",
       "found-title": "Mondapac mark found",
       "found-body": "{name} carries the invisible mark of one of our product photos.",
@@ -24051,7 +23964,7 @@
       "status-none": "All photos already use the current settings.",
       "status-waiting": "{count, plural, one {1 photo does not use the current settings yet} other {# photos do not use the current settings yet}}{legacy, plural, =0 {.} one { (1 was uploaded before the studio).} other { (# were uploaded before the studio).}}",
       "button": "Re-process all photos",
-      "reading": "Counting photos\u2026",
+      "reading": "Counting photos…",
       "note": "Save your settings first: photos are processed with the saved settings. You confirm the number of photos and a two-step code next.",
       "queued": "{count, plural, =0 {No photos needed queuing.} one {1 photo is queued. The shop shows its new version when it is ready.} other {# photos are queued. The shop shows each new version when it is ready.}}",
       "queued-more": "{count, plural, one {1 photo is queued.} other {# photos are queued.}} {remaining, plural, one {1 is left: press Re-process all photos again for it.} other {# are left: press Re-process all photos again for them.}}",
@@ -24067,7 +23980,7 @@
         "shop": "New uploads go first. The shop keeps showing the current photos until each new version is ready.",
         "cancel": "Cancel",
         "confirm": "{count, plural, one {Re-process 1 photo} other {Re-process # photos}}",
-        "starting": "Queuing\u2026",
+        "starting": "Queuing…",
         "code-note": "You will be asked for a two-step code."
       },
       "problem": {
@@ -24128,6 +24041,164 @@
       "body": "Background removal runs on this server, so the site may be slower.",
       "runs": "{runs} of {cap} cutouts in the last 24 hours.",
       "link": "Photo studio settings"
+    }
+  },
+  "seo-settings": {
+    "title": "SEO",
+    "permission-view": "SEO: view",
+    "load-failed": "Couldn't load the SEO settings.",
+    "read-only": "You can view these settings but not change them.",
+    "version-defaults": "Not changed yet. The buyer site uses the built-in values.",
+    "saved": "Saved. The buyer site uses the new SEO settings.",
+    "not-set": "Not set",
+    "picture-set": "A picture",
+    "choose": "Choose a picture",
+    "replace": "Replace",
+    "remove": "Remove",
+    "remove-kind": {
+      "share": "Remove the share picture",
+      "icon": "Remove the site icon"
+    },
+    "uploading": "Uploading…",
+    "changed": "Changed",
+    "field": {
+      "siteName": "Site name",
+      "titleTemplate": "Title template",
+      "defaultDescription": "Default description",
+      "shareImage": "Share picture",
+      "shareAlt": "Share picture description",
+      "sellerPages": "Seller pages",
+      "siteIcon": "Site icon"
+    },
+    "invalid": {
+      "siteName": "Enter the site name, at most 60 characters.",
+      "titleTemplate": "Keep '{title}' in the template, use only '{title}' and '{site}', at most 40 characters.",
+      "defaultDescription": "Use 50 to 160 characters.",
+      "shareAlt": "Describe the picture in 1 to 125 characters."
+    },
+    "status": {
+      "title": "Status",
+      "intro": "Whether search engines may list the buyer site.",
+      "indexing": "Search engines",
+      "on": "On",
+      "off": "Off",
+      "on-text": "Search engines may list the buyer site.",
+      "off-text": "The buyer site asks search engines not to list it.",
+      "sample": "The shop still runs on sample data, so listing cannot be switched on yet.",
+      "ceiling": "This environment keeps every page out of search engines whatever the switch says."
+    },
+    "search": {
+      "title": "Search appearance",
+      "intro": "How the site shows in search results and in a link someone shares in a chat. A product, category or seller page can have its own text in the page types below.",
+      "site-name-help": "The name search engines and shared links show, at most {max} characters.",
+      "title-template-help": "How a page title is built, at most {max} characters. '{title}' is the page's own title and '{site}' the site name, for example '{title} | {site}'.",
+      "description-help": "Used when a page has no description of its own, {min} to {max} characters. Write one or two plain sentences about the shop.",
+      "counter": "{count} of {max}",
+      "share-help": "The picture shown when a link to the site is shared. PNG, WebP or JPEG up to 5 MB, at least 1200 by 630 px; it is cut to that shape from the centre.",
+      "alt-help": "Read aloud instead of the picture, 1 to {max} characters.",
+      "seller-pages-help": "Whether seller pages may be listed by search engines."
+    },
+    "seller-pages": {
+      "with-products": "Only sellers with products",
+      "none": "None"
+    },
+    "previews": {
+      "title": "Previews",
+      "google": "Search result",
+      "share": "Shared link",
+      "address": "mondapac.com.au › example",
+      "no-picture": "No share picture yet"
+    },
+    "sample": {
+      "title": "Fresh dates 500 g",
+      "site": "Your site"
+    },
+    "icon": {
+      "title": "Site icon",
+      "intro": "The small picture in browser tabs, bookmarks and on a phone's home screen. Use a square PNG or WebP of at least 512 by 512 px, up to 2 MB. All sizes are made from it. The icon is used when you save.",
+      "leaf": "Built-in leaf icon"
+    },
+    "page-types": {
+      "title": "Page types",
+      "intro": "The title and description template of each kind of page. Leave a template empty to use the built-in text.",
+      "col": {
+        "type": "Page type",
+        "title": "Title",
+        "description": "Description",
+        "action": "Edit"
+      },
+      "type": {
+        "home": "Home page",
+        "category": "Category page",
+        "product": "Product page",
+        "seller": "Seller page",
+        "sellers": "Sellers list",
+        "landing": "Landing page"
+      },
+      "default": "Default",
+      "edit": "Edit",
+      "edit-type": "Edit {type}",
+      "apply": "Apply",
+      "drawer-title": "{type} templates",
+      "drawer-intro": "You can use these words in a template: {words}. They are replaced for each page.",
+      "field": {
+        "title": "Page title",
+        "title-help": "At most {max} characters.",
+        "description": "Page description",
+        "description-help": "At most {max} characters."
+      },
+      "problem": {
+        "too-long": "This is too long.",
+        "character": "Remove the special characters, such as < and >.",
+        "placeholder": "Use only the words listed above, each in braces."
+      }
+    },
+    "history": {
+      "title": "History",
+      "intro": "The last versions of these settings. Restore brings an older version back as a new one.",
+      "empty": "No saved versions yet.",
+      "load-failed": "Couldn't load the history.",
+      "row-title": "Version {version}",
+      "current": "Current",
+      "row-who": "{who} · {when}",
+      "restore": "Restore",
+      "restore-version": "Restore version {version}",
+      "restore-blocked": "Save or discard your changes first.",
+      "confirm-title": "Restore version {version}?",
+      "confirm-body": "Version {version} becomes the settings in force, as a new version. The current settings stay in the history.",
+      "confirm-restore": "Restore",
+      "restoring": "Restoring…",
+      "cancel": "Cancel",
+      "restored": "Restored."
+    },
+    "drawer": {
+      "close": "Close",
+      "cancel": "Cancel",
+      "discard-title": "Discard changes?",
+      "discard-message": "You have unsaved input. If you close now, it is lost.",
+      "keep-editing": "Keep editing",
+      "discard": "Discard"
+    },
+    "error": {
+      "invalid": "One of these values isn't allowed.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "version-missing": "That version no longer exists.",
+      "image-missing": "A chosen picture is no longer available. Choose it again.",
+      "protected": "That version changes protected settings. Ask an administrator who can manage them.",
+      "file-type": "Use a PNG or WebP picture (a JPEG is fine for the share picture).",
+      "file-too-large": "That picture is too large.",
+      "file-too-small": "That picture is too small.",
+      "file-too-many-pixels": "That picture has too many pixels. Use a smaller one.",
+      "file-not-square": "The site icon must be square.",
+      "file-busy": "The server is busy. Try again in a moment.",
+      "file-unreadable": "That file could not be read as a picture.",
+      "denied": "You don't have permission to do that.",
+      "acting-as": "You can't change settings while acting as a seller.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "throttled": "Too many tries. Wait a moment and try again.",
+      "unavailable": "The service is unavailable. Try again in a moment.",
+      "unknown": "Something went wrong. Try again.",
+      "icon-failed": "The texts are saved, but the site icon was not. Choose the icon again and save."
     }
   }
 }

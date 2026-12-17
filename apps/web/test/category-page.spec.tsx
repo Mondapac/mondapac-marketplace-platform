@@ -14,6 +14,8 @@ const api = vi.hoisted(() => ({
   paths: [] as string[],
   items: [] as unknown[],
   extra: {},
+  /** The answer of the listing settings route; null = refused. */
+  settings: null as Record<string, unknown> | null,
 }));
 
 vi.mock('next/headers', () => ({
@@ -73,6 +75,10 @@ vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
   apiGet: (path: string): Promise<ApiRead<unknown>> => {
     api.paths.push(path);
     if (path.startsWith('catalog/categories')) return Promise.resolve({ kind: 'ok', body: TREE });
+    if (path === 'settings/public/storefront-listing')
+      return Promise.resolve(
+        api.settings === null ? { kind: 'failed' } : { kind: 'ok', body: api.settings },
+      );
     return Promise.resolve({
       kind: 'ok',
       body: { items: api.items, hasMore: false, ...api.extra },
@@ -107,6 +113,7 @@ beforeEach(() => {
   api.paths.length = 0;
   api.items = [ITEM];
   api.extra = {};
+  api.settings = null;
 });
 
 describe('category page on the live tree', () => {
@@ -243,5 +250,48 @@ describe('category page with variant filters (attributes A7, variants V8)', () =
     expect(meta.alternates?.canonical).toBe('https://shop.example/c/lamb-chops');
     const plain = await generateMetadata(props('lamb-chops'));
     expect(plain.robots).not.toEqual({ index: false, follow: true });
+  });
+});
+
+describe('category page lazy load settings', () => {
+  const AUTO = { style: 'auto', pageSize: 36, autoLoads: 3, maxProducts: 240 };
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      ...ITEM,
+      offerId: id(200 + i),
+      productId: id(300 + i),
+      name: `Chop ${i + 1}`,
+    }));
+  const cardsIn = (page: string) => (page.match(/<article/gu) ?? []).length;
+
+  it('stays numbered, with a page of 24, when the settings cannot be read', async () => {
+    api.items = many(40);
+    api.extra = { hasMore: true };
+    const page = await html('lamb-chops');
+    expect(page).not.toContain('lm-wrap');
+    expect(cardsIn(page)).toBe(24);
+  });
+
+  it('lists a batch of the set size and keeps the numbered pager in the HTML', async () => {
+    api.settings = AUTO;
+    api.items = many(40);
+    api.extra = { hasMore: true };
+    const page = await html('lamb-chops');
+    expect(cardsIn(page)).toBe(36);
+    expect(page).toContain('lm-wrap');
+    // The numbered pager is in the markup for crawlers and for a browser without a script.
+    expect(page).toMatch(/<nav class="pager[^"]*"[\s\S]*href="\/c\/lamb-chops\?page=2"/u);
+  });
+
+  it('keeps an address with ?through out of the index', async () => {
+    api.settings = AUTO;
+    const meta = await generateMetadata(props('lamb-chops', { through: '3' }));
+    expect(meta.robots).toEqual({ index: false, follow: true });
+    expect((await generateMetadata(props('lamb-chops'))).robots).not.toEqual({
+      index: false,
+      follow: true,
+    });
+    // A page with ?through has no structured data: it is not the indexable plain page.
+    expect(await html('lamb-chops', { through: '3' })).not.toContain('application/ld+json');
   });
 });

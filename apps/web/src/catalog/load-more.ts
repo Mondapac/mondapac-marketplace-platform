@@ -1,9 +1,11 @@
 'use server';
 
 import type { ProductPage } from '../storefront/catalog.ts';
-import { LISTING_PAGE_SIZE, findProducts } from '../storefront/catalog.ts';
+import { findProducts } from '../storefront/catalog.ts';
 import { liveFiltersOf } from './live-filters.ts';
 import { listingStateOf } from './listing-state.ts';
+import { isListingPageSize, maxThroughOf } from './listing-settings.ts';
+import { loadListingSettings } from './listing-settings-source.ts';
 
 // The server action behind a phone listing's "Load more": the next page of the same listing.
 // What the browser sends is input: the scope is length-checked, the filters and sort are read
@@ -20,6 +22,8 @@ export interface LoadMoreRequest {
   /** The listing's query string (filters and sort), as `listingHref` writes it on its address. */
   readonly query: string;
   readonly page: number;
+  /** The listing's products per load, as the page was rendered with it. */
+  readonly pageSize: number;
 }
 
 const WORDS = /^\P{Cc}{1,100}$/u;
@@ -27,8 +31,12 @@ const CODE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
 
 export async function loadMoreProducts(raw: unknown): Promise<ProductPage | null> {
   if (typeof raw !== 'object' || raw === null) return null;
-  const { scope, query, page } = raw as Partial<LoadMoreRequest>;
+  const { scope, query, page, pageSize } = raw as Partial<LoadMoreRequest>;
   if (typeof page !== 'number' || !Number.isInteger(page) || page < 2 || page > 100) return null;
+  if (!isListingPageSize(pageSize)) return null;
+  // The page is bounded by the setting's cap, read now, so a hand-made request cannot ask for more.
+  const settings = await loadListingSettings();
+  if (page > maxThroughOf({ ...settings, pageSize })) return null;
   if (
     typeof query !== 'string' ||
     query.length > 2000 ||
@@ -54,6 +62,6 @@ export async function loadMoreProducts(raw: unknown): Promise<ProductPage | null
     ...state,
     live: liveFiltersOf(record),
     page,
-    pageSize: LISTING_PAGE_SIZE,
+    pageSize,
   });
 }
