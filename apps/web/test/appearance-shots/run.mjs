@@ -39,7 +39,7 @@ const { chromium } = requireFrom(process.env.PLAYWRIGHT_PATH ?? 'playwright');
 const browser = await chromium.launch(
   process.env.CHROME ? { executablePath: process.env.CHROME } : {},
 );
-for (const scenario of ['default', 'custom']) {
+for (const scenario of ['default', 'custom', 'fonts-en', 'fonts-fa', 'fonts-ar']) {
   for (const width of [1280, 390]) {
     const ctx = await browser.newContext({
       viewport: { width, height: 700 },
@@ -50,9 +50,15 @@ for (const scenario of ['default', 'custom']) {
     await page.waitForSelector('header');
     await page.waitForTimeout(500);
     const png = await page.screenshot({ fullPage: true });
-    await sharp(png)
-      .png({ compressionLevel: 9, effort: 10 })
-      .toFile(join(out, `appearance-${scenario}-${width}.png`));
+    if (scenario.startsWith('fonts-')) {
+      await sharp(png)
+        .webp({ quality: 82 })
+        .toFile(join(out, `appearance-${scenario}-${width}.webp`));
+    } else {
+      await sharp(png)
+        .png({ compressionLevel: 9, effort: 10 })
+        .toFile(join(out, `appearance-${scenario}-${width}.png`));
+    }
     await ctx.close();
   }
 }
