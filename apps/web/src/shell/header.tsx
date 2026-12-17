@@ -10,11 +10,19 @@ import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useSearchSubmit } from '../search/search-focus.tsx';
 import { useSuggestBox } from '../search/suggest-box.tsx';
+import type { SiteLogo } from '../storefront/site-logo.ts';
 import type { DeliveryArea } from '../storefront/types.ts';
 import { Logo } from './logo.tsx';
 import { useStore } from './store-context.tsx';
 
-export function Header({ delivery }: { readonly delivery: DeliveryArea }) {
+export function Header({
+  delivery,
+  logo,
+}: {
+  readonly delivery: DeliveryArea;
+  /** The admin's site logo; absent shows the built-in icon and store name. */
+  readonly logo?: SiteLogo | undefined;
+}) {
   const t = useTranslations('header');
   const name = useTranslations('store')('name');
   const locale = useLocale();
@@ -62,7 +70,7 @@ export function Header({ delivery }: { readonly delivery: DeliveryArea }) {
     <header className="top" ref={ref}>
       <div className="top-in">
         <div className="lead">
-          <Logo name={name} href="/" />
+          <Logo name={name} href="/" logo={logo} place="header" />
         </div>
         <HeaderSearch
           key={query}

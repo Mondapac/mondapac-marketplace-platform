@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { sealArt } from '../certification/certification-seal.tsx';
 import { deliverToLabel } from '../delivery/deliver-to.ts';
 import { abnShown } from '../storefront/footer-details.ts';
+import type { SiteLogo } from '../storefront/site-logo.ts';
 import type { FooterDetails, FooterNetwork } from '../storefront/types.ts';
 import { Icon } from '../icons/icon.tsx';
 import type { IconName } from '../icons/icon-paths.tsx';
@@ -102,8 +103,11 @@ function Column({
 export function Footer({
   area,
   details = { social: [], abn: null },
+  logo,
 }: {
   readonly area: string;
+  /** The admin's site logo; absent shows the built-in icon and store name. */
+  readonly logo?: SiteLogo | undefined;
   /** The social links and ABN from the admin's settings. */
   readonly details?: FooterDetails;
 }) {
@@ -139,7 +143,7 @@ export function Footer({
       </div>
       <div className="fbody">
         <div className="fbrand">
-          <Logo name={name} />
+          <Logo name={name} logo={logo} place="footer" />
           <p className="fdesc">{t('about')}</p>
           <div className="fc">
             <a href={`mailto:${t('email')}`}>
