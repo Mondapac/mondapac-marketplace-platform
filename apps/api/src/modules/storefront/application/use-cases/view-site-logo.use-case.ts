@@ -8,10 +8,10 @@ import {
 } from '../site-logo/site-logo-flow';
 import type { SiteLogoDependencies } from '../storefront-dependencies';
 
-/** `storefront.view-logo`: the logo settings in force and the pictures they name, for the admin tab. Key `storefront.appearance.view`. */
+/** `storefront.view-site-logo`: the logo settings in force and the pictures they name, for the admin tab. Key `storefront.appearance.view`. */
 export class ViewStorefrontLogo extends UseCase<void, SiteLogoView, SiteLogoFailure> {
   static override readonly access: AccessDeclaration = {
-    name: 'storefront.view-logo',
+    name: 'storefront.view-site-logo',
     rule: { kind: 'permissions', allOf: [STOREFRONT_APPEARANCE_VIEW.key] },
   };
 

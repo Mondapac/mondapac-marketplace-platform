@@ -7,10 +7,10 @@ import {
 } from '../site-logo/site-logo-flow';
 import type { SiteLogoDependencies } from '../storefront-dependencies';
 
-/** `storefront.view-public-logo`: what the buyer site header and footer show, with no session. Only pictures this Market's settings name; the footer picture only when the footer has its own. */
+/** `storefront.view-public-site-logo`: what the buyer site header and footer show, with no session. Only pictures this Market's settings name; the footer picture only when the footer has its own. */
 export class ViewPublicStorefrontLogo extends UseCase<void, SiteLogoView, SiteLogoFailure> {
   static override readonly access: AccessDeclaration = {
-    name: 'storefront.view-public-logo',
+    name: 'storefront.view-public-site-logo',
     rule: { kind: 'anonymous' },
   };
 
