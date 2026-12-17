@@ -3,11 +3,13 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
 import type { CSSProperties, ReactNode } from 'react';
+import { effectivePalette, paletteAttribute, rootTokens } from '../src/preferences/appearance.ts';
+import { AppearanceProvider } from '../src/preferences/appearance-client.tsx';
+import { loadLook } from '../src/preferences/appearance-source.ts';
 import {
-  DEFAULT_PALETTE,
   PALETTE_COOKIE,
   TEXT_SIZE_COOKIE,
-  paletteOf,
+  isPaletteCode,
   textSizeOf,
 } from '../src/preferences/preferences.ts';
 import { Ga4 } from '../src/analytics/ga4.tsx';
@@ -85,6 +87,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     departments,
     preview,
     tileBackground,
+    look,
   ] = await Promise.all([
     getMessages(),
     getLocale(),
@@ -100,6 +103,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     loadDepartments(),
     readPreview(),
     loadTileBackground(),
+    loadLook(),
   ]);
   const ga4Id = ga4IdFor(incoming.get('host'));
   const deliverTo = deliverToOf(jar.get(DELIVER_TO_COOKIE)?.value);
@@ -111,42 +115,48 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     : null;
   const consent = consentOf(jar.get(CONSENT_COOKIE)?.value);
   const lang = languageTag(locale);
-  const palette = paletteOf(jar.get(PALETTE_COOKIE)?.value);
+  // The palette: the buyer's kept choice while the admin still offers it, else the admin's default.
+  const kept = jar.get(PALETTE_COOKIE)?.value;
+  const palette = effectivePalette(look, isPaletteCode(kept) ? kept : null);
+  const tokens = {
+    ...rootTokens(look, palette),
+    ...(tileBackground === null ? {} : { '--sf-tile-bg': tileBackground }),
+  };
   const textSize = textSizeOf(jar.get(TEXT_SIZE_COOKIE)?.value);
   return (
     <html
       lang={lang}
       dir={directionOf(lang)}
       className={fontClassNames(lang)}
-      data-palette={palette === DEFAULT_PALETTE ? undefined : palette}
+      data-palette={paletteAttribute(palette)}
       data-text-size={textSize === 'auto' ? undefined : textSize}
       // The Market's studio background behind product photos (photo studio 3j); absent keeps the tile's own colour.
       data-tile-bg={tileBackground === null ? undefined : ''}
-      style={
-        tileBackground === null ? undefined : ({ '--sf-tile-bg': tileBackground } as CSSProperties)
-      }
+      style={Object.keys(tokens).length === 0 ? undefined : (tokens as CSSProperties)}
       suppressHydrationWarning
     >
       <body>
         <NextIntlClientProvider messages={messages}>
-          {preview === null ? null : <PreviewBar preview={preview} />}
-          <StoreShell
-            content={content}
-            cartSource={cartSource}
-            liveCart={liveCart}
-            photoBase={photos}
-            departments={departments}
-            locator={locator}
-            deliverTo={deliverTo}
-            deliverGuess={deliverGuess}
-            consent={consent}
-            analyticsAvailable={ga4Id !== null}
-            signIn={checkout.customer}
-            live={storefrontIsLive()}
-            assistant={assistant}
-          >
-            {children}
-          </StoreShell>
+          <AppearanceProvider look={look}>
+            {preview === null ? null : <PreviewBar preview={preview} />}
+            <StoreShell
+              content={content}
+              cartSource={cartSource}
+              liveCart={liveCart}
+              photoBase={photos}
+              departments={departments}
+              locator={locator}
+              deliverTo={deliverTo}
+              deliverGuess={deliverGuess}
+              consent={consent}
+              analyticsAvailable={ga4Id !== null}
+              signIn={checkout.customer}
+              live={storefrontIsLive()}
+              assistant={assistant}
+            >
+              {children}
+            </StoreShell>
+          </AppearanceProvider>
         </NextIntlClientProvider>
         <RegisterServiceWorker />
         {ga4Id === null ? null : (

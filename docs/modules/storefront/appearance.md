@@ -40,11 +40,28 @@ text multiplies the text scale by 1.08.
 
 ## API
 
-| Route | Key | Use |
-| --- | --- | --- |
-| `GET storefront/admin/appearance/look` | appearance.view | The look, all palettes (archived too), font choices |
-| `PUT storefront/admin/appearance/look` | appearance.manage | Save the whole look; `expectedVersion`; audited (`storefront.appearance.changed`) |
-| `GET storefront/appearance` | none | `{ logo, version, defaultPalette, buyerChoice, palettes, shape, fonts }`, no archived palettes, `no-store` (the buyer app caches 60 s) |
+| Route                                  | Key               | Use                                                                                                                                    |
+| -------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET storefront/admin/appearance/look` | appearance.view   | The look, all palettes (archived too), font choices                                                                                    |
+| `PUT storefront/admin/appearance/look` | appearance.manage | Save the whole look; `expectedVersion`; audited (`storefront.appearance.changed`)                                                      |
+| `GET storefront/appearance`            | none              | `{ logo, version, defaultPalette, buyerChoice, palettes, shape, fonts }`, no archived palettes, `no-store` (the buyer app caches 60 s) |
 
 No step-up: the look changes no money or access. Future ideas are in `docs/future-enhancements`
 (`FE-20261217-appearance-*`).
+
+## Buyer site (phase 3, apps/web)
+
+The root layout reads `GET storefront/appearance` once per request (`src/preferences/appearance-source.ts`,
+shared with the shell's logo read) and checks it again in `src/preferences/appearance.ts`: only `#rrggbb`
+colours, bounded radii and text scale, all four shipped palettes present, else today's look (palette B,
+buyers choose among A to D, Soft corners, Standard text). Nothing but those values reaches a style attribute.
+
+- Palette shown: the buyer's `sf-palette` cookie while the admin still offers it (buyer choice on and the
+  palette selectable), else the admin's default. A built-in palette other than B sets `data-palette` as before;
+  a custom palette (P1 to P8) writes the six tokens and `--sf-on-accent` as inline styles on `<html>`.
+- Shape: `--sf-radius-card|tile|hero` and `--sf-text-scale` (multiplies `--fs` in every breakpoint and in
+  the Large/Small toggle) are written only when they differ from the sheet's values.
+- Personalization lists only the selectable palettes, with the admin's names for custom ones; with buyer
+  choice off, or none selectable, the colour section is hidden. A choice applies at once
+  (`applyPalette` in `appearance-client.tsx`, also used when the account's palette is read after sign-in).
+- Not here: fonts (phase 4); the PWA `theme-color` and manifest stay palette B (item in the register).
