@@ -8,10 +8,10 @@ import {
 } from '../site-logo/site-logo-flow';
 import type { SiteLogoDependencies } from '../storefront-dependencies';
 
-/** `storefront.upload-logo-image`: an admin uploads one site logo picture for a slot (main, mark or footer). Key `storefront.appearance.manage`, admin population. The picture is decoded and written again as metadata-free PNG, WebP and AVIF; the upload is not kept. Audited. */
+/** `storefront.upload-site-logo-image`: an admin uploads one site logo picture for a slot (main, mark or footer). Key `storefront.appearance.manage`, admin population. The picture is decoded and written again as metadata-free PNG, WebP and AVIF; the upload is not kept. Audited. */
 export class UploadStorefrontLogoImage extends UseCase<unknown, LogoImageView, SiteLogoFailure> {
   static override readonly access: AccessDeclaration = {
-    name: 'storefront.upload-logo-image',
+    name: 'storefront.upload-site-logo-image',
     rule: { kind: 'permissions', allOf: [STOREFRONT_APPEARANCE_MANAGE.key] },
   };
 

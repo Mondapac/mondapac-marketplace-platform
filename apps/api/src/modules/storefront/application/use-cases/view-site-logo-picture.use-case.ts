@@ -9,7 +9,7 @@ import {
 import type { SiteLogoDependencies } from '../storefront-dependencies';
 
 /**
- * `storefront.view-logo-picture`: the bytes of one rendition of a site logo picture, for the admin tab's
+ * `storefront.view-site-logo-picture`: the bytes of one rendition of a site logo picture, for the admin tab's
  * preview of a picture that is not yet shown to buyers (a fresh upload). Key `storefront.appearance.view`.
  */
 export class ViewStorefrontLogoPicture extends UseCase<
@@ -18,7 +18,7 @@ export class ViewStorefrontLogoPicture extends UseCase<
   SiteLogoFailure
 > {
   static override readonly access: AccessDeclaration = {
-    name: 'storefront.view-logo-picture',
+    name: 'storefront.view-site-logo-picture',
     rule: { kind: 'permissions', allOf: [STOREFRONT_APPEARANCE_VIEW.key] },
   };
 

@@ -7,14 +7,14 @@ import {
 } from '../site-logo/site-logo-flow';
 import type { SiteLogoDependencies } from '../storefront-dependencies';
 
-/** `storefront.view-logo-image`: the bytes of one rendition of a site logo picture of the request's Market, with no session. The id is unguessable and the key is read from the stored rendition row, never built from the request. */
+/** `storefront.view-site-logo-image`: the bytes of one rendition of a site logo picture of the request's Market, with no session. The id is unguessable and the key is read from the stored rendition row, never built from the request. */
 export class ViewStorefrontLogoImage extends UseCase<
   { readonly imageId: unknown; readonly size: unknown },
   LogoImageBytes,
   SiteLogoFailure
 > {
   static override readonly access: AccessDeclaration = {
-    name: 'storefront.view-logo-image',
+    name: 'storefront.view-site-logo-image',
     rule: { kind: 'anonymous' },
   };
 
