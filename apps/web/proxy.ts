@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { ga4IdFor } from './src/analytics/ga4-config.ts';
+import { analyticsIdOf } from './src/analytics/ga4-config.ts';
 import { readPublishedLocalesWith } from './src/i18n/catalogue-source.ts';
 import { DEFAULT_LOCALE } from './src/i18n/locale.ts';
 import {
@@ -11,7 +11,8 @@ import {
 } from './src/i18n/preview-source.ts';
 import { makeNonce, policyPath, storefrontCsp } from './src/security/storefront-csp.ts';
 import { mapIsOn } from './src/delivery/map-config.ts';
-import { NOINDEX_HEADER, indexingOn } from './src/seo/indexing.ts';
+import { NOINDEX_HEADER, indexingOnFor } from './src/seo/indexing.ts';
+import { readSiteSeoWith, type SiteSeo } from './src/seo/seo-settings.ts';
 import { PROXY_READ_TIMEOUT_MS, apiGetWith } from './src/storefront/api.ts';
 import { categoryRedirect, type ResolveRead } from './src/storefront/category-redirect.ts';
 import { storefrontApiConfig } from './src/storefront/config.ts';
@@ -77,7 +78,9 @@ export async function proxy(request?: NextRequest): Promise<NextResponse> {
         status: moved.status,
         headers: { location: moved.location },
       });
-      if (!indexingOn()) response.headers.set(NOINDEX_HEADER.name, NOINDEX_HEADER.value);
+      if (!indexingOnFor(await siteOf(request))) {
+        response.headers.set(NOINDEX_HEADER.name, NOINDEX_HEADER.value);
+      }
       return response;
     }
   }
@@ -85,6 +88,7 @@ export async function proxy(request?: NextRequest): Promise<NextResponse> {
   const preview = await previewState(request);
   const response = pageResponse(
     request,
+    await siteOf(request),
     missing,
     preview !== 'none' || (await otherLanguagePublished(request)),
   );
@@ -105,6 +109,14 @@ export async function proxy(request?: NextRequest): Promise<NextResponse> {
     }
   }
   return response;
+}
+
+/**
+ * The SEO settings of the request's Market (indexing switch, analytics id), through the shared 60 s
+ * cache; the defaults (indexing off, no panel analytics id) without a request or an API.
+ */
+function siteOf(request?: NextRequest): Promise<SiteSeo> {
+  return readSiteSeoWith(storefrontApiConfig(), request?.headers ?? new Headers());
 }
 
 type PreviewState = 'none' | { readonly kind: 'live' | 'gone'; readonly name: string };
@@ -174,7 +186,8 @@ async function missingRoute(request: NextRequest): Promise<string | null> {
 }
 
 function pageResponse(
-  request?: NextRequest,
+  request: NextRequest | undefined,
+  site: SiteSeo,
   missing: string | null = null,
   multilingual = false,
 ): NextResponse {
@@ -184,7 +197,7 @@ function pageResponse(
       makeNonce(),
       process.env.NODE_ENV === 'development',
       imageOrigin(),
-      ga4IdFor(request.headers.get('host')) !== null,
+      analyticsIdOf(site, request.headers.get('host')) !== null,
       mapIsOn(),
     );
     const headers = new Headers(request.headers);
@@ -198,6 +211,6 @@ function pageResponse(
     response.headers.set('Content-Security-Policy', policy);
     if (multilingual) response.headers.set('Cache-Control', 'private, no-store');
   } else response = NextResponse.next();
-  if (!indexingOn()) response.headers.set(NOINDEX_HEADER.name, NOINDEX_HEADER.value);
+  if (!indexingOnFor(site)) response.headers.set(NOINDEX_HEADER.name, NOINDEX_HEADER.value);
   return response;
 }

@@ -91,15 +91,15 @@ upload is never stored) and kept in `storefront.seo_images` and `seo_image_rendi
 `site_icon_choices` as the insert-only history of which icon is current (migration
 `20261217010000_storefront_seo_images`). The key of a file is `seo-images/<image id>/<size>` (CHECK).
 
-| Route | Needs | What |
-| --- | --- | --- |
-| `POST /storefront/admin/seo-images/share` | edit | `{ image }`, JPEG, PNG or WebP, at least 1200 x 630, at most 5 MiB. Written as a 1200 x 630 JPEG. Answers `{ imageId, width, height }`; save `imageId` as `defaultShareImage.ref` with alt text. |
-| `POST /storefront/admin/seo-images/site-icon` | edit | `{ image }`, a square picture (2 per cent tolerance), at least 512, at most 2 MiB. Writes `favicon.ico` (16, 32, 48), PNG 48, 96, 192, 512, the Apple touch icon 180 (on white) and a maskable 512 (mark in the middle 80 per cent, on white). Only stores and audits the upload: the icon is not used until it is chosen (`PUT` below), so the tab's one Save bar decides when it goes live. Answers `{ imageId, width, height }`. |
-| `GET /storefront/admin/seo-images/site-icon` | view | `{ version, files }`; `version` null while the leaf icon is shown. |
-| `PUT /storefront/admin/seo-images/site-icon` | edit | `{ imageId }` chooses an uploaded icon (it takes effect on the buyer site now); `{ imageId: null }` is back to the leaf icon. The same choice again writes nothing. An id that is not an icon of this Market is `validation.failed`. Answers like the GET. |
-| `GET /storefront/admin/seo-images/{imageId}/{size}` | view | One stored file of an uploaded picture for the panel's preview before it is saved or chosen (the public routes serve only what is in use): size `share`, `icon-96`, `icon-192` or `icon-512`. `no-store`, nosniff, CSP sandbox. |
-| `GET /storefront/seo-images/{market}/{imageId}/share` | none | The share JPEG, `public, max-age=300`. |
-| `GET /storefront/site-icons/{market}/{version}/{file}` | none | One of `favicon.ico`, `icon-48.png`, `icon-96.png`, `apple-180.png`, `icon-192.png`, `icon-512.png`, `maskable-512.png`; `public, max-age=86400`. A new icon is a new version, so a new URL. |
+| Route                                                  | Needs | What                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------ | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /storefront/admin/seo-images/share`              | edit  | `{ image }`, JPEG, PNG or WebP, at least 1200 x 630, at most 5 MiB. Written as a 1200 x 630 JPEG. Answers `{ imageId, width, height }`; save `imageId` as `defaultShareImage.ref` with alt text.                                                                                                                                                                                                                                    |
+| `POST /storefront/admin/seo-images/site-icon`          | edit  | `{ image }`, a square picture (2 per cent tolerance), at least 512, at most 2 MiB. Writes `favicon.ico` (16, 32, 48), PNG 48, 96, 192, 512, the Apple touch icon 180 (on white) and a maskable 512 (mark in the middle 80 per cent, on white). Only stores and audits the upload: the icon is not used until it is chosen (`PUT` below), so the tab's one Save bar decides when it goes live. Answers `{ imageId, width, height }`. |
+| `GET /storefront/admin/seo-images/site-icon`           | view  | `{ version, files }`; `version` null while the leaf icon is shown.                                                                                                                                                                                                                                                                                                                                                                  |
+| `PUT /storefront/admin/seo-images/site-icon`           | edit  | `{ imageId }` chooses an uploaded icon (it takes effect on the buyer site now); `{ imageId: null }` is back to the leaf icon. The same choice again writes nothing. An id that is not an icon of this Market is `validation.failed`. Answers like the GET.                                                                                                                                                                          |
+| `GET /storefront/admin/seo-images/{imageId}/{size}`    | view  | One stored file of an uploaded picture for the panel's preview before it is saved or chosen (the public routes serve only what is in use): size `share`, `icon-96`, `icon-192` or `icon-512`. `no-store`, nosniff, CSP sandbox.                                                                                                                                                                                                     |
+| `GET /storefront/seo-images/{market}/{imageId}/share`  | none  | The share JPEG, `public, max-age=300`.                                                                                                                                                                                                                                                                                                                                                                                              |
+| `GET /storefront/site-icons/{market}/{version}/{file}` | none  | One of `favicon.ico`, `icon-48.png`, `icon-96.png`, `apple-180.png`, `icon-192.png`, `icon-512.png`, `maskable-512.png`; `public, max-age=86400`. A new icon is a new version, so a new URL.                                                                                                                                                                                                                                        |
 
 The public `GET /storefront/seo` gains `shareImage.url` (only when the setting's ref is an uploaded
 share image of this Market; a ready-made key keeps no url) and `siteIcon` (`null` or
@@ -154,5 +154,32 @@ template, no share image and the leaf icon. Every field of the answer is checked
 - **System pages.** The SEO title and description an admin writes in the page editor for Home,
   Offers and Sellers (`GET storefront/pages/<key>`, `page.seo`) are now used (they were saved but never
   read); `src/storefront/system-page-seo.ts`.
-- **Not in this phase.** Verification tags, the analytics id, the indexing switch and the OnlineStore
-  business facts are phase 3; `indexingOn()` still follows `STOREFRONT_INDEXING` and sample data only.
+- **Phase 3 (buyer site).** See the next section.
+
+## Buyer app (phase 3: indexing rule, verification, analytics, OnlineStore)
+
+- **Indexing rule.** `src/seo/indexing.ts`: the site is indexable only when all three hold:
+  `STOREFRONT_INDEXING=on` (the env ceiling), no sample data (`SAMPLE_DATA`), and the Market's panel
+  switch `indexing` is `on` in `GET storefront/seo` (any other value is off). robots.txt and the
+  sitemap read the settings only when the first two hold; the proxy (`X-Robots-Tag`, CSP) and the
+  layout read them on every request anyway, for the analytics id. All share one 60 s cache entry per
+  Market (`readSiteSeoWith`, 1.5 s time-out everywhere).
+- **Faults.** A failed refresh keeps the last good answer for at most ten minutes (`SEO_STALE_MS`), so
+  a short API fault never sends `noindex` to a crawler; past that, or with no good answer yet, the code
+  defaults apply and indexing is off. A failure never turns indexing on. This narrows the plan's
+  "defaults and indexing off on error" (seo-admin-settings.md 3.2 item 6), accepted in review by Hassan
+  (security): the cost is that a switch turned off just before an outage can stay on for up to ten
+  minutes.
+- **Verification.** The Google (`google-site-verification`) and Bing (`msvalidate.01`) codes are in
+  the home page head only (`src/seo/home-seo.ts`), whatever the indexing state, so a site can be
+  verified before launch.
+- **Analytics.** `analyticsIdOf` (`src/analytics/ga4-config.ts`): the panel's GA4 id for the request's
+  Market wins; `STOREFRONT_GA4_IDS` is the fallback while the panel has none. The proxy's CSP, the
+  layout's tag, the cookie settings page and the consent action all use it.
+- **OnlineStore.** The home page node gets `legalName`, `alternateName` (the trading name when it
+  differs from the site name), `address`, `email`, `telephone` from Business details; `taxID` (the ABN)
+  and `sameAs` (the enabled links) from the Social media settings, through the footer's answer, so the
+  two never differ (Q1, option A); `logo` is the uploaded site icon at 512 px on an https image
+  origin. The Appearance logo is not used: its largest size is 80 px high and Google needs at least
+  112 px (register item FE-20261217-site-logo-seo-size). The S1 columns `logo`, `abn` and `sameAs`
+  are not read by the buyer site.

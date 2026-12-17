@@ -1,9 +1,10 @@
 import { getTranslations } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
-import { ga4IdFor } from '../../src/analytics/ga4-config.ts';
+import { analyticsIdOf } from '../../src/analytics/ga4-config.ts';
 import { CONSENT_COOKIE, consentOf } from '../../src/consent/consent.ts';
 import { CookieSettings } from '../../src/consent/cookie-settings.tsx';
 import { pageMetadata, seoDescription } from '../../src/seo/metadata.ts';
+import { loadSiteSeo } from '../../src/seo/seo-settings.ts';
 
 export async function generateMetadata() {
   const [t, description] = await Promise.all([
@@ -17,7 +18,7 @@ const NECESSARY = ['session', 'cart', 'palette', 'text-size', 'delivery', 'conse
 
 export default async function CookiesPage() {
   const t = await getTranslations('cookies');
-  const [jar, incoming] = await Promise.all([cookies(), headers()]);
+  const [jar, incoming, site] = await Promise.all([cookies(), headers(), loadSiteSeo()]);
   return (
     <div className="state cookies">
       <h1>{t('title')}</h1>
@@ -41,7 +42,7 @@ export default async function CookiesPage() {
         <h2 id="cookies-optional">{t('optional')}</h2>
         <CookieSettings
           initial={consentOf(jar.get(CONSENT_COOKIE)?.value)}
-          analyticsAvailable={ga4IdFor(incoming.get('host')) !== null}
+          analyticsAvailable={analyticsIdOf(site, incoming.get('host')) !== null}
         />
       </section>
     </div>

@@ -1,10 +1,11 @@
 // Which GA4 measurement ID, if any, serves this request (SEO package 7). Off by default: no ID
 // for the request's Market means no tag, no CSP change and no analytics row in the cookie
-// settings. The ID comes from STOREFRONT_GA4_IDS (`MARKET=G-XXXX` pairs, comma separated) and
-// the Market from the request's host, the same way the API reads are matched
-// (src/storefront/hosts.ts). Admin SEO settings (plans/seo-admin-settings.md 2.3) will move the
-// ID to the panel: keep every read in `ga4IdFor`, so only its source changes.
+// settings. The ID comes from the Market's SEO settings (Verification & analytics, phase 3);
+// while the panel has none, from STOREFRONT_GA4_IDS (`MARKET=G-XXXX` pairs, comma separated), the
+// Market taken from the request's host the same way the API reads are matched
+// (src/storefront/hosts.ts). Every read goes through `analyticsIdOf`.
 // No server-only marker: the proxy builds the CSP from it.
+import type { SiteSeo } from '../seo/seo-settings.ts';
 import { hostFor, parseStorefrontHosts } from '../storefront/hosts.ts';
 
 /** A GA4 web stream's measurement ID. */
@@ -54,4 +55,17 @@ export function ga4IdFor(rawHost: string | null, env: Env = process.env): string
   }
   const market = hostFor(hosts, rawHost)?.marketId;
   return market === undefined ? null : (ids.get(market) ?? null);
+}
+
+/**
+ * The measurement ID that serves a request: the panel's (already read for the request's Market and
+ * checked against {@link GA4_ID}), else the env's for that host; null: analytics off.
+ */
+export function analyticsIdOf(
+  site: Pick<SiteSeo, 'analyticsId'>,
+  rawHost: string | null,
+  env: Env = process.env,
+): string | null {
+  if (site.analyticsId !== null && GA4_ID.test(site.analyticsId)) return site.analyticsId;
+  return ga4IdFor(rawHost, env);
 }
