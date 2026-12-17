@@ -204,6 +204,23 @@ describe.each([
     ]);
   });
 
+  it('saves a font of the list per role, only from its own list', async () => {
+    const fonts = { enHeading: 'lora', enBody: 'inter', fa: 'plex-arabic', ar: 'cairo' };
+    expect((await save({ fonts })).ok).toBe(true);
+    const seen = await viewPublicLook(deps, contextIn(market, 'customer'));
+    expect(seen.ok && seen.value.fonts).toEqual(fonts);
+    // Lora is a heading only, and Naskh is for Arabic only (design review 17 Dec).
+    expect(
+      fieldsOf(await save({ expectedVersion: 1, fonts: { ...fonts, enBody: 'lora' } })),
+    ).toEqual([{ path: 'fonts.enBody', code: 'value' }]);
+    expect(
+      fieldsOf(await save({ expectedVersion: 1, fonts: { ...fonts, fa: 'noto-naskh' } })),
+    ).toEqual([{ path: 'fonts.fa', code: 'value' }]);
+    expect((await save({ expectedVersion: 1, fonts: { ...fonts, ar: 'noto-naskh' } })).ok).toBe(
+      true,
+    );
+  });
+
   it('refuses a stale version and does not drop a saved palette', async () => {
     expect((await save({ customPalettes: [custom()] })).ok).toBe(true);
     const stale = await save({ expectedVersion: 0, customPalettes: [custom()], corners: 'sharp' });

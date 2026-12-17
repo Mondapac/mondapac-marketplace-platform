@@ -23889,6 +23889,44 @@
         "white": "White"
       }
     },
+    "fonts": {
+      "title": "Fonts",
+      "intro": "Headings and body text for each language of the buyer site. The fonts come from our own server, so nothing is loaded from another company, and only the font a page uses is downloaded. Prices and Latin brand names on Persian and Arabic pages keep the English fonts.",
+      "default": "{name} (today)",
+      "reset": "Reset fonts to default",
+      "enHeading": {
+        "label": "English headings",
+        "help": "Page titles, product names on cards and section headings on English pages. Serif fonts suit headings but are not offered for body text."
+      },
+      "enBody": {
+        "label": "English body text",
+        "help": "Text, buttons, prices and forms on English pages."
+      },
+      "fa": {
+        "label": "Persian pages",
+        "help": "One font for headings and text on Persian pages. Persian digits and letters come from this font."
+      },
+      "ar": {
+        "label": "Arabic pages",
+        "help": "One font for headings and text on Arabic pages. Noto Naskh Arabic is a classic book style; the others are modern sans."
+      },
+      "names": {
+        "default-enHeading": "Plus Jakarta Sans",
+        "default-enBody": "Figtree",
+        "default-fa": "Vazirmatn",
+        "default-ar": "Noto Sans Arabic",
+        "figtree": "Figtree",
+        "inter": "Inter",
+        "dm-sans": "DM Sans",
+        "lora": "Lora (serif)",
+        "source-sans-3": "Source Sans 3",
+        "noto-sans-arabic": "Noto Sans Arabic",
+        "plex-arabic": "IBM Plex Sans Arabic",
+        "vazirmatn": "Vazirmatn",
+        "cairo": "Cairo",
+        "noto-naskh": "Noto Naskh Arabic (classic)"
+      }
+    },
     "shape": {
       "title": "Shape",
       "intro": "How rounded the cards are and how big the text is. Buttons stay pill-shaped.",

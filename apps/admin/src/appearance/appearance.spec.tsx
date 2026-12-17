@@ -70,6 +70,12 @@ const lookBody = (extra: Partial<Record<string, unknown>> = {}, own: unknown[] =
     textScale: 1,
   },
   fonts: { enHeading: 'default', enBody: 'default', fa: 'default', ar: 'default' },
+  fontChoices: {
+    enHeading: ['default', 'figtree', 'inter', 'dm-sans', 'lora'],
+    enBody: ['default', 'inter', 'dm-sans', 'source-sans-3'],
+    fa: ['default', 'noto-sans-arabic', 'plex-arabic'],
+    ar: ['default', 'vazirmatn', 'plex-arabic', 'cairo', 'noto-naskh'],
+  },
   ...extra,
 });
 const look = (extra?: Partial<Record<string, unknown>>, own?: unknown[]): LookAnswer =>
@@ -296,6 +302,50 @@ describe('Colours and Shape cards', () => {
       },
       'csrf',
     ]);
+  });
+
+  it('picks a font per role from the list, saves it with the look and resets to default', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: lookBody({ version: 1 }) });
+    mount();
+    expect(screen.getByRole('option', { name: 'Plus Jakarta Sans (today)' })).toBeTruthy();
+    const heading = screen.getByLabelText('English headings');
+    expect(Array.from((heading as HTMLSelectElement).options).map((o) => o.value)).toEqual([
+      'default',
+      'figtree',
+      'inter',
+      'dm-sans',
+      'lora',
+    ]);
+    expect(
+      Array.from(screen.getByLabelText<HTMLSelectElement>('English body text').options).map(
+        (o) => o.value,
+      ),
+    ).not.toContain('lora');
+    const reset = screen.getByRole('button', { name: 'Reset fonts to default' });
+    expect(reset).toHaveProperty('disabled', true);
+    fireEvent.change(heading, { target: { value: 'lora' } });
+    fireEvent.change(screen.getByLabelText('Arabic pages'), { target: { value: 'cairo' } });
+    expect(reset).toHaveProperty('disabled', false);
+    await waitFor(() => screen.getByRole('button', { name: 'Save changes' }));
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect((call.mock.calls[0]![2] as { fonts: unknown }).fonts).toEqual({
+      enHeading: 'lora',
+      enBody: 'default',
+      fa: 'default',
+      ar: 'cairo',
+    });
+  });
+
+  it('resets every font to default in the form', () => {
+    mount(
+      defaults(),
+      true,
+      look({ fonts: { enHeading: 'inter', enBody: 'dm-sans', fa: 'default', ar: 'cairo' } }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reset fonts to default' }));
+    expect(screen.getByLabelText<HTMLSelectElement>('English headings').value).toBe('default');
+    expect(screen.getByLabelText<HTMLSelectElement>('Arabic pages').value).toBe('default');
   });
 
   it('does not save while buyers may choose but no palette is ticked', async () => {
