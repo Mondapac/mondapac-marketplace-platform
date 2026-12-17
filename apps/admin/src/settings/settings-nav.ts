@@ -65,6 +65,7 @@ import {
   MEMBERSHIPS_MANAGE_PERMISSION,
   MEMBERSHIPS_VIEW_PERMISSION,
 } from '../memberships/types.ts';
+import { LISTING_MANAGE_PERMISSION, LISTING_VIEW_PERMISSION } from '../storefront-listing/types.ts';
 import { APPEARANCE_MANAGE_PERMISSION, APPEARANCE_VIEW_PERMISSION } from '../appearance/types.ts';
 import { SUPPORT_MANAGE_PERMISSION, SUPPORT_VIEW_PERMISSION } from './types.ts';
 
@@ -253,8 +254,8 @@ export const settingsGroups: readonly SettingsGroup[] = [
         descriptionKey: 'settings.hub.about.appearance',
         keywordsKey: 'settings.hub.words.appearance',
         href: '/settings/storefront/appearance',
-        view: [APPEARANCE_VIEW_PERMISSION],
-        manage: [APPEARANCE_MANAGE_PERMISSION],
+        view: [APPEARANCE_VIEW_PERMISSION, LISTING_VIEW_PERMISSION],
+        manage: [APPEARANCE_MANAGE_PERMISSION, LISTING_MANAGE_PERMISSION],
       },
     ],
   },
