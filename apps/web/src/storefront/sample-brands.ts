@@ -113,18 +113,21 @@ export function sampleBrandPage(
   page: number,
   pageSize: number,
   all: boolean,
+  /** Pages `page` to `page + span - 1` as one list (a listing that loaded more). */
+  span = 1,
 ): BrandPage | undefined {
   const found = SAMPLE_BRANDS.find((b) => b.brand.slug === slug);
   if (found === undefined) return undefined;
-  const ids = found.products.slice((page - 1) * pageSize, page * pageSize + 1);
-  const items = ids.slice(0, pageSize).flatMap((id) => byId.get(id) ?? []);
+  const length = pageSize * span;
+  const ids = found.products.slice((page - 1) * pageSize, (page - 1) * pageSize + length + 1);
+  const items = ids.slice(0, length).flatMap((id) => byId.get(id) ?? []);
   return brandPageOf(
     found.brand,
     {
       kind: 'ok',
       items,
       page: Math.min(page, BRAND_MAX_PAGE),
-      hasMore: ids.length > pageSize,
+      hasMore: ids.length > length,
     },
     all,
   );

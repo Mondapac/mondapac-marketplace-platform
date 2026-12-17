@@ -19,7 +19,7 @@ import { readOnce, treeOf } from './category-tree.ts';
 import { departmentsOf } from './departments.ts';
 import { photoUrls } from './photo-source.ts';
 import { tileBackgroundOf } from './tile-background.ts';
-import { OFFERS_PATH, offersOf, type OffersPage } from './offers.ts';
+import { offersChunkOf, offersPath, type OffersPage } from './offers.ts';
 import { sampleOffers } from './sample-offers.ts';
 import { sampleSuggestions } from './sample-suggest.ts';
 import { suggestOf } from './suggest-source.ts';
@@ -27,7 +27,8 @@ import type { SuggestAnswer } from '../search/suggest-types.ts';
 import { loadSlides as readSlides, type SlideScope } from './slides-source.ts';
 import { loadShellContent } from './shell-source.ts';
 import { STORE_PAGE_SIZE, storeProductsPath } from './store-products.ts';
-import { productsPage, WALK_CHUNK } from './product-walk.ts';
+import type { ProductPage } from './catalog.ts';
+import { productsPage, walkPage, WALK_CHUNK } from './product-walk.ts';
 import {
   BRAND_PAGE_SIZE,
   BRAND_PREVIEW_SIZE,
@@ -393,7 +394,12 @@ export async function loadInvitedStoreSlug(token: string): Promise<string | unde
  * data. Any answer but 200 or 404 for the store throws, so the page shows its error state; a
  * failed products read does not: the Products tab says so and the rest of the page stays.
  */
-export async function loadSeller(slug: string, page = 1): Promise<SellerShop | undefined> {
+export async function loadSeller(
+  slug: string,
+  page = 1,
+  /** The Products tab's list: products per page and how many pages it holds (a listing that loaded more). */
+  list: ProductsList = { pageSize: STORE_PAGE_SIZE, span: 1 },
+): Promise<SellerShop | undefined> {
   // No sample or real store has any other slug; nothing else reaches the API path.
   if (slug.length > 50 || !STORE_SLUG.test(slug)) return undefined;
   // Shared with the proxy's existence check through the page-read cache: one API read per view.
@@ -409,7 +415,7 @@ export async function loadSeller(slug: string, page = 1): Promise<SellerShop | u
   const store = publicStoreOf(answer.body);
   const [areaName, storeProducts] = await Promise.all([
     areaNames(),
-    loadStoreProducts(store.slug, page),
+    loadStoreProducts(store.slug, page, list),
   ]);
   const rings =
     SELLER_RATINGS_SHOWN && store.sellerId !== undefined
@@ -454,16 +460,19 @@ export async function loadBrand(
   slug: string,
   page = 1,
   all = false,
+  /** The full list's size: products per page and pages held (a listing that loaded more). */
+  list: ProductsList = { pageSize: BRAND_PAGE_SIZE, span: 1 },
 ): Promise<BrandPage | undefined> {
   // No brand has any other slug; nothing else reaches the API path.
   if (!isBrandSlug(slug)) return undefined;
-  const size = all ? BRAND_PAGE_SIZE : BRAND_PREVIEW_SIZE;
+  const size = all ? list.pageSize : BRAND_PREVIEW_SIZE;
+  const span = all ? list.span : 1;
   const shown = all ? page : 1;
   const [answer, products] = await Promise.all([
     apiGet<unknown>(`catalog/brands/${encodeURIComponent(slug)}`),
-    loadBrandProducts(slug, shown, size),
+    loadBrandProducts(slug, shown, size, span),
   ]);
-  if (answer.kind === 'off') return sampleBrandPage(slug, shown, size, all);
+  if (answer.kind === 'off') return sampleBrandPage(slug, shown, size, all, span);
   if (answer.kind === 'failed') {
     if (answer.status === 404 && answer.code === 'brand.not-found') return undefined;
     throw new BrandReadFailed('brand');
@@ -473,21 +482,37 @@ export async function loadBrand(
   return brandPageOf(brand, products, all);
 }
 
+/** How a listing's products are cut: products per page, and how many pages one list holds. */
+export interface ProductsList {
+  readonly pageSize: number;
+  /** Pages `page` to `page + span - 1` are one list (a listing that loaded more); 1 otherwise. */
+  readonly span: number;
+}
+
 /**
- * The Offers page's read (`GET search/specials`). Sample specials while the API is off. Any failure
- * is `failed`, never an exception and never an empty page that says nothing is on special.
+ * The Offers page's read (`GET search/specials`, in chunks of 24): page `page` of `pageSize`, or
+ * `span` pages as one list. Sample specials while the API is off. Any failure is `failed`, never
+ * an exception and never an empty page that says nothing is on special.
  */
-export async function loadOffers(): Promise<OffersPage> {
-  const [answer, tree, photo] = await Promise.all([
-    apiGet<unknown>(OFFERS_PATH),
-    // Only for the illustration of a card without a photo; a failed tree gives plain cards.
-    apiGet<unknown>('catalog/categories'),
-    photoUrls(),
-  ]);
-  if (answer.kind === 'off') return sampleOffers();
-  if (answer.kind !== 'ok') return { kind: 'failed' };
-  const slugs = categoriesOf(tree.kind === 'ok' ? tree.body : null).departments;
-  return offersOf(answer.body, slugs, photo);
+export async function loadOffers(
+  page = 1,
+  { pageSize, span }: ProductsList = { pageSize: 24, span: 1 },
+): Promise<OffersPage> {
+  const [slugs, photo] = await Promise.all([departmentSlugs(), photoUrls()]);
+  let off = false;
+  const walked = await walkPage(
+    async (n) => {
+      const answer = await apiGet<unknown>(offersPath(n));
+      if (answer.kind === 'off') off = true;
+      return answer.kind === 'ok' ? offersChunkOf(answer.body, slugs, photo) : undefined;
+    },
+    page,
+    pageSize,
+    span,
+  );
+  if (off) return sampleOffers(page, pageSize, span);
+  if (walked === undefined) return { kind: 'failed' };
+  return { kind: 'ok', items: walked.items, page, pageSize, hasMore: walked.hasMore };
 }
 
 /** Only for the illustration of a card without a photo; a failed tree gives plain cards. */
@@ -501,6 +526,7 @@ async function loadBrandProducts(
   slug: string,
   page: number,
   pageSize: number,
+  span = 1,
 ): Promise<StoreProducts> {
   return productsPage(
     (n) => apiGet<unknown>(brandProductsPath(slug, n, WALK_CHUNK)),
@@ -508,19 +534,60 @@ async function loadBrandProducts(
     pageSize,
     departmentSlugs(),
     photoUrls(),
+    span,
   );
 }
 
 /** One page of a store's products; any failure is `failed`, never an exception. */
-async function loadStoreProducts(slug: string, page: number): Promise<StoreProducts> {
+async function loadStoreProducts(
+  slug: string,
+  page: number,
+  list: ProductsList,
+): Promise<StoreProducts> {
   return productsPage(
     (n) => apiGet<unknown>(storeProductsPath(slug, n, WALK_CHUNK)),
     page,
-    STORE_PAGE_SIZE,
+    list.pageSize,
     departmentSlugs(),
     photoUrls(),
+    list.span,
   );
 }
+
+/**
+ * The next page of a brand's products for a listing that loads more (the server action behind
+ * "Load more"); null for a slug that is no brand slug and for a failed read.
+ */
+export async function loadMoreBrandProducts(
+  slug: string,
+  page: number,
+  pageSize: number,
+): Promise<ProductPage | null> {
+  if (!isBrandSlug(slug)) return null;
+  return asProductPage(await loadBrandProducts(slug, page, pageSize), pageSize);
+}
+
+/** The next page of a store's products, as {@link loadMoreBrandProducts}. */
+export async function loadMoreStoreProducts(
+  slug: string,
+  page: number,
+  pageSize: number,
+): Promise<ProductPage | null> {
+  if (slug.length > 50 || !STORE_SLUG.test(slug)) return null;
+  return asProductPage(await loadStoreProducts(slug, page, { pageSize, span: 1 }), pageSize);
+}
+
+/** The next page of the specials shelf, as {@link loadMoreBrandProducts}. */
+export async function loadMoreOffers(page: number, pageSize: number): Promise<ProductPage | null> {
+  const offers = await loadOffers(page, { pageSize, span: 1 });
+  if (offers.kind !== 'ok') return null;
+  return { items: offers.items, page, pageSize, hasMore: offers.hasMore };
+}
+
+const asProductPage = (products: StoreProducts, pageSize: number): ProductPage | null =>
+  products.kind === 'ok'
+    ? { items: products.items, page: products.page, pageSize, hasMore: products.hasMore }
+    : null;
 
 /** The API's sort for the page's: popularity and distance are not known yet, so name. */
 const API_SORT = { popular: 'name', nearest: 'name', name: 'name', newest: 'newest' } as const;

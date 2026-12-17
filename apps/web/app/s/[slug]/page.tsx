@@ -1,4 +1,7 @@
 import { notFound } from 'next/navigation';
+import { maxThroughOf } from '../../../src/catalog/listing-settings.ts';
+import { loadListingSettings } from '../../../src/catalog/listing-settings-source.ts';
+import { throughOf } from '../../../src/catalog/listing-state.ts';
 import { ClosedStoreView } from '../../../src/errors/closed-store.tsx';
 import { SellerPage } from '../../../src/seller/seller-page.tsx';
 import { pageMetadata, seoDescription } from '../../../src/seo/metadata.ts';
@@ -27,8 +30,16 @@ function hasListedProducts(shop: SellerShop): boolean {
 async function resolve(params: Props['params'], searchParams: Props['searchParams']) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const page = storePageOf(query['page']);
-  const shop = await loadSeller(slug, page);
-  if (shop) return { shop } as const;
+  // The Products tab loads more by the Market's setting; `?through=N` is the last page Load more
+  // reached, so back, refresh and a shared link keep the list.
+  const settings = await loadListingSettings();
+  const through =
+    settings.style === 'numbered' ? page : throughOf(query, page, maxThroughOf(settings));
+  const shop = await loadSeller(slug, page, {
+    pageSize: settings.pageSize,
+    span: through - page + 1,
+  });
+  if (shop) return { shop, listing: { settings, through } } as const;
   const closed = await loadClosedStore(slug);
   return closed ? ({ closed } as const) : undefined;
 }
@@ -77,6 +88,7 @@ export default async function SellerRoute({ params, searchParams }: Props) {
       shop={found.shop}
       ratingsShown={SELLER_RATINGS_SHOWN}
       backToCheckout={fromCheckout}
+      listing={found.listing}
     />
   );
 }

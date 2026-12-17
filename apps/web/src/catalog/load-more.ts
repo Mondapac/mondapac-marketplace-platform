@@ -2,6 +2,11 @@
 
 import type { ProductPage } from '../storefront/catalog.ts';
 import { findProducts } from '../storefront/catalog.ts';
+import {
+  loadMoreBrandProducts,
+  loadMoreOffers,
+  loadMoreStoreProducts,
+} from '../storefront/source.ts';
 import { liveFiltersOf } from './live-filters.ts';
 import { listingStateOf } from './listing-state.ts';
 import { isListingPageSize, maxThroughOf } from './listing-settings.ts';
@@ -18,6 +23,12 @@ export interface LoadMoreRequest {
     readonly subcategory?: string;
     /** Only the products on the category itself ("Other {name}"). */
     readonly direct?: boolean;
+    /** The full list of a brand (`/brands/<slug>?all=1`), by the brand's slug. */
+    readonly brand?: string;
+    /** The Products tab of a store (`/s/<slug>`), by the store's slug. */
+    readonly store?: string;
+    /** The Offers page (`/offers`). */
+    readonly offers?: boolean;
   };
   /** The listing's query string (filters and sort), as `listingHref` writes it on its address. */
   readonly query: string;
@@ -44,7 +55,19 @@ export async function loadMoreProducts(raw: unknown): Promise<ProductPage | null
     scope === null
   )
     return null;
-  const { q, category, subcategory, direct } = scope;
+  const { q, category, subcategory, direct, brand, store, offers } = scope;
+  // The brand, store and offers lists have no search words, category or filters: one scope only.
+  const named = [brand !== undefined, store !== undefined, offers !== undefined];
+  if (named.some(Boolean)) {
+    const others = [q, category, subcategory, direct];
+    if (named.filter(Boolean).length > 1 || others.some((value) => value !== undefined))
+      return null;
+    if (brand !== undefined)
+      return typeof brand === 'string' ? loadMoreBrandProducts(brand, page, pageSize) : null;
+    if (store !== undefined)
+      return typeof store === 'string' ? loadMoreStoreProducts(store, page, pageSize) : null;
+    return offers === true ? loadMoreOffers(page, pageSize) : null;
+  }
   if (direct !== undefined && (typeof direct !== 'boolean' || category === undefined)) return null;
   if (q !== undefined && (typeof q !== 'string' || !WORDS.test(q))) return null;
   for (const code of [category, subcategory])
