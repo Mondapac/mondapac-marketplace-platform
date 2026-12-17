@@ -2,6 +2,7 @@ import { LoadError, NoAccess, SettingsPage } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { AppearancePanel } from '../../../../../src/appearance/appearance-panel.tsx';
+import { LOOK_PATH, lookAnswerOf } from '../../../../../src/appearance/look-types.ts';
 import {
   APPEARANCE_MANAGE_PERMISSION,
   APPEARANCE_VIEW_PERMISSION,
@@ -17,7 +18,7 @@ export async function generateMetadata() {
   return { title: t('appearance-settings.title') };
 }
 
-/** Settings › Storefront › Appearance: the logo of the buyer site (colours and fonts follow). */
+/** Settings › Storefront › Appearance: the logo, colours and shape of the buyer site (fonts follow). */
 export default async function AppearanceSettingsPage() {
   const gate = await requireSession();
   const t = await getTranslations();
@@ -44,10 +45,14 @@ export default async function AppearanceSettingsPage() {
       />,
     );
   }
-  const read = await serverGet<unknown>(LOGO_PATH);
-  if (read.kind === 'signed-out') redirect('/session-ended');
+  const [read, readLook] = await Promise.all([
+    serverGet<unknown>(LOGO_PATH),
+    serverGet<unknown>(LOOK_PATH),
+  ]);
+  if (read.kind === 'signed-out' || readLook.kind === 'signed-out') redirect('/session-ended');
   const answer = read.kind === 'ok' ? logoAnswerOf(read.body) : null;
-  if (answer === null) {
+  const look = readLook.kind === 'ok' ? lookAnswerOf(readLook.body) : null;
+  if (answer === null || look === null) {
     return shell(
       <SettingsPage title={title}>
         <LoadError
@@ -61,6 +66,7 @@ export default async function AppearanceSettingsPage() {
   return shell(
     <AppearancePanel
       initial={answer}
+      initialLook={look}
       canManage={permissionKeys.includes(APPEARANCE_MANAGE_PERMISSION)}
       csrfToken={csrfToken}
     />,
