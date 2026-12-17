@@ -15,9 +15,13 @@ export interface SwitchProps extends Omit<
 }
 
 /**
- * An on/off switch for a setting that takes effect at once (not a form field that is submitted
- * later). A button with `role="switch"`: Space and Enter toggle it. The knob sits at the start
- * edge when off and the end edge when on, so it follows the writing direction.
+ * The one control for an on/off state (docs/design/boolean-controls.md). A button with
+ * `role="switch"`: Space and Enter toggle it. The knob sits at the start edge when off and the end
+ * edge when on, so it follows the writing direction. It does not decide when the change is saved:
+ * on a page or dialog with a Save button the caller keeps the value as a draft (changed ring,
+ * counted by the SaveBar, undone by Discard); only a control with no Save button saves at once.
+ * Use `SettingSwitch` in a settings row and `SwitchRow` in a form; use this bare one only where
+ * the label is somewhere else (a table cell, with `aria-label`).
  */
 export function Switch({
   checked,
