@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, Button, CheckboxRow, TextAreaField, TextField, toast } from '@mondapac/ui';
+import { Banner, Button, SwitchRow, TextAreaField, TextField, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { formatInstantInZone } from '../../shared/format.ts';
@@ -226,12 +226,12 @@ export function PublishPanel({
 
       {published && canPublish ? (
         <div className="flex flex-col gap-3">
-          <CheckboxRow
+          <SwitchRow
             label={t('featured')}
             help={t('featured-help')}
             checked={post.featured === true}
             disabled={disabled}
-            onChange={() =>
+            onCheckedChange={() =>
               void run(
                 'featured',
                 'PUT',

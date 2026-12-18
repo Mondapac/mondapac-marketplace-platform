@@ -4,14 +4,14 @@ import {
   Badge,
   Banner,
   Button,
-  CheckboxRow,
-  IconButton,
+  DetailSkeleton,
   EmptyState,
+  IconButton,
   LoadError,
   Menu,
   SaveBar,
   Select,
-  DetailSkeleton,
+  SwitchRow,
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
@@ -372,10 +372,11 @@ function LinksEditor({
         ) : null}
         <section aria-label={t('filters')} className="flex flex-col gap-2">
           <h3 className="font-semibold text-fg">{t('filters')}</h3>
-          <CheckboxRow
+          <SwitchRow
             label={t('inherit-filters')}
             checked={inheritFilters}
-            onChange={(event) => setInheritFilters(event.target.checked)}
+            changed={inheritFilters !== ((body.own?.filters.length ?? 0) === 0)}
+            onCheckedChange={(checked) => setInheritFilters(checked)}
           />
           {inheritFilters ? null : (
             <>

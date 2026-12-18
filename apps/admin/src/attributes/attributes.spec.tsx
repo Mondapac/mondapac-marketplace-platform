@@ -1103,7 +1103,7 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     expect(within(panel).queryByRole('button', { name: 'Publish' })).toBeNull();
     fireEvent.click(within(panel).getByRole('button', { name: 'Edit' }));
     const form = within(panel).getByRole('form', { name: 'Edit attribute' });
-    expect(within(form).getByRole('checkbox', { name: /Variant option/ })).toHaveProperty(
+    expect(within(form).getByRole('switch', { name: /Variant option/ })).toHaveProperty(
       'disabled',
       true,
     );

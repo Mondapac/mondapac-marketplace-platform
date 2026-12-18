@@ -3,9 +3,9 @@
 import {
   Banner,
   Button,
-  CheckboxRow,
   Dialog,
   RadioGroup,
+  SwitchRow,
   TextAreaField,
   TextField,
 } from '@mondapac/ui';
@@ -260,18 +260,18 @@ export function AddAttributeDialog({
             />
           ) : null}
           {dataType === 'select' ? (
-            <CheckboxRow
+            <SwitchRow
               label={te('settings.variant')}
               help={te('settings.variant-help')}
               checked={variant}
-              onChange={(event) => setVariant(event.target.checked)}
+              onCheckedChange={(checked) => setVariant(checked)}
             />
           ) : null}
-          <CheckboxRow
+          <SwitchRow
             label={te('settings.material')}
             help={te('settings.material-help')}
             checked={material}
-            onChange={(event) => setMaterial(event.target.checked)}
+            onCheckedChange={(checked) => setMaterial(checked)}
           />
           {reviewed ? (
             <ReviewNoteField

@@ -116,6 +116,8 @@ export {
 export { Card, type CardProps } from './form/card.tsx';
 export { Switch, type SwitchProps } from './form/switch.tsx';
 export {
+  SWITCH_CHANGED_RING,
+  SWITCH_HIT_AREA,
   SwitchRow,
   SwitchStateText,
   type SwitchRowProps,

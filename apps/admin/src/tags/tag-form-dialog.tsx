@@ -3,14 +3,14 @@
 import {
   Banner,
   Button,
-  CheckboxRow,
   Dialog,
   SearchSelect,
-  Select,
-  TextAreaField,
-  TextField,
   type SearchSelectLabels,
   type SearchSelectOption,
+  Select,
+  SwitchRow,
+  TextAreaField,
+  TextField,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
@@ -412,12 +412,13 @@ export function TagFormDialog({
           }}
         />
         {editing ? (
-          <CheckboxRow
+          <SwitchRow
             label={t('active')}
             help={t('active-help')}
             checked={form.active}
-            onChange={(event) => {
-              const active = event.target.checked;
+            changed={topic !== undefined && form.active !== formOf(topic, locales.default).active}
+            onCheckedChange={(checked) => {
+              const active = checked;
               setForm((current) => ({ ...current, active }));
             }}
           />

@@ -409,7 +409,9 @@ describe('the fleet selection page', () => {
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'fixed_priority' } });
     fireEvent.click(screen.getByRole('button', { name: 'Move Mondapac Drive down' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove Uber Direct' }));
-    fireEvent.click(screen.getByLabelText('Add Australia Post (off in this Market)'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add Australia Post (off in this Market)' }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Save model' }));
 
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
@@ -584,7 +586,9 @@ describe('the review changes', () => {
     mount(selection());
     fireEvent.click(screen.getByRole('button', { name: 'New model' }));
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'fixed_priority' } });
-    expect(screen.getByLabelText('Add Australia Post (off in this Market)')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Add Australia Post (off in this Market)' }),
+    ).toBeTruthy();
   });
 
   it('moves focus to the note that the page was reloaded after a conflict', async () => {

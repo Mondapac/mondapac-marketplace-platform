@@ -54,4 +54,12 @@ toggle is on, exactly as a checked checkbox would, so submit behaviour does not 
 `role="switch"` and on any new use of `SettingCheckbox`. Its two lists hold only files not yet
 converted; they may shrink and must never grow.
 
-Status (18 Dec 2026): the nine admin settings pages (Assistant, Seller assistant, Promotions, Delivery, Social media, Reviews, Account deletion, Order acceptance, Appearance footer) use `SettingSwitch`. Forms, dialogs and the seller variants table follow in phase 3. Existing `Switch` rows that still lack state words are tracked in `docs/future-enhancements` (switch-state-text-bare-rows).
+Status (18 Dec 2026): the nine admin settings pages (Assistant, Seller assistant, Promotions, Delivery, Social media, Reviews, Account deletion, Order acceptance, Appearance footer) use `SettingSwitch`. Forms, dialogs, the seller variants table and the Fleets Add button are converted in phase 3 (done). Existing `Switch` rows that still lack state words are tracked in `docs/future-enhancements` (switch-state-text-bare-rows).
+
+## Not done yet
+
+- Switches inside a repeated row (popup and slide placement "Also its subcategories") have no "changed"
+  ring: the rows have no stable identity to compare with the saved ones
+  (register item FE-20261218-boolean-row-changed-ring).
+- `roles/role-editor.tsx` (permissions) and the seller certificate declaration still use `SettingCheckbox`
+  without On/Off words; they are real choices and stay checkboxes, so they remain on the guard list.

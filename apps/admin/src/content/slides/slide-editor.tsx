@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, CheckboxRow, Select, TextAreaField, TextField, toast } from '@mondapac/ui';
+import { Banner, Select, SwitchRow, TextAreaField, TextField, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -411,11 +411,12 @@ export function SlideEditor({
                 onChange={(event) => change({ alt: event.target.value }, 'alt')}
               />
             )}
-            <CheckboxRow
+            <SwitchRow
               label={t('sponsored')}
               help={t('sponsored-help')}
               checked={form.sponsored}
-              onChange={(event) => change({ sponsored: event.target.checked })}
+              changed={form.sponsored !== baseline.sponsored}
+              onCheckedChange={(checked) => change({ sponsored: checked })}
             />
           </fieldset>
           {detail === null ? null : (

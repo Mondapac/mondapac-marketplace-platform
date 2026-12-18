@@ -58,7 +58,7 @@ function mount(
 }
 const skuBox = (label: string) => screen.getByLabelText<HTMLInputElement>(`SKU for ${label}`);
 const sell = (label: string) =>
-  screen.getByRole<HTMLInputElement>('switch', { name: `On sale: ${label}` });
+  screen.getByRole<HTMLButtonElement>('switch', { name: `On sale: ${label}` });
 const save = (count: number) =>
   screen.getByRole('button', { name: `Save ${count} change${count === 1 ? '' : 's'}` });
 
@@ -72,7 +72,7 @@ describe('VariantsTable SKU and Selling', () => {
     expect(skuBox('Small').value).toBe('');
     expect(skuBox('Small').placeholder).toBe('RICE-1');
     expect(skuBox('Huge').placeholder).toBe('RICE-3');
-    expect(sell('Small').checked).toBe(true);
+    expect(sell('Small').getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('MP-000123-02')).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Sizes you sell' })).toBeNull();
   });
@@ -232,7 +232,7 @@ describe('VariantsTable SKU and Selling', () => {
       within(sizes).getByRole<HTMLInputElement>('checkbox', { name: label });
     expect(box('Small').checked).toBe(true);
     fireEvent.click(box('Small'));
-    expect(sell('Small').checked).toBe(false);
+    expect(sell('Small').getAttribute('aria-checked')).toBe('false');
     fireEvent.click(sell('Large'));
     expect(box('Large').checked).toBe(false);
     // Huge is the last one on sale in both places.

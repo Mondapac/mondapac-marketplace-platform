@@ -426,7 +426,10 @@ describe.each(MARKETS)('the tag form in market $market', ({ locales }) => {
     const slug = within(dialog).getByLabelText<HTMLInputElement>('Address');
     expect(slug.readOnly).toBe(true);
     expect(slug.value).toBe('ramadan');
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Active/ }));
+    const active = within(dialog).getByRole('switch', { name: /Active/ });
+    expect(active.className).not.toContain('outline-attention-solid');
+    fireEvent.click(active);
+    expect(active.className).toContain('outline-attention-solid');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await expectToast('Tag 1 was saved.');
     const put = calls('PUT', 'catalog/admin/topics/')[0];

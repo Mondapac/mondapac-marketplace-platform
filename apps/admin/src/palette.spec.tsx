@@ -467,8 +467,8 @@ describe('PanelTools', () => {
     const opener = screen.getByRole('button', { name: 'Keyboard shortcuts' });
     opener.focus();
     fireEvent.click(opener);
-    const box = within(dialog()!).getByRole('checkbox', { name: /Single-key shortcuts/ });
-    expect((box as HTMLInputElement).checked).toBe(true);
+    const box = within(dialog()!).getByRole('switch', { name: /Single-key shortcuts/ });
+    expect(box.getAttribute('aria-checked')).toBe('true');
     expect(dialog()?.textContent).toContain(
       'Turn off if they clash with your assistive technology.',
     );
@@ -490,7 +490,7 @@ describe('PanelTools', () => {
     key(document.body, { key: '?', shiftKey: true });
     expect(dialog()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));
-    fireEvent.click(within(dialog()!).getByRole('checkbox', { name: /Single-key shortcuts/ }));
+    fireEvent.click(within(dialog()!).getByRole('switch', { name: /Single-key shortcuts/ }));
     expect(window.localStorage.getItem('mp:admin:AU:acc-1:single-key')).toBe('1');
     fireEvent.click(within(dialog()!).getByRole('button', { name: 'Close' }));
     key(document.body, { key: 'g' });

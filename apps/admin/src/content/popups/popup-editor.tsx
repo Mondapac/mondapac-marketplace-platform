@@ -4,9 +4,9 @@ import {
   BackLink,
   Badge,
   Banner,
-  CheckboxRow,
   PageHeader,
   Select,
+  SwitchRow,
   TextAreaField,
   TextField,
   toast,
@@ -548,11 +548,12 @@ export function PopupEditor({
                   />
                   {form.imageRef === '' ? null : (
                     <>
-                      <CheckboxRow
+                      <SwitchRow
                         label={t('decorative')}
                         help={t('decorative-help')}
                         checked={form.decorative}
-                        onChange={(event) => change({ decorative: event.target.checked }, 'alt')}
+                        changed={form.decorative !== baseline.decorative}
+                        onCheckedChange={(checked) => change({ decorative: checked }, 'alt')}
                       />
                       {form.decorative ? null : (
                         <TextField
@@ -672,11 +673,6 @@ export function PopupEditor({
                     help={t('rest-help')}
                     onChange={(event) => change({ restDays: event.target.value }, 'restDays')}
                   />
-                  <CheckboxRow
-                    label={t('never-again')}
-                    checked={form.neverAgain}
-                    onChange={(event) => change({ neverAgain: event.target.checked }, 'restDays')}
-                  />
                 </div>
                 <TextField
                   label={t('max-views')}
@@ -687,6 +683,12 @@ export function PopupEditor({
                   onChange={(event) => change({ maxViews: event.target.value }, 'maxViews')}
                 />
               </div>
+              <SwitchRow
+                label={t('never-again')}
+                checked={form.neverAgain}
+                changed={form.neverAgain !== baseline.neverAgain}
+                onCheckedChange={(checked) => change({ neverAgain: checked }, 'restDays')}
+              />
               <div className="grid gap-5 sm:grid-cols-2">
                 <TextField
                   label={t('starts')}
@@ -824,10 +826,10 @@ function PageRowEditor({
         ) : null}
       </div>
       {row.scope === 'category' && row.scopeId.trim() !== '' ? (
-        <CheckboxRow
+        <SwitchRow
           label={t('subcategories')}
           checked={row.includeSubcategories}
-          onChange={(event) => onChange({ includeSubcategories: event.target.checked })}
+          onCheckedChange={(checked) => onChange({ includeSubcategories: checked })}
         />
       ) : null}
       {!needsId && errorText !== undefined ? (

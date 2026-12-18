@@ -325,6 +325,7 @@ export function TypeRevisionForm({
         variant="edit"
         mode={published.verificationMode ?? ''}
         value={draft}
+        baseline={forced}
         onChange={set}
         artworkKeys={artworkKeys}
         bases={DEFAULT_BASES}

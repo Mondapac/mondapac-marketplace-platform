@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckboxRow, LinkButton } from '@mondapac/ui';
+import { LinkButton, SwitchRow } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 
 /** Above the types list: New type (for an admin who may edit types) and the closed-proposals filter. */
@@ -19,12 +19,12 @@ export function TypesToolbar({
           {t('new')}
         </LinkButton>
       ) : null}
-      <CheckboxRow
+      <SwitchRow
         label={t('show-closed')}
         checked={closed}
-        onChange={(event) =>
+        onCheckedChange={(checked) =>
           window.location.assign(
-            event.target.checked ? '/certificates/types?closed=true' : '/certificates/types',
+            checked ? '/certificates/types?closed=true' : '/certificates/types',
           )
         }
       />

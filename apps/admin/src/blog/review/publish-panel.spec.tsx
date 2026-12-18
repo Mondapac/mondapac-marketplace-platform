@@ -191,7 +191,7 @@ describe('admin blog publish panel', () => {
     );
     cleanup();
     show(post({ status: 'published', open: null, featured: false }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /Feature on the blog home/u }));
+    fireEvent.click(screen.getByRole('switch', { name: /Feature on the blog home/u }));
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
     expect(call).toHaveBeenLastCalledWith(
       'PUT',

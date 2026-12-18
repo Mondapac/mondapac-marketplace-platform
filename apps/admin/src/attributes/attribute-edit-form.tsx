@@ -4,13 +4,13 @@ import {
   Badge,
   Banner,
   Button,
-  CheckboxRow,
   IconButton,
+  SaveBar,
   SearchSelect,
+  type SearchSelectOption,
+  SwitchRow,
   TextAreaField,
   TextField,
-  type SearchSelectOption,
-  SaveBar,
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
@@ -255,7 +255,8 @@ export function AttributeEditForm({
     formRef.current?.querySelector<HTMLElement>('[data-form-problem]')?.focus();
   }, [problem]);
   const hasErrors = Object.keys(errors).length > 0;
-  const saved = useMemo(() => JSON.stringify(formOf(detail)), [detail]);
+  const base = useMemo(() => formOf(detail), [detail]);
+  const saved = useMemo(() => JSON.stringify(base), [base]);
   const dirty = JSON.stringify(form) !== saved;
   // Leaving with an unsaved attribute asks first (the dialog the settings pages use).
   const guard = useUnsavedChangesGuard(
@@ -482,11 +483,15 @@ export function AttributeEditForm({
                     }}
                   />
                 )}
-                <CheckboxRow
+                <SwitchRow
                   label={t('values.active')}
                   help={row.saved && !row.active ? t('values.active-help') : undefined}
                   checked={row.active}
-                  onChange={(event) => setValue(index, { active: event.target.checked })}
+                  changed={
+                    row.saved &&
+                    base.values.find((was) => was.key === row.key)?.active !== row.active
+                  }
+                  onCheckedChange={(checked) => setValue(index, { active: checked })}
                 />
               </li>
             ))}
@@ -557,15 +562,16 @@ export function AttributeEditForm({
           </div>
         ) : null}
         {dataType === 'select' ? (
-          <CheckboxRow
+          <SwitchRow
             label={t('settings.variant')}
             help={published ? t('settings.variant-locked') : t('settings.variant-help')}
             checked={form.isVariantOption}
+            changed={form.isVariantOption !== base.isVariantOption}
             disabled={published}
-            onChange={(event) => patch({ isVariantOption: event.target.checked })}
+            onCheckedChange={(checked) => patch({ isVariantOption: checked })}
           />
         ) : null}
-        <CheckboxRow
+        <SwitchRow
           label={t('settings.material')}
           help={
             published && detail.material
@@ -573,23 +579,27 @@ export function AttributeEditForm({
               : t('settings.material-help')
           }
           checked={form.material}
+          changed={form.material !== base.material}
           disabled={published && detail.material}
-          onChange={(event) => patch({ material: event.target.checked })}
+          onCheckedChange={(checked) => patch({ material: checked })}
         />
-        <CheckboxRow
+        <SwitchRow
           label={t('settings.show-on-product-page')}
           checked={form.showOnProductPage}
-          onChange={(event) => patch({ showOnProductPage: event.target.checked })}
+          changed={form.showOnProductPage !== base.showOnProductPage}
+          onCheckedChange={(checked) => patch({ showOnProductPage: checked })}
         />
-        <CheckboxRow
+        <SwitchRow
           label={t('settings.searchable')}
           checked={form.searchable}
-          onChange={(event) => patch({ searchable: event.target.checked })}
+          changed={form.searchable !== base.searchable}
+          onCheckedChange={(checked) => patch({ searchable: checked })}
         />
-        <CheckboxRow
+        <SwitchRow
           label={t('settings.can-be-filter')}
           checked={form.canBeFilter}
-          onChange={(event) => patch({ canBeFilter: event.target.checked })}
+          changed={form.canBeFilter !== base.canBeFilter}
+          onCheckedChange={(checked) => patch({ canBeFilter: checked })}
         />
         <TextField
           name="position"

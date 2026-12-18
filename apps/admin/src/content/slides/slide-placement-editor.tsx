@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Banner, CheckboxRow, Icon, Select, TextField, toast } from '@mondapac/ui';
+import { Badge, Banner, Icon, Select, SwitchRow, TextField, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -323,11 +323,12 @@ export function SlidePlacementEditor({
                 onChange={(event) => edit({ endsAt: event.target.value }, 'endsAt')}
               />
               <p className="text-sm text-fg-muted">{t('zone', { zone })}</p>
-              <CheckboxRow
+              <SwitchRow
                 label={t('pin')}
                 help={t('pin-help')}
                 checked={form.pinned}
-                onChange={(event) => edit({ pinned: event.target.checked })}
+                changed={form.pinned !== baseline.pinned}
+                onCheckedChange={(checked) => edit({ pinned: checked })}
               />
             </fieldset>
           </section>
@@ -464,10 +465,10 @@ function PositionRow({
           )}
           {row.scope === 'category' ? (
             <div className="sm:col-span-2">
-              <CheckboxRow
+              <SwitchRow
                 label={t('subcategories')}
                 checked={row.includeSubcategories}
-                onChange={(event) => onChange({ includeSubcategories: event.target.checked })}
+                onCheckedChange={(checked) => onChange({ includeSubcategories: checked })}
               />
             </div>
           ) : null}

@@ -112,7 +112,7 @@ describe('New type form', () => {
     form();
     fireEvent.click(screen.getByLabelText(/Certificate from an issuer/));
     const needsDocument = screen.getByLabelText<HTMLInputElement>('Needs a document');
-    expect(needsDocument.checked).toBe(true);
+    expect(needsDocument.getAttribute('aria-checked')).toBe('true');
     expect(needsDocument.disabled).toBe(true);
     expect(screen.getByLabelText('Needs an issuer from the registry')).toBeTruthy();
     expect(screen.queryByLabelText('Approve without a person')).toBeNull();

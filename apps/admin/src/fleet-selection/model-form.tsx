@@ -3,7 +3,6 @@
 import {
   Banner,
   Button,
-  CheckboxRow,
   SettingInput,
   SettingRow,
   SettingSelect,
@@ -295,16 +294,16 @@ export function ModelFormCard({
                 {unchosen(form.order, listed).map((fleet) => {
                   const off = fleets.find((row) => row.fleet === fleet)?.enabled === false;
                   return (
-                    <CheckboxRow
+                    <Button
                       key={fleet}
-                      name={`add-${fleet}`}
-                      label={t(`${P}.order.${off ? 'add-off' : 'add'}`, { fleet: nameOf(fleet) })}
-                      aria-invalid={orderInvalid ? true : undefined}
-                      checked={false}
-                      onChange={() =>
+                      variant="secondary"
+                      className="self-start"
+                      onClick={() =>
                         setForm((current) => ({ ...current, order: [...current.order, fleet] }))
                       }
-                    />
+                    >
+                      {t(`${P}.order.${off ? 'add-off' : 'add'}`, { fleet: nameOf(fleet) })}
+                    </Button>
                   );
                 })}
               </div>
