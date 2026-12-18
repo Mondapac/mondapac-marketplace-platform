@@ -701,6 +701,16 @@ describe('a platform-owned food facts definition (diet and allergen plan, DA1)',
     ).toBe('attribute-definition.system-locked');
   });
 
+  it('cannot have its material flag cleared, not even by the two-person request', () => {
+    const definition = make();
+    expect(definition.relaxableMaterial()).toEqual({ code: 'attribute-definition.system-locked' });
+    const cleared = definition.clearMaterial({
+      revisionId: 'r2' as Id<'AttributeDefinitionRevision'>,
+      now: LATER,
+    });
+    expect(cleared.ok ? null : cleared.error.code).toBe('attribute-definition.system-locked');
+  });
+
   it('cannot be archived, merged, converted or given a value', () => {
     const definition = make();
     expect(definition.archivable()).toEqual({ code: 'attribute-definition.system-locked' });

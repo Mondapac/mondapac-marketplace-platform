@@ -25,6 +25,7 @@ import { MarketRegistry } from '../../../../platform/market-config/market-regist
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { AttributeFamily, type FamilyGroup } from '../../domain/attribute-family';
+import { FOOD_FACTS_ATTRIBUTES, FOOD_FACTS_GROUP } from '../../domain/food-facts';
 import { UpgradeCoreGroups } from './upgrade-core-groups.use-case';
 
 // The Core upgrade (core group plan, phase 3) in memory for both Market fixtures: system only,
@@ -171,6 +172,53 @@ describe.each(TEST_MARKETS)('UpgradeCoreGroups in market %s', (code) => {
     const anonymous = testCallContext(market, 'anonymous', 'upgrade-core-groups-0002');
     const answer = await s.useCase.execute(anonymous, {});
     expect(answer.ok).toBe(false);
+  });
+
+  describe('a food set (locked Food facts group)', () => {
+    const CORE = ['brand', 'country-of-origin', 'manufacturer'];
+    const coreGroup: FamilyGroup = {
+      groupCode: 'core',
+      attributes: CORE.map((c) => ({
+        code: c,
+        level: c === 'brand' ? ('required' as const) : ('optional' as const),
+        required: c === 'brand',
+        isVariantOption: false,
+      })),
+    };
+    const shortFood: FamilyGroup = {
+      groupCode: FOOD_FACTS_GROUP,
+      attributes: FOOD_FACTS_ATTRIBUTES.slice(0, 3).map((c) => ({
+        code: c,
+        level: 'optional' as const,
+        required: false,
+        isVariantOption: false,
+      })),
+    };
+    const foodCodes = (s: ReturnType<typeof build>) =>
+      s.store.rows
+        .get(PANTRY)!
+        .state.groups.find((group) => group.groupCode === FOOD_FACTS_GROUP)!
+        .attributes.map((entry) => entry.code);
+
+    it('brings the group to every member once all Food facts definitions are active', async () => {
+      const s = build([...CORE, ...FOOD_FACTS_ATTRIBUTES]);
+      s.addFamily(PANTRY, 'pantry', [coreGroup, shortFood]);
+      expect(await s.useCase.execute(system(), {})).toMatchObject({
+        ok: true,
+        value: { revised: 1 },
+      });
+      expect(foodCodes(s)).toEqual(FOOD_FACTS_ATTRIBUTES);
+    });
+
+    it('leaves the group alone while a Food facts definition is missing', async () => {
+      const s = build([...CORE, ...FOOD_FACTS_ATTRIBUTES.slice(0, 5)]);
+      s.addFamily(PANTRY, 'pantry', [coreGroup, shortFood]);
+      expect(await s.useCase.execute(system(), {})).toMatchObject({
+        ok: true,
+        value: { revised: 0 },
+      });
+      expect(foodCodes(s)).toEqual(FOOD_FACTS_ATTRIBUTES.slice(0, 3));
+    });
   });
 
   it('revises every active family to the current Core as the system, once', async () => {

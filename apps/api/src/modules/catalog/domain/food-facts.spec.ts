@@ -130,6 +130,18 @@ describe('checkFoodFacts: nutrition panel', () => {
     );
   });
 
+  it('allows label rounding in the macro sum (100.2) but not a clear excess', () => {
+    expect(
+      codes({
+        basis: 'per-100g',
+        nutrition: { protein: 33.4, fatTotal: 33.4, carbohydrate: 33.4 },
+      }),
+    ).toEqual([]);
+    expect(
+      codes({ basis: 'per-100g', nutrition: { protein: 34, fatTotal: 34, carbohydrate: 33 } }),
+    ).toEqual(['food-facts.macros-over-100']);
+  });
+
   it('does not judge energy without all three macros', () => {
     expect(check({ basis: 'per-100g', nutrition: { energy: 9, protein: 1 } }).warnings).toEqual([]);
   });

@@ -797,6 +797,7 @@ export class AttributeDefinition {
    */
   relaxableMaterial(): AttributeDefinitionRefusal | null {
     const current = this.#state;
+    if (isFoodFactsAttribute(current.code)) return { code: 'attribute-definition.system-locked' };
     if (current.status === 'archived') return { code: 'attribute-definition.archived' };
     if (current.status !== 'active' || !current.material) {
       return { code: 'attribute-definition.not-material' };

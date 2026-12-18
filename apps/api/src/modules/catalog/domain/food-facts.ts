@@ -51,7 +51,6 @@ export type FoodFactsIssue =
   | { readonly code: 'food-facts.contains-and-may-contain'; readonly allergen: string }
   | { readonly code: 'food-facts.diet-conflict'; readonly diet: string; readonly allergen: string }
   | { readonly code: 'food-facts.allergen-not-offered'; readonly allergen: string }
-  | { readonly code: 'food-facts.statement-needs-lists' }
   | { readonly code: 'food-facts.basis-required' }
   | { readonly code: 'food-facts.sugars-over-carbohydrate' }
   | { readonly code: 'food-facts.saturated-over-total-fat' }
@@ -118,9 +117,6 @@ export function checkFoodFacts(facts: FoodFacts, offered: readonly string[]): Fo
       }
     }
   }
-  // "The list is complete" means something only if the seller looked: a statement with both
-  // lists empty is a valid "none of these" (the form's button), so nothing is checked here beyond
-  // the lists existing; the state is carried by the flag itself.
   const { nutrition } = facts;
   const present = Object.values(nutrition).some((value) => value !== undefined);
   if (present && facts.basis === null) issues.push({ code: 'food-facts.basis-required' });
@@ -140,7 +136,8 @@ export function checkFoodFacts(facts: FoodFacts, offered: readonly string[]): Fo
   }
   const { protein, fatTotal, carbohydrate } = nutrition;
   if (protein !== undefined && fatTotal !== undefined && carbohydrate !== undefined) {
-    if (protein + fatTotal + carbohydrate > 100) {
+    // 0.5 g of slack: a label rounds each row on its own, so 100.2 is a real pack.
+    if (protein + fatTotal + carbohydrate > 100.5) {
       issues.push({ code: 'food-facts.macros-over-100' });
     }
     if (
