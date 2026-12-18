@@ -125,6 +125,12 @@ const LOOK: LookAnswer = {
   textSize: 'standard',
   radii: { card: 10, tile: 20, hero: 24 },
   fonts: { enHeading: 'default', enBody: 'default', fa: 'default', ar: 'default' },
+  fontChoices: {
+    enHeading: ['default', 'figtree', 'inter', 'dm-sans', 'lora'],
+    enBody: ['default', 'inter', 'dm-sans', 'source-sans-3'],
+    fa: ['default', 'noto-sans-arabic', 'plex-arabic'],
+    ar: ['default', 'vazirmatn', 'plex-arabic', 'cairo', 'noto-naskh'],
+  },
 };
 globalThis.fetch = (input: RequestInfo | URL) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -207,7 +213,7 @@ const panel = () => {
     case 'promotions-off':
       return (
         <PromotionsSettingsPanel
-          initial={{ status: 'inactive', updatedAt: null }}
+          initial={{ status: 'off', updatedAt: null }}
           canManageSwitch
           canManagePromotions
           canFindSellers
