@@ -138,6 +138,7 @@ export function SellerMethodsCard({
                 label={marketOff ? t(`${P}.method-market-off`, { method: name }) : name}
                 {...(marketOff ? { help: t(`${P}.market-off-help`) } : {})}
                 checked={chosen.includes(method)}
+                changed={chosen.includes(method) !== saved.supported.includes(method)}
                 disabled={!canManage || marketOff}
                 onCheckedChange={(checked) => toggle(method, checked)}
               />

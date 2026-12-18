@@ -375,6 +375,7 @@ function LinksEditor({
           <SwitchRow
             label={t('inherit-filters')}
             checked={inheritFilters}
+            changed={inheritFilters !== ((body.own?.filters.length ?? 0) === 0)}
             onCheckedChange={(checked) => setInheritFilters(checked)}
           />
           {inheritFilters ? null : (

@@ -9,6 +9,7 @@ import {
   Icon,
   SaveBar,
   Select,
+  SWITCH_CHANGED_RING,
   Switch,
   SwitchStateText,
   TextField,
@@ -1116,6 +1117,9 @@ export function VariantsTable({
                                     })}
                                     aria-describedby={lockedOn(row) ? lastHintId : undefined}
                                     checked={sellingOf(row)}
+                                    className={
+                                      row.variantId in sellingDrafts ? SWITCH_CHANGED_RING : ''
+                                    }
                                     disabled={!canEditUnits || lockedOn(row)}
                                     onCheckedChange={(checked) =>
                                       setSelling(row.variantId, checked)

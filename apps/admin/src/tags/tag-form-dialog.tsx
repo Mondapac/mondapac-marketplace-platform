@@ -416,6 +416,7 @@ export function TagFormDialog({
             label={t('active')}
             help={t('active-help')}
             checked={form.active}
+            changed={topic !== undefined && form.active !== formOf(topic, locales.default).active}
             onCheckedChange={(checked) => {
               const active = checked;
               setForm((current) => ({ ...current, active }));

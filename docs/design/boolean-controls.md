@@ -56,7 +56,8 @@ converted; they may shrink and must never grow.
 
 ## Not done yet
 
-- Toggles in forms and dialogs (`SwitchRow`) do not carry the "changed" ring yet; the form still counts
-  and discards them like any field (register item FE-20261218-boolean-form-changed-ring).
+- Switches inside a repeated row (popup and slide placement "Also its subcategories") have no "changed"
+  ring: the rows have no stable identity to compare with the saved ones
+  (register item FE-20261218-boolean-row-changed-ring).
 - `roles/role-editor.tsx` (permissions) and the seller certificate declaration still use `SettingCheckbox`
   without On/Off words; they are real choices and stay checkboxes, so they remain on the guard list.

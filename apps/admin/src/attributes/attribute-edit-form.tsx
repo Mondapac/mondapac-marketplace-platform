@@ -255,7 +255,8 @@ export function AttributeEditForm({
     formRef.current?.querySelector<HTMLElement>('[data-form-problem]')?.focus();
   }, [problem]);
   const hasErrors = Object.keys(errors).length > 0;
-  const saved = useMemo(() => JSON.stringify(formOf(detail)), [detail]);
+  const base = useMemo(() => formOf(detail), [detail]);
+  const saved = useMemo(() => JSON.stringify(base), [base]);
   const dirty = JSON.stringify(form) !== saved;
   // Leaving with an unsaved attribute asks first (the dialog the settings pages use).
   const guard = useUnsavedChangesGuard(
@@ -486,6 +487,10 @@ export function AttributeEditForm({
                   label={t('values.active')}
                   help={row.saved && !row.active ? t('values.active-help') : undefined}
                   checked={row.active}
+                  changed={
+                    row.saved &&
+                    base.values.find((was) => was.key === row.key)?.active !== row.active
+                  }
                   onCheckedChange={(checked) => setValue(index, { active: checked })}
                 />
               </li>
@@ -561,6 +566,7 @@ export function AttributeEditForm({
             label={t('settings.variant')}
             help={published ? t('settings.variant-locked') : t('settings.variant-help')}
             checked={form.isVariantOption}
+            changed={form.isVariantOption !== base.isVariantOption}
             disabled={published}
             onCheckedChange={(checked) => patch({ isVariantOption: checked })}
           />
@@ -573,22 +579,26 @@ export function AttributeEditForm({
               : t('settings.material-help')
           }
           checked={form.material}
+          changed={form.material !== base.material}
           disabled={published && detail.material}
           onCheckedChange={(checked) => patch({ material: checked })}
         />
         <SwitchRow
           label={t('settings.show-on-product-page')}
           checked={form.showOnProductPage}
+          changed={form.showOnProductPage !== base.showOnProductPage}
           onCheckedChange={(checked) => patch({ showOnProductPage: checked })}
         />
         <SwitchRow
           label={t('settings.searchable')}
           checked={form.searchable}
+          changed={form.searchable !== base.searchable}
           onCheckedChange={(checked) => patch({ searchable: checked })}
         />
         <SwitchRow
           label={t('settings.can-be-filter')}
           checked={form.canBeFilter}
+          changed={form.canBeFilter !== base.canBeFilter}
           onCheckedChange={(checked) => patch({ canBeFilter: checked })}
         />
         <TextField

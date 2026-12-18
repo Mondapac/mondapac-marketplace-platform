@@ -60,6 +60,7 @@ export function RulesFields({
   bases,
   errors,
   lead,
+  baseline,
 }: {
   readonly variant: 'new' | 'edit';
   /** The check method; empty until chosen on the New type page. */
@@ -70,6 +71,11 @@ export function RulesFields({
   readonly bases: readonly string[];
   readonly errors: { readonly icon?: string | undefined; readonly auto?: string | undefined };
   readonly lead?: ReactNode;
+  /** The saved rules of an existing type: a switch that differs gets the changed ring. */
+  readonly baseline?: Pick<
+    RulesDraft,
+    'requiresIssuerRegistry' | 'requiresDocument' | 'requiresExpiry' | 'autoApprove'
+  >;
 }) {
   const t = useTranslations('certificates.types.revise');
   const td = useTranslations('certificates.types.detail');
@@ -93,6 +99,10 @@ export function RulesFields({
         <SwitchRow
           label={td('needs-issuer')}
           checked={value.requiresIssuerRegistry}
+          changed={
+            baseline !== undefined &&
+            value.requiresIssuerRegistry !== baseline.requiresIssuerRegistry
+          }
           onCheckedChange={(checked) => onChange({ requiresIssuerRegistry: checked })}
         />
       )}
@@ -100,11 +110,13 @@ export function RulesFields({
         label={td('needs-document')}
         {...(third ? { help: tf('document-locked'), disabled: true } : {})}
         checked={third ? true : value.requiresDocument}
+        changed={baseline !== undefined && value.requiresDocument !== baseline.requiresDocument}
         onCheckedChange={(checked) => onChange({ requiresDocument: checked })}
       />
       <SwitchRow
         label={td('needs-expiry')}
         checked={value.requiresExpiry}
+        changed={baseline !== undefined && value.requiresExpiry !== baseline.requiresExpiry}
         onCheckedChange={(checked) => onChange({ requiresExpiry: checked })}
       />
       <Select
@@ -118,6 +130,7 @@ export function RulesFields({
           label={td('auto-approve')}
           help={variant === 'new' ? tf('auto-help') : t('auto-help')}
           checked={value.autoApprove}
+          changed={baseline !== undefined && value.autoApprove !== baseline.autoApprove}
           onCheckedChange={(checked) => onChange({ autoApprove: checked })}
         />
       ) : null}

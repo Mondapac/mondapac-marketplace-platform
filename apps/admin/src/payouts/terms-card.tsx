@@ -117,15 +117,20 @@ export function PayoutTermsCard({
     ),
   });
 
-  function startEdit() {
+  /** Which values the seller has of their own right now (what the dialog opens with). */
+  function savedOwn(): Record<string, boolean> {
     const o = terms.override;
-    setOwn({
+    return {
       schedule: o?.weekdays != null || o?.localTime != null,
       carrier: o?.holdDaysCarrier != null,
       click: o?.holdDaysSellerClick != null,
       minimum: o?.minimumMinor != null,
       mode: o?.approvalMode != null,
-    });
+    };
+  }
+
+  function startEdit() {
+    setOwn(savedOwn());
     setDays(eff.weekdays);
     setTime(eff.localTime);
     setCarrier(String(eff.holdDaysCarrier));
@@ -375,6 +380,7 @@ export function PayoutTermsCard({
             <SwitchRow
               label={t('own-field', { field: t('schedule') })}
               checked={own.schedule === true}
+              changed={(own.schedule === true) !== savedOwn().schedule}
               onCheckedChange={(checked) => setOwn({ ...own, schedule: checked })}
             />
             <div
@@ -423,6 +429,7 @@ export function PayoutTermsCard({
               <SwitchRow
                 label={t('own-field', { field: t(label) })}
                 checked={own[flag] === true}
+                changed={(own[flag] === true) !== savedOwn()[flag]}
                 onCheckedChange={(checked) => setOwn({ ...own, [flag]: checked })}
               />
               <TextField
@@ -441,6 +448,7 @@ export function PayoutTermsCard({
             <SwitchRow
               label={t('own-field', { field: t('minimum') })}
               checked={own.minimum === true}
+              changed={(own.minimum === true) !== savedOwn().minimum}
               disabled={currency === null}
               onCheckedChange={(checked) => setOwn({ ...own, minimum: checked })}
             />
@@ -458,6 +466,7 @@ export function PayoutTermsCard({
             <SwitchRow
               label={t('own-field', { field: t('approval') })}
               checked={own.mode === true}
+              changed={(own.mode === true) !== savedOwn().mode}
               onCheckedChange={(checked) => setOwn({ ...own, mode: checked })}
             />
             <Select

@@ -552,6 +552,7 @@ export function PopupEditor({
                         label={t('decorative')}
                         help={t('decorative-help')}
                         checked={form.decorative}
+                        changed={form.decorative !== baseline.decorative}
                         onCheckedChange={(checked) => change({ decorative: checked }, 'alt')}
                       />
                       {form.decorative ? null : (
@@ -675,6 +676,7 @@ export function PopupEditor({
                   <SwitchRow
                     label={t('never-again')}
                     checked={form.neverAgain}
+                    changed={form.neverAgain !== baseline.neverAgain}
                     onCheckedChange={(checked) => change({ neverAgain: checked }, 'restDays')}
                   />
                 </div>

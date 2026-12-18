@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261218-boolean-row-changed-ring",
+  "area": "admin",
+  "title": "حلقهٔ «تغییر کرده» روی switchهای داخل ردیف تکرارشونده",
+  "desc": "switch «Also its subcategories» در ردیف‌های placement پاپ‌آپ و اسلاید حلقهٔ changed ندارد چون ردیف‌ها شناسهٔ پایدار ندارند. با شناسهٔ پایدار برای ردیف‌ها اضافه شود.",
+  "src": "docs/design/boolean-controls.md؛ PR فاز ۳ toggle",
+  "date": "2026-12-18",
+  "trig": "هر وقت ردیف‌های placement شناسه بگیرند",
+  "prio": "پایین",
+  "status": "موکول"
+}

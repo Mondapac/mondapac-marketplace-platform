@@ -415,6 +415,7 @@ export function SlideEditor({
               label={t('sponsored')}
               help={t('sponsored-help')}
               checked={form.sponsored}
+              changed={form.sponsored !== baseline.sponsored}
               onCheckedChange={(checked) => change({ sponsored: checked })}
             />
           </fieldset>

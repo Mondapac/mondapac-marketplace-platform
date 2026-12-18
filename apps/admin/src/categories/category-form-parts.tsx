@@ -43,7 +43,9 @@ export function ContentFields({
   required,
   active,
   onActive,
+  saved,
 }: {
+  readonly saved?: EditForm;
   readonly form: EditForm;
   readonly onChange: (next: EditForm) => void;
   readonly errors: FieldErrors;
@@ -129,6 +131,7 @@ export function ContentFields({
         label={t('show-in-menu')}
         help={t('show-in-menu-help')}
         checked={form.showInMenu}
+        changed={saved !== undefined && form.showInMenu !== saved.showInMenu}
         onCheckedChange={(checked) => onChange({ ...form, showInMenu: checked })}
       />
     </div>
@@ -142,7 +145,9 @@ export function SeoFields({
   errors,
   slug,
   defaultLocale,
+  saved,
 }: {
+  readonly saved?: EditForm;
   readonly form: EditForm;
   readonly onChange: (next: EditForm) => void;
   readonly errors: FieldErrors;
@@ -193,6 +198,7 @@ export function SeoFields({
         label={t('noindex')}
         help={t('noindex-help')}
         checked={form.noindex}
+        changed={saved !== undefined && form.noindex !== saved.noindex}
         onCheckedChange={(checked) => onChange({ ...form, noindex: checked })}
       />
       <section

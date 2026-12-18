@@ -202,6 +202,7 @@ export function EditDetailsDialog({
           {tab === 'content' ? (
             <ContentFields
               form={form}
+              saved={formOf(body.details)}
               onChange={setForm}
               errors={errors}
               supported={locales}
@@ -212,6 +213,7 @@ export function EditDetailsDialog({
           ) : (
             <SeoFields
               form={form}
+              saved={formOf(body.details)}
               onChange={setForm}
               errors={errors}
               slug={body.category.slug}

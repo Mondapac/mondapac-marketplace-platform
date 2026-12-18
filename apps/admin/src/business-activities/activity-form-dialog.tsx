@@ -299,6 +299,9 @@ export function ActivityFormDialog({
             label={t('active')}
             help={t('active-help')}
             checked={form.active}
+            changed={
+              activity !== undefined && form.active !== formOf(activity, locales.default).active
+            }
             onCheckedChange={(checked) => setField('active', checked)}
           />
         ) : null}

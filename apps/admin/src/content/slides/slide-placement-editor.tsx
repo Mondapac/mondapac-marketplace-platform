@@ -327,6 +327,7 @@ export function SlidePlacementEditor({
                 label={t('pin')}
                 help={t('pin-help')}
                 checked={form.pinned}
+                changed={form.pinned !== baseline.pinned}
                 onCheckedChange={(checked) => edit({ pinned: checked })}
               />
             </fieldset>
