@@ -18,6 +18,8 @@ import {
   type SocialMediaAnswer,
 } from './types.ts';
 
+const isOn = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true';
+
 const call = vi.mocked(callApi);
 const wrap = (node: ReactNode) => (
   <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -84,7 +86,7 @@ describe('social media answers', () => {
 describe('SocialMediaPanel', () => {
   it('shows every network off and empty, with no save bar', () => {
     mount();
-    expect(field('Show Instagram in the footer').checked).toBe(false);
+    expect(isOn(field('Show Instagram in the footer'))).toBe(false);
     expect(field('Instagram link').value).toBe('');
     expect(field('ABN').value).toBe('');
     expect(screen.getByText('Not changed yet. No network is shown in the footer.')).toBeTruthy();

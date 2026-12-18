@@ -5,7 +5,7 @@ import {
   SettingsViewOnlyBanner,
   LinkButton,
   SaveBar,
-  SettingCheckbox,
+  SettingSwitch,
   SettingRow,
   SettingSelect,
   SettingsPage,
@@ -252,12 +252,13 @@ export function AccountDeletionSettingsPanel({
           changed={enabled !== savedSettings.enabled}
           disabled={!canManage}
         >
-          <SettingCheckbox
+          <SettingSwitch
             name="enabled"
-            text={onOff(enabled)}
+            onText={onOff(true)}
+            offText={onOff(false)}
             checked={enabled}
-            onChange={(event) =>
-              form.setDraft((current) => ({ ...current, enabled: event.target.checked }))
+            onCheckedChange={(checked) =>
+              form.setDraft((current) => ({ ...current, enabled: checked }))
             }
           />
         </SettingRow>

@@ -5,7 +5,7 @@ import {
   Button,
   FileButton,
   SaveBar,
-  SettingCheckbox,
+  SettingSwitch,
   SettingInput,
   SettingRow,
   SettingsErrorSummary,
@@ -498,11 +498,12 @@ export function AppearancePanel({
             changed={form.draft.footerEnabled !== savedDraft.footerEnabled}
             disabled={!canManage}
           >
-            <SettingCheckbox
+            <SettingSwitch
               name="footerEnabled"
-              text={t(`${P}.footer-switch.${form.draft.footerEnabled ? 'on' : 'off'}`)}
+              onText={t(`${P}.footer-switch.on`)}
+              offText={t(`${P}.footer-switch.off`)}
               checked={form.draft.footerEnabled}
-              onChange={(event) => setDraft({ footerEnabled: event.target.checked })}
+              onCheckedChange={(checked) => setDraft({ footerEnabled: checked })}
             />
           </SettingRow>
           {pickerRow('footer', form.draft.footerEnabled)}

@@ -18,6 +18,8 @@ import {
   type SellerAssistantSettingsAnswer,
 } from './seller-assistant-types.ts';
 
+const isOn = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true';
+
 const call = vi.mocked(callApi);
 const wrap = (node: ReactNode) => (
   <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -100,7 +102,7 @@ describe('the seller assistant settings form', () => {
 describe('SellerAssistantSettingsPanel', () => {
   it('shows the shipped defaults: off, three features, 30 days', () => {
     mount(answer());
-    expect(switchBox().checked).toBe(false);
+    expect(isOn(switchBox())).toBe(false);
     expect(screen.getByLabelText<HTMLInputElement>('Price list to drafts').checked).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>('Photo and PDF lists').checked).toBe(false);
     expect(screen.getByLabelText<HTMLSelectElement>('Keep chat text').value).toBe('30-days');

@@ -4,7 +4,7 @@ import {
   Banner,
   Button,
   SaveBar,
-  SettingCheckbox,
+  SettingSwitch,
   SettingInput,
   SettingRow,
   SettingSelect,
@@ -385,11 +385,12 @@ export function ReviewsSettingsPanel({
       changed={changed(code)}
       disabled={!canManage}
     >
-      <SettingCheckbox
+      <SettingSwitch
         name={code}
-        text={t(`${P}.state.${form.draft[code] === 'on' ? 'on' : 'off'}`)}
+        onText={t(`${P}.state.on`)}
+        offText={t(`${P}.state.off`)}
         checked={form.draft[code] === 'on'}
-        onChange={(event) => setValue(code, event.target.checked ? 'on' : 'off')}
+        onCheckedChange={(checked) => setValue(code, checked ? 'on' : 'off')}
       />
     </SettingRow>
   );

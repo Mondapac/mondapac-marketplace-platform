@@ -3,7 +3,7 @@
 import {
   Banner,
   SaveBar,
-  SettingCheckbox,
+  SettingSwitch,
   SettingInput,
   SettingRow,
   SettingSelect,
@@ -461,11 +461,12 @@ export function OrderAcceptancePanel({
               changed={draftDays.has(day) !== savedDays.has(day)}
               disabled={!canManage}
             >
-              <SettingCheckbox
+              <SettingSwitch
                 name={`${DAYS_CODE}-${day}`}
-                text={draftDays.has(day) ? t(`${P}.open-day`) : t(`${P}.closed-day`)}
+                onText={t(`${P}.open-day`)}
+                offText={t(`${P}.closed-day`)}
                 checked={draftDays.has(day)}
-                onChange={(event) => toggleDay(day, event.target.checked)}
+                onCheckedChange={(checked) => toggleDay(day, checked)}
               />
             </SettingRow>
           ))}

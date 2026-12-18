@@ -5,7 +5,7 @@ import {
   Button,
   LoadError,
   SaveBar,
-  SettingCheckbox,
+  SettingSwitch,
   SettingInput,
   SettingRow,
   SettingSelect,
@@ -536,11 +536,12 @@ export function PromotionsSettingsPanel({
           changed={switchChanged}
           disabled={readOnlySwitch}
         >
-          <SettingCheckbox
+          <SettingSwitch
             name="promotions-on"
-            text={wantOn ? t(`${P}.state.on`) : t(`${P}.state.off`)}
+            onText={t(`${P}.state.on`)}
+            offText={t(`${P}.state.off`)}
             checked={wantOn}
-            onChange={(event) => setWantOn(event.target.checked)}
+            onCheckedChange={setWantOn}
           />
         </SettingRow>
       </SettingsSection>
@@ -582,11 +583,12 @@ export function PromotionsSettingsPanel({
               label={t(`${P}.first-order.field.enabled`)}
               changed={firstChanged.includes('enabled')}
             >
-              <SettingCheckbox
+              <SettingSwitch
                 name="first-order-enabled"
-                text={first.enabled ? t(`${P}.state.on`) : t(`${P}.state.off`)}
+                onText={t(`${P}.state.on`)}
+                offText={t(`${P}.state.off`)}
                 checked={first.enabled}
-                onChange={(event) => patchFirst({ enabled: event.target.checked })}
+                onCheckedChange={(checked) => patchFirst({ enabled: checked })}
               />
             </SettingRow>
             <SettingRow
