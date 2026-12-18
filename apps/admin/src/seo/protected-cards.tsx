@@ -5,10 +5,10 @@ import {
   Button,
   CheckboxRow,
   Dialog,
-  SettingCheckbox,
   SettingInput,
   SettingRow,
   SettingsSection,
+  SettingSwitch,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -229,11 +229,12 @@ export function IndexingCard({ draft, saved, answer, canManage, onChange }: Card
           changed={draft.indexing !== saved.indexing}
           disabled={locked}
         >
-          <SettingCheckbox
+          <SettingSwitch
             checked={draft.indexing === 'on'}
-            text={t(`${P}.status.${draft.indexing === 'on' ? 'switch-text' : 'switch-text-off'}`)}
-            onChange={(event) => {
-              if (!event.target.checked) onChange({ indexing: 'off' });
+            onText={t(`${P}.status.switch-text`)}
+            offText={t(`${P}.status.switch-text-off`)}
+            onCheckedChange={(checked) => {
+              if (!checked) onChange({ indexing: 'off' });
               // Back to the saved `on` needs no checklist again.
               else if (saved.indexing === 'on') onChange({ indexing: 'on' });
               else setAsking(true);

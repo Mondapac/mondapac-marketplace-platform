@@ -115,6 +115,12 @@ export {
 } from './form/otp-field.tsx';
 export { Card, type CardProps } from './form/card.tsx';
 export { Switch, type SwitchProps } from './form/switch.tsx';
+export {
+  SwitchRow,
+  SwitchStateText,
+  type SwitchRowProps,
+  type SwitchStateTextProps,
+} from './form/switch-row.tsx';
 export { CheckboxRow, type CheckboxRowProps } from './form/checkbox-row.tsx';
 export { SelectBox, type SelectBoxProps } from './form/select-box.tsx';
 export {
@@ -166,12 +172,14 @@ export {
   SettingInput,
   SettingSelect,
   SettingCheckbox,
+  SettingSwitch,
   SettingTextArea,
   useSettingField,
   type SettingRowProps,
   type SettingInputProps,
   type SettingSelectProps,
   type SettingCheckboxProps,
+  type SettingSwitchProps,
   type SettingTextAreaProps,
 } from './settings/setting-row.tsx';
 export { SaveBar, SAVE_BAR_OFFSET_VAR, type SaveBarProps } from './settings/save-bar.tsx';

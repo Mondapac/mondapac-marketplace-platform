@@ -13,6 +13,13 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import type { SelectOption } from '../form/select.tsx';
+import { Switch } from '../form/switch.tsx';
+import {
+  SWITCH_CHANGED_RING,
+  SWITCH_HIT_AREA,
+  SwitchStateText,
+  type SwitchStateTextProps,
+} from '../form/switch-row.tsx';
 
 interface SettingField {
   readonly id: string;
@@ -57,7 +64,7 @@ export interface SettingRowProps {
    * it scrolls into view, takes focus and is highlighted for a moment.
    */
   readonly settingId?: string;
-  /** One control (`SettingInput`, `SettingSelect`, `SettingCheckbox`) or a group of them. */
+  /** One control (`SettingInput`, `SettingSelect`, `SettingSwitch`) or a group of them. */
   readonly children: ReactNode;
 }
 
@@ -319,6 +326,47 @@ export function SettingCheckbox({ text, className, ...rest }: SettingCheckboxPro
           {text}
         </span>
       ) : null}
+    </span>
+  );
+}
+
+export interface SettingSwitchProps extends SwitchStateTextProps {
+  readonly checked: boolean;
+  readonly onCheckedChange: (checked: boolean) => void;
+  /**
+   * For a form read with `FormData`: a hidden input with this name is rendered while the switch
+   * is on, as a checked checkbox would be.
+   */
+  readonly name?: string;
+  readonly value?: string;
+}
+
+/**
+ * The on/off control of a `SettingRow`, with the state in words beside it. It changes the draft
+ * only, like every other setting control: the SaveBar counts it, marks it changed (ring) and
+ * Discard undoes it. A row's `changed` and `disabled` come from the `SettingRow`.
+ */
+export function SettingSwitch({
+  checked,
+  onCheckedChange,
+  onText,
+  offText,
+  name,
+  value = 'on',
+}: SettingSwitchProps) {
+  const field = useSettingField();
+  return (
+    <span className="inline-flex items-center gap-2 max-lg:min-h-11">
+      <Switch
+        id={field.id}
+        checked={checked}
+        disabled={field.disabled}
+        onCheckedChange={onCheckedChange}
+        aria-describedby={field.describedBy}
+        className={`${SWITCH_HIT_AREA} ${field.changed ? SWITCH_CHANGED_RING : ''}`}
+      />
+      <SwitchStateText checked={checked} onText={onText} offText={offText} />
+      {name !== undefined && checked ? <input type="hidden" name={name} value={value} /> : null}
     </span>
   );
 }
