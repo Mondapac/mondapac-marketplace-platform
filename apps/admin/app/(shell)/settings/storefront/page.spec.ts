@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   keys: [] as string[],
+  unavailable: false,
   redirect: vi.fn((to: string) => {
     throw new Error(`redirect:${to}`);
   }),
@@ -9,7 +10,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 vi.mock('../../../../src/server/session.ts', () => ({
-  requireSession: () => Promise.resolve({ kind: 'ok', session: { permissionKeys: mocks.keys } }),
+  requireSession: () =>
+    Promise.resolve(
+      mocks.unavailable
+        ? { kind: 'unavailable' }
+        : { kind: 'ok', session: { permissionKeys: mocks.keys } },
+    ),
 }));
 
 import StorefrontSettingsPage from './page.tsx';
@@ -24,7 +30,10 @@ async function landing(keys: string[]): Promise<string> {
   throw new Error('no redirect');
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.unavailable = false;
+});
 
 describe('Settings › Storefront', () => {
   it('opens on the first tab the admin may see', async () => {
@@ -42,5 +51,7 @@ describe('Settings › Storefront', () => {
 
   it('falls back to Appearance, which says what is missing, when no tab is allowed', async () => {
     expect(await landing([])).toBe('/settings/storefront/appearance');
+    mocks.unavailable = true;
+    expect(await landing(['settings.social-media.view'])).toBe('/settings/storefront/appearance');
   });
 });

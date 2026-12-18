@@ -85,8 +85,8 @@ function sentValue(code: string, typed: string): string | null {
 const comparable = (code: string, typed: string): string => sentValue(code, typed) ?? typed.trim();
 
 /**
- * Settings › Storefront › Social media (footer pages, phase 4; a Storefront tab since 18 Dec 2026): for each network a switch and a
- * link, and the company ABN. The buyer site's footer shows a network only when its switch is on
+ * Settings › Storefront › Social media (footer pages, phase 4; a Storefront tab since 18 Dec 2026):
+ * for each network a switch and a link, and the company ABN. The buyer site's footer shows a network only when its switch is on
  * and it has a link, and hides the whole row of icons when none qualifies. One save writes every
  * changed setting with the version the admin saw, all or nothing; the answer drives the screen. A
  * stale version keeps the draft and compares it with what is saved now.

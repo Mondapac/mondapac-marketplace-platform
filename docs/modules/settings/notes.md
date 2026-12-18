@@ -299,6 +299,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   (off, on; default and safe off) and `social-<network>-url` (`none` or an `https` link on that
   network's own host, at most 300 characters; look-alike hosts, user names and ports never match).
   Plus `company-abn` (`none` or eleven digits with valid check digits).
+- Future (FE-20261218-storefront-tabs-by-permission): Storefront tabs show to every admin today;
+  hide the tabs an admin may not view and keep the tab row on no-access and load-error screens.
 - Values are never empty: an unset link is the text `none`. Migration `settings_value_length` raised
   the `market_settings` and history value limit from 64 to 400 characters (its down.sql cannot run
   once the insert-only history holds a longer value).
