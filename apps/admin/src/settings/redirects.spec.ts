@@ -28,6 +28,8 @@ describe('settings redirects', () => {
     expect(target('/roles/new')).toBe('/settings/roles/new');
     // Settings navigation phase 2a: the deletion requests list moved under Customers.
     expect(target('/settings/account-deletion/requests')).toBe('/customers/deletion-requests');
+    // Social media moved under Settings › Storefront as a tab.
+    expect(target('/settings/social-media')).toBe('/settings/storefront/social-media');
     expect(target('/roles/0190a000-0000-7000-8000-0000000000a1')).toBe(
       '/settings/roles/0190a000-0000-7000-8000-0000000000a1',
     );
@@ -42,6 +44,7 @@ describe('settings redirects', () => {
       '/settings/assistant',
       '/settings/roles',
       '/settings/account-deletion',
+      '/settings/storefront/social-media',
       '/orders',
     ]) {
       expect(target(path), path).toBeUndefined();

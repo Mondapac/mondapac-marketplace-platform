@@ -8,9 +8,10 @@ export const STOREFRONT_TABS = [
   { id: 'appearance', href: '/settings/storefront/appearance' },
   { id: 'listings', href: '/settings/storefront/listings' },
   { id: 'seo', href: '/settings/storefront/seo' },
+  { id: 'social-media', href: '/settings/storefront/social-media' },
 ];
 
-/** The tab row of the Storefront settings page; Appearance is the first tab, Product listings the second. */
+/** The tab row of the Storefront settings pages: Appearance, Product listings, SEO, Social media. */
 export function StorefrontTabs({ active }: { readonly active: string }) {
   const t = useTranslations('storefront-settings.tabs');
   return (
