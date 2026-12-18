@@ -63,9 +63,45 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     next: null,
   },
 };
+const VALUES: Readonly<Record<string, string>> = {
+  'reviews-status': 'internal',
+  'reviews-emergency-stop': 'off',
+  'reviews-review-window-days': '60',
+  'reviews-edit-window-days': '30',
+  'reviews-title-max-length': '120',
+  'reviews-body-max-length': '2000',
+  'reviews-publish-mode': 'publish-clean',
+  'reviews-repeated-char-run': '8',
+  'reviews-repeated-word-share': '60',
+  'reviews-daily-cap': '20',
+  'reviews-reply-edit-window-days': '7',
+  'reviews-reply-max-length': '2000',
+  'reviews-check-markup': 'off',
+  'reviews-title-mode': 'optional',
+  'reviews-text-mode': 'required-low-stars',
+  'reviews-title-min-length': '0',
+  'reviews-body-min-length': '20',
+  'reviews-team-group': '0190a000-0000-7000-8000-0000000000b1',
+  'reviews-pickup-orders': 'off',
+  'reviews-arrived-reason-temperature': 'off',
+  'reviews-buyer-report-threshold': '2',
+  'reviews-quick-tags-max': '3',
+  'reviews-quick-tag-short-dated': 'off',
+  'reviews-photos': 'on',
+  'reviews-photos-max': '3',
+};
+const GROUPS = {
+  items: [
+    { groupId: '0190a000-0000-7000-8000-0000000000b1', name: 'Team', archived: false },
+    { groupId: '0190a000-0000-7000-8000-0000000000b2', name: 'Wholesale buyers', archived: false },
+  ],
+};
 const REVIEWS = {
   settings: HISTORY_CODES.map((code) => ({
-    ...row(code, code.includes('emergency') ? 'off' : 'on'),
+    code,
+    value: VALUES[code] ?? 'on',
+    version: code === 'reviews-status' ? 2 : 0,
+    updatedAt: null,
     review: { reviewed: true, risk: 'high' },
   })),
 };
@@ -96,7 +132,7 @@ globalThis.fetch = (input: RequestInfo | URL) => {
   const body = path.includes('history')
     ? { history: [] }
     : path.includes('customers/admin/groups')
-      ? { items: [] }
+      ? GROUPS
       : path.includes('blocked-words')
         ? { words: [] }
         : (ANSWERS[path] ?? {});
