@@ -16,7 +16,7 @@ export interface CustomDraft {
   readonly archived: boolean;
 }
 
-/** What the admin edits: colours and shape (fonts are kept as saved until the Fonts card). */
+/** What the admin edits: colours, fonts and shape. */
 export interface LookDraft {
   readonly defaultPalette: string;
   readonly buyerChoice: boolean;
@@ -70,6 +70,7 @@ export function lookDiff(saved: LookDraft, draft: LookDraft) {
     custom: customChanged,
     corners: saved.corners !== draft.corners,
     textSize: saved.textSize !== draft.textSize,
+    fonts: JSON.stringify(saved.fonts) !== JSON.stringify(draft.fonts),
   };
 }
 
@@ -80,6 +81,7 @@ export type LookChangeNames = Readonly<{
   custom: string;
   corners: string;
   textSize: string;
+  fonts: string;
 }>;
 
 /** The changed fields as text rows; `show` words one field's value. */

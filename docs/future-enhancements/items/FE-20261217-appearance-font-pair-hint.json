@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-appearance-font-pair-hint",
+  "area": "storefront",
+  "title": "Inline hint for a risky heading and body font pair",
+  "desc": "Show a hint (never block) when an admin picks two serifs. With Lora only as a heading and no serif body option this cannot happen today; needed if a serif body or a second serif heading is added.",
+  "src": "docs/modules/storefront/appearance.md",
+  "date": "2026-12-17",
+  "trig": "A serif body font or a second serif heading is added to the list",
+  "prio": "پایین",
+  "status": "موکول"
+}
