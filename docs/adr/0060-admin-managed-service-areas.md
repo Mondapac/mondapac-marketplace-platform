@@ -67,7 +67,7 @@ configuration so that a new city needs no code; the owner now wants it to need n
    postcodes and keeps the code reserved. A new area starts with both switches off. No postcode
    belongs to two areas of a Market: checked in the use case and by the database, where an entry
    is stored as a row (low, high, length), not expanded, and a GiST exclusion constraint
-   (`btree_gist`, `int4range ... WITH &&` per Market and length) refuses an overlapping range;
+   (`btree_gist`: `market_id WITH =`, `tenant_id WITH =`, `length WITH =`, `int4range ... WITH &&`) refuses an overlapping range;
    the length keeps "0800" apart from "800". Postcodes must match the Market's `postcodePattern`
    and, when the area names a region, lie in that region's `shipping.postcodeRegions`. Switching
    delivery off affects new checkouts only; placed orders keep their area.
@@ -89,9 +89,13 @@ configuration so that a new city needs no code; the owner now wants it to need n
    keeps its code and is listed. Revision snapshots (`business_file_revisions.service_area_code`,
    `operating_postcode`) are never rewritten. The admin sees the affected sellers before saving;
    the audit row records their count and ids, each moved seller gets a history row, and a change
-   that moves sellers asks for a reason. Locks: the area row `FOR UPDATE`, then the seller files
-   in id order (their version bumped); a seller's own address save reads the area set
-   `FOR SHARE`, so it never stores a stale code.
+   that moves sellers asks for a reason. Locks: both an area change and a seller's own address
+   save first take one `pg_advisory_xact_lock` per Market for the area set, before touching any
+   area or seller-file row; the area change then updates the seller files in id order (their
+   version bumped). One lock taken first in both paths means no deadlock, and a new area created
+   during an address save waits for it, so no stale code is stored. Phase 4 fills
+   `operating_postcode` for existing sellers with a system-actor job that decrypts the address
+   inside `sellers`; a seller left without one is listed and keeps its code, like a shredded one.
 8. **Fleet coverage.** Only each fleet's list of areas moves to the store (seeded from
    `config/markets/<MARKET>.json`); fleet contracts, limits and settings stay configuration.
    `shipping`'s carrier policy reads coverage through the platform reader. A fleet that serves
