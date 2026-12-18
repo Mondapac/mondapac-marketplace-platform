@@ -673,12 +673,6 @@ export function PopupEditor({
                     help={t('rest-help')}
                     onChange={(event) => change({ restDays: event.target.value }, 'restDays')}
                   />
-                  <SwitchRow
-                    label={t('never-again')}
-                    checked={form.neverAgain}
-                    changed={form.neverAgain !== baseline.neverAgain}
-                    onCheckedChange={(checked) => change({ neverAgain: checked }, 'restDays')}
-                  />
                 </div>
                 <TextField
                   label={t('max-views')}
@@ -689,6 +683,12 @@ export function PopupEditor({
                   onChange={(event) => change({ maxViews: event.target.value }, 'maxViews')}
                 />
               </div>
+              <SwitchRow
+                label={t('never-again')}
+                checked={form.neverAgain}
+                changed={form.neverAgain !== baseline.neverAgain}
+                onCheckedChange={(checked) => change({ neverAgain: checked }, 'restDays')}
+              />
               <div className="grid gap-5 sm:grid-cols-2">
                 <TextField
                   label={t('starts')}
