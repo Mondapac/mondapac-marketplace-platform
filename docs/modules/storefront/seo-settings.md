@@ -134,7 +134,7 @@ SVG icons.
 
 ## Admin tab (SEO tab, phase 1)
 
-`/settings/storefront/seo` (`apps/admin/src/seo`), the fourth tab of Storefront settings, one save
+`/settings/storefront/seo` (`apps/admin/src/seo`), its own page in the Storefront settings group (no tab row since 18 Dec 2026), one save
 bar for the whole tab. Cards: Status (read only), Search appearance with the search-result and
 shared-link previews, Site icon, Page types (a table and a drawer; a drawer only changes the draft)
 and History (the last 20 versions, each with Restore as its own action; it waits while the tab has

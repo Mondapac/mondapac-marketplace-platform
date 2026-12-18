@@ -158,6 +158,8 @@ describe('SeoPanel', () => {
   it('shows the tab with its cards and no save bar until a change', async () => {
     mount();
     expect(screen.getByRole('heading', { name: 'SEO' })).toBeTruthy();
+    // A page of its own in the Storefront group: no Appearance tab row.
+    expect(screen.queryByRole('navigation', { name: 'Storefront settings' })).toBeNull();
     expect(screen.getByText('Search appearance')).toBeTruthy();
     expect(screen.getByText('Site icon', { selector: 'h2, h3' })).toBeTruthy();
     expect(screen.getByText('Page types')).toBeTruthy();
