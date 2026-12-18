@@ -1,7 +1,7 @@
 # ADR-0008: Repository Structure and Module Communication Contract
 
 **Status:** Accepted — 2026-09-30
-**Amended by:** ADR-0045 (2026-12-13; decision 1, layout: adds `apps/agent` beside the panel apps of ADR-0034)
+**Amended by:** ADR-0045 (2026-12-13; decision 1, layout: adds `apps/agent` beside the panel apps of ADR-0034); ADR-0060 (2026-12-19; decision 1, layout: `config/service-areas/` seeds a Market once, `config/postal-areas/` holds bundled postal-area data)
 **Relates to:** ADR-0001 (core vs verticals), ADR-0003/0005 (market and time context),
 ADR-0004 (persistence), ADR-0006 (events)
 
@@ -27,7 +27,9 @@ core/vertical split and the market/time rules visible and machine-checked.
                              Result — framework-free, used by api and web
    prisma/schema/            one .prisma file per module (ADR-0004)
    config/markets/           Market configuration as code (ADR-0003)
-   config/service-areas/     ServiceArea postcode sets (ADR-0005)
+   config/service-areas/     ServiceArea postcode sets (ADR-0005); since ADR-0060 only the
+                             one-time seed of a Market, the database is the source of truth
+   config/postal-areas/      bundled postal-area shapes per Market, for outlines (ADR-0060)
    config/holidays/          HolidayCalendar data (ADR-0005)
    docs/                     spec, features, architecture, adr, stories, design
    test/fixtures/markets/    AU + a synthetic second market (ADR-0003 decision 9)

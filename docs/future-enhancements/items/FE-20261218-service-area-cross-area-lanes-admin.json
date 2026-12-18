@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261218-service-area-cross-area-lanes-admin",
+  "area": "admin",
+  "title": "مسیرهای فروش بین‌منطقه‌ای (crossAreaSelling) در پنل ادمین",
+  "desc": "در طرح ویرایشگر Service areas (ADR-0060) منطقه‌ها، کدپستی‌ها، سوییچ‌ها و ناوگان‌ها به پنل ادمین می‌آیند، اما بخش crossAreaSelling (سوییچ بازار و laneها) همچنان در config/service-areas می‌ماند و با PR عوض می‌شود.",
+  "src": "ADR-0060 و طرح service-areas-editor v2 (۱۹ دسامبر ۲۰۲۶)",
+  "date": "2026-12-18",
+  "trig": "وقتی فروش بین‌منطقه‌ای روشن شود",
+  "prio": "پایین",
+  "status": "موکول"
+}

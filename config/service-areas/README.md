@@ -1,5 +1,11 @@
 # config/service-areas
 
+> **Moving to the database (ADR-0060, 2026-12-19).** Service areas become records managed in the
+> admin panel (Settings › General › Service areas). Once that store lands, this file only seeds a
+> Market that has no areas yet and never overwrites the database. Until then it works as described
+> below. Deferred: cross-area lanes in admin (FE-20261218-service-area-cross-area-lanes-admin),
+> scheduled activation (FE-20261218-service-area-scheduled-activation), FE-036, FE-057.
+
 ServiceArea postcode sets as code (ADR-0005 decision 7, ADR-0008): one `<MARKET>.json` per
 Market, validated when the API starts. The directory is read by `ServiceAreaDirectory`
 (`apps/api/src/platform/market-config/`); a Region Stack refuses to start if a market in
