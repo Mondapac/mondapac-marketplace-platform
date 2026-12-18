@@ -72,6 +72,12 @@ const look: LookAnswer = {
   textSize: 'standard',
   radii: scenario === 'empty' ? { card: 5, tile: 14, hero: 18 } : { card: 10, tile: 20, hero: 24 },
   fonts: { enHeading: 'default', enBody: 'default', fa: 'default', ar: 'default' },
+  fontChoices: {
+    enHeading: ['default', 'figtree', 'inter', 'dm-sans', 'lora'],
+    enBody: ['default', 'inter', 'dm-sans', 'source-sans-3'],
+    fa: ['default', 'noto-sans-arabic', 'plex-arabic'],
+    ar: ['default', 'vazirmatn', 'plex-arabic', 'cairo', 'noto-naskh'],
+  },
 };
 globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
