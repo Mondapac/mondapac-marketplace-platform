@@ -5,6 +5,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { FEATURE_SET_CORE_ATTRIBUTES } from '../../domain/attribute-family';
+import { FOOD_FACTS_ATTRIBUTES } from '../../domain/food-facts';
 import { countryListOptions, ORIGIN_ATTRIBUTE } from '../../domain/iso-countries';
 import { ATTRIBUTE_LOAD_MAX } from '../attributes/attribute-admin-views';
 import type { CheckClaimText } from '../claim-text/check-claim-text.service';
@@ -219,13 +220,17 @@ export class UpgradeCoreGroups extends UseCase<
             });
             return ok({ revised: 0, refused: 0, missing, raced: false });
           }
+          const foodFactsReady = FOOD_FACTS_ATTRIBUTES.every((code) => active.has(code));
           let revised = 0;
           let refused = 0;
           for (const record of await attributeAdminReader.featureSets(market, ATTRIBUTE_LOAD_MAX)) {
             if (record.status !== 'active') continue;
             const family = await featureSetStore.findById(market, record.id);
             if (family === null) continue;
-            const next = family.upgradeCore({ revisionId: ids.next<'AttributeFamilyRevision'>() });
+            const next = family.upgradeCore({
+              revisionId: ids.next<'AttributeFamilyRevision'>(),
+              foodFactsReady,
+            });
             if (!next.ok) {
               refused += 1;
               this.#logger.warn({

@@ -169,6 +169,29 @@ export {
 export type { DangerousGoodsClass, StorageTemperature } from './goods-handling';
 
 export {
+  FOOD_FACTS_GROUP,
+  FOOD_FACTS_FIELDS,
+  NUTRIENT_FIELDS,
+  FOOD_FACTS_ATTRIBUTES,
+  isFoodFactsAttribute,
+  DECLARED_DIETS,
+  COMPUTED_DIETS,
+  NUTRITION_BASES,
+  ALLERGEN_CODES,
+  ALLERGEN_GROUPS,
+  LEGAL_CLAIM_DIETS,
+  ALLERGEN_STATES,
+} from './food-facts';
+export type {
+  NutrientKey,
+  DeclaredDiet,
+  ComputedDiet,
+  NutritionBasis,
+  AllergenCode,
+  AllergenState,
+} from './food-facts';
+
+export {
   NET_QUANTITY_AMOUNT_MAX,
   NET_QUANTITY_DECIMALS,
   NET_QUANTITY_UNITS,
