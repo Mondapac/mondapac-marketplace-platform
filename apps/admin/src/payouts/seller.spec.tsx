@@ -110,9 +110,9 @@ describe('payout terms card', () => {
     const dialog = screen.getByRole('dialog', { name: 'Edit payout terms' });
     // The seller's two own values start ticked; the rest follow the Market.
     expect(
-      within(dialog).getByLabelText<HTMLInputElement>(
-        'Set Hold after the seller marks delivered for this seller',
-      ).checked,
+      within(dialog)
+        .getByLabelText('Set Hold after the seller marks delivered for this seller')
+        .getAttribute('aria-checked') === 'true',
     ).toBe(true);
     expect(
       within(dialog).getByLabelText<HTMLInputElement>('Hold after courier delivery').disabled,

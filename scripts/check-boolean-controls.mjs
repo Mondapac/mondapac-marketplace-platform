@@ -31,7 +31,7 @@ const SETTING_CHECKBOX_HOME = [
   'packages/ui/src/settings/setting-row.tsx',
   'packages/ui/src/settings/settings.spec.tsx',
 ];
-const CHECKBOX_SWITCH_STILL_ALLOWED = ['apps/seller/src/catalog/variants-table.tsx'];
+const CHECKBOX_SWITCH_STILL_ALLOWED = [];
 
 const DIRS = ['apps/admin/src', 'apps/seller/src', 'apps/agent/src', 'packages/ui/src'];
 const SKIP = new Set(['node_modules', '.next', 'dist', 'coverage']);

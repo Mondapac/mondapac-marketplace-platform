@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Button } from '../form/button.tsx';
+import { SwitchRow } from '../form/switch-row.tsx';
 import { toast } from '../feedback/toast-store.ts';
 import { TopbarIconButton } from '../shell/topbar-icon-button.tsx';
 import { Icon } from '../icon/icon.tsx';
@@ -431,18 +432,14 @@ function ShortcutsDialog({
         ))}
       </dl>
       <p className="mt-3 text-sm text-fg-muted">{labels.pinHint}</p>
-      <label className="mt-3 flex min-h-12 cursor-pointer items-start gap-3 border-t border-line-row pt-3">
-        <input
-          type="checkbox"
+      <div className="mt-3 border-t border-line-row pt-3">
+        <SwitchRow
+          label={labels.singleKey}
+          help={labels.singleKeyHint}
           checked={singleKeys}
-          onChange={(event) => onSingleKeys(event.target.checked)}
-          className="mt-0.5 size-5 shrink-0 accent-accent"
+          onCheckedChange={onSingleKeys}
         />
-        <span className="flex flex-col">
-          <span className="text-fg">{labels.singleKey}</span>
-          <span className="text-sm text-fg-muted">{labels.singleKeyHint}</span>
-        </span>
-      </label>
+      </div>
     </Dialog>
   );
 }

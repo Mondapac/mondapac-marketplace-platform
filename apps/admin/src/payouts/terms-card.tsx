@@ -10,6 +10,7 @@ import {
   DataList,
   Dialog,
   Select,
+  SwitchRow,
   TextField,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
@@ -371,10 +372,10 @@ export function PayoutTermsCard({
           {errors.none === undefined ? null : <Banner tone="critical">{errors.none}</Banner>}
           <fieldset className="flex flex-col gap-3">
             <legend className="sr-only">{t('schedule')}</legend>
-            <CheckboxRow
+            <SwitchRow
               label={t('own-field', { field: t('schedule') })}
               checked={own.schedule === true}
-              onChange={(event) => setOwn({ ...own, schedule: event.target.checked })}
+              onCheckedChange={(checked) => setOwn({ ...own, schedule: checked })}
             />
             <div
               className="flex flex-wrap gap-x-4 gap-y-2"
@@ -419,10 +420,10 @@ export function PayoutTermsCard({
             ] as const
           ).map(([flag, label, value, set]) => (
             <div key={flag} className="flex flex-col gap-2">
-              <CheckboxRow
+              <SwitchRow
                 label={t('own-field', { field: t(label) })}
                 checked={own[flag] === true}
-                onChange={(event) => setOwn({ ...own, [flag]: event.target.checked })}
+                onCheckedChange={(checked) => setOwn({ ...own, [flag]: checked })}
               />
               <TextField
                 name={flag}
@@ -437,11 +438,11 @@ export function PayoutTermsCard({
             </div>
           ))}
           <div className="flex flex-col gap-2">
-            <CheckboxRow
+            <SwitchRow
               label={t('own-field', { field: t('minimum') })}
               checked={own.minimum === true}
               disabled={currency === null}
-              onChange={(event) => setOwn({ ...own, minimum: event.target.checked })}
+              onCheckedChange={(checked) => setOwn({ ...own, minimum: checked })}
             />
             <MoneyField
               name="minimum"
@@ -454,10 +455,10 @@ export function PayoutTermsCard({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <CheckboxRow
+            <SwitchRow
               label={t('own-field', { field: t('approval') })}
               checked={own.mode === true}
-              onChange={(event) => setOwn({ ...own, mode: event.target.checked })}
+              onCheckedChange={(checked) => setOwn({ ...own, mode: checked })}
             />
             <Select
               label={t('approval')}

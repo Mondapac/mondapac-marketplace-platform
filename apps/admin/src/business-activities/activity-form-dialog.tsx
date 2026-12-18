@@ -3,13 +3,13 @@
 import {
   Banner,
   Button,
-  CheckboxRow,
   Dialog,
   SearchSelect,
-  TextAreaField,
-  TextField,
   type SearchSelectLabels,
   type SearchSelectOption,
+  SwitchRow,
+  TextAreaField,
+  TextField,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -295,11 +295,11 @@ export function ActivityFormDialog({
           }
         />
         {editing ? (
-          <CheckboxRow
+          <SwitchRow
             label={t('active')}
             help={t('active-help')}
             checked={form.active}
-            onChange={(event) => setField('active', event.target.checked)}
+            onCheckedChange={(checked) => setField('active', checked)}
           />
         ) : null}
       </form>

@@ -4,13 +4,13 @@ import {
   Badge,
   Banner,
   Button,
-  CheckboxRow,
   IconButton,
+  SaveBar,
   SearchSelect,
+  type SearchSelectOption,
+  SwitchRow,
   TextAreaField,
   TextField,
-  type SearchSelectOption,
-  SaveBar,
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
@@ -482,11 +482,11 @@ export function AttributeEditForm({
                     }}
                   />
                 )}
-                <CheckboxRow
+                <SwitchRow
                   label={t('values.active')}
                   help={row.saved && !row.active ? t('values.active-help') : undefined}
                   checked={row.active}
-                  onChange={(event) => setValue(index, { active: event.target.checked })}
+                  onCheckedChange={(checked) => setValue(index, { active: checked })}
                 />
               </li>
             ))}
@@ -557,15 +557,15 @@ export function AttributeEditForm({
           </div>
         ) : null}
         {dataType === 'select' ? (
-          <CheckboxRow
+          <SwitchRow
             label={t('settings.variant')}
             help={published ? t('settings.variant-locked') : t('settings.variant-help')}
             checked={form.isVariantOption}
             disabled={published}
-            onChange={(event) => patch({ isVariantOption: event.target.checked })}
+            onCheckedChange={(checked) => patch({ isVariantOption: checked })}
           />
         ) : null}
-        <CheckboxRow
+        <SwitchRow
           label={t('settings.material')}
           help={
             published && detail.material
@@ -574,22 +574,22 @@ export function AttributeEditForm({
           }
           checked={form.material}
           disabled={published && detail.material}
-          onChange={(event) => patch({ material: event.target.checked })}
+          onCheckedChange={(checked) => patch({ material: checked })}
         />
-        <CheckboxRow
+        <SwitchRow
           label={t('settings.show-on-product-page')}
           checked={form.showOnProductPage}
-          onChange={(event) => patch({ showOnProductPage: event.target.checked })}
+          onCheckedChange={(checked) => patch({ showOnProductPage: checked })}
         />
-        <CheckboxRow
+        <SwitchRow
           label={t('settings.searchable')}
           checked={form.searchable}
-          onChange={(event) => patch({ searchable: event.target.checked })}
+          onCheckedChange={(checked) => patch({ searchable: checked })}
         />
-        <CheckboxRow
+        <SwitchRow
           label={t('settings.can-be-filter')}
           checked={form.canBeFilter}
-          onChange={(event) => patch({ canBeFilter: event.target.checked })}
+          onCheckedChange={(checked) => patch({ canBeFilter: checked })}
         />
         <TextField
           name="position"

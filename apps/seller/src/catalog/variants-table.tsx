@@ -9,6 +9,8 @@ import {
   Icon,
   SaveBar,
   Select,
+  Switch,
+  SwitchStateText,
   TextField,
   toast,
   useUnsavedChangesGuard,
@@ -1107,20 +1109,20 @@ export function VariantsTable({
                               {unit == null ? (
                                 <Dash />
                               ) : (
-                                <input
-                                  type="checkbox"
-                                  role="switch"
-                                  className={`${CHECKBOX} size-5`}
-                                  aria-label={t('catalog.variants-table.units.selling-for', {
-                                    variant: row.label,
-                                  })}
-                                  aria-describedby={lockedOn(row) ? lastHintId : undefined}
-                                  checked={sellingOf(row)}
-                                  disabled={!canEditUnits || lockedOn(row)}
-                                  onChange={(event) =>
-                                    setSelling(row.variantId, event.target.checked)
-                                  }
-                                />
+                                <span className="inline-flex items-center gap-2">
+                                  <Switch
+                                    aria-label={t('catalog.variants-table.units.selling-for', {
+                                      variant: row.label,
+                                    })}
+                                    aria-describedby={lockedOn(row) ? lastHintId : undefined}
+                                    checked={sellingOf(row)}
+                                    disabled={!canEditUnits || lockedOn(row)}
+                                    onCheckedChange={(checked) =>
+                                      setSelling(row.variantId, checked)
+                                    }
+                                  />
+                                  <SwitchStateText checked={sellingOf(row)} />
+                                </span>
                               )}
                             </td>
                           ) : null}

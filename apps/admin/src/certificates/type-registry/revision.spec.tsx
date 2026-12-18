@@ -171,7 +171,7 @@ describe('type revision form', () => {
       body: { outcome: 'pending-second-admin', typeId: TYPE, revisionNo: 3 },
     });
     form();
-    fireEvent.click(screen.getByLabelText('Needs a document'));
+    fireEvent.click(screen.getByLabelText('Needs an expiry date'));
     click('Review changes');
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Save the change' }),
@@ -195,7 +195,7 @@ describe('type revision form', () => {
     form();
     const needsDocument = screen.getByLabelText<HTMLInputElement>('Needs a document');
     expect(needsDocument.disabled).toBe(true);
-    expect(needsDocument.checked).toBe(true);
+    expect(needsDocument.getAttribute('aria-checked')).toBe('true');
     cleanup();
     form(detail({ verificationMode: 'SELF_DECLARATION', requiresIssuerRegistry: true }));
     expect(screen.queryByLabelText('Needs an issuer from the registry')).toBeNull();
@@ -203,7 +203,9 @@ describe('type revision form', () => {
 
   it('opens clean for an issuer type stored without the document the method forces', () => {
     form(detail({ requiresDocument: false }));
-    expect(screen.getByLabelText<HTMLInputElement>('Needs a document').checked).toBe(true);
+    expect(screen.getByLabelText('Needs a document').getAttribute('aria-checked') === 'true').toBe(
+      true,
+    );
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
     expect(asksBeforeUnload()).toBe(false);
   });

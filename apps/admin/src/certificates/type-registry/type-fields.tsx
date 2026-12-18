@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckboxRow, Select, TextAreaField, TextField } from '@mondapac/ui';
+import { Select, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, type ReactNode } from 'react';
 
@@ -90,22 +90,22 @@ export function RulesFields({
       </legend>
       {lead}
       {self ? null : (
-        <CheckboxRow
+        <SwitchRow
           label={td('needs-issuer')}
           checked={value.requiresIssuerRegistry}
-          onChange={(event) => onChange({ requiresIssuerRegistry: event.target.checked })}
+          onCheckedChange={(checked) => onChange({ requiresIssuerRegistry: checked })}
         />
       )}
-      <CheckboxRow
+      <SwitchRow
         label={td('needs-document')}
         {...(third ? { help: tf('document-locked'), disabled: true } : {})}
         checked={third ? true : value.requiresDocument}
-        onChange={(event) => onChange({ requiresDocument: event.target.checked })}
+        onCheckedChange={(checked) => onChange({ requiresDocument: checked })}
       />
-      <CheckboxRow
+      <SwitchRow
         label={td('needs-expiry')}
         checked={value.requiresExpiry}
-        onChange={(event) => onChange({ requiresExpiry: event.target.checked })}
+        onCheckedChange={(checked) => onChange({ requiresExpiry: checked })}
       />
       <Select
         label={td('default-basis')}
@@ -114,11 +114,11 @@ export function RulesFields({
         options={bases.map((key) => ({ value: key, label: basis(key) }))}
       />
       {self ? (
-        <CheckboxRow
+        <SwitchRow
           label={td('auto-approve')}
           help={variant === 'new' ? tf('auto-help') : t('auto-help')}
           checked={value.autoApprove}
-          onChange={(event) => onChange({ autoApprove: event.target.checked })}
+          onCheckedChange={(checked) => onChange({ autoApprove: checked })}
         />
       ) : null}
       <Select

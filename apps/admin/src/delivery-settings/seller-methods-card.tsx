@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, Card, CheckboxRow, type SectionResult } from '@mondapac/ui';
+import { Banner, Card, type SectionResult, SwitchRow } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -132,14 +132,14 @@ export function SellerMethodsCard({
             const marketOff = !saved.platformEnabled[method];
             const name = t(`deliverySettings.method.${method}`);
             return (
-              <CheckboxRow
+              <SwitchRow
                 key={method}
                 name={`supports-${method}`}
                 label={marketOff ? t(`${P}.method-market-off`, { method: name }) : name}
                 {...(marketOff ? { help: t(`${P}.market-off-help`) } : {})}
                 checked={chosen.includes(method)}
                 disabled={!canManage || marketOff}
-                onChange={(event) => toggle(method, event.target.checked)}
+                onCheckedChange={(checked) => toggle(method, checked)}
               />
             );
           })}

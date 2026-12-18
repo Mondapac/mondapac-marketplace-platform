@@ -546,8 +546,12 @@ describe('the seller delivery methods card', () => {
       }),
     );
 
-    expect(screen.getByLabelText<HTMLInputElement>('Instant delivery').checked).toBe(false);
-    expect(screen.getByLabelText<HTMLInputElement>('In-person pickup').checked).toBe(true);
+    expect(screen.getByLabelText('Instant delivery').getAttribute('aria-checked') === 'true').toBe(
+      false,
+    );
+    expect(screen.getByLabelText('In-person pickup').getAttribute('aria-checked') === 'true').toBe(
+      true,
+    );
     const off = screen.getByLabelText<HTMLInputElement>(
       'Same-day delivery (off for the whole Market)',
     );
@@ -619,7 +623,9 @@ describe('the seller card after a conflict', () => {
       'GET',
       `shipping/admin/sellers/${SELLER}/delivery-methods`,
     );
-    expect(screen.getByLabelText<HTMLInputElement>('Same-day delivery').checked).toBe(false);
+    expect(screen.getByLabelText('Same-day delivery').getAttribute('aria-checked') === 'true').toBe(
+      false,
+    );
     // The reloaded draft is what is stored, so nothing is left unsaved.
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull(),

@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, CheckboxRow, Select, TextAreaField, TextField } from '@mondapac/ui';
+import { Banner, Select, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { languageName } from '../business-activities/activity-form.ts';
 import {
@@ -125,11 +125,11 @@ export function ContentFields({
         error={message(`${base}.keywords`)}
         onChange={(event) => onChange(withLocale(form, active, { keywords: event.target.value }))}
       />
-      <CheckboxRow
+      <SwitchRow
         label={t('show-in-menu')}
         help={t('show-in-menu-help')}
         checked={form.showInMenu}
-        onChange={(event) => onChange({ ...form, showInMenu: event.target.checked })}
+        onCheckedChange={(checked) => onChange({ ...form, showInMenu: checked })}
       />
     </div>
   );
@@ -189,11 +189,11 @@ export function SeoFields({
         error={message('seo.description')}
         onChange={(event) => onChange({ ...form, seoDescription: event.target.value })}
       />
-      <CheckboxRow
+      <SwitchRow
         label={t('noindex')}
         help={t('noindex-help')}
         checked={form.noindex}
-        onChange={(event) => onChange({ ...form, noindex: event.target.checked })}
+        onCheckedChange={(checked) => onChange({ ...form, noindex: checked })}
       />
       <section
         aria-label={t('preview-label')}

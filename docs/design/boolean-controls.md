@@ -53,3 +53,10 @@ toggle is on, exactly as a checked checkbox would, so submit behaviour does not 
 `scripts/check-boolean-controls.mjs` runs in `pnpm boundaries`, so in CI. It fails on a checkbox carrying
 `role="switch"` and on any new use of `SettingCheckbox`. Its two lists hold only files not yet
 converted; they may shrink and must never grow.
+
+## Not done yet
+
+- Toggles in forms and dialogs (`SwitchRow`) do not carry the "changed" ring yet; the form still counts
+  and discards them like any field (register item FE-20261218-boolean-form-changed-ring).
+- `roles/role-editor.tsx` (permissions) and the seller certificate declaration still use `SettingCheckbox`
+  without On/Off words; they are real choices and stay checkboxes, so they remain on the guard list.

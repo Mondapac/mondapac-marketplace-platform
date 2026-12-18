@@ -4,9 +4,9 @@ import {
   BackLink,
   Badge,
   Banner,
-  CheckboxRow,
   PageHeader,
   Select,
+  SwitchRow,
   TextAreaField,
   TextField,
   toast,
@@ -548,11 +548,11 @@ export function PopupEditor({
                   />
                   {form.imageRef === '' ? null : (
                     <>
-                      <CheckboxRow
+                      <SwitchRow
                         label={t('decorative')}
                         help={t('decorative-help')}
                         checked={form.decorative}
-                        onChange={(event) => change({ decorative: event.target.checked }, 'alt')}
+                        onCheckedChange={(checked) => change({ decorative: checked }, 'alt')}
                       />
                       {form.decorative ? null : (
                         <TextField
@@ -672,10 +672,10 @@ export function PopupEditor({
                     help={t('rest-help')}
                     onChange={(event) => change({ restDays: event.target.value }, 'restDays')}
                   />
-                  <CheckboxRow
+                  <SwitchRow
                     label={t('never-again')}
                     checked={form.neverAgain}
-                    onChange={(event) => change({ neverAgain: event.target.checked }, 'restDays')}
+                    onCheckedChange={(checked) => change({ neverAgain: checked }, 'restDays')}
                   />
                 </div>
                 <TextField
@@ -824,10 +824,10 @@ function PageRowEditor({
         ) : null}
       </div>
       {row.scope === 'category' && row.scopeId.trim() !== '' ? (
-        <CheckboxRow
+        <SwitchRow
           label={t('subcategories')}
           checked={row.includeSubcategories}
-          onChange={(event) => onChange({ includeSubcategories: event.target.checked })}
+          onCheckedChange={(checked) => onChange({ includeSubcategories: checked })}
         />
       ) : null}
       {!needsId && errorText !== undefined ? (
