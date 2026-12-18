@@ -132,7 +132,7 @@ SEO read down. Audit: `storefront.seo-image.upload` (`kind`) and `storefront.sit
 CSRF header pre-filter in `configure-app.ts`, like the slide images). Not built here (register):
 SVG icons.
 
-## Admin tab (SEO tab, phase 1)
+## Admin page (SEO tab, phase 1; its own page since 18 Dec 2026)
 
 `/settings/storefront/seo` (`apps/admin/src/seo`), its own page in the Storefront settings group (no tab row since 18 Dec 2026), one save
 bar for the whole tab. Cards: Status (read only), Search appearance with the search-result and
