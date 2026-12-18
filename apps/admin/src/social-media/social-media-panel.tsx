@@ -3,7 +3,7 @@
 import {
   Banner,
   SaveBar,
-  SettingCheckbox,
+  SettingSwitch,
   SettingInput,
   SettingRow,
   SettingsErrorSummary,
@@ -295,11 +295,12 @@ export function SocialMediaPanel({
               changed={form.draft[on] !== savedDraft[on]}
               disabled={!canManage}
             >
-              <SettingCheckbox
+              <SettingSwitch
                 name={on}
-                text={form.draft[on] === 'on' ? t(`${P}.enabled.on`) : t(`${P}.enabled.off`)}
+                onText={t(`${P}.enabled.on`)}
+                offText={t(`${P}.enabled.off`)}
                 checked={form.draft[on] === 'on'}
-                onChange={(event) => setValue(on, event.target.checked ? 'on' : 'off')}
+                onCheckedChange={(checked) => setValue(on, checked ? 'on' : 'off')}
               />
             </SettingRow>
             <SettingRow

@@ -26,6 +26,8 @@ import {
   type ReviewsSettingsAnswer,
 } from './types.ts';
 
+const isOn = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true';
+
 const call = vi.mocked(callApi);
 type Answer = Awaited<ReturnType<typeof callApi>>;
 const GROUPS = 'customers/admin/groups';
@@ -163,7 +165,7 @@ describe('ReviewsSettingsPanel', () => {
     expect(
       screen.getByText('No one writes or sees reviews. Reviews already written are kept.'),
     ).toBeTruthy();
-    expect(field('Product reviews').checked).toBe(true);
+    expect(isOn(field('Product reviews'))).toBe(true);
     expect(field('Time to review (days)').value).toBe('60');
     expect(screen.getByRole('button', { name: 'Emergency stop' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();

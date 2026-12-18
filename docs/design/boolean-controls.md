@@ -53,3 +53,5 @@ toggle is on, exactly as a checked checkbox would, so submit behaviour does not 
 `scripts/check-boolean-controls.mjs` runs in `pnpm boundaries`, so in CI. It fails on a checkbox carrying
 `role="switch"` and on any new use of `SettingCheckbox`. Its two lists hold only files not yet
 converted; they may shrink and must never grow.
+
+Status (18 Dec 2026): the nine admin settings pages (Assistant, Seller assistant, Promotions, Delivery, Social media, Reviews, Account deletion, Order acceptance, Appearance footer) use `SettingSwitch`. Forms, dialogs and the seller variants table follow in phase 3. Existing `Switch` rows that still lack state words are tracked in `docs/future-enhancements` (switch-state-text-bare-rows).

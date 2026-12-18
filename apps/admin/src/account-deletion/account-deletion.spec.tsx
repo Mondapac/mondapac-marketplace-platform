@@ -131,19 +131,20 @@ describe('AccountDeletionSettingsPanel', () => {
     );
   const save = () => screen.getByRole('button', { name: 'Save changes' });
   const enabledBox = () =>
-    screen.getByRole<HTMLInputElement>('checkbox', {
+    screen.getByRole<HTMLButtonElement>('switch', {
       name: /Allow buyers to delete their account/,
     });
   const daysSelect = () =>
     screen.getByLabelText<HTMLSelectElement>(/Waiting period before deletion/);
   const choose = (on: boolean) => {
-    if (enabledBox().checked !== on) fireEvent.click(enabledBox());
+    if ((enabledBox().getAttribute('aria-checked') === 'true') !== on)
+      fireEvent.click(enabledBox());
   };
   const success = () => vi.spyOn(toast, 'success').mockReturnValue('toast');
 
   it('shows the values in force, and the save bar only once something differs', () => {
     mount(answer(true, 14));
-    expect(enabledBox().checked).toBe(true);
+    expect(enabledBox().getAttribute('aria-checked')).toBe('true');
     expect(daysSelect().value).toBe('14');
     expect(screen.getByText('Saved version 3')).toBeTruthy();
     expect(screen.queryByText(/unsaved change/)).toBeNull();
@@ -336,7 +337,7 @@ describe('AccountDeletionSettingsPanel', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByRole('alert')).toBeNull();
     expect(toasted).not.toHaveBeenCalled();
-    expect(enabledBox().checked).toBe(true);
+    expect(enabledBox().getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('1 unsaved change')).toBeTruthy();
   });
 
@@ -392,7 +393,7 @@ describe('AccountDeletionSettingsPanel', () => {
     await screen.findByRole('button', { name: 'Show what changed' });
     expect(call).toHaveBeenLastCalledWith('GET', SETTINGS);
     // The draft is kept (still On), the baseline is what the other admin saved.
-    expect(enabledBox().checked).toBe(true);
+    expect(enabledBox().getAttribute('aria-checked')).toBe('true');
     expect(daysSelect().value).toBe('30');
     expect(screen.getByText('Saved version 4')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show what changed' }));
@@ -418,7 +419,7 @@ describe('AccountDeletionSettingsPanel', () => {
         'Another admin changed this setting. Reload the page to see the current value.',
       ),
     ).toBeTruthy();
-    expect(enabledBox().checked).toBe(true);
+    expect(enabledBox().getAttribute('aria-checked')).toBe('true');
   });
 
   it.each([
@@ -437,7 +438,7 @@ describe('AccountDeletionSettingsPanel', () => {
     typeReason(dialogNamed('Turn on account deletion for all buyers?'));
     fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
     expect((await screen.findByRole('alert')).textContent).toContain(text);
-    expect(enabledBox().checked).toBe(true);
+    expect(enabledBox().getAttribute('aria-checked')).toBe('true');
   });
 
   it('counts the pending requests: none, some, one, 100+, unavailable, and hidden', () => {

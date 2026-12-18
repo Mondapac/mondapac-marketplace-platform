@@ -6,7 +6,7 @@ import {
   CheckboxRow,
   DataList,
   SaveBar,
-  SettingCheckbox,
+  SettingSwitch,
   SettingInput,
   SettingRow,
   SettingSelect,
@@ -315,11 +315,12 @@ export function SellerAssistantSettingsPanel({
           help={t(`${P}.enabled.help`)}
           changed={changed('enabled')}
         >
-          <SettingCheckbox
+          <SettingSwitch
             name="enabled"
-            text={form.enabled ? t(`${P}.status.on`) : t(`${P}.status.off`)}
+            onText={t(`${P}.status.on`)}
+            offText={t(`${P}.status.off`)}
             checked={form.enabled}
-            onChange={(event) => set('enabled', event.target.checked)}
+            onCheckedChange={(checked) => set('enabled', checked)}
           />
         </SettingRow>
         {offNow ? (

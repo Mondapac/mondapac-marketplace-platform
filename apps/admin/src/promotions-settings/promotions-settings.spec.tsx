@@ -272,7 +272,7 @@ describe('Settings → Promotions', () => {
 
   it('turns promotions on, then reads the cards', async () => {
     mount(off);
-    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('switch'));
     serve();
     call.mockResolvedValueOnce(ok({ status: 'active', updatedAt: '2026-11-11T05:00:00.000Z' }));
     save();
@@ -491,7 +491,7 @@ describe('roles', () => {
     serve();
     mount(on, false, true);
     await screen.findByRole('heading', { name: 'First-order discount' });
-    expect(screen.getAllByRole<HTMLInputElement>('checkbox')[0]!.disabled).toBe(true);
+    expect(screen.getAllByRole<HTMLButtonElement>('switch')[0]!.disabled).toBe(true);
     type('Amount off', '9');
     call.mockResolvedValueOnce(ok(firstOrder()));
     save();

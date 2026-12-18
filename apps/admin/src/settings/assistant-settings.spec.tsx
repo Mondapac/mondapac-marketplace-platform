@@ -14,6 +14,8 @@ import { AssistantSettingsPanel } from './assistant-settings-panel.tsx';
 import { StepUpProvider } from '../step-up/step-up.tsx';
 import type { AssistantSettings, AssistantSettingsAnswer } from './assistant-types.ts';
 
+const isOn = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true';
+
 const call = vi.mocked(callApi);
 const wrap = (node: ReactNode) => (
   <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -71,7 +73,7 @@ afterEach(cleanup);
 describe('AssistantSettingsPanel', () => {
   it('shows the shipped defaults: off, internal only, read-only answers', () => {
     mount(answer());
-    expect(screen.getByLabelText<HTMLInputElement>('Assistant switched on').checked).toBe(false);
+    expect(isOn(screen.getByLabelText('Assistant switched on'))).toBe(false);
     expect(screen.getByLabelText<HTMLSelectElement>('Show to').value).toBe('internal');
     expect(screen.getByLabelText<HTMLSelectElement>('What it can do').value).toBe('read-only');
     expect(screen.getByLabelText<HTMLInputElement>('Messages per guest').value).toBe('20');
@@ -96,9 +98,7 @@ describe('AssistantSettingsPanel', () => {
       name: 'Answer and suggest cart actions',
     });
     expect(cart.disabled).toBe(false);
-    expect(screen.getByLabelText<HTMLInputElement>('Basket proposals from a list').checked).toBe(
-      false,
-    );
+    expect(isOn(screen.getByLabelText('Basket proposals from a list'))).toBe(false);
   });
 
   it('saves the basket proposals switch with every other field unchanged', async () => {
@@ -119,9 +119,7 @@ describe('AssistantSettingsPanel', () => {
       'csrf',
     );
     await waitFor(() =>
-      expect(screen.getByLabelText<HTMLInputElement>('Basket proposals from a list').checked).toBe(
-        true,
-      ),
+      expect(isOn(screen.getByLabelText('Basket proposals from a list'))).toBe(true),
     );
   });
 
@@ -144,11 +142,11 @@ describe('AssistantSettingsPanel', () => {
 
   it('discards the basket proposals switch and saves it back to off', async () => {
     mount(answer());
-    const box = screen.getByLabelText<HTMLInputElement>('Basket proposals from a list');
+    const box = screen.getByLabelText('Basket proposals from a list');
     fireEvent.click(box);
-    expect(box.checked).toBe(true);
+    expect(isOn(box)).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(box.checked).toBe(false);
+    expect(isOn(box)).toBe(false);
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
     cleanup();
 
