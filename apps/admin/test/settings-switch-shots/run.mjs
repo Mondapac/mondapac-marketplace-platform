@@ -53,10 +53,7 @@ for (const scheme of ['light', 'dark']) {
       });
       const page = await ctx.newPage();
       await page.goto(`http://localhost:${port}/?p=${name}`);
-      await page.evaluate(
-        (theme) => document.documentElement.setAttribute('data-theme', theme),
-        scheme,
-      );
+      await page.evaluate(`document.documentElement.setAttribute('data-theme', '${scheme}')`);
       await page.getByRole('switch').first().waitFor();
       await page.waitForTimeout(400);
       const shot = (step) =>
