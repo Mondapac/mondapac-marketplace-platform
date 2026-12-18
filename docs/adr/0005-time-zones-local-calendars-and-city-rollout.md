@@ -3,7 +3,7 @@
 **Status:** Accepted — owner requirement 2026-09-30: launch in Brisbane, then other
 Australian cities; every seller and customer must behave correctly in their own time zone.
 **Amends:** ADR-0002 (`Market.timezone` becomes a fallback only), ADR-0003 decision 6
-**Amended by:** ADR-0060 (2026-12-19; decision 7: a ServiceArea is an admin-managed record, seeded once from config)
+**Amended by:** ADR-0060 (2026-12-18; decision 7: a ServiceArea is an admin-managed record, seeded once from config)
 
 ## Context
 MondaPac launches in Brisbane, then expands city by city across Australia before any
@@ -55,7 +55,7 @@ every seller or customer outside the Market's default zone.
    and where customers may receive orders. Adding Gold Coast, Sydney or Perth is a
    configuration change, not code. A ServiceArea does not own a timezone — zones always
    come from addresses.
-   *(Amended by ADR-0060, 2026-12-19: ServiceAreas, their postcode sets and both flags are
+   *(Amended by ADR-0060, 2026-12-18: ServiceAreas, their postcode sets and both flags are
    records managed in the admin panel with history and step-up; `config/service-areas/` only
    seeds a Market once. Opening a city needs neither code nor a release.)*
 8. **Proof by tests.** Fixtures include Brisbane (no DST), Sydney (DST), Adelaide

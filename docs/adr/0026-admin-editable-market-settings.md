@@ -10,7 +10,7 @@ than that slice.
 to the database", for editable settings only)
 **Amended by:** ADR-0045 (2026-12-13; decision 9: the agent commission and agent payout values of
 the `agents` module are settings; seller commission and `payments` values stay excluded);
-ADR-0060 (2026-12-19; decision 6: ServiceArea activation is a `sellers`-managed record with
+ADR-0060 (2026-12-18; decision 6: ServiceArea activation is a `sellers`-managed record with
 history in its own store, not a Market setting; it reuses decisions 3 and 4 for changes and seeding)
 **Relates to:** ADR-0004 decision 7, ADR-0009 decision 2, ADR-0012, ADR-0018 decisions 3 to 5,
 ADR-0019 decision 7 and R7/R8, ADR-0025; `docs/design/domain/identity.md` 8.5,
@@ -66,7 +66,7 @@ committed change at once, and an audited change.
    Where an old value must keep governing a record, the aggregate stores the value it used (as
    `sellers` stores `approvalRequiredAtRegistration`; the stricter wins). VER-09 rates and dated
    configuration (commission, tax, ServiceArea activation, prices) are V2 records of their
-   owning modules, not settings. *(Amended by ADR-0060, 2026-12-19: ServiceArea activation is such
+   owning modules, not settings. *(Amended by ADR-0060, 2026-12-18: ServiceArea activation is such
    a record, changed in the admin panel with history; not future-dated.)*
 7. **Permissions.** Each edit key is declared by its owning module and protected (R11) where its
    G2 says so; `sellers.market-settings.edit`, the AI Market switch key and the VER-10 key are

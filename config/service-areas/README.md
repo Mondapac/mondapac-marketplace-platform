@@ -1,6 +1,6 @@
 # config/service-areas
 
-> **Moving to the database (ADR-0060, 2026-12-19).** Service areas become records managed in the
+> **Moving to the database (ADR-0060, 2026-12-18).** Service areas become records managed in the
 > admin panel (Settings › General › Service areas). Once that store lands, this file only seeds a
 > Market that has no areas yet and never overwrites the database. Until then it works as described
 > below. Deferred: cross-area lanes in admin (FE-20261218-service-area-cross-area-lanes-admin),
