@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-appearance-font-latin-ext",
+  "area": "storefront",
+  "title": "Latin-extended subset for storefront fonts",
+  "desc": "Fonts ship the latin subset only, as today's defaults do. Brand names with Turkish or other extended letters (s-cedilla, g-breve, dotless i) fall back to another font. Ship latin-ext with unicode-range.",
+  "src": "docs/modules/storefront/appearance.md",
+  "date": "2026-12-17",
+  "trig": "A seller or brand name with extended Latin letters looks wrong",
+  "prio": "پایین",
+  "status": "موکول"
+}

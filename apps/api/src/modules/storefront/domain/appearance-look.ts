@@ -205,14 +205,17 @@ export const FONT_ROLES = ['enHeading', 'enBody', 'fa', 'ar'] as const;
 export type FontRole = (typeof FONT_ROLES)[number];
 
 /**
- * The closed list of font ids per role. Phase 4 adds the self-hosted open-licence fonts here, with a
- * migration for the CHECK; until then the only id is `default`: the fonts the site ships with.
+ * The closed list of font ids per role: `default` is what the site ships with (Plus Jakarta Sans,
+ * Figtree, Vazirmatn, Noto Sans Arabic), the rest are self-hosted open-licence (SIL OFL) fonts whose
+ * files and licence text live in apps/web/src/i18n/font-files. Approved by Jafar and Reza 17 Dec 2026
+ * (Lora only as a heading; no serif UI body; Naskh only for Arabic). The column CHECK is a pattern, so
+ * a new id needs no migration: add it here, the files in apps/web and the name in the admin messages.
  */
 export const FONT_CHOICES: Readonly<Record<FontRole, readonly string[]>> = {
-  enHeading: ['default'],
-  enBody: ['default'],
-  fa: ['default'],
-  ar: ['default'],
+  enHeading: ['default', 'figtree', 'inter', 'dm-sans', 'lora'],
+  enBody: ['default', 'inter', 'dm-sans', 'source-sans-3'],
+  fa: ['default', 'noto-sans-arabic', 'plex-arabic'],
+  ar: ['default', 'vazirmatn', 'plex-arabic', 'cairo', 'noto-naskh'],
 };
 
 export type FontChoices = Readonly<Record<FontRole, string>>;

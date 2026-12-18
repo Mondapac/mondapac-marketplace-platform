@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, SettingCheckbox, SettingRow, SettingsSection } from '@mondapac/ui';
+import { Badge, Button, SettingRow, SettingsSection, SettingSwitch } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { nextCustomCode, type CustomDraft, type LookDraft } from './look-form.ts';
 import {
@@ -240,11 +240,12 @@ export function ColoursCard({
         changed={draft.buyerChoice !== saved.buyerChoice}
         disabled={!canManage}
       >
-        <SettingCheckbox
+        <SettingSwitch
           name="buyerChoice"
-          text={t(`buyer-choice.${draft.buyerChoice ? 'on' : 'off'}`)}
+          onText={t('buyer-choice.on')}
+          offText={t('buyer-choice.off')}
           checked={draft.buyerChoice}
-          onChange={(event) => setDraft((d) => ({ ...d, buyerChoice: event.target.checked }))}
+          onCheckedChange={(checked) => setDraft((d) => ({ ...d, buyerChoice: checked }))}
         />
       </SettingRow>
     </SettingsSection>

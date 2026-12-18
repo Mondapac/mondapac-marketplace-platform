@@ -52,6 +52,8 @@ export interface LookAnswer {
   readonly textSize: TextSize;
   readonly radii: { readonly card: number; readonly tile: number; readonly hero: number };
   readonly fonts: Readonly<Record<string, string>>;
+  /** The font ids the API accepts per role (`default` first). */
+  readonly fontChoices: Readonly<Record<string, readonly string[]>>;
 }
 
 const HEX = /^#[0-9A-Fa-f]{6}$/u;
@@ -128,6 +130,13 @@ export function lookAnswerOf(body: unknown): LookAnswer | null {
   if (typeof row.fonts === 'object' && row.fonts !== null) {
     for (const [key, v] of Object.entries(row.fonts)) if (typeof v === 'string') fonts[key] = v;
   }
+  const fontChoices: Record<string, readonly string[]> = {};
+  if (typeof row.fontChoices === 'object' && row.fontChoices !== null) {
+    for (const [key, v] of Object.entries(row.fontChoices)) {
+      if (Array.isArray(v))
+        fontChoices[key] = v.filter((id): id is string => typeof id === 'string');
+    }
+  }
   return {
     version: row.version,
     defaultPalette: row.defaultPalette,
@@ -137,6 +146,7 @@ export function lookAnswerOf(body: unknown): LookAnswer | null {
     textSize: shape.textSize as TextSize,
     radii: { card: radii.card, tile: radii.tile, hero: radii.hero },
     fonts,
+    fontChoices,
   };
 }
 

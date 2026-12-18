@@ -13,7 +13,7 @@ API. The tab uses the logo's permission pair `storefront.appearance.view` and `.
   The four shipped palettes (A to D) are locked and live in code (`domain/appearance-look.ts`), equal to
   `apps/web/app/globals.css`; an admin can only copy one.
 - Fonts come from a closed list of self-hosted open-licence fonts per role (EN heading, EN body, FA, AR).
-  Until phase 4 the list holds only `default`. Uploading font files is a register item.
+  The list (phase 4, below) is closed; uploading font files is a register item.
 - The product photo background stays in Photo studio.
 
 ## Readability gate (a saved palette that is not archived must pass)
@@ -83,13 +83,40 @@ version keeps the draft and shows a compare view for that part. The BFF allows
   (`look-types.ts` repeats the maths); a weak or unnamed palette is not accepted and the drawer names
   the pair. The drawer is rendered outside the page form (a form cannot hold a form).
 - Shape: Corners (Sharp, Soft, Round) and Base text size (Standard, Larger) as segmented controls.
-- Fonts stay as saved (`default`) until phase 4; the look is sent back unchanged.
+- Fonts (phase 4): one select per role from the closed list the API sends (`fontChoices`), names from
+  the admin messages, a Reset to default button, and the changed fonts in the compare view. The panel
+  does not load the fonts for a sample line (register: appearance-font-samples).
 - Panel code writes no raw colour: sample colours in specs and the screenshot harness are built from
   their digits (`#${digits}`).
 - Screenshots: `apps/admin/test/appearance-shots` (harness) and
   `/mnt/project-files/design/storefront/appearance/shots-phase2/`.
 Not done (register): nearest-colour suggestion in the drawer, preview beside the cards on desktop.
 
+## Phase 4: fonts (john 17 Dec 2026; list approved by Jafar and Reza the same day)
+
+`FONT_CHOICES` in `domain/appearance-look.ts` is the closed list, all SIL OFL 1.1, self-hosted:
+
+| Role | Ids (first is the shipped font) |
+|---|---|
+| English heading | `default` (Plus Jakarta Sans), `figtree`, `inter`, `dm-sans`, `lora` (serif) |
+| English body | `default` (Figtree), `inter`, `dm-sans`, `source-sans-3` |
+| Persian | `default` (Vazirmatn), `noto-sans-arabic`, `plex-arabic` |
+| Arabic | `default` (Noto Sans Arabic), `vazirmatn`, `plex-arabic`, `cairo`, `noto-naskh` |
+
+Review changes: Lora only as a heading (no serif UI text), Naskh only for Arabic, no Playfair Display
+(a hairline display face under 20 px, old-style digits), Cairo added for Arabic. A new id needs no
+migration (the column CHECK is a pattern): add it to the list, the files and licence text to
+`apps/web/src/i18n/font-files`, and the name to the admin messages. A stored id that is no longer in
+the list is answered as `default`, so the site never shows a bare system font. Deferred (register):
+font samples in the panel, latin-ext subset, per-font size and line height, variable files, pair hint.
+
+Font licences: every file is SIL OFL 1.1 and is the unmodified subset woff2 that `@fontsource` publishes
+(we do not re-subset or edit glyphs), with the licence text beside it. Only Lora declares a Reserved
+Font Name ("Lora"). The OFL forbids using a reserved name for a *modified* version, so if a font with
+a Reserved Font Name is ever re-subset or edited by us, its family name must be changed first; the
+files we ship are the publisher's own, so they keep the name. The font-id column CHECK is
+`^[a-z][a-z0-9-]{0,31}$`, which accepts every id in the list (`source-sans-3`, `plex-arabic`, `noto-naskh`,
+`dm-sans`, ...), and a spec in the API keeps the list inside that pattern.
 ### Phase 4b: the buyer site renders the fonts
 
 - `apps/web/src/preferences/appearance.ts` reads `fonts` (a closed list again, `FONT_IDS`; an id outside it
