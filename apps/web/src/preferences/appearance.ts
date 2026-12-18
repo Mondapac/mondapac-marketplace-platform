@@ -24,6 +24,44 @@ export interface LookPalette {
   readonly colours: PaletteColours;
 }
 
+/** The four font roles of the Appearance look (heading and body for English, one each for fa and ar). */
+export const FONT_ROLES = ['enHeading', 'enBody', 'fa', 'ar'] as const;
+export type FontRole = (typeof FONT_ROLES)[number];
+export type FontPicks = Readonly<Record<FontRole, string>>;
+
+/**
+ * The closed list of font ids per role, the same as the API's (`FONT_CHOICES`); an id outside it is
+ * read as `default`. Each id is a font whose files ship in `src/i18n/font-files` (src/i18n/fonts.ts).
+ */
+export const FONT_IDS: Readonly<Record<FontRole, readonly string[]>> = {
+  enHeading: ['default', 'figtree', 'inter', 'dm-sans', 'lora'],
+  enBody: ['default', 'inter', 'dm-sans', 'source-sans-3'],
+  fa: ['default', 'noto-sans-arabic', 'plex-arabic'],
+  ar: ['default', 'vazirmatn', 'plex-arabic', 'cairo', 'noto-naskh'],
+};
+
+/** The font stack of each non-default id: the variable `next/font` sets plus its own name. */
+const FONT_STACKS: Readonly<Record<string, string>> = {
+  figtree: "var(--font-figtree), 'Figtree'",
+  inter: "var(--font-inter), 'Inter'",
+  'dm-sans': "var(--font-dm-sans), 'DM Sans'",
+  lora: "var(--font-lora), 'Lora', Georgia, serif",
+  'source-sans-3': "var(--font-source-sans), 'Source Sans 3'",
+  'noto-sans-arabic': "var(--font-noto-arabic), 'Noto Sans Arabic'",
+  'plex-arabic': "var(--font-plex-arabic), 'IBM Plex Sans Arabic'",
+  vazirmatn: "var(--font-vazirmatn), 'Vazirmatn'",
+  cairo: "var(--font-cairo), 'Cairo'",
+  'noto-naskh': "var(--font-naskh), 'Noto Naskh Arabic'",
+};
+
+/** The style-sheet variable each role's font stack is written to (globals.css reads them). */
+const FONT_TOKENS: Readonly<Record<FontRole, string>> = {
+  enHeading: '--sf-head-font',
+  enBody: '--sf-body-font',
+  fa: '--sf-fa-font',
+  ar: '--sf-ar-font',
+};
+
 export interface Look {
   readonly defaultPalette: Palette;
   /** Buyers may pick a palette in Personalization; off hides the colour section. */
@@ -32,6 +70,8 @@ export interface Look {
   readonly radii: { readonly card: number; readonly tile: number; readonly hero: number };
   /** Multiplier of the text scale (`--fs`); 1 is today's. */
   readonly textScale: number;
+  /** The font id per role; `default` is the font the site ships with. */
+  readonly fonts: FontPicks;
 }
 
 /** The palette tokens a custom palette writes, by role (the same ones globals.css sets for A to D). */
@@ -93,6 +133,7 @@ export const DEFAULT_LOOK: Look = Object.freeze({
   palettes: builtInPalettes(),
   radii: { card: 5, tile: 14, hero: 18 },
   textScale: 1,
+  fonts: Object.freeze({ enHeading: 'default', enBody: 'default', fa: 'default', ar: 'default' }),
 });
 
 function coloursOf(value: unknown): PaletteColours | null {
@@ -111,6 +152,15 @@ function radiusOf(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 40
     ? value
     : fallback;
+}
+
+function fontsOf(value: unknown): FontPicks {
+  const out: Record<string, string> = {};
+  for (const role of FONT_ROLES) {
+    const id = isObject(value) ? value[role] : undefined;
+    out[role] = typeof id === 'string' && FONT_IDS[role].includes(id) ? id : 'default';
+  }
+  return out as unknown as FontPicks;
 }
 
 /** The look from an API answer; anything unusable is today's look (one bad palette is dropped). */
@@ -158,6 +208,7 @@ export function lookOf(body: unknown): Look {
       hero: radiusOf(radii.hero, DEFAULT_LOOK.radii.hero),
     },
     textScale: typeof scale === 'number' && scale >= 1 && scale <= 1.3 ? scale : 1,
+    fonts: fontsOf(body.fonts),
   };
 }
 
@@ -194,9 +245,19 @@ export function shapeTokens(look: Look): Record<string, string> {
   return out;
 }
 
+/** The font stacks of the roles whose font is not the shipped one; empty for the default look. */
+export function fontTokens(look: Look): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const role of FONT_ROLES) {
+    const stack = FONT_STACKS[look.fonts[role]];
+    if (stack !== undefined) out[FONT_TOKENS[role]] = stack;
+  }
+  return out;
+}
+
 /** All inline tokens for the page root, for a buyer whose palette is `palette`. */
 export function rootTokens(look: Look, palette: LookPalette): Record<string, string> {
-  return { ...paletteTokens(palette), ...shapeTokens(look) };
+  return { ...paletteTokens(palette), ...shapeTokens(look), ...fontTokens(look) };
 }
 
 /** The `data-palette` value: only a built-in other than B has a rule in the style sheet. */

@@ -142,4 +142,20 @@ describe('script fonts', () => {
     expect(fontClassNames('fa')).toBe('figtree-var jakarta-var vazirmatn-var');
     expect(fontClassNames('ar')).toBe('figtree-var jakarta-var noto-arabic-var');
   });
+
+  it('puts only the chosen fonts on the page, never the shipped ones they replace', () => {
+    const picks = { enHeading: 'lora', enBody: 'inter', fa: 'plex-arabic', ar: 'cairo' };
+    expect(fontClassNames('en', picks).split(' ').sort()).toEqual(['inter-var', 'lora-var']);
+    expect(fontClassNames('fa', picks).split(' ').sort()).toEqual([
+      'inter-var',
+      'lora-var',
+      'plex-arabic-var',
+    ]);
+    expect(fontClassNames('ar-SA', picks).split(' ')).toContain('cairo-var');
+    // The Persian font is not on an Arabic page, nor the other way round.
+    expect(fontClassNames('ar', picks)).not.toContain('plex-arabic-var');
+    // Figtree as the heading and the shipped body is one class, not two.
+    const same = { enHeading: 'figtree', enBody: 'default', fa: 'default', ar: 'default' };
+    expect(fontClassNames('en', same)).toBe('figtree-var');
+  });
 });

@@ -117,3 +117,16 @@ a Reserved Font Name is ever re-subset or edited by us, its family name must be 
 files we ship are the publisher's own, so they keep the name. The font-id column CHECK is
 `^[a-z][a-z0-9-]{0,31}$`, which accepts every id in the list (`source-sans-3`, `plex-arabic`, `noto-naskh`,
 `dm-sans`, ...), and a spec in the API keeps the list inside that pattern.
+### Phase 4b: the buyer site renders the fonts
+
+- `apps/web/src/preferences/appearance.ts` reads `fonts` (a closed list again, `FONT_IDS`; an id outside it
+  is `default`) and writes the chosen stacks inline on `<html>` as `--sf-head-font`, `--sf-body-font`,
+  `--sf-fa-font`, `--sf-ar-font`; `app/globals.css` builds `--sf-font-head/body` from them (script font after
+  the English font, so Latin letters and prices keep the English fonts on fa and ar pages).
+- `src/i18n/fonts.ts` declares every font with `next/font/local` (files and licence text in
+  `src/i18n/font-files`), none preloaded except the shipped ones, and `fontClassNames(locale, picks)` puts
+  only the chosen fonts' variables on `<html>`: a font that is not chosen is never downloaded.
+- Adding a font: files and `LICENSE-*.txt` to `font-files`, a `localFont` and a `VARIABLE` entry in
+  `fonts.ts`, an id in `FONT_IDS` and `FONT_STACKS`, the API's `FONT_CHOICES`, the admin name.
+- Specimen picture of every font in the three scripts:
+  `/mnt/project-files/design/storefront/appearance/shots-phase4/fonts-specimen.webp`.

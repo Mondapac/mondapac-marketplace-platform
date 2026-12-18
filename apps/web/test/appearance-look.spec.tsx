@@ -8,6 +8,7 @@ import {
   DEFAULT_LOOK,
   choosablePalettes,
   effectivePalette,
+  fontTokens,
   lookOf,
   paletteAttribute,
   paletteTokens,
@@ -91,6 +92,42 @@ describe('lookOf', () => {
   });
   it('keeps built-in defaults for a bad default palette code', () => {
     expect(lookOf(answer({ defaultPalette: 'P7' })).defaultPalette).toBe('B');
+  });
+});
+
+describe('fonts', () => {
+  const fonts = { enHeading: 'lora', enBody: 'inter', fa: 'plex-arabic', ar: 'noto-naskh' };
+  it('reads the chosen fonts and writes their stacks, and nothing for the shipped ones', () => {
+    const look = lookOf(answer({ fonts }));
+    expect(look.fonts).toEqual(fonts);
+    expect(fontTokens(look)).toEqual({
+      '--sf-head-font': "var(--font-lora), 'Lora', Georgia, serif",
+      '--sf-body-font': "var(--font-inter), 'Inter'",
+      '--sf-fa-font': "var(--font-plex-arabic), 'IBM Plex Sans Arabic'",
+      '--sf-ar-font': "var(--font-naskh), 'Noto Naskh Arabic'",
+    });
+    expect(fontTokens(DEFAULT_LOOK)).toEqual({});
+    expect(fontTokens(lookOf(answer()))).toEqual({});
+    const palette = effectivePalette(look, null);
+    expect(rootTokens(look, palette)['--sf-body-font']).toBe("var(--font-inter), 'Inter'");
+  });
+  it('reads an id outside the list, for its role, as the shipped font', () => {
+    const look = lookOf(
+      answer({ fonts: { enHeading: 'comic-sans', enBody: 'lora', fa: 'noto-naskh', ar: 5 } }),
+    );
+    expect(look.fonts).toEqual({
+      enHeading: 'default',
+      enBody: 'default',
+      fa: 'default',
+      ar: 'default',
+    });
+    expect(lookOf(answer({ fonts: 'x' })).fonts.enBody).toBe('default');
+  });
+  it('keeps the style sheet stacks in step with the tokens', () => {
+    const css = readFileSync(resolve(__dirname, '../app/globals.css'), 'utf8');
+    for (const token of ['--sf-head-font', '--sf-body-font', '--sf-fa-font', '--sf-ar-font']) {
+      expect(css).toContain(`${token}:`);
+    }
   });
 });
 
