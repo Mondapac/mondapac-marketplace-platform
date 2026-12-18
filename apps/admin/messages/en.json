@@ -23682,9 +23682,7 @@
     "tabs": {
       "label": "Storefront settings",
       "appearance": "Appearance",
-      "listings": "Product listings",
-      "seo": "SEO",
-      "social-media": "Social media"
+      "listings": "Product listings"
     }
   },
   "storefront-listing-settings": {

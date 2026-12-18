@@ -21,7 +21,6 @@ import {
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { StorefrontTabs } from '../appearance/storefront-tabs.tsx';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import { useChangeHistory } from '../settings/last-changed.tsx';
@@ -578,10 +577,7 @@ export function SeoPanel({
         </>
       }
       banner={
-        <div className="flex flex-col gap-3">
-          <StorefrontTabs active="seo" />
-          {banners}
-        </div>
+        banners.length === 0 ? undefined : <div className="flex flex-col gap-3">{banners}</div>
       }
       onSubmit={canSave ? () => void save() : undefined}
       dirty={canSave && form.dirty}

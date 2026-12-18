@@ -84,12 +84,10 @@ describe('social media answers', () => {
 });
 
 describe('SocialMediaPanel', () => {
-  it('sits under Settings › Storefront as the Social media tab', () => {
+  it('is a page of its own in the Storefront group, without the Appearance tab row', () => {
     mount();
-    const tabs = screen.getByRole('navigation', { name: 'Storefront settings' });
-    const current = tabs.querySelector('[aria-current="page"]');
-    expect(current?.textContent).toBe('Social media');
-    expect(current?.getAttribute('href')).toBe('/settings/storefront/social-media');
+    expect(screen.queryByRole('navigation', { name: 'Storefront settings' })).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Social media' })).toBeTruthy();
   });
 
   it('shows every network off and empty, with no save bar', () => {

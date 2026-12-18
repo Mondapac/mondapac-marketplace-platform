@@ -1,9 +1,9 @@
 {
   "id": "FE-20261218-storefront-tabs-by-permission",
   "area": "admin",
-  "title": "Storefront settings tabs follow permissions",
-  "desc": "Settings › Storefront shows all four tabs to every admin; a tab the admin may not view leads to the no-access page, and the no-access and load-error screens show no tab row. Hide tabs the admin may not view and keep the tab row on those screens (all Storefront tabs).",
-  "src": "PR 1912 review (Reza UI/UX, Sajad QA), 18 Dec 2026",
+  "title": "Appearance page tabs follow permissions",
+  "desc": "The Appearance page shows its two tabs (Appearance, Product listings) to every admin; a tab the admin may not view leads to the no-access page, and the no-access and load-error screens show no tab row. Hide a tab the admin may not view and keep the tab row on those screens.",
+  "src": "PR 1912 review (Reza UI/UX, Sajad QA), 18 Dec 2026; SEO and Social media became pages of their own in PR 1913",
   "date": "2026-12-18",
   "trig": "When admins with partial Storefront permissions are created",
   "prio": "پایین",

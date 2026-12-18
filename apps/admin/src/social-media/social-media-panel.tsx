@@ -18,7 +18,6 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { StorefrontTabs } from '../appearance/storefront-tabs.tsx';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import {
@@ -85,7 +84,7 @@ function sentValue(code: string, typed: string): string | null {
 const comparable = (code: string, typed: string): string => sentValue(code, typed) ?? typed.trim();
 
 /**
- * Settings › Storefront › Social media (footer pages, phase 4; a Storefront tab since 18 Dec 2026):
+ * Settings › Storefront › Social media (footer pages, phase 4; its own page in the Storefront group):
  * for each network a switch and a link, and the company ABN. The buyer site's footer shows a network only when its switch is on
  * and it has a link, and hides the whole row of icons when none qualifies. One save writes every
  * changed setting with the version the admin saw, all or nothing; the answer drives the screen. A
@@ -258,10 +257,7 @@ export function SocialMediaPanel({
         text: lastVersion === 0 ? t(`${P}.version-defaults`) : t(`${P}.changed-before`),
       }}
       banner={
-        <div className="flex flex-col gap-3">
-          <StorefrontTabs active="social-media" />
-          {banners}
-        </div>
+        banners.length === 0 ? undefined : <div className="flex flex-col gap-3">{banners}</div>
       }
       onSubmit={canManage ? () => void save() : undefined}
       dirty={canManage && form.dirty}

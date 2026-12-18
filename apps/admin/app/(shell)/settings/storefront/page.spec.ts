@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 
 describe('Settings › Storefront', () => {
-  it('opens on the first tab the admin may see', async () => {
+  it('opens on the first page the admin may see', async () => {
     expect(await landing(['storefront.appearance.view', 'settings.social-media.view'])).toBe(
       '/settings/storefront/appearance',
     );
@@ -49,7 +49,7 @@ describe('Settings › Storefront', () => {
     expect(await landing(['settings.social-media.view'])).toBe('/settings/storefront/social-media');
   });
 
-  it('falls back to Appearance, which says what is missing, when no tab is allowed', async () => {
+  it('falls back to Appearance, which says what is missing, when no page is allowed', async () => {
     expect(await landing([])).toBe('/settings/storefront/appearance');
     mocks.unavailable = true;
     expect(await landing(['settings.social-media.view'])).toBe('/settings/storefront/appearance');

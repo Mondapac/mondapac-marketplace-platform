@@ -5,7 +5,8 @@ import { APPEARANCE_VIEW_PERMISSION } from '../../../../src/appearance/types.ts'
 import { SEO_VIEW_PERMISSION } from '../../../../src/seo/types.ts';
 import { SOCIAL_MEDIA_VIEW_PERMISSION } from '../../../../src/social-media/types.ts';
 
-// Tab order of Settings › Storefront, each with the permission that lets an admin see it.
+// The pages of Settings › Storefront in menu order (Product listings is a tab of Appearance), each
+// with the permission that lets an admin see it.
 const TABS_IN_ORDER = [
   { permission: APPEARANCE_VIEW_PERMISSION, href: '/settings/storefront/appearance' },
   { permission: LISTING_VIEW_PERMISSION, href: '/settings/storefront/listings' },
@@ -13,7 +14,7 @@ const TABS_IN_ORDER = [
   { permission: SOCIAL_MEDIA_VIEW_PERMISSION, href: '/settings/storefront/social-media' },
 ] as const;
 
-/** Settings › Storefront opens on its first tab the admin may see (Appearance when none). */
+/** Settings › Storefront opens on its first page the admin may see (Appearance when none). */
 export default async function StorefrontSettingsPage() {
   const gate = await requireSession();
   const keys = gate.kind === 'unavailable' ? [] : gate.session.permissionKeys;
