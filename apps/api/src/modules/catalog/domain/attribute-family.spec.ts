@@ -1,6 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketId } from '@mondapac/shared-kernel';
-import { AttributeFamily, coreUpgradeOf } from './attribute-family';
+import { AttributeFamily, coreUpgradeOf, foodFactsUpgradeOf } from './attribute-family';
+import { FOOD_FACTS_ATTRIBUTES, FOOD_FACTS_GROUP } from './food-facts';
 
 const NOW = Temporal.Instant.from('2026-10-08T00:00:00Z');
 const entry = (code: string) => ({ code, required: false, isVariantOption: false });
@@ -212,6 +213,134 @@ describe('AttributeFamily written by an admin (attributes A4)', () => {
       defaultLocale: 'en-AU',
     });
     expect(refused.ok ? 'ok' : refused.error.code).toBe('attribute-family.archived');
+  });
+});
+
+describe('the locked Food facts group (diet and allergen plan, DA1)', () => {
+  type Level = 'required' | 'recommended' | 'optional';
+  const entry2 = (
+    code: string,
+  ): { code: string; level: Level; required: boolean; isVariantOption: boolean } => ({
+    code,
+    level: 'optional',
+    required: false,
+    isVariantOption: false,
+  });
+  const grp = (groupCode: string, codes: readonly string[]) => ({
+    groupCode,
+    names: { en: groupCode },
+    attributes: codes.map(entry2),
+  });
+  const core = () => ({
+    ...grp('core', ['brand', 'country-of-origin', 'manufacturer']),
+    attributes: [
+      { ...entry2('brand'), level: 'required' as const, required: true },
+      entry2('country-of-origin'),
+      entry2('manufacturer'),
+    ],
+  });
+  const make = (groups: ReturnType<typeof grp>[]) =>
+    AttributeFamily.createByAdmin({
+      id: 'f1' as Id<'AttributeFamily'>,
+      revisionId: 'fr1' as Id<'AttributeFamilyRevision'>,
+      marketId: 'AU' as MarketId,
+      code: 'food',
+      content: { names: { en: 'Food' }, groups },
+      defaultLocale: 'en',
+      now: NOW,
+    });
+  const code = (result: ReturnType<typeof make>) => (result.ok ? null : result.error.code);
+
+  it('is optional, and a set with it right after Core is a food set', () => {
+    expect(code(make([core()]))).toBeNull();
+    expect(
+      code(
+        make([core(), grp(FOOD_FACTS_GROUP, FOOD_FACTS_ATTRIBUTES), grp('details', ['pack-size'])]),
+      ),
+    ).toBeNull();
+  });
+
+  it('refuses the group when it is not second or not complete or holds another attribute', () => {
+    expect(
+      code(
+        make([core(), grp('details', ['pack-size']), grp(FOOD_FACTS_GROUP, FOOD_FACTS_ATTRIBUTES)]),
+      ),
+    ).toBe('attribute-family.food-facts-invalid');
+    expect(code(make([core(), grp(FOOD_FACTS_GROUP, FOOD_FACTS_ATTRIBUTES.slice(1))]))).toBe(
+      'attribute-family.food-facts-invalid',
+    );
+    expect(
+      code(make([core(), grp(FOOD_FACTS_GROUP, [...FOOD_FACTS_ATTRIBUTES, 'pack-size'])])),
+    ).toBe('attribute-family.food-facts-invalid');
+  });
+
+  it('refuses a Food facts attribute placed in any other group', () => {
+    expect(code(make([core(), grp('details', ['food-contains'])]))).toBe(
+      'attribute-family.food-facts-invalid',
+    );
+    expect(
+      code(
+        make([core(), grp(FOOD_FACTS_GROUP, FOOD_FACTS_ATTRIBUTES), grp('extra', ['pack-size'])]),
+      ),
+    ).toBeNull();
+  });
+
+  it('brings a food group to the current members, in place, keeping levels and names', () => {
+    const old = grp(FOOD_FACTS_GROUP, FOOD_FACTS_ATTRIBUTES.slice(0, 5)).attributes.map((e, i) =>
+      i === 1 ? { ...e, level: 'required' as const, required: true } : e,
+    );
+    const groups = [
+      core(),
+      { groupCode: FOOD_FACTS_GROUP, names: { en: 'Food' }, attributes: old },
+      grp('details', ['pack-size', 'food-sugars']),
+    ];
+    const upgraded = foodFactsUpgradeOf(groups)!;
+    expect(upgraded.map((g) => g.groupCode)).toEqual(['core', FOOD_FACTS_GROUP, 'details']);
+    const food = upgraded[1]!;
+    expect(food.names).toEqual({ en: 'Food' });
+    expect(food.attributes.map((e) => e.code)).toEqual(FOOD_FACTS_ATTRIBUTES);
+    expect(food.attributes[1]).toMatchObject({ level: 'required', required: true });
+    expect(food.attributes[10]).toMatchObject({ level: 'optional', required: false });
+    expect(upgraded[2]!.attributes.map((e) => e.code)).toEqual(['pack-size']);
+    expect(foodFactsUpgradeOf(upgraded)).toBeNull();
+  });
+
+  it('leaves a set with no food group alone', () => {
+    expect(foodFactsUpgradeOf([core(), grp('details', ['pack-size'])])).toBeNull();
+  });
+
+  it('revises a family with an outdated food group once, and not when it is current', () => {
+    const created = AttributeFamily.rehydrate({
+      id: 'f1' as Id<'AttributeFamily'>,
+      marketId: 'AU' as MarketId,
+      code: 'food',
+      status: 'active',
+      createdByKind: 'admin',
+      revisionId: 'fr1' as Id<'AttributeFamilyRevision'>,
+      revisionNo: 1,
+      names: { en: 'Food' },
+      groups: [core(), grp(FOOD_FACTS_GROUP, FOOD_FACTS_ATTRIBUTES.slice(0, 5))],
+      version: 1,
+      createdAt: NOW,
+    });
+    const next = created.upgradeCore({ revisionId: 'fr2' as Id<'AttributeFamilyRevision'> });
+    if (!next.ok || next.value === null) throw new Error('expected a revision');
+    expect(next.value.state.revisionNo).toBe(2);
+    expect(next.value.upgradeCore({ revisionId: 'fr3' as Id<'AttributeFamilyRevision'> })).toEqual({
+      ok: true,
+      value: null,
+    });
+    const skipped = created.upgradeCore({
+      revisionId: 'fr2' as Id<'AttributeFamilyRevision'>,
+      foodFactsReady: false,
+    });
+    expect(skipped).toEqual({ ok: true, value: null });
+  });
+
+  it('keeps the group through the Core upgrade', () => {
+    const groups = [core(), grp(FOOD_FACTS_GROUP, FOOD_FACTS_ATTRIBUTES)];
+    const upgraded = coreUpgradeOf(groups);
+    expect(upgraded.ok && upgraded.value).toBeNull();
   });
 });
 

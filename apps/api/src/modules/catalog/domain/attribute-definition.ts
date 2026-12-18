@@ -15,6 +15,7 @@ import type {
   Result,
   Temporal,
 } from '@mondapac/shared-kernel';
+import { isFoodFactsAttribute } from './food-facts';
 import type { CategoryAuthorKind } from './platform-category';
 
 const CODE = /^[a-z][a-z0-9_-]{0,63}$/;
@@ -124,6 +125,8 @@ export type AttributeDefinitionRefusal =
   | { readonly code: 'attribute-definition.note-invalid' }
   | { readonly code: 'attribute-definition.position-invalid' }
   | { readonly code: 'attribute-definition.archived' }
+  /** A platform-owned attribute (food facts): only names, help and translations change. */
+  | { readonly code: 'attribute-definition.system-locked' }
   | { readonly code: 'attribute-definition.not-draft' }
   /** A value is added to a published definition only (attributes A5). */
   | { readonly code: 'attribute-definition.not-published' }
@@ -296,6 +299,45 @@ function measureSettingsRefusal(
   return null;
 }
 
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (typeof value === 'object' && value !== null) {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record)
+      .filter((key) => record[key] !== undefined)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableJson(record[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+/**
+ * True when an edit leaves a platform-owned definition's rules as they are: the flags, the limits
+ * and every value's code, state and place. Names, help text and value labels (translations) may
+ * change.
+ */
+function sameRules(
+  current: AttributeDefinitionState,
+  input: {
+    readonly material: boolean;
+    readonly isVariantOption: boolean;
+    readonly bounds: AttributeBounds;
+    readonly options: readonly AttributeOption[];
+  },
+): boolean {
+  if (input.material !== current.material || input.isVariantOption !== current.isVariantOption) {
+    return false;
+  }
+  if (stableJson(input.bounds) !== stableJson(current.bounds)) return false;
+  if (input.options.length !== current.options.length) return false;
+  const before = new Map(current.options.map((option) => [option.code, option]));
+  return input.options.every((option) => {
+    const was = before.get(option.code);
+    return was !== undefined && was.active === option.active && was.position === option.position;
+  });
+}
+
 const isFinitePositive = (value: number | undefined): boolean =>
   value === undefined || (Number.isSafeInteger(value) && value >= 1);
 
@@ -461,6 +503,9 @@ export class AttributeDefinition {
   }): Result<AttributeDefinition, AttributeDefinitionRefusal> {
     const current = this.#state;
     if (current.status === 'archived') return err({ code: 'attribute-definition.archived' });
+    if (isFoodFactsAttribute(current.code) && !sameRules(current, input)) {
+      return err({ code: 'attribute-definition.system-locked' });
+    }
     const published = current.status === 'active';
     if (published && input.isVariantOption !== current.isVariantOption) {
       return err({ code: 'attribute-definition.variant-locked' });
@@ -543,6 +588,8 @@ export class AttributeDefinition {
     readonly now: Temporal.Instant;
   }): Result<AttributeDefinition, AttributeDefinitionRefusal> {
     const current = this.#state;
+    if (isFoodFactsAttribute(current.code))
+      return err({ code: 'attribute-definition.system-locked' });
     if (current.status === 'archived') return err({ code: 'attribute-definition.archived' });
     if (current.status !== 'active') return err({ code: 'attribute-definition.not-published' });
     if (current.options.some((option) => option.code === input.code)) {
@@ -581,6 +628,8 @@ export class AttributeDefinition {
     readonly now: Temporal.Instant;
   }): Result<AttributeDefinition, AttributeDefinitionRefusal> {
     const current = this.#state;
+    if (isFoodFactsAttribute(current.code))
+      return err({ code: 'attribute-definition.system-locked' });
     if (current.status === 'archived') return err({ code: 'attribute-definition.archived' });
     if (current.status !== 'active') return err({ code: 'attribute-definition.not-published' });
     if (current.dataType !== 'select' && current.dataType !== 'multi-select') {
@@ -630,6 +679,8 @@ export class AttributeDefinition {
     readonly now: Temporal.Instant;
   }): Result<AttributeDefinition, AttributeDefinitionRefusal> {
     const current = this.#state;
+    if (isFoodFactsAttribute(current.code))
+      return err({ code: 'attribute-definition.system-locked' });
     if (current.status === 'archived') return err({ code: 'attribute-definition.archived' });
     if (current.status !== 'active') return err({ code: 'attribute-definition.not-published' });
     const allowed =
@@ -664,6 +715,8 @@ export class AttributeDefinition {
     readonly now: Temporal.Instant;
   }): Result<AttributeDefinition, AttributeDefinitionRefusal> {
     const current = this.#state;
+    if (isFoodFactsAttribute(current.code))
+      return err({ code: 'attribute-definition.system-locked' });
     if (current.status === 'archived') return err({ code: 'attribute-definition.archived' });
     if (current.status !== 'active') return err({ code: 'attribute-definition.not-published' });
     if (current.dataType !== 'text' || current.localizable) {
@@ -702,6 +755,7 @@ export class AttributeDefinition {
    */
   archivable(): AttributeDefinitionRefusal | null {
     const current = this.#state;
+    if (isFoodFactsAttribute(current.code)) return { code: 'attribute-definition.system-locked' };
     if (current.status === 'archived') return { code: 'attribute-definition.archived' };
     if (current.status !== 'active') return { code: 'attribute-definition.not-published' };
     return null;

@@ -206,6 +206,603 @@
             "position": 3
           }
         ]
+      },
+      {
+        "code": "food-diet",
+        "dataType": "multi-select",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": true,
+        "bounds": {},
+        "names": {
+          "en": "Diet (declared by the seller)"
+        },
+        "options": [
+          {
+            "code": "vegetarian",
+            "labels": {
+              "en": "Vegetarian"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "no-animal-ingredients",
+            "labels": {
+              "en": "No animal ingredients"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "gluten-free",
+            "labels": {
+              "en": "Gluten free"
+            },
+            "active": true,
+            "position": 2
+          },
+          {
+            "code": "lactose-free",
+            "labels": {
+              "en": "Lactose free"
+            },
+            "active": true,
+            "position": 3
+          }
+        ]
+      },
+      {
+        "code": "food-contains",
+        "dataType": "multi-select",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": true,
+        "bounds": {},
+        "names": {
+          "en": "Contains"
+        },
+        "options": [
+          {
+            "code": "peanut",
+            "labels": {
+              "en": "Peanut"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "almond",
+            "labels": {
+              "en": "Almond"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "brazil-nut",
+            "labels": {
+              "en": "Brazil nut"
+            },
+            "active": true,
+            "position": 2
+          },
+          {
+            "code": "cashew",
+            "labels": {
+              "en": "Cashew"
+            },
+            "active": true,
+            "position": 3
+          },
+          {
+            "code": "hazelnut",
+            "labels": {
+              "en": "Hazelnut"
+            },
+            "active": true,
+            "position": 4
+          },
+          {
+            "code": "macadamia",
+            "labels": {
+              "en": "Macadamia"
+            },
+            "active": true,
+            "position": 5
+          },
+          {
+            "code": "pecan",
+            "labels": {
+              "en": "Pecan"
+            },
+            "active": true,
+            "position": 6
+          },
+          {
+            "code": "pine-nut",
+            "labels": {
+              "en": "Pine nut"
+            },
+            "active": true,
+            "position": 7
+          },
+          {
+            "code": "pistachio",
+            "labels": {
+              "en": "Pistachio"
+            },
+            "active": true,
+            "position": 8
+          },
+          {
+            "code": "walnut",
+            "labels": {
+              "en": "Walnut"
+            },
+            "active": true,
+            "position": 9
+          },
+          {
+            "code": "milk",
+            "labels": {
+              "en": "Milk"
+            },
+            "active": true,
+            "position": 10
+          },
+          {
+            "code": "egg",
+            "labels": {
+              "en": "Egg"
+            },
+            "active": true,
+            "position": 11
+          },
+          {
+            "code": "sesame",
+            "labels": {
+              "en": "Sesame"
+            },
+            "active": true,
+            "position": 12
+          },
+          {
+            "code": "soy",
+            "labels": {
+              "en": "Soy"
+            },
+            "active": true,
+            "position": 13
+          },
+          {
+            "code": "fish",
+            "labels": {
+              "en": "Fish"
+            },
+            "active": true,
+            "position": 14
+          },
+          {
+            "code": "crustacean",
+            "labels": {
+              "en": "Crustacean"
+            },
+            "active": true,
+            "position": 15
+          },
+          {
+            "code": "mollusc",
+            "labels": {
+              "en": "Mollusc"
+            },
+            "active": true,
+            "position": 16
+          },
+          {
+            "code": "lupin",
+            "labels": {
+              "en": "Lupin"
+            },
+            "active": true,
+            "position": 17
+          },
+          {
+            "code": "wheat",
+            "labels": {
+              "en": "Wheat"
+            },
+            "active": true,
+            "position": 18
+          },
+          {
+            "code": "gluten",
+            "labels": {
+              "en": "Gluten (barley, rye, oats)"
+            },
+            "active": true,
+            "position": 19
+          },
+          {
+            "code": "sulphites",
+            "labels": {
+              "en": "Sulphites (10 mg/kg or more)"
+            },
+            "active": true,
+            "position": 20
+          }
+        ]
+      },
+      {
+        "code": "food-may-contain",
+        "dataType": "multi-select",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": true,
+        "bounds": {},
+        "names": {
+          "en": "May contain"
+        },
+        "options": [
+          {
+            "code": "peanut",
+            "labels": {
+              "en": "Peanut"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "almond",
+            "labels": {
+              "en": "Almond"
+            },
+            "active": true,
+            "position": 1
+          },
+          {
+            "code": "brazil-nut",
+            "labels": {
+              "en": "Brazil nut"
+            },
+            "active": true,
+            "position": 2
+          },
+          {
+            "code": "cashew",
+            "labels": {
+              "en": "Cashew"
+            },
+            "active": true,
+            "position": 3
+          },
+          {
+            "code": "hazelnut",
+            "labels": {
+              "en": "Hazelnut"
+            },
+            "active": true,
+            "position": 4
+          },
+          {
+            "code": "macadamia",
+            "labels": {
+              "en": "Macadamia"
+            },
+            "active": true,
+            "position": 5
+          },
+          {
+            "code": "pecan",
+            "labels": {
+              "en": "Pecan"
+            },
+            "active": true,
+            "position": 6
+          },
+          {
+            "code": "pine-nut",
+            "labels": {
+              "en": "Pine nut"
+            },
+            "active": true,
+            "position": 7
+          },
+          {
+            "code": "pistachio",
+            "labels": {
+              "en": "Pistachio"
+            },
+            "active": true,
+            "position": 8
+          },
+          {
+            "code": "walnut",
+            "labels": {
+              "en": "Walnut"
+            },
+            "active": true,
+            "position": 9
+          },
+          {
+            "code": "milk",
+            "labels": {
+              "en": "Milk"
+            },
+            "active": true,
+            "position": 10
+          },
+          {
+            "code": "egg",
+            "labels": {
+              "en": "Egg"
+            },
+            "active": true,
+            "position": 11
+          },
+          {
+            "code": "sesame",
+            "labels": {
+              "en": "Sesame"
+            },
+            "active": true,
+            "position": 12
+          },
+          {
+            "code": "soy",
+            "labels": {
+              "en": "Soy"
+            },
+            "active": true,
+            "position": 13
+          },
+          {
+            "code": "fish",
+            "labels": {
+              "en": "Fish"
+            },
+            "active": true,
+            "position": 14
+          },
+          {
+            "code": "crustacean",
+            "labels": {
+              "en": "Crustacean"
+            },
+            "active": true,
+            "position": 15
+          },
+          {
+            "code": "mollusc",
+            "labels": {
+              "en": "Mollusc"
+            },
+            "active": true,
+            "position": 16
+          },
+          {
+            "code": "lupin",
+            "labels": {
+              "en": "Lupin"
+            },
+            "active": true,
+            "position": 17
+          },
+          {
+            "code": "wheat",
+            "labels": {
+              "en": "Wheat"
+            },
+            "active": true,
+            "position": 18
+          },
+          {
+            "code": "gluten",
+            "labels": {
+              "en": "Gluten (barley, rye, oats)"
+            },
+            "active": true,
+            "position": 19
+          },
+          {
+            "code": "sulphites",
+            "labels": {
+              "en": "Sulphites (10 mg/kg or more)"
+            },
+            "active": true,
+            "position": 20
+          }
+        ]
+      },
+      {
+        "code": "food-allergen-statement-complete",
+        "dataType": "boolean",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": true,
+        "bounds": {},
+        "names": {
+          "en": "Allergen statement complete"
+        },
+        "options": []
+      },
+      {
+        "code": "food-ingredients",
+        "dataType": "long-text",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": true,
+        "bounds": {
+          "maxLength": 2000
+        },
+        "names": {
+          "en": "Ingredients (as printed on the pack)"
+        },
+        "options": []
+      },
+      {
+        "code": "food-nutrition-basis",
+        "dataType": "select",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": false,
+        "bounds": {},
+        "names": {
+          "en": "Nutrition basis"
+        },
+        "options": [
+          {
+            "code": "per-100g",
+            "labels": {
+              "en": "Per 100 g"
+            },
+            "active": true,
+            "position": 0
+          },
+          {
+            "code": "per-100ml",
+            "labels": {
+              "en": "Per 100 mL"
+            },
+            "active": true,
+            "position": 1
+          }
+        ]
+      },
+      {
+        "code": "food-energy",
+        "dataType": "decimal",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": false,
+        "bounds": {
+          "min": 0,
+          "max": 4000
+        },
+        "names": {
+          "en": "Energy (kJ per 100 g or 100 mL)"
+        },
+        "options": []
+      },
+      {
+        "code": "food-protein",
+        "dataType": "decimal",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": false,
+        "bounds": {
+          "min": 0,
+          "max": 100
+        },
+        "names": {
+          "en": "Protein (g per 100 g or 100 mL)"
+        },
+        "options": []
+      },
+      {
+        "code": "food-fat-total",
+        "dataType": "decimal",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": false,
+        "bounds": {
+          "min": 0,
+          "max": 100
+        },
+        "names": {
+          "en": "Fat, total (g per 100 g or 100 mL)"
+        },
+        "options": []
+      },
+      {
+        "code": "food-fat-saturated",
+        "dataType": "decimal",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": false,
+        "bounds": {
+          "min": 0,
+          "max": 100
+        },
+        "names": {
+          "en": "Fat, saturated (g per 100 g or 100 mL)"
+        },
+        "options": []
+      },
+      {
+        "code": "food-carbohydrate",
+        "dataType": "decimal",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": false,
+        "bounds": {
+          "min": 0,
+          "max": 100
+        },
+        "names": {
+          "en": "Carbohydrate (g per 100 g or 100 mL)"
+        },
+        "options": []
+      },
+      {
+        "code": "food-sugars",
+        "dataType": "decimal",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": false,
+        "bounds": {
+          "min": 0,
+          "max": 100
+        },
+        "names": {
+          "en": "Sugars (g per 100 g or 100 mL)"
+        },
+        "options": []
+      },
+      {
+        "code": "food-sodium",
+        "dataType": "decimal",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": false,
+        "bounds": {
+          "min": 0,
+          "max": 40000
+        },
+        "names": {
+          "en": "Sodium (mg per 100 g or 100 mL)"
+        },
+        "options": []
+      },
+      {
+        "code": "food-serving-size",
+        "dataType": "decimal",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": false,
+        "bounds": {
+          "min": 0,
+          "max": 5000
+        },
+        "names": {
+          "en": "Serving size (g or mL, as the basis)"
+        },
+        "options": []
+      },
+      {
+        "code": "food-shelf-life-days",
+        "dataType": "integer",
+        "localizable": false,
+        "isVariantOption": false,
+        "material": false,
+        "bounds": {
+          "min": 1,
+          "max": 3650
+        },
+        "names": {
+          "en": "Shelf life (days, as stored at the temperature on the pack)"
+        },
+        "options": []
       }
     ],
     "families": [

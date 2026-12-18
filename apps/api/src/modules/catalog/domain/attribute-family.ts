@@ -1,6 +1,7 @@
 import { err, ok, parsePlainText } from '@mondapac/shared-kernel';
 import type { Id, MarketId, Result, Temporal } from '@mondapac/shared-kernel';
 import type { LocalizedText } from './attribute-definition';
+import { FOOD_FACTS_ATTRIBUTES, FOOD_FACTS_GROUP } from './food-facts';
 import type { CategoryAuthorKind } from './platform-category';
 
 const CODE = /^[a-z][a-z0-9_-]{0,63}$/;
@@ -103,7 +104,8 @@ export type AttributeFamilyRefusal =
   | { readonly code: 'attribute-family.too-many'; readonly path: string }
   | { readonly code: 'attribute-family.level-invalid'; readonly path: string }
   | { readonly code: 'attribute-family.core-invalid'; readonly path: string }
-  | { readonly code: 'attribute-family.attribute-retired'; readonly path: string };
+  | { readonly code: 'attribute-family.attribute-retired'; readonly path: string }
+  | { readonly code: 'attribute-family.food-facts-invalid'; readonly path: string };
 
 /** The content an admin writes: names, and the groups in order with their attributes in order. */
 export interface FeatureSetContent {
@@ -197,6 +199,34 @@ export function checkFeatureSetContent(
     if (FEATURE_SET_CORE_REQUIRED.includes(attribute.code) && attribute.level !== 'required') {
       return { code: 'attribute-family.core-invalid', path: `groups[0].attributes[${a}]` };
     }
+  }
+  return foodFactsRefusal(groups);
+}
+
+/**
+ * The locked Food facts group (diet and allergen plan, DA1): a feature set is a food set when it
+ * holds it. The group is optional; when present it comes right after Core and holds exactly the
+ * Food facts attributes (their levels are the admin's to set), and no Food facts attribute sits in
+ * any other group. The editor writes the group whole, so these are guards, not a form.
+ */
+function foodFactsRefusal(groups: readonly FamilyGroup[]): AttributeFamilyRefusal | null {
+  const index = groups.findIndex((group) => group.groupCode === FOOD_FACTS_GROUP);
+  for (const [g, group] of groups.entries()) {
+    if (g === index) continue;
+    const a = group.attributes.findIndex((entry) => FOOD_FACTS_ATTRIBUTES.includes(entry.code));
+    if (a !== -1) {
+      return { code: 'attribute-family.food-facts-invalid', path: `groups[${g}].attributes[${a}]` };
+    }
+  }
+  if (index === -1) return null;
+  const group = groups[index]!;
+  const codes = group.attributes.map((entry) => entry.code);
+  if (
+    index !== 1 ||
+    codes.length !== FOOD_FACTS_ATTRIBUTES.length ||
+    FOOD_FACTS_ATTRIBUTES.some((code) => !codes.includes(code))
+  ) {
+    return { code: 'attribute-family.food-facts-invalid', path: `groups[${index}]` };
   }
   return null;
 }
@@ -293,6 +323,59 @@ export function coreUpgradeOf(
     attributes: coreEntries,
   };
   return ok([core, ...rest]);
+}
+
+/**
+ * The groups of a food set brought to the current Food facts group (diet and allergen plan, DA1),
+ * or null when the set holds no such group or it is current already: right after Core, holding
+ * exactly the Food facts attributes in the group's order. A member missing (the group gained a
+ * field after the set was written) is added as optional; a member found elsewhere moves in; levels
+ * and the group's names stay. The marker of a food set is the group itself: no second flag.
+ */
+export function foodFactsUpgradeOf(groups: readonly FamilyGroup[]): readonly FamilyGroup[] | null {
+  const index = groups.findIndex((group) => group.groupCode === FOOD_FACTS_GROUP);
+  if (index === -1) return null;
+  const codes = groups[index]!.attributes.map((entry) => entry.code);
+  const current =
+    index === 1 &&
+    codes.length === FOOD_FACTS_ATTRIBUTES.length &&
+    FOOD_FACTS_ATTRIBUTES.every((code, i) => codes[i] === code) &&
+    groups.every(
+      (group, g) =>
+        g === index ||
+        group.attributes.every((entry) => !FOOD_FACTS_ATTRIBUTES.includes(entry.code)),
+    );
+  if (current) return null;
+  const found = new Map<string, FamilyAttribute>();
+  for (const group of groups) {
+    for (const entry of group.attributes) {
+      if (FOOD_FACTS_ATTRIBUTES.includes(entry.code)) found.set(entry.code, entry);
+    }
+  }
+  const entries = FOOD_FACTS_ATTRIBUTES.map((code): FamilyAttribute => {
+    const entry = found.get(code);
+    const level: RequirementLevel =
+      entry?.level ?? (entry?.required === true ? 'required' : 'optional');
+    return { code, required: level === 'required', isVariantOption: false, level };
+  });
+  const food: FamilyGroup = {
+    groupCode: FOOD_FACTS_GROUP,
+    ...(groups[index]!.names !== undefined ? { names: groups[index]!.names } : {}),
+    attributes: entries,
+  };
+  const rest = groups
+    .filter((group) => group.groupCode !== FOOD_FACTS_GROUP)
+    .flatMap((group) => {
+      const attributes = group.attributes.filter(
+        (entry) => !FOOD_FACTS_ATTRIBUTES.includes(entry.code),
+      );
+      return attributes.length === 0 && group.attributes.length > 0
+        ? []
+        : [{ ...group, attributes }];
+    });
+  // Core stays first when the set has it; the food group follows it.
+  const [first, ...others] = rest;
+  return first?.groupCode === FEATURE_SET_CORE_GROUP ? [first, food, ...others] : [food, ...rest];
 }
 
 /**
@@ -420,17 +503,24 @@ export class AttributeFamily {
    */
   upgradeCore(input: {
     readonly revisionId: Id<'AttributeFamilyRevision'>;
+    /** False while the Food facts definitions are not all active: a food group is then left. */
+    readonly foodFactsReady?: boolean;
   }): Result<AttributeFamily | null, AttributeFamilyRefusal | CoreUpgradeRefusal> {
     if (this.#state.status === 'archived') return err({ code: 'attribute-family.archived' });
-    const groups = coreUpgradeOf(this.#state.groups);
-    if (!groups.ok) return groups;
-    if (groups.value === null) return ok(null);
+    const core = coreUpgradeOf(this.#state.groups);
+    if (!core.ok) return core;
+    const afterCore = core.value ?? this.#state.groups;
+    const food = input.foodFactsReady === false ? null : foodFactsUpgradeOf(afterCore);
+    const groups = food ?? core.value;
+    if (groups === null) return ok(null);
+    if (groups.length > FEATURE_SET_GROUPS_MAX)
+      return err({ code: 'core-upgrade.too-many-groups' });
     return ok(
       new AttributeFamily({
         ...this.#state,
         revisionId: input.revisionId,
         revisionNo: this.#state.revisionNo + 1,
-        groups: groups.value,
+        groups,
         version: this.#state.version + 1,
       }),
     );
