@@ -89,13 +89,16 @@ configuration so that a new city needs no code; the owner now wants it to need n
    keeps its code and is listed. Revision snapshots (`business_file_revisions.service_area_code`,
    `operating_postcode`) are never rewritten. The admin sees the affected sellers before saving;
    the audit row records their count and ids, each moved seller gets a history row, and a change
-   that moves sellers asks for a reason. Locks: both an area change and a seller's own address
-   save first take one `pg_advisory_xact_lock` per Market for the area set, before touching any
-   area or seller-file row; the area change then updates the seller files in id order (their
+   that moves sellers asks for a reason. Locks: before touching any area or seller-file row, an
+   area change takes the per-Market area-set advisory lock exclusively (`pg_advisory_xact_lock`)
+   and a seller's own address save takes it shared (`pg_advisory_xact_lock_shared`), so address
+   saves do not queue behind each other; the key is built from a fixed namespace and the
+   Market and tenant (phase 1 names it). The area change then updates the seller files in id order (their
    version bumped). One lock taken first in both paths means no deadlock, and a new area created
    during an address save waits for it, so no stale code is stored. Phase 4 fills
    `operating_postcode` for existing sellers with a system-actor job that decrypts the address
-   inside `sellers`; a seller left without one is listed and keeps its code, like a shredded one.
+   inside `sellers`, taking the shared lock per batch and recomputing the area code with it; a
+   seller left without one is listed and keeps its code, like a shredded one.
 8. **Fleet coverage.** Only each fleet's list of areas moves to the store (seeded from
    `config/markets/<MARKET>.json`); fleet contracts, limits and settings stay configuration.
    `shipping`'s carrier policy reads coverage through the platform reader. A fleet that serves
