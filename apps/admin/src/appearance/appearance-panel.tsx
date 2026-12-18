@@ -5,7 +5,7 @@ import {
   Button,
   FileButton,
   SaveBar,
-  SettingCheckbox,
+  SettingSwitch,
   SettingInput,
   SettingRow,
   SettingsErrorSummary,
@@ -35,8 +35,9 @@ import {
 } from './look-form.ts';
 import { LookPreview } from './look-preview.tsx';
 import { LogoPreview } from './logo-preview.tsx';
-import { LOOK_PATH, lookAnswerOf, type LookAnswer } from './look-types.ts';
+import { FONT_ROLES, LOOK_PATH, lookAnswerOf, type LookAnswer } from './look-types.ts';
 import { PaletteDrawer } from './palette-drawer.tsx';
+import { FontsCard } from './fonts-card.tsx';
 import { ShapeCard } from './shape-card.tsx';
 import { StorefrontTabs } from './storefront-tabs.tsx';
 import {
@@ -173,6 +174,7 @@ export function AppearancePanel({
     custom: t(`${P}.colours.changes.own`),
     corners: t(`${P}.shape.corners.label`),
     textSize: t(`${P}.shape.text-size.label`),
+    fonts: t(`${P}.fonts.title`),
   };
   const lookForm = useSettingsForm<LookAnswer, LookDraft>({
     initial: initialLook,
@@ -195,6 +197,13 @@ export function AppearancePanel({
               .join(', ') || t(`${P}.not-set`)
           );
         if (field === 'corners') return t(`${P}.shape.corners.${d.corners}`);
+        if (field === 'fonts')
+          return FONT_ROLES.map((role) => {
+            const id = d.fonts[role] ?? 'default';
+            return `${t(`${P}.fonts.${role}.label`)}: ${
+              t.has(`${P}.fonts.names.${id}`) ? t(`${P}.fonts.names.${id}`) : id
+            }`;
+          }).join('; ');
         return t(`${P}.shape.text-size.${d.textSize}`);
       });
     },
@@ -489,11 +498,12 @@ export function AppearancePanel({
             changed={form.draft.footerEnabled !== savedDraft.footerEnabled}
             disabled={!canManage}
           >
-            <SettingCheckbox
+            <SettingSwitch
               name="footerEnabled"
-              text={t(`${P}.footer-switch.${form.draft.footerEnabled ? 'on' : 'off'}`)}
+              onText={t(`${P}.footer-switch.on`)}
+              offText={t(`${P}.footer-switch.off`)}
               checked={form.draft.footerEnabled}
-              onChange={(event) => setDraft({ footerEnabled: event.target.checked })}
+              onCheckedChange={(checked) => setDraft({ footerEnabled: checked })}
             />
           </SettingRow>
           {pickerRow('footer', form.draft.footerEnabled)}
@@ -528,6 +538,12 @@ export function AppearancePanel({
           paletteError={
             weakPalettes.length > 0 && live.shown.length > 0 ? t(`${P}.colours.weak`) : undefined
           }
+        />
+        <FontsCard
+          saved={lookForm.saved}
+          draft={lookDraft}
+          setDraft={setLook}
+          canManage={canManage}
         />
         <ShapeCard
           saved={lookForm.saved}

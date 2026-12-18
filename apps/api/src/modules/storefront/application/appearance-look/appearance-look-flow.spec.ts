@@ -8,6 +8,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../../test/support/pricing-fakes';
 import type { AppearanceLookDependencies } from '../storefront-dependencies';
+import { FONT_CHOICES } from '../../domain/appearance-look';
 import { saveLook, viewAdminLook, viewPublicLook } from './appearance-look-flow';
 import { MemoryAppearanceLookStore } from './memory-appearance-look-store';
 
@@ -202,6 +203,31 @@ describe.each([
     expect(fieldsOf(await save({ fonts: { ...base.fonts, fa: 'comic-sans' } }))).toEqual([
       { path: 'fonts.fa', code: 'value' },
     ]);
+  });
+
+  it('saves a font of the list per role, only from its own list', async () => {
+    const fonts = { enHeading: 'lora', enBody: 'inter', fa: 'plex-arabic', ar: 'cairo' };
+    expect((await save({ fonts })).ok).toBe(true);
+    const seen = await viewPublicLook(deps, contextIn(market, 'customer'));
+    expect(seen.ok && seen.value.fonts).toEqual(fonts);
+    // Lora is a heading only, and Naskh is for Arabic only (design review 17 Dec).
+    expect(
+      fieldsOf(await save({ expectedVersion: 1, fonts: { ...fonts, enBody: 'lora' } })),
+    ).toEqual([{ path: 'fonts.enBody', code: 'value' }]);
+    expect(
+      fieldsOf(await save({ expectedVersion: 1, fonts: { ...fonts, fa: 'noto-naskh' } })),
+    ).toEqual([{ path: 'fonts.fa', code: 'value' }]);
+    expect((await save({ expectedVersion: 1, fonts: { ...fonts, ar: 'noto-naskh' } })).ok).toBe(
+      true,
+    );
+  });
+
+  it('keeps every font id inside the column CHECK pattern, so a new id needs no migration', () => {
+    for (const ids of Object.values(FONT_CHOICES)) {
+      for (const id of ids) expect(id).toMatch(/^[a-z][a-z0-9-]{0,31}$/u);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids[0]).toBe('default');
+    }
   });
 
   it('refuses a stale version and does not drop a saved palette', async () => {

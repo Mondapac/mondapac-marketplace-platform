@@ -87,6 +87,16 @@ const views = [
     },
   ],
   [
+    'fonts-card',
+    'filled',
+    async (page) => {
+      await page.getByLabel('English headings').selectOption('lora');
+      await page.getByLabel('English body text').selectOption('inter');
+      await page.getByLabel('Arabic pages').selectOption('cairo');
+    },
+    'Fonts',
+  ],
+  [
     'conflict',
     'filled',
     async (page) => {
@@ -95,7 +105,7 @@ const views = [
     },
   ],
 ];
-for (const [name, scenario, act] of views) {
+for (const [name, scenario, act, card] of views) {
   for (const width of [1280, 390]) {
     const ctx = await browser.newContext({
       viewport: { width, height: 900 },
@@ -107,6 +117,18 @@ for (const [name, scenario, act] of views) {
     await page.getByRole('heading', { level: 1, name: 'Appearance' }).waitFor();
     await act(page);
     await page.waitForTimeout(600);
+    if (card !== undefined) {
+      // One card, as a WebP (small, no palette reduction).
+      const section = page
+        .getByRole('heading', { name: card, exact: true })
+        .locator('xpath=ancestor::section[1]');
+      const png = await section.screenshot();
+      await sharp(png)
+        .webp({ quality: 82 })
+        .toFile(join(out, `appearance-${name}-${width}.webp`));
+      await ctx.close();
+      continue;
+    }
     const png = await page.screenshot({ fullPage: true });
     await sharp(png)
       .png({ palette: true, quality: 70, effort: 8, colours: 256, dither: 0 })

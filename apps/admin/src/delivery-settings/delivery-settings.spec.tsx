@@ -25,6 +25,8 @@ import { SellerEditForm } from '../sellers/seller-edit-form.tsx';
 import type { DeliverySettings, SellerMethods } from './types.ts';
 import { expectToast } from '../../test/toast-spy.ts';
 
+const isOn = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true';
+
 const call = vi.mocked(callApi);
 const wrap = (node: ReactNode, locale = 'en-AU') => (
   <NextIntlClientProvider locale={locale} messages={messages}>
@@ -197,7 +199,7 @@ describe('the delivery settings page', () => {
       'Same-day delivery',
       'Scheduled delivery',
     ]) {
-      expect(screen.getByRole<HTMLInputElement>('checkbox', { name }).checked).toBe(true);
+      expect(isOn(screen.getByRole('switch', { name }))).toBe(true);
     }
   });
 
@@ -401,7 +403,7 @@ describe('the delivery settings page', () => {
     fireEvent.click(within(bar).getByRole('button', { name: 'Discard' }));
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
     expect(screen.getByLabelText<HTMLInputElement>('Days ahead').value).toBe('7');
-    expect(screen.getByLabelText<HTMLInputElement>('Instant delivery').checked).toBe(true);
+    expect(isOn(screen.getByLabelText<HTMLInputElement>('Instant delivery'))).toBe(true);
     expect(call).not.toHaveBeenCalled();
   });
 

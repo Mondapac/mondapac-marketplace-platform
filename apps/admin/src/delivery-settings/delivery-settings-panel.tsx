@@ -5,7 +5,7 @@ import {
   Button,
   Dialog,
   SaveBar,
-  SettingCheckbox,
+  SettingSwitch,
   SettingInput,
   SettingRow,
   SettingSelect,
@@ -372,12 +372,13 @@ export function DeliverySettingsPanel({
             changed={methodChanged(method)}
             disabled={readOnly}
           >
-            <SettingCheckbox
+            <SettingSwitch
               name={`enabled-${method}`}
-              text={form.enabled[method] ? t(`${P}.state.on`) : t(`${P}.state.off`)}
+              onText={t(`${P}.state.on`)}
+              offText={t(`${P}.state.off`)}
               checked={form.enabled[method]}
-              onChange={(event) =>
-                edit({ enabled: { ...form.enabled, [method]: event.target.checked } })
+              onCheckedChange={(checked) =>
+                edit({ enabled: { ...form.enabled, [method]: checked } })
               }
             />
           </SettingRow>

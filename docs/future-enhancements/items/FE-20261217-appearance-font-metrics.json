@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-appearance-font-metrics",
+  "area": "storefront",
+  "title": "Per-font size, line height and variable files",
+  "desc": "Jafar/Reza review 17 Dec: per-font size scale and line height (Source Sans 3 small x-height, Naskh needs 16px), variable woff2 to cut weight, preload of the chosen font only, size-adjusted fallback against layout shift, and a decision on Persian versus Latin digits on fa/ar pages.",
+  "src": "docs/modules/storefront/appearance.md",
+  "date": "2026-12-17",
+  "trig": "Page weight or layout shift is measured on a changed font, or an admin picks Source Sans 3 or Noto Naskh",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -13,16 +13,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const SETTING_CHECKBOX_STILL_ALLOWED = [
-  'apps/admin/src/account-deletion/settings-panel.tsx',
-  'apps/admin/src/appearance/appearance-panel.tsx',
-  'apps/admin/src/delivery-settings/delivery-settings-panel.tsx',
-  'apps/admin/src/order-acceptance/order-acceptance-panel.tsx',
-  'apps/admin/src/promotions-settings/promotions-settings-panel.tsx',
-  'apps/admin/src/reviews-settings/reviews-settings-panel.tsx',
   'apps/admin/src/roles/role-editor.tsx',
-  'apps/admin/src/settings/assistant-settings-panel.tsx',
-  'apps/admin/src/settings/seller-assistant-settings-panel.tsx',
-  'apps/admin/src/social-media/social-media-panel.tsx',
   'apps/seller/src/certificates/certificate-form.tsx',
 ];
 // The component itself, its export and its own test always may name it.

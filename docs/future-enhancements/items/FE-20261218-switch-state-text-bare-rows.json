@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261218-switch-state-text-bare-rows",
+  "area": "admin",
+  "title": "State text beside every existing Switch row",
+  "desc": "Admin Switch rows without On/Off words beside them (membership assistant fields, system-requests overdue-only filter, page module rows, offer-review flags, Active on the product form) get the uniform state text of docs/design/boolean-controls.md. Phase 2 converted only the nine settings pages.",
+  "src": "Boolean controls phase 2 (john, 18 Dec 2026)",
+  "date": "2026-12-18",
+  "trig": "Next pass over admin forms and dialogs (boolean controls phase 3 or later)",
+  "prio": "پایین",
+  "status": "موکول"
+}

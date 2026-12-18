@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261217-appearance-font-samples",
+  "area": "storefront",
+  "title": "Appearance Fonts card: a sample line in each font",
+  "desc": "The Fonts card names each font and describes it; it does not render a sample line in the font because the admin app does not carry the font files. Add lazy-loaded 400-weight samples.",
+  "src": "docs/modules/storefront/appearance.md",
+  "date": "2026-12-17",
+  "trig": "john asks for samples in the card, or admins mis-pick by name",
+  "prio": "پایین",
+  "status": "موکول"
+}

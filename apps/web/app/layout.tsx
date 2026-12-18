@@ -129,7 +129,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html
       lang={lang}
       dir={directionOf(lang)}
-      className={fontClassNames(lang)}
+      className={fontClassNames(lang, look.fonts)}
       data-palette={paletteAttribute(palette)}
       data-text-size={textSize === 'auto' ? undefined : textSize}
       // The Market's studio background behind product photos (photo studio 3j); absent keeps the tile's own colour.

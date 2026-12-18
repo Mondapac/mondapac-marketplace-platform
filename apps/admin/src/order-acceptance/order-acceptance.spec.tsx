@@ -29,6 +29,8 @@ import {
   type OrderAcceptanceAnswer,
 } from './types.ts';
 
+const isOn = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true';
+
 const call = vi.mocked(callApi);
 const wrap = (node: ReactNode) => (
   <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -116,9 +118,9 @@ describe('OrderAcceptancePanel', () => {
     expect(field('Scheduled and Pickup orders (business minutes)').value).toBe('120');
     expect(field('Instant and Same day target (minutes)').value).toBe('10');
     expect(field('Scheduled and Pickup target (business minutes)').value).toBe('60');
-    expect(field('Monday').checked).toBe(true);
-    expect(field('Saturday').checked).toBe(true);
-    expect(field('Sunday').checked).toBe(false);
+    expect(isOn(field('Monday'))).toBe(true);
+    expect(isOn(field('Saturday'))).toBe(true);
+    expect(isOn(field('Sunday'))).toBe(false);
     expect(field('Opens').value).toBe('09:00');
     expect(field('Closes').value).toBe('18:00');
     expect(field('Hours past ready-by before cancelling').value).toBe('24');

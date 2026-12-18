@@ -76,8 +76,14 @@
   --sf-on-teal-line: rgb(255 255 255 / 0.2);
   --sf-on-teal-fill: rgb(255 255 255 / 0.14);
   --sf-on-teal-muted: rgb(255 255 255 / 0.82);
-  --sf-font-head: var(--font-jakarta), 'Plus Jakarta Sans', system-ui, sans-serif;
-  --sf-font-body: var(--font-figtree), 'Figtree', system-ui, sans-serif;
+  /* The four fonts the Appearance look can change (src/preferences/appearance.ts writes a chosen
+     font's stack inline on <html>); these are the fonts the site ships with. */
+  --sf-head-font: var(--font-jakarta), 'Plus Jakarta Sans';
+  --sf-body-font: var(--font-figtree), 'Figtree';
+  --sf-fa-font: var(--font-vazirmatn);
+  --sf-ar-font: var(--font-noto-arabic);
+  --sf-font-head: var(--sf-head-font), system-ui, sans-serif;
+  --sf-font-body: var(--sf-body-font), system-ui, sans-serif;
   --sf-radius-card: 5px;
   --sf-radius-tile: 14px;
   --sf-radius-pill: 999px;
@@ -11162,14 +11168,12 @@ button.login {
    Latin digits and brand text keep the brand look; the script font fills the other glyphs. The
    font for it is applied only in these languages (src/i18n/fonts.ts). */
 :root:lang(fa) {
-  --sf-font-head:
-    var(--font-jakarta), 'Plus Jakarta Sans', var(--font-vazirmatn), system-ui, sans-serif;
-  --sf-font-body: var(--font-figtree), 'Figtree', var(--font-vazirmatn), system-ui, sans-serif;
+  --sf-font-head: var(--sf-head-font), var(--sf-fa-font), system-ui, sans-serif;
+  --sf-font-body: var(--sf-body-font), var(--sf-fa-font), system-ui, sans-serif;
 }
 :root:lang(ar) {
-  --sf-font-head:
-    var(--font-jakarta), 'Plus Jakarta Sans', var(--font-noto-arabic), system-ui, sans-serif;
-  --sf-font-body: var(--font-figtree), 'Figtree', var(--font-noto-arabic), system-ui, sans-serif;
+  --sf-font-head: var(--sf-head-font), var(--sf-ar-font), system-ui, sans-serif;
+  --sf-font-body: var(--sf-body-font), var(--sf-ar-font), system-ui, sans-serif;
 }
 
 /* Buyer mobile M3: the phone home search field, the sticky filter bar and "Load more".

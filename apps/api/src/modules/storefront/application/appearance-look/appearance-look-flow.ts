@@ -72,6 +72,15 @@ export interface AppearanceLookView {
   readonly fontChoices?: Readonly<Record<string, readonly string[]>>;
 }
 
+/** A stored font id that is no longer in the closed list answers `default`, never a missing font. */
+function knownFonts(stored: FontChoices): FontChoices {
+  const out: Record<string, string> = {};
+  for (const role of FONT_ROLES) {
+    out[role] = FONT_CHOICES[role].includes(stored[role]) ? stored[role] : 'default';
+  }
+  return out as unknown as FontChoices;
+}
+
 function viewOf(version: number, look: AppearanceLook, forPublic: boolean): AppearanceLookView {
   const choosable = new Set(look.buyerPalettes);
   const all: PaletteView[] = [
@@ -103,7 +112,7 @@ function viewOf(version: number, look: AppearanceLook, forPublic: boolean): Appe
       radii: CORNER_RADII[look.corners],
       textScale: TEXT_SCALE[look.textSize],
     },
-    fonts: look.fonts,
+    fonts: knownFonts(look.fonts),
     ...(forPublic ? {} : { fontChoices: FONT_CHOICES }),
   };
 }
