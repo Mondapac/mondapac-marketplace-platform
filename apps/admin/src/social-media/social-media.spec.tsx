@@ -84,6 +84,14 @@ describe('social media answers', () => {
 });
 
 describe('SocialMediaPanel', () => {
+  it('sits under Settings › Storefront as the Social media tab', () => {
+    mount();
+    const tabs = screen.getByRole('navigation', { name: 'Storefront settings' });
+    const current = tabs.querySelector('[aria-current="page"]');
+    expect(current?.textContent).toBe('Social media');
+    expect(current?.getAttribute('href')).toBe('/settings/storefront/social-media');
+  });
+
   it('shows every network off and empty, with no save bar', () => {
     mount();
     expect(isOn(field('Show Instagram in the footer'))).toBe(false);

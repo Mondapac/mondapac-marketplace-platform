@@ -292,7 +292,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 
 ## Footer social media and ABN (footer pages, phase 4)
 
-- Settings › General › Social media (`apps/admin/src/social-media`; keys `settings.social-media.view`
+- Settings › Storefront › Social media, a tab at `/settings/storefront/social-media` since 18 Dec
+  2026 (the old `/settings/social-media` redirects there; `apps/admin/src/social-media`; keys `settings.social-media.view`
   and `.manage`, the second protected, no step-up). Per network (instagram, facebook, tiktok,
   youtube, x, linkedin, pinterest, whatsapp, telegram) two settings: `social-<network>-enabled`
   (off, on; default and safe off) and `social-<network>-url` (`none` or an `https` link on that

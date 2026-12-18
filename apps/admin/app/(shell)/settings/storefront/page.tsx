@@ -2,12 +2,21 @@ import { redirect } from 'next/navigation';
 import { requireSession } from '../../../../src/server/session.ts';
 import { LISTING_VIEW_PERMISSION } from '../../../../src/storefront-listing/types.ts';
 import { APPEARANCE_VIEW_PERMISSION } from '../../../../src/appearance/types.ts';
+import { SEO_VIEW_PERMISSION } from '../../../../src/seo/types.ts';
+import { SOCIAL_MEDIA_VIEW_PERMISSION } from '../../../../src/social-media/types.ts';
 
-/** Settings › Storefront opens on its first tab the admin may see. */
+// Tab order of Settings › Storefront, each with the permission that lets an admin see it.
+const TABS_IN_ORDER = [
+  { permission: APPEARANCE_VIEW_PERMISSION, href: '/settings/storefront/appearance' },
+  { permission: LISTING_VIEW_PERMISSION, href: '/settings/storefront/listings' },
+  { permission: SEO_VIEW_PERMISSION, href: '/settings/storefront/seo' },
+  { permission: SOCIAL_MEDIA_VIEW_PERMISSION, href: '/settings/storefront/social-media' },
+] as const;
+
+/** Settings › Storefront opens on its first tab the admin may see (Appearance when none). */
 export default async function StorefrontSettingsPage() {
   const gate = await requireSession();
   const keys = gate.kind === 'unavailable' ? [] : gate.session.permissionKeys;
-  const listingsOnly =
-    !keys.includes(APPEARANCE_VIEW_PERMISSION) && keys.includes(LISTING_VIEW_PERMISSION);
-  redirect(listingsOnly ? '/settings/storefront/listings' : '/settings/storefront/appearance');
+  const first = TABS_IN_ORDER.find((tab) => keys.includes(tab.permission));
+  redirect(first?.href ?? '/settings/storefront/appearance');
 }

@@ -23683,7 +23683,8 @@
       "label": "Storefront settings",
       "appearance": "Appearance",
       "listings": "Product listings",
-      "seo": "SEO"
+      "seo": "SEO",
+      "social-media": "Social media"
     }
   },
   "storefront-listing-settings": {

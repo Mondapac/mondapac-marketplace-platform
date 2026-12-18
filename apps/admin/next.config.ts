@@ -17,6 +17,8 @@ export const settingsRedirects = [
     source: '/settings/account-deletion/requests',
     destination: '/customers/deletion-requests',
   },
+  // Social media moved under Settings › Storefront as its own tab (18 Dec 2026).
+  { source: '/settings/social-media', destination: '/settings/storefront/social-media' },
 ].map((redirect) => ({ ...redirect, permanent: true as const }));
 
 const config: NextConfig = {

@@ -19,7 +19,6 @@ describe('settings map', () => {
             '/settings/service-areas',
             '/settings/languages',
             '/settings/lists',
-            '/settings/social-media',
           ],
         ],
         ['orders', ['/settings/order-acceptance']],
@@ -34,7 +33,14 @@ describe('settings map', () => {
             '/settings/photo-studio',
           ],
         ],
-        ['storefront', ['/settings/storefront/appearance', '/settings/storefront/seo']],
+        [
+          'storefront',
+          [
+            '/settings/storefront/appearance',
+            '/settings/storefront/seo',
+            '/settings/storefront/social-media',
+          ],
+        ],
         [
           'money',
           [
@@ -165,11 +171,11 @@ describe('visibleSettings', () => {
       group.links.flatMap((link) => [...link.view, ...link.manage]),
     );
     expect(shape(all)).toEqual([
-      ['general', ['support', 'service-areas', 'languages', 'lists', 'social-media']],
+      ['general', ['support', 'service-areas', 'languages', 'lists']],
       ['orders', ['order-acceptance']],
       ['delivery', ['delivery', 'fleets']],
       ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words', 'photo-studio']],
-      ['storefront', ['appearance', 'seo']],
+      ['storefront', ['appearance', 'seo', 'social-media']],
       ['money', ['tax', 'wallet', 'refund-limits', 'membership-plans']],
       ['marketing', ['promotions']],
       ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],

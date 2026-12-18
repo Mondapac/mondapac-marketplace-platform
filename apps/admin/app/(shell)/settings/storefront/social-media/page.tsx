@@ -1,23 +1,23 @@
 import { LoadError, NoAccess, SettingsPage } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { SocialMediaPanel } from '../../../../src/social-media/social-media-panel.tsx';
+import { SocialMediaPanel } from '../../../../../src/social-media/social-media-panel.tsx';
 import {
   SOCIAL_MEDIA_MANAGE_PERMISSION,
   SOCIAL_MEDIA_PATH,
   SOCIAL_MEDIA_VIEW_PERMISSION,
   socialMediaAnswerOf,
-} from '../../../../src/social-media/types.ts';
-import { serverGet } from '../../../../src/server/server-fetch.ts';
-import { requireSession } from '../../../../src/server/session.ts';
-import { SettingsShell } from '../../../../src/server/settings-shell.tsx';
+} from '../../../../../src/social-media/types.ts';
+import { serverGet } from '../../../../../src/server/server-fetch.ts';
+import { requireSession } from '../../../../../src/server/session.ts';
+import { SettingsShell } from '../../../../../src/server/settings-shell.tsx';
 
 export async function generateMetadata() {
   const t = await getTranslations();
   return { title: t('social-media-settings.title') };
 }
 
-/** Settings › General › Social media: the footer networks, their links and the company ABN. */
+/** Settings › Storefront › Social media: the footer networks, their links and the company ABN. */
 export default async function SocialMediaSettingsPage() {
   const gate = await requireSession();
   const t = await getTranslations();
