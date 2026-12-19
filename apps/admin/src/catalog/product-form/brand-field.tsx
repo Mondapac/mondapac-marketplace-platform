@@ -107,7 +107,8 @@ export function BrandField({
       value={value}
       onChange={(text) => {
         onChange(text);
-        if (text.trim() === '') setMatch(undefined);
+        // The line under the field waits for the answer for the new text.
+        setMatch(undefined);
       }}
       onSearch={(text) => search(text)}
       onPick={(option) => {

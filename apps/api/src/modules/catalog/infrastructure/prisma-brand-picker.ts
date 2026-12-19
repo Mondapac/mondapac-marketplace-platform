@@ -19,7 +19,21 @@ export class PrismaBrandPicker implements BrandPicker {
     limit: number,
   ): Promise<readonly BrandPickCandidate[]> {
     const typed = search === null ? null : likeLiteral(search);
-    const rows = await this.prisma.tx(market).catalogBrand.findMany({
+    const include = {
+      aliases: { orderBy: [{ alias: 'asc' as const }], select: { alias: true } },
+    };
+    // Names that start with the text first, so a short text never loses its best matches to the
+    // cap of the wider read below.
+    const leading =
+      typed === null
+        ? []
+        : await this.prisma.tx(market).catalogBrand.findMany({
+            where: { status: 'active', name: { startsWith: typed, mode: 'insensitive' } },
+            orderBy: [{ name: 'asc' }, { id: 'asc' }],
+            take: limit,
+            include,
+          });
+    const wider = await this.prisma.tx(market).catalogBrand.findMany({
       where: {
         status: 'active',
         ...(typed === null
@@ -34,8 +48,10 @@ export class PrismaBrandPicker implements BrandPicker {
       },
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
       take: limit,
-      include: { aliases: { orderBy: [{ alias: 'asc' }], select: { alias: true } } },
+      include,
     });
+    const seen = new Set<string>();
+    const rows = [...leading, ...wider].filter((row) => !seen.has(row.id) && seen.add(row.id));
     return rows.map((row) => ({
       brand: brandStateOf(row),
       aliases: row.aliases.map((alias) => alias.alias),

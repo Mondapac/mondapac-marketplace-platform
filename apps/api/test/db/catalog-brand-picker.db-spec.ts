@@ -100,6 +100,15 @@ describe.each(TEST_MARKETS)('brand picker in market %s (database integration)', 
     expect(await inUnit(() => picker.findActive(market, `${word}_`, 50))).toEqual([]);
   });
 
+  it('keeps the names that start with the text when more brands contain it than the cap', async () => {
+    const word = tag();
+    for (let n = 0; n < 3; n += 1) await addBrand(`Aa ${n} ${word}`);
+    const leading = await addBrand(`${word} Zz Leading`);
+    const found = await inUnit(() => picker.findActive(market, word, 2));
+    expect(found[0]?.brand.id).toBe(leading.state.id);
+    expect(found).toHaveLength(3);
+  });
+
   it('resolves a text by the publish rule: name, any case, alias; never a draft', async () => {
     const word = tag();
     const brand = await addBrand(`Yy ${word}`);

@@ -15,7 +15,9 @@ export interface BrandPickCandidate {
 export interface BrandPicker {
   /**
    * Active brands whose name, slug or one of whose aliases contains the text (any case); with no
-   * text, the first active brands by name. At most `limit` rows, by name; the caller ranks them.
+   * text, the first active brands by name. The names that start with the text (at most `limit`)
+   * always come first, then up to `limit` other matches by name, each brand once; the caller
+   * ranks them.
    */
   findActive(
     market: MarketContext,
