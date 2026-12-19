@@ -1184,6 +1184,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/attributes/:id/revisions',
     'catalog/admin/attributes/:id/changes',
     'catalog/admin/attributes/:id/changes/export',
+    // The revision history of a category, the same three reads (revision history phase 2).
+    'catalog/admin/categories/:id/revisions',
+    'catalog/admin/categories/:id/changes',
+    'catalog/admin/categories/:id/changes/export',
     'catalog/admin/feature-sets/:id',
     // The feature set and filters of one category, with what it ends up with (attributes A4).
     'catalog/admin/categories/:id/attribute-links',
@@ -2254,7 +2258,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
 };
 /** Free text typed in a list's search box: 1 to 80 characters. */
 const SEARCH_TEXT = /^[\s\S]{1,80}$/;
-/** The filters of an attribute's Changes view and its export (revision history phase 1). */
+/** The filters of a Changes view and its export (attributes and categories, revision history). */
 const ATTRIBUTE_CHANGE_SHAPES: Readonly<Record<string, RegExp>> = {
   group: /^(settings|added|removed|changed|translations)$/,
   q: /^[\s\S]{1,120}$/,
@@ -3298,6 +3302,21 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     direction: ATTRIBUTE_CHANGE_PAGE_SHAPES['direction'] as RegExp,
     format: /^(csv|xlsx)$/,
   },
+  'catalog/admin/categories/:id/revisions': {
+    after: /^[0-9]{1,9}$/,
+    limit: /^([1-9]|[1-4][0-9]|50)$/,
+    bulkOnly: /^(true|false)$/,
+  },
+  'catalog/admin/categories/:id/changes': {
+    ...ATTRIBUTE_CHANGE_SHAPES,
+    ...ATTRIBUTE_CHANGE_PAGE_SHAPES,
+  },
+  'catalog/admin/categories/:id/changes/export': {
+    ...ATTRIBUTE_CHANGE_SHAPES,
+    sort: ATTRIBUTE_CHANGE_PAGE_SHAPES['sort'] as RegExp,
+    direction: ATTRIBUTE_CHANGE_PAGE_SHAPES['direction'] as RegExp,
+    format: /^(csv|xlsx)$/,
+  },
   'commission-payouts/admin/sellers/:id/ledger/export': {
     format: /^(csv|xlsx)$/,
     columns:
@@ -3578,6 +3597,29 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
+  'catalog/admin/categories/:id/revisions': ['after', 'limit', 'bulkOnly'],
+  'catalog/admin/categories/:id/changes': [
+    'group',
+    'q',
+    'revision',
+    'from',
+    'to',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'catalog/admin/categories/:id/changes/export': [
+    'format',
+    'group',
+    'q',
+    'revision',
+    'from',
+    'to',
+    'sort',
+    'direction',
+  ],
   'commission-payouts/admin/sellers/:id/ledger/export': [
     'format',
     'columns',
@@ -3761,6 +3803,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'customers/admin/deletion-requests/export',
   'blog/admin/posts/export',
   'catalog/admin/attributes/:id/changes/export',
+  'catalog/admin/categories/:id/changes/export',
   'commission-payouts/admin/sellers/:id/ledger/export',
   'commission-payouts/admin/sellers/:id/payout-holds/export',
   'sellers/admin/:id/activity/export',

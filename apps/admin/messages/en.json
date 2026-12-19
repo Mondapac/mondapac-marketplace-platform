@@ -12969,26 +12969,6 @@
       "tagged": "Offers with an active certification tag",
       "descendants": "Categories under it"
     },
-    "history": {
-      "empty": "No changes are recorded for this category.",
-      "revision": "Revision {no}",
-      "by-seed": "Set up with the platform",
-      "by-admin": "Changed by an admin",
-      "kind": {
-        "created": "Added",
-        "renamed": "Renamed",
-        "moved": "Moved",
-        "merged": "Merged",
-        "archived": "Archived",
-        "details-changed": "Details changed",
-        "reordered": "Order changed",
-        "hidden": "Hidden",
-        "shown": "Shown",
-        "slug-changed": "URL name changed",
-        "discarded": "Discarded"
-      },
-      "kind-unknown": "Changed"
-    },
     "missing-label": "Missing a name",
     "missing-none": "All languages",
     "missing-option": "Missing: {language} ({count})",
@@ -13678,6 +13658,161 @@
           "all-open": "All matching proposals selected"
         }
       }
+    },
+    "revisions": {
+      "views": "History views",
+      "view": {
+        "timeline": "Timeline",
+        "changes": "Changes"
+      },
+      "revision": "Revision {number}",
+      "created": "Created",
+      "no-changes": "No visible changes",
+      "bulk": "Bulk change",
+      "expand-all": "Expand all",
+      "load-more": "Show older revisions",
+      "loading": "Loading history…",
+      "empty": "No changes are recorded for this category.",
+      "error": {
+        "load": "The history could not be loaded.",
+        "more": "More history could not be loaded.",
+        "changes": "The changes could not be loaded."
+      },
+      "retry": "Try again",
+      "showing": "{count, plural, one {Showing # revision} other {Showing # revisions}}",
+      "list": "Revisions",
+      "group": {
+        "settings": "Settings",
+        "added": "Keywords added",
+        "removed": "Keywords removed",
+        "changed": "Other changes",
+        "translations": "Names and descriptions"
+      },
+      "summary": {
+        "settings": "{count, plural, one {# setting changed} other {# settings changed}}",
+        "added": "{count, plural, one {# keyword added} other {# keywords added}}",
+        "removed": "{count, plural, one {# keyword removed} other {# keywords removed}}",
+        "changed": "{count, plural, one {# other change} other {# other changes}}",
+        "translations": "{count, plural, one {# name or description} other {# names or descriptions}}",
+        "more": "and {count} more"
+      },
+      "col": {
+        "field": "Field",
+        "before": "Before",
+        "after": "After",
+        "revision": "Revision",
+        "change": "Change",
+        "item": "Item",
+        "who": "Changed by",
+        "when": "When"
+      },
+      "sign": {
+        "added": "Added",
+        "removed": "Removed"
+      },
+      "show-all": "Show all {count}",
+      "who": {
+        "platform": "Platform",
+        "former": "Former team member"
+      },
+      "only-bulk": "Only bulk changes",
+      "chip": {
+        "revision": "Revision {number}"
+      }
+    },
+    "changes-list": {
+      "title": "Changes",
+      "tabs": "Change views",
+      "tab": {
+        "all": "All"
+      },
+      "search": {
+        "label": "Search changes",
+        "placeholder": "Field, name or keyword"
+      },
+      "filter": {
+        "title": "Filter changes",
+        "name": {
+          "group": "Type"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "revision": "Revision"
+        },
+        "date": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "revision": "Revision",
+        "change": "Change",
+        "item": "Item",
+        "before": "Before",
+        "after": "After",
+        "who": "Changed by",
+        "when": "When"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading changes",
+      "match": "{count, plural, one {# change matches} other {# changes match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} changes match. Add a search to narrow them.",
+      "no-access": "You do not have access to this history.",
+      "error": {
+        "unavailable": "The changes could not be loaded. Check your connection and try again.",
+        "refused": "The search cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No changes yet",
+        "body": "Changes appear here once this category is edited.",
+        "no-match": "No changes match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all changes on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# change selected} other {# changes selected}}",
+        "all": "All {count} matching changes are selected",
+        "all-open": "All matching changes are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# change selected} other {# changes selected}}",
+        "all-open": "All matching changes selected",
+        "export": "Export"
+      },
+      "export": {
+        "title": "Export changes",
+        "body": "The file holds every change the current search and filters match.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} changes match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "show-all-revisions": "Show all revisions",
+      "showing-revision": "Showing changes in revision {number}."
     }
   },
   "brands": {

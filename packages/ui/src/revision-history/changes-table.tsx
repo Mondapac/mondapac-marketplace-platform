@@ -78,7 +78,9 @@ export function changesColumns(
       id: 'when',
       header: labels.when,
       headClassName: 'min-w-40',
-      cell: (row) => row.when,
+      // A date and time never breaks inside, so the column is as wide as its longest value and a
+      // narrow table scrolls instead of cutting the time off (phase 2 review).
+      cell: (row) => <span className="lg:whitespace-nowrap">{row.when}</span>,
     });
   }
   return columns;

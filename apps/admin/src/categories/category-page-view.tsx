@@ -5,8 +5,13 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import type { ChangesListContext } from '../shared/revision-history/changes-list.tsx';
+import type {
+  RevisionFocus,
+  RevisionHistoryView,
+} from '../shared/revision-history/revision-history.tsx';
 import { CategoryDetails } from './category-details.tsx';
-import { API_CATEGORIES, CATEGORIES_PATH, type TreeBody } from './types.ts';
+import { API_CATEGORIES, CATEGORIES_PATH, type DetailTab, type TreeBody } from './types.ts';
 
 /**
  * The details of one category as a page: how a phone, a tablet or a narrow window shows them.
@@ -19,12 +24,23 @@ export function CategoryPageView({
   canEdit,
   canRestructure = false,
   csrfToken = '',
+  historyList,
+  initialTab,
+  initialHistory,
 }: {
   readonly id: string;
   readonly canEdit: boolean;
   /** `catalog.category-tree.restructure`: Move, Merge and Archive. */
   readonly canRestructure?: boolean;
   readonly csrfToken?: string;
+  /** What the History tab's Changes super list needs (the Market's paging, the session). */
+  readonly historyList?: ChangesListContext;
+  /** The tab and History view the address asks for (`?tab=history&view=changes&revision=`). */
+  readonly initialTab?: DetailTab;
+  readonly initialHistory?: {
+    readonly view: RevisionHistoryView;
+    readonly focus: RevisionFocus | null;
+  };
 }) {
   const t = useTranslations('categories');
   const router = useRouter();
@@ -76,6 +92,9 @@ export function CategoryPageView({
         canEdit={canEdit}
         canRestructure={canRestructure}
         csrfToken={csrfToken}
+        {...(historyList === undefined ? {} : { historyList })}
+        {...(initialTab === undefined || version > 0 ? {} : { initialTab })}
+        {...(initialHistory === undefined || version > 0 ? {} : { initialHistory })}
         onChanged={(message) => {
           setNote(message ?? null);
           focusNote.current = message !== undefined;

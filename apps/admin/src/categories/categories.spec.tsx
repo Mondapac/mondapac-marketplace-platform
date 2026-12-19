@@ -275,6 +275,51 @@ describe('CategoriesView', () => {
   it('shows the details of the picked category beside the tree, with its tabs', async () => {
     const rice = tree().categories[1]!;
     serve({
+      [`catalog/admin/categories/${id(2)}/revisions`]: ok({
+        items: [
+          {
+            no: 2,
+            at: '2026-11-28T07:24:00Z',
+            by: { kind: 'member', displayName: 'Sara K.' },
+            source: 'admin',
+            bulk: false,
+            created: false,
+            summary: [{ group: 'settings', count: 1 }],
+          },
+          {
+            no: 1,
+            at: '2026-11-28T07:20:00Z',
+            by: { kind: 'system', displayName: null },
+            source: 'seed',
+            bulk: false,
+            created: true,
+            summary: [{ group: 'settings', count: 1 }],
+          },
+        ],
+        next: null,
+      }),
+      [`catalog/admin/categories/${id(2)}/changes`]: ok({
+        items: [
+          {
+            group: 'settings',
+            field: 'visible',
+            label: 'Visible on storefront',
+            item: null,
+            locale: null,
+            before: 'Hidden',
+            after: 'Shown',
+            revisionNo: 2,
+            at: '2026-11-28T07:24:00Z',
+            by: { kind: 'member', displayName: 'Sara K.' },
+            source: 'admin',
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 50,
+        paging: 'pages',
+        hasNext: false,
+      }),
       'catalog/admin/categories/': ok(detail(rice)),
       'catalog/admin/categories': ok(tree()),
     });
@@ -283,8 +328,22 @@ describe('CategoriesView', () => {
     expect(await screen.findByRole('heading', { name: 'Rice' })).toBeTruthy();
     expect(screen.getByText('c-2')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'History' }));
-    expect(screen.getByText(/Revision 1/)).toBeTruthy();
-    expect(screen.getByText(/Set up with the platform/)).toBeTruthy();
+    // The newest card opens with its changes as a Before / After table.
+    expect(await screen.findByText('Visible on storefront')).toBeTruthy();
+    expect(screen.getByText('Shown')).toBeTruthy();
+    // The shared Timeline (revision history phase 2): one card per revision, named author.
+    expect(await screen.findByText('Revision 2')).toBeTruthy();
+    expect(screen.getByText('1 setting changed')).toBeTruthy();
+    expect(screen.getByText(/Sara K\./)).toBeTruthy();
+    expect(screen.getByText('Revision 1')).toBeTruthy();
+    expect(screen.getByText('Created')).toBeTruthy();
+    expect(call).toHaveBeenCalledWith(
+      'GET',
+      `catalog/admin/categories/${id(2)}/revisions?limit=20`,
+    );
+    // The pane has no room for the Changes super list: it opens the category's page there.
+    fireEvent.click(screen.getByRole('button', { name: 'Changes' }));
+    expect(push).toHaveBeenCalledWith(`/catalog/categories/${id(2)}?tab=history&view=changes`);
   });
 
   it('opens the details as a page on a narrow screen', async () => {
