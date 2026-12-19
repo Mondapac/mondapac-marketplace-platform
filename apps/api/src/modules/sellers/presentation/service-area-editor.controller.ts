@@ -51,7 +51,7 @@ const STEP_UP_FORBIDDEN =
 const SAVE_CONFLICT =
   'service-area.code-taken, conflict.stale, service-area.postcodes-refused (details.problems), ' +
   'service-area.sellers-would-move (details.sellerCount) or service-area.outline-too-large ' +
-  '(details.points)';
+  '(details.points, details.postalAreas)';
 
 /** The HTTP answer of a refused check or save: codes, entries and counts, never a name. */
 function failureOf(
@@ -69,7 +69,7 @@ function failureOf(
     case 'service-area.sellers-would-move':
       return fail(409, error.code, { sellerCount: error.sellerCount });
     case 'service-area.outline-too-large':
-      return fail(409, error.code, { points: error.points });
+      return fail(409, error.code, { points: error.points, postalAreas: error.postalAreas });
     default:
       return errorOf(error, response);
   }

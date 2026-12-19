@@ -257,7 +257,7 @@ export class PostalAreaOutlines {
     if (kept !== undefined) return kept;
     const file = this.#fileOf(market);
     if (file === null) return null;
-    const built = buildAreaOutline(file, entries);
+    const built = Object.freeze(buildAreaOutline(file, entries));
     this.#outlines.set(cacheKey, built);
     if (this.#outlines.size > KEPT_OUTLINES) {
       this.#outlines.delete(this.#outlines.keys().next().value!);
