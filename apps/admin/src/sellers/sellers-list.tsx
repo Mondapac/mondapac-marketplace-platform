@@ -114,6 +114,7 @@ export function SellersList({
   marketId,
   zone,
   initialTab = 'all',
+  initialActivityId,
 }: {
   readonly csrfToken: string;
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
@@ -124,6 +125,8 @@ export function SellersList({
   readonly zone: string;
   /** Sellers opens on All, Inbox › Seller requests on the review view. */
   readonly initialTab?: Tab;
+  /** Opens on All filtered to one business activity (its id, or `none`). */
+  readonly initialActivityId?: string;
 }) {
   const t = useTranslations('sellers.list');
   const ts = useTranslations('sales-lists');
@@ -131,7 +134,12 @@ export function SellersList({
   const locale = useLocale();
   const router = useRouter();
   const list = useSuperListQuery<Query>({
-    defaultQuery: { ...DEFAULT_QUERY, view: initialTab, direction: forView(initialTab).direction },
+    defaultQuery: {
+      ...DEFAULT_QUERY,
+      view: initialTab,
+      direction: forView(initialTab).direction,
+      ...(initialActivityId === undefined ? {} : { filters: { activityId: initialActivityId } }),
+    },
     forView,
     withView,
     searchOf: searchText,

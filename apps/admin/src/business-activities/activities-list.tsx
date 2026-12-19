@@ -1,8 +1,10 @@
 'use client';
 
 import { Badge, type MenuItem, type SuperColumn } from '@mondapac/ui';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { callApi } from '../api/client.ts';
 import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
 import { useDateFilter } from '../shared/paged-list/use-date-filter.ts';
 import type {
@@ -11,19 +13,38 @@ import type {
   PagedFilterField,
   PagedListConfig,
 } from '../shared/paged-list/types.ts';
+import type { RetireAction } from './activity-retire-dialog.tsx';
 import {
   API_ACTIVITIES,
+  API_CATEGORIES,
+  CATEGORY_MAX_DEPTH,
+  type ActivityListExtras,
   type ActivityPage,
   type ActivityRow,
   type ActivityStatus,
+  type CategoryTree,
   type Locales,
 } from './types.ts';
 
-/** A row with what the API names the caller may do on it: `edit`, `deactivate`. */
-export type ActivityListRow = ActivityRow & { readonly actions: readonly string[] };
+/**
+ * A row with the counts the list adds and what the API names the caller may do on it: `edit`,
+ * `deactivate`, `activate`, `delete`.
+ */
+export type ActivityListRow = ActivityRow &
+  ActivityListExtras & { readonly actions: readonly string[] };
 export type ActivityDialog =
   | { readonly kind: 'form'; readonly activity?: ActivityRow }
-  | { readonly kind: 'deactivate'; readonly activity: ActivityRow };
+  | {
+      readonly kind: 'retire';
+      readonly action: RetireAction;
+      readonly rows: readonly ActivityListRow[];
+    };
+
+/** How many category names a row shows before "and N more". */
+const CATEGORY_NAMES_SHOWN = 3;
+/** The Sellers list filtered to one activity (its `activity` query key). */
+export const sellersOf = (activityId: string): string =>
+  `/sellers?activity=${encodeURIComponent(activityId)}`;
 
 const STATUS_TONE: Record<ActivityStatus, 'success' | 'neutral'> = {
   active: 'success',
@@ -33,10 +54,13 @@ const STATUS_TONE: Record<ActivityStatus, 'success' | 'neutral'> = {
 /**
  * The business activities as a super list (super list phase 2, list 9): Active and Inactive as
  * views, search by name or code, sort, column picker, selection, page numbers or Previous and next
- * and the row Actions menu (Edit…, Deactivate…) as the API names them for the row. The page owns
- * the dialogs they open.
+ * and the row Actions menu (Edit…, View sellers, Activate, Deactivate…, Delete…) as the API names
+ * them for the row. Columns show the category names, the sellers (a link to the Sellers list
+ * filtered to the activity) and the published products. Ticked rows can be activated, deactivated or
+ * deleted in bulk. The page owns the dialogs they open.
  */
 export function ActivitiesList({
+  canEdit,
   paging,
   accountId,
   marketId,
@@ -49,6 +73,8 @@ export function ActivitiesList({
   headerAction,
   dialogs,
 }: {
+  /** Holds `catalog.business-activity.edit`: the bulk actions are offered. */
+  readonly canEdit: boolean;
   readonly paging: ListPagingMode;
   readonly accountId: string;
   readonly marketId: string;
@@ -66,7 +92,14 @@ export function ActivitiesList({
 }) {
   const t = useTranslations('business-activities');
   const tl = useTranslations('business-activities.list');
+  const router = useRouter();
   const nameOf = useCallback((row: ActivityRow): string => row.names[locale] ?? row.code, [locale]);
+  const categories = useCategoryOptions();
+  const number = useMemo(() => new Intl.NumberFormat(), []);
+  const count = useCallback(
+    (value: number | null) => (value === null ? t('not-set') : number.format(value)),
+    [t, number],
+  );
 
   const rowActions = useCallback(
     (row: ActivityListRow): readonly MenuItem[] => {
@@ -78,16 +111,24 @@ export function ActivitiesList({
           onSelect: () => onOpen({ kind: 'form', activity: row }),
         });
       }
-      if (row.actions.includes('deactivate')) {
+      if (row.actions.length > 0) {
         items.push({
-          id: 'deactivate',
-          label: tl('actions.deactivate'),
-          onSelect: () => onOpen({ kind: 'deactivate', activity: row }),
+          id: 'sellers',
+          label: tl('actions.sellers'),
+          onSelect: () => router.push(sellersOf(row.id)),
+        });
+      }
+      for (const action of ['activate', 'deactivate', 'delete'] as const) {
+        if (!row.actions.includes(action)) continue;
+        items.push({
+          id: action,
+          label: tl(`actions.${action}`),
+          onSelect: () => onOpen({ kind: 'retire', action, rows: [row] }),
         });
       }
       return items;
     },
-    [tl, onOpen],
+    [tl, onOpen, router],
   );
 
   const columnDefs = useCallback(
@@ -113,6 +154,65 @@ export function ActivitiesList({
           };
         case 'code':
           return { id, header, cell: (row) => <span className="wrap-anywhere">{row.code}</span> };
+        case 'categories':
+          return {
+            id,
+            header,
+            cell: (row) => {
+              const names = row.categories.map((category) => category.name ?? t('not-set'));
+              if (names.length === 0) return <span aria-label={t('not-set')}>{'—'}</span>;
+              const more = names.length - CATEGORY_NAMES_SHOWN;
+              return (
+                <span className="wrap-anywhere">
+                  {names.slice(0, CATEGORY_NAMES_SHOWN).join(', ')}
+                  {more > 0 ? (
+                    <span className="text-fg-muted">{` ${tl('more-categories', { count: more })}`}</span>
+                  ) : null}
+                </span>
+              );
+            },
+          };
+        case 'sellers':
+          return {
+            id,
+            header,
+            numeric: true,
+            cell: (row) =>
+              row.sellerCount === null ? (
+                <span aria-label={t('not-set')}>{'—'}</span>
+              ) : row.sellerCount === 0 ? (
+                <span>{count(0)}</span>
+              ) : (
+                <a
+                  href={sellersOf(row.id)}
+                  className="text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+                >
+                  {count(row.sellerCount)}
+                </a>
+              ),
+          };
+        case 'products':
+          return { id, header, numeric: true, cell: (row) => count(row.productCount) };
+        case 'updated':
+          return {
+            id,
+            header,
+            cell: (row) => (
+              <time dateTime={row.updatedAt}>
+                {new Date(row.updatedAt).toLocaleDateString(undefined, { timeZone: zone })}
+              </time>
+            ),
+          };
+        case 'created':
+          return {
+            id,
+            header,
+            cell: (row) => (
+              <time dateTime={row.createdAt}>
+                {new Date(row.createdAt).toLocaleDateString(undefined, { timeZone: zone })}
+              </time>
+            ),
+          };
         case 'description':
           return {
             id,
@@ -125,10 +225,10 @@ export function ActivitiesList({
               ),
           };
         default:
-          return { id, header, numeric: true, cell: (row) => row.categoryIds.length };
+          return { id, header, cell: () => null };
       }
     },
-    [t, nameOf],
+    [t, tl, nameOf, count, zone],
   );
 
   const config: PagedListConfig<ActivityListRow> = useMemo(
@@ -152,6 +252,11 @@ export function ActivitiesList({
           defaultDirection: 'desc',
         },
         {
+          id: 'sellers',
+          orders: [tl('sort.count.first'), tl('sort.count.second')],
+          defaultDirection: 'desc',
+        },
+        {
           id: 'created',
           orders: [tl('sort.date.first'), tl('sort.date.second')],
           defaultDirection: 'desc',
@@ -164,10 +269,28 @@ export function ActivitiesList({
       ],
       defaultSort: 'code',
       fixedColumns: ['name'],
-      optionalColumns: ['code', 'description', 'categories', 'status'],
-      defaultColumns: ['code', 'description', 'categories', 'status'],
+      optionalColumns: [
+        'code',
+        'description',
+        'categories',
+        'sellers',
+        'products',
+        'status',
+        'updated',
+        'created',
+      ],
+      defaultColumns: ['categories', 'sellers', 'products', 'status', 'updated'],
       columnDefs,
       rowActions,
+      ...(canEdit
+        ? {
+            bulk: (['activate', 'deactivate', 'delete'] as const).map((action) => ({
+              id: action,
+              label: tl(`bulk.${action}`),
+              run: (rows: readonly ActivityListRow[]) => onOpen({ kind: 'retire', action, rows }),
+            })),
+          }
+        : {}),
       rowLink: {
         open: (row) =>
           row.actions.includes('edit') ? () => onOpen({ kind: 'form', activity: row }) : null,
@@ -175,7 +298,7 @@ export function ActivitiesList({
       icon: 'package',
       savedKey: 'admin.catalog.business-activities',
     }),
-    [tl, columnDefs, rowActions, nameOf, onOpen],
+    [tl, columnDefs, rowActions, nameOf, onOpen, canEdit],
   );
   const created = useDateFilter({
     id: 'created',
@@ -183,7 +306,28 @@ export function ActivitiesList({
     range: { from: 'createdFrom', to: 'createdTo' },
     zone,
   });
-  const fields: readonly PagedFilterField[] = [created.field];
+  const fields: readonly PagedFilterField[] = [
+    ...(categories.length === 0
+      ? []
+      : [
+          {
+            id: 'categoryId',
+            label: tl('filter.name.categoryId'),
+            options: categories,
+          },
+        ]),
+    {
+      id: 'onlyWithoutCategories',
+      label: tl('filter.name.onlyWithoutCategories'),
+      options: [{ value: 'true', label: tl('filter.only-without-categories') }],
+    },
+    {
+      id: 'onlyUnused',
+      label: tl('filter.name.onlyUnused'),
+      options: [{ value: 'true', label: tl('filter.only-unused') }],
+    },
+    created.field,
+  ];
 
   return (
     <PagedSuperList
@@ -202,4 +346,24 @@ export function ActivitiesList({
       }
     />
   );
+}
+
+/** Levels 1 and 2 of the category tree, as filter options; empty while loading or when it fails. */
+function useCategoryOptions(): readonly { readonly value: string; readonly label: string }[] {
+  const [options, setOptions] = useState<readonly { value: string; label: string }[]>([]);
+  useEffect(() => {
+    let current = true;
+    void callApi<CategoryTree>('GET', API_CATEGORIES).then((answer) => {
+      if (!current || !answer.ok || !Array.isArray(answer.body.categories)) return;
+      setOptions(
+        answer.body.categories
+          .filter((category) => category.depth <= CATEGORY_MAX_DEPTH)
+          .map((category) => ({ value: category.id, label: category.name })),
+      );
+    });
+    return () => {
+      current = false;
+    };
+  }, []);
+  return options;
 }

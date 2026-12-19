@@ -31,6 +31,37 @@ export interface ActivityRow {
   readonly version: number;
 }
 
+/** What the list adds to a row: category names and the sellers' and products' counts. */
+export interface ActivityListExtras {
+  /** A name is null when it could not be read. */
+  readonly categories: readonly { readonly id: string; readonly name: string | null }[];
+  /** Null when the count could not be read. */
+  readonly sellerCount: number | null;
+  readonly mainSellerCount: number | null;
+  readonly productCount: number | null;
+}
+
+/** The answer of POST `.../bulk/<action>`: one result per activity asked. */
+export interface BulkResult {
+  readonly action: 'activate' | 'deactivate' | 'delete';
+  readonly results: readonly {
+    readonly id: string;
+    readonly ok: boolean;
+    readonly code?: string;
+    readonly fields?: readonly { readonly path: string; readonly code: string }[];
+  }[];
+}
+
+/** The answer of GET `.../:id/impact`. */
+export interface ImpactBody {
+  readonly impact: {
+    readonly sellerCount: number | null;
+    readonly mainSellerCount: number | null;
+    readonly productCount: number | null;
+    readonly replacementRequired: boolean;
+  };
+}
+
 export interface Locales {
   readonly default: string;
   readonly supported: readonly string[];

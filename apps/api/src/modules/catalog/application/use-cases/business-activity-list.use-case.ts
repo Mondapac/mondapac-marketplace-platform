@@ -51,9 +51,9 @@ import {
 export const ACTIVITY_MAX_PAGE = 100;
 
 /**
- * What each row action needs (the plan's table, row 9): `edit` and `deactivate` both go through
- * the edit route (`status` is part of the edit) with `catalog.business-activity.edit`; there is
- * nothing to deactivate on an inactive activity.
+ * What each row action needs (the plan's table, row 9): every action needs
+ * `catalog.business-activity.edit`. An active activity can be deactivated, an inactive one can be
+ * activated or deleted (only an inactive activity is deleted).
  */
 export const ACTIVITY_ACTION_RULES: readonly RowActionRule<
   Pick<BusinessActivityState, 'status'>
@@ -63,6 +63,16 @@ export const ACTIVITY_ACTION_RULES: readonly RowActionRule<
     id: 'deactivate',
     permission: CATALOG_BUSINESS_ACTIVITY_EDIT.key,
     when: (row) => row.status === 'active',
+  },
+  {
+    id: 'activate',
+    permission: CATALOG_BUSINESS_ACTIVITY_EDIT.key,
+    when: (row) => row.status === 'inactive',
+  },
+  {
+    id: 'delete',
+    permission: CATALOG_BUSINESS_ACTIVITY_EDIT.key,
+    when: (row) => row.status === 'inactive',
   },
 ];
 
@@ -96,7 +106,7 @@ export interface BusinessActivityListInput {
 }
 
 export interface BusinessActivityListItem extends BusinessActivityView {
-  /** The row actions of the Actions menu the caller may run: edit, deactivate. */
+  /** The row actions of the Actions menu the caller may run: edit, deactivate, activate, delete. */
   readonly actions: readonly string[];
   /** The linked categories with their names, in link order; a name is null when unreadable. */
   readonly categories: readonly { readonly id: string; readonly name: string | null }[];

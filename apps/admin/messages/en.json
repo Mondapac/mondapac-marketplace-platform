@@ -14228,7 +14228,9 @@
     "done": {
       "created": "{name} was created.",
       "saved": "{name} was saved.",
-      "deactivated": "{name} was deactivated."
+      "activate": "{count, plural, one {# activity was activated.} other {# activities were activated.}}",
+      "deactivate": "{count, plural, one {# activity was deactivated.} other {# activities were deactivated.}}",
+      "delete": "{count, plural, one {# activity was deleted.} other {# activities were deleted.}}"
     },
     "error": {
       "invalid": "Some values were not accepted. Check the fields and try again.",
@@ -14236,6 +14238,10 @@
       "code-taken": "Another activity already uses this code.",
       "name-taken": "Another activity already has one of these names.",
       "gone": "This activity no longer exists.",
+      "in-use": "Sellers still have this activity. Deactivate it instead.",
+      "not-inactive": "Only an inactive activity can be deleted.",
+      "already-inactive": "It is already inactive.",
+      "already-active": "It is already active.",
       "stale": "The activity changed since you opened it. Reload the list and try again.",
       "retry": "Another change was in progress. Try again.",
       "denied": "Your role cannot do this.",
@@ -14292,11 +14298,58 @@
         "blocked-term": "This text has a word that is not allowed. Change the wording."
       }
     },
-    "deactivate": {
-      "title": "Deactivate {name}?",
-      "body": "{name} stops being offered when sellers choose what they sell. Categories and products keep it, and you can activate it again by editing it.",
-      "yes": "Deactivate activity",
-      "cancel": "Keep it"
+    "retire": {
+      "title": {
+        "activate": {
+          "one": "Activate {name}?",
+          "many": "{count, plural, one {Activate # activity?} other {Activate # activities?}}"
+        },
+        "deactivate": {
+          "one": "Deactivate {name}?",
+          "many": "{count, plural, one {Deactivate # activity?} other {Deactivate # activities?}}"
+        },
+        "delete": {
+          "one": "Delete {name}?",
+          "many": "{count, plural, one {Delete # activity?} other {Delete # activities?}}"
+        }
+      },
+      "body": {
+        "activate": "{count, plural, one {Sellers can choose it again.} other {Sellers can choose them again.}}",
+        "deactivate": "{count, plural, one {New sellers can no longer choose it. Its sellers move off it with a note in their change log. Categories and products are not changed.} other {New sellers can no longer choose them. Their sellers move off them with a note in their change log. Categories and products are not changed.}}",
+        "delete": "{count, plural, one {It is removed for good. Only an inactive activity that no seller has can be deleted.} other {They are removed for good. Only inactive activities that no seller has can be deleted.}}"
+      },
+      "skipped": {
+        "activate": "{count, plural, one {# selected activity is already active and is left as it is.} other {# selected activities are already active and are left as they are.}}",
+        "deactivate": "{count, plural, one {# selected activity is already inactive and is left as it is.} other {# selected activities are already inactive and are left as they are.}}",
+        "delete": "{count, plural, one {# selected activity is skipped: it is active or sellers still have it.} other {# selected activities are skipped: they are active or sellers still have them.}}"
+      },
+      "impact": {
+        "sellers": "Sellers that have it: {count}",
+        "main": "Sellers that have it as their main activity: {count}",
+        "products": "Published products in its categories: {count}"
+      },
+      "unknown": "not known",
+      "replacement": {
+        "label": "Main activity for those sellers",
+        "placeholder": "Choose an activity",
+        "help": "Sellers that have it as their main activity get this one instead."
+      },
+      "reason": {
+        "label": "Reason",
+        "help": "Kept in each seller's change log. Up to 300 characters."
+      },
+      "error": {
+        "reason-required": "Say why.",
+        "replacement-required": "Choose the activity these sellers move to."
+      },
+      "partial": "{count, plural, one {# activity could not be changed:} other {# activities could not be changed:}}",
+      "yes": {
+        "activate": "{count, plural, one {Activate activity} other {Activate # activities}}",
+        "deactivate": "{count, plural, one {Deactivate activity} other {Deactivate # activities}}",
+        "delete": "{count, plural, one {Delete activity} other {Delete # activities}}"
+      },
+      "cancel": "Cancel",
+      "close": "Close"
     },
     "list": {
       "title": "Business activities",
@@ -14314,8 +14367,13 @@
       "filter": {
         "title": "Filter activities",
         "name": {
+          "categoryId": "Category",
+          "onlyWithoutCategories": "Categories",
+          "onlyUnused": "Sellers",
           "created": "Created"
-        }
+        },
+        "only-without-categories": "Without categories",
+        "only-unused": "No sellers"
       },
       "sort": {
         "by": "Sort by",
@@ -14323,6 +14381,7 @@
         "field": {
           "code": "Code",
           "status": "Status",
+          "sellers": "Sellers",
           "created": "Date added",
           "updated": "Last updated"
         },
@@ -14333,6 +14392,10 @@
         "date": {
           "first": "Newest first",
           "second": "Oldest first"
+        },
+        "count": {
+          "first": "Most first",
+          "second": "Fewest first"
         }
       },
       "sorted": "Sorted by {field}, {order}",
@@ -14341,8 +14404,13 @@
         "code": "Code",
         "description": "Description",
         "categories": "Categories",
-        "status": "Status"
+        "sellers": "Sellers",
+        "products": "Products",
+        "status": "Status",
+        "updated": "Updated",
+        "created": "Created"
       },
+      "more-categories": "and {count} more",
       "chip-search": "Search: {text}",
       "loading": "Loading business activities",
       "match": "{count, plural, one {# activity matches} other {# activities match}}",
@@ -14375,9 +14443,15 @@
         "header": "Actions",
         "for": "Actions for {name}",
         "edit": "Edit…",
-        "deactivate": "Deactivate…"
+        "sellers": "View sellers",
+        "activate": "Activate",
+        "deactivate": "Deactivate…",
+        "delete": "Delete…"
       },
       "bulk": {
+        "activate": "Activate",
+        "deactivate": "Deactivate…",
+        "delete": "Delete…",
         "button": "Bulk action",
         "selected": "{count, plural, one {# activity selected} other {# activities selected}}",
         "all-open": "All matching activities selected"

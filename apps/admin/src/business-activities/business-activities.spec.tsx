@@ -59,12 +59,23 @@ const refuse = (status: number, code: string, details?: object): ApiResult<unkno
 /** What the API names for a row (the reader gets none), by status. */
 let granted = true;
 const actionsOf = (row: ActivityRow): string[] =>
-  !granted ? [] : row.status === 'active' ? ['edit', 'deactivate'] : ['edit'];
+  !granted ? [] : row.status === 'active' ? ['edit', 'deactivate'] : ['edit', 'activate', 'delete'];
+/** The counts the list adds to a row; a test sets them by activity id. */
+const counts = new Map<string, { sellers: number; main: number; products: number }>();
+const extrasOf = (row: ActivityRow) => ({
+  categories: row.categoryIds.map((categoryId) => ({
+    id: categoryId,
+    name: TREE.categories.find((category) => category.id === categoryId)?.name ?? null,
+  })),
+  sellerCount: counts.get(row.id)?.sellers ?? 0,
+  mainSellerCount: counts.get(row.id)?.main ?? 0,
+  productCount: counts.get(row.id)?.products ?? 0,
+});
 const page =
   (items: ActivityRow[], total: number = items.length, hasNext = false) =>
   () =>
     ok({
-      items: items.map((row) => ({ ...row, actions: actionsOf(row) })),
+      items: items.map((row) => ({ ...row, ...extrasOf(row), actions: actionsOf(row) })),
       total,
       page: 1,
       pageSize: 25,
@@ -125,6 +136,7 @@ const calls = (method: string, prefix: string) =>
 describe('admin business activities', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    counts.clear();
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
       this.setAttribute('open', '');
     };
@@ -140,7 +152,7 @@ describe('admin business activities', () => {
   });
   afterEach(cleanup);
 
-  it('lists name, code, description, branch count and status', async () => {
+  it('lists name, category names, sellers, products and status', async () => {
     serve(
       base([
         activity(1, {
@@ -154,9 +166,7 @@ describe('admin business activities', () => {
     );
     mount();
     expect(await screen.findByText('Grocery')).toBeTruthy();
-    expect(screen.getByText('grocery')).toBeTruthy();
-    expect(screen.getByText('Dry goods')).toBeTruthy();
-    expect(screen.getByText('2')).toBeTruthy();
+    expect(screen.getByText('Fresh, Pantry')).toBeTruthy();
     expect(screen.getByText('Inactive', { selector: 'span' })).toBeTruthy();
     const first = new URLSearchParams(
       calls('GET', 'catalog/admin/business-activities')[0]?.[1].split('?')[1],
@@ -256,7 +266,10 @@ describe('admin business activities', () => {
     mount();
     expect(await screen.findByText('No business activities yet')).toBeTruthy();
     cleanup();
-    serve({ 'GET catalog/admin/business-activities': refuse(500, 'internal') });
+    serve({
+      'GET catalog/admin/business-activities': refuse(500, 'internal'),
+      'GET catalog/categories': ok(TREE),
+    });
     mount();
     expect(await screen.findByText(/could not be loaded/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
@@ -304,26 +317,179 @@ describe('admin business activities', () => {
     expect(screen.queryByRole('menuitem', { name: 'Deactivate…' })).toBeNull();
   });
 
-  it('deactivates after a confirmation, sending the row content back with the version', async () => {
+  it('shows the sellers and products of an activity, and the sellers count links to the Sellers list', async () => {
+    counts.set(id(1), { sellers: 4, main: 2, products: 31 });
+    serve(base([activity(1, { names: { en: 'Butcher' } })]));
+    mount();
+    expect(await screen.findByText('Butcher')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '4' }).getAttribute('href')).toBe(
+      `/sellers?activity=${id(1)}`,
+    );
+    expect(screen.getByText('31')).toBeTruthy();
+  });
+
+  it('shows three category names and "and N more"', async () => {
+    const many = [101, 102, 104, 103].map(id);
+    serve(base([activity(1, { categoryIds: many })]));
+    mount();
+    expect(await screen.findByText(/Fresh, Meat, Pantry/)).toBeTruthy();
+    expect(screen.getByText('and 1 more')).toBeTruthy();
+  });
+
+  it('deactivates one activity with a reason, asking for a replacement when sellers have it as main', async () => {
+    counts.set(id(1), { sellers: 3, main: 2, products: 9 });
     serve({
-      ...base([activity(1, { description: 'Dry goods', categoryIds: [id(102)] })]),
-      'PUT catalog/admin/business-activities/': ok({
-        activity: activity(1, { status: 'inactive' }),
+      ...base([activity(1), activity(2)]),
+      'GET catalog/admin/business-activities?status=active': page([activity(1), activity(2)]),
+      [`GET catalog/admin/business-activities/${id(1)}/impact`]: ok({
+        impact: { sellerCount: 3, mainSellerCount: 2, productCount: 9, replacementRequired: true },
+      }),
+      'POST catalog/admin/business-activities/bulk/deactivate': ok({
+        action: 'deactivate',
+        results: [{ id: id(1), ok: true }],
       }),
     });
     mount();
     await act('Activity 1', 'Deactivate…');
     const dialog = await screen.findByRole('dialog', { name: 'Deactivate Activity 1?' });
-    expect(calls('PUT', 'catalog/admin/business-activities/')).toHaveLength(0);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate activity' }));
-    await expectToast('Activity 1 was deactivated.');
-    expect(calls('PUT', 'catalog/admin/business-activities/')[0]?.[2]).toEqual({
-      names: { en: 'Activity 1' },
-      description: 'Dry goods',
-      categoryIds: [id(102)],
-      status: 'inactive',
-      version: 3,
+    expect(await within(dialog).findByText('Sellers that have it: 3')).toBeTruthy();
+    expect(within(dialog).getByText('Sellers that have it as their main activity: 2')).toBeTruthy();
+    expect(within(dialog).getByText('Published products in its categories: 9')).toBeTruthy();
+    const confirm = within(dialog).getByRole('button', { name: 'Deactivate activity' });
+    // Nothing is sent without a reason and a replacement.
+    fireEvent.click(confirm);
+    expect(await within(dialog).findByText('Say why.')).toBeTruthy();
+    expect(within(dialog).getByText('Choose the activity these sellers move to.')).toBeTruthy();
+    expect(calls('POST', 'catalog/admin/business-activities/bulk')).toHaveLength(0);
+    // The activity itself is not a choice.
+    const select = within(dialog).getByRole('combobox', {
+      name: 'Main activity for those sellers',
     });
+    expect(within(select).queryByRole('option', { name: 'Activity 1' })).toBeNull();
+    fireEvent.change(select, { target: { value: id(2) } });
+    fireEvent.change(within(dialog).getByLabelText('Reason'), {
+      target: { value: 'Merged into Activity 2' },
+    });
+    fireEvent.click(confirm);
+    await expectToast('1 activity was deactivated.');
+    expect(calls('POST', 'catalog/admin/business-activities/bulk/deactivate')[0]?.[2]).toEqual({
+      ids: [id(1)],
+      reason: 'Merged into Activity 2',
+      replacementActivityId: id(2),
+    });
+  });
+
+  it('asks for no replacement when no seller has the activity as main', async () => {
+    counts.set(id(1), { sellers: 2, main: 0, products: 0 });
+    serve({
+      ...base([activity(1)]),
+      [`GET catalog/admin/business-activities/${id(1)}/impact`]: ok({
+        impact: { sellerCount: 2, mainSellerCount: 0, productCount: 0, replacementRequired: false },
+      }),
+      'POST catalog/admin/business-activities/bulk/deactivate': ok({
+        action: 'deactivate',
+        results: [{ id: id(1), ok: true }],
+      }),
+    });
+    mount();
+    await act('Activity 1', 'Deactivate…');
+    const dialog = await screen.findByRole('dialog', { name: 'Deactivate Activity 1?' });
+    expect(await within(dialog).findByText('Sellers that have it: 2')).toBeTruthy();
+    expect(within(dialog).queryByRole('combobox')).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'Not used' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate activity' }));
+    await expectToast('1 activity was deactivated.');
+    expect(calls('POST', 'catalog/admin/business-activities/bulk/deactivate')[0]?.[2]).toEqual({
+      ids: [id(1)],
+      reason: 'Not used',
+    });
+  });
+
+  it('activates and deletes from the row menu', async () => {
+    serve({
+      ...base([activity(1, { status: 'inactive' })]),
+      'POST catalog/admin/business-activities/bulk/activate': ok({
+        action: 'activate',
+        results: [{ id: id(1), ok: true }],
+      }),
+      'POST catalog/admin/business-activities/bulk/delete': ok({
+        action: 'delete',
+        results: [{ id: id(1), ok: true }],
+      }),
+    });
+    mount();
+    await act('Activity 1', 'Activate');
+    const first = await screen.findByRole('dialog', { name: 'Activate Activity 1?' });
+    fireEvent.click(within(first).getByRole('button', { name: 'Activate activity' }));
+    await expectToast('1 activity was activated.');
+    await act('Activity 1', 'Delete…');
+    const second = await screen.findByRole('dialog', { name: 'Delete Activity 1?' });
+    fireEvent.click(within(second).getByRole('button', { name: 'Delete activity' }));
+    await expectToast('1 activity was deleted.');
+    expect(calls('POST', 'catalog/admin/business-activities/bulk/delete')[0]?.[2]).toEqual({
+      ids: [id(1)],
+    });
+  });
+
+  it('acts on the ticked rows in bulk, skips the ones it does not apply to and lists refusals', async () => {
+    counts.set(id(2), { sellers: 1, main: 0, products: 0 });
+    serve({
+      ...base([
+        activity(1, { status: 'inactive' }),
+        activity(2, { status: 'inactive' }),
+        activity(3),
+      ]),
+      'POST catalog/admin/business-activities/bulk/delete': ok({
+        action: 'delete',
+        results: [{ id: id(1), ok: true }],
+      }),
+    });
+    mount();
+    await screen.findByText('Activity 1');
+    for (const name of ['Activity 1', 'Activity 2', 'Activity 3']) {
+      fireEvent.click(screen.getByRole('checkbox', { name: `Select ${name}` }));
+    }
+    fireEvent.click(await screen.findByRole('button', { name: /^Bulk action/ }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete 1 activity?' });
+    // Activity 2 is carried by a seller and Activity 3 is active: both are left out.
+    expect(
+      within(dialog).getByText(
+        '2 selected activities are skipped: they are active or sellers still have them.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete activity' }));
+    await expectToast('1 activity was deleted.');
+    expect(calls('POST', 'catalog/admin/business-activities/bulk/delete')[0]?.[2]).toEqual({
+      ids: [id(1)],
+    });
+  });
+
+  it('keeps the dialog open with what the server refused when a bulk call is partial', async () => {
+    serve({
+      ...base([activity(1), activity(2)]),
+      'POST catalog/admin/business-activities/bulk/deactivate': ok({
+        action: 'deactivate',
+        results: [
+          { id: id(1), ok: true },
+          { id: id(2), ok: false, code: 'conflict.stale' },
+        ],
+      }),
+    });
+    mount();
+    await screen.findByText('Activity 1');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Activity 1' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Activity 2' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Bulk action/ }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Deactivate…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Deactivate 2 activities?' });
+    fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'Cleanup' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate 2 activities' }));
+    expect(await within(dialog).findByText('1 activity could not be changed:')).toBeTruthy();
+    expect(
+      within(dialog).getByText(/Activity 2: The activity changed since you opened it/),
+    ).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeTruthy();
   });
 
   describe('the form', () => {
@@ -347,7 +513,8 @@ describe('admin business activities', () => {
       // The categories: the closed field has no "Search" placeholder; the deep level is not offered.
       const field = within(dialog).getByRole('combobox', { name: 'Categories' });
       expect(field.textContent).not.toContain('Search');
-      await waitFor(() => expect(calls('GET', 'catalog/categories')).toHaveLength(1));
+      // The list's Category filter reads the tree too.
+      await waitFor(() => expect(calls('GET', 'catalog/categories')).toHaveLength(2));
       fireEvent.click(field);
       expect(screen.queryByRole('option', { name: /Beef/ })).toBeNull();
       fireEvent.click(await screen.findByRole('option', { name: /Meat/ }));
