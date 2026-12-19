@@ -328,6 +328,13 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   FoodFactsWarning: { noCustomerText: 'a warning code' },
   FoodFactsCheck: { noCustomerText: 'issue and warning codes' },
   ComputedDietThresholds: { noCustomerText: 'three numbers of the Market' },
+  VocabularyOption: {
+    noCustomerText:
+      'a copy of an AttributeOption read back for the buyer; the labels are checked where the option is saved',
+  },
+  FoodVocabularyEntry: { noCustomerText: 'a kernel code and the label of its AttributeOption' },
+  FoodVocabularyGroup: { noCustomerText: 'kernel codes' },
+  FoodVocabulary: { noCustomerText: 'lists of FoodVocabularyEntry and FoodVocabularyGroup, codes' },
   SellUnitOutcome: { noCustomerText: 'lists of SellUnitState' },
   ImportColumn: { noCustomerText: 'fixed header names of the import template' },
   IgnoredColumn: { noCustomerText: 'a header of the file, shown to the admin only' },
