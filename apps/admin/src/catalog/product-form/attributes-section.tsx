@@ -2,6 +2,7 @@
 
 import { Card, SearchSelect, Select, TextField, type SearchSelectLabels } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { BrandField } from './brand-field.tsx';
 import {
   attributeProblem,
   pickLabel,
@@ -17,6 +18,9 @@ function mapOf(current: AttributeInput | undefined): Record<string, string> {
     Object.entries(current as Record<string, string>).filter(([key]) => key !== ''),
   );
 }
+
+/** The attribute that names the product's brand: a picker of the brand list (brands v2 phase 4). */
+export const BRAND_ATTRIBUTE = 'brand';
 
 const INPUT_TYPE: Readonly<Record<string, string>> = {
   integer: 'text',
@@ -95,6 +99,32 @@ export function AttributesSection({
               : event.target.value,
           )
         }
+      />
+    );
+  }
+
+  /** The Brand field: one of the brand list or any text (brands v2 phase 4). */
+  function brand(field: FormField) {
+    const current = inputs[field.code];
+    const value = typeof current === 'string' ? current : '';
+    const problem = attributeProblem(field, value);
+    const flagged = refused.some((item) => item.ref === field.code);
+    return (
+      <BrandField
+        key={field.code}
+        name={`attribute.${field.code}`}
+        label={pickLabel(field.names, defaultLocale, field.code)}
+        value={value}
+        {...(field.required ? {} : { optionalLabel: t('optional') })}
+        {...(field.bounds.maxLength === undefined ? {} : { maxLength: field.bounds.maxLength })}
+        error={
+          flagged
+            ? t('refused-field')
+            : problem === null
+              ? undefined
+              : t(`attribute.problem.${problem}`, { length: field.bounds.maxLength ?? 0 })
+        }
+        onChange={(text) => onChange(field.code, text)}
       />
     );
   }
@@ -182,6 +212,9 @@ export function AttributesSection({
         );
       }
       default:
+        if (field.code === BRAND_ATTRIBUTE && field.dataType === 'text' && !field.localizable) {
+          return brand(field);
+        }
         return text(field);
     }
   }

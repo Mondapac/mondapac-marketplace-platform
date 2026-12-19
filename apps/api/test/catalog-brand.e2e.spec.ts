@@ -4,12 +4,14 @@ import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import sharp from 'sharp';
 import request from 'supertest';
+import { BRAND_PICKER } from '../src/modules/catalog/application/ports/brand-picker';
 import { BRAND_IMAGE_STORE } from '../src/modules/catalog/application/ports/brand-image.store';
 import { BRAND_READER } from '../src/modules/catalog/application/ports/brand.reader';
 import { BRAND_REPOSITORY } from '../src/modules/catalog/application/ports/brand.repository';
 import { SELLER_ELIGIBILITY_READER } from '../src/modules/catalog/application/ports/seller-eligibility.reader';
 import { UNLINKED_BRAND_NAMES_STORE } from '../src/modules/catalog/application/ports/unlinked-brand-names.store';
 import { BRAND_ADMIN_STATUS } from '../src/modules/catalog/presentation/brand-admin.controller';
+import { BRAND_PICK_STATUS } from '../src/modules/catalog/presentation/brand-picker.controller';
 import { OWN_BRAND_STATUS } from '../src/modules/catalog/presentation/own-brand.controller';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
@@ -81,6 +83,8 @@ describe('brand routes over HTTP (integration)', () => {
           .overrideProvider(BRAND_REPOSITORY)
           .useValue(brands)
           .overrideProvider(BRAND_READER)
+          .useValue(brands)
+          .overrideProvider(BRAND_PICKER)
           .useValue(brands)
           .overrideProvider(BRAND_IMAGE_STORE)
           .useValue(brandImages)
@@ -257,6 +261,7 @@ describe('brand routes over HTTP (integration)', () => {
       'brand.proposal-limit': 422,
       'seller.not-eligible': 403,
     });
+    expect(BRAND_PICK_STATUS).toEqual({ 'validation.failed': 400, 'access.unavailable': 503 });
   });
 
   it('documents the brand routes in OpenAPI', async () => {
@@ -286,6 +291,12 @@ describe('brand routes over HTTP (integration)', () => {
     }
     expect(document.paths[`${ADMIN}/merge-queue/dismiss`]).toHaveProperty('post');
     expect(document.paths['/catalog/seller/brands']).toHaveProperty('post');
+    for (const route of ['/catalog/seller/brand-picker', '/catalog/admin/brand-picker']) {
+      const names = (
+        document.paths[route]?.get as unknown as { parameters: { name: string }[] }
+      ).parameters.map((parameter) => parameter.name);
+      expect(names).toEqual(expect.arrayContaining(['search', 'limit']));
+    }
     expect(document.paths['/catalog/brands']).toHaveProperty('get');
     expect(document.paths['/catalog/brands/{slug}']).toHaveProperty('get');
     const create = document.paths[ADMIN]?.post?.responses;
@@ -1076,6 +1087,122 @@ describe('brand routes over HTTP (integration)', () => {
         expect(set.body).toMatchObject({
           items: [{ nameKey: 'generic', actions: ['link', 'unignore'] }],
         });
+      });
+    });
+
+    describe('brand pickers of the product form', () => {
+      const SELLER_PICKER = '/catalog/seller/brand-picker';
+      const ADMIN_PICKER = '/catalog/admin/brand-picker';
+
+      it('offers active brands only, best match first, with the alias that matched', async () => {
+        await boot();
+        await seeded(code);
+        brands.seed(brandState(id<'Brand'>(0xc811), 'Golden Acme'));
+        brands.seed(brandState(id<'Brand'>(0xc812), 'Acme'));
+        brands.seedAlias(BRAND_B, 'Acmeo Fuji');
+        const answer = await http()
+          .get(SELLER_PICKER)
+          .query({ search: 'acme' })
+          .set(sellerSession(code))
+          .expect(200);
+        expect(answer.headers['cache-control']).toBe('no-store');
+        expect(answer.body).toEqual({
+          items: [
+            { id: id<'Brand'>(0xc812), slug: 'acme', name: 'Acme', matchedAlias: null },
+            { id: BRAND_A, slug: 'acme-tea', name: 'Acme Tea', matchedAlias: null },
+            {
+              id: id<'Brand'>(0xc811),
+              slug: 'golden-acme',
+              name: 'Golden Acme',
+              matchedAlias: null,
+            },
+            { id: BRAND_B, slug: 'fuji-foods', name: 'Fuji Foods', matchedAlias: 'Acmeo Fuji' },
+          ],
+          match: { id: id<'Brand'>(0xc812), name: 'Acme' },
+        });
+        // The draft and the archived brand are offered to nobody.
+        const draft = await http()
+          .get(SELLER_PICKER)
+          .query({ search: 'brand' })
+          .set(sellerSession(code))
+          .expect(200);
+        expect(draft.body).toEqual({ items: [], match: null });
+      });
+
+      it('names the brand an alias links to, and none for an unknown text', async () => {
+        await boot();
+        await seeded(code);
+        brands.seedAlias(BRAND_B, 'FujiCo');
+        const alias = await http()
+          .get(SELLER_PICKER)
+          .query({ search: '  fujico ' })
+          .set(sellerSession(code))
+          .expect(200);
+        expect(alias.body).toMatchObject({ match: { id: BRAND_B, name: 'Fuji Foods' } });
+        const unknown = await http()
+          .get(SELLER_PICKER)
+          .query({ search: 'Nobody Makes This' })
+          .set(sellerSession(code))
+          .expect(200);
+        expect(unknown.body).toEqual({ items: [], match: null });
+      });
+
+      it('lists by name without a text and keeps to the limit', async () => {
+        await boot();
+        await seeded(code);
+        const answer = await http()
+          .get(SELLER_PICKER)
+          .query({ limit: '1' })
+          .set(sellerSession(code))
+          .expect(200);
+        expect(answer.body).toEqual({
+          items: [{ id: BRAND_A, slug: 'acme-tea', name: 'Acme Tea', matchedAlias: null }],
+          match: null,
+        });
+      });
+
+      it('refuses a bad query, an unknown key and a request without a session', async () => {
+        await boot();
+        await seeded(code);
+        for (const query of [{ limit: '0' }, { limit: '51' }, { limit: 'x' }, { other: '1' }]) {
+          const refused = await http()
+            .get(SELLER_PICKER)
+            .query(query)
+            .set(sellerSession(code))
+            .expect(400);
+          expect(refused.body).toMatchObject({ code: 'validation.failed' });
+        }
+        await http()
+          .get(SELLER_PICKER)
+          .query({ search: 'x'.repeat(121) })
+          .set(sellerSession(code))
+          .expect(400);
+        await http()
+          .get(SELLER_PICKER)
+          .set({ 'x-market-id': code, ...panelHeaders(code, 'seller') })
+          .expect(401);
+      });
+
+      it('serves the admin form under catalog.platform-product.edit only', async () => {
+        await boot();
+        await seeded(code);
+        const answer = await http()
+          .get(ADMIN_PICKER)
+          .query({ search: 'fuji' })
+          .set(adminSession(code, MODERATOR, 1))
+          .expect(200);
+        expect(answer.body).toEqual({
+          items: [{ id: BRAND_B, slug: 'fuji-foods', name: 'Fuji Foods', matchedAlias: null }],
+          match: null,
+        });
+        // The brand editor role holds catalog.brand.read but not the product key.
+        const refused = await http()
+          .get(ADMIN_PICKER)
+          .set(adminSession(code, EDITOR, 2))
+          .expect(403);
+        expect(refused.body).toMatchObject({ code: 'access.denied' });
+        // A seller session is not an admin one.
+        await http().get(ADMIN_PICKER).set(sellerSession(code)).expect(401);
       });
     });
 

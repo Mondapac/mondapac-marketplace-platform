@@ -10,6 +10,7 @@ import {
   type AttributeInput,
   type AttributeInputs,
 } from './draft-content.ts';
+import { BrandField } from './brand-field.tsx';
 import { SuggestValue } from './suggest-value.tsx';
 import type {
   DraftSaved,
@@ -24,6 +25,9 @@ import type {
  * phase 3), so it offers no "Suggest a value" (review R1 on PR 1833).
  */
 const CLOSED_LISTS: ReadonlySet<string> = new Set(['country-of-origin']);
+
+/** The attribute that names the product's brand: a picker of the brand list (brands v2 phase 4). */
+export const BRAND_ATTRIBUTE = 'brand';
 
 const INPUT_TYPE: Readonly<Record<string, string>> = {
   integer: 'text',
@@ -124,6 +128,33 @@ export function AttributesSection({
             });
           }
         }}
+      />
+    );
+  }
+
+  /** The Brand field: one of the brand list or any text (brands v2 phase 4). */
+  function brand(field: FormField) {
+    const current = inputs[field.code];
+    const value = typeof current === 'string' ? current : '';
+    const problem = attributeProblem(field, value);
+    return (
+      <BrandField
+        key={field.code}
+        name={`attribute.${field.code}`}
+        label={pickLabel(field.names, defaultLocale, field.code)}
+        value={value}
+        {...(field.required ? {} : { optionalLabel: t('catalog.create.optional') })}
+        {...(field.bounds.maxLength === undefined ? {} : { maxLength: field.bounds.maxLength })}
+        error={
+          refusedAt(field.code, defaultLocale)
+            ? t('catalog.edit.refused-field')
+            : problem === null
+              ? undefined
+              : t(`catalog.edit.attribute.problem.${problem}`, {
+                  length: field.bounds.maxLength ?? 0,
+                })
+        }
+        onChange={(text) => onChange(field.code, text)}
       />
     );
   }
@@ -257,6 +288,9 @@ export function AttributesSection({
         );
       }
       default:
+        if (field.code === BRAND_ATTRIBUTE && field.dataType === 'text' && !field.localizable) {
+          return brand(field);
+        }
         if (field.localizable && (field.dataType === 'text' || field.dataType === 'long-text')) {
           return (
             <div key={field.code} className="flex flex-col gap-3">

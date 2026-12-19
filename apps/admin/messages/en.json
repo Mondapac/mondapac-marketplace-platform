@@ -6720,6 +6720,15 @@
       }
     },
     "productForm": {
+      "brand": {
+        "help": "Pick the brand from the list. If it is not there, type it as it is written on the pack.",
+        "list": "Brands in the list",
+        "loading": "Finding brands…",
+        "alias": "Also written as {alias}",
+        "linked": "Linked to the brand {name}.",
+        "will-link": "Will be linked to the brand {name}.",
+        "unlinked": "Not in the brand list. The text is kept and shows on Unlinked names."
+      },
       "back": "Back to products",
       "loading": "Loading the product",
       "load-failed": "The product could not be loaded.",
