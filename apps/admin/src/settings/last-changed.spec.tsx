@@ -181,20 +181,56 @@ describe('the history drawer', () => {
       'EnabledBefore:OffAfter:On',
       'UsersBefore:Guests and customersAfter:Customers only',
       'MethodsBefore:—After:Same day, Pickup',
-      'LogoBefore:After:Changed',
+      // A field named without values has no Before at all (no empty "Before:" on a phone).
+      'LogoAfter:Changed',
     ]);
   });
 
-  it('refuses a history row whose values are not plain', async () => {
+  it('names the fields of a row whose values are not plain, and keeps the other rows', async () => {
     call.mockResolvedValue({
       ok: true,
       status: 200,
-      body: { items: [row({ changes: [{ field: 'x', before: { a: 1 }, after: 1 }] })], next: null },
+      body: {
+        items: [
+          row({ id: 'bad', fields: ['x'], changes: [{ field: 'x', before: { a: 1 }, after: 1 }] }),
+          row({
+            id: 'good',
+            fields: ['enabled'],
+            changes: [{ field: 'enabled', before: false, after: true }],
+          }),
+        ],
+        next: null,
+      },
     });
     mount(contact());
     open();
     const dialog = await screen.findByRole('dialog', { name: 'History' });
-    expect(await within(dialog).findByText('The history could not be loaded.')).toBeTruthy();
+    expect(await within(dialog).findByText('X')).toBeTruthy();
+    expect(within(dialog).queryByText('The history could not be loaded.')).toBeNull();
+    expect(within(dialog).getAllByText('1 setting changed')).toHaveLength(2);
+    expect(within(dialog).getByText('Changed')).toBeTruthy();
+  });
+
+  it('shows the date of a change with how long ago as its hint, and a former member by role', async () => {
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        items: [
+          row({ id: 'gone', byDisplayName: null, byKind: 'member' }),
+          row({ id: 'auto', byDisplayName: null, byKind: 'system' }),
+        ],
+        next: null,
+      },
+    });
+    mount(contact());
+    open();
+    const dialog = await screen.findByRole('dialog', { name: 'History' });
+    expect(await within(dialog).findByText('Former team member')).toBeTruthy();
+    expect(within(dialog).getByText('Mondapac')).toBeTruthy();
+    const time = dialog.querySelector('time');
+    expect(time?.getAttribute('title')).toMatch(/ago|now|yesterday/u);
+    expect(time?.textContent).toMatch(/\d{4}/u);
   });
 
   it('shows a loading status first, then the empty state', async () => {
