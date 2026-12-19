@@ -90,6 +90,7 @@ describe('food vocabulary', () => {
     expect(vocabularyName({ 'en-AU': 'Milk' }, 'fa', 'ja')).toBe('Milk');
     expect(vocabularyName({ fa: '  ' }, 'fa', 'en')).toBeNull();
     expect(vocabularyName({ fa: 3 }, 'fa', 'en')).toBeNull();
+    expect(vocabularyName({ fa: ' ', ja: '牛乳', en: 'Milk' }, 'fa', 'ja')).toBe('牛乳');
     const vocabulary = buildFoodVocabulary({
       contains: [option('fish', 0, {})],
       diet: null,

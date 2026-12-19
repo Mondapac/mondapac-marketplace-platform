@@ -31,7 +31,26 @@ const opt = (code: string, position: number, labels: Record<string, string>): Vo
   mergedInto: null,
 });
 
+// Each fixture has its own default and supported locales, so the fallback is proved per Market.
+const LOCALES = {
+  AU: {
+    default: 'en',
+    supported: ['en', 'fa'],
+    other: 'fa',
+    otherName: 'شیر',
+    defaultName: 'Milk',
+  },
+  ZZ: {
+    default: 'ja',
+    supported: ['ja', 'en'],
+    other: 'en',
+    otherName: 'Milk',
+    defaultName: '牛乳',
+  },
+} as const;
+
 describe.each(TEST_MARKETS)('catalog.public-food-vocabulary in market %s', (code) => {
+  const words = LOCALES[code];
   const market: MarketContext = testMarketContext(code, 'default');
   const anonymous = testCallContext(market, 'anonymous', 'food-vocab-uc-abcdefgh');
   let failing: boolean;
@@ -49,7 +68,7 @@ describe.each(TEST_MARKETS)('catalog.public-food-vocabulary in market %s', (code
     },
   };
   const policy = {
-    locales: () => ({ default: 'en', supported: ['en', 'fa'] }),
+    locales: () => ({ default: words.default, supported: [...words.supported] }),
   } as unknown as CatalogMarketPolicy;
   const query = new PublicFoodVocabularyQuery(gate, { unitOfWork, foodVocabulary, policy });
 
@@ -57,21 +76,21 @@ describe.each(TEST_MARKETS)('catalog.public-food-vocabulary in market %s', (code
     failing = false;
     asked = [];
     stored = new Map([
-      ['food-contains', [opt('milk', 0, { en: 'Milk', fa: 'شیر' })]],
+      ['food-contains', [opt('milk', 0, { en: 'Milk', fa: 'شیر', ja: '牛乳' })]],
       ['food-diet', [opt('vegetarian', 0, { en: 'Vegetarian' })]],
     ]);
   });
 
   it('reads food-contains and food-diet of the request Market and names them in the locale', async () => {
-    const result = await query.execute(anonymous, { locale: 'fa' });
+    const result = await query.execute(anonymous, { locale: words.other });
 
     expect(asked).toEqual([{ market: code, codes: ['food-contains', 'food-diet'] }]);
     expect(result).toEqual({
       ok: true,
       value: {
-        locale: 'fa',
-        defaultLocale: 'en',
-        allergens: [{ code: 'milk', name: 'شیر' }],
+        locale: words.other,
+        defaultLocale: words.default,
+        allergens: [{ code: 'milk', name: words.otherName }],
         groups: [],
         diets: [{ code: 'vegetarian', name: 'Vegetarian' }],
         computedDiets: ['low-sugar', 'low-salt', 'low-carb'],
@@ -84,9 +103,10 @@ describe.each(TEST_MARKETS)('catalog.public-food-vocabulary in market %s', (code
     const none = await query.execute(anonymous, {});
 
     if (!unsupported.ok || !none.ok) throw new Error('refused');
-    expect(unsupported.value.locale).toBe('en');
-    expect(unsupported.value.allergens).toEqual([{ code: 'milk', name: 'Milk' }]);
-    expect(none.value.locale).toBe('en');
+    expect(unsupported.value.locale).toBe(words.default);
+    expect(unsupported.value.defaultLocale).toBe(words.default);
+    expect(unsupported.value.allergens).toEqual([{ code: 'milk', name: words.defaultName }]);
+    expect(none.value.locale).toBe(words.default);
   });
 
   it('answers empty lists when the Market has no food attributes', async () => {
