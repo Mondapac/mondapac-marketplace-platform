@@ -599,8 +599,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A new brand (catalog), and keeping a group of the merge queue apart.
     'catalog/admin/brands',
     'catalog/admin/brands/merge-queue/dismiss',
-    // A new business activity (catalog).
+    // A new business activity (catalog), and Activate, Deactivate or Delete up to 50 of them (the
+    // last two ask a fresh two-step code: catalog.business-activity.retire).
     'catalog/admin/business-activities',
+    'catalog/admin/business-activities/bulk/activate',
+    'catalog/admin/business-activities/bulk/deactivate',
+    'catalog/admin/business-activities/bulk/delete',
     // A new product tag (catalog topics).
     'catalog/admin/topics',
     // A new platform category, as a hidden one (catalog, categories C3).
@@ -651,6 +655,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   POST: [
+    // A business activity made inactive (its sellers move; two-step code) or active again.
+    'catalog/admin/business-activities/:id/deactivate',
+    'catalog/admin/business-activities/:id/activate',
     // A seller put on a plan (two-step code) and an override ended early (no code; it takes
     // access away) (memberships, M1; protected key memberships.plan.manage).
     'memberships/admin/sellers/:id/plan',
@@ -1041,6 +1048,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   // The details of one platform category (catalog, categories C3), with the version seen.
   PATCH: ['catalog/admin/categories/:id'],
   DELETE: [
+    // A business activity no seller carries (catalog; two-step code).
+    'catalog/admin/business-activities/:id',
     // One seller's own cap on its refunds (ordering); the version seen is in the query.
     'ordering/admin/refund-limits/sellers/:id',
     'identity/admin/roles/:id',
@@ -1142,8 +1151,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/platform-imports/:id/report',
     // The photo names a checked import asks for, and which have a picture (photo step).
     'catalog/admin/platform-imports/:id/photos',
-    // One business activity (catalog), read again after a conflict.
+    // One business activity (catalog), read again after a conflict, and what retiring it touches.
     'catalog/admin/business-activities/:id',
+    'catalog/admin/business-activities/:id/impact',
     // One product tag (catalog topics).
     'catalog/admin/topics/:id',
     // One attribute with its values, uses and history, and one feature set (catalog, package A1).
@@ -2012,6 +2022,9 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   'catalog/admin/business-activities': [
     'status',
+    'categoryId',
+    'onlyWithoutCategories',
+    'onlyUnused',
     'createdFrom',
     'createdTo',
     'search',
@@ -3331,6 +3344,9 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'catalog/admin/business-activities': {
     status: /^(active|inactive)$/,
+    categoryId: UUID,
+    onlyWithoutCategories: /^true$/,
+    onlyUnused: /^true$/,
     createdFrom: ISO_INSTANT,
     createdTo: ISO_INSTANT,
     limit: /^[0-9]{1,3}$/,
@@ -3338,7 +3354,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     page: /^[1-9][0-9]{0,3}$/,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
-    sort: /^(code|status|created|updated)$/,
+    sort: /^(code|status|created|updated|sellers)$/,
     direction: /^(asc|desc)$/,
   },
   'catalog/admin/topics': {
