@@ -39,13 +39,18 @@ const text = (value: string | null | undefined): string =>
 const same = (a: Temporal.Instant, b: Temporal.Instant): boolean =>
   a.epochMilliseconds === b.epochMilliseconds;
 
-/** The slug before and after a `slug-changed` revision, from the retired-slug history. */
+/**
+ * The slug before and after a `slug-changed` revision, from the retired-slug history. Changing a
+ * slug retires the old one at the revision's own instant, so the two match exactly; a revision
+ * with no matching row (data from before slug history) says only that the slug changed, never
+ * that it became today's slug.
+ */
 function slugChange(
   facts: CategoryHistoryFacts,
   at: Temporal.Instant,
 ): { before: string; after: string } {
   const index = facts.retiredSlugs.findIndex((entry) => same(entry.retiredAt, at));
-  if (index < 0) return { before: EMPTY, after: facts.slug };
+  if (index < 0) return { before: EMPTY, after: 'Changed' };
   const later = facts.retiredSlugs[index + 1];
   return { before: facts.retiredSlugs[index]?.slug ?? EMPTY, after: later?.slug ?? facts.slug };
 }

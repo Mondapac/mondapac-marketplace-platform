@@ -388,6 +388,25 @@ describe.each(['AU', 'ZZ'] as const)('category revision history in market %s', (
     ]);
   });
 
+  it('says only that a slug changed when no retired slug matches the revision', async () => {
+    const key = (id: string) => reader.key(market, id);
+    reader.facts_.set(key(CATEGORY), {
+      slug: 'dairy',
+      status: 'active',
+      mergedIntoId: null,
+      retiredSlugs: [],
+    });
+    reader.revisions_.set(key(CATEGORY), [
+      revision(1, 'created', { parentId: null }),
+      revision(2, 'slug-changed', { parentId: null }),
+    ]);
+    const answer = await changes().execute(context(), { categoryId: CATEGORY, revision: 2 });
+    if (!answer.ok) throw new Error('changes');
+    expect(answer.value.items.map((row) => [row.label, row.before, row.after])).toEqual([
+      ['Slug', '—', 'Changed'],
+    ]);
+  });
+
   it('names a merge target, a removed parent and the top level', async () => {
     const key = (id: string) => reader.key(market, id);
     reader.facts_.set(key(CATEGORY), {
