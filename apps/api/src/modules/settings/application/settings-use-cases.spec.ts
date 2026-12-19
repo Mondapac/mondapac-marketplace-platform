@@ -3727,6 +3727,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ],
       });
       expect(saved.ok).toBe(true);
+      expect(spentProofs).toEqual(['settings.business-details.change']);
       expect(
         audit.entries.map(({ action, targetId, before, after }) => [
           action,
@@ -3759,6 +3760,19 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ok: true,
         value: { abn: ABN },
       });
+    });
+
+    it('saves nothing without a fresh two-step code', async () => {
+      proofLeft = false;
+      const result = await saveBusiness({
+        changes: [{ code: 'company-abn', value: ABN, expectedVersion: 0 }],
+      });
+      expect(result).toEqual({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey: 'settings.business-details.change' },
+      });
+      expect(store.written).toHaveLength(0);
+      expect(audit.entries).toHaveLength(0);
     });
 
     it('keeps Persian text with a zero-width non-joiner', async () => {
@@ -3798,10 +3812,33 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       ['a country in lower case', 'business-address-country', 'au'],
       ['a country name', 'business-address-country', 'Australia'],
       ['a social link', 'social-x-url', 'https://x.com/mondapac'],
+      ['None as a legal name', 'business-legal-name', 'None'],
+      ['NONE as a postcode', 'business-address-postcode', 'NONE'],
+      ['a zero-width joiner', 'business-trading-name', 'Monda\u200Dpac'],
+      ['a Hangul filler that renders blank', 'business-legal-name', '\u3164'],
+      ['a private-use character', 'business-legal-name', 'MONDA\uE000'],
+      ['stacked combining marks', 'business-legal-name', 'MONDA\u0301\u0301\u0301'],
+      ['text not in NFC', 'business-address-city', 'Caf\u0065\u0301'],
+      ['a Latin word with a Cyrillic letter', 'business-legal-name', 'MONDA P\u0410C PTY LTD'],
+      ['a postcode of 13 characters', 'business-address-postcode', '1234567890123'],
+      ['a postcode starting with a hyphen', 'business-address-postcode', '-4019'],
+      ['an unassigned country code', 'business-address-country', 'XX'],
+      ['the unknown-region code', 'business-address-country', 'ZZ'],
     ])('refuses %s', async (_name, code, value) => {
       const result = await saveBusiness({ changes: [{ code, value, expectedVersion: 0 }] });
       expect(result).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
       expect(store.written).toHaveLength(0);
+    });
+
+    it.each([
+      ['an Iranian postcode with a hyphen', 'business-address-postcode', '12345-67890'],
+      ['a UK postcode', 'business-address-postcode', 'SW1A 1AA'],
+      ['New Zealand', 'business-address-country', 'NZ'],
+      ['a Cyrillic name in its own word', 'business-trading-name', 'Mondapac Москва'],
+      ['an accented name in NFC', 'business-address-city', 'Caf\u00E9'],
+    ])('accepts %s', async (_name, code, value) => {
+      const result = await saveBusiness({ changes: [{ code, value, expectedVersion: 0 }] });
+      expect(result.ok).toBe(true);
     });
 
     it('accepts a 150-character legal name counted in characters, not code units', async () => {

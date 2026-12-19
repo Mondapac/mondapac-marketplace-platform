@@ -17,6 +17,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import {
@@ -79,42 +80,35 @@ const INPUTS: Readonly<
       readonly dir?: 'ltr' | 'auto';
       readonly inputMode?: 'numeric' | 'text';
       readonly autoComplete: string;
-      readonly maxLength: number;
+      /** Only where the API's rule is a fixed count; text fields report a long paste instead. */
+      readonly maxLength?: number;
       readonly className?: string;
-      readonly placeholder?: string;
     }
   >
 > = {
-  [LEGAL_NAME_CODE]: { dir: 'auto', autoComplete: 'organization', maxLength: 150 },
-  [TRADING_NAME_CODE]: { dir: 'auto', autoComplete: 'off', maxLength: 100 },
+  [LEGAL_NAME_CODE]: { dir: 'auto', autoComplete: 'organization' },
+  [TRADING_NAME_CODE]: { dir: 'auto', autoComplete: 'off' },
   [ABN_CODE]: {
     dir: 'ltr',
     inputMode: 'numeric',
     autoComplete: 'off',
     maxLength: 14,
     className: 'md:max-w-48',
-    placeholder: '12 345 678 901',
   },
-  [STREET_CODE]: { dir: 'auto', autoComplete: 'street-address', maxLength: 100 },
-  [CITY_CODE]: { dir: 'auto', autoComplete: 'address-level2', maxLength: 60 },
-  [STATE_CODE]: {
-    dir: 'auto',
-    autoComplete: 'address-level1',
-    maxLength: 30,
-    className: 'md:max-w-48',
-  },
+  [STREET_CODE]: { dir: 'auto', autoComplete: 'street-address' },
+  [CITY_CODE]: { dir: 'auto', autoComplete: 'address-level2' },
+  [STATE_CODE]: { dir: 'auto', autoComplete: 'address-level1', className: 'md:max-w-48' },
   [POSTCODE_CODE]: {
     dir: 'ltr',
     autoComplete: 'postal-code',
-    maxLength: 10,
-    className: 'md:max-w-32',
+    maxLength: 12,
+    className: 'md:max-w-32 uppercase',
   },
   [COUNTRY_CODE]: {
     dir: 'ltr',
     autoComplete: 'country',
     maxLength: 2,
     className: 'md:max-w-20 uppercase',
-    placeholder: 'AU',
   },
 };
 
@@ -158,6 +152,8 @@ export function BusinessDetailsPanel({
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<'required' | 'rejected' | null>(null);
   const sentForReview = useSentForReview();
+  // Every change asks for a fresh two-step code (settings.business-details.change).
+  const guarded = useGuardedCall();
 
   const labelOf = (code: Code): string => t(`${P}.field.${KEY[code]}.label`);
   const shown = (value: string) => (value === '' ? t(`${P}.not-set`) : value);
@@ -224,7 +220,7 @@ export function BusinessDetailsPanel({
           ? []
           : [{ code, value, expectedVersion: row.version }];
       });
-      const answer = await callApi<{
+      const answer = await guarded<{
         settings: readonly (BusinessSetting & { request?: unknown })[];
       }>(
         'PUT',
@@ -241,6 +237,7 @@ export function BusinessDetailsPanel({
         const rest = latest.settings.filter((row) => !codes.has(row.code));
         return { status: 'saved', saved: { settings: [...rest, ...changed] } };
       }
+      if (isStepUpCancelled(answer)) return { status: 'failed' };
       if (answer.failure.status === 401) window.location.assign('/session-ended');
       else if (isNoteFailure(answer.failure)) setNoteError('rejected');
       else if (businessDetailsProblemOf(answer.failure) === 'conflict')
@@ -340,7 +337,6 @@ export function BusinessDetailsPanel({
                   inputMode={input.inputMode}
                   maxLength={input.maxLength}
                   className={input.className}
-                  placeholder={input.placeholder}
                   value={form.draft[code]}
                   onChange={(event) => setValue(code, event.target.value)}
                   onBlur={() => live.touch(code)}

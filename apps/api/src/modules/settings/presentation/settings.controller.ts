@@ -101,6 +101,7 @@ import {
   SETTINGS_OFFER_REVIEW_STEP_UP,
   SETTINGS_ORDER_ACCEPTANCE_STEP_UP,
   SETTINGS_FOOD_DATA_STEP_UP,
+  SETTINGS_BUSINESS_DETAILS_STEP_UP,
   SETTINGS_REVIEWS_STEP_UP,
 } from '../contracts/step-up';
 import { closedBody, refusal } from './http-answers';
@@ -1727,15 +1728,18 @@ export class AdminSettingsController {
 
   @Put('business-details')
   @HttpCode(200)
+  @RequiresStepUp(SETTINGS_BUSINESS_DETAILS_STEP_UP)
   @ApiOperation({
     summary: 'Change the business details of the Market (admin)',
     description:
-      'Needs settings.business-details.manage (protected); refused in an acting-as session. ' +
-      '`changes` lists each changed field once with the version the admin saw. All or nothing: a ' +
+      'Needs settings.business-details.manage (protected); refused in an acting-as session. Every ' +
+      'change needs a fresh two-step proof of this admin (`POST identity/admin/step-up/verify` ' +
+      'for settings.business-details.change; without it 403 second-factor.required with ' +
+      'details.actionKey). `changes` lists each changed field once with the version the admin saw. All or nothing: a ' +
       'stale version of any of them is 409 settings.conflict and nothing is saved. Text that is ' +
       'too long, not trimmed or holds a control, format or markup character, an ABN with wrong ' +
-      'check digits, a postcode outside 3 to 10 letters or digits or a country that is not two ' +
-      'capitals is validation.failed; none clears a field. Each change is audited (set or not ' +
+      'check digits, a postcode outside 3 to 12 letters or digits or a country that is not a ' +
+      'known ISO code is validation.failed; none clears a field. Each change is audited (set or not ' +
       'set) and, where reviewed, opens its own review request. ' +
       REVIEWED,
   })

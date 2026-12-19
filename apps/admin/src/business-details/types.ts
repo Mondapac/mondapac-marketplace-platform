@@ -71,20 +71,34 @@ export function settingOf(answer: BusinessDetailsAnswer, code: string): Business
 /** What the page shows in a text box for a stored value (none is an empty box). */
 export const shownOf = (stored: string): string => (stored === NONE ? '' : stored);
 
-// Controls, invisible format characters, line and paragraph separators and markup characters, as
-// the API refuses them. U+200C (zero-width non-joiner) stays allowed: Persian needs it.
-const FORBIDDEN_TEXT = /(?!\u200C)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]/u;
+// The characters the API refuses (settings definitions, `isPlainBusinessText`): controls, invisible
+// format characters, line and paragraph separators, surrogates, private-use and unassigned code
+// points, letters that render as a blank, and markup characters. U+200C (zero-width non-joiner)
+// stays allowed: Persian needs it.
+const FORBIDDEN_TEXT =
+  /(?!\u200C)[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\u034F\u115F\u1160\u2800\u3164\uFFA0<>]/u;
+const STACKED_MARKS = /\p{M}{3,}/u;
+const LATIN = /\p{Script=Latin}/u;
+const CYRILLIC_OR_GREEK = /[\p{Script=Cyrillic}\p{Script=Greek}]/u;
 
 /**
- * Text typed in a box as the API stores it: empty is `none`; inner runs of spaces become one and
- * both ends are trimmed. Null when it is too long or holds a character the API refuses.
+ * Text typed in a box as the API stores it: empty is `none`; in NFC, inner runs of spaces become
+ * one and both ends are trimmed. Null when it is too long, holds a character the API refuses,
+ * stacks more than two combining marks, mixes Latin with Cyrillic or Greek letters in one word, or
+ * is any spelling of `none` (which reads as "not set").
  */
 export function textValueOf(code: Code, typed: string): string | null {
-  const text = typed.trim().replace(/\s+/gu, ' ');
+  const text = typed.normalize('NFC').trim().replace(/\s+/gu, ' ');
   if (text === '') return NONE;
   const max = TEXT_MAX[code] ?? 0;
-  if (Array.from(text).length > max || FORBIDDEN_TEXT.test(text)) return null;
-  // `none` itself would read as "not set".
+  if (
+    Array.from(text).length > max ||
+    FORBIDDEN_TEXT.test(text) ||
+    STACKED_MARKS.test(text) ||
+    text.split(' ').some((word) => LATIN.test(word) && CYRILLIC_OR_GREEK.test(word))
+  ) {
+    return null;
+  }
   return text.toLowerCase() === NONE ? null : text;
 }
 
@@ -109,18 +123,31 @@ export function abnShown(stored: string): string {
     : text;
 }
 
-/** A postcode: 3 to 10 letters, digits, spaces or hyphens, starting and ending with one of the first two. */
+/**
+ * A postcode: 3 to 12 Latin letters, digits, spaces or hyphens, starting and ending with a letter
+ * or digit; stored in capitals. `none` is refused (it reads as "not set").
+ */
 export function postcodeValueOf(typed: string): string | null {
-  const text = typed.trim();
+  const text = typed.trim().toUpperCase();
   if (text === '') return NONE;
-  return /^(?=.{3,10}$)[A-Za-z0-9](?:[A-Za-z0-9 -]*[A-Za-z0-9])?$/.test(text) ? text : null;
+  if (text === NONE.toUpperCase()) return null;
+  return /^(?=.{3,12}$)[A-Z0-9](?:[A-Z0-9 -]*[A-Z0-9])?$/.test(text) ? text : null;
 }
 
-/** A country as its two-letter ISO code; typed in any case, stored in capitals. */
+/**
+ * A country as its two-letter ISO code, typed in any case and stored in capitals; only a code the
+ * browser can name (as the API checks), so `XX` is refused.
+ */
 export function countryValueOf(typed: string): string | null {
   const text = typed.trim().toUpperCase();
   if (text === '') return NONE;
-  return /^[A-Z]{2}$/.test(text) ? text : null;
+  if (!/^[A-Z]{2}$/.test(text) || ['ZZ', 'EU', 'UN'].includes(text)) return null;
+  try {
+    const names = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+    return names.of(text) === undefined ? null : text;
+  } catch {
+    return null;
+  }
 }
 
 /** The draft's value as the API takes it, or null when it is not allowed. */

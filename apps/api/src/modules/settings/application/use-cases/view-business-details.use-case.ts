@@ -6,8 +6,9 @@ import type { SettingsDependencies } from '../settings-dependencies';
 import { viewSettings, type SettingsFailure, type SettingView } from '../settings-flow';
 
 /**
- * `settings.view-business-details`: an admin reads the footer's social media settings (a
- * switch and a link per network, and the company ABN) with their versions (footer pages, phase 4).
+ * `settings.view-business-details`: an admin reads the company's business details (legal name,
+ * trading name, ABN, address) with their versions (Settings › General › Business details; footer
+ * management phase 4).
  */
 export class ViewBusinessDetails extends UseCase<
   Record<string, never>,

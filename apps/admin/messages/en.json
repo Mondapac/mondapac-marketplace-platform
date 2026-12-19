@@ -11434,6 +11434,9 @@
         },
         "food-data": {
           "change": "change the Allergen data entry settings"
+        },
+        "business-details": {
+          "change": "change the business details"
         }
       },
       "assistant": {
@@ -21599,9 +21602,10 @@
       },
       "settings-business-details": {
         "title": "Business details",
-        "about": "The company's legal name, trading name, ABN and address. This is the only place they are kept: the storefront footer's copyright line, the organisation details search engines read and the footer of every email use them.",
+        "about": "The company's legal name, trading name, ABN and address. The storefront footer's copyright line, the organisation details search engines read and the footer of every email use them.",
         "good": [
           "Leave a field empty to show nothing for it.",
+          "Saving asks for your two-step code.",
           "The ABN's check digits are verified before it is saved.",
           "Each change is kept in the history and the audit log, with the text on the history row only."
         ],
@@ -24284,7 +24288,7 @@
     "section": {
       "company": {
         "title": "Company",
-        "intro": "The only place these are kept. The storefront footer, the details search engines read and every email's footer use them."
+        "intro": "The storefront footer, the details search engines read and every email's footer use these. Each change asks for your two-step code."
       },
       "address": {
         "title": "Address",
@@ -24295,12 +24299,12 @@
       "legal-name": {
         "label": "Legal name",
         "help": "As registered, for example MONDA PAC PTY LTD. Shown in the footer copyright line.",
-        "error": "Enter at most {max} characters, with no line breaks or < >."
+        "error": "Use up to {max} characters, without line breaks, < > or hidden formatting characters."
       },
       "trading-name": {
         "label": "Trading name",
         "help": "The name customers know, if it differs from the legal name.",
-        "error": "Enter at most {max} characters, with no line breaks or < >."
+        "error": "Use up to {max} characters, without line breaks, < > or hidden formatting characters."
       },
       "abn": {
         "label": "ABN",
@@ -24310,27 +24314,27 @@
       "street": {
         "label": "Street address",
         "help": "Unit, number and street.",
-        "error": "Enter at most {max} characters, with no line breaks or < >."
+        "error": "Use up to {max} characters, without line breaks, < > or hidden formatting characters."
       },
       "city": {
         "label": "Suburb or city",
         "help": "For example Clontarf.",
-        "error": "Enter at most {max} characters, with no line breaks or < >."
+        "error": "Use up to {max} characters, without line breaks, < > or hidden formatting characters."
       },
       "state": {
         "label": "State",
         "help": "For example QLD.",
-        "error": "Enter at most {max} characters, with no line breaks or < >."
+        "error": "Use up to {max} characters, without line breaks, < > or hidden formatting characters."
       },
       "postcode": {
         "label": "Postcode",
         "help": "For example 4019.",
-        "error": "Enter 3 to 10 letters or digits."
+        "error": "Enter 3 to 12 Latin letters or digits; spaces and hyphens are allowed."
       },
       "country": {
         "label": "Country",
         "help": "The two-letter country code, for example AU.",
-        "error": "Enter a two-letter country code, such as AU."
+        "error": "Enter a valid two-letter country code, such as AU."
       }
     },
     "error": {

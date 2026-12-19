@@ -1,6 +1,7 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SETTINGS_BUSINESS_DETAILS_MANAGE } from '../../contracts/permissions';
+import { SETTINGS_BUSINESS_DETAILS_STEP_UP } from '../../contracts/step-up';
 import { BUSINESS_CODES } from '../../domain/definitions';
 import type { SettingsDependencies } from '../settings-dependencies';
 import { changeSettings, type SettingChangeView, type SettingsFailure } from '../settings-flow';
@@ -18,8 +19,9 @@ interface Input {
  * nothing. Names and address lines are plain trimmed text within their length, the ABN eleven
  * digits with valid check digits, the postcode 3 to 10 letters or digits and the country an ISO
  * code in capitals (the definitions refuse anything else; `none` clears a field). Refused in
- * acting-as, audited per field (set or not set, never the text), and reviewed where the Market
- * reviews the area.
+ * acting-as; every change spends a fresh two-step code in the unit
+ * (`settings.business-details.change`, Hassan PR 1930), is audited per field (set or not set,
+ * never the text) and reviewed where the Market reviews the area.
  */
 export class ChangeBusinessDetails extends UseCase<
   Input,
@@ -42,6 +44,8 @@ export class ChangeBusinessDetails extends UseCase<
     context: CallContext,
     input: Input,
   ): Promise<Result<readonly SettingChangeView[], SettingsFailure>> {
-    return changeSettings(this.deps, context, BUSINESS_CODES, input ?? {});
+    return changeSettings(this.deps, context, BUSINESS_CODES, input ?? {}, {
+      action: SETTINGS_BUSINESS_DETAILS_STEP_UP,
+    });
   }
 }

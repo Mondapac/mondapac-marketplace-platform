@@ -769,29 +769,56 @@ export const BUSINESS_TEXT_MAX = Object.freeze({
 }) as Readonly<Record<string, number>>;
 
 // Controls, invisible format characters (bidirectional marks, overrides and isolates: a visual
-// spoof), line and paragraph separators and markup characters. U+200C (zero-width non-joiner)
-// stays allowed: Persian needs it.
-const FORBIDDEN_TEXT = /(?!\u200C)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]/u;
+// spoof), line and paragraph separators, surrogates, private-use and unassigned code points,
+// invisible letters that render as a blank (Hangul fillers, the braille blank, the combining
+// grapheme joiner) and markup characters. U+200C (zero-width non-joiner) stays allowed: Persian
+// needs it (Hassan, PR 1930 finding 2).
+const FORBIDDEN_TEXT =
+  /(?!\u200C)[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\u034F\u115F\u1160\u2800\u3164\uFFA0<>]/u;
+/** More than two combining marks in a row ("Zalgo" text spilling over the footer). */
+const STACKED_MARKS = /\p{M}{3,}/u;
+const LATIN = /\p{Script=Latin}/u;
+const CYRILLIC_OR_GREEK = /[\p{Script=Cyrillic}\p{Script=Greek}]/u;
 
 /**
- * Plain text of 1 to `max` characters (code points): trimmed (no white space at either end), no
- * character of {@link FORBIDDEN_TEXT}. The word `none` itself stands for "not set".
+ * Plain text of 1 to `max` characters (code points): in NFC, trimmed (no white space at either
+ * end), no double spaces, no character of {@link FORBIDDEN_TEXT}, at most two combining marks in a
+ * row, and no word that mixes Latin with Cyrillic or Greek letters (a look-alike legal name,
+ * Hassan finding 3). Any spelling of `none` is refused: the word itself stands for "not set".
  */
 export function isPlainBusinessText(value: string, max: number): boolean {
   const count = Array.from(value).length;
   return (
     count >= 1 &&
     count <= max &&
+    value.normalize('NFC') === value &&
     value.trim() === value &&
+    value.toLowerCase() !== SOCIAL_NONE &&
     !/\s{2,}/u.test(value) &&
-    !FORBIDDEN_TEXT.test(value)
+    !FORBIDDEN_TEXT.test(value) &&
+    !STACKED_MARKS.test(value) &&
+    !value.split(/\s+/u).some((word) => LATIN.test(word) && CYRILLIC_OR_GREEK.test(word))
   );
 }
 
-/** A postcode: 3 to 10 letters, digits, spaces or hyphens (any Market's format). */
-const POSTCODE_VALUE = /^(?=.{3,10}$)[A-Za-z0-9](?:[A-Za-z0-9 -]*[A-Za-z0-9])?$/;
+/** A postcode: 3 to 12 Latin letters, digits, spaces or hyphens (any Market's format). */
+const POSTCODE_VALUE = /^(?=.{3,12}$)[A-Za-z0-9](?:[A-Za-z0-9 -]*[A-Za-z0-9])?$/;
 /** A country as its ISO 3166-1 alpha-2 code in capitals, such as `AU`. */
 const COUNTRY_VALUE = /^[A-Z]{2}$/;
+const REGION_NAMES = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+/**
+ * Whether two capitals name a country or territory the platform's ICU data knows (Hassan finding
+ * 4): `XX`, `ZZ` and other unassigned codes have no name and are refused.
+ */
+export function isKnownCountry(value: string): boolean {
+  if (!COUNTRY_VALUE.test(value) || value === 'ZZ' || value === 'EU' || value === 'UN')
+    return false;
+  try {
+    return REGION_NAMES.of(value) !== undefined;
+  } catch {
+    return false;
+  }
+}
 
 /** Every code of the Business details page, in the page's order, as it shows and saves them. */
 export const BUSINESS_CODES: readonly string[] = Object.freeze([
@@ -869,6 +896,7 @@ const BUSINESS_DEFINITIONS: readonly SettingDefinition[] = [
     label: 'Business details: postcode',
     values: [SOCIAL_NONE],
     pattern: POSTCODE_VALUE,
+    valid: (value) => value.toLowerCase() !== SOCIAL_NONE,
     defaultValue: SOCIAL_NONE,
     safeValue: SOCIAL_NONE,
   },
@@ -877,6 +905,7 @@ const BUSINESS_DEFINITIONS: readonly SettingDefinition[] = [
     label: 'Business details: country',
     values: [SOCIAL_NONE],
     pattern: COUNTRY_VALUE,
+    valid: isKnownCountry,
     defaultValue: SOCIAL_NONE,
     safeValue: SOCIAL_NONE,
   },

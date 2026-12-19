@@ -317,16 +317,21 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 
 - Settings › General › Business details at `/settings/business-details`, the fifth page of the
   General group (`apps/admin/src/business-details`; keys `settings.business-details.view` and
-  `.manage`, both protected, no step-up, like Social media). The one place the company's details
-  are kept; the footer company line, the search engines' organisation data and the mail footer
-  read them (wired in the next PR of the phase), and no other page edits them.
+  `.manage`, both protected). Every change spends a fresh two-step code
+  (`settings.business-details.change`, Hassan PR 1930: the legal name and ABN appear on every page
+  and mail). The one source of the company's details: the footer company line, the search
+  engines' organisation data and the mail footer read them (wired in the next PRs of the phase,
+  which also take these fields off the SEO page).
 - Eight settings, each `none` until set: `business-legal-name` (at most 150 characters),
   `business-trading-name` (100), `company-abn` (eleven digits with valid check digits; the code it
   had on Social media, so a stored ABN stays in force), `business-address-street` (100),
-  `business-address-city` (60), `business-address-state` (30), `business-address-postcode` (3 to 10
-  letters, digits, spaces or hyphens) and `business-address-country` (ISO 3166-1 alpha-2 in
-  capitals). Text is plain: trimmed, no double spaces, no control, format (U+200C allowed),
-  line-separator or `<` `>` character, length counted in code points (`isPlainBusinessText`).
+  `business-address-city` (60), `business-address-state` (30), `business-address-postcode` (3 to 12
+  Latin letters, digits, spaces or hyphens) and `business-address-country` (ISO 3166-1 alpha-2 in
+  capitals that ICU can name; `XX`, `ZZ` refused). Text is plain (`isPlainBusinessText`): NFC,
+  trimmed, no double spaces, no control, format (U+200C allowed), surrogate, private-use,
+  unassigned, blank-rendering letter, line-separator or `<` `>` character, at most two combining
+  marks in a row, no word mixing Latin with Cyrillic or Greek, never any spelling of `none`; length
+  counted in code points.
 - `GET` and `PUT settings/admin/business-details` (`changes` + `note`, all or nothing, each with
   its `expectedVersion`; refused in acting-as; reviewed where the Market reviews the area).
 - Audit: `settings.market-text-setting.changed`, set or not set only; the text is on the history

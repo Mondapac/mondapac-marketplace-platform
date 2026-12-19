@@ -6,6 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
 
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+vi.mock('../step-up/step-up.tsx', async () => {
+  const api = await import('../api/client.ts');
+  return {
+    useGuardedCall: () => api.callApi,
+    isStepUpCancelled: (result: { ok: boolean; failure?: { code: string } }) =>
+      !result.ok && result.failure?.code === 'step-up.cancelled',
+  };
+});
 
 import { callApi } from '../api/client.ts';
 import { BusinessDetailsPanel } from './business-details-panel.tsx';
@@ -26,16 +34,18 @@ const wrap = (node: ReactNode) => (
     {node}
   </NextIntlClientProvider>
 );
-const row = (code: string, value: string, version = 0) => ({
+const row = (code: string, value: string, version = 0, reviewed = false) => ({
   code,
   value,
   version,
   updatedAt: null,
-  review: { reviewed: false, risk: 'low' },
+  review: { reviewed, risk: 'low' },
 });
-const defaults = (): BusinessDetailsAnswer => ({
-  settings: CODES.map((code) => row(code, 'none')),
+const defaults = (reviewed = false): BusinessDetailsAnswer => ({
+  settings: CODES.map((code) => row(code, 'none', 0, reviewed)),
 });
+const failure = (status: number, code: string) =>
+  ({ ok: false, status, failure: { status, code, message: '' } }) as never;
 const withRow = (code: string, value: string, version = 1): BusinessDetailsAnswer => ({
   settings: defaults().settings.map((r) => (r.code === code ? row(code, value, version) : r)),
 });
@@ -67,6 +77,10 @@ describe('business details values', () => {
     expect(textValueOf('business-legal-name', 'ش'.repeat(150))).toBe('ش'.repeat(150));
     expect(textValueOf('business-trading-name', 'موندا\u200Cپک')).toBe('موندا\u200Cپک');
     expect(textValueOf('business-address-state', 'S'.repeat(31))).toBeNull();
+    expect(textValueOf('business-legal-name', 'None')).toBeNull();
+    expect(textValueOf('business-legal-name', '\u3164')).toBeNull();
+    expect(textValueOf('business-legal-name', 'MONDA P\u0410C')).toBeNull();
+    expect(textValueOf('business-address-city', 'Cafe\u0301')).toBe('Caf\u00E9');
   });
 
   it('takes an ABN with valid check digits, a postcode and a two-letter country', () => {
@@ -74,7 +88,10 @@ describe('business details values', () => {
     expect(abnValueOf('51824753557')).toBeNull();
     expect(postcodeValueOf(' 4019 ')).toBe('4019');
     expect(postcodeValueOf('40')).toBeNull();
-    expect(postcodeValueOf('SW1A 1AA')).toBe('SW1A 1AA');
+    expect(postcodeValueOf('sw1a 1aa')).toBe('SW1A 1AA');
+    expect(postcodeValueOf('12345-67890')).toBe('12345-67890');
+    expect(postcodeValueOf('none')).toBeNull();
+    expect(countryValueOf('xx')).toBeNull();
     expect(countryValueOf('au')).toBe('AU');
     expect(countryValueOf('Australia')).toBeNull();
     expect(countryValueOf('')).toBe('none');
@@ -172,7 +189,9 @@ describe('BusinessDetailsPanel', () => {
     type('Legal name', 'MONDA <PAC>');
     save();
     expect(
-      await screen.findAllByText('Enter at most 150 characters, with no line breaks or < >.'),
+      await screen.findAllByText(
+        'Use up to 150 characters, without line breaks, < > or hidden formatting characters.',
+      ),
     ).not.toHaveLength(0);
     expect(call).not.toHaveBeenCalled();
   });
@@ -193,6 +212,76 @@ describe('BusinessDetailsPanel', () => {
     save();
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
     expect(field('State').value).toBe('QLD');
+  });
+
+  it('treats a lower-case country equal to the saved one as no change', () => {
+    mount(withRow('business-address-country', 'AU'));
+    type('Country', 'au');
+    expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
+  });
+
+  it('asks a note where the Market reviews the area, and says when the note is refused', async () => {
+    call.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      failure: {
+        status: 400,
+        code: 'validation.failed',
+        message: '',
+        details: { fields: [{ path: 'note', code: 'range' }] },
+      },
+    } as never);
+    mount(defaults(true));
+    type('State', 'QLD');
+    save();
+    expect(
+      await screen.findByText('Write a note for the reviewers (1 to 500 characters).'),
+    ).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    type('Note for reviewers', 'Registered office moved.');
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(call.mock.calls[0]![2]).toEqual({
+      changes: [{ code: 'business-address-state', value: 'QLD', expectedVersion: 0 }],
+      note: 'Registered office moved.',
+    });
+    expect(
+      await screen.findByText('The note was refused. Write 1 to 500 characters.'),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    [403, 'access.denied', "You don't have permission to change these details."],
+    [403, 'access.acting-as-refused', "You can't change settings while acting as someone else."],
+    [429, 'request.throttled', 'Too many attempts. Wait a moment and try again.'],
+    [503, 'service.unavailable', "The service isn't available right now. Try again."],
+  ])('shows the %s %s answer as a banner', async (status, code, text) => {
+    call.mockResolvedValueOnce(failure(status, code));
+    mount();
+    type('State', 'QLD');
+    save();
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it('keeps the draft when the two-step dialog is cancelled', async () => {
+    call.mockResolvedValueOnce(failure(0, 'step-up.cancelled'));
+    mount();
+    type('State', 'QLD');
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(field('State').value).toBe('QLD');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('sends the admin to the session-ended page on 401', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    call.mockResolvedValueOnce(failure(401, 'session.invalid'));
+    mount();
+    type('State', 'QLD');
+    save();
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/session-ended'));
+    vi.unstubAllGlobals();
   });
 
   it('is read-only without the manage key', () => {

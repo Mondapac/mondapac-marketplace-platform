@@ -60,6 +60,7 @@ export const STEP_UP_ACTION_KEYS = [
   'settings.ai-in-house.raise',
   'settings.ai-models.change',
   'settings.ai-settings.revert',
+  'settings.business-details.change',
   'settings.content.change',
   'settings.food-data.change',
   'settings.offer-review-emergency-stop.change',
