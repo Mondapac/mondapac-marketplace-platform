@@ -59,6 +59,7 @@ export type BrandAliasesSetFailure =
   | { readonly code: 'access.unavailable' }
   | { readonly code: 'brand.not-found' }
   | { readonly code: 'conflict.stale' }
+  | { readonly code: 'conflict.retry' }
   | { readonly code: 'brand.alias-limit'; readonly max: number }
   | {
       readonly code: 'brand.alias-taken';
@@ -204,6 +205,9 @@ export class BrandAliasesSet extends UseCase<
           if (!next.ok) return err(next.error);
           const removedCount = await brands.removeAliases(market, id.value, removed);
           const addedNow = await brands.addAliases(market, id.value, added, now);
+          // Another save took one of the spellings between the check and the insert (the unique
+          // index skipped it): nothing of this save is kept, and the admin saves again to see who.
+          if (addedNow.length !== added.length) return err({ code: 'conflict.retry' } as const);
           const link =
             found.state.status === 'active'
               ? await brands.linkUnbranded(market, id.value, addedNow, ALIAS_LINK_LIMIT)

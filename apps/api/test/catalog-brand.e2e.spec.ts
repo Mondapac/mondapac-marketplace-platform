@@ -886,6 +886,15 @@ describe('brand routes over HTTP (integration)', () => {
         expect(file.headers['x-content-type-options']).toBe('nosniff');
         await http().get(`/catalog/brand-images/${code}/${picture.imageId}/h800`).expect(404);
         await http().get(`/catalog/brand-images/${code}/${BRAND_B}/l128`).expect(404);
+
+        // The admin page previews through its relay, under the admin session.
+        const preview = await http()
+          .get(`${ADMIN}/images/${picture.imageId}/l256`)
+          .set(editor)
+          .expect(200);
+        expect(preview.headers['content-type']).toBe('image/png');
+        expect(preview.headers['cache-control']).toBe('private, no-store');
+        await http().get(`${ADMIN}/images/${picture.imageId}/h1600`).set(editor).expect(404);
       });
 
       it('refuses an upload that is not a picture, too small, or without the edit key', async () => {

@@ -470,6 +470,17 @@ describe.each(['AU', 'ZZ'] as const)('brand page in market %s', (code) => {
       expect(!asName.ok && asName.error.code).toBe('brand.alias-taken');
     });
 
+    it('keeps nothing and asks for a retry when another save took a spelling meanwhile', async () => {
+      // The unique index skipped the insert: the check saw the spelling free, the insert did not.
+      brands.addAliases = () => Promise.resolve([]);
+      const result = await build().aliases.execute(adminContext(), {
+        brandId: id(1),
+        version: 1,
+        aliases: ['Nestle', 'Nestle Australia'],
+      });
+      expect(result).toEqual(err({ code: 'conflict.retry' }));
+    });
+
     it('refuses the own name, a stale version, an archived brand and more than 20', async () => {
       const { aliases } = build();
       expect(

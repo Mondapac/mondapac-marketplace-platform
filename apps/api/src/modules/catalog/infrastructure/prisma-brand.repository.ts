@@ -51,6 +51,10 @@ export function brandStateOf(row: BrandRow): BrandState {
  * statements carry the unit's. Every statement runs through `PrismaService.tx(market)`; writes are
  * single statements, never nested. No brand is ever deleted: the database refuses it.
  */
+/** Rows read per page while linking products to a new alias, and the most read in one save. */
+const LINK_PAGE_ROWS = 500;
+const LINK_SCAN_ROWS = 20_000;
+
 export class PrismaBrandRepository implements BrandRepository {
   constructor(
     private readonly prisma: PrismaService,
@@ -266,38 +270,61 @@ export class PrismaBrandRepository implements BrandRepository {
         ),
       ),
     ].filter((word) => word !== '');
-    const candidates = await tx.catalogProduct.findMany({
-      where: {
-        marketId: market.marketId,
-        brandId: null,
-        publishedRevisionId: { not: null },
-        OR: words.map((word) => ({
-          publishedRevision: {
-            attributeValues: { path: ['brand'], string_contains: word, mode: 'insensitive' },
-          },
-        })),
-      },
-      orderBy: { id: 'asc' },
-      take: limit + 1,
-      select: { id: true, publishedRevision: { select: { attributeValues: true } } },
-    });
+    // Read in pages by id: a short word can match many texts that are not the spelling, so one
+    // page of `limit` rows could hold none of the real matches. The scan stops at `limit` matches
+    // or after LINK_SCAN_ROWS rows; either way `more` says the next save may link more.
     const ids: string[] = [];
-    for (const row of candidates.slice(0, limit)) {
-      const values = row.publishedRevision?.attributeValues;
-      const text =
-        typeof values === 'object' && values !== null && !Array.isArray(values)
-          ? brandValueOf(values)
-          : null;
-      if (text !== null && spellings.some((spelling) => sameBrandSpelling(spelling, text))) {
-        ids.push(row.id);
+    let after: string | null = null;
+    let scanned = 0;
+    let more = false;
+    for (;;) {
+      const page: readonly {
+        readonly id: string;
+        readonly publishedRevision: { readonly attributeValues: unknown } | null;
+      }[] = await tx.catalogProduct.findMany({
+        where: {
+          marketId: market.marketId,
+          brandId: null,
+          publishedRevisionId: { not: null },
+          ...(after === null ? {} : { id: { gt: after } }),
+          OR: words.map((word) => ({
+            publishedRevision: {
+              attributeValues: { path: ['brand'], string_contains: word, mode: 'insensitive' },
+            },
+          })),
+        },
+        orderBy: { id: 'asc' },
+        take: LINK_PAGE_ROWS,
+        select: { id: true, publishedRevision: { select: { attributeValues: true } } },
+      });
+      for (const row of page) {
+        const values = row.publishedRevision?.attributeValues;
+        const text =
+          typeof values === 'object' && values !== null && !Array.isArray(values)
+            ? brandValueOf(values as Record<string, unknown>)
+            : null;
+        if (text !== null && spellings.some((spelling) => sameBrandSpelling(spelling, text))) {
+          if (ids.length === limit) {
+            more = true;
+            break;
+          }
+          ids.push(row.id);
+        }
       }
+      scanned += page.length;
+      if (more || page.length < LINK_PAGE_ROWS) break;
+      if (scanned >= LINK_SCAN_ROWS) {
+        more = true;
+        break;
+      }
+      after = page[page.length - 1]!.id;
     }
-    if (ids.length === 0) return { linked: 0, more: candidates.length > limit };
+    if (ids.length === 0) return { linked: 0, more };
     const { count } = await tx.catalogProduct.updateMany({
       where: { marketId: market.marketId, id: { in: ids }, brandId: null },
       data: { brandId },
     });
-    return { linked: count, more: candidates.length > limit };
+    return { linked: count, more };
   }
 
   async moveAliases(market: MarketContext, from: Id<'Brand'>, to: Id<'Brand'>): Promise<void> {

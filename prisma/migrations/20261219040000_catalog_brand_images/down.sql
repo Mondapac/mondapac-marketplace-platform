@@ -5,6 +5,8 @@
 REVOKE DELETE ON TABLE "catalog"."brand_aliases" FROM "mondapac_app";
 REVOKE SELECT, INSERT ON TABLE "catalog"."brand_image_renditions" FROM "mondapac_app";
 REVOKE SELECT, INSERT ON TABLE "catalog"."brand_images" FROM "mondapac_app";
+DROP TRIGGER "brands_check_picture_slots" ON "catalog"."brands";
+DROP FUNCTION "catalog"."brands_check_picture_slots"();
 ALTER TABLE "catalog"."brands"
   DROP CONSTRAINT "brands_logo_image_id_fkey",
   DROP CONSTRAINT "brands_header_image_id_fkey";

@@ -13,6 +13,7 @@ import {
   Query,
   Req,
   Res,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -55,6 +56,7 @@ import {
   EXPORT_FORMATS,
 } from '../application/use-cases/brand-export.use-case';
 import { BrandGet } from '../application/use-cases/brand-get.use-case';
+import { BrandImageView } from '../application/use-cases/brand-image-view.use-case';
 import {
   BrandImageUpload,
   type BrandImageUploadInput,
@@ -105,6 +107,7 @@ export const BRAND_ADMIN_STATUS: Readonly<Record<string, number>> = Object.freez
   'validation.failed': 400,
   'brand.slug-invalid': 400,
   'brand.not-found': 404,
+  'brand-image.not-found': 404,
   'brand-merge-queue.group-not-found': 404,
   'brand.slug-taken': 409,
   'brand.near-duplicate': 409,
@@ -124,6 +127,7 @@ export const BRAND_ADMIN_STATUS: Readonly<Record<string, number>> = Object.freez
   'brand.merge-target-not-active': 409,
   'brand.merge-source-archived': 409,
   'conflict.stale': 409,
+  'conflict.retry': 409,
   'brand.merge-into-itself': 422,
   'batch.too-large': 413,
   'access.unavailable': 503,
@@ -224,6 +228,7 @@ export class BrandAdminController {
     private readonly bulkBrands: BrandBulk,
     private readonly uploadImage: BrandImageUpload,
     private readonly setAliases: BrandAliasesSet,
+    private readonly viewImage: BrandImageView,
   ) {}
 
   @Get()
@@ -499,6 +504,37 @@ export class BrandAdminController {
       this.#logExport(context, 'stream-failed', 500);
       response.destroy();
     }
+  }
+
+  @Get('images/:imageId/:size')
+  @ReadsSession()
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('Content-Security-Policy', 'sandbox')
+  @ApiOperation({
+    summary: 'Read one rendition of a brand picture (admin preview)',
+    description:
+      'The same bytes as the public `catalog/brand-images` route, for the admin page preview ' +
+      'through the panel relay (which forwards UUID ids only, never a Market in the path). ' +
+      '`size` is l128 or l256 (logo, PNG) or h800 or h1600 (header, JPEG).',
+  })
+  @ApiParam({ name: 'imageId', format: 'uuid' })
+  @ApiParam({ name: 'size', enum: ['l128', 'l256', 'h800', 'h1600'] })
+  @ApiOkResponse({ description: 'image/png or image/jpeg bytes' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand-image.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async readImage(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('imageId') imageId: string,
+    @Param('size') size: string,
+  ): Promise<StreamableFile> {
+    const result = await this.viewImage.execute(context, { imageId, size });
+    const outcome = result.ok
+      ? new StreamableFile(result.value.bytes, { type: result.value.contentType })
+      : refusal(result.error, response, context);
+    return this.settle('catalog.brand-image-read', context, outcome);
   }
 
   @Get(':brandId')

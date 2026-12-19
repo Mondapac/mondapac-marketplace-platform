@@ -251,19 +251,24 @@ describe.each(TEST_MARKETS)('brand page store in market %s (database integration
       );
     });
 
-    it('lets a brand point only at an uploaded picture', async () => {
+    it('lets a brand point only at an uploaded picture of the right slot', async () => {
       const brand = await addBrand(`Pic ${tag()}`);
       const logo = await uploadPicture('logo');
+      const header = await uploadPicture('header');
       await app.query(
-        `UPDATE catalog.brands SET logo_image_id = $2, logo_alt = 'Logo' WHERE id = $1`,
-        [brand.state.id, logo],
+        `UPDATE catalog.brands SET logo_image_id = $2, logo_alt = 'Logo', header_image_id = $3
+         WHERE id = $1`,
+        [brand.state.id, logo, header],
       );
-      expect(
-        await sqlState(app, `UPDATE catalog.brands SET header_image_id = $2 WHERE id = $1`, [
+      const set = (column: string, value: string) =>
+        sqlState(app, `UPDATE catalog.brands SET ${column} = $2 WHERE id = $1`, [
           brand.state.id,
-          uuid7(),
-        ]),
-      ).toBe('23503');
+          value,
+        ]);
+      // The slot trigger answers before the foreign key (which stays as the second guard).
+      expect(await set('header_image_id', uuid7())).toBe('23514');
+      expect(await set('header_image_id', logo)).toBe('23514');
+      expect(await set('logo_image_id', header)).toBe('23514');
     });
   });
 

@@ -86,6 +86,32 @@ ALTER TABLE "catalog"."brands"
 -- The foreign keys need an index on the referencing side only for a delete of a picture, which the
 -- application never makes; none is added.
 
+-- A brand's logo is a picture uploaded as a logo, its header one uploaded as a header (the use
+-- case checks it first; this is the database's own guard). Error 23514 names the column.
+CREATE FUNCTION "catalog"."brands_check_picture_slots"() RETURNS trigger
+  LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW."logo_image_id" IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM "catalog"."brand_images"
+    WHERE "id" = NEW."logo_image_id" AND "slot" = 'logo'
+  ) THEN
+    RAISE EXCEPTION 'brands.logo_image_id must name a logo picture'
+      USING ERRCODE = '23514', COLUMN = 'logo_image_id';
+  END IF;
+  IF NEW."header_image_id" IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM "catalog"."brand_images"
+    WHERE "id" = NEW."header_image_id" AND "slot" = 'header'
+  ) THEN
+    RAISE EXCEPTION 'brands.header_image_id must name a header picture'
+      USING ERRCODE = '23514', COLUMN = 'header_image_id';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER "brands_check_picture_slots"
+  BEFORE INSERT OR UPDATE OF "logo_image_id", "header_image_id" ON "catalog"."brands"
+  FOR EACH ROW EXECUTE FUNCTION "catalog"."brands_check_picture_slots"();
+
 -- Grants: a picture and its renditions are inserted and read. An alias may now be removed by an
 -- admin (it was insert-only, moving only with a merge).
 GRANT SELECT, INSERT ON TABLE "catalog"."brand_images" TO "mondapac_app";
