@@ -1616,6 +1616,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       activityReader: true,
       policy: true,
+      treeReader: true,
     }),
     useCaseProvider(BusinessActivitiesActiveQuery, { unitOfWork: true, activityReader: true }),
     useCaseProvider(BusinessActivityLabelsQuery, {
