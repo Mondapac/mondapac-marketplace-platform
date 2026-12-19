@@ -54,8 +54,11 @@ export function ActivityRetireDialog({
   readonly nameOf: (row: RetireRow) => string;
   readonly csrfToken: string;
   readonly onClose: () => void;
-  /** Some activities changed: the list is read again and the notice says how many. */
-  readonly onChanged: (count: number) => void;
+  /**
+   * Some activities changed: the list is read again and the notice says how many. `partial`: the
+   * dialog stays open to list what was refused.
+   */
+  readonly onChanged: (count: number, partial: boolean) => void;
 }) {
   const t = useTranslations('business-activities.retire');
   const tr = useTranslations();
@@ -143,7 +146,7 @@ export function ActivityRetireDialog({
     const failed = answer.body.results.filter((result) => !result.ok);
     const done = answer.body.results.length - failed.length;
     if (failed.length === 0) {
-      onChanged(done);
+      onChanged(done, false);
       return;
     }
     const byId = new Map(rows.map((row) => [row.id, row]));
@@ -157,7 +160,7 @@ export function ActivityRetireDialog({
         }).key,
       })),
     );
-    if (done > 0) onChanged(done);
+    if (done > 0) onChanged(done, true);
   }
 
   const problem = call.problem;
@@ -243,6 +246,7 @@ export function ActivityRetireDialog({
                 <TextAreaField
                   label={t('reason.label')}
                   help={t('reason.help')}
+                  rows={3}
                   maxLength={REASON_MAX}
                   value={reason}
                   error={reasonError ?? undefined}

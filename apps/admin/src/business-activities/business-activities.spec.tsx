@@ -372,6 +372,8 @@ describe('admin business activities', () => {
     });
     fireEvent.click(confirm);
     await expectToast('1 activity was deactivated.');
+    // The dialog closes once everything is done.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('POST', 'catalog/admin/business-activities/bulk/deactivate')[0]?.[2]).toEqual({
       ids: [id(1)],
       reason: 'Merged into Activity 2',

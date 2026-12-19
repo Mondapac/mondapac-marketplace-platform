@@ -94,7 +94,8 @@ export function BusinessActivitiesView({
                 nameOf={(row) => row.names[defaultLocale] ?? row.code}
                 csrfToken={csrfToken}
                 onClose={close}
-                onChanged={(changed) => {
+                onChanged={(changed, partial) => {
+                  if (!partial) close();
                   setNotice(null);
                   toast.success(t(`done.${dialog.action}`, { count: changed }));
                   reload();

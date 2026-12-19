@@ -2,7 +2,7 @@
 
 import { Badge, type MenuItem, type SuperColumn } from '@mondapac/ui';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
@@ -95,7 +95,8 @@ export function ActivitiesList({
   const router = useRouter();
   const nameOf = useCallback((row: ActivityRow): string => row.names[locale] ?? row.code, [locale]);
   const categories = useCategoryOptions();
-  const number = useMemo(() => new Intl.NumberFormat(), []);
+  const intlLocale = useLocale();
+  const number = useMemo(() => new Intl.NumberFormat(intlLocale), [intlLocale]);
   const count = useCallback(
     (value: number | null) => (value === null ? t('not-set') : number.format(value)),
     [t, number],
@@ -199,7 +200,7 @@ export function ActivitiesList({
             header,
             cell: (row) => (
               <time dateTime={row.updatedAt}>
-                {new Date(row.updatedAt).toLocaleDateString(undefined, { timeZone: zone })}
+                {new Date(row.updatedAt).toLocaleDateString(intlLocale, { timeZone: zone })}
               </time>
             ),
           };
@@ -209,7 +210,7 @@ export function ActivitiesList({
             header,
             cell: (row) => (
               <time dateTime={row.createdAt}>
-                {new Date(row.createdAt).toLocaleDateString(undefined, { timeZone: zone })}
+                {new Date(row.createdAt).toLocaleDateString(intlLocale, { timeZone: zone })}
               </time>
             ),
           };
@@ -228,7 +229,7 @@ export function ActivitiesList({
           return { id, header, cell: () => null };
       }
     },
-    [t, tl, nameOf, count, zone],
+    [t, tl, nameOf, count, zone, intlLocale],
   );
 
   const config: PagedListConfig<ActivityListRow> = useMemo(
