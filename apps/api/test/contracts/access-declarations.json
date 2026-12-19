@@ -1221,6 +1221,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "sellers.seller-business-activities-review", "rule": "anonymous" },
   { "name": "sellers.seller-business-activities-system", "rule": "system" },
   {
     "name": "sellers.seller-cultures-own",

@@ -984,6 +984,7 @@ model CatalogOffer {
   tags                        CatalogOfferTag[]
   sellUnits                   CatalogOfferSellUnit[]
   variantRequests             CatalogVariantRequest[]
+  checklistTicks              CatalogOfferChecklistTick[]
 
   /// The target of composite foreign keys (C3); the A1 batch read.
   @@unique([marketId, id])
@@ -2882,5 +2883,24 @@ model CatalogCategoryAgeRule {
   @@id([marketId, categoryId, regionCode])
   @@index([marketId, regionCode])
   @@map("category_age_rules")
+  @@schema("catalog")
+}
+
+/// A review checklist item an admin ticked when approving a seller's first Offer (business
+/// activities v2, phase 5; ADR-0040 decision 4). Insert-only; the item's text at the time is in
+/// the activity's revisions. The grants are hand-written in the migration.
+model CatalogOfferChecklistTick {
+  marketId          String       @map("market_id") @db.VarChar(8)
+  tenantId          String       @map("tenant_id")
+  offerId           String       @map("offer_id") @db.Uuid
+  sellerId          String       @map("seller_id") @db.Uuid
+  itemId            String       @map("item_id") @db.Uuid
+  activityId        String       @map("activity_id") @db.Uuid
+  tickedByAccountId String       @map("ticked_by_account_id") @db.Uuid
+  tickedAt          DateTime     @map("ticked_at") @db.Timestamptz(6)
+  offer             CatalogOffer @relation(fields: [marketId, offerId, sellerId], references: [marketId, id, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, offerId, itemId])
+  @@map("offer_review_checklist_ticks")
   @@schema("catalog")
 }

@@ -529,6 +529,9 @@ import { OwnPlatformProductSearch } from './application/use-cases/own-platform-p
 import { PLATFORM_PRODUCT_SEARCH_READER } from './application/ports/platform-product-search.reader';
 import { SellerCategoryScope } from './application/business-activities/allowed-category-ids';
 import { SELLER_ACTIVITY_READER } from './application/ports/seller-activity.reader';
+import { SELLER_REVIEW_ACTIVITIES_READER } from './application/ports/seller-review-activities.reader';
+import { OFFER_REVIEW_CHECKLIST_STORE } from './application/ports/offer-review-checklist.store';
+import { OfferReviewChecklistRead } from './application/use-cases/offer-review-checklist-read.use-case';
 import { PlatformCategoryPicker } from './application/use-cases/platform-category-picker.use-case';
 import { OwnProductOptions } from './application/use-cases/own-product-options.use-case';
 import { OwnProductSaveDraft } from './application/use-cases/own-product-save-draft.use-case';
@@ -1072,6 +1075,8 @@ const PORT = {
   capability: CATEGORY_PROPOSAL_CAPABILITY,
   proposalPolicy: CATEGORY_PROPOSAL_POLICY,
   sellerActivities: SELLER_ACTIVITY_READER,
+  reviewActivities: SELLER_REVIEW_ACTIVITIES_READER,
+  offerChecklist: OFFER_REVIEW_CHECKLIST_STORE,
   sellerCategories: SellerCategoryScope,
 } as const satisfies Record<string, InjectionToken>;
 
@@ -2977,6 +2982,17 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       claims: true,
       evaluator: true,
       probation: true,
+      offerChecklist: true,
+      reviewActivities: true,
+      activityReader: true,
+    }),
+    // Business activities v2, phase 5: the review checklist of a seller's first Offer.
+    useCaseProvider(OfferReviewChecklistRead, {
+      unitOfWork: true,
+      offers: true,
+      offerChecklist: true,
+      reviewActivities: true,
+      activityReader: true,
     }),
     useCaseProvider(OfferRequestChanges, {
       unitOfWork: true,

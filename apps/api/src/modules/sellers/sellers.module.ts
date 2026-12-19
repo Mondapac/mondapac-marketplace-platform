@@ -227,6 +227,7 @@ import { SellerBusinessActivities } from './application/use-cases/seller-busines
 import { SellerActivityMove } from './application/use-cases/seller-activity-move.use-case';
 import { SellerActivityUsage } from './application/use-cases/seller-activity-usage.use-case';
 import { SellerBusinessActivitiesSystem } from './application/use-cases/seller-business-activities-system.use-case';
+import { SellerBusinessActivitiesReview } from './application/use-cases/seller-business-activities-review.use-case';
 import { CultureApprovedMembers } from './application/use-cases/culture-approved-members.use-case';
 import { CultureDemoteApprovals } from './application/use-cases/culture-demote-approvals.use-case';
 import { CultureDemoteApprovalsSystem } from './application/use-cases/culture-demote-approvals-system.use-case';
@@ -1424,6 +1425,10 @@ const REVIEW_DECISION_PORTS = {
       unitOfWork: true,
       businessActivities: true,
     }),
+    useCaseProvider(SellerBusinessActivitiesReview, {
+      unitOfWork: true,
+      businessActivities: true,
+    }),
     useCaseProvider(SellerActivityUsage, { unitOfWork: true, businessActivities: true }),
     useCaseProvider(SellerActivityMove, {
       unitOfWork: true,
@@ -1495,6 +1500,7 @@ const REVIEW_DECISION_PORTS = {
         AllowedProductTypesSystem,
         SellerBusinessActivities,
         SellerBusinessActivitiesSystem,
+        SellerBusinessActivitiesReview,
         SellerActivityUsage,
         SellerActivityMove,
         BlogAccess,
@@ -1538,6 +1544,7 @@ const REVIEW_DECISION_PORTS = {
         allowedProductTypesSystem: AllowedProductTypesSystem,
         sellerBusinessActivities: SellerBusinessActivities,
         sellerBusinessActivitiesSystem: SellerBusinessActivitiesSystem,
+        sellerBusinessActivitiesReview: SellerBusinessActivitiesReview,
         sellerActivityUsage: SellerActivityUsage,
         sellerActivityMove: SellerActivityMove,
         blogAccess: BlogAccess,
@@ -1581,6 +1588,7 @@ const REVIEW_DECISION_PORTS = {
           allowedProductTypesSystem,
           sellerBusinessActivities,
           sellerBusinessActivitiesSystem,
+          sellerBusinessActivitiesReview,
           sellerActivityUsage,
           sellerActivityMove,
           blogAccess,

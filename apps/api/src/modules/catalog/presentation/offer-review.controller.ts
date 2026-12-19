@@ -39,6 +39,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { OfferApprove } from '../application/use-cases/offer-approve.use-case';
+import { OfferReviewChecklistRead } from '../application/use-cases/offer-review-checklist-read.use-case';
 import { OfferRequestChanges } from '../application/use-cases/offer-request-changes.use-case';
 import {
   REVIEW_QUEUE_KINDS,
@@ -74,6 +75,7 @@ import {
   OfferApproveRequest,
   OfferDecided,
   OfferRequestChangesRequest,
+  OfferReviewChecklistDto,
   ReviewQueueList as ReviewQueueListDto,
 } from './offer-review.dto';
 import { ApiErrorBody } from './platform-product.dto';
@@ -97,6 +99,9 @@ export const OFFER_REVIEW_STATUS: Readonly<Record<string, number>> = Object.free
   'batch.too-large': 413,
   'access.unavailable': 503,
   'claim.check-unavailable': 503,
+  // The review checklist of a seller's first Offer (business activities v2, phase 5).
+  'offer.checklist-incomplete': 409,
+  'offer.checklist-changed': 409,
   // Held changes of live Offers (slice 2c).
   'offer-change.not-found': 404,
   'offer-change.not-pending': 409,
@@ -142,6 +147,7 @@ export class OfferReviewController {
     private readonly exportChanges: AdminOfferChangesExport,
     private readonly viewChange: AdminOfferChangeView,
     private readonly viewStops: OfferReviewStopsView,
+    private readonly readChecklist: OfferReviewChecklistRead,
   ) {}
 
   @Get('review-queue')
@@ -348,7 +354,10 @@ export class OfferReviewController {
       'published. Every certification tag of the Offer is asked again against the published ' +
       'revision: a tag no longer allowed is suspended and the Offer is published off sale; an ' +
       'unanswered check refuses (claim.check-unavailable); a lost race is retried, then ' +
-      'conflict.retry.',
+      "conflict.retry. On the seller's first Offer, checklistItemIds must name every review " +
+      "checklist item of the seller's activities (GET offers/:offerId/review-checklist): a missing " +
+      'item is offer.checklist-incomplete (details.missing), an id off the checklist ' +
+      'offer.checklist-changed.',
   })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'offerId', format: 'uuid' })
@@ -362,7 +371,8 @@ export class OfferReviewController {
     type: ApiErrorBody,
     description:
       'offer.not-pending-review, offer.product-not-published, seller.not-eligible, ' +
-      'conflict.stale or conflict.retry',
+      'conflict.stale, conflict.retry, offer.checklist-incomplete (details.missing) or ' +
+      'offer.checklist-changed',
   })
   @ApiUnprocessableEntityResponse({ type: ApiErrorBody, description: 'claim-text.refused' })
   @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
@@ -377,13 +387,16 @@ export class OfferReviewController {
     @Param('offerId') offerId: string,
     @Body() body: unknown,
   ): Promise<OfferDecided> {
-    const input = closedBody(request, body, ['version']);
+    const input = closedBody(request, body, ['version'], ['checklistItemIds']);
     let outcome: OfferDecided | HttpException;
     if (input instanceof HttpException) outcome = input;
     else {
       const result = await this.approveOffer.execute(context, {
         offerId,
         version: input.version as number,
+        ...(input.checklistItemIds === undefined
+          ? {}
+          : { checklistItemIds: input.checklistItemIds }),
       });
       outcome = result.ok ? {} : refusalWith(OFFER_REVIEW_STATUS, result.error, response, context);
     }
@@ -577,6 +590,36 @@ export class OfferReviewController {
       log('stream-failed');
       response.destroy();
     }
+  }
+
+  @Get('offers/:offerId/review-checklist')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Read the review checklist an approval of this Offer must tick',
+    description:
+      "Needs catalog.product.approve. Business activities v2, phase 5: on the seller's first " +
+      "Offer (required true), the review checklists of the seller's activities, main first; " +
+      'otherwise required false and no activity. ticks are the items stored for this Offer at its ' +
+      'approval (who and when). An unreadable assignment is access.unavailable.',
+  })
+  @ApiParam({ name: 'offerId', format: 'uuid' })
+  @ApiOkResponse({ type: OfferReviewChecklistDto })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'offer.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async reviewChecklist(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('offerId') offerId: string,
+  ): Promise<OfferReviewChecklistDto> {
+    const result = await this.readChecklist.execute(context, { offerId });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as OfferReviewChecklistDto)
+      : refusalWith(OFFER_REVIEW_STATUS, result.error, response, context);
+    return this.settle('catalog.offer-review-checklist-read', context, outcome);
   }
 
   @Get('offer-changes/:changeId')
