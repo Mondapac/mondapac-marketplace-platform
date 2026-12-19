@@ -211,25 +211,27 @@ export function DietReviewDetailView({
             {nutrientRows.length === 0 ? (
               <p className="m-0 text-sm text-fg-muted">{t('no-nutrition')}</p>
             ) : (
-              <table className="w-full max-w-sm border-collapse text-sm">
-                <caption className="pb-1 text-start font-medium">
-                  {facts.basis === 'per-100ml' ? t('per-100ml') : t('per-100g')}
-                </caption>
-                <tbody>
-                  {nutrientRows.map((key) => (
-                    <tr key={key} className="border-t border-line">
-                      <th scope="row" className="py-1 text-start font-normal text-fg-muted">
-                        {tn(key)}
-                      </th>
-                      <td className="py-1 text-end tabular-nums">
-                        {tn(`value.${key === 'energy' ? 'kj' : key === 'sodium' ? 'mg' : 'g'}`, {
-                          value: facts.nutrition[key]!,
-                        })}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="overflow-x-auto">
+                <table className="w-full max-w-sm border-collapse text-sm">
+                  <caption className="pb-1 text-start font-medium">
+                    {facts.basis === 'per-100ml' ? t('per-100ml') : t('per-100g')}
+                  </caption>
+                  <tbody>
+                    {nutrientRows.map((key) => (
+                      <tr key={key} className="border-t border-line">
+                        <th scope="row" className="py-1 text-start font-normal text-fg-muted">
+                          {tn(key)}
+                        </th>
+                        <td className="py-1 text-end tabular-nums">
+                          {tn(`value.${key === 'energy' ? 'kj' : key === 'sodium' ? 'mg' : 'g'}`, {
+                            value: facts.nutrition[key]!,
+                          })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
             <div className="flex flex-col gap-1 text-sm">
               <span className="text-fg-muted">{t('ingredients')}</span>

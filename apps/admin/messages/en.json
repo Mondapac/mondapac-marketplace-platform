@@ -22676,6 +22676,25 @@
             "href": "/catalog/brands/duplicates"
           }
         ]
+      },
+      "diet-reviews": {
+        "title": "Diet reviews",
+        "about": "Products whose food facts need a check against the pack label before free-from facts and diet labels show to buyers.",
+        "good": [
+          "Open a row to compare the facts with the label, then approve or reject. A reject needs a reason, which the seller sees.",
+          "Until a row is approved, buyers see what the product contains but no free-from facts or diet labels.",
+          "You cannot decide food facts your own account entered."
+        ],
+        "related": [
+          {
+            "label": "Food data settings",
+            "href": "/settings/food-data"
+          },
+          {
+            "label": "Missing details",
+            "href": "/catalog/attributes?tab=missing-details"
+          }
+        ]
       }
     },
     "tabbed": {

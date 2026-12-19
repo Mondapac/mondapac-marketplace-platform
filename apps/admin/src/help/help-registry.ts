@@ -111,6 +111,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/blocked-words', slug: 'settings-blocked-words' },
     { route: '/settings/offer-review/categories', slug: 'settings-offer-review-categories' },
     { route: '/offer-reviews/[changeId]', slug: 'offer-reviews-changeId' },
+    { route: '/diet-reviews', slug: 'diet-reviews' },
     { route: '/settings/delivery', slug: 'settings-delivery' },
     { route: '/settings/fleets', slug: 'settings-fleets' },
     { route: '/settings/tax', slug: 'settings-tax' },
