@@ -262,6 +262,13 @@ delivery rules, activity icons).
   revisions). `GET sellers/admin/:sellerId/review/checklist?revisionId=` shows the page.
   Catalog unavailable refuses the approval (fail closed). An activity without items needs no
   tick, so existing activities (all `[]`) change nothing.
+  Known limits (PR 1979 review): the checklists are read before unit 1, and unit 1 re-checks only
+  the seller's activity set, so an item added to an activity in that moment is not required for
+  that approval. Ticks are written in unit 1, before identity decides; when identity refuses they
+  stay as the record of what the reviewer stated, and the next approval rewrites them. An inactive
+  activity still carried by the seller keeps its items; an activity catalog does not know (deleted)
+  needs no tick. Ticks need a signed-in reviewer (otherwise `access.unavailable`). No activity has
+  items until an admin adds them, and the admin panel that ticks them ships in this phase.
 - First product approval (catalog) comes in the next PR of phase 5.
 - `PUT .../:id` (edit) may turn an activity off only while no seller carries it
   (`business-activity.in-use`, 409; unread usage is 503): otherwise the deactivate route moves the

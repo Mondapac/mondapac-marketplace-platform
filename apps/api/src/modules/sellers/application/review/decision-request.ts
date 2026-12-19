@@ -357,7 +357,9 @@ async function beginDecision(
     }
   }
   const { actor } = context;
-  if (checklist.itemIds.length > 0 && actor.kind === 'authenticated') {
+  if (checklist.itemIds.length > 0) {
+    // Ticks name the reviewer; a caller without an account cannot stand behind them (fail closed).
+    if (actor.kind !== 'authenticated') return err({ code: 'access.unavailable' });
     await deps.reviewChecks.recordChecklistTicks(market, sellerId, revisionId, {
       itemIds: checklist.itemIds,
       by: actor.accountId,
