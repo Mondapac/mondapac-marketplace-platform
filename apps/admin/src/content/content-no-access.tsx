@@ -10,7 +10,8 @@ export async function ContentNoAccess({
 }: {
   readonly session: AdminSession;
   /** The CMS menu item to mark: Pages unless the page belongs to Blog, Slides, Popups, Menus or Footer. */
-  readonly activeId?: 'content' | 'blog' | 'slides' | 'popups' | 'menus' | 'footer' | 'translations';
+  readonly activeId?:
+    'content' | 'blog' | 'slides' | 'popups' | 'menus' | 'footer' | 'translations';
 }) {
   const t = await getTranslations('content');
   return (
