@@ -547,7 +547,10 @@ import { TopicList } from './application/use-cases/topic-list.use-case';
 import { TopicAdminController } from './presentation/topic-admin.controller';
 import { BrandCreate } from './application/use-cases/brand-create.use-case';
 import { BrandEdit } from './application/use-cases/brand-edit.use-case';
+import { BrandAliasesSet } from './application/use-cases/brand-aliases-set.use-case';
 import { BrandGet } from './application/use-cases/brand-get.use-case';
+import { BrandImageUpload } from './application/use-cases/brand-image-upload.use-case';
+import { BrandImageView } from './application/use-cases/brand-image-view.use-case';
 import { BrandList } from './application/use-cases/brand-list.use-case';
 import { BrandExport } from './application/use-cases/brand-export.use-case';
 import { BrandMerge } from './application/use-cases/brand-merge.use-case';
@@ -671,6 +674,8 @@ import { ProductsMissingDetailsList } from './application/use-cases/products-mis
 import { ProductsMissingDetailsExport } from './application/use-cases/products-missing-details-export.use-case';
 import { ADMIN_CATEGORY_READER } from './application/ports/admin-category.reader';
 import { CATEGORY_EDIT_STORE } from './application/ports/category-edit.store';
+import { BRAND_IMAGE_PROCESSOR } from './application/ports/brand-image-processor';
+import { BRAND_IMAGE_STORE } from './application/ports/brand-image.store';
 import { CATEGORY_IMAGE_STORE } from './application/ports/category-image.store';
 import {
   AGE_RULE_REGIONS,
@@ -709,6 +714,7 @@ import { CategoryAdminTree } from './application/use-cases/category-admin-tree.u
 import { CategoryImpact } from './application/use-cases/category-impact.use-case';
 import { CategoryAdminController } from './presentation/category-admin.controller';
 import { OwnBrandController } from './presentation/own-brand.controller';
+import { PublicBrandImageController } from './presentation/public-brand-image.controller';
 import { PublicBrandController } from './presentation/public-brand.controller';
 import { catalogProviders } from './infrastructure/catalog-providers';
 import { assertCatalogConfigured } from './infrastructure/market-config-boot-check';
@@ -957,6 +963,8 @@ const PORT = {
   adminCategoryReader: ADMIN_CATEGORY_READER,
   store: CATEGORY_EDIT_STORE,
   categoryImages: CATEGORY_IMAGE_STORE,
+  brandImages: BRAND_IMAGE_STORE,
+  brandImageProcessor: BRAND_IMAGE_PROCESSOR,
   ageRules: CATEGORY_AGE_RULE_STORE,
   ageRuleRegions: AGE_RULE_REGIONS,
   restructure: CATEGORY_RESTRUCTURE_STORE,
@@ -1325,6 +1333,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     TopicAdminController,
     OwnBrandController,
     PublicBrandController,
+    PublicBrandImageController,
     OwnCategoryProposalController,
     CategoryProposalAdminController,
     OwnDescriptionWriterController,
@@ -2470,9 +2479,26 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(CategoryMerge, RESTRUCTURE_DEPS),
     useCaseProvider(CategoryArchive, RESTRUCTURE_DEPS),
     useCaseProvider(ReportRetiredCategories, { unitOfWork: true, retirement: true }),
-    useCaseProvider(BrandGet, { unitOfWork: true, brandReader: true }),
+    useCaseProvider(BrandGet, {
+      unitOfWork: true,
+      brandReader: true,
+      brandImages: true,
+      sellerNames: true,
+    }),
+    useCaseProvider(BrandImageUpload, {
+      unitOfWork: true,
+      brandImages: true,
+      brandImageProcessor: true,
+      objectStore: true,
+      audit: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(BrandImageView, { unitOfWork: true, brandImages: true, objectStore: true }),
+    useCaseProvider(BrandAliasesSet, { unitOfWork: true, brands: true, clock: true, audit: true }),
     useCaseProvider(BrandCreate, {
       unitOfWork: true,
+      brandImages: true,
       brands: true,
       clock: true,
       audit: true,
@@ -2481,6 +2507,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     }),
     useCaseProvider(BrandEdit, {
       unitOfWork: true,
+      brandImages: true,
       brands: true,
       clock: true,
       audit: true,

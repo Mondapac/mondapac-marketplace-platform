@@ -20,6 +20,7 @@ const DETAIL_KEYS = [
   'max',
   'tags',
   'brands',
+  'alias',
   'total',
   'unit',
   'currentCount',

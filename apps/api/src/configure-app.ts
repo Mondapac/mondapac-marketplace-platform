@@ -131,6 +131,9 @@ const SLIDE_IMAGE_PATH = /^\/storefront\/admin\/slide-images\/?(?:\?.*)?$/;
 /** An admin's site logo picture (Appearance tab): `POST /storefront/admin/appearance/logo/images`. */
 const SITE_LOGO_IMAGE_PATH = /^\/storefront\/admin\/appearance\/logo\/images\/?(?:\?.*)?$/;
 
+/** An admin's brand picture (brands v2 phase 2): `POST /catalog/admin/brands/images`. */
+const BRAND_IMAGE_PATH = /^\/catalog\/admin\/brands\/images\/?(?:\?.*)?$/;
+
 /** An admin's SEO tab pictures (SEO tab, phase 1): the share image and the site icon. */
 const SEO_IMAGE_PATH = /^\/storefront\/admin\/seo-images\/(?:share|site-icon)\/?(?:\?.*)?$/;
 
@@ -208,6 +211,27 @@ export function isSeoImageUploadRequest(
   headers: IncomingHttpHeaders = {},
 ): boolean {
   if (method !== 'POST' || url === undefined || !SEO_IMAGE_PATH.test(url)) return false;
+  const csrf = headers[CSRF_HEADER];
+  return (
+    typeof headers.cookie === 'string' &&
+    ADMIN_SESSION_COOKIE.test(headers.cookie) &&
+    typeof csrf === 'string' &&
+    csrf.length > 0
+  );
+}
+
+/**
+ * True for a brand picture upload (a logo of at most 2 MiB or a header of at most 4 MiB, as base64)
+ * that may carry the large body: a POST to the route that holds an admin session cookie and the
+ * CSRF header, the same pre-filter as the category image. A cheap pre-filter only: the actor guard
+ * still checks the session and the CSRF token itself.
+ */
+export function isBrandImageUploadRequest(
+  method: string | undefined,
+  url: string | undefined,
+  headers: IncomingHttpHeaders = {},
+): boolean {
+  if (method !== 'POST' || url === undefined || !BRAND_IMAGE_PATH.test(url)) return false;
   const csrf = headers[CSRF_HEADER];
   return (
     typeof headers.cookie === 'string' &&
@@ -588,6 +612,13 @@ export function configureApp(app: NestExpressApplication): void {
   // request that carries an admin session cookie and the CSRF header.
   app.useBodyParser('raw', {
     type: (request) => isCategoryImageUploadRequest(request.method, request.url, request.headers),
+    limit: PRODUCT_IMAGE_BODY_LIMIT,
+    inflate: false,
+  });
+  // An admin's brand picture takes the same larger body (brands v2 phase 2), under the same
+  // pre-filter as the category image.
+  app.useBodyParser('raw', {
+    type: (request) => isBrandImageUploadRequest(request.method, request.url, request.headers),
     limit: PRODUCT_IMAGE_BODY_LIMIT,
     inflate: false,
   });

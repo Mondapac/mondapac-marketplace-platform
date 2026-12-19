@@ -13,6 +13,7 @@ import {
   Query,
   Req,
   Res,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -41,6 +42,7 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { BrandAliasesSet } from '../application/use-cases/brand-aliases-set.use-case';
 import { BrandApprove } from '../application/use-cases/brand-approve.use-case';
 import { BrandArchive } from '../application/use-cases/brand-archive.use-case';
 import { BrandBulk } from '../application/use-cases/brand-bulk.use-case';
@@ -54,16 +56,25 @@ import {
   EXPORT_FORMATS,
 } from '../application/use-cases/brand-export.use-case';
 import { BrandGet } from '../application/use-cases/brand-get.use-case';
+import { BrandImageView } from '../application/use-cases/brand-image-view.use-case';
+import {
+  BrandImageUpload,
+  type BrandImageUploadInput,
+} from '../application/use-cases/brand-image-upload.use-case';
 import { BrandList } from '../application/use-cases/brand-list.use-case';
 import { BrandMerge } from '../application/use-cases/brand-merge.use-case';
 import { BrandMergeQueueDismiss } from '../application/use-cases/brand-merge-queue-dismiss.use-case';
 import { BrandMergeQueueList } from '../application/use-cases/brand-merge-queue-list.use-case';
 import {
+  BrandAliasesBody,
+  BrandAliasesRequest,
   BrandArchiveRequest,
   BrandBulkRequest,
   BrandCreateRequest,
   BrandDetailBody,
   BrandEditRequest,
+  BrandImageUploadBody,
+  BrandImageUploadRequest,
   BrandListBody,
   BrandMergeBody,
   BrandMergeRequest,
@@ -73,7 +84,14 @@ import {
   MergeQueueDismissedBody,
   MergeQueueDismissRequest,
 } from './brand.dto';
-import { closedBody, numericQuery, pageQuery, refusalWith, type Refusal } from './http-answers';
+import {
+  closedBody,
+  fail,
+  numericQuery,
+  pageQuery,
+  refusalWith,
+  type Refusal,
+} from './http-answers';
 import { ApiErrorBody } from './platform-product.dto';
 import { BulkDecideBody } from './queue-bulk.dto';
 import { writeChunks } from './write-chunks';
@@ -89,10 +107,18 @@ export const BRAND_ADMIN_STATUS: Readonly<Record<string, number>> = Object.freez
   'validation.failed': 400,
   'brand.slug-invalid': 400,
   'brand.not-found': 404,
+  'brand-image.not-found': 404,
   'brand-merge-queue.group-not-found': 404,
   'brand.slug-taken': 409,
   'brand.near-duplicate': 409,
   'brand.alias-taken': 409,
+  'brand.alias-limit': 409,
+  'file.too-large': 413,
+  'file.unsupported-type': 415,
+  'file.too-many-pixels': 422,
+  'file.too-small': 422,
+  'file.unreadable': 422,
+  'file.bad-shape': 422,
   'brand.slug-locked': 409,
   'brand.not-draft': 409,
   'brand.archived': 409,
@@ -101,6 +127,7 @@ export const BRAND_ADMIN_STATUS: Readonly<Record<string, number>> = Object.freez
   'brand.merge-target-not-active': 409,
   'brand.merge-source-archived': 409,
   'conflict.stale': 409,
+  'conflict.retry': 409,
   'brand.merge-into-itself': 422,
   'batch.too-large': 413,
   'access.unavailable': 503,
@@ -162,6 +189,16 @@ const CONTENT_KEYS = [
   'headerImageId',
 ] as const;
 
+/** The body of the large upload route comes as bytes; anything else is passed on to be refused. */
+function jsonOf(body: unknown): unknown {
+  if (!Buffer.isBuffer(body)) return body;
+  try {
+    return JSON.parse(body.toString('utf8')) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Brand administration over HTTP (catalog brand package): list, read, create, edit, archive and
  * approve brands, merge brands, settle the merge queue, and export the list as a file. Every route
@@ -189,6 +226,9 @@ export class BrandAdminController {
     private readonly mergeQueue: BrandMergeQueueList,
     private readonly dismissGroup: BrandMergeQueueDismiss,
     private readonly bulkBrands: BrandBulk,
+    private readonly uploadImage: BrandImageUpload,
+    private readonly setAliases: BrandAliasesSet,
+    private readonly viewImage: BrandImageView,
   ) {}
 
   @Get()
@@ -344,6 +384,55 @@ export class BrandAdminController {
     return this.settle('catalog.brand-bulk', context, outcome);
   }
 
+  @Post('images')
+  @HttpCode(201)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Upload a brand logo or header picture',
+    description:
+      'Needs catalog.brand.edit. `{ slot, image }`, the picture as base64 (JPEG, PNG or WebP, read ' +
+      'from the content). The server writes new, metadata-free files: a logo fitted in 256 and ' +
+      '128 px squares as PNG, WebP and AVIF (transparency kept; at least 64 x 64 px, at most 2 MiB, ' +
+      'no longer than 4 to 1); a header cropped at the centre to 1600 x 400 and 800 x 200 as JPEG, ' +
+      'WebP and AVIF (at least 800 x 200 px, at most 4 MiB). The picture belongs to no brand ' +
+      'until a brand is saved with its id as `logoImageId` or `headerImageId`. The body may be ' +
+      'about 5.6 MB only on this route, and only with an admin session cookie and the CSRF header.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: BrandImageUploadRequest })
+  @ApiCreatedResponse({ type: BrandImageUploadBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiPayloadTooLargeResponse({ type: ApiErrorBody, description: 'file.too-large' })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'file.unsupported-type' })
+  @ApiUnprocessableEntityResponse({
+    type: ApiErrorBody,
+    description: 'file.too-small, file.too-many-pixels, file.unreadable or file.bad-shape',
+  })
+  @ApiServiceUnavailableResponse({
+    type: ApiErrorBody,
+    description: 'access.unavailable (with Retry-After when the image workers are busy)',
+  })
+  async upload(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<BrandImageUploadBody> {
+    let outcome: BrandImageUploadBody | HttpException;
+    if (request.is('application/json') !== 'application/json') {
+      outcome = fail(415, 'request.body-unsupported');
+    } else {
+      // A body that is not an object reaches the use case, which refuses it as validation.failed.
+      const result = await this.uploadImage.execute(context, jsonOf(body) as BrandImageUploadInput);
+      outcome = result.ok
+        ? (JSON.parse(JSON.stringify(result.value)) as BrandImageUploadBody)
+        : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.brand-image-upload', context, outcome);
+  }
+
   @Get('export')
   @ReadsSession()
   @ApiOperation({
@@ -415,6 +504,37 @@ export class BrandAdminController {
       this.#logExport(context, 'stream-failed', 500);
       response.destroy();
     }
+  }
+
+  @Get('images/:imageId/:size')
+  @ReadsSession()
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('Content-Security-Policy', 'sandbox')
+  @ApiOperation({
+    summary: 'Read one rendition of a brand picture (admin preview)',
+    description:
+      'The same bytes as the public `catalog/brand-images` route, for the admin page preview ' +
+      'through the panel relay (which forwards UUID ids only, never a Market in the path). ' +
+      '`size` is l128 or l256 (logo, PNG) or h800 or h1600 (header, JPEG).',
+  })
+  @ApiParam({ name: 'imageId', format: 'uuid' })
+  @ApiParam({ name: 'size', enum: ['l128', 'l256', 'h800', 'h1600'] })
+  @ApiOkResponse({ description: 'image/png or image/jpeg bytes' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand-image.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async readImage(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('imageId') imageId: string,
+    @Param('size') size: string,
+  ): Promise<StreamableFile> {
+    const result = await this.viewImage.execute(context, { imageId, size });
+    const outcome = result.ok
+      ? new StreamableFile(result.value.bytes, { type: result.value.contentType })
+      : refusal(result.error, response, context);
+    return this.settle('catalog.brand-image-read', context, outcome);
   }
 
   @Get(':brandId')
@@ -526,6 +646,56 @@ export class BrandAdminController {
         : refusal(result.error, response, context);
     }
     return this.settle('catalog.brand-edit', context, outcome);
+  }
+
+  @Put(':brandId/aliases')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Replace the other spellings of a brand',
+    description:
+      'Needs catalog.brand.edit. The whole list of other spellings (aliases) and the version the ' +
+      'admin saw; spellings are compared apart from case and spaces. A new spelling must not be ' +
+      'the brand name or a spelling another brand holds (brand.alias-taken with details.alias and ' +
+      'details.brands). Adding past 20 spellings is brand.alias-limit; removing is always allowed. ' +
+      "On an active brand, published products of the request's Market with no brand whose text is " +
+      'a new spelling are linked to it (at most 1000 per save; `moreToLink` says more may match). ' +
+      'A removed spelling unlinks nothing until the product is published again. The brand gets a ' +
+      'new version. An archived brand is brand.archived.',
+  })
+  @ApiParam(BRAND_PARAM)
+  @ApiHeader(CSRF)
+  @ApiBody({ type: BrandAliasesRequest })
+  @ApiOkResponse({ type: BrandAliasesBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand.not-found' })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description:
+      'conflict.stale, brand.archived, brand.alias-limit (details.max) or brand.alias-taken ' +
+      '(details.alias, details.brands)',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async aliases(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('brandId') brandId: string,
+    @Body() body: unknown,
+  ): Promise<BrandAliasesBody> {
+    const input = closedBody(request, body, ['version', 'aliases']);
+    let outcome: BrandAliasesBody | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.setAliases.execute(context, { ...input, brandId });
+      outcome = result.ok
+        ? (JSON.parse(JSON.stringify(result.value)) as BrandAliasesBody)
+        : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.brand-aliases-set', context, outcome);
   }
 
   @Post(':brandId/archive')

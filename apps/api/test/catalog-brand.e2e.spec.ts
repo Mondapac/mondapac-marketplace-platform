@@ -2,7 +2,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import sharp from 'sharp';
 import request from 'supertest';
+import { BRAND_IMAGE_STORE } from '../src/modules/catalog/application/ports/brand-image.store';
 import { BRAND_READER } from '../src/modules/catalog/application/ports/brand.reader';
 import { BRAND_REPOSITORY } from '../src/modules/catalog/application/ports/brand.repository';
 import { SELLER_ELIGIBILITY_READER } from '../src/modules/catalog/application/ports/seller-eligibility.reader';
@@ -14,8 +16,10 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
+import { MemoryObjectStore } from '../src/platform/storage/disk-object-store';
+import { OBJECT_STORE } from '../src/platform/storage/object-store';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
-import { brandState, MemoryBrands } from './support/catalog-brand-fakes';
+import { brandState, MemoryBrandImages, MemoryBrands } from './support/catalog-brand-fakes';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { createTestApp } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
@@ -54,6 +58,8 @@ describe('brand routes over HTTP (integration)', () => {
   let clock: FixedClock;
   let eligible: boolean;
   const brands = new MemoryBrands();
+  const brandImages = new MemoryBrandImages();
+  const objects = new MemoryObjectStore();
   const http = () => request(app.getHttpServer());
 
   async function boot(env: Record<string, string> = {}) {
@@ -69,6 +75,10 @@ describe('brand routes over HTTP (integration)', () => {
           .useValue(brands)
           .overrideProvider(BRAND_READER)
           .useValue(brands)
+          .overrideProvider(BRAND_IMAGE_STORE)
+          .useValue(brandImages)
+          .overrideProvider(OBJECT_STORE)
+          .useValue(objects)
           .overrideProvider(SELLER_ELIGIBILITY_READER)
           .useValue({ isEligible: () => Promise.resolve(eligible) }),
     }));
@@ -793,6 +803,164 @@ describe('brand routes over HTTP (integration)', () => {
           .set(editor)
           .send({ groupKey: 'acmetea' })
           .expect(404);
+      });
+    });
+
+    describe('admin routes: the brand page', () => {
+      const png = (width: number, height: number) =>
+        sharp({
+          create: { width, height, channels: 4, background: { r: 200, g: 40, b: 40, alpha: 0.5 } },
+        })
+          .png()
+          .toBuffer();
+
+      it('uploads a logo, saves it on a brand, reads the page and serves the picture publicly', async () => {
+        await boot();
+        await seeded(code);
+        const editor = adminSession(code, EDITOR, 21);
+        const image = (await png(300, 150)).toString('base64');
+        const uploaded = await http()
+          .post(`${ADMIN}/images`)
+          .set(editor)
+          .send({ slot: 'logo', image })
+          .expect(201);
+        const picture = (
+          uploaded.body as {
+            picture: {
+              imageId: string;
+              width: number;
+              sizes: Record<string, Record<string, string>>;
+            };
+          }
+        ).picture;
+        expect(uploaded.body).toMatchObject({ slot: 'logo', picture: { width: 256, height: 128 } });
+        expect(picture.sizes['l128']).toEqual({
+          png: `/catalog/brand-images/${code}/${picture.imageId}/l128`,
+          webp: `/catalog/brand-images/${code}/${picture.imageId}/l128.webp`,
+          avif: `/catalog/brand-images/${code}/${picture.imageId}/l128.avif`,
+        });
+
+        const saved = await http()
+          .put(`${ADMIN}/${BRAND_A}`)
+          .set(editor)
+          .send({
+            version: 1,
+            name: 'Acme Foods',
+            logoImageId: picture.imageId,
+            logoAlt: 'Acme Foods logo',
+          })
+          .expect(200);
+        expect(saved.body).toMatchObject({ brand: { logoImageId: picture.imageId } });
+        // A logo saved as the header is refused.
+        const wrongSlot = await http()
+          .put(`${ADMIN}/${BRAND_A}`)
+          .set(editor)
+          .send({
+            version: 2,
+            name: 'Acme Foods',
+            logoImageId: picture.imageId,
+            logoAlt: 'Acme Foods logo',
+            headerImageId: picture.imageId,
+          })
+          .expect(400);
+        expect(wrongSlot.body).toMatchObject({
+          code: 'validation.failed',
+          details: { fields: [{ path: 'headerImageId', code: 'not-found' }] },
+        });
+
+        const page = await http().get(`${ADMIN}/${BRAND_A}`).set(editor).expect(200);
+        expect(page.body).toMatchObject({
+          logo: { imageId: picture.imageId },
+          header: null,
+          publishedProductCount: expect.any(Number) as unknown,
+          sellerCount: expect.any(Number) as unknown,
+          mergedIntoName: null,
+        });
+
+        // The picture needs no session; the Market is in the path.
+        const file = await http()
+          .get(`/catalog/brand-images/${code}/${picture.imageId}/l128.webp`)
+          .expect(200);
+        expect(file.headers['content-type']).toBe('image/webp');
+        expect(file.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+        expect(file.headers['x-content-type-options']).toBe('nosniff');
+        await http().get(`/catalog/brand-images/${code}/${picture.imageId}/h800`).expect(404);
+        await http().get(`/catalog/brand-images/${code}/${BRAND_B}/l128`).expect(404);
+
+        // The admin page previews through its relay, under the admin session.
+        const preview = await http()
+          .get(`${ADMIN}/images/${picture.imageId}/l256`)
+          .set(editor)
+          .expect(200);
+        expect(preview.headers['content-type']).toBe('image/png');
+        expect(preview.headers['cache-control']).toBe('private, no-store');
+        await http().get(`${ADMIN}/images/${picture.imageId}/h1600`).set(editor).expect(404);
+      });
+
+      it('refuses an upload that is not a picture, too small, or without the edit key', async () => {
+        await boot();
+        await seeded(code);
+        const editor = adminSession(code, EDITOR, 22);
+        const text = await http()
+          .post(`${ADMIN}/images`)
+          .set(editor)
+          .send({ slot: 'logo', image: Buffer.from('<svg></svg>').toString('base64') })
+          .expect(415);
+        expect(text.body).toMatchObject({ code: 'file.unsupported-type' });
+        const small = await http()
+          .post(`${ADMIN}/images`)
+          .set(editor)
+          .send({ slot: 'header', image: (await png(400, 100)).toString('base64') })
+          .expect(422);
+        expect(small.body).toMatchObject({ code: 'file.too-small' });
+        const wide = await http()
+          .post(`${ADMIN}/images`)
+          .set(editor)
+          .send({ slot: 'logo', image: (await png(500, 100)).toString('base64') })
+          .expect(422);
+        expect(wide.body).toMatchObject({ code: 'file.bad-shape' });
+        const reader = adminSession(code, MODERATOR, 23);
+        await http()
+          .post(`${ADMIN}/images`)
+          .set(reader)
+          .send({ slot: 'logo', image: (await png(100, 100)).toString('base64') })
+          .expect(403);
+      });
+
+      it('replaces the other spellings and names the brand holding a taken one', async () => {
+        await boot();
+        await seeded(code);
+        const editor = adminSession(code, EDITOR, 24);
+        const set = await http()
+          .put(`${ADMIN}/${BRAND_A}/aliases`)
+          .set(editor)
+          .send({ version: 1, aliases: ['Acme Co', 'ACME AUSTRALIA'] })
+          .expect(200);
+        expect(set.body).toMatchObject({
+          aliases: ['ACME AUSTRALIA', 'Acme Co'],
+          added: 2,
+          removed: 0,
+          brand: { version: 2 },
+        });
+        const taken = await http()
+          .put(`${ADMIN}/${BRAND_B}/aliases`)
+          .set(editor)
+          .send({ version: 1, aliases: ['acme co'] })
+          .expect(409);
+        expect(taken.body).toMatchObject({
+          code: 'brand.alias-taken',
+          details: { alias: 'acme co', brands: [{ id: BRAND_A }] },
+        });
+        await http()
+          .put(`${ADMIN}/${BRAND_A}/aliases`)
+          .set(editor)
+          .send({ version: 1, aliases: [] })
+          .expect(409);
+        await http()
+          .put(`${ADMIN}/${BRAND_A}/aliases`)
+          .set(editor)
+          .send({ version: 2, aliases: [], extra: true })
+          .expect(400);
       });
     });
 

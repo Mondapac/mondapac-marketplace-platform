@@ -1817,7 +1817,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'version',
       ],
     },
-    'catalog.brand_aliases': { table: ['INSERT', 'SELECT'], columnUpdate: ['brand_id'] },
+    // Brands v2 phase 2: an admin may remove an alias (the brand page's alias editor).
+    'catalog.brand_aliases': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['brand_id'],
+    },
+    // Brands v2 phase 2: brand pictures and their renditions are insert-only.
+    'catalog.brand_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'catalog.brand_image_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.brand_merge_candidates': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['resolution', 'resolved_at', 'resolved_by', 'status'],

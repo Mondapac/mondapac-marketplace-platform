@@ -7,7 +7,11 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
-import { brandState, MemoryBrands } from '../../../../../test/support/catalog-brand-fakes';
+import {
+  brandState,
+  MemoryBrandImages,
+  MemoryBrands,
+} from '../../../../../test/support/catalog-brand-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { AuthorisationCheck } from '../../../../platform/authz';
@@ -69,7 +73,14 @@ describe.each(['AU', 'ZZ'] as const)('brand bulk in market %s', (code) => {
 
   const build = () => {
     const gate = createUseCaseGate(markets, check);
-    const base = { unitOfWork, brands, clock, audit, contentFilter: new ContentFilter(markets) };
+    const base = {
+      unitOfWork,
+      brands,
+      brandImages: new MemoryBrandImages(),
+      clock,
+      audit,
+      contentFilter: new ContentFilter(markets),
+    };
     return new BrandBulk(gate, {
       unitOfWork,
       brandReader: brands,

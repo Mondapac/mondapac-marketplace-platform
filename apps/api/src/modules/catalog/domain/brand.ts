@@ -25,6 +25,8 @@ export const BRAND_LOGO_ALT_MAX = 200;
 export const BRAND_ARCHIVE_REASON_MAX = 500;
 /** How many proposals of one seller may wait for a decision at once. */
 export const MAX_OPEN_PROPOSALS_PER_SELLER = 5;
+/** The most other spellings an admin may give a brand (a merge may leave more; none is removed). */
+export const MAX_BRAND_ALIASES = 20;
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const COUNTRY_PATTERN = /^[A-Z]{2}$/;
@@ -354,6 +356,15 @@ export class Brand {
         updatedAt: input.now,
       }),
     );
+  }
+
+  /**
+   * The other spellings (aliases) of a draft or active brand changed: the brand gets a new version,
+   * so an editor that read the old aliases is told to reload. An archived brand is final.
+   */
+  aliasesChanged(input: { readonly now: Temporal.Instant }): Result<Brand, BrandRefusal> {
+    if (this.#state.status === 'archived') return err({ code: 'brand.archived' });
+    return ok(this.#next({ updatedAt: input.now }));
   }
 
   /** `draft` to `active` by an admin: the approval of a proposal. */

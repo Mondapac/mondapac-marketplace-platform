@@ -59,6 +59,38 @@ export interface BrandRepository {
     now: Temporal.Instant,
   ): Promise<readonly string[]>;
 
+  /**
+   * Brands other than `except` that hold this spelling apart from case: as an alias (any status:
+   * a spelling belongs to one brand only, archived or not) or as the name of a brand that is not
+   * archived. At most `limit`, oldest first. The alias editor's conflict check.
+   */
+  spellingHolders(
+    market: MarketContext,
+    spelling: string,
+    except: Id<'Brand'>,
+    limit: number,
+  ): Promise<readonly BrandState[]>;
+
+  /** Removes these stored spellings of `brandId` (exact text, as `aliasesOf` gave them). */
+  removeAliases(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    aliases: readonly string[],
+  ): Promise<number>;
+
+  /**
+   * Links to `brandId` the products of this Market that have a published revision, no brand yet,
+   * and a published `brand` text that is one of `spellings` apart from case and spaces (what the
+   * publish resolver would now find through the new aliases). At most `limit` products are
+   * linked in one call; `more` says some were left for a later save or publish.
+   */
+  linkUnbranded(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    spellings: readonly string[],
+    limit: number,
+  ): Promise<{ readonly linked: number; readonly more: boolean }>;
+
   /** Re-points the aliases of `from` to `to`. */
   moveAliases(market: MarketContext, from: Id<'Brand'>, to: Id<'Brand'>): Promise<void>;
 
