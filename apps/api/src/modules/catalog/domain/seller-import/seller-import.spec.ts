@@ -454,6 +454,34 @@ describe('sell-from-catalogue', () => {
     for (const group of none) {
       expect(group.rows[0]!.issues.map((i) => i.code)).toContain('category.not-in-activity');
     }
+    // An update row of an Offer the seller already has is never refused for the scope.
+    const owned: SellerCheckFacts = {
+      ...facts,
+      offersBySku: new Map([
+        [
+          'FISH-1',
+          {
+            offerId: 'o-fish',
+            productId: 'p-fish',
+            productCode: 'P-FISH',
+            sellerSku: 'FISH-1',
+            productScope: 'PLATFORM' as const,
+            productTypeCode: 'simple',
+            variants: [],
+            publishedAxes: null,
+          },
+        ],
+      ]),
+      ownSkuByProductId: new Map([['p-fish', 'FISH-1']]),
+    };
+    const update = checkSellerFile(
+      [rowOf(header, 2, { 'Seller SKU': 'FISH-1', 'Product code': 'P-FISH' })],
+      map,
+      scoped,
+      owned,
+    );
+    expect(update[0]!.rows[0]!.issues.map((i) => i.code)).not.toContain('category.not-in-activity');
+    expect(update[0]!.plan).toMatchObject({ kind: 'update' });
     // No scope given: not checked here (the Offer create checks it).
     const unscoped = checkSellerFile(rows, map, env, facts);
     expect(unscoped[1]!.rows[0]!.issues.map((i) => i.code)).not.toContain(

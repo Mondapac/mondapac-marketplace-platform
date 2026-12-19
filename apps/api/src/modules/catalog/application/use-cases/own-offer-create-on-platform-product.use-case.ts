@@ -195,6 +195,9 @@ export class OwnOfferCreateOnPlatformProduct extends UseCase<
       return err({ code: 'type.not-allowed' });
     }
     // The activity scope opens a unit of its own, so it is asked outside any unit. Fail closed.
+    // Accepted window (as in the seller submit): the scope is read once, here; the write unit
+    // re-reads the product's categories against this same set. An activity change between this
+    // read and the commit is not seen by this create; the next create reads it afresh.
     const scope = await deps.sellerCategories.allowedCategoryIdsForSeller(context, sellerId);
     if (!scope.ok) return err({ code: 'access.unavailable' });
     const allowedCategories = scope.value;

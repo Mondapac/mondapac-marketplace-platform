@@ -106,6 +106,8 @@ describe.each(['AU', 'ZZ'] as const)(
         allowed?: AllowedProductTypes | null;
         /** The product's published categories (default: one inside the scope). */
         categories?: readonly string[] | null;
+        /** The categories the second read (in the write unit) answers, when they differ. */
+        categoriesAtWrite?: readonly string[];
         /** The seller's activity scope; null = cannot be read (default: holds CAT_IN). */
         scope?: readonly string[] | null;
         /** Scope reads made, to prove the guard order. */
@@ -152,6 +154,7 @@ describe.each(['AU', 'ZZ'] as const)(
       };
       const reserved: number[] = [];
       const scopeReads: number[] = [];
+      const shapeReads: number[] = [];
       const categories = options.categories === undefined ? [CAT_IN] : options.categories;
       const scope = options.scope === undefined ? [CAT_IN] : options.scope;
       const useCase = new OwnOfferCreateOnPlatformProduct(gate, {
@@ -166,12 +169,16 @@ describe.each(['AU', 'ZZ'] as const)(
           save: () => Promise.reject(new Error('unused')),
         },
         revisions: {
-          claimShapes: (_m, refs) =>
-            Promise.resolve(
-              categories === null
-                ? []
-                : refs.map((ref) => ({ ...ref, categoryIds: categories, variantIds: [] })),
-            ),
+          claimShapes: (_m, refs) => {
+            shapeReads.push(1);
+            const now =
+              shapeReads.length > 1 && options.categoriesAtWrite !== undefined
+                ? options.categoriesAtWrite
+                : categories;
+            return Promise.resolve(
+              now === null ? [] : refs.map((ref) => ({ ...ref, categoryIds: now, variantIds: [] })),
+            );
+          },
         },
         sellerCategories: {
           allowedCategoryIdsForSeller: () => {
@@ -550,6 +557,18 @@ describe.each(['AU', 'ZZ'] as const)(
           error: { code: 'product.not-found' },
         });
         expect(r.scopeReads).toHaveLength(0);
+      });
+
+      it('re-checks the categories in the write unit: a change published since the guard refuses', async () => {
+        const r = rig({ categories: [CAT_IN], categoriesAtWrite: [CAT_OUT] });
+        expect(await r.useCase.execute(contextOf('seller'), request(r.state!.id))).toEqual({
+          ok: false,
+          error: { code: 'category.not-in-activity' },
+        });
+        // The claim check ran (between the two reads); nothing was stored or announced.
+        expect(r.checked).toHaveLength(1);
+        expect(r.stored).toHaveLength(0);
+        expect(r.events).toHaveLength(0);
       });
 
       it('checks the product type before the scope (type.not-allowed wins)', async () => {

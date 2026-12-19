@@ -963,10 +963,6 @@ export function checkCatalogueRow(
   if (product !== null && env.allowedTypes !== 'all' && !env.allowedTypes.has(product.typeCode)) {
     issues.add('error', 'productCode', 'type.not-allowed');
   }
-  const scope = env.allowedCategoryIds;
-  if (product !== null && scope !== undefined && !product.categoryIds.some((id) => scope.has(id))) {
-    issues.add('error', 'productCode', 'category.not-in-activity');
-  }
   let kind: 'create' | 'update' = 'create';
   if (product !== null && existing !== null) {
     if (existing.productId === product.productId) kind = 'update';
@@ -975,6 +971,17 @@ export function checkCatalogueRow(
     if (facts.ownSkuByProductId.has(product.productId)) {
       issues.add('error', 'productCode', 'offer.exists-for-product');
     }
+  }
+  // The activity scope gates new Offers only: an update row of an Offer the seller already has is
+  // never refused for it (existing Offers are not touched; ADR-0040 obligation 1).
+  const scope = env.allowedCategoryIds;
+  if (
+    product !== null &&
+    existing === null &&
+    scope !== undefined &&
+    !product.categoryIds.some((id) => scope.has(id))
+  ) {
+    issues.add('error', 'productCode', 'category.not-in-activity');
   }
   const creating = existing === null;
 

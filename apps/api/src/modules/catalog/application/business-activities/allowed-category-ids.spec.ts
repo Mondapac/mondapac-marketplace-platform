@@ -146,10 +146,31 @@ describe.each(FIXTURES)('allowedCategoryIdsForSeller in market $code', ({ code, 
   });
 
   it('allows the linked category and everything below it (children inherit)', async () => {
-    // rice sits under a category merged into pantry; truffle under a hidden one.
+    // rice sits under a category merged into pantry; truffle under a hidden one. legacy itself
+    // (merged into pantry) is in the scope: products a merge left on it stay offerable.
     expect(await allowed()).toEqual(
-      [c('pantry'), c('oils'), c('olive'), c('secret'), c('truffle'), c('rice')].sort(),
+      [
+        c('pantry'),
+        c('oils'),
+        c('olive'),
+        c('secret'),
+        c('truffle'),
+        c('rice'),
+        c('legacy'),
+      ].sort(),
     );
+  });
+
+  it('follows a chain of merges to the live target, and not into another scope', () => {
+    const chain = [
+      ...tree,
+      node('older', null, 'merged', 'legacy'),
+      node('elsewhere', null, 'merged', 'hand'),
+    ];
+    const scope = categoryIdsAtOrBelow(chain, [c('pantry')]);
+    expect(scope.has(c('older'))).toBe(true);
+    expect(scope.has(c('elsewhere'))).toBe(false);
+    expect(categoryIdsAtOrBelow(chain, [c('hand')]).has(c('elsewhere'))).toBe(true);
   });
 
   it('joins the scopes of every active activity, main and extra', async () => {
@@ -162,6 +183,7 @@ describe.each(FIXTURES)('allowedCategoryIdsForSeller in market $code', ({ code, 
         c('secret'),
         c('truffle'),
         c('rice'),
+        c('legacy'),
         c('tools'),
         c('hand'),
         c('saws'),
