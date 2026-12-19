@@ -201,10 +201,22 @@ Where it applies (SELLER scope only; platform and admin paths are unchanged):
   submit, so seller-import drafts meet it when they are submitted.
 - category proposal: a parent outside is `validation.failed` with `platformParentId`
   `category.not-in-activity`.
+- Offer on a PLATFORM product (`own-offer.create-on-platform-product`, ADR-0040 obligation 1;
+  business activities v2 phase 1 PR 1, 19 Dec 2026): the product must have at least one category of
+  its published revision inside the scope, else `category.not-in-activity` (HTTP 422). Checked after
+  the type rule and before the claim-text control, and again in the write unit with the same set.
+  The import row use case (`own-import.row-offer-create`) calls the same use case, so a run never
+  creates an Offer outside the scope (the row fails with that code). Existing Offers are not touched.
+- seller import check of a `sell-from-catalogue` file: a row on a product outside the scope is the
+  row issue `category.not-in-activity` at `productCode` (facts carry the published categories);
+  an unreadable scope refuses the check with `access.unavailable`. `my-products` files keep the
+  submit-time check.
 
 Deferred (docs/future-enhancements, FE-167 to FE-170): admin per-seller exceptions; the scope in
-admin bulk moves, seller import check time and the seller's platform-product search; an impact
-count before an activity or link is removed; the proposal form's parent list.
+admin bulk moves and the `my-products` import check; an impact count before an activity or link is
+removed; the proposal form's parent list. Business activities v2 future items: FE-20261219-*
+(storefront pages by activity, AI activity suggestion at sign-up, per-activity commission and
+delivery rules, activity icons).
 
 ## Offer review policy at first publication (ADR-0051, risk-based Offer approval slice 2)
 

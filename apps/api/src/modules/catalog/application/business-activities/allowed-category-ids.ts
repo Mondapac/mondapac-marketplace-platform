@@ -30,8 +30,11 @@ export interface SellerCategoryScopeDependencies {
  * (`liveCategoryTree`: a merged ancestor is followed to the one it went into, an archived one is
  * skipped), except that a hidden category counts here as a link in the chain, so a hidden node
  * under a linked category stays inside the scope (whether it may be offered or saved is the other
- * rules' business). A linked id that is not live adds nothing. A tree that cannot be built throws
- * `CategoryTreeUnavailableError`.
+ * rules' business). A linked id that is not live adds nothing. A merged category whose merge chain
+ * ends in a category inside the scope is in the scope too: a merge moves the children but not the
+ * products, so a published revision can still name the merged id (business activities v2, PR 1920).
+ * It is never offered as a choice (choices come from the live tree). A tree that cannot be built
+ * throws `CategoryTreeUnavailableError`.
  */
 export function categoryIdsAtOrBelow(
   nodes: readonly StoredCategoryNode[],
@@ -60,6 +63,18 @@ export function categoryIdsAtOrBelow(
     if (allowed.has(id)) continue;
     allowed.add(id);
     queue.push(...(children.get(id) ?? []));
+  }
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  for (const node of nodes) {
+    if (node.status !== 'merged') continue;
+    let target = node.mergedIntoId;
+    // Bounded by the tree size, so a stored cycle cannot loop.
+    for (let hops = 0; target !== null && hops < nodes.length; hops += 1) {
+      const next = byId.get(target);
+      if (next === undefined || next.status !== 'merged') break;
+      target = next.mergedIntoId;
+    }
+    if (target !== null && allowed.has(target)) allowed.add(node.id);
   }
   return allowed;
 }

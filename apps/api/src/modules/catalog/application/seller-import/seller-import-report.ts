@@ -33,6 +33,8 @@ export function sellerProblemText(code: string, column: string, otherRow?: numbe
       return 'No product type with this name';
     case 'type.not-allowed':
       return 'Your account is not set up to sell this product type';
+    case 'category.not-in-activity':
+      return "This product is outside your shop's business activities";
     case 'gtin.invalid':
       return 'Not a valid barcode';
     case 'gtin.duplicate':
