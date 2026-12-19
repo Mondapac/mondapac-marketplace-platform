@@ -14057,7 +14057,8 @@
       },
       "archived": "This brand is archived. It cannot be changed.",
       "merged": "This brand was merged into {name}. It cannot be changed.",
-      "reload": "Show the latest version"
+      "reload": "Show the latest version",
+      "created-spellings-left": "The brand was created. Its other spellings are not saved yet: fix them and save again."
     }
   },
   "reviews-moderation": {

@@ -122,9 +122,12 @@ export function BrandPage({
   const tb = useTranslations('brands');
   const tr = useTranslations();
   const router = useRouter();
-  const creating = brand === null;
+  // A new brand whose content is saved but whose spellings were refused: it stays on this page,
+  // and the next save edits it (never creates it twice).
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const creating = brand === null && createdId === null;
   const editable = canEdit && brand?.status !== 'archived';
-  const slugEditable = editable && (creating || brand.status === 'draft');
+  const slugEditable = editable && (brand === null ? createdId === null : brand.status === 'draft');
   // What is saved: the page is mounted again (a new key) when the server's brand changes, so this
   // moves only when a save is part done (the content saved, the spellings refused).
   const [baseline, setBaseline] = useState<BrandFormState>(() =>
@@ -211,14 +214,14 @@ export function BrandPage({
     setErrors(found);
     setProblem(null);
     if (Object.keys(found).length > 0) return;
-    let id = brand?.id ?? null;
+    let id = brand?.id ?? createdId;
     let seen = version;
-    if (creating || contentDirty) {
+    if (id === null || contentDirty) {
       const body = bodyOf(form, slugEditable);
       const answer =
-        brand === null
+        id === null
           ? await call.run<BrandWrap>('POST', API_BRANDS, body)
-          : await call.run<BrandWrap>('PUT', `${API_BRANDS}/${brand.id}`, { ...body, version });
+          : await call.run<BrandWrap>('PUT', `${API_BRANDS}/${id}`, { ...body, version });
       if (!answer.ok) {
         if (answer.problem !== null) {
           setProblem(answer.problem);
@@ -227,6 +230,7 @@ export function BrandPage({
         return;
       }
       id = answer.body.brand.id;
+      if (brand === null) setCreatedId(id);
       seen = answer.body.brand.version;
       setVersion(seen);
       setBaseline((current) => ({ ...form, aliases: current.aliases }));
@@ -239,9 +243,8 @@ export function BrandPage({
         aliases: form.aliases,
       });
       if (!answer.ok) {
+        // The problem and the typed spellings stay; a new brand is saved already (see above).
         if (answer.problem !== null) setProblem(answer.problem);
-        // A new brand is saved already: its own page shows it, without the spellings.
-        if (creating) router.replace(brandPath(id));
         return;
       }
       linked = answer.body;
@@ -258,7 +261,7 @@ export function BrandPage({
         }),
       );
     }
-    if (creating) router.replace(brandPath(id));
+    if (brand === null) router.replace(brandPath(id));
     else router.refresh();
   }
 
@@ -273,7 +276,7 @@ export function BrandPage({
     router.refresh();
   };
 
-  const title = creating ? t('title-new') : brand.name;
+  const title = brand === null ? (createdId === null ? t('title-new') : baseline.name) : brand.name;
   const actions =
     brand === null ? null : (
       <div className="flex flex-wrap items-center gap-2">
@@ -404,6 +407,7 @@ export function BrandPage({
             : t('merged', { name: brand.mergedIntoName ?? tb('merged-into') })}
         </Banner>
       ) : null}
+      {createdId === null ? null : <Banner tone="info">{t('created-spellings-left')}</Banner>}
       {problem === null ? null : (
         <Banner tone="critical">
           <p className="m-0">{tr(problem.key)}</p>

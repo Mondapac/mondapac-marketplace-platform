@@ -4,6 +4,7 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { BrandPage } from '../../src/brands/brand-page.tsx';
 import { BrandsView } from '../../src/brands/brands-view.tsx';
+import type { BrandDetail } from '../../src/brands/types.ts';
 import { DuplicatesView } from '../../src/brands/duplicates-view.tsx';
 
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -63,8 +64,28 @@ const items = empty
         brand(4, 'Dar Al Sham Sweets', 'active', null),
         brand(5, 'Eastern Harvest', 'active', 'MY'),
       ];
-window.fetch = ((input: string) => {
+window.fetch = ((input: string, init?: RequestInit) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
+  const method = init?.method ?? 'GET';
+  // The brand page's refusals, for the shots of its error states.
+  if (method === 'POST' && path === 'catalog/admin/brands/images')
+    return Promise.resolve(
+      new Response(JSON.stringify({ statusCode: 422, code: 'file.bad-shape' }), { status: 422 }),
+    );
+  if (method === 'PUT' && path.endsWith('/aliases'))
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          statusCode: 409,
+          code: 'brand.alias-taken',
+          details: {
+            alias: 'Baraka',
+            brands: [{ id: id(2), slug: 'baraka-dates', name: 'Baraka Dates', status: 'active' }],
+          },
+        }),
+        { status: 409 },
+      ),
+    );
   let body: unknown = { code: 'not-found' };
   if (path === 'catalog/admin/brands')
     body = {
@@ -119,10 +140,16 @@ const proposal = {
   header: null,
 };
 const brandPage =
-  view === 'page' || view === 'page-draft' || view === 'page-new' ? (
+  view === 'page' || view === 'page-draft' || view === 'page-new' || view === 'page-readonly' ? (
     <BrandPage
-      brand={view === 'page' ? detail : view === 'page-draft' ? proposal : null}
-      canEdit
+      brand={
+        (view === 'page' || view === 'page-readonly'
+          ? detail
+          : view === 'page-draft'
+            ? proposal
+            : null) as BrandDetail | null
+      }
+      canEdit={view !== 'page-readonly'}
       csrfToken="tok"
       zone="Australia/Brisbane"
       storefrontOrigin="https://shop.example"

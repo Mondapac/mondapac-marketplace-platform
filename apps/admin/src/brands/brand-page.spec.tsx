@@ -145,6 +145,48 @@ describe('the brand page', () => {
     expect(replace).toHaveBeenCalledWith(`/catalog/brands/${id(7)}`);
   });
 
+  it('keeps a new brand on its page when its spellings are refused, and never creates it twice', async () => {
+    serve({
+      'POST catalog/admin/brands': ok({
+        brand: detail({ id: id(7), name: 'Cedar Kitchen', version: 1, aliases: [] }),
+      }),
+      [`PUT catalog/admin/brands/${id(7)}/aliases`]: refuse(409, 'brand.alias-taken', {
+        alias: 'Cedar',
+        brands: [{ id: id(2), slug: 'cedar', name: 'Cedar', status: 'active' }],
+      }),
+    });
+    mount(null);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Cedar Kitchen' } });
+    fireEvent.change(screen.getByLabelText('Add a spelling'), { target: { value: 'Cedar' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create brand' }));
+    expect(await screen.findByText(/already belongs to another brand/)).toBeTruthy();
+    expect(screen.getByText(/The brand was created/)).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { level: 1, name: 'Cedar Kitchen' })).toBeTruthy();
+    // Remove the taken spelling and save again: only the spellings go, to the created brand.
+    serve({
+      [`PUT catalog/admin/brands/${id(7)}/aliases`]: ok({
+        brand: detail({ id: id(7), version: 2 }),
+        aliases: ['Cedar Co'],
+        added: 1,
+        removed: 0,
+        productsLinked: 0,
+        moreToLink: false,
+      }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Cedar' }));
+    fireEvent.change(screen.getByLabelText('Add a spelling'), { target: { value: 'Cedar Co' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(`/catalog/brands/${id(7)}`));
+    expect(calls('POST', 'catalog/admin/brands')).toHaveLength(1);
+    expect(calls('PUT', `catalog/admin/brands/${id(7)}/aliases`).at(-1)?.[2]).toEqual({
+      version: 1,
+      aliases: ['Cedar Co'],
+    });
+  });
+
   it('sends nothing while the form has a mistake, and checks a spelling before adding it', async () => {
     serve({});
     mount(null);

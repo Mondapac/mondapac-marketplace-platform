@@ -39,6 +39,7 @@ const browser = await chromium.launch(
 );
 const views = [
   ['page', 'Other spellings'],
+  ['page-readonly', 'Other spellings'],
   ['page-draft', 'Approve…'],
   ['page-new', 'Create brand'],
 ];
@@ -66,5 +67,42 @@ for (const scheme of ['light', 'dark']) {
     }
   }
 }
+// States of the live brand page at 1280 px, light: unsaved changes, a spelling another brand
+// holds, a refused upload and the Merge into… dialog.
+const state = async (name, act) => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(`http://localhost:${port}/?view=page`);
+  await page.getByText('Other spellings').first().waitFor();
+  await act(page);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(out, `state-${name}.png`), fullPage: name !== 'merge' });
+  console.log('state', name);
+  await ctx.close();
+};
+await state('unsaved', async (page) => {
+  await page.getByLabel('Name', { exact: true }).fill('Al Noor Foods Pty Ltd');
+});
+await state('alias-taken', async (page) => {
+  await page.getByLabel('Add a spelling').fill('Baraka');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByText('already belongs to another brand').waitFor();
+});
+await state('upload-refused', async (page) => {
+  await page
+    .getByLabel('Replace…')
+    .first()
+    .setInputFiles({
+      name: 'wide.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from([137, 80, 78, 71]),
+    });
+  await page.getByText('too wide or too tall').waitFor();
+});
+await state('merge', async (page) => {
+  await page.getByRole('button', { name: 'Merge into…' }).click();
+  await page.getByRole('dialog').waitFor();
+});
 await browser.close();
 server.close();
