@@ -251,7 +251,7 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
     expect(await errorCode(insertArea(area(), '{"en":"A"}'))).toBe('allowed');
   });
 
-  it('lets the application role update only the switches, and history is insert-only', async () => {
+  it('lets the application role update only the granted columns, and history is insert-only', async () => {
     const a = area();
     await inUnit(market, () =>
       store.insertSeeded(market, seeded(a, [`${nextBlock()}`]), { ids, clock }),
@@ -268,15 +268,36 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
         ),
       ),
     ).toBe('allowed');
+    // Phase 3 (20261219120000_service_area_edit_grant): names, region, the archive columns, the
+    // postcode-entry DELETE and the outline rebuild.
+    for (const statement of [
+      `UPDATE platform.service_areas SET names = '{"en":"X"}', region = 'X',
+         version = version + 1 WHERE market_id = $1 AND code = $2`,
+      'DELETE FROM platform.service_area_postcodes WHERE market_id = $1 AND area_code = $2',
+      `UPDATE platform.service_area_outlines SET version = 2, built_at = now(),
+         postcodes = '["1"]', source = source, boundary = boundary
+         WHERE market_id = $1 AND area_code = $2`,
+    ]) {
+      expect(await errorCode(sql.query(statement, where))).toBe('allowed');
+    }
+    // The archive columns are granted, but the CHECK still wants who archived and both switches off.
+    expect(
+      await errorCode(
+        sql.query(
+          `UPDATE platform.service_areas SET archived_at = now(), version = version + 1
+             WHERE market_id = $1 AND code = $2`,
+          where,
+        ),
+      ),
+    ).toBe(CHECK);
     for (const statement of [
       'UPDATE platform.service_areas SET code = code WHERE market_id = $1 AND code = $2',
-      `UPDATE platform.service_areas SET names = '{"en":"X"}' WHERE market_id = $1 AND code = $2`,
-      `UPDATE platform.service_areas SET region = 'X' WHERE market_id = $1 AND code = $2`,
-      'UPDATE platform.service_areas SET archived_at = now() WHERE market_id = $1 AND code = $2',
+      'UPDATE platform.service_areas SET created_at = now() WHERE market_id = $1 AND code = $2',
       'UPDATE platform.service_areas SET market_id = market_id WHERE market_id = $1 AND code = $2',
       'DELETE FROM platform.service_areas WHERE market_id = $1 AND code = $2',
-      'DELETE FROM platform.service_area_postcodes WHERE market_id = $1 AND area_code = $2',
-      'UPDATE platform.service_area_outlines SET version = 2 WHERE market_id = $1 AND area_code = $2',
+      'UPDATE platform.service_area_postcodes SET position = 1 WHERE market_id = $1 AND area_code = $2',
+      'DELETE FROM platform.service_area_outlines WHERE market_id = $1 AND area_code = $2',
+      'UPDATE platform.service_area_outlines SET area_code = area_code WHERE market_id = $1 AND area_code = $2',
       'UPDATE platform.service_area_history SET note = $2 WHERE market_id = $1',
       'DELETE FROM platform.service_area_history WHERE market_id = $1 AND area_code = $2',
     ]) {
@@ -455,6 +476,222 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
         ),
       ),
     ).toBeNull();
+  });
+
+  it('adds an area as an admin with both switches off, its entries, outline and created row', async () => {
+    const a = area();
+    const b = nextBlock();
+    const by = randomUUID();
+    const created = await inUnit(market, () =>
+      store.insertCreated(
+        market,
+        {
+          code: a,
+          names: { en: 'New area' },
+          region: 'QLD',
+          postcodes: [`${b}-${b + 3}`, `${b + 5}`],
+          outline: { boundary: SQUARE, source: SOURCE, postcodes: [`${b}-${b + 3}`, `${b + 5}`] },
+          by,
+          note: 'Opening',
+        },
+        { ids, clock },
+      ),
+    );
+    expect(created).toBe(true);
+    expect(await inUnit(market, () => store.findArea(market, a))).toEqual({
+      code: a,
+      names: { en: 'New area' },
+      region: 'QLD',
+      sellerOnboardingEnabled: false,
+      deliveryEnabled: false,
+      version: 1,
+      archived: false,
+      postcodes: [`${b}-${b + 3}`, `${b + 5}`],
+    });
+    expect(await inUnit(market, () => store.listOutlines(market, [a]))).toEqual([
+      { code: a, boundary: SQUARE, source: SOURCE, postcodes: [`${b}-${b + 3}`, `${b + 5}`] },
+    ]);
+    const rows = await sql.query(
+      `SELECT change, version, before, changed_by_account_id, note
+         FROM platform.service_area_history WHERE market_id = $1 AND area_code = $2`,
+      [market.marketId, a],
+    );
+    expect(rows.rows).toEqual([
+      { change: 'created', version: 1, before: null, changed_by_account_id: by, note: 'Opening' },
+    ]);
+    // The same code again, archived or not, writes nothing.
+    expect(
+      await inUnit(market, () =>
+        store.insertCreated(
+          market,
+          {
+            code: a,
+            names: { en: 'X' },
+            region: null,
+            postcodes: ['1'],
+            outline: null,
+            by,
+            note: null,
+          },
+          { ids, clock },
+        ),
+      ),
+    ).toBe(false);
+  });
+
+  it('edits names, region and postcodes on the version seen, rebuilding the outline', async () => {
+    const a = area();
+    const b = nextBlock();
+    await inUnit(market, () =>
+      store.insertSeeded(market, seeded(a, [`${b}-${b + 3}`]), { ids, clock }),
+    );
+    const by = randomUUID();
+    const edit = (expectedVersion: number, postcodes: string[]) =>
+      inUnit(market, () =>
+        store.updateArea(
+          market,
+          {
+            code: a,
+            expectedVersion,
+            names: { en: 'Renamed', fa: 'ناحیه' },
+            region: null,
+            postcodes,
+            outline: { boundary: SQUARE, source: SOURCE, postcodes },
+            change: 'postcodes',
+            before: { postcodes: [`${b}-${b + 3}`] },
+            after: { postcodes, outline: true },
+            by,
+            note: null,
+          },
+          { ids, clock },
+        ),
+      );
+    expect(await edit(1, [`${b}-${b + 1}`, `${b + 6}`])).toBe(2);
+    expect(await edit(1, [`${b}`])).toBeNull();
+    expect(await inUnit(market, () => store.findArea(market, a))).toEqual(
+      expect.objectContaining({
+        names: { en: 'Renamed', fa: 'ناحیه' },
+        region: null,
+        version: 2,
+        postcodes: [`${b}-${b + 1}`, `${b + 6}`],
+      }),
+    );
+    const outline = await sql.query(
+      `SELECT version, postcodes FROM platform.service_area_outlines
+        WHERE market_id = $1 AND area_code = $2`,
+      [market.marketId, a],
+    );
+    expect(outline.rows).toEqual([{ version: 2, postcodes: [`${b}-${b + 1}`, `${b + 6}`] }]);
+    // A freed postcode may now go to another area; one still held may not (exclusion).
+    const c = area();
+    expect(
+      await inUnit(market, () =>
+        store.insertCreated(
+          market,
+          {
+            code: c,
+            names: { en: 'C' },
+            region: null,
+            postcodes: [`${b + 3}`],
+            outline: null,
+            by,
+            note: null,
+          },
+          { ids, clock },
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      await errorCode(
+        inUnit(market, () =>
+          store.insertCreated(
+            market,
+            {
+              code: area(),
+              names: { en: 'D' },
+              region: null,
+              postcodes: [`${b + 6}`],
+              outline: null,
+              by,
+              note: null,
+            },
+            { ids, clock },
+          ),
+        ),
+      ),
+    ).not.toBe('allowed');
+  });
+
+  it('archives an area: switches off, postcodes freed, code kept, history with the before', async () => {
+    const a = area();
+    const b = nextBlock();
+    await inUnit(market, () => store.insertSeeded(market, seeded(a, [`${b}`]), { ids, clock }));
+    const by = randomUUID();
+    const archive = (expectedVersion: number) =>
+      inUnit(market, () =>
+        store.archiveArea(market, { code: a, expectedVersion, by, note: 'Merged' }, { ids, clock }),
+      );
+    expect(await archive(2)).toBeNull();
+    expect(await archive(1)).toBe(2);
+    expect(await archive(2)).toBeNull();
+    expect(await inUnit(market, () => store.findArea(market, a))).toEqual(
+      expect.objectContaining({
+        archived: true,
+        sellerOnboardingEnabled: false,
+        deliveryEnabled: false,
+        postcodes: [],
+        version: 2,
+      }),
+    );
+    const rows = await sql.query(
+      `SELECT change, before, after FROM platform.service_area_history
+        WHERE market_id = $1 AND area_code = $2 ORDER BY version`,
+      [market.marketId, a],
+    );
+    expect(rows.rows[1]).toEqual({
+      change: 'archived',
+      before: { sellerOnboardingEnabled: true, deliveryEnabled: false, postcodes: [`${b}`] },
+      after: { archived: true, postcodes: [] },
+    });
+    // The archived area is never edited again, and its freed postcode is free.
+    expect(
+      await inUnit(market, () =>
+        store.updateArea(
+          market,
+          {
+            code: a,
+            expectedVersion: 2,
+            names: { en: 'X' },
+            region: null,
+            postcodes: [`${b}`],
+            outline: null,
+            change: 'names',
+            before: {},
+            after: {},
+            by,
+            note: null,
+          },
+          { ids, clock },
+        ),
+      ),
+    ).toBeNull();
+    expect(
+      await inUnit(market, () =>
+        store.insertCreated(
+          market,
+          {
+            code: area(),
+            names: { en: 'E' },
+            region: null,
+            postcodes: [`${b}`],
+            outline: null,
+            by,
+            note: null,
+          },
+          { ids, clock },
+        ),
+      ),
+    ).toBe(true);
   });
 
   it('serialises area changes on the area-set lock, and lets shared holders run together', async () => {

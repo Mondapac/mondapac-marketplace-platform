@@ -32,6 +32,9 @@ export class ServiceAreaSwitchesBody {
 
   @ApiProperty({ type: [ServiceAreaSwitchRowView] })
   areas!: ServiceAreaSwitchRowView[];
+
+  @ApiProperty({ type: [String], description: 'The regions an area may name in this Market.' })
+  regions!: string[];
 }
 
 export class ServiceAreaSwitchRequest {
