@@ -30,6 +30,16 @@ export function csvCell(value: string): string {
  */
 const STORAGE_TEMPERATURE_CODE = 'shipping.storage-temperature';
 
+/**
+ * The food data gap codes of the Food data tab (`details=food`, diet and allergen DA3): never a
+ * blocker of a submit, and not emailed to sellers (Email sellers is about required details only).
+ */
+const FOOD_GAP_CODES = ['food.allergens-incomplete', 'food.nutrition-missing'] as const;
+const isFoodGap = (code: string): boolean => (FOOD_GAP_CODES as readonly string[]).includes(code);
+/** A row of the Food data tab: every gap it lists is a food data gap. */
+export const onlyFoodGaps = (row: MissingDetailsItem): boolean =>
+  row.missing.length > 0 && row.missing.every(isFoodGap);
+
 /** The rows as CSV text (product code, name, seller, feature set, missing codes). */
 export function csvOf(rows: readonly MissingDetailsItem[]): string {
   const head = ['Product code', 'Name', 'Seller id', 'Attribute set', 'Missing'];
@@ -94,7 +104,7 @@ export function MissingDetailsList({
             window.location.assign(`/catalog/products/${encodeURIComponent(row.productId)}`),
         });
       }
-      if (canEdit && row.actions.includes('email-seller')) {
+      if (canEdit && row.actions.includes('email-seller') && !onlyFoodGaps(row)) {
         items.push({
           id: 'email-seller',
           label: tl('actions.email-seller'),
@@ -145,7 +155,13 @@ export function MissingDetailsList({
                 {row.missing.map((code) => (
                   <li key={code}>
                     <Badge tone="attention">
-                      {code === STORAGE_TEMPERATURE_CODE ? t('storage-temperature') : code}
+                      {code === STORAGE_TEMPERATURE_CODE
+                        ? t('storage-temperature')
+                        : isFoodGap(code)
+                          ? t(
+                              `food-gap.${code === 'food.allergens-incomplete' ? 'allergens' : 'nutrition'}`,
+                            )
+                          : code}
                     </Badge>
                   </li>
                 ))}
@@ -179,7 +195,9 @@ export function MissingDetailsList({
       exportKeepsSort: true,
       rowId: (row) => row.productId,
       rowName: (row) => row.name ?? row.productCode,
-      tabs: ['all'],
+      // Required details (no parameter) and Food data (`details=food`): one kind of gap per read.
+      tabs: ['required', 'food'],
+      tabParam: 'details',
       search: { max: 80 },
       sorts: [
         {
@@ -216,8 +234,10 @@ export function MissingDetailsList({
                 id: 'email',
                 label: tl('bulk.email'),
                 run: (rows: readonly MissingDetailsRow[]) => {
-                  if (emailable(rows).length === 0) toast.info(tl('bulk.email-none'));
-                  else setEmailing(rows);
+                  const required = rows.filter((row) => !onlyFoodGaps(row));
+                  if (required.length === 0 && rows.length > 0) toast.info(tl('bulk.email-food'));
+                  else if (emailable(required).length === 0) toast.info(tl('bulk.email-none'));
+                  else setEmailing(required);
                 },
               },
             ]

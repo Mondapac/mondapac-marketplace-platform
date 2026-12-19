@@ -139,6 +139,21 @@ describe('Missing details list', () => {
     expect(screen.queryByText('shipping.storage-temperature')).toBeNull();
   });
 
+  it('reads the Food data tab with details=food and names the food gaps', async () => {
+    call.mockResolvedValue(ok(page([item(1)])));
+    mount();
+    await screen.findByText('Product 1');
+    expect(String(call.mock.calls[0]?.[1])).not.toContain('details=');
+    call.mockResolvedValue(
+      ok(page([item(3, { missing: ['food.allergens-incomplete', 'food.nutrition-missing'] })])),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Food data' }));
+    expect(await screen.findByText('Allergens not complete')).toBeTruthy();
+    expect(screen.getByText('Nutrition panel missing')).toBeTruthy();
+    expect(screen.queryByText('food.allergens-incomplete')).toBeNull();
+    expect(String(call.mock.calls.at(-1)?.[1])).toContain('details=food');
+  });
+
   it('shows when the seller was last emailed, or that they were not', async () => {
     call.mockResolvedValue(
       ok(page([item(1, { lastEmailedAt: '2026-11-08T03:00:00.000Z' }), item(2)])),
@@ -152,7 +167,7 @@ describe('Missing details list', () => {
   it('shows the empty state when nothing is missing', async () => {
     call.mockResolvedValue(ok(page([])));
     mount();
-    expect(await screen.findByText('No products are missing required details')).toBeTruthy();
+    expect(await screen.findByText('Nothing is missing in this view')).toBeTruthy();
   });
 
   it('says a partial read covers only part of the Market, and names unreadable attribute sets', async () => {
@@ -293,6 +308,24 @@ describe('Email sellers', () => {
       { productIds: [id(1)], dryRun: true },
       'csrf',
     );
+  });
+
+  it('does not email sellers about food data gaps, in the row menu or the bulk menu', async () => {
+    call.mockResolvedValueOnce(ok(page([item(1, { missing: ['food.allergens-incomplete'] })])));
+    mountEditable();
+    await screen.findByText('Product 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Product 1' }));
+    expect(await screen.findByRole('menuitem', { name: 'Open product' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Email seller…' })).toBeNull();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Product 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Email sellers…' }));
+    await expectToast(
+      'Food data gaps are not emailed to sellers. Open the product, or ask the seller another way.',
+      'info',
+    );
+    expect(call.mock.calls.some(([m]) => m === 'POST')).toBe(false);
   });
 
   it('previews who is emailed, then sends and tells how many sellers', async () => {
