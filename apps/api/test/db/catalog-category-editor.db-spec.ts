@@ -4,6 +4,7 @@ import { Client } from 'pg';
 import type { NewCategory } from '../../src/modules/catalog/application/ports/category-edit.store';
 import type { EditableCategory } from '../../src/modules/catalog/domain/category-edit';
 import { PrismaAdminCategoryReader } from '../../src/modules/catalog/infrastructure/prisma-admin-category.reader';
+import { PrismaCategoryHistoryReader } from '../../src/modules/catalog/infrastructure/prisma-category-history.reader';
 import { PrismaCategoryPathsReader } from '../../src/modules/catalog/infrastructure/prisma-category-paths.reader';
 import { PrismaCategoryEditStore } from '../../src/modules/catalog/infrastructure/prisma-category-edit.store';
 import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
@@ -21,7 +22,8 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 // texts; a change writes the next revision (texts before names) and moves the pointer under the
 // version guard; the app role may set the slug and the cascade marker but nothing it should not;
 // the slug history keeps a retired slug from another category for 12 months; positions swap
-// without a gap or a clash; the discard facts; and the Market boundary.
+// without a gap or a clash; the discard facts; the revision history reads (revision history
+// phase 2); and the Market boundary.
 
 // The slug history keeps a retired slug for 12 months of the database's own clock, so the
 // instants of this spec follow today: a fixed date would stop proving it a year from now.
@@ -267,6 +269,59 @@ describe.each(TEST_MARKETS)('catalog category editor store in market %s (databas
     await expect(
       change(market, await load(market, intruder), 'slug-changed', { slug: before.slug }),
     ).rejects.toThrow(/retired less than 12 months ago/);
+  });
+
+  it('reads the revision history newest first by keyset, with texts, slugs and parent labels', async () => {
+    const history = new PrismaCategoryHistoryReader(db.service);
+    const parent = await add(market, null, 'History parent');
+    const id = await add(market, parent, 'History child');
+    const first = await load(market, id);
+    await change(
+      market,
+      first,
+      'details-changed',
+      {},
+      texts('History child', { keywords: ['k1'] }),
+    );
+    const second = await load(market, id);
+    await write(market, async () => {
+      await store.retireSlug(market, id, second.slug, T0);
+      await store.apply(market, {
+        category: second,
+        revisionId: uuid7() as Id<'CategoryRevision'>,
+        kind: 'slug-changed',
+        texts: second.texts,
+        patch: { slug: slugOf() },
+        authorAccountId: ADMIN,
+        now: T0,
+      });
+    });
+    const all = await read(market, () => history.revisionsBelow(market, id, null, 10));
+    expect(all.map((revision) => [revision.revisionNo, revision.changeKind])).toEqual([
+      [3, 'slug-changed'],
+      [2, 'details-changed'],
+      [1, 'created'],
+    ]);
+    expect(all[1]).toMatchObject({
+      authorKind: 'admin',
+      authorAccountId: ADMIN,
+      parentId: parent,
+      reason: null,
+      texts: [{ locale: 'en', name: 'History child', shortDescription: null, keywords: ['k1'] }],
+    });
+    const below = await read(market, () => history.revisionsBelow(market, id, 3, 1));
+    expect(below.map((revision) => revision.revisionNo)).toEqual([2]);
+    const facts = await read(market, () => history.facts(market, id));
+    expect(facts).toMatchObject({ status: 'hidden', mergedIntoId: null });
+    expect(facts?.retiredSlugs.map((entry) => entry.slug)).toEqual([second.slug]);
+    expect(facts?.retiredSlugs[0]?.retiredAt.epochMilliseconds).toBe(T0.epochMilliseconds);
+    const labels = await read(market, () => history.labelsOf(market, [parent, uuid7() as never]));
+    expect([...labels.keys()]).toEqual([parent]);
+    expect(labels.get(parent)?.names).toEqual([{ locale: 'en', name: 'History parent' }]);
+    // Another Market never sees it.
+    expect(await read(other, () => history.facts(other, id))).toBeNull();
+    expect(await read(other, () => history.revisionsBelow(other, id, null, 10))).toEqual([]);
+    expect((await read(other, () => history.labelsOf(other, [parent]))).size).toBe(0);
   });
 
   it('swaps the positions of two siblings without a clash', async () => {

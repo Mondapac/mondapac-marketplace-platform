@@ -1,3 +1,4 @@
+import type { PermissionKey } from '../../../../platform/authz';
 import {
   canonicalQuery,
   savedListPayloadParser,
@@ -11,6 +12,7 @@ import {
   CATALOG_BRAND_READ,
   CATALOG_BUSINESS_ACTIVITY_READ,
   CATALOG_CATEGORY_PROPOSAL_DECIDE,
+  CATALOG_CATEGORY_TREE_VIEW,
   CATALOG_OWN_PRODUCT_VIEW,
   CATALOG_OWN_SAVED_FILTER_SHARE,
   CATALOG_PRODUCT_VIEW,
@@ -31,8 +33,7 @@ import { VARIANT_SORTS } from '../ports/variant-admin.reader';
 import type { ValidationFailure } from '../own-reads/own-reads.shared';
 import { topicGroupOf, topicStatusOf } from '../topics/topic-views';
 import { ATTRIBUTE_SORTS } from '../use-cases/attribute-admin-list.use-case';
-import { CHANGE_SORTS } from '../use-cases/attribute-change-list.use-case';
-import { HISTORY_GROUPS } from '../attributes/attribute-history-views';
+import { CHANGE_SORTS, HISTORY_GROUPS } from '../history/revision-history-views';
 import { SUGGESTION_SORTS } from '../use-cases/attribute-suggestion-list.use-case';
 import { PROPOSAL_SORTS } from '../use-cases/category-proposal-list.use-case';
 import { GAP_SORTS } from '../use-cases/products-missing-details-list.use-case';
@@ -158,11 +159,14 @@ const VARIANT_REQUESTS: ListDefinition = {
   }),
 };
 
-/** The Changes list of one attribute's history: the search text and the type of change. */
-const ATTRIBUTE_CHANGES: ListDefinition = {
-  listKey: 'admin.catalog.attribute-changes',
+/**
+ * The Changes list of one record's revision history (attributes, categories): the search text,
+ * the type of change and the revision the Timeline's "Show all" focused on.
+ */
+const changesList = (listKey: string, viewKey: PermissionKey): ListDefinition => ({
+  listKey,
   population: 'admin',
-  viewKey: CATALOG_ATTRIBUTE_VIEW.key,
+  viewKey,
   shareKey: CATALOG_SAVED_FILTER_SHARE.key,
   parsePayload: savedListPayloadParser({
     views: null,
@@ -186,7 +190,18 @@ const ATTRIBUTE_CHANGES: ListDefinition = {
       };
     },
   }),
-};
+});
+
+const ATTRIBUTE_CHANGES = changesList(
+  'admin.catalog.attribute-changes',
+  CATALOG_ATTRIBUTE_VIEW.key,
+);
+
+/** The Changes list of one category's history (revision history phase 2). */
+const CATEGORY_CHANGES = changesList(
+  'admin.catalog.category-changes',
+  CATALOG_CATEGORY_TREE_VIEW.key,
+);
 
 const ATTRIBUTES: ListDefinition = {
   listKey: 'admin.catalog.attributes',
@@ -621,6 +636,7 @@ export const CATALOG_PHASE2_LISTS: readonly ListDefinition[] = [
   VARIANT_REQUESTS,
   ATTRIBUTES,
   ATTRIBUTE_CHANGES,
+  CATEGORY_CHANGES,
   MISSING_DETAILS,
   ATTRIBUTE_SUGGESTIONS,
   BRANDS,

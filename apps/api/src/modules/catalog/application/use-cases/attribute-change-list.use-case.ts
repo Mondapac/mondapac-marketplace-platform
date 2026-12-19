@@ -11,9 +11,11 @@ import {
 } from '../../../../platform/list-query';
 import { closedInput, invalid } from '../brands/brand-views';
 import { attributeIdOf } from '../attributes/attribute-admin-views';
-import { CHANGE_PAGE_MAX } from '../attributes/attribute-history-views';
-
-const CHANGE_LIST_PAGE_SIZE = 25;
+import {
+  CHANGE_LIST_PAGE_SIZE,
+  CHANGE_PAGE_MAX,
+  CHANGE_SORTS,
+} from '../history/revision-history-views';
 
 import {
   type AttributeHistoryDependencies,
@@ -29,8 +31,7 @@ import {
 
 // ---- 3. the changes of every revision (the Changes view) -----------------------------------
 
-/** The one sort of the Changes list: by revision (newest first by default). */
-export const CHANGE_SORTS = ['revision'] as const;
+export { CHANGE_SORTS };
 
 export interface AttributeChangeListOutput {
   /** The page's changes, in revision order (newest first unless `direction=asc`). */

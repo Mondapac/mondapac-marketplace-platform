@@ -611,3 +611,28 @@ type history, a "who" filter on the Changes view.
 - Shared pieces for the next phases live in `packages/ui/src/revision-history` (RevisionCard, ChangeGroup, RevisionTimeline, changesColumns). A page maps its API onto them and brings its own wording.
 - Not built in this phase (registered as FE-20261219-revision-history-*): date filter, Timeline search, "who" filter.
 - Phase 1b: the Changes view is a full super list (`PagedSuperList`): `GET .../changes` follows the list query contract (`sort=revision`, `direction`, `page`, `pageSize`, `paging`; total in `pages` mode; more than 10,000 matching changes are refused as `validation.failed` on `q`), the list key `admin.catalog.attribute-changes` is registered for saved personal and shared filters (`group`), and export uses the same filters. The old `after`/`limit` keyset read is gone.
+
+## Category revision history reads (revision history design, phase 2)
+
+Three admin reads, all `catalog.category-tree.view`, admin population, read-only, no-store, under
+`catalog/admin/categories/:categoryId`, with the same shapes as the attribute reads:
+
+- `GET …/revisions`: newest first, keyset paged by `after`, `limit` 1 to 50, `bulkOnly=true`. No
+  cap (the detail read keeps its newest-200 `revisions` for older clients, `CATEGORY_HISTORY_LIMIT`).
+- `GET …/changes`: the Changes super list (list query contract; filters `group`, `q`, `revision`,
+  `from`, `to`); saved filters under the list key `admin.catalog.category-changes`.
+- `GET …/changes/export`: CSV or XLSX (`category-changes-<date>`); over 20,000 rows is
+  `batch.too-large`.
+
+A category revision stores its kind, parent, reason and texts only, so what changed is derived by
+comparing it with the revision before (`category-history-views.ts`): Parent (named by its current
+name in the Market's default locale, "Top level", or "A removed category"), Name and Short
+description per locale (Translations), keywords added or removed (chips), Reason. The kind adds
+what is not stored: Visible on storefront (hidden or shown), Status (archived, discarded, merged
+into the current merge target), Position among siblings, Slug (before and after from
+`platform_category_slug_history`, matched on the retirement instant), and "SEO or menu settings:
+Changed" for a details save that changed no text. Revision 1 lists what the category was created
+with. The walking, paging and naming code is shared with attributes in
+`application/history/revision-history-read.ts`; the groups and limits in
+`revision-history-views.ts`. Deferred: store SEO, menu flag and position per revision so their
+before and after can be shown (`FE-20261219-revision-history-category-settings-values`).

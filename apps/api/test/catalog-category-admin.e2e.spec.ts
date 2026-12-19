@@ -7,6 +7,10 @@ import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared
 import request from 'supertest';
 import { ADMIN_CATEGORY_READER } from '../src/modules/catalog/application/ports/admin-category.reader';
 import type { AdminCategoryReader } from '../src/modules/catalog/application/ports/admin-category.reader';
+import {
+  CATEGORY_HISTORY_READER,
+  type CategoryHistoryReader,
+} from '../src/modules/catalog/application/ports/category-history.reader';
 import { ATTRIBUTE_ADMIN_READER } from '../src/modules/catalog/application/ports/attribute-admin.reader';
 import {
   CATEGORY_ATTRIBUTE_LINK_STORE,
@@ -133,6 +137,44 @@ const halalOnlyMatcher = {
 
 /** When set, the categories the reader gives instead of the fixed two. */
 let categoriesOverride: Awaited<ReturnType<AdminCategoryReader['categories']>> | null = null;
+/** The history of ROOT in every Market: created by the seed, then shown by an admin. */
+const historyReader: CategoryHistoryReader = {
+  facts: (_market, categoryId) =>
+    Promise.resolve(
+      categoryId === ROOT
+        ? { slug: 'pantry', status: 'active', mergedIntoId: null, retiredSlugs: [] }
+        : null,
+    ),
+  revisionsBelow: (_market, categoryId, below) => {
+    if (categoryId !== ROOT) return Promise.resolve([]);
+    const texts = [{ locale: 'en', name: 'Pantry', shortDescription: null, keywords: [] }];
+    const all = [
+      {
+        revisionNo: 2,
+        changeKind: 'shown',
+        authorKind: 'admin' as const,
+        authorAccountId: null,
+        parentId: null,
+        reason: null,
+        texts,
+        createdAt: START,
+      },
+      {
+        revisionNo: 1,
+        changeKind: 'created',
+        authorKind: 'seed' as const,
+        authorAccountId: null,
+        parentId: null,
+        reason: null,
+        texts,
+        createdAt: START,
+      },
+    ];
+    return Promise.resolve(all.filter((revision) => below === null || revision.revisionNo < below));
+  },
+  labelsOf: () => Promise.resolve(new Map()),
+};
+
 const reader: AdminCategoryReader = {
   categories: () =>
     Promise.resolve(
@@ -239,6 +281,8 @@ describe.each(TEST_MARKETS)(
             .useValue(proposer)
             .overrideProvider(ADMIN_CATEGORY_READER)
             .useValue(reader)
+            .overrideProvider(CATEGORY_HISTORY_READER)
+            .useValue(historyReader)
             .overrideProvider(CATEGORY_ATTRIBUTE_LINK_STORE)
             .useValue(linkStore)
             .overrideProvider(ATTRIBUTE_ADMIN_READER)
@@ -503,6 +547,37 @@ describe.each(TEST_MARKETS)(
         allowed: false,
         denial: 'access.permission-missing',
       });
+    });
+
+    it('reads the revision history: revisions, the Changes list and its export', async () => {
+      await http().get(`${BASE}/${ROOT}/revisions`).set(adminSession(NOKEY, 90)).expect(403);
+      const session = adminSession(VIEWER, 91);
+      const revisions = await http().get(`${BASE}/${ROOT}/revisions`).set(session).expect(200);
+      expect(revisions.headers['cache-control']).toBe('no-store');
+      expect(revisions.body).toMatchObject({
+        items: [
+          { no: 2, created: false, summary: [{ group: 'settings', count: 1 }] },
+          { no: 1, created: true, source: 'seed' },
+        ],
+        next: null,
+      });
+      const changes = await http()
+        .get(`${BASE}/${ROOT}/changes?revision=2`)
+        .set(session)
+        .expect(200);
+      expect(changes.body).toMatchObject({
+        items: [
+          { revisionNo: 2, label: 'Visible on storefront', before: 'Hidden', after: 'Shown' },
+        ],
+        total: 1,
+      });
+      await http().get(`${BASE}/${ROOT}/changes?group=nope`).set(session).expect(400);
+      await http().get(`${BASE}/${ROOT}/changes?revision=9`).set(session).expect(404);
+      const missing = await http().get(`${BASE}/${MISSING}/revisions`).set(session).expect(404);
+      expect(missing.body).toEqual({ statusCode: 404, code: 'category.not-found' });
+      const csv = await http().get(`${BASE}/${ROOT}/changes/export`).set(session).expect(200);
+      expect(csv.headers['content-disposition']).toContain('category-changes-');
+      expect(csv.headers['content-type']).toContain('text/csv');
     });
 
     it('answers the same 404 for an unknown and a malformed id', async () => {
@@ -1103,6 +1178,9 @@ describe.each(TEST_MARKETS)(
       );
       expect(document.paths[`${BASE}/{categoryId}`]?.get?.responses).toHaveProperty('404');
       expect(document.paths[`${BASE}/{categoryId}/impact`]?.get?.responses).toHaveProperty('400');
+      for (const path of ['revisions', 'changes', 'changes/export']) {
+        expect(document.paths[`${BASE}/{categoryId}/${path}`]).toHaveProperty('get');
+      }
       expect(document.paths[BASE]).toHaveProperty('post');
       expect(document.paths[`${BASE}/{categoryId}`]).toHaveProperty('patch');
       for (const action of [
