@@ -29,6 +29,12 @@ vi.mock('next/navigation', () => ({
   usePathname: () => path,
 }));
 
+// The shell content reads the request's language for the footer; a test has no request.
+vi.mock('next-intl/server', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  getLocale: () => Promise.resolve('en'),
+}));
+
 let onLine = true;
 Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => onLine });
 const fetchMock = vi.fn<typeof fetch>();

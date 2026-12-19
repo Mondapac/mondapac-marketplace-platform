@@ -1964,7 +1964,7 @@ html[data-tile-bg] .tile .photo {
 .ftrust > li + li {
   border-top: 1px solid var(--sf-on-teal-line);
 }
-@media (min-width: 600px) {
+@media (min-width: 700px) {
   .ftrust {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2016,6 +2016,83 @@ html[data-tile-bg] .tile .photo {
   color: var(--sf-on-teal-muted);
   font-size: calc(12px * var(--fs));
   line-height: calc(16px * var(--fs));
+}
+/* Phones: the trust bar is 2 x 2 with the short titles only; the long text lives on the Help pages. */
+.ftrust b .ts {
+  display: none;
+}
+@media (max-width: 699.98px) {
+  .ftrust {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+  .ftrust > li {
+    grid-template-columns: 32px minmax(0, 1fr);
+    padding: 10px 0;
+  }
+  .ftrust > li + li {
+    border-top: 0;
+  }
+  .ftrust > li:nth-child(n + 3) {
+    border-top: 1px solid var(--sf-on-teal-line);
+  }
+  .ftrust .fi {
+    width: 32px;
+    height: 32px;
+    grid-row: auto;
+  }
+  .ftrust .fi .ico {
+    width: 18px;
+    height: 18px;
+  }
+  .ftrust .fi.sealbox {
+    width: 32px;
+    height: 35px;
+  }
+  .ftrust .d {
+    display: none;
+  }
+  .ftrust b:has(.ts) .tl {
+    display: none;
+  }
+  .ftrust b .ts {
+    display: inline;
+  }
+  .fdesc .fd-full:has(+ .fd-short) {
+    display: none;
+  }
+}
+.fdesc .fd-short {
+  display: none;
+}
+@media (max-width: 699.98px) {
+  .fdesc .fd-short {
+    display: inline;
+  }
+}
+.fbrand .fdel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--sf-ink);
+  font-weight: 500;
+}
+.fbrand .fdel .ico {
+  width: 18px;
+  height: 18px;
+  color: var(--sf-teal);
+}
+.fbrand .fchange {
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 44px;
+  color: var(--sf-teal);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .fbody {
   display: grid;
@@ -2123,6 +2200,7 @@ html[data-tile-bg] .tile .photo {
   line-height: calc(18px * var(--fs));
 }
 .fbase .fl {
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
@@ -2211,7 +2289,7 @@ html[data-tile-bg] .tile .photo {
     padding-inline-start: 0;
   }
   .fbody {
-    grid-template-columns: 1.6fr 1fr 1fr 1fr 1fr;
+    grid-template-columns: 1.6fr repeat(var(--fcols, 4), minmax(0, 1fr));
     gap: 28px;
     padding: 40px calc(var(--gr) + 32px) 0 calc(var(--gl) + 32px);
   }

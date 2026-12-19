@@ -280,8 +280,10 @@ describe('shell content', () => {
     const shell = await loadShellContent(read);
     expect(paths.sort()).toEqual([
       'catalog/categories',
+      'notifications/support-contact',
       'settings/public/footer',
       'storefront/appearance',
+      'storefront/footer',
       'storefront/navigation',
     ]);
     expect(shell.categories.map((c) => c.code)).toEqual(['meat', 'bakery']);

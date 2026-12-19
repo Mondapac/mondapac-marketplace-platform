@@ -9,13 +9,13 @@ Menus). Design: `design/storefront/footer-management/footer-management-fa.html` 
 
 One JSON document per Market, five areas, each with one data source:
 
-| Area | In the document | Not in the document (own source) |
-|---|---|---|
-| Trust bar | `shown`; up to 4 items: `id`, `icon` (closed list), `title` ≤40, `shortTitle` ≤22 (phone 2x2), `text` ≤100, `shown` | — |
-| Brand | `about.text` ≤200 | Logo: Appearance |
-| Contact | switches `supportEmail`, `deliveringTo`, `socialLinks` | Email: Support contact; networks: Social media |
-| Link columns | 2-4 columns: `id`, `title` ≤40, 1-8 links: `id`, `label` ≤40, `target`, `shown` | — |
-| Bottom bar | `paymentMarks` (several of visa, mastercard, amex, apple-pay, google-pay), `backToTop` | Company line (year, legal name, ABN): Business details (phase 4); legal links Terms, Privacy, Cookie settings are always drawn by the app |
+| Area         | In the document                                                                                                     | Not in the document (own source)                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Trust bar    | `shown`; up to 4 items: `id`, `icon` (closed list), `title` ≤40, `shortTitle` ≤22 (phone 2x2), `text` ≤100, `shown` | —                                                                                                                                         |
+| Brand        | `about.text` ≤200                                                                                                   | Logo: Appearance                                                                                                                          |
+| Contact      | switches `supportEmail`, `deliveringTo`, `socialLinks`                                                              | Email: Support contact; networks: Social media                                                                                            |
+| Link columns | 2-4 columns: `id`, `title` ≤40, 1-8 links: `id`, `label` ≤40, `target`, `shown`                                     | —                                                                                                                                         |
+| Bottom bar   | `paymentMarks` (several of visa, mastercard, amex, apple-pay, google-pay), `backToTop`                              | Company line (year, legal name, ABN): Business details (phase 4); legal links Terms, Privacy, Cookie settings are always drawn by the app |
 
 A link target is one of `site-page` (a key of the closed list `FOOTER_SITE_PAGES` in `domain/footer.ts`),
 `info-page` (an information page of Content › Pages), `category` (an id), `path` (a site path) or
@@ -74,13 +74,13 @@ entry turns live in the same change. A column with no live link is left out.
 
 ## Routes
 
-| Route | Use case | Rule |
-|---|---|---|
-| `GET storefront/admin/footer` | `storefront.view-footer` | `storefront.footer.read` |
-| `PUT storefront/admin/footer/draft` `{ expectedVersion, document }` | `storefront.save-footer-draft` | `storefront.footer.edit` |
-| `POST storefront/admin/footer/publish` `{ expectedVersion }` | `storefront.publish-footer` | `storefront.footer.publish` |
+| Route                                                                 | Use case                            | Rule                        |
+| --------------------------------------------------------------------- | ----------------------------------- | --------------------------- |
+| `GET storefront/admin/footer`                                         | `storefront.view-footer`            | `storefront.footer.read`    |
+| `PUT storefront/admin/footer/draft` `{ expectedVersion, document }`   | `storefront.save-footer-draft`      | `storefront.footer.edit`    |
+| `POST storefront/admin/footer/publish` `{ expectedVersion }`          | `storefront.publish-footer`         | `storefront.footer.publish` |
 | `POST storefront/admin/footer/restore` `{ expectedVersion, version }` | `storefront.restore-footer-version` | `storefront.footer.publish` |
-| `GET storefront/footer?language=fa` | `storefront.view-public-footer` | anonymous |
+| `GET storefront/footer?language=fa`                                   | `storefront.view-public-footer`     | anonymous                   |
 
 The public read lives in storefront, which owns the document; the buyer app reads it beside
 `GET settings/public/footer` (social links, ABN) and caches both with its other public settings
@@ -89,6 +89,29 @@ language each text with a Reviewed translation answers it; a translation must pa
 (no markup, no hidden characters, at most twice the field's length), else the English stays. Translations
 follow a publish through the event, so for a short time after a publish a changed text shows in English.
 The public read asks Content › Pages only when the published footer links to an information page or a path. Every answer is `no-store`; writes need the admin session's CSRF token.
+
+## Buyer site (phase 3)
+
+The buyer app (`apps/web`) draws the footer from `GET storefront/footer?language=<locale>` (language only
+when it is not the default), read with the other shell reads (`storefront/shell-source.ts`), beside
+`settings/public/footer` (social links, ABN) and `notifications/support-contact` (the email). Every answer
+is read again before it reaches a page (`storefront/footer-page.ts`): plain texts, a link is a site path
+(one leading `/`) or plain https, and whether a link opens in a new tab is decided from its address, never
+from the answer's flag. An answer that is not well formed, a failed read or the API off draws the built-in
+footer (`BUILT_IN_FOOTER`, Market-neutral, only pages the app serves), so the footer is never empty.
+
+- Language: only a plain code (`fa`, `ar`) asks for translations; a regional code such as `fa-IR` shows the English texts.
+- Trust bar: the long title and text on tablet and desktop; on a phone a 2x2 grid with the short title
+  only. The about text shows only its first sentence on a phone.
+- Contact lines: support email from Support contact (the built-in address while none is set);
+  "Delivering to ... Change" opens the Deliver-to window; social icons from Social media.
+- Bottom bar: `© {year} {brand}` with the year from the clock, ` · ABN` from Social media until phase 4 moves
+  the company line (legal name, ABN) to Business details; Terms, Privacy and Cookies are always drawn; the
+  chosen payment marks (drawn in the brand's colours, no official artwork bundled) and the Back to top button.
+- Drift guard: `test/footer-page.spec.tsx` checks every link of the built-in footer, and every site page
+  the API marks `live` in `FOOTER_SITE_PAGES`, against the real routes of `apps/web/app`.
+- The old `footer.*` message keys (trust, columns, links) are no longer read; phase 4 removes them
+  (`footer.email` stays: the contact form and the assistant read it).
 
 ## Deferred (register: docs/future-enhancements)
 

@@ -113,7 +113,7 @@ export const SAMPLE_DATA: boolean = true;
  * shell holds no sellers. See ./shell-source.ts.
  */
 export async function loadStorefrontContent(): Promise<StorefrontContent> {
-  return loadShellContent();
+  return loadShellContent(readOnce, await getLocale());
 }
 
 /**
