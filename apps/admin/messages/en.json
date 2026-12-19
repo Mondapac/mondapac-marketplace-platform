@@ -162,7 +162,7 @@
     "customer-attributions": "Suspicious attributions",
     "offer-reviews": "Offer reviews",
     "translations": "Translations",
-    "diet-reviews": "Diet review"
+    "diet-reviews": "Diet reviews"
   },
   "home": {
     "title": "Dashboard",
@@ -25868,10 +25868,10 @@
     "more-failed": "Older changes could not be loaded."
   },
   "diet-review": {
-    "title": "Diet review",
+    "title": "Diet reviews",
     "no-access": "Your role cannot see the diet review. It needs the {permission} permission.",
     "list": {
-      "title": "Diet review",
+      "title": "Diet reviews",
       "search": {
         "label": "Search diet reviews",
         "placeholder": "Product name, code or store",
@@ -25939,8 +25939,8 @@
         "refused": "The filters cannot be used. Change them and try again."
       },
       "empty": {
-        "title": "No food facts to check.",
-        "body": "Products whose food facts make a legal claim, list a high-risk allergen or were picked for a random check show here after they are published.",
+        "title": "No food facts to check",
+        "body": "Products show here when their food facts need a check against the pack label, for example a legal claim or a high-risk allergen.",
         "no-match": "No rows match",
         "no-match-help": "Change the filters, or clear them."
       },
@@ -25971,7 +25971,7 @@
         "export": "Export…",
         "approve-menu": "Approve ticked…",
         "title": "Approve {count, plural, one {# product} other {# products}}?",
-        "body": "{count, plural, one {The food facts of the ticked product are approved as matching the pack label.} other {The food facts of the # ticked products are approved as matching the pack label.}} Their free-from facts and diet labels show to buyers. Approve only rows you have checked.",
+        "body": "{count, plural, one {The food facts of the ticked product are approved as matching the pack label.} other {The food facts of the # ticked products are approved as matching the pack label.}} Their free-from facts and diet labels show to buyers. Approve only products whose facts you have compared with the pack label.",
         "confirm": "Approve {count, plural, one {# product} other {# products}}",
         "skipped": {
           "stale": "{name}: changed since the list was read. Open it to decide.",
@@ -26010,7 +26010,7 @@
     "reason": {
       "label": "Why it is checked",
       "legal-claim": "Legal claim",
-      "high-risk-allergen": "Allergen statement",
+      "high-risk-allergen": "High-risk allergen",
       "animal-free-claim": "Vegan claim",
       "energy-mismatch": "Energy does not add up",
       "sample": "Random check",
@@ -26069,7 +26069,7 @@
       "diet": "Diet labels",
       "contains": "Contains",
       "may-contain": "May contain",
-      "statement": "Allergen statement",
+      "statement": "Allergen list",
       "statement-complete": "Complete: every other allergen is absent",
       "statement-partial": "Not complete: unlisted allergens are not recorded",
       "per-100g": "Per 100 g",

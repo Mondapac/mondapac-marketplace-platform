@@ -22,7 +22,7 @@ import {
 
 export type DietDecision = 'approve' | 'reject';
 
-const noteLength = (text: string): number => [...text.trim()].length;
+const noteLength = (text: string): number => text.trim().length;
 
 /** A list of food codes by their names, or the "none" line. */
 function Codes({
@@ -55,6 +55,8 @@ export function DietReviewDetailView({
   onDecided,
   onReload,
   onDirtyChange,
+  initialNote,
+  onNoteChange,
 }: {
   readonly row: DietReviewDetail;
   readonly names: FoodNames;
@@ -64,6 +66,9 @@ export function DietReviewDetailView({
   readonly onDecided: (decided: DietDecision) => void;
   readonly onReload: () => void;
   readonly onDirtyChange?: (dirty: boolean) => void;
+  /** The note typed before a reload of the same row, so a reload keeps it. */
+  readonly initialNote?: string;
+  readonly onNoteChange?: (note: string) => void;
 }) {
   const t = useTranslations('diet-review.detail');
   const te = useTranslations('diet-review.decide-error');
@@ -71,7 +76,7 @@ export function DietReviewDetailView({
   const tj = useTranslations('diet-review.reject-reason');
   const locale = useLocale();
   const busy = useRef(false);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(initialNote ?? '');
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<DietDecisionProblem | null>(null);
   const [rejecting, setRejecting] = useState(false);
@@ -81,7 +86,8 @@ export function DietReviewDetailView({
 
   useEffect(() => {
     onDirtyChange?.(note !== '');
-  }, [note, onDirtyChange]);
+    onNoteChange?.(note);
+  }, [note, onDirtyChange, onNoteChange]);
 
   async function approve() {
     if (busy.current || tooLong) return;
@@ -275,7 +281,11 @@ export function DietReviewDetailView({
             <Button loading={pending} disabled={pending || tooLong} onClick={() => void approve()}>
               {t('approve')}
             </Button>
-            <Button variant="destructive" disabled={pending} onClick={() => setRejecting(true)}>
+            <Button
+              variant="destructive"
+              disabled={pending || tooLong}
+              onClick={() => setRejecting(true)}
+            >
               {t('reject')}
             </Button>
           </div>
@@ -380,7 +390,7 @@ function RejectDialog({
             variant="destructive-solid"
             className="enabled:bg-critical-fg! enabled:text-surface!"
             loading={pending}
-            disabled={pending}
+            disabled={pending || noteLength(note) > DIET_NOTE_MAX}
             onClick={() => void submit()}
           >
             {t('confirm')}

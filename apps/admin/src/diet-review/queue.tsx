@@ -53,16 +53,25 @@ export function DietReviewQueue({
   const keep = useRef<HTMLButtonElement>(null);
   const rows = useRef<readonly DietReviewRow[]>([]);
   const reads = useRef(0);
+  /** Notes typed per row id, so a reload of the same row (stale, already decided) keeps them. */
+  const notes = useRef(new Map<string, string>());
 
   const read = useCallback(async (row: DietReviewRow) => {
     reads.current += 1;
     const mine = reads.current;
     setOpen({ kind: 'loading', row });
+    setDirty((notes.current.get(row.id) ?? '') !== '');
     const result = await callApi<DietReviewDetail>('GET', `${API_DIET_REVIEWS}/${row.id}`);
     if (mine !== reads.current) return;
     if (result.ok) setOpen({ kind: 'ready', row: result.body });
     else if (result.failure.status === 401) window.location.assign('/session-ended');
-    else setOpen({ kind: 'failed', row });
+    else if (result.failure.status === 404) {
+      // The row is gone: nothing to retry, so the drawer closes and the list reads again.
+      notes.current.delete(row.id);
+      setDirty(false);
+      setOpen(null);
+      setRefresh((value) => value + 1);
+    } else setOpen({ kind: 'failed', row });
   }, []);
 
   const onOpen = useCallback((row: DietReviewRow) => void read(row), [read]);
@@ -73,6 +82,7 @@ export function DietReviewQueue({
 
   const closeNow = useCallback(() => {
     reads.current += 1;
+    notes.current.clear();
     setDirty(false);
     setAsking(false);
     setOpen(null);
@@ -88,6 +98,7 @@ export function DietReviewQueue({
       const at = list.findIndex((each) => each.id === row.id);
       const next = list[at + 1] ?? list[at - 1] ?? null;
       rows.current = list.filter((each) => each.id !== row.id);
+      notes.current.delete(row.id);
       setDirty(false);
       setRefresh((value) => value + 1);
       if (next === null || at < 0) closeNow();
@@ -144,6 +155,8 @@ export function DietReviewQueue({
             zone={zone}
             canApprove={canApprove}
             onDirtyChange={setDirty}
+            initialNote={notes.current.get(open.row.id)}
+            onNoteChange={(note) => notes.current.set(open.row.id, note)}
             onDecided={() => decided(open.row)}
             onReload={() => {
               setRefresh((value) => value + 1);

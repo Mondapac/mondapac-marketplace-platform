@@ -32,7 +32,7 @@ import {
 const STATUS_TONE: Readonly<
   Record<DietReviewStatus, 'attention' | 'success' | 'critical' | 'neutral'>
 > = {
-  open: 'attention',
+  open: 'neutral',
   approved: 'success',
   rejected: 'critical',
   superseded: 'neutral',
@@ -40,7 +40,6 @@ const STATUS_TONE: Readonly<
 
 const SKIPPED: Readonly<Record<string, string>> = {
   'conflict.stale': 'stale',
-  'conflict.retry': 'stale',
   'diet-review.not-open': 'not-open',
   'diet-review.not-found': 'not-found',
   'diet-review.own-submission': 'own',
@@ -147,16 +146,9 @@ export function DietReviewList({
             id,
             header,
             cell: (row) => (
-              <span className="flex flex-col items-start gap-0.5">
-                <Badge tone={STATUS_TONE[row.status] ?? 'neutral'}>
-                  {t.has(`status.${row.status}`) ? t(`status.${row.status}`) : row.status}
-                </Badge>
-                {row.decidedAt === null ? null : (
-                  <span className="text-sm text-fg-muted">
-                    {shortInstantInZone(row.decidedAt, locale, zone, true)}
-                  </span>
-                )}
-              </span>
+              <Badge tone={STATUS_TONE[row.status] ?? 'neutral'}>
+                {t.has(`status.${row.status}`) ? t(`status.${row.status}`) : row.status}
+              </Badge>
             ),
           };
         case 'decided':

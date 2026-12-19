@@ -51,6 +51,13 @@ const steps = {
     await page.getByRole('heading', { name: 'Reject these food facts?' }).waitFor();
     await page.waitForTimeout(200);
   },
+  decided: async (page) => {
+    await page.getByText('All', { exact: true }).first().click();
+    await page.getByRole('button', { name: 'Review Lentil chips 100 g' }).click();
+    await page.getByText('Food facts under review').waitFor();
+    await page.waitForTimeout(300);
+  },
+  viewonly: openRow,
   bulk: async (page) => {
     for (const name of ['Brown rice crackers 150 g', 'Oat milk 1 L']) {
       await page.getByRole('checkbox', { name: `Select ${name}` }).click();
@@ -73,12 +80,14 @@ for (const scheme of ['light', 'dark']) {
       });
       const page = await ctx.newPage();
       await page.emulateMedia({ colorScheme: scheme });
-      await page.goto(`http://localhost:${port}/${name === 'empty' ? '?state=empty' : ''}`);
+      await page.goto(
+        `http://localhost:${port}/${name === 'empty' ? '?state=empty' : name === 'viewonly' ? '?viewonly=1' : ''}`,
+      );
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
       );
-      await page.getByRole('heading', { name: 'Diet review', exact: true }).first().waitFor();
+      await page.getByRole('heading', { name: 'Diet reviews', exact: true }).first().waitFor();
       await page.waitForTimeout(500);
       try {
         await step(page);

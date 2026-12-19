@@ -6,7 +6,8 @@ import './shots.css';
 import { DietReviewQueue } from '../../src/diet-review/queue.tsx';
 
 // The Diet review page (diet and allergen DA3) with a stubbed API: the open list, the drawer with
-// the facts, the reject dialog, the bulk approval and the empty view (`?state=empty`).
+// the facts, the reject dialog, the bulk approval, a decided row, the view-only drawer
+// (`?viewonly=1`) and the empty view (`?state=empty`).
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const state = new URLSearchParams(location.search).get('state');
 
@@ -112,14 +113,14 @@ window.fetch = ((input: string) => {
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
     <main className="mx-auto max-w-7xl p-4 md:p-6">
-      <PageHeader title="Diet review" className="mb-4" />
+      <PageHeader title="Diet reviews" className="mb-4" />
       <DietReviewQueue
         paging="pages"
         accountId={id(99)}
         marketId="AU"
         csrfToken="tok"
         zone="Australia/Brisbane"
-        canApprove
+        canApprove={new URLSearchParams(location.search).get('viewonly') === null}
         names={{
           allergens: { soy: 'Soy', sesame: 'Sesame', peanut: 'Peanut' },
           diets: { 'gluten-free': 'Gluten free', vegetarian: 'Vegetarian' },

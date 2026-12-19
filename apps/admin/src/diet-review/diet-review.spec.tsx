@@ -148,7 +148,7 @@ describe('Diet review page', () => {
     mount();
     expect(await screen.findByText('Rice crackers 1')).toBeTruthy();
     expect(screen.getAllByText('Legal claim').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Allergen statement').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('High-risk allergen').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Rice Co').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Platform product').length).toBeGreaterThan(0);
     for (const tab of ['Open', 'Approved', 'Rejected', 'Replaced', 'All']) {
@@ -237,5 +237,86 @@ describe('Diet review page', () => {
       await within(drawer).findByText('Your role can read this review but not decide it.'),
     ).toBeTruthy();
     expect(within(drawer).queryByRole('button', { name: 'Approve' })).toBeNull();
+  });
+
+  it('refuses a note over the limit counted like the API (UTF-16), with no request', async () => {
+    serve([row(1)]);
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Rice crackers 1' }));
+    const drawer = await openDrawer();
+    const note = await within(drawer).findByLabelText('Note (optional)');
+    // 1,001 astral characters are 2,002 UTF-16 units: over the API's 2,000.
+    fireEvent.change(note, { target: { value: '😀'.repeat(1001) } });
+    expect(await within(drawer).findByText('Use 2000 characters or fewer.')).toBeTruthy();
+    const approve = within(drawer).getByRole('button', { name: 'Approve' });
+    const reject = within(drawer).getByRole('button', { name: 'Reject…' });
+    expect((approve as HTMLButtonElement).disabled).toBe(true);
+    expect((reject as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(approve);
+    fireEvent.click(reject);
+    expect(writes()).toHaveLength(0);
+    fireEvent.change(note, { target: { value: 'x'.repeat(2000) } });
+    expect(
+      within(drawer).getByRole<HTMLButtonElement>('button', { name: 'Approve' }).disabled,
+    ).toBe(false);
+  });
+
+  it('keeps the typed note when a stale decision reloads the same row', async () => {
+    serve([row(1)], {
+      '/approve': { ok: false, failure: { status: 409, code: 'conflict.stale' } },
+    });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Rice crackers 1' }));
+    let drawer = await openDrawer();
+    fireEvent.change(await within(drawer).findByLabelText('Note (optional)'), {
+      target: { value: 'Checked the label' },
+    });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Approve' }));
+    fireEvent.click(await within(drawer).findByRole('button', { name: 'Reload the review' }));
+    drawer = await openDrawer();
+    const note = await within(drawer).findByLabelText<HTMLTextAreaElement>('Note (optional)');
+    await waitFor(() => expect(note.value).toBe('Checked the label'));
+  });
+
+  it('closes the drawer and reads the list again when the row is gone', async () => {
+    serve([row(1)], {
+      '/approve': { ok: false, failure: { status: 404, code: 'diet-review.not-found' } },
+    });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Rice crackers 1' }));
+    const drawer = await openDrawer();
+    fireEvent.click(await within(drawer).findByRole('button', { name: 'Approve' }));
+    const before = reads().length;
+    serve([]);
+    fireEvent.click(await within(drawer).findByRole('button', { name: 'Reload the review' }));
+    await waitFor(() => expect(document.querySelector('dialog[open]')).toBeNull());
+    await waitFor(() => expect(reads().length).toBeGreaterThan(before));
+    expect(screen.queryByText('Try again')).toBeNull();
+  });
+
+  it('asks before a typed note is discarded on close', async () => {
+    serve([row(1)]);
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Rice crackers 1' }));
+    const drawer = await openDrawer();
+    fireEvent.change(await within(drawer).findByLabelText('Note (optional)'), {
+      target: { value: 'half typed' },
+    });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close' }));
+    const ask = await screen.findByRole('heading', { name: 'Discard your note?' });
+    const dialog = ask.closest('dialog') as HTMLElement;
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+    expect(within(drawer).getByLabelText<HTMLTextAreaElement>('Note (optional)').value).toBe(
+      'half typed',
+    );
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close' }));
+    fireEvent.click(
+      within(
+        (await screen.findByRole('heading', { name: 'Discard your note?' })).closest(
+          'dialog',
+        ) as HTMLElement,
+      ).getByRole('button', { name: 'Discard' }),
+    );
+    await waitFor(() => expect(document.querySelector('dialog[open]')).toBeNull());
   });
 });

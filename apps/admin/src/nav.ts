@@ -83,6 +83,7 @@ export const adminNav: NavConfig = {
       labelKey: 'nav.diet-reviews',
       href: '/diet-reviews',
       group: 'inbox',
+      badgeSource: 'inbox-diet-reviews',
       anyOf: ['catalog.product.view'],
     },
     {
