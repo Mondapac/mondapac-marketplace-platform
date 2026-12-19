@@ -31,6 +31,8 @@ import { VARIANT_SORTS } from '../ports/variant-admin.reader';
 import type { ValidationFailure } from '../own-reads/own-reads.shared';
 import { topicGroupOf, topicStatusOf } from '../topics/topic-views';
 import { ATTRIBUTE_SORTS } from '../use-cases/attribute-admin-list.use-case';
+import { CHANGE_SORTS } from '../use-cases/attribute-change-list.use-case';
+import { HISTORY_GROUPS } from '../attributes/attribute-history-views';
 import { SUGGESTION_SORTS } from '../use-cases/attribute-suggestion-list.use-case';
 import { PROPOSAL_SORTS } from '../use-cases/category-proposal-list.use-case';
 import { GAP_SORTS } from '../use-cases/products-missing-details-list.use-case';
@@ -153,6 +155,36 @@ const VARIANT_REQUESTS: ListDefinition = {
     filterKeys: CREATED_KEYS,
     sorts: VARIANT_REQUEST_SORTS,
     read: searchAndCreated(100),
+  }),
+};
+
+/** The Changes list of one attribute's history: the search text and the type of change. */
+const ATTRIBUTE_CHANGES: ListDefinition = {
+  listKey: 'admin.catalog.attribute-changes',
+  population: 'admin',
+  viewKey: CATALOG_ATTRIBUTE_VIEW.key,
+  shareKey: CATALOG_SAVED_FILTER_SHARE.key,
+  parsePayload: savedListPayloadParser({
+    views: null,
+    filterKeys: ['group', 'revision'],
+    sorts: CHANGE_SORTS,
+    read(query) {
+      const { text, refusal } = textOf(query, 120);
+      if (refusal !== null) return refusal;
+      const group = query['group'];
+      if (group !== undefined && !(HISTORY_GROUPS as readonly string[]).includes(group)) {
+        return refused('group', 'unknown');
+      }
+      // `revision` is the Timeline's "Show all" focus: a whole number, kept with the filter.
+      const revision = query['revision'];
+      if (revision !== undefined && !/^[1-9][0-9]{0,8}$/.test(revision)) {
+        return refused('revision', 'format');
+      }
+      return {
+        fields: [],
+        canonical: canonicalQuery({ q: text, group: group ?? null, revision: revision ?? null }),
+      };
+    },
   }),
 };
 
@@ -588,6 +620,7 @@ export const CATALOG_PHASE2_LISTS: readonly ListDefinition[] = [
   VARIANTS,
   VARIANT_REQUESTS,
   ATTRIBUTES,
+  ATTRIBUTE_CHANGES,
   MISSING_DETAILS,
   ATTRIBUTE_SUGGESTIONS,
   BRANDS,

@@ -18,6 +18,14 @@ vi.mock('next-intl/server', () => ({
   getTranslations: () => Promise.resolve(createTranslator({ locale: 'en-AU', messages })),
 }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers({ host: 'admin.localhost' })),
+}));
+vi.mock('../../../../../src/server/server-fetch.ts', () => ({
+  serverGet: () => Promise.resolve({ kind: 'ok', body: { listPaging: 'pages' } }),
+}));
+vi.mock('../../../../../src/server/bff.ts', () => ({ panelHostFor: () => ({ marketId: 'AU' }) }));
+vi.mock('../../../../../src/server/config.ts', () => ({ panelConfig: () => ({}) }));
 vi.mock('../../../../../src/server/session.ts', () => ({ requireSession: mocks.session }));
 vi.mock('../../../../../src/server/admin-shell.tsx', () => ({
   AdminShell: ({
@@ -29,11 +37,14 @@ vi.mock('../../../../../src/server/admin-shell.tsx', () => ({
   }) => <div data-active={activeId}>{children}</div>,
 }));
 vi.mock('../../../../../src/attributes/attribute-detail-page.tsx', () => ({
-  AttributeDetailPage: (props: Readonly<Record<string, string | boolean>>) => (
+  AttributeDetailPage: (props: Readonly<Record<string, string | boolean | object>>) => (
     <p
       data-testid="detail"
       {...Object.fromEntries(
-        Object.entries(props).map(([k, v]) => [`data-${k.toLowerCase()}`, String(v)]),
+        Object.entries(props).map(([k, v]) => [
+          `data-${k.toLowerCase()}`,
+          typeof v === 'object' ? JSON.stringify(v) : String(v),
+        ]),
       )}
     >
       detail

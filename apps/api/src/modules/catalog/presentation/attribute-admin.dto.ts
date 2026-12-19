@@ -808,8 +808,16 @@ export class ChangeRowBody extends HistoryChangeBody {
 }
 
 export class AttributeChangeListBody {
-  @ApiProperty({ type: [ChangeRowBody], description: 'Newest revision first.' })
+  @ApiProperty({ type: [ChangeRowBody], description: 'The page, newest revision first.' })
   items!: ChangeRowBody[];
-  @ApiProperty({ type: String, nullable: true, description: 'The `after` of the next page.' })
-  next!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Changes matching over all pages; null in `prev-next` mode.',
+  })
+  total!: number | null;
+  @ApiProperty() page!: number;
+  @ApiProperty() pageSize!: number;
+  @ApiProperty({ enum: ['pages', 'prev-next'] }) paging!: string;
+  @ApiProperty() hasNext!: boolean;
 }
