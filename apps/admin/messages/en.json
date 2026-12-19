@@ -5364,6 +5364,7 @@
         "admins": "Admins",
         "roles": "Roles & permissions",
         "lists": "List paging",
+        "business-details": "Business details",
         "ai": "Write with AI",
         "ai-gateway": "AI Gateway",
         "ai-models": "AI Models",
@@ -5387,6 +5388,7 @@
         "refund-limits": "Seller refund caps,refund cap",
         "membership-plans": "Seller plans,membership,tier,assistant quota,pilot sellers,override",
         "lists": "Lists,pagination,page numbers",
+        "business-details": "Company,legal name,trading name,ABN,address,business address,footer,copyright",
         "ai": "AI,AI writing,product descriptions",
         "ai-gateway": "AI,gateway,emergency stop,spending cap,budget,capability,kill switch,revert",
         "ai-models": "AI,model,models,priority,saver model,fallback,chat,vision,extract,write",
@@ -5399,7 +5401,7 @@
         "languages": "Languages,translation,Persian,Arabic,fa,ar,right-to-left,RTL,locale,buyer language",
         "blocked-words": "Profanity,bad language,swear words,banned words,moderation,filter,political,religious",
         "appearance": "Logo,header logo,footer logo,brand,favicon,look,colours,fonts,theme",
-        "social-media": "Instagram,Facebook,TikTok,YouTube,X,Twitter,LinkedIn,Pinterest,WhatsApp,Telegram,footer,links,ABN,social links",
+        "social-media": "Instagram,Facebook,TikTok,YouTube,X,Twitter,LinkedIn,Pinterest,WhatsApp,Telegram,footer,links,social links",
         "photo-studio": "Photo,studio,cutout,background,remove,engine,images,CPU,shadow,retouch,colour,preview",
         "seo": "SEO,search,google,title,description,share image,site icon,favicon,sitemap,meta,templates"
       },
@@ -5407,6 +5409,7 @@
         "support": "The help address customers and sellers see",
         "service-areas": "Names customers and sellers see for each area",
         "lists": "Page numbers or previous and next in lists",
+        "business-details": "The company's legal name, trading name, ABN and address, used by the footer, search engines and emails",
         "delivery": "Methods, same-day cut-off, scheduling and the markup on fleet quotes",
         "fleets": "How a fleet is picked for each order",
         "tax": "How the tax of an order line is worked out",
@@ -5430,7 +5433,7 @@
         "reviews": "Whether buyers review products and rate sellers, how reviews are checked, and what sellers may do",
         "languages": "The languages buyers can choose, and their state",
         "blocked-words": "Words the catalogue, reviews and assistant refuse or hold, by language and category",
-        "social-media": "The social networks shown in the storefront footer, their links and the company ABN",
+        "social-media": "The social networks shown in the storefront footer and their links",
         "appearance": "How the buyer site looks: the logo in the header and footer, and later its colours and fonts",
         "photo-studio": "Turn the photo studio on or off, set how product photos look, and switch the cutout engine",
         "seo": "How the buyer site appears in search results and when a link is shared: names, descriptions, the share picture, the site icon and page templates"
@@ -11438,6 +11441,9 @@
         },
         "food-data": {
           "change": "change the Allergen data entry settings"
+        },
+        "business-details": {
+          "change": "change the business details"
         }
       },
       "assistant": {
@@ -16487,7 +16493,6 @@
       "bulk": "Bulk change",
       "expand-all": "Expand all",
       "load-more": "Show older revisions",
-      "load-more-changes": "Show more changes",
       "loading": "Loading history…",
       "empty": "No history yet.",
       "error": {
@@ -16533,42 +16538,103 @@
         "former": "Former team member"
       },
       "only-bulk": "Only bulk changes",
-      "changes-caption": "Attribute changes",
-      "changes-empty": "No changes match.",
+      "chip": {
+        "revision": "Revision {number}"
+      }
+    },
+    "changes-list": {
+      "title": "Changes",
+      "tabs": "Change views",
+      "tab": {
+        "all": "All"
+      },
       "search": {
         "label": "Search changes",
-        "placeholder": "Search by field or value"
+        "placeholder": "Field, value or item"
       },
       "filter": {
         "title": "Filter changes",
-        "type": "Type",
-        "match-all": "Match all conditions",
-        "field": "Field",
-        "field-placeholder": "Field",
-        "is": "is",
-        "value": "Value",
-        "value-placeholder": "Value",
-        "remove": "Remove condition",
-        "add": "Add condition"
-      },
-      "chip": {
-        "revision": "Revision {number}",
-        "type": "Type: {type}",
-        "remove": "Remove filter {name}"
-      },
-      "clear-all": "Clear all",
-      "matching": "{count, plural, one {# change} other {# changes}}{more, select, yes { so far} other {}}",
-      "export": {
-        "button": "Export",
-        "title": "Export changes",
-        "body": "Exports every change that matches the current search and filters.",
-        "pending": "Preparing the file…",
-        "done": "The file was saved.",
-        "error": {
-          "too-large": "Too many changes to export at once. Narrow the filters.",
-          "unavailable": "The export is not available now."
+        "name": {
+          "group": "Type"
         }
-      }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "revision": "Revision"
+        },
+        "date": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "revision": "Revision",
+        "change": "Change",
+        "item": "Item",
+        "before": "Before",
+        "after": "After",
+        "who": "Changed by",
+        "when": "When"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading changes",
+      "match": "{count, plural, one {# change matches} other {# changes match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} changes match. Add a search to narrow them.",
+      "no-access": "You do not have access to this history.",
+      "error": {
+        "unavailable": "The changes could not be loaded. Check your connection and try again.",
+        "refused": "The search cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No changes yet",
+        "body": "Changes appear here once this attribute is edited.",
+        "no-match": "No changes match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all changes on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# change selected} other {# changes selected}}",
+        "all": "All {count} matching changes are selected",
+        "all-open": "All matching changes are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# change selected} other {# changes selected}}",
+        "all-open": "All matching changes selected",
+        "export": "Export"
+      },
+      "export": {
+        "title": "Export changes",
+        "body": "The file holds every change the current search and filters match.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} changes match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "show-all-revisions": "Show all revisions",
+      "showing-revision": "Showing changes in revision {number}."
     }
   },
   "ship-to-retention": {
@@ -21751,9 +21817,20 @@
         ],
         "related": []
       },
+      "settings-business-details": {
+        "title": "Business details",
+        "about": "The company's legal name, trading name, ABN and address. The storefront footer's copyright line, the organisation details search engines read and the footer of every email use them.",
+        "good": [
+          "Leave a field empty to show nothing for it.",
+          "Saving asks for your two-step code.",
+          "The ABN's check digits are verified before it is saved.",
+          "Each change is kept in the history and the audit log, with the text on the history row only."
+        ],
+        "related": []
+      },
       "settings-social-media": {
         "title": "Social media",
-        "about": "Which social networks the storefront footer shows, their links, and the company ABN in the footer copyright line.",
+        "about": "Which social networks the storefront footer shows and their links. The company ABN is on Settings › Business details.",
         "good": [
           "A network shows only when it is switched on and has a link.",
           "Links must be https and on the network's own address.",
@@ -24390,6 +24467,79 @@
       "unknown": "Something went wrong. Try again."
     }
   },
+  "business-details": {
+    "title": "Business details",
+    "permission-view": "Business details: view",
+    "load-failed": "Couldn't load the business details.",
+    "read-only": "You can view these details but not change them.",
+    "version-defaults": "Not set yet. The footer, search engines and emails show no company details.",
+    "changed-before": "Changed by an admin. Each change is in the audit log.",
+    "saved": "Saved.",
+    "review-section": "Review",
+    "not-set": "Not set",
+    "section": {
+      "company": {
+        "title": "Company",
+        "intro": "The storefront footer, the details search engines read and every email's footer use these. Each change asks for your two-step code."
+      },
+      "address": {
+        "title": "Address",
+        "intro": "The registered business address, shown to search engines and in email footers."
+      }
+    },
+    "field": {
+      "legal-name": {
+        "label": "Legal name",
+        "help": "As registered, for example MONDA PAC PTY LTD. Shown in the footer copyright line.",
+        "error": "Use up to {max} characters, without line breaks, < > or hidden formatting characters."
+      },
+      "trading-name": {
+        "label": "Trading name",
+        "help": "The name customers know, if it differs from the legal name.",
+        "error": "Use up to {max} characters, without line breaks, < > or hidden formatting characters."
+      },
+      "abn": {
+        "label": "ABN",
+        "help": "Eleven digits, with or without spaces. The check digits are verified.",
+        "error": "Enter a valid 11-digit ABN."
+      },
+      "street": {
+        "label": "Street address",
+        "help": "Unit, number and street.",
+        "error": "Use up to {max} characters, without line breaks, < > or hidden formatting characters."
+      },
+      "city": {
+        "label": "Suburb or city",
+        "help": "For example Clontarf.",
+        "error": "Use up to {max} characters, without line breaks, < > or hidden formatting characters."
+      },
+      "state": {
+        "label": "State",
+        "help": "For example QLD.",
+        "error": "Use up to {max} characters, without line breaks, < > or hidden formatting characters."
+      },
+      "postcode": {
+        "label": "Postcode",
+        "help": "For example 4019.",
+        "error": "Enter 3 to 12 Latin letters or digits; spaces and hyphens are allowed."
+      },
+      "country": {
+        "label": "Country",
+        "help": "The two-letter country code, for example AU.",
+        "error": "Enter a valid two-letter country code, such as AU."
+      }
+    },
+    "error": {
+      "invalid": "One of these values isn't allowed.",
+      "conflict": "Someone changed these details. Reload the page and try again.",
+      "denied": "You don't have permission to change these details.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    }
+  },
   "social-media-settings": {
     "title": "Social media",
     "permission-view": "Social media: view",
@@ -24424,14 +24574,6 @@
       "help": "Start with https:// and use the network's own address.",
       "placeholder": "https://"
     },
-    "section": {
-      "abn": "Company ABN"
-    },
-    "abn": {
-      "label": "ABN",
-      "intro": "Shown in the footer copyright line. Leave it empty to show no ABN.",
-      "help": "Eleven digits, with or without spaces. The check digits are verified."
-    },
     "error": {
       "invalid": "One of these values isn't allowed.",
       "conflict": "Someone changed these settings. Reload the page and try again.",
@@ -24441,8 +24583,7 @@
       "throttled": "Too many attempts. Wait a moment and try again.",
       "unavailable": "The service isn't available right now. Try again.",
       "unknown": "Something went wrong. Try again.",
-      "url": "Enter a full https:// link on {network}'s own address, with no spaces.",
-      "abn": "Enter a valid 11-digit ABN."
+      "url": "Enter a full https:// link on {network}'s own address, with no spaces."
     }
   },
   "photo-cutout": {

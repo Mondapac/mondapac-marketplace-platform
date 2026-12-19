@@ -1,6 +1,6 @@
 import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
-import type { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
+import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import type { OrderingPolicy } from '../application/ports/ordering-policy';
 import type { AcceptanceRules } from '../domain/acceptance';
 
@@ -22,12 +22,19 @@ export interface AcceptanceRulesReader {
 export class ConfigOrderingPolicy implements OrderingPolicy {
   constructor(
     private readonly markets: MarketRegistry,
-    private readonly areas: ServiceAreaDirectory,
+    private readonly areas: ServiceAreaReader,
     private readonly acceptance: AcceptanceRulesReader,
   ) {}
 
-  deliveryZone(market: MarketContext, postcode: string): string | null {
-    return this.areas.areaFor(market.marketId, postcode)?.code ?? null;
+  async deliveryZone(market: MarketContext, postcode: string): Promise<string | null> {
+    try {
+      return (
+        (await this.areas.directoryOf(market)).areaFor(market.marketId, postcode)?.code ?? null
+      );
+    } catch {
+      // Fail-closed (ADR-0060 decision 2): no zone, so a zone-limited promotion gives nothing.
+      return null;
+    }
   }
 
   returnUrl(market: MarketContext, orderId: string): string | null {

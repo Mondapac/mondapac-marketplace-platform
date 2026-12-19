@@ -311,7 +311,7 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
       cipher,
       addressFormats: formats,
       zones: formats,
-      areas: { areaFor: () => null },
+      areas: { areaFor: () => Promise.resolve(null), lookup: () => Promise.resolve(() => null) },
       registerChecks,
       registerPolicy,
       clock,

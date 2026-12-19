@@ -92,10 +92,11 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
     forget: () => {},
   };
   const areas: OnboardingAreas = {
-    openCodes: () => ['open-area'],
-    nameOf: (_market, area) => (area === 'open-area' ? 'Open Area' : null),
-    all: () => [{ code: 'open-area', name: 'Open Area' }],
-    configured: () => [],
+    openCodes: () => Promise.resolve(['open-area']),
+    nameOf: (_market, area) => Promise.resolve(area === 'open-area' ? 'Open Area' : null),
+    namesOf: () => Promise.resolve(new Map([['open-area', 'Open Area']])),
+    all: () => Promise.resolve([{ code: 'open-area', name: 'Open Area' }]),
+    configured: () => Promise.resolve([]),
   };
   const noHealth = {
     latest: () => Promise.resolve(new Map()),

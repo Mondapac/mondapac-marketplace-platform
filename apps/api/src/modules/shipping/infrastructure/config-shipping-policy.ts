@@ -1,7 +1,7 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { regionOfPostcode } from '../../../platform/market-config/postcode-regions';
-import type { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
+import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import type { DeliveryAreaOutlines, ShippingPolicy } from '../application/ports/shipping-policy';
 
 /**
@@ -12,7 +12,7 @@ import type { DeliveryAreaOutlines, ShippingPolicy } from '../application/ports/
 export class ConfigShippingPolicy implements ShippingPolicy {
   constructor(
     private readonly markets: MarketRegistry,
-    private readonly areas: ServiceAreaDirectory,
+    private readonly areas: ServiceAreaReader,
   ) {}
 
   currency(market: MarketContext): string {
@@ -23,12 +23,21 @@ export class ConfigShippingPolicy implements ShippingPolicy {
     return this.markets.get(market.marketId).timezone;
   }
 
-  deliversTo(market: MarketContext, postcode: string): boolean {
-    return this.areas.areaFor(market.marketId, postcode)?.deliveryEnabled === true;
+  async deliversTo(market: MarketContext, postcode: string): Promise<boolean> {
+    try {
+      const areas = await this.areas.directoryOf(market);
+      return areas.areaFor(market.marketId, postcode)?.deliveryEnabled === true;
+    } catch {
+      return false;
+    }
   }
 
-  deliveryAreaOutlines(market: MarketContext): DeliveryAreaOutlines {
-    return this.areas.deliveryMap(market.marketId);
+  async deliveryAreaOutlines(market: MarketContext): Promise<DeliveryAreaOutlines> {
+    try {
+      return await this.areas.deliveryMap(market);
+    } catch {
+      return { areas: [], source: null };
+    }
   }
 
   fleetFallbackCapMinor(market: MarketContext): number {

@@ -120,7 +120,9 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
   const registerPolicy = new FixedRegisterLookupPolicy();
   const area = { open: true };
   const areas: ServiceAreas = {
-    areaFor: () => ({ code: 'test-area', sellerOnboardingEnabled: area.open }),
+    areaFor: () => Promise.resolve({ code: 'test-area', sellerOnboardingEnabled: area.open }),
+    lookup: () =>
+      Promise.resolve(() => ({ code: 'test-area', sellerOnboardingEnabled: area.open })),
   };
 
   const FIXTURE = {

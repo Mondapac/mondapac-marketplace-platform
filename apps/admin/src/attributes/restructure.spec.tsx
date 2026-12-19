@@ -161,6 +161,7 @@ function mount(canRestructure: boolean) {
         canEdit={false}
         canRestructure={canRestructure}
         csrfToken="csrf-1"
+        changesList={{ paging: 'pages', accountId: id(900), marketId: 'AU', csrfToken: 'csrf-1' }}
       />
     </NextIntlClientProvider>,
   );

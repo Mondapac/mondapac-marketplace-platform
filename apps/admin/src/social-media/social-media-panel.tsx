@@ -28,9 +28,6 @@ import {
 } from '../shared/review-note.tsx';
 import { socialMediaProblemOf } from './errors.ts';
 import {
-  ABN_CODE,
-  abnShown,
-  abnValueOf,
   CODES,
   enabledCode,
   NETWORKS,
@@ -54,10 +51,7 @@ const toDraft = (answer: SocialMediaAnswer): Draft =>
   Object.fromEntries(
     CODES.map((code) => {
       const stored = settingOf(answer, code).value;
-      return [
-        code,
-        code === ABN_CODE ? abnShown(stored) : code.endsWith('-url') ? shownOf(stored) : stored,
-      ];
+      return [code, code.endsWith('-url') ? shownOf(stored) : stored];
     }),
   );
 /** Changes with each setting's own version; the sum only tells the form that one moved. */
@@ -74,7 +68,6 @@ const networkOfUrlCode = (code: string): Network | null =>
 
 /** The draft's value as the API takes it, or null when it is not allowed. */
 function sentValue(code: string, typed: string): string | null {
-  if (code === ABN_CODE) return abnValueOf(typed);
   const network = networkOfUrlCode(code);
   if (network !== null) return urlValueOf(network, typed);
   return typed;
@@ -85,8 +78,8 @@ const comparable = (code: string, typed: string): string => sentValue(code, type
 
 /**
  * Settings › Storefront › Social media (footer pages, phase 4; its own page in the Storefront group):
- * for each network a switch and a link, and the company ABN. The buyer site's footer shows a network only when its switch is on
- * and it has a link, and hides the whole row of icons when none qualifies. One save writes every
+ * for each network a switch and a link (the company ABN is on Business details). The buyer site's
+ * footer shows a network only when its switch is on and it has a link, and hides the whole row of icons when none qualifies. One save writes every
  * changed setting with the version the admin saw, all or nothing; the answer drives the screen. A
  * stale version keeps the draft and compares it with what is saved now.
  */
@@ -108,7 +101,6 @@ export function SocialMediaPanel({
 
   const labelOf = (code: string): string => {
     const network = NETWORKS.find((n) => enabledCode(n) === code || urlCode(n) === code);
-    if (code === ABN_CODE) return t(`${P}.abn.label`);
     const name = t(`${P}.network.${network}`);
     return code.endsWith('-enabled')
       ? t(`${P}.enabled.label`, { network: name })
@@ -214,7 +206,6 @@ export function SocialMediaPanel({
 
   const errorOf = (code: string): string | undefined => {
     if (!live.has(code)) return undefined;
-    if (code === ABN_CODE) return t(`${P}.error.abn`);
     const network = networkOfUrlCode(code);
     return t(`${P}.error.url`, { network: t(`${P}.network.${network}`) });
   };
@@ -328,30 +319,6 @@ export function SocialMediaPanel({
           </SettingsSection>
         );
       })}
-      <SettingsSection title={t(`${P}.section.abn`)} description={t(`${P}.abn.intro`)}>
-        <SettingRow
-          id={`setting-${ABN_CODE}`}
-          settingId={ABN_CODE}
-          label={t(`${P}.abn.label`)}
-          help={t(`${P}.abn.help`)}
-          error={errorOf(ABN_CODE)}
-          changed={moved(ABN_CODE)}
-          disabled={!canManage}
-        >
-          <SettingInput
-            name={ABN_CODE}
-            dir="ltr"
-            autoComplete="off"
-            inputMode="numeric"
-            maxLength={14}
-            className="md:max-w-48"
-            placeholder="12 345 678 901"
-            value={form.draft[ABN_CODE]}
-            onChange={(event) => setValue(ABN_CODE, event.target.value)}
-            onBlur={() => live.touch(ABN_CODE)}
-          />
-        </SettingRow>
-      </SettingsSection>
       {reviewed && canManage ? (
         <SettingsSection title={t(`${P}.review-section`)}>
           <div className="px-5 py-4">

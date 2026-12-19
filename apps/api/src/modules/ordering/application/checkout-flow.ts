@@ -728,7 +728,7 @@ export async function placeOrder<T>(
     zone:
       address === null || !address.ok
         ? null
-        : deps.policy.deliveryZone(context.market, address.value.postcode),
+        : await deps.policy.deliveryZone(context.market, address.value.postcode),
     code: code.code,
     isFirstOrder: !history.value,
   };
@@ -757,7 +757,7 @@ export async function placeOrder<T>(
     zone: !goodsOnly
       ? pricing.zone
       : POSTCODE_SHAPE.test(postcode)
-        ? deps.policy.deliveryZone(context.market, postcode)
+        ? await deps.policy.deliveryZone(context.market, postcode)
         : null,
     allPickup:
       !goodsOnly && plan.sellers.every((seller) => choiceOf(seller.sellerId).method === 'pickup'),

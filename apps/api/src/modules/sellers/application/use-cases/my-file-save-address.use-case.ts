@@ -169,7 +169,14 @@ export class MyFileSaveAddress extends UseCase<
       return err({ code: 'validation.failed', fields: problems });
     }
 
-    const area = areas.areaFor(market, operating.value.postcode);
+    // The code is stored with the address, so unreadable areas abort the save (ADR-0060
+    // decision 2): never a null code for a read error.
+    let area: Awaited<ReturnType<typeof areas.areaFor>>;
+    try {
+      area = await areas.areaFor(market, operating.value.postcode);
+    } catch {
+      return err({ code: 'sellers.unavailable' });
+    }
     const regionZones = zones.zonesOf(market, operating.value.region);
     if (!(await fileExists(this.deps, context, owner.sellerId))) {
       return err({ code: 'file.not-found' });

@@ -156,9 +156,11 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
     },
   };
   const areaState: { open: boolean; area: boolean } = { open: true, area: true };
+  const placed = () =>
+    areaState.area ? { code: 'test-area', sellerOnboardingEnabled: areaState.open } : null;
   const areas: ServiceAreas = {
-    areaFor: () =>
-      areaState.area ? { code: 'test-area', sellerOnboardingEnabled: areaState.open } : null,
+    areaFor: () => Promise.resolve(placed()),
+    lookup: () => Promise.resolve(placed),
   };
   const identifierSchemes = new MarketConfigIdentifierSchemes(markets);
   const identifierIndex = new HmacIdentifierIndex(new Uint8Array(32).fill(9));

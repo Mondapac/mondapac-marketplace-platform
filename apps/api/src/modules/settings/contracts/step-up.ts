@@ -71,6 +71,13 @@ export const SETTINGS_CONTENT_STEP_UP = 'settings.content.change';
 export const SETTINGS_FOOD_DATA_STEP_UP = 'settings.food-data.change';
 
 /**
+ * Any change of the Business details page (`PUT settings/admin/business-details`, footer
+ * management phase 4): the legal name and ABN are shown on every page of the buyer site and in
+ * every mail, so a hijacked session must not rebrand the company quietly (Hassan, PR 1930).
+ */
+export const SETTINGS_BUSINESS_DETAILS_STEP_UP = 'settings.business-details.change';
+
+/**
  * The step-up actions settings owns (Hassan, PR 2b). Both are admin actions: a platform admin
  * presents a fresh two-step code (`POST identity/admin/step-up/verify`) before the change, and the
  * proof is spent in the change's own unit (ADR-0018). One change can send every new Offer of the
@@ -126,4 +133,10 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   { key: SETTINGS_AGENTS_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
   // Allergen data entry (diet and allergen plan, DA1): every change.
   { key: SETTINGS_FOOD_DATA_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
+  {
+    key: SETTINGS_BUSINESS_DETAILS_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
 ];

@@ -484,5 +484,9 @@ export interface ChangeListRow extends HistoryChangeRow {
 
 export interface ChangeListAnswer {
   readonly items: readonly ChangeListRow[];
-  readonly next: string | null;
+  readonly total: number | null;
+  readonly page: number;
+  readonly pageSize: number;
+  readonly paging: 'pages' | 'prev-next';
+  readonly hasNext: boolean;
 }

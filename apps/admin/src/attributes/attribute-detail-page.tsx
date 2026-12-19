@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import type { ChangesListContext } from './attribute-changes-list.tsx';
 import { AttributeDetailPanel } from './attribute-detail.tsx';
 import { ATTRIBUTES_PATH } from './types.ts';
 
@@ -30,12 +31,14 @@ export function AttributeDetailPage({
   canEdit,
   canRestructure,
   csrfToken,
+  changesList,
   startEditing = false,
 }: {
   readonly attributeId: string;
   readonly canEdit: boolean;
   readonly canRestructure: boolean;
   readonly csrfToken: string;
+  readonly changesList: ChangesListContext;
   /** `?edit=1`: the editor opens at once (the list's Edit… item). */
   readonly startEditing?: boolean;
 }) {
@@ -53,6 +56,7 @@ export function AttributeDetailPage({
         canEdit={canEdit}
         canRestructure={canRestructure}
         csrfToken={csrfToken}
+        changesList={changesList}
         startEditing={startEditing}
         onOpenWaiting={() => window.location.assign(`${ATTRIBUTES_PATH}?tab=waiting`)}
       />

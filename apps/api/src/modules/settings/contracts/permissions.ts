@@ -175,7 +175,7 @@ export const SETTINGS_ORDER_ACCEPTANCE_MANAGE = definePermission('settings', {
 });
 
 /**
- * See the Social media settings page: the footer's networks, their links and the company ABN.
+ * See the Social media settings page: the footer's networks and their links.
  * Protected like the manage key (and like `settings.reviews.view`): the Viewer default role
  * already holds the most keys a seeded role may list (40), so a new view key is given through a
  * custom role, and the Platform Administrator holds it by definition.
@@ -194,6 +194,29 @@ export const SETTINGS_SOCIAL_MEDIA_VIEW = definePermission('settings', {
  */
 export const SETTINGS_SOCIAL_MEDIA_MANAGE = definePermission('settings', {
   key: 'settings.social-media.manage',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * See the Business details page (Settings › General; footer management phase 4): the legal name,
+ * trading name, ABN and address the footer, the search engines' organisation data and the mail
+ * footer show. Protected like the Social media view key (the Viewer role is full).
+ */
+export const SETTINGS_BUSINESS_DETAILS_VIEW = definePermission('settings', {
+  key: 'settings.business-details.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Change the Business details. Protected: the legal name and ABN are shown on every page of the
+ * buyer site and in every mail, so only the Platform Administrator role holds it unless a senior
+ * custom role is given it. Every change is audited (set or not set; the text is on the history
+ * row) and, where the Market reviews the area, reviewed.
+ */
+export const SETTINGS_BUSINESS_DETAILS_MANAGE = definePermission('settings', {
+  key: 'settings.business-details.manage',
   scope: 'platform',
   protected: true,
 });
@@ -312,6 +335,8 @@ export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_REVIEWS_VIEW,
   SETTINGS_SOCIAL_MEDIA_MANAGE,
   SETTINGS_SOCIAL_MEDIA_VIEW,
+  SETTINGS_BUSINESS_DETAILS_MANAGE,
+  SETTINGS_BUSINESS_DETAILS_VIEW,
   SETTINGS_STOREFRONT_LISTING_MANAGE,
   SETTINGS_STOREFRONT_LISTING_VIEW,
   SETTINGS_FOOD_DATA_MANAGE,

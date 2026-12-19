@@ -94,7 +94,7 @@ export class ServiceAreaNamesEdit extends UseCase<
       return err({ code: 'access.denied' });
     }
     const { unitOfWork, areaNameStore, onboardingAreas, areaNames, audit, clock } = this.deps;
-    const configured = onboardingAreas.configured(market);
+    const configured = await onboardingAreas.configured(market);
     const languages = languagesOf(
       await this.deps.languages.writable(context),
       configured.map((entry) => entry.names),

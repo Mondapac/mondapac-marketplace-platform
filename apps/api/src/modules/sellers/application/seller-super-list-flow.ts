@@ -244,8 +244,7 @@ async function statusShown(deps: SellerSuperListDependencies, context: CallConte
 
 /** The filters of a file tab as the repository reads them. */
 function pageQuery(
-  deps: SellerSuperListDependencies,
-  context: CallContext,
+  openAreaCodes: readonly string[],
   selector: Selector,
   onlyIds: readonly Id<'Seller'>[] | null,
   order: SellerListOrder,
@@ -255,7 +254,7 @@ function pageQuery(
   return {
     kind: selector.kind,
     outsideArea: selector.outsideArea,
-    openAreaCodes: deps.onboardingAreas.openCodes(context.market),
+    openAreaCodes,
     areaCode: selector.areaCode,
     activityId: selector.activityId,
     onlyIds,
@@ -409,7 +408,7 @@ export async function listSellers(
   const showStatus = await statusShown(deps, context);
   if (isStateTab(tab) && !showStatus) return err({ code: 'access.denied' });
   const edited: EditedNamesByArea = await deps.areaNames.edited(context.market);
-  const areas = listAreasOf(deps, context, edited);
+  const areas = await listAreasOf(deps, context, edited);
 
   let pageOf: ListPage<ListedSeller>;
   let counts: ListCounts;
@@ -451,6 +450,7 @@ export async function listSellers(
   } else {
     const order: SellerListOrder = { key: query.value.sort, direction: query.value.direction };
     const fileTab = tab;
+    const openAreaCodes = await deps.onboardingAreas.openCodes(context.market);
     const read = await inUnit(deps, context, async () => {
       const tabCounts = await deps.list.counts(context.market);
       const named = await candidatesOf(deps, context, selector.value.search);
@@ -458,7 +458,7 @@ export async function listSellers(
       if (named !== null && named.length === 0) {
         return ok({ counts: tabCounts, rows: [] as readonly ListedSeller[], total: 0 });
       }
-      const filter = pageQuery(deps, context, selector.value, named, order, offset, limit);
+      const filter = pageQuery(openAreaCodes, selector.value, named, order, offset, limit);
       const total =
         paging === 'pages' ? await deps.list.countMatching(context.market, fileTab, filter) : null;
       const rows = await readTab(deps, context, fileTab, filter);
@@ -585,10 +585,11 @@ export async function exportSellers(
       chunks = first.value;
     } else {
       const order: SellerListOrder = { key: query.value.sort, direction: query.value.direction };
+      const openAreaCodes = await deps.onboardingAreas.openCodes(context.market);
       const sized = await inUnit(deps, context, async () => {
         const named = await candidatesOf(deps, context, selector.value.search);
         if (named === 'too-broad') return err({ code: 'search.too-broad' as const });
-        const filter = pageQuery(deps, context, selector.value, named, order, 0, EXPORT_CHUNK);
+        const filter = pageQuery(openAreaCodes, selector.value, named, order, 0, EXPORT_CHUNK);
         const total =
           named !== null && named.length === 0
             ? 0

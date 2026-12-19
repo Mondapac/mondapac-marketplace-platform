@@ -66,10 +66,11 @@ describe.each(['AU', 'ZZ'] as const)('draft-progress.read in Market %s', (code) 
       directory: dir,
       policy,
       onboardingAreas: {
-        openCodes: () => ['area-1'],
-        nameOf: (_market, area) => (area === 'area-1' ? 'Area One' : null),
-        all: () => [],
-        configured: () => [],
+        openCodes: () => Promise.resolve(['area-1']),
+        nameOf: (_market, area) => Promise.resolve(area === 'area-1' ? 'Area One' : null),
+        namesOf: () => Promise.resolve(new Map([['area-1', 'Area One']])),
+        all: () => Promise.resolve([]),
+        configured: () => Promise.resolve([]),
       },
       areaNames: { edited: () => Promise.resolve(new Map()), forget: () => undefined },
     });

@@ -34,8 +34,7 @@ export const HOSTS: Readonly<Record<Network, readonly string[]>> = {
   telegram: ['t.me', 'telegram.me'],
 };
 
-export const ABN_CODE = 'company-abn';
-/** What the API stores for no link and no ABN. */
+/** What the API stores for no link. */
 export const NONE = 'none';
 export const URL_MAX = 300;
 
@@ -44,13 +43,11 @@ export const urlCode = (network: Network) => `social-${network}-url` as const;
 
 export const CODES: readonly string[] = [
   ...NETWORKS.flatMap((network) => [enabledCode(network), urlCode(network)]),
-  ABN_CODE,
 ];
 
 const DEFAULTS: Readonly<Record<string, string>> = {
   ...Object.fromEntries(NETWORKS.map((network) => [enabledCode(network), 'off'] as const)),
   ...Object.fromEntries(NETWORKS.map((network) => [urlCode(network), NONE] as const)),
-  [ABN_CODE]: NONE,
 };
 
 export interface SocialMediaSetting {
@@ -93,27 +90,6 @@ export function urlValueOf(network: Network, typed: string): string | null {
   const hosts = HOSTS[network].map((host) => host.replaceAll('.', '\\.')).join('|');
   const pattern = new RegExp(`^https://(?:[a-z0-9-]+\\.)*(?:${hosts})(?:[/?#][^\\s<>"'\\\\]*)?$`);
   return pattern.test(text) ? text : null;
-}
-
-const ABN_WEIGHTS = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
-
-/** An ABN typed with or without spaces as eleven digits with valid check digits; else null. */
-export function abnValueOf(typed: string): string | null {
-  const text = typed.replace(/\s+/g, '');
-  if (text === '') return NONE;
-  if (!/^[0-9]{11}$/.test(text)) return null;
-  const digits = [...text].map(Number);
-  digits[0] = digits[0]! - 1;
-  const sum = digits.reduce((total, digit, index) => total + digit * ABN_WEIGHTS[index]!, 0);
-  return sum % 89 === 0 ? text : null;
-}
-
-/** Eleven digits as the usual `12 345 678 901`; anything else as it is. */
-export function abnShown(stored: string): string {
-  const text = shownOf(stored);
-  return /^[0-9]{11}$/.test(text)
-    ? `${text.slice(0, 2)} ${text.slice(2, 5)} ${text.slice(5, 8)} ${text.slice(8)}`
-    : text;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

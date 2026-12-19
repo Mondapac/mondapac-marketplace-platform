@@ -36,6 +36,7 @@ import type { CarrierStop } from './ports/carrier-gateway';
 import type { ShippingDependencies } from './shipping-dependencies';
 import { BookCarrierDelivery } from './use-cases/book-carrier-delivery.use-case';
 import { CancelCarrierDelivery } from './use-cases/cancel-carrier-delivery.use-case';
+import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 
 // The fleet router end to end in memory, on both Market fixtures (AU: greater-brisbane, AUD; ZZ:
 // zz-central, JPY): the capability filter, the ranking by the active model of the method, the
@@ -153,12 +154,12 @@ describe.each([
       policy: {
         currency: () => currency,
         timeZone: () => 'Australia/Brisbane',
-        deliversTo: () => true,
+        deliversTo: () => Promise.resolve(true),
         fleetNoUpdateMinutes: () => 30,
         fleetFallbackCapMinor: () => 1000,
         quoteBounds: () => null,
         regionOfPostcode: () => null,
-        deliveryAreaOutlines: () => ({ areas: [], source: null }),
+        deliveryAreaOutlines: () => Promise.resolve({ areas: [], source: null }),
       },
       sellers: undefined as never,
       audit: undefined as never,
@@ -180,7 +181,10 @@ describe.each([
       fleets: registry,
       selection,
       deliverySettings: undefined as never,
-      carrierPolicy: new ConfigCarrierPolicy(markets, areas, { apiKeys: {}, webhookSecrets: {} }),
+      carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
+        apiKeys: {},
+        webhookSecrets: {},
+      }),
       quotes: undefined as never,
       ledger: undefined as never,
       pickups,
@@ -612,7 +616,10 @@ describe.each([['ZZ', 'JPY', '1000001', '1000002']] as const)(
     const market = testMarketContext(code, 'default');
     const system = testCallContext(market, 'system', 'router-0002-abcd');
     const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
-    const policy = new ConfigCarrierPolicy(markets, areas, { apiKeys: {}, webhookSecrets: {} });
+    const policy = new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
+      apiKeys: {},
+      webhookSecrets: {},
+    });
 
     it('is on only where the Market lists it, books deterministically and once per reference', async () => {
       const fake = new FakeTestCarrier((m) => {
@@ -649,12 +656,12 @@ describe.each([['ZZ', 'JPY', '1000001', '1000002']] as const)(
         policy: {
           currency: () => currency,
           timeZone: () => 'Australia/Brisbane',
-          deliversTo: () => true,
+          deliversTo: () => Promise.resolve(true),
           fleetNoUpdateMinutes: () => 30,
           fleetFallbackCapMinor: () => 1000,
           quoteBounds: () => null,
           regionOfPostcode: () => null,
-          deliveryAreaOutlines: () => ({ areas: [], source: null }),
+          deliveryAreaOutlines: () => Promise.resolve({ areas: [], source: null }),
         },
         sellers: undefined as never,
         audit: undefined as never,
