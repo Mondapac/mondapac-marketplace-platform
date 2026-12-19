@@ -61,6 +61,10 @@ class StubAssignments implements SellerBusinessActivityRepository {
   usage() {
     return Promise.resolve(new Map());
   }
+
+  carriers() {
+    return Promise.resolve([]);
+  }
   log: { sellerId: string; reason: string; at: Temporal.Instant; by: Id<'Account'> }[] = [];
 
   lock(market: MarketContext, seller: Id<'Seller'>) {

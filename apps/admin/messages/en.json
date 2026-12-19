@@ -11513,6 +11513,9 @@
         }
       },
       "catalog": {
+        "business-activity": {
+          "retire": "deactivate or delete a business activity"
+        },
         "category-review": {
           "change": "change a category's Always review setting"
         },

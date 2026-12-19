@@ -74,6 +74,7 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
       rows.set(state.id, state);
       return Promise.resolve(null);
     },
+    remove: (_m, id) => Promise.resolve(rows.delete(id)),
   };
   let editKey = true;
   const usageCalls: number[] = [];
@@ -191,6 +192,7 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
       treeReader,
       sellerActivities: {
         activityIdsOf: () => Promise.resolve({ ok: true, value: [] }),
+        moveOff: () => Promise.resolve({ ok: false, error: { code: 'access.unavailable' } }),
         usageOf: (_c, ids) => {
           usageCalls.push(ids.length);
           return usage === null

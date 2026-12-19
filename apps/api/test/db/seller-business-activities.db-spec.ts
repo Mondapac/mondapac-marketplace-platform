@@ -169,6 +169,25 @@ describe.each(TEST_MARKETS)(
       expect(await inUnit(() => repository.usage(market, []))).toEqual(new Map());
     });
 
+    it('lists the sellers carrying an activity in id order, up to a limit, inside the Market', async () => {
+      const mine = [await insertSeller(), await insertSeller(), await insertSeller()];
+      const foreign = await insertSeller(other);
+      const [a, unused] = [uuid7(), uuid7()];
+      for (const sellerId of mine) {
+        await inUnit(() => repository.replace(market, sellerId, next(a)));
+      }
+      await inUnitOf(other)(() => repository.replace(other, foreign, next(a)));
+
+      const all = await inUnit(() => repository.carriers(market, a as Id<'BusinessActivity'>, 10));
+      const two = await inUnit(() => repository.carriers(market, a as Id<'BusinessActivity'>, 2));
+
+      expect(all).toEqual([...mine].sort());
+      expect(two).toEqual([...mine].sort().slice(0, 2));
+      expect(
+        await inUnit(() => repository.carriers(market, unused as Id<'BusinessActivity'>, 10)),
+      ).toEqual([]);
+    });
+
     it('keeps an assignment inside its Market', async () => {
       const sellerId = await insertSeller();
       await inUnit(() => repository.replace(market, sellerId, next(uuid7())));

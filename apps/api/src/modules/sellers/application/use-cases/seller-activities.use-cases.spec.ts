@@ -27,6 +27,7 @@ import type { SellerFileRepository } from '../ports/seller-file.repository';
 import { SellerActivitiesGetUseCase } from './seller-activities-get.use-case';
 import { SellerActivitiesSetUseCase } from './seller-activities-set.use-case';
 import { SellerBusinessActivities } from './seller-business-activities.use-case';
+import { SellerActivityMove } from './seller-activity-move.use-case';
 import { SellerBusinessActivitiesSystem } from './seller-business-activities-system.use-case';
 
 // A seller's business activities (ADR-0040 decision 4; package 4a) in memory, on both Market
@@ -48,6 +49,18 @@ class Rows implements SellerBusinessActivityRepository {
 
   usage() {
     return Promise.resolve(new Map());
+  }
+
+  carriers(market: MarketContext, activityId: ActivityId, limit: number) {
+    const found = [...this.held]
+      .filter(
+        ([k, a]) =>
+          k.startsWith(`${market.marketId}|`) &&
+          (a.mainActivityId === activityId || a.extraActivityIds.includes(activityId)),
+      )
+      .map(([k]) => k.split('|')[1] as Id<'Seller'>)
+      .sort();
+    return Promise.resolve(found.slice(0, limit));
   }
 
   seed(market: MarketContext, sellerId: Id<'Seller'>): void {
@@ -152,6 +165,14 @@ function setUp() {
       activityRequests: { find: () => Promise.resolve(null), save: () => Promise.resolve() },
     }),
     set: new SellerActivitiesSetUseCase(gate, {
+      unitOfWork,
+      businessActivities: rows,
+      activityDirectory,
+      audit,
+      ids,
+      clock,
+    }),
+    move: new SellerActivityMove(gate, {
       unitOfWork,
       businessActivities: rows,
       activityDirectory,
@@ -405,6 +426,107 @@ describe.each([['AU'], ['ZZ']])('seller business activities in %s', (code) => {
       false,
     );
     expect(t.rows.held.size).toBe(0);
+  });
+
+  describe('moving sellers off a retired activity', () => {
+    /** Three sellers: A has it as main, B as an extra, C does not carry it. */
+    async function carriers() {
+      const { t, a, b, c } = withSeller();
+      const context = adminOf(t, code);
+      const [one, two, three] = [
+        t.ids.next<'Seller'>(),
+        t.ids.next<'Seller'>(),
+        t.ids.next<'Seller'>(),
+      ];
+      for (const id of [one, two, three]) t.rows.seed(market, id);
+      await t.set.execute(context, {
+        sellerId: one,
+        body: { mainActivityId: a, extraActivityIds: [b], reason: 'setup' },
+      });
+      await t.set.execute(context, {
+        sellerId: two,
+        body: { mainActivityId: b, extraActivityIds: [a, c], reason: 'setup' },
+      });
+      await t.set.execute(context, {
+        sellerId: three,
+        body: { mainActivityId: b, extraActivityIds: [], reason: 'setup' },
+      });
+      t.rows.log.length = 0;
+      t.audits.length = 0;
+      return { t, context, a, b, c, one, two, three };
+    }
+
+    it('gives main sellers the replacement, drops extras, logs each change with the reason', async () => {
+      const { t, context, a, b, c, one, two, three } = await carriers();
+      const result = await t.move.execute(context, {
+        fromActivityId: a,
+        replacementActivityId: c,
+        reason: 'Retiring Butcher',
+      });
+      expect(result).toEqual(ok({ moved: 2, mainMoved: 1 }));
+      const held = await t.rows.find(market, [one, two, three]);
+      expect(held.get(one)).toEqual({ mainActivityId: c, extraActivityIds: [b] });
+      expect(held.get(two)).toEqual({ mainActivityId: b, extraActivityIds: [c] });
+      expect(held.get(three)).toEqual({ mainActivityId: b, extraActivityIds: [] });
+      expect(t.rows.log.map((e) => [e.sellerId, e.reason]).sort()).toEqual(
+        [
+          [one, 'Retiring Butcher'],
+          [two, 'Retiring Butcher'],
+        ].sort(),
+      );
+      expect(t.audits).toHaveLength(2);
+      // A repeat finds nobody left.
+      expect(
+        await t.move.execute(context, {
+          fromActivityId: a,
+          replacementActivityId: c,
+          reason: 'again',
+        }),
+      ).toEqual(ok({ moved: 0, mainMoved: 0 }));
+    });
+
+    it('refuses a missing replacement for a main seller without writing, and an inactive or same one', async () => {
+      const { t, context, a, b } = await carriers();
+      const refused = await t.move.execute(context, { fromActivityId: a, reason: 'x' });
+      expect(refused).toMatchObject({
+        ok: false,
+        error: { fields: [{ path: 'replacementActivityId', code: 'required' }] },
+      });
+      expect(t.rows.log).toHaveLength(0);
+      t.active.delete(b);
+      expect(
+        await t.move.execute(context, { fromActivityId: a, replacementActivityId: b, reason: 'x' }),
+      ).toMatchObject({ ok: false, error: { fields: [{ code: 'not-active' }] } });
+      expect(
+        await t.move.execute(context, { fromActivityId: a, replacementActivityId: a, reason: 'x' }),
+      ).toMatchObject({ ok: false, error: { fields: [{ code: 'same-activity' }] } });
+      expect(
+        await t.move.execute(context, {
+          fromActivityId: a,
+          replacementActivityId: null,
+          reason: ' ',
+        }),
+      ).toMatchObject({ ok: false, error: { fields: [{ path: 'reason', code: 'required' }] } });
+    });
+
+    it('answers access.denied to a seller and to a caller without the key', async () => {
+      const { t, a, c } = await carriers();
+      expect(
+        await t.move.execute(sellerOf(t, code, t.ids.next<'Seller'>()), {
+          fromActivityId: a,
+          replacementActivityId: c,
+          reason: 'x',
+        }),
+      ).toEqual(err({ code: 'access.denied' }));
+      t.withhold();
+      expect(
+        await t.move.execute(adminOf(t, code), {
+          fromActivityId: a,
+          replacementActivityId: c,
+          reason: 'x',
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'access.denied' } });
+    });
   });
 
   describe('sellerBusinessActivities (facade)', () => {
