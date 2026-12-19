@@ -228,3 +228,62 @@ export class ProductRevisionAdminReadDto {
   @ApiProperty({ type: [RevisionHistoryDto], description: 'Newest first, at most 50.' })
   history!: RevisionHistoryDto[];
 }
+
+// ---- the revision history of a product (revision history phase 4) --------------------------
+
+export class ProductRevisionActorBody {
+  @ApiProperty({
+    enum: ['member', 'platform', 'seller', 'system', 'team'],
+    description:
+      "member: a person of the asker's own side (displayName null: a former member); platform: " +
+      'Mondapac staff seen by a seller, never named; seller: the shop, seen by an admin; system: an ' +
+      "automatic step; team: a member of the asking seller's team whose name could not be read.",
+  })
+  kind!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'The display name, never an address.' })
+  displayName!: string | null;
+}
+
+export class ProductRevisionHistoryDecisionBody {
+  @ApiProperty({ enum: ['published', 'changes-requested', 'superseded'] }) outcome!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'reviewed | auto | admin-authored' })
+  publishKind!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'resubmitted | withdrawn | promoted | matched',
+  })
+  supersededCause!: string | null;
+  @ApiProperty({ nullable: true, type: String }) reasonCode!: string | null;
+  @ApiProperty({ description: 'ISO instant.' }) at!: string;
+  @ApiProperty({ type: ProductRevisionActorBody }) by!: ProductRevisionActorBody;
+}
+
+export class ProductRevisionHistoryItemBody {
+  @ApiProperty({ format: 'uuid' }) revisionId!: string;
+  @ApiProperty() no!: number;
+  @ApiProperty({ enum: ['submission', 'revert', 'tax-override', 'category-override'] })
+  kind!: string;
+  @ApiProperty({ description: 'ISO instant: when it was sent.' }) at!: string;
+  @ApiProperty({ type: ProductRevisionActorBody }) by!: ProductRevisionActorBody;
+  @ApiProperty({ description: 'An admin sent it while acting as the seller (admin route only).' })
+  actingAs!: boolean;
+  @ApiProperty({ type: [String], description: 'Sensitive-change codes (what changed).' })
+  reasons!: string[];
+  @ApiProperty({ enum: ['published', 'pending'], nullable: true, type: String })
+  current!: string | null;
+  @ApiProperty({ type: ProductRevisionHistoryDecisionBody, nullable: true })
+  decision!: ProductRevisionHistoryDecisionBody | null;
+}
+
+export class ProductRevisionHistoryBody {
+  @ApiProperty({ type: [ProductRevisionHistoryItemBody], description: 'Newest first.' })
+  items!: ProductRevisionHistoryItemBody[];
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'The `before` of the next (older) page, or null on the last page.',
+  })
+  next!: number | null;
+  @ApiProperty({ description: 'How many revisions the product has in all.' }) total!: number;
+}

@@ -18,6 +18,7 @@ import { WORKING_COPY_REPOSITORY } from '../src/modules/catalog/application/port
 import { Offer } from '../src/modules/catalog/domain/offer';
 import { ATTRIBUTE_VALUE_SUGGESTION_STORE } from '../src/modules/catalog/application/ports/attribute-value-suggestion.store';
 import { PRODUCT_REPOSITORY } from '../src/modules/catalog/application/ports/product.repository';
+import { PRODUCT_REVISION_HISTORY_READER } from '../src/modules/catalog/application/ports/product-revision-history.reader';
 import { Product, type ProductState } from '../src/modules/catalog/domain/product';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
@@ -116,6 +117,36 @@ describe('seller read routes over HTTP (integration)', () => {
           .useValue({
             find: () => Promise.resolve(null),
             latestChangeRequest: () => Promise.resolve(changeRequest),
+          })
+          // The product's revision history (revision history phase 4): one revision a member of
+          // the shop sent and an admin sent back.
+          .overrideProvider(PRODUCT_REVISION_HISTORY_READER)
+          .useValue({
+            page: () =>
+              Promise.resolve({
+                total: 1,
+                records: [
+                  {
+                    revisionId: id<'ProductRevision'>(0xd001),
+                    revisionNo: 1,
+                    kind: 'submission',
+                    authorKind: 'seller',
+                    authorAccountId: OWNER,
+                    actingAdminAccountId: null,
+                    submittedAt: START,
+                    sensitiveReasons: ['name'],
+                    decision: {
+                      outcome: 'changes-requested',
+                      publishKind: null,
+                      supersededCause: null,
+                      reasonCode: 'photos',
+                      decidedByKind: 'admin',
+                      decidedByAccountId: id<'Account'>(0xa0a0),
+                      decidedAt: START.add({ hours: 1 }),
+                    },
+                  },
+                ],
+              }),
           })
           .overrideProvider(OFFER_REPOSITORY)
           .useValue({ findById: () => Promise.resolve(offer) })
@@ -338,6 +369,10 @@ describe('seller read routes over HTTP (integration)', () => {
       ['/catalog/seller/products', ['200', '400', '403', '503']],
       ['/catalog/seller/products/export', ['200', '400', '401', '403', '404', '413', '503']],
       ['/catalog/seller/products/{productId}', ['200', '403', '404', '503']],
+      [
+        '/catalog/seller/products/{productId}/revision-history',
+        ['200', '400', '403', '404', '503'],
+      ],
       ['/catalog/seller/offers', ['200', '400', '403', '503']],
       ['/catalog/seller/offers/{offerId}', ['200', '403', '404', '503']],
     ] as const) {
@@ -812,6 +847,50 @@ describe('seller read routes over HTTP (integration)', () => {
         expect(answer.status).toBe(404);
         expect(answer.body).toEqual({ statusCode: 404, code: 'product.not-found' });
       }
+    });
+
+    it('lists the revisions of an own product, never naming an admin', async () => {
+      await boot();
+      await seeded(code);
+      const session = sessionOf(code);
+      const list = await get(code, `/catalog/seller/products/${PRODUCT}/revision-history`, session);
+      expect(list.status).toBe(200);
+      expect(list.headers['cache-control']).toBe('no-store');
+      expect(list.body).toMatchObject({
+        items: [
+          {
+            no: 1,
+            reasons: ['name'],
+            actingAs: false,
+            decision: {
+              outcome: 'changes-requested',
+              reasonCode: 'photos',
+              by: { kind: 'platform', displayName: null },
+            },
+          },
+        ],
+        next: null,
+        total: 1,
+      });
+      expect(['member', 'team']).toContain(
+        (list.body as { items: { by: { kind: string } }[] }).items[0]?.by.kind,
+      );
+      expect(JSON.stringify(list.body)).not.toContain(id<'Account'>(0xa0a0));
+      const bad = await get(
+        code,
+        `/catalog/seller/products/${PRODUCT}/revision-history?before=0`,
+        session,
+      );
+      expect(bad.status).toBe(400);
+      product = Product.restore({ ...state(code), ownerSellerId: id<'Seller'>(0xb999) });
+      const other = await get(
+        code,
+        `/catalog/seller/products/${PRODUCT}/revision-history`,
+        session,
+      );
+      expect(other.body).toEqual({ statusCode: 404, code: 'product.not-found' });
+      const malformed = await get(code, '/catalog/seller/products/nope/revision-history', session);
+      expect(malformed.status).toBe(404);
     });
 
     it('lists and reads Offers, hiding another seller’s and a malformed id', async () => {
