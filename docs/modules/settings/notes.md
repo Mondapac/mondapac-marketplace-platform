@@ -396,10 +396,13 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   six settings, `labelRead { ready, reason }` and `barcodeAvailable`. `PUT settings/admin/food-data`
   (`changes` + `note`, all or nothing) spends a fresh two-step code on every change
   (`settings.food-data.change`, in-place step-up) and audits each setting (`market-setting.changed` for the
-  switches, `number-changed` for the numbers).
+  switches, `number-changed` for the numbers). Switching a method off needs a code too: unlike the AI stop,
+  nothing here is an emergency brake (the AI Gateway's own stop and capability switch are), and a threshold or
+  coverage change moves what buyers see, so the whole page is one protected action.
 - `labelRead.ready` is true only when the method is on, the AI emergency stop is off and the capability
   switch `ai-capability-catalog-label-read` exists and is on. That switch is registered with the capability
   `catalog.label-read` in DA2, so until then the reason is `capability-missing` and sellers enter by hand
   (fail closed). The gateway still checks its own gates on each call; the status is never a permission.
 - Facade: `SettingsFacade.foodDataSettings(context)` for any caller (anonymous use case plus a system twin);
-  never an error, every safe value on an unreadable store.
+  never an error, every safe value on an unreadable store. It also answers `labelReadReady` (the same rule as
+  the page's `labelRead.ready`), so the seller form shows the photo button only when the reading can work.

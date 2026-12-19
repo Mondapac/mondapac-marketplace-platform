@@ -3825,6 +3825,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(view.ok && view.value.barcodeAvailable).toBe(false);
       expect(await facade().foodDataSettings(sellerCtx())).toEqual({
         labelPhoto: false,
+        labelReadReady: false,
         barcode: false,
         thresholds: { lowSugarMax: 5, lowSaltMax: 120, lowCarbMax: 5 },
         freeFromCoveragePercent: 50,
@@ -3849,6 +3850,8 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       for (const context of [sellerCtx(), anonymous, system()]) {
         expect(await facade().foodDataSettings(context)).toEqual({
           labelPhoto: true,
+          // AI capability not registered yet (DA2): the form keeps manual entry.
+          labelReadReady: false,
           barcode: false,
           thresholds: { lowSugarMax: 4, lowSaltMax: 120, lowCarbMax: 5 },
           freeFromCoveragePercent: 60,
@@ -3943,6 +3946,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       store.failReads = true;
       expect(await facade().foodDataSettings(sellerCtx())).toEqual({
         labelPhoto: false,
+        labelReadReady: false,
         barcode: false,
         thresholds: { lowSugarMax: 0, lowSaltMax: 0, lowCarbMax: 0 },
         freeFromCoveragePercent: 100,
