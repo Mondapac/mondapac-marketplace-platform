@@ -9,6 +9,7 @@ import { CATEGORY_TREE_READER } from '../src/modules/catalog/application/ports/c
 import { IMPORT_FILE_STORE } from '../src/modules/catalog/application/ports/import-file-store';
 import { RATE_COUNTER_REPOSITORY } from '../src/modules/catalog/application/ports/rate-counter.repository';
 import { SELLER_ELIGIBILITY_READER } from '../src/modules/catalog/application/ports/seller-eligibility.reader';
+import { SellerCategoryScope } from '../src/modules/catalog/application/business-activities/allowed-category-ids';
 import { SELLER_IMPORT_FACTS_READER } from '../src/modules/catalog/application/ports/seller-import-facts.reader';
 import { SELLER_IMPORT_REPOSITORY } from '../src/modules/catalog/application/ports/seller-import.repository';
 import { SELLER_IMPORT_STATUS } from '../src/modules/catalog/presentation/seller-import.controller';
@@ -108,6 +109,12 @@ describe('seller import over HTTP (integration)', () => {
           .useValue({ isEligible: () => Promise.resolve(true) })
           .overrideProvider(ALLOWED_PRODUCT_TYPES_READER)
           .useValue({ allowedFor: () => Promise.resolve('all') })
+          // Every file reads the seller's business-activity scope (FE-168); none is named here.
+          .overrideProvider(SellerCategoryScope)
+          .useValue({
+            allowedCategoryIdsForSeller: () =>
+              Promise.resolve({ ok: true, value: new Set<string>() }),
+          })
           .overrideProvider(SELLER_IMPORT_FACTS_READER)
           .useValue({
             load: () => Promise.resolve({ offersBySku: new Map(), productsByCode: new Map() }),

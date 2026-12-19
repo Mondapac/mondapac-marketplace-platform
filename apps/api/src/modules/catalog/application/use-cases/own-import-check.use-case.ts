@@ -195,13 +195,11 @@ export class OwnImportCheck extends UseCase<
 
     const allowed = await deps.allowedTypes.allowedFor(context, sellerId);
     if (allowed === null) return err({ code: 'access.unavailable' });
-    // Only a catalogue file needs the activity scope (it opens its own unit; fail closed).
-    let allowedCategoryIds: ReadonlySet<string> | undefined;
-    if (mode === 'sell-from-catalogue') {
-      const scope = await deps.sellerCategories.allowedCategoryIdsForSeller(context, sellerId);
-      if (!scope.ok) return err({ code: 'access.unavailable' });
-      allowedCategoryIds = scope.value;
-    }
+    // The activity scope, for both kinds of file (it opens its own unit; fail closed): catalogue
+    // rows on a product outside it, and product rows naming a category outside it (FE-168).
+    const scope = await deps.sellerCategories.allowedCategoryIdsForSeller(context, sellerId);
+    if (!scope.ok) return err({ code: 'access.unavailable' });
+    const allowedCategoryIds: ReadonlySet<string> = scope.value;
     const env = await readSellerCheckEnvironment(deps, market, allowed, allowedCategoryIds);
     if (!env.ok) return env;
     const columns = mapSellerColumns(table.value.header, mode, {

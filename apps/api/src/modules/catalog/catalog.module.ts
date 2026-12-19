@@ -3349,6 +3349,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       ownerContacts: true,
       mailSettings: true,
       mailTransport: true,
+      sellerCategories: true,
     }),
     useCaseProvider(PlatformImportRowSave, { saveDraft: true }),
     useCaseProvider(PlatformImportRowSubmit, { submit: true, authorisation: true }),

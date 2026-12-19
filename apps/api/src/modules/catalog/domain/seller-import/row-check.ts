@@ -74,8 +74,9 @@ export interface SellerCheckEnvironment extends CheckEnvironment {
   readonly allowedTypes: 'all' | ReadonlySet<string>;
   /**
    * The seller's business-activity scope (ADR-0040 obligation 1): a catalogue row on a product
-   * with no category inside it is `category.not-in-activity`. Absent: not checked here; the Offer
-   * create checks it again in any case, so a run never creates an Offer outside the scope.
+   * with no category inside it, and a product row naming a category outside it (v2 phase 4), is
+   * `category.not-in-activity`. Absent: not checked here; the Offer create and the product submit
+   * check it again in any case, so a run never creates an Offer or a product outside the scope.
    */
   readonly allowedCategoryIds?: ReadonlySet<string>;
 }
@@ -610,6 +611,16 @@ export function checkProductGroup(
     else if (found.length > 1) {
       firstIssues.add('error', 'category', 'category.ambiguous', text.category);
     } else categoryId = found[0]!;
+  }
+  // The seller's business-activity scope (business activities v2 phase 4, FE-168): a product row
+  // naming a category outside it is refused here, at the check, rather than only at the submit of
+  // the draft the run would save. Absent: not checked (the submit checks it in any case).
+  if (
+    categoryId !== null &&
+    env.allowedCategoryIds !== undefined &&
+    !env.allowedCategoryIds.has(categoryId)
+  ) {
+    firstIssues.add('error', 'category', 'category.not-in-activity', text.category);
   }
 
   // Tax category: the Market's default with a warning on a create; an update leaves the value.

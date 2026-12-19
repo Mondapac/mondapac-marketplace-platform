@@ -102,6 +102,10 @@ describe.each(FIXTURES)('Move products in market $code', ({ code, depth }) => {
   let auditFailsFor: Set<string>;
   let failingSends: Map<string, number>;
   let noEmailFor: Set<string>;
+  /** FE-168: sellers whose activities leave the target out, and those whose scope cannot be read. */
+  let outsideScope: Set<string>;
+  let scopeDown: Set<string>;
+  let scopeReads: string[];
 
   const nodesOf = (m: MarketContext): AdminStoredCategory[] =>
     m.marketId === market.marketId ? nodes : otherNodes;
@@ -402,6 +406,16 @@ describe.each(FIXTURES)('Move products in market $code', ({ code, depth }) => {
           return Promise.resolve();
         },
       },
+      sellerCategories: {
+        allowedCategoryIdsForSeller: (_c: CallContext, sellerId: Id<'Seller'>) => {
+          scopeReads.push(sellerId);
+          if (scopeDown.has(sellerId)) {
+            return Promise.resolve({ ok: false, error: { code: 'access.unavailable' } });
+          }
+          const all = new Set(nodesOf(market).map((n) => n.id));
+          return Promise.resolve({ ok: true, value: outsideScope.has(sellerId) ? new Set() : all });
+        },
+      } as never,
     });
 
   const adminCtx = (): CallContext =>
@@ -417,12 +431,12 @@ describe.each(FIXTURES)('Move products in market $code', ({ code, depth }) => {
   const systemCtx = (): CallContext => testCallContext(market, 'system', 'move-job');
 
   /** A published SELLER product whose published revision names `categories` (first is primary). */
-  function publish(n: number, categories: number[]): void {
+  function publish(n: number, categories: number[], sellerId: string = `seller-${n}`): void {
     const created = Product.create({
       id: pid(n),
       marketId: code as MarketId,
       scope: 'SELLER',
-      sellerId: `seller-${n}` as Id<'Seller'>,
+      sellerId: sellerId as Id<'Seller'>,
       handler: simpleProductType,
       familyCode: 'default',
       productCode: `P${String(n).padStart(8, '0')}`,
@@ -509,6 +523,9 @@ describe.each(FIXTURES)('Move products in market $code', ({ code, depth }) => {
     auditFailsFor = new Set();
     failingSends = new Map();
     noEmailFor = new Set();
+    outsideScope = new Set();
+    scopeDown = new Set();
+    scopeReads = [];
   });
 
   it('moves every product of the source to the target, target primary when the source was', async () => {
@@ -805,6 +822,36 @@ describe.each(FIXTURES)('Move products in market $code', ({ code, depth }) => {
     expect(itemOf(3)).toMatchObject({ state: 'skipped' });
     expect(categoriesOf(2)).toEqual([cat(6)]);
     expect(jobs[0]).toMatchObject({ moved: 1, skipped: 2 });
+  });
+
+  it('skips a seller product when the target is outside the seller business activities (FE-168)', async () => {
+    publish(1, [5]);
+    publish(2, [5]);
+    publish(3, [5], 'seller-1');
+    await startMove(5, 3);
+    outsideScope.add('seller-1');
+    const ran = await runner().execute(systemCtx(), { budgetMs: 60_000 });
+    expect(ran).toMatchObject({ ok: true, value: { outcome: 'done', moved: 1, skipped: 2 } });
+    expect(itemOf(1)).toMatchObject({ state: 'skipped' });
+    expect(itemOf(3)).toMatchObject({ state: 'skipped' });
+    expect(categoriesOf(1)).toEqual([cat(5)]);
+    expect(categoriesOf(3)).toEqual([cat(5)]);
+    expect(categoriesOf(2)).toEqual([cat(3)]);
+    // The scope is read once per seller in a batch, and only the moved product's seller is told.
+    expect(scopeReads.sort()).toEqual(['seller-1', 'seller-2']);
+    expect(mails.map((m) => m.to)).toEqual(['seller-2@example.test']);
+  });
+
+  it('fails a seller product, not the job, when the seller scope cannot be read (FE-168)', async () => {
+    publish(1, [5]);
+    publish(2, [5]);
+    await startMove(5, 3);
+    scopeDown.add('seller-1');
+    const ran = await runner().execute(systemCtx(), { budgetMs: 60_000 });
+    expect(ran).toMatchObject({ ok: true, value: { outcome: 'done', moved: 1, failed: 1 } });
+    expect(itemOf(1)).toMatchObject({ state: 'failed' });
+    expect(categoriesOf(1)).toEqual([cat(5)]);
+    expect(categoriesOf(2)).toEqual([cat(3)]);
   });
 
   it('fails a product whose unit throws, rolling its writes back, and goes on with the next', async () => {

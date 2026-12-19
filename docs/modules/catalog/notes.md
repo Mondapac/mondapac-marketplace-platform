@@ -209,11 +209,17 @@ Where it applies (SELLER scope only; platform and admin paths are unchanged):
   creates an Offer outside the scope (the row fails with that code). Existing Offers are not touched.
 - seller import check of a `sell-from-catalogue` file: a row on a product outside the scope is the
   row issue `category.not-in-activity` at `productCode` (facts carry the published categories);
-  an unreadable scope refuses the check with `access.unavailable`. `my-products` files keep the
-  submit-time check.
+  an unreadable scope refuses the check with `access.unavailable`.
+- seller import check of a `my-products` file (FE-168, business activities v2 phase 4): a row whose
+  category resolves to one outside the scope is the row issue `category.not-in-activity` at
+  `category`, so a draft is never saved outside the scope; the submit-time check stays as well.
+- admin "Move products" (FE-168): each SELLER product is moved only when the target is inside its
+  seller's scope (read once per seller in a batch, before the product unit). Outside, the product is
+  recorded `skipped` (it stays on the source, the seller gets no email, log
+  `catalog.run-category-product-moves.outside-activity-scope`); an unreadable scope fails that
+  product only. PLATFORM products have no scope.
 
-Deferred (docs/future-enhancements, FE-167 to FE-170): admin per-seller exceptions; the scope in
-admin bulk moves and the `my-products` import check; an impact count before an activity or link is
+Deferred (docs/future-enhancements, FE-167, FE-169, FE-170): admin per-seller exceptions; an impact count before an activity or link is
 removed; the proposal form's parent list. Business activities v2 future items: FE-20261219-*
 (storefront pages by activity, AI activity suggestion at sign-up, per-activity commission and
 delivery rules, activity icons).
