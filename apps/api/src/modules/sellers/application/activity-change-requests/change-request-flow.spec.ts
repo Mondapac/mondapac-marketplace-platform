@@ -417,6 +417,14 @@ describe.each([['AU'], ['ZZ']])('seller activity change requests in %s', (code) 
         note: 'x'.repeat(501),
       }),
     ).toEqual(err({ code: 'validation.failed', fields: [{ path: 'note', code: 'length' }] }));
+    // A hidden or reordering character is refused; the Persian joiners are not.
+    expect(
+      await createOwnRequest(t.deps, seller, {
+        mainActivityId: b,
+        extraActivityIds: [],
+        note: 'abc\u202Edef',
+      }),
+    ).toEqual(err({ code: 'validation.failed', fields: [{ path: 'note', code: 'characters' }] }));
     expect(
       await createOwnRequest(t.deps, seller, { mainActivityId: b, extraActivityIds: [], extra: 1 }),
     ).toEqual(
@@ -540,7 +548,8 @@ describe.each([['AU'], ['ZZ']])('seller activity change requests in %s', (code) 
     );
     const done = await turnDownRequest(t.deps, admin, made.value.id, {
       version: 1,
-      reason: 'Fish needs a seafood licence first.',
+      // A Persian reason keeps its zero-width non-joiner (U+200C).
+      reason: 'اول مجوز غذای دریایی لازم\u200Cاست.',
     });
     expect(done.ok && done.value.status).toBe('turned-down');
     expect(t.held.get(k(market, sellerId))).toEqual({ mainActivityId: a, extraActivityIds: [] });
@@ -550,7 +559,7 @@ describe.each([['AU'], ['ZZ']])('seller activity change requests in %s', (code) 
     const read = await readOwnRequests(t.deps, seller);
     expect(read.ok && read.value.latest[0]).toMatchObject({
       status: 'turned-down',
-      reason: 'Fish needs a seafood licence first.',
+      reason: 'اول مجوز غذای دریایی لازم\u200Cاست.',
     });
   });
 
