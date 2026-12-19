@@ -877,6 +877,14 @@ export class AttributeAdminController {
   })
   @ApiQuery({ name: 'sellerId', required: false })
   @ApiQuery({ name: 'familyCode', required: false, description: 'A feature set code.' })
+  @ApiQuery({
+    name: 'details',
+    required: false,
+    enum: ['required', 'food'],
+    description:
+      'required (default): what a next submit asks for. food: the food data gaps of food ' +
+      'products (food.allergens-incomplete, food.nutrition-missing), which never hold back a submit.',
+  })
   @ApiQuery({ name: 'q', required: false, description: 'Search in the product code and name.' })
   @ApiQuery({ name: 'sort', required: false, enum: ['code', 'name', 'family', 'missing'] })
   @ApiQuery({ name: 'direction', required: false, enum: ['asc', 'desc'] })
@@ -912,7 +920,7 @@ export class AttributeAdminController {
     summary: 'Export the products missing required details as a file',
     description:
       `${NEEDS} The rows of the Missing details list for the same filter (\`sellerId\`, ` +
-      '`familyCode`, `q`) in the same order (`sort` code, name, family or missing, `direction`). ' +
+      '`familyCode`, `details`, `q`) in the same order (`sort` code, name, family or missing, `direction`). ' +
       '`format` is csv (the default) or xlsx, with the same columns: product_code, name, seller_id, ' +
       'feature_set, missing_count, missing. It judges the published products up to 10,000; when the ' +
       'Market is larger the file would be partial, so it is refused whole as batch.too-large. The ' +
@@ -922,6 +930,14 @@ export class AttributeAdminController {
   @ApiQuery({ name: 'format', required: false, enum: ['csv', 'xlsx'] })
   @ApiQuery({ name: 'sellerId', required: false })
   @ApiQuery({ name: 'familyCode', required: false })
+  @ApiQuery({
+    name: 'details',
+    required: false,
+    enum: ['required', 'food'],
+    description:
+      'required (default): what a next submit asks for. food: the food data gaps of food ' +
+      'products (food.allergens-incomplete, food.nutrition-missing), which never hold back a submit.',
+  })
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'sort', required: false, enum: ['code', 'name', 'family', 'missing'] })
   @ApiQuery({ name: 'direction', required: false, enum: ['asc', 'desc'] })
