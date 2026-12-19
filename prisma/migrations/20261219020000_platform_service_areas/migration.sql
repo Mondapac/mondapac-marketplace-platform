@@ -187,6 +187,10 @@ CREATE TABLE "platform"."service_area_history" (
     CONSTRAINT "service_area_history_pkey" PRIMARY KEY ("market_id","id")
 );
 
+-- One history row per area version: two writers can never both record the same change.
+CREATE UNIQUE INDEX "service_area_history_market_id_area_code_version_key"
+  ON "platform"."service_area_history" ("market_id", "area_code", "version");
+
 CREATE INDEX "service_area_history_market_id_area_code_changed_at_idx"
   ON "platform"."service_area_history" ("market_id", "area_code", "changed_at" DESC);
 

@@ -688,6 +688,7 @@ model ServiceAreaHistory {
 
   @@id([marketId, id], map: "service_area_history_pkey")
   /// The History list of one area, newest first.
+  @@unique([marketId, areaCode, version], map: "service_area_history_market_id_area_code_version_key")
   @@index([marketId, areaCode, changedAt(sort: Desc)], map: "service_area_history_market_id_area_code_changed_at_idx")
   @@map("service_area_history")
   @@schema("platform")

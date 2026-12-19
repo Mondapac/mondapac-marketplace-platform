@@ -1321,7 +1321,11 @@ Migration `20261219020000_platform_service_areas`; models `ServiceArea*` in
   `EXCLUDE USING gist (market_id WITH =, tenant_id WITH =, length WITH =, int8range(low, high, '[]') WITH &&) WHERE exact IS NULL`
   (btree_gist from `extensions`); `service_area_postcodes_exact_key` is unique on exact postcodes.
   The length keeps "0800" apart from "800". Overlapping entries inside one area are merged before
-  they are stored.
+  they are stored. The postcode entries of an archived area keep their rows, so they stay inside
+  the exclusion and cannot be given to another area until phase 3 lets an admin remove them.
+- Foreign keys from the three child tables are on (market_id, area_code) only: the tenant is a
+  single-value seam (ADR-0001) and each child row carries its own tenant CHECK.
+- History holds one row per area version (`service_area_history_market_id_area_code_version_key`).
 - Triggers: the code, Market and tenant of an area never change, its version only grows, an
   archived area stays archived (`service_areas_guard_update`); no DELETE on areas and outlines,
   no UPDATE on postcode entries, no UPDATE or DELETE on history, no TRUNCATE on any of the four
@@ -1336,4 +1340,4 @@ Migration `20261219020000_platform_service_areas`; models `ServiceArea*` in
   Market with no area row gets every configured area as version 1 with a `seeded` history row and an
   audit row `sellers.service-area.seeded`; a Market with areas is never written. A read error throws.
 - Size: fewer than 50 areas and a few hundred entries per Market; outlines up to the 20 000-point
-  cap (CHECK at 2 MB per row).
+  cap (CHECK at 2 MB per row, measured as stored size with `pg_column_size`).

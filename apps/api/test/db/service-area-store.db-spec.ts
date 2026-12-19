@@ -268,6 +268,16 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
     ]) {
       expect(await errorCode(sql.query(statement, where))).toBe(DENIED);
     }
+    // One history row per area version.
+    const history = (version: number) =>
+      sql.query(
+        `INSERT INTO platform.service_area_history (market_id, tenant_id, id, area_code, version,
+           change, before, after, changed_at, changed_by_account_id)
+         VALUES ($1, $2, $3, $4, $5, 'switched', '{}'::jsonb, '{}'::jsonb, now(), $6)`,
+        [market.marketId, market.tenantId, randomUUID(), a, version, randomUUID()],
+      );
+    expect(await errorCode(history(1))).toBe(UNIQUE);
+    expect(await errorCode(history(2))).toBe('allowed');
   });
 
   it('guards the code, the version and the history in the database itself', async () => {
