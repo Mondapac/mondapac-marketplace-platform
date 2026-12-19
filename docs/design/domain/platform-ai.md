@@ -778,8 +778,11 @@ expectedVersion, note? }` (version 0 is the default) and are a forward change th
   note is always sent), the three capability switches, the eight caps (typed in US dollars, saved
   as micro-dollars; `none` allowed except for evaluations) and the history of one setting at a
   time with a restore. The step-up dialog asks in place; the page never decides what needs a code.
-  The history is a plain list of at most 50 rows (the server cap), not a super list: this is
-  stated on the page; whether it must become one is the owner's open question. The history of the
+  The history (revision history phase 3, shared `apps/admin/src/shared/setting-history-cards.tsx`,
+  also on AI Models, Mondapac Intelligence and Buyer reviews): chips choose one setting; its changes
+  are collapsed cards (the newest open) with the version, who, when, the value before and after and
+  the note, 20 at a time with Show older (`before` = the last version shown; the primary key serves
+  it). One setting's history is not a super list. The history of the
   model lists (`ai-models/history`) is on the AI Models page (G5b). Files: `apps/admin/src/ai-gateway/`,
   `apps/admin/app/(shell)/settings/ai-gateway/`, BFF allow-list, settings navigation, help, i18n.
 

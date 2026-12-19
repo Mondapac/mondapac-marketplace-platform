@@ -121,10 +121,15 @@ export class PrismaMarketSettingRepository implements MarketSettingRepository {
     market: MarketContext,
     code: string,
     limit: number,
+    beforeVersion?: number,
   ): Promise<readonly MarketSettingHistoryRecord[]> {
-    // The primary key (market_id, code, version) serves the filter and the order.
+    // The primary key (market_id, code, version) serves the filter, the page bound and the order.
     const rows = await this.prisma.tx(market).settingsMarketSettingHistory.findMany({
-      where: { marketId: market.marketId, code },
+      where: {
+        marketId: market.marketId,
+        code,
+        ...(beforeVersion === undefined ? {} : { version: { lt: beforeVersion } }),
+      },
       orderBy: { version: 'desc' },
       take: limit,
     });

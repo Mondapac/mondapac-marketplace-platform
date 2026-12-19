@@ -279,7 +279,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - Admin page (PR 2): Settings › Catalogue › Buyer reviews (`apps/admin/src/reviews-settings`),
   tabs General (status, what buyers rate, time limits, lengths), Moderation (publish mode, the
   seven checks, repeated-text numbers, daily cap), Sellers (reply and report) and History (the
-  latest 50 changes of one setting, read-only). One save writes every changed setting of every
+  changes of one setting, chosen by chips, as collapsed cards with before and after, 20 at a time
+  with Show older; read-only; revision history phase 3). One save writes every changed setting of every
   tab; a Display tab comes with the first display setting (phase 1). The Emergency stop button in
   the header switches the stop on its own, with a reason, never with Save.
 - Reviews v2 phase 3 (buyer reports): `reviews-buyer-report` (on/off, safe off), the number

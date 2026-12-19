@@ -229,9 +229,12 @@ class MemorySettings implements MarketSettingRepository {
     market: MarketContext,
     code: string,
     limit: number,
+    beforeVersion?: number,
   ): Promise<readonly MarketSettingHistoryRecord[]> {
     if (this.failReads) return Promise.reject(new Error('store down'));
-    const rows = this.historyRows(market, code).sort((a, b) => b.version - a.version);
+    const rows = this.historyRows(market, code)
+      .filter((row) => beforeVersion === undefined || row.version < beforeVersion)
+      .sort((a, b) => b.version - a.version);
     return Promise.resolve(rows.slice(0, limit));
   }
   historyVersion(
@@ -2454,6 +2457,31 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       const toNone = await revertModels({ code: 'ai-models-chat', version: 0, expectedVersion: 2 });
       expect(toNone.ok && toNone.value.value).toBe('none');
       expect(spentProofs).toEqual(['settings.ai-settings.revert']);
+    });
+
+    it('pages the history of one setting with before (revision history phase 3)', async () => {
+      for (const version of [1, 2, 3]) {
+        store.written.push({
+          code: 'ai-models-chat',
+          value: `fam-${version}`,
+          previousValue: version === 1 ? null : `fam-${version - 1}`,
+          version,
+          changedAt: T0,
+          changedBy: ADMIN,
+          note: null,
+        });
+        store.writtenIn.push(market.marketId);
+      }
+      const first = await modelsHistory({ code: 'ai-models-chat', limit: 2 });
+      expect(first.ok && first.value.map((row) => row.version)).toEqual([3, 2]);
+      const next = await modelsHistory({ code: 'ai-models-chat', limit: 2, before: 2 });
+      expect(next.ok && next.value.map((row) => row.version)).toEqual([1]);
+      for (const before of [0, -1, 1.5, '2']) {
+        expect(await modelsHistory({ code: 'ai-models-chat', before })).toEqual({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path: 'before', code: 'type' }] },
+        });
+      }
     });
   });
   describe('the in-house model stages (G6b, docs/design/domain/platform-ai.md section 8, Tab 2)', () => {

@@ -300,12 +300,48 @@ describe('ReviewsSettingsPanel', () => {
     });
     mount();
     openTab('History');
-    expect(await screen.findByText('Version 1: Initial value → On')).toBeTruthy();
+    // A collapsed card per change, the newest open: version, current, before and after, note.
+    expect(await screen.findByText('Version 1')).toBeTruthy();
+    expect(screen.getByText('Current')).toBeTruthy();
     expect(screen.getByText(/Fake review wave/)).toBeTruthy();
-    expect(sent()[0]?.[1]).toBe('settings/admin/reviews/history?code=reviews-emergency-stop');
-    fireEvent.change(field('Setting'), { target: { value: 'reviews-status' } });
+    const cells = screen.getAllByRole('cell').map((cell) => cell.textContent);
+    expect(cells).toEqual(['Emergency stop', 'Before:Initial value', 'After:On']);
+    expect(sent()[0]?.[1]).toBe(
+      'settings/admin/reviews/history?code=reviews-emergency-stop&limit=21',
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Status', checked: false }));
     await vi.waitFor(() =>
-      expect(sent().at(-1)?.[1]).toBe('settings/admin/reviews/history?code=reviews-status'),
+      expect(sent().at(-1)?.[1]).toBe(
+        'settings/admin/reviews/history?code=reviews-status&limit=21',
+      ),
+    );
+  });
+
+  it('pages the history twenty at a time with Show older changes', async () => {
+    const change = (version: number) => ({
+      code: 'reviews-emergency-stop',
+      version,
+      previousValue: 'off',
+      value: 'on',
+      changedAt: '2026-12-05T20:00:00Z',
+      changedBy: 'Sara K.',
+      note: null,
+      current: version === 25,
+    });
+    replyAlways({
+      ok: true,
+      status: 200,
+      body: { history: Array.from({ length: 21 }, (_, index) => change(25 - index)) },
+    });
+    mount();
+    openTab('History');
+    expect(await screen.findByText('Version 25')).toBeTruthy();
+    expect(screen.queryByText('Version 5')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show older changes' }));
+    await vi.waitFor(() =>
+      expect(sent().at(-1)?.[1]).toBe(
+        'settings/admin/reviews/history?code=reviews-emergency-stop&limit=21&before=6',
+      ),
     );
   });
 
