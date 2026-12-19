@@ -23,6 +23,10 @@ export interface ListedSeller {
   readonly hasAddress: boolean;
   readonly createdAt: Temporal.Instant;
   readonly lastChangedAt: Temporal.Instant;
+  /** The main business activity of the seller, or null when it has none. */
+  readonly mainActivityId?: Id<'BusinessActivity'> | null;
+  /** How many business activities the seller carries. */
+  readonly activityCount?: number;
   /** The pending submission, or null. */
   readonly pending: {
     readonly revisionId: Id<'BusinessFileRevision'>;
@@ -40,6 +44,8 @@ export interface ListPageQuery {
   readonly openAreaCodes: readonly string[];
   /** When set, only files whose service area is this code. */
   readonly areaCode: string | null;
+  /** When set: only files carrying this business activity id, or `none` for files with none. */
+  readonly activityId?: string | null;
   /** When set, only these sellers (the candidates of a search). */
   readonly onlyIds: readonly Id<'Seller'>[] | null;
   readonly after: ListCursor | null;

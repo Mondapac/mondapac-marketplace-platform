@@ -10,6 +10,7 @@ import { callApi } from '../api/client.ts';
 import {
   AddOfferDialog,
   barcodeLines,
+  createErrorKey,
   defaultCondition,
   searchPath,
   type PlatformProduct,
@@ -77,6 +78,10 @@ describe('helpers', () => {
     expect(defaultCondition(['used', 'new'])).toBe('new');
     expect(defaultCondition(['used'])).toBe('used');
     expect(defaultCondition([])).toBeNull();
+  });
+  it('words a create refused for the business-activity scope', () => {
+    expect(createErrorKey('category.not-in-activity')).toBe('not-in-activity');
+    expect(messages.catalog.addOffer['create-reason']['not-in-activity']).toBeTruthy();
   });
 });
 

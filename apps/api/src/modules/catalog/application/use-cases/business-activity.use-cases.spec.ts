@@ -76,14 +76,20 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
     },
   };
   let editKey = true;
+  const usageCalls: number[] = [];
+  let usage: Map<string, { sellerCount: number; mainSellerCount: number }> | null = null;
   const matching = (filter: {
     status: string | null;
     search: string | null;
     createdFrom?: Temporal.Instant | null;
     createdTo?: Temporal.Instant | null;
+    categoryId?: Id<'Category'> | null;
+    onlyWithoutCategories?: boolean;
   }) =>
     [...rows.values()]
       .filter((r) => filter.status === null || r.status === filter.status)
+      .filter((r) => filter.categoryId == null || r.categoryIds.includes(filter.categoryId))
+      .filter((r) => filter.onlyWithoutCategories !== true || r.categoryIds.length === 0)
       .filter(
         (r) =>
           (filter.createdFrom == null ||
@@ -97,6 +103,7 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
           r.names.some((n) => n.name.toLowerCase().includes(filter.search!.toLowerCase())),
       );
   const activityReader: BusinessActivityReader = {
+    publishedProductCount: () => Promise.resolve(0),
     page: (_m, query) => {
       const sign = query.direction === 'asc' ? 1 : -1;
       const keyOf = (r: BusinessActivityState): string =>
@@ -181,6 +188,21 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
       unitOfWork,
       activityReader,
       policy,
+      treeReader,
+      sellerActivities: {
+        activityIdsOf: () => Promise.resolve({ ok: true, value: [] }),
+        usageOf: (_c, ids) => {
+          usageCalls.push(ids.length);
+          return usage === null
+            ? Promise.resolve({ ok: false, error: { code: 'access.unavailable' } })
+            : Promise.resolve({
+                ok: true,
+                value: new Map(
+                  ids.map((id) => [id, usage?.get(id) ?? { sellerCount: 0, mainSellerCount: 0 }]),
+                ),
+              });
+        },
+      },
       activityEditProbe: { execute: () => Promise.resolve({ ok: editKey }) },
     }),
   });
@@ -200,6 +222,7 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
   beforeEach(() => {
     rows.clear();
     taken = null;
+    usage = null;
   });
 
   it('declares permission rules under their own names', () => {
@@ -482,6 +505,84 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
       ok: false,
       error: { code: 'validation.failed', fields: [{ path: 'limit', code: 'range' }] },
     });
+  });
+
+  it('lists category names, seller counts, product counts, the sellers order and the unused filter', async () => {
+    const { create, list } = build();
+    const made = async (name: string, categoryIds: Id<'Category'>[]) => {
+      const r = await create.execute(admin, { names: { [main]: name }, categoryIds });
+      if (!r.ok) throw new Error('setup');
+      return r.value.activity.id;
+    };
+    const butcher = await made('Butcher', [cat(1)]);
+    const grocery = await made('Grocery', [cat(1), cat(2)]);
+    const empty = await made('Empty', []);
+    usage = new Map([
+      [butcher, { sellerCount: 2, mainSellerCount: 1 }],
+      [grocery, { sellerCount: 5, mainSellerCount: 4 }],
+    ]);
+
+    const byCode = await list.execute(admin, {});
+    expect(byCode.ok && byCode.value.items.map((i) => i.code)).toEqual([
+      'butcher',
+      'empty',
+      'grocery',
+    ]);
+    const first = byCode.ok ? byCode.value.items[0] : undefined;
+    expect(first).toMatchObject({
+      categories: [{ id: cat(1), name: 'Category 1' }],
+      sellerCount: 2,
+      mainSellerCount: 1,
+      productCount: 0,
+    });
+
+    const bySellers = await list.execute(admin, { sort: 'sellers', direction: 'desc' });
+    expect(bySellers.ok && bySellers.value.items.map((i) => i.code)).toEqual([
+      'grocery',
+      'butcher',
+      'empty',
+    ]);
+    expect(bySellers).toMatchObject({ ok: true, value: { total: 3 } });
+
+    const unused = await list.execute(admin, { onlyUnused: true });
+    expect(unused.ok && unused.value.items.map((i) => i.id)).toEqual([empty]);
+    expect(unused).toMatchObject({ ok: true, value: { total: 1 } });
+
+    const noCategories = await list.execute(admin, { onlyWithoutCategories: 'true' });
+    expect(noCategories.ok && noCategories.value.items.map((i) => i.id)).toEqual([empty]);
+    const inCategory = await list.execute(admin, { categoryId: cat(2) });
+    expect(inCategory.ok && inCategory.value.items.map((i) => i.id)).toEqual([grocery]);
+
+    // When the seller counts cannot be read the rows show no count and nothing is hidden by it.
+    usage = null;
+    const unusedBlind = await list.execute(admin, { onlyUnused: true });
+    expect(unusedBlind.ok && unusedBlind.value.items).toHaveLength(3);
+    const noCounts = await list.execute(admin, {});
+    expect(noCounts.ok && noCounts.value.items[0]?.sellerCount).toBeNull();
+    expect(await list.execute(admin, { onlyUnused: 'maybe' })).toMatchObject({ ok: false });
+    expect(await list.execute(admin, { categoryId: 'nope' })).toMatchObject({ ok: false });
+  });
+
+  it('asks sellers for the counts in batches of 200 ids', async () => {
+    const { create, list } = build();
+    const first = await create.execute(admin, { names: { [main]: 'Seed' } });
+    if (!first.ok) throw new Error('setup');
+    const seed = rows.get(first.value.activity.id)!;
+    for (let n = 0; n < 204; n += 1) {
+      const id =
+        `01990000-0000-7000-8000-${(0xa000 + n).toString(16).padStart(12, '0')}` as Id<'BusinessActivity'>;
+      rows.set(id, {
+        ...seed,
+        id,
+        code: `bulk-${String(n).padStart(3, '0')}`,
+        names: [{ locale: main, name: `Bulk ${n}` }],
+      });
+    }
+    usage = new Map();
+    usageCalls.length = 0;
+    const sorted = await list.execute(admin, { sort: 'sellers', pageSize: 100 });
+    expect(usageCalls).toEqual([200, 5]);
+    expect(sorted).toMatchObject({ ok: true, value: { total: 205 } });
   });
 
   it('filters by creation time: createdFrom inclusive, createdTo exclusive', async () => {

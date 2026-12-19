@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-revision-history-restore-attributes-categories",
+  "area": "admin",
+  "title": "بازگرداندن Revision ویژگی و دسته‌بندی",
+  "desc": "دکمهٔ Restore برای Revision ویژگی‌ها و دسته‌بندی‌ها، با تأیید دوباره (step-up).",
+  "src": "design/admin/revision-history/revision-history-fa.html (بخش ۸) و docs/modules/catalog/notes.md",
+  "date": "2026-12-19",
+  "trig": "تصمیم صاحب پروژه، ۱۹ دسامبر: فاز ۱ فقط نمایش؛ بعد از اتمام چهار فاز نمایش",
+  "prio": "پایین",
+  "status": "موکول"
+}

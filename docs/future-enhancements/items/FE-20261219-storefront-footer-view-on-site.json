@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-storefront-footer-view-on-site",
+  "area": "storefront",
+  "title": "View on site button on the Footer page",
+  "desc": "A header button on CMS › Footer that opens the buyer site at the footer. Needs the storefront public URL in admin configuration, which the panel does not hold today.",
+  "src": "Footer management design v3 section 6 (page header); not built in phase 2 (PR 1926)",
+  "date": "2026-12-19",
+  "trig": "When the admin panel gets a storefront base URL setting (shared with other View on site buttons)",
+  "prio": "پایین",
+  "status": "موکول"
+}

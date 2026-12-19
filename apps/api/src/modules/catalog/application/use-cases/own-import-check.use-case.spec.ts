@@ -70,6 +70,10 @@ describe.each(['AU', 'ZZ'] as const)('own-import.check in market %s', (code) => 
     readonly sellFromCatalogue?: boolean;
     readonly existing?: boolean;
     readonly storeFails?: boolean;
+    /** The seller's activity scope cannot be read. */
+    readonly scopeFails?: boolean;
+    /** The catalogue product P1 and its categories (default: none known). */
+    readonly catalogue?: readonly string[];
   }
 
   function rig(options: Options = {}) {
@@ -80,6 +84,7 @@ describe.each(['AU', 'ZZ'] as const)('own-import.check in market %s', (code) => 
     const files = new Map<string, Buffer>();
     const reserved: string[] = [];
     const discarded: string[] = [];
+    const scopeReads: number[] = [];
     const sellerId = ids.next<'Seller'>();
     const unitOfWork = {
       run: async <T, E>(_m: MarketContext, work: () => Promise<Result<T, E>>) => work(),
@@ -151,8 +156,22 @@ describe.each(['AU', 'ZZ'] as const)('own-import.check in market %s', (code) => 
           Promise.resolve({
             offersBySku: new Map(),
             ownSkuByProductId: new Map(),
-            catalogueByCode: new Map(),
+            catalogueByCode: new Map(
+              options.catalogue === undefined
+                ? []
+                : [['P1', { productId: 'p1', typeCode: 'simple', categoryIds: options.catalogue }]],
+            ),
           }),
+      },
+      sellerCategories: {
+        allowedCategoryIdsForSeller: () => {
+          scopeReads.push(1);
+          return Promise.resolve(
+            options.scopeFails === true
+              ? { ok: false as const, error: { code: 'access.unavailable' as const } }
+              : { ok: true as const, value: new Set(['cat-in' as Id<'Category'>]) },
+          );
+        },
       },
       eligibility: { isEligible: () => Promise.resolve(options.eligible !== false) },
       allowedTypes: { allowedFor: () => Promise.resolve('all') },
@@ -183,7 +202,7 @@ describe.each(['AU', 'ZZ'] as const)('own-import.check in market %s', (code) => 
           sellerId: population === 'seller' ? sellerId : null,
         }),
       );
-    return { useCase, jobs, rows, files, reserved, discarded, context, sellerId };
+    return { useCase, jobs, rows, files, reserved, discarded, scopeReads, context, sellerId };
   }
   const row = (n: number, over = ''): string =>
     `SKU-${n},${condition},Lamb ${n},Meat,simple,Ambient,9.99,5,yes${over}`;
@@ -262,6 +281,45 @@ describe.each(['AU', 'ZZ'] as const)('own-import.check in market %s', (code) => 
     if (!result.ok) throw new Error(result.error.code);
     expect(result.value).toMatchObject({ rows: 1, ready: 0, errors: 1 });
     expect(r.rows[0]!.issues[0]).toMatchObject({ code: 'product.not-found' });
+  });
+
+  it('marks a catalogue row outside the business activities and fails closed on an unread scope', async () => {
+    const data = Buffer.from(`Seller SKU,Condition,Product code\nA,${condition},P1`).toString(
+      'base64',
+    );
+    const out = rig({ catalogue: ['cat-out'] });
+    const refused = await out.useCase.execute(out.context(), {
+      mode: 'sell-from-catalogue',
+      fileName: 'a.csv',
+      data,
+    });
+    if (!refused.ok) throw new Error(refused.error.code);
+    expect(refused.value).toMatchObject({ rows: 1, ready: 0, errors: 1 });
+    expect(out.rows[0]!.issues[0]).toMatchObject({ code: 'category.not-in-activity' });
+
+    const inside = rig({ catalogue: ['cat-out', 'cat-in'] });
+    const ready = await inside.useCase.execute(inside.context(), {
+      mode: 'sell-from-catalogue',
+      fileName: 'a.csv',
+      data,
+    });
+    if (!ready.ok) throw new Error(ready.error.code);
+    expect(ready.value).toMatchObject({ rows: 1, ready: 1, errors: 0 });
+
+    const unread = rig({ catalogue: ['cat-in'], scopeFails: true });
+    const failed = await unread.useCase.execute(unread.context(), {
+      mode: 'sell-from-catalogue',
+      fileName: 'a.csv',
+      data,
+    });
+    expect(failed).toEqual({ ok: false, error: { code: 'access.unavailable' } });
+    expect(unread.jobs).toHaveLength(0);
+  });
+
+  it('does not read the activity scope for a my-products file', async () => {
+    const r = rig();
+    await r.useCase.execute(r.context(), mine(csv()));
+    expect(r.scopeReads).toHaveLength(0);
   });
 
   it.each([

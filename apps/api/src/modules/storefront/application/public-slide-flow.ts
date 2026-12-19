@@ -132,7 +132,7 @@ function parseQuery(input: unknown): Result<Query, PublicSlidesFailure> {
 }
 
 /** The site path of each live category (`/c/<top>` or `/c/<top>/<child>`; deeper ones have no page). */
-function categoryPaths(rows: readonly LiveCategoryRow[]): Map<string, string> {
+export function categoryPaths(rows: readonly LiveCategoryRow[]): Map<string, string> {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const paths = new Map<string, string>();
   for (const row of rows) {

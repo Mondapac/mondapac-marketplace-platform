@@ -1,7 +1,10 @@
 import 'server-only';
 import type { ApiRead } from './api.ts';
 import { readOnce, topCategories, treeOf } from './category-tree.ts';
+import { validSupportEmail } from '../assistant/assistant.ts';
 import { footerDetailsOf, NO_FOOTER_DETAILS } from './footer-details.ts';
+import { footerPageOf } from './footer-page.ts';
+import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { navigationOf } from './navigation.ts';
 import { siteLogoOf } from './site-logo.ts';
 import { storefrontApiConfig } from './config.ts';
@@ -22,6 +25,10 @@ export interface ShellReads {
   readonly navigation: ApiRead<unknown>;
   /** `GET settings/public/footer`; absent or failed shows no social links and no ABN. */
   readonly footer?: ApiRead<unknown>;
+  /** `GET storefront/footer?language=`; absent or failed draws the built-in footer. */
+  readonly footerPage?: ApiRead<unknown>;
+  /** `GET notifications/support-contact`; absent or failed keeps the built-in address. */
+  readonly supportContact?: ApiRead<unknown>;
   /** `GET storefront/appearance`; absent or failed shows the built-in icon and store name. */
   readonly appearance?: ApiRead<unknown>;
 }
@@ -44,6 +51,12 @@ export function shellFrom(
   // Only the delivery area is the sample's; no sample sellers or home sections leak.
   const footer =
     reads.footer?.kind === 'ok' ? footerDetailsOf(reads.footer.body) : NO_FOOTER_DETAILS;
+  const footerPage = reads.footerPage?.kind === 'ok' ? footerPageOf(reads.footerPage.body) : null;
+  const contact = reads.supportContact?.kind === 'ok' ? reads.supportContact.body : null;
+  const supportEmail =
+    typeof contact === 'object' && contact !== null && 'email' in contact
+      ? validSupportEmail(contact.email)
+      : null;
   const logo =
     reads.appearance?.kind === 'ok' ? siteLogoOf(reads.appearance.body, mediaOrigin) : undefined;
   return {
@@ -53,6 +66,8 @@ export function shellFrom(
     sellers: [],
     home: [],
     footer,
+    ...(footerPage === null ? {} : { footerPage }),
+    ...(supportEmail === null ? {} : { supportEmail }),
     ...(logo === undefined ? {} : { logo }),
   };
 }
@@ -65,16 +80,26 @@ const log = (line: Readonly<Record<string, unknown>>): void => {
 };
 
 /** The shell's content: from the API when API_BASE_URL is set, else the sample. */
-export async function loadShellContent(read: ShellReader = readOnce): Promise<StorefrontContent> {
-  const [tree, navigation, footer, appearance] = await Promise.all([
+export async function loadShellContent(
+  read: ShellReader = readOnce,
+  language: string = DEFAULT_LOCALE,
+): Promise<StorefrontContent> {
+  // Another language asks for the footer's Reviewed translations; English texts stay where one is missing.
+  const query =
+    language !== DEFAULT_LOCALE && /^[a-z]{2,3}$/u.test(language)
+      ? `?language=${encodeURIComponent(language)}`
+      : '';
+  const [tree, navigation, footer, footerPage, supportContact, appearance] = await Promise.all([
     read('catalog/categories'),
     read('storefront/navigation'),
     read('settings/public/footer'),
+    read(`storefront/footer${query}`),
+    read('notifications/support-contact'),
     read('storefront/appearance'),
   ]);
   if (tree.kind === 'off' && navigation.kind === 'off') return SAMPLE_CONTENT;
   const content = shellFrom(
-    { tree, navigation, footer, appearance },
+    { tree, navigation, footer, footerPage, supportContact, appearance },
     SAMPLE_CONTENT,
     storefrontApiConfig()?.imageOrigin ?? null,
   );

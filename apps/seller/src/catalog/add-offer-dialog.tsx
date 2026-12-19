@@ -93,6 +93,8 @@ export function createErrorKey(code: string): string {
       return 'exists';
     case 'type.not-allowed':
       return 'type-not-allowed';
+    case 'category.not-in-activity':
+      return 'not-in-activity';
     case 'setting.sell-from-catalogue-off':
       return 'off';
     case 'seller.not-eligible':

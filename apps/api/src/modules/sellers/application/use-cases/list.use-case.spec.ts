@@ -671,6 +671,8 @@ describe.each(TEST_MARKET_IDS)('sellers.list in market %s', (code) => {
         'owner',
         'serviceAreaCode',
         'serviceAreaName',
+        'mainActivityId',
+        'activityCount',
         'sellerId',
         'slug',
         'status',

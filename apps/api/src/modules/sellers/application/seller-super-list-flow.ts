@@ -90,7 +90,9 @@ export const SELLER_EXPORT_MAX_IDS = 200;
 /** The rows an export reads at a time (and the `identity` batch of their status). */
 const EXPORT_CHUNK = 100;
 
-const SELECTOR_KEYS = ['view', 'kind', 'outsideArea', 'areaCode', 'q'] as const;
+const ACTIVITY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const SELECTOR_KEYS = ['view', 'kind', 'outsideArea', 'areaCode', 'activityId', 'q'] as const;
 const LIST_KEYS = new Set<string>([
   ...SELECTOR_KEYS,
   'sort',
@@ -142,6 +144,8 @@ interface Selector {
   readonly kind: ListKind | null;
   readonly outsideArea: boolean;
   readonly areaCode: string | null;
+  /** A business activity id, `none`, or null for no filter. */
+  readonly activityId: string | null;
   readonly search: ListSearch | null;
 }
 
@@ -196,6 +200,15 @@ function parseSelector(
     if (isStateTab(tab)) return listQueryInvalid('areaCode', 'tab');
     areaCode = value;
   }
+  let activityId: string | null = null;
+  if (!absent(record['activityId'])) {
+    const value = record['activityId'];
+    if (typeof value !== 'string' || !(value === 'none' || ACTIVITY_ID.test(value))) {
+      return listQueryInvalid('activityId', 'format');
+    }
+    if (isStateTab(tab)) return listQueryInvalid('activityId', 'tab');
+    activityId = value;
+  }
   let search: ListSearch | null = null;
   if (!absent(record['q'])) {
     const parsed = parseListSearch(record['q']);
@@ -203,7 +216,7 @@ function parseSelector(
     if (parsed.search !== null && isStateTab(tab)) return listQueryInvalid('q', 'tab');
     search = parsed.search;
   }
-  return ok({ tab, kind, outsideArea, areaCode, search });
+  return ok({ tab, kind, outsideArea, areaCode, activityId, search });
 }
 
 function parseQuery(
@@ -244,6 +257,7 @@ function pageQuery(
     outsideArea: selector.outsideArea,
     openAreaCodes: deps.onboardingAreas.openCodes(context.market),
     areaCode: selector.areaCode,
+    activityId: selector.activityId,
     onlyIds,
     after: null,
     take,

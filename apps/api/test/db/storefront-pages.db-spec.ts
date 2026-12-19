@@ -178,6 +178,33 @@ describe.each(TEST_MARKETS)('storefront page store in market %s (database)', (co
     ).toBe(CHECK);
   });
 
+  it('names the system pages, of those asked, that have a published version', async () => {
+    const suffix = `${code.toLowerCase()}-${Date.now().toString(36)}`;
+    const systemPage = (key: string): PageRecord =>
+      dynamicPage({
+        kind: 'system',
+        systemKey: key,
+        slug: null,
+        linked: null,
+        startsAt: null,
+        endsAt: null,
+        templateKey: 'system.info',
+      });
+    const live = systemPage(`about-${suffix}`);
+    const drafted = systemPage(`terms-${suffix}`);
+    await insert(live);
+    await insert(drafted);
+    const v1 = await draft(live.id, 1);
+    await value(market, () => pages.publishDraft(market, live.id, v1, stamp(2)));
+    await draft(drafted.id, 1);
+    const asked = [live.systemKey!, drafted.systemKey!, `missing-${suffix}`];
+    expect(await value(market, () => pages.publishedSystemKeys(market, asked))).toEqual([
+      live.systemKey,
+    ]);
+    expect(await value(other, () => pages.publishedSystemKeys(other, asked))).toEqual([]);
+    expect(await value(market, () => pages.publishedSystemKeys(market, []))).toEqual([]);
+  });
+
   it('keeps slugs, system keys and old slugs unique per Market', async () => {
     const page = dynamicPage();
     await insert(page);

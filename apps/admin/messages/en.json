@@ -124,6 +124,7 @@
     "slides": "Slides",
     "popups": "Popups",
     "menus": "Menus",
+    "footer": "Footer",
     "seller-requests": "Seller requests",
     "blog": "Blog",
     "settings": "Settings",
@@ -4986,6 +4987,174 @@
       },
       "title": "Pages",
       "intro": "Pages on the buyer site, for this Market."
+    },
+    "footer": {
+      "page-title": "Footer",
+      "title": "Footer",
+      "never-published": "Not published yet (built-in footer)",
+      "published-version": "Published: version {n}",
+      "unpublished-changes": "Unpublished changes",
+      "history": "Version history",
+      "more": "More actions",
+      "reset": "Reset to default",
+      "reset-title": "Reset the footer to the default?",
+      "reset-body": "The draft becomes the default footer text and layout. It is saved as a new draft; buyers see nothing until you publish.",
+      "reset-confirm": "Reset to default",
+      "reset-done": "The draft was reset to the default.",
+      "publish": "Publish",
+      "publish-title": "Publish this footer?",
+      "publish-body": "Buyers will see this footer from now on. The version they see now stays in Version history. The texts go to Content › Translations.",
+      "publish-confirm": "Publish",
+      "publish-save-first": "Save the draft first.",
+      "nothing-to-publish": "Nothing to publish. Change the draft first.",
+      "waiting": "Waiting for a platform administrator to publish.",
+      "read-only": "You can view the footer but not change it. Ask a platform administrator for edit access.",
+      "save-draft": "Save draft",
+      "draft-note": "Buyers see your changes after a platform administrator publishes them.",
+      "save-first": "Save the draft first.",
+      "saved": "Draft saved.",
+      "published": "Footer published.",
+      "restored": "Version {n} was copied into the draft. Publish it to show it to buyers.",
+      "restore": "Restore",
+      "restore-title": "Restore version {n}?",
+      "restore-body": "This version is copied into the draft. Buyers see nothing until you publish it.",
+      "restore-confirm": "Restore",
+      "version": "Version {n}",
+      "versions-empty": "Nothing has been published yet.",
+      "state-live": "Live",
+      "restored-from": "Restored from version {n}",
+      "cancel": "Cancel",
+      "close": "Close",
+      "reload": "Reload the page",
+      "remove": "Remove",
+      "remove-row": "Remove {name}",
+      "up": "Move {name} up",
+      "down": "Move {name} down",
+      "shown": "Shown",
+      "hidden": "Hidden",
+      "show-switch": "Show {name}",
+      "count": "{count} of {max}",
+      "max": "Up to {max} characters.",
+      "choose": "Choose",
+      "edit-there": "Edit there",
+      "edit-logo": "Edit there: footer logo in Appearance",
+      "edit-support": "Edit there: support email in Support contact",
+      "edit-social": "Edit there: social networks in Social media",
+      "blocked-place": "Text at {path}",
+      "leave": {
+        "title": "Leave without saving?",
+        "message": "Your footer changes are not saved.",
+        "stay": "Stay",
+        "leave": "Leave"
+      },
+      "error": {
+        "fields": "Some fields need a change. Check the marked fields.",
+        "required": "This field is required.",
+        "too-long": "Use at most {max} characters.",
+        "format": "Use a valid value: a site path starts with / and an outside link starts with https://.",
+        "markup": "Use plain text only, without < or >.",
+        "duplicate": "This value is already used.",
+        "invalid": "Check this value.",
+        "denied": "You do not have access to do this.",
+        "conflict": "Another administrator changed the footer. Reload the page to see it.",
+        "nothing": "There is nothing to publish.",
+        "gone": "This version no longer exists. Reload the page.",
+        "network": "The footer could not be reached. Try again.",
+        "save": "The footer could not be saved. Try again."
+      },
+      "trust": {
+        "title": "Trust bar",
+        "show": "Show the trust bar",
+        "row": "Item {n}",
+        "icon": "Icon",
+        "item-title": "Title",
+        "short-title": "Short title (phone)",
+        "text": "Text",
+        "add": "Add item"
+      },
+      "brand": {
+        "title": "Brand and contact",
+        "logo": "The footer logo is set in Appearance.",
+        "about": "About text",
+        "support-email": "Show the support email",
+        "support-email-help": "The address comes from Support contact.",
+        "delivering": "Show the \"Delivering to\" line",
+        "delivering-help": "Opens the Deliver to window on the site.",
+        "social": "Show social media icons",
+        "social-help": "The networks come from Social media."
+      },
+      "columns": {
+        "title": "Link columns",
+        "help": "{min} to {max} columns, up to {links} links each. A link to a page that is not live is hidden on the site.",
+        "row": "Column {n}",
+        "link-row": "Link {n}",
+        "column-title": "Column title",
+        "label": "Label",
+        "goes-to": "Goes to",
+        "add": "Add column",
+        "add-link": "Add link",
+        "add-link-to": "Add a link to {name}",
+        "host": "Opens {host}",
+        "path-help": "A path on the site, starting with /.",
+        "external-help": "An outside address starting with https://."
+      },
+      "kind": {
+        "site-page": "Site page",
+        "info-page": "Info page",
+        "category": "Category",
+        "path": "Path",
+        "external": "External link"
+      },
+      "status": {
+        "live": "Live",
+        "page-not-live": "Page not live",
+        "category-archived": "Category archived",
+        "unknown": "Not checked"
+      },
+      "bottom": {
+        "title": "Bottom bar",
+        "company": "The company line (year, legal name and ABN) is set in Business details, not here.",
+        "legal": "Terms, Privacy and Cookie settings always show.",
+        "marks": "Payment marks",
+        "back-to-top": "Show the Back to top button"
+      },
+      "payment": {
+        "visa": "Visa",
+        "mastercard": "Mastercard",
+        "amex": "American Express",
+        "apple-pay": "Apple Pay",
+        "google-pay": "Google Pay"
+      },
+      "icon": {
+        "seal": "Seal",
+        "truck": "Truck",
+        "receipt": "Receipt",
+        "lock": "Lock",
+        "support": "Support",
+        "returns": "Returns",
+        "local": "Local",
+        "leaf": "Leaf"
+      },
+      "section": {
+        "trust-bar": "Trust bar",
+        "about": "About",
+        "contact": "Contact",
+        "columns": "Link columns",
+        "bottom-bar": "Bottom bar"
+      },
+      "preview": {
+        "title": "Preview",
+        "mode": "Preview size",
+        "desktop": "Desktop",
+        "mobile": "Mobile",
+        "note": "Shows your unsaved changes. Links to pages that are not live are hidden on the site.",
+        "brand": "Mondapac",
+        "email": "Support email",
+        "delivering": "Delivering to your area · Change",
+        "social": "Social media icons",
+        "company": "© {year} Legal name · ABN",
+        "legal": "Terms · Privacy · Cookie settings"
+      }
     },
     "navigation": {
       "page-title": "Navigation",
@@ -11260,6 +11429,9 @@
         },
         "content": {
           "change": "change the blocked words list"
+        },
+        "food-data": {
+          "change": "change the Allergen data entry settings"
         }
       },
       "assistant": {
@@ -20889,6 +21061,24 @@
           {
             "label": "Pages",
             "href": "/content"
+          }
+        ]
+      },
+      "content-footer": {
+        "title": "Footer",
+        "about": "The footer of the buyer site: trust bar, about text, link columns and bottom bar. Save a draft, then a platform administrator publishes it.",
+        "good": [
+          "Links to pages that are not live yet are hidden on the site and show Page not live here.",
+          "The email, social links and logo come from their own settings pages."
+        ],
+        "related": [
+          {
+            "label": "Menus",
+            "href": "/content/navigation"
+          },
+          {
+            "label": "Translations",
+            "href": "/content/translations"
           }
         ]
       },

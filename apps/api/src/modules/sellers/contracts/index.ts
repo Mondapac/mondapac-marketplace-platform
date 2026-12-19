@@ -38,6 +38,8 @@ export {
   type OfferReviewFlagsOf,
   type ReviewerBusinessDetails,
   type SellerBusinessActivitiesMap,
+  type SellerActivityUsageMap,
+  type SellerActivityUsageOf,
   type SellerBusinessActivitiesOf,
   type SellerDetailsNotFound,
   type SellersFacade,

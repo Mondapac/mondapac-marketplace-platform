@@ -201,10 +201,22 @@ Where it applies (SELLER scope only; platform and admin paths are unchanged):
   submit, so seller-import drafts meet it when they are submitted.
 - category proposal: a parent outside is `validation.failed` with `platformParentId`
   `category.not-in-activity`.
+- Offer on a PLATFORM product (`own-offer.create-on-platform-product`, ADR-0040 obligation 1;
+  business activities v2 phase 1 PR 1, 19 Dec 2026): the product must have at least one category of
+  its published revision inside the scope, else `category.not-in-activity` (HTTP 422). Checked after
+  the type rule and before the claim-text control, and again in the write unit with the same set.
+  The import row use case (`own-import.row-offer-create`) calls the same use case, so a run never
+  creates an Offer outside the scope (the row fails with that code). Existing Offers are not touched.
+- seller import check of a `sell-from-catalogue` file: a row on a product outside the scope is the
+  row issue `category.not-in-activity` at `productCode` (facts carry the published categories);
+  an unreadable scope refuses the check with `access.unavailable`. `my-products` files keep the
+  submit-time check.
 
 Deferred (docs/future-enhancements, FE-167 to FE-170): admin per-seller exceptions; the scope in
-admin bulk moves, seller import check time and the seller's platform-product search; an impact
-count before an activity or link is removed; the proposal form's parent list.
+admin bulk moves and the `my-products` import check; an impact count before an activity or link is
+removed; the proposal form's parent list. Business activities v2 future items: FE-20261219-*
+(storefront pages by activity, AI activity suggestion at sign-up, per-activity commission and
+delivery rules, activity icons).
 
 ## Offer review policy at first publication (ADR-0051, risk-based Offer approval slice 2)
 
@@ -568,3 +580,27 @@ Built from `/mnt/project-files/handoffs/offer-approval-7b-preview-handoff.md` (d
 - Order: the Market's cutout switch and caps (3.19g of the data design) first, then the seller's
   `photoStudio` (override, else plan row, else plan default). The count is
   `photo_studio_seller_cutouts` (data design 3.19h).
+
+## Attribute revision history reads (revision history design, phase 1)
+
+Four admin reads, all `catalog.attribute.view`, admin population, read-only, no-store, under
+`catalog/admin/attributes/:attributeId`:
+
+- `GET …/revisions`: newest first; each item has `no`, `at`, `by { kind, displayName }`, `source`
+  (`seed` or `admin`), `bulk` (more than 20 changes), `created` (revision 1) and `summary`
+  (count per group: settings, added, removed, changed, translations). Keyset paged by `after`
+  (from `next`), `limit` 1 to 50, `bulkOnly=true`.
+- `GET …/revisions/:revisionNo/changes`: the changes of one revision in display order, filtered by
+  `group` and `q`, offset paged, `limit` 1 to 200. Fetched when a card opens and for "Show all N".
+- `GET …/changes`: one row per change across revisions (the Changes view); filters `group`, `q`,
+  `revision`, `from`, `to`; cursor `<revision>.<offset>`. A request reads at most 200 revisions and
+  then hands back a cursor, so a long history is paged, never cut (replaces `ATTRIBUTE_HISTORY_MAX`
+  for the History tab; `attribute.admin-get` keeps its newest-100 `history` for older clients).
+- `GET …/changes/export`: CSV or XLSX of the same rows; over 20,000 rows is `batch.too-large`.
+
+Values are worded on the server (`attribute-history-views.ts`): empty is "—", booleans Yes/No,
+`Longest text: 80 → No limit`. Authors are named through `ChangeActorSource` (identity's
+`changeActors`: an admin sees admin display names; the seed is `system`); if identity cannot answer,
+the read fails as `access.unavailable` instead of guessing. Deferred (register, `FE-20261219-
+revision-history-*`): compare any two revisions, restore for attributes and categories, certificate
+type history, a "who" filter on the Changes view.

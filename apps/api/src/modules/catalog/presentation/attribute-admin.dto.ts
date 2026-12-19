@@ -742,3 +742,74 @@ export class ValuesMergeRequest {
   @ApiProperty({ description: 'The code of the active value it is merged into.' }) target!: string;
   @ApiProperty({ required: false, description: NOTE_DESCRIPTION }) note?: string;
 }
+
+export class RevisionAuthorBody {
+  @ApiProperty({ enum: ['member', 'platform', 'system'] }) kind!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'An admin display name, never an address.',
+  })
+  displayName!: string | null;
+}
+
+export class HistoryGroupCountBody {
+  @ApiProperty({ enum: ['settings', 'added', 'removed', 'changed', 'translations'] })
+  group!: string;
+  @ApiProperty() count!: number;
+}
+
+export class RevisionItemBody {
+  @ApiProperty() no!: number;
+  @ApiProperty({ format: 'date-time' }) at!: string;
+  @ApiProperty({ type: RevisionAuthorBody }) by!: RevisionAuthorBody;
+  @ApiProperty({ enum: ['seed', 'admin'] }) source!: string;
+  @ApiProperty({ description: 'More than 20 changes.' }) bulk!: boolean;
+  @ApiProperty({ description: 'The first revision ("Created").' }) created!: boolean;
+  @ApiProperty({ type: [HistoryGroupCountBody] }) summary!: HistoryGroupCountBody[];
+}
+
+export class AttributeRevisionListBody {
+  @ApiProperty({ type: [RevisionItemBody], description: 'Newest first.' })
+  items!: RevisionItemBody[];
+  @ApiProperty({ type: Number, nullable: true, description: 'The `after` of the next page.' })
+  next!: number | null;
+}
+
+export class HistoryChangeBody {
+  @ApiProperty({ enum: ['settings', 'added', 'removed', 'changed', 'translations'] })
+  group!: string;
+  @ApiProperty() field!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty({ type: String, nullable: true }) item!: string | null;
+  @ApiProperty({ type: String, nullable: true }) locale!: string | null;
+  @ApiProperty({ description: 'Readable: "—" for empty, Yes or No, "No limit".' })
+  before!: string;
+  @ApiProperty() after!: string;
+}
+
+export class AttributeRevisionChangesBody {
+  @ApiProperty({ type: RevisionItemBody }) revision!: RevisionItemBody;
+  @ApiProperty({ type: [HistoryChangeBody] }) items!: HistoryChangeBody[];
+  @ApiProperty({ description: 'Changes of the revision that pass the filter.' }) total!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'The `after` (offset) of the next page.',
+  })
+  next!: number | null;
+}
+
+export class ChangeRowBody extends HistoryChangeBody {
+  @ApiProperty() revisionNo!: number;
+  @ApiProperty({ format: 'date-time' }) at!: string;
+  @ApiProperty({ type: RevisionAuthorBody }) by!: RevisionAuthorBody;
+  @ApiProperty({ enum: ['seed', 'admin'] }) source!: string;
+}
+
+export class AttributeChangeListBody {
+  @ApiProperty({ type: [ChangeRowBody], description: 'Newest revision first.' })
+  items!: ChangeRowBody[];
+  @ApiProperty({ type: String, nullable: true, description: 'The `after` of the next page.' })
+  next!: string | null;
+}

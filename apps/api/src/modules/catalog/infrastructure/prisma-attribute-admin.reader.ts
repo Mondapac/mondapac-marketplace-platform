@@ -162,6 +162,25 @@ export class PrismaAttributeAdminReader implements AttributeAdminReader {
     return rows.map(revisionOf);
   }
 
+  async revisionsBelow(
+    market: MarketContext,
+    id: Id<'AttributeDefinition'>,
+    below: number | null,
+    limit: number,
+  ): Promise<readonly AttributeRevisionRecord[]> {
+    const rows = await this.prisma.tx(market).catalogAttributeDefinitionRevision.findMany({
+      where: {
+        marketId: market.marketId,
+        definitionId: id,
+        ...(below === null ? {} : { revisionNo: { lt: below } }),
+      },
+      include: OPTIONS,
+      orderBy: [{ revisionNo: 'desc' }],
+      take: limit,
+    });
+    return rows.map(revisionOf);
+  }
+
   async featureSets(market: MarketContext, limit: number): Promise<readonly FeatureSetRecord[]> {
     const rows = await this.prisma.tx(market).catalogAttributeFamily.findMany({
       where: { marketId: market.marketId, publishedRevisionId: { not: null } },

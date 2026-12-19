@@ -170,6 +170,34 @@ export const STOREFRONT_APPEARANCE_MANAGE = definePermission('storefront', {
   protected: false,
 });
 
+/**
+ * See the footer of the buyer site (CMS › Footer, footer management v3): its draft, the version
+ * buyers see and the version history. Read only.
+ */
+export const STOREFRONT_FOOTER_READ = definePermission('storefront', {
+  key: 'storefront.footer.read',
+  scope: 'platform',
+  protected: false,
+});
+
+/** Save the footer draft (trust bar, about text, contact lines, link columns, bottom bar). Buyers see nothing until it is published. */
+export const STOREFRONT_FOOTER_EDIT = definePermission('storefront', {
+  key: 'storefront.footer.edit',
+  scope: 'platform',
+  protected: false,
+});
+
+/**
+ * Publish the footer draft so buyers see it, and copy an earlier published version back into the
+ * draft (restore). Protected, like publishing pages: only the Platform Administrator holds it by
+ * definition.
+ */
+export const STOREFRONT_FOOTER_PUBLISH = definePermission('storefront', {
+  key: 'storefront.footer.publish',
+  scope: 'platform',
+  protected: true,
+});
+
 export const STOREFRONT_PERMISSIONS = declarePermissions('storefront', [
   STOREFRONT_APPEARANCE_VIEW,
   STOREFRONT_APPEARANCE_MANAGE,
@@ -192,4 +220,7 @@ export const STOREFRONT_PERMISSIONS = declarePermissions('storefront', [
   STOREFRONT_SEO_VIEW,
   STOREFRONT_SEO_EDIT,
   STOREFRONT_SEO_MANAGE,
+  STOREFRONT_FOOTER_READ,
+  STOREFRONT_FOOTER_EDIT,
+  STOREFRONT_FOOTER_PUBLISH,
 ]);

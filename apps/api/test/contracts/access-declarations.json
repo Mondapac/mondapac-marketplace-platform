@@ -1204,6 +1204,8 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "settings.read-cart-mode", "rule": "anonymous" },
+  { "name": "settings.read-food-data-settings", "rule": "anonymous" },
+  { "name": "settings.read-food-data-settings-system", "rule": "system" },
   {
     "name": "settings.read-list-paging",
     "rule": "own-resources",
@@ -1254,8 +1256,10 @@
   { "name": "shipping.receive-fake-test-webhook", "rule": "anonymous" },
   { "name": "shipping.receive-uber-webhook", "rule": "anonymous" },
   { "name": "shipping.record-fleet-fee", "rule": "system" },
+  { "name": "storefront.sync-footer-texts", "rule": "system" },
   { "name": "storefront.sync-info-page-texts", "rule": "system" },
   { "name": "storefront.view-public-appearance-look", "rule": "anonymous" },
+  { "name": "storefront.view-public-footer", "rule": "anonymous" },
   { "name": "storefront.view-public-seo", "rule": "anonymous" },
   { "name": "storefront.view-public-seo-media", "rule": "anonymous" },
   { "name": "storefront.view-public-site-logo", "rule": "anonymous" },

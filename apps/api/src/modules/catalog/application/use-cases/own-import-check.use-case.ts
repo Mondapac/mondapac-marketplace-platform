@@ -29,6 +29,7 @@ import type { ImportFileParsers } from '../ports/import-file-parsers';
 import type { ImportFileStore } from '../ports/import-file-store';
 import type { RateCounterKeys } from '../ports/rate-counter-keys';
 import type { RateCounterRepository } from '../ports/rate-counter.repository';
+import type { SellerCategoryScope } from '../business-activities/allowed-category-ids';
 import type { SellerEligibilityReader } from '../ports/seller-eligibility.reader';
 import type { SellerImportFactsReader } from '../ports/seller-import-facts.reader';
 import type { SellerImportRepository } from '../ports/seller-import.repository';
@@ -75,6 +76,8 @@ export interface OwnImportCheckDependencies extends CheckEnvironmentDependencies
   readonly importFacts: SellerImportFactsReader;
   readonly eligibility: SellerEligibilityReader;
   readonly allowedTypes: AllowedProductTypesReader;
+  /** The seller's business-activity scope, for catalogue rows (`category.not-in-activity`). */
+  readonly sellerCategories: Pick<SellerCategoryScope, 'allowedCategoryIdsForSeller'>;
   readonly clock: Clock;
   readonly ids: IdGenerator;
 }
@@ -192,7 +195,14 @@ export class OwnImportCheck extends UseCase<
 
     const allowed = await deps.allowedTypes.allowedFor(context, sellerId);
     if (allowed === null) return err({ code: 'access.unavailable' });
-    const env = await readSellerCheckEnvironment(deps, market, allowed);
+    // Only a catalogue file needs the activity scope (it opens its own unit; fail closed).
+    let allowedCategoryIds: ReadonlySet<string> | undefined;
+    if (mode === 'sell-from-catalogue') {
+      const scope = await deps.sellerCategories.allowedCategoryIdsForSeller(context, sellerId);
+      if (!scope.ok) return err({ code: 'access.unavailable' });
+      allowedCategoryIds = scope.value;
+    }
+    const env = await readSellerCheckEnvironment(deps, market, allowed, allowedCategoryIds);
     if (!env.ok) return env;
     const columns = mapSellerColumns(table.value.header, mode, {
       optionCodes: optionColumnCodes(env.value),

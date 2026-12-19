@@ -245,6 +245,7 @@ export interface FooterDetails {
   readonly abn: string | null;
 }
 
+import type { FooterPage } from './footer-page.ts';
 import type { SiteLogo } from './site-logo.ts';
 
 export interface StorefrontContent {
@@ -255,6 +256,10 @@ export interface StorefrontContent {
   readonly home: readonly HomeSection[];
   /** Footer links and ABN from the admin's settings; absent shows none. */
   readonly footer?: FooterDetails;
+  /** The published footer (CMS › Footer); absent draws the built-in footer. */
+  readonly footerPage?: FooterPage;
+  /** The Support contact email; absent (or null) falls back to the built-in address. */
+  readonly supportEmail?: string | null;
   /** The site logo from the admin's Appearance settings; absent shows the built-in icon and name. */
   readonly logo?: SiteLogo;
 }

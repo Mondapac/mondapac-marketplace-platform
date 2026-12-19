@@ -3,6 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
   ActivityChangeRecord,
+  ActivityUsageCount,
   SellerBusinessActivityRepository,
 } from '../application/ports/seller-business-activity.repository';
 import type { StoredActivityAssignment } from '../domain/seller-business-activities';
@@ -55,6 +56,30 @@ export class PrismaSellerBusinessActivityRepository implements SellerBusinessAct
         { mainActivityId: entry.main, extraActivityIds: entry.extras },
       ]),
     );
+  }
+
+  async usage(
+    market: MarketContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<ReadonlyMap<Id<'BusinessActivity'>, ActivityUsageCount>> {
+    if (activityIds.length === 0) return new Map();
+    const rows = await this.prisma.tx(market).sellersSellerBusinessActivity.groupBy({
+      by: ['activityId', 'isMain'],
+      where: { marketId: market.marketId, activityId: { in: [...activityIds] } },
+      _count: { _all: true },
+    });
+    const found = new Map<
+      Id<'BusinessActivity'>,
+      { sellerCount: number; mainSellerCount: number }
+    >();
+    for (const row of rows) {
+      const id = row.activityId as Id<'BusinessActivity'>;
+      const entry = found.get(id) ?? { sellerCount: 0, mainSellerCount: 0 };
+      entry.sellerCount += row._count._all;
+      if (row.isMain) entry.mainSellerCount += row._count._all;
+      found.set(id, entry);
+    }
+    return found;
   }
 
   async replace(

@@ -3,6 +3,8 @@
 **Status:** Accepted — 2026-11-04, on the project owner's decisions in the seller-city thread
 (1 Nov: area names are editable in admin; 4 Nov: a table of its own, not the future settings store).
 **Extends:** ADR-0005 decision 7 (ServiceArea as configuration).
+**Amended by:** ADR-0060 (2026-12-18; decision 10: deleting an override falls back to the name in
+the Service area store, no longer to the configuration file)
 **Relates to:** ADR-0018 (access rules in the application layer), the buyer multilingual rule
 (English mandatory, names entered per language, never machine-translated).
 

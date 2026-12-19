@@ -220,6 +220,28 @@ export const SETTINGS_STOREFRONT_LISTING_MANAGE = definePermission('settings', {
 });
 
 /**
+ * See the Catalogue › Allergen data entry page (diet and allergen plan, DA1): which entry methods
+ * sellers may use, whether the label reading can work (AI status), the computed label thresholds
+ * and the "free from" coverage. Protected, like the other settings view keys given through a role.
+ */
+export const SETTINGS_FOOD_DATA_VIEW = definePermission('settings', {
+  key: 'settings.food-data.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
+ * Change the Allergen data entry page (DA1). Protected: it decides whether a model may read pack
+ * labels for sellers and which diet labels buyers see. Every change spends a fresh two-step code
+ * and is audited per setting.
+ */
+export const SETTINGS_FOOD_DATA_MANAGE = definePermission('settings', {
+  key: 'settings.food-data.manage',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
  * See the Market's buyer reviews settings (reviews v2 phase 0): the status, the emergency stop,
  * the windows, the publish mode, the automatic checks and the seller tools, with their history.
  * Protected, like the old reviews switch's `reviews.settings.view`: only the Platform
@@ -292,4 +314,6 @@ export const SETTINGS_PERMISSIONS = declarePermissions('settings', [
   SETTINGS_SOCIAL_MEDIA_VIEW,
   SETTINGS_STOREFRONT_LISTING_MANAGE,
   SETTINGS_STOREFRONT_LISTING_VIEW,
+  SETTINGS_FOOD_DATA_MANAGE,
+  SETTINGS_FOOD_DATA_VIEW,
 ]);

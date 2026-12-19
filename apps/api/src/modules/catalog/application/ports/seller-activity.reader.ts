@@ -18,6 +18,24 @@ export interface SellerActivityReader {
     context: CallContext,
     sellerId: Id<'Seller'>,
   ): Promise<Result<readonly Id<'BusinessActivity'>[], SellerActivityUnavailable>>;
+
+  /**
+   * How many sellers carry each of these activities (admin callers: the facade answers an admin
+   * holding `sellers.business-activity.view`). Any refusal or fault is `access.unavailable`: the
+   * caller shows no count rather than a wrong one.
+   */
+  usageOf(
+    context: CallContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<
+    Result<ReadonlyMap<Id<'BusinessActivity'>, ActivitySellerUsage>, SellerActivityUnavailable>
+  >;
+}
+
+/** How many sellers carry an activity and how many have it as their main one. */
+export interface ActivitySellerUsage {
+  readonly sellerCount: number;
+  readonly mainSellerCount: number;
 }
 
 export const SELLER_ACTIVITY_READER = Symbol('SELLER_ACTIVITY_READER');

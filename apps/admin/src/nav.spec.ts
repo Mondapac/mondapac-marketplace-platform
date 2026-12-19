@@ -35,13 +35,24 @@ describe('admin nav: CMS', () => {
     expect(ids(['storefront.slide.edit', 'storefront.slide.publish'])).toEqual(['home']);
   });
 
-  it('holds Pages, Blog, Slides, Popups, Menus and Translations in this order', () => {
+  it('shows Footer for storefront.footer.read alone, below Menus', () => {
+    expect(ids(['storefront.footer.read'])).toEqual(['home', 'footer']);
+    expect(adminNav.items.find((entry) => entry.id === 'footer')).toMatchObject({
+      icon: 'layout',
+      href: '/content/footer',
+      labelKey: 'nav.footer',
+      group: 'cms',
+    });
+  });
+
+  it('holds Pages, Blog, Slides, Popups, Menus, Footer and Translations in this order', () => {
     expect(adminNav.items.filter((item) => item.group === 'cms').map((item) => item.id)).toEqual([
       'content',
       'blog',
       'slides',
       'popups',
       'menus',
+      'footer',
       'translations',
     ]);
   });
@@ -229,6 +240,7 @@ describe('admin nav: daily work only', () => {
       'slides',
       'popups',
       'menus',
+      'footer',
       'translations',
       'security',
     ]);

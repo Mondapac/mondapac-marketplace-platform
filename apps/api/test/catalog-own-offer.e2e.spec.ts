@@ -25,6 +25,8 @@ import { OFFER_SELL_UNITS_READER } from '../src/modules/catalog/application/port
 import { PRODUCT_SELL_UNIT_FACTS_READER } from '../src/modules/catalog/application/ports/product-sell-unit-facts.reader';
 import { SELL_UNIT_LABELS_READER } from '../src/modules/catalog/application/ports/sell-unit-labels.reader';
 import { PRODUCT_REPOSITORY } from '../src/modules/catalog/application/ports/product.repository';
+import { PRODUCT_REVISION_REPOSITORY } from '../src/modules/catalog/application/ports/product-revision.repository';
+import { SellerCategoryScope } from '../src/modules/catalog/application/business-activities/allowed-category-ids';
 import { SELLER_ELIGIBILITY_READER } from '../src/modules/catalog/application/ports/seller-eligibility.reader';
 import { SaveWorkingCopy } from '../src/modules/catalog/application/working-copy/save-working-copy.service';
 import { Offer, type OfferState } from '../src/modules/catalog/domain/offer';
@@ -93,6 +95,9 @@ describe('seller Offer create over HTTP (integration, slice 7a-3)', () => {
   let sellUnitRefusal: string | null;
   let offerReads: number;
   let allowed: unknown;
+  /** The seller's business-activity scope; null = cannot be read. Every product is in CAT_IN. */
+  let activityScope: string[] | null;
+  const CAT_IN = '0193a000-0000-7000-8000-0000000000c1';
   let verdicts: unknown[];
   let productReads: number;
   let claimChecks: number;
@@ -202,6 +207,22 @@ describe('seller Offer create over HTTP (integration, slice 7a-3)', () => {
           .useValue({ isEligible: () => Promise.resolve(eligible) })
           .overrideProvider(ALLOWED_PRODUCT_TYPES_READER)
           .useValue({ allowedFor: () => Promise.resolve(allowed) })
+          .overrideProvider(PRODUCT_REVISION_REPOSITORY)
+          .useValue({
+            claimShapes: (_m: unknown, refs: readonly object[]) =>
+              Promise.resolve(
+                refs.map((ref) => ({ ...ref, categoryIds: [CAT_IN], variantIds: [] })),
+              ),
+          })
+          .overrideProvider(SellerCategoryScope)
+          .useValue({
+            allowedCategoryIdsForSeller: () =>
+              Promise.resolve(
+                activityScope === null
+                  ? { ok: false, error: { code: 'access.unavailable' } }
+                  : { ok: true, value: new Set(activityScope) },
+              ),
+          })
           .overrideProvider(CheckClaimText)
           .useValue({
             execute: () => {
@@ -380,6 +401,7 @@ describe('seller Offer create over HTTP (integration, slice 7a-3)', () => {
     sellUnitRefusal = null;
     offerReads = 0;
     allowed = 'all';
+    activityScope = [CAT_IN];
     verdicts = [];
     productReads = 0;
     claimChecks = 0;
@@ -444,6 +466,7 @@ describe('seller Offer create over HTTP (integration, slice 7a-3)', () => {
       'offer.sku-taken': 409,
       'offer.none-selling': 422,
       'type.not-allowed': 422,
+      'category.not-in-activity': 422,
       'setting.sell-from-catalogue-off': 422,
       'claim-text.refused': 422,
       'request.throttled': 429,
@@ -585,6 +608,18 @@ describe('seller Offer create over HTTP (integration, slice 7a-3)', () => {
       const notAllowed = await send(code, body(), session);
       expect(notAllowed.status).toBe(422);
       expect(notAllowed.body).toEqual({ statusCode: 422, code: 'type.not-allowed' });
+      allowed = 'all';
+
+      activityScope = [];
+      const outside = await send(code, body(), session);
+      expect(outside.status).toBe(422);
+      expect(outside.body).toEqual({ statusCode: 422, code: 'category.not-in-activity' });
+
+      activityScope = null;
+      const scopeDown = await send(code, body(), session);
+      expect(scopeDown.status).toBe(503);
+      expect(scopeDown.body).toEqual({ statusCode: 503, code: 'access.unavailable' });
+      activityScope = [CAT_IN];
 
       allowed = null;
       const unavailable = await send(code, body(), session);

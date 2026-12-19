@@ -568,6 +568,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE UNIQUE INDEX page_versions_one_draft_key ON storefront.page_versions USING btree (market_id, page_id) WHERE (state = 'draft'::text)",
   'storefront.page_versions_one_published_key':
     "CREATE UNIQUE INDEX page_versions_one_published_key ON storefront.page_versions USING btree (market_id, page_id) WHERE (state = 'published'::text)",
+  // Storefront CMS › Footer: what buyers see and the history read the newest published versions.
+  'storefront.footer_versions_published_idx':
+    "CREATE INDEX footer_versions_published_idx ON storefront.footer_versions USING btree (market_id, version DESC) WHERE ((kind)::text = 'published'::text)",
   // Tax: at most one active strategy per Market.
   'tax.tax_strategies_one_active_key':
     'CREATE UNIQUE INDEX tax_strategies_one_active_key ON tax.tax_strategies USING btree (market_id) WHERE active',

@@ -35,12 +35,40 @@ export class BusinessActivityLocalesBody {
   supported!: string[];
 }
 
+export class BusinessActivityCategoryRefBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ nullable: true, type: String }) name!: string | null;
+}
+
 export class BusinessActivityListItemBody extends BusinessActivityBody {
   @ApiProperty({
     type: [String],
     description: 'The row actions of the Actions menu the caller may run: edit, deactivate.',
   })
   actions!: string[];
+
+  @ApiProperty({
+    type: [BusinessActivityCategoryRefBody],
+    description: 'The linked categories with their names (null when the tree could not be read).',
+  })
+  categories!: BusinessActivityCategoryRefBody[];
+
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Sellers carrying it; null if unread.',
+  })
+  sellerCount!: number | null;
+
+  @ApiProperty({ nullable: true, type: Number, description: 'Sellers with it as main one.' })
+  mainSellerCount!: number | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Published products inside the linked categories; null when not countable.',
+  })
+  productCount!: number | null;
 }
 
 export class BusinessActivityListBody {

@@ -8,6 +8,12 @@ export interface ActivityChangeRecord {
   readonly reason: string;
 }
 
+/** How many sellers carry one activity. */
+export interface ActivityUsageCount {
+  readonly sellerCount: number;
+  readonly mainSellerCount: number;
+}
+
 /**
  * The store of the activities a seller carries and their change log (ADR-0040 decision 4), on
  * `sellers`' own tables. Writes run inside the caller's read-write unit; every method is scoped
@@ -55,6 +61,15 @@ export interface SellerBusinessActivityRepository {
       };
     },
   ): Promise<void>;
+
+  /**
+   * How many sellers carry each activity and how many have it as their main one; an activity no
+   * seller carries is absent from the answer.
+   */
+  usage(
+    market: MarketContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<ReadonlyMap<Id<'BusinessActivity'>, ActivityUsageCount>>;
 
   /** The latest change of the seller, or null when none was made. */
   lastChange(market: MarketContext, sellerId: Id<'Seller'>): Promise<ActivityChangeRecord | null>;

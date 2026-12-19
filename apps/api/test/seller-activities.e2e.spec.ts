@@ -57,6 +57,10 @@ let clock: FixedClock;
 class StubAssignments implements SellerBusinessActivityRepository {
   sellers = new Set<string>();
   held = new Map<string, StoredActivityAssignment>();
+
+  usage() {
+    return Promise.resolve(new Map());
+  }
   log: { sellerId: string; reason: string; at: Temporal.Instant; by: Id<'Account'> }[] = [];
 
   lock(market: MarketContext, seller: Id<'Seller'>) {

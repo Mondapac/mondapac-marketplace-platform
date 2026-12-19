@@ -105,6 +105,8 @@ describe.each(TEST_MARKETS)('seller import facts in market %s (database)', (code
     readonly code?: string;
     readonly paused?: boolean;
     readonly target?: typeof market;
+    /** Platform category ids the published revision names, in order. */
+    readonly categories?: readonly string[];
   }
   async function make(options: Options = {}) {
     const target = options.target ?? market;
@@ -150,6 +152,14 @@ describe.each(TEST_MARKETS)('seller import facts in market %s (database)', (code
       acting_admin_account_id: null,
       submitted_at: T0.toString(),
     });
+    for (const [index, categoryId] of (options.categories ?? []).entries()) {
+      await insert('product_revision_categories', {
+        ...base(target),
+        revision_id: revisionId,
+        category_id: categoryId,
+        position: index + 1,
+      });
+    }
     const pointerless = status === 'draft' || status === 'discarded';
     const extra: Record<string, string> = {
       retired: ', retired_at = now()',
@@ -190,8 +200,62 @@ describe.each(TEST_MARKETS)('seller import facts in market %s (database)', (code
     return offer.value.state.id;
   }
 
+  /** An active top-level platform category of the Market. */
+  async function category(target: typeof market): Promise<string> {
+    const id = uuid7();
+    const revisionId = uuid7();
+    await owner.query(
+      `INSERT INTO catalog.category_trees (market_id, tenant_id, version) VALUES ($1, $2, 1)
+         ON CONFLICT DO NOTHING`,
+      [target.marketId, target.tenantId],
+    );
+    await insert('platform_categories', {
+      id,
+      ...base(target),
+      slug: `c-${uuid7().slice(-12)}`,
+      parent_id: null,
+      status: 'active',
+      merged_into_id: null,
+      vertical_root_code: null,
+      published_revision_id: null,
+      created_by_kind: 'seed',
+      version: 1,
+      created_at: T0.toString(),
+    });
+    await insert('platform_category_revisions', {
+      id: revisionId,
+      ...base(target),
+      category_id: id,
+      revision_no: 1,
+      parent_id: null,
+      change_kind: 'created',
+      author_kind: 'seed',
+      author_account_id: null,
+      created_at: T0.toString(),
+    });
+    await owner.query(
+      `UPDATE catalog.platform_categories SET published_revision_id = $3
+        WHERE market_id = $1 AND id = $2`,
+      [target.marketId, id, revisionId],
+    );
+    return id;
+  }
+
   const load = (sellerId: Id<'Seller'>, skus: string[], productCodes: string[]) =>
     run(market, () => reader.load(market, sellerId, { skus, productCodes }));
+
+  it('carries the categories of the published revision of a catalogue product', async () => {
+    const first = await category(market);
+    const second = await category(market);
+    const product = await make({ categories: [first, second] });
+    const facts = await load(uuid7() as Id<'Seller'>, [], [product.productCode]);
+    expect(facts.catalogueByCode.get(product.productCode)).toEqual({
+      productId: product.productId,
+      typeCode: 'simple',
+      categoryIds: expect.arrayContaining([first, second]) as unknown,
+    });
+    expect(facts.catalogueByCode.get(product.productCode)?.categoryIds).toHaveLength(2);
+  });
 
   it('finds a published PLATFORM product by its code and answers every other code the same way', async () => {
     const good = await make();
@@ -223,6 +287,8 @@ describe.each(TEST_MARKETS)('seller import facts in market %s (database)', (code
     expect(facts.catalogueByCode.get(good.productCode)).toEqual({
       productId: good.productId,
       typeCode: 'simple',
+      // The revision of this fixture has no category rows.
+      categoryIds: [],
     });
     // No distinction is available to the caller for the others: all are simply absent.
     for (const absent of [
