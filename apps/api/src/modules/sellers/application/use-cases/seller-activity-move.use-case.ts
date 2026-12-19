@@ -146,6 +146,7 @@ export class SellerActivityMove extends UseCase<
 
     let moved = 0;
     let mainMoved = 0;
+    let finished = false;
     for (let round = 0; round < MAX_UNITS; round += 1) {
       const unit = await this.deps.unitOfWork.run<
         { readonly count: number; readonly main: number },
@@ -208,8 +209,14 @@ export class SellerActivityMove extends UseCase<
       if (!unit.ok) return unit;
       moved += unit.value.count;
       mainMoved += unit.value.main;
-      if (unit.value.count < ACTIVITY_MOVE_BATCH) break;
+      if (unit.value.count < ACTIVITY_MOVE_BATCH) {
+        finished = true;
+        break;
+      }
     }
+    // Stopped by the safety limit with sellers left: never report it as done. What moved stays
+    // moved, and the caller may run it again.
+    if (!finished) return err({ code: 'sellers.unavailable' });
     return ok({ moved, mainMoved });
   }
 }

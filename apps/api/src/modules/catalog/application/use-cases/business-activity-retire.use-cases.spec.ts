@@ -155,17 +155,12 @@ describe.each(['AU', 'ZZ'] as const)('retiring business activities in market %s'
 
     const result = await impact.execute(adminContext, { activityId: act(1) });
 
-    expect(result).toEqual({
-      ok: true,
-      value: {
-        impact: expect.objectContaining({
-          activityId: act(1),
-          status: 'active',
-          sellerCount: 4,
-          mainSellerCount: 3,
-          replacementRequired: true,
-        }),
-      },
+    expect(result.ok && result.value.impact).toMatchObject({
+      activityId: act(1),
+      status: 'active',
+      sellerCount: 4,
+      mainSellerCount: 3,
+      replacementRequired: true,
     });
   });
 
@@ -285,17 +280,24 @@ describe.each(['AU', 'ZZ'] as const)('retiring business activities in market %s'
     expect(again).toEqual({ ok: false, error: { code: 'business-activity.already-active' } });
   });
 
-  it('deletes an unused activity, refuses one that sellers carry, and fails closed', async () => {
+  it('deletes an unused inactive activity; refuses an active one, one sellers carry, and fails closed', async () => {
+    rows.set(act(1), stateOf(1, 'inactive'));
+    rows.set(act(2), stateOf(2, 'inactive'));
+    rows.set(act(3), stateOf(3, 'inactive'));
     usage.set(act(2), { sellerCount: 1, mainSellerCount: 0 });
+    rows.set(act(4), stateOf(4));
 
     const gone = await remove.execute(adminContext, { activityId: act(1) });
     const busy = await remove.execute(adminContext, { activityId: act(2) });
+    const active = await remove.execute(adminContext, { activityId: act(4) });
     usageDown = true;
     const unknown = await remove.execute(adminContext, { activityId: act(3) });
 
     expect(gone).toEqual({ ok: true, value: { deleted: true } });
     expect(rows.has(act(1))).toBe(false);
     expect(busy).toEqual({ ok: false, error: { code: 'business-activity.in-use' } });
+    expect(active).toEqual({ ok: false, error: { code: 'business-activity.not-inactive' } });
+    expect(rows.has(act(4))).toBe(true);
     expect(unknown).toEqual({ ok: false, error: { code: 'access.unavailable' } });
     expect(rows.has(act(3))).toBe(true);
   });
@@ -337,8 +339,27 @@ describe.each(['AU', 'ZZ'] as const)('retiring business activities in market %s'
     expect(rows.get(act(2))?.status).toBe('active');
   });
 
+  it('bulk: a refusal inside one item (the sellers module) is that item result, not the whole answer', async () => {
+    usage.set(act(1), { sellerCount: 1, mainSellerCount: 0 });
+    usage.set(act(2), { sellerCount: 0, mainSellerCount: 0 });
+    moveDown = true;
+
+    const result = await bulk.execute(adminContext, {
+      action: 'deactivate',
+      ids: [act(2), act(1)],
+      reason: 'Cleanup',
+    });
+
+    expect(result.ok && result.value.results).toEqual([
+      { id: act(2), ok: true },
+      { id: act(1), ok: false, code: 'access.unavailable' },
+    ]);
+  });
+
   it('bulk: activates and deletes with fresh versions, and refuses a bad request', async () => {
     rows.set(act(3), stateOf(3, 'inactive'));
+    rows.set(act(1), stateOf(1, 'inactive'));
+    rows.set(act(2), stateOf(2, 'inactive'));
     usage.set(act(2), { sellerCount: 2, mainSellerCount: 0 });
 
     const activated = await bulk.execute(adminContext, { action: 'activate', ids: [act(3)] });

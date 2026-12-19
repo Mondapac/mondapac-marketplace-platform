@@ -1,4 +1,4 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { ok } from '@mondapac/shared-kernel';
 import type { Clock, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { BusinessActivityState } from '../../domain/business-activity';
@@ -15,6 +15,7 @@ export type LifecycleFailure =
   | { readonly code: 'access.unavailable' }
   | { readonly code: 'business-activity.not-found' }
   | { readonly code: 'business-activity.in-use' }
+  | { readonly code: 'business-activity.not-inactive' }
   | { readonly code: 'business-activity.already-inactive' }
   | { readonly code: 'business-activity.already-active' }
   | { readonly code: 'conflict.stale' }

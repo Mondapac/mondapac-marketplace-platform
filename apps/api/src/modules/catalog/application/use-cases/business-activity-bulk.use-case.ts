@@ -127,12 +127,9 @@ export class BusinessActivityBulk extends UseCase<BulkInput, BulkOutput, BulkFai
         outcome = await this.#delete.execute(context, { activityId: id });
       }
       if (outcome.ok) results.push({ id, ok: true });
-      else if (
-        outcome.error.code.startsWith('access.') &&
-        outcome.error.code !== 'access.unavailable'
-      ) {
-        return err({ code: 'access.denied' });
-      } else {
+      else {
+        // Every refusal (a missing permission in the sellers module too) is that item's result,
+        // so the items already done stay in the answer.
         const failure = outcome.error;
         results.push({
           id,

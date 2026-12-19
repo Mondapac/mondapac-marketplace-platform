@@ -1,4 +1,4 @@
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { MarketContext } from '@mondapac/shared-kernel';
 import {
   CategoryTreeUnavailableError,
   MAX_TREE_NODES,
@@ -24,7 +24,7 @@ export async function publishedProductsInScope(
   let nodes: readonly StoredCategoryNode[];
   try {
     nodes = await deps.treeReader.nodes(market, MAX_TREE_NODES + 1);
-    const scope = categoryIdsAtOrBelow(nodes, state.categoryIds as readonly Id<'Category'>[]);
+    const scope = categoryIdsAtOrBelow(nodes, state.categoryIds);
     return await deps.activityReader.publishedProductCount(market, [...scope]);
   } catch (error) {
     if (error instanceof CategoryTreeUnavailableError) return null;
