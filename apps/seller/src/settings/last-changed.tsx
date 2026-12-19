@@ -1,10 +1,16 @@
 'use client';
 
 import {
+  absoluteTime,
+  humanField,
+  isFieldChange,
   relativeTime,
+  settingsChangeRows,
   SettingsHistoryDrawer,
   useSettingsHistory,
   whoKind,
+  type ChangeWords,
+  type FieldChangeData,
   type LastChangedValue,
   type SettingsHistoryItem,
   type SettingsPageProps,
@@ -13,10 +19,14 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 
-/** One row of a settings history as the API answers it (names and field names only). */
+/**
+ * One row of a settings history as the API answers it: names, field names and, on pages that show
+ * them, the fields' plain values before and after (revision history phase 3).
+ */
 interface ChangeRow extends LastChangedValue {
   readonly id: string;
   readonly fields: readonly string[];
+  readonly changes?: readonly FieldChangeData[];
 }
 
 interface ChangePage {
@@ -25,6 +35,14 @@ interface ChangePage {
 }
 
 const PAGE = 20;
+
+/**
+ * A row's values when the answer carries them well formed; a malformed list is dropped for that
+ * row only, which then shows its field names, so one bad row never empties the whole history.
+ */
+export function changesOf(changes: unknown): readonly FieldChangeData[] | undefined {
+  return Array.isArray(changes) && changes.every(isFieldChange) ? changes : undefined;
+}
 
 const isValue = (value: unknown): value is LastChangedValue => {
   if (typeof value !== 'object' || value === null) return false;
@@ -36,10 +54,34 @@ const isValue = (value: unknown): value is LastChangedValue => {
   );
 };
 
-/** "audiencePercent" as "Audience percent": a field name from the API, worded for a reader. */
-export function humanField(name: string): string {
-  const spaced = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+export { humanField };
+
+/**
+ * Who made a change, as a history card says it: the display name; Mondapac for the platform and
+ * for an automatic change; "Former team member" for a member whose name is gone.
+ */
+export function useWhoOf(): (value: LastChangedValue) => string {
+  const t = useTranslations('settings.history');
+  return (value) => {
+    const kind = whoKind(value);
+    if (kind === 'named') return value.byDisplayName ?? '';
+    return kind === 'platform' || value.byKind === 'system' ? t('who-platform') : t('who-unnamed');
+  };
+}
+
+/** The words of a change's values in this panel. */
+export function useChangeWords(overrides: Partial<ChangeWords> = {}): ChangeWords {
+  const t = useTranslations('settings.history');
+  const locale = useLocale();
+  return {
+    locale,
+    on: t('on'),
+    off: t('off'),
+    empty: t('empty-value'),
+    changed: t('changed-value'),
+    fieldLabel: humanField,
+    ...overrides,
+  };
 }
 
 /**
@@ -75,26 +117,29 @@ export function useChangeHistory(
             Array.isArray((row as { fields?: unknown }).fields),
         );
       if (!valid) return null;
-      return body as ChangePage;
+      const page = body as ChangePage;
+      return {
+        ...page,
+        items: page.items.map((row) => ({ ...row, changes: changesOf(row.changes) })),
+      };
     },
     [historyPath],
   );
   const history = useSettingsHistory(load);
+  const words = useChangeWords();
 
-  const whoOf = (value: LastChangedValue): string => {
-    const kind = whoKind(value);
-    if (kind === 'named') return value.byDisplayName ?? '';
-    return kind === 'platform' ? t('history.who-platform') : t('history.who-unnamed');
-  };
+  const whoOf = useWhoOf();
   const items: SettingsHistoryItem[] = history.rows.map((row) => ({
     id: row.id,
     who: whoOf(row),
-    when: relativeTime(row.at, locale),
+    when: absoluteTime(row.at, locale),
+    whenHint: relativeTime(row.at, locale),
     dateTime: row.at,
     what:
       row.fields.length === 0
         ? t('history.saved')
-        : t('history.changed', { fields: row.fields.map(humanField).join(', ') }),
+        : t('history.summary', { count: row.fields.length }),
+    changes: settingsChangeRows(row.fields, row.changes, words),
   }));
 
   let line: SettingsPageProps['lastChanged'];
@@ -145,6 +190,9 @@ export function useChangeHistory(
         retry: t('history.retry'),
         loadMore: t('history.load-more'),
         moreFailed: t('history.more-failed'),
+        setting: t('history.setting'),
+        before: t('history.before'),
+        after: t('history.after'),
       }}
     />
   );

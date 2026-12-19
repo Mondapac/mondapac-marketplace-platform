@@ -5675,9 +5675,16 @@
       "load-more": "Show older changes",
       "more-failed": "Older changes could not be loaded.",
       "who-platform": "Mondapac",
-      "who-unnamed": "Someone",
-      "changed": "Changed: {fields}",
-      "saved": "Saved"
+      "who-unnamed": "Former team member",
+      "saved": "Saved",
+      "summary": "{count, plural, one {# setting changed} other {# settings changed}}",
+      "setting": "Setting",
+      "before": "Before",
+      "after": "After",
+      "on": "On",
+      "off": "Off",
+      "empty-value": "—",
+      "changed-value": "Changed"
     },
     "drawer": {
       "close": "Close",
@@ -25501,7 +25508,6 @@
       "load-failed": "Couldn't load the history.",
       "row-title": "Version {version}",
       "current": "Current",
-      "row-who": "{who} · {when}",
       "restore": "Restore",
       "restore-version": "Restore version {version}",
       "restore-blocked": "Save or discard your changes first.",
