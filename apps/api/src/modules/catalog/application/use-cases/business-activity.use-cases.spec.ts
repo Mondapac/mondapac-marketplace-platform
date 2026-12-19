@@ -517,6 +517,17 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
       expect(reordered.ok && reordered.value.activity.reviewChecklist).toEqual([
         { id: cold!.id, text: 'Cold room checked' },
       ]);
+      expect(reordered.ok && reordered.value.activity.version).toBe(4);
+      expect(written.filter((entry) => entry.action === 'edited')).toHaveLength(3);
+
+      const cleared = await build().edit.execute(admin, {
+        activityId: activity.id,
+        version: 4,
+        names: { [main]: 'Grocery' },
+        categoryIds: [cat(1)],
+        reviewChecklist: [],
+      });
+      expect(cleared.ok && cleared.value.activity.reviewChecklist).toEqual([]);
     });
 
     it('refuses a checklist item that asserts a certification', async () => {

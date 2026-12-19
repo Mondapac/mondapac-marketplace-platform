@@ -247,7 +247,8 @@ delivery rules, activity icons).
   (ADR-0040 decision 4). Panel text in the Market's default locale: the claim-term matcher and the
   content filter refuse it like a name (`business-activity.claim-word`, `blocked-term`); a checklist
   item is never a certification.
-- Create and edit take `reviewChecklist`; left out on an edit keeps the stored list. An item keeps
+- Create and edit take `reviewChecklist`; left out or null on an edit keeps the stored list, `[]`
+  clears it. Text length is counted in UTF-16 units, as for names. An item keeps
   its id while the request names it, so ticks recorded against an id stay meaningful; any other
   item gets a new id. Revisions keep the checklist (null on revisions written before phase 5, read
   as none); the history shows items `added`, `removed` and `changed` (field `checklist-item`).

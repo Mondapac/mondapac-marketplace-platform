@@ -162,7 +162,8 @@ export class BusinessActivityEditRequest {
   @ApiProperty({
     required: false,
     type: [BusinessActivityChecklistItemRequest],
-    description: 'The review checklist, at most 10 items; left out: unchanged.',
+    description:
+      'The review checklist, at most 10 items; left out or null: unchanged; [] clears it.',
   })
   reviewChecklist?: BusinessActivityChecklistItemRequest[];
 }
