@@ -93,7 +93,8 @@ The public read asks Content › Pages only when the published footer links to a
 ## Deferred (register: docs/future-enhancements)
 
 FE-20261219-storefront-footer-newsletter, -app-badges, -per-market, -scheduling, -support-phone, and
-FE-20261218-storefront-tabs-by-permission.
+FE-20261218-storefront-tabs-by-permission, and from phase 2 FE-20261219-storefront-footer-preview-language
+(fa and ar preview) and FE-20261219-storefront-footer-view-on-site.
 
 ## Admin page (phase 2)
 

@@ -10,6 +10,7 @@ import {
   IconButton,
   Menu,
   PageHeader,
+  SWITCH_CHANGED_RING,
   Select,
   Switch,
   SwitchRow,
@@ -320,13 +321,10 @@ export function FooterEditor({
         }
       />
       {canPublish && !canPublishNow ? (
-        <p id="footer-publish-hint" className="m-0 text-sm text-fg-muted">
+        <p id="footer-publish-hint" className="sr-only">
           {dirty ? t('publish-save-first') : t('nothing-to-publish')}
         </p>
       ) : null}
-      {canPublish || !view.hasDraftChanges ? null : (
-        <p className="m-0 text-sm text-fg-muted">{t('waiting')}</p>
-      )}
       {canEdit ? null : <Banner tone="info">{t('read-only')}</Banner>}
       {problem !== null && dialog === null && problem.code !== 'validation.failed' ? (
         <Banner tone="critical">
@@ -358,21 +356,29 @@ export function FooterEditor({
           >
             <TrustSection
               draft={draft}
+              baseline={baseline}
               limits={limits}
               icons={view.choices.icons}
               err={err}
               change={change}
             />
-            <BrandSection draft={draft} limits={limits} err={err} change={change} />
+            <BrandSection
+              draft={draft}
+              baseline={baseline}
+              limits={limits}
+              err={err}
+              change={change}
+            />
             <ColumnsSection
               draft={draft}
+              baseline={baseline}
               view={view}
               categories={categories}
               statusOf={statusOf}
               err={err}
               change={change}
             />
-            <BottomSection draft={draft} view={view} change={change} />
+            <BottomSection draft={draft} baseline={baseline} view={view} change={change} />
           </fieldset>
           {canEdit ? (
             <FormSaveBar
@@ -537,12 +543,14 @@ function MoveButtons({
 
 function TrustSection({
   draft,
+  baseline,
   limits,
   icons,
   err,
   change,
 }: {
   readonly draft: FooterDocument;
+  readonly baseline: FooterDocument;
   readonly limits: FooterAdminView['choices']['limits'];
   readonly icons: readonly string[];
   readonly err: ErrFn;
@@ -559,6 +567,7 @@ function TrustSection({
       <SwitchRow
         label={t('trust.show')}
         checked={draft.trustBar.shown}
+        changed={draft.trustBar.shown !== baseline.trustBar.shown}
         onCheckedChange={(shown) => change({ ...draft, trustBar: { ...draft.trustBar, shown } })}
       />
       <ol className="m-0 flex list-none flex-col gap-3 p-0">
@@ -617,6 +626,13 @@ function TrustSection({
                 </span>
                 <Switch
                   checked={item.shown}
+                  className={
+                    item.shown !==
+                      baseline.trustBar.items.find((entry) => entry.id === item.id)?.shown &&
+                    baseline.trustBar.items.some((entry) => entry.id === item.id)
+                      ? SWITCH_CHANGED_RING
+                      : ''
+                  }
                   aria-label={t('show-switch', { name })}
                   onCheckedChange={(shown) => patch(index, { shown })}
                 />
@@ -662,11 +678,13 @@ function TrustSection({
 
 function BrandSection({
   draft,
+  baseline,
   limits,
   err,
   change,
 }: {
   readonly draft: FooterDocument;
+  readonly baseline: FooterDocument;
   readonly limits: FooterAdminView['choices']['limits'];
   readonly err: ErrFn;
   readonly change: Change;
@@ -679,7 +697,11 @@ function BrandSection({
     <Card title={t('brand.title')}>
       <p className="m-0 text-sm text-fg-muted">
         {t('brand.logo')}{' '}
-        <a className="font-medium text-link underline" href="/settings/storefront/appearance">
+        <a
+          className="font-medium text-link underline"
+          href="/settings/storefront/appearance"
+          aria-label={t('edit-logo')}
+        >
           {t('edit-there')}
         </a>
       </p>
@@ -695,10 +717,15 @@ function BrandSection({
         label={t('brand.support-email')}
         help={t('brand.support-email-help')}
         checked={draft.contact.supportEmail}
+        changed={draft.contact.supportEmail !== baseline.contact.supportEmail}
         onCheckedChange={(value) => contact('supportEmail', value)}
       />
       <p className="m-0 text-sm">
-        <a className="font-medium text-link underline" href="/settings/support">
+        <a
+          className="font-medium text-link underline"
+          href="/settings/support"
+          aria-label={t('edit-support')}
+        >
           {t('edit-there')}
         </a>
       </p>
@@ -706,16 +733,22 @@ function BrandSection({
         label={t('brand.delivering')}
         help={t('brand.delivering-help')}
         checked={draft.contact.deliveringTo}
+        changed={draft.contact.deliveringTo !== baseline.contact.deliveringTo}
         onCheckedChange={(value) => contact('deliveringTo', value)}
       />
       <SwitchRow
         label={t('brand.social')}
         help={t('brand.social-help')}
         checked={draft.contact.socialLinks}
+        changed={draft.contact.socialLinks !== baseline.contact.socialLinks}
         onCheckedChange={(value) => contact('socialLinks', value)}
       />
       <p className="m-0 text-sm">
-        <a className="font-medium text-link underline" href="/settings/storefront/social-media">
+        <a
+          className="font-medium text-link underline"
+          href="/settings/storefront/social-media"
+          aria-label={t('edit-social')}
+        >
           {t('edit-there')}
         </a>
       </p>
@@ -732,6 +765,7 @@ const STATUS_TONE = {
 
 function ColumnsSection({
   draft,
+  baseline,
   view,
   categories,
   statusOf,
@@ -739,6 +773,7 @@ function ColumnsSection({
   change,
 }: {
   readonly draft: FooterDocument;
+  readonly baseline: FooterDocument;
   readonly view: FooterAdminView;
   readonly categories: readonly Option[] | null;
   readonly statusOf: (link: FooterLink) => LinkStatus | null;
@@ -810,6 +845,12 @@ function ColumnsSection({
                     view={view}
                     categories={categories}
                     status={statusOf(link)}
+                    changedShown={
+                      baseline.columns
+                        .flatMap((entry) => entry.links)
+                        .find((entry) => entry.id === link.id)?.shown !== link.shown &&
+                      baseline.columns.some((entry) => entry.links.some((x) => x.id === link.id))
+                    }
                     err={err}
                     onPatch={(next) => setLinks(replaceAt(links, l, { ...link, ...next }))}
                     onMove={(by) => setLinks(moved(links, l, by))}
@@ -884,6 +925,7 @@ function LinkRow({
   view,
   categories,
   status,
+  changedShown,
   err,
   onPatch,
   onMove,
@@ -896,6 +938,7 @@ function LinkRow({
   readonly view: FooterAdminView;
   readonly categories: readonly Option[] | null;
   readonly status: LinkStatus | null;
+  readonly changedShown: boolean;
   readonly err: ErrFn;
   readonly onPatch: (next: Partial<FooterLink>) => void;
   readonly onMove: (by: -1 | 1) => void;
@@ -977,6 +1020,7 @@ function LinkRow({
         <span className="text-sm text-fg-muted">{link.shown ? t('shown') : t('hidden')}</span>
         <Switch
           checked={link.shown}
+          className={changedShown ? SWITCH_CHANGED_RING : ''}
           aria-label={t('show-switch', { name })}
           onCheckedChange={(shown) => onPatch({ shown })}
         />
@@ -990,10 +1034,12 @@ function LinkRow({
 
 function BottomSection({
   draft,
+  baseline,
   view,
   change,
 }: {
   readonly draft: FooterDocument;
+  readonly baseline: FooterDocument;
   readonly view: FooterAdminView;
   readonly change: Change;
 }) {
@@ -1029,6 +1075,7 @@ function BottomSection({
       <SwitchRow
         label={t('bottom.back-to-top')}
         checked={draft.bottomBar.backToTop}
+        changed={draft.bottomBar.backToTop !== baseline.bottomBar.backToTop}
         onCheckedChange={(backToTop) =>
           change({ ...draft, bottomBar: { ...draft.bottomBar, backToTop } })
         }
