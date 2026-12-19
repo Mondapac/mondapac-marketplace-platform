@@ -146,8 +146,9 @@
       "cookies": "Cookie settings",
       "review-policy": "Review policy"
     },
-    "copyright": "© 2026 Mondapac",
-    "copyright-abn": "© 2026 Mondapac. ABN {abn}",
+    "copyright": "© {year} {name}",
+    "copyright-abn": "© {year} {name} · ABN {abn}",
+    "change": "Change",
     "terms": "Terms",
     "privacy": "Privacy",
     "cookies": "Cookies",

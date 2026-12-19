@@ -2,10 +2,16 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { sealArt } from '../certification/certification-seal.tsx';
 import { deliverToLabel } from '../delivery/deliver-to.ts';
 import { abnShown } from '../storefront/footer-details.ts';
+import {
+  BUILT_IN_FOOTER,
+  type FooterPage,
+  type FooterPaymentMark,
+  type FooterTrustIcon,
+} from '../storefront/footer-page.ts';
 import type { SiteLogo } from '../storefront/site-logo.ts';
 import type { FooterDetails, FooterNetwork } from '../storefront/types.ts';
 import { Icon } from '../icons/icon.tsx';
@@ -14,50 +20,23 @@ import { Logo } from './logo.tsx';
 import { useStore } from './store-context.tsx';
 import { from } from './breakpoints.ts';
 
-const COLUMNS = [
-  {
-    title: 'shop',
-    links: [
-      ['browse', '/browse'],
-      ['offers', '/offers'],
-      ['express', '/express'],
-      ['sellers', '/sellers'],
-      ['brands', '/brands'],
-      ['certified', '/certified'],
-      ['saved', '/account/lists'],
-    ],
-  },
-  {
-    title: 'help',
-    links: [
-      ['delivery', '/help/delivery'],
-      ['track', '/account/orders'],
-      ['returns', '/help/returns'],
-      ['contact', '/help/contact'],
-      ['faq', '/help'],
-    ],
-  },
-  {
-    title: 'sell',
-    links: [
-      ['become', '/sell'],
-      ['sign-in', '/sell/sign-in'],
-      ['guidelines', '/sell/guidelines'],
-      ['seller-terms', '/sell/terms'],
-      ['labels', '/help/certificates'],
-    ],
-  },
-  {
-    title: 'company',
-    links: [
-      ['about', '/about'],
-      ['terms', '/terms'],
-      ['privacy', '/privacy'],
-      ['cookies', '/cookies'],
-      ['review-policy', '/review-policy'],
-    ],
-  },
-] as const;
+/** The trust bar icons the document may name; the seal is the certificate artwork. */
+const TRUST_ICONS: Readonly<Record<FooterTrustIcon, IconName | 'seal'>> = {
+  seal: 'seal',
+  truck: 'truck',
+  receipt: 'receipt',
+  lock: 'lock',
+  support: 'chat',
+  returns: 'repeat',
+  local: 'store',
+  leaf: 'leaf',
+};
+
+/** The phone shows only the first sentence of the about text. */
+export function firstSentence(text: string): string {
+  const end = text.search(/[.!?](\s|$)/u);
+  return end === -1 ? text : text.slice(0, end + 1);
+}
 
 /** Desktop shows every column open; phones fold them. */
 function useDesktop(): boolean {
@@ -104,70 +83,105 @@ export function Footer({
   area,
   details = { social: [], abn: null },
   logo,
+  page = BUILT_IN_FOOTER,
+  supportEmail = null,
 }: {
   readonly area: string;
   /** The admin's site logo; absent shows the built-in icon and store name. */
   readonly logo?: SiteLogo | undefined;
   /** The social links and ABN from the admin's settings. */
   readonly details?: FooterDetails;
+  /** The published footer (CMS › Footer); absent draws the built-in one. */
+  readonly page?: FooterPage;
+  /** The Support contact email; null keeps the built-in address. */
+  readonly supportEmail?: string | null;
 }) {
   const t = useTranslations('footer');
-  const name = useTranslations('store')('name');
+  const store = useTranslations('store');
+  const name = store('name');
+  const company = store('title');
   const desktop = useDesktop();
-  const { deliverTo, deliverGuess } = useStore();
+  const { deliverTo, deliverGuess, setDeliverOpen } = useStore();
   const shown = deliverTo ? deliverToLabel(deliverTo) : area;
-  const trust: [IconName | 'seal', string][] = [
-    ['seal', 'certificates'],
-    ['truck', 'delivery'],
-    ['receipt', 'gst'],
-    ['lock', 'secure'],
-  ];
+  const email = supportEmail ?? t('email');
+  const year = new Date().getFullYear();
+  const brief = firstSentence(page.about.text);
   return (
     <footer className="foot">
-      <div className="fband">
-        <ul className="ftrust">
-          {trust.map(([icon, key]) => (
-            <li key={key}>
-              {icon === 'seal' ? (
-                <span className="fi sealbox">{sealArt('seal')}</span>
-              ) : (
-                <span className="fi">
-                  <Icon name={icon} />
-                </span>
-              )}
-              <b>{t(`trust.${key}`)}</b>
-              <span className="d">{t(`trust.${key}-body`)}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="fbody">
+      {page.trustBar.shown ? (
+        <div className="fband">
+          <ul className="ftrust">
+            {page.trustBar.items.map((item) => {
+              const icon = TRUST_ICONS[item.icon];
+              return (
+                <li key={item.id}>
+                  {icon === 'seal' ? (
+                    <span className="fi sealbox">{sealArt('seal')}</span>
+                  ) : (
+                    <span className="fi">
+                      <Icon name={icon} />
+                    </span>
+                  )}
+                  <b>
+                    <span className="tl">{item.title}</span>
+                    {item.shortTitle === item.title ? null : (
+                      <span className="ts">{item.shortTitle}</span>
+                    )}
+                  </b>
+                  <span className="d">{item.text}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+      <div className="fbody" style={{ '--fcols': page.columns.length } as CSSProperties}>
         <div className="fbrand">
           <Logo name={name} logo={logo} place="footer" />
-          <p className="fdesc">{t('about')}</p>
-          <div className="fc">
-            <a href={`mailto:${t('email')}`}>
-              <Icon name="mail" />
-              {t('email')}
-            </a>
-            <Link href="/delivery-area">
-              <Icon name="pin" />
-              {!deliverTo && deliverGuess
-                ? t('delivering-near', { area: deliverToLabel(deliverGuess) })
-                : t('delivering', { area: shown })}
-            </Link>
-          </div>
-          {details.social.length === 0 ? null : (
+          <p className="fdesc">
+            <span className="fd-full">{page.about.text}</span>
+            {brief === page.about.text ? null : <span className="fd-short">{brief}</span>}
+          </p>
+          {page.contact.supportEmail || page.contact.deliveringTo ? (
+            <div className="fc">
+              {page.contact.supportEmail ? (
+                <a href={`mailto:${email}`}>
+                  <Icon name="mail" />
+                  {email}
+                </a>
+              ) : null}
+              {page.contact.deliveringTo ? (
+                <div className="fdel">
+                  <Icon name="pin" />
+                  <span>
+                    {!deliverTo && deliverGuess
+                      ? t('delivering-near', { area: deliverToLabel(deliverGuess) })
+                      : t('delivering', { area: shown })}
+                  </span>
+                  <button type="button" className="fchange" onClick={() => setDeliverOpen(true)}>
+                    {t('change')}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {page.contact.socialLinks && details.social.length > 0 ? (
             <div className="fsoc" role="group" aria-label={t('social')}>
               <SocialLinks links={details.social} />
             </div>
-          )}
+          ) : null}
         </div>
-        {COLUMNS.map((column) => (
-          <Column key={column.title} title={t(column.title)} desktop={desktop}>
-            {column.links.map(([key, href]) => (
-              <li key={key}>
-                <Link href={href}>{t(`${column.title}-links.${key}`)}</Link>
+        {page.columns.map((column) => (
+          <Column key={column.id} title={column.title} desktop={desktop}>
+            {column.links.map((entry) => (
+              <li key={entry.id}>
+                {entry.external ? (
+                  <a href={entry.href} target="_blank" rel="noopener noreferrer">
+                    {entry.label}
+                  </a>
+                ) : (
+                  <Link href={entry.href}>{entry.label}</Link>
+                )}
               </li>
             ))}
           </Column>
@@ -177,22 +191,26 @@ export function Footer({
         <div className="fl">
           <span>
             {details.abn === null
-              ? t('copyright')
-              : t('copyright-abn', { abn: abnShown(details.abn) })}
+              ? t('copyright', { year, name: company })
+              : t('copyright-abn', { year, name: company, abn: abnShown(details.abn) })}
           </span>
           <Link href="/terms">{t('terms')}</Link>
           <Link href="/privacy">{t('privacy')}</Link>
           <Link href="/cookies">{t('cookies')}</Link>
         </div>
-        <PaymentMarks label={t('payments')} />
-        <button
-          className="btt"
-          type="button"
-          aria-label={t('back-to-top')}
-          onClick={() => window.scrollTo({ top: 0 })}
-        >
-          <Icon name="up" />
-        </button>
+        {page.bottomBar.paymentMarks.length === 0 ? null : (
+          <PaymentMarks label={t('payments')} marks={page.bottomBar.paymentMarks} />
+        )}
+        {page.bottomBar.backToTop ? (
+          <button
+            className="btt"
+            type="button"
+            aria-label={t('back-to-top')}
+            onClick={() => window.scrollTo({ top: 0 })}
+          >
+            <Icon name="up" />
+          </button>
+        ) : null}
       </div>
     </footer>
   );
@@ -340,12 +358,13 @@ function SocialLinks({ links }: { readonly links: FooterDetails['social'] }) {
   );
 }
 
-// Payment marks drawn as text in each brand's colour; replaced by the official artwork once
-// the payment providers are contracted.
-function PaymentMarks({ label }: { readonly label: string }) {
-  return (
-    <ul className="pay" aria-label={label}>
-      <li className="pm">
+const SANS = 'Arial, Helvetica, sans-serif';
+
+/** One payment mark drawn on a 54 x 32 grid in the brand's colours (no official artwork is bundled). */
+function PaymentMark({ mark }: { readonly mark: FooterPaymentMark }) {
+  switch (mark) {
+    case 'visa':
+      return (
         <svg viewBox="0 0 54 32" role="img" aria-label="Visa">
           <text
             x="27"
@@ -355,14 +374,15 @@ function PaymentMarks({ label }: { readonly label: string }) {
             fontWeight="900"
             fontStyle="italic"
             fill="#1A1F71"
-            fontFamily="Arial, Helvetica, sans-serif"
+            fontFamily={SANS}
             letterSpacing="-.5"
           >
             VISA
           </text>
         </svg>
-      </li>
-      <li className="pm">
+      );
+    case 'mastercard':
+      return (
         <svg viewBox="0 0 54 32" role="img" aria-label="Mastercard">
           <circle cx="21" cy="14" r="9" fill="#EB001B" />
           <circle cx="33" cy="14" r="9" fill="#F79E1B" />
@@ -374,28 +394,80 @@ function PaymentMarks({ label }: { readonly label: string }) {
             fontSize="5"
             fontWeight="700"
             fill="#333"
-            fontFamily="Arial, Helvetica, sans-serif"
+            fontFamily={SANS}
           >
             mastercard
           </text>
         </svg>
-      </li>
-      <li className="pm">
-        <svg viewBox="0 0 54 32" role="img" aria-label="Stripe">
+      );
+    case 'amex':
+      return (
+        <svg viewBox="0 0 54 32" role="img" aria-label="American Express">
+          <rect x="5" y="5" width="44" height="22" rx="3" fill="#2E77BB" />
           <text
             x="27"
-            y="21"
+            y="20"
             textAnchor="middle"
-            fontSize="15"
+            fontSize="9.5"
             fontWeight="800"
-            fill="#635BFF"
-            fontFamily="Arial, Helvetica, sans-serif"
-            letterSpacing="-.4"
+            fill="#fff"
+            fontFamily={SANS}
+            letterSpacing=".4"
           >
-            stripe
+            AMEX
           </text>
         </svg>
-      </li>
+      );
+    case 'apple-pay':
+      return (
+        <svg viewBox="0 0 54 32" role="img" aria-label="Apple Pay">
+          <text
+            x="27"
+            y="20.5"
+            textAnchor="middle"
+            fontSize="10"
+            fontWeight="700"
+            fill="#000"
+            fontFamily={SANS}
+          >
+            Apple Pay
+          </text>
+        </svg>
+      );
+    case 'google-pay':
+      return (
+        <svg viewBox="0 0 54 32" role="img" aria-label="Google Pay">
+          <text
+            x="27"
+            y="20.5"
+            textAnchor="middle"
+            fontSize="12"
+            fontWeight="700"
+            fontFamily={SANS}
+          >
+            <tspan fill="#4285F4">G</tspan>
+            <tspan fill="#5F6368"> Pay</tspan>
+          </text>
+        </svg>
+      );
+  }
+}
+
+/** The payment methods the admin chose, the same ones checkout offers. */
+function PaymentMarks({
+  label,
+  marks,
+}: {
+  readonly label: string;
+  readonly marks: readonly FooterPaymentMark[];
+}) {
+  return (
+    <ul className="pay" aria-label={label}>
+      {marks.map((mark) => (
+        <li className="pm" key={mark}>
+          <PaymentMark mark={mark} />
+        </li>
+      ))}
     </ul>
   );
 }

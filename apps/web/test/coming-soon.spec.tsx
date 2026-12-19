@@ -136,7 +136,9 @@ describe('shell links', () => {
       ...source.matchAll(/\[\s*'[^']+',\s*'(\/[^']*)'\s*\]/g),
       ...source.matchAll(/href[:=]\s*[{]?\s*['"`](\/[^'"`$]*)['"`]/g),
     ].map((match) => match[1]!);
-    expect(hrefs.length).toBeGreaterThan(3);
+    // footer.tsx draws only the legal links itself; the rest of the footer comes from the published
+    // document and the built-in one, whose links test/footer-page.spec.ts checks against the routes.
+    expect(hrefs.length).toBeGreaterThan(file === 'footer.tsx' ? 2 : 3);
     const routes = appRoutes();
     expect(hrefs.filter((href) => !routeExists(href, routes))).toEqual([]);
   });

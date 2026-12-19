@@ -90,6 +90,28 @@ language each text with a Reviewed translation answers it; a translation must pa
 follow a publish through the event, so for a short time after a publish a changed text shows in English.
 The public read asks Content › Pages only when the published footer links to an information page or a path. Every answer is `no-store`; writes need the admin session's CSRF token.
 
+## Buyer site (phase 3)
+
+The buyer app (`apps/web`) draws the footer from `GET storefront/footer?language=<locale>` (language only
+when it is not the default), read with the other shell reads (`storefront/shell-source.ts`), beside
+`settings/public/footer` (social links, ABN) and `notifications/support-contact` (the email). Every answer
+is read again before it reaches a page (`storefront/footer-page.ts`): plain texts, a link is a site path
+(one leading `/`) or plain https, and whether a link opens in a new tab is decided from its address, never
+from the answer's flag. An answer that is not well formed, a failed read or the API off draws the built-in
+footer (`BUILT_IN_FOOTER`, Market-neutral, only pages the app serves), so the footer is never empty.
+
+- Trust bar: the long title and text on tablet and desktop; on a phone a 2x2 grid with the short title
+  only. The about text shows only its first sentence on a phone.
+- Contact lines: support email from Support contact (the built-in address while none is set);
+  "Delivering to ... Change" opens the Deliver-to window; social icons from Social media.
+- Bottom bar: `© {year} {brand}` with the year from the clock, ` · ABN` from Social media until phase 4 moves
+  the company line (legal name, ABN) to Business details; Terms, Privacy and Cookies are always drawn; the
+  chosen payment marks (drawn in the brand's colours, no official artwork bundled) and the Back to top button.
+- Drift guard: `test/footer-page.spec.tsx` checks every link of the built-in footer, and every site page
+  the API marks `live` in `FOOTER_SITE_PAGES`, against the real routes of `apps/web/app`.
+- The old `footer.*` message keys (trust, columns, links) are no longer read; phase 4 removes them
+  (`footer.email` stays: the contact form and the assistant read it).
+
 ## Deferred (register: docs/future-enhancements)
 
 FE-20261219-storefront-footer-newsletter, -app-badges, -per-market, -scheduling, -support-phone, and
