@@ -1,0 +1,114 @@
+import type { AttributeValues, Id, MarketContext } from '@mondapac/shared-kernel';
+import type {
+  DietReview,
+  DietReviewDecision,
+  DietReviewReason,
+  DietReviewStatus,
+} from '../../domain/diet-review';
+
+/** The filters of the Diet review list; absent means no filter. */
+export interface DietReviewFilter {
+  /** Rows in this status; absent is every status (`all`). */
+  readonly status?: DietReviewStatus;
+  /** Rows that carry any of these reasons. */
+  readonly reasons?: readonly DietReviewReason[];
+  /** One seller's products. */
+  readonly sellerId?: Id<'Seller'>;
+  /** Only PLATFORM products (`platform`) or only SELLER products (`seller`). */
+  readonly scope?: 'platform' | 'seller';
+}
+
+export interface DietReviewPage {
+  readonly sort: 'opened' | 'decided';
+  readonly direction: 'asc' | 'desc';
+  readonly offset: number;
+  readonly limit: number;
+}
+
+/**
+ * The Diet review rows (`catalog.product_diet_reviews`). Every statement takes the caller's Market
+ * and runs in the caller's unit. Rows are never deleted.
+ */
+export interface DietReviewRepository {
+  /**
+   * Inserts a new open row; the partial unique refuses a second open one per product: then
+   * `StaleAggregateError`, and the caller asks again.
+   */
+  insert(market: MarketContext, review: DietReview): Promise<void>;
+
+  /** One `UPDATE ... WHERE id AND version`; false when no row moved (another unit won). */
+  save(market: MarketContext, review: DietReview): Promise<boolean>;
+
+  findOpenByProduct(market: MarketContext, productId: Id<'Product'>): Promise<DietReview | null>;
+
+  /** The row in this Market, or null: another Market's id is not found. */
+  findById(market: MarketContext, id: Id<'DietReview'>): Promise<DietReview | null>;
+
+  /**
+   * The latest admin decision (approved or rejected, by decision time) on a row of this product
+   * with this facts fingerprint, or null when none was decided.
+   */
+  latestDecision(
+    market: MarketContext,
+    productId: Id<'Product'>,
+    factsHash: string,
+  ): Promise<DietReviewDecision | null>;
+
+  list(
+    market: MarketContext,
+    page: DietReviewPage,
+    filter: DietReviewFilter,
+  ): Promise<readonly DietReview[]>;
+
+  count(market: MarketContext, filter: DietReviewFilter): Promise<number>;
+}
+export const DIET_REVIEW_REPOSITORY = Symbol('CATALOG_DIET_REVIEW_REPOSITORY');
+
+/** What the queue reads of a product's published revision. */
+export interface DietReviewSource {
+  readonly productId: Id<'Product'>;
+  readonly ownerSellerId: Id<'Seller'> | null;
+  readonly revisionId: Id<'ProductRevision'>;
+  readonly attributeValues: AttributeValues;
+}
+
+/** The facts of the products a Diet review row shows (the list and the view). */
+export interface DietReviewProductFacts {
+  readonly productCode: string;
+  /** The published name in the asked locale, or null. */
+  readonly name: string | null;
+  /** The attribute values of the row's revision (its facts), or null when unreadable. */
+  readonly attributeValues: AttributeValues | null;
+  /**
+   * The accounts behind the row's revision (author and, acting as, the admin behind it); null
+   * when the revision could not be read (a decision is then refused: fail closed).
+   */
+  readonly authorAccountIds: readonly Id<'Account'>[] | null;
+}
+
+/** Reads of products for the Diet review queue, in the caller's unit; no join across modules. */
+export interface DietReviewSourceReader {
+  /** The product's current published revision and its values, or null (none, or another Market). */
+  published(market: MarketContext, productId: Id<'Product'>): Promise<DietReviewSource | null>;
+
+  /** Per row: the product code, the name and the facts of the revision the row is about. */
+  rowFacts(
+    market: MarketContext,
+    rows: readonly {
+      readonly productId: Id<'Product'>;
+      readonly revisionId: Id<'ProductRevision'>;
+    }[],
+    locale: string,
+  ): Promise<ReadonlyMap<Id<'ProductRevision'>, DietReviewProductFacts>>;
+}
+export const DIET_REVIEW_SOURCE_READER = Symbol('CATALOG_DIET_REVIEW_SOURCE_READER');
+
+/**
+ * The keyed draw of the Diet review sample: a bucket of 0 to 9,999 from HMAC-SHA-256 under a key
+ * derived from the catalog stack secret, over the Market, the product and the facts fingerprint.
+ * The same facts always draw the same way; the key is never a panel setting and never logged.
+ */
+export interface DietReviewSampler {
+  bucketOf(market: MarketContext, productId: Id<'Product'>, factsHash: string): number;
+}
+export const DIET_REVIEW_SAMPLER = Symbol('CATALOG_DIET_REVIEW_SAMPLER');

@@ -328,6 +328,15 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   FoodFactsWarning: { noCustomerText: 'a warning code' },
   FoodFactsCheck: { noCustomerText: 'issue and warning codes' },
   ComputedDietThresholds: { noCustomerText: 'three numbers of the Market' },
+  FingerprintFacts: {
+    noCustomerText:
+      'FoodFacts plus the ingredients attribute value, read to fingerprint the facts; never written',
+  },
+  DietReviewState: {
+    noCustomerText:
+      'ids, codes, a fingerprint and the admin note (never shown to a buyer or the seller)',
+  },
+  DietReview: { noCustomerText: 'aggregate class around DietReviewState' },
   VocabularyOption: {
     noCustomerText:
       'a copy of an AttributeOption read back for the buyer; the labels are checked where the option is saved',

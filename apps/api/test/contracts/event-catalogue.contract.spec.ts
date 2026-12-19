@@ -86,6 +86,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'blog.pause-seller-posts',
       // Categories C9a: SEL-26 switched off cancels the seller's pending category proposals.
       'catalog.cancel-pending-proposals-on-revoked',
+      // Diet and allergen DA2: a published revision's food facts meet the Diet review queue.
+      'catalog.diet-review-intake',
       // Catalog slice 12: tag re-evaluation from certification events (design 5.5, 9.5);
       // certification slice 14 adds the type-wide causes, slice 15 the manufacturer endings.
       'catalog.reevaluate-on-claim-policy-changed',
@@ -439,6 +441,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'search.index-category-archived',
     ]);
     expect(subscriptions.subscribersOf('catalog.product-revision-published.v1')).toEqual([
+      'catalog.diet-review-intake',
       'notifications.seller-product-published-notice',
       'search.index-published-revision',
     ]);

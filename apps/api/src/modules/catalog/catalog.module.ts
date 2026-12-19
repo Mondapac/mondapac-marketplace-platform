@@ -377,6 +377,18 @@ import { simpleProductType } from './domain/product-types/simple';
 import { PlatformProductController } from './presentation/platform-product.controller';
 import { OfferReviewController } from './presentation/offer-review.controller';
 import { OfferPostReviewController } from './presentation/offer-post-review.controller';
+import { DietReviewController } from './presentation/diet-review.controller';
+import { AdminDietReviewsList } from './application/use-cases/admin-diet-reviews-list.use-case';
+import { AdminDietReviewView } from './application/use-cases/admin-diet-review-view.use-case';
+import { AdminDietReviewApprove } from './application/use-cases/admin-diet-review-approve.use-case';
+import { AdminDietReviewReject } from './application/use-cases/admin-diet-review-reject.use-case';
+import { DietReviewIntake } from './application/use-cases/diet-review-intake.use-case';
+import { dietReviewSubscriptions } from './presentation/subscribers/diet-review.subscriptions';
+import {
+  DIET_REVIEW_REPOSITORY,
+  DIET_REVIEW_SAMPLER,
+  DIET_REVIEW_SOURCE_READER,
+} from './application/ports/diet-review';
 import {
   OFFER_POST_REVIEW_REPOSITORY,
   OFFER_POST_REVIEW_SAMPLER,
@@ -850,6 +862,9 @@ const PORT = {
   changes: AdminOfferChangesList,
   postReviews: OFFER_POST_REVIEW_REPOSITORY,
   sampler: OFFER_POST_REVIEW_SAMPLER,
+  dietReviews: DIET_REVIEW_REPOSITORY,
+  dietSources: DIET_REVIEW_SOURCE_READER,
+  dietSampler: DIET_REVIEW_SAMPLER,
   postReviewsList: AdminOfferPostReviewsList,
   postReviewApprove: AdminOfferPostReviewApprove,
   stepUp: STEP_UP_CONSUMER,
@@ -1315,6 +1330,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     ProductImageController,
     OfferReviewController,
     OfferPostReviewController,
+    DietReviewController,
     CatalogOfferReviewController,
     PhotoCutoutController,
     PhotoStudioSettingsController,
@@ -3009,6 +3025,44 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       audit: true,
       clock: true,
     }),
+    // Diet and allergen DA2: the Diet review queue.
+    useCaseProvider(DietReviewIntake, {
+      unitOfWork: true,
+      dietReviews: true,
+      dietSources: true,
+      dietSampler: true,
+      ids: true,
+      clock: true,
+    }),
+    useCaseProvider(AdminDietReviewsList, {
+      unitOfWork: true,
+      dietReviews: true,
+      dietSources: true,
+      policy: true,
+      sellerNames: true,
+    }),
+    useCaseProvider(AdminDietReviewView, {
+      unitOfWork: true,
+      dietReviews: true,
+      dietSources: true,
+      policy: true,
+      sellerNames: true,
+      productApproveProbe: true,
+    }),
+    useCaseProvider(AdminDietReviewApprove, {
+      unitOfWork: true,
+      dietReviews: true,
+      dietSources: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(AdminDietReviewReject, {
+      unitOfWork: true,
+      dietReviews: true,
+      dietSources: true,
+      audit: true,
+      clock: true,
+    }),
     useCaseProvider(AdminOfferPostReviewTakeDown, {
       unitOfWork: true,
       postReviews: true,
@@ -4081,6 +4135,10 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       'catalog',
       [CancelPendingProposals],
       (cancel: CancelPendingProposals) => sellerCategoryProposalSubscriptions(cancel),
+    ),
+    // Diet and allergen DA2: a published revision's food facts meet the Diet review queue.
+    registerSubscriptionsFrom('catalog', [DietReviewIntake], (intake: DietReviewIntake) =>
+      dietReviewSubscriptions(intake),
     ),
     // Certification events consumed (design 5.5, 9.5; slice 12).
     registerSubscriptionsFrom(
