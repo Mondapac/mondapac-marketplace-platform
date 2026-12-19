@@ -370,7 +370,7 @@ export interface ExecuteAccountDeletionsOutput {
  * links deleted; `already-erased` on a re-run), recording the request id in its audit row; (6)
  * engagement forgets the account and reviews detaches the author of the account's reviews and
  * ratings (they stay as "Former customer", owner decisions ح6 and ن11); (7) one unit deletes the
- * account's `customers.addresses` rows, closes the request `completed` (only from `executing`, and only this run's claim),
+ * account's `customers.addresses` rows and food preferences, closes the request `completed` (only from `executing`, and only this run's claim),
  * and writes the audit row and the outbox event. A failure in a step leaves the request
  * `executing`; the next run after the claim is stale repeats the steps. Orders, tax invoices and
  * payments stay (ids only). Logs ids and counts only.
@@ -512,6 +512,8 @@ export async function executeAccountDeletions(
           // serializable delete cannot see, so without it an add could outlive the erasure.
           await deps.addresses.lockBook(market, request.accountId);
           await deps.addresses.removeAllOf(market, request.accountId);
+          // The same lock covers the food preferences (DA5), so a save cannot outlive this.
+          await deps.foodPreferences.remove(market, request.accountId);
           await deps.readModels.removeAllOf(market, request.accountId);
           if (!(await deps.requests.complete(market, request.id, claimedAt, now))) return ok(false);
           await deps.audit.record(

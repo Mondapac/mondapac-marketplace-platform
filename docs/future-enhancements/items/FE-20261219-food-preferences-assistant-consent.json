@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-food-preferences-assistant-consent",
+  "area": "assistant",
+  "title": "Assistant asks to save the buyer's food preferences",
+  "desc": "Plan section 11: for a signed-in buyer the assistant asks 'Save this for next time?' and saves only on an explicit yes, through SaveFoodPreferences with consentSource 'assistant' and the current consent text. Guests keep preferences only in the conversation. The API already accepts the source; the assistant tool and its text are not built.",
+  "src": "DA5 build (PR 1), 2026-12-19",
+  "date": "2026-12-19",
+  "trig": "Assistant stage 4b (healthy and diet baskets)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

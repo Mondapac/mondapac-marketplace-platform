@@ -32,6 +32,7 @@ import {
 } from './testing/in-memory-account-deletion';
 import { InMemoryReadModels } from './testing/in-memory-read-models';
 import { InMemoryAddresses } from './testing/in-memory-address-book';
+import { InMemoryFoodPreferences } from './testing/in-memory-food-preferences';
 import { AdminCancelAccountDeletion } from './use-cases/admin-cancel-account-deletion.use-case';
 import { AdminListAccountDeletions } from './use-cases/admin-list-account-deletions.use-case';
 import { BuyerDeleteProbe } from './use-cases/buyer-delete-probe.use-case';
@@ -208,6 +209,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
   let requests: MemoryAccountDeletionRequests;
   let settings: MemoryAccountDeletionSettings;
   let addresses: InMemoryAddresses;
+  let foodPreferences: InMemoryFoodPreferences;
   let audit: RecordingAudit;
   let outbox: RecordingOutbox;
   let units: FakeUnitOfWork;
@@ -274,6 +276,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
     requests = new MemoryAccountDeletionRequests();
     settings = new MemoryAccountDeletionSettings();
     addresses = new InMemoryAddresses();
+    foodPreferences = new InMemoryFoodPreferences();
     audit = new RecordingAudit();
     outbox = new RecordingOutbox();
     units = new FakeUnitOfWork();
@@ -283,6 +286,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       requests,
       addresses,
       readModels: new InMemoryReadModels(),
+      foodPreferences,
       accountDeletionSettings: settings,
       ids: new SequenceIdGenerator(clock),
       clock,
@@ -641,8 +645,21 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       clock.set(T0.add({ hours: days * 24 }));
     }
 
+    const seedFood = (accountId: Id<'Account'>) =>
+      foodPreferences.save(market, {
+        accountId,
+        sealed: 'v1.sealed',
+        consentVersion: 'food-preferences-1',
+        consentSource: 'account',
+        consentedAt: T0,
+        createdAt: T0,
+        updatedAt: T0,
+      });
+
     it('erases the account, forgets engagement, deletes addresses and marks it completed', async () => {
       await due();
+      await seedFood(BUYER);
+      await seedFood(OTHER_BUYER);
       await seedAddress(BUYER, 1);
       await seedAddress(BUYER, 2);
       await seedAddress(OTHER_BUYER, 3);
@@ -663,6 +680,9 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       expect(await addresses.list(market, BUYER)).toEqual([]);
       expect(addresses.locked).toEqual([BUYER]);
       expect(await addresses.list(market, OTHER_BUYER)).toHaveLength(1);
+      // The food preferences (DA5) go in the same unit, under the same lock.
+      expect(await foodPreferences.find(market, BUYER)).toBeNull();
+      expect(await foodPreferences.find(market, OTHER_BUYER)).not.toBeNull();
       const [row] = rowsOf();
       expect(row?.status).toBe('completed');
       // identity's audit row names the request that asked for the erasure.

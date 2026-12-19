@@ -13,6 +13,7 @@ import type {
 import type { AccountDeletionRequestRepository } from './ports/account-deletion-request.repository';
 import type { AccountDeletionSettingsRepository } from './ports/account-deletion-settings.repository';
 import type { AddressRepository } from './ports/address.repository';
+import type { FoodPreferencesRepository } from './ports/food-preferences.repository';
 import type { CustomerReadModelRepository } from './ports/customer-read-models.repository';
 
 /**
@@ -27,6 +28,8 @@ export interface AccountDeletionDependencies {
   readonly addresses: AddressRepository;
   /** The customers read models: the erased account's rows are removed in the erasure unit. */
   readonly readModels: CustomerReadModelRepository;
+  /** The buyer's food preferences (DA5): removed in the erasure unit. */
+  readonly foodPreferences: FoodPreferencesRepository;
   readonly accountDeletionSettings: AccountDeletionSettingsRepository;
   readonly ids: IdGenerator;
   readonly clock: Clock;

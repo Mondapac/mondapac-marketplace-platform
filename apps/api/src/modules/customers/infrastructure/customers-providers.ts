@@ -26,6 +26,12 @@ import {
   ACCOUNT_DELETION_REQUEST_REPOSITORY,
   type AccountDeletionRequestRepository,
 } from '../application/ports/account-deletion-request.repository';
+import {
+  FOOD_PREFERENCES_CIPHER,
+  FOOD_PREFERENCES_REPOSITORY,
+  type FoodPreferencesCipher,
+  type FoodPreferencesRepository,
+} from '../application/ports/food-preferences.repository';
 import { ACCOUNT_DELETION_PEERS } from '../application/ports/account-deletion-peers';
 import { EMAIL_CHANGE_PEER } from '../application/ports/email-change-peer';
 import { LateBoundEmailChangePeer } from './late-bound-email-change-peer';
@@ -116,6 +122,8 @@ import { ConfigAddressPolicy } from './config-address-policy';
 import { SubjectAdminActionLimits } from './subject-admin-action-limits';
 import { PrismaAddressRepository } from './prisma-address.repository';
 import { SubjectKeyAddressCipher } from './subject-key-address-cipher';
+import { PrismaFoodPreferencesRepository } from './prisma-food-preferences.repository';
+import { SubjectKeyFoodPreferencesCipher } from './subject-key-food-preferences-cipher';
 
 /** Binds the ports of customers. Only this layer may reach `PrismaService` and subject keys. */
 export const customersProviders: readonly FactoryProvider[] = [
@@ -128,6 +136,18 @@ export const customersProviders: readonly FactoryProvider[] = [
     provide: ADDRESS_CIPHER,
     inject: [SUBJECT_KEY_SERVICE],
     useFactory: (keys: SubjectKeyService): AddressCipher => new SubjectKeyAddressCipher(keys),
+  },
+  {
+    provide: FOOD_PREFERENCES_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): FoodPreferencesRepository =>
+      new PrismaFoodPreferencesRepository(prisma),
+  },
+  {
+    provide: FOOD_PREFERENCES_CIPHER,
+    inject: [SUBJECT_KEY_SERVICE],
+    useFactory: (keys: SubjectKeyService): FoodPreferencesCipher =>
+      new SubjectKeyFoodPreferencesCipher(keys),
   },
   {
     provide: ADDRESS_POLICY,

@@ -37,6 +37,28 @@ export interface SellerOrderCustomer {
   readonly firstName: string | null;
 }
 
+/**
+ * The signed-in buyer's own food preferences (diet and allergen plan, DA5): codes only. An
+ * allergen code may be a group of the shared list (`tree-nuts`), which the reader expands with
+ * `ALLERGEN_GROUPS`. `allergy`: "Contains" and "May contain" both clash; `preference`: only
+ * "Contains".
+ */
+export type OwnFoodPreferences =
+  | { readonly status: 'none' }
+  | {
+      readonly status: 'saved';
+      readonly allergens: readonly {
+        readonly code: string;
+        readonly level: 'allergy' | 'preference';
+      }[];
+      readonly diets: readonly string[];
+    };
+
+export type OwnFoodPreferencesFailure =
+  | AccessDenied
+  | { readonly code: 'customers.unavailable' }
+  | { readonly code: 'access.unavailable' };
+
 /** What `customers` publishes to other modules about a customer's orders (ids and instants only). */
 export interface CustomersReadFacade {
   /**
@@ -98,6 +120,16 @@ export interface CustomersReadFacade {
     context: CallContext,
     accountIds: readonly Id<'Account'>[],
   ): Promise<Result<ReadonlyMap<Id<'Account'>, SellerOrderCustomer>, SellerOrderCustomersFailure>>;
+
+  /**
+   * The signed-in buyer's own food preferences (DA5), for the cart warning and the assistant. Rule
+   * `own-resources`, a customer session only. The profile is health-related data: use it only for
+   * the buyer's own view (never "For you", promotions, analytics, a seller or a log; codes only).
+   * Any failure: the caller fails closed (it cannot check, never "no clash").
+   */
+  ownFoodPreferences(
+    context: CallContext,
+  ): Promise<Result<OwnFoodPreferences, OwnFoodPreferencesFailure>>;
 }
 
 /** Nest token of the {@link CustomersReadFacade}, provided and exported by `CustomersModule`. */
