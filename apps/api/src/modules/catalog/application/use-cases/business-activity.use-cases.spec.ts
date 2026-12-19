@@ -76,6 +76,7 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
     },
   };
   let editKey = true;
+  const usageCalls: number[] = [];
   let usage: Map<string, { sellerCount: number; mainSellerCount: number }> | null = null;
   const matching = (filter: {
     status: string | null;
@@ -190,15 +191,17 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
       treeReader,
       sellerActivities: {
         activityIdsOf: () => Promise.resolve({ ok: true, value: [] }),
-        usageOf: (_c, ids) =>
-          usage === null
+        usageOf: (_c, ids) => {
+          usageCalls.push(ids.length);
+          return usage === null
             ? Promise.resolve({ ok: false, error: { code: 'access.unavailable' } })
             : Promise.resolve({
                 ok: true,
                 value: new Map(
                   ids.map((id) => [id, usage?.get(id) ?? { sellerCount: 0, mainSellerCount: 0 }]),
                 ),
-              }),
+              });
+        },
       },
       activityEditProbe: { execute: () => Promise.resolve({ ok: editKey }) },
     }),
@@ -552,10 +555,34 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
 
     // When the seller counts cannot be read the rows show no count and nothing is hidden by it.
     usage = null;
+    const unusedBlind = await list.execute(admin, { onlyUnused: true });
+    expect(unusedBlind.ok && unusedBlind.value.items).toHaveLength(3);
     const noCounts = await list.execute(admin, {});
     expect(noCounts.ok && noCounts.value.items[0]?.sellerCount).toBeNull();
     expect(await list.execute(admin, { onlyUnused: 'maybe' })).toMatchObject({ ok: false });
     expect(await list.execute(admin, { categoryId: 'nope' })).toMatchObject({ ok: false });
+  });
+
+  it('asks sellers for the counts in batches of 200 ids', async () => {
+    const { create, list } = build();
+    const first = await create.execute(admin, { names: { [main]: 'Seed' } });
+    if (!first.ok) throw new Error('setup');
+    const seed = rows.get(first.value.activity.id)!;
+    for (let n = 0; n < 204; n += 1) {
+      const id =
+        `01990000-0000-7000-8000-${(0xa000 + n).toString(16).padStart(12, '0')}` as Id<'BusinessActivity'>;
+      rows.set(id, {
+        ...seed,
+        id,
+        code: `bulk-${String(n).padStart(3, '0')}`,
+        names: [{ locale: main, name: `Bulk ${n}` }],
+      });
+    }
+    usage = new Map();
+    usageCalls.length = 0;
+    const sorted = await list.execute(admin, { sort: 'sellers', pageSize: 100 });
+    expect(usageCalls).toEqual([200, 5]);
+    expect(sorted).toMatchObject({ ok: true, value: { total: 205 } });
   });
 
   it('filters by creation time: createdFrom inclusive, createdTo exclusive', async () => {

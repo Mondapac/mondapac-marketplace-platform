@@ -68,6 +68,8 @@ export const ACTIVITY_ACTION_RULES: readonly RowActionRule<
 
 /** The most activities read at once when the order or a filter needs the seller counts. */
 export const ACTIVITY_ALL_CAP = 500;
+/** The most ids one call to the sellers facade takes. */
+const USAGE_BATCH = 200;
 
 export interface BusinessActivityListInput {
   readonly status?: unknown;
@@ -329,8 +331,9 @@ export class BusinessActivityList extends UseCase<
     if (all && read.value.mode === 'page') {
       const paged = read.value.paged;
       let candidates = rows;
-      if (onlyUnused) {
-        candidates = rows.filter((state) => (usage?.get(state.id)?.sellerCount ?? 1) === 0);
+      // Without seller counts the "unused" filter keeps every row rather than hiding them all.
+      if (onlyUnused && usage !== null) {
+        candidates = rows.filter((state) => (usage.get(state.id)?.sellerCount ?? 0) === 0);
       }
       if (paged.sort === 'sellers') {
         const sign = paged.direction === 'asc' ? 1 : -1;
@@ -394,11 +397,17 @@ export class BusinessActivityList extends UseCase<
     rows: readonly BusinessActivityState[],
   ): Promise<ReadonlyMap<Id<'BusinessActivity'>, ActivitySellerUsage> | null> {
     if (rows.length === 0) return new Map();
-    const answer = await this.deps.sellerActivities.usageOf(
-      context,
-      rows.map((row) => row.id),
-    );
-    return answer.ok ? answer.value : null;
+    const merged = new Map<Id<'BusinessActivity'>, ActivitySellerUsage>();
+    // The facade takes at most 200 ids at a time.
+    for (let start = 0; start < rows.length; start += USAGE_BATCH) {
+      const answer = await this.deps.sellerActivities.usageOf(
+        context,
+        rows.slice(start, start + USAGE_BATCH).map((row) => row.id),
+      );
+      if (!answer.ok) return null;
+      for (const [id, counts] of answer.value) merged.set(id, counts);
+    }
+    return merged;
   }
 
   /** Published products inside the linked categories of each row; absent when not countable. */
