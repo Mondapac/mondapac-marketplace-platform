@@ -1270,6 +1270,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['content_ciphertext', 'is_default', 'updated_at'],
     },
+    // Diet and allergen DA5: a buyer saves (sealed content and consent) and removes their own food
+    // preferences, only with consent; the erasure removes them with the account.
+    'customers.food_preferences': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'consent_source',
+        'consent_version',
+        'consented_at',
+        'content_ciphertext',
+        'updated_at',
+      ],
+    },
     // Customers (package 5a): the account deletion setting is insert-only versions (the reason is
     // part of the audit evidence); the outbox is immutable to the application except the relay's
     // published_at.

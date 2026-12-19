@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-food-allergy-substitution-guard",
+  "area": "orders",
+  "title": "Order substitution never brings in a buyer's allergy",
+  "desc": "Decision P3: for an allergen the buyer marks as allergy, an order substitution must never introduce a product that contains or may contain it. Agreed with the DA2 thread: a small separate PR after DA5 merges, using CustomersReadFacade.ownFoodPreferences (or a system read for the order's buyer) and CatalogFacade.dietFacts, failing closed.",
+  "src": "DA5 build (PR 1), coordination with DA2, 2026-12-19",
+  "date": "2026-12-19",
+  "trig": "After DA5 PR 1 and DA2 dietFacts are merged",
+  "prio": "بالا",
+  "status": "موکول"
+}

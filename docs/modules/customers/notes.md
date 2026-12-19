@@ -1009,3 +1009,46 @@ The admin Account deletion requests list (`admin.customers.deletion-requests`, k
 (`application/saved-filters/list-definitions.ts`); sharing reuses `customers.saved-filter.share`.
 The Customers list keeps its own saved-filter routes until it moves to `lists`. See
 docs/modules/lists/notes.md.
+
+## Buyer food preferences with consent (diet and allergen plan DA5, PR 1, 19 Dec 2026)
+
+Scope change recorded here (rule 10): customers now keeps the buyer's food preferences, decided by
+john in the diet and allergen plan (ت۷ profile only with explicit consent, 15 Nov; P3 allergy vs
+preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «ساخت» 18 Dec 22:20Z).
+
+- Table `customers.food_preferences`: one row per Market and account (primary key), the codes
+  sealed under the account's subject key (label `customers.food-preferences.content`), plus the
+  consent beside them: `consent_version` (`food-preferences-1`), `consent_source` (`account` or
+  `assistant`) and `consented_at`. CHECKs on the sealed format, the version, the source and the
+  dates. The application role may insert, change the content and consent columns, and delete.
+- Content is codes only: `allergens` (each a code of `ALLERGEN_CODES` or a group of
+  `ALLERGEN_GROUPS`, with level `allergy` or `preference`) and `diets` (`DECLARED_DIETS` and
+  `COMPUTED_DIETS`), stored in the shared lists' order. No free text. `allergy`: Contains and
+  May contain both clash; `preference`: only Contains.
+- Routes `GET | PUT | DELETE customers/me/food-preferences` (customer session, CSRF on writes,
+  `no-store`). A save needs `consent: true` and the current `consentVersion`, otherwise
+  `customers.food-consent-required` (422, `details.consentVersion`). Each save replaces the
+  profile and gives the consent again. DELETE removes the row at once (withdrawal). An empty
+  profile is refused (`allergens` `empty`): the buyer removes it instead.
+- Audit `customers.food-preferences.saved` (consent version, source, first save) and
+  `customers.food-preferences.removed`; never a code of the profile. Logs carry outcome codes only.
+- Writes take the account's address-book advisory lock (`customers.lock-address-book`) and seal
+  the content under it, so a save that waited for an erasure finds the key destroyed and keeps
+  nothing. The erasure removes the addresses and the food preferences in a READ COMMITTED unit of
+  their own under that lock, before its serializable closing unit (a serializable snapshot is
+  older than the lock wait; review of PR 1961, Mojtaba). Data design: docs/design/data/customers.md
+  section 7.
+- Over HTTP the consent source is always `account` (`consentSource` is not a body key); the
+  assistant passes `assistant` in code. Acting-as sessions are refused in the flow.
+- Consent version: a row saved under an older text stays valid until a new text says otherwise;
+  the GET returns the stored `consentVersion`, so the page can ask again when it differs.
+- `CustomersReadFacade.ownFoodPreferences(context)`: the signed-in buyer's own profile for other
+  modules (cart warning, assistant); `own-resources`, customer session only. Fail closed: a
+  destroyed key, a malformed text, a stored code the lists no longer know, or a thrown error is
+  `customers.unavailable`, never "none" (the owner's GET still shows what is left).
+- Never shown to a seller or an admin; not used for "For you", promotions or analytics.
+- Deferred (register): `FE-20261219-food-preferences-data-export` (personal data export),
+  `FE-20261219-food-preferences-assistant-consent` (assistant asks to save),
+  `FE-20261219-food-allergy-substitution-guard` (order substitution guard, after DA2 dietFacts),
+  `FE-20261219-address-save-seal-under-lock` (the address book still seals before its lock).
+  The storefront account page is DA5 PR 2.

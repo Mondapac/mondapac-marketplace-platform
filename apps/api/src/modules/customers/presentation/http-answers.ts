@@ -45,6 +45,8 @@ export const CUSTOMERS_STATUS: Readonly<Record<string, number>> = Object.freeze(
   // Phase 4a.
   'customers.invitation-not-found': 404,
   'customers.invitation-not-eligible': 409,
+  // Diet and allergen DA5: a food preferences save without the current consent.
+  'customers.food-consent-required': 422,
 });
 
 /**
@@ -134,6 +136,9 @@ export function refusal(
     return fail(status, error.code, { actionKey: error.actionKey });
   }
   if (error.limit !== undefined) return fail(status, error.code, { limit: error.limit });
+  if (typeof error.consentVersion === 'string') {
+    return fail(status, error.code, { consentVersion: error.consentVersion });
+  }
   if (typeof error.retryAfterSeconds === 'number') {
     return fail(status, error.code, { retryAfterSeconds: error.retryAfterSeconds });
   }

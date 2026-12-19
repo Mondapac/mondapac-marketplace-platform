@@ -14,6 +14,8 @@ export {
   type ExclusiveSellerAnswer,
   type ExclusiveSellerFailure,
   type CustomersReadFacade,
+  type OwnFoodPreferences,
+  type OwnFoodPreferencesFailure,
   type SellerOrderCustomer,
   type SellerOrderCustomersFailure,
 } from './customers-read.facade';

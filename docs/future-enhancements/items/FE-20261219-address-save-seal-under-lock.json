@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-address-save-seal-under-lock",
+  "area": "users",
+  "title": "Address book: seal under the account lock",
+  "desc": "createAddress and updateAddress seal the address before the unit and before the address-book lock. A write that sealed before an erasure destroyed the key, and got the lock after the erasure removed the rows, can insert an unreadable row that nothing removes. Move the seal inside the unit after lockBook, as food preferences do (DA5 PR 1, Hassan finding 1).",
+  "src": "PR 1961 review (Hassan), 2026-12-19",
+  "date": "2026-12-19",
+  "trig": "Next change to the customers address book",
+  "prio": "پایین",
+  "status": "موکول"
+}

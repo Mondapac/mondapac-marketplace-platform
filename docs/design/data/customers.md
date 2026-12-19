@@ -114,3 +114,31 @@ Migration `20261116060000_customers_groups_notes_timeline/` (down drops the four
 - Retention: the rows of an account go with its erasure (`removeAllOf` deletes the directory row,
   the cascades the rest); nothing else deletes them. A page open is written at most once per admin,
   tab and UTC day, which bounds the table's growth from page views.
+
+## 7. `food_preferences` (diet and allergen plan DA5, 19 Dec 2026)
+
+Migration `20261219180000_customers_food_preferences/` (down revokes the grants, then drops the table).
+
+- Columns: `market_id`, `tenant_id`, `account_id` (the buyer account, a plain id with no foreign
+  key), `content_ciphertext`, `consent_version`, `consent_source`, `consented_at`, `created_at`,
+  `updated_at`. PK `(market_id, account_id)`: one row per buyer and Market. No other index: every
+  statement (find, save, remove, the erasure delete) is by the primary key.
+- Personal data, health-related: `content_ciphertext` is the canonical JSON of the codes (allergens
+  with level `allergy` or `preference`, diets), sealed under the account's subject key (label
+  `customers.food-preferences.content`). The database never reads it.
+- CHECKs: Market and tenant pattern; ciphertext `v<n>.<base64url>` of 41 to 8,192 characters (never
+  plain text); `consent_version` `food-preferences-<n>`; `consent_source` `account` or `assistant`;
+  `created_at` and `consented_at` not after `updated_at`. Valid at creation (a new table).
+- Grants (`mondapac_app`): SELECT, INSERT, DELETE, and UPDATE of `content_ciphertext`,
+  `consent_version`, `consent_source`, `consented_at`, `updated_at` only. Mirrored in
+  `apps/api/test/db/expected-privileges.ts`.
+- Access paths: a save or a removal takes the account's address-book advisory lock
+  (`customers.lock-address-book`) first, then reads by PK and updates or inserts (READ COMMITTED);
+  the PK is the backstop. Reads are by PK in a read-only unit.
+- Retention: the row exists only while the buyer's consent stands. The buyer's removal (consent
+  withdrawn) deletes it at once; the account erasure deletes it in a READ COMMITTED unit under the
+  same lock, after the key is destroyed. The audit rows (`customers.food-preferences.saved` and
+  `.removed`) are the consent evidence and hold no code of the profile.
+- Locking note: a SERIALIZABLE or REPEATABLE READ unit takes its snapshot before it waits for an
+  advisory lock, so "lock first" protects only READ COMMITTED units. The erasure therefore deletes
+  the buyer's rows in a READ COMMITTED unit of its own before the serializable closing unit.
