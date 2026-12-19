@@ -9,6 +9,7 @@ import {
 import { useTranslations } from 'next-intl';
 import {
   DEFAULT_COLUMNS,
+  NO_ACTIVITY,
   OPTIONAL_COLUMNS,
   cleanColumns,
   defaultDirection,
@@ -18,7 +19,7 @@ import {
   type OptionalColumn,
   type Sort,
 } from './seller-list-query.ts';
-import { KINDS, type Tab } from './types.ts';
+import { KINDS, isStateTab, type Tab } from './types.ts';
 
 /**
  * The filter builder: the submission kind (awaiting review), the outside-the-area switch
@@ -29,12 +30,15 @@ export function SellersFilterPanel({
   view,
   filters,
   areas,
+  activities,
   onApply,
   close,
 }: {
   readonly view: Tab;
   readonly filters: Filters;
   readonly areas: readonly { readonly code: string; readonly name: string }[];
+  /** The Market's business activities (empty when the admin may not read them). */
+  readonly activities: readonly { readonly id: string; readonly name: string }[];
   readonly onApply: (filters: Filters) => void;
   readonly close: () => void;
 }) {
@@ -68,6 +72,18 @@ export function SellersFilterPanel({
           },
         ]
       : []),
+    ...(activities.length > 0 && !isStateTab(view)
+      ? [
+          {
+            id: 'activityId',
+            label: t('name.activityId'),
+            options: [
+              { value: NO_ACTIVITY, label: t('activity-none') },
+              ...activities.map((activity) => ({ value: activity.id, label: activity.name })),
+            ],
+          },
+        ]
+      : []),
   ];
   return (
     <ListFilterPanel
@@ -96,6 +112,9 @@ export function SellersFilterPanel({
             ...(values['areaCode'] === undefined || values['areaCode'] === ''
               ? {}
               : { areaCode: values['areaCode'] }),
+            ...(values['activityId'] === undefined || values['activityId'] === ''
+              ? {}
+              : { activityId: values['activityId'] }),
           }),
         )
       }

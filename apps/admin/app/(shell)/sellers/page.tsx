@@ -13,6 +13,9 @@ import { ORPHANED_VIEW_PERMISSION } from '../../../src/sellers/orphaned-types.ts
 import { SELLER_VIEW_PERMISSION } from '../../../src/sellers/health-types.ts';
 import { LIST_PERMISSION } from '../../../src/sellers/types.ts';
 
+/** An activity id or `none`, as the Sellers list filter takes it. */
+const ACTIVITY_PARAM = /^(?:none|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
 /** The Inbox item Seller requests opens this page on the review tab (menu design v2). */
 const REQUESTS_TAB = 'awaiting-review';
 
@@ -24,9 +27,15 @@ export async function generateMetadata() {
 export default async function SellersPage({
   searchParams,
 }: {
-  readonly searchParams: Promise<{ readonly tab?: string | readonly string[] }>;
+  readonly searchParams: Promise<{
+    readonly tab?: string | readonly string[];
+    readonly activity?: string | readonly string[];
+  }>;
 }) {
-  const { tab } = await searchParams;
+  const { tab, activity } = await searchParams;
+  // The Business activities list links here with the activity's id (or `none`).
+  const activityId =
+    typeof activity === 'string' && ACTIVITY_PARAM.test(activity) ? activity : undefined;
   const requests = tab === REQUESTS_TAB;
   const gate = await requireSession();
   const t = await getTranslations();
@@ -65,8 +74,9 @@ export default async function SellersPage({
       />
       {allowed ? (
         <SellersList
-          key={requests ? 'requests' : 'all'}
+          key={requests ? 'requests' : `all-${activityId ?? ''}`}
           initialTab={requests ? REQUESTS_TAB : 'all'}
+          {...(activityId === undefined ? {} : { initialActivityId: activityId })}
           csrfToken={gate.session.csrfToken}
           zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
           paging={paging}

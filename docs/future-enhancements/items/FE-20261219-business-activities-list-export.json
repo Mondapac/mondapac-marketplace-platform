@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-business-activities-list-export",
+  "area": "catalog",
+  "title": "خروجی CSV و XLSX لیست فعالیت‌های تجاری",
+  "desc": "لیست Business activities خروجی CSV و XLSX ندارد (قاعدهٔ سوپر لیست)، چون هنوز کمتر از ۵۰ ردیف است.",
+  "src": "ساخت Business activities فاز ۱، PR ۲ و ۳ (۱۹ دسامبر ۲۰۲۶)",
+  "date": "2026-12-19",
+  "trig": "وقتی تعداد فعالیت‌ها از ۵۰ بیشتر شود",
+  "prio": "متوسط",
+  "status": "موکول"
+}
