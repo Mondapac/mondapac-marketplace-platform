@@ -3023,8 +3023,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'sellers/admin/activity-requests': {
     view: /^(open|approved|turned-down|withdrawn|all)$/,
-    // A store name prefix (the API keys it and checks the length again).
-    q: /^[\s\S]{1,100}$/,
+    // A store name prefix, no control characters (the API keys it and checks the length again).
+    q: /^[^\p{Cc}]{1,100}$/u,
     activityId: UUID,
     sellerId: UUID,
     from: ISO_INSTANT,
@@ -3040,7 +3040,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     columns: /^(current|decided-by|request-id)(,(current|decided-by|request-id)){0,2}$/,
     ids: UUID_LIST_200,
     view: /^(open|approved|turned-down|withdrawn|all)$/,
-    q: /^[\s\S]{1,100}$/,
+    q: /^[^\p{Cc}]{1,100}$/u,
     activityId: UUID,
     sellerId: UUID,
     from: ISO_INSTANT,
