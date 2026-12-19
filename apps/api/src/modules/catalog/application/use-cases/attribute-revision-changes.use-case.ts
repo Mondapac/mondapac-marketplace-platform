@@ -94,7 +94,7 @@ export class AttributeRevisionChanges extends UseCase<
     let offset = 0;
     if (body.value['after'] !== undefined) {
       const raw = intOf(body.value['after']);
-      if (raw === null) return invalid('after', 'format');
+      if (raw === null || raw < 0) return invalid('after', 'format');
       offset = raw;
     }
     const batch = await walk(this.deps, context.market, id, no + 1, 1);

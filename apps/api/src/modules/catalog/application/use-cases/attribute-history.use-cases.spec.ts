@@ -360,4 +360,155 @@ describe.each(['AU', 'ZZ'] as const)('attribute revision history in market %s', 
       exporter().execute(context(), { attributeId: ID(1), format: 'pdf' }),
     ).resolves.toMatchObject({ ok: false, error: { code: 'validation.failed' } });
   });
+
+  // A long history: 450 revisions, one value label changed in each, so a page must resume.
+  const seedLong = (label: (no: number) => string, author?: (no: number) => string | null) => {
+    const stamp = (no: number) => Temporal.Instant.from('2026-01-01T00:00:00Z').add({ hours: no });
+    reader.seedDefinition(
+      market.marketId,
+      definitionRecord(ID(2), 'long-history', { dataType: 'select' }),
+      Array.from({ length: 450 }, (_, index) => {
+        const no = index + 1;
+        const by = author?.(no) ?? null;
+        return revisionRecord(ID(0x1000 + no), no, {
+          options: [{ code: 'v1', labels: { en: label(no) }, active: true, position: 0 }],
+          authorKind: by === null ? 'seed' : 'admin',
+          authorAccountId: by as never,
+          createdAt: stamp(no),
+        });
+      }),
+    );
+  };
+
+  it('resumes past the scan budget instead of cutting a long history or refusing the export', async () => {
+    seedLong((no) => (no === 3 ? 'needle' : `L${no}`));
+    const found: number[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const page = await changes().execute(context(), {
+        attributeId: ID(2),
+        q: 'needle',
+        limit: 5,
+        ...(cursor === null ? {} : { after: cursor }),
+      });
+      if (!page.ok) throw new Error('page failed');
+      found.push(...page.value.items.map((row) => row.revisionNo));
+      cursor = page.value.next;
+      pages += 1;
+    } while (cursor !== null && pages < 10);
+    expect(cursor).toBeNull();
+    expect(pages).toBeGreaterThan(1);
+    expect(found).toEqual([4, 3]);
+    const file = await exporter().execute(context(), { attributeId: ID(2), q: 'needle' });
+    expect(file.ok).toBe(true);
+    if (!file.ok) return;
+    let text = '';
+    for await (const chunk of file.value.chunks) text += String(chunk);
+    expect(text.trim().split(/\r?\n/)).toHaveLength(3);
+  });
+
+  it('names more than 100 authors in batches', async () => {
+    seedLong(
+      (no) => `L${no}`,
+      (no) => (no === 1 ? null : ID(0x5000 + no)),
+    );
+    const result = await revisions().execute(context(), { attributeId: ID(2), limit: 50 });
+    expect(result.ok).toBe(true);
+    const bigger = await changes().execute(context(), { attributeId: ID(2), limit: 200 });
+    expect(bigger.ok).toBe(true);
+    expect(asked.every((ids) => ids.length <= 100)).toBe(true);
+    expect(asked.some((ids) => ids.length === 100)).toBe(true);
+  });
+
+  it('keeps the internal note text out of every answer and search', async () => {
+    const display = (note: string) => ({
+      showOnProductPage: true,
+      searchable: true,
+      canBeFilter: false,
+      position: 0,
+      helpText: {},
+      internalNote: note,
+    });
+    reader.seedDefinition(
+      market.marketId,
+      definitionRecord(ID(3), 'noted', { dataType: 'select' }),
+      [
+        revisionRecord(ID(0x2001), 1, { display: display('') as never }),
+        revisionRecord(ID(0x2002), 2, {
+          display: display('SECRET-NOTE-TEXT') as never,
+          authorKind: 'admin',
+          authorAccountId: ADMIN_ACCOUNT as never,
+        }),
+      ],
+    );
+    const rows = await revisionChanges().execute(context(), { attributeId: ID(3), revisionNo: 2 });
+    expect(rows.ok && rows.value.items).toEqual([
+      expect.objectContaining({ label: 'Internal note', before: '—', after: 'Changed' }),
+    ]);
+    expect(JSON.stringify(rows)).not.toContain('SECRET-NOTE-TEXT');
+    const search = await changes().execute(context(), { attributeId: ID(3), q: 'SECRET' });
+    expect(search.ok && search.value.items).toEqual([]);
+  });
+
+  it('guards spreadsheet formulas in the CSV export', async () => {
+    reader.seedDefinition(
+      market.marketId,
+      definitionRecord(ID(4), 'formula', { dataType: 'select' }),
+      [
+        revisionRecord(ID(0x3001), 1, {
+          options: [{ code: 'a', labels: { en: 'ok' }, active: true, position: 0 }],
+        }),
+        revisionRecord(ID(0x3002), 2, {
+          options: [
+            { code: 'a', labels: { en: '=HYPERLINK("http://x")' }, active: true, position: 0 },
+          ],
+          authorKind: 'admin',
+          authorAccountId: ADMIN_ACCOUNT as never,
+        }),
+      ],
+    );
+    const file = await exporter().execute(context(), { attributeId: ID(4) });
+    if (!file.ok) throw new Error('export failed');
+    let text = '';
+    for await (const chunk of file.value.chunks) text += String(chunk);
+    expect(text).toContain("'=HYPERLINK");
+    expect(text).not.toMatch(/(^|,)"?=HYPERLINK/m);
+  });
+
+  it('refuses bad cursors, dates and an unknown revision filter', async () => {
+    const bad = (input: Record<string, unknown>) =>
+      changes().execute(context(), { attributeId: ID(1), ...input });
+    for (const input of [
+      { after: '5' },
+      { from: '2026-13-45' },
+      { from: '2026-10-05', to: '2026-10-01' },
+      { q: 'x'.repeat(121) },
+    ]) {
+      await expect(bad(input)).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed' },
+      });
+    }
+    await expect(bad({ revision: 99 })).resolves.toEqual({
+      ok: false,
+      error: { code: 'revision.not-found' },
+    });
+    await expect(
+      revisionChanges().execute(context(), { attributeId: ID(1), revisionNo: 2, after: -3 }),
+    ).resolves.toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+    const search = await changes().execute(context(), { attributeId: ID(1), q: 'renamed' });
+    expect(search.ok && search.value.items.map((row) => row.revisionNo)).toEqual([3]);
+  });
+
+  it('refuses every read whole when the authors cannot be named', async () => {
+    namingFails = true;
+    for (const run of [
+      revisionChanges().execute(context(), { attributeId: ID(1), revisionNo: 2 }),
+      changes().execute(context(), { attributeId: ID(1) }),
+      exporter().execute(context(), { attributeId: ID(1) }),
+    ]) {
+      await expect(run).resolves.toEqual({ ok: false, error: { code: 'access.unavailable' } });
+    }
+  });
 });

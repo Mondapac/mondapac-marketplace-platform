@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
@@ -68,7 +69,28 @@ export class AttributeChangeExport extends UseCase<
     super(gate);
   }
 
+  readonly #logger = new Logger('AttributeChangeExport');
+
   protected async handle(
+    context: CallContext,
+    input: Record<string, unknown>,
+  ): Promise<
+    Result<
+      AttributeChangeExportOutput,
+      AttributeHistoryFailure | { readonly code: 'batch.too-large'; readonly max: number }
+    >
+  > {
+    const result = await this.#export(context, input);
+    this.#logger.log({
+      msg: 'catalog.attribute-change-export',
+      code: result.ok ? 'read' : result.error.code,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return result;
+  }
+
+  async #export(
     context: CallContext,
     input: Record<string, unknown>,
   ): Promise<
@@ -93,6 +115,7 @@ export class AttributeChangeExport extends UseCase<
       filter.value,
       null,
       HISTORY_EXPORT_MAX_ROWS,
+      true,
     );
     if (!collected.ok) return collected;
     if (collected.value === null) return err({ code: 'attribute.not-found' });

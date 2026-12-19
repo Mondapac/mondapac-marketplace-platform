@@ -121,7 +121,10 @@ export async function walk(
   return ok({ walked, more: revisions.length > count });
 }
 
-/** Names the authors of the walked revisions, once, outside any unit. */
+/** The most accounts one identity name lookup takes. */
+const ACTOR_BATCH = 100;
+
+/** Names the authors of the walked revisions, outside any unit. */
 export async function authorsOf(
   deps: AttributeHistoryDependencies,
   context: CallContext,
@@ -136,9 +139,13 @@ export async function authorsOf(
       ),
     ),
   ];
-  let labels: ReadonlyMap<string, { kind: 'member' | 'platform'; displayName: string | null }>;
+  // Identity names at most 100 accounts a call (MAX_CHANGE_ACTOR_IDS): ask in batches.
+  const labels = new Map<string, { kind: 'member' | 'platform'; displayName: string | null }>();
   try {
-    labels = await deps.actors.labelsOf(context, ids);
+    for (let start = 0; start < ids.length; start += ACTOR_BATCH) {
+      const batch = await deps.actors.labelsOf(context, ids.slice(start, start + ACTOR_BATCH));
+      for (const [id, label] of batch) labels.set(id, label);
+    }
   } catch {
     return err({ code: 'access.unavailable' });
   }
@@ -206,9 +213,12 @@ export function groupOf(raw: unknown): Result<HistoryGroup | null, ValidationFai
 
 export function dayOf(raw: unknown, path: string): Result<string | null, ValidationFailure> {
   if (raw === undefined) return ok(null);
-  return typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw)
-    ? ok(raw)
-    : invalid(path, 'format');
+  if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return invalid(path, 'format');
+  // A real calendar day: 2026-13-45 is refused.
+  const date = new Date(`${raw}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw
+    ? invalid(path, 'format')
+    : ok(raw);
 }
 
 export function boolOf(raw: unknown, path: string): Result<boolean, ValidationFailure> {
@@ -242,6 +252,9 @@ export function filterOf(input: Record<string, unknown>): Result<ChangeFilter, V
     revision = intOf(input['revision']);
     if (revision === null || revision < 1) return invalid('revision', 'format');
   }
+  if (from.value !== null && to.value !== null && from.value > to.value) {
+    return invalid('from', 'after-to');
+  }
   return ok({ group: group.value, q: q.value, revision, from: from.value, to: to.value });
 }
 
@@ -263,13 +276,18 @@ export async function collect(
   filter: ChangeFilter,
   cursor: { revisionNo: number; offset: number } | null,
   want: number,
-): Promise<Result<Collected | null, { code: 'access.unavailable' }>> {
+  /** The export reads every revision (its own 20,000-row cap bounds it); a page does not. */
+  unbounded = false,
+): Promise<
+  Result<Collected | null, { code: 'access.unavailable' } | { code: 'revision.not-found' }>
+> {
   const rows: (HistoryChange & { revision: AttributeRevisionRecord })[] = [];
   let next: string | null = null;
   let below: number | null =
     filter.revision !== null ? filter.revision + 1 : cursor === null ? null : cursor.revisionNo + 1;
   let scanned = 0;
   let batchCount = 10;
+  let seen = false;
   while (true) {
     const batch = await walk(deps, market, id, below, filter.revision !== null ? 1 : batchCount);
     if (!batch.ok) return batch;
@@ -277,12 +295,15 @@ export async function collect(
     const { walked, more } = batch.value;
     for (const entry of walked) {
       const no = entry.revision.revisionNo;
-      if (filter.revision !== null && no !== filter.revision) return ok({ rows, next: null });
+      if (filter.revision !== null && no !== filter.revision) {
+        return err({ code: 'revision.not-found' });
+      }
+      seen = true;
       scanned += 1;
       const day = entry.revision.createdAt.toString().slice(0, 10);
-      if ((filter.from !== null && day < filter.from) || (filter.to !== null && day > filter.to)) {
-        continue;
-      }
+      // Newest first: once a revision is older than `from`, every older one is too.
+      if (filter.from !== null && day < filter.from) return ok({ rows, next: null });
+      if (filter.to !== null && day > filter.to) continue;
       const start = cursor !== null && cursor.revisionNo === no ? cursor.offset : 0;
       const kept = entry.changes.filter(
         (change) =>
@@ -303,14 +324,16 @@ export async function collect(
     const last = walked[walked.length - 1];
     if (filter.revision !== null || !more || last === undefined) break;
     below = last.revision.revisionNo;
-    if (scanned >= HISTORY_SCAN_MAX && rows.length < want) {
-      // The scan budget is spent before a full page: resume below the last revision read.
+    if (!unbounded && scanned >= HISTORY_SCAN_MAX) {
+      // The scan budget is spent (page full or not): resume below the last revision read. A
+      // selective filter may therefore answer a short or empty page with a `next`.
       next = `${below - 1}.0`;
       if (below - 1 < 1) next = null;
       break;
     }
     batchCount = Math.min(batchCount * 2, 50);
   }
+  if (filter.revision !== null && !seen) return err({ code: 'revision.not-found' });
   return ok({ rows, next });
 }
 
