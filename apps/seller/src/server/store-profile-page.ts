@@ -7,6 +7,15 @@ import {
   STORE_SETTINGS_PATH,
   type StoreSettingsView,
 } from '../store-profile/minimum-order.ts';
+import {
+  ACTIVITY_CHOICES_PATH,
+  ACTIVITY_CHOICES_PERMISSION,
+  ACTIVITY_REQUEST_PERMISSION,
+  ACTIVITY_REQUESTS_PATH,
+  type ActivityCatalogue,
+  type ActivityRequests,
+  type BusinessActivitiesCardData,
+} from '../store-profile/business-activities.ts';
 import { serverGet } from './server-fetch.ts';
 import { requireSession, type SellerSession } from './session.ts';
 
@@ -19,6 +28,11 @@ export type StoreProfilePage =
       readonly claimTerms: readonly string[];
       /** The store settings (minimum order); null when the member may not read them or they failed. */
       readonly settings: StoreSettingsView | null;
+      /**
+       * The Business activities card: `hidden` when the member may not ask for a change,
+       * `unavailable` when a read failed (the card says so; the rest of the page still works).
+       */
+      readonly activities: BusinessActivitiesCardData | 'hidden' | 'unavailable';
     }
   | { readonly kind: 'no-access'; readonly session: SellerSession }
   /** `session` is set when only the profile failed to load: the page then keeps its settings shell. */
@@ -53,6 +67,24 @@ export async function loadStoreProfilePage(): Promise<StoreProfilePage> {
     session,
     view: profile.body,
     settings,
+    activities: await loadActivities(session),
     claimTerms: terms.kind === 'ok' && Array.isArray(terms.body.terms) ? terms.body.terms : [],
   };
+}
+
+/** The Business activities card's two reads, for a member who may ask for a change. */
+async function loadActivities(
+  session: SellerSession,
+): Promise<BusinessActivitiesCardData | 'hidden' | 'unavailable'> {
+  const keys = session.permissionKeys;
+  if (!keys.includes(ACTIVITY_REQUEST_PERMISSION) || !keys.includes(ACTIVITY_CHOICES_PERMISSION)) {
+    return 'hidden';
+  }
+  const [requests, catalogue] = await Promise.all([
+    serverGet<ActivityRequests>(ACTIVITY_REQUESTS_PATH),
+    serverGet<ActivityCatalogue>(ACTIVITY_CHOICES_PATH),
+  ]);
+  if (requests.kind === 'signed-out' || catalogue.kind === 'signed-out') redirect('/session-ended');
+  if (requests.kind !== 'ok' || catalogue.kind !== 'ok') return 'unavailable';
+  return { requests: requests.body, catalogue: catalogue.body };
 }
