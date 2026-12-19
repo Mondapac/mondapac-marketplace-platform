@@ -29,6 +29,11 @@ describe('the admin queues against the API', () => {
     expect(href('ordering.pickups-uncollected')).toBe('/orders?tab=pickup-waiting');
   });
 
+  it('opens the brand merge queue straight on the Duplicates page (brands v2 phase 3)', () => {
+    const merges = ADMIN_QUEUES.find((queue) => queue.key === 'catalog.brand-merges');
+    expect(merges?.href).toBe('/catalog/brands/duplicates');
+  });
+
   it('opens failed payments on the cancelled orders (drill-down, a status the list knows)', () => {
     const failed = ADMIN_QUEUES.find((queue) => queue.key === 'ordering.failed-payments');
     expect(failed?.href).toBe('/orders?status=cancelled');

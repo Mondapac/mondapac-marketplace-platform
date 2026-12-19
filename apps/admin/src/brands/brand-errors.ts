@@ -17,6 +17,9 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'brand.merge-target-not-active': 'stale',
   'brand.merge-source-archived': 'stale',
   'brand.merge-into-itself': 'into-itself',
+  // Unlinked names (phase 3): the brand is no longer live, or the name was linked meanwhile.
+  'brand.not-active': 'stale',
+  'brand-name.not-found': 'gone',
   'conflict.stale': 'stale',
   'conflict.retry': 'retry',
   'access.denied': 'denied',

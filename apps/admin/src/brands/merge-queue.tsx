@@ -8,11 +8,22 @@ import { callApi } from '../api/client.ts';
 import {
   API_BRANDS,
   API_QUEUE,
+  brandPath,
+  previewUrl,
   type MergeBody,
   type QueueBrand,
   type QueueGroup,
 } from './types.ts';
 import { useBrandCall } from './use-brand-call.ts';
+
+/** Two letters for a brand without a logo (the Brands list's monogram). */
+const initialsOf = (name: string): string =>
+  name
+    .split(/\s+/)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word))
+    .slice(0, 2)
+    .map((word) => (Array.from(word.replace(/[^\p{L}\p{N}]/gu, ''))[0] ?? '').toUpperCase())
+    .join('');
 
 /** The live brand with the most products: the likeliest one to keep. */
 export function defaultTarget(group: QueueGroup): string {
@@ -119,11 +130,32 @@ function GroupCard({
   }
 
   const line = (brand: QueueBrand) => (
-    <li
-      key={brand.id}
-      className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2"
-    >
-      <span className="min-w-0 font-medium wrap-anywhere text-fg">“{brand.name}”</span>
+    <li key={brand.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+      <span className="flex min-w-0 items-center gap-3">
+        {brand.logoImageId === null ? (
+          <span
+            aria-hidden="true"
+            className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-sm font-semibold text-fg-muted"
+          >
+            {initialsOf(brand.name)}
+          </span>
+        ) : (
+          <img
+            src={previewUrl('logo', brand.logoImageId)}
+            alt={t('logo-alt', { name: brand.name })}
+            width={40}
+            height={40}
+            loading="lazy"
+            className="size-10 shrink-0 rounded-md border border-line bg-surface object-contain"
+          />
+        )}
+        <a
+          className="min-w-0 font-medium wrap-anywhere text-link underline"
+          href={brandPath(brand.id)}
+        >
+          “{brand.name}”
+        </a>
+      </span>
       <span className="flex items-center gap-2 text-sm text-fg-muted">
         {brand.status === 'active' ? null : (
           <Badge tone={brand.status === 'draft' ? 'attention' : 'neutral'}>
@@ -131,6 +163,8 @@ function GroupCard({
           </Badge>
         )}
         <span className="tabular-nums">{t('products', { count: brand.productCount })}</span>
+        <span aria-hidden="true">·</span>
+        <span className="tabular-nums">{t('sellers', { count: brand.sellerCount })}</span>
       </span>
     </li>
   );
