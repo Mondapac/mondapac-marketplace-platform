@@ -38,17 +38,24 @@ import {
 // Bulk Approve and Turn down of the Requests queue, and its CSV or XLSX file (business activities
 // v2 phase 3; super list).
 
+/** Codes of a row another decision or edit got to first: skipped, as other queues do. */
+const SKIPPED_CODES: ReadonlySet<string> = new Set(['activity-request.not-open', 'conflict.stale']);
+
 export interface BulkDecideResultRow {
   readonly id: string;
-  readonly outcome: 'done' | 'failed';
-  /** A stable code when it failed (not open, stale, an activity no longer active...). */
+  /**
+   * `skipped`: decided or changed meanwhile (not open, stale), never forced; `failed`: anything
+   * else (gone, an activity no longer active, unavailable).
+   */
+  readonly outcome: 'done' | 'skipped' | 'failed';
+  /** A stable code when it was not decided. */
   readonly reason?: string;
 }
 
 export interface BulkDecideAnswer {
   readonly action: 'approve' | 'turn-down';
   readonly results: readonly BulkDecideResultRow[];
-  readonly counts: { readonly done: number; readonly failed: number };
+  readonly counts: { readonly done: number; readonly skipped: number; readonly failed: number };
 }
 
 export type BulkDecideFailure =
@@ -117,13 +124,18 @@ export async function bulkDecide(
         if (results.length === 0) return err(done.error);
       }
     }
-    results.push({ id: item.id, outcome: 'failed', reason: done.error.code });
+    results.push({
+      id: item.id,
+      outcome: SKIPPED_CODES.has(done.error.code) ? 'skipped' : 'failed',
+      reason: done.error.code,
+    });
   }
   return ok({
     action,
     results,
     counts: {
       done: results.filter((row) => row.outcome === 'done').length,
+      skipped: results.filter((row) => row.outcome === 'skipped').length,
       failed: results.filter((row) => row.outcome === 'failed').length,
     },
   });

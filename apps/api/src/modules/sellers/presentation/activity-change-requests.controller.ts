@@ -246,16 +246,19 @@ export class BulkDecideRowBody {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ enum: ['done', 'failed'] })
+  @ApiProperty({ enum: ['done', 'skipped', 'failed'] })
   outcome!: string;
 
-  @ApiPropertyOptional({ description: 'A failure code.' })
+  @ApiPropertyOptional({ description: 'Why it was not decided: a stable code.' })
   reason?: string;
 }
 
 export class BulkDecideCountsBody {
   @ApiProperty()
   done!: number;
+
+  @ApiProperty({ description: 'Decided or changed meanwhile; never forced.' })
+  skipped!: number;
 
   @ApiProperty()
   failed!: number;

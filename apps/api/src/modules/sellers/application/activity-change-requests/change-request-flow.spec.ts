@@ -624,7 +624,21 @@ describe.each([['AU'], ['ZZ']])('seller activity change requests in %s', (code) 
           { id: made.value.id, outcome: 'done' },
           { id: missing, outcome: 'failed', reason: 'activity-request.not-found' },
         ],
-        counts: { done: 1, failed: 1 },
+        counts: { done: 1, skipped: 0, failed: 1 },
+      }),
+    );
+    // Decided meanwhile: skipped, never forced.
+    expect(
+      await bulkDecide(t.deps, admin, {
+        action: 'turn-down',
+        reason: 'Late',
+        items: [{ id: made.value.id, version: 1 }],
+      }),
+    ).toEqual(
+      ok({
+        action: 'turn-down',
+        results: [{ id: made.value.id, outcome: 'skipped', reason: 'activity-request.not-open' }],
+        counts: { done: 0, skipped: 1, failed: 0 },
       }),
     );
     const many = Array.from({ length: 51 }, () => ({
