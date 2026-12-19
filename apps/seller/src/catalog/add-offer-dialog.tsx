@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  LinkButton,
   Badge,
   Banner,
   Button,
@@ -14,6 +15,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { REQUEST_CHANGE_HREF } from '../store-profile/business-activities.ts';
 import { createDraftOffer, loadOfferDefaults } from './draft-offers.ts';
 import type { OfferDefaults } from './offer-defaults.ts';
 import { productThumbSrc } from './product-thumb.ts';
@@ -392,7 +394,14 @@ export function AddOfferDialog({
             ) : null}
           </Banner>
         )}
-        {answer?.notice === 'no-activity' ? <Banner tone="info">{t('no-activity')}</Banner> : null}
+        {answer?.notice === 'no-activity' ? (
+          <Banner tone="info">
+            <p>{t('no-activity')}</p>
+            <LinkButton variant="secondary" href={REQUEST_CHANGE_HREF} className="mt-2">
+              {t('request-activity')}
+            </LinkButton>
+          </Banner>
+        ) : null}
         {loading && answer === null ? (
           <div role="status" aria-label={t('loading')}>
             <Spinner />

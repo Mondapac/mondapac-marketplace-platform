@@ -1168,6 +1168,7 @@
       "empty": "There are no products to offer in your categories yet.",
       "no-match": "No product matches that search. Try a name, a brand or a barcode.",
       "no-activity": "Your shop has no business activity yet, so there are no products to offer. Ask us to add one.",
+      "request-activity": "Request a change…",
       "error": "We couldn't search the catalogue. Try again.",
       "create-error": "These offers could not be created:",
       "create-reason": {
@@ -1851,6 +1852,7 @@
       "categories-loading": "Loading categories…",
       "categories-load-error": "We couldn't load the categories.",
       "categories-no-activity": "Ask the team to set your business activity before choosing categories.",
+      "request-activity": "Request a change…",
       "categories-retry": "Try again",
       "categories-search": "Search categories",
       "categories-no-results": "No category matches.",
@@ -5081,6 +5083,65 @@
   },
   "store-profile": {
     "title": "Store profile",
+    "activities": {
+      "title": "Business activities",
+      "help": "What your shop sells. Each activity opens some departments, and you can offer products in those departments only.",
+      "none": "Your shop has no business activity yet. Request one to start offering products.",
+      "main": "Main",
+      "unknown": "An activity that is no longer offered",
+      "departments": "Departments: {names}",
+      "departments-none": "No departments yet",
+      "departments-unknown": "Departments could not be loaded",
+      "unavailable": "Your business activities could not be loaded. Reload the page to try again.",
+      "request-change": "Request a change…",
+      "withdraw": "Withdraw request",
+      "withdrawing": "Withdrawing",
+      "sent": "Request sent. We will email you when our team decides.",
+      "withdrawn": "Request withdrawn. Nothing was changed.",
+      "open": {
+        "title": "Change requested on {date}",
+        "note": "Your note: {note}",
+        "next": "Our team reviews it and emails you the result. Until then your activities stay as they are."
+      },
+      "change": {
+        "added": "Add {names}",
+        "removed": "Remove {names}",
+        "main": "Make {name} the main activity"
+      },
+      "approved": "Your request was approved on {date}.",
+      "turned-down": "Your request was turned down on {date}.",
+      "reason": "Reason: {reason}",
+      "request": {
+        "title": "Request a change",
+        "help": "Choose the activities you want. Our team checks the request and emails you the result. Nothing changes until it is approved.",
+        "note": {
+          "label": "Note for our team",
+          "optional": "optional",
+          "help": "For example, what you plan to sell.",
+          "counter": "{count} of {max} characters"
+        },
+        "cancel": "Cancel",
+        "send": "Send request",
+        "sending": "Sending",
+        "error": {
+          "main-required": "Choose a main activity.",
+          "not-active": "This activity is no longer offered. Choose another.",
+          "too-many-extras": "Choose at most {max} more activities.",
+          "duplicate": "Choose each activity once.",
+          "note": "Use at most 500 characters.",
+          "invalid": "Check the activities and try again.",
+          "unchanged": "This is what your shop has now. Change something first.",
+          "open-exists": "You already have a request waiting. Withdraw it first to send a new one.",
+          "too-many": "You can send up to 10 requests in 24 hours. Try again later.",
+          "stale": "This request was decided or changed meanwhile. The card now shows it as it is.",
+          "throttled": "Too many tries. Wait {seconds, plural, one {# second} other {# seconds}} and try again.",
+          "denied": "You do not have access to change the business activities.",
+          "csrf": "Your session needs refreshing. Reload the page and try again.",
+          "network": "We couldn't reach the server. Check your connection and try again.",
+          "unavailable": "Requests are unavailable right now. Try again later."
+        }
+      }
+    },
     "loading": "Loading the store profile",
     "view-only": "You can see the store profile but not change it. The store owner can give you access.",
     "error": {
