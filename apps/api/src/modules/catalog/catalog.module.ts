@@ -298,6 +298,9 @@ import { CategoryTreeSystemQuery } from './application/use-cases/category-tree-s
 import { CategorySlugResolveQuery } from './application/use-cases/category-slug-resolve.use-case';
 import { PublicCategoryTreeQuery } from './application/use-cases/public-category-tree.use-case';
 import { PUBLIC_CATEGORY_READER } from './application/ports/public-category.reader';
+import { FOOD_VOCABULARY_READER } from './application/ports/food-vocabulary.reader';
+import { PublicFoodVocabularyQuery } from './application/use-cases/public-food-vocabulary.use-case';
+import { PublicFoodVocabularyController } from './presentation/public-food-vocabulary.controller';
 import { PublicCategoryController } from './presentation/public-category.controller';
 import { SELL_UNIT_LABELS_READER } from './application/ports/sell-unit-labels.reader';
 import { SellUnitLabelsQuery } from './application/use-cases/sell-unit-labels.use-case';
@@ -875,6 +878,7 @@ const PORT = {
   productLinkingReader: PRODUCT_LINKING_READER,
   treeReader: CATEGORY_TREE_READER,
   publicCategories: PUBLIC_CATEGORY_READER,
+  foodVocabulary: FOOD_VOCABULARY_READER,
   offers: OFFER_REPOSITORY,
   sellUnits: OFFER_SELL_UNIT_REPOSITORY,
   offerFinder: OWN_OFFER_FINDER,
@@ -1357,6 +1361,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     TopicAdminController,
     OwnBrandController,
     PublicBrandController,
+    PublicFoodVocabularyController,
     PublicBrandImageController,
     OwnCategoryProposalController,
     CategoryProposalAdminController,
@@ -4180,6 +4185,11 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     }),
     useCaseProvider(CategoryTreeQuery, { unitOfWork: true, treeReader: true, policy: true }),
     useCaseProvider(CategoryTreeSystemQuery, { unitOfWork: true, treeReader: true, policy: true }),
+    useCaseProvider(PublicFoodVocabularyQuery, {
+      unitOfWork: true,
+      foodVocabulary: true,
+      policy: true,
+    }),
     useCaseProvider(PublicCategoryTreeQuery, {
       unitOfWork: true,
       treeReader: true,

@@ -685,3 +685,17 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
 - **Not here.** The shop-level "may contain" (`SellersFacade.handledAllergensOf`) is read where
   the facts are shown (DA2 `dietFacts`, DA4), fail closed; the import pre-check of the food rules
   waits for the import columns (register `FE-20261219-food-facts-import-precheck`).
+
+## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)
+
+- **Read.** `GET /catalog/food-vocabulary?locale=` (use case `catalog.public-food-vocabulary`, rule
+  `anonymous`, `no-store`) answers the Market's legal allergen list and declared diets from the
+  published options of `food-contains` and `food-diet`, in the Market's order, each named in the
+  asked locale (else the default locale, else English, else the code); the `tree-nuts` group cut
+  to the members the Market lists; and the computed diet codes, which the buyer site names itself.
+- **Fail safe.** Only codes in shared-kernel `food-facts.ts` and only active, not merged options
+  are answered, so an option added by hand never reaches a buyer's profile. A Market without
+  published food attributes answers empty lists; a failed unit is 503
+  `catalog.food-vocabulary-unavailable`.
+- **Users.** The storefront "Food preferences" page (customers, DA5 PR 2) and the buyer
+  allergen filter and cart warning (DA4).
