@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-storefront-footer-preview-language",
+  "area": "storefront",
+  "title": "Persian and Arabic preview in the Footer page",
+  "desc": "A language switch in the Footer page preview that shows the draft with its reviewed fa and ar texts, mirrored right to left. Phase 2 shows the English draft only; translations are reviewed in Content › Translations (page.footer.*).",
+  "src": "Footer management design v3 section 6 (preview Desktop, Mobile, fa); not built in phase 2 (PR 1926)",
+  "date": "2026-12-19",
+  "trig": "When editors ask to check translated footer texts before publishing",
+  "prio": "پایین",
+  "status": "موکول"
+}

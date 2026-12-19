@@ -116,4 +116,18 @@ footer (`BUILT_IN_FOOTER`, Market-neutral, only pages the app serves), so the fo
 ## Deferred (register: docs/future-enhancements)
 
 FE-20261219-storefront-footer-newsletter, -app-badges, -per-market, -scheduling, -support-phone, and
-FE-20261218-storefront-tabs-by-permission.
+FE-20261218-storefront-tabs-by-permission, and from phase 2 FE-20261219-storefront-footer-preview-language
+(fa and ar preview) and FE-20261219-storefront-footer-view-on-site.
+
+## Admin page (phase 2)
+
+CMS › Footer at `/content/footer` (`apps/admin/src/content/footer/`), below Menus, shown with
+`storefront.footer.read`. One draft form: trust bar, brand and contact switches, link columns (2-4, up to 8
+links; target kinds site page, info page, category, path, external with its punycode host shown), bottom bar
+(payment marks as checkboxes, Back to top switch), a live preview of the unsaved draft (desktop and phone;
+links to pages that are not live are left out as on the site) and a Version history dialog with Restore.
+Save draft needs `storefront.footer.edit`; Publish, Restore and Reset to default's publish step need
+`storefront.footer.publish`. Every change sends the `version` the screen was loaded from; a 409
+`storefront.conflict` asks the admin to reload. Reset to default saves the Market's default as a new draft.
+The Persian preview toggle of the design is not built: translations are reviewed in Content › Translations
+(`page.footer.*`).
