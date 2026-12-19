@@ -32,7 +32,7 @@ const items =
           endsAt: '2027-03-31T14:00:00.000Z',
           live: true,
           addedAt: '2026-12-19T01:20:00.000Z',
-          addedBy: { kind: 'member', displayName: 'Sara (Catalogue)' },
+          addedBy: { kind: 'member' as const, displayName: 'Sara (Catalogue)' },
         },
         {
           id: id(12),
@@ -44,7 +44,7 @@ const items =
           endsAt: '2026-12-01T13:00:00.000Z',
           live: false,
           addedAt: '2026-11-02T03:00:00.000Z',
-          addedBy: { kind: 'member', displayName: 'Omar' },
+          addedBy: { kind: 'member' as const, displayName: 'Omar' },
         },
       ];
 window.fetch = ((input: string, init?: RequestInit) => {

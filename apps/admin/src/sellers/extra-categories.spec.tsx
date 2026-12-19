@@ -116,7 +116,7 @@ describe('ExtraCategoriesCard', () => {
     expect(screen.getByText(/Sara Admin/)).toBeTruthy();
     expect(screen.getByText('Ended')).toBeTruthy();
     expect(screen.getByText(/by an admin/)).toBeTruthy();
-    expect(screen.getByText('2 of 20 used.')).toBeTruthy();
+    expect(screen.getByText(/2 of 20 used/)).toBeTruthy();
   });
 
   it('says so when there is none, and names a category gone from the tree', () => {
@@ -149,7 +149,7 @@ describe('ExtraCategoriesCard', () => {
   it('asks for categories and a reason before it calls the API', async () => {
     mount(list([]));
     fireEvent.click(screen.getByRole('button', { name: 'Add categories' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Open categories' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Add$/ }));
     expect(await screen.findByText('Pick at least one category.')).toBeTruthy();
     expect(screen.getByText('Give a reason.')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
@@ -172,7 +172,7 @@ describe('ExtraCategoriesCard', () => {
       target: { value: '  Fresh fish\nfrom the market ' },
     });
     fireEvent.change(screen.getByLabelText(/End date/), { target: { value: '2027-01-31' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Open categories' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Add$/ }));
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
     expect(call).toHaveBeenNthCalledWith(
       1,
@@ -186,7 +186,7 @@ describe('ExtraCategoriesCard', () => {
       'GET',
       `catalog/admin/sellers/${SELLER}/category-exceptions`,
     );
-    expect(await screen.findByText('1 category opened.')).toBeTruthy();
+    expect(await screen.findByText('1 category added.')).toBeTruthy();
     expect(screen.getByText('Seafood')).toBeTruthy();
   });
 
@@ -208,9 +208,9 @@ describe('ExtraCategoriesCard', () => {
     fireEvent.click(screen.getByRole('combobox', { name: /Categories/ }));
     fireEvent.click(screen.getByRole('option', { name: 'Seafood' }));
     fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: 'Fish' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Open categories' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Add$/ }));
     expect(await screen.findByText(/at most 20 extra categories/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open categories' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Add$/ })).toBeTruthy();
   });
 
   it('removes one after the confirm and reads the list again', async () => {

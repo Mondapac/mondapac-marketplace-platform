@@ -101,6 +101,13 @@ export function ExtraCategoriesCard({
   const room = Math.max(0, list.max - list.items.length);
   const bounds = dayBounds();
 
+  // The admin picks a day; the exception ends at the start of the next one, so the day shown is
+  // the last day the seller keeps the category, in the browser's zone (as it was picked).
+  const lastDayOf = (endsAt: string): string =>
+    new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
+      new Date(new Date(endsAt).getTime() - 1),
+    );
+
   const nameOf = (item: ExtraCategory): string =>
     item.categoryName === null
       ? t('category-gone')
@@ -220,7 +227,7 @@ export function ExtraCategoriesCard({
                     {item.endsAt === null
                       ? t('no-end')
                       : t(item.live ? 'ends' : 'ended-at', {
-                          when: formatInstant(item.endsAt, locale),
+                          when: lastDayOf(item.endsAt),
                         })}
                     {' · '}
                     {t('added-by', {

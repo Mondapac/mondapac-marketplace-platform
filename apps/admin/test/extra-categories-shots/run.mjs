@@ -65,7 +65,7 @@ for (const scheme of ['light', 'dark']) {
           .getByLabel(/End date/)
           .fill('2027-06-30');
         if (name === 'limit') {
-          await page.getByRole('button', { name: 'Open categories' }).click();
+          await page.getByRole('button', { name: 'Add', exact: true }).click();
           await page.getByText(/at most 20 extra categories/).waitFor();
         }
       }
