@@ -67,6 +67,11 @@ describe('loadPostalAreaFile', () => {
     const open = feature('1', 0);
     open.geometry.coordinates[0]!.pop();
     expect(() => loadPostalAreaFile(fixture('ZZ', zzFile([open])), ZZ)).toThrow(/first point/u);
+    const empty = feature('1', 0);
+    empty.geometry.coordinates[0] = [];
+    expect(() => loadPostalAreaFile(fixture('ZZ', zzFile([empty])), ZZ)).toThrow(
+      InvalidServiceAreaConfigError,
+    );
   });
 });
 
@@ -88,6 +93,9 @@ describe('bundled AU file (ADR-0060 decision 6)', () => {
       expect(postalAreasCovered(file, area.postcodes).length).toBeGreaterThan(0);
     }
     expect(postalAreasCovered(file, ['4000'])).toEqual(['4000']);
+    // The same 128 postal areas config/service-area-boundaries/AU.json was built from.
+    const brisbane = config.areas.find((area) => area.code === 'greater-brisbane')!;
+    expect(postalAreasCovered(file, brisbane.postcodes)).toHaveLength(128);
   });
 
   it('stays small enough to keep in the repository', () => {

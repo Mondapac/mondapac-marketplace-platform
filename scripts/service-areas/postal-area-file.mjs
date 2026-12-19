@@ -13,6 +13,10 @@ export function readPostalAreaFile(directory) {
   if (data.type !== 'FeatureCollection' || !Array.isArray(data.features)) {
     throw new Error(`${file} is not a GeoJSON FeatureCollection`);
   }
+  const folder = path.basename(directory);
+  if (data.market !== folder) {
+    throw new Error(`${file} declares market "${data.market}"; it must match its folder`);
+  }
   const field = data.field;
   const byCode = new Map();
   for (const feature of data.features) {
@@ -33,17 +37,33 @@ export function readPostalAreaFile(directory) {
  * writes them. A postcode with no postal area (a PO box only number) simply has no shape.
  */
 export function postalAreasFor(postal, entries) {
+  const parsed = entries.map(parseEntry);
   const wanted = (code) =>
-    entries.some((entry) => {
-      const value = entry.replace(/\s+/gu, '').toUpperCase();
-      if (!/^[A-Z0-9]+(-[A-Z0-9]+)?$/u.test(value)) {
-        throw new Error(`unexpected postcode entry "${entry}"`);
-      }
-      const [low, high = low] = value.split('-');
-      return code.length === low.length && code >= low && code <= high;
-    });
+    parsed.some((entry) =>
+      entry.exact !== undefined
+        ? entry.exact === code
+        : /^\d+$/u.test(code) &&
+          code.length === entry.length &&
+          entry.low <= Number(code) &&
+          Number(code) <= entry.high,
+    );
   return [...postal.byCode.keys()]
     .filter(wanted)
     .sort()
     .map((code) => ({ code, geometry: postal.byCode.get(code) }));
+}
+
+/** The grammar of postcode-entry.ts (parsePostcodeEntry): exact, or a digits range low to high. */
+function parseEntry(entry) {
+  const value = entry.replace(/\s+/gu, '').toUpperCase();
+  const range = /^(\d{1,10})-(\d{1,10})$/u.exec(value);
+  if (range !== null) {
+    const [, from, to] = range;
+    if (from.length !== to.length || Number(from) > Number(to)) {
+      throw new Error(`range "${entry}" must have ends of the same length, low to high`);
+    }
+    return { length: from.length, low: Number(from), high: Number(to) };
+  }
+  if (!/^[A-Z0-9]{1,10}$/u.test(value)) throw new Error(`unexpected postcode entry "${entry}"`);
+  return { exact: value };
 }

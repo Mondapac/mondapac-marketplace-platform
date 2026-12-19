@@ -20,7 +20,7 @@ export type PostalAreaGeometry =
 /** A Market's postal-area shapes by postcode, and who made them (CC BY needs credit). */
 export interface PostalAreaFile {
   readonly market: MarketId;
-  readonly source: BoundarySource;
+  readonly source: BoundarySource & { readonly url?: string };
   readonly byPostcode: ReadonlyMap<string, PostalAreaGeometry>;
 }
 
@@ -30,6 +30,8 @@ const ring = z
   .min(4)
   .refine(
     (points) => {
+      // Zod keeps checking after .min(4) fails; an empty ring must not reach points[0].
+      if (points.length < 4) return false;
       const first = points[0]!;
       const last = points[points.length - 1]!;
       return first[0] === last[0] && first[1] === last[1];
@@ -67,6 +69,9 @@ const fileSchema = z.object({
  * scripts/service-areas/fetch-postal-areas.mjs). Returns undefined when the Market has none: its
  * areas then have no outline, and nothing else changes. An invalid file, a file of another Market
  * or a postcode listed twice is an error, so a wrong shape is never drawn.
+ *
+ * The AU file takes about 55 MB of heap once parsed: call this when an outline is built (an area
+ * is saved) and drop the result, never at boot or on a map read (ADR-0060 decision 6).
  */
 export function loadPostalAreaFile(
   directory: string,
@@ -111,16 +116,16 @@ export function loadPostalAreaFile(
     }
     byPostcode.set(code, feature.geometry);
   }
-  const { name, licence, attribution } = data.source;
   return Object.freeze({
     market,
-    source: Object.freeze({ name, licence, attribution }),
+    source: Object.freeze({ ...data.source }),
     byPostcode,
   });
 }
 
 /**
- * The postcodes of the file that a ServiceArea's entries ("4500", "4000-4179") cover, sorted. A
+ * The postcodes of the file that a ServiceArea's entries ("4500", "4000-4179") cover, sorted
+ * lexically (numeric order for codes of one length). A
  * listed postcode with no postal area (a PO-box-only number) simply has no shape.
  */
 export function postalAreasCovered(

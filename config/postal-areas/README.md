@@ -9,6 +9,9 @@ built from these files, so nothing calls an outside map service at run time or i
 
 ## AU notice (CC BY 4.0)
 
+© Commonwealth of Australia (Australian Bureau of Statistics). The full notice travels with the
+data in `AU/NOTICE.md`.
+
 Based on Australian Bureau of Statistics data, ASGS Edition 3 (2021) Postal Areas, licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). **Changes made:** shapes simplified to
 about 100 m (topology kept, so neighbours still share their border), coordinates rounded to

@@ -35,7 +35,11 @@ const SOURCES = {
 };
 
 async function fetchAll(source) {
+  const counted = await fetch(`${source.url}/query?where=1%3D1&returnCountOnly=true&f=json`);
+  if (!counted.ok) throw new Error(`${source.url} answered ${counted.status}`);
+  const { count } = await counted.json();
   const features = [];
+  let seen = 0;
   for (let offset = 0; ; offset += PAGE) {
     const query = new URLSearchParams({
       where: '1=1',
@@ -52,17 +56,26 @@ async function fetchAll(source) {
     const answer = await fetch(`${source.url}/query?${query}`);
     if (!answer.ok) throw new Error(`${source.url} answered ${answer.status}`);
     const page = await answer.json();
+    seen += page.features.length;
     // Non-spatial codes (no usual address, migratory) have no geometry and are left out.
     for (const feature of page.features) {
       if (feature.geometry === null) continue;
+      const code = feature.properties[source.field];
+      if (typeof code !== 'string' || !/^[A-Z0-9]{1,10}$/u.test(code)) {
+        throw new Error(`unexpected postal area code ${JSON.stringify(code)}`);
+      }
       features.push({
         type: 'Feature',
-        properties: { code: feature.properties[source.field] },
+        properties: { code },
         geometry: feature.geometry,
       });
     }
     console.log(`${features.length} postal areas`);
-    if (page.features.length < PAGE) return features;
+    if (page.features.length === 0 || seen >= count) {
+      // A server that capped a page below PAGE must not leave the file short.
+      if (seen !== count) throw new Error(`read ${seen} postal areas, the source has ${count}`);
+      return features;
+    }
   }
 }
 
@@ -79,8 +92,10 @@ async function main() {
       raw,
       JSON.stringify({ type: 'FeatureCollection', features: await fetchAll(source) }),
     );
+    // Fixed arguments, no shell. The version is pinned; this is a manual, reviewed step (the result
+    // is checked in through a pull request), so mapshaper is not a dependency of the platform.
     execFileSync(
-      'npx',
+      process.platform === 'win32' ? 'npx.cmd' : 'npx',
       [
         '--yes',
         MAPSHAPER,
