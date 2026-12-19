@@ -49,6 +49,10 @@ import { writeChunks } from './write-chunks';
 import { CategoryAttributeLinksGet } from '../application/use-cases/category-attribute-links-get.use-case';
 import { CategoryAttributeLinksSet } from '../application/use-cases/category-attribute-links-set.use-case';
 import { AttributeAdminGet } from '../application/use-cases/attribute-admin-get.use-case';
+import { AttributeChangeExport } from '../application/use-cases/attribute-change-export.use-case';
+import { AttributeChangeList } from '../application/use-cases/attribute-change-list.use-case';
+import { AttributeRevisionChanges } from '../application/use-cases/attribute-revision-changes.use-case';
+import { AttributeRevisionList } from '../application/use-cases/attribute-revision-list.use-case';
 import { AttributeAdminList } from '../application/use-cases/attribute-admin-list.use-case';
 import { FeatureSetAdminGet } from '../application/use-cases/feature-set-admin-get.use-case';
 import { FeatureSetAdminList } from '../application/use-cases/feature-set-admin-list.use-case';
@@ -59,8 +63,11 @@ import { AttributeDefinitionEdit } from '../application/use-cases/attribute-defi
 import { AttributeDefinitionDiscard } from '../application/use-cases/attribute-definition-discard.use-case';
 import { AttributeDefinitionPublish } from '../application/use-cases/attribute-definition-publish.use-case';
 import {
+  AttributeChangeListBody,
   AttributeDetailBody,
   AttributeListBody,
+  AttributeRevisionChangesBody,
+  AttributeRevisionListBody,
   FeatureSetDetailBody,
   FeatureSetListBody,
   AttributeCreateRequest,
@@ -97,6 +104,7 @@ export const ATTRIBUTE_ADMIN_STATUS: Readonly<Record<string, number>> = Object.f
   'attribute-definition.data-type-invalid': 400,
   'attribute-definition.locale-invalid': 400,
   'attribute.not-found': 404,
+  'revision.not-found': 404,
   'feature-set.not-found': 404,
   'category.not-found': 404,
   'category.not-active': 409,
@@ -220,6 +228,10 @@ export class AttributeAdminController {
   constructor(
     private readonly listAttributes: AttributeAdminList,
     private readonly getAttribute: AttributeAdminGet,
+    private readonly listRevisions: AttributeRevisionList,
+    private readonly revisionChanges: AttributeRevisionChanges,
+    private readonly listChanges: AttributeChangeList,
+    private readonly exportChanges: AttributeChangeExport,
     private readonly listFeatureSets: FeatureSetAdminList,
     private readonly getFeatureSet: FeatureSetAdminGet,
     private readonly createAttribute: AttributeDefinitionCreate,
@@ -520,6 +532,177 @@ export class AttributeAdminController {
       ? (JSON.parse(JSON.stringify(result.value)) as AttributeDetailBody)
       : refusal(result.error, response, context);
     return this.settle('catalog.attribute-admin-get', context, outcome);
+  }
+
+  @Get('attributes/:attributeId/revisions')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'List the revisions of an attribute',
+    description:
+      `${NEEDS} Newest first, each with who, when, its source (seed or admin), a summary of ` +
+      'counts per group and whether it is a bulk change (more than 20 changes). Keyset paged: ' +
+      '`after` is the `next` of the last page, `limit` 1 to 50 (default 20); `bulkOnly=true` ' +
+      'keeps only bulk changes. The author is an admin display name for any admin, never an ' +
+      'address.',
+  })
+  @ApiParam(ATTRIBUTE_PARAM)
+  @ApiQuery({ name: 'after', required: false })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiQuery({ name: 'bulkOnly', required: false })
+  @ApiOkResponse({ type: AttributeRevisionListBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'attribute.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async revisions(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('attributeId') attributeId: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<AttributeRevisionListBody> {
+    const result = await this.listRevisions.execute(context, { ...query, attributeId });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as AttributeRevisionListBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.attribute-revision-list', context, outcome);
+  }
+
+  @Get('attributes/:attributeId/revisions/:revisionNo/changes')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'List the changes of one revision',
+    description:
+      `${NEEDS} In display order (settings, values added, removed, changed, translations); ` +
+      '`group` keeps one group, `q` searches what the row shows, `after` is the offset of the ' +
+      'next page, `limit` 1 to 200 (default 50). Read when a card opens or for "Show all".',
+  })
+  @ApiParam(ATTRIBUTE_PARAM)
+  @ApiParam({ name: 'revisionNo', description: 'The revision number, from 1.' })
+  @ApiQuery({ name: 'group', required: false })
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'after', required: false })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiOkResponse({ type: AttributeRevisionChangesBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({
+    type: ApiErrorBody,
+    description: 'attribute.not-found or revision.not-found',
+  })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async revisionChangeList(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('attributeId') attributeId: string,
+    @Param('revisionNo') revisionNo: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<AttributeRevisionChangesBody> {
+    const result = await this.revisionChanges.execute(context, {
+      ...query,
+      attributeId,
+      revisionNo,
+    });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as AttributeRevisionChangesBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.attribute-revision-changes', context, outcome);
+  }
+
+  @Get('attributes/:attributeId/changes')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'List the changes of every revision of an attribute',
+    description:
+      `${NEEDS} One row per change, newest revision first (the Changes view). Filters: ` +
+      '`group`, `q`, `revision`, `from` and `to` (YYYY-MM-DD, UTC). Keyset paged: `after` is ' +
+      'the `next` of the last page, `limit` 1 to 200 (default 50).',
+  })
+  @ApiParam(ATTRIBUTE_PARAM)
+  @ApiQuery({ name: 'group', required: false })
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'revision', required: false })
+  @ApiQuery({ name: 'from', required: false })
+  @ApiQuery({ name: 'to', required: false })
+  @ApiQuery({ name: 'after', required: false })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiOkResponse({ type: AttributeChangeListBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'attribute.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async changes(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('attributeId') attributeId: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<AttributeChangeListBody> {
+    const result = await this.listChanges.execute(context, { ...query, attributeId });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as AttributeChangeListBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.attribute-change-list', context, outcome);
+  }
+
+  @Get('attributes/:attributeId/changes/export')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Export the changes of an attribute as a file',
+    description:
+      `${NEEDS} The rows of the Changes view for the same filter, newest revision first, as ` +
+      '`format` csv (the default) or xlsx. More than 20,000 rows are refused whole as ' +
+      'batch.too-large, never cut. CSV: a text cell that starts with = + - @ is written with a ' +
+      'leading quote. XLSX: every cell is a string value, never a formula. An attachment.',
+  })
+  @ApiParam(ATTRIBUTE_PARAM)
+  @ApiQuery({ name: 'format', required: false, enum: ['csv', 'xlsx'] })
+  @ApiQuery({ name: 'group', required: false })
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'revision', required: false })
+  @ApiQuery({ name: 'from', required: false })
+  @ApiQuery({ name: 'to', required: false })
+  @ApiOkResponse({
+    description:
+      'text/csv; charset=utf-8 (attribute-changes-<date>.csv) or ' +
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet (.xlsx), as an attachment',
+  })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'attribute.not-found' })
+  @ApiPayloadTooLargeResponse({ type: ApiErrorBody, description: 'batch.too-large' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async changesExport(
+    @Call() context: CallContext,
+    @Res() response: Response,
+    @Param('attributeId') attributeId: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<void> {
+    const result = await this.exportChanges.execute(context, { ...query, attributeId });
+    if (!result.ok) {
+      const error = refusal(result.error, response, context);
+      response
+        .status(error.getStatus())
+        .setHeader('Cache-Control', 'no-store')
+        .json(error.getResponse());
+      return;
+    }
+    const { filename, contentType, chunks } = result.value;
+    response.status(200);
+    response.setHeader('Content-Type', contentType);
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      await writeChunks(response, chunks);
+    } catch {
+      response.destroy();
+    }
   }
 
   @Get('feature-sets')
