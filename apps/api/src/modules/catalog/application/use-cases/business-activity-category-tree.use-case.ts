@@ -29,6 +29,8 @@ export interface ActivityBranchView {
 export interface BusinessActivityCategoryTreeOutput {
   /** Depth first, siblings in the tree's order. */
   readonly branches: readonly ActivityBranchView[];
+  /** The Market's locales: the activity page's name rows offer the supported ones. */
+  readonly locales: { readonly default: string; readonly supported: readonly string[] };
 }
 
 export type BusinessActivityCategoryTreeFailure =
@@ -53,7 +55,7 @@ export const ACTIVITY_BRANCHES_MAX = 400;
  * `business-activity.category-tree` (business activities v2, phase 2): the branches an activity
  * may link, for the tree on the activity page: live categories on level 1 and 2 with how many
  * categories lie below each and how many published products it reaches (the same scope helper as
- * the seller's picker). Rule `catalog.business-activity.read`, admin population. A tree that
+ * the seller's picker), and the Market's locales for the page's name rows. Rule `catalog.business-activity.read`, admin population. A tree that
  * cannot be built, or more than {@link ACTIVITY_BRANCHES_MAX} branches, is `access.unavailable`.
  */
 export class BusinessActivityCategoryTree extends UseCase<
@@ -127,6 +129,10 @@ export class BusinessActivityCategoryTree extends UseCase<
       { readOnly: true },
     );
     if (!read.ok || read.value === null) return err({ code: 'access.unavailable' });
-    return ok({ branches: read.value });
+    const locales = this.deps.policy.locales(market);
+    return ok({
+      branches: read.value,
+      locales: { default: locales.default, supported: [...locales.supported] },
+    });
   }
 }

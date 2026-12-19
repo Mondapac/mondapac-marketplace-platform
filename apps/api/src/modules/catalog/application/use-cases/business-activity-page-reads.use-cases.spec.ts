@@ -384,6 +384,11 @@ describe.each(['AU', 'ZZ'] as const)('activity page reads in market %s', (code) 
       ]);
     });
 
+    it("answers the Market's locales for the name rows", async () => {
+      const result = await tree.execute(admin, {});
+      expect(result.ok && result.value.locales).toEqual({ default: locale, supported: [locale] });
+    });
+
     it('is admin-only and fails closed on a broken tree', async () => {
       expect(await tree.execute(seller, {})).toEqual({
         ok: false,

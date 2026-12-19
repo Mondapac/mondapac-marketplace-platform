@@ -209,6 +209,8 @@ export class BusinessActivityCategoryTreeBody {
       '`name`, `categoryCount` (live categories below) and `publishedProducts` (at or below).',
   })
   branches!: Record<string, unknown>[];
+  @ApiProperty({ description: "The Market's locales: `default` and `supported`." })
+  locales!: Record<string, unknown>;
 }
 
 export class BusinessActivityRevisionListBody {

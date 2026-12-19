@@ -329,7 +329,8 @@ export class BusinessActivityAdminController {
     summary: 'The category branches an activity may link',
     description:
       'Needs catalog.business-activity.read. Live categories on level 1 and 2, depth first, ' +
-      'each with the live categories below it and the published products it reaches.',
+      'each with the live categories below it and the published products it reaches, and the ' +
+      "Market's locales.",
   })
   @ApiOkResponse({ type: BusinessActivityCategoryTreeBody })
   @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
