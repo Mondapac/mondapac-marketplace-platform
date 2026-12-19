@@ -252,8 +252,17 @@ delivery rules, activity icons).
   its id while the request names it, so ticks recorded against an id stay meaningful; any other
   item gets a new id. Revisions keep the checklist (null on revisions written before phase 5, read
   as none); the history shows items `added`, `removed` and `changed` (field `checklist-item`).
-- The approval gates that require the ticks (seller review in `sellers`, first product in
-  `catalog`) come in the next PRs of phase 5.
+- Seller approval (phase 5 PR 2): `POST sellers/admin/:sellerId/review/approve` takes
+  `checklistItemIds`; every item of every activity the seller carries must be named
+  (`review.checklist-incomplete`, `details.missing`), and an id outside those checklists is
+  `review.checklist-changed` (stale page). The checklists come from catalog's in-process
+  `businessActivityReviewChecklists` (rule anonymous, never over HTTP) before unit 1; unit 1
+  checks the seller's activities did not change meanwhile. Ticks are `sellers.review_checks`
+  rows with code `checklist-<itemId>` (who and when; the text at the time is in the activity's
+  revisions). `GET sellers/admin/:sellerId/review/checklist?revisionId=` shows the page.
+  Catalog unavailable refuses the approval (fail closed). An activity without items needs no
+  tick, so existing activities (all `[]`) change nothing.
+- First product approval (catalog) comes in the next PR of phase 5.
 - `PUT .../:id` (edit) may turn an activity off only while no seller carries it
   (`business-activity.in-use`, 409; unread usage is 503): otherwise the deactivate route moves the
   sellers first (ADR-0040 obligation 2).

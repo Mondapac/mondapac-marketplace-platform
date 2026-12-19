@@ -3,7 +3,16 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { DecisionIntentKind } from '../../domain/decision-intent';
-import { registerGuard, type RegisterGuardRefused } from '../../domain/review-check';
+import {
+  checklistGuard,
+  registerGuard,
+  type RegisterGuardRefused,
+} from '../../domain/review-check';
+import {
+  sameAssignment,
+  type StoredActivityAssignment,
+} from '../../domain/seller-business-activities';
+import type { BusinessActivityChecklists } from '../ports/business-activity-directory';
 import type { AccessUnavailable, SellersUnavailable } from '../draft/draft-support';
 import type { FileNotFound } from '../draft/draft-view';
 import type { RegisterCheckRepository } from '../ports/register-check.repository';
@@ -29,6 +38,11 @@ export interface ReviewDecisionInput {
   readonly revisionId?: unknown;
   /** Reject only. Personal data for the seller: passed to `identity`, never kept or logged here. */
   readonly reason?: unknown;
+  /**
+   * Approve only (business activities v2, phase 5): the ids of the review checklist items the
+   * reviewer ticked, every item of every activity the seller carries. Left out is none.
+   */
+  readonly checklistItemIds?: unknown;
 }
 
 /**
@@ -62,6 +76,16 @@ export type ReviewDecisionFailure =
   | { readonly code: 'review.identifier-claimed' }
   /** The seller carries no main business activity (ADR-0040 decision 4): set it, then approve. */
   | { readonly code: 'review.activity-required' }
+  /**
+   * Not every review checklist item of the seller's activities was ticked (ADR-0040 decision 4).
+   * `missing` names the items left; the page reads the checklist again and asks for them.
+   */
+  | {
+      readonly code: 'review.checklist-incomplete';
+      readonly missing: readonly Id<'ActivityChecklistItem'>[];
+    }
+  /** The ticked items are not the seller's checklist now (an item or an activity changed). */
+  | { readonly code: 'review.checklist-changed' }
   | RegisterGuardRefused
   | { readonly code: IdentityRefusal }
   /** The reason's length or characters (identity's HF13), or a missing or malformed field. */
@@ -79,7 +103,13 @@ export interface ReviewDecisionDependencies extends SettlementDependencies {
   readonly registerPolicy: RegisterLookupPolicy;
   readonly reviewChecks: ReviewCheckRepository;
   readonly businessActivities: SellerBusinessActivityRepository;
+  /** The review checklists of the seller's activities, from catalog (phase 5). */
+  readonly activityChecklists: BusinessActivityChecklists;
 }
+
+/** The most checklist item ids an approval may name (10 activities of 10 items, with room). */
+export const MAX_CHECKLIST_ITEM_IDS = 200;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The largest reason passed on; `identity` applies its own rule (HF13) within it. */
 export const MAX_REASON_LENGTH = 2000;
@@ -91,7 +121,12 @@ function parsed(
   input: ReviewDecisionInput,
   kind: 'approve' | 'reject',
 ): Result<
-  { sellerId: Id<'Seller'>; revisionId: Id<'BusinessFileRevision'>; reason: string },
+  {
+    sellerId: Id<'Seller'>;
+    revisionId: Id<'BusinessFileRevision'>;
+    reason: string;
+    checklistItemIds: readonly Id<'ActivityChecklistItem'>[];
+  },
   | FileNotFound
   | Extract<ReviewDecisionFailure, { code: 'validation.failed' }>
   | { readonly code: 'seller-access.reason-required' }
@@ -110,10 +145,25 @@ function parsed(
       fields.push({ path: 'reason', code: 'length' });
     } else reason = input.reason;
   }
+  const checklistItemIds: Id<'ActivityChecklistItem'>[] = [];
+  const raw = input.checklistItemIds;
+  if (raw !== undefined && raw !== null) {
+    if (kind !== 'approve' || !Array.isArray(raw)) {
+      fields.push({ path: 'checklistItemIds', code: 'type' });
+    } else if (raw.length > MAX_CHECKLIST_ITEM_IDS) {
+      fields.push({ path: 'checklistItemIds', code: 'length' });
+    } else if (!raw.every((id): id is string => typeof id === 'string' && UUID.test(id))) {
+      fields.push({ path: 'checklistItemIds', code: 'format' });
+    } else {
+      for (const id of new Set(raw.map((value: string) => value.toLowerCase()))) {
+        checklistItemIds.push(id as Id<'ActivityChecklistItem'>);
+      }
+    }
+  }
   if (fields.length > 0 || revision === null || !revision.ok) {
     return err({ code: 'validation.failed', fields });
   }
-  return ok({ sellerId: seller.value, revisionId: revision.value, reason });
+  return ok({ sellerId: seller.value, revisionId: revision.value, reason, checklistItemIds });
 }
 
 /**
@@ -141,7 +191,7 @@ export async function decideOnRevision(
 ): Promise<Result<ReviewDecided, ReviewDecisionFailure>> {
   const request = parsed(input ?? {}, kind);
   if (!request.ok) return request;
-  const { sellerId, revisionId, reason } = request.value;
+  const { sellerId, revisionId, reason, checklistItemIds } = request.value;
   const { market } = context;
 
   let access;
@@ -153,13 +203,22 @@ export async function decideOnRevision(
   if (access === null) return err({ code: 'file.not-found' });
   if (access !== 'pending') return err({ code: 'seller-access.wrong-state' });
 
+  // Phase 5: the review checklist of the seller's activities, read before unit 1 (catalog opens a
+  // unit of its own); unit 1 checks that the activities it was read for are still the seller's.
+  let checklist: ChecklistBasis | null = null;
+  if (kind === 'approve') {
+    const basis = await checklistBasis(deps, context, sellerId, checklistItemIds);
+    if (!basis.ok) return basis;
+    checklist = basis.value;
+  }
+
   const attemptId = deps.ids.next<'DecisionAttempt'>();
   const intentKind: DecisionIntentKind =
     kind === 'approve' ? 'approve-requested' : 'reject-requested';
   let begun;
   try {
     begun = await deps.unitOfWork.run<void, ReviewDecisionFailure>(market, () =>
-      beginDecision(deps, context, sellerId, revisionId, intentKind, attemptId),
+      beginDecision(deps, context, sellerId, revisionId, intentKind, attemptId, checklist),
     );
   } catch (error) {
     return unavailable(context, 'begin-failed', error);
@@ -238,6 +297,7 @@ async function beginDecision(
   revisionId: Id<'BusinessFileRevision'>,
   intentKind: DecisionIntentKind,
   attemptId: Id<'DecisionAttempt'>,
+  checklist: ChecklistBasis | null,
 ): Promise<Result<void, ReviewDecisionFailure>> {
   const { market } = context;
   const { files, revisions, clock } = deps;
@@ -263,8 +323,12 @@ async function beginDecision(
   // ADR-0040 decision 4: a seller is approved with a main business activity, or its category
   // picker stays empty. The reviewer sets it first (PUT sellers/admin/:sellerId/business-activities).
   const carried = await deps.businessActivities.find(market, [sellerId]);
-  if ((carried.get(sellerId)?.mainActivityId ?? null) === null)
-    return err({ code: 'review.activity-required' });
+  const assignment = carried.get(sellerId) ?? NO_ACTIVITIES;
+  if (assignment.mainActivityId === null) return err({ code: 'review.activity-required' });
+  // The checklist was judged for these activities; another set (changed since) is a stale page.
+  if (checklist === null || !sameAssignment(checklist.assignment, assignment)) {
+    return err({ code: 'review.checklist-changed' });
+  }
 
   const settings = deps.registerPolicy.settingsOf(market);
   const index = revision.identifierIndex;
@@ -292,7 +356,62 @@ async function beginDecision(
       return err({ code: 'review.identifier-claimed' });
     }
   }
+  const { actor } = context;
+  if (checklist.itemIds.length > 0 && actor.kind === 'authenticated') {
+    await deps.reviewChecks.recordChecklistTicks(market, sellerId, revisionId, {
+      itemIds: checklist.itemIds,
+      by: actor.accountId,
+      at: now,
+    });
+  }
   return ok(undefined);
+}
+
+const NO_ACTIVITIES: StoredActivityAssignment = { mainActivityId: null, extraActivityIds: [] };
+
+/** The seller's activities an approval's checklist was judged for, and the items ticked. */
+interface ChecklistBasis {
+  readonly assignment: StoredActivityAssignment;
+  readonly itemIds: readonly Id<'ActivityChecklistItem'>[];
+}
+
+/**
+ * Reads the seller's activities (a read-only unit) and their review checklists (catalog, its own
+ * unit), and judges the ticked items against them ({@link checklistGuard}). A seller without a
+ * main activity passes here: unit 1 refuses it (`review.activity-required`). Catalog unavailable
+ * refuses the approval (fail closed).
+ */
+async function checklistBasis(
+  deps: ReviewDecisionDependencies,
+  context: CallContext,
+  sellerId: Id<'Seller'>,
+  given: readonly Id<'ActivityChecklistItem'>[],
+): Promise<Result<ChecklistBasis, ReviewDecisionFailure>> {
+  const { market } = context;
+  let assignment: StoredActivityAssignment;
+  try {
+    const carried = await deps.unitOfWork.run(
+      market,
+      async () => ok(await deps.businessActivities.find(market, [sellerId])),
+      { readOnly: true },
+    );
+    assignment = (carried.ok ? carried.value.get(sellerId) : undefined) ?? NO_ACTIVITIES;
+  } catch (error) {
+    return unavailable(context, 'checklist-activities-failed', error);
+  }
+  const activityIds = [
+    ...(assignment.mainActivityId === null ? [] : [assignment.mainActivityId]),
+    ...assignment.extraActivityIds,
+  ];
+  if (activityIds.length === 0) return ok({ assignment, itemIds: [] });
+  const lists = await deps.activityChecklists.checklistsOf(context, activityIds);
+  if (!lists.ok) return err({ code: 'access.unavailable' });
+  const required = activityIds.flatMap(
+    (id) => lists.value.get(id)?.items.map((item) => item.id) ?? [],
+  );
+  const judged = checklistGuard(required, given);
+  if (!judged.ok) return judged;
+  return ok({ assignment, itemIds: required });
 }
 
 function refusalOf(code: string, rule: string | undefined): ReviewDecisionFailure {

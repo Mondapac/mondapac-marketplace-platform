@@ -20,10 +20,11 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { DraftProgressRead } from '../application/use-cases/draft-progress-read.use-case';
 import { ReviewRead, type ReviewRevisionView } from '../application/use-cases/review-read.use-case';
+import { ReviewChecklistRead } from '../application/use-cases/review-checklist-read.use-case';
 import { DraftProgressBody } from './draft-progress.dto';
 import { errorOf } from './my-file.answer';
 import { SellersErrorBody } from './my-file.dto';
-import { ReviewReadBody, ReviewRevisionBody } from './review-read.dto';
+import { ReviewChecklistBody, ReviewReadBody, ReviewRevisionBody } from './review-read.dto';
 
 const revisionBody = (view: ReviewRevisionView): ReviewRevisionBody => ({
   ...view,
@@ -53,7 +54,60 @@ export class ReviewReadController {
   constructor(
     private readonly review: ReviewRead,
     private readonly progress: DraftProgressRead,
+    private readonly checklist: ReviewChecklistRead,
   ) {}
+
+  @Get(':sellerId/review/checklist')
+  @ApiOperation({
+    summary: "The review checklist of a seller's business activities (reviewer)",
+    description:
+      'Every item a reviewer ticks to approve the seller, by activity the seller carries (main ' +
+      'first), and for revisionId which items were ticked, by whom and when (business ' +
+      'activities v2 phase 5). Needs sellers.seller-file.review.',
+  })
+  @ApiParam({ name: 'sellerId', description: 'The seller id (UUID).' })
+  @ApiQuery({
+    name: 'revisionId',
+    required: false,
+    description: 'The revision under review; its ticks are returned. Left out: no ticks.',
+  })
+  @ApiOkResponse({ type: ReviewChecklistBody })
+  @ApiUnauthorizedResponse({
+    type: SellersErrorBody,
+    description: 'session.invalid or access.unauthenticated',
+  })
+  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({
+    type: SellersErrorBody,
+    description: 'file.not-found (also for an id of another Market or a malformed id)',
+  })
+  @ApiServiceUnavailableResponse({ type: SellersErrorBody, description: 'access.unavailable' })
+  async readChecklist(
+    @Call() context: CallContext,
+    @Param('sellerId') sellerId: string,
+    @Query('revisionId') revisionId: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ReviewChecklistBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.checklist.execute(context, { sellerId, revisionId });
+    this.#logger.log({
+      msg: 'sellers.review-checklist-route',
+      outcome: result.ok ? 'read' : result.error.code,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (!result.ok) throw errorOf(result.error, response);
+    return {
+      activities: result.value.activities.map((activity) => ({
+        ...activity,
+        items: activity.items.map((item) => ({
+          ...item,
+          ticked: item.ticked === null ? null : { ...item.ticked },
+        })),
+      })),
+      required: result.value.required,
+    };
+  }
 
   @Get(':sellerId/progress')
   @ApiOperation({

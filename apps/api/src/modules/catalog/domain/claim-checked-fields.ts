@@ -613,6 +613,10 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText:
       'the code, default-locale name and status of a business activity, read from BusinessActivityState; admin panel only',
   },
+  BusinessActivityReviewChecklist: {
+    noCustomerText:
+      'the label and the review checklist items of a business activity, read from BusinessActivityState (claim-checked when saved); admin panel only',
+  },
   RateVerdict: { noCustomerText: 'numbers' },
   SavedFilter: {
     noCustomerText:

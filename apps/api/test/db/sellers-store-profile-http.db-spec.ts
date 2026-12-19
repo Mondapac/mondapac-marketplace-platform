@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Temporal } from '@mondapac/shared-kernel';
+import { Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -50,6 +50,9 @@ import { createTestApp } from '../support/test-app';
 import { panelHeaders, TEST_MARKETS } from '../support/test-config';
 import { marketOf } from './persistence-support';
 import { storeProfileOwnerTestDatabaseUrl, storeProfileTestDatabaseUrl } from './test-database';
+
+/** A version 7 UUID: catalog reads activity ids only in that form. */
+const v7 = (): string => uuidV7(Date.now(), randomBytes(10));
 
 // The seller's store profile end to end on PostgreSQL (sellers slice 12 part 2), for both Market
 // fixtures: the whole application over HTTP, real identity, real authorisation, real certification
@@ -358,7 +361,7 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
          (market_id, tenant_id, seller_id, activity_id, is_main, assigned_by, assigned_at)
        SELECT market_id, tenant_id, seller_id, $3::uuid, true, $4::uuid, now()
          FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2`,
-      [code, sellerId, randomUUID(), randomUUID()],
+      [code, sellerId, v7(), randomUUID()],
     );
     const first = await app.get(ReviewApprove).execute(admin(), { sellerId, revisionId });
     if (!first.ok) {

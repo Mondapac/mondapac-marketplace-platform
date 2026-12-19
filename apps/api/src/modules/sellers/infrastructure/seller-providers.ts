@@ -134,6 +134,7 @@ import {
 import {
   BUSINESS_ACTIVITY_DIRECTORY,
   BUSINESS_ACTIVITY_LABELS,
+  BUSINESS_ACTIVITY_CHECKLISTS,
 } from '../application/ports/business-activity-directory';
 import { SELLER_ACTIVITY_CHANGE_REQUEST_REPOSITORY } from '../application/ports/seller-activity-change-request.repository';
 import type { SellerActivityChangeRequestRepository } from '../application/ports/seller-activity-change-request.repository';
@@ -541,6 +542,14 @@ export const sellerProviders: readonly FactoryProvider[] = [
   // The same late-bound object answers the activity labels (business activities v2 phase 3).
   {
     provide: BUSINESS_ACTIVITY_LABELS,
+    inject: [BUSINESS_ACTIVITY_DIRECTORY],
+    useFactory: (
+      directory: LateBoundBusinessActivityDirectory,
+    ): LateBoundBusinessActivityDirectory => directory,
+  },
+  // ... and the review checklists (business activities v2 phase 5).
+  {
+    provide: BUSINESS_ACTIVITY_CHECKLISTS,
     inject: [BUSINESS_ACTIVITY_DIRECTORY],
     useFactory: (
       directory: LateBoundBusinessActivityDirectory,
