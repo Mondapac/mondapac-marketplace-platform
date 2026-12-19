@@ -5,9 +5,14 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { AttributeLinksTab } from './attribute-links-tab.tsx';
-import { When } from '../shared/when.tsx';
+import type { ChangesListContext } from '../shared/revision-history/changes-list.tsx';
+import type {
+  RevisionFocus,
+  RevisionHistoryView,
+} from '../shared/revision-history/revision-history.tsx';
 import { CategoryAgeRulesSection } from './category-age-rules.tsx';
 import { CategoryImageSection } from './category-image.tsx';
+import { CategoryRevisions } from './category-revisions.tsx';
 import { CategoryToolbar } from './category-toolbar.tsx';
 import { directionOf, indexOf } from './tree-model.ts';
 import {
@@ -50,6 +55,9 @@ export function CategoryDetails({
   csrfToken = '',
   onChanged,
   onCreated,
+  historyList,
+  initialTab = 'details',
+  initialHistory,
 }: {
   readonly id: string;
   /** The tree the page shows: with it (and the permission) the category can be changed here. */
@@ -61,10 +69,22 @@ export function CategoryDetails({
   /** A change was saved: the owner reads the tree again and remounts this view. */
   readonly onChanged?: (note?: string, focusId?: string) => void;
   readonly onCreated?: (id: string, parentId: string) => void;
+  /**
+   * What the History tab's Changes super list needs (the Market's paging, the session). Given on
+   * the category's own page; without it (the pane beside the tree) Changes opens that page.
+   */
+  readonly historyList?: ChangesListContext;
+  /** The tab shown first (the page's `?tab=`). */
+  readonly initialTab?: DetailTab;
+  /** The History view and the revision it opens on (the page's `?view=&revision=&group=`). */
+  readonly initialHistory?: {
+    readonly view: RevisionHistoryView;
+    readonly focus: RevisionFocus | null;
+  };
 }) {
   const t = useTranslations('categories');
   const tl = useTranslations('load');
-  const [tab, setTab] = useState<DetailTab>('details');
+  const [tab, setTab] = useState<DetailTab>(initialTab);
   const [load, setLoad] = useState<Load>('loading');
   const [body, setBody] = useState<DetailBody | null>(null);
   const latest = useRef(0);
@@ -88,9 +108,9 @@ export function CategoryDetails({
   }, [id]);
 
   useEffect(() => {
-    setTab('details');
+    setTab(initialTab);
     void fetchDetail();
-  }, [fetchDetail]);
+  }, [fetchDetail, initialTab]);
 
   if (load === 'loading') {
     return <DetailSkeleton label={t('details.loading')} slowLabel={tl('slow')} rows={4} />;
@@ -159,7 +179,15 @@ export function CategoryDetails({
         />
       ) : null}
       {tab === 'products' ? <ProductsTab body={body} /> : null}
-      {tab === 'history' ? <HistoryTab body={body} /> : null}
+      {tab === 'history' ? (
+        <CategoryRevisions
+          categoryId={id}
+          {...(historyList === undefined ? {} : { list: historyList })}
+          {...(initialHistory === undefined
+            ? {}
+            : { initialView: initialHistory.view, initialFocus: initialHistory.focus })}
+        />
+      ) : null}
     </div>
   );
 }
@@ -358,40 +386,5 @@ function ProductsTab({ body }: { readonly body: DetailBody }) {
         <Row term={t('products.descendants')}>{impact.descendants}</Row>
       </dl>
     </div>
-  );
-}
-
-const KNOWN_KINDS = new Set([
-  'created',
-  'renamed',
-  'moved',
-  'merged',
-  'archived',
-  'details-changed',
-  'reordered',
-  'hidden',
-  'shown',
-  'slug-changed',
-  'discarded',
-]);
-
-function HistoryTab({ body }: { readonly body: DetailBody }) {
-  const t = useTranslations('categories');
-  const kindLabel = (kind: string): string =>
-    KNOWN_KINDS.has(kind) ? t(`history.kind.${kind}`) : t('history.kind-unknown');
-  if (body.revisions.length === 0) return <EmptyState icon="clock" title={t('history.empty')} />;
-  return (
-    <ol className="m-0 list-none p-0">
-      {body.revisions.map((revision) => (
-        <li key={revision.revisionNo} className="flex flex-col gap-0.5 border-b border-line py-3">
-          <span className="font-medium">
-            {t('history.revision', { no: revision.revisionNo })} · {kindLabel(revision.changeKind)}
-          </span>
-          <span className="text-sm text-fg-muted">
-            {t(`history.by-${revision.authorKind}`)} · <When iso={revision.createdAt} missing="" />
-          </span>
-        </li>
-      ))}
-    </ol>
   );
 }

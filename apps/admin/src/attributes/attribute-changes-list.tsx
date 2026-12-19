@@ -1,52 +1,27 @@
 'use client';
 
 import {
-  Button,
-  changesColumns,
-  type ListPagingMode,
-  type RevisionChangeView,
-  type SuperColumn,
-} from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useMemo } from 'react';
-import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
-import type { PagedFilterField, PagedListConfig } from '../shared/paged-list/types.ts';
-import { formatInstant } from '../shared/format.ts';
-import {
-  API_ATTRIBUTES,
-  REVISION_GROUP_NAMES,
-  type ChangeListRow,
-  type HistoryChangeRow,
-  type RevisionGroupName,
-} from './types.ts';
+  ChangesList,
+  type ChangesListContext,
+  type RevisionHistorySource,
+} from '../shared/revision-history/changes-list.tsx';
+import { API_ATTRIBUTES, REVISION_GROUP_NAMES, type RevisionGroupName } from './types.ts';
 
-/** What the Changes list needs from its page: the Market's paging and the session. */
-export interface ChangesListContext {
-  readonly paging: ListPagingMode;
-  readonly accountId: string;
-  readonly marketId: string;
-  readonly csrfToken: string;
-}
+export { changeViewOf, type ChangesListContext } from '../shared/revision-history/changes-list.tsx';
 
-export function changeViewOf(row: HistoryChangeRow): RevisionChangeView {
+/** Where an attribute's history lives and how the attribute pages word it. */
+export function attributeHistorySource(attributeId: string): RevisionHistorySource {
   return {
-    group: row.group,
-    label: row.label,
-    item: row.item,
-    locale: row.locale,
-    before: row.before,
-    after: row.after,
+    base: `${API_ATTRIBUTES}/${encodeURIComponent(attributeId)}`,
+    ns: 'attributes.revisions',
+    listNs: 'attributes.changes-list',
+    savedKey: 'admin.catalog.attribute-changes',
+    exportName: 'attribute-changes',
+    groups: REVISION_GROUP_NAMES,
   };
 }
 
-const COLUMNS = ['revision', 'change', 'item', 'before', 'after', 'who', 'when'] as const;
-
-/**
- * The Changes view of an attribute's History tab as a super list (rule 14): one row per change,
- * search, a type filter, sort, column choice, saved filters (personal and shared), CSV and XLSX
- * export, and page numbers or Previous and Next by the Market's "List paging" setting. A revision
- * (the Timeline's "Show all") narrows it to that revision until the admin shows all revisions.
- */
+/** The Changes view of an attribute's History tab: the shared Changes super list. */
 export function AttributeChangesList({
   attributeId,
   focus,
@@ -58,105 +33,12 @@ export function AttributeChangesList({
   readonly context: ChangesListContext;
   readonly onClearFocus?: () => void;
 }) {
-  const t = useTranslations('attributes.revisions');
-  const tl = useTranslations('attributes.changes-list');
-  const locale = useLocale();
-  const base = `${API_ATTRIBUTES}/${encodeURIComponent(attributeId)}`;
-
-  const columnDefs = useCallback(
-    (id: string, header: string): SuperColumn<ChangeListRow> => {
-      const labels = {
-        revision: t('col.revision'),
-        change: t('col.change'),
-        item: t('col.item'),
-        before: t('col.before'),
-        after: t('col.after'),
-        who: t('col.who'),
-        when: t('col.when'),
-      };
-      const found = changesColumns(labels).find((column) => column.id === id);
-      if (found === undefined) throw new Error(`unknown column ${id}`);
-      const authorOf = (row: ChangeListRow): string =>
-        row.by.kind === 'member' ? (row.by.displayName ?? t('who.former')) : t('who.platform');
-      return {
-        ...found,
-        header,
-        cell: (row) =>
-          found.cell({
-            ...changeViewOf(row),
-            revisionNo: row.revisionNo,
-            who: authorOf(row),
-            when: formatInstant(row.at, locale),
-            key: `${row.revisionNo}.${row.field}`,
-          }),
-      };
-    },
-    [t, locale],
-  );
-
-  const config: PagedListConfig<ChangeListRow> = useMemo(
-    () => ({
-      ns: 'attributes.changes-list',
-      endpoint: `${base}/changes`,
-      exportEndpoint: `${base}/changes/export`,
-      exportName: 'attribute-changes',
-      rowId: (row) => `${row.revisionNo}.${row.field}.${row.locale ?? ''}`,
-      rowName: (row) => `${t('revision', { number: row.revisionNo })}: ${row.label}`,
-      tabs: ['all'],
-      tabParams: () => (focus === null ? {} : { revision: String(focus.revision) }),
-      exportKeepsSort: true,
-      search: { max: 120 },
-      sorts: [
-        {
-          id: 'revision',
-          orders: [tl('sort.date.first'), tl('sort.date.second')],
-          defaultDirection: 'desc',
-        },
-      ],
-      defaultSort: 'revision',
-      fixedColumns: ['revision'],
-      optionalColumns: COLUMNS.filter((column) => column !== 'revision'),
-      defaultColumns: COLUMNS.filter((column) => column !== 'revision'),
-      columnDefs,
-      rowActions: () => [],
-      readOnly: true,
-      icon: 'search',
-      savedKey: 'admin.catalog.attribute-changes',
-    }),
-    [base, t, tl, columnDefs, focus],
-  );
-
-  const fields: readonly PagedFilterField[] = [
-    {
-      id: 'group',
-      label: tl('filter.name.group'),
-      options: REVISION_GROUP_NAMES.map((group) => ({
-        value: group,
-        label: t(`group.${group}`),
-      })),
-    },
-  ];
-
   return (
-    <PagedSuperList
-      key={focus === null ? 'all' : String(focus.revision)}
-      config={config}
-      paging={context.paging}
-      accountId={context.accountId}
-      marketId={context.marketId}
-      fields={fields}
-      csrfToken={context.csrfToken}
-      embedded
-      heading={
-        focus === null || onClearFocus === undefined ? undefined : (
-          <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-            {tl('showing-revision', { number: focus.revision })}
-            <Button variant="link" size="sm" onClick={onClearFocus}>
-              {tl('show-all-revisions')}
-            </Button>
-          </p>
-        )
-      }
+    <ChangesList
+      source={attributeHistorySource(attributeId)}
+      focus={focus}
+      context={context}
+      {...(onClearFocus === undefined ? {} : { onClearFocus })}
     />
   );
 }
