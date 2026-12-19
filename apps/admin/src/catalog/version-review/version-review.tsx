@@ -269,6 +269,7 @@ export function VersionReview({
             productId={read.productId}
             thisRevisionId={revision.revisionId}
             storeName={read.storeName}
+            hasPublished={read.published !== null}
           />
         </aside>
       </div>

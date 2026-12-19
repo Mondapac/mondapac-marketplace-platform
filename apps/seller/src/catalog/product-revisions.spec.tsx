@@ -81,21 +81,22 @@ describe('ProductRevisions (seller)', () => {
     );
     expect(screen.getByRole('heading', { level: 2, name: 'History' })).toBeTruthy();
     expect(newest.getAttribute('aria-expanded')).toBe('true');
-    expect(newest.textContent).toContain('Changed: name, new images');
+    expect(newest.textContent).toContain('Changed: name, new photos');
     expect(newest.textContent).toContain('Ali R.');
     expect(newest.textContent).toContain('Waiting for review');
 
     const override = screen.getByRole('button', { name: /Version 2/ });
     expect(override.getAttribute('aria-expanded')).toBe('false');
-    expect(override.textContent).toContain('Tax category set by Mondapac');
+    expect(override.textContent).toContain('Tax category set');
     expect(override.textContent).toContain('Mondapac team');
     expect(override.textContent).toContain('Live');
 
     const first = screen.getByRole('button', { name: /Version 1/ });
-    expect(first.textContent).toContain('First version');
+    expect(first.textContent).toContain('Created');
     expect(first.textContent).toContain('Former team member');
     fireEvent.click(first);
-    expect(screen.getByText(/^Sent back by Mondapac team · /)).toBeTruthy();
+    const sentBack = screen.getByText('Sent back by the Mondapac team', { selector: 'dd' });
+    expect(sentBack.querySelector('time')?.className).toContain('whitespace-nowrap');
     expect(screen.getByText('The photos need changes')).toBeTruthy();
     expect(screen.getByText('Showing 3 of 3 versions')).toBeTruthy();
   });

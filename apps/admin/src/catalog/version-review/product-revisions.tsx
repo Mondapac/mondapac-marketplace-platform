@@ -11,7 +11,7 @@ import {
   type RevisionFactsItem,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { callApi } from '../../api/client.ts';
 import { revisionHref } from '../review-queue-params.ts';
 
@@ -106,14 +106,16 @@ export function ProductRevisions({
   productId,
   thisRevisionId,
   storeName,
+  hasPublished,
 }: {
   readonly productId: string;
   /** The revision this page reviews: marked, and not linked to itself. */
   readonly thisRevisionId: string;
   readonly storeName: string | null;
+  /** Whether the product has a published revision to compare with. */
+  readonly hasPublished: boolean;
 }) {
   const t = useTranslations('catalog.version.history');
-  const tq = useTranslations('catalog.queue.reason');
   const td = useTranslations('catalog.version.decision');
   const locale = useLocale();
 
@@ -135,54 +137,78 @@ export function ProductRevisions({
   );
   const pages = useKeysetPages(load);
 
-  const actor = (by: RevisionActor, actingAs = false): string => {
+  // Who, as the first words of the line ("Dates Co", "Former admin") and inside a sentence
+  // ("by the Mondapac team", "by a former admin").
+  const actor = (by: RevisionActor, actingAs = false, inSentence = false): string => {
+    const who = inSentence ? 'who-in' : 'who';
     const name =
       by.kind === 'seller'
-        ? (storeName ?? t('who.seller'))
+        ? (storeName ?? t(`${who}.seller`))
         : by.kind === 'system'
-          ? t('who.system')
+          ? t(`${who}.system`)
           : by.kind === 'platform'
-            ? t('who.platform')
-            : (by.displayName ?? t('who.former'));
+            ? t(`${who}.platform`)
+            : (by.displayName ?? t(`${who}.former`));
     return actingAs ? t('who.acting', { name }) : name;
   };
-  const reasonLabel = (code: string) => (tq.has(code) ? tq(code) : code);
+  const fieldLabel = (code: string) => (t.has(`field.${code}`) ? t(`field.${code}`) : code);
   const kindLabel = (kind: string) => (t.has(`kind.${kind}`) ? t(`kind.${kind}`) : kind);
+  const outcomeLabel = (outcome: string) =>
+    t.has(`outcome.${outcome}`) ? t(`outcome.${outcome}`) : outcome;
 
   const summaryOf = (entry: ProductRevisionEntry): string => {
     if (entry.kind !== 'submission') return kindLabel(entry.kind);
-    const changed = entry.reasons.filter((reason) => reason !== 'never-published');
+    const changed = entry.reasons.filter(
+      (reason) => reason !== 'never-published' && reason !== 'approval-required',
+    );
     if (entry.no === 1 || entry.reasons.includes('never-published')) {
       return changed.length === 0
         ? t('summary.created')
-        : t('summary.created-with', { fields: changed.map(reasonLabel).join(', ') });
+        : t('summary.created-with', { fields: changed.map(fieldLabel).join(', ') });
     }
     return changed.length === 0
       ? t('summary.details')
-      : t('summary.changed', { fields: changed.map(reasonLabel).join(', ') });
+      : t('summary.changed', { fields: changed.map(fieldLabel).join(', ') });
+  };
+
+  // "Published by Sara K. · 18 Dec 2026, 10:45 am", "Published automatically · …", "Replaced by a
+  // newer revision · …": the time never breaks across lines.
+  const decisionOf = (decision: NonNullable<ProductRevisionEntry['decision']>): ReactNode => {
+    const at = (
+      <time dateTime={decision.at} className="whitespace-nowrap">
+        {absoluteTime(decision.at, locale)}
+      </time>
+    );
+    const what =
+      decision.outcome === 'published' && decision.publishKind === 'auto'
+        ? t('decision.auto')
+        : decision.outcome === 'superseded' &&
+            decision.supersededCause !== null &&
+            t.has(`decision.superseded.${decision.supersededCause}`)
+          ? t(`decision.superseded.${decision.supersededCause}`, {
+              who: actor(decision.by, false, true),
+            })
+          : decision.by.kind === 'system'
+            ? outcomeLabel(decision.outcome)
+            : t('decision.by', {
+                outcome: outcomeLabel(decision.outcome),
+                who: actor(decision.by, false, true),
+              });
+    return (
+      <>
+        {what}
+        <span aria-hidden="true"> · </span>
+        {at}
+      </>
+    );
   };
 
   const items = pages.rows.map((entry): RevisionFactsItem => {
     const decision = entry.decision;
-    const facts: { label: string; value: string }[] = [
-      { label: t('fact.kind'), value: kindLabel(entry.kind) },
-    ];
-    if (decision === null) {
-      facts.push({
-        label: t('fact.decision'),
-        value: entry.current === 'pending' ? t('waiting') : t('no-decision'),
-      });
-    } else {
-      facts.push({
-        label: t('fact.decision'),
-        value: t('decided', {
-          outcome: t.has(`outcome.${decision.outcome}`)
-            ? t(`outcome.${decision.outcome}`)
-            : decision.outcome,
-          who: actor(decision.by),
-          at: absoluteTime(decision.at, locale),
-        }),
-      });
+    const isThis = entry.revisionId === thisRevisionId;
+    const facts: { label: string; value: ReactNode }[] = [];
+    if (decision !== null) {
+      facts.push({ label: t('fact.decision'), value: decisionOf(decision) });
       if (decision.reasonCode !== null) {
         facts.push({
           label: t('fact.reason'),
@@ -191,24 +217,25 @@ export function ProductRevisions({
             : decision.reasonCode,
         });
       }
+    } else if (isThis && entry.current === 'pending') {
+      // The header shows "This version"; the waiting state moves into the card.
+      facts.push({ label: t('fact.decision'), value: t('waiting') });
     }
-    const isThis = entry.revisionId === thisRevisionId;
     const outcome = decision?.outcome;
+    // One label beside the title at most: this page's revision, else its state.
+    const badge = isThis ? (
+      <Badge tone="info">{t('this')}</Badge>
+    ) : entry.current === 'published' ? (
+      <Badge tone="success">{t('live')}</Badge>
+    ) : entry.current === 'pending' ? (
+      <Badge tone="attention">{t('waiting')}</Badge>
+    ) : outcome === undefined ? undefined : (
+      <Badge tone={OUTCOME_TONE[outcome] ?? 'neutral'}>{outcomeLabel(outcome)}</Badge>
+    );
     return {
       id: entry.revisionId,
       title: t('entry', { number: entry.no }),
-      badges: (
-        <>
-          {entry.current === 'published' ? <Badge tone="success">{t('live')}</Badge> : null}
-          {entry.current === 'pending' ? <Badge tone="attention">{t('waiting')}</Badge> : null}
-          {entry.current === null && outcome !== undefined ? (
-            <Badge tone={OUTCOME_TONE[outcome] ?? 'neutral'}>
-              {t.has(`outcome.${outcome}`) ? t(`outcome.${outcome}`) : outcome}
-            </Badge>
-          ) : null}
-          {isThis ? <Badge tone="info">{t('this')}</Badge> : null}
-        </>
-      ),
+      badges: badge,
       summary: summaryOf(entry),
       who: actor(entry.by, entry.actingAs),
       when: absoluteTime(entry.at, locale),
@@ -216,7 +243,7 @@ export function ProductRevisions({
       dateTime: entry.at,
       facts,
       actions:
-        isThis || entry.current === 'published' ? undefined : (
+        isThis || entry.current === 'published' || !hasPublished ? undefined : (
           <a
             className="text-sm font-medium text-link underline"
             href={revisionHref({ productId, revisionId: entry.revisionId })}
@@ -237,6 +264,7 @@ export function ProductRevisions({
         moreFailed={pages.moreFailed}
         labels={{
           loading: t('loading'),
+          listLabel: t('list'),
           empty: t('none'),
           error: t('failed'),
           retry: t('retry'),

@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Banner } from '../form/banner.tsx';
 import { Button } from '../form/button.tsx';
+import { EmptyState } from '../form/empty-state.tsx';
+import { LoadError } from '../form/load-error.tsx';
 import { RevisionCard } from './revision-card.tsx';
 
 /** One revision of a record whose changes are not itemised (a product version), as the page words it. */
@@ -30,6 +31,8 @@ export interface RevisionFactsItem {
 
 export interface RevisionFactsListLabels {
   readonly loading: string;
+  /** The list's accessible name ("Revisions of this product"). */
+  readonly listLabel: string;
   readonly empty: string;
   readonly error: string;
   readonly retry: string;
@@ -76,36 +79,31 @@ export function RevisionFactsList({
 
   if (state === 'loading') {
     return (
-      <div role="status">
-        <span className="sr-only">{labels.loading}</span>
-        <ul aria-hidden="true" className="flex flex-col gap-2">
-          {[0, 1, 2].map((row) => (
-            <li
-              key={row}
-              className="flex flex-col gap-2 rounded-md border border-line p-4 motion-safe:animate-pulse"
-            >
-              <span className="h-3 w-2/5 rounded-sm bg-muted" />
-              <span className="h-3 w-3/5 rounded-sm bg-muted" />
-            </li>
-          ))}
-        </ul>
+      <div role="status" aria-label={labels.loading} className="flex flex-col gap-3">
+        {[0, 1, 2].map((index) => (
+          <div
+            key={index}
+            aria-hidden="true"
+            className="h-20 animate-pulse rounded-md border border-line bg-muted"
+          />
+        ))}
       </div>
     );
   }
   if (state === 'error') {
     return (
-      <div className="flex flex-col items-start gap-3">
-        <Banner tone="critical">{labels.error}</Banner>
-        <Button variant="secondary" onClick={onRetry}>
-          {labels.retry}
-        </Button>
-      </div>
+      <LoadError
+        message={labels.error}
+        retryLabel={labels.retry}
+        onRetry={onRetry}
+        className="py-2"
+      />
     );
   }
-  if (items.length === 0) return <p className="text-sm text-fg-muted">{labels.empty}</p>;
+  if (items.length === 0) return <EmptyState size="compact" icon="clock" title={labels.empty} />;
   return (
     <div className="flex flex-col gap-3">
-      <ul className="flex flex-col gap-2">
+      <ol aria-label={labels.listLabel} className="flex flex-col gap-3">
         {items.map((item) => (
           <RevisionCard
             key={item.id}
@@ -116,7 +114,7 @@ export function RevisionFactsList({
               <>
                 <span>{item.who}</span>
                 <span aria-hidden="true"> · </span>
-                <time dateTime={item.dateTime} title={item.whenHint}>
+                <time dateTime={item.dateTime} title={item.whenHint} className="whitespace-nowrap">
                   {item.when}
                 </time>
               </>
@@ -125,11 +123,13 @@ export function RevisionFactsList({
             onToggle={() => toggle(item.id)}
           >
             {item.facts.length === 0 ? null : (
-              <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
-                {item.facts.map((fact) => (
+              <dl className="grid grid-cols-1 gap-x-4 text-sm sm:grid-cols-[max-content_1fr] sm:gap-y-2">
+                {item.facts.map((fact, index) => (
                   <div key={fact.label} className="contents">
-                    <dt className="text-fg-muted">{fact.label}</dt>
-                    <dd className="min-w-0 wrap-anywhere text-fg">{fact.value}</dd>
+                    <dt className={`text-fg-muted ${index === 0 ? '' : 'mt-3 sm:mt-0'}`}>
+                      {fact.label}
+                    </dt>
+                    <dd className="mt-0.5 min-w-0 wrap-anywhere text-fg sm:mt-0">{fact.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -139,18 +139,20 @@ export function RevisionFactsList({
             )}
           </RevisionCard>
         ))}
-      </ul>
+      </ol>
       {labels.showing === undefined ? null : (
-        <p className="text-sm text-fg-muted">{labels.showing}</p>
+        <p className="text-sm text-fg-muted" aria-live="polite">
+          {labels.showing}
+        </p>
       )}
       {hasMore ? (
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-col items-start gap-2">
           {moreFailed ? (
             <p role="alert" className="text-sm text-critical-fg">
               {labels.moreFailed}
             </p>
           ) : null}
-          <Button variant="secondary" onClick={onLoadMore} disabled={loadingMore}>
+          <Button variant="secondary" loading={loadingMore} onClick={onLoadMore}>
             {labels.loadMore}
           </Button>
         </div>
@@ -180,9 +182,12 @@ export function useKeysetPages<T, C>(load: (next: C | null) => Promise<KeysetPag
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   const ticket = useRef(0);
+  // A second click while a page is on its way reads nothing: state updates are not seen in time.
+  const inFlight = useRef(false);
 
   const first = useCallback(async () => {
     const mine = (ticket.current += 1);
+    inFlight.current = false;
     setState('loading');
     setMoreFailed(false);
     setLoadingMore(false);
@@ -203,12 +208,14 @@ export function useKeysetPages<T, C>(load: (next: C | null) => Promise<KeysetPag
   }, [first]);
 
   const more = useCallback(async () => {
-    if (next === null || loadingMore) return;
+    if (next === null || inFlight.current) return;
+    inFlight.current = true;
     const mine = ticket.current;
     setLoadingMore(true);
     setMoreFailed(false);
     const page = await load(next);
     if (mine !== ticket.current) return;
+    inFlight.current = false;
     setLoadingMore(false);
     if (page === null) {
       setMoreFailed(true);
@@ -217,7 +224,7 @@ export function useKeysetPages<T, C>(load: (next: C | null) => Promise<KeysetPag
     setRows((current) => [...current, ...page.items]);
     setNext(page.next);
     setTotal(page.total);
-  }, [load, next, loadingMore]);
+  }, [load, next]);
 
   return {
     state,

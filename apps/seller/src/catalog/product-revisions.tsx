@@ -3,6 +3,7 @@
 import {
   absoluteTime,
   Badge,
+  Card,
   relativeTime,
   RevisionFactsList,
   useKeysetPages,
@@ -10,7 +11,7 @@ import {
   type RevisionFactsItem,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useId } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 
 /**
@@ -32,6 +33,8 @@ export interface ProductVersionEntry {
   readonly current: 'published' | 'pending' | null;
   readonly decision: {
     readonly outcome: string;
+    readonly publishKind?: string | null;
+    readonly supersededCause?: string | null;
     readonly reasonCode: string | null;
     readonly at: string;
     readonly by: VersionActor;
@@ -100,7 +103,6 @@ const OUTCOME_TONE: Readonly<Record<string, 'success' | 'critical' | 'neutral'>>
 export function ProductRevisions({ productId }: { readonly productId: string }) {
   const t = useTranslations('catalog.history');
   const locale = useLocale();
-  const headingId = useId();
 
   const load = useCallback(
     async (before: number | null): Promise<KeysetPage<ProductVersionEntry, number> | null> => {
@@ -120,14 +122,17 @@ export function ProductRevisions({ productId }: { readonly productId: string }) 
   );
   const pages = useKeysetPages(load);
 
-  const actor = (by: VersionActor): string =>
-    by.kind === 'platform'
-      ? t('who.platform')
+  // Who, as the first words of the line ("Your team") and inside a sentence ("by your team").
+  const actor = (by: VersionActor, inSentence = false): string => {
+    const who = inSentence ? 'who-in' : 'who';
+    return by.kind === 'platform'
+      ? t(`${who}.platform`)
       : by.kind === 'system'
-        ? t('who.system')
+        ? t(`${who}.system`)
         : by.kind === 'team' || by.kind === 'seller'
-          ? t('who.team')
-          : (by.displayName ?? t('who.former'));
+          ? t(`${who}.team`)
+          : (by.displayName ?? t(`${who}.former`));
+  };
   const fieldLabel = (code: string) => (t.has(`field.${code}`) ? t(`field.${code}`) : code);
   const kindLabel = (kind: string) => (t.has(`kind.${kind}`) ? t(`kind.${kind}`) : kind);
   const outcomeLabel = (outcome: string) =>
@@ -144,23 +149,39 @@ export function ProductRevisions({ productId }: { readonly productId: string }) 
       : t('summary.changed', { fields: changed.map(fieldLabel).join(', ') });
   };
 
+  // "Published by the Mondapac team · 18 Dec 2026, 10:45 am": the time never breaks across lines.
+  const decisionOf = (decision: NonNullable<ProductVersionEntry['decision']>): ReactNode => {
+    const what =
+      decision.outcome === 'published' && decision.publishKind === 'auto'
+        ? t('decision.auto')
+        : decision.outcome === 'superseded' &&
+            typeof decision.supersededCause === 'string' &&
+            t.has(`decision.superseded.${decision.supersededCause}`)
+          ? t(`decision.superseded.${decision.supersededCause}`, {
+              who: actor(decision.by, true),
+            })
+          : decision.by.kind === 'system'
+            ? outcomeLabel(decision.outcome)
+            : t('decision.by', {
+                outcome: outcomeLabel(decision.outcome),
+                who: actor(decision.by, true),
+              });
+    return (
+      <>
+        {what}
+        <span aria-hidden="true"> · </span>
+        <time dateTime={decision.at} className="whitespace-nowrap">
+          {absoluteTime(decision.at, locale)}
+        </time>
+      </>
+    );
+  };
+
   const items = pages.rows.map((entry): RevisionFactsItem => {
     const { decision } = entry;
-    const facts: { label: string; value: string }[] = [];
-    if (decision === null) {
-      facts.push({
-        label: t('fact.decision'),
-        value: entry.current === 'pending' ? t('waiting') : t('no-decision'),
-      });
-    } else {
-      facts.push({
-        label: t('fact.decision'),
-        value: t('decided', {
-          outcome: outcomeLabel(decision.outcome),
-          who: actor(decision.by),
-          at: absoluteTime(decision.at, locale),
-        }),
-      });
+    const facts: { label: string; value: ReactNode }[] = [];
+    if (decision !== null) {
+      facts.push({ label: t('fact.decision'), value: decisionOf(decision) });
       if (decision.reasonCode !== null) {
         facts.push({
           label: t('fact.reason'),
@@ -192,10 +213,7 @@ export function ProductRevisions({ productId }: { readonly productId: string }) 
   });
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-lg font-semibold">
-        {t('title')}
-      </h2>
+    <Card title={t('title')}>
       <RevisionFactsList
         state={pages.state}
         items={items}
@@ -204,6 +222,7 @@ export function ProductRevisions({ productId }: { readonly productId: string }) 
         moreFailed={pages.moreFailed}
         labels={{
           loading: t('loading'),
+          listLabel: t('list'),
           empty: t('none'),
           error: t('failed'),
           retry: t('retry'),
@@ -214,6 +233,6 @@ export function ProductRevisions({ productId }: { readonly productId: string }) 
         onLoadMore={pages.loadMore}
         onRetry={pages.retry}
       />
-    </section>
+    </Card>
   );
 }

@@ -3537,10 +3537,8 @@
       "showing": "Showing {shown} of {total, plural, one {# version} other {# versions}}",
       "live": "Live",
       "waiting": "Waiting for review",
-      "no-decision": "No decision",
-      "decided": "{outcome} by {who} · {at}",
       "summary": {
-        "created": "First version",
+        "created": "Created",
         "details": "Details changed",
         "changed": "Changed: {fields}"
       },
@@ -3548,11 +3546,12 @@
         "platform-categories": "category",
         "tax-category": "tax category",
         "name": "name",
-        "primary-image": "main image",
-        "image-added-or-replaced": "new images",
+        "primary-image": "main photo",
+        "image-added-or-replaced": "new photos",
         "variant-removed": "removed variants",
         "gtin-changed": "variant barcodes (GTIN)",
-        "topics-changed": "tags"
+        "topics-changed": "tags",
+        "axis-added": "new variant options"
       },
       "fact": {
         "decision": "Decision",
@@ -3567,8 +3566,8 @@
       "kind": {
         "submission": "Submitted",
         "revert": "Reverted to an earlier version",
-        "tax-override": "Tax category set by Mondapac",
-        "category-override": "Category set by Mondapac"
+        "tax-override": "Tax category set",
+        "category-override": "Category set"
       },
       "outcome": {
         "published": "Published",
@@ -3585,6 +3584,23 @@
         "tax-category": "The tax category doesn't fit",
         "duplicate": "The product is already on Mondapac",
         "other": "A problem we explained in the email we sent you"
+      },
+      "list": "Versions of this product",
+      "decision": {
+        "by": "{outcome} by {who}",
+        "auto": "Published automatically",
+        "superseded": {
+          "resubmitted": "Replaced by a newer version",
+          "withdrawn": "Withdrawn by {who}",
+          "promoted": "Replaced when the product moved to the Mondapac catalogue",
+          "matched": "Replaced when the product was matched to a Mondapac product"
+        }
+      },
+      "who-in": {
+        "platform": "the Mondapac team",
+        "system": "Mondapac",
+        "team": "your team",
+        "former": "a former team member"
       }
     }
   },

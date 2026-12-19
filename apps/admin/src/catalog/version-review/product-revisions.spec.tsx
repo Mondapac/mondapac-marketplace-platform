@@ -36,10 +36,15 @@ function entry(no: number, over: Partial<ProductRevisionEntry> = {}): ProductRev
 const page = (items: ProductRevisionEntry[], next: number | null, total: number) =>
   ({ ok: true, status: 200, body: { items, next, total } }) as const;
 
-function mount(thisRevision = R(3), storeName: string | null = 'Cedar Lane') {
+function mount(thisRevision = R(3), storeName: string | null = 'Cedar Lane', hasPublished = true) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
-      <ProductRevisions productId={PRODUCT} thisRevisionId={thisRevision} storeName={storeName} />
+      <ProductRevisions
+        productId={PRODUCT}
+        thisRevisionId={thisRevision}
+        storeName={storeName}
+        hasPublished={hasPublished}
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -55,7 +60,7 @@ describe('ProductRevisions', () => {
     call.mockResolvedValueOnce(
       page(
         [
-          entry(3, { current: 'pending', reasons: ['name', 'primary-image'] }),
+          entry(3, { current: 'pending', reasons: ['name', 'primary-image', 'approval-required'] }),
           entry(2, {
             current: 'published',
             by: { kind: 'member', displayName: 'Sara K.' },
@@ -95,10 +100,14 @@ describe('ProductRevisions', () => {
     // Only the newest is open.
     expect(cards).toHaveLength(1);
     expect(cards[0]!.textContent).toContain('Revision 3');
-    expect(cards[0]!.textContent).toContain('Changed: Name, Main photo');
+    expect(cards[0]!.textContent).toContain('Changed: name, main photo');
+    expect(cards[0]!.textContent).not.toContain('pproval');
     expect(cards[0]!.textContent).toContain('Cedar Lane');
+    // One label beside the title: this page's revision; its waiting state moves into the card.
+    expect(within(cards[0]!).getByText('This version')).toBeTruthy();
+    expect(within(cards[0]!).queryByText('Waiting for review')).toBeNull();
     expect(screen.getByText('Waiting for review', { selector: 'dd' })).toBeTruthy();
-    expect(screen.getByText('This version')).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Revisions of this product' }).tagName).toBe('OL');
     // The page's own version links nowhere.
     expect(screen.queryByRole('link', { name: 'Compare with published' })).toBeNull();
 
@@ -106,7 +115,8 @@ describe('ProductRevisions', () => {
     expect(second.textContent).toContain('Sara K. for the seller');
     expect(second.textContent).toContain('Live');
     fireEvent.click(second);
-    expect(screen.getByText(/^Published by Dana P\. · /)).toBeTruthy();
+    const published = screen.getByText('Published by Dana P.', { selector: 'dd' });
+    expect(published.querySelector('time')?.className).toContain('whitespace-nowrap');
     // The live one is what the others compare with: no link on it either.
     expect(screen.queryByRole('link', { name: 'Compare with published' })).toBeNull();
 
@@ -114,7 +124,7 @@ describe('ProductRevisions', () => {
     expect(first.textContent).toContain('Created');
     expect(first.textContent).toContain('Sent back');
     fireEvent.click(first);
-    expect(screen.getByText(/^Sent back by Former team member · /)).toBeTruthy();
+    expect(screen.getByText('Sent back by a former admin', { selector: 'dd' })).toBeTruthy();
     expect(screen.getByText('Photos')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Compare with published' }).getAttribute('href')).toBe(
       `/review/products/${PRODUCT}/revisions/${R(1)}`,
@@ -146,7 +156,7 @@ describe('ProductRevisions', () => {
     let answer: (value: unknown) => void = () => undefined;
     call.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)) as never);
     mount();
-    expect(screen.getByRole('status').textContent).toContain('Loading the history');
+    expect(screen.getByRole('status', { name: 'Loading the history' })).toBeTruthy();
     answer({ ok: false, failure: { status: 503, code: 'access.unavailable' } });
     await screen.findByText('The history could not be loaded.');
     call.mockResolvedValueOnce(page([], null, 0));
@@ -184,10 +194,51 @@ describe('ProductRevisions', () => {
     );
     mount(R(9), null);
     const card = await screen.findByRole('button', { name: /Revision 2/ });
-    expect(card.textContent).toContain('Tax category set by an admin');
-    expect(screen.getByText(/^Replaced by Platform · /)).toBeTruthy();
+    expect(card.textContent).toContain('Tax category set');
+    expect(screen.getByText('Replaced by a newer revision', { selector: 'dd' })).toBeTruthy();
+    // No Kind fact: the summary already says it.
+    expect(screen.queryByText('Kind')).toBeNull();
     const oldest = screen.getByRole('button', { name: /Revision 1/ });
     expect(within(oldest).getByText('The seller')).toBeTruthy();
+  });
+
+  it('words an automatic publication and a seller withdrawal, and hides Compare with nothing published', async () => {
+    call.mockResolvedValueOnce(
+      page(
+        [
+          entry(2, {
+            reasons: ['axis-added'],
+            decision: {
+              outcome: 'superseded',
+              publishKind: null,
+              supersededCause: 'withdrawn',
+              reasonCode: null,
+              at: '2026-12-18T11:00:00Z',
+              by: { kind: 'seller', displayName: null },
+            },
+          }),
+          entry(1, {
+            decision: {
+              outcome: 'published',
+              publishKind: 'auto',
+              supersededCause: null,
+              reasonCode: null,
+              at: '2026-12-17T11:00:00Z',
+              by: { kind: 'system', displayName: null },
+            },
+          }),
+        ],
+        null,
+        2,
+      ),
+    );
+    mount(R(9), 'Cedar Lane', false);
+    const card = await screen.findByRole('button', { name: /Revision 2/ });
+    expect(card.textContent).toContain('Changed: variant option added');
+    expect(screen.getByText('Withdrawn by Cedar Lane', { selector: 'dd' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Revision 1/ }));
+    expect(screen.getByText('Published automatically', { selector: 'dd' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Compare with published' })).toBeNull();
   });
 });
 

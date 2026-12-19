@@ -7955,8 +7955,8 @@
         "kind": {
           "submission": "Submitted",
           "revert": "Reverted to an earlier version",
-          "tax-override": "Tax category set by an admin",
-          "category-override": "Category set by an admin"
+          "tax-override": "Tax category set",
+          "category-override": "Category set"
         },
         "waiting": "Waiting for review",
         "outcome": {
@@ -7972,8 +7972,6 @@
         "more-failed": "Older revisions could not be loaded. Try again.",
         "showing": "Showing {shown} of {total, plural, one {# revision} other {# revisions}}",
         "compare": "Compare with published",
-        "no-decision": "No decision",
-        "decided": "{outcome} by {who} · {at}",
         "summary": {
           "created": "Created",
           "created-with": "Created · {fields}",
@@ -7981,7 +7979,6 @@
           "changed": "Changed: {fields}"
         },
         "fact": {
-          "kind": "Kind",
           "decision": "Decision",
           "reason": "Reason"
         },
@@ -7989,8 +7986,36 @@
           "seller": "The seller",
           "system": "Platform",
           "platform": "Mondapac team",
-          "former": "Former team member",
+          "former": "Former admin",
           "acting": "{name} for the seller"
+        },
+        "list": "Revisions of this product",
+        "decision": {
+          "by": "{outcome} by {who}",
+          "auto": "Published automatically",
+          "superseded": {
+            "resubmitted": "Replaced by a newer revision",
+            "withdrawn": "Withdrawn by {who}",
+            "promoted": "Replaced when the product moved to the platform catalogue",
+            "matched": "Replaced when the product was matched to a platform product"
+          }
+        },
+        "field": {
+          "platform-categories": "category",
+          "tax-category": "tax category",
+          "name": "name",
+          "primary-image": "main photo",
+          "image-added-or-replaced": "new photos",
+          "variant-removed": "variant removed",
+          "gtin-changed": "GTIN changed",
+          "topics-changed": "tags",
+          "axis-added": "variant option added"
+        },
+        "who-in": {
+          "seller": "the seller",
+          "system": "the platform",
+          "platform": "the Mondapac team",
+          "former": "a former admin"
         }
       },
       "topic-archived": "{name} (archived)"
