@@ -186,6 +186,10 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX platform_import_jobs_market_id_file_purge_idx ON catalog.platform_import_jobs USING btree (market_id, checked_at, id) WHERE (file_deleted_at IS NULL)',
   'catalog.platform_import_jobs_market_id_queue_idx':
     "CREATE INDEX platform_import_jobs_market_id_queue_idx ON catalog.platform_import_jobs USING btree (market_id, created_at, id) WHERE (state = ANY (ARRAY['queued'::text, 'running'::text]))",
+  'catalog.product_diet_reviews_decided_idx':
+    "CREATE INDEX product_diet_reviews_decided_idx ON catalog.product_diet_reviews USING btree (market_id, status, decided_at, opened_at, id) WHERE (status <> 'open'::text)",
+  'catalog.product_diet_reviews_open_product_key':
+    "CREATE UNIQUE INDEX product_diet_reviews_open_product_key ON catalog.product_diet_reviews USING btree (market_id, product_id) WHERE (status = 'open'::text)",
   'catalog.platform_import_jobs_market_id_account_running_key':
     "CREATE UNIQUE INDEX platform_import_jobs_market_id_account_running_key ON catalog.platform_import_jobs USING btree (market_id, started_by_account_id) WHERE (state = ANY (ARRAY['queued'::text, 'running'::text]))",
   // docs/design/data/catalog.md 3.31: the seller import. One queued or running import per seller,
