@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  LinkButton,
   Banner,
   Card,
   CategoryChooser,
@@ -10,6 +11,7 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
+import { REQUEST_CHANGE_HREF } from '../store-profile/business-activities.ts';
 import { useCategoryChoices } from './category-choices.ts';
 import type { CategoryIssues } from './category-issues.ts';
 import { pickLabel } from './draft-content.ts';
@@ -93,7 +95,12 @@ export function ClassificationSection({
   return (
     <Card title={t('classification')}>
       {choices.state === 'ready' && choices.noActivity ? (
-        <Banner tone="attention">{t('categories-no-activity')}</Banner>
+        <Banner tone="attention">
+          <p>{t('categories-no-activity')}</p>
+          <LinkButton variant="secondary" href={REQUEST_CHANGE_HREF} className="mt-2">
+            {t('request-activity')}
+          </LinkButton>
+        </Banner>
       ) : null}
       <CategoryChooser
         choices={choiceList}

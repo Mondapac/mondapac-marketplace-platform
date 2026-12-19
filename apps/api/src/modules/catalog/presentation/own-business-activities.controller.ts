@@ -32,6 +32,15 @@ export class OwnBusinessActivityChoiceBody {
     description: "The name by locale. Show the seller's language, else `defaultLocale`.",
   })
   names!: Record<string, string>;
+
+  @ApiProperty({
+    type: [String],
+    nullable: true,
+    description:
+      "The names of the departments (linked categories) it opens, in the Market's default " +
+      'locale. Null when the category tree could not be read.',
+  })
+  departments!: string[] | null;
 }
 
 export class OwnBusinessActivitiesBody {
@@ -66,8 +75,8 @@ export class OwnBusinessActivitiesController {
     summary: 'The business activities a seller may choose',
     description:
       'The active activities of the Market with their names by locale. Needs ' +
-      'catalog.own-product.edit; allowed while the seller is not approved. Nothing else of the ' +
-      'activity (scope, categories) is returned.',
+      'catalog.own-product.edit; allowed while the seller is not approved. Besides the names, ' +
+      'only the department names each activity opens; no category id or description.',
   })
   @ApiOkResponse({ type: OwnBusinessActivitiesBody })
   @ApiUnauthorizedResponse({
@@ -89,7 +98,11 @@ export class OwnBusinessActivitiesController {
     });
     if (!result.ok) throw refusalWith(STATUS, result.error, response, context);
     return {
-      items: result.value.items.map((item) => ({ ...item, names: { ...item.names } })),
+      items: result.value.items.map((item) => ({
+        ...item,
+        names: { ...item.names },
+        departments: item.departments === null ? null : [...item.departments],
+      })),
       defaultLocale: result.value.defaultLocale,
     };
   }
