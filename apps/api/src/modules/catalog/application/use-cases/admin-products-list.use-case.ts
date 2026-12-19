@@ -83,6 +83,8 @@ export interface AdminProductsListInput {
   readonly categoryId?: unknown;
   readonly typeCode?: unknown;
   readonly sellerId?: unknown;
+  /** A brand id: only products whose brand is this brand. */
+  readonly brandId?: unknown;
   /** `needs-attention`: published products whose shop photos carry a quality warning (photo studio 3d). */
   readonly photo?: unknown;
   readonly sort?: unknown;
@@ -200,6 +202,7 @@ const KEYS = new Set<string>([
   'categoryId',
   'typeCode',
   'sellerId',
+  'brandId',
   'photo',
   'sort',
   'direction',
@@ -218,6 +221,7 @@ export interface ProductSelector {
   readonly categoryId: Id<'Category'> | null;
   readonly typeCode: string | null;
   readonly sellerId: Id<'Seller'> | null;
+  readonly brandId: Id<'Brand'> | null;
   readonly photo: AdminProductPhotoFilter | null;
 }
 
@@ -254,7 +258,7 @@ function idOf<K extends string>(
 
 /**
  * The selector part of a closed record: `view`, `q`, `scope`, `status`, `categoryId`, `typeCode`,
- * `sellerId` and `photo`, each checked as the list checks it. Keys of the record that are not selector
+ * `sellerId`, `brandId` and `photo`, each checked as the list checks it. Keys of the record that are not selector
  * keys are ignored here (the caller owns them).
  */
 export function parseSelector(
@@ -272,6 +276,8 @@ export function parseSelector(
   if (!categoryId.ok) return categoryId;
   const sellerId = idOf<'Seller'>(at('sellerId'), record['sellerId']);
   if (!sellerId.ok) return sellerId;
+  const brandId = idOf<'Brand'>(at('brandId'), record['brandId']);
+  if (!brandId.ok) return brandId;
   const photo = oneOf(at('photo'), record['photo'], ADMIN_PRODUCT_PHOTO_FILTERS, null);
   if (!photo.ok) return photo;
   let text: string | null = null;
@@ -298,6 +304,7 @@ export function parseSelector(
     categoryId: categoryId.value,
     typeCode,
     sellerId: sellerId.value,
+    brandId: brandId.value,
     photo: photo.value,
   });
 }
@@ -316,6 +323,7 @@ export function filterOfSelector(
     categoryId: selector.categoryId,
     typeCode: selector.typeCode,
     sellerId: selector.sellerId,
+    brandId: selector.brandId,
     photo: selector.photo,
     text: selector.text,
     locale,

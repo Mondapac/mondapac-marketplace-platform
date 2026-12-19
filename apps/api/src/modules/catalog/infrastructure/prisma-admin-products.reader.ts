@@ -68,6 +68,7 @@ function whereOf(
     ...(filter.scope === null ? {} : { scope: filter.scope }),
     ...(filter.typeCode === null ? {} : { typeCode: filter.typeCode }),
     ...(filter.sellerId === null ? {} : { ownerSellerId: filter.sellerId }),
+    ...(filter.brandId === null ? {} : { brandId: filter.brandId }),
     ...(and.length === 0 ? {} : { AND: and }),
   };
 }

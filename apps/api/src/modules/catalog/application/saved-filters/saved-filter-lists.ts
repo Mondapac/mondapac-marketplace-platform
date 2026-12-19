@@ -28,6 +28,7 @@ export interface ProductsFilterPayload {
     readonly categoryId?: string;
     readonly typeCode?: string;
     readonly sellerId?: string;
+    readonly brandId?: string;
     readonly photo?: string;
   };
   readonly sort: (typeof ADMIN_PRODUCT_SORTS)[number];
@@ -45,7 +46,15 @@ export interface SavedFilterListDefinition {
 }
 
 const PAYLOAD_KEYS = new Set(['v', 'view', 'q', 'filters', 'sort', 'direction']);
-const FILTER_KEYS = ['scope', 'status', 'categoryId', 'typeCode', 'sellerId', 'photo'] as const;
+const FILTER_KEYS = [
+  'scope',
+  'status',
+  'categoryId',
+  'typeCode',
+  'sellerId',
+  'brandId',
+  'photo',
+] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -87,6 +96,7 @@ function parseProductsPayload(raw: unknown): Result<ProductsFilterPayload, Valid
       ...(f.categoryId === null ? {} : { categoryId: f.categoryId }),
       ...(f.typeCode === null ? {} : { typeCode: f.typeCode }),
       ...(f.sellerId === null ? {} : { sellerId: f.sellerId }),
+      ...(f.brandId === null ? {} : { brandId: f.brandId }),
       ...(f.photo === null ? {} : { photo: f.photo }),
     },
     sort,

@@ -95,6 +95,13 @@ const SKIPPED_CODES = new Set([
   'review.bulk-not-allowed',
   'review.bulk-certificate-mixed',
   'review.reasons-unknown',
+  // The Brands list's bulk action: a brand in the wrong state for the action is left as it is.
+  'brand.not-draft',
+  'brand.already-archived',
+  'brand.archived',
+  'brand.merge-into-itself',
+  'brand.merge-source-archived',
+  'brand.alias-taken',
 ]);
 
 const isSkipped = (code: string): boolean =>

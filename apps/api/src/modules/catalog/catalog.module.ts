@@ -540,6 +540,7 @@ import { BrandGet } from './application/use-cases/brand-get.use-case';
 import { BrandList } from './application/use-cases/brand-list.use-case';
 import { BrandExport } from './application/use-cases/brand-export.use-case';
 import { BrandMerge } from './application/use-cases/brand-merge.use-case';
+import { BrandBulk } from './application/use-cases/brand-bulk.use-case';
 import { BrandMergeQueueDismiss } from './application/use-cases/brand-merge-queue-dismiss.use-case';
 import { BrandMergeQueueList } from './application/use-cases/brand-merge-queue-list.use-case';
 import { OwnBrandPropose } from './application/use-cases/own-brand-propose.use-case';
@@ -894,6 +895,10 @@ const PORT = {
   topicApprove: TopicSuggestionApprove,
   topicReject: TopicSuggestionReject,
   proposalApprove: CategoryProposalApprove,
+  brandApprove: BrandApprove,
+  brandArchive: BrandArchive,
+  brandEdit: BrandEdit,
+  brandMerge: BrandMerge,
   proposalReject: CategoryProposalReject,
   revisionApprove: ProductRevisionApprove,
   revisionRequestChanges: ProductRevisionRequestChanges,
@@ -1728,7 +1733,12 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
       ids: true,
     }),
-    useCaseProvider(BrandList, { unitOfWork: true, brandReader: true, brandEditProbe: true }),
+    useCaseProvider(BrandList, {
+      unitOfWork: true,
+      brandReader: true,
+      brandEditProbe: true,
+      sellerNames: true,
+    }),
     useCaseProvider(BrandExport, {
       unitOfWork: true,
       brandReader: true,
@@ -2420,6 +2430,14 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(BrandApprove, { unitOfWork: true, brands: true, clock: true, audit: true }),
     useCaseProvider(BrandMerge, { unitOfWork: true, brands: true, clock: true, audit: true }),
     useCaseProvider(BrandMergeQueueList, { unitOfWork: true, brandReader: true }),
+    useCaseProvider(BrandBulk, {
+      unitOfWork: true,
+      brandReader: true,
+      brandApprove: true,
+      brandArchive: true,
+      brandEdit: true,
+      brandMerge: true,
+    }),
     useCaseProvider(BrandMergeQueueDismiss, {
       unitOfWork: true,
       brands: true,

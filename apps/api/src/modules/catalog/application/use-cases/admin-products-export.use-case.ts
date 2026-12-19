@@ -78,6 +78,7 @@ const SELECTOR_KEYS = new Set([
   'categoryId',
   'typeCode',
   'sellerId',
+  'brandId',
   'photo',
 ]);
 

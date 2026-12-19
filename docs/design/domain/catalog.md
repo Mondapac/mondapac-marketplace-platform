@@ -2304,3 +2304,12 @@ day one (Q1).
 ## Admin menu: Feature sets (9 Dec 2026)
 
 Feature sets is its own page in the admin Catalogue menu, right after Attributes (`/catalog/feature-sets`, permission `catalog.attribute.view`). The Attributes page keeps three tabs (Attributes, Waiting for you, Missing details); its Brands tab is gone because Brands is already a menu page. Old `?tab=feature-sets[&id=...]` and `?tab=brands` links redirect. Deferred, recorded in `docs/future-enhancements`: bulk requirement change for several rows, and "Copy from another feature set" when creating one. The editor redesign (edit page, table rows, drag-and-drop) follows in later PRs.
+
+## Admin Brands management v2, phase 1: the list (19 Dec 2026)
+
+Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five phases, one at a time.
+
+- `GET /catalog/admin/brands` rows now carry `productCount` (published products of the request's Market), `sellerCount` (distinct owner sellers of those products), `aliasCount`, `proposedBySellerName` (the store name from sellers; null when unknown) and `mergedIntoName`. New sort `products` (the counts are read once and the brands ordered in the reader, at most 20,000 brands; ties by name then id). New switch filters `onlyWithoutLogo`, `onlyWithoutProducts` (no published product in the Market) and `onlyProposedBySellers`; the export reads the same filter.
+- `POST /catalog/admin/brands/bulk` (`catalog.brand.edit`): `approve`, `turn-down` (drafts only), `archive` (optional reason), `merge` (into `targetBrandId`, an active brand) and `set-origin` (country code or null). Rows are `items` (`{ id, version }`, 1 to 50) or a `selector` (the list filter and `q`, at most 50 matches, else `batch.too-large`). Each row runs the single use case in its own unit with its own audit row; a changed or wrong-state row is skipped, never forced. The answer is the shared bulk-decide shape (`counts`, `results`).
+- `GET /catalog/admin/products` (and its export, bulk selector and saved filters) take `brandId`: only products whose `brand_id` is that brand.
+- Deferred, in `docs/future-enhancements` (area catalog, FE-20261219-brands-*): fuzzy duplicate detection (pg_trgm), Featured brands, fa/ar brand names through the language module, XLSX import and export of brands, and brand owner editing by the seller.

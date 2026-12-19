@@ -7,6 +7,7 @@ import type {
   BrandPageFilter,
   BrandPageQuery,
   BrandReader,
+  BrandRowStats,
   MergeQueueRecord,
   PublicBrandRecord,
 } from '../../src/modules/catalog/application/ports/brand.reader';
@@ -34,6 +35,8 @@ export class MemoryBrands implements BrandRepository, BrandReader {
   readonly productCounts = new Map<string, number>();
   /** `${marketId}:${sellerId}` of sellers with an ownBrand product. */
   readonly ownBrandSellers = new Set<string>();
+  /** `${marketId}:${brandId}` -> number of distinct sellers with a published product. */
+  readonly sellerCounts = new Map<string, number>();
   readonly liveCounts = new Map<string, number>();
   /** `${marketId}:${brandId}` -> ids of the live products. */
   readonly liveProducts = new Map<string, Id<'Product'>[]>();
@@ -53,6 +56,7 @@ export class MemoryBrands implements BrandRepository, BrandReader {
     this.spellings.clear();
     this.candidates.length = 0;
     this.productCounts.clear();
+    this.sellerCounts.clear();
     this.ownBrandSellers.clear();
     this.liveCounts.clear();
     this.liveProducts.clear();
@@ -200,8 +204,8 @@ export class MemoryBrands implements BrandRepository, BrandReader {
 
   // --- BrandReader
 
-  list(_market: MarketContext, query: BrandListQuery): Promise<BrandListPage> {
-    const sorted = this.#matching(query).sort(
+  list(market: MarketContext, query: BrandListQuery): Promise<BrandListPage> {
+    const sorted = this.#matching(market, query).sort(
       (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
     );
     const start =
@@ -211,10 +215,17 @@ export class MemoryBrands implements BrandRepository, BrandReader {
     return Promise.resolve({ items, nextAfterId: more ? items[items.length - 1]!.id : null });
   }
 
-  #matching(filter: BrandPageFilter): BrandState[] {
+  #matching(market: MarketContext, filter: BrandPageFilter): BrandState[] {
     const search = filter.search?.toLowerCase() ?? null;
     return [...this.brands.values()]
       .filter((row) => filter.status === null || row.status === filter.status)
+      .filter((row) => !filter.onlyWithoutLogo || row.logoImageId === null)
+      .filter((row) => !filter.onlyProposedBySellers || row.proposedBySellerId !== null)
+      .filter(
+        (row) =>
+          !filter.onlyWithoutProducts ||
+          (this.productCounts.get(`${market.marketId}:${row.id}`) ?? 0) === 0,
+      )
       .filter((row) => filter.originCountry === null || row.originCountry === filter.originCountry)
       .filter(
         (row) =>
@@ -235,8 +246,17 @@ export class MemoryBrands implements BrandRepository, BrandReader {
       );
   }
 
-  page(_market: MarketContext, query: BrandPageQuery): Promise<readonly BrandState[]> {
+  page(market: MarketContext, query: BrandPageQuery): Promise<readonly BrandState[]> {
     const sign = query.direction === 'asc' ? 1 : -1;
+    if (query.sort === 'products') {
+      const count = (row: BrandState): number =>
+        this.productCounts.get(`${market.marketId}:${row.id}`) ?? 0;
+      const byCount = this.#matching(market, query).sort(
+        (a, b) =>
+          sign * (count(a) - count(b)) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+      );
+      return Promise.resolve(byCount.slice(query.offset, query.offset + query.limit));
+    }
     const keyOf = (row: BrandState): string =>
       query.sort === 'name'
         ? row.name
@@ -245,14 +265,32 @@ export class MemoryBrands implements BrandRepository, BrandReader {
           : query.sort === 'created'
             ? row.createdAt.toString()
             : row.updatedAt.toString();
-    const sorted = this.#matching(query).sort(
+    const sorted = this.#matching(market, query).sort(
       (a, b) => sign * (keyOf(a).localeCompare(keyOf(b)) || a.id.localeCompare(b.id)),
     );
     return Promise.resolve(sorted.slice(query.offset, query.offset + query.limit));
   }
 
-  count(_market: MarketContext, filter: BrandPageFilter): Promise<number> {
-    return Promise.resolve(this.#matching(filter).length);
+  count(market: MarketContext, filter: BrandPageFilter): Promise<number> {
+    return Promise.resolve(this.#matching(market, filter).length);
+  }
+
+  rowStats(
+    market: MarketContext,
+    ids: readonly Id<'Brand'>[],
+  ): Promise<ReadonlyMap<Id<'Brand'>, BrandRowStats>> {
+    return Promise.resolve(
+      new Map(
+        ids.map((id) => [
+          id,
+          {
+            productCount: this.productCounts.get(`${market.marketId}:${id}`) ?? 0,
+            sellerCount: this.sellerCounts.get(`${market.marketId}:${id}`) ?? 0,
+            aliasCount: this.#aliasesOf(id).length,
+          },
+        ]),
+      ),
+    );
   }
 
   byIds(_market: MarketContext, ids: readonly Id<'Brand'>[]): Promise<readonly BrandState[]> {

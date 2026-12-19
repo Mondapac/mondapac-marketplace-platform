@@ -15,7 +15,7 @@ export interface BrandListQuery extends BrandPageFilter {
   readonly limit: number;
 }
 
-export const BRAND_SORTS = ['name', 'status', 'created', 'updated'] as const;
+export const BRAND_SORTS = ['name', 'status', 'created', 'updated', 'products'] as const;
 export type BrandSort = (typeof BRAND_SORTS)[number];
 
 /** The filter shared by a page read and its count. */
@@ -29,6 +29,21 @@ export interface BrandPageFilter {
   readonly createdFrom: Temporal.Instant | null;
   /** Created before (exclusive). */
   readonly createdTo: Temporal.Instant | null;
+  /** Only brands without a logo image. */
+  readonly onlyWithoutLogo: boolean;
+  /** Only brands with no published product in the request's Market. */
+  readonly onlyWithoutProducts: boolean;
+  /** Only brands a seller proposed. */
+  readonly onlyProposedBySellers: boolean;
+}
+
+/** What the brand list shows beside a brand: counts in the request's Market, and its aliases. */
+export interface BrandRowStats {
+  /** Published products of the Market with this brand. */
+  readonly productCount: number;
+  /** Distinct sellers who own those published products. */
+  readonly sellerCount: number;
+  readonly aliasCount: number;
 }
 
 /** One page of the numbered read: `offset` rows are skipped; ties end on the id. */
@@ -69,6 +84,12 @@ export interface BrandReader {
 
   /** A page of the numbered read (`offset`, `limit` rows; the caller asks for one extra to see a next page). */
   page(market: MarketContext, query: BrandPageQuery): Promise<readonly BrandState[]>;
+
+  /** The row stats of these brands; a brand with no product, seller or alias gets zeros. */
+  rowStats(
+    market: MarketContext,
+    ids: readonly Id<'Brand'>[],
+  ): Promise<ReadonlyMap<Id<'Brand'>, BrandRowStats>>;
 
   /** The brands matching the filter, over all pages. */
   count(market: MarketContext, filter: BrandPageFilter): Promise<number>;

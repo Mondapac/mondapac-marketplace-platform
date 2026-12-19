@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { SellerNamesReader } from '../ports/seller-names.reader';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
   heldKeys,
@@ -26,7 +27,7 @@ import {
   type ValidationFailure,
 } from '../brands/brand-views';
 import { readCatalogListInput } from '../lists/catalog-list-input';
-import { BRAND_SORTS, type BrandReader } from '../ports/brand.reader';
+import { BRAND_SORTS, type BrandReader, type BrandRowStats } from '../ports/brand.reader';
 
 /** The highest page number: 100 pages of 100 stay within the paged rows cap. */
 export const BRAND_MAX_PAGE = 100;
@@ -68,9 +69,22 @@ export interface BrandListInput {
   readonly page?: unknown;
   readonly pageSize?: unknown;
   readonly paging?: unknown;
+  /** Switch filters: only brands without a logo, without published products, or seller proposals. */
+  readonly onlyWithoutLogo?: unknown;
+  readonly onlyWithoutProducts?: unknown;
+  readonly onlyProposedBySellers?: unknown;
 }
 
 export interface BrandListItem extends BrandView {
+  /** Published products of this Market with the brand. */
+  readonly productCount: number;
+  /** Distinct sellers who own those products. */
+  readonly sellerCount: number;
+  readonly aliasCount: number;
+  /** The proposing seller's store name; null for an admin brand or when the name is unknown. */
+  readonly proposedBySellerName: string | null;
+  /** The brand a merge moved this one into; null when it was not merged. */
+  readonly mergedIntoName: string | null;
   /** The row actions of the Actions menu the caller may run: edit, merge, deactivate. */
   readonly actions: readonly string[];
 }
@@ -89,6 +103,8 @@ export interface BrandListOutput {
 
 interface BrandPageRead {
   readonly rows: readonly BrandState[];
+  readonly stats: ReadonlyMap<Id<'Brand'>, BrandRowStats>;
+  readonly mergeTargets: ReadonlyMap<string, string>;
   readonly nextAfterId: string | null;
   readonly total: number | null;
   readonly page: number;
@@ -104,6 +120,7 @@ export interface BrandListDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly brandReader: BrandReader;
   readonly brandEditProbe: PermissionProbe;
+  readonly sellerNames: SellerNamesReader;
 }
 
 /**
@@ -182,6 +199,22 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
     const unit = await this.deps.unitOfWork.run(
       market,
       async (): Promise<Result<BrandPageRead, never>> => {
+        const extras = async (rows: readonly BrandState[]) => {
+          const stats = await this.deps.brandReader.rowStats(
+            market,
+            rows.map((row) => row.id),
+          );
+          const targetIds = [
+            ...new Set(
+              rows.flatMap((row) => (row.mergedIntoId === null ? [] : [row.mergedIntoId])),
+            ),
+          ];
+          const targets = await this.deps.brandReader.byIds(market, targetIds);
+          return {
+            stats,
+            mergeTargets: new Map(targets.map((row) => [row.id as string, row.name])),
+          };
+        };
         if (read.value.mode === 'cursor') {
           const found = await this.deps.brandReader.list(market, {
             ...filter,
@@ -190,6 +223,7 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
           });
           return ok({
             rows: found.items,
+            ...(await extras(found.items)),
             nextAfterId: found.nextAfterId,
             total: null as number | null,
             page: 1,
@@ -215,6 +249,7 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
         const shown = listPage(rows, paged, total);
         return ok({
           rows: shown.items,
+          ...(await extras(shown.items)),
           // The current panel pages by cursor: on its order (the default sort, ascending) the page
           // read names the cursor of the next page too.
           nextAfterId:
@@ -232,12 +267,36 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
     );
     if (!unit.ok) return err({ code: 'access.unavailable' });
     const granted = await heldKeys(context, { [CATALOG_BRAND_EDIT.key]: this.deps.brandEditProbe });
-    const { rows, ...rest } = unit.value;
+    const { rows, stats, mergeTargets, ...rest } = unit.value;
+    const sellerIds = [
+      ...new Set(
+        rows.flatMap((row) => (row.proposedBySellerId === null ? [] : [row.proposedBySellerId])),
+      ),
+    ];
+    // A name that cannot be read leaves the row without one; it never fails the list.
+    const names =
+      sellerIds.length === 0
+        ? new Map<Id<'Seller'>, string>()
+        : await this.deps.sellerNames
+            .storeNames(context, sellerIds)
+            .catch(() => new Map<Id<'Seller'>, string>());
     return ok({
-      items: rows.map((state) => ({
-        ...viewOf(state),
-        actions: rowActions(state, BRAND_ACTION_RULES, granted),
-      })),
+      items: rows.map((state) => {
+        const row = stats.get(state.id);
+        return {
+          ...viewOf(state),
+          productCount: row?.productCount ?? 0,
+          sellerCount: row?.sellerCount ?? 0,
+          aliasCount: row?.aliasCount ?? 0,
+          proposedBySellerName:
+            state.proposedBySellerId === null
+              ? null
+              : (names.get(state.proposedBySellerId) ?? null),
+          mergedIntoName:
+            state.mergedIntoId === null ? null : (mergeTargets.get(state.mergedIntoId) ?? null),
+          actions: rowActions(state, BRAND_ACTION_RULES, granted),
+        };
+      }),
       ...rest,
     });
   }

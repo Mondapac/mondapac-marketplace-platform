@@ -43,6 +43,7 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { BrandApprove } from '../application/use-cases/brand-approve.use-case';
 import { BrandArchive } from '../application/use-cases/brand-archive.use-case';
+import { BrandBulk } from '../application/use-cases/brand-bulk.use-case';
 import { BrandCreate } from '../application/use-cases/brand-create.use-case';
 import { BrandEdit } from '../application/use-cases/brand-edit.use-case';
 import {
@@ -59,6 +60,7 @@ import { BrandMergeQueueDismiss } from '../application/use-cases/brand-merge-que
 import { BrandMergeQueueList } from '../application/use-cases/brand-merge-queue-list.use-case';
 import {
   BrandArchiveRequest,
+  BrandBulkRequest,
   BrandCreateRequest,
   BrandDetailBody,
   BrandEditRequest,
@@ -73,6 +75,7 @@ import {
 } from './brand.dto';
 import { closedBody, numericQuery, pageQuery, refusalWith, type Refusal } from './http-answers';
 import { ApiErrorBody } from './platform-product.dto';
+import { BulkDecideBody } from './queue-bulk.dto';
 import { writeChunks } from './write-chunks';
 
 /**
@@ -132,13 +135,24 @@ const FILTER_QUERIES = [
     example: '2026-12-01T00:00:00+10:00',
   },
 ] as const;
+const SWITCH_QUERIES = [
+  { name: 'onlyWithoutLogo', description: 'true: only brands without a logo image.' },
+  {
+    name: 'onlyWithoutProducts',
+    description: "true: only brands with no published product in the request's Market.",
+  },
+  { name: 'onlyProposedBySellers', description: 'true: only brands a seller proposed.' },
+] as const;
 const FILTER_TEXT =
   '`status` and `originCountry` (ISO 3166-1 alpha-2, uppercase, exact) filter; `createdFrom` ' +
   '(inclusive) and `createdTo` (exclusive) are ISO 8601 instants with an offset; an unknown ' +
   'status, a malformed country or instant, or a range that ends at or before it starts is 400 ' +
   'validation.failed.';
 const filterQueries = (): MethodDecorator & ClassDecorator =>
-  applyDecorators(...FILTER_QUERIES.map((query) => ApiQuery({ ...query })));
+  applyDecorators(
+    ...FILTER_QUERIES.map((query) => ApiQuery({ ...query })),
+    ...SWITCH_QUERIES.map((query) => ApiQuery({ ...query, required: false, type: Boolean })),
+  );
 const CONTENT_KEYS = [
   'slug',
   'summary',
@@ -174,6 +188,7 @@ export class BrandAdminController {
     private readonly mergeBrands: BrandMerge,
     private readonly mergeQueue: BrandMergeQueueList,
     private readonly dismissGroup: BrandMergeQueueDismiss,
+    private readonly bulkBrands: BrandBulk,
   ) {}
 
   @Get()
@@ -184,7 +199,7 @@ export class BrandAdminController {
     description:
       'Needs catalog.brand.read. Read by page number (`page`, `pageSize`, with a total) or ' +
       'Previous and Next (`paging=prev-next`, no total), sorted by `sort` (name, status, created, ' +
-      'updated) and `direction`; or, as the older panel does, keyset-paged by name: send ' +
+      'updated, products) and `direction`; or, as the older panel does, keyset-paged by name: send ' +
       '`nextAfterId` of the previous page as `afterId` (`afterId`/`limit` do not mix with the page ' +
       'keys). ' +
       FILTER_TEXT +
@@ -194,7 +209,11 @@ export class BrandAdminController {
   @filterQueries()
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'search', required: false, deprecated: true, description: 'Older name of q.' })
-  @ApiQuery({ name: 'sort', required: false, enum: ['name', 'status', 'created', 'updated'] })
+  @ApiQuery({
+    name: 'sort',
+    required: false,
+    enum: ['name', 'status', 'created', 'updated', 'products'],
+  })
   @ApiQuery({ name: 'direction', required: false, enum: ['asc', 'desc'] })
   @ApiQuery({ name: 'page', required: false })
   @ApiQuery({ name: 'pageSize', required: false })
@@ -279,6 +298,52 @@ export class BrandAdminController {
     return this.settle('catalog.brand-merge-queue-dismiss', context, outcome);
   }
 
+  @Post('bulk')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Run one action on several brands',
+    description:
+      'Needs catalog.brand.edit. `action` is approve, turn-down (a seller proposal only), archive ' +
+      '(with an optional `reason`), merge (every row into `targetBrandId`, an active brand) or ' +
+      'set-origin (`originCountry`, or null to clear). The rows are `items` (`{ id, version }`, 1 ' +
+      'to 50) or a `selector` (the list filter; at most 50 matches). Each row goes through the ' +
+      "single action with the caller's own keys and its own audit row, so a row that changed or is " +
+      'in the wrong state is skipped (`results`), never forced. The answer is 200 with counts even ' +
+      'when every row was skipped.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: BrandBulkRequest })
+  @ApiOkResponse({ type: BulkDecideBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiPayloadTooLargeResponse({ type: ApiErrorBody, description: 'batch.too-large (max 50)' })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async bulk(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<BulkDecideBody> {
+    const input = closedBody(
+      request,
+      body,
+      ['action'],
+      ['items', 'selector', 'reason', 'targetBrandId', 'originCountry'],
+    );
+    let outcome: BulkDecideBody | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.bulkBrands.execute(context, input);
+      outcome = result.ok
+        ? (JSON.parse(JSON.stringify(result.value)) as BulkDecideBody)
+        : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.brand-bulk', context, outcome);
+  }
+
   @Get('export')
   @ReadsSession()
   @ApiOperation({
@@ -304,7 +369,11 @@ export class BrandAdminController {
   @filterQueries()
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'search', required: false, deprecated: true, description: 'Older name of q.' })
-  @ApiQuery({ name: 'sort', required: false, enum: ['name', 'status', 'created', 'updated'] })
+  @ApiQuery({
+    name: 'sort',
+    required: false,
+    enum: ['name', 'status', 'created', 'updated', 'products'],
+  })
   @ApiQuery({ name: 'direction', required: false, enum: ['asc', 'desc'] })
   @ApiOkResponse({
     description:
