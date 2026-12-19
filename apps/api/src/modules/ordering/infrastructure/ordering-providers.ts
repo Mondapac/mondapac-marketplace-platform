@@ -12,7 +12,10 @@ import { SHIPPING_FACADE, type ShippingFacade } from '../../shipping';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
+import {
+  SERVICE_AREA_READER,
+  type ServiceAreaReader,
+} from '../../../platform/market-config/service-area-reader';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
   CUSTOMER_PAYMENTS_READER,
@@ -303,10 +306,10 @@ export const orderingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: ORDERING_POLICY,
-    inject: [MarketRegistry, ServiceAreaDirectory, SETTINGS_FACADE],
+    inject: [MarketRegistry, SERVICE_AREA_READER, SETTINGS_FACADE],
     useFactory: (
       markets: MarketRegistry,
-      areas: ServiceAreaDirectory,
+      areas: ServiceAreaReader,
       settings: SettingsFacade,
     ): OrderingPolicy =>
       new ConfigOrderingPolicy(markets, areas, new FacadeAcceptanceRules(settings)),

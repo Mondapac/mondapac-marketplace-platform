@@ -50,6 +50,7 @@ import {
 } from '../support/ordering-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
 // What reporting reads of ordering on PostgreSQL (dashboards upgrade phase 3), for both Market
 // fixtures: a paid seller order's facts (goods after discount with tax, shipping, paid time), a
@@ -109,7 +110,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       orders: new PrismaOrderRepository(db.service),
       refunds: new PrismaRefundRepository(db.service),
       gateway,
-      policy: new RefundsOn(markets, testAreas, testAcceptance),
+      policy: new RefundsOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
       cart: new FakeCart(),
       customers: new FakeCustomers(),
       shipTo: new FakeShipToCipher(),

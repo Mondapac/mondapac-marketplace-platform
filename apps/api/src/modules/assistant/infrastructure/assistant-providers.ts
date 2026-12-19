@@ -16,7 +16,10 @@ import { AiUsageReport } from '../../../platform/ai/usage/ai-usage-report';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import { LocaleCatalogues } from '../../../platform/i18n/locale-catalogues';
-import { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
+import {
+  SERVICE_AREA_READER,
+  type ServiceAreaReader,
+} from '../../../platform/market-config/service-area-reader';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { SubjectRateLimits } from '../../../platform/rate-limit/subject-rate-limits';
@@ -221,7 +224,7 @@ export const assistantProviders: readonly FactoryProvider[] = [
       CATALOG_ASSISTANT_FACADE,
       SUPPORT_CONTACT_FACADE,
       SELLERS_FACADE,
-      ServiceAreaDirectory,
+      SERVICE_AREA_READER,
       CART_ASSISTANT_FACADE,
       SETTINGS_FACADE,
     ],
@@ -230,7 +233,7 @@ export const assistantProviders: readonly FactoryProvider[] = [
       catalog: CatalogAssistantFacade,
       support: SupportContactFacade,
       sellers: SellersFacade,
-      areas: ServiceAreaDirectory,
+      areas: ServiceAreaReader,
       cart: CartAssistantFacade,
       settings: SettingsFacade,
     ): AssistantTools =>

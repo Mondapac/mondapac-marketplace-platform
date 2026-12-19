@@ -185,8 +185,8 @@ async function askFleets(
     itemCount: parcel.itemCount,
     declaredValue: parcel.declaredValue,
     classes: [],
-    pickupArea: deps.carrierPolicy.serviceAreaOf(market, pickupPostcode),
-    dropoffArea: deps.carrierPolicy.serviceAreaOf(market, ask.dropoff.postcode),
+    pickupArea: await deps.carrierPolicy.serviceAreaOf(market, pickupPostcode),
+    dropoffArea: await deps.carrierPolicy.serviceAreaOf(market, ask.dropoff.postcode),
   };
   const capable = capableFleets(deps, context, need);
   if (capable.length === 0) return 'no-fleet';

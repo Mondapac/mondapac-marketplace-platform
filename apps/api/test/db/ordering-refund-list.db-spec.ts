@@ -51,6 +51,7 @@ import {
 } from '../support/ordering-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
 // The admin Refunds list on PostgreSQL, as the application role, for both Market fixtures: the
 // filters (each one alone and the state + ledger pair), the search by customer or store, the
@@ -131,7 +132,7 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
       orders: new PrismaOrderRepository(db.service),
       refunds: new PrismaRefundRepository(db.service),
       gateway,
-      policy: new RefundsOn(markets, testAreas, testAcceptance),
+      policy: new RefundsOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
       cart: new FakeCart(),
       customers: new FakeCustomers(),
       shipTo: new FakeShipToCipher(),

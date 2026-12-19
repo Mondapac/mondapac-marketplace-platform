@@ -1,9 +1,11 @@
 import type { Clock, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
 import { postcodeEntryText, storableEntries } from '../../market-config/postcode-entry';
+import type { AreaBoundary, BoundarySource } from '../../market-config/service-area-boundaries';
 import type {
   SeededServiceArea,
   ServiceAreaStore,
   StoredServiceArea,
+  StoredServiceAreaOutline,
 } from '../../market-config/service-area-store';
 import type { PrismaService } from '../prisma.service';
 
@@ -66,6 +68,26 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
       archived: row.archivedAt !== null,
       postcodes: byArea.get(row.code) ?? [],
     }));
+  }
+
+  async listOutlines(
+    market: MarketContext,
+    codes: readonly string[],
+  ): Promise<readonly StoredServiceAreaOutline[]> {
+    if (codes.length === 0) return [];
+    const rows = await this.prisma.tx(market).serviceAreaOutline.findMany({
+      where: { marketId: market.marketId, tenantId: market.tenantId, areaCode: { in: [...codes] } },
+      select: { areaCode: true, boundary: true, source: true },
+      orderBy: { areaCode: 'asc' },
+    });
+    return rows.map((row) => {
+      const source = row.source as unknown as BoundarySource;
+      return {
+        code: row.areaCode,
+        boundary: row.boundary as unknown as AreaBoundary,
+        source: { name: source.name, licence: source.licence, attribution: source.attribution },
+      };
+    });
   }
 
   async insertSeeded(

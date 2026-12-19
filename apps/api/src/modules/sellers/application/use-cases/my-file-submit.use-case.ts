@@ -325,7 +325,14 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
     }
 
     // The area now, from the saved postcode (an area may have closed or opened since the save).
-    const area = areas.areaFor(market, postcode);
+    // The code is stored with the revision, so unreadable areas stop the submit (ADR-0060
+    // decision 2): never a null code for a read error.
+    let area: Awaited<ReturnType<typeof areas.areaFor>>;
+    try {
+      area = await areas.areaFor(market, postcode);
+    } catch (error) {
+      return this.unavailable(context, 'areas-unavailable', error);
+    }
     const evaluated = evaluateSubmission(
       { ...draft, serviceAreaCode: area?.code ?? null },
       requirements,

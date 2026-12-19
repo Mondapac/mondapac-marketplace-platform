@@ -72,6 +72,7 @@ import {
   TEST_SERVICE_AREA_CONFIG_DIRS,
 } from '../support/test-config';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
 /** The harness's own registry registers shipping's real hooks under a test registrar. */
 const SHIPPING_REGISTRAR = createSystemChangeRegistrar('shipping');
@@ -150,7 +151,7 @@ export async function startHarness(
   const ids = new UuidV7IdGenerator(clock);
   const shipping: FleetModelCreateDependencies & ShippingApplierDependencies = {
     unitOfWork,
-    policy: new ConfigShippingPolicy(markets, serviceAreas),
+    policy: new ConfigShippingPolicy(markets, new FixedServiceAreaReader(serviceAreas)),
     sellers: undefined as never,
     audit: app.select(ShippingModule).get<AuditWriter>(AUDIT_WRITER, { strict: true }),
     review: reviews.get<SystemRequestRecorder>(SYSTEM_REQUEST_RECORDER, { strict: true }),
@@ -164,7 +165,7 @@ export async function startHarness(
     fleets: new ListRegistry([]),
     selection: new PrismaFleetSelectionRepository(prisma),
     deliverySettings: undefined as never,
-    carrierPolicy: new ConfigCarrierPolicy(markets, serviceAreas, {
+    carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(serviceAreas), {
       apiKeys: {},
       webhookSecrets: {},
     }),

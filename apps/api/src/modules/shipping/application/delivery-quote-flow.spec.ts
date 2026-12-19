@@ -38,6 +38,7 @@ import { BookCarrierDelivery } from './use-cases/book-carrier-delivery.use-case'
 import { ChargeDelivery } from './use-cases/charge-delivery.use-case';
 import { QuoteDeliveries } from './use-cases/quote-deliveries.use-case';
 import { RecordFleetFee } from './use-cases/record-fleet-fee.use-case';
+import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 
 // The delivery price a buyer is charged (delivery models, package 5) end to end in memory, on both
 // Market fixtures (AU: greater-brisbane, AUD; ZZ: zz-central, JPY): the quote is the chosen
@@ -155,18 +156,18 @@ describe.each([
     uber = new ScriptedFleet('uber_direct', capabilities('uber_direct'));
     drive.price = money(1000);
     uber.price = money(1500);
-    const shippingPolicy = new ConfigShippingPolicy(markets, areas);
+    const shippingPolicy = new ConfigShippingPolicy(markets, new FixedServiceAreaReader(areas));
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       policy: {
         currency: () => currency,
         timeZone: () => marketZone,
-        deliversTo: () => true,
+        deliversTo: () => Promise.resolve(true),
         fleetNoUpdateMinutes: () => 30,
         fleetFallbackCapMinor: () => capMinor,
         quoteBounds: () => bounds,
         regionOfPostcode: () => null,
-        deliveryAreaOutlines: () => ({ areas: [], source: null }),
+        deliveryAreaOutlines: () => Promise.resolve({ areas: [], source: null }),
       },
       sellers: undefined as never,
       audit: undefined as never,
@@ -189,7 +190,10 @@ describe.each([
       fleets: new ListRegistry([uber, drive]),
       selection,
       deliverySettings: settings,
-      carrierPolicy: new ConfigCarrierPolicy(markets, areas, { apiKeys: {}, webhookSecrets: {} }),
+      carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
+        apiKeys: {},
+        webhookSecrets: {},
+      }),
       quotes,
       ledger,
       pickups,

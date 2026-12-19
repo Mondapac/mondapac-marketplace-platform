@@ -9,6 +9,8 @@ import { MarketRegistry } from './market-registry';
 import { loadServiceAreaConfig, type ServiceAreaConfig } from './service-area-config';
 import { ServiceAreaDirectory } from './service-area-directory';
 import { ServiceAreaSeeds } from './service-area-store';
+import { SERVICE_AREA_READER } from './service-area-reader';
+import { PersistenceModule } from '../persistence/persistence.module';
 
 /** The checked service-area configuration, read once at boot (private to this module). */
 const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
@@ -47,11 +49,14 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
           config.serviceAreaBoundaryDirs,
         ),
     },
+    // The configuration's directory: the seed's source and the cross-area lanes (ADR-0060
+    // decision 9). Not exported: every module asks the reader, which reads the store.
     {
       provide: ServiceAreaDirectory,
       inject: [SERVICE_AREA_CONFIG],
       useFactory: (config: ServiceAreaConfig) => config.directory,
     },
+    PersistenceModule.serviceAreaReader(),
     // The seed of the ServiceArea store (ADR-0060 decision 1), read by `sellers.seed-service-areas`.
     {
       provide: ServiceAreaSeeds,
@@ -61,7 +66,7 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
   ],
   exports: [
     MarketRegistry,
-    ServiceAreaDirectory,
+    SERVICE_AREA_READER,
     ServiceAreaSeeds,
     ContentFilter,
     LiveBlockedWords,

@@ -30,16 +30,17 @@ export interface ShippingPolicy {
 
   /**
    * Whether the Market delivers to the postcode: true only when the postcode falls in a
-   * ServiceArea whose `deliveryEnabled` is on (config/service-areas). No area, or an area not
-   * open for delivery, is false (fail closed).
+   * ServiceArea whose `deliveryEnabled` is on (the ServiceArea store, ADR-0060). No area, an area
+   * not open for delivery, or areas that cannot be read, is false (fail closed).
    */
-  deliversTo(market: MarketContext, postcode: string): boolean;
+  deliversTo(market: MarketContext, postcode: string): Promise<boolean>;
 
   /**
-   * The outlines of the ServiceAreas open for delivery (config/service-area-boundaries), for the
-   * storefront map. An area closed for delivery or without an outline is left out.
+   * The outlines of the ServiceAreas open for delivery (the store's outlines, ADR-0060), for the
+   * storefront map. An area closed for delivery or without an outline is left out; areas that
+   * cannot be read show none (fail closed).
    */
-  deliveryAreaOutlines(market: MarketContext): DeliveryAreaOutlines;
+  deliveryAreaOutlines(market: MarketContext): Promise<DeliveryAreaOutlines>;
 
   /**
    * The most the platform absorbs, in minor units, when a booking goes to a dearer fleet than the

@@ -4,6 +4,7 @@ import type { CallContext } from '@mondapac/shared-kernel';
 import type { Response } from 'express';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { RoutePopulation } from '../../../platform/call-context/route-population.decorator';
+import { RateLimit } from '../../../platform/rate-limit/rate-limit.decorator';
 import { DeliveryAreaMap } from '../application/use-cases/delivery-area-map.use-case';
 import { refusal } from './http-answers';
 
@@ -56,9 +57,12 @@ export class DeliveryAreaMapBody {
  * The outlines of the areas the Market delivers to, for the buyer site's Deliver to map. A thin
  * adapter over one anonymous use case: public configuration, no session read, nothing stored,
  * `no-store` like every answer of the API (the storefront server keeps its own short copy).
+ * It reads the ServiceArea store, so it is counted per origin (ADR-0060 decision 6, ADR-0054):
+ * the `default` class, named here so it is never left out by a later controller default.
  */
 @ApiTags('shipping')
 @RoutePopulation('customer')
+@RateLimit('default')
 @Controller('shipping/delivery-area-map')
 export class DeliveryAreaMapController {
   readonly #logger = new Logger('DeliveryAreaMapController');

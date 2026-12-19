@@ -251,8 +251,9 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
       const data = loaded.value;
 
       const edited = await this.deps.areaNames.edited(market);
+      const configuredNames = await this.deps.onboardingAreas.namesOf(market);
       const areaNameOf = (code: string): string | null =>
-        edited.get(code)?.['en'] ?? this.deps.onboardingAreas.nameOf(market, code);
+        edited.get(code)?.['en'] ?? configuredNames.get(code) ?? null;
       const current = await this.open(
         market,
         sellerId,

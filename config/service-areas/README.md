@@ -5,8 +5,9 @@
 > (`platform.service_areas` and its postcode, outline and history tables) and the worker job
 > `sellers.seed-service-areas`, which copies this file and `config/service-area-boundaries/` into a
 > Market's store once, when it has no area, and never overwrites it (a difference is only logged).
-> Until the next part of phase 1 switches the reads to the store, the API still answers from this
-> file as described below. Deferred: cross-area lanes in admin (FE-20261218-service-area-cross-area-lanes-admin),
+> Every question now reads the store (`ServiceAreaReader`, in the caller's unit): this file is
+> only the seed of a Market whose store is empty, and of test stacks. A stack answers "outside
+> every area" until the worker has seeded it. Cross-area lanes still come from this file. Deferred: cross-area lanes in admin (FE-20261218-service-area-cross-area-lanes-admin),
 > scheduled activation (FE-20261218-service-area-scheduled-activation), FE-036, FE-057.
 
 ServiceArea postcode sets as code (ADR-0005 decision 7, ADR-0008): one `<MARKET>.json` per

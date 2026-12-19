@@ -120,6 +120,7 @@ import {
 import { PrismaAdminShipmentListReader } from '../../src/modules/ordering/infrastructure/prisma-admin-shipment-list.reader';
 
 import { orderingRefundsTestDatabaseUrl } from './test-database';
+import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
 const NO_SHIPMENT_FILTER: ShipmentListFilter = {
   ids: null,
@@ -277,7 +278,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         new PrismaRefundRepository(db.service),
       ),
       gateway,
-      policy: new RefundsOn(markets, testAreas, testAcceptance),
+      policy: new RefundsOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
       cart: new FakeCart(),
       customers: new FakeCustomers(),
       shipTo: new FakeShipToCipher(),
@@ -473,7 +474,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
 
   it('refuses while the Market switch is off: nothing written, Stripe never called', async () => {
     const o = await paidOrder();
-    const off = { ...deps, policy: new RefundsOff(markets, testAreas, testAcceptance) };
+    const off = {
+      ...deps,
+      policy: new RefundsOff(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+    };
 
     const result = await refund(o, 1, undefined, off);
 
@@ -1340,7 +1344,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         denied,
       );
       expect(await sellerUnavailableRefund(deps, admin, input)).toEqual(denied);
-      const off = { ...deps, policy: new RefundsOff(markets, testAreas, testAcceptance) };
+      const off = {
+        ...deps,
+        policy: new RefundsOff(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+      };
       expect(await sellerUnavailableRefund(off, sellerOf(o.sellerId), input)).toEqual({
         ok: false,
         error: { code: 'ordering.refund-disabled' },
@@ -1405,7 +1412,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         events = [];
         deps = {
           ...deps,
-          policy: new AcceptanceOn(markets, testAreas, testAcceptance),
+          policy: new AcceptanceOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
           outbox: {
             append: (_context, pending) => {
               written.push(...pending);
@@ -1596,7 +1603,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         expect(await reject(o, 'closed', sellerOf(o.sellerId, true))).toEqual(denied);
         expect(await reject(o, 'closed', admin)).toEqual(denied);
         expect(await reject(o, 'closed', customerOf(o.accountId))).toEqual(denied);
-        const off = { ...deps, policy: new RefundsOff(markets, testAreas, testAcceptance) };
+        const off = {
+          ...deps,
+          policy: new RefundsOff(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+        };
         expect(await reject(o, 'closed', sellerOf(o.sellerId), off)).toEqual({
           ok: false,
           error: { code: 'ordering.refund-disabled' },
@@ -2114,7 +2124,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
                   const rules = await super.acceptanceRules(c);
                   return rules === null ? null : { ...rules, reminderMinutes: 0 };
                 }
-              })(markets, testAreas, testAcceptance),
+              })(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
             };
             const o = await waiting();
             await new RemindUnansweredOrders(gate, off).execute(system, {});
@@ -2131,7 +2141,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
 
         it('does nothing while the refund switch is off, and refuses any caller but the system', async () => {
           const o = await waiting();
-          const off = { ...after(), policy: new RefundsOff(markets, testAreas, testAcceptance) };
+          const off = {
+            ...after(),
+            policy: new RefundsOff(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+          };
           // Nothing is cancelled; the due orders (this one, and any an earlier test left due) are
           // counted for the job's warning (BUG-F02).
           const held = await new ExpireUnansweredOrders(gate, off).execute(system, {});
@@ -2298,7 +2311,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
 
         it('holds an order accepted at payment, the acceptance step off, to the same deadline (one process)', async () => {
           const on = deps;
-          deps = { ...deps, policy: new RefundsOn(markets, testAreas, testAcceptance) };
+          deps = {
+            ...deps,
+            policy: new RefundsOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+          };
           const o = await paidOrder();
           deps = on;
           written.length = 0;
@@ -2857,7 +2873,11 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           const o = await waitingPickup();
           const at30 = {
             ...deps,
-            policy: new GraceByMarket(markets, testAreas, testAcceptance),
+            policy: new GraceByMarket(
+              markets,
+              new FixedServiceAreaReader(testAreas),
+              testAcceptance,
+            ),
             clock: new FixedClock(readyAt.add({ hours: 30 })),
           };
 
@@ -2876,7 +2896,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
 
         it('does nothing while the Market switch is off: no cancel, Stripe never called', async () => {
           const o = await waitingPickup();
-          const off = { ...late(), policy: new RefundsOff(markets, testAreas, testAcceptance) };
+          const off = {
+            ...late(),
+            policy: new RefundsOff(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+          };
 
           expect(await uncollected(o, off)).toEqual({
             ok: false,
@@ -4011,7 +4034,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
 
     it('refuses while the switch is off, and a body off the closed lists', async () => {
       const o = await paidOrder();
-      const off = { ...deps, policy: new RefundsOff(markets, testAreas, testAcceptance) };
+      const off = {
+        ...deps,
+        policy: new RefundsOff(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+      };
       expect(await cancel(o.orderId, off)).toEqual({
         ok: false,
         error: { code: 'ordering.refund-disabled' },

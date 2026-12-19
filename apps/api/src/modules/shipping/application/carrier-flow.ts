@@ -233,7 +233,7 @@ export async function bookCarrierDelivery(
     return err({ code: 'validation.failed', fields });
   }
   const { market } = context;
-  const dropoffArea = deps.carrierPolicy.serviceAreaOf(market, dropoff.stop.postcode);
+  const dropoffArea = await deps.carrierPolicy.serviceAreaOf(market, dropoff.stop.postcode);
   // With no fleet on for the Market nothing is read; the pickup is read below.
   if (!deps.fleets.all().some((gateway) => gateway.capabilities(market) !== null)) {
     log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', sellerOrderId });
@@ -267,7 +267,7 @@ export async function bookCarrierDelivery(
     });
     return ok('no-carrier');
   }
-  const pickupArea = deps.carrierPolicy.serviceAreaOf(market, pickupStop.stop.postcode);
+  const pickupArea = await deps.carrierPolicy.serviceAreaOf(market, pickupStop.stop.postcode);
   const need: FleetNeed = {
     method: service.service.method,
     hasWindow: service.service.window !== null,

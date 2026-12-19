@@ -34,8 +34,11 @@ export interface CarrierPolicy {
   /** The name of a fleet the customer and the seller see ("Mondapac Drive"). */
   fleetDisplayName(market: MarketContext, fleet: FleetCode): string;
 
-  /** The code of the ServiceArea a postcode falls in, whatever its flags; null when none. */
-  serviceAreaOf(market: MarketContext, postcode: string): string | null;
+  /**
+   * The code of the ServiceArea a postcode falls in, whatever its flags; null when none, and when
+   * the areas cannot be read (fail closed).
+   */
+  serviceAreaOf(market: MarketContext, postcode: string): Promise<string | null>;
 }
 
 export const CARRIER_POLICY = Symbol('CARRIER_POLICY');

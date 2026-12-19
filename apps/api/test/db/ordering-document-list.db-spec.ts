@@ -52,6 +52,7 @@ import {
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { documentListPageBody } from '../../src/modules/ordering/presentation/admin-document-list.dto';
+import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
 // The admin Invoices list on PostgreSQL, as the application role, for both Market fixtures (owner
 // decision 2026-11-15: order confirmations and credit notes until numbered invoices exist): one
@@ -130,7 +131,7 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
       orders: new PrismaOrderRepository(db.service),
       refunds: new PrismaRefundRepository(db.service),
       gateway,
-      policy: new RefundsOn(markets, testAreas, testAcceptance),
+      policy: new RefundsOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
       cart: new FakeCart(),
       customers: new FakeCustomers(),
       shipTo: new FakeShipToCipher(),

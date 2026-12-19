@@ -9,6 +9,11 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from '../../src/app.module';
 import { APP_OPTIONS, configureApp } from '../../src/configure-app';
 import { MODEL_PROVIDER, type ModelProvider } from '../../src/platform/ai/model-provider';
+import { ServiceAreaDirectory } from '../../src/platform/market-config/service-area-directory';
+import {
+  FixedServiceAreaReader,
+  SERVICE_AREA_READER,
+} from '../../src/platform/market-config/service-area-reader';
 import { RATE_LIMIT_COUNTERS } from '../../src/platform/rate-limit/rate-limit-counters';
 import { RATE_LIMIT_REDIS_KEY_PREFIX } from '../../src/platform/rate-limit/rate-limit-store.module';
 import { FakeModelProvider } from './fake-model-provider';
@@ -68,6 +73,13 @@ export interface TestAppOptions {
    * ever calls a real model.
    */
   readonly modelProvider?: ModelProvider;
+  /**
+   * Where the ServiceArea questions are answered (ADR-0060): `config` (the default) answers from
+   * the checked-in `config/service-areas/` directory, as the seeded store would, so HTTP tests
+   * need no database rows; `store` keeps the application's reader on the ServiceArea store
+   * (`test/db/service-area-reader.db-spec.ts` covers its reads).
+   */
+  readonly serviceAreas?: 'config' | 'store';
 }
 
 /**
@@ -107,7 +119,14 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
             .overrideProvider(RATE_LIMIT_REDIS_KEY_PREFIX)
             .useValue(options.redisKeyPrefix ?? testRedisKeyPrefix())
         : offline.overrideProvider(RATE_LIMIT_COUNTERS).useValue(new MemoryRateLimitCounters());
-  const moduleRef = await (options.override ? options.override(builder) : builder).compile();
+  const areas =
+    options.serviceAreas === 'store'
+      ? builder
+      : builder.overrideProvider(SERVICE_AREA_READER).useFactory({
+          factory: (directory: ServiceAreaDirectory) => new FixedServiceAreaReader(directory),
+          inject: [ServiceAreaDirectory],
+        });
+  const moduleRef = await (options.override ? options.override(areas) : areas).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>(APP_OPTIONS);
   app.useLogger(app.get(Logger));
   configureApp(app);

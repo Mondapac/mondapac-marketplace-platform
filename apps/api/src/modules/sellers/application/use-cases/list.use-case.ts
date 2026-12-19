@@ -246,7 +246,7 @@ export class SellerList extends UseCase<SellerListInput, SellerListPage, SellerL
         healthUnavailable: decorated.value.healthUnavailable,
         next: idPage.next === null ? null : cursorText({ tab: request.tab, sellerId: idPage.next }),
         counts: read.value.counts,
-        areas: this.areasOf(context, edited),
+        areas: await this.areasOf(context, edited),
         stateCounts: stateTabCounts(idPage),
       });
     }
@@ -283,7 +283,7 @@ export class SellerList extends UseCase<SellerListInput, SellerListPage, SellerL
       healthUnavailable: decorated.value.healthUnavailable,
       next: more && last !== undefined ? cursorText(cursorOf(request, last)) : null,
       counts,
-      areas: this.areasOf(context, edited),
+      areas: await this.areasOf(context, edited),
       stateCounts,
     });
   }
@@ -302,10 +302,11 @@ export class SellerList extends UseCase<SellerListInput, SellerListPage, SellerL
   > {
     const { market } = context;
     const { unitOfWork, list, onboardingAreas } = this.deps;
+    const openAreaCodes = await onboardingAreas.openCodes(market);
     const query = (onlyIds: readonly Id<'Seller'>[] | null, take: number): ListPageQuery => ({
       kind: request.kind,
       outsideArea: request.outsideArea,
-      openAreaCodes: onboardingAreas.openCodes(market),
+      openAreaCodes,
       areaCode: request.areaCode,
       onlyIds,
       after: stateIds === null ? request.after : null,
@@ -446,7 +447,8 @@ export async function decorateListRows(
       return listIdentityFailed(log, context, error);
     }
   }
-  const openCodes = new Set(deps.onboardingAreas.openCodes(context.market));
+  const openCodes = new Set(await deps.onboardingAreas.openCodes(context.market));
+  const areaNames = await deps.onboardingAreas.namesOf(context.market);
   const health = await listHealthOf(
     deps,
     log,
@@ -462,8 +464,7 @@ export async function decorateListRows(
         openCodes,
         row.serviceAreaCode === null
           ? null
-          : (edited.get(row.serviceAreaCode)?.['en'] ??
-              deps.onboardingAreas.nameOf(context.market, row.serviceAreaCode)),
+          : (edited.get(row.serviceAreaCode)?.['en'] ?? areaNames.get(row.serviceAreaCode) ?? null),
         health.byId.get(row.sellerId) ?? null,
       ),
     ),
@@ -505,14 +506,17 @@ async function listHealthOf(
 }
 
 /** Every area of the Market for the filter, with the edited English name when there is one. */
-export function listAreasOf(
+export async function listAreasOf(
   deps: Pick<SellerListDependencies, 'onboardingAreas'>,
   context: CallContext,
   edited: EditedNamesByArea,
-): readonly { readonly code: string; readonly name: string }[] {
-  return deps.onboardingAreas
-    .all(context.market)
-    .map((area) => ({ code: area.code, name: edited.get(area.code)?.['en'] ?? area.name }));
+): Promise<readonly { readonly code: string; readonly name: string }[]> {
+  // The area filter's choices only: unreadable areas offer none.
+  const areas = await deps.onboardingAreas.all(context.market).catch(() => []);
+  return areas.map((area) => ({
+    code: area.code,
+    name: edited.get(area.code)?.['en'] ?? area.name,
+  }));
 }
 
 /** `identity` refused the actor (403, a warning), or could not answer (503, an error). */

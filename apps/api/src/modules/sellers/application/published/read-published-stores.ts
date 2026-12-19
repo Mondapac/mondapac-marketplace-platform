@@ -118,20 +118,22 @@ export async function publishedStoresOf(
   }
   const edited = await deps.areaNames.edited(market);
   const rule = deps.minimumOrderPolicy.rule(market);
+  // Unreadable areas place no postcode: every store keeps the code stored at submission.
+  const areaOf = await deps.areas.lookup(market).catch(() => () => null);
+  // Configured names read once for the page; unreadable areas give none (the edited name stays).
+  const names = await deps.onboardingAreas.namesOf(market);
   return stores.map((store): PublishedStore => {
     // The area the postcode falls in now; a revision without a postcode, or a postcode that falls
     // in no area, keeps the code stored at submission (never a guess).
     const areaCode =
-      (store.operatingPostcode === null
-        ? null
-        : deps.areas.areaFor(market, store.operatingPostcode)?.code) ?? store.serviceAreaCode;
+      (store.operatingPostcode === null ? null : areaOf(store.operatingPostcode)?.code) ??
+      store.serviceAreaCode;
     const base: PublishedStore = {
       sellerId: store.sellerId,
       slug: store.slug,
       name: store.name,
       serviceAreaCode: areaCode,
-      serviceAreaName:
-        edited.get(areaCode)?.['en'] ?? deps.onboardingAreas.nameOf(market, areaCode),
+      serviceAreaName: edited.get(areaCode)?.['en'] ?? names.get(areaCode) ?? null,
       sellingSince: sellingSinceOf(store),
     };
     const minimum = minimums.get(store.sellerId);

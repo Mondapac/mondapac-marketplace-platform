@@ -1,7 +1,7 @@
 import type { MarketContext, MarketId } from '@mondapac/shared-kernel';
 import type { MarketConfig } from '../../../platform/market-config/market-config';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
-import type { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
+import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import type {
   CarrierPolicy,
   ParcelDefaults,
@@ -37,7 +37,7 @@ export type RealTimeCarrierConfig = NonNullable<
 export class ConfigCarrierPolicy implements CarrierPolicy {
   constructor(
     private readonly markets: MarketRegistry,
-    private readonly areas: ServiceAreaDirectory,
+    private readonly areas: ServiceAreaReader,
     private readonly secrets: {
       readonly apiKeys: Readonly<Record<string, string>>;
       readonly webhookSecrets: Readonly<Record<string, string>>;
@@ -121,7 +121,13 @@ export class ConfigCarrierPolicy implements CarrierPolicy {
     return FLEET_NAMES[fleet];
   }
 
-  serviceAreaOf(market: MarketContext, postcode: string): string | null {
-    return this.areas.areaFor(market.marketId, postcode)?.code ?? null;
+  async serviceAreaOf(market: MarketContext, postcode: string): Promise<string | null> {
+    try {
+      return (
+        (await this.areas.directoryOf(market)).areaFor(market.marketId, postcode)?.code ?? null
+      );
+    } catch {
+      return null;
+    }
   }
 }

@@ -92,6 +92,7 @@ import {
 import { listsOf, switchesOnBut } from '../support/ai-gateway-controls';
 import { FacadeAssistantTools } from '../../src/modules/assistant/infrastructure/facade-assistant-tools';
 import { FakeStepUp } from '../support/step-up-fakes';
+import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
 /*
  * The real-model evaluation of the buyer assistant (ADR-0019 decision 9; assistant
@@ -420,7 +421,15 @@ function syntheticTools(currency: string, recorded: string[]) {
   const settings = {
     cartMode: () => Promise.resolve('multi-store'),
   } as unknown as SettingsFacade;
-  const tools = new FacadeAssistantTools(search, catalog, support, sellers, areas, cart, settings);
+  const tools = new FacadeAssistantTools(
+    search,
+    catalog,
+    support,
+    sellers,
+    new FixedServiceAreaReader(areas),
+    cart,
+    settings,
+  );
   return {
     run: async (context: CallContext, request: Parameters<FacadeAssistantTools['run']>[1]) => {
       recorded.push(request.tool);
