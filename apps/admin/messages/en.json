@@ -3497,7 +3497,7 @@
         "hidden": "Sellers and customers don't see this type yet.",
         "proposed-by-you": "Proposed by you",
         "proposed-by-other": "Proposed by another admin",
-        "on": "on {date}",
+        "on": "on",
         "reason": "Reason",
         "no-issuer": "No issuer of this type is active. Certificates of this type can't be approved until one is.",
         "add-issuer": "Add an issuer",
@@ -3525,7 +3525,8 @@
             "button": "Withdraw proposal",
             "body": "The proposal is closed and the code can't be used again."
           }
-        }
+        },
+        "utc": "{time} UTC"
       }
     }
   },

@@ -420,7 +420,7 @@ describe('the status page', () => {
     expect(history.textContent).toContain('Sample reason.');
     // Day and time, on one line, how long ago on hover.
     const time = history.querySelector('time[datetime="2026-11-28T00:00:00.000Z"]');
-    expect(time?.textContent).toMatch(/2026, /);
+    expect(time?.textContent).toBe('28 Nov 2026, 10:00 am');
     expect(time?.className).toContain('whitespace-nowrap');
     expect(time?.getAttribute('title')).toBeTruthy();
     expect(screen.getByText('Your certificate is approved')).toBeTruthy();

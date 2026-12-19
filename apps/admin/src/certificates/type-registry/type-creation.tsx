@@ -12,7 +12,6 @@ type Answer = 'approve' | 'reject' | 'withdraw';
 /** The server's code for "approve is closed because nobody else could": shown as its own message. */
 const NO_OTHER_ADMIN = 'review.no-other-admin';
 
-/** A date in UTC, as the design shows it ("22 Nov 2026 (UTC)"). */
 /**
  * A proposed new type: who proposed it and why, the count of texts its claim terms will match, and
  * what this admin may do. The proposer may withdraw and change it but not approve or reject; any
@@ -87,13 +86,14 @@ export function TypeCreationCard({
       </h3>
       <p className="text-sm">{t('hidden')}</p>
       <p className="text-sm wrap-anywhere">
-        {proposer ? t('proposed-by-you') : t('proposed-by-other')}{' '}
+        {proposer ? t('proposed-by-you') : t('proposed-by-other')} {t('on')}{' '}
+        {/* UTC, as every other time on the type pages. */}
         <time
           dateTime={proposal.proposedAt}
           title={relativeTime(proposal.proposedAt, locale)}
           className="whitespace-nowrap"
         >
-          {t('on', { date: absoluteTime(proposal.proposedAt, locale) })}
+          {t('utc', { time: absoluteTime(proposal.proposedAt, locale, 'UTC') || '-' })}
         </time>
         {reason === null ? null : (
           <>

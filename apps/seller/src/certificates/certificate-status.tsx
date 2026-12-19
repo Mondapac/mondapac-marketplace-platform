@@ -481,8 +481,10 @@ function HistoryLine({
 }) {
   const t = useTranslations();
   const locale = useLocale();
-  // Day and time on the seller's clock, as every history in the panels shows them.
-  const when = absoluteTime(entry.at, locale, zone ?? 'UTC') || entry.at;
+  // Day and time on the seller's clock, as every history in the panels shows them; labelled UTC
+  // when the seller's zone is not known.
+  const at = absoluteTime(entry.at, locale, zone ?? 'UTC') || entry.at;
+  const when = zone === null ? `${at} UTC` : at;
   return (
     <li className="flex flex-wrap items-baseline gap-x-2">
       <span className="text-fg-muted" aria-hidden>

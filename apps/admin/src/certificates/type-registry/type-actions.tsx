@@ -360,12 +360,13 @@ export function TypeProposalCard({
       </h3>
       <p>
         <span className="text-fg-muted">{t('sent')}: </span>
+        {/* UTC, as every other time on the type pages. */}
         <time
           dateTime={proposal.proposedAt}
           title={relativeTime(proposal.proposedAt, locale)}
           className="whitespace-nowrap"
         >
-          {absoluteTime(proposal.proposedAt, locale)}
+          {`${absoluteTime(proposal.proposedAt, locale, 'UTC') || '-'} UTC`}
         </time>
       </p>
       {proposal.reason?.state === 'given' && proposal.reason.text !== undefined ? (
