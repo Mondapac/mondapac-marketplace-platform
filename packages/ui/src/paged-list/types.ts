@@ -119,6 +119,8 @@ export interface PagedListConfig<Row> {
   /** No row selection, no Bulk action menu and no row Actions (a seller's own read-only list). */
   readonly readOnly?: boolean;
   readonly icon?: 'package' | 'search' | 'columns';
+  /** The button of the empty state when nothing is filtered (for example «New brand»). */
+  readonly emptyAction?: ReactNode;
   /**
    * The list's key in the shared saved-filter registry (`lists`): present, the list has saved
    * personal and shared filters as tabs after the built-in ones (it also needs `csrfToken` and the

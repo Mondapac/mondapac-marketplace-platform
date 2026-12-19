@@ -38,6 +38,7 @@ export default async function BrandsPage() {
           accountId={gate.session.accountId}
           marketId={marketId}
           zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
+          storefrontOrigin={panelConfig().storefrontOrigin ?? null}
         />
       ) : (
         <>

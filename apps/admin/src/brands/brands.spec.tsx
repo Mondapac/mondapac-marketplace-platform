@@ -11,6 +11,7 @@ import { expectToast } from '../../test/toast-spy.ts';
 import { brandProblemOf } from './brand-errors.ts';
 import { bodyOf, checkForm, EMPTY_FORM, fieldsOf, parseAliases } from './brand-form.ts';
 import { BrandsView } from './brands-view.tsx';
+import { DuplicatesView } from './duplicates-view.tsx';
 import { defaultTarget } from './merge-queue.tsx';
 import type { BrandRow, QueueBody, QueueBrand } from './types.ts';
 
@@ -83,7 +84,15 @@ const actionsOf = (row: BrandRow): string[] =>
       : ['edit', 'deactivate'];
 const page = (items: BrandRow[]) => () =>
   ok({
-    items: items.map((row) => ({ ...row, actions: actionsOf(row) })),
+    items: items.map((row) => ({
+      ...row,
+      actions: actionsOf(row),
+      productCount: 4,
+      sellerCount: 2,
+      aliasCount: 1,
+      proposedBySellerName: null,
+      mergedIntoName: null,
+    })),
     total: items.length,
     page: 1,
     pageSize: 25,
@@ -109,7 +118,16 @@ function mount(canEdit = true) {
         accountId={id(99)}
         marketId="AU"
         zone="Australia/Brisbane"
+        storefrontOrigin="https://shop.example"
       />
+    </NextIntlClientProvider>,
+  );
+}
+
+function mountDuplicates(canEdit = true) {
+  return render(
+    <NextIntlClientProvider locale="en-AU" messages={messages}>
+      <DuplicatesView title="Duplicate brands" canEdit={canEdit} csrfToken="csrf-1" />
     </NextIntlClientProvider>,
   );
 }
@@ -238,7 +256,7 @@ describe('admin brands', () => {
     serve(lists([brand(1)]));
     mount();
     await screen.findByText('Brand 1');
-    await act('Brand 1', 'Edit…');
+    await act('Brand 1', 'Open');
     expect(await screen.findByRole('dialog')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -305,10 +323,17 @@ describe('admin brands', () => {
       mount(false);
       expect(await screen.findByText('Brand 1')).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'New brand…' })).toBeNull();
-      expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull();
+      fireEvent.click(await screen.findByRole('button', { name: 'Actions for Brand 1' }));
+      // A reader may look at the products and the page; nothing writes.
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        'View on site',
+        'View products',
+      ]);
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
       fireEvent.click(screen.getByRole('button', { name: 'Proposed (1)' }));
       expect(await screen.findByText('Brand 2')).toBeTruthy();
-      expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
+      expect(screen.queryByRole('menuitem', { name: 'Approve…' })).toBeNull();
     });
 
     it('shows the merge queue as read-only', async () => {
@@ -318,8 +343,7 @@ describe('admin brands', () => {
           groups: [{ groupKey: 'acme', brands: [queued(1, 3), queued(2, 1)] }],
         }),
       });
-      mount(false);
-      fireEvent.click(await screen.findByRole('button', { name: 'Duplicates (1)' }));
+      mountDuplicates(false);
       expect(
         await screen.findByText('Your role can read this list but not merge brands.'),
       ).toBeTruthy();
@@ -336,7 +360,7 @@ describe('admin brands', () => {
       });
       mount();
       await screen.findByText('No brands here yet');
-      fireEvent.click(screen.getByRole('button', { name: 'New brand…' }));
+      fireEvent.click(screen.getAllByRole('button', { name: 'New brand…' })[0]!);
       fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' Cedar Kitchen ' } });
       fireEvent.change(screen.getByLabelText(/Country of origin/), { target: { value: 'jp' } });
       fireEvent.click(screen.getByRole('button', { name: 'Create brand' }));
@@ -360,7 +384,7 @@ describe('admin brands', () => {
       serve(lists());
       mount();
       await screen.findByText('No brands here yet');
-      fireEvent.click(screen.getByRole('button', { name: 'New brand…' }));
+      fireEvent.click(screen.getAllByRole('button', { name: 'New brand…' })[0]!);
       fireEvent.click(screen.getByRole('button', { name: 'Create brand' }));
       expect(await screen.findByText('Enter the brand name.')).toBeTruthy();
       fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'X' } });
@@ -379,7 +403,7 @@ describe('admin brands', () => {
       });
       mount();
       await screen.findByText('No brands here yet');
-      fireEvent.click(screen.getByRole('button', { name: 'New brand…' }));
+      fireEvent.click(screen.getAllByRole('button', { name: 'New brand…' })[0]!);
       fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'ACME foods' } });
       fireEvent.click(screen.getByRole('button', { name: 'Create brand' }));
       expect(await screen.findByText(/very similar name/)).toBeTruthy();
@@ -393,7 +417,7 @@ describe('admin brands', () => {
       });
       mount();
       await screen.findByText('Brand 1');
-      await act('Brand 1', 'Edit…');
+      await act('Brand 1', 'Open');
       expect(screen.getByLabelText('Page address').hasAttribute('disabled')).toBe(true);
       fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Brand One' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -422,7 +446,7 @@ describe('admin brands', () => {
       mount();
       fireEvent.click(await screen.findByRole('button', { name: 'Proposed (1)' }));
       await screen.findByText('Brand 2');
-      await act('Brand 2', 'Edit…');
+      await act('Brand 2', 'Open');
       const slug = screen.getByLabelText('Page address');
       expect(slug.hasAttribute('disabled')).toBe(false);
       fireEvent.change(slug, { target: { value: 'brand-two' } });
@@ -438,7 +462,7 @@ describe('admin brands', () => {
       });
       mount();
       await screen.findByText('Brand 1');
-      await act('Brand 1', 'Edit…');
+      await act('Brand 1', 'Open');
       fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
       expect(await screen.findByText(/changed since you opened it/)).toBeTruthy();
       serve(lists([brand(1, { version: 4 })]));
@@ -453,7 +477,10 @@ describe('admin brands', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Archived' }));
       expect(await screen.findByText('Brand 3')).toBeTruthy();
       expect(screen.getByText(/Merged into brand/)).toBeTruthy();
-      expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Actions for Brand 3' }));
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        'View products',
+      ]);
     });
   });
 
@@ -594,56 +621,6 @@ describe('admin brands', () => {
     });
   });
 
-  describe('merge', () => {
-    it('merges the picked brands into the target, with extra spellings', async () => {
-      serve({
-        ...lists([brand(1), brand(2), brand(3)]),
-        'POST catalog/admin/brands/': ok({
-          brand: brand(1),
-          merged: [{ brandId: id(2), productsMoved: 4 }],
-          aliasesAdded: ['Brand Two'],
-        }),
-      });
-      mount();
-      await screen.findByText('Brand 1');
-      await act('Brand 1', 'Merge into this…');
-      const dialog = screen.getByRole('dialog');
-      const second = await within(dialog).findByLabelText('Brand 2');
-      expect(within(dialog).queryByLabelText('Brand 1')).toBeNull();
-      expect(
-        within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Merge' }).disabled,
-      ).toBe(true);
-      fireEvent.click(second);
-      fireEvent.change(within(dialog).getByLabelText(/More spellings/), {
-        target: { value: 'Brand Two, Brand Two\nB2' },
-      });
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Merge 1 brand' }));
-      await expectToast('1 brand was merged into Brand 1. 4 products moved.');
-      expect(call).toHaveBeenCalledWith(
-        'POST',
-        `catalog/admin/brands/${id(1)}/merge`,
-        { sourceBrandIds: [id(2)], aliases: ['Brand Two', 'B2'] },
-        'csrf-1',
-      );
-    });
-
-    it('names the brand that already owns a spelling', async () => {
-      serve({
-        ...lists([brand(1), brand(2)]),
-        'POST catalog/admin/brands/': refuse(409, 'brand.alias-taken', {
-          brands: [{ id: id(9), slug: 'other', name: 'Other Foods', status: 'active' }],
-        }),
-      });
-      mount();
-      await screen.findByText('Brand 1');
-      await act('Brand 1', 'Merge into this…');
-      fireEvent.click(await screen.findByLabelText('Brand 2'));
-      fireEvent.click(screen.getByRole('button', { name: 'Merge 1 brand' }));
-      expect(await screen.findByText(/already belongs to another brand/)).toBeTruthy();
-      expect(screen.getByText('Other Foods')).toBeTruthy();
-    });
-  });
-
   describe('merge queue', () => {
     const group = {
       groupKey: 'saffron-co',
@@ -671,8 +648,7 @@ describe('admin brands', () => {
       withQueue({
         'POST catalog/admin/brands/': ok({ brand: brand(1), merged: [], aliasesAdded: [] }),
       });
-      mount();
-      fireEvent.click(await screen.findByRole('button', { name: 'Duplicates (1)' }));
+      mountDuplicates();
       expect(await screen.findByText('“Saffron and Co”')).toBeTruthy();
       expect(screen.getByText('11 products')).toBeTruthy();
       expect(screen.getByLabelText('Merge into')).toBeTruthy();
@@ -692,8 +668,7 @@ describe('admin brands', () => {
 
     it('keeps the brands apart with "Not the same"', async () => {
       withQueue({ 'POST catalog/admin/brands/merge-queue/dismiss': ok({ resolved: 3 }) });
-      mount();
-      fireEvent.click(await screen.findByRole('button', { name: 'Duplicates (1)' }));
+      mountDuplicates();
       fireEvent.click(await screen.findByRole('button', { name: 'Not the same' }));
       await expectToast('These brands will stay apart.');
       expect(call).toHaveBeenCalledWith(
@@ -706,9 +681,219 @@ describe('admin brands', () => {
 
     it('says so when nothing looks like a duplicate', async () => {
       serve(lists());
-      mount();
-      fireEvent.click(await screen.findByRole('button', { name: 'Duplicates' }));
+      mountDuplicates();
       expect(await screen.findByText(/No possible duplicates/)).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Back to brands' }).getAttribute('href')).toBe(
+        '/catalog/brands',
+      );
+    });
+  });
+
+  describe('brands v2, phase 1', () => {
+    const bulkAnswer = (done: number) =>
+      ok({
+        action: 'x',
+        counts: { done, skipped: 0, failed: 0 },
+        results: [],
+      });
+    const askedParams = () =>
+      calls('GET', 'catalog/admin/brands?').map(
+        ([, path]) => new URLSearchParams(path.split('?')[1]),
+      );
+
+    it('shows the counts, the country name and the link to the products of a brand', async () => {
+      serve(lists([brand(1, { name: 'Saffron & Co', originCountry: 'NZ' })]));
+      mount();
+      await screen.findByText('Saffron & Co');
+      expect(screen.getAllByText('New Zealand').length).toBeGreaterThan(0);
+      const link = screen.getByRole('link', { name: '4' });
+      expect(link.getAttribute('href')).toBe(
+        `/catalog/products?brandId=${id(1)}&brandName=${encodeURIComponent('Saffron & Co')}`,
+      );
+      expect(screen.getAllByText('Products').length).toBeGreaterThan(0);
+    });
+
+    it('has one view row with All, which asks for no status, and the Duplicates button', async () => {
+      serve({
+        ...lists([brand(1)]),
+        'GET catalog/admin/brands/merge-queue': ok({
+          groups: [{ groupKey: 'a', brands: [queued(1, 1), queued(2, 1)] }],
+        }),
+        'GET catalog/admin/brands?page=1': page([brand(1), brand(2, { status: 'draft' })]),
+      });
+      mount();
+      await screen.findByText('Brand 1');
+      expect(screen.queryByRole('button', { name: /^Brands$/ })).toBeNull();
+      const duplicates = await screen.findByRole('link', { name: 'Duplicates (1)' });
+      expect(duplicates.getAttribute('href')).toBe('/catalog/brands/duplicates');
+      fireEvent.click(screen.getByRole('button', { name: 'All' }));
+      await waitFor(() => expect(askedParams().some((p) => !p.has('status'))).toBe(true));
+    });
+
+    it('filters by no logo, no published products and proposed by a seller, and sorts by products', async () => {
+      serve(lists([brand(1)]));
+      mount();
+      await screen.findByText('Brand 1');
+      for (const [field, name] of [
+        ['onlyWithoutLogo', 'Logo'],
+        ['onlyWithoutProducts', 'Products'],
+        ['onlyProposedBySellers', 'Proposed by'],
+      ] as const) {
+        fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+        fireEvent.change(await screen.findByLabelText('Field'), { target: { value: field } });
+        fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'true' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+        await waitFor(() => expect(askedParams().some((p) => p.get(field) === 'true')).toBe(true));
+        fireEvent.click(
+          await screen.findByRole('button', { name: new RegExp(`Remove filter ${name} is`) }),
+        );
+        await waitFor(() => expect(askedParams().at(-1)?.has(field)).toBe(false));
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
+      const panel = await screen.findByRole('dialog', { name: 'Sort' });
+      fireEvent.click(within(panel).getByRole('radio', { name: 'Products' }));
+      await waitFor(() => expect(askedParams().at(-1)?.get('sort')).toBe('products'));
+    });
+
+    it('approves the ticked proposals in bulk and tells the counts', async () => {
+      serve({
+        ...lists([], [brand(2, { status: 'draft' }), brand(3, { status: 'draft' })]),
+        'POST catalog/admin/brands/bulk': bulkAnswer(2),
+      });
+      mount();
+      fireEvent.click(await screen.findByRole('button', { name: 'Proposed (2)' }));
+      await screen.findByText('Brand 2');
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Approve…' }));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Approve 2 brands' }));
+      await waitFor(() =>
+        expect(call).toHaveBeenCalledWith(
+          'POST',
+          'catalog/admin/brands/bulk',
+          {
+            action: 'approve',
+            items: [
+              { id: id(2), version: 3 },
+              { id: id(3), version: 3 },
+            ],
+          },
+          'csrf-1',
+        ),
+      );
+      expect(await within(dialog).findByText(/2 rows decided/)).toBeTruthy();
+    });
+
+    it('archives in bulk with a reason, and sets the origin country', async () => {
+      serve({
+        ...lists([brand(1), brand(2)]),
+        'POST catalog/admin/brands/bulk': bulkAnswer(1),
+      });
+      mount();
+      await screen.findByText('Brand 1');
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Select Brand 1' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Archive…' }));
+      let dialog = await screen.findByRole('dialog');
+      fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'Closed' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Archive brand' }));
+      await waitFor(() =>
+        expect(call).toHaveBeenCalledWith(
+          'POST',
+          'catalog/admin/brands/bulk',
+          { action: 'archive', items: [{ id: id(1), version: 3 }], reason: 'Closed' },
+          'csrf-1',
+        ),
+      );
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Brand 2' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Set origin country…' }));
+      dialog = await screen.findByRole('dialog');
+      fireEvent.change(within(dialog).getByLabelText('Origin country'), {
+        target: { value: 'NZ' },
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Set origin' }));
+      await waitFor(() =>
+        expect(call).toHaveBeenCalledWith(
+          'POST',
+          'catalog/admin/brands/bulk',
+          { action: 'set-origin', items: [{ id: id(2), version: 3 }], originCountry: 'NZ' },
+          'csrf-1',
+        ),
+      );
+    });
+
+    it('merges a row into a live brand picked by name, from the row menu', async () => {
+      serve({
+        ...lists([brand(1), brand(2)]),
+        'POST catalog/admin/brands/bulk': bulkAnswer(1),
+      });
+      mount();
+      await screen.findByText('Brand 1');
+      await act('Brand 1', 'Merge into…');
+      const dialog = await screen.findByRole('dialog');
+      const confirm = within(dialog).getByRole<HTMLButtonElement>('button', {
+        name: 'Merge brand',
+      });
+      expect(confirm.disabled).toBe(true);
+      const target = await within(dialog).findByRole('option', { name: 'Brand 2' });
+      // The brand being merged is not offered as its own target.
+      expect(within(dialog).queryByRole('option', { name: 'Brand 1' })).toBeNull();
+      fireEvent.change(within(dialog).getByLabelText('Merge into'), {
+        target: { value: (target as HTMLOptionElement).value },
+      });
+      fireEvent.click(confirm);
+      await waitFor(() =>
+        expect(call).toHaveBeenCalledWith(
+          'POST',
+          'catalog/admin/brands/bulk',
+          { action: 'merge', items: [{ id: id(1), version: 3 }], targetBrandId: id(2) },
+          'csrf-1',
+        ),
+      );
+    });
+
+    it('offers New brand in the empty state to a writer, and not to a reader', async () => {
+      serve(lists());
+      mount();
+      expect(await screen.findByText('No brands here yet')).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: 'New brand…' })).toHaveLength(2);
+      cleanup();
+      serve(lists());
+      mount(false);
+      expect(await screen.findByText('No brands here yet')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'New brand…' })).toBeNull();
+    });
+
+    it('names the proposing store and the brand it was merged into', async () => {
+      serve({
+        ...lists(),
+        'GET catalog/admin/brands?status=draft': () =>
+          ok({
+            items: [
+              {
+                ...brand(2, { status: 'draft', proposedBySellerId: id(50) }),
+                actions: [],
+                productCount: 0,
+                sellerCount: 0,
+                aliasCount: 0,
+                proposedBySellerName: 'Mira Foods',
+                mergedIntoName: null,
+              },
+            ],
+            total: 1,
+            page: 1,
+            pageSize: 25,
+            paging: 'pages',
+            hasNext: false,
+          }),
+      });
+      mount();
+      fireEvent.click(await screen.findByRole('button', { name: /Proposed/ }));
+      expect(await screen.findByText('Mira Foods')).toBeTruthy();
     });
   });
 

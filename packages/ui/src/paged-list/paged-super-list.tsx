@@ -478,7 +478,9 @@ export function PagedSuperList<Row>({
           >
             {ts('clear-all')}
           </Button>
-        ) : undefined
+        ) : (
+          config.emptyAction
+        )
       }
     />
   );

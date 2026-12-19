@@ -5,6 +5,8 @@ export const READ_PERMISSION = 'catalog.brand.read';
 export const EDIT_PERMISSION = 'catalog.brand.edit';
 export const BRANDS_PATH = '/catalog/brands';
 export const API_BRANDS = 'catalog/admin/brands';
+export const API_BULK = 'catalog/admin/brands/bulk';
+export const DUPLICATES_PATH = '/catalog/brands/duplicates';
 export const API_QUEUE = 'catalog/admin/brands/merge-queue';
 export const PAGE_SIZE = 25;
 export const SOURCE_PAGE_SIZE = 50;
@@ -62,11 +64,11 @@ export interface MergeBody {
   readonly aliasesAdded: readonly string[];
 }
 
-/** The tabs of the screen: three are lists of one status, one is the merge queue. */
-export const TABS = ['active', 'draft', 'duplicates', 'archived'] as const;
+/** The views of the list: three are one status each, `all` is every brand. */
+export const TABS = ['active', 'draft', 'archived', 'all'] as const;
 export type Tab = (typeof TABS)[number];
 
-export const STATUS_OF: Readonly<Record<Exclude<Tab, 'duplicates'>, BrandStatus>> = {
+export const STATUS_OF: Readonly<Record<Exclude<Tab, 'all'>, BrandStatus>> = {
   active: 'active',
   draft: 'draft',
   archived: 'archived',
@@ -76,4 +78,11 @@ export const STATUS_OF: Readonly<Record<Exclude<Tab, 'duplicates'>, BrandStatus>
 export interface BrandListRow extends BrandRow {
   /** `edit`, `merge`, `deactivate` (archive, or turn down a proposal), by caller and status. */
   readonly actions: readonly string[];
+  /** Published products of this Market with this brand, and the sellers who own them. */
+  readonly productCount: number;
+  readonly sellerCount: number;
+  readonly aliasCount: number;
+  /** The store name of the proposing seller, when known. */
+  readonly proposedBySellerName: string | null;
+  readonly mergedIntoName: string | null;
 }

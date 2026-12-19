@@ -27,14 +27,19 @@ const brand = (n: number, name: string, status: string, origin: string | null, e
       : status === 'draft'
         ? ['edit', 'deactivate']
         : [],
+  productCount: n % 3 === 0 ? 0 : 14 + n * 3,
+  sellerCount: n % 3 === 0 ? 0 : 1 + (n % 4),
+  aliasCount: n % 2,
+  proposedBySellerName: null,
+  mergedIntoName: null,
   ...extra,
 });
 const q = new URLSearchParams(location.search);
 const draft = q.get('tab') === 'draft';
 const items = draft
   ? [
-      brand(11, 'Saffron Road Foods', 'draft', 'AU', { proposedBySellerId: id(77) }),
-      brand(12, 'Medina Spice House', 'draft', null, { proposedBySellerId: id(78) }),
+      brand(11, 'Saffron Road Foods', 'draft', 'AU', { proposedBySellerId: id(77), proposedBySellerName: 'Mira Foods' }),
+      brand(12, 'Medina Spice House', 'draft', null, { proposedBySellerId: id(78), proposedBySellerName: 'Zahra Pantry' }),
     ]
   : [
       brand(1, 'Al Noor Foods', 'active', 'AU'),
@@ -55,7 +60,8 @@ window.fetch = ((input: string) => {
       paging: 'pages',
       hasNext: !draft,
     };
-  else if (path === 'catalog/admin/brands/merge-queue') body = { groups: [] };
+  else if (path === 'catalog/admin/brands/merge-queue')
+    body = { groups: [{ groupKey: 'a', brands: [] }, { groupKey: 'b', brands: [] }] };
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 }) as typeof fetch;
 
@@ -70,6 +76,7 @@ createRoot(document.getElementById('root')!).render(
         accountId={id(99)}
         marketId="AU"
         zone="Australia/Brisbane"
+        storefrontOrigin="https://shop.example"
       />
     </main>
   </NextIntlClientProvider>,

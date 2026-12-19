@@ -1392,6 +1392,21 @@ describe('relay of the brands list', () => {
     expect(refused.mock.calls[0]?.[0]).toBe('http://api.test/catalog/admin/brands?status=active');
   });
 
+  it('forwards the switch filters and the products sort, and drops other values', async () => {
+    const upstream = upstreamOk();
+    await relay(
+      config,
+      get(
+        '?onlyWithoutLogo=true&onlyWithoutProducts=false&onlyProposedBySellers=yes&sort=products',
+      ),
+      path,
+      upstream,
+    );
+    expect(upstream.mock.calls[0]?.[0]).toBe(
+      'http://api.test/catalog/admin/brands?onlyWithoutLogo=true&onlyWithoutProducts=false&sort=products',
+    );
+  });
+
   it('forwards the created range as instants, on the list and the export, and drops other text', async () => {
     const from = '2026-11-14T00:00:00+10:00';
     const to = '2026-11-21T00:00:00+10:00';
@@ -3221,6 +3236,7 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', 'catalog/admin/brands/merge-queue'],
     ['GET', 'catalog/admin/brands/export'],
     ['POST', 'catalog/admin/brands'],
+    ['POST', 'catalog/admin/brands/bulk'],
     ['PUT', `catalog/admin/brands/${id}`],
     ['POST', `catalog/admin/brands/${id}/approve`],
     ['POST', `catalog/admin/brands/${id}/archive`],

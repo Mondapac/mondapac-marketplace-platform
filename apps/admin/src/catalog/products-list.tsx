@@ -87,6 +87,7 @@ export function ProductsList({
   csrfToken,
   paging,
   linkFilters = {},
+  brandName = null,
 }: {
   readonly accountId: string;
   readonly marketId: string;
@@ -101,6 +102,8 @@ export function ProductsList({
    * opens on the Active tab with them; Clear all and a tab change work as on any filter.
    */
   readonly linkFilters?: Filters;
+  /** The name of the brand a link from the Brands list filtered by, for its chip. */
+  readonly brandName?: string | null;
 }) {
   const t = useTranslations('catalog.products');
   const tl = useTranslations('load');
@@ -118,7 +121,12 @@ export function ProductsList({
     forgetSaved,
     reset,
   } = useSuperListQuery<Query>({
-    defaultQuery: { ...DEFAULT_QUERY, filters: linkFilters },
+    defaultQuery: {
+      ...DEFAULT_QUERY,
+      // A brand's products are shown whatever their state.
+      view: linkFilters.brandId === undefined ? DEFAULT_QUERY.view : 'all',
+      filters: linkFilters,
+    },
     forView: (view) => ({ ...DEFAULT_QUERY, view: view as View }),
     withView: (current, view) => ({ ...current, view: view as View }),
     searchOf: (current) => current.q,
@@ -273,7 +281,9 @@ export function ProductsList({
     const shown =
       field === 'categoryId'
         ? (categories.find((category) => category.id === value)?.name ?? value)
-        : t(`${field}.${value}`);
+        : field === 'brandId'
+          ? (brandName ?? value.slice(0, 8))
+          : t(`${field}.${value}`);
     return t('chip', { field: t(`filter.name.${field}`), value: shown });
   };
   const chips = FILTER_FIELDS.flatMap((field) => {

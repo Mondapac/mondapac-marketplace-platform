@@ -5924,7 +5924,8 @@
           "status": "Status",
           "scope": "Scope",
           "categoryId": "Category",
-          "photo": "Photo status"
+          "photo": "Photo status",
+          "brandId": "Brand"
         }
       },
       "sort": {
@@ -13492,11 +13493,10 @@
   "brands": {
     "title": "Brands",
     "new": "New brand…",
-    "tabs": "Brand lists",
-    "tab": {
-      "brands": "Brands",
-      "duplicates": "Duplicates"
-    },
+    "duplicates": "Duplicates",
+    "duplicates-count": "Duplicates ({count})",
+    "duplicates-title": "Duplicate brands",
+    "back-to-brands": "Back to brands",
     "search": "Search by name, slug or alias",
     "search-label": "Search brands",
     "loading": "Loading brands",
@@ -13542,6 +13542,7 @@
     "proposed-by": "Proposed by",
     "seller-fallback": "seller {id}",
     "merged-into": "Merged into brand {id}",
+    "merged-into-name": "Merged into {name}",
     "action": {
       "approve": "Approve",
       "approve-name": "Approve {name}",
@@ -13621,24 +13622,6 @@
         "help": "One line, up to 500 characters. It is kept with the brand."
       }
     },
-    "merge": {
-      "title": "Merge into {name}",
-      "intro": "Pick the brands that are the same as {name}. They are archived and their products move to {name}.",
-      "search": "Find a brand to merge",
-      "sources": "Brands to merge",
-      "loading": "Loading brands",
-      "load-error": "The brands could not be loaded.",
-      "none": "No other active brand matches.",
-      "picked": "Selected: {names}",
-      "too-many": "Pick at most {max} brands at a time.",
-      "aliases": "More spellings",
-      "aliases-help": "One per line. Searching for any of them finds {name}.",
-      "aliases-many": "Add at most 20 spellings.",
-      "optional": "optional",
-      "note": "The old names are kept as aliases so search still finds them.",
-      "cancel": "Cancel",
-      "confirm": "{count, plural, =0 {Merge} one {Merge # brand} other {Merge # brands}}"
-    },
     "queue": {
       "error": "The possible duplicates could not be loaded. Check your connection and try again.",
       "empty": "No possible duplicates. Brand values that look like one brand are listed here.",
@@ -13658,6 +13641,49 @@
       "confirm-yes": "{count, plural, one {Merge # value} other {Merge # values}}",
       "confirm-body": "{count, plural, one {# other value is} other {# other values are}} archived and {moved, plural, one {# product moves} other {# products move}} to {name}. The old names stay as aliases."
     },
+    "bulk": {
+      "reason": {
+        "label": "Reason",
+        "optional": "optional",
+        "help": "One line, up to 500 characters. It is kept with each brand."
+      },
+      "approve": {
+        "title": "{count, plural, one {Approve {name}?} other {Approve # brands?}}",
+        "body": "{count, plural, one {The brand page goes live.} other {Their brand pages go live.}} Only proposals are approved; other brands are skipped.",
+        "confirm": "{count, plural, one {Approve brand} other {Approve # brands}}"
+      },
+      "turn-down": {
+        "title": "{count, plural, one {Turn down {name}?} other {Turn down # proposals?}}",
+        "body": "The proposals are archived and their pages stay off the site. Products keep the brand they have. Only proposals are turned down; live brands are skipped.",
+        "confirm": "{count, plural, one {Turn down proposal} other {Turn down # proposals}}"
+      },
+      "archive": {
+        "title": "{count, plural, one {Archive {name}?} other {Archive # brands?}}",
+        "body": "The brand pages stop answering. Products keep their brand. To fold a brand into another one, merge instead.",
+        "confirm": "{count, plural, one {Archive brand} other {Archive # brands}}"
+      },
+      "merge": {
+        "title": "{count, plural, one {Merge {name} into another brand?} other {Merge # brands into one?}}",
+        "body": "The ticked brands are archived, their products move to the brand you pick, and their names stay as aliases so search still finds them.",
+        "confirm": "{count, plural, one {Merge brand} other {Merge # brands}}",
+        "search": "Find the brand to keep",
+        "target": "Merge into",
+        "pick": "Pick a live brand"
+      },
+      "set-origin": {
+        "title": "{count, plural, one {Set the origin country of {name}?} other {Set the origin country of # brands?}}",
+        "body": "The country replaces the origin of every ticked brand. Choose no country to clear it.",
+        "confirm": "{count, plural, one {Set origin} other {Set origin of # brands}}",
+        "country": "Origin country",
+        "none": "No country (clear it)"
+      },
+      "reason-text": {
+        "not-draft": "{count, plural, one {# brand is not a proposal and was left as it is.} other {# brands are not proposals and were left as they are.}}",
+        "archived": "{count, plural, one {# brand is already archived.} other {# brands are already archived.}}",
+        "itself": "A brand cannot be merged into itself.",
+        "alias-taken": "{count, plural, one {# brand could not be merged because a name it carries belongs to another brand.} other {# brands could not be merged because a name they carry belongs to another brand.}}"
+      }
+    },
     "not-set": "Not set",
     "list": {
       "title": "Brands",
@@ -13665,7 +13691,8 @@
       "tab": {
         "active": "Active",
         "draft": "Proposed",
-        "archived": "Archived"
+        "archived": "Archived",
+        "all": "All"
       },
       "search": {
         "label": "Search brands",
@@ -13675,7 +13702,15 @@
         "title": "Filter brands",
         "name": {
           "originCountry": "Origin country",
+          "onlyWithoutLogo": "Logo",
+          "onlyWithoutProducts": "Products",
+          "onlyProposedBySellers": "Proposed by",
           "created": "Created"
+        },
+        "value": {
+          "onlyWithoutLogo": "Missing",
+          "onlyWithoutProducts": "None published",
+          "onlyProposedBySellers": "A seller"
         }
       },
       "sort": {
@@ -13684,6 +13719,7 @@
         "field": {
           "name": "Name",
           "status": "Status",
+          "products": "Products",
           "created": "Date added",
           "updated": "Last updated"
         },
@@ -13694,11 +13730,18 @@
         "date": {
           "first": "Newest first",
           "second": "Oldest first"
+        },
+        "count": {
+          "first": "Most first",
+          "second": "Fewest first"
         }
       },
       "sorted": "Sorted by {field}, {order}",
       "col": {
         "brand": "Brand",
+        "products": "Products",
+        "sellers": "Sellers",
+        "aliases": "Aliases",
         "origin": "Origin",
         "status": "Status",
         "updated": "Updated"
@@ -13735,9 +13778,11 @@
       "actions": {
         "header": "Actions",
         "for": "Actions for {name}",
+        "open": "Open",
+        "site": "View on site",
+        "products": "View products",
         "approve": "Approve…",
-        "edit": "Edit…",
-        "merge": "Merge into this…",
+        "merge": "Merge into…",
         "archive": "Archive…",
         "reject": "Turn down…"
       },
@@ -13745,7 +13790,12 @@
         "button": "Bulk action",
         "selected": "{count, plural, one {# brand selected} other {# brands selected}}",
         "all-open": "All matching brands selected",
-        "export": "Export…"
+        "export": "Export…",
+        "approve": "Approve…",
+        "turn-down": "Turn down…",
+        "archive": "Archive…",
+        "merge": "Merge into…",
+        "set-origin": "Set origin country…"
       },
       "export": {
         "title": "Export brands",
@@ -20449,6 +20499,32 @@
           }
         ]
       },
+      "catalog-brands": {
+        "title": "Brands",
+        "about": "Brands are shared by all Markets. Products link to a brand instead of typing its name. Tick brands to approve, turn down, archive, merge or set their origin country in one go.",
+        "good": ["The Products column counts published products in this Market."],
+        "related": [
+          {
+            "label": "Products",
+            "href": "/catalog/products"
+          },
+          {
+            "label": "Duplicate brands",
+            "href": "/catalog/brands/duplicates"
+          }
+        ]
+      },
+      "catalog-brands-duplicates": {
+        "title": "Duplicate brands",
+        "about": "Brand values that look like one brand. Merge them so products point to one, or mark them as different brands.",
+        "good": [],
+        "related": [
+          {
+            "label": "Brands",
+            "href": "/catalog/brands"
+          }
+        ]
+      },
       "catalog-business-activities": {
         "title": "Business activities",
         "about": "A business activity, such as Grocery or Butcher, decides which categories and platform products a seller can reach.",
@@ -21604,31 +21680,6 @@
           {
             "label": "Waiting for you",
             "text": "Sellers asking to add a variant, such as a size, to a product. Approve it or map it to an existing variant.",
-            "points": [],
-            "related": []
-          }
-        ]
-      },
-      "t-catalog-brands": {
-        "page": "Brands",
-        "about": "Brands are shared by all Markets. Products link to a brand instead of typing its name.",
-        "good": [],
-        "related": [
-          {
-            "label": "Products",
-            "href": "/catalog/products"
-          }
-        ],
-        "tabs": [
-          {
-            "label": "Brands",
-            "text": "Every brand: active, proposed and archived.",
-            "points": [],
-            "related": []
-          },
-          {
-            "label": "Duplicates",
-            "text": "Brand values that look like one brand. Merge them so products point to one.",
             "points": [],
             "related": []
           }

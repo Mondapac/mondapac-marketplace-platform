@@ -47,7 +47,7 @@ export function ProductsFilterPanel({
     }));
   };
   const fields: ListFilterField[] = FILTER_FIELDS.filter(
-    (field) => field !== 'categoryId' || categories.length > 0,
+    (field) => field !== 'brandId' && (field !== 'categoryId' || categories.length > 0),
   ).map((field) => ({ id: field, label: t(`name.${field}`), options: options(field) }));
   return (
     <ListFilterPanel
@@ -67,12 +67,19 @@ export function ProductsFilterPanel({
         apply: t('apply'),
       }}
       onApply={(values) => {
-        const next: { status?: Status; scope?: Scope; categoryId?: string; photo?: PhotoFilter } =
-          {};
+        const next: {
+          status?: Status;
+          scope?: Scope;
+          categoryId?: string;
+          photo?: PhotoFilter;
+          brandId?: string;
+        } = {};
         if (values['status'] !== undefined) next.status = values['status'] as Status;
         if (values['scope'] !== undefined) next.scope = values['scope'] as Scope;
         if (values['categoryId'] !== undefined) next.categoryId = values['categoryId'];
         if (values['photo'] !== undefined) next.photo = values['photo'] as PhotoFilter;
+        // The brand of a link is not a panel field: it stays until its chip is removed.
+        if (filters.brandId !== undefined) next.brandId = filters.brandId;
         onApply(next);
       }}
       close={close}

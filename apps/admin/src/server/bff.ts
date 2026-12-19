@@ -598,6 +598,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'blog/admin/posts',
     // A new brand (catalog), and keeping a group of the merge queue apart.
     'catalog/admin/brands',
+    // Approve, turn down, archive, merge or set the origin of up to 50 brands at once.
+    'catalog/admin/brands/bulk',
     'catalog/admin/brands/merge-queue/dismiss',
     // A new business activity (catalog).
     'catalog/admin/business-activities',
@@ -1893,6 +1895,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'categoryId',
     'typeCode',
     'sellerId',
+    'brandId',
     'sort',
     'direction',
     'page',
@@ -1912,6 +1915,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'categoryId',
     'typeCode',
     'sellerId',
+    'brandId',
   ],
   // The view, search, filters and page mode of the Payouts super list (the API validates them).
   'commission-payouts/admin/payouts': [
@@ -1986,6 +1990,9 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'originCountry',
     'createdFrom',
     'createdTo',
+    'onlyWithoutLogo',
+    'onlyWithoutProducts',
+    'onlyProposedBySellers',
     'search',
     'afterId',
     'limit',
@@ -2182,6 +2189,9 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'originCountry',
     'createdFrom',
     'createdTo',
+    'onlyWithoutLogo',
+    'onlyWithoutProducts',
+    'onlyProposedBySellers',
     'q',
   ],
   'catalog/admin/reports/products-missing-details/export': [
@@ -2973,6 +2983,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     categoryId: UUID,
     typeCode: /^[a-z0-9][a-z0-9_-]{0,63}$/,
     sellerId: UUID,
+    brandId: UUID,
     sort: /^(name|updated|created)$/,
     direction: /^(asc|desc)$/,
     page: /^[1-9][0-9]{0,3}$/,
@@ -3004,6 +3015,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     categoryId: UUID,
     typeCode: /^[a-z0-9][a-z0-9_-]{0,63}$/,
     sellerId: UUID,
+    brandId: UUID,
   },
   'catalog/admin/offer-changes': {
     afterId: UUID,
@@ -3142,6 +3154,9 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     originCountry: /^[A-Z]{2}$/,
     createdFrom: ISO_INSTANT,
     createdTo: ISO_INSTANT,
+    onlyWithoutLogo: /^(true|false)$/,
+    onlyWithoutProducts: /^(true|false)$/,
+    onlyProposedBySellers: /^(true|false)$/,
     // eslint-disable-next-line no-control-regex -- the control characters are what it refuses
     q: /^[^\u0000-\u001f\u007f]{1,100}$/u,
   },
@@ -3309,6 +3324,9 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     originCountry: /^[A-Z]{2}$/,
     createdFrom: ISO_INSTANT,
     createdTo: ISO_INSTANT,
+    onlyWithoutLogo: /^(true|false)$/,
+    onlyWithoutProducts: /^(true|false)$/,
+    onlyProposedBySellers: /^(true|false)$/,
     limit: /^[0-9]{1,3}$/,
     afterId: UUID,
     // The search text: no control characters (a newline would pass a plain `.`), up to 100.
@@ -3319,7 +3337,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     page: /^[1-9][0-9]{0,3}$/,
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
-    sort: /^(name|status|created|updated)$/,
+    sort: /^(name|status|created|updated|products)$/,
     direction: /^(asc|desc)$/,
   },
   // `targetId` is the picked new parent or merge target, or `top` for a department (C4b).
