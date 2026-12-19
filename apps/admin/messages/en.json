@@ -5037,9 +5037,9 @@
       "max": "Up to {max} characters.",
       "choose": "Choose",
       "edit-there": "Edit there",
-      "edit-logo": "Edit the footer logo in Appearance",
-      "edit-support": "Edit the support email in Support contact",
-      "edit-social": "Edit the social networks in Social media",
+      "edit-logo": "Edit there: footer logo in Appearance",
+      "edit-support": "Edit there: support email in Support contact",
+      "edit-social": "Edit there: social networks in Social media",
       "blocked-place": "Text at {path}",
       "leave": {
         "title": "Leave without saving?",

@@ -309,6 +309,13 @@ export function FooterEditor({
               <Button
                 disabled={!canPublishNow || command.pending}
                 aria-describedby={canPublishNow ? undefined : 'footer-publish-hint'}
+                title={
+                  canPublishNow
+                    ? undefined
+                    : dirty
+                      ? t('publish-save-first')
+                      : t('nothing-to-publish')
+                }
                 onClick={() => {
                   command.reset();
                   setDialog('publish');
@@ -405,7 +412,7 @@ export function FooterEditor({
         <Dialog
           open
           initialFocus={cancelButton}
-          size={dialog === 'history' ? 'form' : 'default'}
+
           title={
             dialog === 'publish'
               ? t('publish-title')
@@ -808,7 +815,7 @@ function ColumnsSection({
               className="flex min-w-0 flex-col gap-3 rounded-md border border-line p-3"
             >
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-48">
                   <TextField
                     label={t('columns.column-title')}
                     value={column.title}

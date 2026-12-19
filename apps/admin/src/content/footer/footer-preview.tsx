@@ -56,7 +56,7 @@ export function FooterPreview({
         {trust.length === 0 ? null : (
           <ul
             className={`m-0 grid list-none gap-3 bg-accent/10 p-3 ${
-              phone ? 'grid-cols-2' : 'grid-cols-4'
+              phone ? 'grid-cols-2' : 'grid-cols-[repeat(auto-fit,minmax(130px,1fr))]'
             }`}
           >
             {trust.map((item) => (
@@ -67,8 +67,10 @@ export function FooterPreview({
             ))}
           </ul>
         )}
-        <div className={`grid gap-4 p-3 ${phone ? '' : 'grid-cols-[1.4fr_repeat(4,1fr)]'}`}>
-          <div className="min-w-0">
+        <div
+          className={`grid gap-4 p-3 ${phone ? '' : 'grid-cols-[repeat(auto-fit,minmax(110px,1fr))]'}`}
+        >
+          <div className={`min-w-0 ${phone ? '' : 'col-span-full'}`}>
             <p className="m-0 font-semibold">{t('brand')}</p>
             <p className="m-0 text-fg-muted">
               {phone ? firstSentence(document.about.text) : document.about.text}

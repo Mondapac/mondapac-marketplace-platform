@@ -38,6 +38,7 @@ const shots = [
     '#footer',
     async (p) => {
       await p.getByLabel('About text').fill('A new about text.');
+      await p.getByRole('switch', { name: 'Show the Back to top button' }).click();
       await p.getByText('Save the draft first.').first().waitFor();
     },
   ],
