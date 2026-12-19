@@ -87,3 +87,42 @@ export function postcodesClash(a: ParsedPostcodes, b: ParsedPostcodes): boolean 
     a.intervals.some((x) => b.intervals.some((y) => intervalsOverlap(x, y)))
   );
 }
+
+/** The entry as configuration writes it: "4205", "4000-4179" (ends zero-padded), "SW1A1AA". */
+export function postcodeEntryText(entry: PostcodeEntry): string {
+  if (entry.kind === 'exact') return entry.value;
+  const { length, low, high } = entry.interval;
+  const pad = (value: number): string => String(value).padStart(length, '0');
+  return low === high ? pad(low) : `${pad(low)}-${pad(high)}`;
+}
+
+/**
+ * The entries of one area with overlapping intervals of the same length merged and repeated exact
+ * postcodes dropped, in first-seen order, so the store's exclusion constraint (no postcode twice)
+ * also holds inside one area. The postcodes answered are the same set; a merged interval takes
+ * the place of its last part in the list.
+ */
+export function storableEntries(entries: readonly string[]): PostcodeEntry[] {
+  const out: PostcodeEntry[] = [];
+  for (const text of entries) {
+    const entry = parsePostcodeEntry(text);
+    if (entry.kind === 'exact') {
+      if (!out.some((kept) => kept.kind === 'exact' && kept.value === entry.value)) out.push(entry);
+      continue;
+    }
+    let merged = entry.interval;
+    for (let index = out.length - 1; index >= 0; index -= 1) {
+      const kept = out[index]!;
+      if (kept.kind === 'interval' && intervalsOverlap(kept.interval, merged)) {
+        merged = {
+          length: merged.length,
+          low: Math.min(merged.low, kept.interval.low),
+          high: Math.max(merged.high, kept.interval.high),
+        };
+        out.splice(index, 1);
+      }
+    }
+    out.push({ kind: 'interval', interval: merged });
+  }
+  return out;
+}

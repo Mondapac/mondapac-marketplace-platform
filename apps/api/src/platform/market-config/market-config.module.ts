@@ -6,8 +6,12 @@ import { ContentFilter } from '../content-filter/content-filter';
 import { LiveBlockedWords } from '../content-filter/live-blocked-words';
 import { loadMarketConfigs } from './market-config';
 import { MarketRegistry } from './market-registry';
-import { loadServiceAreas } from './service-area-config';
+import { loadServiceAreaConfig, type ServiceAreaConfig } from './service-area-config';
 import { ServiceAreaDirectory } from './service-area-directory';
+import { ServiceAreaSeeds } from './service-area-store';
+
+/** The checked service-area configuration, read once at boot (private to this module). */
+const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
 
 /** Loads and validates Market configuration at startup; invalid configuration stops the boot. */
 @Global()
@@ -34,19 +38,31 @@ import { ServiceAreaDirectory } from './service-area-directory';
         new ContentFilter(markets, live),
     },
     {
-      provide: ServiceAreaDirectory,
+      provide: SERVICE_AREA_CONFIG,
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) =>
-        loadServiceAreas(
+        loadServiceAreaConfig(
           config.serviceAreaConfigDirs,
           config.hostedMarkets,
           config.serviceAreaBoundaryDirs,
         ),
     },
+    {
+      provide: ServiceAreaDirectory,
+      inject: [SERVICE_AREA_CONFIG],
+      useFactory: (config: ServiceAreaConfig) => config.directory,
+    },
+    // The seed of the ServiceArea store (ADR-0060 decision 1), read by `sellers.seed-service-areas`.
+    {
+      provide: ServiceAreaSeeds,
+      inject: [SERVICE_AREA_CONFIG],
+      useFactory: (config: ServiceAreaConfig) => config.seeds,
+    },
   ],
   exports: [
     MarketRegistry,
     ServiceAreaDirectory,
+    ServiceAreaSeeds,
     ContentFilter,
     LiveBlockedWords,
     BlockedContentScanSources,

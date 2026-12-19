@@ -563,6 +563,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE UNIQUE INDEX shop_slugs_market_id_seller_id_held_key ON sellers.shop_slugs USING btree (market_id, seller_id) WHERE (state = 'held'::text)",
   'platform.event_delivery_market_id_next_attempt_at_pending_idx':
     "CREATE INDEX event_delivery_market_id_next_attempt_at_pending_idx ON platform.event_delivery USING btree (market_id, next_attempt_at) WHERE (status = 'pending'::text)",
+  // ServiceArea store (ADR-0060): no postcode in two areas of a Market, exact and interval entries.
+  'platform.service_area_postcodes_exact_key':
+    'CREATE UNIQUE INDEX service_area_postcodes_exact_key ON platform.service_area_postcodes USING btree (market_id, tenant_id, exact) WHERE (exact IS NOT NULL)',
+  'platform.service_area_postcodes_no_overlap_excl':
+    "CREATE INDEX service_area_postcodes_no_overlap_excl ON platform.service_area_postcodes USING gist (market_id, tenant_id, length, int8range(low, high, '[]'::text)) WHERE (exact IS NULL)",
   // Storefront: at most one draft and one published version per page.
   'storefront.page_versions_one_draft_key':
     "CREATE UNIQUE INDEX page_versions_one_draft_key ON storefront.page_versions USING btree (market_id, page_id) WHERE (state = 'draft'::text)",
@@ -718,7 +723,11 @@ describe('outbox tables and partial indexes (database catalog)', () => {
     // docs/design/data/sellers.md 3.7 and 9.5: no two periods of one seller overlap.
     // docs/design/data/pricing.md 3.3 (PD1): no two effective regular periods of a series overlap.
     // The same for the effective periods of special prices (PD2).
+    // ADR-0060 decision 5: no postcode in two ServiceAreas of a Market (the length keeps "0800"
+    // apart from "800").
     expect(Object.fromEntries(rows.map((row) => [row.name, row.definition]))).toEqual({
+      'platform.service_area_postcodes_no_overlap_excl':
+        "EXCLUDE USING gist (market_id WITH =, tenant_id WITH =, length WITH =, int8range(low, high, '[]'::text) WITH &&) WHERE ((exact IS NULL))",
       'pricing.regular_price_records_effective_period_excl':
         "EXCLUDE USING gist (market_id WITH =, series_id WITH =, tstzrange(effective_from, effective_to, '[)'::text) WITH &&) WHERE ((status = ANY (ARRAY['accepted'::text, 'approved'::text])))",
       'pricing.special_price_records_effective_period_excl':

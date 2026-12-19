@@ -5165,6 +5165,17 @@
     }
   },
   {
+    "action": "sellers.service-area.seeded",
+    "targetType": "sellers.service-area",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "outline": "boolean",
+      "postcodeEntries": "integer"
+    }
+  },
+  {
     "action": "sellers.seller-activity.exported",
     "targetType": "sellers.seller",
     "targetId": "id",
