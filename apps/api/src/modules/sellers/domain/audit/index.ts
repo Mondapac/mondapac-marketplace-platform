@@ -235,6 +235,24 @@ export const ServiceAreaSeeded = defineAuditAction({
 });
 
 /**
+ * An admin switched seller sign-up or delivery of a service area on or off (ADR-0060 phase 2),
+ * with a fresh two-step code. Which switch, its value before and after, the area's new version
+ * and when the code was verified; never a postcode, a name or the admin's note.
+ */
+export const ServiceAreaSwitched = defineAuditAction({
+  action: 'sellers.service-area.switched',
+  targetType: 'sellers.service-area',
+  actors: ['authenticated'],
+  before: { on: auditField.boolean() },
+  after: {
+    switch: auditField.enumOf(['seller-onboarding', 'delivery'] as const),
+    on: auditField.boolean(),
+    version: auditField.integer(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
+/**
  * An admin downloaded a seller's Activity as a file (seller page v2, phase 9): the format, how the
  * rows were chosen and how many. The file holds no value, so this row is the record of who took it.
  */
@@ -268,4 +286,5 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   CulturesAttachedAtSignup,
   ServiceAreaNamesChanged,
   ServiceAreaSeeded,
+  ServiceAreaSwitched,
 ]);

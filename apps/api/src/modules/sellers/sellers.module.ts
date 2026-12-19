@@ -208,9 +208,16 @@ import { SeedSellerCultures } from './application/use-cases/seed-seller-cultures
 import { SeedServiceAreas } from './application/use-cases/seed-service-areas.use-case';
 import { seedServiceAreasJob } from './presentation/jobs/seed-service-areas.job';
 import { SERVICE_AREA_SET_LOCK } from './application/ports/service-area-set-lock';
+import { AREA_SELLER_COUNTS, type AreaSellerCounts } from './application/ports/area-seller-counts';
+import { ServiceAreaManageProbe } from './application/use-cases/service-area-manage-probe.use-case';
+import { ServiceAreaSwitchesView } from './application/use-cases/service-area-switches-view.use-case';
+import { ServiceAreaSwitchUseCase } from './application/use-cases/service-area-switch.use-case';
+import { ServiceAreaHistory } from './application/use-cases/service-area-history.use-case';
+import { ServiceAreaSwitchesController } from './presentation/service-area-switches.controller';
 import {
   SERVICE_AREA_STORE,
   ServiceAreaSeeds,
+  type ServiceAreaStore,
 } from '../../platform/market-config/service-area-store';
 import { seedSellerCulturesJob } from './presentation/jobs/seed-seller-cultures.job';
 import { SellerCultureDecide } from './application/use-cases/seller-culture-decide.use-case';
@@ -382,6 +389,7 @@ const PORT = {
   serviceAreaStore: SERVICE_AREA_STORE,
   serviceAreaSeeds: ServiceAreaSeeds,
   serviceAreaLock: SERVICE_AREA_SET_LOCK,
+  sellerCounts: AREA_SELLER_COUNTS,
 } as const satisfies Record<string, InjectionToken>;
 
 type PortName = keyof typeof PORT;
@@ -493,6 +501,7 @@ const REVIEW_DECISION_PORTS = {
     SellerCulturesAdminController,
     SellerListController,
     ServiceAreaNamesController,
+    ServiceAreaSwitchesController,
     SellerHealthController,
     OwnSellerHealthController,
     StoreSettingsController,
@@ -988,6 +997,61 @@ const REVIEW_DECISION_PORTS = {
       useFactory: (facade: LanguagesFacade): AreaNameLanguages => ({
         writable: (context) => facade.writableLanguages(context),
       }),
+    },
+    // The switches and History of the Service areas page (ADR-0060 phase 2), over HTTP through
+    // ServiceAreaSwitchesController: the reads under `sellers.seller.view`, the switch under the
+    // protected `sellers.service-area.manage` with a fresh two-step code.
+    {
+      provide: ServiceAreaManageProbe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new ServiceAreaManageProbe(gate),
+    },
+    {
+      provide: ServiceAreaSwitchesView,
+      inject: [
+        USE_CASE_GATE,
+        PORT.unitOfWork,
+        PORT.serviceAreaStore,
+        PORT.sellerCounts,
+        ServiceAreaManageProbe,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        serviceAreaStore: ServiceAreaStore,
+        sellerCounts: AreaSellerCounts,
+        manageProbe: ServiceAreaManageProbe,
+      ) =>
+        new ServiceAreaSwitchesView(gate, {
+          unitOfWork,
+          serviceAreaStore,
+          sellerCounts,
+          manageProbe,
+        }),
+    },
+    useCaseProvider(ServiceAreaSwitchUseCase, {
+      unitOfWork: true,
+      serviceAreaStore: true,
+      serviceAreaLock: true,
+      audit: true,
+      stepUp: true,
+      ids: true,
+      clock: true,
+    }),
+    {
+      provide: ServiceAreaHistory,
+      inject: [USE_CASE_GATE, PORT.unitOfWork, PORT.serviceAreaStore, IDENTITY_FACADE],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        serviceAreaStore: ServiceAreaStore,
+        identity: IdentityFacade,
+      ) =>
+        new ServiceAreaHistory(gate, {
+          unitOfWork,
+          serviceAreaStore,
+          actors: changeActorSourceOf(identity),
+        }),
     },
     useCaseProvider(ServiceAreaNamesEdit, {
       unitOfWork: true,

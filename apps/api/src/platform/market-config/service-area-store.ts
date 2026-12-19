@@ -1,4 +1,4 @@
-import type { Clock, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
+import type { Clock, IdGenerator, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { AreaBoundary, BoundarySource } from './service-area-boundaries';
 
 /**
@@ -62,6 +62,40 @@ export interface StoredServiceAreaOutline {
   readonly source: BoundarySource;
 }
 
+/** One of an area's two switches (ADR-0060 decision 5): seller sign-up or delivery. */
+export type ServiceAreaSwitch = 'sellerOnboarding' | 'delivery';
+
+export const SERVICE_AREA_SWITCHES: readonly ServiceAreaSwitch[] = ['sellerOnboarding', 'delivery'];
+
+/** One switch of one area set by an admin (phase 2), on the version the admin saw. */
+export interface ServiceAreaSwitchChange {
+  readonly code: string;
+  readonly switch: ServiceAreaSwitch;
+  readonly on: boolean;
+  /** The area's version the admin saw; the row is updated only while it still has it. */
+  readonly expectedVersion: number;
+  readonly by: string;
+  /** An optional reason from the admin, 1 to 500 characters, trimmed; kept in the history row. */
+  readonly note: string | null;
+}
+
+/** The change kinds a history row records (`service_area_history.change`). */
+export type ServiceAreaChangeKind =
+  'seeded' | 'created' | 'switched' | 'postcodes' | 'names' | 'region' | 'archived';
+
+/** One history row of an area, as the admin History reads it. Values are the stored JSON. */
+export interface ServiceAreaHistoryRow {
+  readonly code: string;
+  readonly version: number;
+  readonly change: ServiceAreaChangeKind;
+  readonly before: Readonly<Record<string, unknown>> | null;
+  readonly after: Readonly<Record<string, unknown>>;
+  readonly changedAt: Temporal.Instant;
+  /** The admin's account id; null for the platform's own seed. */
+  readonly changedBy: string | null;
+  readonly note: string | null;
+}
+
 /** An area to insert as seeded by the platform, with its outline when configuration has one. */
 export interface SeededServiceArea {
   readonly area: ServiceAreaSeed;
@@ -98,6 +132,27 @@ export interface ServiceAreaStore {
     seeded: SeededServiceArea,
     services: { readonly ids: IdGenerator; readonly clock: Clock },
   ): Promise<boolean>;
+
+  /**
+   * Sets one switch of an area that is not archived, by a conditional UPDATE on the version the
+   * admin saw, and writes its `switched` history row (before and after: the switch and its value).
+   * Answers the new version, or null when no row matched (another version, archived, unknown):
+   * nothing is written then. The caller holds the area-set lock and has checked the value differs.
+   */
+  setSwitch(
+    market: MarketContext,
+    change: ServiceAreaSwitchChange,
+    services: { readonly ids: IdGenerator; readonly clock: Clock },
+  ): Promise<number | null>;
+
+  /**
+   * The newest history rows of the Market (of one area when `code` is given), newest first, at
+   * most `limit`.
+   */
+  listHistory(
+    market: MarketContext,
+    query: { readonly code: string | null; readonly limit: number },
+  ): Promise<readonly ServiceAreaHistoryRow[]>;
 }
 
 export const SERVICE_AREA_STORE = Symbol('SERVICE_AREA_STORE');

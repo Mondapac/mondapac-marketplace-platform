@@ -251,15 +251,29 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
     expect(await errorCode(insertArea(area(), '{"en":"A"}'))).toBe('allowed');
   });
 
-  it('gives the application role no UPDATE or DELETE, and history is insert-only', async () => {
+  it('lets the application role update only the switches, and history is insert-only', async () => {
     const a = area();
     await inUnit(market, () =>
       store.insertSeeded(market, seeded(a, [`${nextBlock()}`]), { ids, clock }),
     );
     const where = [market.marketId, a];
+    // Phase 2 (20261219050000_service_area_switch_grant): the switches, version and who/when.
+    expect(
+      await errorCode(
+        sql.query(
+          `UPDATE platform.service_areas SET delivery_enabled = true,
+             seller_onboarding_enabled = true, version = version + 1, updated_at = now(),
+             updated_by_account_id = $3 WHERE market_id = $1 AND code = $2`,
+          [...where, randomUUID()],
+        ),
+      ),
+    ).toBe('allowed');
     for (const statement of [
-      'UPDATE platform.service_areas SET delivery_enabled = true WHERE market_id = $1 AND code = $2',
       'UPDATE platform.service_areas SET code = code WHERE market_id = $1 AND code = $2',
+      `UPDATE platform.service_areas SET names = '{"en":"X"}' WHERE market_id = $1 AND code = $2`,
+      `UPDATE platform.service_areas SET region = 'X' WHERE market_id = $1 AND code = $2`,
+      'UPDATE platform.service_areas SET archived_at = now() WHERE market_id = $1 AND code = $2',
+      'UPDATE platform.service_areas SET market_id = market_id WHERE market_id = $1 AND code = $2',
       'DELETE FROM platform.service_areas WHERE market_id = $1 AND code = $2',
       'DELETE FROM platform.service_area_postcodes WHERE market_id = $1 AND area_code = $2',
       'UPDATE platform.service_area_outlines SET version = 2 WHERE market_id = $1 AND area_code = $2',
@@ -328,6 +342,115 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
     } finally {
       await owner.end();
     }
+  });
+
+  it('sets one switch on the version seen, with its history row, and reads the history back', async () => {
+    const a = area();
+    const by = randomUUID();
+    await inUnit(market, () =>
+      store.insertSeeded(market, seeded(a, [`${nextBlock()}`]), { ids, clock }),
+    );
+    const change = (on: boolean, expectedVersion: number, which = 'delivery' as const) =>
+      inUnit(market, () =>
+        store.setSwitch(
+          market,
+          { code: a, switch: which, on, expectedVersion, by, note: null },
+          { ids, clock },
+        ),
+      );
+    expect(await change(true, 1)).toBe(2);
+    // Another version, the value already held, another Market: no row matches, nothing written.
+    expect(await change(false, 1)).toBeNull();
+    expect(await change(true, 2)).toBeNull();
+    expect(
+      await inUnit(other, () =>
+        store.setSwitch(
+          other,
+          { code: a, switch: 'delivery', on: false, expectedVersion: 2, by, note: null },
+          { ids, clock },
+        ),
+      ),
+    ).toBeNull();
+    const sellerSide = await inUnit(market, () =>
+      store.setSwitch(
+        market,
+        { code: a, switch: 'sellerOnboarding', on: false, expectedVersion: 2, by, note: null },
+        { ids, clock },
+      ),
+    );
+    expect(sellerSide).toBe(3);
+
+    const row = (await inUnit(market, () => store.listAreas(market))).find(
+      (entry) => entry.code === a,
+    );
+    expect(row).toMatchObject({
+      deliveryEnabled: true,
+      sellerOnboardingEnabled: false,
+      version: 3,
+    });
+    const stamped = await sql.query<{ updated_by_account_id: string }>(
+      'SELECT updated_by_account_id FROM platform.service_areas WHERE market_id = $1 AND code = $2',
+      [market.marketId, a],
+    );
+    expect(stamped.rows[0]?.updated_by_account_id).toBe(by);
+
+    const history = await inUnit(market, () => store.listHistory(market, { code: a, limit: 50 }));
+    expect(
+      history.map((entry) => [entry.version, entry.change, entry.before, entry.after]),
+    ).toEqual([
+      [
+        3,
+        'switched',
+        { switch: 'sellerOnboarding', on: true },
+        { switch: 'sellerOnboarding', on: false },
+      ],
+      [2, 'switched', { switch: 'delivery', on: false }, { switch: 'delivery', on: true }],
+      [1, 'seeded', null, expect.objectContaining({ outline: true }) as unknown],
+    ]);
+    expect(history[0]).toMatchObject({ changedBy: by, changedAt: AT, note: null });
+    expect(history[2]?.changedBy).toBeNull();
+    expect(
+      await inUnit(market, () => store.listHistory(market, { code: a, limit: 1 })),
+    ).toHaveLength(1);
+    expect(
+      (await inUnit(other, () => store.listHistory(other, { code: null, limit: 50 }))).some(
+        (entry) => entry.code === a,
+      ),
+    ).toBe(false);
+  });
+
+  it('never switches an archived area', async () => {
+    const a = area();
+    await inUnit(market, () =>
+      store.insertSeeded(market, seeded(a, [`${nextBlock()}`]), { ids, clock }),
+    );
+    const owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    await owner.connect();
+    try {
+      await owner.query(
+        `UPDATE platform.service_areas SET archived_at = now(), archived_by_account_id = $3,
+           seller_onboarding_enabled = false, version = 2 WHERE market_id = $1 AND code = $2`,
+        [market.marketId, a, randomUUID()],
+      );
+    } finally {
+      await owner.end();
+    }
+    expect(
+      await inUnit(market, () =>
+        store.setSwitch(
+          market,
+          {
+            code: a,
+            switch: 'delivery',
+            on: true,
+            expectedVersion: 2,
+            by: randomUUID(),
+            note: null,
+          },
+          { ids, clock },
+        ),
+      ),
+    ).toBeNull();
   });
 
   it('serialises area changes on the area-set lock, and lets shared holders run together', async () => {

@@ -1,9 +1,13 @@
+import { Temporal } from '@mondapac/shared-kernel';
 import type { Clock, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
 import { postcodeEntryText, storableEntries } from '../../market-config/postcode-entry';
 import type { AreaBoundary, BoundarySource } from '../../market-config/service-area-boundaries';
 import type {
   SeededServiceArea,
+  ServiceAreaChangeKind,
+  ServiceAreaHistoryRow,
   ServiceAreaStore,
+  ServiceAreaSwitchChange,
   StoredServiceArea,
   StoredServiceAreaOutline,
 } from '../../market-config/service-area-store';
@@ -27,6 +31,12 @@ function textOf(row: PostcodeRow): string {
 }
 
 const timestampOf = (clock: Clock): Date => new Date(clock.now().epochMilliseconds);
+
+/** The column of each switch. */
+const SWITCH_COLUMN = {
+  sellerOnboarding: 'sellerOnboardingEnabled',
+  delivery: 'deliveryEnabled',
+} as const;
 
 /**
  * {@link ServiceAreaStore} on the four ServiceArea tables (ADR-0060; migration
@@ -169,5 +179,84 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
       },
     });
     return true;
+  }
+
+  async setSwitch(
+    market: MarketContext,
+    change: ServiceAreaSwitchChange,
+    services: { readonly ids: IdGenerator; readonly clock: Clock },
+  ): Promise<number | null> {
+    const tx = this.prisma.tx(market);
+    const scope = { marketId: market.marketId, tenantId: market.tenantId };
+    const at = timestampOf(services.clock);
+    const column = SWITCH_COLUMN[change.switch];
+    const version = change.expectedVersion + 1;
+    const updated = await tx.serviceArea.updateMany({
+      where: {
+        ...scope,
+        code: change.code,
+        version: change.expectedVersion,
+        archivedAt: null,
+        [column]: !change.on,
+      },
+      data: {
+        [column]: change.on,
+        version,
+        updatedAt: at,
+        updatedByAccountId: change.by,
+      },
+    });
+    if (updated.count === 0) return null;
+    await tx.serviceAreaHistory.create({
+      data: {
+        ...scope,
+        id: services.ids.next<'ServiceAreaHistory'>(),
+        areaCode: change.code,
+        version,
+        change: 'switched',
+        before: { switch: change.switch, on: !change.on },
+        after: { switch: change.switch, on: change.on },
+        changedAt: at,
+        changedByAccountId: change.by,
+        note: change.note,
+      },
+    });
+    return version;
+  }
+
+  async listHistory(
+    market: MarketContext,
+    query: { readonly code: string | null; readonly limit: number },
+  ): Promise<readonly ServiceAreaHistoryRow[]> {
+    const rows = await this.prisma.tx(market).serviceAreaHistory.findMany({
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        ...(query.code === null ? {} : { areaCode: query.code }),
+      },
+      select: {
+        areaCode: true,
+        version: true,
+        change: true,
+        before: true,
+        after: true,
+        changedAt: true,
+        changedByAccountId: true,
+        note: true,
+      },
+      // The version breaks a tie of one instant within an area; the code across areas.
+      orderBy: [{ changedAt: 'desc' }, { areaCode: 'asc' }, { version: 'desc' }],
+      take: query.limit,
+    });
+    return rows.map((row) => ({
+      code: row.areaCode,
+      version: row.version,
+      change: row.change as ServiceAreaChangeKind,
+      before: row.before === null ? null : (row.before as Record<string, unknown>),
+      after: row.after as Record<string, unknown>,
+      changedAt: Temporal.Instant.fromEpochMilliseconds(row.changedAt.getTime()),
+      changedBy: row.changedByAccountId,
+      note: row.note,
+    }));
   }
 }

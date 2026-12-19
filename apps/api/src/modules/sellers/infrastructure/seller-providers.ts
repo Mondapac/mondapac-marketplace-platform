@@ -4,6 +4,8 @@ import {
   type ServiceAreaSetLock,
 } from '../application/ports/service-area-set-lock';
 import { PrismaServiceAreaSetLock } from './prisma-service-area-set-lock';
+import { AREA_SELLER_COUNTS, type AreaSellerCounts } from '../application/ports/area-seller-counts';
+import { PrismaAreaSellerCounts } from './prisma-area-seller-counts';
 import { PrismaSellersWorkQueueCountReader } from './prisma-work-queue-count.reader';
 import {
   SELLERS_WORK_QUEUE_COUNT_READER,
@@ -534,6 +536,11 @@ export const sellerProviders: readonly FactoryProvider[] = [
     provide: SERVICE_AREA_SET_LOCK,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ServiceAreaSetLock => new PrismaServiceAreaSetLock(prisma),
+  },
+  {
+    provide: AREA_SELLER_COUNTS,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AreaSellerCounts => new PrismaAreaSellerCounts(prisma),
   },
   {
     provide: SERVICE_AREA_NAMES_REPOSITORY,
