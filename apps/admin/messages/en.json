@@ -15016,6 +15016,192 @@
         "inherited": "{name} (included with its department)",
         "help": "Ticking a department includes all its categories and everything below them. Tick a category alone to reach only that branch."
       }
+    },
+    "requests-button": "Requests ({count, number})",
+    "requests-button-plain": "Requests",
+    "requests": {
+      "title": "Activity change requests",
+      "back": "All activities",
+      "no-access": "You do not have access to activity change requests.",
+      "none": "None",
+      "unknown-activity": "Unknown activity",
+      "unnamed-store": "A store",
+      "current": "{main} (main){count, plural, =0 {} other {, {others}}}",
+      "change": {
+        "main": "Main activity: {from} to {to}",
+        "added": "Adds: {names}",
+        "removed": "Removes: {names}",
+        "none": "No change"
+      },
+      "status": {
+        "open": "Open",
+        "approved": "Approved",
+        "turned-down": "Turned down",
+        "withdrawn": "Withdrawn"
+      },
+      "decider": {
+        "staff": "Staff",
+        "seller": "The seller",
+        "person": "A person"
+      },
+      "cancel": "Cancel",
+      "reason": "Reason for the seller",
+      "reason-help": "The seller reads this in an email and in the seller panel. Do not include personal details.",
+      "reason-optional": "Note (optional)",
+      "reason-approve-help": "Kept in the store's change log. The seller does not see it.",
+      "actions": {
+        "approve": "Approve…",
+        "turn-down": "Turn down…"
+      },
+      "dialog": {
+        "note": "Seller's note:",
+        "approve": {
+          "title": "Approve activity change",
+          "confirm": "Approve change",
+          "body": "Approve the change for {store}? The store then carries the requested activities, and what it can sell changes with them. The seller gets an email. You will be asked for a two-step code."
+        },
+        "turn-down": {
+          "title": "Turn down activity change",
+          "confirm": "Turn down request",
+          "body": "Turn down the change for {store}? The store keeps its activities. The seller reads your reason."
+        }
+      },
+      "decided": {
+        "approved": "Change approved. The seller will get an email.",
+        "approved-unchanged": "Request approved. The store already had these activities. The seller will get an email.",
+        "turned-down": "Request turned down. The seller will get an email."
+      },
+      "error": {
+        "invalid": "Check the details and try again.",
+        "not-active": "One of the requested activities is no longer active. Turn the request down, or make the activity active again first.",
+        "stale": "This request was decided, withdrawn or changed meanwhile. The list is read again.",
+        "denied": "You cannot decide activity change requests.",
+        "throttled": "Too many requests. Try again in a moment.",
+        "csrf": "Your session needs a refresh. Reload the page.",
+        "unavailable": "The service is not reachable. Try again.",
+        "unknown": "The decision could not be saved."
+      },
+      "bulk": {
+        "approve": "Approve ticked…",
+        "turn-down": "Turn down ticked…",
+        "reason": {
+          "activity-request_not-open": "{count, plural, one {# request was decided or withdrawn meanwhile.} other {# requests were decided or withdrawn meanwhile.}}",
+          "conflict_stale": "{count, plural, one {# request changed meanwhile.} other {# requests changed meanwhile.}}",
+          "validation_failed": "{count, plural, one {# request asks for an activity that is no longer active.} other {# requests ask for an activity that is no longer active.}}"
+        },
+        "dialog": {
+          "approve": {
+            "title": "Approve {count, plural, one {# activity change} other {# activity changes}}?",
+            "body": "Each ticked store then carries the activities it asked for. A request decided meanwhile is skipped. Sellers get an email. You will be asked for a two-step code.",
+            "confirm": "Approve {count, plural, one {# request} other {# requests}}"
+          },
+          "turn-down": {
+            "title": "Turn down {count, plural, one {# activity change} other {# activity changes}}?",
+            "body": "Every ticked request is closed with the reason you write, and the sellers read it. The stores keep their activities.",
+            "confirm": "Turn down {count, plural, one {# request} other {# requests}}"
+          }
+        }
+      },
+      "list": {
+        "title": "Activity change requests",
+        "search": {
+          "label": "Search change requests",
+          "placeholder": "Store name"
+        },
+        "chip-search": "Store name starts with {text}",
+        "tabs": "Change request views",
+        "tab": {
+          "open": "Open",
+          "approved": "Approved",
+          "turned-down": "Turned down",
+          "withdrawn": "Withdrawn",
+          "all": "All"
+        },
+        "filter": {
+          "title": "Filter change requests",
+          "name": {
+            "activityId": "Activity",
+            "when": "Requested"
+          }
+        },
+        "sort": {
+          "by": "Sort by",
+          "order": "Order",
+          "field": {
+            "requested": "Date requested",
+            "decided": "Date decided"
+          },
+          "date": {
+            "first": "Oldest first",
+            "second": "Newest first"
+          }
+        },
+        "sorted": "Sorted by {field}, {order}",
+        "col": {
+          "store": "Store",
+          "change": "Change",
+          "note": "Seller's note",
+          "current": "Activities now",
+          "requested": "Requested",
+          "decided": "Decided",
+          "reason": "Reason",
+          "decided-by": "Decided by",
+          "status": "Status"
+        },
+        "loading": "Loading change requests",
+        "match": "{count, plural, one {# request matches} other {# requests match}}",
+        "range": "{from}–{to} of {total}",
+        "too-many": "More than {limit} requests match. Add a filter to see the rest.",
+        "no-access": "You do not have access to activity change requests.",
+        "error": {
+          "unavailable": "The change requests could not be loaded.",
+          "refused": "The search or filter cannot be used. Change it and try again."
+        },
+        "empty": {
+          "title": "No change requests here.",
+          "body": "When a seller asks to change their business activities, the request shows here.",
+          "no-match": "No requests match.",
+          "no-match-help": "Change the search or the filters, or clear them."
+        },
+        "select": {
+          "page": "Select all requests on this page",
+          "page-short": "Select all on this page",
+          "row": "Select {name}"
+        },
+        "selection": {
+          "selected": "{count, plural, one {# request selected} other {# requests selected}}",
+          "all": "{count, plural, one {The # matching request is selected} other {All # matching requests are selected}}",
+          "all-open": "All matching requests are selected",
+          "select-all": "Select all {count, number} matching",
+          "select-all-open": "Select all matching",
+          "clear": "Clear selection"
+        },
+        "actions": {
+          "header": "Actions",
+          "for": "Actions for {name}"
+        },
+        "bulk": {
+          "button": "Bulk action",
+          "selected": "{count, plural, one {# request selected} other {# requests selected}}",
+          "all-open": "All matching requests selected",
+          "export": "Export…"
+        },
+        "export": {
+          "title": "Export change requests",
+          "body": "The file holds every request the current view and filters match.",
+          "legend": "File format",
+          "csv": "CSV",
+          "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+          "xlsx": "XLSX",
+          "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+          "confirm": "Export",
+          "cancel": "Cancel",
+          "pending": "Preparing the file",
+          "done": "File downloaded",
+          "too-large": "More than {max} requests match. Narrow the filter and export again.",
+          "unavailable": "The file could not be made. Try again in a moment."
+        }
+      }
     }
   },
   "blog": {
@@ -21537,6 +21723,25 @@
           {
             "label": "Categories",
             "href": "/catalog/categories"
+          },
+          {
+            "label": "Sellers",
+            "href": "/sellers"
+          }
+        ]
+      },
+      "catalog-business-activities-requests": {
+        "title": "Activity change requests",
+        "about": "Approved sellers ask here to change their business activities. Approving one changes what the store can sell; turning one down keeps its activities.",
+        "good": [
+          "Approving asks for a two-step code.",
+          "The seller reads the reason you give when you turn a request down.",
+          "A store has at most one open request."
+        ],
+        "related": [
+          {
+            "label": "Business activities",
+            "href": "/catalog/business-activities"
           },
           {
             "label": "Sellers",
