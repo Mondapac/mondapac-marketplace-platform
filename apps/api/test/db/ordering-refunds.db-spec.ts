@@ -1108,28 +1108,33 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         expectedRefunds,
       });
     /**
-     * Two seller refunds of one seller, in turn at the seller's guard, and neither ever waits on a
-     * lock in PostgreSQL. A waiter on a lock that a paused unit of this Jest worker holds has only
-     * the role's lock_timeout (3 s): sent at once, a pause of the worker longer than that while
-     * the first held the guard row ended the second with 55P03 on CI (main 85ed013, 19 Dec 2026).
+     * Two requests on one seller order (or one seller), in turn at the lock that decides which
+     * goes through, and neither ever waits on a lock in PostgreSQL. A waiter on a lock that a
+     * paused unit of this Jest worker holds has only the role's lock_timeout (3 s): sent at once,
+     * a pause of the worker longer than that while the first held the lock ended the second with
+     * 55P03 on CI (main 85ed013, 19 Dec 2026).
      *
      * So the first to reach the refund's tax step goes on and stops in its writing unit right
-     * after it made and locked the guard row; the other stops at the tax step, its read of the
-     * seller order already done and its writing unit not yet open. Then an outside insert and lock
-     * of the guard row, with no wait, must end with 55P03 (the first's unit holds the row); the
-     * first commits and settles, and only then does the other go on.
-     * `together` starts both at once; otherwise the second starts once the first holds the guard.
+     * after it took the lock: the seller's guard row (`guardSellerRefunds`, a seller refund) or the
+     * seller order's row (`markSellerOrderCancelled`, a rejection, cancel or expiry). The other
+     * stops at the tax step, its read already done (both read before either writes) and its
+     * writing unit not yet open. Then an outside take of that row, with no wait, must end with
+     * 55P03 (the first's unit holds it); the first commits and settles, and only then does the
+     * other go on.
+     * Each request gets `wrap`, which puts the two stops into the dependencies it runs with.
+     * `together` starts both at once; otherwise the second starts once the first holds the lock.
      * Answers the results in the order of `requests`, and which of the two went first.
      */
-    const inTurnAtGuard = async <T>(
-      sellerId: Id<'Seller'>,
+    const inTurn = async <A, B>(
+      lock:
+        | { readonly at: 'guard'; readonly sellerId: Id<'Seller'> }
+        | { readonly at: 'cancel'; readonly sellerOrderId: Id<'SellerOrder'> },
       requests: readonly [
-        (use: OrderingDependencies) => Promise<T>,
-        (use: OrderingDependencies) => Promise<T>,
+        (wrap: (use: OrderingDependencies) => OrderingDependencies) => Promise<A>,
+        (wrap: (use: OrderingDependencies) => OrderingDependencies) => Promise<B>,
       ],
       together: boolean,
-    ): Promise<{ readonly results: readonly [T, T]; readonly first: 0 | 1 }> => {
-      const base = deps;
+    ): Promise<{ readonly results: readonly [A, B]; readonly first: 0 | 1 }> => {
       const signal = () => {
         let fire!: () => void;
         const fired = new Promise<void>((resolve) => (fire = resolve));
@@ -1141,52 +1146,70 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       const otherGo = signal();
 
       // The refund's tax step runs once per request, before its writing unit opens (refund-flow
-      // executeRefund): the second call is the other request, parked there.
+      // executeRefund, part-cancel-flow): the second call is the other request, parked there.
       let atTax = 0;
-      const tax = Object.create(base.tax) as typeof base.tax;
-      tax.reverseRefundTax = async (...args) => {
-        atTax += 1;
-        if (atTax === 2) {
-          otherParked.fire();
-          await otherGo.fired;
-        }
-        return base.tax.reverseRefundTax(...args);
-      };
-      let atGuard = 0;
-      const refunds = Object.create(base.refunds) as typeof base.refunds;
-      refunds.guardSellerRefunds = async (...args) => {
-        const guard = await base.refunds.guardSellerRefunds(...args);
-        atGuard += 1;
-        if (atGuard === 1) {
+      let atLock = 0;
+      /** After the real step: the first to take the lock stops holding it until told to go. */
+      const holdFirst = async <R>(step: () => Promise<R>): Promise<R> => {
+        const taken = await step();
+        atLock += 1;
+        if (atLock === 1) {
           firstHolds.fire();
           await firstGo.fired;
         }
-        return guard;
+        return taken;
       };
-      const use = { ...base, tax, refunds };
-      const tagged = (index: 0 | 1) => requests[index](use).then((result) => ({ index, result }));
+      const wrap = (use: OrderingDependencies): OrderingDependencies => {
+        const tax = Object.create(use.tax) as typeof use.tax;
+        tax.reverseRefundTax = async (...args) => {
+          atTax += 1;
+          if (atTax === 2) {
+            otherParked.fire();
+            await otherGo.fired;
+          }
+          return use.tax.reverseRefundTax(...args);
+        };
+        if (lock.at === 'guard') {
+          const refunds = Object.create(use.refunds) as typeof use.refunds;
+          refunds.guardSellerRefunds = (...args) =>
+            holdFirst(() => use.refunds.guardSellerRefunds(...args));
+          return { ...use, tax, refunds };
+        }
+        const orders = Object.create(use.orders) as typeof use.orders;
+        orders.markSellerOrderCancelled = (...args) =>
+          holdFirst(() => use.orders.markSellerOrderCancelled(...args));
+        return { ...use, tax, orders };
+      };
 
-      const one = tagged(0);
+      const one = requests[0](wrap).then((result) => ({ index: 0 as const, result }));
       if (!together) await firstHolds.fired;
-      const two = tagged(1);
+      const two = requests[1](wrap).then((result) => ({ index: 1 as const, result }));
       await Promise.all([firstHolds.fired, otherParked.fired]);
 
-      // The first's unit holds the guard row: made (not yet committed) or locked by its update.
-      const tryGuard = async () => {
+      // The first's unit holds the row: the guard row made (not yet committed) or locked by its
+      // update, or the seller order's row locked by the cancel stamp.
+      const tryLock = async () => {
         await sql.query('BEGIN');
         try {
           await sql.query("SET LOCAL lock_timeout = '1ms'");
-          await sql.query(
-            `INSERT INTO ordering.seller_refund_guards
-               (market_id, tenant_id, seller_id, checked_at, last_alerted_at, alerts)
-             VALUES ($1, $2, $3, now(), NULL, 0) ON CONFLICT DO NOTHING`,
-            [market.marketId, market.tenantId, sellerId],
-          );
-          await sql.query(
-            `SELECT 1 FROM ordering.seller_refund_guards
-              WHERE market_id = $1 AND seller_id = $2 FOR UPDATE`,
-            [market.marketId, sellerId],
-          );
+          if (lock.at === 'guard') {
+            await sql.query(
+              `INSERT INTO ordering.seller_refund_guards
+                 (market_id, tenant_id, seller_id, checked_at, last_alerted_at, alerts)
+               VALUES ($1, $2, $3, now(), NULL, 0) ON CONFLICT DO NOTHING`,
+              [market.marketId, market.tenantId, lock.sellerId],
+            );
+            await sql.query(
+              `SELECT 1 FROM ordering.seller_refund_guards
+                WHERE market_id = $1 AND seller_id = $2 FOR UPDATE`,
+              [market.marketId, lock.sellerId],
+            );
+          } else {
+            await sql.query(
+              'SELECT 1 FROM ordering.seller_orders WHERE market_id = $1 AND id = $2 FOR UPDATE',
+              [market.marketId, lock.sellerOrderId],
+            );
+          }
           return 'free';
         } catch (error) {
           if ((error as { code?: string }).code === '55P03') return 'held';
@@ -1195,7 +1218,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           await sql.query('ROLLBACK');
         }
       };
-      expect(await tryGuard()).toBe('held');
+      expect(await tryLock()).toBe('held');
 
       firstGo.fire();
       const first = (await Promise.race([one, two])).index;
@@ -1424,10 +1447,15 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
 
     it('lets one of two requests sent at once through, never both', async () => {
       const o = await paidOrder();
-      const request = (use: OrderingDependencies) => refundOne(use, o.sellerId, o);
+      const request = (wrap: (use: OrderingDependencies) => OrderingDependencies) =>
+        refundOne(wrap(deps), o.sellerId, o);
 
       // Both read the seller order before either writes; the second writes after the first.
-      const { results: both } = await inTurnAtGuard(o.sellerId, [request, request], true);
+      const { results: both } = await inTurn(
+        { at: 'guard', sellerId: o.sellerId },
+        [request, request],
+        true,
+      );
 
       expect(both.filter((r) => r.ok)).toHaveLength(1);
       const refused = both.find((r) => !r.ok);
@@ -1846,7 +1874,15 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       it('lets one of a rejection and a cancel sent at once through, never both', async () => {
         const o = await waiting();
 
-        const both = await Promise.all([reject(o), cancel(o)]);
+        // Both read the seller order before either writes; the second writes after the first.
+        const { results: both } = await inTurn(
+          { at: 'cancel', sellerOrderId: o.sellerOrderId },
+          [
+            (wrap) => reject(o, 'closed', sellerOf(o.sellerId), wrap(deps)),
+            (wrap) => cancel(o, customerOf(o.accountId), wrap(deps)),
+          ],
+          true,
+        );
 
         expect(both.filter((r) => r.ok)).toHaveLength(1);
         const refused = both.find((r) => !r.ok);
@@ -2149,7 +2185,17 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
 
         it('lets one of an expiry and a rejection sent at once through, never both', async () => {
           const o = await waiting();
-          const [expired, rejected] = await Promise.all([expire(o), reject(o, 'closed')]);
+          // Both read the seller order before either writes; the second writes after the first.
+          const {
+            results: [expired, rejected],
+          } = await inTurn(
+            { at: 'cancel', sellerOrderId: o.sellerOrderId },
+            [
+              (wrap) => expire(o, wrap(after())),
+              (wrap) => reject(o, 'closed', sellerOf(o.sellerId), wrap(deps)),
+            ],
+            true,
+          );
 
           expect([expired.ok, rejected.ok].filter(Boolean)).toHaveLength(1);
           expect(await refundRowOf(o.sellerOrderId)).toHaveLength(1);
@@ -3174,9 +3220,12 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         const a = await paidOrder(sellerId);
         const b = await paidOrder(sellerId);
 
-        const { results: both } = await inTurnAtGuard(
-          sellerId,
-          [(use) => refundOne(use, sellerId, a), (use) => refundOne(use, sellerId, b)],
+        const { results: both } = await inTurn(
+          { at: 'guard', sellerId },
+          [
+            (wrap) => refundOne(wrap(deps), sellerId, a),
+            (wrap) => refundOne(wrap(deps), sellerId, b),
+          ],
           true,
         );
 
@@ -3201,9 +3250,12 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         const {
           results: [first, second],
           first: went,
-        } = await inTurnAtGuard(
-          sellerId,
-          [(use) => refundOne(use, sellerId, a), (use) => refundOne(use, sellerId, b)],
+        } = await inTurn(
+          { at: 'guard', sellerId },
+          [
+            (wrap) => refundOne(wrap(deps), sellerId, a),
+            (wrap) => refundOne(wrap(deps), sellerId, b),
+          ],
           false,
         );
 
