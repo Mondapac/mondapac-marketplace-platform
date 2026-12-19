@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { readFoodDisplay } from '../../../../../src/account/food-display-source.ts';
 import { AccountSettings } from '../../../../../src/account/settings.tsx';
 import {
   PALETTE_COOKIE,
@@ -14,13 +15,17 @@ export const generateMetadata = () => accountMetadata('settings', '/account/sett
 
 export default async function AccountSettingsPage() {
   const jar = await cookies();
-  const languages = await readPublishedLocales();
+  const [languages, foodPreferences] = await Promise.all([
+    readPublishedLocales(),
+    readFoodDisplay(),
+  ]);
   return (
     <AccountSettings
       palette={paletteOf(jar.get(PALETTE_COOKIE)?.value)}
       textSize={textSizeOf(jar.get(TEXT_SIZE_COOKIE)?.value)}
       languages={languages}
       language={await readKeptLocale()}
+      foodPreferences={foodPreferences}
     />
   );
 }

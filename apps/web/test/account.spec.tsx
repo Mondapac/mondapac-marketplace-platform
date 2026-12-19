@@ -818,6 +818,16 @@ describe('settings', () => {
     );
   });
 
+  it('links Food preferences only while the Market shows food data to buyers', () => {
+    renderStore(<AccountSettings palette="B" textSize="auto" />);
+    expect(within(main()).queryByRole('link', { name: 'Food preferences' })).toBeNull();
+    cleanup();
+    renderStore(<AccountSettings palette="B" textSize="auto" foodPreferences />);
+    expect(
+      within(main()).getByRole('link', { name: 'Food preferences' }).getAttribute('href'),
+    ).toBe('/account/food-preferences');
+  });
+
   it('saves a look change to the account and says so', async () => {
     renderStore(<AccountSettings palette="B" textSize="auto" />);
     const page = main();
