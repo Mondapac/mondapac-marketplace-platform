@@ -490,6 +490,8 @@ import {
 } from '../application/ports/admin-category.reader';
 import { PrismaBrandAssigner } from './prisma-brand.assigner';
 import { PrismaUnlinkedBrandNamesStore } from './prisma-unlinked-brand-names.store';
+import { PrismaBrandPicker } from './prisma-brand-picker';
+import { BRAND_PICKER, type BrandPicker } from '../application/ports/brand-picker';
 
 const CATALOG_SECRET = Symbol('CATALOG_SECRET');
 
@@ -957,6 +959,11 @@ export const catalogProviders: readonly Provider[] = [
     provide: BRAND_ASSIGNER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): BrandAssigner => new PrismaBrandAssigner(prisma),
+  },
+  {
+    provide: BRAND_PICKER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): BrandPicker => new PrismaBrandPicker(prisma),
   },
   {
     provide: UNLINKED_BRAND_NAMES_STORE,

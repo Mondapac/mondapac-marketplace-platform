@@ -1700,6 +1700,41 @@ describe('relay allowlist for the seller tag list', () => {
   });
 });
 
+describe('relay allowlist for the seller brand picker', () => {
+  const send = (method: string, path: string) =>
+    new Request(`http://seller.localhost:3001/api/${path}`, {
+      method,
+      headers: sameOrigin,
+      ...(method === 'GET' ? {} : { body: '{}' }),
+    });
+
+  it('relays the read with search and limit, and drops other query keys', async () => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      send('GET', 'catalog/seller/brand-picker?search=Acme%20Tea&limit=20&status=draft'),
+      ['catalog', 'seller', 'brand-picker'],
+      upstream,
+    );
+    expect(response.status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe(
+      'http://api.test/catalog/seller/brand-picker?search=Acme+Tea&limit=20',
+    );
+  });
+
+  it('relays no write', async () => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      send('POST', 'catalog/seller/brand-picker'),
+      ['catalog', 'seller', 'brand-picker'],
+      upstream,
+    );
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+});
+
 describe('relay allowlist for the seller reviews', () => {
   const ID = '0190a000-0000-7000-8000-0000000000a1';
   const send = (method: string, path: string) =>

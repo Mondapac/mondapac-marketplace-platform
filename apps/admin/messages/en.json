@@ -3500,7 +3500,7 @@
         "hidden": "Sellers and customers don't see this type yet.",
         "proposed-by-you": "Proposed by you",
         "proposed-by-other": "Proposed by another admin",
-        "on": "on {date} (UTC)",
+        "on": "on",
         "reason": "Reason",
         "no-issuer": "No issuer of this type is active. Certificates of this type can't be approved until one is.",
         "add-issuer": "Add an issuer",
@@ -3528,7 +3528,8 @@
             "button": "Withdraw proposal",
             "body": "The proposal is closed and the code can't be used again."
           }
-        }
+        },
+        "utc": "{time} UTC"
       }
     }
   },
@@ -6719,6 +6720,15 @@
       }
     },
     "productForm": {
+      "brand": {
+        "help": "Pick the brand from the list. If it is not there, type it as it is written on the pack.",
+        "list": "Brands in the list",
+        "loading": "Finding brands…",
+        "alias": "Also written as {alias}",
+        "linked": "Linked to the brand {name}.",
+        "will-link": "Will be linked to the brand {name}.",
+        "unlinked": "Not in the brand list. The text is kept and shows on Unlinked names."
+      },
       "back": "Back to products",
       "loading": "Loading the product",
       "load-failed": "The product could not be loaded.",

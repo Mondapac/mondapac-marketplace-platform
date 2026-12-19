@@ -588,6 +588,13 @@ import { PublicPhotoTileQuery } from './application/use-cases/public-photo-tile.
 import { PublicPhotoTileController } from './presentation/public-photo-tile.controller';
 import { BrandAdminController } from './presentation/brand-admin.controller';
 import { UnlinkedBrandNamesController } from './presentation/unlinked-brand-names.controller';
+import {
+  AdminBrandPickerController,
+  OwnBrandPickerController,
+} from './presentation/brand-picker.controller';
+import { AdminBrandPick } from './application/use-cases/admin-brand-pick.use-case';
+import { OwnBrandPick } from './application/use-cases/own-brand-pick.use-case';
+import { BRAND_PICKER } from './application/ports/brand-picker';
 import { AttributeAdminController } from './presentation/attribute-admin.controller';
 import { AttributeRelaxationController } from './presentation/attribute-relaxation.controller';
 import { OwnAttributeSuggestionsList } from './application/use-cases/own-attribute-suggestions-list.use-case';
@@ -1003,6 +1010,7 @@ const PORT = {
   categoryImages: CATEGORY_IMAGE_STORE,
   brandImages: BRAND_IMAGE_STORE,
   unlinkedNames: UNLINKED_BRAND_NAMES_STORE,
+  brandPicker: BRAND_PICKER,
   brandImageProcessor: BRAND_IMAGE_PROCESSOR,
   ageRules: CATEGORY_AGE_RULE_STORE,
   ageRuleRegions: AGE_RULE_REGIONS,
@@ -1368,6 +1376,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     PublicProductImageController,
     BrandAdminController,
     UnlinkedBrandNamesController,
+    OwnBrandPickerController,
+    AdminBrandPickerController,
     AttributeAdminController,
     AttributeRelaxationController,
     AttributeRestructureController,
@@ -2633,6 +2643,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
       audit: true,
     }),
+    useCaseProvider(OwnBrandPick, { unitOfWork: true, brandPicker: true }),
+    useCaseProvider(AdminBrandPick, { unitOfWork: true, brandPicker: true }),
     useCaseProvider(UnlinkedBrandNamesList, {
       unitOfWork: true,
       unlinkedNames: true,
