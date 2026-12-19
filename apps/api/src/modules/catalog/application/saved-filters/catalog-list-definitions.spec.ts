@@ -6,6 +6,7 @@ import {
 } from '../../contracts/permissions';
 import { AdminVariantsList } from '../use-cases/admin-variants-list.use-case';
 import { AttributeChangeList } from '../use-cases/attribute-change-list.use-case';
+import { CategoryChangeList } from '../use-cases/category-change-list.use-case';
 import { AttributeAdminList } from '../use-cases/attribute-admin-list.use-case';
 import { AttributeSuggestionList } from '../use-cases/attribute-suggestion-list.use-case';
 import { BrandList } from '../use-cases/brand-list.use-case';
@@ -37,12 +38,13 @@ const fieldsOf = (list: ListDefinition, payload: unknown) => {
 const UUID = '0199aaaa-0000-7000-8000-000000000001';
 
 describe('the catalog phase 2 saved-filter lists', () => {
-  it('registers the thirteen admin lists and the two seller lists, each in the audit vocabulary', () => {
+  it('registers the fifteen admin lists and the two seller lists, each in the audit vocabulary', () => {
     expect(CATALOG_PHASE2_LISTS.map((list) => list.listKey)).toEqual([
       'admin.catalog.variants',
       'admin.catalog.variant-requests',
       'admin.catalog.attributes',
       'admin.catalog.attribute-changes',
+      'admin.catalog.category-changes',
       'admin.catalog.products-missing-details',
       'admin.catalog.attribute-suggestions',
       'admin.catalog.brands',
@@ -71,6 +73,7 @@ describe('the catalog phase 2 saved-filter lists', () => {
       ['admin.catalog.variant-requests', VariantRequestList],
       ['admin.catalog.attributes', AttributeAdminList],
       ['admin.catalog.attribute-changes', AttributeChangeList],
+      ['admin.catalog.category-changes', CategoryChangeList],
       ['admin.catalog.products-missing-details', ProductsMissingDetailsList],
       ['admin.catalog.attribute-suggestions', AttributeSuggestionList],
       ['admin.catalog.brands', BrandList],
@@ -199,33 +202,36 @@ describe('the catalog phase 2 saved-filter lists', () => {
     });
   });
 
-  describe('admin.catalog.attribute-changes', () => {
-    const list = byKey('admin.catalog.attribute-changes');
-    it('keeps the search and the type of change and refuses the rest', () => {
-      const payload = {
-        v: 1,
-        q: 'longest',
-        filters: { group: 'settings' },
-        sort: 'revision',
-        direction: 'desc',
-      };
-      expect(list.parsePayload(payload)).toEqual({ ok: true, value: payload });
-      expect(
-        fieldsOf(list, { v: 1, filters: { group: 'nope' }, sort: 'revision', direction: 'asc' }),
-      ).toEqual([{ path: 'payload.filters.group', code: 'unknown' }]);
-      const focused = {
-        v: 1,
-        q: 'x',
-        filters: { revision: '3', group: 'added' },
-        sort: 'revision',
-        direction: 'asc',
-      };
-      expect(list.parsePayload(focused)).toEqual({ ok: true, value: focused });
-      expect(
-        fieldsOf(list, { v: 1, filters: { revision: 'x' }, sort: 'revision', direction: 'asc' }),
-      ).toEqual([{ path: 'payload.filters.revision', code: 'format' }]);
-    });
-  });
+  describe.each(['admin.catalog.attribute-changes', 'admin.catalog.category-changes'])(
+    '%s',
+    (key) => {
+      const list = byKey(key);
+      it('keeps the search and the type of change and refuses the rest', () => {
+        const payload = {
+          v: 1,
+          q: 'longest',
+          filters: { group: 'settings' },
+          sort: 'revision',
+          direction: 'desc',
+        };
+        expect(list.parsePayload(payload)).toEqual({ ok: true, value: payload });
+        expect(
+          fieldsOf(list, { v: 1, filters: { group: 'nope' }, sort: 'revision', direction: 'asc' }),
+        ).toEqual([{ path: 'payload.filters.group', code: 'unknown' }]);
+        const focused = {
+          v: 1,
+          q: 'x',
+          filters: { revision: '3', group: 'added' },
+          sort: 'revision',
+          direction: 'asc',
+        };
+        expect(list.parsePayload(focused)).toEqual({ ok: true, value: focused });
+        expect(
+          fieldsOf(list, { v: 1, filters: { revision: 'x' }, sort: 'revision', direction: 'asc' }),
+        ).toEqual([{ path: 'payload.filters.revision', code: 'format' }]);
+      });
+    },
+  );
 
   describe('admin.catalog.products-missing-details', () => {
     const list = byKey('admin.catalog.products-missing-details');

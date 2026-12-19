@@ -443,6 +443,11 @@ import { PrismaTopicReader } from './prisma-topic.reader';
 import { PrismaBrandRepository } from './prisma-brand.repository';
 import { PrismaBrandReader } from './prisma-brand.reader';
 import { PrismaAdminCategoryReader } from './prisma-admin-category.reader';
+import { PrismaCategoryHistoryReader } from './prisma-category-history.reader';
+import {
+  CATEGORY_HISTORY_READER,
+  type CategoryHistoryReader,
+} from '../application/ports/category-history.reader';
 import { PrismaCategoryEditStore } from './prisma-category-edit.store';
 import { PrismaBrandImageStore } from './prisma-brand-image.store';
 import { PrismaCategoryImageStore } from './prisma-category-image.store';
@@ -797,6 +802,12 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AdminCategoryReader =>
       new PrismaAdminCategoryReader(prisma),
+  },
+  {
+    provide: CATEGORY_HISTORY_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CategoryHistoryReader =>
+      new PrismaCategoryHistoryReader(prisma),
   },
   {
     provide: CATEGORY_EDIT_STORE,

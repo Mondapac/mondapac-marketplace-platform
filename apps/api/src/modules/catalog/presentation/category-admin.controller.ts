@@ -64,6 +64,10 @@ import { CategoryImageSet } from '../application/use-cases/category-image-set.us
 import { CategoryAgeRuleRemove } from '../application/use-cases/category-age-rule-remove.use-case';
 import { CategoryAgeRuleSet } from '../application/use-cases/category-age-rule-set.use-case';
 import { CategoryAgeRulesRead } from '../application/use-cases/category-age-rules-read.use-case';
+import { CategoryChangeExport } from '../application/use-cases/category-change-export.use-case';
+import { CategoryChangeList } from '../application/use-cases/category-change-list.use-case';
+import { CategoryRevisionList } from '../application/use-cases/category-revision-list.use-case';
+import { AttributeChangeListBody, AttributeRevisionListBody } from './attribute-admin.dto';
 import {
   CategoryAgeRuleRemoveRequest,
   CategoryAgeRuleSetRequest,
@@ -90,7 +94,8 @@ import {
   CategoryVersionRequest,
   CategoryWriteWrapBody,
 } from './category-admin.dto';
-import { answered, closedBody, refusalWith, type Refusal } from './http-answers';
+import { answered, closedBody, numericQuery, refusalWith, type Refusal } from './http-answers';
+import { writeChunks } from './write-chunks';
 import { ApiErrorBody } from './platform-product.dto';
 
 /**
@@ -101,6 +106,8 @@ import { ApiErrorBody } from './platform-product.dto';
 export const CATEGORY_ADMIN_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'validation.failed': 400,
   'category.not-found': 404,
+  'revision.not-found': 404,
+  'batch.too-large': 413,
   'category.parent-not-found': 404,
   'conflict.stale': 409,
   'category.slug-taken': 409,
@@ -230,6 +237,9 @@ export class CategoryAdminController {
     private readonly archiveCategory: CategoryArchive,
     private readonly moveProducts: CategoryMoveProducts,
     private readonly moveProductsProgress: CategoryMoveProductsProgress,
+    private readonly listRevisions: CategoryRevisionList,
+    private readonly listChanges: CategoryChangeList,
+    private readonly exportChanges: CategoryChangeExport,
   ) {}
 
   @Get()
@@ -317,6 +327,152 @@ export class CategoryAdminController {
       ? (JSON.parse(JSON.stringify(result.value)) as CategoryImpactBody)
       : refusal(result.error, response, context);
     return this.settle('catalog.category-impact', context, outcome);
+  }
+
+  @Get(':categoryId/revisions')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'List the revisions of a category',
+    description:
+      'Needs catalog.category-tree.view. Newest first, each with who, when, its source (seed or ' +
+      'admin), a summary of counts per group (settings, keywords added or removed, ' +
+      'translations) and whether it is a bulk change (more than 20 changes). What changed is ' +
+      'derived from the revision before. Keyset paged: `after` is the `next` of the last page, ' +
+      '`limit` 1 to 50 (default 20); `bulkOnly=true` keeps only bulk changes. The author is an ' +
+      'admin display name for any admin, never an address.',
+  })
+  @ApiParam(CATEGORY_PARAM)
+  @ApiQuery({ name: 'after', required: false })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiQuery({ name: 'bulkOnly', required: false })
+  @ApiOkResponse({ type: AttributeRevisionListBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'category.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async revisions(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('categoryId') categoryId: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<AttributeRevisionListBody> {
+    const result = await this.listRevisions.execute(context, { ...query, categoryId });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as AttributeRevisionListBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.category-revision-list', context, outcome);
+  }
+
+  @Get(':categoryId/changes')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'List the changes of every revision of a category',
+    description:
+      'Needs catalog.category-tree.view. One row per change, newest revision first (the Changes ' +
+      'view). Filters: `group`, `q`, `revision`, `from` and `to` (YYYY-MM-DD, UTC). The list ' +
+      'query contract: `sort` (revision), `direction`, `page`, `pageSize` (1 to 200, default 25) ' +
+      'and `paging` (`pages` with a total, `prev-next` without). More than 10,000 matching ' +
+      'changes are refused (validation.failed on `q`): narrow the filter.',
+  })
+  @ApiParam(CATEGORY_PARAM)
+  @ApiQuery({ name: 'group', required: false })
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'revision', required: false })
+  @ApiQuery({ name: 'from', required: false })
+  @ApiQuery({ name: 'to', required: false })
+  @ApiQuery({ name: 'sort', required: false })
+  @ApiQuery({ name: 'direction', required: false })
+  @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'pageSize', required: false })
+  @ApiQuery({ name: 'paging', required: false })
+  @ApiOkResponse({ type: AttributeChangeListBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({
+    type: ApiErrorBody,
+    description: 'category.not-found or revision.not-found',
+  })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async changes(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('categoryId') categoryId: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<AttributeChangeListBody> {
+    const result = await this.listChanges.execute(context, {
+      ...numericQuery(query),
+      categoryId,
+    });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as AttributeChangeListBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.category-change-list', context, outcome);
+  }
+
+  @Get(':categoryId/changes/export')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Export the changes of a category as a file',
+    description:
+      'Needs catalog.category-tree.view. The rows of the Changes view for the same filter, ' +
+      'newest revision first, as `format` csv (the default) or xlsx. More than 20,000 rows are ' +
+      'refused whole as batch.too-large, never cut. CSV: a text cell that starts with = + - @ is ' +
+      'written with a leading quote. XLSX: every cell is a string value, never a formula. An ' +
+      'attachment.',
+  })
+  @ApiParam(CATEGORY_PARAM)
+  @ApiQuery({ name: 'format', required: false, enum: ['csv', 'xlsx'] })
+  @ApiQuery({ name: 'group', required: false })
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'revision', required: false })
+  @ApiQuery({ name: 'from', required: false })
+  @ApiQuery({ name: 'to', required: false })
+  @ApiQuery({ name: 'sort', required: false })
+  @ApiQuery({ name: 'direction', required: false })
+  @ApiOkResponse({
+    description:
+      'text/csv; charset=utf-8 (category-changes-<date>.csv) or ' +
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet (.xlsx), as an attachment',
+  })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({
+    type: ApiErrorBody,
+    description: 'category.not-found or revision.not-found',
+  })
+  @ApiPayloadTooLargeResponse({ type: ApiErrorBody, description: 'batch.too-large' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async changesExport(
+    @Call() context: CallContext,
+    @Res() response: Response,
+    @Param('categoryId') categoryId: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<void> {
+    const result = await this.exportChanges.execute(context, { ...query, categoryId });
+    if (!result.ok) {
+      const error = refusal(result.error, response, context);
+      response
+        .status(error.getStatus())
+        .setHeader('Cache-Control', 'no-store')
+        .json(error.getResponse());
+      return;
+    }
+    const { filename, contentType, chunks } = result.value;
+    response.status(200);
+    response.setHeader('Content-Type', contentType);
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      await writeChunks(response, chunks);
+    } catch {
+      response.destroy();
+    }
   }
 
   @Get(':categoryId')

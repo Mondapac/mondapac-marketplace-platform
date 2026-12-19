@@ -673,6 +673,10 @@ import { PRODUCT_DETAILS_GAP_READER } from './application/ports/product-details-
 import { ProductsMissingDetailsList } from './application/use-cases/products-missing-details-list.use-case';
 import { ProductsMissingDetailsExport } from './application/use-cases/products-missing-details-export.use-case';
 import { ADMIN_CATEGORY_READER } from './application/ports/admin-category.reader';
+import { CATEGORY_HISTORY_READER } from './application/ports/category-history.reader';
+import { CategoryChangeExport } from './application/use-cases/category-change-export.use-case';
+import { CategoryChangeList } from './application/use-cases/category-change-list.use-case';
+import { CategoryRevisionList } from './application/use-cases/category-revision-list.use-case';
 import { CATEGORY_EDIT_STORE } from './application/ports/category-edit.store';
 import { BRAND_IMAGE_PROCESSOR } from './application/ports/brand-image-processor';
 import { BRAND_IMAGE_STORE } from './application/ports/brand-image.store';
@@ -961,6 +965,7 @@ const PORT = {
   brands: BRAND_REPOSITORY,
   brandReader: BRAND_READER,
   adminCategoryReader: ADMIN_CATEGORY_READER,
+  categoryHistoryReader: CATEGORY_HISTORY_READER,
   store: CATEGORY_EDIT_STORE,
   categoryImages: CATEGORY_IMAGE_STORE,
   brandImages: BRAND_IMAGE_STORE,
@@ -1141,6 +1146,13 @@ const ATTRIBUTE_HISTORY_PORTS = {
   unitOfWork: true,
   attributeAdminReader: true,
   actors: true,
+} as const;
+
+const CATEGORY_HISTORY_PORTS = {
+  unitOfWork: true,
+  categoryHistoryReader: true,
+  actors: true,
+  policy: true,
 } as const;
 
 /** The ports the reverters of area catalogue (Admin Inbox › System requests) are built from. */
@@ -1825,6 +1837,13 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(AttributeChangeList, ATTRIBUTE_HISTORY_PORTS),
     useCaseProvider(AttributeChangeExport, {
       ...ATTRIBUTE_HISTORY_PORTS,
+      sheetWriter: true,
+      clock: true,
+    }),
+    useCaseProvider(CategoryRevisionList, CATEGORY_HISTORY_PORTS),
+    useCaseProvider(CategoryChangeList, CATEGORY_HISTORY_PORTS),
+    useCaseProvider(CategoryChangeExport, {
+      ...CATEGORY_HISTORY_PORTS,
       sheetWriter: true,
       clock: true,
     }),

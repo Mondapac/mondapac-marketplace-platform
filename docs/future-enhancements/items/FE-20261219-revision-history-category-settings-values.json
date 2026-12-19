@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-revision-history-category-settings-values",
+  "area": "admin",
+  "title": "قبل و بعد سئو، نمایش در منو و جایگاه در History دسته‌ها",
+  "desc": "هر Revision دسته فقط نوع تغییر، والد، دلیل و متن‌ها را نگه می‌دارد؛ برای تغییر سئو، نمایش در منو و جایگاه، History فقط «Changed» نشان می‌دهد. با ذخیرهٔ این مقادیر در هر Revision، مقدار قبل و بعد هم نمایش داده می‌شود.",
+  "src": "design/admin/revision-history/revision-history-fa.html و docs/modules/catalog/notes.md (Category revision history reads)",
+  "date": "2026-12-19",
+  "trig": "فاز ۲ نمایش Revisionها، ۱۹ دسامبر: بدون جدول یا ستون تازه ساخته شد (طرح بخش ۶)",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -2,25 +2,17 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import { closedInput, invalid } from '../brands/brand-views';
+import { closedInput } from '../brands/brand-views';
 import { attributeIdOf } from '../attributes/attribute-admin-views';
-import {
-  HISTORY_SCAN_MAX,
-  REVISION_PAGE_DEFAULT,
-  REVISION_PAGE_MAX,
-  isBulk,
-} from '../attributes/attribute-history-views';
+import { REVISION_PAGE_DEFAULT, REVISION_PAGE_MAX } from '../history/revision-history-views';
+import { afterOf, revisionPage } from '../history/revision-history-read';
 import {
   type AttributeHistoryDependencies,
   type RevisionItem,
   type AttributeHistoryFailure,
   ACCESS,
   isAdmin,
-  type Walked,
-  walk,
-  authorsOf,
-  itemOf,
-  intOf,
+  attributeLoader,
   limitOf,
   boolOf,
 } from '../attributes/attribute-history-read';
@@ -85,51 +77,16 @@ export class AttributeRevisionList extends UseCase<
     if (!limit.ok) return limit;
     const bulkOnly = boolOf(body.value['bulkOnly'], 'bulkOnly');
     if (!bulkOnly.ok) return bulkOnly;
-    let after: number | null = null;
-    if (body.value['after'] !== undefined) {
-      after = intOf(body.value['after']);
-      if (after === null || after < 1) return invalid('after', 'format');
-    }
-    const picked: Walked[] = [];
-    let below = after;
-    let next: number | null = null;
-    let scanned = 0;
-    while (true) {
-      const batch = await walk(this.deps, context.market, id, below, limit.value);
-      if (!batch.ok) return batch;
-      if (batch.value === null) return err({ code: 'attribute.not-found' });
-      const { walked, more } = batch.value;
-      let stoppedAt: number | null = null;
-      for (const entry of walked) {
-        scanned += 1;
-        if (!bulkOnly.value || isBulk(entry.changes)) picked.push(entry);
-        if (picked.length === limit.value) {
-          stoppedAt = entry.revision.revisionNo;
-          break;
-        }
-      }
-      const last = walked[walked.length - 1];
-      if (stoppedAt !== null) {
-        // Another revision exists below the one the page ended on when this batch had more
-        // entries, or older ones remain.
-        const rest = walked.some((entry) => entry.revision.revisionNo < stoppedAt);
-        next = rest || more ? stoppedAt : null;
-        break;
-      }
-      if (!more || last === undefined) break;
-      below = last.revision.revisionNo;
-      if (scanned >= HISTORY_SCAN_MAX) {
-        // Not a full page yet but the scan budget is spent: resume from here, never cut.
-        next = below;
-        break;
-      }
-    }
-    const names = await authorsOf(
+    const after = afterOf(body.value['after']);
+    if (!after.ok) return after;
+    const page = await revisionPage(
       this.deps,
       context,
-      picked.map((entry) => entry.revision),
+      attributeLoader(this.deps, context.market, id),
+      { after: after.value, limit: limit.value, bulkOnly: bulkOnly.value },
     );
-    if (!names.ok) return names;
-    return ok({ items: picked.map((entry) => itemOf(entry, names.value)), next });
+    if (!page.ok) return page;
+    if (page.value === null) return err({ code: 'attribute.not-found' });
+    return ok(page.value);
   }
 }
