@@ -84,6 +84,8 @@ describe('ProductRevisions (seller)', () => {
     expect(newest.textContent).toContain('Changed: name, new photos');
     expect(newest.textContent).toContain('Ali R.');
     expect(newest.textContent).toContain('Waiting for review');
+    // The open card never shows an empty body: the waiting state is its decision.
+    expect(screen.getByText('Waiting for review', { selector: 'dd' })).toBeTruthy();
 
     const override = screen.getByRole('button', { name: /Version 2/ });
     expect(override.getAttribute('aria-expanded')).toBe('false');

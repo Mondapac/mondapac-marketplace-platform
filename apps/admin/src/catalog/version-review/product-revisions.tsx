@@ -217,9 +217,12 @@ export function ProductRevisions({
             : decision.reasonCode,
         });
       }
-    } else if (isThis && entry.current === 'pending') {
-      // The header shows "This version"; the waiting state moves into the card.
-      facts.push({ label: t('fact.decision'), value: t('waiting') });
+    } else {
+      // Waiting, or replaced before anyone decided: the card never opens on nothing.
+      facts.push({
+        label: t('fact.decision'),
+        value: entry.current === 'pending' ? t('waiting') : t('no-decision'),
+      });
     }
     const outcome = decision?.outcome;
     // One label beside the title at most: this page's revision, else its state.
