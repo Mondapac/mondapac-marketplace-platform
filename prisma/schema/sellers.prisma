@@ -346,27 +346,34 @@ model SellersRegisterCheck {
 /// four nullable columns: NULL amount and currency mean "no minimum". The CHECKs are hand-written
 /// in the migration; equality with the Market currency and the upper bound are the use case's.
 model SellersStoreProfile {
-  sellerId                       String                        @id @map("seller_id") @db.Uuid
-  marketId                       String                        @map("market_id") @db.VarChar(8)
-  tenantId                       String                        @map("tenant_id")
-  version                        Int
-  createdAt                      DateTime                      @map("created_at") @db.Timestamptz(6)
+  sellerId                           String                        @id @map("seller_id") @db.Uuid
+  marketId                           String                        @map("market_id") @db.VarChar(8)
+  tenantId                           String                        @map("tenant_id")
+  version                            Int
+  createdAt                          DateTime                      @map("created_at") @db.Timestamptz(6)
   /// Minor units (ADR-0007), > 0 (CHECK); NULL = no minimum. Clear: a public commercial value.
-  minimumOrderAmount             BigInt?                       @map("minimum_order_amount")
+  minimumOrderAmount                 BigInt?                       @map("minimum_order_amount")
   /// ISO 4217, set exactly when the amount is (CHECK).
-  minimumOrderCurrency           String?                       @map("minimum_order_currency") @db.Char(3)
+  minimumOrderCurrency               String?                       @map("minimum_order_currency") @db.Char(3)
   /// When and by whom the minimum was last changed; both NULL until the first change. A plain id
   /// (ADR-0004 decision 3), no foreign key.
-  minimumOrderChangedAt          DateTime?                     @map("minimum_order_changed_at") @db.Timestamptz(6)
-  minimumOrderChangedByAccountId String?                       @map("minimum_order_changed_by_account_id") @db.Uuid
+  minimumOrderChangedAt              DateTime?                     @map("minimum_order_changed_at") @db.Timestamptz(6)
+  minimumOrderChangedByAccountId     String?                       @map("minimum_order_changed_by_account_id") @db.Uuid
+  /// The allergens handled on site (diet and allergen plan, decision P2, 18 Dec 2026): codes of the
+  /// shared allergen list, sorted in its order, no repeats, at most 32 (CHECKs). Applied as "may
+  /// contain" to the seller's own fresh products. Empty = none declared. Clear: public safety data.
+  handledAllergens                   String[]                      @default([]) @map("handled_allergens")
+  /// When and by whom the list last changed; both NULL until the first change. A plain id.
+  handledAllergensChangedAt          DateTime?                     @map("handled_allergens_changed_at") @db.Timestamptz(6)
+  handledAllergensChangedByAccountId String?                       @map("handled_allergens_changed_by_account_id") @db.Uuid
   /// The published revision of the profile texts (data design 3.8, slice 12 part 2): NULL until
   /// the first save. Every save inserts a revision and moves this pointer in one unit; the
   /// revision named is of this seller (composite foreign key).
-  publishedRevisionId            String?                       @map("published_revision_id") @db.Uuid
-  sellerFile                     SellersSellerFile             @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
-  publishedRevision              SellersStoreProfileRevision?  @relation("StoreProfilePublishedRevision", fields: [marketId, sellerId, publishedRevisionId], references: [marketId, sellerId, id], onDelete: Restrict, onUpdate: Restrict)
-  revisions                      SellersStoreProfileRevision[] @relation("StoreProfileRevisions")
-  images                         SellersStoreImage[]
+  publishedRevisionId                String?                       @map("published_revision_id") @db.Uuid
+  sellerFile                         SellersSellerFile             @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+  publishedRevision                  SellersStoreProfileRevision?  @relation("StoreProfilePublishedRevision", fields: [marketId, sellerId, publishedRevisionId], references: [marketId, sellerId, id], onDelete: Restrict, onUpdate: Restrict)
+  revisions                          SellersStoreProfileRevision[] @relation("StoreProfileRevisions")
+  images                             SellersStoreImage[]
 
   @@unique([marketId, sellerId])
   @@map("store_profiles")

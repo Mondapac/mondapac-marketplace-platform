@@ -9,6 +9,7 @@ import { SendLinkMail } from '../src/modules/identity/application/use-cases/send
 import { StoreSettingsMinimumOrderHistory } from '../src/modules/sellers/application/use-cases/store-settings-minimum-order-history.use-case';
 import { StoreSettingsRead } from '../src/modules/sellers/application/use-cases/store-settings-read.use-case';
 import { StoreSettingsSaveMinimumOrder } from '../src/modules/sellers/application/use-cases/store-settings-save-minimum-order.use-case';
+import { StoreSettingsSaveHandledAllergens } from '../src/modules/sellers/application/use-cases/store-settings-save-handled-allergens.use-case';
 import { IdentityFakes } from './support/identity-fakes';
 import { createTestApp } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
@@ -44,7 +45,7 @@ const cookieOf = (setCookie: unknown): string => {
 
 describe('the seller store settings over HTTP (integration)', () => {
   let app: NestExpressApplication;
-  const stubs = { read: new Stub(), save: new Stub(), history: new Stub() };
+  const stubs = { read: new Stub(), save: new Stub(), history: new Stub(), allergens: new Stub() };
   const http = () => request(app.getHttpServer());
 
   async function boot(stubbed: boolean) {
@@ -61,6 +62,8 @@ describe('the seller store settings over HTTP (integration)', () => {
               .useValue(stubs.save)
               .overrideProvider(StoreSettingsMinimumOrderHistory)
               .useValue(stubs.history)
+              .overrideProvider(StoreSettingsSaveHandledAllergens)
+              .useValue(stubs.allergens)
           : faked;
       },
     }));
@@ -128,12 +131,14 @@ describe('the seller store settings over HTTP (integration)', () => {
       minimumOrder: { amount: 2500n, currency },
       currency,
       maximumAmount: 100000n,
+      handledAllergens: ['milk', 'sesame'],
     };
     const answer = {
       version: 3,
       minimumOrder: { amount: 2500, currency },
       currency,
       maximumAmount: 100000,
+      handledAllergens: ['milk', 'sesame'],
     };
     const put = (headers: Record<string, string>, body: unknown) =>
       http()
@@ -242,6 +247,103 @@ describe('the seller store settings over HTTP (integration)', () => {
         expect(stubs.save.calls).toHaveLength(0);
       },
     );
+
+    describe('the allergens handled on site (diet and allergen plan, DA1)', () => {
+      const putAllergens = (headers: Record<string, string>, body: unknown) =>
+        http()
+          .put('/sellers/store-settings/handled-allergens')
+          .set(headers)
+          .send(body as object);
+
+      it('saves the list: forwards only the two named fields, CSRF required, no-store', async () => {
+        await boot(true);
+        const session = await signedIn(code);
+        stubs.allergens.next = { ok: true, value: view };
+        const body = { expectedVersion: 3, handledAllergens: ['sesame', 'milk'] };
+
+        const noToken = await putAllergens({ ...session.headers, 'x-csrf-token': '' }, body);
+        const saved = await putAllergens(session.headers, body);
+
+        expect(noToken.body).toEqual({ statusCode: 403, code: 'request.csrf' });
+        expect(saved.status).toBe(200);
+        expect(saved.body).toEqual(answer);
+        expect(saved.headers['cache-control']).toBe('no-store');
+        expect(stubs.allergens.calls).toHaveLength(1);
+        expect(stubs.allergens.calls[0]!.input).toEqual(body);
+        expect(stubs.allergens.calls[0]!.context.actor).toMatchObject({ population: 'seller' });
+      });
+
+      it.each([
+        [
+          'a seller id',
+          { expectedVersion: 1, handledAllergens: [], sellerId: 'x' },
+          'sellerId',
+          'unknown-field',
+        ],
+        ['no expected version', { handledAllergens: [] }, 'expectedVersion', 'required'],
+        ['no list', { expectedVersion: 1 }, 'handledAllergens', 'required'],
+        [
+          'a string list',
+          { expectedVersion: 1, handledAllergens: 'milk' },
+          'handledAllergens',
+          'type',
+        ],
+        ['an array body', [], '', 'type'],
+      ])(
+        'refuses %s as validation.failed without calling the use case',
+        async (_n, body, path, fieldCode) => {
+          await boot(true);
+          const session = await signedIn(code);
+
+          const response = await putAllergens(session.headers, body);
+
+          expect(response.status).toBe(400);
+          expect(response.body).toMatchObject({
+            code: 'validation.failed',
+            details: { fields: expect.arrayContaining([{ path, code: fieldCode }]) as unknown },
+          });
+          expect(stubs.allergens.calls).toHaveLength(0);
+        },
+      );
+
+      it('answers an unknown code from the use case as 400 and a stale version as 409', async () => {
+        await boot(true);
+        const session = await signedIn(code);
+        stubs.allergens.next = {
+          ok: false,
+          error: {
+            code: 'validation.failed',
+            fields: [{ path: 'handledAllergens.0', code: 'unknown' }],
+          },
+        };
+        const unknown = await putAllergens(session.headers, {
+          expectedVersion: 1,
+          handledAllergens: ['peanut-butter'],
+        });
+        stubs.allergens.next = { ok: false, error: { code: 'conflict.stale' } };
+        const stale = await putAllergens(session.headers, {
+          expectedVersion: 1,
+          handledAllergens: [],
+        });
+
+        expect(unknown.status).toBe(400);
+        expect(stale.status).toBe(409);
+      });
+
+      it('refuses a body that is not JSON with 415', async () => {
+        await boot(true);
+        const session = await signedIn(code);
+
+        const response = await http()
+          .put('/sellers/store-settings/handled-allergens')
+          .set(session.headers)
+          .set('content-type', 'text/plain')
+          .send('expectedVersion=1');
+
+        expect(response.status).toBe(415);
+        expect(stubs.allergens.calls).toHaveLength(0);
+      });
+    });
 
     it('refuses a body that is not JSON with 415', async () => {
       await boot(true);

@@ -205,6 +205,8 @@ describe.each([
       aiAccessSystem: undefined as never,
       activeSince: undefined as never,
       activeSinceSystem: undefined as never,
+      handledAllergens: undefined as never,
+      handledAllergensSystem: undefined as never,
       reviewerBusinessDetails: undefined as never,
       publishedStoreSellerId: undefined as never,
       carrierPickup: undefined as never,

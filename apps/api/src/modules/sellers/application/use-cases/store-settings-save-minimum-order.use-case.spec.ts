@@ -21,6 +21,7 @@ import { HmacRateCounterKeys } from '../../infrastructure/hmac-rate-counter-keys
 import { MarketConfigMinimumOrderPolicy } from '../../infrastructure/market-config-minimum-order-policy';
 import { InMemoryStoreProfiles } from '../testing/in-memory-store-profiles';
 import { StoreSettingsRead } from './store-settings-read.use-case';
+import { StoreSettingsSaveHandledAllergens } from './store-settings-save-handled-allergens.use-case';
 import { StoreSettingsSaveMinimumOrder } from './store-settings-save-minimum-order.use-case';
 
 // The seller's minimum order in memory (sellers design 18; CRT-05) on both Market fixtures: AU
@@ -62,6 +63,13 @@ function setUp() {
     runOnce: noRunOnce,
   };
   const deps = { unitOfWork, storeProfiles: profiles, minimumOrderPolicy };
+  const saveDeps = {
+    ...deps,
+    audit,
+    counters,
+    counterKeys: new HmacRateCounterKeys(new Uint8Array(32).fill(7)),
+    clock,
+  };
   return {
     clock,
     ids,
@@ -70,13 +78,8 @@ function setUp() {
     audits,
     deny: () => void (allowed = false),
     read: new StoreSettingsRead(gate, deps),
-    save: new StoreSettingsSaveMinimumOrder(gate, {
-      ...deps,
-      audit,
-      counters,
-      counterKeys: new HmacRateCounterKeys(new Uint8Array(32).fill(7)),
-      clock,
-    }),
+    save: new StoreSettingsSaveMinimumOrder(gate, saveDeps),
+    saveAllergens: new StoreSettingsSaveHandledAllergens(gate, saveDeps),
   };
 }
 type Setup = ReturnType<typeof setUp>;
@@ -127,6 +130,7 @@ describe.each(MARKETS)('sellers store settings in $code (design 18)', (fixture) 
         minimumOrder: null,
         currency,
         maximumAmount: BigInt(max),
+        handledAllergens: [],
       },
     });
   });
@@ -147,6 +151,7 @@ describe.each(MARKETS)('sellers store settings in $code (design 18)', (fixture) 
         minimumOrder: money(2500n, currency),
         currency,
         maximumAmount: BigInt(max),
+        handledAllergens: [],
       },
     });
     expect(t.profiles.at(market(code), sellerId)).toMatchObject({
@@ -361,5 +366,98 @@ describe.each(MARKETS)('sellers store settings in $code (design 18)', (fixture) 
 
     expect(read).toEqual({ ok: false, error: { code: 'sellers.unavailable' } });
     expect(save).toEqual({ ok: false, error: { code: 'sellers.unavailable' } });
+  });
+});
+
+// The allergens handled on site (diet and allergen plan, decision P2): the same store settings
+// row and version as the minimum order.
+describe.each(MARKETS)('sellers handled allergens in $code (DA1)', ({ code }) => {
+  it('saves the list in the shared order, raises the version and audits before and after', async () => {
+    const t = setUp();
+    const { sellerId, context } = ownerOf(t, code);
+
+    const result = await t.saveAllergens.execute(context, {
+      expectedVersion: 1,
+      handledAllergens: ['sesame', 'milk'],
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { version: 2, handledAllergens: ['milk', 'sesame'], minimumOrder: null },
+    });
+    expect(t.profiles.at(market(code), sellerId)).toMatchObject({
+      version: 2,
+      handledAllergens: ['milk', 'sesame'],
+    });
+    expect(t.audits).toEqual([
+      expect.objectContaining({
+        action: 'sellers.handled-allergens.changed',
+        targetId: sellerId,
+        before: { allergens: [] },
+        after: { allergens: ['milk', 'sesame'] },
+      }),
+    ]);
+    const read = await t.read.execute(context, {});
+    expect(read).toMatchObject({ ok: true, value: { handledAllergens: ['milk', 'sesame'] } });
+  });
+
+  it('writes and audits nothing when the list is the same, in any order', async () => {
+    const t = setUp();
+    const { sellerId, context } = ownerOf(t, code);
+    t.profiles.put(market(code), sellerId, { handledAllergens: ['milk', 'sesame'] });
+
+    const result = await t.saveAllergens.execute(context, {
+      expectedVersion: 1,
+      handledAllergens: ['sesame', 'milk'],
+    });
+
+    expect(result).toMatchObject({ ok: true, value: { version: 1 } });
+    expect(t.audits).toEqual([]);
+  });
+
+  it.each([
+    ['an unknown code', ['milk', 'chocolate'], 'handledAllergens.1', 'unknown'],
+    ['a repeated code', ['milk', 'milk'], 'handledAllergens.1', 'duplicate'],
+    ['not a list', 'milk', 'handledAllergens', 'type'],
+  ])('refuses %s with validation.failed and writes nothing', async (_n, list, path, field) => {
+    const t = setUp();
+    const { sellerId, context } = ownerOf(t, code);
+
+    const result = await t.saveAllergens.execute(context, {
+      expectedVersion: 1,
+      handledAllergens: list,
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path, code: field }] },
+    });
+    expect(t.profiles.at(market(code), sellerId)).toMatchObject({ version: 1 });
+    expect(t.audits).toEqual([]);
+  });
+
+  it('refuses a stale version, a seller not approved and a denied caller', async () => {
+    const t = setUp();
+    const { context } = ownerOf(t, code);
+    const pending = ownerOf(t, code, false);
+
+    const stale = await t.saveAllergens.execute(context, {
+      expectedVersion: 5,
+      handledAllergens: ['egg'],
+    });
+    const notApproved = await t.saveAllergens.execute(pending.context, {
+      expectedVersion: 1,
+      handledAllergens: ['egg'],
+    });
+    t.deny();
+    const denied = await t.saveAllergens.execute(context, {
+      expectedVersion: 1,
+      handledAllergens: ['egg'],
+    });
+
+    expect(stale).toEqual({ ok: false, error: { code: 'conflict.stale' } });
+    expect(notApproved).toEqual({ ok: false, error: { code: 'access.denied' } });
+    expect(denied).toEqual({ ok: false, error: { code: 'access.denied' } });
+    expect(t.audits).toEqual([]);
   });
 });

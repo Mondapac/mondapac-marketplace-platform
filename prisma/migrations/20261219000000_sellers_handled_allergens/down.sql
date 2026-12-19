@@ -1,0 +1,9 @@
+ALTER TABLE "sellers"."store_profiles"
+  DROP CONSTRAINT "store_profiles_handled_allergens_set_changed_check",
+  DROP CONSTRAINT "store_profiles_handled_allergens_changed_check",
+  DROP CONSTRAINT "store_profiles_handled_allergens_no_null_check",
+  DROP CONSTRAINT "store_profiles_handled_allergens_size_check";
+ALTER TABLE "sellers"."store_profiles"
+  DROP COLUMN "handled_allergens_changed_by_account_id",
+  DROP COLUMN "handled_allergens_changed_at",
+  DROP COLUMN "handled_allergens";

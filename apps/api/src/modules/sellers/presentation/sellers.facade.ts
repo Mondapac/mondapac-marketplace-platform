@@ -35,6 +35,8 @@ import type { SellingEligibility } from '../application/use-cases/selling-eligib
 import type { SellerSummariesSystem } from '../application/use-cases/seller-summaries-system.use-case';
 import type { AdminSellerNames } from '../application/use-cases/admin-seller-names.use-case';
 import type { SearchStoreNames } from '../application/use-cases/search-store-names.use-case';
+import type { HandledAllergens } from '../application/use-cases/handled-allergens.use-case';
+import type { HandledAllergensSystem } from '../application/use-cases/handled-allergens-system.use-case';
 import type { SellerSummaries } from '../application/use-cases/seller-summaries.use-case';
 import type {
   AllowedProductTypesOf,
@@ -77,6 +79,8 @@ export interface SellersFacadeUseCases {
   readonly offerReviewStoppedSellers: OfferReviewStoppedSellers;
   readonly activeSince: ActiveSince;
   readonly activeSinceSystem: ActiveSinceSystem;
+  readonly handledAllergens: HandledAllergens;
+  readonly handledAllergensSystem: HandledAllergensSystem;
   readonly reviewerBusinessDetails: ReviewerBusinessDetailsRead;
   readonly publishedStoreSellerId: PublishedStoreSellerId;
   readonly publishedStoreSlugs: PublishedStoreSlugs;
@@ -234,6 +238,22 @@ export class SellersFacadeImplementation implements SellersFacade {
     const useCase =
       context.actor.kind === 'system' ? this.useCases.activeSinceSystem : this.useCases.activeSince;
     return useCase.execute(context, { sellerId });
+  }
+
+  handledAllergensOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'Seller'>, readonly string[]>,
+      AccessDenied | SellersValidationFailed | SellersUnavailable
+    >
+  > {
+    const useCase =
+      context.actor.kind === 'system'
+        ? this.useCases.handledAllergensSystem
+        : this.useCases.handledAllergens;
+    return useCase.execute(context, { sellerIds });
   }
 
   publishedStoreSellerId(
