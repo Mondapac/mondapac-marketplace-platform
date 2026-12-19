@@ -383,6 +383,10 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
     const row = (await inUnit(market, () => store.listAreas(market))).find(
       (entry) => entry.code === a,
     );
+    // findArea answers the same row as the list, and null for an unknown code or another Market.
+    expect(await inUnit(market, () => store.findArea(market, a))).toEqual(row);
+    expect(await inUnit(market, () => store.findArea(market, 'no-such-area'))).toBeNull();
+    expect(await inUnit(other, () => store.findArea(other, a))).toBeNull();
     expect(row).toMatchObject({
       deliveryEnabled: true,
       sellerOnboardingEnabled: false,

@@ -116,6 +116,9 @@ export interface ServiceAreaStore {
   /** Every area of the Market with its postcode entries, archived ones included, by code. */
   listAreas(market: MarketContext): Promise<readonly StoredServiceArea[]>;
 
+  /** One area of the Market with its postcode entries, archived or not; null when unknown. */
+  findArea(market: MarketContext, code: string): Promise<StoredServiceArea | null>;
+
   /** The stored outlines of the given areas of the Market, with their source credit. */
   listOutlines(
     market: MarketContext,

@@ -187,8 +187,8 @@ export class ServiceAreaSwitchUseCase extends UseCase<
 
     return unitOfWork.run<ServiceAreaSwitchResult, ServiceAreaSwitchFailure>(market, async () => {
       await serviceAreaLock.lock(market, 'exclusive');
-      const area = (await serviceAreaStore.listAreas(market)).find((entry) => entry.code === code);
-      if (area === undefined || area.archived) return err({ code: 'service-area.not-found' });
+      const area = await serviceAreaStore.findArea(market, code);
+      if (area === null || area.archived) return err({ code: 'service-area.not-found' });
       if (area.version !== wanted.expectedVersion) return err({ code: 'conflict.stale' });
       const before =
         wanted.switch === 'delivery' ? area.deliveryEnabled : area.sellerOnboardingEnabled;

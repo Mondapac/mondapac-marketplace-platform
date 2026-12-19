@@ -1657,7 +1657,9 @@ exclusive area-set lock it reads the area, answers `conflict.stale` for another 
 `changed: false` for a value already held, then sets the switch, writes the `switched` history row
 and one audit row `sellers.service-area.switched` (switch, before and after, version, when the code
 was verified). `GET /sellers/admin/service-areas/history?area=` (`sellers.seller.view`) answers the
-newest 50 rows, names from identity's `changeActors`. No table of sellers changes.
+newest 50 rows, names from identity's `changeActors`. The count reads the new index
+`seller_files_market_id_service_area_code_idx` `(market_id, service_area_code)` (migration
+`20261219050000_service_area_switch_grant`); no column of sellers changes.
 
 ## 25. Seller health tables: retention and revisit triggers (2026-11-03; Mojtaba review)
 Tables `seller_health_days` (migration `20261101070000_sellers_health_store`) and `seller_health_snapshots`. Rows are written by the hourly job `sellers.seller-health` (last 3 local days per seller, in the seller's zone) and deleted by `sellers.purge-seller-health` (every 6 hours; migration `20261103150000_sellers_health_retention` grants DELETE to the application role and nothing else may delete). Rows older than 400 days go: the longest window a Market may set is 366 days plus the 3-day recount, and the cut is made on the UTC date, so no score reads a deleted day.

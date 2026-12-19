@@ -157,6 +157,8 @@ model SellersSellerFile {
   @@unique([marketId, sellerId])
   /// The admin list's store-name prefix search as a range on the "C" key (data design A6, S6).
   @@index([marketId, storeNameKey])
+  /// The seller count per service area on the admin Service areas page (ADR-0060 phase 2).
+  @@index([marketId, serviceAreaCode])
   @@map("seller_files")
   @@schema("sellers")
 }

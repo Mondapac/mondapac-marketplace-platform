@@ -80,6 +80,28 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
     }));
   }
 
+  async findArea(market: MarketContext, code: string): Promise<StoredServiceArea | null> {
+    const tx = this.prisma.tx(market);
+    const where = { marketId: market.marketId, tenantId: market.tenantId };
+    const row = await tx.serviceArea.findFirst({ where: { ...where, code } });
+    if (row === null) return null;
+    const postcodes = await tx.serviceAreaPostcode.findMany({
+      where: { ...where, areaCode: code },
+      select: { areaCode: true, position: true, length: true, low: true, high: true, exact: true },
+      orderBy: { position: 'asc' },
+    });
+    return {
+      code: row.code,
+      names: row.names as Record<string, string>,
+      region: row.region,
+      sellerOnboardingEnabled: row.sellerOnboardingEnabled,
+      deliveryEnabled: row.deliveryEnabled,
+      version: row.version,
+      archived: row.archivedAt !== null,
+      postcodes: postcodes.map(textOf),
+    };
+  }
+
   async listOutlines(
     market: MarketContext,
     codes: readonly string[],

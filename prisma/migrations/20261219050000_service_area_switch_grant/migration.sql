@@ -8,3 +8,8 @@ SET lock_timeout = '5s';
 
 GRANT UPDATE ("seller_onboarding_enabled", "delivery_enabled", "version", "updated_at",
   "updated_by_account_id") ON TABLE "platform"."service_areas" TO "mondapac_app";
+
+-- The seller count per area that the Service areas page shows (one GROUP BY per page view; Mojtaba
+-- review of PR 1942): an index on the area code of the Market's seller files.
+CREATE INDEX "seller_files_market_id_service_area_code_idx"
+  ON "sellers"."seller_files" ("market_id", "service_area_code");

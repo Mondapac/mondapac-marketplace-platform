@@ -58,6 +58,11 @@ export class InMemoryServiceAreaStore implements ServiceAreaStore {
     );
   }
 
+  findArea(market: MarketContext, code: string): Promise<StoredServiceArea | null> {
+    if (this.failReads) return Promise.reject(new Error('database down'));
+    return Promise.resolve(this.area(market, code) ?? null);
+  }
+
   listOutlines(): Promise<readonly StoredServiceAreaOutline[]> {
     return Promise.resolve([]);
   }

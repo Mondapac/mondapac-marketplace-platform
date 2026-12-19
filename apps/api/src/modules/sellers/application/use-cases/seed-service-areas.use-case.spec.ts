@@ -77,6 +77,10 @@ class MemoryStore implements ServiceAreaStore {
     return Promise.resolve(this.areas);
   }
 
+  findArea(_market: MarketContext, code: string): Promise<StoredServiceArea | null> {
+    return Promise.resolve(this.areas.find((row) => row.code === code) ?? null);
+  }
+
   listOutlines(): Promise<readonly StoredServiceAreaOutline[]> {
     return Promise.resolve([]);
   }
