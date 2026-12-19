@@ -243,6 +243,18 @@ export class BrandBulk extends UseCase<unknown, BulkDecideOutput, BulkDecideRefu
       ...filtered.value,
       search: typeof q === 'string' && q.trim() !== '' ? q.trim() : null,
     };
+    // A selector with no condition would match every brand of a small Market: refuse it.
+    const f = filtered.value;
+    const conditioned =
+      filter.search !== null ||
+      f.status !== null ||
+      f.originCountry !== null ||
+      f.createdFrom !== null ||
+      f.createdTo !== null ||
+      f.onlyWithoutLogo ||
+      f.onlyWithoutProducts ||
+      f.onlyProposedBySellers;
+    if (!conditioned) return refuse('selector', 'required');
     const { market } = context;
     const found = await this.deps.unitOfWork.run(
       market,

@@ -219,6 +219,8 @@ describe.each(['AU', 'ZZ'] as const)('brand bulk in market %s', (code) => {
     [{ action: 'set-origin', items: [{ id: id(1), version: 1 }] }, 'originCountry', 'required'],
     [{ action: 'approve', items: [{ id: id(1), version: 1 }], extra: 1 }, 'extra', 'unknown'],
     [{ action: 'approve', selector: { colour: 'red' } }, 'colour', 'unknown'],
+    [{ action: 'archive', selector: {} }, 'selector', 'required'],
+    [{ action: 'archive', selector: { q: '  ' } }, 'selector', 'required'],
   ])('refuses %j before any write', async (input, path, reason) => {
     expect(await build().execute(context(), input)).toEqual({
       ok: false,
