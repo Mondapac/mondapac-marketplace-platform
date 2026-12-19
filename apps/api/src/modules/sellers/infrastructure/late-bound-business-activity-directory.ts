@@ -1,8 +1,10 @@
 import { err } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type {
+  ActivityLabel,
   BusinessActivityDirectory,
   BusinessActivityDirectoryUnavailable,
+  BusinessActivityLabels,
 } from '../application/ports/business-activity-directory';
 
 /**
@@ -11,11 +13,13 @@ import type {
  * start. Sellers cannot import catalog's module (catalog imports sellers), so the binding is made
  * from outside; until it is made an assignment is refused, never let through (fail closed).
  */
-export class LateBoundBusinessActivityDirectory implements BusinessActivityDirectory {
-  #bound: BusinessActivityDirectory | null = null;
+export class LateBoundBusinessActivityDirectory
+  implements BusinessActivityDirectory, BusinessActivityLabels
+{
+  #bound: (BusinessActivityDirectory & BusinessActivityLabels) | null = null;
 
   /** Binds the real directory once; a second bind is a wiring fault and throws. */
-  bind(directory: BusinessActivityDirectory): void {
+  bind(directory: BusinessActivityDirectory & BusinessActivityLabels): void {
     if (this.#bound !== null) {
       throw new Error('LateBoundBusinessActivityDirectory is already bound');
     }
@@ -30,5 +34,17 @@ export class LateBoundBusinessActivityDirectory implements BusinessActivityDirec
       return Promise.resolve(err({ code: 'business-activity-directory.unavailable' } as const));
     }
     return this.#bound.activeIds(context, activityIds);
+  }
+
+  labelsOf(
+    context: CallContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<
+    Result<ReadonlyMap<Id<'BusinessActivity'>, ActivityLabel>, BusinessActivityDirectoryUnavailable>
+  > {
+    if (this.#bound === null) {
+      return Promise.resolve(err({ code: 'business-activity-directory.unavailable' } as const));
+    }
+    return this.#bound.labelsOf(context, activityIds);
   }
 }

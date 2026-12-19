@@ -131,7 +131,13 @@ import {
   LateBoundCultureDirectory,
   LateBoundSellerCertificateDirectory,
 } from './late-bound-directories';
-import { BUSINESS_ACTIVITY_DIRECTORY } from '../application/ports/business-activity-directory';
+import {
+  BUSINESS_ACTIVITY_DIRECTORY,
+  BUSINESS_ACTIVITY_LABELS,
+} from '../application/ports/business-activity-directory';
+import { SELLER_ACTIVITY_CHANGE_REQUEST_REPOSITORY } from '../application/ports/seller-activity-change-request.repository';
+import type { SellerActivityChangeRequestRepository } from '../application/ports/seller-activity-change-request.repository';
+import { PrismaSellerActivityChangeRequestRepository } from './prisma-seller-activity-change-request.repository';
 import { LateBoundBusinessActivityDirectory } from './late-bound-business-activity-directory';
 import { SELLER_ACTIVITY_REQUEST_REPOSITORY } from '../application/ports/seller-activity-request.repository';
 import type { SellerActivityRequestRepository } from '../application/ports/seller-activity-request.repository';
@@ -531,6 +537,20 @@ export const sellerProviders: readonly FactoryProvider[] = [
   {
     provide: BUSINESS_ACTIVITY_DIRECTORY,
     useFactory: (): LateBoundBusinessActivityDirectory => new LateBoundBusinessActivityDirectory(),
+  },
+  // The same late-bound object answers the activity labels (business activities v2 phase 3).
+  {
+    provide: BUSINESS_ACTIVITY_LABELS,
+    inject: [BUSINESS_ACTIVITY_DIRECTORY],
+    useFactory: (
+      directory: LateBoundBusinessActivityDirectory,
+    ): LateBoundBusinessActivityDirectory => directory,
+  },
+  {
+    provide: SELLER_ACTIVITY_CHANGE_REQUEST_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerActivityChangeRequestRepository =>
+      new PrismaSellerActivityChangeRequestRepository(prisma),
   },
   {
     provide: SERVICE_AREA_SET_LOCK,
