@@ -27,6 +27,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.sellers.health-queue',
   'admin.sellers.list',
   'admin.sellers.seller-activity',
+  'admin.sellers.activity-requests',
   'seller.reviews.list',
   'admin.commission-payouts.payouts',
   'admin.commission-payouts.disputes',

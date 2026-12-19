@@ -359,6 +359,7 @@ import {
 } from './application/ports/culture-visibility-sources';
 import { CatalogActivitiesFacadeImplementation } from './presentation/catalog-activities.facade';
 import { BusinessActivitiesActiveQuery } from './application/use-cases/business-activities-active.use-case';
+import { BusinessActivityLabelsQuery } from './application/use-cases/business-activity-labels.use-case';
 import { CatalogAssistantFacadeImplementation } from './presentation/catalog-assistant.facade';
 import { CatalogSellerAssistantFacadeImplementation } from './presentation/catalog-seller-assistant.facade';
 import { CATALOG_INDEX_FACADE } from './contracts/catalog-index.facade';
@@ -1625,11 +1626,16 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       policy: true,
     }),
     useCaseProvider(BusinessActivitiesActiveQuery, { unitOfWork: true, activityReader: true }),
+    useCaseProvider(BusinessActivityLabelsQuery, {
+      unitOfWork: true,
+      activityReader: true,
+      policy: true,
+    }),
     {
       provide: CATALOG_ACTIVITIES_FACADE,
-      inject: [BusinessActivitiesActiveQuery],
-      useFactory: (active: BusinessActivitiesActiveQuery) =>
-        new CatalogActivitiesFacadeImplementation(active),
+      inject: [BusinessActivitiesActiveQuery, BusinessActivityLabelsQuery],
+      useFactory: (active: BusinessActivitiesActiveQuery, labels: BusinessActivityLabelsQuery) =>
+        new CatalogActivitiesFacadeImplementation(active, labels),
     },
     useCaseProvider(BusinessActivityGet, { unitOfWork: true, activities: true }),
     useCaseProvider(BusinessActivityImpact, {

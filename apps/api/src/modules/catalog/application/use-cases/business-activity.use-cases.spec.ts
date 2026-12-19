@@ -130,6 +130,7 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
     listActive: () => Promise.resolve([...rows.values()].filter((r) => r.status === 'active')),
     activeIds: (_m, ids) =>
       Promise.resolve(new Set(ids.filter((id) => rows.get(id)?.status === 'active'))),
+    byIds: (_m, ids) => Promise.resolve(ids.flatMap((id) => (rows.has(id) ? [rows.get(id)!] : []))),
     list: (_m, query: BusinessActivityListQuery) =>
       Promise.resolve({
         items: matching(query),
