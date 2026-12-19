@@ -8,6 +8,13 @@ export const API_BRANDS = 'catalog/admin/brands';
 export const API_BULK = 'catalog/admin/brands/bulk';
 export const DUPLICATES_PATH = '/catalog/brands/duplicates';
 export const API_QUEUE = 'catalog/admin/brands/merge-queue';
+export const API_BRAND_IMAGES = 'catalog/admin/brands/images';
+export const NEW_BRAND_PATH = '/catalog/brands/new';
+/** The brand page (brands v2 phase 2). */
+export const brandPath = (id: string): string => `/catalog/brands/${id}`;
+/** The admin Products list with only this brand's products (phase 1 link). */
+export const productsHref = (brand: { readonly id: string; readonly name: string }): string =>
+  `/catalog/products?brandId=${brand.id}&brandName=${encodeURIComponent(brand.name.slice(0, 120))}`;
 export const PAGE_SIZE = 25;
 export const SOURCE_PAGE_SIZE = 50;
 export const NAME_MAX = 120;
@@ -85,4 +92,46 @@ export interface BrandListRow extends BrandRow {
   /** The store name of the proposing seller, when known. */
   readonly proposedBySellerName: string | null;
   readonly mergedIntoName: string | null;
+}
+
+/** A logo or header picture: the id and the size of its largest rendition. */
+export interface BrandPicture {
+  readonly imageId: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+export type BrandSlot = 'logo' | 'header';
+
+/** The picture types the upload takes (checked again by signature on the server; no SVG). */
+export const IMAGE_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
+export const IMAGE_ACCEPT = IMAGE_TYPES.join(',');
+export const MAX_IMAGE_BYTES: Readonly<Record<BrandSlot, number>> = {
+  logo: 2 * 1024 * 1024,
+  header: 4 * 1024 * 1024,
+};
+
+/** The admin preview of a picture, one size per slot, through the panel relay. */
+export const previewUrl = (slot: BrandSlot, imageId: string): string =>
+  `/api/${API_BRAND_IMAGES}/${imageId}/${slot === 'logo' ? 'l256' : 'h800'}`;
+
+/** `GET catalog/admin/brands/{id}`: the brand with what its page shows. */
+export interface BrandDetail extends BrandRow {
+  readonly aliases: readonly string[];
+  readonly publishedProductCount: number;
+  readonly sellerCount: number;
+  readonly logo: BrandPicture | null;
+  readonly header: BrandPicture | null;
+  readonly proposedBySellerName: string | null;
+  readonly mergedIntoName: string | null;
+}
+
+/** `PUT catalog/admin/brands/{id}/aliases`. */
+export interface AliasesAnswer {
+  readonly brand: BrandRow;
+  readonly aliases: readonly string[];
+  readonly added: number;
+  readonly removed: number;
+  readonly productsLinked: number;
+  readonly moreToLink: boolean;
 }

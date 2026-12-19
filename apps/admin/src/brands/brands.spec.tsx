@@ -9,7 +9,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi, type ApiResult } from '../api/client.ts';
 import { expectToast } from '../../test/toast-spy.ts';
 import { brandProblemOf } from './brand-errors.ts';
-import { bodyOf, checkForm, EMPTY_FORM, fieldsOf, parseAliases } from './brand-form.ts';
+import { addAlias, bodyOf, checkForm, EMPTY_FORM, fieldsOf } from './brand-form.ts';
 import { BrandsView } from './brands-view.tsx';
 import { DuplicatesView } from './duplicates-view.tsx';
 import { defaultTarget } from './merge-queue.tsx';
@@ -252,16 +252,6 @@ describe('admin brands', () => {
     expect((await screen.findByLabelText('Not set')).textContent).toBe('\u2014');
   });
 
-  it('closes the dialog it opened from the Actions menu', async () => {
-    serve(lists([brand(1)]));
-    mount();
-    await screen.findByText('Brand 1');
-    await act('Brand 1', 'Open');
-    expect(await screen.findByRole('dialog')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
-
   it('shows brand text as plain text', async () => {
     serve(lists([brand(1, { name: '<b>Bold</b>' })]));
     mount();
@@ -326,6 +316,7 @@ describe('admin brands', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Actions for Brand 1' }));
       // A reader may look at the products and the page; nothing writes.
       expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        'Open',
         'View on site',
         'View products',
       ]);
@@ -352,126 +343,20 @@ describe('admin brands', () => {
     });
   });
 
-  describe('create and edit', () => {
-    it('creates a brand with the typed content', async () => {
-      serve({
-        ...lists(),
-        'POST catalog/admin/brands': ok({ brand: brand(7, { name: 'Cedar Kitchen' }) }),
-      });
+  describe('the brand page links (brands v2 phase 2)', () => {
+    it('opens New brand and each brand on a page of its own', async () => {
+      serve(lists([brand(1)]));
       mount();
-      await screen.findByText('No brands here yet');
-      fireEvent.click(screen.getAllByRole('button', { name: 'New brand…' })[0]!);
-      fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' Cedar Kitchen ' } });
-      fireEvent.change(screen.getByLabelText(/Country of origin/), { target: { value: 'jp' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Create brand' }));
-      await expectToast('Cedar Kitchen was created.');
-      expect(call).toHaveBeenCalledWith(
-        'POST',
-        'catalog/admin/brands',
-        {
-          name: 'Cedar Kitchen',
-          summary: null,
-          originCountry: 'JP',
-          logoImageId: null,
-          logoAlt: null,
-          headerImageId: null,
-        },
-        'csrf-1',
+      await screen.findByText('Brand 1');
+      expect(screen.getByRole('link', { name: 'New brand…' }).getAttribute('href')).toBe(
+        '/catalog/brands/new',
+      );
+      expect(screen.getByRole('link', { name: /^Brand 1/ }).getAttribute('href')).toBe(
+        `/catalog/brands/${id(1)}`,
       );
     });
 
-    it('sends nothing while the form has a mistake', async () => {
-      serve(lists());
-      mount();
-      await screen.findByText('No brands here yet');
-      fireEvent.click(screen.getAllByRole('button', { name: 'New brand…' })[0]!);
-      fireEvent.click(screen.getByRole('button', { name: 'Create brand' }));
-      expect(await screen.findByText('Enter the brand name.')).toBeTruthy();
-      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'X' } });
-      fireEvent.change(screen.getByLabelText(/Logo image ID/), { target: { value: id(5) } });
-      fireEvent.click(screen.getByRole('button', { name: 'Create brand' }));
-      expect(await screen.findByText('Describe the logo.')).toBeTruthy();
-      expect(calls('POST', 'catalog/admin/brands')).toHaveLength(0);
-    });
-
-    it('names the live brands a near-duplicate name looks like', async () => {
-      serve({
-        ...lists(),
-        'POST catalog/admin/brands': refuse(409, 'brand.near-duplicate', {
-          brands: [{ id: id(1), slug: 'acme', name: 'Acme Foods', status: 'active' }],
-        }),
-      });
-      mount();
-      await screen.findByText('No brands here yet');
-      fireEvent.click(screen.getAllByRole('button', { name: 'New brand…' })[0]!);
-      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'ACME foods' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Create brand' }));
-      expect(await screen.findByText(/very similar name/)).toBeTruthy();
-      expect(screen.getByText('Acme Foods')).toBeTruthy();
-    });
-
-    it('edits the whole content with the version seen; the address of a live brand is locked', async () => {
-      serve({
-        ...lists([brand(1, { summary: 'Spices' })]),
-        'PUT catalog/admin/brands/': ok({ brand: brand(1, { name: 'Brand One' }) }),
-      });
-      mount();
-      await screen.findByText('Brand 1');
-      await act('Brand 1', 'Open');
-      expect(screen.getByLabelText('Page address').hasAttribute('disabled')).toBe(true);
-      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Brand One' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-      await expectToast('Brand One was saved.');
-      expect(call).toHaveBeenCalledWith(
-        'PUT',
-        `catalog/admin/brands/${id(1)}`,
-        {
-          name: 'Brand One',
-          summary: 'Spices',
-          originCountry: 'JP',
-          logoImageId: null,
-          logoAlt: null,
-          headerImageId: null,
-          version: 3,
-        },
-        'csrf-1',
-      );
-    });
-
-    it('lets the slug of a proposal change', async () => {
-      serve({
-        ...lists([], [brand(2, { status: 'draft' })]),
-        'PUT catalog/admin/brands/': ok({ brand: brand(2) }),
-      });
-      mount();
-      fireEvent.click(await screen.findByRole('button', { name: 'Proposed (1)' }));
-      await screen.findByText('Brand 2');
-      await act('Brand 2', 'Open');
-      const slug = screen.getByLabelText('Page address');
-      expect(slug.hasAttribute('disabled')).toBe(false);
-      fireEvent.change(slug, { target: { value: 'brand-two' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-      await waitFor(() => expect(calls('PUT', 'catalog/admin/brands/')).toHaveLength(1));
-      expect(calls('PUT', 'catalog/admin/brands/')[0]?.[2]).toMatchObject({ slug: 'brand-two' });
-    });
-
-    it('offers a reload when the brand changed meanwhile', async () => {
-      serve({
-        ...lists([brand(1)]),
-        'PUT catalog/admin/brands/': refuse(409, 'conflict.stale'),
-      });
-      mount();
-      await screen.findByText('Brand 1');
-      await act('Brand 1', 'Open');
-      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-      expect(await screen.findByText(/changed since you opened it/)).toBeTruthy();
-      serve(lists([brand(1, { version: 4 })]));
-      fireEvent.click(screen.getByRole('button', { name: 'Reload the lists' }));
-      expect(await screen.findByText(/changed while you were looking/)).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
-    });
-
-    it('has no row action for an archived brand', async () => {
+    it('keeps Open and View products for an archived brand', async () => {
       serve(lists([], [], [brand(3, { status: 'archived', mergedIntoId: id(1) })]));
       mount();
       fireEvent.click(await screen.findByRole('button', { name: 'Archived' }));
@@ -479,6 +364,7 @@ describe('admin brands', () => {
       expect(screen.getByText(/Merged into brand/)).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Actions for Brand 3' }));
       expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+        'Open',
         'View products',
       ]);
     });
@@ -888,12 +774,12 @@ describe('admin brands', () => {
       serve(lists());
       mount();
       expect(await screen.findByText('No brands here yet')).toBeTruthy();
-      expect(screen.getAllByRole('button', { name: 'New brand…' })).toHaveLength(2);
+      expect(screen.getAllByRole('link', { name: 'New brand…' })).toHaveLength(2);
       cleanup();
       serve(lists());
       mount(false);
       expect(await screen.findByText('No brands here yet')).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'New brand…' })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'New brand…' })).toBeNull();
     });
 
     it('names the proposing store and the brand it was merged into', async () => {
@@ -957,13 +843,21 @@ describe('admin brands', () => {
       slug: 'slug-format',
     });
     expect(checkForm({ ...EMPTY_FORM, name: 'A', slug: 'Bad Slug' }, false)).toEqual({});
-    expect(checkForm({ ...EMPTY_FORM, name: 'A', logoAlt: 'x' }, true)).toEqual({
-      logoAlt: 'alt-without-logo',
+    const logo = { imageId: id(5), width: 256, height: 128 };
+    expect(checkForm({ ...EMPTY_FORM, name: 'A', logo }, true)).toEqual({
+      logoAlt: 'alt-required',
     });
     expect(bodyOf({ ...EMPTY_FORM, name: ' A ', slug: 'a-b' }, false)).not.toHaveProperty('slug');
-    expect(parseAliases('a, b\n a ,\n').aliases).toEqual(['a', 'b']);
-    expect(parseAliases(Array.from({ length: 25 }, (_, n) => `a${n}`).join(',')).tooMany).toBe(
-      true,
-    );
+    // Without a logo the alt text is not sent.
+    expect(bodyOf({ ...EMPTY_FORM, name: 'A', logoAlt: 'Old' }, false)).toMatchObject({
+      logoImageId: null,
+      logoAlt: null,
+    });
+    expect(addAlias(['Acme'], '  ACME ', 'Acme Foods')).toEqual({ ok: false, error: 'duplicate' });
+    expect(addAlias([], 'acme foods', 'Acme Foods')).toEqual({ ok: false, error: 'same-as-name' });
+    expect(addAlias([], '  Acme   Co ', 'Acme Foods')).toEqual({ ok: true, list: ['Acme Co'] });
+    expect(addAlias([], '123', 'Acme')).toEqual({ ok: false, error: 'no-letters' });
+    const full = Array.from({ length: 20 }, (_, n) => `a${n}`);
+    expect(addAlias(full, 'b', 'Acme')).toEqual({ ok: false, error: 'limit' });
   });
 });

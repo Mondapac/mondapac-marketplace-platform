@@ -8,6 +8,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'brand.slug-locked': 'slug-locked',
   'brand.near-duplicate': 'near-duplicate',
   'brand.alias-taken': 'alias-taken',
+  'brand.alias-limit': 'alias-limit',
   'brand.not-found': 'gone',
   'brand-merge-queue.group-not-found': 'gone',
   'brand.not-draft': 'stale',
@@ -30,18 +31,24 @@ export interface BrandProblem {
   readonly reload: boolean;
   /** Live brands the name looks like (`brand.near-duplicate`, `brand.alias-taken`). */
   readonly similar: readonly string[];
+  /** The same brands with their ids, for a link to each (the brand page). */
+  readonly others: readonly { readonly id: string; readonly name: string }[];
   /** Paths of the fields the API refused (`validation.failed`). */
   readonly fields: readonly string[];
   /** Of those, the paths refused for a word that is not allowed (`blocked-term`). */
   readonly blockedFields: readonly string[];
 }
 
-function namesOf(failure: ApiFailure): readonly string[] {
+function othersOf(failure: ApiFailure): readonly { readonly id: string; readonly name: string }[] {
   const brands = (failure.details as { readonly brands?: unknown } | undefined)?.brands;
   if (!Array.isArray(brands)) return [];
   return brands
-    .map((entry) => (entry as { name?: unknown } | null)?.name)
-    .filter((name): name is string => typeof name === 'string')
+    .map((entry) => entry as { id?: unknown; name?: unknown } | null)
+    .filter(
+      (entry): entry is { id: string; name: string } =>
+        typeof entry?.id === 'string' && typeof entry.name === 'string',
+    )
+    .map(({ id, name }) => ({ id, name }))
     .slice(0, 5);
 }
 
@@ -51,10 +58,31 @@ export function brandProblemOf(failure: ApiFailure): BrandProblem {
   return {
     key: `brands.error.${key}`,
     reload: key === 'gone' || key === 'stale',
-    similar: namesOf(failure),
+    similar: othersOf(failure).map((brand) => brand.name),
+    others: othersOf(failure),
     fields: (failure.details?.fields ?? []).map((field) => field.path),
     blockedFields: (failure.details?.fields ?? [])
       .filter((field) => field.code === 'blocked-term')
       .map((field) => field.path),
   };
+}
+
+/** A refused picture upload as a key under `brands.page.picture.error`. */
+const UPLOAD_BY_CODE: Readonly<Record<string, string>> = {
+  'file.too-large': 'too-large',
+  'file.unsupported-type': 'type',
+  'file.too-many-pixels': 'too-many-pixels',
+  'file.too-small': 'too-small',
+  'file.unreadable': 'unreadable',
+  'file.bad-shape': 'bad-shape',
+  'request.too-large': 'too-large',
+  'access.denied': 'denied',
+  'request.throttled': 'throttled',
+};
+
+export function uploadProblemOf(failure: ApiFailure): string {
+  return (
+    UPLOAD_BY_CODE[failure.code] ??
+    (failure.status === 0 || failure.status >= 500 ? 'unavailable' : 'unknown')
+  );
 }

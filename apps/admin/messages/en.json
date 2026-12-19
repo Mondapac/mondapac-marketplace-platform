@@ -13703,7 +13703,8 @@
       "throttled": "Too many requests. Wait a moment and try again.",
       "csrf": "Your session needs a refresh. Reload the page and try again.",
       "unavailable": "The service is unavailable. Nothing was saved. Try again in a moment.",
-      "unknown": "Something went wrong. Nothing was saved."
+      "unknown": "Something went wrong. Nothing was saved.",
+      "alias-limit": "A brand has at most 20 other spellings. Remove one first."
     },
     "more": "Load more",
     "more-error": "More brands could not be loaded. Try again.",
@@ -13751,8 +13752,6 @@
       "merged": "{count, plural, one {# brand was} other {# brands were}} merged into {name}. {moved, plural, one {# product moved.} other {# products moved.}}"
     },
     "form": {
-      "new-title": "New brand",
-      "edit-title": "Edit {name}",
       "name": "Name",
       "slug": "Page address",
       "slug-help": "Lower case words joined by hyphens. Leave empty to build it from the name.",
@@ -13760,25 +13759,18 @@
       "summary": "Short description",
       "origin": "Country of origin",
       "origin-help": "Two letters, for example JP.",
-      "logo": "Logo image ID",
-      "header": "Header image ID",
-      "image-help": "The ID of an uploaded image.",
       "logo-alt": "Logo description",
       "logo-alt-help": "Read by screen readers. Needed when there is a logo.",
       "optional": "optional",
-      "cancel": "Cancel",
       "create": "Create brand",
       "save": "Save changes",
-      "reload": "Reload the lists",
       "error": {
         "name-required": "Enter the brand name.",
         "name-long": "The name is too long (120 characters at most).",
         "slug-format": "Use lower case letters and digits, joined by single hyphens.",
         "summary-long": "The description is too long (1000 characters at most).",
-        "country-format": "Use two letters, for example JP.",
-        "image-format": "This is not an image ID.",
+        "country-format": "Pick a country from the list.",
         "alt-required": "Describe the logo.",
-        "alt-without-logo": "Remove the description or add the logo image ID.",
         "alt-long": "The description is too long (200 characters at most).",
         "refused": "The server did not accept this value.",
         "blocked-term": "This text has a word that is not allowed. Change the wording."
@@ -14000,6 +13992,79 @@
         "too-large": "More than {max} brands match. Narrow the filter and export again.",
         "unavailable": "The file could not be made. Try again in a moment."
       }
+    },
+    "page": {
+      "title-new": "New brand",
+      "page-name": "Brand",
+      "new-unsaved": "New brand, not saved yet",
+      "details": "Details",
+      "rename-keeps-address": "The page address stays the same, so links to this brand keep working.",
+      "origin-none": "Not set",
+      "pictures": "Logo and header",
+      "picture": {
+        "none": "No picture yet.",
+        "uploading": "Uploading…",
+        "replace": "Replace…",
+        "remove": "Remove",
+        "logo": {
+          "label": "Logo",
+          "choose": "Upload logo…",
+          "preview": "Current logo",
+          "help": "PNG, JPG or WebP, up to 2 MB and at least 64 pixels on each side. A transparent background works best."
+        },
+        "header": {
+          "label": "Header image",
+          "choose": "Upload header…",
+          "preview": "Current header image",
+          "help": "PNG, JPG or WebP, up to 4 MB and at least 800 × 200 pixels. It is cropped to 1600 × 400."
+        },
+        "error": {
+          "type": "Use a PNG, JPG or WebP picture.",
+          "too-large": "The picture is too large.",
+          "too-many-pixels": "The picture has too many pixels. Use a smaller one.",
+          "too-small": "The picture is too small.",
+          "unreadable": "The picture could not be read. Try another file.",
+          "bad-shape": "The logo is too wide or too tall. Use one no more than 4 times as wide as it is tall.",
+          "denied": "Your role cannot upload pictures.",
+          "throttled": "Too many uploads. Wait a moment and try again.",
+          "unavailable": "The upload service is unavailable. Try again in a moment.",
+          "unknown": "The picture was not accepted.",
+          "refused": "This picture cannot be used. Upload it again.",
+          "blocked-term": "This picture cannot be used. Upload it again."
+        }
+      },
+      "aliases": {
+        "title": "Other spellings",
+        "help": "Seller products whose brand is typed like one of these link to this brand when published. Up to {max}.",
+        "none": "No other spellings yet.",
+        "add-label": "Add a spelling",
+        "add": "Add",
+        "remove": "Remove {alias}",
+        "linked": "{count, plural, one {# published product} other {# published products}} now link to this brand.",
+        "linked-more": "{count, plural, one {# published product} other {# published products}} now link to this brand. Save again to link more.",
+        "error": {
+          "empty": "Type a spelling first.",
+          "long": "The spelling is too long (120 characters at most).",
+          "no-letters": "A spelling needs at least one letter.",
+          "same-as-name": "This is the brand's own name.",
+          "duplicate": "This spelling is in the list already.",
+          "limit": "A brand has at most {max} other spellings."
+        }
+      },
+      "products": {
+        "title": "Products",
+        "counts": "{products, plural, one {# published product} other {# published products}} · {sellers, plural, one {# seller} other {# sellers}}"
+      },
+      "status": {
+        "title": "Status",
+        "status": "Status",
+        "created": "Created",
+        "updated": "Last changed"
+      },
+      "archived": "This brand is archived. It cannot be changed.",
+      "merged": "This brand was merged into {name}. It cannot be changed.",
+      "reload": "Show the latest version",
+      "created-spellings-left": "The brand was created. Its other spellings are not saved yet: fix them and save again."
     }
   },
   "reviews-moderation": {
@@ -20934,6 +20999,36 @@
       "catalog-brands-duplicates": {
         "title": "Duplicate brands",
         "about": "Brand values that look like one brand. Merge them so products point to one, or mark them as different brands.",
+        "good": [],
+        "related": [
+          {
+            "label": "Brands",
+            "href": "/catalog/brands"
+          }
+        ]
+      },
+      "catalog-brands-brandId": {
+        "title": "Brand page",
+        "about": "One brand: its name and page address, country of origin, logo and header image, and the other spellings sellers type for it. Save applies every change at once.",
+        "good": [
+          "The page address of a live brand does not change, so links keep working.",
+          "Adding a spelling links published products whose brand was typed that way.",
+          "The logo needs a short description for screen readers."
+        ],
+        "related": [
+          {
+            "label": "Brands",
+            "href": "/catalog/brands"
+          },
+          {
+            "label": "Duplicate brands",
+            "href": "/catalog/brands/duplicates"
+          }
+        ]
+      },
+      "catalog-brands-new": {
+        "title": "New brand",
+        "about": "A brand made here is live at once, with you as its approver. Add a logo and the other spellings sellers use for it.",
         "good": [],
         "related": [
           {

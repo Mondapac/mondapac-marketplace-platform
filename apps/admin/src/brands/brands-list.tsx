@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Button, type MenuItem, type SuperColumn } from '@mondapac/ui';
+import { Badge, LinkButton, type MenuItem, type SuperColumn } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
 import { callApi } from '../api/client.ts';
@@ -18,7 +18,10 @@ import { COUNTRY_CODES } from './country-codes.ts';
 import type { BulkKind } from './brand-bulk-dialog.tsx';
 import {
   API_BRANDS,
+  NEW_BRAND_PATH,
   STATUS_OF,
+  brandPath,
+  productsHref,
   TABS,
   type Tab,
   type BrandListRow,
@@ -27,16 +30,12 @@ import {
 } from './types.ts';
 
 export type RowDialog =
-  | { readonly kind: 'form'; readonly brand?: BrandRow }
   | {
       readonly kind: 'confirm';
       readonly action: 'approve' | 'reject' | 'archive';
       readonly brand: BrandRow;
     }
   | { readonly kind: 'bulk'; readonly action: BulkKind; readonly rows: readonly BrandListRow[] };
-
-const productsHref = (row: BrandRow): string =>
-  `/catalog/products?brandId=${row.id}&brandName=${encodeURIComponent(row.name.slice(0, 120))}`;
 
 const STATUS_TONE: Record<BrandStatus, 'success' | 'attention' | 'neutral'> = {
   active: 'success',
@@ -72,7 +71,6 @@ export function BrandsList({
   dialogs,
   canEdit,
   storefrontOrigin,
-  onCreate,
 }: {
   readonly paging: ListPagingMode;
   readonly accountId: string;
@@ -89,7 +87,6 @@ export function BrandsList({
   readonly canEdit: boolean;
   /** The storefront's origin for «View on site», or null when the panel has none. */
   readonly storefrontOrigin: string | null;
-  readonly onCreate: () => void;
 }) {
   const t = useTranslations('brands');
   const tl = useTranslations('brands.list');
@@ -99,13 +96,12 @@ export function BrandsList({
     (row: BrandListRow): readonly MenuItem[] => {
       const can = (id: string) => row.actions.includes(id);
       const items: MenuItem[] = [];
-      if (can('edit')) {
-        items.push({
-          id: 'edit',
-          label: tl('actions.open'),
-          onSelect: () => onOpen({ kind: 'form', brand: row }),
-        });
-      }
+      // Every brand has its page; a reader sees it read-only.
+      items.push({
+        id: 'edit',
+        label: tl('actions.open'),
+        onSelect: () => window.location.assign(brandPath(row.id)),
+      });
       if (row.status === 'active' && storefrontOrigin !== null) {
         items.push({
           id: 'site',
@@ -342,15 +338,14 @@ export function BrandsList({
       columnDefs,
       rowActions,
       bulk: canEdit ? bulkActions : [],
-      emptyAction: canEdit ? <Button onClick={onCreate}>{t('new')}</Button> : undefined,
+      emptyAction: canEdit ? <LinkButton href={NEW_BRAND_PATH}>{t('new')}</LinkButton> : undefined,
       rowLink: {
-        open: (row) =>
-          row.actions.includes('edit') ? () => onOpen({ kind: 'form', brand: row }) : null,
+        href: (row) => brandPath(row.id),
       },
       icon: 'package',
       savedKey: 'admin.catalog.brands',
     }),
-    [tl, columnDefs, rowActions, onOpen, canEdit, bulkActions, onCreate, t],
+    [tl, columnDefs, rowActions, canEdit, bulkActions, t],
   );
 
   // The Proposed tab shows how many brands wait (as before: up to 100, then "100+").

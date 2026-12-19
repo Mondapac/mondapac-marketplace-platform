@@ -605,6 +605,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'catalog/admin/brands',
     // Approve, turn down, archive, merge or set the origin of up to 50 brands at once.
     'catalog/admin/brands/bulk',
+    // One base64 logo or header picture for the brand page (catalog, brands v2 phase 2): the body
+    // cap of this path is the larger image one.
+    'catalog/admin/brands/images',
     'catalog/admin/brands/merge-queue/dismiss',
     // A new business activity (catalog), and Activate, Deactivate or Delete up to 50 of them (the
     // last two ask a fresh two-step code: catalog.business-activity.retire).
@@ -1037,6 +1040,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'blog/admin/posts/:id/event-status',
     // The whole content of a brand, with the version seen (catalog).
     'catalog/admin/brands/:id',
+    // The whole list of a brand's other spellings, with the version seen (brands v2 phase 2).
+    'catalog/admin/brands/:id/aliases',
     // The whole content of a business activity, with the version seen (catalog).
     'catalog/admin/business-activities/:id',
     // The whole content of a product tag, with the version seen (catalog topics).
@@ -1142,6 +1147,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/products/:id/images/:id/thumb',
     // A product version's photo opened large, for its review (catalog).
     'catalog/admin/products/:id/images/:id/large',
+    // A brand logo or header picture for the brand page preview, one size each (brands v2 phase 2).
+    'catalog/admin/brands/images/:id/l256',
+    'catalog/admin/brands/images/:id/h800',
     // The current image of a category, medium size only (catalog, categories C3c).
     'catalog/admin/categories/:id/images/:id/medium',
     // A site logo picture for the Appearance preview, PNG sizes only (storefront).
@@ -3971,6 +3979,8 @@ const CERT_DOCUMENT_PATH =
 const PRODUCT_IMAGE_PATH = /^catalog\/admin\/platform-products\/[0-9a-f-]{36}\/images$/i;
 /** A blog media library upload (blog): the same base64 picture cap. */
 const BLOG_MEDIA_PATH = 'blog/admin/media';
+/** A brand logo or header upload (catalog, brands v2 phase 2): the same base64 picture cap. */
+const BRAND_IMAGES_PATH = 'catalog/admin/brands/images';
 /** A site logo picture upload (storefront Appearance): the same base64 picture cap. */
 const SITE_LOGO_IMAGES_PATH = 'storefront/admin/appearance/logo/images';
 /** The SEO tab pictures (storefront SEO): the share image (5 MiB) and the site icon (2 MiB): the 7.2 MB base64 cap of a 5 MiB file. */
@@ -4015,6 +4025,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && PRODUCT_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === BLOG_MEDIA_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && target === SITE_LOGO_IMAGES_PATH) return MAX_IMAGE_BODY_BYTES;
+  if (method === 'POST' && target === BRAND_IMAGES_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && SEO_IMAGE_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
   if (method === 'POST' && target === PHOTO_MARK_CHECK_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && IMPORT_PHOTO_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;

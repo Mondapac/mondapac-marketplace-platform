@@ -2,7 +2,9 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { BrandPage } from '../../src/brands/brand-page.tsx';
 import { BrandsView } from '../../src/brands/brands-view.tsx';
+import type { BrandDetail } from '../../src/brands/types.ts';
 import { DuplicatesView } from '../../src/brands/duplicates-view.tsx';
 
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -62,8 +64,28 @@ const items = empty
         brand(4, 'Dar Al Sham Sweets', 'active', null),
         brand(5, 'Eastern Harvest', 'active', 'MY'),
       ];
-window.fetch = ((input: string) => {
+window.fetch = ((input: string, init?: RequestInit) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
+  const method = init?.method ?? 'GET';
+  // The brand page's refusals, for the shots of its error states.
+  if (method === 'POST' && path === 'catalog/admin/brands/images')
+    return Promise.resolve(
+      new Response(JSON.stringify({ statusCode: 422, code: 'file.bad-shape' }), { status: 422 }),
+    );
+  if (method === 'PUT' && path.endsWith('/aliases'))
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          statusCode: 409,
+          code: 'brand.alias-taken',
+          details: {
+            alias: 'Baraka',
+            brands: [{ id: id(2), slug: 'baraka-dates', name: 'Baraka Dates', status: 'active' }],
+          },
+        }),
+        { status: 409 },
+      ),
+    );
   let body: unknown = { code: 'not-found' };
   if (path === 'catalog/admin/brands')
     body = {
@@ -91,23 +113,66 @@ window.fetch = ((input: string) => {
 }) as typeof fetch;
 
 const duplicatesPage = q.get('view') === 'duplicates';
+// The brand page (brands v2 phase 2): a live brand with pictures, a proposal, and a new brand.
+const view = q.get('view');
+const detail = {
+  ...brand(1, 'Al Noor Foods', 'active', 'AU'),
+  summary: 'Family-run maker of dates, spreads and sweets from Western Sydney.',
+  logoImageId: id(501),
+  logoAlt: 'Al Noor Foods logo',
+  headerImageId: id(502),
+  approvedBy: id(900),
+  aliases: ['Al-Noor Foods', 'AL NOOR', 'Alnoor Foods Pty Ltd'],
+  publishedProductCount: 148,
+  sellerCount: 23,
+  logo: { imageId: id(501), width: 256, height: 128 },
+  header: { imageId: id(502), width: 1600, height: 400 },
+};
+const proposal = {
+  ...brand(11, 'Saffron Road Foods', 'draft', null, {
+    proposedBySellerId: id(77),
+    proposedBySellerName: 'Mira Foods',
+  }),
+  aliases: [],
+  publishedProductCount: 0,
+  sellerCount: 0,
+  logo: null,
+  header: null,
+};
+const brandPage =
+  view === 'page' || view === 'page-draft' || view === 'page-new' || view === 'page-readonly' ? (
+    <BrandPage
+      brand={
+        (view === 'page' || view === 'page-readonly'
+          ? detail
+          : view === 'page-draft'
+            ? proposal
+            : null) as BrandDetail | null
+      }
+      canEdit={view !== 'page-readonly'}
+      csrfToken="tok"
+      zone="Australia/Brisbane"
+      storefrontOrigin="https://shop.example"
+    />
+  ) : null;
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <main className="mx-auto max-w-7xl p-4 md:p-6">
-      {duplicatesPage ? (
-        <DuplicatesView title={messages.brands['duplicates-title']} canEdit csrfToken="tok" />
-      ) : (
-        <BrandsView
-          title={messages.brands.title}
-          canEdit
-          csrfToken="tok"
-          paging="pages"
-          accountId={id(99)}
-          marketId="AU"
-          zone="Australia/Brisbane"
-          storefrontOrigin="https://shop.example"
-        />
-      )}
+      {brandPage ??
+        (duplicatesPage ? (
+          <DuplicatesView title={messages.brands['duplicates-title']} canEdit csrfToken="tok" />
+        ) : (
+          <BrandsView
+            title={messages.brands.title}
+            canEdit
+            csrfToken="tok"
+            paging="pages"
+            accountId={id(99)}
+            marketId="AU"
+            zone="Australia/Brisbane"
+            storefrontOrigin="https://shop.example"
+          />
+        ))}
     </main>
   </NextIntlClientProvider>,
 );
