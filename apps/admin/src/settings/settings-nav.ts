@@ -69,6 +69,11 @@ import { LISTING_MANAGE_PERMISSION, LISTING_VIEW_PERMISSION } from '../storefron
 import { APPEARANCE_MANAGE_PERMISSION, APPEARANCE_VIEW_PERMISSION } from '../appearance/types.ts';
 import { SEO_EDIT_PERMISSION, SEO_VIEW_PERMISSION } from '../seo/types.ts';
 import { SUPPORT_MANAGE_PERMISSION, SUPPORT_VIEW_PERMISSION } from './types.ts';
+import {
+  BUSINESS_DETAILS_HREF,
+  BUSINESS_DETAILS_MANAGE_PERMISSION,
+  BUSINESS_DETAILS_VIEW_PERMISSION,
+} from '../business-details/types.ts';
 
 // The one map of the admin Settings pages (settings UX design, hub and roles sections). The hub,
 // the settings sub-navigation and the sidebar's single Settings item all read it, so they can
@@ -141,6 +146,16 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/lists',
         view: [LISTS_VIEW_PERMISSION],
         manage: [LISTS_MANAGE_PERMISSION],
+      },
+      {
+        // Footer management phase 4 (owner decision Q4): the one source of the company details.
+        id: 'business-details',
+        labelKey: 'settings.hub.link.business-details',
+        descriptionKey: 'settings.hub.about.business-details',
+        keywordsKey: 'settings.hub.words.business-details',
+        href: BUSINESS_DETAILS_HREF,
+        view: [BUSINESS_DETAILS_VIEW_PERMISSION],
+        manage: [BUSINESS_DETAILS_MANAGE_PERMISSION],
       },
     ],
   },

@@ -468,7 +468,10 @@ export const OrderAcceptanceHoursChanged = defineAuditAction({
   after: { minuteOfDay: auditField.integer(), version: auditField.integer() },
 });
 
-/** The footer links and the ABN, the audit row's target id (a test checks it against the definitions). */
+/**
+ * The footer links and the business details, the audit row's target id (a test checks it against
+ * the definitions).
+ */
 export const TEXT_SETTING_TARGET_IDS = [
   'social-instagram-url',
   'social-facebook-url',
@@ -479,13 +482,20 @@ export const TEXT_SETTING_TARGET_IDS = [
   'social-pinterest-url',
   'social-whatsapp-url',
   'social-telegram-url',
+  'business-legal-name',
+  'business-trading-name',
   'company-abn',
+  'business-address-street',
+  'business-address-city',
+  'business-address-state',
+  'business-address-postcode',
+  'business-address-country',
 ] as const;
 
 /**
- * An admin changed a footer link or the company ABN (footer pages, phase 4): whether a value is
- * set before and after, and the new version. The text itself is on the setting's history row; the
- * audit row holds no free text (ADR-0009).
+ * An admin changed a footer link or a business detail (footer pages phase 4, footer management
+ * phase 4): whether a value is set before and after, and the new version. The text itself is on
+ * the setting's history row; the audit row holds no free text (ADR-0009).
  */
 export const MarketTextSettingChanged = defineAuditAction({
   action: 'settings.market-text-setting.changed',

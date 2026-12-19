@@ -10,7 +10,6 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../api/client.ts';
 import { SocialMediaPanel } from './social-media-panel.tsx';
 import {
-  abnValueOf,
   CODES,
   settingOf,
   socialMediaAnswerOf,
@@ -47,10 +46,10 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe('social media answers', () => {
-  it('falls back to off, no link and no ABN when the API names no row', () => {
+  it('falls back to off and no link when the API names no row; the ABN is not on this page', () => {
     expect(settingOf({ settings: [] }, 'social-x-enabled')).toMatchObject({ value: 'off' });
     expect(settingOf({ settings: [] }, 'social-x-url')).toMatchObject({ value: 'none' });
-    expect(settingOf({ settings: [] }, 'company-abn')).toMatchObject({ value: 'none' });
+    expect(CODES).not.toContain('company-abn');
   });
 
   it('takes an https link on the network own host, or nothing', () => {
@@ -71,12 +70,6 @@ describe('social media answers', () => {
     expect(urlValueOf('whatsapp', 'https://wa.me/61400000000')).toBe('https://wa.me/61400000000');
   });
 
-  it('takes an ABN with valid check digits, typed with or without spaces', () => {
-    expect(abnValueOf('51 824 753 556')).toBe('51824753556');
-    expect(abnValueOf('')).toBe('none');
-    for (const typed of ['51824753557', '5182475355', 'abc']) expect(abnValueOf(typed)).toBeNull();
-  });
-
   it('refuses an answer that is not a list of rows', () => {
     expect(socialMediaAnswerOf({ settings: [{ code: 'x', value: 1, version: 0 }] })).toBeNull();
     expect(socialMediaAnswerOf(null)).toBeNull();
@@ -94,7 +87,7 @@ describe('SocialMediaPanel', () => {
     mount();
     expect(isOn(field('Show Instagram in the footer'))).toBe(false);
     expect(field('Instagram link').value).toBe('');
-    expect(field('ABN').value).toBe('');
+    expect(screen.queryByLabelText('ABN')).toBeNull();
     expect(screen.getByText('Not changed yet. No network is shown in the footer.')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
   });
@@ -163,20 +156,6 @@ describe('SocialMediaPanel', () => {
     expect(
       await screen.findAllByText(/Enter a full https:\/\/ link on Instagram/),
     ).not.toHaveLength(0);
-    expect(call).not.toHaveBeenCalled();
-  });
-
-  it('refuses an ABN with wrong check digits and formats a saved one', async () => {
-    const initial = defaults();
-    mount({
-      settings: initial.settings.map((r) =>
-        r.code === 'company-abn' ? row('company-abn', '51824753556', 1) : r,
-      ),
-    });
-    expect(field('ABN').value).toBe('51 824 753 556');
-    type('ABN', '51 824 753 557');
-    save();
-    expect(await screen.findAllByText('Enter a valid 11-digit ABN.')).not.toHaveLength(0);
     expect(call).not.toHaveBeenCalled();
   });
 

@@ -7,7 +7,8 @@ import { viewSettings, type SettingsFailure, type SettingView } from '../setting
 
 /**
  * `settings.view-social-media-settings`: an admin reads the footer's social media settings (a
- * switch and a link per network, and the company ABN) with their versions (footer pages, phase 4).
+ * switch and a link per network) with their versions (footer pages, phase 4; the ABN moved to
+ * Business details in footer management phase 4).
  */
 export class ViewSocialMediaSettings extends UseCase<
   Record<string, never>,

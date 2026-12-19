@@ -19,6 +19,7 @@ describe('settings map', () => {
             '/settings/service-areas',
             '/settings/languages',
             '/settings/lists',
+            '/settings/business-details',
           ],
         ],
         ['orders', ['/settings/order-acceptance']],
@@ -154,9 +155,10 @@ describe('settings map', () => {
     expect(keys('blocked-words')).toEqual(['settings.content.view']);
     expect(keys('photo-studio')).toEqual(['catalog.photo-cutout.manage']);
     expect(keys('social-media')).toEqual(['settings.social-media.view']);
+    expect(keys('business-details')).toEqual(['settings.business-details.view']);
     expect(keys('membership-plans')).toEqual(['memberships.plan.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
-    expect(settingsViewKeys).toHaveLength(32);
+    expect(settingsViewKeys).toHaveLength(33);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -171,7 +173,7 @@ describe('visibleSettings', () => {
       group.links.flatMap((link) => [...link.view, ...link.manage]),
     );
     expect(shape(all)).toEqual([
-      ['general', ['support', 'service-areas', 'languages', 'lists']],
+      ['general', ['support', 'service-areas', 'languages', 'lists', 'business-details']],
       ['orders', ['order-acceptance']],
       ['delivery', ['delivery', 'fleets']],
       ['catalogue', ['offer-review', 'emergency-stop', 'reviews', 'blocked-words', 'photo-studio']],
