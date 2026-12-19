@@ -1862,9 +1862,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'catalog.ignored_brand_names': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Catalog business-activity package: the code and creator never change; names and category links
     // are replaced as a set, so they may be deleted (as the activity itself, while unused).
+    // Business activities v2 phase 5: an edit replaces the review checklist.
     'catalog.business_activities': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: ['description', 'status', 'updated_at', 'version'],
+      columnUpdate: ['description', 'review_checklist', 'status', 'updated_at', 'version'],
     },
     'catalog.business_activity_names': {
       table: ['DELETE', 'INSERT', 'SELECT'],

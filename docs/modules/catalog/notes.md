@@ -238,6 +238,21 @@ delivery rules, activity icons).
   sellers' (FE-20261219-business-activities-seller-products-out-of-reach).
 - `GET .../category-tree`: live level 1 and 2 branches with the live categories below and the
   published products each reaches, for the activity page's tree.
+
+## Business activity review checklist (business activities v2, phase 5, 19 Dec 2026)
+
+- `catalog.business_activities.review_checklist` (JSONB, `[]` by default): at most 10 items
+  `{ id, text }` in display order, text 1 to 120 characters, unique in the list (any case). It is
+  what a reviewer ticks when approving a seller, or a seller's first product, in the activity
+  (ADR-0040 decision 4). Panel text in the Market's default locale: the claim-term matcher and the
+  content filter refuse it like a name (`business-activity.claim-word`, `blocked-term`); a checklist
+  item is never a certification.
+- Create and edit take `reviewChecklist`; left out on an edit keeps the stored list. An item keeps
+  its id while the request names it, so ticks recorded against an id stay meaningful; any other
+  item gets a new id. Revisions keep the checklist (null on revisions written before phase 5, read
+  as none); the history shows items `added`, `removed` and `changed` (field `checklist-item`).
+- The approval gates that require the ticks (seller review in `sellers`, first product in
+  `catalog`) come in the next PRs of phase 5.
 - `PUT .../:id` (edit) may turn an activity off only while no seller carries it
   (`business-activity.in-use`, 409; unread usage is 503): otherwise the deactivate route moves the
   sellers first (ADR-0040 obligation 2).

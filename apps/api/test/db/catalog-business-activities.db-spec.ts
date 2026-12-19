@@ -91,6 +91,7 @@ describe.each(TEST_MARKETS)(
         code: `act-${unique}`,
         status: 'active',
         description: null,
+        reviewChecklist: [],
         names: [{ locale: 'en', name: `Activity ${unique}` }],
         categoryIds: [],
         createdBy: uuid7() as Id<'Account'>,
@@ -242,6 +243,22 @@ describe.each(TEST_MARKETS)(
         { revision_no: 2, action: 'deactivated' },
         { revision_no: 3, action: 'deleted' },
       ]);
+    });
+
+    it('stores the review checklist with the activity and in each revision', async () => {
+      const state = activity(letters(tag()));
+      await inUnit(() => repository.add(market, state, rev('created')));
+      const checklist = [
+        { id: uuid7() as Id<'ActivityChecklistItem'>, text: 'Food business registration seen' },
+        { id: uuid7() as Id<'ActivityChecklistItem'>, text: 'Cold room — checked' },
+      ];
+      const edited = { ...state, reviewChecklist: checklist, updatedAt: T1, version: 2 };
+      expect(await inUnit(() => repository.save(market, edited, 1, rev('edited')))).toBeNull();
+
+      expect(await inUnit(() => repository.findById(market, state.id))).toEqual(edited);
+      expect(await inUnit(() => reader.byIds(market, [state.id]))).toEqual([edited]);
+      const history = await inUnit(() => reader.revisions(market, state.id, null, 10));
+      expect(history.map((row) => row.reviewChecklist)).toEqual([checklist, []]);
     });
 
     it('writes no revision when a save is refused for a taken name', async () => {
@@ -458,6 +475,14 @@ describe.each(TEST_MARKETS)(
       expect(await insertActivity({ description: ' padded ' })).toBe('23514');
       expect(await insertActivity({ description: 'x'.repeat(301) })).toBe('23514');
       expect(await insertActivity({ tenant_id: 'BAD' })).toBe('23514');
+      expect(await insertActivity({ review_checklist: '{}' })).toBe('23514');
+      expect(
+        await insertActivity({
+          review_checklist: JSON.stringify(
+            Array.from({ length: 11 }, (_, i) => ({ id: i, text: 'x' })),
+          ),
+        }),
+      ).toBe('23514');
 
       const state = activity(letters(tag()));
       await inUnit(() => repository.add(market, state, rev('created')));

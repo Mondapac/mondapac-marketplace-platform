@@ -21,6 +21,10 @@ export const ACTIVITY_DESCRIPTION_MAX = 300;
 export const ACTIVITY_CATEGORIES_MAX = 100;
 /** The deepest tree level a linked branch may sit on (0 is a top-level category). */
 export const ACTIVITY_CATEGORY_MAX_DEPTH = 1;
+/** The most review checklist items one activity may carry (business activities v2, phase 5). */
+export const ACTIVITY_CHECKLIST_MAX = 10;
+/** The longest review checklist item. */
+export const ACTIVITY_CHECKLIST_ITEM_MAX = 120;
 
 const CODE_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const LOCALE_PATTERN = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
@@ -52,11 +56,34 @@ export interface ActivityFieldProblem {
   readonly code: string;
 }
 
+/**
+ * One item of an activity's review checklist (business activities v2, phase 5; ADR-0040 decision
+ * 4): a plain check a reviewer ticks when approving a seller, or a seller's first product, in the
+ * activity, such as "Food business registration seen". Admin-panel text in the Market's default
+ * locale; never a certification and never a claim word. The id is kept while the item stays, so a
+ * reviewer's ticks can name the items they saw.
+ */
+export interface ReviewChecklistItem {
+  readonly id: Id<'ActivityChecklistItem'>;
+  readonly text: string;
+}
+
 /** The editable content of an activity, validated. Names are by locale, in code order. */
 export interface BusinessActivityContent {
   readonly names: readonly { readonly locale: string; readonly name: string }[];
   readonly description: string | null;
   readonly categoryIds: readonly Id<'Category'>[];
+  /**
+   * The review checklist in display order, or null when the request left it out (an edit then
+   * keeps the stored one; a create starts with none). An item without an id is new: the use case
+   * gives it one.
+   */
+  readonly reviewChecklist:
+    | readonly {
+        readonly id: Id<'ActivityChecklistItem'> | null;
+        readonly text: string;
+      }[]
+    | null;
 }
 
 export interface ActivityLocales {
@@ -76,6 +103,7 @@ export function parseActivityContent(
     readonly names?: unknown;
     readonly description?: unknown;
     readonly categoryIds?: unknown;
+    readonly reviewChecklist?: unknown;
   },
   locales: ActivityLocales,
   isBlocked: (text: string) => boolean = () => false,
@@ -153,6 +181,8 @@ export function parseActivityContent(
     });
   }
 
+  const reviewChecklist = parseChecklist(input.reviewChecklist, problems);
+
   // The Market's content filter (a field refused for another reason is not judged twice).
   for (const entry of names) {
     const path = `names.${entry.locale}`;
@@ -167,8 +197,95 @@ export function parseActivityContent(
   ) {
     problems.push({ path: 'description', code: 'blocked-term' });
   }
+  reviewChecklist?.forEach((item, index) => {
+    const path = `reviewChecklist.${index}.text`;
+    if (isBlocked(item.text) && !problems.some((problem) => problem.path === path)) {
+      problems.push({ path, code: 'blocked-term' });
+    }
+  });
   if (problems.length > 0) return err(problems);
-  return ok({ names, description, categoryIds });
+  return ok({ names, description, categoryIds, reviewChecklist });
+}
+
+/**
+ * Reads the review checklist of a request: absent or null is "not given"; otherwise an array of at
+ * most 10 objects `{ id?, text }`. A text is 1 to 120 characters after tidying, without control
+ * characters, and no two items share a text (any case) or an id.
+ */
+function parseChecklist(
+  raw: unknown,
+  problems: ActivityFieldProblem[],
+): BusinessActivityContent['reviewChecklist'] {
+  if (raw === undefined || raw === null) return null;
+  if (!Array.isArray(raw)) {
+    problems.push({ path: 'reviewChecklist', code: 'type' });
+    return null;
+  }
+  if (raw.length > ACTIVITY_CHECKLIST_MAX) {
+    problems.push({ path: 'reviewChecklist', code: 'too-many' });
+    return null;
+  }
+  const items: { id: Id<'ActivityChecklistItem'> | null; text: string }[] = [];
+  const ids = new Set<string>();
+  const texts = new Set<string>();
+  raw.forEach((entry: unknown, index) => {
+    const path = `reviewChecklist.${index}`;
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      problems.push({ path, code: 'type' });
+      return;
+    }
+    const record = entry as Record<string, unknown>;
+    const unknownKey = Object.keys(record).find((key) => key !== 'id' && key !== 'text');
+    if (unknownKey !== undefined) {
+      problems.push({ path: `${path}.${unknownKey.slice(0, 32)}`, code: 'unknown' });
+      return;
+    }
+    let id: Id<'ActivityChecklistItem'> | null = null;
+    if (record['id'] !== undefined && record['id'] !== null) {
+      if (typeof record['id'] !== 'string' || !UUID.test(record['id'])) {
+        problems.push({ path: `${path}.id`, code: 'format' });
+        return;
+      }
+      if (ids.has(record['id'])) {
+        problems.push({ path: `${path}.id`, code: 'duplicate' });
+        return;
+      }
+      ids.add(record['id']);
+      id = record['id'] as Id<'ActivityChecklistItem'>;
+    }
+    if (typeof record['text'] !== 'string') {
+      problems.push({ path: `${path}.text`, code: 'type' });
+      return;
+    }
+    const text = tidyActivityText(record['text']);
+    if (text === '') problems.push({ path: `${path}.text`, code: 'required' });
+    else if (text.length > ACTIVITY_CHECKLIST_ITEM_MAX) {
+      problems.push({ path: `${path}.text`, code: 'too-long' });
+    } else if (HIDDEN_OR_CONTROL.test(text)) problems.push({ path: `${path}.text`, code: 'chars' });
+    else if (texts.has(text.toLowerCase())) {
+      problems.push({ path: `${path}.text`, code: 'duplicate' });
+    } else {
+      texts.add(text.toLowerCase());
+      items.push({ id, text });
+    }
+  });
+  return items;
+}
+
+/**
+ * The stored checklist after a save: items keep the id they were given when it names an item the
+ * activity already has; any other item (no id, or an id the activity does not know) gets a new one.
+ */
+export function settleChecklist(
+  given: NonNullable<BusinessActivityContent['reviewChecklist']>,
+  current: readonly ReviewChecklistItem[],
+  newId: () => Id<'ActivityChecklistItem'>,
+): readonly ReviewChecklistItem[] {
+  const known = new Set<string>(current.map((item) => item.id));
+  return given.map((item) => ({
+    id: item.id !== null && known.has(item.id) ? item.id : newId(),
+    text: item.text,
+  }));
 }
 
 /** A stored activity as the use cases see it. */
@@ -179,6 +296,8 @@ export interface BusinessActivityState {
   readonly description: string | null;
   readonly names: readonly { readonly locale: string; readonly name: string }[];
   readonly categoryIds: readonly Id<'Category'>[];
+  /** The review checklist in display order; empty when the activity has none. */
+  readonly reviewChecklist: readonly ReviewChecklistItem[];
   readonly createdBy: Id<'Account'>;
   readonly createdAt: Temporal.Instant;
   readonly updatedAt: Temporal.Instant;
@@ -192,6 +311,8 @@ export function newActivity(input: {
   readonly content: BusinessActivityContent;
   readonly createdBy: Id<'Account'>;
   readonly now: Temporal.Instant;
+  /** Numbers the checklist items of the new activity. */
+  readonly newItemId: () => Id<'ActivityChecklistItem'>;
 }): BusinessActivityState {
   return {
     id: input.id,
@@ -200,6 +321,7 @@ export function newActivity(input: {
     description: input.content.description,
     names: input.content.names,
     categoryIds: input.content.categoryIds,
+    reviewChecklist: settleChecklist(input.content.reviewChecklist ?? [], [], input.newItemId),
     createdBy: input.createdBy,
     createdAt: input.now,
     updatedAt: input.now,

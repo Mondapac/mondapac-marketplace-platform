@@ -481,6 +481,69 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
       expect(written.every((entry) => entry.authorAccountId === author)).toBe(true);
     });
 
+    it('saves a review checklist, keeps it when left out and keeps item ids across edits', async () => {
+      const activity = await created();
+      expect(activity.reviewChecklist).toEqual([]);
+
+      const first = await build().edit.execute(admin, {
+        activityId: activity.id,
+        version: 1,
+        names: { [main]: 'Grocery' },
+        categoryIds: [cat(1)],
+        reviewChecklist: [{ text: 'Food business registration seen' }, { text: 'Cold room' }],
+      });
+      if (!first.ok) throw new Error('first edit');
+      const [registration, cold] = first.value.activity.reviewChecklist;
+      expect(first.value.activity.reviewChecklist.map((item) => item.text)).toEqual([
+        'Food business registration seen',
+        'Cold room',
+      ]);
+
+      const kept = await build().edit.execute(admin, {
+        activityId: activity.id,
+        version: 2,
+        names: { [main]: 'Grocery' },
+        categoryIds: [cat(1)],
+      });
+      expect(kept.ok && kept.value.activity.reviewChecklist).toEqual([registration, cold]);
+
+      const reordered = await build().edit.execute(admin, {
+        activityId: activity.id,
+        version: 3,
+        names: { [main]: 'Grocery' },
+        categoryIds: [cat(1)],
+        reviewChecklist: [{ id: cold!.id, text: 'Cold room checked' }],
+      });
+      expect(reordered.ok && reordered.value.activity.reviewChecklist).toEqual([
+        { id: cold!.id, text: 'Cold room checked' },
+      ]);
+    });
+
+    it('refuses a checklist item that asserts a certification', async () => {
+      const activity = await created();
+      const hit = { typeCode: 'halal', span: { fromToken: 0, toToken: 0 } };
+      const matcher: ClaimTextMatcher = {
+        match: (_c, texts) =>
+          Promise.resolve(ok(texts.map((t) => (t.text.includes('Halal') ? [hit] : [])))),
+      };
+
+      const result = await build(matcher).edit.execute(admin, {
+        activityId: activity.id,
+        version: 1,
+        names: { [main]: 'Grocery' },
+        reviewChecklist: [{ text: 'Licence seen' }, { text: 'Halal certificate seen' }],
+      });
+
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          code: 'business-activity.claim-word',
+          fields: [{ path: 'reviewChecklist.1.text', code: 'claim-word' }],
+        },
+      });
+      expect(rows.get(activity.id)).toMatchObject({ version: 1, reviewChecklist: [] });
+    });
+
     it('keeps the status when it is left out', async () => {
       const activity = await created();
 
