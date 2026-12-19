@@ -54,8 +54,12 @@ export interface ActivityChangeRequestBody {
   readonly note: string;
 }
 
-/** Control, format and separator characters other than a plain space and a line break. */
+/**
+ * Control, format and separator characters other than a plain space and a line break. The joiners
+ * U+200C and U+200D, which Persian and Arabic text needs, are allowed (as in an admin order note).
+ */
 const HIDDEN_OR_CONTROL = /[\p{C}\p{Zl}\p{Zp}]/u;
+const JOINERS = /[\u200C\u200D]/g;
 
 /** Reads a free text: trimmed, at most `max` characters, no hidden characters. */
 function readText(
@@ -82,8 +86,8 @@ function readText(
     fields.push({ path, code: 'length' });
     return null;
   }
-  // A note may hold line breaks; nothing else hidden.
-  if (HIDDEN_OR_CONTROL.test(text.replace(/[ \n]/g, '').replace(/\r/g, ''))) {
+  // A note may hold line breaks and the joiners; nothing else hidden.
+  if (HIDDEN_OR_CONTROL.test(text.replace(/[ \n]/g, '').replace(/\r/g, '').replace(JOINERS, ''))) {
     fields.push({ path, code: 'characters' });
     return null;
   }
