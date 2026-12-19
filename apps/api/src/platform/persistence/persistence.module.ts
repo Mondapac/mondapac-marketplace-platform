@@ -45,6 +45,8 @@ import { AdvisoryJobLock } from './advisory-job-lock';
 import { PrismaAiUsageStore } from './ai-usage/prisma-ai-usage-store';
 import { AI_EVALUATION_STORE, type AiEvaluationStore } from '../ai/evaluations/evaluation-store';
 import { PrismaAiEvaluationStore } from './ai-evaluations/prisma-ai-evaluation-store';
+import { PrismaServiceAreaStore } from './service-areas/prisma-service-area-store';
+import { SERVICE_AREA_STORE, type ServiceAreaStore } from '../market-config/service-area-store';
 import { PrismaAuditChainStore } from './audit/prisma-audit-chain-store';
 import { createAuditTrailReader } from './audit/prisma-audit-trail-reader';
 import { createAuditWriter } from './audit/prisma-audit-writer';
@@ -275,6 +277,18 @@ export class PersistenceModule {
       provide: AI_EVALUATION_STORE,
       inject: [PrismaService],
       useFactory: (prisma: PrismaService) => new PrismaAiEvaluationStore(prisma),
+    };
+  }
+
+  /**
+   * The ServiceArea store (ADR-0060), bound by `sellers`, whose use cases own the admin Service
+   * areas page and the seed; phase 1b binds the platform reader on it too.
+   */
+  static serviceAreaStore(): FactoryProvider<ServiceAreaStore> {
+    return {
+      provide: SERVICE_AREA_STORE,
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService) => new PrismaServiceAreaStore(prisma),
     };
   }
 

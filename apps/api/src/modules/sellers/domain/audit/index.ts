@@ -223,6 +223,18 @@ export const ServiceAreaNamesChanged = defineAuditAction({
 });
 
 /**
+ * The platform seeded one ServiceArea of the Market from configuration (ADR-0060 decision 1): the
+ * store had no area, so each configured area was inserted once, as the system actor. How many
+ * postcode entries it holds and whether an outline came with it; never a postcode or a name.
+ */
+export const ServiceAreaSeeded = defineAuditAction({
+  action: 'sellers.service-area.seeded',
+  targetType: 'sellers.service-area',
+  actors: ['system'],
+  after: { postcodeEntries: auditField.integer(), outline: auditField.boolean() },
+});
+
+/**
  * An admin downloaded a seller's Activity as a file (seller page v2, phase 9): the format, how the
  * rows were chosen and how many. The file holds no value, so this row is the record of who took it.
  */
@@ -255,4 +267,5 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   BusinessActivitiesChanged,
   CulturesAttachedAtSignup,
   ServiceAreaNamesChanged,
+  ServiceAreaSeeded,
 ]);

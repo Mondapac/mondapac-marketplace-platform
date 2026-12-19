@@ -16,6 +16,11 @@ import {
 } from './service-area-directory';
 import { loadServiceAreaBoundaries, type AreaPostcodes } from './service-area-boundaries';
 import { InvalidServiceAreaConfigError } from './service-area-errors';
+import {
+  ServiceAreaSeeds,
+  type MarketServiceAreaSeed,
+  type ServiceAreaOutlineSeed,
+} from './service-area-store';
 
 /** Codes from configuration are text, never a closed list (sellers data design S8). */
 const AREA_CODE = /^[a-z0-9][a-z0-9-]{0,63}$/u;
@@ -95,17 +100,33 @@ function parsePostcodes(entries: readonly string[], where: string): ParsedPostco
   }
 }
 
-/**
- * Reads `<MARKET>.json` for each hosted market from the given directories and builds the
- * directory. Throws on a missing or invalid file, a duplicate code, or a postcode that two
- * areas both claim, so a Region Stack never starts with an ambiguous map. The area outlines
- * come from `boundaryDirectories` (optional per Market, see `loadServiceAreaBoundaries`).
- */
+/** The checked configuration of every hosted Market: its directory and its store seed. */
+export interface ServiceAreaConfig {
+  readonly directory: ServiceAreaDirectory;
+  /** What seeds the ServiceArea store of a Market that has no area yet (ADR-0060 decision 1). */
+  readonly seeds: ServiceAreaSeeds;
+}
+
+/** {@link loadServiceAreaConfig}, the directory only. */
 export function loadServiceAreas(
   directories: readonly string[],
   hostedMarkets: readonly MarketId[],
   boundaryDirectories: readonly string[] = [],
 ): ServiceAreaDirectory {
+  return loadServiceAreaConfig(directories, hostedMarkets, boundaryDirectories).directory;
+}
+
+/**
+ * Reads `<MARKET>.json` for each hosted market from the given directories and builds the
+ * directory and the store seed. Throws on a missing or invalid file, a duplicate code, or a postcode that two
+ * areas both claim, so a Region Stack never starts with an ambiguous map. The area outlines
+ * come from `boundaryDirectories` (optional per Market, see `loadServiceAreaBoundaries`).
+ */
+export function loadServiceAreaConfig(
+  directories: readonly string[],
+  hostedMarkets: readonly MarketId[],
+  boundaryDirectories: readonly string[] = [],
+): ServiceAreaConfig {
   const files = new Map<string, string>();
   for (const directory of directories) {
     let names: string[];
@@ -212,5 +233,32 @@ export function loadServiceAreas(
     }
   }
   const boundaries = loadServiceAreaBoundaries(boundaryDirectories, postcodesByMarket);
-  return new ServiceAreaDirectory(byMarket, crossArea, boundaries);
+  const seeds = new Map<string, MarketServiceAreaSeed>();
+  for (const [marketId, areas] of byMarket) {
+    const configured = postcodesByMarket.get(marketId) ?? [];
+    const postcodesOf = (code: string): readonly string[] =>
+      configured.find((entry) => entry.code === code)?.postcodes ?? [];
+    const shapes = boundaries.get(marketId);
+    const outlines: ServiceAreaOutlineSeed[] = [];
+    if (shapes !== undefined) {
+      for (const [code, boundary] of shapes.byArea) {
+        outlines.push({ code, boundary, postcodes: postcodesOf(code), source: shapes.source });
+      }
+    }
+    seeds.set(marketId, {
+      areas: areas.map((area) => ({
+        code: area.code,
+        names: area.names,
+        region: area.region,
+        sellerOnboardingEnabled: area.sellerOnboardingEnabled,
+        deliveryEnabled: area.deliveryEnabled,
+        postcodes: postcodesOf(area.code),
+      })),
+      outlines,
+    });
+  }
+  return {
+    directory: new ServiceAreaDirectory(byMarket, crossArea, boundaries),
+    seeds: new ServiceAreaSeeds(seeds),
+  };
 }

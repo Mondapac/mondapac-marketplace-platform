@@ -222,7 +222,15 @@ function serve(routes: Record<string, Handler>) {
     const hit = Object.keys(routes)
       .filter((route) => key.startsWith(route))
       .sort((a, b) => b.length - a.length)[0];
-    const handler = hit === undefined ? undefined : routes[hit];
+    let handler = hit === undefined ? undefined : routes[hit];
+    // The History tab reads its revisions when it is on screen (the phone shows every section):
+    // a route for the attribute alone is a prefix of that read, so it must not answer it.
+    if (/\/revisions\?/.test(key) && !(hit ?? '').includes('/revisions')) {
+      handler = ok({ items: [], next: null });
+    }
+    if (/\/changes\?/.test(key) && !(hit ?? '').includes('/changes')) {
+      handler = ok({ items: [], next: null });
+    }
     // No saved filters unless a test serves some, and only for this list's own key: a read of
     // any other key is an unexpected call, so a wrong key fails the test.
     if (
@@ -679,6 +687,50 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     serve({
       'GET catalog/admin/attributes?': ok(page(locales, [row(locales, 1)])),
       [`GET catalog/admin/attributes/${id(1)}`]: ok(withSecond),
+      [`GET catalog/admin/attributes/${id(1)}/changes?`]: ok({
+        items: [
+          {
+            revisionNo: 2,
+            group: 'settings',
+            field: 'maxLength',
+            label: 'Longest text',
+            item: null,
+            locale: null,
+            before: '100',
+            after: '200',
+            at: '2026-10-02T01:00:00.000Z',
+            by: { kind: 'member', displayName: 'Ada Admin' },
+            source: 'admin',
+          },
+        ],
+        next: null,
+      }),
+      [`GET catalog/admin/attributes/${id(1)}/revisions?`]: ok({
+        items: [
+          {
+            no: 2,
+            at: '2026-10-02T01:00:00.000Z',
+            by: { kind: 'member', displayName: 'Ada Admin' },
+            source: 'admin',
+            bulk: false,
+            created: false,
+            summary: [
+              { group: 'settings', count: 1 },
+              { group: 'changed', count: 1 },
+            ],
+          },
+          {
+            no: 1,
+            at: '2026-10-01T01:00:00.000Z',
+            by: { kind: 'platform', displayName: null },
+            source: 'seed',
+            bulk: false,
+            created: true,
+            summary: [],
+          },
+        ],
+        next: null,
+      }),
     });
     const assign = vi.fn();
     const original = Object.getOwnPropertyDescriptor(window, 'location');
@@ -724,16 +776,11 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     expect(within(panel).getByText('Required')).toBeTruthy();
 
     fireEvent.click(within(panel).getByRole('button', { name: 'History' }));
-    expect(within(panel).getByText('Revision 2')).toBeTruthy();
-    expect(
-      within(panel).getByText(`By administrator ${id(77).slice(-8).toUpperCase()}`),
-    ).toBeTruthy();
-    const changes = within(panel)
-      .getAllByRole('listitem')
-      .map((item) => item.textContent);
-    expect(changes).toContain('Value Hot: Active to Inactive');
-    expect(changes.some((text) => /: Heat to Attribute 1$/.test(text ?? ''))).toBe(true);
+    expect(await within(panel).findByText('Revision 2')).toBeTruthy();
+    expect(within(panel).getByText(/^Ada Admin/)).toBeTruthy();
+    expect(within(panel).getByText('1 setting · 1 value changed')).toBeTruthy();
     expect(within(panel).getByText('Created')).toBeTruthy();
+    expect((await within(panel).findAllByText('Longest text')).length).toBeGreaterThan(0);
 
     fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
     expect(assign).toHaveBeenCalledWith('/catalog/attributes');
