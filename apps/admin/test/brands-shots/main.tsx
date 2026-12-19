@@ -38,8 +38,14 @@ const q = new URLSearchParams(location.search);
 const draft = q.get('tab') === 'draft';
 const items = draft
   ? [
-      brand(11, 'Saffron Road Foods', 'draft', 'AU', { proposedBySellerId: id(77), proposedBySellerName: 'Mira Foods' }),
-      brand(12, 'Medina Spice House', 'draft', null, { proposedBySellerId: id(78), proposedBySellerName: 'Zahra Pantry' }),
+      brand(11, 'Saffron Road Foods', 'draft', 'AU', {
+        proposedBySellerId: id(77),
+        proposedBySellerName: 'Mira Foods',
+      }),
+      brand(12, 'Medina Spice House', 'draft', null, {
+        proposedBySellerId: id(78),
+        proposedBySellerName: 'Zahra Pantry',
+      }),
     ]
   : [
       brand(1, 'Al Noor Foods', 'active', 'AU'),
@@ -61,7 +67,12 @@ window.fetch = ((input: string) => {
       hasNext: !draft,
     };
   else if (path === 'catalog/admin/brands/merge-queue')
-    body = { groups: [{ groupKey: 'a', brands: [] }, { groupKey: 'b', brands: [] }] };
+    body = {
+      groups: [
+        { groupKey: 'a', brands: [] },
+        { groupKey: 'b', brands: [] },
+      ],
+    };
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 }) as typeof fetch;
 
