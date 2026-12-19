@@ -89,7 +89,7 @@ ALTER TABLE "catalog"."brands"
 -- A brand's logo is a picture uploaded as a logo, its header one uploaded as a header (the use
 -- case checks it first; this is the database's own guard). Error 23514 names the column.
 CREATE FUNCTION "catalog"."brands_check_picture_slots"() RETURNS trigger
-  LANGUAGE plpgsql AS $$
+  LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   IF NEW."logo_image_id" IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM "catalog"."brand_images"
