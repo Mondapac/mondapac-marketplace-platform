@@ -3337,7 +3337,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     cursor: /^[0-9]{1,15}\.[0-9a-f-]{36}$/,
   },
   'catalog/admin/products/:id/revision-history': {
-    before: /^[1-9][0-9]{0,8}$/,
+    before: /^([2-9]|[1-9][0-9]{1,8})$/,
     limit: /^([1-9]|[1-4][0-9]|50)$/,
   },
   'catalog/admin/attributes/:id/revisions': {

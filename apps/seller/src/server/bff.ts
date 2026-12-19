@@ -605,7 +605,7 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string, RegExp
   'customers/seller/customers/:code': { page: /^[0-9]{1,4}$/, pageSize: /^[0-9]{1,3}$/ },
   'catalog/seller/imports/:id/report': { kind: /^(errors|full)$/ },
   'catalog/seller/products/:id/revision-history': {
-    before: /^[1-9][0-9]{0,8}$/,
+    before: /^([2-9]|[1-9][0-9]{1,8})$/,
     limit: /^([1-9]|[1-4][0-9]|50)$/,
   },
   // "You receive (est.)" of the offer page (Offer page PR 4): up to 20 `variantId:priceMinor`.

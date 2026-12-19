@@ -2892,3 +2892,22 @@ describe('relay of the own certificate routes (seller certificates PR 2)', () =>
     expect(read.headers.get('content-disposition')).toBeNull();
   });
 });
+
+describe('relay of the product revision history', () => {
+  const PRODUCT = '0190a000-0000-7000-8000-0000000000b1';
+  const path = ['catalog', 'seller', 'products', PRODUCT, 'revision-history'];
+  const get = (query: string) =>
+    new Request(`http://seller.localhost:3001/api/${path.join('/')}${query}`, {
+      method: 'GET',
+      headers: { host: 'seller.localhost:3001' },
+    });
+  const base = `http://api.test/catalog/seller/products/${PRODUCT}/revision-history`;
+
+  it('forwards only a `before` from 2 and a `limit` from 1 to 50', async () => {
+    const upstream = upstreamOk();
+    expect((await relay(config, get('?limit=50&before=2&x=1'), path, upstream)).status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe(`${base}?before=2&limit=50`);
+    await relay(config, get('?limit=51&before=1'), path, upstream);
+    expect(upstream.mock.calls[1]?.[0]).toBe(base);
+  });
+});
