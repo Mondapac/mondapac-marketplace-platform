@@ -161,7 +161,8 @@
     "deletion-requests": "Deletion requests",
     "customer-attributions": "Suspicious attributions",
     "offer-reviews": "Offer reviews",
-    "translations": "Translations"
+    "translations": "Translations",
+    "diet-reviews": "Diet review"
   },
   "home": {
     "title": "Dashboard",
@@ -25865,5 +25866,247 @@
     "retry": "Try again",
     "load-more": "Show older changes",
     "more-failed": "Older changes could not be loaded."
+  },
+  "diet-review": {
+    "title": "Diet review",
+    "no-access": "Your role cannot see the diet review. It needs the {permission} permission.",
+    "list": {
+      "title": "Diet review",
+      "search": {
+        "label": "Search diet reviews",
+        "placeholder": "Product name, code or store",
+        "invalid": "Enter at least 2 characters."
+      },
+      "tabs": "Diet review views",
+      "tab": {
+        "open": "Open",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "superseded": "Replaced",
+        "all": "All"
+      },
+      "filter": {
+        "title": "Filter diet reviews",
+        "name": {
+          "reasons": "Reason",
+          "scope": "Product type",
+          "age": "Open longer than",
+          "sellerId": "Store"
+        },
+        "scope": {
+          "seller": "Seller products",
+          "platform": "Platform products"
+        },
+        "age": {
+          "older-24h": "24 hours",
+          "older-48h": "48 hours",
+          "older-7d": "7 days"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "opened": "Opened",
+          "decided": "Decided"
+        },
+        "opened": {
+          "first": "Oldest first",
+          "second": "Newest first"
+        },
+        "decided": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "product": "Product",
+        "seller": "Seller",
+        "reasons": "Why it is checked",
+        "status": "Status",
+        "opened": "Opened",
+        "decided": "Decided"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading diet reviews",
+      "match": "{count, plural, one {# product matches} other {# products match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} products match. Add a filter to see the rest.",
+      "no-access": "Your role cannot see the diet review.",
+      "error": {
+        "unavailable": "The diet reviews could not be loaded. Check your connection and try again.",
+        "refused": "The filters cannot be used. Change them and try again."
+      },
+      "empty": {
+        "title": "No food facts to check.",
+        "body": "Products whose food facts make a legal claim, list a high-risk allergen or were picked for a random check show here after they are published.",
+        "no-match": "No rows match",
+        "no-match-help": "Change the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all products on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# product selected} other {# products selected}}",
+        "all": "{count, plural, one {The # matching product is selected} other {All # matching products are selected}}",
+        "all-open": "All matching products are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}",
+        "open": "Open review…",
+        "product": "Open the product",
+        "seller": "Open the seller"
+      },
+      "bulk": {
+        "button": "Actions",
+        "selected": "{count, plural, one {# product selected} other {# products selected}}",
+        "all-open": "All matching products selected",
+        "export": "Export…",
+        "approve-menu": "Approve ticked…",
+        "title": "Approve {count, plural, one {# product} other {# products}}?",
+        "body": "{count, plural, one {The food facts of the ticked product are approved as matching the pack label.} other {The food facts of the # ticked products are approved as matching the pack label.}} Their free-from facts and diet labels show to buyers. Approve only rows you have checked.",
+        "confirm": "Approve {count, plural, one {# product} other {# products}}",
+        "skipped": {
+          "stale": "{name}: changed since the list was read. Open it to decide.",
+          "not-open": "{name}: already decided.",
+          "not-found": "{name}: no longer in the list.",
+          "own": "{name}: your own account entered these facts. Another admin must decide them.",
+          "other": "{name}: could not be approved. Open it to decide."
+        },
+        "done-title": "{done} approved, {skipped} skipped"
+      },
+      "export": {
+        "title": "Export diet reviews",
+        "body": "The file holds every row the current view and filters match. It lists ids, codes and names only, never a food value or a note. Ticked rows don’t change what is exported.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} rows match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "open-named": "Review {name}",
+      "seller-unnamed": "Unnamed store",
+      "platform": "Platform product",
+      "status": {
+        "open": "Open",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "superseded": "Replaced"
+      }
+    },
+    "reason": {
+      "label": "Why it is checked",
+      "legal-claim": "Legal claim",
+      "high-risk-allergen": "Allergen statement",
+      "animal-free-claim": "Vegan claim",
+      "energy-mismatch": "Energy does not add up",
+      "sample": "Random check",
+      "buyer-report": "Buyer report",
+      "label-mismatch": "Label differs"
+    },
+    "reject-reason": {
+      "label-photo-missing": "No label photo",
+      "label-photo-unreadable": "Label photo unreadable",
+      "differs-from-label": "Differs from the label",
+      "claim-not-supported": "Claim not supported",
+      "other": "Other"
+    },
+    "nutrient": {
+      "energy": "Energy",
+      "protein": "Protein",
+      "fatTotal": "Fat, total",
+      "fatSaturated": "Fat, saturated",
+      "carbohydrate": "Carbohydrate",
+      "sugars": "Sugars",
+      "sodium": "Sodium",
+      "value": {
+        "kj": "{value, number} kJ",
+        "g": "{value, number} g",
+        "mg": "{value, number} mg"
+      }
+    },
+    "drawer": {
+      "title": "Diet review",
+      "close": "Close",
+      "loading": "Loading the food facts",
+      "unavailable": "The food facts could not be loaded. Try again.",
+      "retry": "Try again",
+      "count-live": "{count, plural, one {# product waits for review} other {# products wait for review}}",
+      "discard": "Discard your note?",
+      "discard-body": "The note you typed is not saved.",
+      "discard-keep": "Keep editing",
+      "discard-confirm": "Discard"
+    },
+    "detail": {
+      "product": "Product",
+      "product-link": "Open the product",
+      "seller": "Seller",
+      "platform": "Platform product",
+      "seller-unnamed": "Unnamed store",
+      "why": "Why it is checked",
+      "opened": "Opened",
+      "open-help": "Compare these facts with the pack label. Until they are approved, buyers see what the product contains but no free-from facts or diet labels.",
+      "decided-approved": "Approved {at}. Free-from facts and diet labels show to buyers.",
+      "decided-rejected": "Rejected {at}: {reason}. Free-from facts and diet labels stay hidden until the seller changes the facts.",
+      "decided-superseded": "Replaced {at} by newer facts.",
+      "note-saved": "Note:",
+      "facts": "Food facts under review",
+      "facts-unavailable": "The facts of this revision could not be read. Open the product to check them.",
+      "energy-mismatch": "The energy does not add up from protein, fat and carbohydrate. It may be a typo, or kcal entered as kJ.",
+      "diet": "Diet labels",
+      "contains": "Contains",
+      "may-contain": "May contain",
+      "statement": "Allergen statement",
+      "statement-complete": "Complete: every other allergen is absent",
+      "statement-partial": "Not complete: unlisted allergens are not recorded",
+      "per-100g": "Per 100 g",
+      "per-100ml": "Per 100 mL",
+      "no-nutrition": "No nutrition panel.",
+      "ingredients": "Ingredients",
+      "none": "None",
+      "note": "Note (optional)",
+      "note-help": "Kept for admins. The seller never sees it.",
+      "note-too-long": "Use {max} characters or fewer.",
+      "note-counter": "{count} of {max}",
+      "approve": "Approve",
+      "reject": "Reject…",
+      "done-approve": "Food facts approved",
+      "view-only": "Your role can read this review but not decide it."
+    },
+    "reject": {
+      "title": "Reject these food facts?",
+      "body": "Free-from facts and diet labels stay hidden. The seller is told the reason you pick and can correct the facts.",
+      "reason": "Reason",
+      "reason-choose": "Choose a reason",
+      "reason-required": "Choose a reason.",
+      "note-kept": "Your note is saved with the decision. The seller never sees it.",
+      "cancel": "Cancel",
+      "confirm": "Reject",
+      "done": "Food facts rejected"
+    },
+    "decide-error": {
+      "stale": "Someone changed this review since you opened it.",
+      "gone": "This review was already decided or replaced.",
+      "own": "Your own account entered these facts. Another admin must decide them.",
+      "denied": "Your role cannot decide this review.",
+      "invalid": "The decision could not be read. Check the reason and the note.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "unavailable": "The decision could not be saved. Try again in a moment.",
+      "unknown": "The decision could not be saved.",
+      "reload": "Reload the review"
+    }
   }
 }

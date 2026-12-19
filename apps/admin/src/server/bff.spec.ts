@@ -5131,6 +5131,7 @@ describe('relay of the saved views of the Sales lists', () => {
     'admin.catalog.review-queue',
     'admin.catalog.offer-changes',
     'admin.catalog.offer-post-reviews',
+    'admin.catalog.diet-reviews',
     'admin.catalog.products-missing-details',
     'admin.pricing.price-holds',
     'admin.security.alerts',
@@ -6166,6 +6167,44 @@ describe('relay of the Offer review queue (risk-based Offer approval slice 5)', 
     ['POST', 'catalog/admin/offer-post-reviews/bulk-approve'],
   ])('relays the post-publication review route %s %s (slice 6)', async (method, path) => {
     expect((await sendOffer(method, path)).status).toBe(200);
+  });
+
+  it.each([
+    ['GET', 'catalog/admin/diet-reviews'],
+    ['GET', 'catalog/admin/diet-reviews/export'],
+    ['GET', `catalog/admin/diet-reviews/${id}`],
+    ['POST', `catalog/admin/diet-reviews/${id}/approve`],
+    ['POST', `catalog/admin/diet-reviews/${id}/reject`],
+    ['POST', 'catalog/admin/diet-reviews/bulk-approve'],
+  ])('relays the Diet review route %s %s (DA3)', async (method, path) => {
+    expect((await sendOffer(method, path)).status).toBe(200);
+  });
+
+  it.each([
+    ['PUT', `catalog/admin/diet-reviews/${id}/approve`],
+    ['POST', 'catalog/admin/diet-reviews/nope/reject'],
+    ['POST', 'catalog/admin/diet-reviews/bulk-reject'],
+    ['POST', 'catalog/admin/diet-reviews'],
+    ['DELETE', `catalog/admin/diet-reviews/${id}`],
+  ])('refuses the Diet review route %s %s without calling the API', async (method, path) => {
+    const { status, upstream } = await sendOffer(method, path);
+    expect(status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('passes the Diet review filters and drops a value the API would refuse', async () => {
+    upstreamOk();
+    const good =
+      'status=rejected&reasons=legal-claim,sample&scope=seller&q=rice&sort=decided&direction=desc&page=2&pageSize=50&paging=pages';
+    const ok = await sendOffer('GET', `catalog/admin/diet-reviews?${good}`);
+    expect(ok.upstream.mock.calls[0]?.[0]).toBe(
+      'http://api.test/catalog/admin/diet-reviews?status=rejected&reasons=legal-claim%2Csample' +
+        '&scope=seller&q=rice&page=2&pageSize=50&paging=pages&sort=decided&direction=desc',
+    );
+    for (const query of ['status=closed', 'reasons=nope', 'scope=all', 'pageSize=51', 'page=21']) {
+      const bad = await sendOffer('GET', `catalog/admin/diet-reviews?${query}`);
+      expect(bad.upstream.mock.calls[0]?.[0]).toBe('http://api.test/catalog/admin/diet-reviews');
+    }
   });
 
   it.each([
