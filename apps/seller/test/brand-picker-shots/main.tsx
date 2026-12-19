@@ -19,7 +19,7 @@ const BRANDS = [
 ];
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 globalThis.fetch = (input: RequestInfo | URL) => {
-  const url = new URL(String(input), 'http://x');
+  const url = new URL(input instanceof Request ? input.url : input.toString(), 'http://x');
   const search = (url.searchParams.get('search') ?? '').toLowerCase();
   const items = BRANDS.flatMap((brand, n) => {
     const inName = brand.name.toLowerCase().includes(search);
