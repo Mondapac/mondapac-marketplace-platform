@@ -83,7 +83,8 @@ export class AppModule {
         AuditModule,
         SecurityEventsModule,
         ExtensionsModule,
-        MailModule,
+        // The mail frame reads the company line from settings' Business details (footer phase 4).
+        MailModule.register(SettingsModule),
         StorageModule,
         MalwareModule,
         SchedulerModule,

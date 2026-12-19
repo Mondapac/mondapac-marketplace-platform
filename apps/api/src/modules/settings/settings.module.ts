@@ -1,3 +1,5 @@
+import { MAIL_COMPANY_DETAILS } from '../../platform/mail/layout/company-details';
+import { SettingsMailCompanyDetails } from './application/mail-company-details-reader';
 import { IDENTITY_FACADE, IdentityModule, type IdentityFacade } from '../identity';
 import { SETTINGS_ADMIN_NAMES, type AdminNames } from './application/ports/admin-names';
 import { ChangeOfferReviewEmergencyStop } from './application/use-cases/change-offer-review-emergency-stop.use-case';
@@ -553,6 +555,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         settings: SettingsDependencies['settings'],
       ) => new SettingsAiGatewayControls({ unitOfWork, settings }),
     },
+    // platform/mail's company-details port (footer management phase 4), bound by MailModule.register.
+    {
+      provide: MAIL_COMPANY_DETAILS,
+      inject: [UNIT_OF_WORK, MARKET_SETTING_REPOSITORY],
+      useFactory: (
+        unitOfWork: SettingsDependencies['unitOfWork'],
+        settings: SettingsDependencies['settings'],
+      ) => new SettingsMailCompanyDetails({ unitOfWork, settings }),
+    },
     // platform/ai's rollback-notice port (G6e2), bound the same way: the event in settings' outbox.
     PersistenceModule.outboxWriterFor('settings'),
     registerEvents('settings', SETTINGS_EVENTS),
@@ -613,6 +624,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ),
     },
   ],
-  exports: [SETTINGS_FACADE, AI_GATEWAY_CONTROLS, AI_IN_HOUSE_ROLLBACK_NOTICES],
+  exports: [
+    SETTINGS_FACADE,
+    AI_GATEWAY_CONTROLS,
+    AI_IN_HOUSE_ROLLBACK_NOTICES,
+    MAIL_COMPANY_DETAILS,
+  ],
 })
 export class SettingsModule {}

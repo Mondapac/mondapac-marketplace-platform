@@ -293,8 +293,8 @@ async function layOut(sample: Sample): Promise<OutgoingMail> {
         return Promise.resolve();
       },
     },
-    (message) => ({
-      ...mailLayoutSettings(markets, message),
+    async (message) => ({
+      ...(await mailLayoutSettings(markets, message)),
       // The footer as it will read once john gives the company details (standard section 7).
       supportEmail: 'support@mondapac.com.au',
       companyLine: '[Business name] · ABN [00 000 000 000] · [Postal address]',

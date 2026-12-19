@@ -60,7 +60,7 @@ async function layOut(
         return Promise.resolve();
       },
     },
-    () => settings,
+    () => Promise.resolve(settings),
   ).send(sent);
   return out[0]!;
 }

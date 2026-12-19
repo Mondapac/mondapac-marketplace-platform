@@ -11,6 +11,7 @@ import {
 import { Client } from 'pg';
 import { AppModule } from '../../src/app.module';
 import { SettingsModule } from '../../src/modules/settings';
+import { SettingsMailCompanyDetails } from '../../src/modules/settings/application/mail-company-details-reader';
 import {
   MARKET_SETTING_REPOSITORY,
   type MarketSettingRepository,
@@ -705,6 +706,12 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
       expect(saved.ok).toBe(true);
       const footer = await new ReadPublicFooterDetails(gate, deps).execute(seller, {});
       expect(footer.ok && footer.value.abn).toBe('51824753556');
+      // The mail frame's read: the legal name and number; no address until all five parts are set.
+      expect(await new SettingsMailCompanyDetails(deps).read(market)).toEqual({
+        legalName: legal,
+        businessNumber: '51824753556',
+        address: null,
+      });
       const history = await owner.query(
         'SELECT value FROM settings.market_setting_history WHERE market_id = $1 AND code = $2',
         [market.marketId, 'business-legal-name'],

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-mail-company-line-config-drop",
+  "area": "content",
+  "title": "Drop the configured mail company line",
+  "desc": "Since footer management phase 4 the mail footer's company line is built from Settings › General › Business details. config/markets/<MARKET>.json mailLayout.companyLine stays only as the line used while no legal name is set or the settings store cannot be read. Once every hosted Market has its Business details filled, remove companyLine from the Market files and the schema.",
+  "src": "Footer management phase 4 (PR 3, mail company line from Business details)",
+  "date": "2026-12-19",
+  "trig": "When john has filled Business details for every hosted Market in production",
+  "prio": "پایین",
+  "status": "موکول"
+}

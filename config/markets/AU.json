@@ -720,6 +720,7 @@
   },
   "mailLayout": {
     "html": true,
+    "businessNumber": { "label": "ABN", "groups": [2, 3, 3, 3] },
     "companyLine": "MONDA PAC PTY LTD · ABN 66 703 524 752 · U 10 80 Hornibrook Esp, Clontarf QLD 4019",
     "assetBaseUrl": "https://www.mondapac.com.au/email",
     "linkOrigins": [
