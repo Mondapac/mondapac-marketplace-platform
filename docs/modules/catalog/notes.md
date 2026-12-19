@@ -592,3 +592,10 @@ Values are worded on the server (`attribute-history-views.ts`): empty is "—", 
 the read fails as `access.unavailable` instead of guessing. Deferred (register, `FE-20261219-
 revision-history-*`): compare any two revisions, restore for attributes and categories, certificate
 type history, a "who" filter on the Changes view.
+
+### Attribute History tab (revision history design, phase 1, UI)
+- The History tab of an attribute (`apps/admin/src/attributes/attribute-revisions.tsx`) replaces the old 100-line list. It reads the four routes above through the admin BFF (`attributes/:id/revisions`, `/changes`, `/changes/export`).
+- The BFF relay cannot pass a numeric path segment, so the per-revision changes of a card are read with `changes?revision=&group=`; the `revisions/:revisionNo/changes` route stays for other callers.
+- Shared pieces for the next phases live in `packages/ui/src/revision-history` (RevisionCard, ChangeGroup, RevisionTimeline, changesColumns). A page maps its API onto them and brings its own wording.
+- Not built in this phase (registered as FE-20261219-revision-history-*): date filter, saved filters, page numbers, Timeline search, "who" filter.
+- The Changes view is a record-scoped super list with a keyset "Show more" button instead of page numbers (the same kind of exception as the customer consent history).

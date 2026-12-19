@@ -682,3 +682,4 @@ export {
 } from './order/order-steps.ts';
 export { OrderStepDots, type OrderStepDotsProps } from './order/order-step-dots.tsx';
 export { PhotoZoom, QuantityBadge, type PhotoZoomProps } from './order/photo-zoom.tsx';
+export * from './revision-history/index.ts';

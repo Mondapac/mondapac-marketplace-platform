@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-revision-history-page-numbers",
+  "area": "admin",
+  "title": "شمارهٔ صفحه در نمای Changes",
+  "desc": "نمای Changes با دکمهٔ Show more کار می‌کند (صفحه‌بندی keyset)؛ شمارهٔ صفحه و جمع کل مطابق تنظیم List paging بازار ساخته نشده.",
+  "src": "apps/admin/src/attributes/attribute-revisions.tsx و docs/modules/catalog/notes.md",
+  "date": "2026-12-19",
+  "trig": "ساخت فاز ۱ نمایش Revision ها، ۱۹ دسامبر",
+  "prio": "پایین",
+  "status": "موکول"
+}

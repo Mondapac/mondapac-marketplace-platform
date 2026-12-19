@@ -16168,6 +16168,102 @@
         "selected": "{count, plural, one {# attribute selected} other {# attributes selected}}",
         "all-open": "All matching attributes selected"
       }
+    },
+    "revisions": {
+      "views": "History views",
+      "view": {
+        "timeline": "Timeline",
+        "changes": "Changes"
+      },
+      "revision": "Revision {number}",
+      "created": "Created",
+      "no-changes": "No visible changes",
+      "bulk": "Bulk change",
+      "expand-all": "Expand all",
+      "load-more": "Show older revisions",
+      "load-more-changes": "Show more changes",
+      "loading": "Loading history…",
+      "empty": "No history yet.",
+      "error": {
+        "load": "The history could not be loaded.",
+        "more": "More history could not be loaded.",
+        "changes": "The changes could not be loaded."
+      },
+      "retry": "Try again",
+      "showing": "{count, plural, one {Showing # revision} other {Showing # revisions}}",
+      "list": "Revisions",
+      "group": {
+        "settings": "Settings",
+        "added": "Values added",
+        "removed": "Values removed",
+        "changed": "Values changed",
+        "translations": "Translations"
+      },
+      "summary": {
+        "settings": "{count, plural, one {# setting} other {# settings}}",
+        "added": "{count, plural, one {# value added} other {# values added}}",
+        "removed": "{count, plural, one {# value removed} other {# values removed}}",
+        "changed": "{count, plural, one {# value changed} other {# values changed}}",
+        "translations": "{count, plural, one {# translation} other {# translations}}",
+        "more": "and {count} more"
+      },
+      "col": {
+        "field": "Field",
+        "before": "Before",
+        "after": "After",
+        "revision": "Revision",
+        "change": "Change",
+        "item": "Item",
+        "who": "Changed by",
+        "when": "When"
+      },
+      "sign": {
+        "added": "Added",
+        "removed": "Removed"
+      },
+      "show-all": "Show all {count} →",
+      "who": {
+        "platform": "Platform",
+        "former": "Former team member"
+      },
+      "only-bulk": "Only bulk changes",
+      "changes-note": "Every change on this attribute, newest first.",
+      "changes-caption": "Attribute changes",
+      "changes-empty": "No changes match.",
+      "search": {
+        "label": "Search changes",
+        "placeholder": "Search by field or value"
+      },
+      "filter": {
+        "title": "Filter changes",
+        "type": "Type",
+        "match-all": "Match all conditions",
+        "field": "Field",
+        "field-placeholder": "Field",
+        "is": "is",
+        "value": "Value",
+        "value-placeholder": "Value",
+        "remove": "Remove condition",
+        "add": "Add condition"
+      },
+      "chip": {
+        "revision": "Revision {number}",
+        "type": "Type: {type}",
+        "remove": "Remove filter {name}"
+      },
+      "clear-all": "Clear all",
+      "matching": "{count, plural, one {# change} other {# changes}}{more, select, yes { so far} other {}}",
+      "export": {
+        "button": "Export",
+        "title": "Export changes",
+        "body": "Exports every change that matches the current search and filters.",
+        "pending": "Preparing the file…",
+        "done": "The file was saved.",
+        "error": {
+          "too-large": "Too many changes to export at once. Narrow the filters.",
+          "unavailable": "The export is not available now."
+        }
+      }
     }
   },
   "ship-to-retention": {

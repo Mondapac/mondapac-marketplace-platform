@@ -1150,6 +1150,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/attributes/:id',
     // What merging values or archiving an attribute reaches (catalog, attributes A8).
     'catalog/admin/attributes/:id/impact',
+    // The revision history of an attribute: the revisions, the changes of all of them and the
+    // changes as a CSV or XLSX file (catalog, revision history phase 1).
+    'catalog/admin/attributes/:id/revisions',
+    'catalog/admin/attributes/:id/changes',
+    'catalog/admin/attributes/:id/changes/export',
     'catalog/admin/feature-sets/:id',
     // The feature set and filters of one category, with what it ends up with (attributes A4).
     'catalog/admin/categories/:id/attribute-links',
@@ -2208,6 +2213,16 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
 };
 /** Free text typed in a list's search box: 1 to 80 characters. */
 const SEARCH_TEXT = /^[\s\S]{1,80}$/;
+/** The filters of an attribute's Changes view and its export (revision history phase 1). */
+const ATTRIBUTE_CHANGE_SHAPES: Readonly<Record<string, RegExp>> = {
+  group: /^(settings|added|removed|changed|translations)$/,
+  q: /^[\s\S]{1,120}$/,
+  revision: /^[0-9]{1,9}$/,
+  from: /^\d{4}-\d{2}-\d{2}$/,
+  to: /^\d{4}-\d{2}-\d{2}$/,
+  after: /^[0-9]{1,9}\.[0-9]{1,9}$/,
+  limit: /^([1-9][0-9]?|1[0-9]{2}|200)$/,
+};
 /** The review queue's search text: 2 to 100 characters once trimmed (the API judges the minimum). */
 const QUEUE_SEARCH_TEXT = /^[\s\S]{1,100}$/;
 /** The review reasons of a held edit (`reasons` of the offer-changes list), comma-separated. */
@@ -3213,6 +3228,16 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     // The API's own cursor: epoch milliseconds of the record, a dot and the entry id.
     cursor: /^[0-9]{1,15}\.[0-9a-f-]{36}$/,
   },
+  'catalog/admin/attributes/:id/revisions': {
+    after: /^[0-9]{1,9}$/,
+    limit: /^([1-9]|[1-4][0-9]|50)$/,
+    bulkOnly: /^(true|false)$/,
+  },
+  'catalog/admin/attributes/:id/changes': ATTRIBUTE_CHANGE_SHAPES,
+  'catalog/admin/attributes/:id/changes/export': {
+    ...ATTRIBUTE_CHANGE_SHAPES,
+    format: /^(csv|xlsx)$/,
+  },
   'commission-payouts/admin/sellers/:id/ledger/export': {
     format: /^(csv|xlsx)$/,
     columns:
@@ -3464,6 +3489,17 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'limit',
     'cursor',
   ],
+  'catalog/admin/attributes/:id/revisions': ['after', 'limit', 'bulkOnly'],
+  'catalog/admin/attributes/:id/changes': [
+    'group',
+    'q',
+    'revision',
+    'from',
+    'to',
+    'after',
+    'limit',
+  ],
+  'catalog/admin/attributes/:id/changes/export': ['format', 'group', 'q', 'revision', 'from', 'to'],
   'commission-payouts/admin/sellers/:id/ledger/export': [
     'format',
     'columns',
@@ -3646,6 +3682,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'wallet/admin/credit-requests/export',
   'customers/admin/deletion-requests/export',
   'blog/admin/posts/export',
+  'catalog/admin/attributes/:id/changes/export',
   'commission-payouts/admin/sellers/:id/ledger/export',
   'commission-payouts/admin/sellers/:id/payout-holds/export',
   'sellers/admin/:id/activity/export',
