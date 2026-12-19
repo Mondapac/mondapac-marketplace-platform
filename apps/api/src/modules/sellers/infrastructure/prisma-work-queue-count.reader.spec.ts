@@ -30,6 +30,16 @@ describe.each(TEST_MARKETS)('sellers work-queue count statements in market %s', 
           return Promise.resolve(1);
         },
       },
+      sellersSellerActivityChangeRequest: {
+        aggregate: (args: Record<string, unknown>) => {
+          calls.push({ op: 'aggregate', args });
+          return Promise.resolve({ _count: { _all: 4 }, _min: { requestedAt: OLDEST } });
+        },
+        count: (args: Record<string, unknown>) => {
+          calls.push({ op: 'count', args });
+          return Promise.resolve(3);
+        },
+      },
     }),
   } as unknown as PrismaService;
   let window: Temporal.PlainDate[];
@@ -71,6 +81,22 @@ describe.each(TEST_MARKETS)('sellers work-queue count statements in market %s', 
     expect(window).toEqual([
       today.subtract({ days: SELLER_LIST_HEALTH_DAYS - 1 }),
       today.add({ days: 1 }),
+    ]);
+  });
+
+  it('counts the open business activity change requests of the Market, by request time', async () => {
+    expect(await reader.activityChangeRequests(market, NOW, STALE)).toEqual({
+      count: 4,
+      overdue: 3,
+      oldestAt: Temporal.Instant.from(OLDEST.toISOString()),
+    });
+    const where = { marketId: market.marketId, status: 'open' };
+    expect(calls).toEqual([
+      { op: 'aggregate', args: { where, _count: { _all: true }, _min: { requestedAt: true } } },
+      {
+        op: 'count',
+        args: { where: { ...where, requestedAt: { lt: new Date(STALE.epochMilliseconds) } } },
+      },
     ]);
   });
 });

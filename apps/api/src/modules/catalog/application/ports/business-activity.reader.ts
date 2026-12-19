@@ -98,6 +98,12 @@ export interface BusinessActivityReader {
   /** The ACTIVE activities of the Market, by code (at most {@link ACTIVE_ACTIVITIES_CAP}). */
   listActive(market: MarketContext): Promise<readonly BusinessActivityState[]>;
 
+  /** The activities of the Market with these ids, in any status (an unknown id is absent). */
+  byIds(
+    market: MarketContext,
+    ids: readonly Id<'BusinessActivity'>[],
+  ): Promise<readonly BusinessActivityState[]>;
+
   /** Which of these ids are activities of the Market with status `active`. */
   activeIds(
     market: MarketContext,

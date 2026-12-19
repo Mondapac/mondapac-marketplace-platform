@@ -15,6 +15,8 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import type { BusinessActivityState } from '../../domain/business-activity';
 import type { BusinessActivityReader } from '../ports/business-activity.reader';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
+import type { CategoryTreeReader } from '../ports/category-tree.reader';
+import { CategoryTreeUnavailableError, type StoredCategoryNode } from '../../domain/category-tree';
 import { OwnBusinessActivities } from './own-business-activities.use-case';
 
 // The list a seller picks the business activity from (BUG-012 step 2), on both Market fixtures:
@@ -43,7 +45,24 @@ describe.each([['AU'], ['ZZ']])('own business activities in market %s', (code) =
       version: 1,
     }) as unknown as BusinessActivityState;
 
-  function build(read: () => Promise<readonly BusinessActivityState[]>) {
+  const node = (
+    id: StoredCategoryNode['id'],
+    name: string,
+    status: 'active' | 'hidden' = 'active',
+  ): StoredCategoryNode => ({
+    id,
+    parentId: null,
+    status,
+    mergedIntoId: null,
+    slug: name.toLowerCase(),
+    position: 0,
+    names: status === 'active' ? [{ locale: 'en', name }] : [],
+  });
+
+  function build(
+    read: () => Promise<readonly BusinessActivityState[]>,
+    nodes: () => Promise<readonly StoredCategoryNode[]> = () => Promise.resolve([]),
+  ) {
     const activityReader = { listActive: read } as unknown as BusinessActivityReader;
     const unitOfWork = {
       run: (_m: MarketContext, work: () => Promise<unknown>) => work(),
@@ -51,7 +70,8 @@ describe.each([['AU'], ['ZZ']])('own business activities in market %s', (code) =
     const policy = {
       locales: () => ({ default: 'en', supported: ['en'] }),
     } as unknown as CatalogMarketPolicy;
-    return new OwnBusinessActivities(gate, { unitOfWork, activityReader, policy });
+    const treeReader = { nodes } as unknown as CategoryTreeReader;
+    return new OwnBusinessActivities(gate, { unitOfWork, activityReader, policy, treeReader });
   }
 
   const seller = () =>
@@ -65,14 +85,31 @@ describe.each([['AU'], ['ZZ']])('own business activities in market %s', (code) =
       }),
     );
 
-  it('answers ids, codes and names only, with the default locale', async () => {
+  it('answers ids, codes, names and live department names, with the default locale', async () => {
     const butcher = state('butcher', 'active');
-    const result = await build(() => Promise.resolve([butcher])).execute(seller(), {});
+    const [meat] = butcher.categoryIds;
+    if (meat === undefined) throw new Error('setup');
+    const hidden = ids.next<'Category'>();
+    const withHidden = { ...butcher, categoryIds: [meat, hidden] } as BusinessActivityState;
+    const result = await build(
+      () => Promise.resolve([withHidden]),
+      () => Promise.resolve([node(meat, 'Meat'), node(hidden, 'Hidden', 'hidden')]),
+    ).execute(seller(), {});
     expect(result.ok && result.value).toEqual({
-      items: [{ id: butcher.id, code: 'butcher', names: { en: 'BUTCHER' } }],
+      items: [{ id: butcher.id, code: 'butcher', names: { en: 'BUTCHER' }, departments: ['Meat'] }],
       defaultLocale: 'en',
     });
     expect(JSON.stringify(result)).not.toContain('internal note');
+    expect(JSON.stringify(result)).not.toContain(meat);
+  });
+
+  it('leaves the departments unknown when the category tree cannot be read', async () => {
+    const butcher = state('butcher', 'active');
+    const result = await build(
+      () => Promise.resolve([butcher]),
+      () => Promise.reject(new CategoryTreeUnavailableError('down')),
+    ).execute(seller(), {});
+    expect(result.ok && result.value.items[0]?.departments).toBeNull();
   });
 
   it('is for the seller only', async () => {

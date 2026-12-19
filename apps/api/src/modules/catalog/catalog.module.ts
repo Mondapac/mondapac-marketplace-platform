@@ -298,6 +298,9 @@ import { CategoryTreeSystemQuery } from './application/use-cases/category-tree-s
 import { CategorySlugResolveQuery } from './application/use-cases/category-slug-resolve.use-case';
 import { PublicCategoryTreeQuery } from './application/use-cases/public-category-tree.use-case';
 import { PUBLIC_CATEGORY_READER } from './application/ports/public-category.reader';
+import { FOOD_VOCABULARY_READER } from './application/ports/food-vocabulary.reader';
+import { PublicFoodVocabularyQuery } from './application/use-cases/public-food-vocabulary.use-case';
+import { PublicFoodVocabularyController } from './presentation/public-food-vocabulary.controller';
 import { PublicCategoryController } from './presentation/public-category.controller';
 import { SELL_UNIT_LABELS_READER } from './application/ports/sell-unit-labels.reader';
 import { SellUnitLabelsQuery } from './application/use-cases/sell-unit-labels.use-case';
@@ -359,6 +362,7 @@ import {
 } from './application/ports/culture-visibility-sources';
 import { CatalogActivitiesFacadeImplementation } from './presentation/catalog-activities.facade';
 import { BusinessActivitiesActiveQuery } from './application/use-cases/business-activities-active.use-case';
+import { BusinessActivityLabelsQuery } from './application/use-cases/business-activity-labels.use-case';
 import { CatalogAssistantFacadeImplementation } from './presentation/catalog-assistant.facade';
 import { CatalogSellerAssistantFacadeImplementation } from './presentation/catalog-seller-assistant.facade';
 import { CATALOG_INDEX_FACADE } from './contracts/catalog-index.facade';
@@ -373,6 +377,18 @@ import { simpleProductType } from './domain/product-types/simple';
 import { PlatformProductController } from './presentation/platform-product.controller';
 import { OfferReviewController } from './presentation/offer-review.controller';
 import { OfferPostReviewController } from './presentation/offer-post-review.controller';
+import { DietReviewController } from './presentation/diet-review.controller';
+import { AdminDietReviewsList } from './application/use-cases/admin-diet-reviews-list.use-case';
+import { AdminDietReviewView } from './application/use-cases/admin-diet-review-view.use-case';
+import { AdminDietReviewApprove } from './application/use-cases/admin-diet-review-approve.use-case';
+import { AdminDietReviewReject } from './application/use-cases/admin-diet-review-reject.use-case';
+import { DietReviewIntake } from './application/use-cases/diet-review-intake.use-case';
+import { dietReviewSubscriptions } from './presentation/subscribers/diet-review.subscriptions';
+import {
+  DIET_REVIEW_REPOSITORY,
+  DIET_REVIEW_SAMPLER,
+  DIET_REVIEW_SOURCE_READER,
+} from './application/ports/diet-review';
 import {
   OFFER_POST_REVIEW_REPOSITORY,
   OFFER_POST_REVIEW_SAMPLER,
@@ -849,6 +865,9 @@ const PORT = {
   changes: AdminOfferChangesList,
   postReviews: OFFER_POST_REVIEW_REPOSITORY,
   sampler: OFFER_POST_REVIEW_SAMPLER,
+  dietReviews: DIET_REVIEW_REPOSITORY,
+  dietSources: DIET_REVIEW_SOURCE_READER,
+  dietSampler: DIET_REVIEW_SAMPLER,
   postReviewsList: AdminOfferPostReviewsList,
   postReviewApprove: AdminOfferPostReviewApprove,
   stepUp: STEP_UP_CONSUMER,
@@ -877,6 +896,7 @@ const PORT = {
   productLinkingReader: PRODUCT_LINKING_READER,
   treeReader: CATEGORY_TREE_READER,
   publicCategories: PUBLIC_CATEGORY_READER,
+  foodVocabulary: FOOD_VOCABULARY_READER,
   offers: OFFER_REPOSITORY,
   sellUnits: OFFER_SELL_UNIT_REPOSITORY,
   offerFinder: OWN_OFFER_FINDER,
@@ -1321,6 +1341,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     ProductImageController,
     OfferReviewController,
     OfferPostReviewController,
+    DietReviewController,
     CatalogOfferReviewController,
     PhotoCutoutController,
     PhotoStudioSettingsController,
@@ -1367,6 +1388,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     TopicAdminController,
     OwnBrandController,
     PublicBrandController,
+    PublicFoodVocabularyController,
     PublicBrandImageController,
     OwnCategoryProposalController,
     CategoryProposalAdminController,
@@ -1634,13 +1656,19 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       activityReader: true,
       policy: true,
+      treeReader: true,
     }),
     useCaseProvider(BusinessActivitiesActiveQuery, { unitOfWork: true, activityReader: true }),
+    useCaseProvider(BusinessActivityLabelsQuery, {
+      unitOfWork: true,
+      activityReader: true,
+      policy: true,
+    }),
     {
       provide: CATALOG_ACTIVITIES_FACADE,
-      inject: [BusinessActivitiesActiveQuery],
-      useFactory: (active: BusinessActivitiesActiveQuery) =>
-        new CatalogActivitiesFacadeImplementation(active),
+      inject: [BusinessActivitiesActiveQuery, BusinessActivityLabelsQuery],
+      useFactory: (active: BusinessActivitiesActiveQuery, labels: BusinessActivityLabelsQuery) =>
+        new CatalogActivitiesFacadeImplementation(active, labels),
     },
     useCaseProvider(BusinessActivityGet, { unitOfWork: true, activities: true }),
     useCaseProvider(BusinessActivityImpact, {
@@ -3008,6 +3036,44 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       audit: true,
       clock: true,
     }),
+    // Diet and allergen DA2: the Diet review queue.
+    useCaseProvider(DietReviewIntake, {
+      unitOfWork: true,
+      dietReviews: true,
+      dietSources: true,
+      dietSampler: true,
+      ids: true,
+      clock: true,
+    }),
+    useCaseProvider(AdminDietReviewsList, {
+      unitOfWork: true,
+      dietReviews: true,
+      dietSources: true,
+      policy: true,
+      sellerNames: true,
+    }),
+    useCaseProvider(AdminDietReviewView, {
+      unitOfWork: true,
+      dietReviews: true,
+      dietSources: true,
+      policy: true,
+      sellerNames: true,
+      productApproveProbe: true,
+    }),
+    useCaseProvider(AdminDietReviewApprove, {
+      unitOfWork: true,
+      dietReviews: true,
+      dietSources: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(AdminDietReviewReject, {
+      unitOfWork: true,
+      dietReviews: true,
+      dietSources: true,
+      audit: true,
+      clock: true,
+    }),
     useCaseProvider(AdminOfferPostReviewTakeDown, {
       unitOfWork: true,
       postReviews: true,
@@ -4083,6 +4149,10 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       [CancelPendingProposals],
       (cancel: CancelPendingProposals) => sellerCategoryProposalSubscriptions(cancel),
     ),
+    // Diet and allergen DA2: a published revision's food facts meet the Diet review queue.
+    registerSubscriptionsFrom('catalog', [DietReviewIntake], (intake: DietReviewIntake) =>
+      dietReviewSubscriptions(intake),
+    ),
     // Certification events consumed (design 5.5, 9.5; slice 12).
     registerSubscriptionsFrom(
       'catalog',
@@ -4186,6 +4256,11 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     }),
     useCaseProvider(CategoryTreeQuery, { unitOfWork: true, treeReader: true, policy: true }),
     useCaseProvider(CategoryTreeSystemQuery, { unitOfWork: true, treeReader: true, policy: true }),
+    useCaseProvider(PublicFoodVocabularyQuery, {
+      unitOfWork: true,
+      foodVocabulary: true,
+      policy: true,
+    }),
     useCaseProvider(PublicCategoryTreeQuery, {
       unitOfWork: true,
       treeReader: true,

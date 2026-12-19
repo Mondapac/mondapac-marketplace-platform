@@ -44,6 +44,10 @@ import { ViewBusinessDetails } from '../application/use-cases/view-business-deta
 import { ViewStorefrontListingSettings } from '../application/use-cases/view-storefront-listing-settings.use-case';
 import { ChangeStorefrontListingSettings } from '../application/use-cases/change-storefront-listing-settings.use-case';
 import { ViewFoodDataSettings } from '../application/use-cases/view-food-data-settings.use-case';
+import {
+  FOOD_DATA_SAFE_SETTINGS,
+  ReadFoodDataSettings,
+} from '../application/use-cases/read-food-data-settings.use-case';
 import { ChangeFoodDataSettings } from '../application/use-cases/change-food-data-settings.use-case';
 import {
   ReadPublicStorefrontListing,
@@ -162,6 +166,7 @@ import {
   footerDetailsBody,
   NO_FOOTER_DETAILS,
   StorefrontListingBody,
+  FoodDisplayBody,
   storefrontListingBody,
 } from './settings.dto';
 
@@ -2203,7 +2208,29 @@ export class PublicSettingsController {
   constructor(
     private readonly footer: ReadPublicFooterDetails,
     private readonly listing: ReadPublicStorefrontListing,
+    private readonly foodData: ReadFoodDataSettings,
   ) {}
+
+  @Get('food-display')
+  @ApiOperation({
+    summary: 'Whether the buyer site shows diet and allergen data (public)',
+    description:
+      'No session needed. Settings › Allergen data entry › Buyer site switch of the Market ' +
+      '(food-buyer-display): when false the buyer site shows no diet or allergen data and no ' +
+      'Food preferences page. An unreadable store answers false.',
+  })
+  @ApiOkResponse({ type: FoodDisplayBody })
+  async foodDisplay(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<FoodDisplayBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.foodData.execute(context, {});
+    // The use case never fails (its error type is never); the safe value is off.
+    return {
+      enabled: result.ok ? result.value.buyerDisplay : FOOD_DATA_SAFE_SETTINGS.buyerDisplay,
+    };
+  }
 
   @Get('footer')
   @ApiOperation({

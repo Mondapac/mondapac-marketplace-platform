@@ -1,4 +1,5 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { FOOD_CONSENT_SOURCES, FOOD_CONSENT_VERSION } from './food-preferences';
 
 // The audited action of customers (account deletion setting), registered at boot with
 // `registerAuditActions('customers', CUSTOMERS_AUDIT_ACTIONS)`. An audit field holds no free text,
@@ -369,6 +370,34 @@ export const SellerAttributionsExported = defineAuditAction({
   },
 });
 
+/** The audit target type of a buyer's food preferences (DA5); the target id is the account. */
+export const FOOD_PREFERENCES_TARGET = 'customers.food-preferences';
+
+const FOOD_CONSENT = {
+  /** The version of the consent text the buyer agreed to, and where. */
+  consentVersion: auditField.enumOf([FOOD_CONSENT_VERSION] as const),
+  consentSource: auditField.enumOf(FOOD_CONSENT_SOURCES),
+};
+
+/**
+ * The buyer saved their food preferences after giving consent (diet and allergen plan, DA5). The
+ * row is the consent's evidence: the text version and the source, never a code of the profile
+ * (health-related data stays sealed in `customers.food_preferences`).
+ */
+export const FoodPreferencesSaved = defineAuditAction({
+  action: 'customers.food-preferences.saved',
+  targetType: FOOD_PREFERENCES_TARGET,
+  actors: ['authenticated'],
+  after: { ...FOOD_CONSENT, firstSave: auditField.boolean() },
+});
+
+/** The buyer removed their food preferences, which withdraws the consent. Nothing else is named. */
+export const FoodPreferencesRemoved = defineAuditAction({
+  action: 'customers.food-preferences.removed',
+  targetType: FOOD_PREFERENCES_TARGET,
+  actors: ['authenticated'],
+});
+
 export const CUSTOMERS_AUDIT_ACTIONS = [
   AccountDeletionSettingsChanged,
   AccountDeletionRequested,
@@ -392,4 +421,6 @@ export const CUSTOMERS_AUDIT_ACTIONS = [
   SellerInviteLinkDrawn,
   SellerAttributionDecided,
   SellerAttributionsExported,
+  FoodPreferencesSaved,
+  FoodPreferencesRemoved,
 ] as const;

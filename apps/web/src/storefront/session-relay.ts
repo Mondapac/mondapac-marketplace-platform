@@ -51,6 +51,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The buyer's own store credit: balance, held and expiring soon ("You" hub PR 3). Read only;
     // the API takes the customer from the session and answers 404 while the wallet is off.
     'wallet/me',
+    // The buyer's own food preferences, kept only with consent (diet and allergen plan, DA5).
+    'customers/me/food-preferences',
   ]),
   POST: new Set([
     // The buyer marks every own notice read (opening Notifications).
@@ -100,10 +102,14 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'identity/customer/profile/language',
     // Marketing email consent: the Welcome step's box, sent only when the buyer ticked it.
     'customers/me/email-preferences',
+    // Keep the food preferences; the body carries the ticked consent and its text version.
+    'customers/me/food-preferences',
   ]),
   DELETE: new Set([
     // The customer cancels their own pending deletion request.
     'customers/me/deletion-requests/current',
+    // Remove the food preferences (withdraws the consent).
+    'customers/me/food-preferences',
   ]),
 };
 

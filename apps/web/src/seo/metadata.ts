@@ -138,6 +138,7 @@ type AccountPage =
   | 'reviews'
   | 'notifications'
   | 'credit'
+  | 'food'
   | 'delete';
 
 /** An account page's head tags: its menu title and description; never indexed. */

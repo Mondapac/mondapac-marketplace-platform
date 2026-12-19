@@ -17,6 +17,8 @@ export const OFFER_TAG_CHANGED = 'seller.offer-tag-changed';
 export const IMAGE_TAKEN_DOWN = 'seller.image-taken-down';
 export const PRICE_HOLD_DECIDED = 'seller.price-hold-decided';
 export const ACCESS_CHANGED = 'seller.access-changed';
+/** An admin approved or turned down the store's business activity change request. */
+export const ACTIVITY_REQUEST_DECIDED = 'seller.activity-request-decided';
 // Buyer reviews (package 4b).
 export const REVIEW_POSTED = 'seller.review-posted';
 export const REVIEW_HIDDEN = 'seller.review-hidden';
