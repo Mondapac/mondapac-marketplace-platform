@@ -83,6 +83,8 @@ export const WALLET_SETTINGS_CHANGES: ChangeScope = {
   actions: [WalletStatusChanged.action, WalletStatusReverted.action],
   targetId: 'wallet-settings',
   ignoreKeys: ['stepUpSessionId', 'stepUpVerifiedAt', 'requestId'],
+  // The sides hold the state and the reason code, both shown on the page itself.
+  values: { sides: ['status', 'reason'] },
 };
 
 /** Whether the actor is an acting-as session (Login as Seller): the reserved marker on the actor. */

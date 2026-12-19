@@ -392,7 +392,7 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       expect(read.ok && read.value.lastChanged).toEqual(lastChanged);
     });
 
-    it('lists the switch history with the field names only, never the step-up proof', async () => {
+    it('lists the switch history with the state and reason before and after, never the step-up proof', async () => {
       actors.labels.set(ADMIN, { kind: 'member', displayName: 'Sara K.' });
       await turn('active');
       await turn('paused', 'maintenance');
@@ -403,7 +403,14 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
         ['Sara K.', ['reason', 'status']],
         ['Sara K.', ['status']],
       ]);
-      expect(JSON.stringify(page)).not.toMatch(/stepUp|maintenance/);
+      expect(page.ok && page.value.items.map((i) => i.changes)).toEqual([
+        [
+          { field: 'reason', before: null, after: 'maintenance' },
+          { field: 'status', before: 'active', after: 'paused' },
+        ],
+        [{ field: 'status', before: 'off', after: 'active' }],
+      ]);
+      expect(JSON.stringify(page)).not.toMatch(/stepUp/);
       expect((await history({ limit: 0 })).ok).toBe(false);
       expect((await history({}, customerCtx())).ok).toBe(false);
     });
