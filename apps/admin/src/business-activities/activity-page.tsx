@@ -341,8 +341,9 @@ export function ActivityPage({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    // A change that takes categories from sellers is confirmed with what it costs.
-    if (removed !== null && !turningOff) setConfirming(true);
+    // A change that takes categories from sellers is confirmed with what it costs, also when
+    // Active is turned off in the same save.
+    if (removed !== null) setConfirming(true);
     else void save();
   }
 
@@ -409,6 +410,9 @@ export function ActivityPage({
         noValidate
       >
         <div className="flex min-w-0 flex-col gap-4">
+          {canEdit && deleteBlocked !== null && activity?.status === 'inactive' ? (
+            <p className="m-0 text-sm text-fg-muted">{deleteBlocked}</p>
+          ) : null}
           {stale ? (
             <Banner tone="attention">
               {t('stale')}{' '}
@@ -545,6 +549,10 @@ export function ActivityPage({
               </Button>
             </div>
           </Card>
+          {/* On a phone the preview follows the tree; from lg it sits in the side column. */}
+          <div className="lg:hidden">
+            <ReachCard reach={reach} />
+          </div>
           {canEdit ? (
             <FormSaveBar
               dirty={dirty}
@@ -571,7 +579,9 @@ export function ActivityPage({
           )}
         </div>
         <aside className="flex min-w-0 flex-col gap-4" aria-label={t('side')}>
-          <ReachCard reach={reach} />
+          <div className="hidden lg:block">
+            <ReachCard reach={reach} />
+          </div>
           {activity === null ? null : (
             <SellersCard activityId={activity.id} canSee={canSeeSellers} version={historyKey} />
           )}

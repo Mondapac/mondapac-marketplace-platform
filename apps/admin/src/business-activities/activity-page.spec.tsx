@@ -170,7 +170,7 @@ describe('the business activity page', () => {
     await waitFor(() =>
       expect(calls('GET', `${API}/reach?categoryIds=${id(101)}`)).not.toHaveLength(0),
     );
-    expect(await screen.findByText('40')).toBeTruthy();
+    expect((await screen.findAllByText('40')).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Create activity' }));
     await expectToast('Fishmonger was created.');
     expect(calls('POST', API)[0]?.[2]).toEqual({
@@ -271,6 +271,36 @@ describe('the business activity page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save…' }));
     expect(await screen.findByRole('dialog', { name: 'Deactivate Butcher?' })).toBeTruthy();
     expect(calls('PUT', `${API}/${id(1)}`)[0]?.[2]).toMatchObject({ status: 'active' });
+  });
+
+  it('still asks about removed categories when Active is turned off in the same save', async () => {
+    serve({
+      ...base(),
+      [`GET ${API}/reach`]: (_body, path) =>
+        ok(
+          path.includes(id(103))
+            ? REACH
+            : {
+                ...REACH,
+                removed: {
+                  categories: 1,
+                  publishedProducts: 5,
+                  sellerCount: 2,
+                  mainSellerCount: 1,
+                },
+              },
+        ),
+      [`PUT ${API}/${id(1)}`]: ok({ activity: activity({ categoryIds: [id(102)], version: 4 }) }),
+      [`GET ${API}?status=active`]: ok({ items: [], locales: LOCALES }),
+    });
+    mount();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Seafood' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Active' }));
+    await screen.findByText(/out of reach for 2 sellers/);
+    fireEvent.click(screen.getByRole('button', { name: 'Save…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove categories?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('dialog', { name: 'Deactivate Butcher?' })).toBeTruthy();
   });
 
   it('says when the activity changed meanwhile and reloads it', async () => {
