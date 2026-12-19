@@ -88,7 +88,15 @@ window.fetch = ((input: string) => {
       view === 'all'
         ? [...open, ...decided]
         : [...open, ...decided].filter((row) => row.status === view);
-    body = { items, total: items.length, page: 1, pageSize: 25, paging: 'pages', hasNext: false, counts };
+    body = {
+      items,
+      total: items.length,
+      page: 1,
+      pageSize: 25,
+      paging: 'pages',
+      hasNext: false,
+      counts,
+    };
   } else if (path === 'catalog/admin/business-activities') {
     body = {
       items: [],
