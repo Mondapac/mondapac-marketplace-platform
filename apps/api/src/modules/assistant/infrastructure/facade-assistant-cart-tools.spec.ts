@@ -21,6 +21,7 @@ import type { ServiceAreaDirectory } from '../../../platform/market-config/servi
 import type { CartActionCard, CartCard } from '../domain/cards';
 import type { CartChange } from '../domain/tools';
 import { FacadeAssistantTools } from './facade-assistant-tools';
+import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 
 // The cart tools of stage 1 (S1-B1): cards built from the cart's own reads, nothing written, the
 // buyer's own CallContext passed unchanged, no price, total, max or stock figure to the model,
@@ -124,7 +125,7 @@ describe.each(TEST_MARKET_IDS)('FacadeAssistantTools: cart tools in market %s', 
       {} as CatalogAssistantFacade,
       {} as SupportContactFacade,
       {} as SellersFacade,
-      {} as ServiceAreaDirectory,
+      new FixedServiceAreaReader({} as ServiceAreaDirectory),
       cart,
       settings,
     );

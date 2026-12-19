@@ -55,6 +55,13 @@ export interface StoredServiceArea {
   readonly postcodes: readonly string[];
 }
 
+/** An area's outline as the store holds it. */
+export interface StoredServiceAreaOutline {
+  readonly code: string;
+  readonly boundary: AreaBoundary;
+  readonly source: BoundarySource;
+}
+
 /** An area to insert as seeded by the platform, with its outline when configuration has one. */
 export interface SeededServiceArea {
   readonly area: ServiceAreaSeed;
@@ -74,6 +81,12 @@ export interface ServiceAreaStore {
 
   /** Every area of the Market with its postcode entries, archived ones included, by code. */
   listAreas(market: MarketContext): Promise<readonly StoredServiceArea[]>;
+
+  /** The stored outlines of the given areas of the Market, with their source credit. */
+  listOutlines(
+    market: MarketContext,
+    codes: readonly string[],
+  ): Promise<readonly StoredServiceAreaOutline[]>;
 
   /**
    * Inserts one area seeded from configuration as version 1, its postcode entries, its outline

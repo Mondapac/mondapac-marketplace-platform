@@ -21,6 +21,7 @@ import {
   type SeededServiceArea,
   type ServiceAreaStore,
   type StoredServiceArea,
+  type StoredServiceAreaOutline,
 } from '../../../../platform/market-config/service-area-store';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { ServiceAreaSetLock } from '../ports/service-area-set-lock';
@@ -73,6 +74,10 @@ class MemoryStore implements ServiceAreaStore {
 
   listAreas(): Promise<readonly StoredServiceArea[]> {
     return Promise.resolve(this.areas);
+  }
+
+  listOutlines(): Promise<readonly StoredServiceAreaOutline[]> {
+    return Promise.resolve([]);
   }
 
   insertSeeded(_market: MarketContext, seeded: SeededServiceArea): Promise<boolean> {

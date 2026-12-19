@@ -196,38 +196,99 @@ export async function adminSignIn(email, password, secret, market = MARKET) {
 }
 
 /**
- * Gives a seller its main business activity (ADR-0040 decision 4: an approval needs one). The
- * Market's first active activity is used; one named "General" is created when none exists. The
- * change needs a fresh two-step code for its action, and a code is accepted once, so a code is never sent twice
- * (freshCode), and one proof serves every seller for 4 minutes.
+ * The starter set of business activities (ADR-0040, business activities phase 1): each entry is
+ * a code, a name and the department names it reaches. "General store" reaches every department
+ * and is the activity the loader gives test sellers, looked up by its code so the sellers can
+ * list a product in any department.
+ */
+export const STARTER_ACTIVITIES = [
+  { code: 'butcher', name: 'Butcher', departments: ['Meat', 'Poultry'] },
+  { code: 'fishmonger', name: 'Fishmonger', departments: ['Fish and seafood'] },
+  { code: 'bakery', name: 'Bakery', departments: ['Bakery', 'Sweets and snacks'] },
+  {
+    code: 'grocery',
+    name: 'Grocery',
+    departments: [
+      'Pantry',
+      'Dairy and eggs',
+      'Fresh produce',
+      'Spices',
+      'Sweets and snacks',
+      'Drinks',
+      'Household',
+    ],
+  },
+  { code: 'ready-meals', name: 'Ready meals', departments: ['Ready meals'] },
+  { code: 'general-store', name: 'General store', departments: null },
+];
+export const MAIN_ACTIVITY_CODE = 'general-store';
+
+/**
+ * Makes sure the starter set exists (creating what is missing, by code) and returns the
+ * "General store" activity. A "General" activity left by an older loader run is renamed to
+ * "General store" so its sellers keep it.
+ */
+export async function ensureStarterActivities(admin, locale) {
+  const listed = await admin.ok('GET', '/catalog/admin/business-activities?limit=100');
+  const byCode = new Map(listed.items.map((row) => [row.code, row]));
+  const tree = await admin.ok('GET', '/catalog/admin/categories');
+  const departments = tree.categories.filter((row) => row.depth === 0 && row.status === 'active');
+  const idsByName = new Map(departments.map((row) => [row.name ?? row.names?.[locale], row.id]));
+  for (const entry of STARTER_ACTIVITIES) {
+    const categoryIds =
+      entry.departments === null
+        ? departments.map((row) => row.id)
+        : entry.departments.map((name) => idsByName.get(name)).filter((id) => id !== undefined);
+    // A scenario whose tree lacks the departments of a starter entry (the E2E seed) skips it;
+    // "General store" always reaches every department the tree has.
+    if (categoryIds.length === 0 && entry.code !== MAIN_ACTIVITY_CODE) continue;
+    const existing = byCode.get(entry.code);
+    if (existing !== undefined) {
+      // Repairs an activity made before the catalog pack ran (no departments), or switched off.
+      const detail = await admin.ok('GET', `/catalog/admin/business-activities/${existing.id}`);
+      const row = detail.activity ?? detail;
+      const empty = (row.categoryIds ?? []).length === 0;
+      if (empty || row.status === 'inactive') {
+        await admin.ok('PUT', `/catalog/admin/business-activities/${existing.id}`, {
+          version: row.version,
+          names: row.names,
+          description: row.description ?? null,
+          categoryIds: empty ? categoryIds : row.categoryIds,
+          status: 'active',
+        });
+      }
+      continue;
+    }
+    const legacy = entry.code === MAIN_ACTIVITY_CODE ? byCode.get('general') : undefined;
+    if (legacy !== undefined) {
+      const detail = await admin.ok('GET', `/catalog/admin/business-activities/${legacy.id}`);
+      const saved = await admin.ok('PUT', `/catalog/admin/business-activities/${legacy.id}`, {
+        version: (detail.activity ?? detail).version,
+        names: { [locale]: entry.name },
+        categoryIds,
+      });
+      byCode.set(entry.code, saved.activity ?? saved);
+      continue;
+    }
+    const created = await admin.ok('POST', '/catalog/admin/business-activities', {
+      names: { [locale]: entry.name },
+      code: entry.code,
+      categoryIds,
+    });
+    byCode.set(entry.code, created.activity);
+  }
+  return byCode.get(MAIN_ACTIVITY_CODE);
+}
+
+/**
+ * Gives a seller its main business activity (ADR-0040 decision 4: an approval needs one): the
+ * "General store" activity, found by its code. The change needs a fresh two-step code for its
+ * action, and a code is accepted once, so a code is never sent twice (freshCode), and one proof
+ * serves every seller for 4 minutes.
  */
 export async function setMainActivity(admin, secret, sellerId, locale) {
-  const list = await admin.ok('GET', '/catalog/admin/business-activities?status=active&limit=1');
-  let activity = list.items[0];
-  if (activity === undefined) {
-    const created = await admin.ok('POST', '/catalog/admin/business-activities', {
-      names: { [locale]: 'General' },
-    });
-    activity = created.activity;
-  }
+  const activity = await ensureStarterActivities(admin, locale);
   const activityId = activity.id;
-  // An activity that reaches no category leaves the seller's category picker empty
-  // (notice=no-activity), so the sellers it is given to could not list a product. Give it every
-  // department of the tree when it reaches none (the loader runs after the catalog pack).
-  if ((activity.categoryIds ?? []).length === 0) {
-    const tree = await admin.ok('GET', '/catalog/admin/categories');
-    const departments = tree.categories
-      .filter((row) => row.depth === 0 && row.status === 'active')
-      .map((row) => row.id);
-    if (departments.length > 0) {
-      await admin.ok('PUT', `/catalog/admin/business-activities/${activityId}`, {
-        version: activity.version,
-        names: activity.names,
-        description: activity.description ?? null,
-        categoryIds: departments,
-      });
-    }
-  }
   const actionKey = 'sellers.business-activity.change';
   const proofs = stepUpProofs.get(admin) ?? new Map();
   stepUpProofs.set(admin, proofs);

@@ -60,6 +60,7 @@ import {
 import { ListRegistry } from '../support/shipping-fakes';
 import { marketOf } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
+import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
 // Area delivery of Admin Inbox › System requests on the real recorder and the real shipping
 // stores, in both Market fixtures (delivery is reviewed by default, medium risk): a change without
@@ -118,7 +119,7 @@ describe.each(TEST_MARKETS)('delivery reviews in market %s (database)', (code) =
     const reviews = app.select(SystemRequestsModule);
     deps = {
       unitOfWork: app.get<UnitOfWork>(UNIT_OF_WORK),
-      policy: new ConfigShippingPolicy(markets, areas),
+      policy: new ConfigShippingPolicy(markets, new FixedServiceAreaReader(areas)),
       sellers: { exists: () => Promise.resolve(sellerKnown) },
       audit: {
         record: (_context, entry) => {
@@ -134,7 +135,10 @@ describe.each(TEST_MARKETS)('delivery reviews in market %s (database)', (code) =
       fleets: new ListRegistry([]),
       selection: new PrismaFleetSelectionRepository(prisma),
       deliverySettings: new PrismaDeliverySettingsRepository(prisma),
-      carrierPolicy: new ConfigCarrierPolicy(markets, areas, { apiKeys: {}, webhookSecrets: {} }),
+      carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
+        apiKeys: {},
+        webhookSecrets: {},
+      }),
       quotes: undefined as never,
       ledger: undefined as never,
       pickups: undefined as never,

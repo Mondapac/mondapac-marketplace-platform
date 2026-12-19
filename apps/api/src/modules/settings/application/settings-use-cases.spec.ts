@@ -1,6 +1,8 @@
 import {
   SETTINGS_AGENTS_MANAGE,
   SETTINGS_AGENTS_VIEW,
+  SETTINGS_BUSINESS_DETAILS_MANAGE,
+  SETTINGS_BUSINESS_DETAILS_VIEW,
   SETTINGS_STOREFRONT_LISTING_MANAGE,
   SETTINGS_FOOD_DATA_MANAGE,
   SETTINGS_FOOD_DATA_VIEW,
@@ -42,6 +44,7 @@ import {
   REVIEWS_CODES,
   SETTING_DEFINITIONS,
   SOCIAL_CODES,
+  BUSINESS_CODES,
   STOREFRONT_LISTING_CODES,
   FOOD_DATA_CODES,
 } from '../domain/definitions';
@@ -107,6 +110,8 @@ import { ReadOrderAcceptance } from './use-cases/read-order-acceptance.use-case'
 import { ReadPublicOrderAcceptance } from './use-cases/read-public-order-acceptance.use-case';
 import { ChangeSocialMediaSettings } from './use-cases/change-social-media-settings.use-case';
 import { ViewSocialMediaSettings } from './use-cases/view-social-media-settings.use-case';
+import { ChangeBusinessDetails } from './use-cases/change-business-details.use-case';
+import { ViewBusinessDetails } from './use-cases/view-business-details.use-case';
 import { ReadPublicFooterDetails } from './use-cases/read-public-footer-details.use-case';
 import { ChangeStorefrontListingSettings } from './use-cases/change-storefront-listing-settings.use-case';
 import {
@@ -3503,7 +3508,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
     });
   });
 
-  describe('Social media and ABN (footer pages, phase 4)', () => {
+  describe('Social media (footer pages, phase 4)', () => {
     const saveSocial = (input: Record<string, unknown>, context = adminCtx()) =>
       new ChangeSocialMediaSettings(gate, deps).execute(context, input);
     const footer = () => new ReadPublicFooterDetails(gate, deps).execute(anonymous, {});
@@ -3512,7 +3517,8 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
 
     it('shows every network off with no link and no ABN, version 0, before any change', async () => {
       const view = await new ViewSocialMediaSettings(gate, deps).execute(adminCtx(), {});
-      expect(view.ok && view.value).toHaveLength(19);
+      expect(view.ok && view.value).toHaveLength(18);
+      expect(view.ok && view.value.some((row) => row.code === 'company-abn')).toBe(false);
       expect(view.ok && view.value.every((row) => row.version === 0)).toBe(true);
       expect(view.ok && view.value.find((row) => row.code === 'social-x-enabled')?.value).toBe(
         'off',
@@ -3539,10 +3545,16 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
             value: 'https://www.tiktok.com/@mondapac',
             expectedVersion: 0,
           },
-          { code: 'company-abn', value: ABN, expectedVersion: 0 },
         ],
       });
       expect(saved.ok).toBe(true);
+      expect(
+        (
+          await new ChangeBusinessDetails(gate, deps).execute(adminCtx(), {
+            changes: [{ code: 'company-abn', value: ABN, expectedVersion: 0 }],
+          })
+        ).ok,
+      ).toBe(true);
       expect(await footer()).toEqual({
         ok: true,
         value: {
@@ -3622,8 +3634,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         `https://instagram.com/${'a'.repeat(300)}`,
       ],
       ['an empty text', 'social-instagram-url', ''],
-      ['an ABN with wrong check digits', 'company-abn', '51824753557'],
-      ['an ABN with spaces', 'company-abn', '51 824 753 556'],
+      ['the ABN, now on Business details', 'company-abn', '51824753556'],
       ['a switch that is not on or off', 'social-instagram-enabled', 'yes'],
     ])('refuses %s', async (_name, code, value) => {
       const result = await saveSocial({ changes: [{ code, value, expectedVersion: 0 }] });
@@ -3680,6 +3691,188 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       });
       store.failReads = true;
       expect(await footer()).toEqual({ ok: true, value: { social: [], abn: null } });
+    });
+  });
+
+  describe('Business details (footer management, phase 4)', () => {
+    const saveBusiness = (input: Record<string, unknown>, context = adminCtx()) =>
+      new ChangeBusinessDetails(gate, deps).execute(context, input);
+    const ABN = '51824753556';
+
+    it('shows every field as none at version 0 before any change, in the page order', async () => {
+      const view = await new ViewBusinessDetails(gate, deps).execute(adminCtx(), {});
+      expect(view.ok && view.value.map((row) => [row.code, row.value, row.version])).toEqual([
+        ['business-legal-name', 'none', 0],
+        ['business-trading-name', 'none', 0],
+        ['company-abn', 'none', 0],
+        ['business-address-street', 'none', 0],
+        ['business-address-city', 'none', 0],
+        ['business-address-state', 'none', 0],
+        ['business-address-postcode', 'none', 0],
+        ['business-address-country', 'none', 0],
+      ]);
+    });
+
+    it('saves every field together and audits each as set, never the text', async () => {
+      const saved = await saveBusiness({
+        changes: [
+          { code: 'business-legal-name', value: 'MONDA PAC PTY LTD', expectedVersion: 0 },
+          { code: 'business-trading-name', value: 'Mondapac', expectedVersion: 0 },
+          { code: 'company-abn', value: ABN, expectedVersion: 0 },
+          { code: 'business-address-street', value: 'U 10 80 Example Esp', expectedVersion: 0 },
+          { code: 'business-address-city', value: 'Clontarf', expectedVersion: 0 },
+          { code: 'business-address-state', value: 'QLD', expectedVersion: 0 },
+          { code: 'business-address-postcode', value: '4019', expectedVersion: 0 },
+          { code: 'business-address-country', value: 'AU', expectedVersion: 0 },
+        ],
+      });
+      expect(saved.ok).toBe(true);
+      expect(spentProofs).toEqual(['settings.business-details.change']);
+      expect(
+        audit.entries.map(({ action, targetId, before, after }) => [
+          action,
+          targetId,
+          before,
+          after,
+        ]),
+      ).toEqual(
+        [
+          'business-legal-name',
+          'business-trading-name',
+          'company-abn',
+          'business-address-street',
+          'business-address-city',
+          'business-address-state',
+          'business-address-postcode',
+          'business-address-country',
+        ].map((code) => [
+          'settings.market-text-setting.changed',
+          code,
+          { set: false },
+          { set: true, version: 1 },
+        ]),
+      );
+      const text = JSON.stringify(audit.entries);
+      expect(text).not.toContain('MONDA PAC');
+      expect(text).not.toContain('Clontarf');
+      // The ABN the footer already reads keeps its code.
+      expect(await new ReadPublicFooterDetails(gate, deps).execute(anonymous, {})).toMatchObject({
+        ok: true,
+        value: { abn: ABN },
+      });
+    });
+
+    it('saves nothing without a fresh two-step code', async () => {
+      proofLeft = false;
+      const result = await saveBusiness({
+        changes: [{ code: 'company-abn', value: ABN, expectedVersion: 0 }],
+      });
+      expect(result).toEqual({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey: 'settings.business-details.change' },
+      });
+      expect(store.written).toHaveLength(0);
+      expect(audit.entries).toHaveLength(0);
+    });
+
+    it('keeps Persian text with a zero-width non-joiner', async () => {
+      const result = await saveBusiness({
+        changes: [{ code: 'business-trading-name', value: 'موندا\u200Cپک', expectedVersion: 0 }],
+      });
+      expect(result.ok).toBe(true);
+    });
+
+    it('clears a field with none', async () => {
+      await saveBusiness({
+        changes: [{ code: 'business-legal-name', value: 'MONDA PAC PTY LTD', expectedVersion: 0 }],
+      });
+      const cleared = await saveBusiness({
+        changes: [{ code: 'business-legal-name', value: 'none', expectedVersion: 1 }],
+      });
+      expect(cleared.ok).toBe(true);
+      const view = await new ViewBusinessDetails(gate, deps).execute(adminCtx(), {});
+      expect(view.ok && view.value[0]).toMatchObject({ value: 'none', version: 2 });
+    });
+
+    it.each([
+      ['an empty legal name', 'business-legal-name', ''],
+      ['a legal name over 150 characters', 'business-legal-name', 'A'.repeat(151)],
+      ['a leading space', 'business-legal-name', ' MONDA PAC'],
+      ['a trailing space', 'business-trading-name', 'Mondapac '],
+      ['two spaces in a row', 'business-trading-name', 'Monda  pac'],
+      ['a line break', 'business-address-street', '10 Example St\nUnit 2'],
+      ['markup', 'business-legal-name', '<b>MONDA</b>'],
+      ['a bidirectional override', 'business-legal-name', 'MONDA\u202EPAC'],
+      ['a city over 60 characters', 'business-address-city', 'C'.repeat(61)],
+      ['a state over 30 characters', 'business-address-state', 'S'.repeat(31)],
+      ['an ABN with wrong check digits', 'company-abn', '51824753557'],
+      ['an ABN with spaces', 'company-abn', '51 824 753 556'],
+      ['a postcode of two digits', 'business-address-postcode', '40'],
+      ['a postcode with markup', 'business-address-postcode', '40<1'],
+      ['a country in lower case', 'business-address-country', 'au'],
+      ['a country name', 'business-address-country', 'Australia'],
+      ['a social link', 'social-x-url', 'https://x.com/mondapac'],
+      ['None as a legal name', 'business-legal-name', 'None'],
+      ['NONE as a postcode', 'business-address-postcode', 'NONE'],
+      ['a zero-width joiner', 'business-trading-name', 'Monda\u200Dpac'],
+      ['a Hangul filler that renders blank', 'business-legal-name', '\u3164'],
+      ['a private-use character', 'business-legal-name', 'MONDA\uE000'],
+      ['stacked combining marks', 'business-legal-name', 'MONDA\u0301\u0301\u0301'],
+      ['text not in NFC', 'business-address-city', 'Caf\u0065\u0301'],
+      ['a Latin word with a Cyrillic letter', 'business-legal-name', 'MONDA P\u0410C PTY LTD'],
+      ['a postcode of 13 characters', 'business-address-postcode', '1234567890123'],
+      ['a postcode starting with a hyphen', 'business-address-postcode', '-4019'],
+      ['an unassigned country code', 'business-address-country', 'XX'],
+      ['the unknown-region code', 'business-address-country', 'ZZ'],
+    ])('refuses %s', async (_name, code, value) => {
+      const result = await saveBusiness({ changes: [{ code, value, expectedVersion: 0 }] });
+      expect(result).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+      expect(store.written).toHaveLength(0);
+    });
+
+    it.each([
+      ['an Iranian postcode with a hyphen', 'business-address-postcode', '12345-67890'],
+      ['a UK postcode', 'business-address-postcode', 'SW1A 1AA'],
+      ['New Zealand', 'business-address-country', 'NZ'],
+      ['a Cyrillic name in its own word', 'business-trading-name', 'Mondapac Москва'],
+      ['an accented name in NFC', 'business-address-city', 'Caf\u00E9'],
+    ])('accepts %s', async (_name, code, value) => {
+      const result = await saveBusiness({ changes: [{ code, value, expectedVersion: 0 }] });
+      expect(result.ok).toBe(true);
+    });
+
+    it('accepts a 150-character legal name counted in characters, not code units', async () => {
+      const result = await saveBusiness({
+        changes: [{ code: 'business-legal-name', value: 'ش'.repeat(150), expectedVersion: 0 }],
+      });
+      expect(result.ok).toBe(true);
+    });
+
+    it('refuses a stale version, an acting-as session and a seller', async () => {
+      const changes = [{ code: 'business-address-state', value: 'QLD', expectedVersion: 0 }];
+      expect((await saveBusiness({ changes })).ok).toBe(true);
+      expect(await saveBusiness({ changes })).toMatchObject({
+        ok: false,
+        error: { code: 'settings.conflict' },
+      });
+      const next = [{ code: 'business-address-state', value: 'NSW', expectedVersion: 1 }];
+      expect(await saveBusiness({ changes: next }, actingAs(adminCtx()))).toMatchObject({
+        ok: false,
+      });
+      expect(await saveBusiness({ changes: next }, sellerCtx())).toMatchObject({ ok: false });
+    });
+
+    it('declares protected keys on the view and the change', () => {
+      expect(ViewBusinessDetails.access.rule).toEqual({
+        kind: 'permissions',
+        allOf: ['settings.business-details.view'],
+      });
+      expect(ChangeBusinessDetails.access.rule).toEqual({
+        kind: 'permissions',
+        allOf: ['settings.business-details.manage'],
+      });
+      expect(SETTINGS_BUSINESS_DETAILS_VIEW.protected).toBe(true);
+      expect(SETTINGS_BUSINESS_DETAILS_MANAGE.protected).toBe(true);
     });
   });
 
@@ -4955,12 +5148,17 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
   });
 });
 
-describe('social media settings audit targets', () => {
-  it('lists every switch among the choice targets and every link and the ABN among the text targets', () => {
+describe('social media and business details audit targets', () => {
+  it('lists every switch among the choice targets and every link and business detail among the text targets', () => {
     const social = SETTING_DEFINITIONS.filter((d) => SOCIAL_CODES.includes(d.code));
-    expect(social).toHaveLength(19);
+    expect(social).toHaveLength(18);
+    const business = SETTING_DEFINITIONS.filter((d) => BUSINESS_CODES.includes(d.code));
+    expect(business).toHaveLength(8);
     const switches = social.filter((d) => d.code.endsWith('-enabled')).map((d) => d.code);
-    const texts = social.filter((d) => !d.code.endsWith('-enabled')).map((d) => d.code);
+    const texts = [
+      ...social.filter((d) => !d.code.endsWith('-enabled')).map((d) => d.code),
+      ...business.map((d) => d.code),
+    ];
     expect(
       switches.filter((code) => !(SETTING_TARGET_IDS as readonly string[]).includes(code)),
     ).toEqual([]);

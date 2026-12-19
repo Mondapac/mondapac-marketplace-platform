@@ -303,6 +303,12 @@ function mount(
           canRestructure={options.canRestructure ?? false}
           startEditing={options.startEditing ?? false}
           csrfToken="csrf-1"
+          changesList={{
+            paging: 'pages',
+            accountId: id(900),
+            marketId: 'AU',
+            csrfToken: 'csrf-1',
+          }}
         />
       ) : (
         <AttributesView
@@ -687,7 +693,16 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     serve({
       'GET catalog/admin/attributes?': ok(page(locales, [row(locales, 1)])),
       [`GET catalog/admin/attributes/${id(1)}`]: ok(withSecond),
+      'GET lists/admin/saved-filters?listKey=admin.catalog.attribute-changes': ok({
+        items: [],
+        canShare: false,
+      }),
       [`GET catalog/admin/attributes/${id(1)}/changes?`]: ok({
+        total: 1,
+        page: 1,
+        pageSize: 25,
+        paging: 'pages',
+        hasNext: false,
         items: [
           {
             revisionNo: 2,
@@ -703,7 +718,6 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
             source: 'admin',
           },
         ],
-        next: null,
       }),
       [`GET catalog/admin/attributes/${id(1)}/revisions?`]: ok({
         items: [
@@ -781,6 +795,21 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     expect(within(panel).getByText('1 setting · 1 value changed')).toBeTruthy();
     expect(within(panel).getByText('Created')).toBeTruthy();
     expect((await within(panel).findAllByText('Longest text')).length).toBeGreaterThan(0);
+
+    // The Changes view is a super list: rows, the total and the page controls of the Market.
+    fireEvent.click(within(panel).getByRole('button', { name: 'Changes' }));
+    expect(await within(panel).findByText(/1.1 of 1/)).toBeTruthy();
+    expect(within(panel).getAllByText('Longest text').length).toBeGreaterThan(0);
+    expect(
+      call.mock.calls.some(
+        ([method, path]) =>
+          method === 'GET' &&
+          typeof path === 'string' &&
+          path.includes('/changes?') &&
+          path.includes('paging=pages') &&
+          path.includes('pageSize=25'),
+      ),
+    ).toBe(true);
 
     fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
     expect(assign).toHaveBeenCalledWith('/catalog/attributes');

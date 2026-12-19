@@ -673,11 +673,13 @@ export interface SettingDefinition {
 }
 
 /**
- * The storefront footer's social media links and the company ABN (footer pages, phase 4). Each
+ * The storefront footer's social media links (footer pages, phase 4; the company ABN moved to the
+ * Business details below in footer management phase 4). Each
  * network has two settings: `social-<network>-enabled` (off by default) and `social-<network>-url`
  * (`none` until an admin enters one). The footer shows a network only when it is on AND has a
  * link; the link must be `https` on that network's own host. The public route
- * `GET settings/public/footer` answers exactly those links and the ABN to the buyer site.
+ * `GET settings/public/footer` answers exactly those links, and the business details below, to the
+ * buyer site.
  */
 export const SOCIAL_NETWORKS = [
   'instagram',
@@ -737,15 +739,106 @@ export function isValidAbn(value: string): boolean {
   return sum % 89 === 0;
 }
 
-/** Every code of the Social media page (the switches, the links and the ABN), as it shows and saves them. */
-export const SOCIAL_CODES: readonly string[] = Object.freeze([
-  ...SOCIAL_NETWORKS.flatMap((network) => [socialEnabledCode(network), socialUrlCode(network)]),
+/** Every code of the Social media page (the switches and the links), as it shows and saves them. */
+export const SOCIAL_CODES: readonly string[] = Object.freeze(
+  SOCIAL_NETWORKS.flatMap((network) => [socialEnabledCode(network), socialUrlCode(network)]),
+);
+
+/**
+ * The company's business details (footer management phase 4, owner decision Q4 of 19 Dec 2026):
+ * Settings › General › Business details is the one place the legal name, trading name, ABN and
+ * address are kept. The footer's company line, the search engines' organisation data and the mail
+ * footer read them from here; no other page edits them. Each is `none` until an admin enters it.
+ * `company-abn` keeps its code (it was on the Social media page), so a stored ABN stays in force.
+ */
+export const BUSINESS_LEGAL_NAME_CODE = 'business-legal-name';
+export const BUSINESS_TRADING_NAME_CODE = 'business-trading-name';
+export const BUSINESS_STREET_CODE = 'business-address-street';
+export const BUSINESS_CITY_CODE = 'business-address-city';
+export const BUSINESS_STATE_CODE = 'business-address-state';
+export const BUSINESS_POSTCODE_CODE = 'business-address-postcode';
+export const BUSINESS_COUNTRY_CODE = 'business-address-country';
+
+/** The longest value of each free-text field, in characters (as the SEO page allowed). */
+export const BUSINESS_TEXT_MAX = Object.freeze({
+  [BUSINESS_LEGAL_NAME_CODE]: 150,
+  [BUSINESS_TRADING_NAME_CODE]: 100,
+  [BUSINESS_STREET_CODE]: 100,
+  [BUSINESS_CITY_CODE]: 60,
+  [BUSINESS_STATE_CODE]: 30,
+}) as Readonly<Record<string, number>>;
+
+// Controls, invisible format characters (bidirectional marks, overrides and isolates: a visual
+// spoof), line and paragraph separators, surrogates, private-use and unassigned code points,
+// invisible letters that render as a blank (Hangul fillers, the braille blank, the combining
+// grapheme joiner) and markup characters. U+200C (zero-width non-joiner) stays allowed: Persian
+// needs it (Hassan, PR 1930 finding 2).
+const FORBIDDEN_TEXT =
+  /(?!\u200C)[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\u034F\u115F\u1160\u2800\u3164\uFFA0<>]/u;
+/** More than two combining marks in a row ("Zalgo" text spilling over the footer). */
+const STACKED_MARKS = /\p{M}{3,}/u;
+const LATIN = /\p{Script=Latin}/u;
+const CYRILLIC_OR_GREEK = /[\p{Script=Cyrillic}\p{Script=Greek}]/u;
+
+/**
+ * Plain text of 1 to `max` characters (code points): in NFC, trimmed (no white space at either
+ * end), no double spaces, no character of {@link FORBIDDEN_TEXT}, at most two combining marks in a
+ * row, and no word that mixes Latin with Cyrillic or Greek letters (a look-alike legal name,
+ * Hassan finding 3). Any spelling of `none` is refused: the word itself stands for "not set".
+ */
+export function isPlainBusinessText(value: string, max: number): boolean {
+  const count = Array.from(value).length;
+  return (
+    count >= 1 &&
+    count <= max &&
+    value.normalize('NFC') === value &&
+    value.trim() === value &&
+    value.toLowerCase() !== SOCIAL_NONE &&
+    !/\s{2,}/u.test(value) &&
+    !FORBIDDEN_TEXT.test(value) &&
+    !STACKED_MARKS.test(value) &&
+    !value.split(/\s+/u).some((word) => LATIN.test(word) && CYRILLIC_OR_GREEK.test(word))
+  );
+}
+
+/** A postcode: 3 to 12 Latin letters, digits, spaces or hyphens (any Market's format). */
+const POSTCODE_VALUE = /^(?=.{3,12}$)[A-Za-z0-9](?:[A-Za-z0-9 -]*[A-Za-z0-9])?$/;
+/** A country as its ISO 3166-1 alpha-2 code in capitals, such as `AU`. */
+const COUNTRY_VALUE = /^[A-Z]{2}$/;
+const REGION_NAMES = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+/**
+ * Whether two capitals name a country or territory the platform's ICU data knows (Hassan finding
+ * 4): `XX`, `ZZ` and other unassigned codes have no name and are refused.
+ */
+export function isKnownCountry(value: string): boolean {
+  if (!COUNTRY_VALUE.test(value) || value === 'ZZ' || value === 'EU' || value === 'UN')
+    return false;
+  try {
+    return REGION_NAMES.of(value) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+/** Every code of the Business details page, in the page's order, as it shows and saves them. */
+export const BUSINESS_CODES: readonly string[] = Object.freeze([
+  BUSINESS_LEGAL_NAME_CODE,
+  BUSINESS_TRADING_NAME_CODE,
   COMPANY_ABN_CODE,
+  BUSINESS_STREET_CODE,
+  BUSINESS_CITY_CODE,
+  BUSINESS_STATE_CODE,
+  BUSINESS_POSTCODE_CODE,
+  BUSINESS_COUNTRY_CODE,
 ]);
-/** The codes whose value is a link or the ABN: audited as set or not set, never as text. */
-export const SOCIAL_TEXT_CODES: readonly string[] = Object.freeze([
+
+/**
+ * The codes whose value is free text (a link, the ABN, a business detail): audited as set or not
+ * set, never as text (ADR-0009); the text itself is on the setting's history row.
+ */
+export const TEXT_VALUE_CODES: readonly string[] = Object.freeze([
   ...SOCIAL_NETWORKS.map(socialUrlCode),
-  COMPANY_ABN_CODE,
+  ...BUSINESS_CODES,
 ]);
 
 const SOCIAL_DEFINITIONS: readonly SettingDefinition[] = SOCIAL_NETWORKS.flatMap(
@@ -766,17 +859,57 @@ const SOCIAL_DEFINITIONS: readonly SettingDefinition[] = SOCIAL_NETWORKS.flatMap
       safeValue: SOCIAL_NONE,
     },
   ],
-).concat([
+);
+
+/** A Business details text field: `none`, or plain text of its own length. */
+const businessText = (code: string, label: string): SettingDefinition => {
+  const max = BUSINESS_TEXT_MAX[code]!;
+  return {
+    code,
+    label,
+    values: [SOCIAL_NONE],
+    // A first, cheap bound; `valid` checks the characters and the length in code points.
+    pattern: new RegExp(`^[^\\s][\\s\\S]{0,${max * 2 - 1}}$`, 'u'),
+    valid: (value) => isPlainBusinessText(value, max),
+    defaultValue: SOCIAL_NONE,
+    safeValue: SOCIAL_NONE,
+  };
+};
+
+const BUSINESS_DEFINITIONS: readonly SettingDefinition[] = [
+  businessText(BUSINESS_LEGAL_NAME_CODE, 'Business details: legal name'),
+  businessText(BUSINESS_TRADING_NAME_CODE, 'Business details: trading name'),
   {
     code: COMPANY_ABN_CODE,
-    label: 'Footer: company ABN',
+    label: 'Business details: ABN',
     values: [SOCIAL_NONE],
     pattern: ABN_VALUE,
     valid: isValidAbn,
     defaultValue: SOCIAL_NONE,
     safeValue: SOCIAL_NONE,
   },
-]);
+  businessText(BUSINESS_STREET_CODE, 'Business details: street address'),
+  businessText(BUSINESS_CITY_CODE, 'Business details: suburb or city'),
+  businessText(BUSINESS_STATE_CODE, 'Business details: state'),
+  {
+    code: BUSINESS_POSTCODE_CODE,
+    label: 'Business details: postcode',
+    values: [SOCIAL_NONE],
+    pattern: POSTCODE_VALUE,
+    valid: (value) => value.toLowerCase() !== SOCIAL_NONE,
+    defaultValue: SOCIAL_NONE,
+    safeValue: SOCIAL_NONE,
+  },
+  {
+    code: BUSINESS_COUNTRY_CODE,
+    label: 'Business details: country',
+    values: [SOCIAL_NONE],
+    pattern: COUNTRY_VALUE,
+    valid: isKnownCountry,
+    defaultValue: SOCIAL_NONE,
+    safeValue: SOCIAL_NONE,
+  },
+];
 
 /**
  * The Agents (marketers) module settings (ADR-0045 decision 9, data design `agents.md` section 6;
@@ -1813,6 +1946,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     safeValue: MONTHLY_REVENUE_TARGET_NONE,
   },
   ...SOCIAL_DEFINITIONS,
+  ...BUSINESS_DEFINITIONS,
   ...AGENTS_DEFINITIONS,
   ...STOREFRONT_LISTING_DEFINITIONS,
   ...FOOD_DATA_DEFINITIONS,

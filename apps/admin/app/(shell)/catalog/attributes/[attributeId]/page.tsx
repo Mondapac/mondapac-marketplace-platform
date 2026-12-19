@@ -1,4 +1,5 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { AttributeDetailPage } from '../../../../../src/attributes/attribute-detail-page.tsx';
@@ -8,6 +9,9 @@ import {
   VIEW_PERMISSION,
 } from '../../../../../src/attributes/types.ts';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
+import { panelHostFor } from '../../../../../src/server/bff.ts';
+import { panelConfig } from '../../../../../src/server/config.ts';
+import { serverGet } from '../../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../../src/server/session.ts';
 
 export async function generateMetadata() {
@@ -33,6 +37,10 @@ export default async function AttributePage({
   if (gate.kind === 'unavailable') {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
+  // List paging (settings): page numbers only when the Market says so; unreadable means Previous and next.
+  const mode = await serverGet<{ readonly listPaging: string }>('settings/admin/list-paging');
+  const paging = mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next';
+  const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   const title = t('attributes.title');
   const { permissionKeys, csrfToken } = gate.session;
   return (
@@ -44,6 +52,7 @@ export default async function AttributePage({
           canEdit={permissionKeys.includes(EDIT_PERMISSION)}
           canRestructure={permissionKeys.includes(RESTRUCTURE_PERMISSION)}
           csrfToken={csrfToken}
+          changesList={{ paging, accountId: gate.session.accountId, marketId, csrfToken }}
           startEditing={startEditing}
         />
       ) : (

@@ -44,6 +44,7 @@ import { CarrierTrackingLinks } from './use-cases/carrier-tracking-links.use-cas
 import { CarrierShipmentQuery } from './use-cases/carrier-shipment.use-case';
 import { ReceiveCarrierWebhook } from './use-cases/receive-carrier-webhook.use-case';
 import { RecordingSecurityEvents } from '../../../../test/support/recording-security-events';
+import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 
 // The `real_time_delivery` flows in memory on both Market fixtures (AU: Mondapac Drive around
 // greater-brisbane; ZZ: "Zed Courier" in zz-central only): the strategy, one booking per seller
@@ -145,7 +146,7 @@ describe.each([
       : { apiKeys: {}, webhookSecrets: {} };
     deps = {
       ...deps,
-      carrierPolicy: new ConfigCarrierPolicy(markets, areas, secrets),
+      carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), secrets),
       webhookSignature: new DriveWebhookSignature(secrets.webhookSecrets, clock),
     };
   };
@@ -164,12 +165,12 @@ describe.each([
       policy: {
         currency: () => markets.get(market.marketId).defaultCurrency,
         timeZone: () => markets.get(market.marketId).timezone,
-        deliversTo: () => true,
+        deliversTo: () => Promise.resolve(true),
         fleetNoUpdateMinutes: () => 30,
         fleetFallbackCapMinor: () => 1000,
         quoteBounds: () => null,
         regionOfPostcode: () => null,
-        deliveryAreaOutlines: () => ({ areas: [], source: null }),
+        deliveryAreaOutlines: () => Promise.resolve({ areas: [], source: null }),
       },
       sellers: undefined as never,
       audit: undefined as never,
@@ -320,6 +321,20 @@ describe.each([
       expect(await book()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
       pickups.answer = err({ code: 'pickup.unavailable' });
       expect(await book()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+      expect(bookings.rows.size).toBe(0);
+      expect(written).toEqual([]);
+    });
+
+    it('answers unavailable when the ServiceAreas cannot be read, never routing as outside every area', async () => {
+      const policy = deps.carrierPolicy as ConfigCarrierPolicy;
+      deps = {
+        ...deps,
+        carrierPolicy: Object.assign(Object.create(policy) as ConfigCarrierPolicy, {
+          serviceAreaOf: () => Promise.reject(new Error('database down')),
+        }),
+      };
+      expect(await book()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+      expect(carrier.booked).toEqual([]);
       expect(bookings.rows.size).toBe(0);
       expect(written).toEqual([]);
     });

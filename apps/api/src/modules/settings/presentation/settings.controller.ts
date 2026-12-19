@@ -39,6 +39,8 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { ChangeSocialMediaSettings } from '../application/use-cases/change-social-media-settings.use-case';
 import { ViewSocialMediaSettings } from '../application/use-cases/view-social-media-settings.use-case';
+import { ChangeBusinessDetails } from '../application/use-cases/change-business-details.use-case';
+import { ViewBusinessDetails } from '../application/use-cases/view-business-details.use-case';
 import { ViewStorefrontListingSettings } from '../application/use-cases/view-storefront-listing-settings.use-case';
 import { ChangeStorefrontListingSettings } from '../application/use-cases/change-storefront-listing-settings.use-case';
 import { ViewFoodDataSettings } from '../application/use-cases/view-food-data-settings.use-case';
@@ -99,6 +101,7 @@ import {
   SETTINGS_OFFER_REVIEW_STEP_UP,
   SETTINGS_ORDER_ACCEPTANCE_STEP_UP,
   SETTINGS_FOOD_DATA_STEP_UP,
+  SETTINGS_BUSINESS_DETAILS_STEP_UP,
   SETTINGS_REVIEWS_STEP_UP,
 } from '../contracts/step-up';
 import { closedBody, refusal } from './http-answers';
@@ -243,6 +246,8 @@ export class AdminSettingsController {
     private readonly removeBlockedWord: RemoveReviewsBlockedWord,
     private readonly viewSocialMedia: ViewSocialMediaSettings,
     private readonly changeSocialMedia: ChangeSocialMediaSettings,
+    private readonly viewBusinessDetails: ViewBusinessDetails,
+    private readonly changeBusinessDetails: ChangeBusinessDetails,
     private readonly viewAgents: ViewAgentsSettings,
     private readonly changeAgents: ChangeAgentsSettings,
     private readonly viewStorefrontListing: ViewStorefrontListingSettings,
@@ -1629,8 +1634,8 @@ export class AdminSettingsController {
       'Needs settings.social-media.view (footer pages, phase 4). For each network (instagram, ' +
       'facebook, tiktok, youtube, x, linkedin, pinterest, whatsapp, telegram) ' +
       'social-<network>-enabled (off or on, off by default) and social-<network>-url (none, or an ' +
-      'https link on the network own host), and company-abn (none, or eleven digits), each with ' +
-      'its version (0 while the default is in force).',
+      'https link on the network own host), each with its version (0 while the default is in ' +
+      'force). The company ABN is on GET settings/admin/business-details.',
   })
   @ApiOkResponse({ type: SettingsListBody })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
@@ -1659,8 +1664,7 @@ export class AdminSettingsController {
       'Needs settings.social-media.manage (protected); refused in an acting-as session. `changes` ' +
       'lists each changed setting once with the version the admin saw. All or nothing: a stale ' +
       'version of any of them is 409 settings.conflict and nothing is saved. A link outside its ' +
-      'network host, a link that is not https or an ABN with wrong check digits is ' +
-      'validation.failed. Each change is audited (set or not set) and, where reviewed, opens its ' +
+      'network host or a link that is not https is validation.failed. Each change is audited (set or not set) and, where reviewed, opens its ' +
       'own review request. ' +
       REVIEWED,
   })
@@ -1685,6 +1689,81 @@ export class AdminSettingsController {
     logRoute(
       this.#logger,
       'settings.change-social-media-settings-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
+  @Get('business-details')
+  @ApiOperation({
+    summary: 'The business details of the Market (admin)',
+    description:
+      'Needs settings.business-details.view (Settings › General › Business details; footer ' +
+      'management phase 4). business-legal-name, business-trading-name, company-abn (eleven ' +
+      'digits), business-address-street, business-address-city, business-address-state, ' +
+      'business-address-postcode and business-address-country (ISO 3166-1 alpha-2), each none ' +
+      'until set, with its version (0 while the default is in force). The footer company line, ' +
+      'the search engines organisation data and the mail footer read them.',
+  })
+  @ApiOkResponse({ type: SettingsListBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async businessDetailsSettings(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewBusinessDetails.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-business-details-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsListBody(result.value);
+  }
+
+  @Put('business-details')
+  @HttpCode(200)
+  @RequiresStepUp(SETTINGS_BUSINESS_DETAILS_STEP_UP)
+  @ApiOperation({
+    summary: 'Change the business details of the Market (admin)',
+    description:
+      'Needs settings.business-details.manage (protected); refused in an acting-as session. Every ' +
+      'change needs a fresh two-step proof of this admin (`POST identity/admin/step-up/verify` ' +
+      'for settings.business-details.change; without it 403 second-factor.required with ' +
+      'details.actionKey). `changes` lists each changed field once with the version the admin saw. All or nothing: a ' +
+      'stale version of any of them is 409 settings.conflict and nothing is saved. Text that is ' +
+      'too long, not trimmed or holds a control, format or markup character, an ABN with wrong ' +
+      'check digits, a postcode outside 3 to 12 letters or digits or a country that is not a ' +
+      'known ISO code is validation.failed; none clears a field. Each change is audited (set or not ' +
+      'set) and, where reviewed, opens its own review request. ' +
+      REVIEWED,
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeOfferReviewRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putBusinessDetails(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['changes', 'note']);
+    if (invalid !== null) throw invalid;
+    const { changes, note } = requestBody as { changes?: unknown; note?: unknown };
+    const result = await this.changeBusinessDetails.execute(context, { changes, note });
+    logRoute(
+      this.#logger,
+      'settings.change-business-details-route',
       context,
       result.ok ? 'set' : result.error.code,
     );

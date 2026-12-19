@@ -12,7 +12,10 @@ import {
 import type { AppConfig } from '../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
+import {
+  SERVICE_AREA_READER,
+  type ServiceAreaReader,
+} from '../../../platform/market-config/service-area-reader';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
   SUBJECT_KEY_SERVICE,
@@ -386,14 +389,14 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: SERVICE_AREAS,
-    inject: [ServiceAreaDirectory],
-    useFactory: (directory: ServiceAreaDirectory): ServiceAreas =>
+    inject: [SERVICE_AREA_READER],
+    useFactory: (directory: ServiceAreaReader): ServiceAreas =>
       new DirectoryServiceAreas(directory),
   },
   {
     provide: ONBOARDING_AREAS,
-    inject: [ServiceAreaDirectory],
-    useFactory: (directory: ServiceAreaDirectory): OnboardingAreas =>
+    inject: [SERVICE_AREA_READER],
+    useFactory: (directory: ServiceAreaReader): OnboardingAreas =>
       new DirectoryServiceAreas(directory),
   },
   {

@@ -5,7 +5,7 @@ export default function Loading() {
   return (
     <SettingsLoading
       titleKey="social-media-settings.title"
-      sections={[{ fields: 2 }, { fields: 2 }, { fields: 2 }, { fields: 1 }]}
+      sections={[{ fields: 2 }, { fields: 2 }, { fields: 2 }]}
     />
   );
 }

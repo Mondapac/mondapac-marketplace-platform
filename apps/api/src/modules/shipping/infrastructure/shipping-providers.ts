@@ -4,7 +4,10 @@ import { CLOCK } from '../../../platform/clock/clock.module';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
+import {
+  SERVICE_AREA_READER,
+  type ServiceAreaReader,
+} from '../../../platform/market-config/service-area-reader';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import {
@@ -88,8 +91,8 @@ export const shippingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: SHIPPING_POLICY,
-    inject: [MarketRegistry, ServiceAreaDirectory],
-    useFactory: (markets: MarketRegistry, areas: ServiceAreaDirectory): ShippingPolicy =>
+    inject: [MarketRegistry, SERVICE_AREA_READER],
+    useFactory: (markets: MarketRegistry, areas: ServiceAreaReader): ShippingPolicy =>
       new ConfigShippingPolicy(markets, areas),
   },
   {
@@ -105,10 +108,10 @@ export const shippingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: CARRIER_POLICY,
-    inject: [MarketRegistry, ServiceAreaDirectory, APP_CONFIG],
+    inject: [MarketRegistry, SERVICE_AREA_READER, APP_CONFIG],
     useFactory: (
       markets: MarketRegistry,
-      areas: ServiceAreaDirectory,
+      areas: ServiceAreaReader,
       config: AppConfig,
     ): ConfigCarrierPolicy => new ConfigCarrierPolicy(markets, areas, config.mondapacDrive),
   },

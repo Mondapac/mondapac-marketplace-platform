@@ -276,35 +276,48 @@ describe.each(['AU', 'ZZ'] as const)('attribute revision history in market %s', 
     ).resolves.toEqual({ ok: false, error: { code: 'revision.not-found' } });
   });
 
-  it('lists the changes of all revisions, filtered and keyset paged', async () => {
-    const all = await changes().execute(context(), { attributeId: ID(1), limit: 200 });
+  it('lists the changes of all revisions, filtered, sorted and page-numbered', async () => {
+    const all = await changes().execute(context(), { attributeId: ID(1), pageSize: 200 });
     // 1 + 30 (rev 2: maxLength and 30 values) ... 31 + 2 + 1.
+    expect(all.ok && all.value.total).toBe(34);
     expect(all.ok && all.value.items.length).toBe(34);
     expect(all.ok && all.value.items[0]).toMatchObject({ revisionNo: 4, label: 'Value active' });
-    const first = await changes().execute(context(), { attributeId: ID(1), limit: 5 });
-    expect(first.ok && first.value.items).toHaveLength(5);
-    const next = first.ok ? first.value.next : null;
-    expect(next).not.toBeNull();
+    const oldest = await changes().execute(context(), {
+      attributeId: ID(1),
+      pageSize: 200,
+      direction: 'asc',
+    });
+    expect(oldest.ok && oldest.value.items[0]?.revisionNo).toBe(2);
+    await expect(
+      changes().execute(context(), { attributeId: ID(1), pageSize: 1, page: 10_001 }),
+    ).resolves.toMatchObject({ ok: false, error: { code: 'validation.failed' } });
     const seen = new Set<string>();
-    let cursor: string | null = next;
-    if (first.ok) first.value.items.forEach((row) => seen.add(`${row.revisionNo}${row.field}`));
-    while (cursor !== null) {
-      const page = await changes().execute(context(), {
+    for (let page = 1; page <= 7; page += 1) {
+      const answer = await changes().execute(context(), {
         attributeId: ID(1),
-        limit: 5,
-        after: cursor,
+        pageSize: 5,
+        page,
+        paging: 'pages',
       });
-      if (!page.ok) throw new Error('page failed');
-      page.value.items.forEach((row) => seen.add(`${row.revisionNo}${row.field}`));
-      cursor = page.value.next;
+      if (!answer.ok) throw new Error('page failed');
+      expect(answer.value).toMatchObject({ page, pageSize: 5, paging: 'pages', total: 34 });
+      expect(answer.value.hasNext).toBe(page < 7);
+      answer.value.items.forEach((row) => seen.add(`${row.revisionNo}${row.field}`));
     }
     expect(seen.size).toBe(34);
+    const prevNext = await changes().execute(context(), {
+      attributeId: ID(1),
+      pageSize: 30,
+      paging: 'prev-next',
+    });
+    expect(prevNext.ok && prevNext.value).toMatchObject({ total: null, hasNext: true });
+    expect(prevNext.ok && prevNext.value.items).toHaveLength(30);
     const added = await changes().execute(context(), {
       attributeId: ID(1),
       group: 'added',
       from: '2026-10-02',
       to: '2026-10-02',
-      limit: 200,
+      pageSize: 200,
     });
     expect(added.ok && added.value.items).toHaveLength(30);
     const one = await changes().execute(context(), { attributeId: ID(1), revision: 4 });
@@ -319,7 +332,7 @@ describe.each(['AU', 'ZZ'] as const)('attribute revision history in market %s', 
       changes().execute(context(), { attributeId: ID(1), group: 'nope' }),
     ).resolves.toMatchObject({ ok: false, error: { code: 'validation.failed' } });
     await expect(
-      changes().execute(context(), { attributeId: ID(1), after: 'x' }),
+      changes().execute(context(), { attributeId: ID(1), page: 0 }),
     ).resolves.toMatchObject({ ok: false, error: { code: 'validation.failed' } });
     await expect(
       revisions().execute(context(), { attributeId: ID(1), stray: 1 }),
@@ -380,26 +393,12 @@ describe.each(['AU', 'ZZ'] as const)('attribute revision history in market %s', 
     );
   };
 
-  it('resumes past the scan budget instead of cutting a long history or refusing the export', async () => {
+  it('reads a long history whole for the list and the export, never cutting it', async () => {
     seedLong((no) => (no === 3 ? 'needle' : `L${no}`));
-    const found: number[] = [];
-    let cursor: string | null = null;
-    let pages = 0;
-    do {
-      const page = await changes().execute(context(), {
-        attributeId: ID(2),
-        q: 'needle',
-        limit: 5,
-        ...(cursor === null ? {} : { after: cursor }),
-      });
-      if (!page.ok) throw new Error('page failed');
-      found.push(...page.value.items.map((row) => row.revisionNo));
-      cursor = page.value.next;
-      pages += 1;
-    } while (cursor !== null && pages < 10);
-    expect(cursor).toBeNull();
-    expect(pages).toBeGreaterThan(1);
-    expect(found).toEqual([4, 3]);
+    const page = await changes().execute(context(), { attributeId: ID(2), q: 'needle' });
+    if (!page.ok) throw new Error('page failed');
+    expect(page.value.items.map((row) => row.revisionNo)).toEqual([4, 3]);
+    expect(page.value.total).toBe(2);
     const file = await exporter().execute(context(), { attributeId: ID(2), q: 'needle' });
     expect(file.ok).toBe(true);
     if (!file.ok) return;
@@ -415,7 +414,7 @@ describe.each(['AU', 'ZZ'] as const)('attribute revision history in market %s', 
     );
     const result = await revisions().execute(context(), { attributeId: ID(2), limit: 50 });
     expect(result.ok).toBe(true);
-    const bigger = await changes().execute(context(), { attributeId: ID(2), limit: 200 });
+    const bigger = await changes().execute(context(), { attributeId: ID(2), pageSize: 200 });
     expect(bigger.ok).toBe(true);
     expect(asked.every((ids) => ids.length <= 100)).toBe(true);
     expect(asked.some((ids) => ids.length === 100)).toBe(true);

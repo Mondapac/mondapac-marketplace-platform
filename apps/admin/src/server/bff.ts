@@ -340,6 +340,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/order-acceptance',
     // The footer Social media settings (settings; keys settings.social-media.view / .manage).
     'settings/admin/social-media',
+    // The Business details (settings; keys settings.business-details.view / .manage).
+    'settings/admin/business-details',
     // The storefront Product listings tab (settings; keys settings.storefront-listing.view / .manage).
     'settings/admin/storefront-listing',
     // The storefront Appearance logo (storefront; keys storefront.appearance.view / .manage).
@@ -440,6 +442,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The footer Social media settings (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.social-media.manage.
     'settings/admin/social-media',
+    // The Business details (settings): every changed field with its `expectedVersion`, all or
+    // nothing; protected key settings.business-details.manage.
+    'settings/admin/business-details',
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',
@@ -2251,8 +2256,14 @@ const ATTRIBUTE_CHANGE_SHAPES: Readonly<Record<string, RegExp>> = {
   revision: /^[0-9]{1,9}$/,
   from: /^\d{4}-\d{2}-\d{2}$/,
   to: /^\d{4}-\d{2}-\d{2}$/,
-  after: /^[0-9]{1,9}\.[0-9]{1,9}$/,
-  limit: /^([1-9][0-9]?|1[0-9]{2}|200)$/,
+};
+/** The page query of the Changes list (the list query contract). */
+const ATTRIBUTE_CHANGE_PAGE_SHAPES: Readonly<Record<string, RegExp>> = {
+  sort: /^revision$/,
+  direction: /^(asc|desc)$/,
+  page: /^[1-9][0-9]{0,3}$/,
+  pageSize: /^([1-9][0-9]?|1[0-9]{2}|200)$/,
+  paging: /^(pages|prev-next)$/,
 };
 /** The review queue's search text: 2 to 100 characters once trimmed (the API judges the minimum). */
 const QUEUE_SEARCH_TEXT = /^[\s\S]{1,100}$/;
@@ -3269,9 +3280,14 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     limit: /^([1-9]|[1-4][0-9]|50)$/,
     bulkOnly: /^(true|false)$/,
   },
-  'catalog/admin/attributes/:id/changes': ATTRIBUTE_CHANGE_SHAPES,
+  'catalog/admin/attributes/:id/changes': {
+    ...ATTRIBUTE_CHANGE_SHAPES,
+    ...ATTRIBUTE_CHANGE_PAGE_SHAPES,
+  },
   'catalog/admin/attributes/:id/changes/export': {
     ...ATTRIBUTE_CHANGE_SHAPES,
+    sort: ATTRIBUTE_CHANGE_PAGE_SHAPES['sort'] as RegExp,
+    direction: ATTRIBUTE_CHANGE_PAGE_SHAPES['direction'] as RegExp,
     format: /^(csv|xlsx)$/,
   },
   'commission-payouts/admin/sellers/:id/ledger/export': {
@@ -3538,10 +3554,22 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'revision',
     'from',
     'to',
-    'after',
-    'limit',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
   ],
-  'catalog/admin/attributes/:id/changes/export': ['format', 'group', 'q', 'revision', 'from', 'to'],
+  'catalog/admin/attributes/:id/changes/export': [
+    'format',
+    'group',
+    'q',
+    'revision',
+    'from',
+    'to',
+    'sort',
+    'direction',
+  ],
   'commission-payouts/admin/sellers/:id/ledger/export': [
     'format',
     'columns',

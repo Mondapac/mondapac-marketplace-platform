@@ -619,8 +619,10 @@ export class AttributeAdminController {
     summary: 'List the changes of every revision of an attribute',
     description:
       `${NEEDS} One row per change, newest revision first (the Changes view). Filters: ` +
-      '`group`, `q`, `revision`, `from` and `to` (YYYY-MM-DD, UTC). Keyset paged: `after` is ' +
-      'the `next` of the last page, `limit` 1 to 200 (default 50).',
+      '`group`, `q`, `revision`, `from` and `to` (YYYY-MM-DD, UTC). The list query contract: ' +
+      '`sort` (revision), `direction`, `page`, `pageSize` (1 to 200, default 25) and `paging` ' +
+      '(`pages` with a total, `prev-next` without). More than 10,000 matching changes are ' +
+      'refused (validation.failed on `q`): narrow the filter.',
   })
   @ApiParam(ATTRIBUTE_PARAM)
   @ApiQuery({ name: 'group', required: false })
@@ -628,8 +630,11 @@ export class AttributeAdminController {
   @ApiQuery({ name: 'revision', required: false })
   @ApiQuery({ name: 'from', required: false })
   @ApiQuery({ name: 'to', required: false })
-  @ApiQuery({ name: 'after', required: false })
-  @ApiQuery({ name: 'limit', required: false })
+  @ApiQuery({ name: 'sort', required: false })
+  @ApiQuery({ name: 'direction', required: false })
+  @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'pageSize', required: false })
+  @ApiQuery({ name: 'paging', required: false })
   @ApiOkResponse({ type: AttributeChangeListBody })
   @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
@@ -642,7 +647,10 @@ export class AttributeAdminController {
     @Param('attributeId') attributeId: string,
     @Query() query: Record<string, unknown>,
   ): Promise<AttributeChangeListBody> {
-    const result = await this.listChanges.execute(context, { ...query, attributeId });
+    const result = await this.listChanges.execute(context, {
+      ...numericQuery(query),
+      attributeId,
+    });
     const outcome = result.ok
       ? (JSON.parse(JSON.stringify(result.value)) as AttributeChangeListBody)
       : refusal(result.error, response, context);

@@ -102,10 +102,14 @@ function setUp(
     },
   };
   const areas: OnboardingAreas = {
-    openCodes: () => [],
-    nameOf: () => null,
-    all: () => configured.map((area) => ({ code: area.code, name: area.names['en'] ?? '' })),
-    configured: () => [...configured],
+    openCodes: () => Promise.resolve([]),
+    nameOf: () => Promise.resolve(null),
+    namesOf: () => Promise.resolve(new Map([])),
+    all: () =>
+      Promise.resolve(
+        configured.map((area) => ({ code: area.code, name: area.names['en'] ?? '' })),
+      ),
+    configured: () => Promise.resolve([...configured]),
   };
   let forgotten = 0;
   const areaNames: AreaNameSource = {

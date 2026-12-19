@@ -15,9 +15,10 @@ export interface OrderingPolicy {
   paymentWindowMs(): number;
   /**
    * The delivery zone of a postcode for promotions (free shipping and zone audiences, package
-   * T2): the code of the Market's ServiceArea that holds it; null when none does.
+   * T2): the code of the Market's ServiceArea that holds it; null when none does, and when the
+   * areas cannot be read (fail-closed).
    */
-  deliveryZone(market: MarketContext, postcode: string): string | null;
+  deliveryZone(market: MarketContext, postcode: string): Promise<string | null>;
   /** The most lines one order takes (the cart's own limit). */
   maxLines(): number;
   /**

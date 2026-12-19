@@ -17,7 +17,7 @@ export async function generateMetadata() {
   return { title: t('social-media-settings.title') };
 }
 
-/** Settings › Storefront › Social media: the footer networks, their links and the company ABN. */
+/** Settings › Storefront › Social media: the footer networks and their links. */
 export default async function SocialMediaSettingsPage() {
   const gate = await requireSession();
   const t = await getTranslations();
