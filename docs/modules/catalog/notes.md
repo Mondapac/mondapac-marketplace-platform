@@ -280,7 +280,11 @@ delivery rules, activity icons).
   the publishing unit. `GET catalog/admin/offers/:offerId/review-checklist` shows `required`, the
   activities with their items, and the stored ticks. A bulk approval names no item, so a seller's
   first Offer with a checklist is skipped there (`offer.checklist-incomplete`). An Offer the
-  risk-based policy publishes at once (no review step) is never ticked.
+  risk-based policy publishes at once (no review step) is never ticked. Ticks are stored only at
+  the first publication approval, never on later edits. As for sellers, the checklist is read before
+  the publishing unit, so an item added in that moment is not required for that approval; an
+  inactive activity the seller still carries keeps its items; a seller with no activity needs no
+  tick.
 - `PUT .../:id` (edit) may turn an activity off only while no seller carries it
   (`business-activity.in-use`, 409; unread usage is 503): otherwise the deactivate route moves the
   sellers first (ADR-0040 obligation 2).

@@ -2,6 +2,9 @@
 -- seller's first Offer (ADR-0040 decision 4). One row per ticked item; insert-only. The item's text
 -- at the time is in the activity's revisions (catalog.business_activity_revisions).
 
+-- The foreign key takes a lock on catalog.offers: give up rather than queue behind a long writer.
+SET lock_timeout = '5s';
+
 -- CreateTable
 CREATE TABLE "catalog"."offer_review_checklist_ticks" (
     "market_id" VARCHAR(8) NOT NULL,
