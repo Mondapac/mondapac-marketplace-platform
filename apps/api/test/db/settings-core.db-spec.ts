@@ -688,7 +688,7 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
 
     it('stores a long Persian legal name and the ABN the footer reads', async () => {
       const legal = `MONDA PAC PTY LTD ${'ش'.repeat(120)}`;
-      const saved = await new ChangeBusinessDetails(gate, deps).execute(
+      const saved = await new ChangeBusinessDetails(gate, { ...deps, stepUp: SPENT }).execute(
         admin('settings-db-business-1'),
         {
           changes: [
