@@ -239,9 +239,9 @@ export async function ensureStarterActivities(admin, locale) {
       entry.departments === null
         ? departments.map((row) => row.id)
         : entry.departments.map((name) => idsByName.get(name)).filter((id) => id !== undefined);
-    if (categoryIds.length !== (entry.departments ?? departments).length) {
-      throw new Error(`starter activity ${entry.code}: a department name is missing from the tree`);
-    }
+    // A scenario whose tree lacks the departments of a starter entry (the E2E seed) skips it;
+    // "General store" always reaches every department the tree has.
+    if (categoryIds.length === 0 && entry.code !== MAIN_ACTIVITY_CODE) continue;
     const existing = byCode.get(entry.code);
     if (existing !== undefined) {
       // Repairs an activity made before the catalog pack ran (no departments), or switched off.
