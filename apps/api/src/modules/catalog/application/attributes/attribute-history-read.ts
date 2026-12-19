@@ -1,4 +1,4 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, MarketContext, Result } from '@mondapac/shared-kernel';
 import { type AccessDeclaration } from '../../../../platform/authz';
 import type { ChangeActorSource } from '../../../../platform/audit/change-trail';
@@ -215,10 +215,12 @@ export function dayOf(raw: unknown, path: string): Result<string | null, Validat
   if (raw === undefined) return ok(null);
   if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return invalid(path, 'format');
   // A real calendar day: 2026-13-45 is refused.
-  const date = new Date(`${raw}T00:00:00Z`);
-  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw
-    ? invalid(path, 'format')
-    : ok(raw);
+  try {
+    Temporal.PlainDate.from(raw, { overflow: 'reject' });
+  } catch {
+    return invalid(path, 'format');
+  }
+  return ok(raw);
 }
 
 export function boolOf(raw: unknown, path: string): Result<boolean, ValidationFailure> {

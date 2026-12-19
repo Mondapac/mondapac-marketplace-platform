@@ -434,9 +434,9 @@ describe.each(['AU', 'ZZ'] as const)('attribute revision history in market %s', 
       market.marketId,
       definitionRecord(ID(3), 'noted', { dataType: 'select' }),
       [
-        revisionRecord(ID(0x2001), 1, { display: display('') as never }),
+        revisionRecord(ID(0x2001), 1, { display: display('') }),
         revisionRecord(ID(0x2002), 2, {
-          display: display('SECRET-NOTE-TEXT') as never,
+          display: display('SECRET-NOTE-TEXT'),
           authorKind: 'admin',
           authorAccountId: ADMIN_ACCOUNT as never,
         }),
