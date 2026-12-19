@@ -13,8 +13,10 @@ export interface SettingsHistoryItem {
   readonly id: string;
   /** "Sara K." / "Mondapac" / "Someone": who, already worded. */
   readonly who: string;
-  /** "2 days ago". */
+  /** "18 Dec 2026, 10:45 am": the date and time, shown. */
   readonly when: string;
+  /** "2 days ago": the same moment as a hover hint (`title`). */
+  readonly whenHint?: string;
   /** The ISO instant, for `<time>`. */
   readonly dateTime: string;
   /**
@@ -200,17 +202,13 @@ export function SettingsHistoryList({
   readonly items: readonly SettingsHistoryItem[];
   readonly labels: Pick<SettingsHistoryDrawerProps['labels'], 'setting' | 'before' | 'after'>;
 }) {
-  const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
+  // Each card's own choice once clicked; before that, the newest change is open and the rest are
+  // closed. Kept by id, so older pages added below or a refresh keep what the reader opened.
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const first = items[0]?.id;
-  // The newest change starts open; a click flips any card from its starting state.
-  const isOpen = (id: string) => (id === first) !== toggled.has(id);
-  const flip = (id: string) =>
-    setToggled((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const isOpen = (id: string) => chosen.get(id) ?? id === first;
+  const toggle = (id: string) =>
+    setChosen((current) => new Map(current).set(id, !(current.get(id) ?? id === first)));
   const groupLabels: ChangeGroupLabels = {
     title: () => '',
     field: labels.setting ?? '',
@@ -224,40 +222,32 @@ export function SettingsHistoryList({
     <ul className="flex flex-col gap-2 p-4 sm:px-6">
       {items.map((item) => {
         const time = (
-          <time dateTime={item.dateTime} className="text-fg-muted">
+          <time dateTime={item.dateTime} title={item.whenHint}>
             {item.when}
           </time>
         );
-        const meta =
-          item.title === undefined ? (
-            time
-          ) : (
-            <>
-              {item.who}
-              <span aria-hidden="true"> · </span>
-              {time}
-            </>
-          );
+        const whoWhen = (
+          <>
+            <span>{item.who}</span>
+            <span aria-hidden="true"> · </span>
+            {time}
+          </>
+        );
+        // A titled card ("Version 4") says who and when under its summary; otherwise who and when
+        // are the card's first line.
+        const title = item.title ?? whoWhen;
+        const meta = item.title === undefined ? undefined : whoWhen;
         if (item.changes === undefined || item.changes.length === 0) {
           return (
             <li key={item.id} className="flex flex-col gap-1 rounded-md border border-line p-4">
               <span className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere text-fg">
-                <span className="font-semibold">{item.title ?? item.who}</span>
-                {item.title === undefined ? (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    {time}
-                  </>
-                ) : (
-                  item.badges
-                )}
+                <span className="font-semibold">{title}</span>
+                {item.badges}
               </span>
-              {item.title === undefined ? null : (
-                <span className="text-sm text-fg-muted">{meta}</span>
-              )}
               {item.what === '' ? null : (
-                <span className="text-sm wrap-anywhere text-fg-muted">{item.what}</span>
+                <span className="text-sm wrap-anywhere text-fg">{item.what}</span>
               )}
+              {meta === undefined ? null : <span className="text-sm text-fg-muted">{meta}</span>}
               {item.actions === undefined ? null : <div className="mt-2">{item.actions}</div>}
             </li>
           );
@@ -265,12 +255,12 @@ export function SettingsHistoryList({
         return (
           <RevisionCard
             key={item.id}
-            title={item.title ?? item.who}
+            title={title}
             badges={item.badges}
             summary={item.what}
             meta={meta}
             open={isOpen(item.id)}
-            onToggle={() => flip(item.id)}
+            onToggle={() => toggle(item.id)}
           >
             <ChangeGroup
               group="settings"

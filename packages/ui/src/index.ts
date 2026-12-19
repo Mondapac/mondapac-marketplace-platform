@@ -200,6 +200,7 @@ export {
 export { NoAccess, type NoAccessProps } from './settings/no-access.tsx';
 export { SettingsTitle } from './settings/settings-title.tsx';
 export {
+  absoluteTime,
   relativeTime,
   whoKind,
   type ChangeByKind,

@@ -5,12 +5,11 @@ import {
   Banner,
   Button,
   Dialog,
-  isFieldChange,
+  absoluteTime,
   relativeTime,
   SettingsHistoryList,
   SettingsSection,
   settingsChangeRows,
-  whoKind,
   type FieldChangeData,
   type LastChangedValue,
   type SettingsHistoryItem,
@@ -18,7 +17,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
-import { useChangeWords } from '../settings/last-changed.tsx';
+import { changesOf, useChangeWords, useWhoOf } from '../settings/last-changed.tsx';
 import { seoProblemOf } from './errors.ts';
 import { SEO_HISTORY_PATH, SEO_RESTORE_PATH, seoAnswerOf, type SeoAnswer } from './types.ts';
 
@@ -40,8 +39,6 @@ const isRow = (value: unknown): value is Row => {
     typeof row.version === 'number' &&
     typeof row.at === 'string' &&
     Array.isArray(row.fields) &&
-    (row.changes === undefined ||
-      (Array.isArray(row.changes) && (row.changes as unknown[]).every(isFieldChange))) &&
     (row.byKind === 'member' || row.byKind === 'platform' || row.byKind === 'system')
   );
 };
@@ -97,13 +94,23 @@ export function useHistory({
     }
     const { items, next: cursor } = result.body;
     if (!Array.isArray(items) || !items.every(isRow)) return null;
-    return { items, next: typeof cursor === 'string' ? cursor : null };
+    return {
+      items: items.map((row) => ({ ...row, changes: changesOf(row.changes) })),
+      next: typeof cursor === 'string' ? cursor : null,
+    };
   }, []);
 
+  // Each first-page read takes a ticket; an older read's answer, or a "Show older" started before
+  // it, is dropped, so a save or a restore during a read never mixes two lists.
+  const ticket = useRef(0);
+
   const load = useCallback(async () => {
+    const mine = (ticket.current += 1);
     setFailed(false);
     setMoreFailed(false);
+    setLoadingMore(false);
     const answer = await page(null);
+    if (mine !== ticket.current) return;
     if (answer === null) {
       setFailed(true);
       return;
@@ -114,9 +121,11 @@ export function useHistory({
 
   async function more() {
     if (next === null || loadingMore) return;
+    const mine = ticket.current;
     setLoadingMore(true);
     setMoreFailed(false);
     const answer = await page(next);
+    if (mine !== ticket.current) return;
     setLoadingMore(false);
     if (answer === null) {
       setMoreFailed(true);
@@ -153,11 +162,7 @@ export function useHistory({
     else setProblem(seoProblemOf(result.failure));
   }
 
-  const whoOf = (row: Row): string => {
-    const kind = whoKind(row);
-    if (kind === 'named') return row.byDisplayName ?? '';
-    return kind === 'platform' ? ts('history.who-platform') : ts('history.who-unnamed');
-  };
+  const whoOf = useWhoOf();
 
   const section = (
     <SettingsSection title={t('title')} description={t('intro')}>
@@ -186,7 +191,8 @@ export function useHistory({
               badges:
                 row.version === version ? <Badge tone="info">{t('current')}</Badge> : undefined,
               who: whoOf(row),
-              when: relativeTime(row.at, locale),
+              when: absoluteTime(row.at, locale),
+              whenHint: relativeTime(row.at, locale),
               dateTime: row.at,
               what:
                 row.fields.length === 0

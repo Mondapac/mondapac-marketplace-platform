@@ -348,13 +348,84 @@ describe('SeoPanel', () => {
     mount();
     expect(await screen.findByText('Version 3')).toBeTruthy();
     expect(screen.getByText('2 settings changed')).toBeTruthy();
-    const rows = within(screen.getByRole('table', { name: 'Setting' }))
+    const card = screen.getByText('Version 3').closest('li')!;
+    const rows = within(within(card).getByRole('table'))
       .getAllByRole('row')
       .slice(1)
       .map((r) => r.textContent);
     // A typed text stays as typed (no code wording); an image is named with "Changed".
-    expect(rows).toEqual(['Site nameBefore:mondapacAfter:My shop', 'LogoBefore:After:Changed']);
+    expect(rows).toEqual(['Site nameBefore:mondapacAfter:My shop', 'LogoAfter:Changed']);
     expect(screen.queryByRole('button', { name: 'Show older changes' })).toBeNull();
+  });
+
+  it('adds older versions under the list with Show older, and keeps the list when that fails', async () => {
+    const older = (id: string, version: number) => ({
+      ...history.body.items[1],
+      id,
+      version,
+      at: '2026-12-14T10:00:00Z',
+    });
+    const pages = new Map<string | null, unknown>([
+      [null, { ...history, body: { ...history.body, next: 'c1' } }],
+      ['c1', { ok: false, failure: { status: 503, code: 'network' } }],
+    ]);
+    call.mockImplementation(((method: string, path: string) => {
+      if (method === 'GET' && path.startsWith('storefront/admin/seo/history')) {
+        const after = new URLSearchParams(path.split('?')[1]).get('after');
+        return Promise.resolve(pages.get(after));
+      }
+      return Promise.resolve(undefined);
+    }) as unknown as typeof callApi);
+    mount();
+    await screen.findByText('Version 3');
+    fireEvent.click(screen.getByRole('button', { name: 'Show older changes' }));
+    expect(await screen.findByText('Older changes could not be loaded.')).toBeTruthy();
+    expect(screen.getByText('Version 2')).toBeTruthy();
+    pages.set('c1', {
+      ok: true,
+      status: 200,
+      body: { items: [older('c', 1)], next: null },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Show older changes' }));
+    expect(await screen.findByText('Version 1')).toBeTruthy();
+    expect(screen.queryByText('Older changes could not be loaded.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show older changes' })).toBeNull();
+    expect(call).toHaveBeenCalledWith('GET', 'storefront/admin/seo/history?limit=20&after=c1');
+  });
+
+  it('drops an older page that answers after the list was read again', async () => {
+    let finishOlder: (value: unknown) => void = () => undefined;
+    let firstReads = 0;
+    call.mockImplementation(((method: string, path: string) => {
+      if (method === 'GET' && path.startsWith('storefront/admin/seo/history')) {
+        if (path.includes('after=')) return new Promise((resolve) => (finishOlder = resolve));
+        firstReads += 1;
+        return Promise.resolve({ ...history, body: { ...history.body, next: 'c1' } });
+      }
+      return Promise.resolve({ ok: true, status: 200, body: answer({ version: 4 }) });
+    }) as unknown as typeof callApi);
+    mount();
+    await screen.findByText('Version 3');
+    fireEvent.click(screen.getByRole('button', { name: 'Show older changes' }));
+    // A restore moves the version on, so the list is read again while the older page is out.
+    fireEvent.click(screen.getByRole('button', { name: 'Restore version 2' }));
+    const dialog = (await screen.findByText('Restore version 2?')).closest('dialog')!;
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(firstReads).toBe(2));
+    finishOlder({
+      ok: true,
+      status: 200,
+      body: {
+        items: [{ ...history.body.items[1], id: 'stale', version: 1 }],
+        next: null,
+      },
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Show older changes' }).disabled,
+      ).toBe(false),
+    );
+    expect(screen.queryByText('Version 1')).toBeNull();
   });
 
   it('turns Restore off while the tab has unsaved edits', async () => {

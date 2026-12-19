@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  absoluteTime,
   humanField,
   isFieldChange,
   relativeTime,
@@ -35,9 +36,13 @@ interface ChangePage {
 
 const PAGE = 20;
 
-/** Absent (a page that shows names only) or a list of field changes. */
-const changesValid = (changes: unknown): boolean =>
-  changes === undefined || (Array.isArray(changes) && changes.every(isFieldChange));
+/**
+ * A row's values when the answer carries them well formed; a malformed list is dropped for that
+ * row only, which then shows its field names, so one bad row never empties the whole history.
+ */
+export function changesOf(changes: unknown): readonly FieldChangeData[] | undefined {
+  return Array.isArray(changes) && changes.every(isFieldChange) ? changes : undefined;
+}
 
 const isValue = (value: unknown): value is LastChangedValue => {
   if (typeof value !== 'object' || value === null) return false;
@@ -50,6 +55,19 @@ const isValue = (value: unknown): value is LastChangedValue => {
 };
 
 export { humanField };
+
+/**
+ * Who made a change, as a history card says it: the display name; Mondapac for the platform and
+ * for an automatic change; "Former team member" for a member whose name is gone.
+ */
+export function useWhoOf(): (value: LastChangedValue) => string {
+  const t = useTranslations('settings.history');
+  return (value) => {
+    const kind = whoKind(value);
+    if (kind === 'named') return value.byDisplayName ?? '';
+    return kind === 'platform' || value.byKind === 'system' ? t('who-platform') : t('who-unnamed');
+  };
+}
 
 /** The words of a change's values in this panel. */
 export function useChangeWords(overrides: Partial<ChangeWords> = {}): ChangeWords {
@@ -96,26 +114,26 @@ export function useChangeHistory(
           (row: unknown) =>
             isValue(row) &&
             typeof (row as { id?: unknown }).id === 'string' &&
-            Array.isArray((row as { fields?: unknown }).fields) &&
-            changesValid((row as { changes?: unknown }).changes),
+            Array.isArray((row as { fields?: unknown }).fields),
         );
       if (!valid) return null;
-      return body as ChangePage;
+      const page = body as ChangePage;
+      return {
+        ...page,
+        items: page.items.map((row) => ({ ...row, changes: changesOf(row.changes) })),
+      };
     },
     [historyPath],
   );
   const history = useSettingsHistory(load);
   const words = useChangeWords();
 
-  const whoOf = (value: LastChangedValue): string => {
-    const kind = whoKind(value);
-    if (kind === 'named') return value.byDisplayName ?? '';
-    return kind === 'platform' ? t('history.who-platform') : t('history.who-unnamed');
-  };
+  const whoOf = useWhoOf();
   const items: SettingsHistoryItem[] = history.rows.map((row) => ({
     id: row.id,
     who: whoOf(row),
-    when: relativeTime(row.at, locale),
+    when: absoluteTime(row.at, locale),
+    whenHint: relativeTime(row.at, locale),
     dateTime: row.at,
     what:
       row.fields.length === 0

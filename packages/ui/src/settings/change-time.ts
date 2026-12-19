@@ -33,6 +33,20 @@ export function relativeTime(iso: string, locale: string, now: Date = new Date()
   return format.format(Math.trunc(seconds / (365 * DAY)), 'year');
 }
 
+/**
+ * "18 Dec 2026, 10:45 am" in the reader's locale and time zone: the date a history card shows, with
+ * {@link relativeTime} as its hint. A bad value is an empty string.
+ */
+export function absoluteTime(iso: string, locale: string, timeZone?: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return '';
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone,
+  }).format(at);
+}
+
 /** The one string of the three ways to say who: a name, Mondapac staff, or nobody known. */
 export type WhoKind = 'named' | 'platform' | 'unnamed';
 

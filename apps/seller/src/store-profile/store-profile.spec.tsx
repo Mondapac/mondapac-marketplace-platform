@@ -663,7 +663,7 @@ describe('StoreProfile last changed and history (panel settings T3a, ST4)', () =
     expect(screen.queryByTestId('last-changed')).toBeNull();
   });
 
-  it('opens the history of the store profile, with Mondapac staff named as Mondapac only', async () => {
+  it('opens the history of the store profile, with Mondapac staff named as the Mondapac team only', async () => {
     call.mockResolvedValueOnce({
       ok: true,
       status: 200,
@@ -691,7 +691,7 @@ describe('StoreProfile last changed and history (panel settings T3a, ST4)', () =
     fireEvent.click(within(dialog).getByRole('button', { name: /Mondapac/ }));
     expect(within(dialog).getByText('Logo')).toBeTruthy();
     expect(within(dialog).getByText('Amir R.')).toBeTruthy();
-    expect(within(dialog).getByText('Mondapac')).toBeTruthy();
+    expect(within(dialog).getByText('Mondapac team')).toBeTruthy();
   });
 
   it('names who saved the store profile first in the conflict banner', async () => {
