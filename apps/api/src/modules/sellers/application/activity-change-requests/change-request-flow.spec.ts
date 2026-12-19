@@ -637,6 +637,19 @@ describe.each([['AU'], ['ZZ']])('seller activity change requests in %s', (code) 
     expect(await bulkDecide(t.deps, admin, { action: 'delete', items: [] })).toEqual(
       err({ code: 'validation.failed', fields: [{ path: 'action', code: 'value' }] }),
     );
+    // The same request twice is refused before anything is decided.
+    expect(
+      await bulkDecide(t.deps, admin, {
+        action: 'turn-down',
+        reason: 'Twice',
+        items: [
+          { id: missing, version: 1 },
+          { id: missing, version: 1 },
+        ],
+      }),
+    ).toEqual(
+      err({ code: 'validation.failed', fields: [{ path: 'items.1.id', code: 'duplicate' }] }),
+    );
   });
 
   it('writes the file with activity names and records who took it', async () => {
