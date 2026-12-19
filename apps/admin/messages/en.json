@@ -16493,7 +16493,8 @@
         "too-large": "More than {max} changes match. Narrow the filter and export again.",
         "unavailable": "The file could not be made. Try again in a moment."
       },
-      "show-all-revisions": "Show all revisions"
+      "show-all-revisions": "Show all revisions",
+      "showing-revision": "Showing changes in revision {number}."
     }
   },
   "ship-to-retention": {

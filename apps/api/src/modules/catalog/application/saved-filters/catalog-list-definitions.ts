@@ -166,7 +166,7 @@ const ATTRIBUTE_CHANGES: ListDefinition = {
   shareKey: CATALOG_SAVED_FILTER_SHARE.key,
   parsePayload: savedListPayloadParser({
     views: null,
-    filterKeys: ['group'],
+    filterKeys: ['group', 'revision'],
     sorts: CHANGE_SORTS,
     read(query) {
       const { text, refusal } = textOf(query, 120);
@@ -175,7 +175,15 @@ const ATTRIBUTE_CHANGES: ListDefinition = {
       if (group !== undefined && !(HISTORY_GROUPS as readonly string[]).includes(group)) {
         return refused('group', 'unknown');
       }
-      return { fields: [], canonical: canonicalQuery({ q: text, group: group ?? null }) };
+      // `revision` is the Timeline's "Show all" focus: a whole number, kept with the filter.
+      const revision = query['revision'];
+      if (revision !== undefined && !/^[1-9][0-9]{0,8}$/.test(revision)) {
+        return refused('revision', 'format');
+      }
+      return {
+        fields: [],
+        canonical: canonicalQuery({ q: text, group: group ?? null, revision: revision ?? null }),
+      };
     },
   }),
 };

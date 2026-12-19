@@ -100,10 +100,14 @@ export class AttributeChangeExport extends UseCase<
     >
   > {
     if (!isAdmin(context)) return err({ code: 'access.denied' });
-    const body = closedInput(input, ['attributeId', ...FILTER_KEYS, 'format']);
+    const body = closedInput(input, ['attributeId', ...FILTER_KEYS, 'format', 'sort', 'direction']);
     if (!body.ok) return body;
     const format = body.value['format'] ?? 'csv';
     if (format !== 'csv' && format !== 'xlsx') return invalid('format', 'value');
+    const sort = body.value['sort'] ?? 'revision';
+    if (sort !== 'revision') return invalid('sort', 'value');
+    const direction = body.value['direction'] ?? 'desc';
+    if (direction !== 'asc' && direction !== 'desc') return invalid('direction', 'value');
     const id = attributeIdOf(body.value['attributeId']);
     if (id === null) return err({ code: 'attribute.not-found' });
     const filter = filterOf(body.value);
@@ -122,7 +126,9 @@ export class AttributeChangeExport extends UseCase<
     if (collected.value.next !== null) {
       return err({ code: 'batch.too-large', max: HISTORY_EXPORT_MAX_ROWS });
     }
-    const rows = await nameRows(this.deps, context, collected.value);
+    const ordered =
+      direction === 'asc' ? [...collected.value.rows].reverse() : collected.value.rows;
+    const rows = await nameRows(this.deps, context, { rows: ordered, next: null });
     if (!rows.ok) return rows;
     const table: (string | number)[][] = [
       [...ATTRIBUTE_CHANGES_EXPORT_HEAD],

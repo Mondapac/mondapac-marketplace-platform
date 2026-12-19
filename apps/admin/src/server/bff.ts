@@ -3245,6 +3245,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'catalog/admin/attributes/:id/changes/export': {
     ...ATTRIBUTE_CHANGE_SHAPES,
+    sort: ATTRIBUTE_CHANGE_PAGE_SHAPES['sort'] as RegExp,
+    direction: ATTRIBUTE_CHANGE_PAGE_SHAPES['direction'] as RegExp,
     format: /^(csv|xlsx)$/,
   },
   'commission-payouts/admin/sellers/:id/ledger/export': {
@@ -3511,7 +3513,16 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'pageSize',
     'paging',
   ],
-  'catalog/admin/attributes/:id/changes/export': ['format', 'group', 'q', 'revision', 'from', 'to'],
+  'catalog/admin/attributes/:id/changes/export': [
+    'format',
+    'group',
+    'q',
+    'revision',
+    'from',
+    'to',
+    'sort',
+    'direction',
+  ],
   'commission-payouts/admin/sellers/:id/ledger/export': [
     'format',
     'columns',

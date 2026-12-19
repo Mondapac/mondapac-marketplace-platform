@@ -288,6 +288,9 @@ describe.each(['AU', 'ZZ'] as const)('attribute revision history in market %s', 
       direction: 'asc',
     });
     expect(oldest.ok && oldest.value.items[0]?.revisionNo).toBe(2);
+    await expect(
+      changes().execute(context(), { attributeId: ID(1), pageSize: 1, page: 10_001 }),
+    ).resolves.toMatchObject({ ok: false, error: { code: 'validation.failed' } });
     const seen = new Set<string>();
     for (let page = 1; page <= 7; page += 1) {
       const answer = await changes().execute(context(), {

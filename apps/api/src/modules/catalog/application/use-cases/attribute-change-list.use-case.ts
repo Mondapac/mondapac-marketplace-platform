@@ -108,9 +108,13 @@ export class AttributeChangeList extends UseCase<
       defaultDirection: () => 'desc',
       defaultPageSize: CHANGE_LIST_PAGE_SIZE,
       maxPageSize: CHANGE_PAGE_MAX,
-      maxPage: Math.ceil(MAX_PAGED_ROWS / CHANGE_LIST_PAGE_SIZE),
+      maxPage: MAX_PAGED_ROWS,
     });
     if (!query.ok) return err(query.error);
+    // Page numbers stop at the 10,000th row, whatever the page size.
+    if ((query.value.page - 1) * query.value.pageSize >= MAX_PAGED_ROWS) {
+      return invalid('page', 'range');
+    }
     const collected = await collect(
       this.deps,
       context.market,

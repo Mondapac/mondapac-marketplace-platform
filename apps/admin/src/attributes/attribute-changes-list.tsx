@@ -103,8 +103,8 @@ export function AttributeChangesList({
       rowId: (row) => `${row.revisionNo}.${row.field}.${row.locale ?? ''}`,
       rowName: (row) => `${t('revision', { number: row.revisionNo })}: ${row.label}`,
       tabs: ['all'],
-      tabParams: () =>
-        focus === null ? {} : { revision: String(focus.revision), group: focus.group },
+      tabParams: () => (focus === null ? {} : { revision: String(focus.revision) }),
+      exportKeepsSort: true,
       search: { max: 120 },
       sorts: [
         {
@@ -139,7 +139,7 @@ export function AttributeChangesList({
 
   return (
     <PagedSuperList
-      key={focus === null ? 'all' : `${focus.revision}.${focus.group}`}
+      key={focus === null ? 'all' : String(focus.revision)}
       config={config}
       paging={context.paging}
       accountId={context.accountId}
@@ -149,8 +149,8 @@ export function AttributeChangesList({
       embedded
       heading={
         focus === null || onClearFocus === undefined ? undefined : (
-          <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-            {t('chip.revision', { number: focus.revision })} · {t(`group.${focus.group}`)}
+          <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+            {tl('showing-revision', { number: focus.revision })}
             <Button variant="link" size="sm" onClick={onClearFocus}>
               {tl('show-all-revisions')}
             </Button>

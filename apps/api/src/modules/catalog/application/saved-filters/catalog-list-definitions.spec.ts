@@ -213,9 +213,17 @@ describe('the catalog phase 2 saved-filter lists', () => {
       expect(
         fieldsOf(list, { v: 1, filters: { group: 'nope' }, sort: 'revision', direction: 'asc' }),
       ).toEqual([{ path: 'payload.filters.group', code: 'unknown' }]);
+      const focused = {
+        v: 1,
+        q: 'x',
+        filters: { revision: '3', group: 'added' },
+        sort: 'revision',
+        direction: 'asc',
+      };
+      expect(list.parsePayload(focused)).toEqual({ ok: true, value: focused });
       expect(
-        fieldsOf(list, { v: 1, filters: { revision: '3' }, sort: 'revision', direction: 'asc' }),
-      ).not.toEqual([]);
+        fieldsOf(list, { v: 1, filters: { revision: 'x' }, sort: 'revision', direction: 'asc' }),
+      ).toEqual([{ path: 'payload.filters.revision', code: 'format' }]);
     });
   });
 
