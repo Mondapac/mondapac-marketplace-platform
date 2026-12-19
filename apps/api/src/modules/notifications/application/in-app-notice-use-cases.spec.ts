@@ -556,6 +556,7 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
         'notifications.see-seller-access-notices',
         'notifications.see-seller-earnings-notices',
         'notifications.see-seller-review-notices',
+        'notifications.see-seller-business-activity-notices',
       ]);
       // No customer data reaches the notice.
       expect(JSON.stringify(result)).not.toContain(NOTICE.accountId);

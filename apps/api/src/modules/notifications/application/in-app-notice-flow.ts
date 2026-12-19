@@ -36,7 +36,7 @@ import {
   SYSTEM_REQUESTS_PEOPLE_REVIEW,
 } from '../../system-requests';
 import { SHIPPING_DELIVERY_SETTINGS_VIEW } from '../../shipping';
-import { SELLERS_SELLER_FILE_REVIEW } from '../../sellers';
+import { SELLERS_BUSINESS_IDENTITY_EDIT, SELLERS_SELLER_FILE_REVIEW } from '../../sellers';
 import { ASSISTANT_SETTINGS_VIEW } from '../../assistant/contracts/admin-notice.contract';
 import { LANGUAGES_LANGUAGE_MANAGE } from '../../languages';
 import { SETTINGS_AI_MODELS_MANAGE } from '../../settings';
@@ -68,6 +68,7 @@ import {
   SELLER_CERTIFICATE_EXPIRING,
   SELLER_IMAGE_TAKEN_DOWN,
   SELLER_ISSUER_REQUEST_ANSWERED,
+  SELLER_ACTIVITY_REQUEST_DECIDED,
   SELLER_LOW_STOCK,
   SELLER_NOTICE_KINDS,
   SELLER_OFFER_CHANGES_REQUESTED,
@@ -174,6 +175,11 @@ const SELLER_KIND_ACCESS: Readonly<Record<SellerNoticeKind, AccessDeclaration>> 
     // The plan's "owner of the seller account": in Phase 2 only the Seller Owner holds this
     // protected key (no default role may list one), so it stands for the owner.
     [SELLER_ACCESS_CHANGED]: seeing('access', TEAM_MEMBER_INVITE.key),
+    // Business activities v2 phase 3: the members who may ask for a change see its result.
+    [SELLER_ACTIVITY_REQUEST_DECIDED]: seeing(
+      'business-activity',
+      SELLERS_BUSINESS_IDENTITY_EDIT.key,
+    ),
   };
 })();
 

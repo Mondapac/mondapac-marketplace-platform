@@ -376,6 +376,15 @@ describe('SellerNotifications drawer', () => {
       /A customer said an order did not arrive in good order/,
       '/reviews',
     ],
+    [
+      'a turned-down business activity change',
+      {
+        kind: 'seller.activity-request-decided',
+        params: { requestId: VARIANT, outcome: 'turned-down' },
+      },
+      /Your business activity change was not approved/,
+      '/settings/store-profile#business-activities',
+    ],
   ])('opens %s on its page', async (_label, over, text, href) => {
     counts = [{ unread: 1, newest: null }];
     call.mockImplementation((method, path) =>
