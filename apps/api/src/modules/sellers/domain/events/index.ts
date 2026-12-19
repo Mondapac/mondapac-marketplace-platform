@@ -142,12 +142,28 @@ export const SellerCultureStatusChanged = defineEvent({
 });
 
 /**
+ * An admin closed a seller's business activity change request (business activities v2 phase 3):
+ * approved (the seller now carries the requested set) or turned down. Ids and the outcome only;
+ * its handler mails the seller. A withdrawal by the seller raises no event.
+ */
+export const SellerActivityChangeRequestDecided = defineEvent({
+  type: 'sellers.activity-change-request-decided.v1',
+  aggregateType: 'seller-activity-change-request',
+  payload: {
+    requestId: eventField.id(),
+    sellerId: eventField.id(),
+    outcome: eventField.enumOf(['approved', 'turned-down'] as const),
+  },
+});
+
+/**
  * Every event sellers publishes, declared with `defineEvent` and registered with the event
  * catalogue by `SellersModule`. Each new type changes the catalogue snapshot
  * (`apps/api/test/contracts/event-catalogue.snapshot.json`).
  */
 export const SELLERS_EVENTS: readonly EventDefinition[] = [
   SellerFileCreated,
+  SellerActivityChangeRequestDecided,
   TaxRegistrationRecorded,
   BusinessFileSubmitted,
   BusinessFileWithdrawn,

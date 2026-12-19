@@ -4,11 +4,13 @@ import {
   type ListDefinition,
 } from '../../../lists';
 import {
+  SELLERS_BUSINESS_ACTIVITY_VIEW,
   SELLERS_SAVED_FILTER_SHARE,
   SELLERS_SELLER_ACTIVITY_VIEW,
   SELLERS_SELLER_VIEW,
 } from '../../contracts/permissions';
 import { SELLER_ACTIVITY_AREA_IDS, SELLER_ACTIVITY_VIEWS } from '../../domain/seller-activity';
+import { ACTIVITY_REQUEST_VIEWS } from '../../domain/seller-activity-change-request';
 import { SELLER_HEALTH_METRICS } from '../../domain/seller-health';
 import {
   AREA_CODE,
@@ -139,8 +141,32 @@ const SELLER_ACTIVITY: ListDefinition = {
   }),
 };
 
+/** An activity id of the Requests filter. */
+const ACTIVITY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The Requests queue of business activity changes (business activities v2 phase 3). Guarded by
+ * the key its list route checks; the search text is never saved.
+ */
+const ACTIVITY_REQUESTS: ListDefinition = {
+  listKey: 'admin.sellers.activity-requests',
+  population: 'admin',
+  viewKey: SELLERS_BUSINESS_ACTIVITY_VIEW.key,
+  shareKey: SELLERS_SAVED_FILTER_SHARE.key,
+  parsePayload: closedListPayloadParser({
+    views: ACTIVITY_REQUEST_VIEWS,
+    defaultView: 'open',
+    filters: [
+      ['activityId', { kind: 'text', pattern: ACTIVITY_ID }],
+      ['when', { kind: 'word', values: DATE_PRESETS }],
+    ],
+    sorts: ['requested', 'decided'],
+  }),
+};
+
 export const SELLERS_LISTS: readonly ListDefinition[] = [
   SELLER_LIST,
   HEALTH_QUEUE,
   SELLER_ACTIVITY,
+  ACTIVITY_REQUESTS,
 ];
