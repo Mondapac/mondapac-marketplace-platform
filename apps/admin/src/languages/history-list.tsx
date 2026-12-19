@@ -1,7 +1,7 @@
 'use client';
 
+import { absoluteTime, relativeTime } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { formatInstant } from '../shared/format.ts';
 import type { LanguageHistoryEntry } from './types.ts';
 
 /** Changes of the Market's languages, newest first: when, which language, from and to, the reason. */
@@ -37,8 +37,12 @@ export function HistoryList({
               {t('reason', { reason: entry.reason })}
             </div>
           )}
-          <time className="text-fg-muted" dateTime={entry.changedAt}>
-            {formatInstant(entry.changedAt, locale)}
+          <time
+            className="whitespace-nowrap text-fg-muted"
+            dateTime={entry.changedAt}
+            title={relativeTime(entry.changedAt, locale)}
+          >
+            {absoluteTime(entry.changedAt, locale)}
           </time>
         </li>
       ))}
