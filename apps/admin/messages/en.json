@@ -15089,7 +15089,7 @@
       },
       "checklist": {
         "title": "Review checklist",
-        "help": "What a reviewer ticks before approving a seller, or a seller's first product, in this activity. Keep each item a simple check, such as “Food business registration seen”. Items are not certificates: words such as halal are refused.",
+        "help": "What a reviewer ticks before approving a seller, or a seller's first product, in this activity. Keep each item a simple check, such as “Food business registration seen”. Items are not certificates, so certification words are refused. Edit an item only to fix its wording; for a different check, remove it and add a new one.",
         "empty": "No items yet. Approvals in this activity need no ticks.",
         "empty-read": "No items. Approvals in this activity need no ticks.",
         "item": "Item {number}",

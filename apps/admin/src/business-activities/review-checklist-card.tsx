@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, Button, Card, TextField } from '@mondapac/ui';
+import { Banner, Button, Card, TextAreaField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { newChecklistRow, type ChecklistRow } from './activity-form.ts';
 import { CHECKLIST_ITEM_MAX, CHECKLIST_MAX } from './types.ts';
@@ -46,13 +46,13 @@ export function ReviewChecklistCard({
           {rows.map((row, index) => (
             <li key={row.key} className="flex flex-col gap-2 sm:flex-row sm:items-end">
               <div className="min-w-0 flex-1">
-                <TextField
+                <TextAreaField
                   name={`checklist-${row.key}`}
+                  rows={2}
                   label={t('item', { number: index + 1 })}
                   value={row.text}
                   maxLength={CHECKLIST_ITEM_MAX}
                   readOnly={readOnly}
-                  autoComplete="off"
                   error={msg(errors?.[row.key])}
                   onChange={(event) =>
                     onChange(
