@@ -86,6 +86,8 @@ import { ReadAgentsSettings } from './application/use-cases/read-agents-settings
 import { ReadAgentsSettingsSystem } from './application/use-cases/read-agents-settings-system.use-case';
 import { ViewSocialMediaSettings } from './application/use-cases/view-social-media-settings.use-case';
 import { ChangeSocialMediaSettings } from './application/use-cases/change-social-media-settings.use-case';
+import { ViewBusinessDetails } from './application/use-cases/view-business-details.use-case';
+import { ChangeBusinessDetails } from './application/use-cases/change-business-details.use-case';
 import { ViewStorefrontListingSettings } from './application/use-cases/view-storefront-listing-settings.use-case';
 import { ChangeStorefrontListingSettings } from './application/use-cases/change-storefront-listing-settings.use-case';
 import { ViewFoodDataSettings } from './application/use-cases/view-food-data-settings.use-case';
@@ -223,6 +225,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadAgentsSettingsSystem,
       ViewSocialMediaSettings,
       ChangeSocialMediaSettings,
+      ViewBusinessDetails,
+      ChangeBusinessDetails,
       ReadPublicFooterDetails,
       ViewStorefrontListingSettings,
       ChangeStorefrontListingSettings,

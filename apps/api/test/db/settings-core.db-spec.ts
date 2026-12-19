@@ -56,6 +56,7 @@ import { ChangeAiCapabilities } from '../../src/modules/settings/application/use
 import { RevertAiGatewaySetting } from '../../src/modules/settings/application/use-cases/revert-ai-gateway-setting.use-case';
 import { ViewAiGatewayHistory } from '../../src/modules/settings/application/use-cases/view-ai-gateway-history.use-case';
 import { ChangeSocialMediaSettings } from '../../src/modules/settings/application/use-cases/change-social-media-settings.use-case';
+import { ChangeBusinessDetails } from '../../src/modules/settings/application/use-cases/change-business-details.use-case';
 import { ReadPublicFooterDetails } from '../../src/modules/settings/application/use-cases/read-public-footer-details.use-case';
 import { ChangeOrderAcceptanceSettings } from '../../src/modules/settings/application/use-cases/change-order-acceptance-settings.use-case';
 import { ChangeAgentsSettings } from '../../src/modules/settings/application/use-cases/change-agents-settings.use-case';
@@ -683,6 +684,29 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
         [market.marketId, 'social-instagram-url'],
       );
       expect(history.rows).toEqual([{ value: link }]);
+    });
+
+    it('stores a long Persian legal name and the ABN the footer reads', async () => {
+      const legal = `MONDA PAC PTY LTD ${'ش'.repeat(120)}`;
+      const saved = await new ChangeBusinessDetails(gate, deps).execute(
+        admin('settings-db-business-1'),
+        {
+          changes: [
+            { code: 'business-legal-name', value: legal, expectedVersion: 0 },
+            { code: 'company-abn', value: '51824753556', expectedVersion: 0 },
+            { code: 'business-address-postcode', value: '4019', expectedVersion: 0 },
+            { code: 'business-address-country', value: 'AU', expectedVersion: 0 },
+          ],
+        },
+      );
+      expect(saved.ok).toBe(true);
+      const footer = await new ReadPublicFooterDetails(gate, deps).execute(seller, {});
+      expect(footer.ok && footer.value.abn).toBe('51824753556');
+      const history = await owner.query(
+        'SELECT value FROM settings.market_setting_history WHERE market_id = $1 AND code = $2',
+        [market.marketId, 'business-legal-name'],
+      );
+      expect(history.rows).toEqual([{ value: legal }]);
     });
 
     it('answers the default, then the changed value, with a history row', async () => {

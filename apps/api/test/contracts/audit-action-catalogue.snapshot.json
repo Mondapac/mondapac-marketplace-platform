@@ -4233,7 +4233,7 @@
   {
     "action": "settings.market-text-setting.changed",
     "targetType": "settings.market-setting",
-    "targetId": "enumOf(social-instagram-url|social-facebook-url|social-tiktok-url|social-youtube-url|social-x-url|social-linkedin-url|social-pinterest-url|social-whatsapp-url|social-telegram-url|company-abn)",
+    "targetId": "enumOf(social-instagram-url|social-facebook-url|social-tiktok-url|social-youtube-url|social-x-url|social-linkedin-url|social-pinterest-url|social-whatsapp-url|social-telegram-url|business-legal-name|business-trading-name|company-abn|business-address-street|business-address-city|business-address-state|business-address-postcode|business-address-country)",
     "actors": ["authenticated"],
     "before": {
       "set": "boolean"

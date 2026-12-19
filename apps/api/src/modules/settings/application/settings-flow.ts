@@ -50,7 +50,7 @@ import {
   loosensAi,
   MONTHLY_REVENUE_TARGET_CODE,
   SOCIAL_NONE,
-  SOCIAL_TEXT_CODES,
+  TEXT_VALUE_CODES,
   ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE,
   ORDER_ACCEPTANCE_CLOSES_CODE,
   ORDER_ACCEPTANCE_OPENS_CODE,
@@ -167,8 +167,8 @@ export function changeEntry(
       after: { target: targetOf(next), version },
     });
   }
-  if (SOCIAL_TEXT_CODES.includes(definition.code)) {
-    // A footer link or the ABN: audited as set or not set, never as the text.
+  if (TEXT_VALUE_CODES.includes(definition.code)) {
+    // A footer link or a business detail: audited as set or not set, never as the text.
     const set = (value: string): boolean => value !== SOCIAL_NONE;
     return MarketTextSettingChanged.entry(
       definition.code as (typeof TEXT_SETTING_TARGET_IDS)[number],

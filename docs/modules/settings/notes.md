@@ -298,7 +298,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   youtube, x, linkedin, pinterest, whatsapp, telegram) two settings: `social-<network>-enabled`
   (off, on; default and safe off) and `social-<network>-url` (`none` or an `https` link on that
   network's own host, at most 300 characters; look-alike hosts, user names and ports never match).
-  Plus `company-abn` (`none` or eleven digits with valid check digits).
+  The ABN (`company-abn`) moved to Business details (below) in footer management phase 4.
 - Future (FE-20261218-storefront-tabs-by-permission): the Appearance page tabs (Appearance, Product
   listings) show to every admin today; hide a tab an admin may not view and keep the row on
   no-access and load-error screens.
@@ -312,6 +312,25 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   link, in a fixed order, and the ABN. An unreadable store answers none. The buyer site reads it
   with the shell (`loadShellContent`), re-checks every link, and hides the whole icon row when none
   qualifies. The copyright line shows "ABN 12 345 678 901" only when one is set.
+
+## Business details (footer management phase 4, owner decision Q4 of 19 Dec 2026)
+
+- Settings › General › Business details at `/settings/business-details`, the fifth page of the
+  General group (`apps/admin/src/business-details`; keys `settings.business-details.view` and
+  `.manage`, both protected, no step-up, like Social media). The one place the company's details
+  are kept; the footer company line, the search engines' organisation data and the mail footer
+  read them (wired in the next PR of the phase), and no other page edits them.
+- Eight settings, each `none` until set: `business-legal-name` (at most 150 characters),
+  `business-trading-name` (100), `company-abn` (eleven digits with valid check digits; the code it
+  had on Social media, so a stored ABN stays in force), `business-address-street` (100),
+  `business-address-city` (60), `business-address-state` (30), `business-address-postcode` (3 to 10
+  letters, digits, spaces or hyphens) and `business-address-country` (ISO 3166-1 alpha-2 in
+  capitals). Text is plain: trimmed, no double spaces, no control, format (U+200C allowed),
+  line-separator or `<` `>` character, length counted in code points (`isPlainBusinessText`).
+- `GET` and `PUT settings/admin/business-details` (`changes` + `note`, all or nothing, each with
+  its `expectedVersion`; refused in acting-as; reviewed where the Market reviews the area).
+- Audit: `settings.market-text-setting.changed`, set or not set only; the text is on the history
+  row.
 
 ## Agents (agents phase 2 B1, ADR-0045 decision 9)
 
