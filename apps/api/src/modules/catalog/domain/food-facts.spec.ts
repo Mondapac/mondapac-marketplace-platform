@@ -229,6 +229,15 @@ describe('reading the facts from attribute values (DA1 part 4)', () => {
       nutrition: { sugars: 4.5 },
     });
     expect(foodFactsOf({ 'food-nutrition-basis': 'per-serving' }).basis).toBeNull();
+    // Only plain decimal text counts: the attribute check refuses the rest on its own.
+    expect(
+      foodFactsOf({
+        'food-sugars': '1e3',
+        'food-sodium': '0x10',
+        'food-protein': ' 5',
+        'food-energy': '-1',
+      }).nutrition,
+    ).toEqual({});
     expect(foodFactsOf({ 'food-allergen-statement-complete': 'true' }).statementComplete).toBe(
       false,
     );

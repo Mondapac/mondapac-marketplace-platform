@@ -252,9 +252,12 @@ export function effectiveMayContain(
   return [...new Set([...own, ...shopLevel])].filter((code) => !contains.includes(code));
 }
 
+/** Plain decimal text as the attribute stores it: no sign, exponent, hex or spaces. */
+const DECIMAL_TEXT = /^\d+(\.\d+)?$/;
+
 /** A decimal attribute value (decimal text) as a number; anything else is absent. */
 function decimalOf(value: unknown): number | undefined {
-  if (typeof value !== 'string' || value.trim() === '') return undefined;
+  if (typeof value !== 'string' || !DECIMAL_TEXT.test(value)) return undefined;
   const number = Number(value);
   return Number.isFinite(number) ? number : undefined;
 }
