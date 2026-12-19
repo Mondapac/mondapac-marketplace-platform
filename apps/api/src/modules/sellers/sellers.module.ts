@@ -189,6 +189,7 @@ import { SELLER_BUSINESS_ACTIVITY_REPOSITORY } from './application/ports/seller-
 import { SellerActivitiesGetUseCase } from './application/use-cases/seller-activities-get.use-case';
 import { SellerActivitiesSetUseCase } from './application/use-cases/seller-activities-set.use-case';
 import { SellerBusinessActivities } from './application/use-cases/seller-business-activities.use-case';
+import { SellerActivityMove } from './application/use-cases/seller-activity-move.use-case';
 import { SellerActivityUsage } from './application/use-cases/seller-activity-usage.use-case';
 import { SellerBusinessActivitiesSystem } from './application/use-cases/seller-business-activities-system.use-case';
 import { CultureApprovedMembers } from './application/use-cases/culture-approved-members.use-case';
@@ -1136,6 +1137,14 @@ const REVIEW_DECISION_PORTS = {
       businessActivities: true,
     }),
     useCaseProvider(SellerActivityUsage, { unitOfWork: true, businessActivities: true }),
+    useCaseProvider(SellerActivityMove, {
+      unitOfWork: true,
+      businessActivities: true,
+      activityDirectory: true,
+      audit: true,
+      ids: true,
+      clock: true,
+    }),
     // Since when a seller has been approved, for promotions' new-seller rule: the read pair.
     useCaseProvider(ActiveSince, { unitOfWork: true, sellingFacts: true }),
     useCaseProvider(ActiveSinceSystem, { unitOfWork: true, sellingFacts: true }),
@@ -1196,6 +1205,7 @@ const REVIEW_DECISION_PORTS = {
         SellerBusinessActivities,
         SellerBusinessActivitiesSystem,
         SellerActivityUsage,
+        SellerActivityMove,
         BlogAccess,
         BlogAccessSystem,
         MayProposeCategories,
@@ -1236,6 +1246,7 @@ const REVIEW_DECISION_PORTS = {
         sellerBusinessActivities: SellerBusinessActivities,
         sellerBusinessActivitiesSystem: SellerBusinessActivitiesSystem,
         sellerActivityUsage: SellerActivityUsage,
+        sellerActivityMove: SellerActivityMove,
         blogAccess: BlogAccess,
         blogAccessSystem: BlogAccessSystem,
         mayProposeCategories: MayProposeCategories,
@@ -1276,6 +1287,7 @@ const REVIEW_DECISION_PORTS = {
           sellerBusinessActivities,
           sellerBusinessActivitiesSystem,
           sellerActivityUsage,
+          sellerActivityMove,
           blogAccess,
           blogAccessSystem,
           mayProposeCategories,

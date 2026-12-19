@@ -10,6 +10,8 @@ export const CATALOG_PHOTO_CUTOUT_STEP_UP = 'catalog.photo-cutout.change';
 export const CATALOG_PHOTO_STUDIO_STEP_UP = 'catalog.photo-studio.change';
 /** Re-process all photos (`POST catalog/admin/photo-studio/reprocess`, phase 3b). */
 export const CATALOG_PHOTO_STUDIO_REPROCESS_STEP_UP = 'catalog.photo-studio.reprocess';
+/** Deactivating or deleting a business activity (single and bulk routes, business activities v2). */
+export const CATALOG_BUSINESS_ACTIVITY_RETIRE_STEP_UP = 'catalog.business-activity.retire';
 
 /**
  * The step-up actions catalog owns (seller OTP policy): a seller's own rule decides whether each asks
@@ -51,6 +53,13 @@ export const CATALOG_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   // Spent by the start, which queues nothing when no photo waits (then no code is asked).
   {
     key: CATALOG_PHOTO_STUDIO_REPROCESS_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
+  // Business activities v2: Deactivate (moves sellers) and Delete. Checked on the route.
+  {
+    key: CATALOG_BUSINESS_ACTIVITY_RETIRE_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

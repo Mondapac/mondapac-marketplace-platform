@@ -91,6 +91,14 @@ export class PrismaBusinessActivityRepository implements BusinessActivityReposit
     return row === null ? null : activityStateOf(row);
   }
 
+  async remove(market: MarketContext, id: Id<'BusinessActivity'>): Promise<boolean> {
+    // The names and the links go with the activity (ON DELETE CASCADE).
+    const { count } = await this.prisma.tx(market).catalogBusinessActivity.deleteMany({
+      where: { marketId: market.marketId, id },
+    });
+    return count > 0;
+  }
+
   async codeTaken(market: MarketContext, code: string): Promise<boolean> {
     const row = await this.prisma.tx(market).catalogBusinessActivity.findFirst({
       where: { marketId: market.marketId, code },

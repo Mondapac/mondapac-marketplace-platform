@@ -21,6 +21,9 @@ export interface BusinessActivityRepository {
     id: Id<'BusinessActivity'>,
   ): Promise<BusinessActivityState | null>;
 
+  /** Deletes an activity with its names and links; false when it does not exist. */
+  remove(market: MarketContext, id: Id<'BusinessActivity'>): Promise<boolean>;
+
   /** Whether an activity of the Market already uses this code. */
   codeTaken(market: MarketContext, code: string): Promise<boolean>;
 

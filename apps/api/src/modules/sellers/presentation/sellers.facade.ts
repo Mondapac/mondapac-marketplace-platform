@@ -3,6 +3,7 @@ import type { AccessDenied } from '../../../platform/authz';
 import type { ActiveSinceSystem } from '../application/use-cases/active-since-system.use-case';
 import type { ActiveSince } from '../application/use-cases/active-since.use-case';
 import type { SellerBusinessActivities } from '../application/use-cases/seller-business-activities.use-case';
+import type { SellerActivityMove } from '../application/use-cases/seller-activity-move.use-case';
 import type { SellerActivityUsage } from '../application/use-cases/seller-activity-usage.use-case';
 import type { SellerBusinessActivitiesSystem } from '../application/use-cases/seller-business-activities-system.use-case';
 import type { BlogAccessSystem } from '../application/use-cases/blog-access-system.use-case';
@@ -44,6 +45,7 @@ import type {
   ReviewerBusinessDetails,
   SellerBusinessActivitiesMap,
   SellerActivityUsageMap,
+  SellerActivityMoveOf,
   SellerDetailsNotFound,
   SellerFileNotFound,
   SellersFacade,
@@ -69,6 +71,7 @@ export interface SellersFacadeUseCases {
   readonly sellerBusinessActivities: SellerBusinessActivities;
   readonly sellerBusinessActivitiesSystem: SellerBusinessActivitiesSystem;
   readonly sellerActivityUsage: SellerActivityUsage;
+  readonly sellerActivityMove: SellerActivityMove;
   readonly blogAccess: BlogAccess;
   readonly blogAccessSystem: BlogAccessSystem;
   readonly mayProposeCategories: MayProposeCategories;
@@ -187,6 +190,19 @@ export class SellersFacadeImplementation implements SellersFacade {
     Result<SellerActivityUsageMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
   > {
     return this.useCases.sellerActivityUsage.execute(context, { activityIds });
+  }
+
+  moveSellersOffActivity(
+    context: CallContext,
+    input: {
+      readonly fromActivityId: Id<'BusinessActivity'>;
+      readonly replacementActivityId: Id<'BusinessActivity'> | null;
+      readonly reason: string;
+    },
+  ): Promise<
+    Result<SellerActivityMoveOf, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  > {
+    return this.useCases.sellerActivityMove.execute(context, input);
   }
 
   blogAccessOf(

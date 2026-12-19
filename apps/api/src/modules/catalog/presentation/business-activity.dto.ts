@@ -131,3 +131,56 @@ export class BusinessActivityEditRequest {
   @ApiProperty({ required: false, nullable: true, type: String }) description?: string | null;
   @ApiProperty({ required: false, type: [String] }) categoryIds?: string[];
 }
+
+export class BusinessActivityImpactBody {
+  @ApiProperty({
+    description:
+      'What retiring the activity touches: `sellerCount`, `mainSellerCount` and `productCount` ' +
+      '(null when a count could not be read), `status`, and `replacementRequired`.',
+  })
+  impact!: Record<string, unknown>;
+}
+
+export class BusinessActivityDeactivateRequest {
+  @ApiProperty({ description: 'The version the admin saw.' }) version!: number;
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    description: 'An active activity that takes the sellers whose main one this is. Required then.',
+  })
+  replacementActivityId?: string | null;
+  @ApiProperty({ description: 'Why (1 to 300 characters); kept in each seller change log.' })
+  reason!: string;
+}
+
+export class BusinessActivityVersionRequest {
+  @ApiProperty({ description: 'The version the admin saw.' }) version!: number;
+}
+
+export class BusinessActivityRetiredBody {
+  @ApiProperty({ type: BusinessActivityBody }) activity!: BusinessActivityBody;
+  @ApiProperty({ description: 'Sellers taken off the activity.' }) moved!: number;
+  @ApiProperty({ description: 'Of them, those that got the replacement as main activity.' })
+  mainMoved!: number;
+}
+
+export class BusinessActivityDeletedBody {
+  @ApiProperty() deleted!: boolean;
+}
+
+export class BusinessActivityBulkRequest {
+  @ApiProperty({ type: [String], description: '1 to 50 activity ids.' }) ids!: string[];
+  @ApiProperty({ required: false, nullable: true, description: 'Deactivate only.' })
+  replacementActivityId?: string | null;
+  @ApiProperty({ required: false, description: 'Deactivate only (1 to 300 characters).' })
+  reason?: string;
+}
+
+export class BusinessActivityBulkBody {
+  @ApiProperty({ enum: ['activate', 'deactivate', 'delete'] }) action!: string;
+  @ApiProperty({
+    description:
+      'One entry per activity: `{ id, ok, code?, fields? }`. A failure of one never stops the others.',
+  })
+  results!: Record<string, unknown>[];
+}

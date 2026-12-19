@@ -82,6 +82,20 @@ export class PrismaSellerBusinessActivityRepository implements SellerBusinessAct
     return found;
   }
 
+  async carriers(
+    market: MarketContext,
+    activityId: Id<'BusinessActivity'>,
+    limit: number,
+  ): Promise<readonly Id<'Seller'>[]> {
+    const rows = await this.prisma.tx(market).sellersSellerBusinessActivity.findMany({
+      where: { marketId: market.marketId, activityId },
+      select: { sellerId: true },
+      orderBy: { sellerId: 'asc' },
+      take: limit,
+    });
+    return rows.map((row) => row.sellerId as Id<'Seller'>);
+  }
+
   async replace(
     market: MarketContext,
     sellerId: Id<'Seller'>,

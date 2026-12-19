@@ -39,6 +39,7 @@ export {
   type ReviewerBusinessDetails,
   type SellerBusinessActivitiesMap,
   type SellerActivityUsageMap,
+  type SellerActivityMoveOf,
   type SellerActivityUsageOf,
   type SellerBusinessActivitiesOf,
   type SellerDetailsNotFound,

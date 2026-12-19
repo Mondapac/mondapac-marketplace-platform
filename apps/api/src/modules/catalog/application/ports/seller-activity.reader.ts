@@ -24,6 +24,19 @@ export interface SellerActivityReader {
    * holding `sellers.business-activity.view`). Any refusal or fault is `access.unavailable`: the
    * caller shows no count rather than a wrong one.
    */
+  /**
+   * Takes every seller off the activity (sellers' `moveSellersOffActivity`): main sellers get the
+   * replacement. The caller has checked the admin's step-up code. A refusal keeps its code.
+   */
+  moveOff(
+    context: CallContext,
+    input: {
+      readonly fromActivityId: Id<'BusinessActivity'>;
+      readonly replacementActivityId: Id<'BusinessActivity'> | null;
+      readonly reason: string;
+    },
+  ): Promise<Result<ActivityMoveResult, ActivityMoveFailure>>;
+
   usageOf(
     context: CallContext,
     activityIds: readonly Id<'BusinessActivity'>[],
@@ -37,5 +50,20 @@ export interface ActivitySellerUsage {
   readonly sellerCount: number;
   readonly mainSellerCount: number;
 }
+
+/** What moving the sellers off an activity did. */
+export interface ActivityMoveResult {
+  readonly moved: number;
+  readonly mainMoved: number;
+}
+
+/** Why the sellers could not be moved: the caller maps these to its own refusals. */
+export type ActivityMoveFailure =
+  | { readonly code: 'access.denied' }
+  | { readonly code: 'access.unavailable' }
+  | {
+      readonly code: 'validation.failed';
+      readonly fields: readonly { readonly path: string; readonly code: string }[];
+    };
 
 export const SELLER_ACTIVITY_READER = Symbol('SELLER_ACTIVITY_READER');

@@ -113,6 +113,23 @@ describe.each(TEST_MARKETS)(
       expect(await inUnit(() => repository.codeTaken(market, `${state.code}-x`))).toBe(false);
     });
 
+    it('deletes an activity with its names and links, only in its own Market', async () => {
+      const category = await insertCategory();
+      const state = activity(letters(tag()), { categoryIds: [category] });
+      await inUnit(() => repository.add(market, state));
+
+      expect(await inUnitOf(other)(() => repository.remove(other, state.id))).toBe(false);
+      expect(await inUnit(() => repository.findById(market, state.id))).not.toBeNull();
+      expect(await inUnit(() => repository.remove(market, state.id))).toBe(true);
+      expect(await inUnit(() => repository.findById(market, state.id))).toBeNull();
+      expect(await inUnit(() => repository.remove(market, state.id))).toBe(false);
+      const left = await sql.query(
+        'SELECT 1 FROM catalog.business_activity_names WHERE activity_id = $1',
+        [state.id],
+      );
+      expect(left.rowCount).toBe(0);
+    });
+
     it('keeps an activity inside its Market', async () => {
       const state = activity(letters(tag()));
       await inUnit(() => repository.add(market, state));

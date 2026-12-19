@@ -12,6 +12,12 @@ export interface SellerActivityUsageOf {
   readonly mainSellerCount: number;
 }
 
+/** What `moveSellersOffActivity` did. */
+export interface SellerActivityMoveOf {
+  readonly moved: number;
+  readonly mainMoved: number;
+}
+
 export type SellerActivityUsageMap = ReadonlyMap<Id<'BusinessActivity'>, SellerActivityUsageOf>;
 
 /**
@@ -219,6 +225,25 @@ export interface SellersFacade {
     activityIds: readonly Id<'BusinessActivity'>[],
   ): Promise<
     Result<SellerActivityUsageMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  >;
+
+  /**
+   * `moveSellersOffActivity` (business activities v2, phase 1): takes every seller off an activity
+   * that is being retired; sellers with it as their main one get `replacementActivityId` as main.
+   * Writes each seller's change log and audit rows with `reason`. Answered to an admin holding
+   * `sellers.business-activity.manage`; the caller has already checked the step-up code. The
+   * replacement must be active; it is required when any seller has the activity as main
+   * (`validation.failed`). Not exposed over HTTP.
+   */
+  moveSellersOffActivity(
+    context: CallContext,
+    input: {
+      readonly fromActivityId: Id<'BusinessActivity'>;
+      readonly replacementActivityId: Id<'BusinessActivity'> | null;
+      readonly reason: string;
+    },
+  ): Promise<
+    Result<SellerActivityMoveOf, AccessDenied | SellersValidationFailed | SellersUnavailable>
   >;
 
   /**

@@ -2,6 +2,8 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { SellersFacade } from '../../sellers';
 import type {
+  ActivityMoveFailure,
+  ActivityMoveResult,
   ActivitySellerUsage,
   SellerActivityReader,
   SellerActivityUnavailable,
@@ -39,6 +41,27 @@ export class SellersSellerActivityReader implements SellerActivityReader {
     try {
       const answer = await this.sellers.activityUsage(context, activityIds);
       return answer.ok ? ok(answer.value) : err({ code: 'access.unavailable' });
+    } catch {
+      return err({ code: 'access.unavailable' });
+    }
+  }
+
+  async moveOff(
+    context: CallContext,
+    input: {
+      readonly fromActivityId: Id<'BusinessActivity'>;
+      readonly replacementActivityId: Id<'BusinessActivity'> | null;
+      readonly reason: string;
+    },
+  ): Promise<Result<ActivityMoveResult, ActivityMoveFailure>> {
+    try {
+      const answer = await this.sellers.moveSellersOffActivity(context, input);
+      if (answer.ok) return ok(answer.value);
+      if (answer.error.code === 'access.denied') return err({ code: 'access.denied' });
+      if (answer.error.code === 'validation.failed') {
+        return err({ code: 'validation.failed', fields: answer.error.fields });
+      }
+      return err({ code: 'access.unavailable' });
     } catch {
       return err({ code: 'access.unavailable' });
     }
