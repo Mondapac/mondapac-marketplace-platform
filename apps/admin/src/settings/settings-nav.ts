@@ -527,6 +527,12 @@ export function settingsLink(
  */
 export const settingEntries: readonly PaletteSettingSpec[] = [
   {
+    id: 'food-buyer-display',
+    pageId: 'food-data',
+    labelKey: 'palette.setting.food-buyer-display',
+    keywordsKey: 'palette.setting.food-buyer-display-words',
+  },
+  {
     id: 'support-email',
     pageId: 'support',
     labelKey: 'palette.setting.support-email',

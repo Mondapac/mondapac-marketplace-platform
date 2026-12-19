@@ -209,7 +209,7 @@ export function FoodDataPanel({
       label={t(`${P}.${code}.label`)}
       help={help}
       changed={form.draft[code] !== settingOf(form.saved, code).value}
-      disabled={!canManage || (locked && form.draft[code] !== 'on')}
+      disabled={!canManage || (locked && settingOf(form.saved, code).value !== 'on')}
     >
       <SettingSwitch
         name={code}
@@ -294,7 +294,9 @@ export function FoodDataPanel({
         {numberRow(LOW_SALT_CODE)}
         {numberRow(LOW_CARB_CODE)}
       </SettingsSection>
-      <SettingsSection title={t(`${P}.section.filter`)}>{numberRow(COVERAGE_CODE)}</SettingsSection>
+      <SettingsSection title={t(`${P}.section.filter`)} description={t(`${P}.filter-intro`)}>
+        {numberRow(COVERAGE_CODE)}
+      </SettingsSection>
     </SettingsPage>
   );
 }

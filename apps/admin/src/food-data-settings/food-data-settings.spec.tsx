@@ -114,9 +114,28 @@ describe('FoodDataPanel', () => {
     expect(screen.getByText(/licence is still being checked/)).toBeTruthy();
   });
 
+  it('lets a saved-on barcode switch go off and back on while its licence is pending', () => {
+    const initial = defaults();
+    mount({
+      ...initial,
+      settings: initial.settings.map((r) =>
+        r.code === 'food-entry-barcode' ? row(r.code, 'on', 1) : r,
+      ),
+    });
+    const barcode = () => toggle('Barcode lookup, seller confirms');
+    expect(barcode().disabled).toBe(false);
+    fireEvent.click(barcode());
+    expect(barcode().getAttribute('aria-checked')).toBe('false');
+    expect(barcode().disabled).toBe(false);
+    fireEvent.click(barcode());
+    expect(barcode().getAttribute('aria-checked')).toBe('true');
+  });
+
   it('keeps a threshold outside its bounds on the page', async () => {
     mount();
-    fireEvent.change(field('Low salt: most sodium (mg)'), { target: { value: '5000' } });
+    fireEvent.change(field('Low salt: maximum sodium (mg per 100 g or 100 mL)'), {
+      target: { value: '5000' },
+    });
     save();
     expect(await screen.findAllByText('Enter a whole number from 0 to 2000.')).not.toHaveLength(0);
     expect(call).not.toHaveBeenCalled();
@@ -125,7 +144,7 @@ describe('FoodDataPanel', () => {
   it('is read-only without the manage key', () => {
     mount(defaults(), false);
     expect(toggle('Show diet and allergen data to buyers').disabled).toBe(true);
-    expect(field('Low sugar: most sugars (g)').disabled).toBe(true);
+    expect(field('Low sugar: maximum sugars (g per 100 g or 100 mL)').disabled).toBe(true);
     expect(screen.getByText('You can see these settings but not change them.')).toBeTruthy();
   });
 
@@ -135,7 +154,9 @@ describe('FoodDataPanel', () => {
       .mockResolvedValueOnce({ ok: true, status: 200, body: defaults() });
     mount();
     fireEvent.click(toggle('Show diet and allergen data to buyers'));
-    fireEvent.change(field('Low salt: most sodium (mg)'), { target: { value: '150' } });
+    fireEvent.change(field('Low salt: maximum sodium (mg per 100 g or 100 mL)'), {
+      target: { value: '150' },
+    });
     save();
     await expectToast('Food data settings saved.', 'success');
     expect(call.mock.calls[0]?.[2]).toEqual({

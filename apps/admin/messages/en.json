@@ -60,6 +60,7 @@
     "setting": {
       "support-email": "Support email address",
       "support-email-words": "contact, help, customer support, email address",
+      "food-buyer-display": "Diet and allergen data shown to buyers",
       "assistant-enabled": "Assistant switched on",
       "assistant-audience": "Show to",
       "assistant-welcome": "Welcome message",
@@ -70,6 +71,7 @@
       "wallet-state": "Wallet state",
       "wallet-state-words": "store credit, pause, freeze, turn off",
       "two-step": "Two-step sign-in",
+      "food-buyer-display-words": "allergens, allergy, diet, food preferences, buyer site, on, off",
       "assistant-enabled-words": "smart assistant, on, off, chat",
       "assistant-audience-words": "smart assistant, who sees, visitors, rollout",
       "assistant-welcome-words": "smart assistant, greeting",
@@ -23030,6 +23032,7 @@
       "on": "On",
       "off": "Off"
     },
+    "filter-intro": "Buyers can filter a category by \"free from\" only when enough of its products have a complete allergen statement.",
     "section": {
       "buyers": "Buyer site",
       "entry": "How sellers enter the data",
@@ -23038,7 +23041,7 @@
     },
     "buyers-intro": "Keep this off until the Market's allergen data is ready to show.",
     "entry-intro": "Sellers can always type the data by hand.",
-    "labels-intro": "Per 100 g or 100 mL. A product reads \"low\" only at or under these values. Check them against the Market's food code before switching the buyer site on.",
+    "labels-intro": "A product reads \"low\" only at or under these values. Check them against the Market's food code before switching the buyer site on.",
     "food-buyer-display": {
       "label": "Show diet and allergen data to buyers",
       "help": "On: product pages show allergens and diets, buyers can filter by them, and the Food preferences page is in their account. Off: buyers see none of it."
@@ -23053,25 +23056,25 @@
       "help-pending": "Not available yet: the database's licence is still being checked."
     },
     "label-read": {
-      "ai-stopped": "It works only when the AI emergency stop is off.",
-      "capability-missing": "It works once the label reading AI capability is set up.",
-      "capability-off": "It works once the label reading AI capability is switched on.",
-      "unreadable": "Its status could not be read."
+      "ai-stopped": "Label reading works only when the AI emergency stop is off.",
+      "capability-missing": "Label reading works once the label reading AI capability is set up.",
+      "capability-off": "Label reading works once the label reading AI capability is switched on.",
+      "unreadable": "The label reading status could not be read."
     },
     "food-low-sugar-max-g": {
-      "label": "Low sugar: most sugars (g)",
-      "help": "From {min} to {max} g per 100 g or 100 mL."
+      "label": "Low sugar: maximum sugars (g per 100 g or 100 mL)",
+      "help": "From {min} to {max}."
     },
     "food-low-salt-max-mg": {
-      "label": "Low salt: most sodium (mg)",
-      "help": "From {min} to {max} mg per 100 g or 100 mL."
+      "label": "Low salt: maximum sodium (mg per 100 g or 100 mL)",
+      "help": "From {min} to {max}."
     },
     "food-low-carb-max-g": {
-      "label": "Low carb: most carbohydrate (g)",
-      "help": "From {min} to {max} g per 100 g or 100 mL."
+      "label": "Low carb: maximum carbohydrate (g per 100 g or 100 mL)",
+      "help": "From {min} to {max}."
     },
     "food-free-from-coverage-percent": {
-      "label": "Products with a complete allergen statement (%)",
+      "label": "Coverage needed to offer a Free from filter (%)",
       "help": "A category offers a \"free from\" filter once this share of its products, from {min} to {max} %, has a complete statement."
     },
     "error": {
