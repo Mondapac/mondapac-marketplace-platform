@@ -45,6 +45,7 @@ import { photoBase } from '../src/storefront/photo-source.ts';
 import './globals.css';
 // After globals.css: the store pictures refine the logo tile and the banner it defines.
 import '../src/account/notices.css';
+import '../src/account/food-preferences.css';
 import '../src/reviews/reviews.css';
 import '../src/seller/store-images.css';
 

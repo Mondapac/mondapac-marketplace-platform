@@ -591,6 +591,9 @@ function PrivacyCard() {
         <Link className="btn ghost" href="/cookies">
           {t('cookies')}
         </Link>
+        <Link className="btn ghost" href="/account/food-preferences">
+          {t('food')}
+        </Link>
         <button className="btn ghost" type="button" disabled={asked} onClick={() => setAsked(true)}>
           {t('download')}
         </button>
