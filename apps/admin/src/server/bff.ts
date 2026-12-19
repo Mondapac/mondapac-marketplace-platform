@@ -345,6 +345,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/ai-models/in-house',
     // The Offer review policy (settings; keys settings.offer-review.view / .manage).
     'settings/admin/offer-review',
+    // The Food data page (settings; keys settings.food-data.view / .manage).
+    'settings/admin/food-data',
     // The Order acceptance settings (settings; keys settings.order-acceptance.view / .manage).
     'settings/admin/order-acceptance',
     // The footer Social media settings (settings; keys settings.social-media.view / .manage).
@@ -457,6 +459,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',
+    // The Food data page (settings): every changed setting with its `expectedVersion`,
+    // all or nothing; protected key settings.food-data.manage, a fresh two-step code each save.
+    'settings/admin/food-data',
     // The storefront Appearance logo (storefront): the slots, the footer switch, the alt text and
     // `expectedVersion`.
     'storefront/admin/appearance/logo',

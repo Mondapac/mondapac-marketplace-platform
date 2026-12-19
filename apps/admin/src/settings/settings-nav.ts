@@ -38,6 +38,10 @@ import {
   OFFER_REVIEW_VIEW_PERMISSION,
 } from '../offer-review-settings/types.ts';
 import {
+  FOOD_DATA_MANAGE_PERMISSION,
+  FOOD_DATA_VIEW_PERMISSION,
+} from '../food-data-settings/types.ts';
+import {
   EMERGENCY_STOP_HREF,
   EMERGENCY_STOP_PERMISSION,
 } from '../offer-review-emergency-stop/types.ts';
@@ -247,6 +251,22 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: PHOTO_STUDIO_HREF,
         view: [PHOTO_CUTOUT_PERMISSION],
         manage: [PHOTO_CUTOUT_PERMISSION],
+      },
+    ],
+  },
+  {
+    id: 'food',
+    labelKey: 'settings.hub.group.food',
+    icon: 'clipboard',
+    links: [
+      {
+        id: 'food-data',
+        labelKey: 'settings.hub.link.food-data',
+        descriptionKey: 'settings.hub.about.food-data',
+        keywordsKey: 'settings.hub.words.food-data',
+        href: '/settings/food-data',
+        view: [FOOD_DATA_VIEW_PERMISSION],
+        manage: [FOOD_DATA_MANAGE_PERMISSION],
       },
     ],
   },
@@ -506,6 +526,12 @@ export function settingsLink(
  * Labels and search words live in the app's messages under `palette.setting`.
  */
 export const settingEntries: readonly PaletteSettingSpec[] = [
+  {
+    id: 'food-buyer-display',
+    pageId: 'food-data',
+    labelKey: 'palette.setting.food-buyer-display',
+    keywordsKey: 'palette.setting.food-buyer-display-words',
+  },
   {
     id: 'support-email',
     pageId: 'support',

@@ -850,6 +850,15 @@ export const footerDetailsBody = (details: FooterDetailsView): FooterDetailsBody
   address: details.address === null ? null : { ...details.address },
 });
 
+export class FoodDisplayBody {
+  @ApiProperty({
+    description:
+      'The buyer site shows diet and allergen data and offers Food preferences. False when the ' +
+      'store cannot be read.',
+  })
+  enabled!: boolean;
+}
+
 export class StorefrontListingBody {
   @ApiProperty({ enum: ['numbered', 'load-more', 'auto'] }) style!: string;
   @ApiProperty({ description: 'Products per load; also the page size of the numbered pages.' })
