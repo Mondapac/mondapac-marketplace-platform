@@ -2118,11 +2118,13 @@
         "propose-needs-name": "Type the brand name above first.",
         "limit": "You have {max} proposals waiting. Propose another once one is decided.",
         "others": "Your other brand proposals:",
+        "sent": "Proposal sent.",
+        "load-failed": "Your brand proposals could not be loaded. Reload the page to see them.",
         "status": {
           "waiting": "Your proposal {name} is waiting for review.",
           "approved": "{name} was approved and is in the brand list.",
           "turned-down": "Your proposal {name} was turned down.",
-          "turned-down-reason": "Your proposal {name} was turned down: {reason}",
+          "turned-down-reason": "Your proposal {name} was turned down. Reason: {reason}",
           "merged": "Your proposal {name} was joined with a brand already in the list.",
           "archived": "{name} is no longer in the brand list."
         },

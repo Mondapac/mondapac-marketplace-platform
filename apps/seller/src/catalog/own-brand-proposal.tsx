@@ -84,6 +84,8 @@ export function OwnBrandProposal({
   const [country, setCountry] = useState<SearchSelectOption | null>(null);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<{ key: string; brands: string[] } | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [sent, setSent] = useState(false);
   const busy = useRef(false);
 
   const countries = useMemo(() => {
@@ -100,6 +102,7 @@ export function OwnBrandProposal({
 
   const load = useCallback(async () => {
     const result = await callApi<OwnProposals>('GET', 'catalog/seller/brands');
+    setLoadFailed(!result.ok);
     if (result.ok) setProposals(result.body);
   }, []);
 
@@ -129,6 +132,7 @@ export function OwnBrandProposal({
     setSummary('');
     setCountry(null);
     setSendError(null);
+    setSent(false);
     setOpen(true);
   }
 
@@ -151,6 +155,7 @@ export function OwnBrandProposal({
     setSending(false);
     if (result.ok) {
       setOpen(false);
+      setSent(true);
       await load();
       return;
     }
@@ -209,9 +214,11 @@ export function OwnBrandProposal({
             </div>
           ) : (
             <p role="status" className="text-sm text-fg">
+              {sent && forThisName.status === 'waiting' ? `${t('sent')} ` : ''}
               {line(forThisName)}
             </p>
           )}
+          {loadFailed ? <p className="text-sm text-fg-muted">{t('load-failed')}</p> : null}
           {others.length === 0 ? null : (
             <div className="text-sm text-fg-muted">
               <p>{t('others')}</p>

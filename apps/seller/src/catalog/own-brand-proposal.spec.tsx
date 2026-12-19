@@ -79,7 +79,20 @@ describe('own brand under the seller Brand field', () => {
     expect(vi.mocked(callApi)).toHaveBeenCalledWith('GET', 'catalog/seller/brands');
     expect(screen.getByRole('button', { name: 'Propose this brand…' })).toBeTruthy();
     expect(
-      screen.getByText('Your proposal Old Label was turned down: Not a brand name'),
+      screen.getByText('Your proposal Old Label was turned down. Reason: Not a brand name'),
+    ).toBeTruthy();
+  });
+
+  it('says so when the proposals cannot be read', async () => {
+    vi.mocked(callApi).mockResolvedValue({
+      ok: false,
+      status: 503,
+      failure: { code: 'access.unavailable', message: 'down' },
+    } as never);
+    view(true, 'My Label');
+    await act(() => Promise.resolve());
+    expect(
+      screen.getByText('Your brand proposals could not be loaded. Reload the page to see them.'),
     ).toBeTruthy();
   });
 
@@ -116,7 +129,9 @@ describe('own brand under the seller Brand field', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Send proposal' }));
     await act(() => Promise.resolve());
-    expect(screen.getByText('Your proposal My Label is waiting for review.')).toBeTruthy();
+    expect(
+      screen.getByText('Proposal sent. Your proposal My Label is waiting for review.'),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Propose this brand…' })).toBeNull();
   });
 
