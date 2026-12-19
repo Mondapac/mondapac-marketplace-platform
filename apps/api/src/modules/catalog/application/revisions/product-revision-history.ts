@@ -1,7 +1,10 @@
 import type { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
-import type { ChangeActorSource } from '../../../../platform/audit/change-trail';
+import {
+  ChangeActorsRefused,
+  type ChangeActorSource,
+} from '../../../../platform/audit/change-trail';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { ProductState } from '../../domain/product';
 import type { RevisionKind } from '../../domain/stored-revision';
@@ -94,7 +97,7 @@ export function parseHistoryRequest(
   }
   const body = input as Record<string, unknown>;
   const unknown = Object.keys(body).find((key) => !INPUT_KEYS.has(key));
-  if (unknown !== undefined) return invalid(unknown, 'unknown');
+  if (unknown !== undefined) return invalid('query', 'unknown');
   const id = typeof body['productId'] === 'string' ? parseId<'Product'>(body['productId']) : null;
   if (id === null || !id.ok) return err({ code: 'product.not-found' });
   const before = wholeOf(body['before'], 2, Number.MAX_SAFE_INTEGER);
@@ -155,6 +158,9 @@ export async function readProductHistory(
   return ok({
     items,
     next: page.records.length > request.limit && last !== undefined ? last.revisionNo : null,
+    // Counted in the same read-only unit as the page (READ COMMITTED, ADR-0025): a revision
+    // submitted between the two statements can make the total one ahead of the pages; the next
+    // read agrees again. Revisions are never deleted, so the total never runs behind.
     total: page.total,
   });
 }
@@ -269,9 +275,9 @@ export function adminNamer(
 
 /**
  * The seller's view: members of its own team named, any admin (an author, an acting admin, a
- * reviewer) as `platform` with no name or id (PA 10). When the names cannot be read (identity
- * refuses a seller that is not approved yet), the team's people show as `team`: the history still
- * opens.
+ * reviewer) as `platform` with no name or id (PA 10). A seller that is not approved yet may not
+ * read its team's names (identity refuses it): its team's people show as `team` and the history
+ * still opens. Any other failure to read the names answers `access.unavailable`, never a guess.
  */
 export function sellerNamer(
   actors: ChangeActorSource,
@@ -291,7 +297,10 @@ export function sellerNamer(
     let labels: Awaited<ReturnType<typeof labelsFor>> | null;
     try {
       labels = await labelsFor(actors, context, ids);
-    } catch {
+    } catch (error) {
+      if (!(error instanceof ChangeActorsRefused && error.code === 'access.seller-not-approved')) {
+        return err({ code: 'access.unavailable' });
+      }
       labels = null;
     }
     const member = (id: string | null): ProductRevisionActor => {

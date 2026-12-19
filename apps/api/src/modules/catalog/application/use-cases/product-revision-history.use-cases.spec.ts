@@ -10,7 +10,10 @@ import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
-import type { ChangeActorSource } from '../../../../platform/audit/change-trail';
+import {
+  ChangeActorsRefused,
+  type ChangeActorSource,
+} from '../../../../platform/audit/change-trail';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { Product, ProductState } from '../../domain/product';
 import type {
@@ -64,6 +67,7 @@ describe.each(['AU', 'ZZ'] as const)('product revision history in market %s', (c
   let records: ProductRevisionHistoryRecord[];
   let state: Partial<ProductState> | null;
   let namingFails: boolean;
+  let refusal: string | null;
   let asked: string[][];
   let pages: { below: number | null; limit: number }[];
 
@@ -83,7 +87,8 @@ describe.each(['AU', 'ZZ'] as const)('product revision history in market %s', (c
   const actors: ChangeActorSource = {
     labelsOf: (asking, ids) => {
       asked.push([...ids]);
-      if (namingFails) return Promise.reject(new Error('identity refused'));
+      if (namingFails) return Promise.reject(new Error('identity down'));
+      if (refusal !== null) return Promise.reject(new ChangeActorsRefused(refusal));
       const admin = asking.actor.kind === 'authenticated' && asking.actor.population === 'admin';
       const labels = new Map<string, { kind: 'member' | 'platform'; displayName: string | null }>();
       for (const id of ids) {
@@ -118,6 +123,7 @@ describe.each(['AU', 'ZZ'] as const)('product revision history in market %s', (c
 
   beforeEach(() => {
     namingFails = false;
+    refusal = null;
     asked = [];
     pages = [];
     state = {
@@ -206,11 +212,56 @@ describe.each(['AU', 'ZZ'] as const)('product revision history in market %s', (c
     expect(JSON.stringify(result.value)).not.toContain('Sara');
   });
 
-  it('shows the team unnamed when the seller names cannot be read, but still answers', async () => {
-    namingFails = true;
+  it('shows the team unnamed to a seller not approved yet, but still answers', async () => {
+    refusal = 'access.seller-not-approved';
     const result = await own().execute(context('seller'), { productId: PRODUCT });
     expect(result.ok && result.value.items[2]?.by).toEqual({ kind: 'team', displayName: null });
     expect(result.ok && result.value.items[0]?.by).toEqual({ kind: 'platform', displayName: null });
+  });
+
+  it.each([
+    ['identity is down', () => (namingFails = true)],
+    ['identity refuses otherwise', () => (refusal = 'access.denied')],
+  ])('answers access.unavailable to a seller when %s, never a guess', async (_why, fail) => {
+    fail();
+    const result = await own().execute(context('seller'), { productId: PRODUCT });
+    expect(result).toEqual({ ok: false, error: { code: 'access.unavailable' } });
+  });
+
+  it('shows an admin id stored as a seller-side author or decider as platform to the seller', async () => {
+    records = [
+      record(1, {
+        authorKind: 'seller',
+        authorAccountId: ADMIN,
+        decision: {
+          outcome: 'superseded',
+          publishKind: null,
+          supersededCause: 'withdrawn',
+          reasonCode: null,
+          decidedByKind: 'seller',
+          decidedByAccountId: ADMIN,
+          decidedAt: Temporal.Instant.from('2026-12-03T12:00:00Z'),
+        },
+      }),
+    ];
+    const result = await own().execute(context('seller'), { productId: PRODUCT });
+    expect(result.ok && result.value.items[0]?.by).toEqual({ kind: 'platform', displayName: null });
+    expect(result.ok && result.value.items[0]?.decision).toMatchObject({
+      supersededCause: 'withdrawn',
+      by: { kind: 'platform', displayName: null },
+    });
+  });
+
+  it('returns no account id and no free text on either side', async () => {
+    for (const result of [
+      await admin().execute(context('admin'), { productId: PRODUCT }),
+      await own().execute(context('seller'), { productId: PRODUCT }),
+    ]) {
+      expect(result.ok).toBe(true);
+      const body = JSON.stringify(result);
+      for (const id of [ADMIN, OTHER_ADMIN, MEMBER, SELLER]) expect(body).not.toContain(id);
+      expect(body).not.toContain('reasonText');
+    }
   });
 
   it('answers access.unavailable to an admin when names cannot be read', async () => {
@@ -234,12 +285,30 @@ describe.each(['AU', 'ZZ'] as const)('product revision history in market %s', (c
     expect(last.ok && last.value.next).toBeNull();
   });
 
+  it('ends cleanly on an exact page: 40 rows read 20 and then 20 with no next', async () => {
+    records = Array.from({ length: 40 }, (_, index) => record(index + 1));
+    const first = await admin().execute(context('admin'), { productId: PRODUCT });
+    expect(first.ok && first.value.next).toBe(21);
+    const second = await admin().execute(context('admin'), { productId: PRODUCT, before: '21' });
+    expect(second.ok && second.value.items.length).toBe(20);
+    expect(second.ok && second.value.next).toBeNull();
+  });
+
+  it('accepts the edges: limit 50 and before 2', async () => {
+    records = Array.from({ length: 60 }, (_, index) => record(index + 1));
+    const widest = await admin().execute(context('admin'), { productId: PRODUCT, limit: '50' });
+    expect(widest.ok && widest.value.items.length).toBe(50);
+    const oldest = await admin().execute(context('admin'), { productId: PRODUCT, before: '2' });
+    expect(oldest.ok && oldest.value.items.map((item) => item.no)).toEqual([1]);
+    expect(oldest.ok && oldest.value.next).toBeNull();
+  });
+
   it.each([
     [{ limit: '0' }, 'limit'],
     [{ limit: '51' }, 'limit'],
     [{ before: '1' }, 'before'],
     [{ before: 'x' }, 'before'],
-    [{ after: '3' }, 'after'],
+    [{ after: '3' }, 'query'],
   ])('refuses a malformed request %j', async (query, path) => {
     const result = await admin().execute(context('admin'), { productId: PRODUCT, ...query });
     expect(!result.ok && result.error).toMatchObject({
@@ -262,6 +331,8 @@ describe.each(['AU', 'ZZ'] as const)('product revision history in market %s', (c
       notFound,
     );
     state = { ...state, status: 'discarded' };
+    expect(await own().execute(context('seller'), { productId: PRODUCT })).toEqual(notFound);
+    state = { ...state, status: 'withdrawn' };
     expect(await own().execute(context('seller'), { productId: PRODUCT })).toEqual(notFound);
     expect(pages).toEqual([]);
   });

@@ -123,7 +123,10 @@ export class ProductReviewController {
     type: ApiErrorBody,
     description: 'product.not-found (also a PLATFORM product)',
   })
-  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  @ApiServiceUnavailableResponse({
+    type: ApiErrorBody,
+    description: 'access.unavailable (also when the names of the people cannot be read)',
+  })
   async revisionHistory(
     @Call() context: CallContext,
     @Res({ passthrough: true }) response: Response,
