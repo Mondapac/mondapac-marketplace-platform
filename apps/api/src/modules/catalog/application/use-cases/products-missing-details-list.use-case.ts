@@ -24,6 +24,11 @@ import { readCatalogListInput } from '../lists/catalog-list-input';
 import type { ProductFamilyResolver } from '../attributes/product-family-resolver';
 import type { AttributeRepository } from '../ports/attribute.repository';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
+import {
+  foodDataGaps,
+  MISSING_FOOD_ALLERGENS,
+  MISSING_FOOD_NUTRITION,
+} from '../../domain/food-facts';
 import type { MissingDetailsEmailStore } from '../ports/missing-details-email.store';
 import type { ProductDetailsGapReader } from '../ports/product-details-gap.reader';
 
@@ -40,6 +45,22 @@ export const GAP_SCAN_MAX = 2000;
 export const GAP_PAGE_SCAN_MAX = 10_000;
 export const GAP_MAX_PAGE = 100;
 export const GAP_SORTS = ['code', 'name', 'family', 'missing'] as const;
+/**
+ * Which gaps the report lists (diet and allergen plan section 10): `required` (default) the
+ * details a next submit asks for; `food` the food data gaps of food products, which never hold
+ * back a submit ({@link foodDataGaps}). One kind per read, so a food product short of allergen data
+ * does not crowd the required list.
+ */
+export const GAP_DETAILS = ['required', 'food'] as const;
+export type GapDetails = (typeof GAP_DETAILS)[number];
+
+/** The `details` filter: absent or empty is `required`; anything else outside the list refuses. */
+export function readGapDetails(raw: unknown): GapDetails | undefined {
+  if (raw === undefined || raw === null || raw === '') return 'required';
+  return typeof raw === 'string' && (GAP_DETAILS as readonly string[]).includes(raw)
+    ? (raw as GapDetails)
+    : undefined;
+}
 const GAP_BATCH = 200;
 const CODE = /^[a-z][a-z0-9_-]{0,63}$/;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -49,6 +70,8 @@ export interface ProductsMissingDetailsListInput {
   readonly limit?: unknown;
   readonly sellerId?: unknown;
   readonly familyCode?: unknown;
+  /** `required` (default) or `food`: {@link GAP_DETAILS}. */
+  readonly details?: unknown;
   /** Search in the product code and name (contains, any case). */
   readonly q?: unknown;
   readonly search?: unknown;
@@ -65,7 +88,10 @@ export interface MissingDetailsItem {
   readonly name: string | null;
   readonly sellerId: string | null;
   readonly featureSetCode: string;
-  /** Codes of the required attributes with no value, in the feature set's order. */
+  /**
+   * Codes of the required attributes with no value, in the feature set's order, then
+   * `shipping.storage-temperature`; with `details: food`, the food gap codes instead.
+   */
   readonly missing: readonly string[];
   /**
    * When an "Email sellers" mail about it last went to its seller (ISO instant, A4-4); null when
@@ -177,6 +203,7 @@ export class ProductsMissingDetailsList extends UseCase<
       'limit',
       'sellerId',
       'familyCode',
+      'details',
       'q',
       'search',
       'sort',
@@ -196,9 +223,12 @@ export class ProductsMissingDetailsList extends UseCase<
       }
       familyCode = rawFamily;
     }
-    const { sellerId: _s, familyCode: _f, ...rest } = body.value;
+    const details = readGapDetails(body.value['details']);
+    if (details === undefined) return invalid('details', 'format');
+    const { sellerId: _s, familyCode: _f, details: _d, ...rest } = body.value;
     void _s;
     void _f;
+    void _d;
     const read = readCatalogListInput(rest, {
       sorts: GAP_SORTS,
       defaultSort: 'code',
@@ -227,11 +257,12 @@ export class ProductsMissingDetailsList extends UseCase<
                   afterId: read.value.afterId,
                   sellerId,
                   familyCode,
+                  details,
                   text,
                   limit: read.value.limit,
                   all: false,
                 }
-              : { afterId: null, sellerId, familyCode, text, limit: Infinity, all: true },
+              : { afterId: null, sellerId, familyCode, details, text, limit: Infinity, all: true },
             locales.default,
             ordered,
           ),
@@ -328,6 +359,8 @@ export async function scanMissingDetails(
     readonly afterId: string | null;
     readonly sellerId: string | null;
     readonly familyCode: string | null;
+    /** Which gaps are listed (absent: `required`). */
+    readonly details?: GapDetails;
     /** Lower-cased search in the product code and name, or null. */
     readonly text: string | null;
     /** Rows wanted (a cursor read); `Infinity` with `all`. */
@@ -385,7 +418,10 @@ export async function scanMissingDetails(
       ) {
         continue;
       }
-      const missing = missingDetailCodes(schema, product, ordered);
+      const missing =
+        filter.details === 'food'
+          ? foodDataGaps(schema, attributeValuesOf(product.attributeValues))
+          : missingDetailCodes(schema, product, ordered);
       if (missing.length > 0) {
         items.push({
           productId: product.productId,
@@ -438,7 +474,14 @@ export const MISSING_STORAGE_TEMPERATURE = 'shipping.storage-temperature';
 /** The English name of a structured field in a `missing` list (mails, exports). */
 export const MISSING_FIELD_LABELS: Readonly<Record<string, string>> = {
   [MISSING_STORAGE_TEMPERATURE]: 'Storage temperature',
+  [MISSING_FOOD_ALLERGENS]: 'Allergen statement',
+  [MISSING_FOOD_NUTRITION]: 'Nutrition panel',
 };
+
+/** Stored attribute values as a record; anything else reads as no values. */
+function attributeValuesOf(raw: unknown): AttributeValues {
+  return (typeof raw === 'object' && raw !== null ? raw : {}) as AttributeValues;
+}
 
 /**
  * Everything a product's next submit will ask for that its published revision lacks: the required

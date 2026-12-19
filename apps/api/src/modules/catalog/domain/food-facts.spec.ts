@@ -1,3 +1,4 @@
+import type { AttributeField, AttributeSchema } from '@mondapac/shared-kernel';
 import {
   ALLERGEN_CODES,
   COMPUTED_DIETS,
@@ -6,6 +7,9 @@ import {
   checkFoodFacts,
   computedDietsOf,
   effectiveMayContain,
+  foodDataGaps,
+  foodFactsOf,
+  foodFactsRevisionIssues,
   isFoodFactsAttribute,
   servingsPerPackage,
   type FoodFacts,
@@ -200,5 +204,118 @@ describe('effectiveMayContain (shop-level may contain)', () => {
       'sesame',
     ]);
     expect(effectiveMayContain([], [], [])).toEqual([]);
+  });
+});
+
+describe('reading the facts from attribute values (DA1 part 4)', () => {
+  it('reads lists, the statement, the basis and decimal rows; a wrong type is absent', () => {
+    expect(
+      foodFactsOf({
+        'food-diet': ['vegetarian'],
+        'food-contains': ['milk', 7 as never],
+        'food-may-contain': 'egg',
+        'food-allergen-statement-complete': true,
+        'food-nutrition-basis': 'per-100ml',
+        'food-sugars': '4.5',
+        'food-sodium': 'lots',
+        'food-protein': 3,
+      }),
+    ).toEqual({
+      diet: ['vegetarian'],
+      contains: ['milk'],
+      mayContain: [],
+      statementComplete: true,
+      basis: 'per-100ml',
+      nutrition: { sugars: 4.5 },
+    });
+    expect(foodFactsOf({ 'food-nutrition-basis': 'per-serving' }).basis).toBeNull();
+    // Only plain decimal text counts: the attribute check refuses the rest on its own.
+    expect(
+      foodFactsOf({
+        'food-sugars': '1e3',
+        'food-sodium': '0x10',
+        'food-protein': ' 5',
+        'food-energy': '-1',
+      }).nutrition,
+    ).toEqual({});
+    expect(foodFactsOf({ 'food-allergen-statement-complete': 'true' }).statementComplete).toBe(
+      false,
+    );
+  });
+});
+
+const fieldOf = (code: string, options?: readonly string[]): AttributeField => ({
+  code,
+  dataType: options === undefined ? 'decimal' : 'multi-select',
+  localizable: false,
+  required: false,
+  isVariantOption: false,
+  material: false,
+  claimChecked: true,
+  bounds: options === undefined ? {} : { options: options.map((option) => ({ code: option })) },
+});
+const schemaWith = (...fields: AttributeField[]): AttributeSchema => ({
+  schemaRef: { familyCode: 'f', familyRevisionId: 'r' as never, definitionRevisionIds: [] },
+  fields,
+});
+
+describe('the food rules of a submit (DA1 part 4)', () => {
+  const food = schemaWith(
+    fieldOf('food-diet', ['gluten-free']),
+    fieldOf('food-contains', ['milk', 'wheat', 'gluten']),
+    fieldOf('food-may-contain', ['milk', 'wheat', 'gluten']),
+  );
+
+  it('names each field and rule once, however many allergens clash', () => {
+    expect(
+      foodFactsRevisionIssues(food, {
+        'food-diet': ['gluten-free'],
+        'food-contains': ['wheat', 'gluten', 'milk'],
+        'food-may-contain': ['milk'],
+      }),
+    ).toEqual([
+      { path: 'food-may-contain', code: 'food-facts.contains-and-may-contain' },
+      { path: 'food-diet', code: 'food-facts.diet-conflict' },
+    ]);
+  });
+
+  it('points an allergen the Market does not list at the list that holds it', () => {
+    expect(foodFactsRevisionIssues(food, { 'food-may-contain': ['celery'] })).toEqual([
+      { path: 'food-may-contain', code: 'food-facts.allergen-not-offered' },
+    ]);
+    expect(foodFactsRevisionIssues(food, { 'food-contains': ['celery'] })).toEqual([
+      { path: 'food-contains', code: 'food-facts.allergen-not-offered' },
+    ]);
+  });
+
+  it('applies nothing to a feature set without the Food facts group', () => {
+    expect(
+      foodFactsRevisionIssues(schemaWith(fieldOf('origin', ['au'])), {
+        'food-contains': ['milk'],
+        'food-may-contain': ['milk'],
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('the food data gaps of Missing details (DA1 part 4)', () => {
+  const statement: AttributeField = {
+    ...fieldOf('food-allergen-statement-complete'),
+    dataType: 'boolean',
+  };
+  const full = schemaWith(fieldOf('food-contains', ['milk']), statement, fieldOf('food-sugars'));
+
+  it('names an incomplete statement and an empty panel, and nothing once both are there', () => {
+    expect(foodDataGaps(full, {})).toEqual(['food.allergens-incomplete', 'food.nutrition-missing']);
+    expect(
+      foodDataGaps(full, { 'food-allergen-statement-complete': true, 'food-sugars': '0' }),
+    ).toEqual([]);
+  });
+
+  it('asks only for what the feature set offers, and nothing of a set that is not food', () => {
+    expect(foodDataGaps(schemaWith(fieldOf('food-contains', ['milk']), statement), {})).toEqual([
+      'food.allergens-incomplete',
+    ]);
+    expect(foodDataGaps(schemaWith(fieldOf('origin')), {})).toEqual([]);
   });
 });

@@ -12,6 +12,7 @@ import {
   GAP_PAGE_MAX,
   GAP_PAGE_SCAN_MAX,
   GAP_SORTS,
+  readGapDetails,
   scanMissingDetails,
   type ProductsMissingDetailsListDependencies,
 } from './products-missing-details-list.use-case';
@@ -55,7 +56,7 @@ type Cell = string | number;
 
 /**
  * `catalog.products-missing-details-export` (super list 6): the rows the Missing details list
- * shows for the same filter (`sellerId`, `familyCode`, `q`) in the same order (`sort`,
+ * shows for the same filter (`sellerId`, `familyCode`, `details`, `q`) in the same order (`sort`,
  * `direction`), as CSV (default) or XLSX. It reads like the list's page read: the published
  * products up to {@link GAP_PAGE_SCAN_MAX}; when that cap was hit before the end of the Market the
  * file would be partial, so it is refused whole as `batch.too-large`. CSV text cells that a
@@ -89,6 +90,7 @@ export class ProductsMissingDetailsExport extends UseCase<
     const body = closedInput(input, [
       'sellerId',
       'familyCode',
+      'details',
       'q',
       'search',
       'sort',
@@ -113,7 +115,10 @@ export class ProductsMissingDetailsExport extends UseCase<
       }
       familyCode = rawFamily;
     }
-    const { sellerId: _s, familyCode: _f, format: _x, ...rest } = body.value;
+    const details = readGapDetails(body.value['details']);
+    if (details === undefined) return invalid('details', 'format');
+    const { sellerId: _s, familyCode: _f, format: _x, details: _d, ...rest } = body.value;
+    void _d;
     void _s;
     void _f;
     void _x;
@@ -141,7 +146,7 @@ export class ProductsMissingDetailsExport extends UseCase<
           await scanMissingDetails(
             this.deps,
             market,
-            { afterId: null, sellerId, familyCode, text, limit: Infinity, all: true },
+            { afterId: null, sellerId, familyCode, details, text, limit: Infinity, all: true },
             locales.default,
             ordered,
           ),
