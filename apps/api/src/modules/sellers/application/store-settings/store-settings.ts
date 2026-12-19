@@ -30,6 +30,8 @@ export interface StoreSettingsView {
   readonly currency: string;
   /** The largest amount, in minor units of that currency. */
   readonly maximumAmount: bigint;
+  /** The allergens handled on site (decision P2), in the shared list's order; empty: none. */
+  readonly handledAllergens: readonly string[];
 }
 
 export type StoreSettingsFailure =
@@ -41,6 +43,9 @@ export type MinimumOrderSaveFailure =
   | MinimumOrderRefusal
   | RequestThrottled
   | DraftConflict;
+
+export type HandledAllergensSaveFailure =
+  StoreSettingsFailure | DraftValidationFailed | RequestThrottled | DraftConflict;
 
 export interface StoreSettingsDependencies {
   readonly unitOfWork: UnitOfWork;

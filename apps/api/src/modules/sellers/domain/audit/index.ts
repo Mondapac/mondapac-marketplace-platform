@@ -1,6 +1,8 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import type { AuditActionDefinition } from '@mondapac/shared-kernel';
+import { ALLERGEN_CODES } from '@mondapac/shared-kernel';
 import { OBSERVED_REGISTER_OUTCOMES } from '../review-check';
+import { HANDLED_ALLERGENS_MAX } from '../handled-allergens';
 
 // The audited actions of sellers (sellers design 9; platform-audit 3.2), registered at boot with
 // `registerAuditActions('sellers', SELLERS_AUDIT_ACTIONS)` and written through sellers' own
@@ -59,6 +61,20 @@ export const MinimumOrderChanged = defineAuditAction({
   actors: ['authenticated'],
   before: { minimumOrder: auditField.optional(auditField.money()) },
   after: { minimumOrder: auditField.optional(auditField.money()) },
+});
+
+/**
+ * A seller changed the allergens handled on site (diet and allergen plan, decision P2): the codes
+ * before and after, in the shared list's order. Public safety data, not personal.
+ */
+export const HandledAllergensChanged = defineAuditAction({
+  action: 'sellers.handled-allergens.changed',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  before: {
+    allergens: auditField.listOf(auditField.enumOf(ALLERGEN_CODES), HANDLED_ALLERGENS_MAX),
+  },
+  after: { allergens: auditField.listOf(auditField.enumOf(ALLERGEN_CODES), HANDLED_ALLERGENS_MAX) },
 });
 
 /**
@@ -272,6 +288,7 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   BusinessDetailsViewed,
   ManualRegisterCheckRecorded,
   MinimumOrderChanged,
+  HandledAllergensChanged,
   SellerActivityExported,
   StoreProfileSaved,
   StoreImageChanged,

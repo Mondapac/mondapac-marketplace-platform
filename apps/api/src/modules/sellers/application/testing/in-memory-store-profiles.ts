@@ -6,6 +6,8 @@ export interface StoredProfile {
   version: number;
   approved: boolean;
   minimumOrder: Money | null;
+  /** The allergens handled on site (decision P2); empty when none. */
+  handledAllergens: readonly string[];
   /** The approved revision's public store name; null when the test sets none. */
   publicStoreName?: string | null;
 }
@@ -21,6 +23,7 @@ export class InMemoryStoreProfiles implements StoreProfileRepository {
       version: 1,
       approved: true,
       minimumOrder: null,
+      handledAllergens: [],
       ...profile,
     });
   }
@@ -79,6 +82,19 @@ export class InMemoryStoreProfiles implements StoreProfileRepository {
     return Promise.resolve(ids.sort().slice(0, limit));
   }
 
+  approvedHandledAllergens(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, readonly string[]>> {
+    if (this.failReads) return Promise.reject(new Error('store profiles down'));
+    const found = new Map<Id<'Seller'>, readonly string[]>();
+    for (const sellerId of sellerIds) {
+      const profile = this.at(market, sellerId);
+      if (profile?.approved === true) found.set(sellerId, [...profile.handledAllergens]);
+    }
+    return Promise.resolve(found);
+  }
+
   find(market: MarketContext, sellerId: Id<'Seller'>): Promise<StoreSettings | null> {
     const profile = this.at(market, sellerId);
     return Promise.resolve(profile === undefined ? null : { ...profile });
@@ -96,6 +112,21 @@ export class InMemoryStoreProfiles implements StoreProfileRepository {
     this.saves += 1;
     profile.version += 1;
     profile.minimumOrder = change.minimumOrder;
+    return Promise.resolve(profile.version);
+  }
+
+  saveHandledAllergens(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    change: { expectedVersion: number; handledAllergens: readonly string[] },
+  ): Promise<number | null> {
+    const profile = this.at(market, sellerId);
+    if (profile === undefined || profile.version !== change.expectedVersion) {
+      return Promise.resolve(null);
+    }
+    this.saves += 1;
+    profile.version += 1;
+    profile.handledAllergens = [...change.handledAllergens];
     return Promise.resolve(profile.version);
   }
 }

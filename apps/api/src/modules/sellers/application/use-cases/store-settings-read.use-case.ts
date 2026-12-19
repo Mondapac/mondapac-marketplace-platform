@@ -55,6 +55,7 @@ export class StoreSettingsRead extends UseCase<
             minimumOrder: settings.minimumOrder,
             currency: rule.currency,
             maximumAmount: rule.max,
+            handledAllergens: settings.handledAllergens,
           });
         },
         { readOnly: true },
