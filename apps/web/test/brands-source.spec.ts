@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   brandAllOf,
+  brandImageBuilder,
   brandIndexOf,
   brandOf,
   brandPageNumber,
@@ -32,7 +33,18 @@ vi.mock('next-intl/server', () => ({
     Promise.resolve(Object.assign((code: string) => code, { has: () => true })),
   getLocale: () => Promise.resolve('en'),
 }));
-vi.mock('../src/storefront/photo-source.ts', () => ({ photoUrls: () => Promise.resolve(null) }));
+// The request's picture source as `brandImageBuilder('https://img.example', 'AU')` builds it (the
+// builder itself is tested below; importing it here would load the module this mock replaces).
+vi.mock('../src/storefront/photo-source.ts', () => ({
+  photoUrls: () => Promise.resolve(null),
+  brandImages: () =>
+    Promise.resolve((id: string, slot: 'logo' | 'header') => {
+      const base = `https://img.example/catalog/brand-images/AU/${id.toLowerCase()}`;
+      return slot === 'logo'
+        ? { src: `${base}/l256.webp`, width: 256, height: 256 }
+        : { src: `${base}/h1600.webp`, width: 1600, height: 400 };
+    }),
+}));
 
 const ID = '0199aaaa-0000-7000-8000-000000000001';
 const brandBody = (over: Record<string, unknown> = {}) => ({
@@ -245,7 +257,45 @@ describe('the brand of a product', () => {
   });
 });
 
+describe('brand pictures (brands v2 phase 2)', () => {
+  it('builds the public picture paths from a checked id, by slot', () => {
+    const images = brandImageBuilder('https://img.example', 'AU');
+    expect(images(ID.toUpperCase(), 'logo')).toEqual({
+      src: `https://img.example/catalog/brand-images/AU/${ID}/l256.webp`,
+      width: 256,
+      height: 256,
+    });
+    expect(images(ID, 'header')).toEqual({
+      src: `https://img.example/catalog/brand-images/AU/${ID}/h1600.webp`,
+      width: 1600,
+      height: 400,
+    });
+    expect(images('../etc', 'logo')).toBeUndefined();
+  });
+
+  it('has no pictures without an image origin or a two-letter Market', () => {
+    expect(brandImageBuilder(null, 'AU')(ID, 'logo')).toBeUndefined();
+    expect(brandImageBuilder('https://img.example', null)(ID, 'logo')).toBeUndefined();
+    expect(brandImageBuilder('https://img.example', 'au/x')(ID, 'logo')).toBeUndefined();
+  });
+});
+
 describe('the brand reads of the storefront', () => {
+  it('shows the logo and header the API names, from the public picture route', async () => {
+    reads.answers.set('catalog/brands/saffron-co', { kind: 'ok', body: brandBody() });
+    reads.answers.set('search/products', { kind: 'ok', body: { items: [], hasMore: false } });
+    const page = await loadBrand('saffron-co');
+    expect(page?.brand.logo).toEqual({
+      src: `https://img.example/catalog/brand-images/AU/${ID}/l256.webp`,
+      width: 256,
+      height: 256,
+      alt: 'Saffron & Co logo',
+    });
+    expect(page?.brand.header?.src).toBe(
+      `https://img.example/catalog/brand-images/AU/${ID}/h1600.webp`,
+    );
+  });
+
   it('reads the A to Z list', async () => {
     reads.answers.set('catalog/brands', {
       kind: 'ok',

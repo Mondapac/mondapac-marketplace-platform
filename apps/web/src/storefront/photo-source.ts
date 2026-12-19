@@ -1,6 +1,7 @@
 import 'server-only';
 import { headers } from 'next/headers';
 import { storefrontApiConfig, storefrontHostFor } from './config.ts';
+import { brandImageBuilder, NO_BRAND_IMAGES, type BrandImageSource } from './brands.ts';
 import { photoUrlBuilder, type PhotoUrl } from './photos.ts';
 
 /**
@@ -24,4 +25,16 @@ export async function photoBase(): Promise<{ origin: string; marketId: string } 
   if (config === null || config.imageOrigin === null) return null;
   const host = storefrontHostFor(config, (await headers()).get('host'));
   return host === undefined ? null : { origin: config.imageOrigin, marketId: host.marketId };
+}
+
+/**
+ * The brand picture source of this request (brands v2 phase 2): the photo origin and the Market of
+ * the host. No pictures (monograms) while the API is off, no photo origin is set, or the host is not
+ * listed.
+ */
+export async function brandImages(): Promise<BrandImageSource> {
+  const config = storefrontApiConfig();
+  if (config === null || config.imageOrigin === null) return NO_BRAND_IMAGES;
+  const host = storefrontHostFor(config, (await headers()).get('host'));
+  return brandImageBuilder(config.imageOrigin, host?.marketId ?? null);
 }
