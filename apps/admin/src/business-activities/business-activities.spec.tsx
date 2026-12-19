@@ -109,7 +109,7 @@ const base = (items: ActivityRow[] = []) => ({
   'GET catalog/categories': ok(TREE),
 });
 
-function mount(canEdit = true) {
+function mount(canEdit = true, openRequests: number | 'unknown' | null = null) {
   granted = canEdit;
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -120,6 +120,7 @@ function mount(canEdit = true) {
         accountId={id(99)}
         marketId="AU"
         zone="Australia/Brisbane"
+        openRequests={openRequests}
       />
     </NextIntlClientProvider>,
   );
@@ -293,6 +294,24 @@ describe('admin business activities', () => {
     serve(base([activity(1, { names: { en: '<b>Bold</b>' } })]));
     mount();
     expect(await screen.findByText('<b>Bold</b>')).toBeTruthy();
+  });
+
+  it('links Requests (n) to the change requests queue for a holder of its view key', async () => {
+    serve(base([activity(1)]));
+    mount(false, 3);
+    const link = await screen.findByRole('link', { name: 'Requests (3)' });
+    expect(link.getAttribute('href')).toBe('/catalog/business-activities/requests');
+    cleanup();
+    serve(base([activity(1)]));
+    mount(false, 'unknown');
+    expect((await screen.findByRole('link', { name: 'Requests' })).getAttribute('href')).toBe(
+      '/catalog/business-activities/requests',
+    );
+    cleanup();
+    serve(base([activity(1)]));
+    mount(false, null);
+    expect(await screen.findByText('Activity 1')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Requests/ })).toBeNull();
   });
 
   it('gives a reader the list and no button that changes anything', async () => {

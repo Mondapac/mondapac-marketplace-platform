@@ -1,6 +1,10 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { BusinessActivitiesView } from '../../../../src/business-activities/business-activities-view.tsx';
+import {
+  API_ACTIVITY_REQUESTS,
+  REQUESTS_VIEW_PERMISSION,
+} from '../../../../src/business-activities/requests/types.ts';
 import { EDIT_PERMISSION, READ_PERMISSION } from '../../../../src/business-activities/types.ts';
 import { panelHostFor } from '../../../../src/server/bff.ts';
 import { panelConfig } from '../../../../src/server/config.ts';
@@ -27,6 +31,12 @@ export default async function BusinessActivitiesPage() {
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   const title = t('business-activities.title');
   const { permissionKeys, csrfToken } = gate.session;
+  // Requests (n): the sellers' open change requests, for a holder of the queue's view key.
+  let openRequests: number | 'unknown' | null = null;
+  if (permissionKeys.includes(REQUESTS_VIEW_PERMISSION)) {
+    const count = await serverGet<{ readonly open: number }>(`${API_ACTIVITY_REQUESTS}/count`);
+    openRequests = count.kind === 'ok' ? count.body.open : 'unknown';
+  }
   return (
     <AdminShell session={gate.session} activeId="business-activities" title={title}>
       <PageHeader title={title} className="mb-4" />
@@ -38,6 +48,7 @@ export default async function BusinessActivitiesPage() {
           accountId={gate.session.accountId}
           marketId={marketId}
           zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
+          openRequests={openRequests}
         />
       ) : (
         <>
