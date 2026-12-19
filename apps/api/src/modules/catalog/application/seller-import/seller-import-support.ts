@@ -260,6 +260,7 @@ export async function readSellerCheckEnvironment(
   deps: SellerCheckEnvironmentDependencies,
   market: MarketContext,
   allowedTypes: SellerCheckEnvironment['allowedTypes'],
+  allowedCategoryIds?: SellerCheckEnvironment['allowedCategoryIds'],
 ): Promise<Result<SellerCheckEnvironment, CheckEnvironmentFailure>> {
   const base = await readCheckEnvironment(deps, market);
   if (!base.ok) return base;
@@ -270,6 +271,7 @@ export async function readSellerCheckEnvironment(
       maxVariantsPerProduct: deps.policy.maxVariantsPerProduct(market),
       maxVariantAttributes: deps.policy.maxVariantAttributes(market),
       allowedTypes,
+      ...(allowedCategoryIds === undefined ? {} : { allowedCategoryIds }),
     });
   } catch {
     return { ok: false, error: { code: 'access.unavailable' } };

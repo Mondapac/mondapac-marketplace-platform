@@ -398,8 +398,9 @@ describe('sell-from-catalogue', () => {
     offersBySku: new Map(),
     ownSkuByProductId: new Map([['p-own', 'MINE']]),
     catalogueByCode: new Map([
-      ['P-1', { productId: 'p-1', typeCode: 'simple' }],
-      ['P-OWN', { productId: 'p-own', typeCode: 'simple' }],
+      ['P-1', { productId: 'p-1', typeCode: 'simple', categoryIds: ['cat_meat'] }],
+      ['P-OWN', { productId: 'p-own', typeCode: 'simple', categoryIds: ['cat_meat'] }],
+      ['P-FISH', { productId: 'p-fish', typeCode: 'simple', categoryIds: ['cat_fish'] }],
     ]),
   };
 
@@ -435,6 +436,29 @@ describe('sell-from-catalogue', () => {
       catalogueProduct: { productId: 'p-1' },
     });
     expect(groups[1]!.rows[0]!.issues.map((i) => i.code)).toContain('offer.exists-for-product');
+  });
+
+  it('refuses a product outside the business activities (category.not-in-activity) when the scope is given', () => {
+    const rows = [
+      rowOf(header, 2, { 'Seller SKU': 'A', 'Product code': 'P-1' }),
+      rowOf(header, 3, { 'Seller SKU': 'B', 'Product code': 'P-FISH' }),
+    ];
+    const scoped: SellerCheckEnvironment = { ...env, allowedCategoryIds: new Set(['cat_meat']) };
+    const groups = checkSellerFile(rows, map, scoped, facts);
+    expect(groups[0]!.rows[0]!.issues.map((i) => i.code)).not.toContain('category.not-in-activity');
+    expect(groups[1]!.rows[0]!.issues.map((i) => `${i.column}:${i.code}`)).toContain(
+      'productCode:category.not-in-activity',
+    );
+    // An empty scope (no active activity) refuses every catalogue row.
+    const none = checkSellerFile(rows, map, { ...env, allowedCategoryIds: new Set() }, facts);
+    for (const group of none) {
+      expect(group.rows[0]!.issues.map((i) => i.code)).toContain('category.not-in-activity');
+    }
+    // No scope given: not checked here (the Offer create checks it).
+    const unscoped = checkSellerFile(rows, map, env, facts);
+    expect(unscoped[1]!.rows[0]!.issues.map((i) => i.code)).not.toContain(
+      'category.not-in-activity',
+    );
   });
 
   it('marks a repeated SKU or product code in the file against the first row', () => {

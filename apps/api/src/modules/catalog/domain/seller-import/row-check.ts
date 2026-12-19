@@ -52,6 +52,8 @@ export interface ExistingOfferFact {
 export interface CatalogueProductFact {
   readonly productId: string;
   readonly typeCode: string;
+  /** The categories of the product's published revision. */
+  readonly categoryIds: readonly string[];
 }
 
 export interface SellerCheckFacts {
@@ -70,6 +72,12 @@ export interface SellerCheckEnvironment extends CheckEnvironment {
   readonly maxVariantAttributes: number;
   /** SEL-12: the types the seller may sell; `all` when the seller is not restricted. */
   readonly allowedTypes: 'all' | ReadonlySet<string>;
+  /**
+   * The seller's business-activity scope (ADR-0040 obligation 1): a catalogue row on a product
+   * with no category inside it is `category.not-in-activity`. Absent: not checked here; the Offer
+   * create checks it again in any case, so a run never creates an Offer outside the scope.
+   */
+  readonly allowedCategoryIds?: ReadonlySet<string>;
 }
 
 export interface SellerRowIssue {
@@ -954,6 +962,10 @@ export function checkCatalogueRow(
   }
   if (product !== null && env.allowedTypes !== 'all' && !env.allowedTypes.has(product.typeCode)) {
     issues.add('error', 'productCode', 'type.not-allowed');
+  }
+  const scope = env.allowedCategoryIds;
+  if (product !== null && scope !== undefined && !product.categoryIds.some((id) => scope.has(id))) {
+    issues.add('error', 'productCode', 'category.not-in-activity');
   }
   let kind: 'create' | 'update' = 'create';
   if (product !== null && existing !== null) {

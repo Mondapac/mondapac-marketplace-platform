@@ -57,13 +57,19 @@ export class PrismaSellerImportFactsReader implements SellerImportFactsReader {
               publishedRevisionId: { not: null },
               productCode: { in: [...keys.productCodes] },
             },
-            select: { id: true, productCode: true, typeCode: true },
+            select: {
+              id: true,
+              productCode: true,
+              typeCode: true,
+              publishedRevision: { select: { categories: { select: { categoryId: true } } } },
+            },
           });
     const catalogueByCode = new Map<string, CatalogueProductFact>();
     for (const product of catalogue) {
       catalogueByCode.set(product.productCode, {
         productId: product.id,
         typeCode: product.typeCode,
+        categoryIds: (product.publishedRevision?.categories ?? []).map((c) => c.categoryId),
       });
     }
 

@@ -223,6 +223,8 @@ describe.each(TEST_MARKETS)('seller import facts in market %s (database)', (code
     expect(facts.catalogueByCode.get(good.productCode)).toEqual({
       productId: good.productId,
       typeCode: 'simple',
+      // The revision of this fixture has no category rows.
+      categoryIds: [],
     });
     // No distinction is available to the caller for the others: all are simply absent.
     for (const absent of [

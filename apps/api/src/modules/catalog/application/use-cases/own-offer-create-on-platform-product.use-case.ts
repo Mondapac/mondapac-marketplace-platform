@@ -14,11 +14,16 @@ import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_OWN_PRODUCT_EDIT } from '../../contracts/permissions';
 import { Offer, type OfferRefusal } from '../../domain/offer';
+import type {
+  AllowedCategoryIds,
+  SellerCategoryScope,
+} from '../business-activities/allowed-category-ids';
 import type { CheckClaimText } from '../claim-text/check-claim-text.service';
 import type { AllowedProductTypesReader } from '../ports/allowed-product-types.reader';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { OfferRepository } from '../ports/offer.repository';
 import type { ProductRepository } from '../ports/product.repository';
+import type { ProductRevisionRepository } from '../ports/product-revision.repository';
 import type { SellerEligibilityReader } from '../ports/seller-eligibility.reader';
 import { blockedDescriptionFields, parseOfferContent } from '../offer-content';
 import { refusalOf, type RefusedField } from '../working-copy/save-draft.service';
@@ -43,6 +48,7 @@ export type OwnOfferCreateOnPlatformProductFailure =
   | { readonly code: 'request.throttled'; readonly retryAfterSeconds: number }
   | { readonly code: 'seller.not-eligible' }
   | { readonly code: 'type.not-allowed' }
+  | { readonly code: 'category.not-in-activity' }
   | { readonly code: 'setting.sell-from-catalogue-off' }
   | { readonly code: 'product.not-found' }
   | { readonly code: 'offer.exists-for-product' }
@@ -56,9 +62,16 @@ export type OwnOfferCreateOnPlatformProductFailure =
 export interface OwnOfferCreateOnPlatformProductDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly products: ProductRepository;
+  /** The published revision's categories, read for the activity scope check. */
+  readonly revisions: Pick<ProductRevisionRepository, 'claimShapes'>;
   readonly offers: OfferRepository;
   readonly eligibility: SellerEligibilityReader;
   readonly allowedTypes: AllowedProductTypesReader;
+  /**
+   * The seller's business-activity scope (ADR-0040 obligation 1): an Offer is created only on a
+   * product with at least one category inside it, else `category.not-in-activity`.
+   */
+  readonly sellerCategories: Pick<SellerCategoryScope, 'allowedCategoryIdsForSeller'>;
   readonly check: CheckClaimText;
   /** Spends the account's save budget (design 8.4: creating an Offer shares the draft-save limits). */
   readonly save: Pick<SaveWorkingCopy, 'reserveSaves'>;
@@ -83,7 +96,10 @@ const INPUT_KEYS = ['productId', 'sellerSku', 'conditionCode', 'description'] as
  * description fits the Market's locales and size bounds); the account's save budget is spent
  * (`request.throttled`; shared with draft saves, so a loop of creates is bounded before any read
  * or matcher call); the product is PLATFORM, published and not retired, else a byte-identical
- * `product.not-found` (M3); its type is one the seller may sell (SEL-12; an error refuses); the
+ * `product.not-found` (M3); its type is one the seller may sell (SEL-12; an error refuses); one of
+ * the categories of its published revision is inside the seller's business activities
+ * (`category.not-in-activity`, ADR-0040 obligation 1; a scope that cannot be read refuses with
+ * `access.unavailable`, never "every category"; Offers that already exist are not touched); the
  * description passes the claim-text control (a hit refuses the whole create, nothing is stored).
  * In one unit the Offer and its first history row are stored with `offer-created`. Both uniques
  * end the unit with an error, so nothing of it commits.
@@ -168,14 +184,23 @@ export class OwnOfferCreateOnPlatformProduct extends UseCase<
     // product read so a retire between the two cannot slip through.
     const guard = await deps.unitOfWork.run(
       market,
-      async () => ok(await this.#productTypeOf(market, productId)),
+      async () => ok(await this.#sellableProduct(market, productId)),
       { readOnly: true },
     );
     if (!guard.ok) return err({ code: 'access.unavailable' });
     if (guard.value === null) return err({ code: 'product.not-found' });
     const allowed = await deps.allowedTypes.allowedFor(context, sellerId);
     if (allowed === null) return err({ code: 'access.unavailable' });
-    if (allowed !== 'all' && !allowed.has(guard.value)) return err({ code: 'type.not-allowed' });
+    if (allowed !== 'all' && !allowed.has(guard.value.typeCode)) {
+      return err({ code: 'type.not-allowed' });
+    }
+    // The activity scope opens a unit of its own, so it is asked outside any unit. Fail closed.
+    const scope = await deps.sellerCategories.allowedCategoryIdsForSeller(context, sellerId);
+    if (!scope.ok) return err({ code: 'access.unavailable' });
+    const allowedCategories = scope.value;
+    if (!inScope(guard.value.categoryIds, allowedCategories)) {
+      return err({ code: 'category.not-in-activity' });
+    }
 
     // The claim-text control runs outside any unit (it opens its own); a hit refuses the create.
     const texts = Object.entries(description).filter(([, text]) => text !== '');
@@ -201,8 +226,11 @@ export class OwnOfferCreateOnPlatformProduct extends UseCase<
       OwnOfferCreateOnPlatformProductOutput,
       OwnOfferCreateOnPlatformProductFailure
     >(market, async () => {
-      if ((await this.#productTypeOf(market, productId)) === null) {
-        return err({ code: 'product.not-found' } as const);
+      const product = await this.#sellableProduct(market, productId);
+      if (product === null) return err({ code: 'product.not-found' } as const);
+      // Read again in the write unit: a category change published since the guard is seen here.
+      if (!inScope(product.categoryIds, allowedCategories)) {
+        return err({ code: 'category.not-in-activity' } as const);
       }
       const offer = Offer.create({
         id: deps.ids.next<'Offer'>(),
@@ -226,14 +254,25 @@ export class OwnOfferCreateOnPlatformProduct extends UseCase<
   }
 
   /**
-   * The product's type code when it is a published, non-retired, non-paused PLATFORM product, else
-   * null (a paused product takes no new Offers until it is activated again; design 4.1a).
+   * The product's type code and the categories of its published revision when it is a published,
+   * non-retired, non-paused PLATFORM product, else null (a paused product takes no new Offers until
+   * it is activated again; design 4.1a).
    */
-  async #productTypeOf(market: MarketContext, productId: Id<'Product'>): Promise<string | null> {
+  async #sellableProduct(
+    market: MarketContext,
+    productId: Id<'Product'>,
+  ): Promise<{ readonly typeCode: string; readonly categoryIds: readonly string[] } | null> {
     const product = await this.deps.products.findById(market, productId);
     if (product === null) return null;
-    const { scope, status, typeCode, pausedAt } = product.state;
-    return scope === 'PLATFORM' && status === 'published' && pausedAt === null ? typeCode : null;
+    const { scope, status, typeCode, pausedAt, publishedRevisionId } = product.state;
+    if (scope !== 'PLATFORM' || status !== 'published' || pausedAt !== null) return null;
+    if (publishedRevisionId === null) return null;
+    const [shape] = await this.deps.revisions.claimShapes(market, [
+      { productId, revisionId: publishedRevisionId },
+    ]);
+    // A published product whose revision cannot be found is not offered (fail closed).
+    if (shape === undefined) return null;
+    return { typeCode, categoryIds: shape.categoryIds };
   }
 
   #parse(
@@ -263,6 +302,11 @@ export class OwnOfferCreateOnPlatformProduct extends UseCase<
     if (!content.ok) return content;
     return ok({ productId: product.value, ...content.value });
   }
+}
+
+/** At least one of the product's categories is inside the seller's activity scope. */
+function inScope(categoryIds: readonly string[], allowed: AllowedCategoryIds): boolean {
+  return categoryIds.some((id) => allowed.has(id as Id<'Category'>));
 }
 
 function validationOf(

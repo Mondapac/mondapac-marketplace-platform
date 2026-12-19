@@ -46,6 +46,8 @@ const contentFilter = new ContentFilter(markets, liveWords);
 const admitAll: AuthorisationCheck = { check: () => Promise.resolve({ allowed: true }) };
 const gate = createUseCaseGate(markets, admitAll);
 const T0 = Temporal.Instant.from('2026-10-09T00:00:00Z');
+const CAT_IN = '0193a000-0000-7000-8000-000000000001';
+const CAT_OUT = '0193a000-0000-7000-8000-000000000002';
 
 describe.each(['AU', 'ZZ'] as const)(
   'own-offer.create-on-platform-product in market %s',
@@ -102,6 +104,11 @@ describe.each(['AU', 'ZZ'] as const)(
         product?: ProductState | null;
         eligible?: boolean;
         allowed?: AllowedProductTypes | null;
+        /** The product's published categories (default: one inside the scope). */
+        categories?: readonly string[] | null;
+        /** The seller's activity scope; null = cannot be read (default: holds CAT_IN). */
+        scope?: readonly string[] | null;
+        /** Scope reads made, to prove the guard order. */
         sellFromCatalogue?: boolean | 'fault';
         verdicts?: (texts: readonly { locale: string; text: string }[]) => ClaimTextVerdict[];
         addRefusal?: OfferAddRefusal;
@@ -144,6 +151,9 @@ describe.each(['AU', 'ZZ'] as const)(
         },
       };
       const reserved: number[] = [];
+      const scopeReads: number[] = [];
+      const categories = options.categories === undefined ? [CAT_IN] : options.categories;
+      const scope = options.scope === undefined ? [CAT_IN] : options.scope;
       const useCase = new OwnOfferCreateOnPlatformProduct(gate, {
         contentFilter,
         unitOfWork,
@@ -154,6 +164,24 @@ describe.each(['AU', 'ZZ'] as const)(
           add: () => Promise.reject(new Error('unused')),
           findById: () => Promise.resolve(state === null ? null : Product.restore(state)),
           save: () => Promise.reject(new Error('unused')),
+        },
+        revisions: {
+          claimShapes: (_m, refs) =>
+            Promise.resolve(
+              categories === null
+                ? []
+                : refs.map((ref) => ({ ...ref, categoryIds: categories, variantIds: [] })),
+            ),
+        },
+        sellerCategories: {
+          allowedCategoryIdsForSeller: () => {
+            scopeReads.push(1);
+            return Promise.resolve(
+              scope === null
+                ? { ok: false as const, error: { code: 'access.unavailable' as const } }
+                : { ok: true as const, value: new Set(scope as Id<'Category'>[]) },
+            );
+          },
         },
         offers: {
           add: (_m, offer) => {
@@ -184,7 +212,7 @@ describe.each(['AU', 'ZZ'] as const)(
         clock,
         ids,
       });
-      return { useCase, state, stored, events, checked, reserved };
+      return { useCase, state, stored, events, checked, reserved, scopeReads };
     }
 
     const request = (productId: Id<'Product'>, extra: Record<string, unknown> = {}) => ({
@@ -476,6 +504,62 @@ describe.each(['AU', 'ZZ'] as const)(
       expect(
         await missing.useCase.execute(contextOf('seller'), request(ids.next<'Product'>())),
       ).toEqual({ ok: false, error: { code: 'product.not-found' } });
+    });
+
+    describe('business-activity scope (ADR-0040 obligation 1)', () => {
+      it('refuses a product with no category inside the activities, before the claim check', async () => {
+        const r = rig({ categories: [CAT_OUT] });
+        expect(await r.useCase.execute(contextOf('seller'), request(r.state!.id))).toEqual({
+          ok: false,
+          error: { code: 'category.not-in-activity' },
+        });
+        expect(r.stored).toHaveLength(0);
+        expect(r.events).toHaveLength(0);
+        expect(r.checked).toHaveLength(0);
+      });
+
+      it('creates when one of several categories is inside the activities', async () => {
+        const r = rig({ categories: [CAT_OUT, CAT_IN] });
+        const created = await r.useCase.execute(contextOf('seller'), request(r.state!.id));
+        expect(created.ok).toBe(true);
+        expect(r.stored).toHaveLength(1);
+      });
+
+      it('refuses every product for a seller with no active activity (empty scope)', async () => {
+        const r = rig({ scope: [] });
+        expect(await r.useCase.execute(contextOf('seller'), request(r.state!.id))).toEqual({
+          ok: false,
+          error: { code: 'category.not-in-activity' },
+        });
+        expect(r.stored).toHaveLength(0);
+      });
+
+      it('fails closed when the scope cannot be read', async () => {
+        const r = rig({ scope: null });
+        expect(await r.useCase.execute(contextOf('seller'), request(r.state!.id))).toEqual({
+          ok: false,
+          error: { code: 'access.unavailable' },
+        });
+        expect(r.stored).toHaveLength(0);
+      });
+
+      it('answers product.not-found when the published revision cannot be found', async () => {
+        const r = rig({ categories: null });
+        expect(await r.useCase.execute(contextOf('seller'), request(r.state!.id))).toEqual({
+          ok: false,
+          error: { code: 'product.not-found' },
+        });
+        expect(r.scopeReads).toHaveLength(0);
+      });
+
+      it('checks the product type before the scope (type.not-allowed wins)', async () => {
+        const r = rig({ allowed: new Set(['configurable']), categories: [CAT_OUT] });
+        expect(await r.useCase.execute(contextOf('seller'), request(r.state!.id))).toEqual({
+          ok: false,
+          error: { code: 'type.not-allowed' },
+        });
+        expect(r.scopeReads).toHaveLength(0);
+      });
     });
 
     it('lists only the refused locale of a mixed batch', async () => {
