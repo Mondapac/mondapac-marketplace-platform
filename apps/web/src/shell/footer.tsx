@@ -34,7 +34,7 @@ const TRUST_ICONS: Readonly<Record<FooterTrustIcon, IconName | 'seal'>> = {
 
 /** The phone shows only the first sentence of the about text. */
 export function firstSentence(text: string): string {
-  const end = text.search(/[.!?](\s|$)/u);
+  const end = text.search(/[.!?؟…](\s|$)/u);
   return end === -1 ? text : text.slice(0, end + 1);
 }
 
@@ -189,7 +189,7 @@ export function Footer({
       </div>
       <div className="fbase">
         <div className="fl">
-          <span>
+          <span suppressHydrationWarning>
             {details.abn === null
               ? t('copyright', { year, name: company })
               : t('copyright-abn', { year, name: company, abn: abnShown(details.abn) })}
@@ -387,17 +387,6 @@ function PaymentMark({ mark }: { readonly mark: FooterPaymentMark }) {
           <circle cx="21" cy="14" r="9" fill="#EB001B" />
           <circle cx="33" cy="14" r="9" fill="#F79E1B" />
           <path d="M27 6.6a9 9 0 010 14.8 9 9 0 010-14.8z" fill="#FF5F00" />
-          <text
-            x="27"
-            y="29.5"
-            textAnchor="middle"
-            fontSize="5"
-            fontWeight="700"
-            fill="#333"
-            fontFamily={SANS}
-          >
-            mastercard
-          </text>
         </svg>
       );
     case 'amex':

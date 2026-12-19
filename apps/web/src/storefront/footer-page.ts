@@ -150,6 +150,7 @@ export function footerPageOf(body: unknown): FooterPage | null {
   }
   const aboutText = plainText(about.text, MAX.about);
   if (aboutText === null) return null;
+  // A document whose every column is unusable is no footer: the built-in one shows instead.
   const items = (trustBar.items as unknown[]).flatMap((entry) => {
     const item = trustOf(entry);
     return item === null ? [] : [item];
@@ -158,6 +159,7 @@ export function footerPageOf(body: unknown): FooterPage | null {
     const column = columnOf(entry);
     return column === null ? [] : [column];
   });
+  if (columns.length === 0) return null;
   // Always in the one fixed order, each mark once.
   const marks = FOOTER_PAYMENT_MARKS.filter((mark) =>
     (bottomBar.paymentMarks as unknown[]).includes(mark),

@@ -18,7 +18,6 @@ const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
 const LEGACY_WIDTHS: Readonly<Record<number, string>> = {
   420: 'one-column seller grid on a narrow phone',
   520: 'smaller halal seal on cards',
-  600: 'two-column footer trust band',
   760: 'Deliver to dialog becomes a full-screen sheet (also NARROW in deliver-modal.tsx)',
   999.98: 'cart, checkout and product: the one-column layout under 1000px (pairs with 1000)',
   1000: 'cart, checkout and product: the two-column layout from 1000px (also WIDE in seller-card.tsx)',

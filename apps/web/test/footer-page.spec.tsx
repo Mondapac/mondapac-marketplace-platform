@@ -117,6 +117,13 @@ describe('the footer answer', () => {
     expect(page?.columns.map((column) => column.id)).toEqual(['y']);
   });
 
+  it('is null when every column is unusable, so the built-in footer shows', () => {
+    const columns = [
+      { id: 'x', title: 'X', links: [{ id: 'l', label: 'L', href: 'javascript:1' }] },
+    ];
+    expect(footerPageOf(answer({ columns }))).toBeNull();
+  });
+
   it('decides from the address whether a link is outside, whatever the answer says', () => {
     const page = footerPageOf(
       answer({
