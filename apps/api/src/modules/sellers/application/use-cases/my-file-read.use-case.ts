@@ -282,7 +282,9 @@ export class MyFileRead extends UseCase<Record<string, never>, MyFileView, MyFil
 
     const address = addressJson === null ? null : addressFromJson(addressJson, format);
     const registered = registeredJson === null ? null : addressFromJson(registeredJson, format);
-    const area = address === null ? null : areas.areaFor(market, address.postcode);
+    // Shown only: unreadable areas show none (fail closed).
+    const area =
+      address === null ? null : await areas.areaFor(market, address.postcode).catch(() => null);
     const regionZones = address === null ? null : zones.zonesOf(market, address.region);
     return ok({
       version: file.state.version,

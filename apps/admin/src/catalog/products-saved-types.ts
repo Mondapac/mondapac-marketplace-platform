@@ -30,6 +30,7 @@ export interface SavedPayload {
     readonly scope?: Scope;
     readonly categoryId?: string;
     readonly photo?: PhotoFilter;
+    readonly brandId?: string;
   };
   readonly sort: Sort;
   readonly direction: Direction;

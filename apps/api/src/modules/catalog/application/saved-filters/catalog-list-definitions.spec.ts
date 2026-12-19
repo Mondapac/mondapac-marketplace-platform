@@ -396,6 +396,26 @@ describe('the catalog phase 2 saved-filter lists', () => {
         fieldsOf(list, { v: 1, filters: { status: 'x' }, sort: 'code', direction: 'asc' }),
       ).toEqual([{ path: 'payload.filters.status', code: 'unknown' }]);
     });
+    it('keeps the category and the unused and no-category flags of an activity, and refuses bad ones', () => {
+      const list = byKey('admin.catalog.business-activities');
+      const category = '01990000-0000-7000-8000-000000000c01';
+      const base = { v: 1, sort: 'sellers', direction: 'desc' };
+      const kept = list.parsePayload({
+        ...base,
+        filters: { categoryId: category, onlyUnused: 'true', onlyWithoutCategories: 'true' },
+      });
+      expect(kept.ok && (kept.value as { filters: unknown }).filters).toEqual({
+        categoryId: category,
+        onlyUnused: 'true',
+        onlyWithoutCategories: 'true',
+      });
+      expect(fieldsOf(list, { ...base, filters: { categoryId: 'x' } })).toEqual([
+        { path: 'payload.filters.categoryId', code: 'format' },
+      ]);
+      expect(fieldsOf(list, { ...base, filters: { onlyUnused: 'false' } })).toEqual([
+        { path: 'payload.filters.onlyUnused', code: 'type' },
+      ]);
+    });
     it('keeps the status and the group of a tag and refuses bad ones', () => {
       const list = byKey('admin.catalog.tags');
       expect(

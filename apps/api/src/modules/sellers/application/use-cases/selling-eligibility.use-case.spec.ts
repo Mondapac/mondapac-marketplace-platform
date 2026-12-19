@@ -179,6 +179,7 @@ describe.each([
     facade = new SellersFacadeImplementation({
       sellerSummaries: undefined as never,
       sellerActivityUsage: undefined as never,
+      sellerActivityMove: undefined as never,
       offerReviewFlags: undefined as never,
       offerReviewFlagsSystem: undefined as never,
       offerReviewStoppedSellers: undefined as never,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { callApi } from '../api/client.ts';
+import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { activityProblemOf, type ActivityProblem } from './activity-errors.ts';
 
 export type Outcome<T> =
@@ -16,6 +16,8 @@ export function useActivityCall(csrfToken: string) {
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<ActivityProblem | null>(null);
   const busy = useRef(false);
+  // A write that a rule guards asks for the two-step code and repeats once it is proven.
+  const guarded = useGuardedCall();
 
   const run = useCallback(
     async <T>(method: 'POST' | 'PUT', path: string, body: unknown): Promise<Outcome<T>> => {
@@ -23,10 +25,12 @@ export function useActivityCall(csrfToken: string) {
       busy.current = true;
       setPending(true);
       setProblem(null);
-      const result = await callApi<T>(method, path, body, csrfToken);
+      const result = await guarded<T>(method, path, body, csrfToken);
       busy.current = false;
       setPending(false);
       if (result.ok) return { ok: true, body: result.body };
+      // The admin closed the two-step code dialog: the screen stays as it was, with no message.
+      if (isStepUpCancelled(result)) return { ok: false, problem: null };
       if (result.failure.status === 401) {
         window.location.assign('/session-ended');
         return { ok: false, problem: null };
@@ -35,7 +39,7 @@ export function useActivityCall(csrfToken: string) {
       setProblem(next);
       return { ok: false, problem: next };
     },
-    [csrfToken],
+    [csrfToken, guarded],
   );
 
   return { run, pending, problem };

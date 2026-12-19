@@ -34,16 +34,14 @@ export class DeliveryArea extends UseCase<
     super(gate);
   }
 
-  protected handle(
+  protected async handle(
     context: CallContext,
     input: { readonly postcode: unknown },
   ): Promise<Result<{ readonly delivers: boolean }, DeliveryAreaFailure>> {
     const postcode = typeof input?.postcode === 'string' ? input.postcode.trim() : '';
     if (!POSTCODE.test(postcode)) {
-      return Promise.resolve(
-        err({ code: 'validation.failed', fields: [{ path: 'postcode', code: 'format' }] }),
-      );
+      return err({ code: 'validation.failed', fields: [{ path: 'postcode', code: 'format' }] });
     }
-    return Promise.resolve(ok({ delivers: this.deps.policy.deliversTo(context.market, postcode) }));
+    return ok({ delivers: await this.deps.policy.deliversTo(context.market, postcode) });
   }
 }

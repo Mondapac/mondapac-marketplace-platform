@@ -38,6 +38,14 @@ const row = (n: number, over: Partial<SellerSuperRow> = {}): SellerSuperRow => (
   actions: ['open'],
   ...over,
 });
+const ACTIVITIES = {
+  items: [
+    { id: 'act-butcher', code: 'butcher', names: { en: 'Butcher' } },
+    { id: 'act-bakery', code: 'bakery', names: { en: 'Bakery' } },
+  ],
+  nextAfterId: null,
+  locales: { default: 'en', supported: ['en'] },
+};
 const COUNTS = { awaitingReview: { onboarding: 2, identityChange: 1 }, incomplete: 4, all: 9 };
 const STATE_COUNTS = { changesNeeded: 3, notApproved: 2, approved: 7, suspended: 1 };
 const AREAS = [
@@ -75,6 +83,9 @@ function serve(
 ) {
   call.mockImplementation((method, path, body) => {
     if (path.startsWith('lists/admin/saved-filters')) return saved(method, path);
+    if (path.startsWith('catalog/admin/business-activities')) {
+      return Promise.resolve({ ok: true as const, status: 200, body: ACTIVITIES } as never);
+    }
     const result = answer(body as Record<string, unknown>);
     const failure = (status: number, code: string) =>
       Promise.resolve({ ok: false as const, failure: { status, code } });
@@ -88,7 +99,9 @@ function serve(
 }
 const bodies = () =>
   call.mock.calls
-    .filter((entry) => !entry[1].startsWith('lists/admin/'))
+    .filter(
+      (entry) => !entry[1].startsWith('lists/admin/') && !entry[1].startsWith('catalog/admin/'),
+    )
     .map((entry) => entry[2] as Record<string, unknown>);
 const lastBody = () => bodies()[bodies().length - 1]!;
 
@@ -148,6 +161,22 @@ describe('Sellers list: rows and views', () => {
     expect(screen.getByText('Sorted by List order: Oldest first')).toBeTruthy();
   });
 
+  it('shows the main business activity with a count of the others, or None', async () => {
+    serve(() =>
+      pageOf([
+        row(1, { mainActivityId: 'act-butcher', activityCount: 3 }),
+        row(2, { mainActivityId: null, activityCount: 0 }),
+        row(3, { mainActivityId: 'act-bakery', activityCount: 1 }),
+      ]),
+    );
+    mount();
+    await screen.findByText('Store 1');
+    expect(await screen.findByText('Butcher')).toBeTruthy();
+    expect(screen.getByText('+2')).toBeTruthy();
+    expect(screen.getByText('Bakery')).toBeTruthy();
+    expect(screen.getByText('None')).toBeTruthy();
+  });
+
   it('shows the columns, the owner, the status with its kind, health, area and dates', async () => {
     serve(() =>
       pageOf([
@@ -167,6 +196,7 @@ describe('Sellers list: rows and views', () => {
       'Status',
       'Health',
       'Service area',
+      'Business activity',
       'Submitted',
       'Last change',
       'Actions',
@@ -396,6 +426,33 @@ describe('Sellers list: search, filter, sort', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     await waitFor(() => expect(lastBody()).not.toHaveProperty('areaCode'));
     expect(lastBody()).not.toHaveProperty('outsideArea');
+  });
+
+  it('filters by business activity, or by none, and shows it as a chip', async () => {
+    serve(() => pageOf([row(1)]));
+    mount();
+    await screen.findByText('Store 1');
+    await screen.findByText('—');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(panel).getByRole('combobox', { name: 'Field' }), {
+      target: { value: 'activityId' },
+    });
+    fireEvent.change(within(panel).getByRole('combobox', { name: 'Value' }), {
+      target: { value: 'act-butcher' },
+    });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(lastBody()['activityId']).toBe('act-butcher'));
+    expect(screen.getByText('Business activity is Butcher')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+    const again = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(again).getByRole('combobox', { name: 'Value' }), {
+      target: { value: 'none' },
+    });
+    fireEvent.click(within(again).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(lastBody()['activityId']).toBe('none'));
+    expect(screen.getByText('Business activity is No business activity')).toBeTruthy();
   });
 
   it('drops a filter another view does not take when the view changes', async () => {

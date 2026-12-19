@@ -310,7 +310,7 @@ const BUSINESS_ACTIVITIES: ListDefinition = {
   shareKey: CATALOG_SAVED_FILTER_SHARE.key,
   parsePayload: savedListPayloadParser({
     views: null,
-    filterKeys: ['status', ...CREATED_KEYS],
+    filterKeys: ['status', 'categoryId', 'onlyWithoutCategories', 'onlyUnused', ...CREATED_KEYS],
     sorts: ACTIVITY_SORTS,
     read(query) {
       let status: string | null = null;
@@ -319,13 +319,27 @@ const BUSINESS_ACTIVITIES: ListDefinition = {
         if (!parsed.ok) return { fields: fieldsOf(parsed.error), canonical: {} };
         status = parsed.value;
       }
+      const categoryId = query['categoryId'];
+      if (categoryId !== undefined && !UUID.test(categoryId))
+        return refused('categoryId', 'format');
+      for (const key of ['onlyWithoutCategories', 'onlyUnused']) {
+        const flag = query[key];
+        if (flag !== undefined && flag !== 'true') return refused(key, 'type');
+      }
       const { text, refusal } = textOf(query, 120);
       const date = dateFilterOf(query, CREATED);
       return (
         refusal ??
         date.refusal ?? {
           fields: [],
-          canonical: canonicalQuery({ q: text, status, ...date.canonical }),
+          canonical: canonicalQuery({
+            q: text,
+            status,
+            categoryId: categoryId === undefined ? null : categoryId.toLowerCase(),
+            onlyWithoutCategories: query['onlyWithoutCategories'] ?? null,
+            onlyUnused: query['onlyUnused'] ?? null,
+            ...date.canonical,
+          }),
         }
       );
     },

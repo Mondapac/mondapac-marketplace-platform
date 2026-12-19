@@ -13,7 +13,9 @@ export const SELECT_MAX = 200;
 /** The API stops page numbers at this row (an identity state tab stops sooner). */
 export const MAX_PAGED_ROWS = 10_000;
 
-export const FILTER_FIELDS = ['kind', 'outsideArea', 'areaCode'] as const;
+export const FILTER_FIELDS = ['kind', 'outsideArea', 'areaCode', 'activityId'] as const;
+/** The `activityId` value of sellers that carry no business activity. */
+export const NO_ACTIVITY = 'none';
 export type FilterField = (typeof FILTER_FIELDS)[number];
 /** A filter that is not set is left out; `outsideArea` is "true" when set. */
 export type Filters = Partial<Record<FilterField, string>>;
@@ -65,6 +67,7 @@ export function filtersFor(view: Tab, filters: Filters): Filters {
       ? { outsideArea: filters.outsideArea }
       : {}),
     ...(filters.areaCode !== undefined ? { areaCode: filters.areaCode } : {}),
+    ...(filters.activityId !== undefined ? { activityId: filters.activityId } : {}),
   };
 }
 
@@ -110,6 +113,7 @@ export function selectorBody(query: Query): Record<string, unknown> {
     ...(filters.kind === undefined ? {} : { kind: filters.kind }),
     ...(filters.outsideArea === undefined ? {} : { outsideArea: filters.outsideArea === 'true' }),
     ...(filters.areaCode === undefined ? {} : { areaCode: filters.areaCode }),
+    ...(filters.activityId === undefined ? {} : { activityId: filters.activityId }),
     ...(q === undefined ? {} : { q }),
     sort: query.sort,
     direction: query.direction,
@@ -127,6 +131,7 @@ export const OPTIONAL_COLUMNS = [
   'status',
   'health',
   'area',
+  'activity',
   'submitted',
   'changed',
   'seller-id',
@@ -137,6 +142,7 @@ export const DEFAULT_COLUMNS: readonly OptionalColumn[] = [
   'status',
   'health',
   'area',
+  'activity',
   'submitted',
   'changed',
 ];

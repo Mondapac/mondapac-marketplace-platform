@@ -57,6 +57,7 @@ import {
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, modelMap, type Persistence } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
+import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
 // Confirming a payment on PostgreSQL, as the application role, for both Market fixtures: the
 // order becomes paid and `ordering.order-paid.v1` lands in the ordering outbox in the same unit,
@@ -470,7 +471,10 @@ describe.each(TEST_MARKETS)(
       }
       let on: OrderingDependencies;
       beforeAll(() => {
-        on = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
+        on = {
+          ...deps,
+          policy: new AcceptanceOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+        };
       });
       const sellerFor = (sellerId: Id<'Seller'>) =>
         testCallContext(

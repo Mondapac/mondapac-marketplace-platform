@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpException,
   Logger,
+  Delete,
   Param,
   Post,
   Put,
@@ -33,6 +34,7 @@ import {
 } from '@nestjs/swagger';
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
+import { RequiresStepUp } from '../../../platform/authz';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
@@ -40,10 +42,22 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { BusinessActivityCreate } from '../application/use-cases/business-activity-create.use-case';
+import { BusinessActivityBulk } from '../application/use-cases/business-activity-bulk.use-case';
+import { BusinessActivityImpact } from '../application/use-cases/business-activity-impact.use-case';
+import { BusinessActivityActivate } from '../application/use-cases/business-activity-activate.use-case';
+import { BusinessActivityDeactivate } from '../application/use-cases/business-activity-deactivate.use-case';
+import { BusinessActivityDelete } from '../application/use-cases/business-activity-delete.use-case';
 import { BusinessActivityEdit } from '../application/use-cases/business-activity-edit.use-case';
 import { BusinessActivityGet } from '../application/use-cases/business-activity-get.use-case';
 import { BusinessActivityList } from '../application/use-cases/business-activity-list.use-case';
 import {
+  BusinessActivityBulkBody,
+  BusinessActivityBulkRequest,
+  BusinessActivityDeactivateRequest,
+  BusinessActivityDeletedBody,
+  BusinessActivityImpactBody,
+  BusinessActivityRetiredBody,
+  BusinessActivityVersionRequest,
   BusinessActivityCreateRequest,
   BusinessActivityEditRequest,
   BusinessActivityListBody,
@@ -63,6 +77,10 @@ export const BUSINESS_ACTIVITY_ADMIN_STATUS: Readonly<Record<string, number>> = 
   'business-activity.code-taken': 409,
   'business-activity.name-taken': 409,
   'conflict.stale': 409,
+  'business-activity.in-use': 409,
+  'business-activity.not-inactive': 409,
+  'business-activity.already-inactive': 409,
+  'business-activity.already-active': 409,
   'business-activity.claim-word': 422,
   'access.unavailable': 503,
 });
@@ -100,6 +118,11 @@ export class BusinessActivityAdminController {
     private readonly getActivity: BusinessActivityGet,
     private readonly createActivity: BusinessActivityCreate,
     private readonly editActivity: BusinessActivityEdit,
+    private readonly impactOf: BusinessActivityImpact,
+    private readonly deactivateActivity: BusinessActivityDeactivate,
+    private readonly activateActivity: BusinessActivityActivate,
+    private readonly deleteActivity: BusinessActivityDelete,
+    private readonly bulkActivities: BusinessActivityBulk,
   ) {}
 
   @Get()
@@ -174,6 +197,251 @@ export class BusinessActivityAdminController {
       ? (JSON.parse(JSON.stringify(result.value)) as BusinessActivityListBody)
       : refusal(result.error, response, context);
     return this.settle('catalog.business-activity-list', context, outcome);
+  }
+
+  @Post('bulk/activate')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Activate up to 50 business activities',
+    description:
+      'Needs catalog.business-activity.edit. Each activity is changed on its own with its version ' +
+      'read now; the answer names each result.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: BusinessActivityBulkRequest })
+  @ApiOkResponse({ type: BusinessActivityBulkBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  bulkActivate(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<BusinessActivityBulkBody> {
+    return this.bulk('activate', context, request, response, body);
+  }
+
+  @Post('bulk/deactivate')
+  @HttpCode(200)
+  @ReadsSession()
+  @RequiresStepUp('catalog.business-activity.retire')
+  @ApiOperation({
+    summary: 'Deactivate up to 50 business activities',
+    description:
+      'Needs catalog.business-activity.edit and a fresh two-step proof of this admin for ' +
+      'catalog.business-activity.retire (403 second-factor.required otherwise). `reason` is ' +
+      "required; `replacementActivityId` is required for each activity that is any seller's main one.",
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: BusinessActivityBulkRequest })
+  @ApiOkResponse({ type: BusinessActivityBulkBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({
+    type: ApiErrorBody,
+    description: 'access.denied, request.csrf or second-factor.required',
+  })
+  bulkDeactivate(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<BusinessActivityBulkBody> {
+    return this.bulk('deactivate', context, request, response, body);
+  }
+
+  @Post('bulk/delete')
+  @HttpCode(200)
+  @ReadsSession()
+  @RequiresStepUp('catalog.business-activity.retire')
+  @ApiOperation({
+    summary: 'Delete up to 50 unused business activities',
+    description:
+      'Needs catalog.business-activity.edit and a fresh two-step proof of this admin for ' +
+      'catalog.business-activity.retire. An activity a seller carries is not deleted ' +
+      '(business-activity.in-use in its result).',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: BusinessActivityBulkRequest })
+  @ApiOkResponse({ type: BusinessActivityBulkBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({
+    type: ApiErrorBody,
+    description: 'access.denied, request.csrf or second-factor.required',
+  })
+  bulkDelete(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<BusinessActivityBulkBody> {
+    return this.bulk('delete', context, request, response, body);
+  }
+
+  @Get(':activityId/impact')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'What retiring a business activity would touch',
+    description:
+      'Needs catalog.business-activity.read. Counts of sellers, sellers with it as main activity ' +
+      'and published products; a count is null when it could not be read.',
+  })
+  @ApiParam(ACTIVITY_PARAM)
+  @ApiOkResponse({ type: BusinessActivityImpactBody })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'business-activity.not-found' })
+  async impact(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('activityId') activityId: string,
+  ): Promise<BusinessActivityImpactBody> {
+    const result = await this.impactOf.execute(context, { activityId });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BusinessActivityImpactBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.business-activity-impact', context, outcome);
+  }
+
+  @Post(':activityId/deactivate')
+  @HttpCode(200)
+  @ReadsSession()
+  @RequiresStepUp('catalog.business-activity.retire')
+  @ApiOperation({
+    summary: 'Deactivate a business activity, moving its sellers',
+    description:
+      'Needs catalog.business-activity.edit and a fresh two-step proof of this admin for ' +
+      'catalog.business-activity.retire. Sellers with it as their main activity get ' +
+      '`replacementActivityId` (an active activity; required then); every seller that carries it ' +
+      'loses it, with a change-log row carrying `reason`.',
+  })
+  @ApiParam(ACTIVITY_PARAM)
+  @ApiHeader(CSRF)
+  @ApiBody({ type: BusinessActivityDeactivateRequest })
+  @ApiOkResponse({ type: BusinessActivityRetiredBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({
+    type: ApiErrorBody,
+    description: 'access.denied, request.csrf or second-factor.required',
+  })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'business-activity.not-found' })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description: 'conflict.stale or business-activity.already-inactive',
+  })
+  async deactivate(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('activityId') activityId: string,
+    @Body() body: unknown,
+  ): Promise<BusinessActivityRetiredBody> {
+    const input = closedBody(request, body, ['version', 'reason'], ['replacementActivityId']);
+    let outcome: BusinessActivityRetiredBody | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.deactivateActivity.execute(context, { ...input, activityId });
+      outcome = result.ok
+        ? (JSON.parse(JSON.stringify(result.value)) as BusinessActivityRetiredBody)
+        : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.business-activity-deactivate', context, outcome);
+  }
+
+  @Post(':activityId/activate')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Activate a business activity',
+    description: 'Needs catalog.business-activity.edit. No seller moves.',
+  })
+  @ApiParam(ACTIVITY_PARAM)
+  @ApiHeader(CSRF)
+  @ApiBody({ type: BusinessActivityVersionRequest })
+  @ApiOkResponse({ type: BusinessActivityWrapBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'business-activity.not-found' })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description: 'conflict.stale or business-activity.already-active',
+  })
+  async activate(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('activityId') activityId: string,
+    @Body() body: unknown,
+  ): Promise<BusinessActivityWrapBody> {
+    const input = closedBody(request, body, ['version'], []);
+    let outcome: BusinessActivityWrapBody | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.activateActivity.execute(context, { ...input, activityId });
+      outcome = result.ok
+        ? (JSON.parse(JSON.stringify(result.value)) as BusinessActivityWrapBody)
+        : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.business-activity-activate', context, outcome);
+  }
+
+  @Delete(':activityId')
+  @HttpCode(200)
+  @ReadsSession()
+  @RequiresStepUp('catalog.business-activity.retire')
+  @ApiOperation({
+    summary: 'Delete an unused business activity',
+    description:
+      'Needs catalog.business-activity.edit and a fresh two-step proof of this admin for ' +
+      'catalog.business-activity.retire. Refused while a seller carries it ' +
+      '(409 business-activity.in-use): deactivate it instead.',
+  })
+  @ApiParam(ACTIVITY_PARAM)
+  @ApiHeader(CSRF)
+  @ApiOkResponse({ type: BusinessActivityDeletedBody })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({
+    type: ApiErrorBody,
+    description: 'access.denied, request.csrf or second-factor.required',
+  })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'business-activity.not-found' })
+  @ApiConflictResponse({ type: ApiErrorBody, description: 'business-activity.in-use' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async remove(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('activityId') activityId: string,
+  ): Promise<BusinessActivityDeletedBody> {
+    const result = await this.deleteActivity.execute(context, { activityId });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BusinessActivityDeletedBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.business-activity-delete', context, outcome);
+  }
+
+  private async bulk(
+    action: 'activate' | 'deactivate' | 'delete',
+    context: CallContext,
+    request: Request,
+    response: Response,
+    body: unknown,
+  ): Promise<BusinessActivityBulkBody> {
+    const input = closedBody(request, body, ['ids'], ['replacementActivityId', 'reason']);
+    let outcome: BusinessActivityBulkBody | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.bulkActivities.execute(context, { ...input, action });
+      outcome = result.ok
+        ? (JSON.parse(JSON.stringify(result.value)) as BusinessActivityBulkBody)
+        : refusal(result.error, response, context);
+    }
+    return this.settle(`catalog.business-activity-bulk-${action}`, context, outcome);
   }
 
   @Get(':activityId')

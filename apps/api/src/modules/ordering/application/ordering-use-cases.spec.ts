@@ -103,6 +103,7 @@ import { ViewOrderDocument } from './use-cases/view-order-document.use-case';
 import { ViewOrder } from './use-cases/view-order.use-case';
 import { encodeSellerCursor } from './fulfilment-flow';
 import { encodeCursor } from './read-flow';
+import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 
 /** When the fixture cart lines came into the cart: before any order of a test. */
 const CART_ADDED_AT = Temporal.Instant.from('2020-01-01T00:00:00Z');
@@ -1939,7 +1940,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         }
       }
       const turnOn = () => {
-        deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
+        deps = {
+          ...deps,
+          policy: new AcceptanceOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+        };
       };
       const verdicts = (seller: { availability: { methods: readonly unknown[] } }) =>
         seller.availability.methods.map((entry) => {
@@ -1991,7 +1995,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             return Promise.resolve(null);
           }
         }
-        deps = { ...deps, policy: new Unreadable(markets, testAreas, testAcceptance) };
+        deps = {
+          ...deps,
+          policy: new Unreadable(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+        };
         expect(await options()).toEqual(err({ code: 'ordering.check-unavailable' }));
       });
 
@@ -2107,7 +2114,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           return rules === null ? null : { ...rules, enabled: true };
         }
       }
-      deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
+      deps = {
+        ...deps,
+        policy: new AcceptanceOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+      };
       atWork(deps.sellerZones);
       const order = await placed();
       expect(await confirm(order.id)).toEqual(ok('confirmed'));
@@ -3741,7 +3751,14 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           }
         }
         const turnOn = () => {
-          deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
+          deps = {
+            ...deps,
+            policy: new AcceptanceOn(
+              markets,
+              new FixedServiceAreaReader(testAreas),
+              testAcceptance,
+            ),
+          };
           atWork(deps.sellerZones);
         };
         const accept = (context: CallContext, sellerOrderId: string) =>
@@ -4347,7 +4364,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const stored = (orderId: string, sellerOrderId: string) =>
         orders.rows.get(orderId)!.sellerOrders.find((s) => s.id === sellerOrderId)!;
       const turnOn = () => {
-        deps = { ...deps, policy: new AcceptanceOn(markets, testAreas, testAcceptance) };
+        deps = {
+          ...deps,
+          policy: new AcceptanceOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+        };
         atWork(deps.sellerZones);
       };
 
@@ -6181,7 +6201,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             return true;
           }
         }
-        deps = { ...deps, policy: new InvoicesOn(markets, testAreas, testAcceptance) };
+        deps = {
+          ...deps,
+          policy: new InvoicesOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+        };
         expect(await bulk(sellerA, [mine])).toEqual(
           err({ code: 'ordering.invoice-numbering-unavailable' }),
         );
@@ -6196,7 +6219,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           return true;
         }
       }
-      deps = { ...deps, policy: new InvoicesOn(markets, testAreas, testAcceptance) };
+      deps = {
+        ...deps,
+        policy: new InvoicesOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+      };
       const numbering = err({ code: 'ordering.invoice-numbering-unavailable' });
       expect(await own(customer, order.id)).toEqual(numbering);
       expect(await any(order.id)).toEqual(numbering);

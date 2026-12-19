@@ -107,7 +107,7 @@ export function loadFileReviewPolicies(
 
 /**
  * Start-up check (Ali ruling 2026-10-17): every Market the Region Stack hosts has a review policy,
- * as `ServiceAreaDirectory` requires its files. A hosted Market without one stops the start-up.
+ * as the ServiceArea seed requires its files. A hosted Market without one stops the start-up.
  */
 export function assertReviewPoliciesHosted(
   policies: Readonly<Record<string, ReviewPolicy>>,

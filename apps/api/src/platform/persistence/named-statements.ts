@@ -86,6 +86,9 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         UUID.test(values[2])
       );
     }
+    if (sql === LOCK_SERVICE_AREA_SET_SHARED_TEXT || sql === LOCK_SERVICE_AREA_SET_TEXT) {
+      return values.length === 2 && values[0] === market.marketId && values[1] === market.tenantId;
+    }
     if (sql === LOCK_TRANSLATION_SYNC_TEXT) {
       return values.length === 2 && values[0] === market.marketId && values[1] === market.tenantId;
     }
@@ -179,6 +182,11 @@ export interface LockedEngagementAccount {
 
 /** The answer of `reviews.lock-account`: the lock is held until the unit ends. */
 export interface LockedReviewsAccount {
+  readonly locked: true;
+}
+
+/** The answer of `sellers.lock-service-area-set`: the lock is held until the unit ends. */
+export interface LockedServiceAreaSet {
   readonly locked: true;
 }
 
@@ -429,6 +437,20 @@ export interface NamedStatements {
   readonly 'ordering.buyer-first-with-sellers': {
     readonly params: { readonly accountId: string; readonly sellerIds: readonly string[] };
     readonly row: BuyerFirstWithSeller;
+  };
+  /**
+   * Takes the transaction advisory lock of the Market's set of ServiceAreas (ADR-0060 decisions 1
+   * and 7): `exclusive` for the seed and every area change, `shared` for a seller's own address
+   * save (phase 4), so address saves do not queue behind each other, an area change waits for the
+   * saves in flight and they wait for it, and no seller stores an area code read before a change
+   * committed. Taken before any area or seller-file row in both paths, so no deadlock. The key is
+   * `hashtext` of a fixed namespace, the Market and the tenant under class 1710, which is this
+   * statement's alone. Always one row; released at COMMIT or ROLLBACK; a wait past `lock_timeout`
+   * (55P03) ends the unit as a conflict.
+   */
+  readonly 'sellers.lock-service-area-set': {
+    readonly params: { readonly mode: 'shared' | 'exclusive' };
+    readonly row: LockedServiceAreaSet;
   };
 }
 
@@ -748,6 +770,52 @@ async function lockReviewsAccount(
 const LOCK_REVIEWS_ACCOUNT_TEXT = lockReviewsAccountStatement(
   { marketId: 'XX', tenantId: 'x' } as MarketContext,
   '',
+).sql;
+
+/** The advisory-lock class of `sellers.lock-service-area-set`. */
+export const SELLERS_SERVICE_AREA_SET_LOCK_CLASS = 1710;
+
+/** The statement of `sellers.lock-service-area-set`: Market, then tenant. */
+export function lockServiceAreaSetStatement(
+  market: MarketContext,
+  mode: 'shared' | 'exclusive',
+): Prisma.Sql {
+  const key = Prisma.sql`hashtext('service-area-set:' || ${market.marketId}::text || ':' || ${market.tenantId}::text)`;
+  return mode === 'shared'
+    ? Prisma.sql`
+    SELECT true AS locked
+      FROM pg_advisory_xact_lock_shared(${Prisma.raw(String(SELLERS_SERVICE_AREA_SET_LOCK_CLASS))}::int4, ${key})`
+    : Prisma.sql`
+    SELECT true AS locked
+      FROM pg_advisory_xact_lock(${Prisma.raw(String(SELLERS_SERVICE_AREA_SET_LOCK_CLASS))}::int4, ${key})`;
+}
+
+async function lockServiceAreaSet(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'sellers.lock-service-area-set'>,
+): Promise<LockedServiceAreaSet[]> {
+  const name = 'sellers.lock-service-area-set';
+  if (params.mode !== 'shared' && params.mode !== 'exclusive') {
+    throw new NamedStatementRefusedError(name, 'mode-malformed');
+  }
+  const rows = (await runner.query(lockServiceAreaSetStatement(market, params.mode))) as {
+    locked: boolean;
+  }[];
+  if (rows.length !== 1 || rows[0]!.locked !== true) {
+    throw new NamedStatementRefusedError(name, 'rows-missing');
+  }
+  return [{ locked: true }];
+}
+
+const LOCK_SERVICE_AREA_SET_SHARED_TEXT = lockServiceAreaSetStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  'shared',
+).sql;
+
+const LOCK_SERVICE_AREA_SET_TEXT = lockServiceAreaSetStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  'exclusive',
 ).sql;
 
 /** The settings pages whose saves are serialised by `settings.lock-page`. */
@@ -1138,6 +1206,12 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'ordering.buyer-first-with-sellers'>,
+      );
+    case 'sellers.lock-service-area-set':
+      return await lockServiceAreaSet(
+        runner,
+        market,
+        params as NamedStatementParams<'sellers.lock-service-area-set'>,
       );
     default:
       throw new Error('Unknown named statement');

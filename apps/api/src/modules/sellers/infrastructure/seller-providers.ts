@@ -1,4 +1,9 @@
 import type { FactoryProvider } from '@nestjs/common';
+import {
+  SERVICE_AREA_SET_LOCK,
+  type ServiceAreaSetLock,
+} from '../application/ports/service-area-set-lock';
+import { PrismaServiceAreaSetLock } from './prisma-service-area-set-lock';
 import { PrismaSellersWorkQueueCountReader } from './prisma-work-queue-count.reader';
 import {
   SELLERS_WORK_QUEUE_COUNT_READER,
@@ -7,7 +12,10 @@ import {
 import type { AppConfig } from '../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
+import {
+  SERVICE_AREA_READER,
+  type ServiceAreaReader,
+} from '../../../platform/market-config/service-area-reader';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
   SUBJECT_KEY_SERVICE,
@@ -381,14 +389,14 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: SERVICE_AREAS,
-    inject: [ServiceAreaDirectory],
-    useFactory: (directory: ServiceAreaDirectory): ServiceAreas =>
+    inject: [SERVICE_AREA_READER],
+    useFactory: (directory: ServiceAreaReader): ServiceAreas =>
       new DirectoryServiceAreas(directory),
   },
   {
     provide: ONBOARDING_AREAS,
-    inject: [ServiceAreaDirectory],
-    useFactory: (directory: ServiceAreaDirectory): OnboardingAreas =>
+    inject: [SERVICE_AREA_READER],
+    useFactory: (directory: ServiceAreaReader): OnboardingAreas =>
       new DirectoryServiceAreas(directory),
   },
   {
@@ -521,6 +529,11 @@ export const sellerProviders: readonly FactoryProvider[] = [
   {
     provide: BUSINESS_ACTIVITY_DIRECTORY,
     useFactory: (): LateBoundBusinessActivityDirectory => new LateBoundBusinessActivityDirectory(),
+  },
+  {
+    provide: SERVICE_AREA_SET_LOCK,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ServiceAreaSetLock => new PrismaServiceAreaSetLock(prisma),
   },
   {
     provide: SERVICE_AREA_NAMES_REPOSITORY,

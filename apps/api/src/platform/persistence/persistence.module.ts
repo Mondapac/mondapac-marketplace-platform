@@ -45,6 +45,11 @@ import { AdvisoryJobLock } from './advisory-job-lock';
 import { PrismaAiUsageStore } from './ai-usage/prisma-ai-usage-store';
 import { AI_EVALUATION_STORE, type AiEvaluationStore } from '../ai/evaluations/evaluation-store';
 import { PrismaAiEvaluationStore } from './ai-evaluations/prisma-ai-evaluation-store';
+import { PrismaServiceAreaStore } from './service-areas/prisma-service-area-store';
+import { PrismaServiceAreaReader } from './service-areas/prisma-service-area-reader';
+import { ServiceAreaDirectory } from '../market-config/service-area-directory';
+import { SERVICE_AREA_READER, type ServiceAreaReader } from '../market-config/service-area-reader';
+import { SERVICE_AREA_STORE, type ServiceAreaStore } from '../market-config/service-area-store';
 import { PrismaAuditChainStore } from './audit/prisma-audit-chain-store';
 import { createAuditTrailReader } from './audit/prisma-audit-trail-reader';
 import { createAuditWriter } from './audit/prisma-audit-writer';
@@ -275,6 +280,33 @@ export class PersistenceModule {
       provide: AI_EVALUATION_STORE,
       inject: [PrismaService],
       useFactory: (prisma: PrismaService) => new PrismaAiEvaluationStore(prisma),
+    };
+  }
+
+  /**
+   * The ServiceArea store (ADR-0060), bound by `sellers`, whose use cases own the admin Service
+   * areas page and the seed.
+   */
+  static serviceAreaStore(): FactoryProvider<ServiceAreaStore> {
+    return {
+      provide: SERVICE_AREA_STORE,
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService) => new PrismaServiceAreaStore(prisma),
+    };
+  }
+
+  /**
+   * The ServiceArea reader every module asks (ADR-0060 decision 2), bound by `MarketConfigModule`:
+   * the store in the caller's unit, lanes from the configuration directory.
+   */
+  static serviceAreaReader(): FactoryProvider<ServiceAreaReader> {
+    return {
+      provide: SERVICE_AREA_READER,
+      inject: [PrismaService, UNIT_OF_WORK, ServiceAreaDirectory],
+      useFactory: (prisma: PrismaService, unitOfWork: UnitOfWork, config: ServiceAreaDirectory) =>
+        new PrismaServiceAreaReader(new PrismaServiceAreaStore(prisma), unitOfWork, (marketId) =>
+          config.crossAreaSelling(marketId),
+        ),
     };
   }
 

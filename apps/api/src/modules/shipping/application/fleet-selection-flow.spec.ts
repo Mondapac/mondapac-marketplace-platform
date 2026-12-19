@@ -43,6 +43,7 @@ import { SetFleetSelection } from './use-cases/set-fleet-selection.use-case';
 import { UpdateFleetSelectionModel } from './use-cases/update-fleet-selection-model.use-case';
 import { ViewFleetSelectionHistory } from './use-cases/view-fleet-selection-history.use-case';
 import { ViewFleetSelection } from './use-cases/view-fleet-selection.use-case';
+import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 
 // The admin side of fleet selection in memory on both Market fixtures: define, edit and name
 // models of the three kinds, pick the active model per method, set reliability, and audit every
@@ -146,7 +147,10 @@ describe.each([['AU'], ['ZZ']] as const)('fleet selection in market %s', (code) 
       fleets: new ListRegistry([drive]),
       selection,
       deliverySettings: undefined as never,
-      carrierPolicy: new ConfigCarrierPolicy(markets, areas, { apiKeys: {}, webhookSecrets: {} }),
+      carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
+        apiKeys: {},
+        webhookSecrets: {},
+      }),
       quotes: undefined as never,
       ledger: undefined as never,
       pickups: undefined as never,

@@ -517,6 +517,11 @@ import { BUSINESS_ACTIVITY_READER } from './application/ports/business-activity.
 import { BUSINESS_ACTIVITY_REPOSITORY } from './application/ports/business-activity.repository';
 import { BusinessActivityCreate } from './application/use-cases/business-activity-create.use-case';
 import { BusinessActivityEdit } from './application/use-cases/business-activity-edit.use-case';
+import { BusinessActivityBulk } from './application/use-cases/business-activity-bulk.use-case';
+import { BusinessActivityImpact } from './application/use-cases/business-activity-impact.use-case';
+import { BusinessActivityActivate } from './application/use-cases/business-activity-activate.use-case';
+import { BusinessActivityDeactivate } from './application/use-cases/business-activity-deactivate.use-case';
+import { BusinessActivityDelete } from './application/use-cases/business-activity-delete.use-case';
 import { BusinessActivityGet } from './application/use-cases/business-activity-get.use-case';
 import { BusinessActivityList } from './application/use-cases/business-activity-list.use-case';
 import { CULTURE_READER } from './application/ports/culture.reader';
@@ -1595,6 +1600,33 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         new CatalogActivitiesFacadeImplementation(active),
     },
     useCaseProvider(BusinessActivityGet, { unitOfWork: true, activities: true }),
+    useCaseProvider(BusinessActivityImpact, {
+      unitOfWork: true,
+      activities: true,
+      treeReader: true,
+      activityReader: true,
+      sellerActivities: true,
+    }),
+    useCaseProvider(BusinessActivityDeactivate, {
+      unitOfWork: true,
+      activities: true,
+      activityReader: true,
+      sellerActivities: true,
+      clock: true,
+    }),
+    useCaseProvider(BusinessActivityActivate, { unitOfWork: true, activities: true, clock: true }),
+    useCaseProvider(BusinessActivityDelete, {
+      unitOfWork: true,
+      activities: true,
+      sellerActivities: true,
+    }),
+    useCaseProvider(BusinessActivityBulk, {
+      unitOfWork: true,
+      activities: true,
+      activityReader: true,
+      sellerActivities: true,
+      clock: true,
+    }),
     useCaseProvider(BusinessActivityCreate, {
       contentFilter: true,
       unitOfWork: true,

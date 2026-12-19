@@ -47,15 +47,13 @@ export class DeliveryAreaMap extends UseCase<Record<string, never>, DeliveryArea
     super(gate);
   }
 
-  protected handle(context: CallContext): Promise<Result<DeliveryAreaMapView, never>> {
-    const outlines = this.deps.policy.deliveryAreaOutlines(context.market);
-    return Promise.resolve(
-      ok({
-        areas: outlines.areas.map(({ code, names, boundary }) => ({ code, names, boundary })),
-        bounds: boxOf(outlines.areas.map((area) => area.boundary)),
-        source: outlines.source,
-      }),
-    );
+  protected async handle(context: CallContext): Promise<Result<DeliveryAreaMapView, never>> {
+    const outlines = await this.deps.policy.deliveryAreaOutlines(context.market);
+    return ok({
+      areas: outlines.areas.map(({ code, names, boundary }) => ({ code, names, boundary })),
+      bounds: boxOf(outlines.areas.map((area) => area.boundary)),
+      source: outlines.source,
+    });
   }
 }
 

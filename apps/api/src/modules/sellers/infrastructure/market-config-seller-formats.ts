@@ -1,6 +1,6 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
-import type { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
+import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import type {
   AddressFormats,
   ConfiguredArea,
@@ -57,32 +57,50 @@ export class MarketConfigSellerFormats implements AddressFormats, TimezoneResolv
   }
 }
 
-/** {@link ServiceAreas} on the platform `ServiceAreaDirectory` (design 4.3): code and flag only. */
+/**
+ * {@link ServiceAreas} and {@link OnboardingAreas} on the platform ServiceArea reader (design 4.3;
+ * ADR-0060 decision 2): read from the store on every question, in the caller's unit when one is
+ * open. `areaFor`, `all` and `configured` throw on a read error; `openCodes` answers none and
+ * `nameOf` null (fail closed: no area is taken as open, a name falls back).
+ */
 export class DirectoryServiceAreas implements ServiceAreas, OnboardingAreas {
-  constructor(private readonly directory: ServiceAreaDirectory) {}
+  constructor(private readonly reader: ServiceAreaReader) {}
 
-  areaFor(market: MarketContext, postcode: string): DraftServiceArea | null {
-    const area = this.directory.areaFor(market.marketId, postcode);
-    return area === undefined
-      ? null
-      : { code: area.code, sellerOnboardingEnabled: area.sellerOnboardingEnabled };
+  async areaFor(market: MarketContext, postcode: string): Promise<DraftServiceArea | null> {
+    return (await this.lookup(market))(postcode);
   }
 
-  openCodes(market: MarketContext): readonly string[] {
-    return this.directory
-      .areasOf(market.marketId)
-      .filter((area) => area.sellerOnboardingEnabled)
-      .map((area) => area.code);
+  async lookup(market: MarketContext): Promise<(postcode: string) => DraftServiceArea | null> {
+    const directory = await this.reader.directoryOf(market);
+    return (postcode) => {
+      const area = directory.areaFor(market.marketId, postcode);
+      return area === undefined
+        ? null
+        : { code: area.code, sellerOnboardingEnabled: area.sellerOnboardingEnabled };
+    };
   }
 
-  all(market: MarketContext): readonly { readonly code: string; readonly name: string }[] {
-    return this.directory
+  async openCodes(market: MarketContext): Promise<readonly string[]> {
+    try {
+      return (await this.reader.directoryOf(market))
+        .areasOf(market.marketId)
+        .filter((area) => area.sellerOnboardingEnabled)
+        .map((area) => area.code);
+    } catch {
+      return [];
+    }
+  }
+
+  async all(
+    market: MarketContext,
+  ): Promise<readonly { readonly code: string; readonly name: string }[]> {
+    return (await this.reader.directoryOf(market))
       .areasOf(market.marketId)
       .map((area) => ({ code: area.code, name: area.names['en'] ?? area.code }));
   }
 
-  configured(market: MarketContext): readonly ConfiguredArea[] {
-    return this.directory.areasOf(market.marketId).map((area) => ({
+  async configured(market: MarketContext): Promise<readonly ConfiguredArea[]> {
+    return (await this.reader.directoryOf(market)).areasOf(market.marketId).map((area) => ({
       code: area.code,
       region: area.region,
       names: area.names,
@@ -91,8 +109,25 @@ export class DirectoryServiceAreas implements ServiceAreas, OnboardingAreas {
     }));
   }
 
-  nameOf(market: MarketContext, code: string): string | null {
-    const area = this.directory.areasOf(market.marketId).find((entry) => entry.code === code);
-    return area?.names['en'] ?? null;
+  async namesOf(market: MarketContext): Promise<ReadonlyMap<string, string>> {
+    try {
+      const names = new Map<string, string>();
+      for (const area of (await this.reader.directoryOf(market)).areasOf(market.marketId)) {
+        const name = area.names['en'];
+        if (name !== undefined) names.set(area.code, name);
+      }
+      return names;
+    } catch {
+      return new Map();
+    }
+  }
+
+  async nameOf(market: MarketContext, code: string): Promise<string | null> {
+    try {
+      const areas = (await this.reader.directoryOf(market)).areasOf(market.marketId);
+      return areas.find((entry) => entry.code === code)?.names['en'] ?? null;
+    } catch {
+      return null;
+    }
   }
 }

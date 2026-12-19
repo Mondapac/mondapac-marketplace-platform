@@ -48,6 +48,8 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/catalog/products/[id]/edit', slug: 'catalog-products-id-edit' },
     { route: '/catalog/products/import', slug: 'catalog-products-import' },
     { route: '/catalog/categories/import', slug: 'catalog-categories-import' },
+    { route: '/catalog/brands', slug: 'catalog-brands' },
+    { route: '/catalog/brands/duplicates', slug: 'catalog-brands-duplicates' },
     { route: '/catalog/business-activities', slug: 'catalog-business-activities' },
     { route: '/catalog/attribute-sets', slug: 'catalog-feature-sets' },
     { route: '/catalog/attribute-sets/[code]', slug: 'catalog-feature-sets' },
@@ -184,11 +186,6 @@ export const HELP_REGISTRY: HelpRegistry = {
       slug: 't-catalog-variants',
       routes: ['/catalog/variants'],
       tabs: [{ label: 'Variant types' }, { label: 'Variants' }, { label: 'Waiting for you' }],
-    },
-    {
-      slug: 't-catalog-brands',
-      routes: ['/catalog/brands'],
-      tabs: [{ label: 'Brands' }, { label: 'Duplicates' }],
     },
     {
       slug: 't-invoices',

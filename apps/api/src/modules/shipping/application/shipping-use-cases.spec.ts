@@ -16,6 +16,7 @@ import { ConfigShippingPolicy } from '../infrastructure/config-shipping-policy';
 import type { ShippingDependencies } from './shipping-dependencies';
 import { DeliveryArea } from './use-cases/delivery-area.use-case';
 import { DeliveryAreaMap } from './use-cases/delivery-area-map.use-case';
+import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 
 // The delivery area check on both Market fixtures (AU in AUD, ZZ in JPY). The delivery prices have
 // their own specs (the quote, charge and fee ledger use cases).
@@ -34,7 +35,7 @@ describe.each([['AU'], ['ZZ']] as const)('shipping delivery area in market %s', 
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
   const deps = {
     unitOfWork: new FakeUnitOfWork(),
-    policy: new ConfigShippingPolicy(markets, areas),
+    policy: new ConfigShippingPolicy(markets, new FixedServiceAreaReader(areas)),
     clock,
   } as unknown as ShippingDependencies;
 
@@ -90,7 +91,7 @@ describe.each([['AU'], ['ZZ']] as const)('shipping delivery area in market %s', 
   });
 
   it('reads the fallback cap and the quote bounds from the Market shipping settings', () => {
-    const policy = new ConfigShippingPolicy(markets, areas);
+    const policy = new ConfigShippingPolicy(markets, new FixedServiceAreaReader(areas));
     // AU absorbs up to A$10.00 of a dearer fallback fleet, the ZZ fixture up to 500 yen.
     expect(policy.fleetFallbackCapMinor(market)).toBe(code === 'AU' ? 1000 : 500);
     const bounds = policy.quoteBounds(market);

@@ -110,6 +110,11 @@ export class ServiceAreaDirectory {
     return rules.lanes.some((lane) => matches(lane.from, seller) && matches(lane.to, buyer));
   }
 
+  /** The Market's cross-area selling rules from configuration, or undefined when it has none. */
+  crossAreaSelling(marketId: MarketId): CrossAreaSelling | undefined {
+    return this.crossAreaByMarket.get(marketId);
+  }
+
   /** Whether the Market switch for cross-area selling is ON. */
   crossAreaSellingEnabled(marketId: MarketId): boolean {
     return this.crossAreaByMarket.get(marketId)?.enabled === true;

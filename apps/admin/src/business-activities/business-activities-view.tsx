@@ -4,15 +4,16 @@ import { Banner, Button, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
-import { ActivityDeactivateDialog } from './activity-deactivate-dialog.tsx';
+import { ActivityRetireDialog } from './activity-retire-dialog.tsx';
 import { ActivityFormDialog } from './activity-form-dialog.tsx';
 import { ActivitiesList, type ActivityDialog } from './activities-list.tsx';
 import type { Locales } from './types.ts';
 
 /**
  * The business activities of the Market (Grocery, Butcher, ...) as a super list. A holder of
- * `catalog.business-activity.edit` also gets New activity… and, in each row's Actions menu, Edit…
- * and Deactivate…; a reader gets the list and no actions.
+ * `catalog.business-activity.edit` also gets New activity…, the row Actions menu (Edit…, View
+ * sellers, Activate, Deactivate…, Delete…) and the bulk actions; a reader gets the list and no
+ * actions.
  */
 export function BusinessActivitiesView({
   canEdit,
@@ -50,6 +51,7 @@ export function BusinessActivitiesView({
     <div className="flex flex-col gap-4">
       {notice === null ? null : <Banner tone="info">{notice}</Banner>}
       <ActivitiesList
+        canEdit={canEdit}
         paging={paging}
         accountId={accountId}
         marketId={marketId}
@@ -85,21 +87,17 @@ export function BusinessActivitiesView({
                 }}
               />
             ) : null}
-            {dialog?.kind === 'deactivate' ? (
-              <ActivityDeactivateDialog
-                activity={dialog.activity}
-                name={dialog.activity.names[defaultLocale] ?? dialog.activity.code}
+            {dialog?.kind === 'retire' ? (
+              <ActivityRetireDialog
+                action={dialog.action}
+                rows={dialog.rows}
+                nameOf={(row) => row.names[defaultLocale] ?? row.code}
                 csrfToken={csrfToken}
                 onClose={close}
-                onStale={stale}
-                onDone={(activity) => {
-                  close();
+                onChanged={(changed, partial) => {
+                  if (!partial) close();
                   setNotice(null);
-                  toast.success(
-                    t('done.deactivated', {
-                      name: activity.names[defaultLocale] ?? activity.code,
-                    }),
-                  );
+                  toast.success(t(`done.${dialog.action}`, { count: changed }));
                   reload();
                 }}
               />

@@ -13,6 +13,7 @@ export const STEP_UP_ACTION_KEYS = [
   'assistant.seller-settings.change',
   'assistant.settings.resume',
   'blog.post.self-approve',
+  'catalog.business-activity.retire',
   'catalog.category-review.change',
   'catalog.offer-review-stop.change',
   'catalog.offer.delete',

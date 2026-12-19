@@ -74,6 +74,7 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
       rows.set(state.id, state);
       return Promise.resolve(null);
     },
+    remove: (_m, id) => Promise.resolve(rows.delete(id)),
   };
   let editKey = true;
   const usageCalls: number[] = [];
@@ -191,6 +192,7 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
       treeReader,
       sellerActivities: {
         activityIdsOf: () => Promise.resolve({ ok: true, value: [] }),
+        moveOff: () => Promise.resolve({ ok: false, error: { code: 'access.unavailable' } }),
         usageOf: (_c, ids) => {
           usageCalls.push(ids.length);
           return usage === null
@@ -488,6 +490,11 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
       },
     });
     expect(all.ok && all.value.items[0]?.actions).toEqual(['edit', 'deactivate']);
+    const [only] = [...rows.values()];
+    rows.set(only!.id, { ...only!, status: 'inactive' });
+    const inactive = await list.execute(admin, { status: 'inactive' });
+    expect(inactive.ok && inactive.value.items[0]?.actions).toEqual(['edit', 'activate', 'delete']);
+    rows.set(only!.id, only!);
     editKey = false;
     const noEdit = await list.execute(admin, { paging: 'prev-next' });
     expect(noEdit).toMatchObject({ ok: true, value: { total: null, hasNext: false } });

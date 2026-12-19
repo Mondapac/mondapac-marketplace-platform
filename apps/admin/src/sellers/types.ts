@@ -75,6 +75,9 @@ export interface SellerListPage {
 /** One row of the super list: the row of the older list plus what the caller may do with it. */
 export interface SellerSuperRow extends SellerRow {
   readonly actions: readonly string[];
+  /** The seller's main business activity (null: none), and how many it carries in all. */
+  readonly mainActivityId?: string | null;
+  readonly activityCount?: number;
 }
 
 /** The answer of POST `sellers/admin/sellers/list` (super list 15). */

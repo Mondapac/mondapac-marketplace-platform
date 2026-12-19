@@ -50,6 +50,7 @@ import {
 import { ListRegistry } from '../support/shipping-fakes';
 import { marketOf } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
+import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 
 // The create of a fleet-selection model in approval mode (Admin Inbox › System requests, owner
 // decision of 18 Nov 2026, "mixed") on the real proposer, the real audit writer and the real
@@ -100,7 +101,7 @@ describe.each(TEST_MARKETS)(
       const realAudit = app.select(ShippingModule).get<AuditWriter>(AUDIT_WRITER, { strict: true });
       deps = {
         unitOfWork: app.get<UnitOfWork>(UNIT_OF_WORK),
-        policy: new ConfigShippingPolicy(markets, areas),
+        policy: new ConfigShippingPolicy(markets, new FixedServiceAreaReader(areas)),
         sellers: undefined as never,
         audit: {
           record: (context, entry) => {
@@ -119,7 +120,10 @@ describe.each(TEST_MARKETS)(
         fleets: new ListRegistry([]),
         selection: new PrismaFleetSelectionRepository(prisma),
         deliverySettings: undefined as never,
-        carrierPolicy: new ConfigCarrierPolicy(markets, areas, { apiKeys: {}, webhookSecrets: {} }),
+        carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
+          apiKeys: {},
+          webhookSecrets: {},
+        }),
         quotes: undefined as never,
         ledger: undefined as never,
         pickups: undefined as never,

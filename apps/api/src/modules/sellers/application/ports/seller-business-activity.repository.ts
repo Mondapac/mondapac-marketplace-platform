@@ -71,6 +71,13 @@ export interface SellerBusinessActivityRepository {
     activityIds: readonly Id<'BusinessActivity'>[],
   ): Promise<ReadonlyMap<Id<'BusinessActivity'>, ActivityUsageCount>>;
 
+  /** Up to `limit` sellers that carry the activity, by seller id (the same call again moves on). */
+  carriers(
+    market: MarketContext,
+    activityId: Id<'BusinessActivity'>,
+    limit: number,
+  ): Promise<readonly Id<'Seller'>[]>;
+
   /** The latest change of the seller, or null when none was made. */
   lastChange(market: MarketContext, sellerId: Id<'Seller'>): Promise<ActivityChangeRecord | null>;
 }

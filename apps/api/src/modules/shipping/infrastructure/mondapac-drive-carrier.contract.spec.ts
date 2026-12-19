@@ -21,6 +21,7 @@ import {
   DriveWebhookSignature,
 } from './drive-webhook-signature';
 import { MondapacDriveCarrier, QUOTE_CACHE_MS } from './mondapac-drive-carrier';
+import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 
 // The Mondapac Drive adapter against a fake Drive server on loopback, on both Market fixtures
 // (AU: Mondapac Drive on demand; ZZ: "Zed Courier", chilled and scheduled). The fake speaks
@@ -150,7 +151,7 @@ class LocalDrivePolicy extends ConfigCarrierPolicy {
       readonly webhookSecrets: Readonly<Record<string, string>>;
     } = { apiKeys: { AU: KEY, ZZ: KEY }, webhookSecrets: { AU: SECRET, ZZ: SECRET } },
   ) {
-    super(markets, areas, secrets);
+    super(markets, new FixedServiceAreaReader(areas), secrets);
   }
   override config(marketId: MarketId): RealTimeCarrierConfig | null {
     const settings = super.config(marketId);

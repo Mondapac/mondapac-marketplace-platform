@@ -97,7 +97,8 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
   const ids = new SequenceIdGenerator(clock);
   const registerPolicy = new FixedRegisterLookupPolicy();
   const areas: ServiceAreas = {
-    areaFor: () => ({ code: 'test-area', sellerOnboardingEnabled: true }),
+    areaFor: () => Promise.resolve({ code: 'test-area', sellerOnboardingEnabled: true }),
+    lookup: () => Promise.resolve(() => ({ code: 'test-area', sellerOnboardingEnabled: true })),
   };
   let app: NestExpressApplication;
   let sql: Client;
