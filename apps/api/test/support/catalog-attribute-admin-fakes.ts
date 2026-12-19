@@ -156,6 +156,21 @@ export class MemoryAttributeAdminReader implements AttributeAdminReader {
     return Promise.resolve([...all].sort((a, b) => b.revisionNo - a.revisionNo).slice(0, limit));
   }
 
+  revisionsBelow(
+    market: MarketContext,
+    id: Id<'AttributeDefinition'>,
+    below: number | null,
+    limit: number,
+  ) {
+    const all = this.revisionsOf.get(`${market.marketId}:${id}`) ?? [];
+    return Promise.resolve(
+      all
+        .filter((revision) => below === null || revision.revisionNo < below)
+        .sort((a, b) => b.revisionNo - a.revisionNo)
+        .slice(0, limit),
+    );
+  }
+
   featureSets(market: MarketContext, limit: number) {
     return Promise.resolve((this.featureSetsOf.get(market.marketId) ?? []).slice(0, limit));
   }

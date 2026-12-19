@@ -85,6 +85,17 @@ export interface AttributeAdminReader {
     limit: number,
   ): Promise<readonly AttributeRevisionRecord[]>;
 
+  /**
+   * Revisions of a definition older than `below` (all when null), newest first, at most `limit`:
+   * the keyset read of the History tab (no silent cap).
+   */
+  revisionsBelow(
+    market: MarketContext,
+    id: Id<'AttributeDefinition'>,
+    below: number | null,
+    limit: number,
+  ): Promise<readonly AttributeRevisionRecord[]>;
+
   /** Every family of the Market, by code, at most `limit`. */
   featureSets(market: MarketContext, limit: number): Promise<readonly FeatureSetRecord[]>;
 

@@ -436,7 +436,13 @@ import {
   ConfigOfferOwnerMailSettings,
   IdentityOfferOwnerContact,
 } from './infrastructure/offer-owner-notices';
-import { IDENTITY_FACADE, IdentityModule, type IdentityFacade } from '../identity';
+import { CHANGE_ACTOR_SOURCE } from '../../platform/audit/change-trail';
+import {
+  changeActorSourceOf,
+  IDENTITY_FACADE,
+  IdentityModule,
+  type IdentityFacade,
+} from '../identity';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
 import { MissingDetailsEmailSellers } from './application/use-cases/missing-details-email-sellers.use-case';
 import { SendMissingDetailsEmails } from './application/use-cases/send-missing-details-emails.use-case';
@@ -637,6 +643,10 @@ import { sellerCategoryProposalSubscriptions } from './presentation/subscribers/
 import { OwnCategoryProposalController } from './presentation/own-category-proposal.controller';
 import { CategoryProposalAdminController } from './presentation/category-proposal-admin.controller';
 import { AttributeAdminGet } from './application/use-cases/attribute-admin-get.use-case';
+import { AttributeChangeExport } from './application/use-cases/attribute-change-export.use-case';
+import { AttributeChangeList } from './application/use-cases/attribute-change-list.use-case';
+import { AttributeRevisionChanges } from './application/use-cases/attribute-revision-changes.use-case';
+import { AttributeRevisionList } from './application/use-cases/attribute-revision-list.use-case';
 import { AttributeAdminList } from './application/use-cases/attribute-admin-list.use-case';
 import { FeatureSetAdminGet } from './application/use-cases/feature-set-admin-get.use-case';
 import { FeatureSetAdminList } from './application/use-cases/feature-set-admin-list.use-case';
@@ -943,6 +953,7 @@ const PORT = {
   retirement: CATEGORY_RETIREMENT_CHECK,
   categoryProbes: CATEGORY_ACTION_PROBES,
   attributeAdminReader: ATTRIBUTE_ADMIN_READER,
+  actors: CHANGE_ACTOR_SOURCE,
   impact: ATTRIBUTE_IMPACT_READER,
   detailsGapReader: PRODUCT_DETAILS_GAP_READER,
   emailStore: MISSING_DETAILS_EMAIL_STORE,
@@ -1105,6 +1116,13 @@ const ATTRIBUTE_EDIT_PORTS = {
   clock: true,
   ids: true,
   review: true,
+} as const;
+
+/** The ports of the attribute revision history reads (revision history design, phase 1). */
+const ATTRIBUTE_HISTORY_PORTS = {
+  unitOfWork: true,
+  attributeAdminReader: true,
+  actors: true,
 } as const;
 
 /** The ports the reverters of area catalogue (Admin Inbox › System requests) are built from. */
@@ -1748,6 +1766,14 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       attributeAdminReader: true,
       policy: true,
       review: true,
+    }),
+    useCaseProvider(AttributeRevisionList, ATTRIBUTE_HISTORY_PORTS),
+    useCaseProvider(AttributeRevisionChanges, ATTRIBUTE_HISTORY_PORTS),
+    useCaseProvider(AttributeChangeList, ATTRIBUTE_HISTORY_PORTS),
+    useCaseProvider(AttributeChangeExport, {
+      ...ATTRIBUTE_HISTORY_PORTS,
+      sheetWriter: true,
+      clock: true,
     }),
     useCaseProvider(FeatureSetAdminList, {
       unitOfWork: true,
@@ -3886,6 +3912,12 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         ...categoryRetirementSubscriptions(report),
       ],
     ),
+    // Names of who made a revision (revision history): identity's change-actors rule.
+    {
+      provide: CHANGE_ACTOR_SOURCE,
+      inject: [IDENTITY_FACADE],
+      useFactory: changeActorSourceOf,
+    },
     // Certification request C-6 (slice 15): the Owners of Offers whose badge rests on an
     // expiring manufacturer certificate are warned through identity's contact point.
     {

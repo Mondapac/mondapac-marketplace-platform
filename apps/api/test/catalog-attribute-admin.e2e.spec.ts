@@ -180,6 +180,7 @@ describe('admin attribute reads over HTTP (integration)', () => {
       'attribute-definition.data-type-invalid': 400,
       'attribute-definition.locale-invalid': 400,
       'attribute.not-found': 404,
+      'revision.not-found': 404,
       'feature-set.not-found': 404,
       'category.not-found': 404,
       'category.not-active': 409,
@@ -243,7 +244,7 @@ describe('admin attribute reads over HTTP (integration)', () => {
     });
   });
 
-  it('documents the four routes in OpenAPI', async () => {
+  it('documents the read routes in OpenAPI', async () => {
     await boot({ API_DOCS_ENABLED: 'true' });
     const document = (await http().get('/docs-json').expect(200)).body as {
       paths: Record<string, Record<string, unknown>>;
@@ -251,6 +252,10 @@ describe('admin attribute reads over HTTP (integration)', () => {
     for (const path of [
       ATTRIBUTES,
       `${ATTRIBUTES}/{attributeId}`,
+      `${ATTRIBUTES}/{attributeId}/revisions`,
+      `${ATTRIBUTES}/{attributeId}/revisions/{revisionNo}/changes`,
+      `${ATTRIBUTES}/{attributeId}/changes`,
+      `${ATTRIBUTES}/{attributeId}/changes/export`,
       FEATURE_SETS,
       `${FEATURE_SETS}/{featureSetId}`,
     ]) {
@@ -273,6 +278,10 @@ describe('admin attribute reads over HTTP (integration)', () => {
       for (const path of [
         ATTRIBUTES,
         `${ATTRIBUTES}/${BRAND}`,
+        `${ATTRIBUTES}/${BRAND}/revisions`,
+        `${ATTRIBUTES}/${BRAND}/revisions/1/changes`,
+        `${ATTRIBUTES}/${BRAND}/changes`,
+        `${ATTRIBUTES}/${BRAND}/changes/export`,
         FEATURE_SETS,
         `${FEATURE_SETS}/${FAMILY}`,
       ]) {
@@ -309,6 +318,28 @@ describe('admin attribute reads over HTTP (integration)', () => {
         usedIn: [{ featureSetId: FAMILY, groupCode: 'general', isVariantOption: true }],
         history: [{ revisionNo: 1, authorKind: 'seed', changes: [] }],
       });
+      // The revision history reads (revision history design, phase 1).
+      const revisions = await http()
+        .get(`${ATTRIBUTES}/${PACK}/revisions`)
+        .set(session)
+        .expect(200);
+      expect(revisions.headers['cache-control']).toContain('no-store');
+      expect(revisions.body).toMatchObject({
+        items: [{ no: 1, created: true, bulk: false, source: 'seed', summary: [] }],
+        next: null,
+      });
+      const revisionOne = await http()
+        .get(`${ATTRIBUTES}/${PACK}/revisions/1/changes`)
+        .set(session)
+        .expect(200);
+      expect(revisionOne.body).toMatchObject({ items: [], total: 0, next: null });
+      await http().get(`${ATTRIBUTES}/${PACK}/revisions/7/changes`).set(session).expect(404);
+      const all = await http().get(`${ATTRIBUTES}/${PACK}/changes`).set(session).expect(200);
+      expect(all.body).toEqual({ items: [], next: null });
+      await http().get(`${ATTRIBUTES}/${PACK}/changes?group=nope`).set(session).expect(400);
+      const csv = await http().get(`${ATTRIBUTES}/${PACK}/changes/export`).set(session).expect(200);
+      expect(csv.headers['content-disposition']).toContain('attribute-changes-');
+      expect(csv.headers['content-type']).toContain('text/csv');
       const sets = await http().get(FEATURE_SETS).set(session).expect(200);
       expect(sets.body).toEqual({
         items: [

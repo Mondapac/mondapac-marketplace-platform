@@ -568,3 +568,27 @@ Built from `/mnt/project-files/handoffs/offer-approval-7b-preview-handoff.md` (d
 - Order: the Market's cutout switch and caps (3.19g of the data design) first, then the seller's
   `photoStudio` (override, else plan row, else plan default). The count is
   `photo_studio_seller_cutouts` (data design 3.19h).
+
+## Attribute revision history reads (revision history design, phase 1)
+
+Four admin reads, all `catalog.attribute.view`, admin population, read-only, no-store, under
+`catalog/admin/attributes/:attributeId`:
+
+- `GET …/revisions`: newest first; each item has `no`, `at`, `by { kind, displayName }`, `source`
+  (`seed` or `admin`), `bulk` (more than 20 changes), `created` (revision 1) and `summary`
+  (count per group: settings, added, removed, changed, translations). Keyset paged by `after`
+  (from `next`), `limit` 1 to 50, `bulkOnly=true`.
+- `GET …/revisions/:revisionNo/changes`: the changes of one revision in display order, filtered by
+  `group` and `q`, offset paged, `limit` 1 to 200. Fetched when a card opens and for "Show all N".
+- `GET …/changes`: one row per change across revisions (the Changes view); filters `group`, `q`,
+  `revision`, `from`, `to`; cursor `<revision>.<offset>`. A request reads at most 200 revisions and
+  then hands back a cursor, so a long history is paged, never cut (replaces `ATTRIBUTE_HISTORY_MAX`
+  for the History tab; `attribute.admin-get` keeps its newest-100 `history` for older clients).
+- `GET …/changes/export`: CSV or XLSX of the same rows; over 20,000 rows is `batch.too-large`.
+
+Values are worded on the server (`attribute-history-views.ts`): empty is "—", booleans Yes/No,
+`Longest text: 80 → No limit`. Authors are named through `ChangeActorSource` (identity's
+`changeActors`: an admin sees admin display names; the seed is `system`); if identity cannot answer,
+the read fails as `access.unavailable` instead of guessing. Deferred (register, `FE-20261219-
+revision-history-*`): compare any two revisions, restore for attributes and categories, certificate
+type history, a "who" filter on the Changes view.

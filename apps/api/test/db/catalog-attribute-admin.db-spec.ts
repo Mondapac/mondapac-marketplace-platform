@@ -305,6 +305,12 @@ describe.each(TEST_MARKETS)('catalog attribute admin reader in market %s (databa
     ]);
     expect(history[1]!.authorAccountId).toBeNull();
     expect(await run(market, () => reader.revisions(market, made.id, 1))).toHaveLength(1);
+    // The keyset read of the History tab: older than a revision, newest first, never cut.
+    const below = await run(market, () => reader.revisionsBelow(market, made.id, 2, 10));
+    expect(below.map((revision) => revision.revisionNo)).toEqual([1]);
+    const fromTop = await run(market, () => reader.revisionsBelow(market, made.id, null, 10));
+    expect(fromTop.map((revision) => revision.revisionNo)).toEqual([2, 1]);
+    expect(await run(other, () => reader.revisionsBelow(other, made.id, null, 10))).toEqual([]);
     // Another Market never sees it.
     expect(await run(other, () => reader.definition(other, made.id))).toBeNull();
     const all = await run(market, () => reader.definitions(market, 5000));

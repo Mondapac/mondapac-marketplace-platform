@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-revision-history-certificate-types",
+  "area": "admin",
+  "title": "تاریخچهٔ کامل Revision انواع گواهی",
+  "desc": "نمایش کامل Revision انواع گواهی با همان الگوی مشترک.",
+  "src": "design/admin/revision-history/revision-history-fa.html (بخش ۸) و docs/modules/catalog/notes.md",
+  "date": "2026-12-19",
+  "trig": "تصمیم صاحب پروژه، ۱۹ دسامبر: فاز ۱ فقط نمایش؛ بعد از اتمام چهار فاز نمایش",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-revision-history-changes-who-filter",
+  "area": "admin",
+  "title": "فیلتر «چه کسی» در نمای Changes",
+  "desc": "فیلتر ردیف‌های Changes بر اساس نویسندهٔ Revision؛ نام ادمین‌ها از identity می‌آید و در API فاز ۱ هنوز فیلتر نمی‌شود.",
+  "src": "design/admin/revision-history/revision-history-fa.html (بخش ۸) و docs/modules/catalog/notes.md",
+  "date": "2026-12-19",
+  "trig": "تصمیم صاحب پروژه، ۱۹ دسامبر: فاز ۱ فقط نمایش؛ بعد از اتمام چهار فاز نمایش",
+  "prio": "پایین",
+  "status": "موکول"
+}
