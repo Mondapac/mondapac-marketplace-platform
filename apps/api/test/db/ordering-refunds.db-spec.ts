@@ -1140,6 +1140,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       const otherParked = signal();
       const otherGo = signal();
 
+      // The refund's tax step runs once per request, before its writing unit opens (refund-flow
+      // executeRefund): the second call is the other request, parked there.
       let atTax = 0;
       const tax = Object.create(base.tax) as typeof base.tax;
       tax.reverseRefundTax = async (...args) => {
@@ -3186,13 +3188,16 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         expect(gateway.refunds).toHaveLength(1);
       });
 
-      it('makes a second refund of a new seller wait for the first under the guard, then count it', async () => {
+      it("holds a new seller's guard row through the first refund's unit, and the second then counts it", async () => {
         const sellerId = ids.next<'Seller'>();
         await setCap(sellerId, 1, '9999999999');
         const a = await paidOrder(sellerId);
         const b = await paidOrder(sellerId);
-        // The first refund stops right after it made and locked the seller's guard row; the
-        // second, sent then, finds the row held and goes on only once the first committed.
+        // The first refund stops right after it made and locked the seller's guard row; an
+        // outside insert and lock of the row then ends with 55P03 (the row is held), and the
+        // second, sent then, goes on only once the first committed. That the guard counts only
+        // after it locked the row is read in guardSellerRefunds, not timed here: a second unit
+        // waiting on the lock would again depend on this worker never pausing for 3 s.
         const {
           results: [first, second],
           first: went,
