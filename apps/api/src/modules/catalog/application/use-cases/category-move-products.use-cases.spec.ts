@@ -845,13 +845,17 @@ describe.each(FIXTURES)('Move products in market $code', ({ code, depth }) => {
   it('fails a seller product, not the job, when the seller scope cannot be read (FE-168)', async () => {
     publish(1, [5]);
     publish(2, [5]);
+    publish(4, [5], 'seller-1');
     await startMove(5, 3);
     scopeDown.add('seller-1');
     const ran = await runner().execute(systemCtx(), { budgetMs: 60_000 });
-    expect(ran).toMatchObject({ ok: true, value: { outcome: 'done', moved: 1, failed: 1 } });
+    expect(ran).toMatchObject({ ok: true, value: { outcome: 'done', moved: 1, failed: 2 } });
     expect(itemOf(1)).toMatchObject({ state: 'failed' });
+    expect(itemOf(4)).toMatchObject({ state: 'failed' });
     expect(categoriesOf(1)).toEqual([cat(5)]);
     expect(categoriesOf(2)).toEqual([cat(3)]);
+    // A failed read is not kept for the batch: each product of that seller asks again.
+    expect(scopeReads.filter((s) => s === 'seller-1')).toHaveLength(2);
   });
 
   it('fails a product whose unit throws, rolling its writes back, and goes on with the next', async () => {

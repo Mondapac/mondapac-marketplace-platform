@@ -214,7 +214,7 @@ Where it applies (SELLER scope only; platform and admin paths are unchanged):
   category resolves to one outside the scope is the row issue `category.not-in-activity` at
   `category`, so a draft is never saved outside the scope; the submit-time check stays as well.
 - admin "Move products" (FE-168): each SELLER product is moved only when the target is inside its
-  seller's scope (read once per seller in a batch, before the product unit). Outside, the product is
+  seller's scope (read once per seller in a batch, before the product unit; a failed read is not kept). Outside, the product is
   recorded `skipped` (it stays on the source, the seller gets no email, log
   `catalog.run-category-product-moves.outside-activity-scope`); an unreadable scope fails that
   product only. PLATFORM products have no scope.

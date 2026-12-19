@@ -100,8 +100,8 @@ interface MoveEnvironment {
   readonly nodes: Awaited<ReturnType<AdminCategoryReader['categories']>>;
   readonly maxLevel: number;
   readonly family: FamilyResolutionSession;
-  /** Each owning seller's scope, read once per batch; null when it could not be read. */
-  readonly scopes: Map<Id<'Seller'>, AllowedCategoryIds | null>;
+  /** Each owning seller's scope, read once per batch (only a read that succeeded is kept). */
+  readonly scopes: Map<Id<'Seller'>, AllowedCategoryIds>;
 }
 
 type ItemOutcome = 'moved' | 'skipped' | 'failed' | 'handled';
@@ -463,11 +463,12 @@ export class CategoryMoveProductsRun extends UseCase<
       async () => (await deps.products.findById(market, productId))?.state.ownerSellerId ?? null,
     );
     if (sellerId === null) return null;
-    let scope = environment.scopes.get(sellerId);
-    if (scope === undefined) {
+    let scope = environment.scopes.get(sellerId) ?? null;
+    if (scope === null) {
+      // A failed read is not kept: the next product of the seller asks again.
       const read = await deps.sellerCategories.allowedCategoryIdsForSeller(context, sellerId);
       scope = read.ok ? read.value : null;
-      environment.scopes.set(sellerId, scope);
+      if (scope !== null) environment.scopes.set(sellerId, scope);
     }
     if (scope !== null && scope.has(job.targetCategoryId)) return null;
     const state = scope === null ? 'failed' : 'skipped';
