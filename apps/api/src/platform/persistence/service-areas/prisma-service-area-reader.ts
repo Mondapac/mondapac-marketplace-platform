@@ -59,6 +59,10 @@ export class PrismaServiceAreaReader implements ServiceAreaReader {
     private readonly store: ServiceAreaStore,
     private readonly unitOfWork: UnitOfWork,
     private readonly lanes: (marketId: MarketId) => CrossAreaSelling | undefined,
+    /** The fleets configuration lists per area: the answer until the Market's fleet seed ran. */
+    private readonly configuredFleets: (
+      marketId: MarketId,
+    ) => ReadonlyMap<string, readonly string[]> = () => new Map(),
   ) {}
 
   async directoryOf(market: MarketContext): Promise<ServiceAreaDirectory> {
@@ -92,10 +96,8 @@ export class PrismaServiceAreaReader implements ServiceAreaReader {
   }
 
   async fleetCoverageOf(market: MarketContext): Promise<ServiceAreaFleetCoverage> {
-    const rows = await this.read(market, () => this.store.listAreas(market));
-    return new ServiceAreaFleetCoverage(
-      new Map(rows.filter((row) => !row.archived).map((row) => [row.code, row.fleets])),
-    );
+    const stored = await this.read(market, () => this.store.listFleets(market));
+    return new ServiceAreaFleetCoverage(stored ?? this.configuredFleets(market.marketId));
   }
 
   private directory(

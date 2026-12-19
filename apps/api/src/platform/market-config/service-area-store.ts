@@ -278,6 +278,14 @@ export interface ServiceAreaStore {
   ): Promise<boolean>;
 
   /**
+   * The fleets that serve each area that is not archived, by area code (an area with no fleet is
+   * left out), read from the fleet rows alone, without postcodes. Null while the Market has no
+   * fleet seed row yet (phase 5 deployed, the seed job not yet run): the caller then answers from
+   * configuration, so no delivery goes without a fleet in between.
+   */
+  listFleets(market: MarketContext): Promise<ReadonlyMap<string, readonly string[]> | null>;
+
+  /**
    * The newest history rows of the Market (of one area when `code` is given), newest first, at
    * most `limit`.
    */

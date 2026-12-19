@@ -1385,7 +1385,12 @@ Migration `20261219020000_platform_service_areas`; models `ServiceArea*` in
   once per Market (`seedFleets`: the seed row first, `ON CONFLICT DO NOTHING`; then one row per
   configured fleet of each area the store holds and that is not archived), so an admin's later
   choice, even "no fleet", is never overwritten. `ServiceAreaReader.fleetCoverageOf` answers the
-  lists of the open areas with the same area read; `shipping`'s router replaces each city fleet's
-  configured areas with them (a read error: the booking or quote is unavailable, retried).
+  lists of the open areas from the fleet rows alone (`listFleets`, no postcodes); until the
+  Market's seed row exists (migration deployed, worker not yet started) it answers the lists of
+  configuration, so no city delivery goes without a fleet in between. `shipping`'s router replaces
+  each city fleet's configured areas with them (a read error: the booking or quote is unavailable,
+  retried). Archiving is final (there is no unarchive), so the fleets an archive deletes are never
+  needed back; the history keeps them. The migration widens the history `change` CHECK as
+  `NOT VALID`, then validates it (no write is held during the scan).
 - Size: fewer than 50 areas and a few hundred entries per Market; outlines up to the 20 000-point
   cap (CHECK at 2 MB per row, measured as stored size with `pg_column_size`).

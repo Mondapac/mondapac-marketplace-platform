@@ -432,6 +432,28 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
     return true;
   }
 
+  async listFleets(market: MarketContext): Promise<ReadonlyMap<string, readonly string[]> | null> {
+    const tx = this.prisma.tx(market);
+    const scope = { marketId: market.marketId, tenantId: market.tenantId };
+    const seeded = await tx.serviceAreaFleetSeed.findFirst({
+      where: scope,
+      select: { seededAt: true },
+    });
+    if (seeded === null) return null;
+    const rows = await tx.serviceAreaFleet.findMany({
+      where: { ...scope, area: { archivedAt: null } },
+      select: { areaCode: true, fleetCode: true },
+      orderBy: [{ areaCode: 'asc' }, { fleetCode: 'asc' }],
+    });
+    const byArea = new Map<string, string[]>();
+    for (const row of rows) {
+      const list = byArea.get(row.areaCode) ?? [];
+      list.push(row.fleetCode);
+      byArea.set(row.areaCode, list);
+    }
+    return byArea;
+  }
+
   /** The fleets that serve an area, one row each (the list holds no repeat). */
   private async insertFleets(
     market: MarketContext,

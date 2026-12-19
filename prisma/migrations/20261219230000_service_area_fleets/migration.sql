@@ -59,4 +59,7 @@ GRANT SELECT, INSERT ON TABLE "platform"."service_area_fleet_seeds" TO "mondapac
 ALTER TABLE "platform"."service_area_history"
   DROP CONSTRAINT "service_area_history_change_check",
   ADD CONSTRAINT "service_area_history_change_check" CHECK (
-    "change" IN ('seeded', 'created', 'switched', 'postcodes', 'names', 'region', 'fleets', 'archived'));
+    "change" IN ('seeded', 'created', 'switched', 'postcodes', 'names', 'region', 'fleets', 'archived'))
+  NOT VALID;
+-- Checked apart, under a lock that keeps writes going (the rows already met the narrower list).
+ALTER TABLE "platform"."service_area_history" VALIDATE CONSTRAINT "service_area_history_change_check";

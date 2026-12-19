@@ -1,5 +1,6 @@
 import { Temporal, ok } from '@mondapac/shared-kernel';
 import type { Clock, MarketContext } from '@mondapac/shared-kernel';
+import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { SeededServiceArea } from '../../src/platform/market-config/service-area-store';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -147,15 +148,39 @@ describe.each(TEST_MARKETS)('service area reader in market %s (database)', (code
     expect(directory.areasOf(market.marketId).some((row) => row.code === archived)).toBe(false);
   });
 
+  it('answers the fleets from configuration until the fleet seed ran, then from the store (phase 5)', async () => {
+    // A Market of its own, so no other test's fleet seed row is met.
+    const own = testMarketContext(code, `t-${randomUUID().slice(0, 8)}`);
+    const a = area();
+    await insert(own, seeded(a, `${nextBlock()}`, true));
+    const configured = new Map([[a, ['mondapac_drive', 'uber_direct']]]);
+    const withConfig = new PrismaServiceAreaReader(
+      store,
+      db.unitOfWork,
+      () => undefined,
+      () => configured,
+    );
+    expect((await withConfig.fleetCoverageOf(own)).areasOf('uber_direct')).toEqual([a]);
+    const done = await db.unitOfWork.run(own, async () =>
+      ok(await store.seedFleets(own, new Map([[a, ['zoom2u']]]), { clock })),
+    );
+    expect(done.ok && done.value).toBe(true);
+    const coverage = await withConfig.fleetCoverageOf(own);
+    expect(coverage.areasOf('uber_direct')).toEqual([]);
+    expect(coverage.fleetsOf(a)).toEqual(['zoom2u']);
+  });
+
   it('throws on a read error, never answers "no areas"', async () => {
     const failing = new PrismaServiceAreaReader(
       Object.assign(Object.create(store) as PrismaServiceAreaStore, {
         listAreas: () => Promise.reject(new Error('database down')),
+        listFleets: () => Promise.reject(new Error('database down')),
       }),
       db.unitOfWork,
       () => undefined,
     );
     await expect(failing.directoryOf(market)).rejects.toThrow('database down');
     await expect(failing.deliveryMap(market)).rejects.toThrow('database down');
+    await expect(failing.fleetCoverageOf(market)).rejects.toThrow('database down');
   });
 });

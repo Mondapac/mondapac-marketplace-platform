@@ -236,6 +236,18 @@ export class InMemoryServiceAreaStore implements ServiceAreaStore {
     return Promise.resolve(true);
   }
 
+  listFleets(market: MarketContext): Promise<ReadonlyMap<string, readonly string[]> | null> {
+    if (this.failReads) return Promise.reject(new Error('database down'));
+    if (!this.fleetSeeded.has(market.marketId)) return Promise.resolve(null);
+    const byArea = new Map<string, readonly string[]>();
+    for (const held of this.#areas.get(market.marketId) ?? []) {
+      if (!held.area.archived && held.area.fleets.length > 0) {
+        byArea.set(held.area.code, [...held.area.fleets]);
+      }
+    }
+    return Promise.resolve(byArea);
+  }
+
   listHistory(
     market: MarketContext,
     query: { readonly code: string | null; readonly limit: number },

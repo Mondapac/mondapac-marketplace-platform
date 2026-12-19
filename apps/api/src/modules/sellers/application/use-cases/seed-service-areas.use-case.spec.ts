@@ -120,6 +120,10 @@ class MemoryStore implements ServiceAreaStore {
     return Promise.reject(new Error('the seed never archives'));
   }
 
+  listFleets(): Promise<ReadonlyMap<string, readonly string[]> | null> {
+    return Promise.reject(new Error('not used by the seed'));
+  }
+
   seedFleets(
     _market: MarketContext,
     fleetsByArea: ReadonlyMap<string, readonly string[]>,

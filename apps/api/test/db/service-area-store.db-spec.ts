@@ -829,7 +829,12 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
       [gone, ['mondapac_drive']],
       ['not-held', ['mondapac_drive']],
     ]);
+    expect(await inUnit(own, () => store.listFleets(own))).toBeNull();
     expect(await inUnit(own, () => store.seedFleets(own, fleets, { clock }))).toBe(true);
+    // Read from the fleet rows alone: open areas only.
+    expect(await inUnit(own, () => store.listFleets(own))).toEqual(
+      new Map([[a, ['mondapac_drive', 'uber_direct']]]),
+    );
     const listed = await inUnit(own, () => store.listAreas(own));
     expect(listed.map((row) => [row.code, row.fleets]).sort()).toEqual(
       [
