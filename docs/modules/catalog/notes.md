@@ -251,13 +251,13 @@ reasons that send the Offer to the queue, empty meaning publish at once.
 
 | Reason code          | Rule       | Source today                                                                                                              |
 | -------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `emergency-stop`     | R0         | the Market switch `offer-review-emergency-stop` (slice 2b), the seller's stop and the category stop (slice 4) |
+| `emergency-stop`     | R0         | the Market switch `offer-review-emergency-stop` (slice 2b), the seller's stop and the category stop (slice 4)             |
 | `probation`          | R1         | the seller's standing (slice 4): fewer approved products than N in the current epoch, and not Trusted                     |
 | `certificate-badge`  | R2         | kept and requested badge types, while `catalog.offer-review.certificate-badges` is `review`                               |
 | `handling`           | R3         | handling other than `SEALED_ORIGINAL`                                                                                     |
 | `contact-text`       | R5         | a link, domain, e-mail, phone number (dates excluded), `@handle` or a messaging app name in any locale of the description |
 | `full-review`        | R6         | the seller's full-review flag (sellers, SEL-25; slice 4)                                                                  |
-| `sensitive-category` | R7         | "always review" on a category of the product or an ancestor (slice 4)                                                    |
+| `sensitive-category` | R7         | "always review" on a category of the product or an ancestor (slice 4)                                                     |
 | `review-all`         | mode `all` | the Market's mode is `all` and no other reason applies                                                                    |
 
 Mode `off` publishes everything except during an emergency stop. The settings are read through
@@ -344,7 +344,7 @@ settings (mode `all`).
   step-up `sellers.offer-review-trust.change`), full review (`sellers.offer-review-full.manage`,
   no step-up, no default role) and the seller stop (`sellers.offer-review-stop.manage`, protected,
   step-up `sellers.offer-review-stop.change`). Routes `GET` and `PUT
-  sellers/admin/:sellerId/offer-review[/trusted|/full-review|/stop]`; catalog reads them through
+sellers/admin/:sellerId/offer-review[/trusted|/full-review|/stop]`; catalog reads them through
   `SellersFacade.offerReviewFlagsOf`.
 - **Category flags** (`category_offer_review_flags`, `category_offer_review_changes`): "always
   review" (R7, `catalog.category-review.manage`, step-up `catalog.category-review.change`) and the
@@ -352,7 +352,7 @@ settings (mode `all`).
   `catalog.offer-review-stop.change`), both inherited by sub-categories through the live category
   paths. Routes `PUT catalog/admin/categories/:categoryId/offer-review[-stop]`,
   `GET catalog/admin/offer-review/category-flags` and `GET
-  catalog/admin/sellers/:sellerId/review-standing`.
+catalog/admin/sellers/:sellerId/review-standing`.
 - Every change takes `{ on, reason, expectedVersion }` (reason 1 to 500 characters, kept in the
   change log, never logged or audited; a stale version is 409 `conflict.stale`), is refused in an
   acting-as session, and spends the step-up proof in its own unit only when it changes something.
@@ -391,7 +391,7 @@ settings (mode `all`).
   `storeName` and the caller's `actions`. Export at `offer-changes/export` (CSV, XLSX; codes and
   labels only, never the proposed description); one change by id at `offer-changes/:changeId`.
   No new index: the filters run on the few pending rows the `(market_id, status, submitted_at,
-  id)` index picks.
+id)` index picks.
 - **First publications**: review queue Offer rows carry `reasons` (the latest first-publication
   referral) and `tagTypes` (open tags), for the chips and the bulk check.
 - **Bulk approval of Offers** (Hadi's decision 3) is enforced in `review-queue.bulk-decide`: only
@@ -544,7 +544,7 @@ Built from `/mnt/project-files/handoffs/offer-approval-7b-preview-handoff.md` (d
 - **Route.** `POST catalog/seller/offers/:id/submit-preview` (`catalog.own-offer-submit-preview`,
   key `catalog.own-product.edit`, seller population, a seller who may sell). The same optional
   closed body as submit (`requestedTags`). No-store. Answer `{ outcome: 'publish' | 'review',
-  reasons }`, reasons empty for `publish`.
+reasons }`, reasons empty for `publish`.
 - **Same rules, one function.** Submit and preview both judge through
   `application/first-publication-review.ts` (`judgeFirstPublication`): the same settings and facts
   readers, the same safe-settings rule for degraded facts, then `offerReviewReasons`. The guards are
@@ -630,6 +630,7 @@ revision-history-*`): compare any two revisions, restore for attributes and cate
 type history, a "who" filter on the Changes view.
 
 ### Attribute History tab (revision history design, phase 1, UI)
+
 - The History tab of an attribute (`apps/admin/src/attributes/attribute-revisions.tsx`) replaces the old 100-line list. It reads the four routes above through the admin BFF (`attributes/:id/revisions`, `/changes`, `/changes/export`).
 - The BFF relay cannot pass a numeric path segment, so the per-revision changes of a card are read with `changes?revision=&group=`; the `revisions/:revisionNo/changes` route stays for other callers.
 - Shared pieces for the next phases live in `packages/ui/src/revision-history` (RevisionCard, ChangeGroup, RevisionTimeline, changesColumns). A page maps its API onto them and brings its own wording.
@@ -717,7 +718,8 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
 - **Super list routes (DA3).** The list also takes `q` (product code, published name in the
   Market default locale, or a public store name through `sellers.searchStoreNames`), `openedFrom`
   / `openedTo`, and answers `sellers` (the seller filter options, at most 100) and
-  `searchCapped`. `GET .../export` (csv or xlsx, through the list use case, at most 1,000 rows;
+  `searchCapped` (and `sellersCapped`). The search matches the published name, while a row shows
+  the current published name too, so an old row of a renamed product is found by its new name. `GET .../export` (csv or xlsx, through the list use case, at most 1,000 rows;
   ids, codes and names only, never a food value or the note). `POST .../bulk-approve`
   (`{ items: [{ id, version }] }`, 1 to 50): each row runs the single approve use case, so the
   shared `decideDietReview` keeps the own-revision refusal, the version check and one audit row

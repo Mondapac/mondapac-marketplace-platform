@@ -3,6 +3,7 @@ import type { AttributeValues, Id, MarketContext, MarketId } from '@mondapac/sha
 import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
+import { instantRangeWhere } from '../../../platform/list-query';
 import { likeLiteral } from './like-literal';
 import type {
   DietReviewFilter,
@@ -215,8 +216,11 @@ export class PrismaDietReviewRepository implements DietReviewRepository {
  */
 function listWhere(market: MarketContext, filter: DietReviewFilter) {
   const and: Prisma.CatalogProductDietReviewWhereInput[] = [];
-  if (filter.openedFrom) and.push({ openedAt: { gte: toDate(filter.openedFrom) } });
-  if (filter.openedTo) and.push({ openedAt: { lt: toDate(filter.openedTo) } });
+  const opened = instantRangeWhere({
+    from: filter.openedFrom ?? null,
+    to: filter.openedTo ?? null,
+  });
+  if (opened !== undefined) and.push({ openedAt: opened });
   if (filter.search !== undefined) {
     const part = { contains: likeLiteral(filter.search.text), mode: 'insensitive' as const };
     and.push({

@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Temporal, uuidV7 } from '@mondapac/shared-kernel';
-import type { AuditEntry, Clock, Id, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
+import type {
+  AuditEntry,
+  CallContext,
+  Clock,
+  Id,
+  IdGenerator,
+  MarketContext,
+} from '@mondapac/shared-kernel';
 import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { AdminDietReviewApprove } from '../../src/modules/catalog/application/use-cases/admin-diet-review-approve.use-case';
@@ -438,11 +445,16 @@ describe.each(TEST_MARKETS)(
           (row) => row.productId,
         ),
       ).toEqual([second.productId]);
-      // Opened before the start of time keeps nothing; from then keeps both.
-      expect((await ids({ openedTo: '2000-01-01T00:00:00Z', q: 'rice' })).items).toEqual([]);
-      expect(
-        (await ids({ openedFrom: '2000-01-01T00:00:00Z', q: 'rice' })).items.length,
-      ).toBeGreaterThanOrEqual(2);
+      // `openedFrom` keeps the row opened at that instant, `openedTo` leaves it out.
+      const opened = (await ids({ q: code1 })).items[0]!.openedAt;
+      expect((await ids({ q: code1, openedFrom: opened })).items).toHaveLength(1);
+      expect((await ids({ q: code1, openedTo: opened })).items).toEqual([]);
+      expect(await list().execute(admin(), { openedFrom: 'yesterday' })).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'openedFrom' }] },
+      });
+      // A text match of another seller's product is not that seller's row.
+      expect((await ids({ q: code1, sellerId: second.sellerId })).items).toEqual([]);
       const answer = await ids({});
       expect(answer.searchCapped).toBe(false);
       expect(answer.sellers.map((seller) => seller.sellerId)).toEqual(
@@ -451,6 +463,19 @@ describe.each(TEST_MARKETS)(
       expect(await list().execute(admin(), { q: 'a' })).toEqual({
         ok: false,
         error: { code: 'validation.failed', fields: [{ path: 'q', code: 'length' }] },
+      });
+      // A store search that fails closes the list (never a list without the store matches).
+      const failing = new AdminDietReviewsList(gate, {
+        unitOfWork: persistence.unitOfWork,
+        dietReviews: reviews(),
+        dietSources: sources(),
+        policy,
+        sellerNames: noNames,
+        storeSearch: { sellersMatching: () => Promise.reject(new Error('down')) },
+      });
+      expect(await failing.execute(admin(), { q: 'rice' })).toEqual({
+        ok: false,
+        error: { code: 'access.unavailable' },
       });
     });
 
@@ -507,6 +532,20 @@ describe.each(TEST_MARKETS)(
       expect(await rows(theirs.productId)).toEqual([
         { status: 'approved', reasons: ['legal-claim'], version: 2 },
       ]);
+      // A Login-as-Seller session is refused whole, before any row.
+      const actingAs = admin();
+      const acting = {
+        ...actingAs,
+        actor: {
+          ...actingAs.actor,
+          actingAs: { adminAccountId: uuid7(), sellerId: mine.sellerId },
+        },
+      } as unknown as CallContext;
+      expect(await bulk.execute(acting, { items: [items[0]!] })).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      expect(audits).toHaveLength(1);
       // Another Market's admin finds none of the rows.
       const elsewhere = await bulk.execute(admin(other), { items: [items[0]!] });
       expect(elsewhere).toMatchObject({

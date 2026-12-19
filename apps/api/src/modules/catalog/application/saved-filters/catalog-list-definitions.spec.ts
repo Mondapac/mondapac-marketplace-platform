@@ -677,7 +677,9 @@ describe('the catalog phase 2 saved-filter lists', () => {
       expect(fieldsOf(list, { v: 1, filters: { sellerId: 'abc' }, ...base })).toEqual([
         { path: 'payload.filters.sellerId', code: 'format' },
       ]);
-      expect(fieldsOf(list, { v: 1, filters: { openedFrom: 'x' }, ...base })).not.toBeNull();
+      expect(fieldsOf(list, { v: 1, filters: { openedFrom: 'x' }, ...base })).toEqual([
+        { path: 'payload.filters.openedFrom', code: 'unknown' },
+      ]);
       expect(fieldsOf(list, { v: 1, sort: 'submitted', direction: 'asc' })).toEqual([
         { path: 'payload.sort', code: 'value' },
       ]);
