@@ -580,6 +580,11 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   ActivityRevisionRecord: {
     noCustomerText: 'a stored revision of a business activity; see ActivityDefinition',
   },
+  // Activity names for the sellers' change-request queue (business activities v2, phase 3).
+  BusinessActivityLabel: {
+    noCustomerText:
+      'the code, default-locale name and status of a business activity, read from BusinessActivityState; admin panel only',
+  },
   RateVerdict: { noCustomerText: 'numbers' },
   SavedFilter: {
     noCustomerText:
