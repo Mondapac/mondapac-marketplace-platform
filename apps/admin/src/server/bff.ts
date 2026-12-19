@@ -564,6 +564,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'sellers/admin/sellers/export',
     // The names of one service area, set or restored (sellers, ADR-0041).
     'sellers/admin/service-areas/names',
+    // A new service area (step-up), and the Add/Edit area form's Check, which writes nothing
+    // (sellers, ADR-0060 phase 3).
+    'sellers/admin/service-areas',
+    'sellers/admin/service-areas/check',
     // Add a buyer language to the Market as a Draft (languages, ADR-0057). Publishing is not
     // relayed yet (build phase 10); remove and history are by code (PAGE_ROUTES).
     'languages/admin/languages',
@@ -3907,6 +3911,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // How many buyers keep the language: the Turn off impact line (manage key; a count only).
     'languages/admin/languages/:language/turn-off-impact',
     'languages/admin/languages/:language/legal-sign-offs/:signOff/file',
+    // One service area as the Edit area form loads it (sellers, ADR-0060 phase 3).
+    'sellers/admin/service-areas/:area/form',
   ],
   // The page's settings, replaced as a whole (a draft change; publishing is another route).
   PUT: [
@@ -3916,6 +3922,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/pages/:page/slots/:slot/order',
     // A Seller sign-up or Delivery switch of one service area (sellers, ADR-0060 phase 2; step-up).
     'sellers/admin/service-areas/:area/switch',
+    // One service area saved: name, region and postcodes (ADR-0060 phase 3; step-up).
+    'sellers/admin/service-areas/:area',
   ],
   POST: [
     // A module added to a slot.
@@ -3934,6 +3942,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'languages/admin/languages/:language/turn-off',
     'languages/admin/languages/:language/legal-sign-offs',
     'languages/admin/languages/:language/native-review',
+    // One service area archived (sellers, ADR-0060 phase 3; step-up).
+    'sellers/admin/service-areas/:area/archive',
   ],
   // A module removed from a slot.
   DELETE: ['storefront/admin/pages/:page/slots/:slot/modules/:placement'],
