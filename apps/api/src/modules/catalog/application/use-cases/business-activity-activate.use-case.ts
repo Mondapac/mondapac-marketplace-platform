@@ -1,6 +1,5 @@
-import { Logger } from '@nestjs/common';
-import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import { CATALOG_BUSINESS_ACTIVITY_EDIT } from '../../contracts/permissions';
@@ -8,14 +7,11 @@ import {
   activityIdOf,
   adminAccountOf,
   closedInput,
-  invalid,
-  invalidFields,
   versionOf,
   viewOf,
   type BusinessActivityView,
 } from '../business-activities/business-activity-views';
 import {
-  reasonOf,
   setStatus,
   type LifecycleDependencies,
   type LifecycleFailure,

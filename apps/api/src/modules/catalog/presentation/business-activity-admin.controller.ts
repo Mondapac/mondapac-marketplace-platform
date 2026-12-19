@@ -78,6 +78,7 @@ export const BUSINESS_ACTIVITY_ADMIN_STATUS: Readonly<Record<string, number>> = 
   'business-activity.name-taken': 409,
   'conflict.stale': 409,
   'business-activity.in-use': 409,
+  'business-activity.not-inactive': 409,
   'business-activity.already-inactive': 409,
   'business-activity.already-active': 409,
   'business-activity.claim-word': 422,
