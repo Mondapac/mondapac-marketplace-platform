@@ -21,6 +21,12 @@ export interface ApiFailure {
     readonly rows?: number;
     readonly rowNumber?: number;
     readonly maxBytes?: number;
+    /** The live look-alikes of a refused brand proposal (`brand.near-duplicate`). */
+    readonly brands?: readonly {
+      readonly id: string;
+      readonly slug: string;
+      readonly name: string;
+    }[];
   };
 }
 

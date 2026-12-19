@@ -11,6 +11,7 @@ import {
   type AttributeInputs,
 } from './draft-content.ts';
 import { BrandField } from './brand-field.tsx';
+import { OwnBrandProposal } from './own-brand-proposal.tsx';
 import { SuggestValue } from './suggest-value.tsx';
 import type {
   DraftSaved,
@@ -49,6 +50,7 @@ export function AttributesSection({
   suggestions,
   onSuggested,
   matched = [],
+  ownBrand = null,
 }: {
   readonly fields: readonly FormField[];
   /** The Market's units with their labels; a measure field names the ones it offers by code. */
@@ -64,6 +66,8 @@ export function AttributesSection({
   readonly onSuggested: () => void;
   /** List values offered for stored texts (core group phase 3): a hint while one is chosen. */
   readonly matched?: readonly ListValueSuggestion[];
+  /** The product's "own brand" flag (brands v2 phase 4); null: no switch under the Brand field. */
+  readonly ownBrand?: boolean | null;
 }) {
   const t = useTranslations();
   if (fields.length === 0) return null;
@@ -138,24 +142,31 @@ export function AttributesSection({
     const value = typeof current === 'string' ? current : '';
     const problem = attributeProblem(field, value);
     return (
-      <BrandField
-        key={field.code}
-        name={`attribute.${field.code}`}
-        label={pickLabel(field.names, defaultLocale, field.code)}
-        value={value}
-        {...(field.required ? {} : { optionalLabel: t('catalog.create.optional') })}
-        {...(field.bounds.maxLength === undefined ? {} : { maxLength: field.bounds.maxLength })}
-        error={
-          refusedAt(field.code, defaultLocale)
-            ? t('catalog.edit.refused-field')
-            : problem === null
-              ? undefined
-              : t(`catalog.edit.attribute.problem.${problem}`, {
-                  length: field.bounds.maxLength ?? 0,
-                })
-        }
-        onChange={(text) => onChange(field.code, text)}
-      />
+      <div key={field.code} className="flex flex-col gap-4">
+        <BrandField
+          name={`attribute.${field.code}`}
+          label={pickLabel(field.names, defaultLocale, field.code)}
+          value={value}
+          {...(field.required ? {} : { optionalLabel: t('catalog.create.optional') })}
+          {...(field.bounds.maxLength === undefined ? {} : { maxLength: field.bounds.maxLength })}
+          error={
+            refusedAt(field.code, defaultLocale)
+              ? t('catalog.edit.refused-field')
+              : problem === null
+                ? undefined
+                : t(`catalog.edit.attribute.problem.${problem}`, {
+                    length: field.bounds.maxLength ?? 0,
+                  })
+          }
+          onChange={(text) => onChange(field.code, text)}
+        />
+        <OwnBrandProposal
+          productId={productId}
+          csrfToken={csrfToken}
+          ownBrand={ownBrand}
+          brandText={value}
+        />
+      </div>
     );
   }
 

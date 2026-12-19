@@ -291,6 +291,7 @@ describe('brand routes over HTTP (integration)', () => {
     }
     expect(document.paths[`${ADMIN}/merge-queue/dismiss`]).toHaveProperty('post');
     expect(document.paths['/catalog/seller/brands']).toHaveProperty('post');
+    expect(document.paths['/catalog/seller/brands']).toHaveProperty('get');
     for (const route of ['/catalog/seller/brand-picker', '/catalog/admin/brand-picker']) {
       const names = (
         document.paths[route]?.get as unknown as { parameters: { name: string }[] }
@@ -1238,6 +1239,55 @@ describe('brand routes over HTTP (integration)', () => {
           .send({ name: 'My Label' })
           .expect(401);
         expect(brands.brands.size).toBe(4);
+      });
+
+      it("lists the seller's own proposals with where each stands, never another seller's", async () => {
+        await boot();
+        await seeded(code);
+        const at = (iso: string) => Temporal.Instant.from(iso);
+        brands.seed(
+          brandState(id<'Brand'>(0xc821), 'Waiting Label', {
+            status: 'draft',
+            proposedBySellerId: SELLER,
+            createdAt: at('2026-12-01T00:00:00Z'),
+          }),
+        );
+        brands.seed(
+          brandState(id<'Brand'>(0xc822), 'Live Label', {
+            status: 'active',
+            proposedBySellerId: SELLER,
+            approvedBy: EDITOR,
+            createdAt: at('2026-11-01T00:00:00Z'),
+          }),
+        );
+        brands.seed(
+          brandState(id<'Brand'>(0xc823), 'Refused Label', {
+            status: 'archived',
+            proposedBySellerId: SELLER,
+            archiveReason: 'Not a brand name',
+            createdAt: at('2026-10-01T00:00:00Z'),
+          }),
+        );
+        brands.ownBrandSellers.add(`${code}:${SELLER}`);
+        const answer = await http().get(SELLER_ROUTE).set(sellerSession(code)).expect(200);
+        expect(answer.headers['cache-control']).toBe('no-store');
+        expect(answer.body).toMatchObject({
+          openCount: 1,
+          maxOpen: 5,
+          hasOwnBrandProduct: true,
+          items: [
+            { name: 'Waiting Label', status: 'waiting', reason: null },
+            { name: 'Live Label', status: 'approved', reason: null },
+            { name: 'Refused Label', status: 'turned-down', reason: 'Not a brand name' },
+          ],
+        });
+        // The seeded Draft Brand was proposed by another seller.
+        expect(JSON.stringify(answer.body)).not.toContain('Draft Brand');
+        await http().get(SELLER_ROUTE).query({ x: '1' }).set(sellerSession(code)).expect(400);
+        await http()
+          .get(SELLER_ROUTE)
+          .set({ 'x-market-id': code, ...panelHeaders(code, 'seller') })
+          .expect(401);
       });
 
       it('creates a draft proposal for a seller with an own-brand product; it is not public until approved', async () => {
