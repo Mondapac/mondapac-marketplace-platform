@@ -2,7 +2,7 @@
 
 import { Banner, Button, SettingInput, SettingRow, SettingsSection, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { callApi } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import {
@@ -47,10 +47,13 @@ function problemOf(code: string, status: number): Problem {
 export function useMinimumOrder({
   initial,
   csrfToken,
+  version,
 }: {
   /** Null: the member may not read the settings, so there is no card and nothing to save. */
   readonly initial: StoreSettingsView | null;
   readonly csrfToken: string;
+  /** The store settings version shared with the other store settings cards of the page. */
+  readonly version?: RefObject<number>;
 }) {
   const t = useTranslations('store-settings');
   const locale = useLocale();
@@ -70,8 +73,6 @@ export function useMinimumOrder({
   const [problem, setProblem] = useState<Problem | null>(null);
   const [retry, setRetry] = useState(60);
   const [saving, setSaving] = useState(false);
-  /** The store settings version after this hook's last save, for a save of the same settings next. */
-  const lastVersion = useRef<number | null>(null);
 
   const parsed = parseAmount(text, locale, currency, maximumAmount);
   const savedAmount = saved.minimumOrder?.amount ?? null;
@@ -93,13 +94,13 @@ export function useMinimumOrder({
     setProblem(null);
     setSaving(true);
     const body = {
-      expectedVersion: saved.version,
+      expectedVersion: version?.current ?? saved.version,
       minimumOrder: parsed === 'empty' ? null : { amount: parsed, currency },
     };
     const reply = await guarded<StoreSettingsView>('PUT', MINIMUM_ORDER_PATH, body, csrfToken);
     setSaving(false);
     if (reply.ok) {
-      lastVersion.current = reply.body.version;
+      if (version !== undefined) version.current = reply.body.version;
       setSaved(reply.body);
       setText(textOf(reply.body));
       toast.success(
@@ -116,7 +117,10 @@ export function useMinimumOrder({
     if (next === 'stale') {
       // Show what is saved now; the typed text stays.
       const fresh = await callApi<StoreSettingsView>('GET', STORE_SETTINGS_PATH);
-      if (fresh.ok) setSaved(fresh.body);
+      if (fresh.ok) {
+        setSaved(fresh.body);
+        if (version !== undefined) version.current = fresh.body.version;
+      }
     }
     const seconds = reply.failure.details?.retryAfterSeconds;
     if (seconds !== undefined) setRetry(seconds);
@@ -157,7 +161,6 @@ export function useMinimumOrder({
     invalid: problem === 'amount',
     saving,
     save,
-    lastVersion,
     discard,
     banner,
     section: (canEdit: boolean) =>

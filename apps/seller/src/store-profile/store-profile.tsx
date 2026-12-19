@@ -9,7 +9,7 @@ import {
   type LastChangedValue,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useChangeHistory } from '../settings/last-changed.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
@@ -18,7 +18,11 @@ import type { BusinessActivitiesCardData } from './business-activities.ts';
 import type { StoreProfileView } from './types.ts';
 import type { StoreSettingsView } from './minimum-order.ts';
 import { useMinimumOrder } from './use-minimum-order.tsx';
-import { useHandledAllergens, type AllergenName } from './use-handled-allergens.tsx';
+import {
+  useHandledAllergens,
+  type AllergenGroup,
+  type AllergenName,
+} from './use-handled-allergens.tsx';
 import { useStoreProfile } from './use-store-profile.tsx';
 
 /** The later of two changes; a missing one loses. */
@@ -42,6 +46,7 @@ export function StoreProfile({
   claimTerms = [],
   settings = null,
   allergens = null,
+  allergenGroups = [],
   activities = 'hidden',
   locale = 'en',
   requestChange = false,
@@ -55,6 +60,7 @@ export function StoreProfile({
   readonly settings?: StoreSettingsView | null;
   /** The Market's allergen list for "Allergens handled on site"; null hides that card. */
   readonly allergens?: readonly AllergenName[] | null;
+  readonly allergenGroups?: readonly AllergenGroup[];
   /** The Business activities card; `hidden` leaves it out. It is not part of the save bar. */
   readonly activities?: BusinessActivitiesCardData | 'hidden' | 'unavailable';
   readonly locale?: string;
@@ -64,8 +70,16 @@ export function StoreProfile({
   const t = useTranslations();
   const chrome = useSettingsChrome();
   const profile = useStoreProfile({ initial, csrfToken, claimTerms });
-  const minimum = useMinimumOrder({ initial: settings, csrfToken });
-  const handled = useHandledAllergens({ initial: settings, allergens, csrfToken });
+  // The minimum order and the allergens handled on site are one resource with one version.
+  const settingsVersion = useRef(settings?.version ?? 0);
+  const minimum = useMinimumOrder({ initial: settings, csrfToken, version: settingsVersion });
+  const handled = useHandledAllergens({
+    initial: settings,
+    allergens,
+    groups: allergenGroups,
+    version: settingsVersion,
+    csrfToken,
+  });
   // The page's one save bar counts and saves every resource: the profile, the minimum order and
   // the allergens handled on site.
   const count = profile.count + (minimum.dirty ? 1 : 0) + (handled.dirty ? 1 : 0);
@@ -76,14 +90,10 @@ export function StoreProfile({
   async function submit() {
     // A refused profile save leaves the page as it is: the minimum order waits for the next try.
     if (!(await profile.save())) return;
-    let settingsVersion: number | undefined;
-    if (minimum.dirty) {
-      const result = await minimum.save();
-      if (result !== 'saved') return;
-      settingsVersion = minimum.lastVersion.current ?? undefined;
-    }
-    if (handled.dirty && (await handled.save(settingsVersion)) !== 'saved') return;
-    if (settingsVersion !== undefined || handled.dirty) {
+    const settingsChanged = minimum.dirty || handled.dirty;
+    if (minimum.dirty && (await minimum.save()) !== 'saved') return;
+    if (handled.dirty && (await handled.save()) !== 'saved') return;
+    if (settingsChanged) {
       const fresh = await callApi<StoreProfileView>('GET', 'sellers/store-profile');
       if (fresh.ok && fresh.body.lastChanged) setAfterMinimum(fresh.body.lastChanged);
     }

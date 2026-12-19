@@ -7266,7 +7266,8 @@
     },
     "handled-allergens": {
       "title": "Allergens handled on site",
-      "label": "Allergens your kitchen or shop handles",
+      "label": "Allergens handled",
+      "group": { "tree-nuts": "Tree nuts" },
       "help": "Tick the allergens handled where you make or pack your own fresh products. Buyers see them as \"May contain\" on those products, unless a product already says \"Contains\". Packaged products keep their own label.",
       "none-line": "None ticked. Your fresh products show only their own allergen details.",
       "current": "Saved now: {list}"

@@ -1,4 +1,5 @@
 import { NextIntlClientProvider } from 'next-intl';
+import { useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
@@ -33,6 +34,7 @@ const ALLERGENS = [
 ].map(([code, name]) => ({ code: code!, name: name! }));
 
 function Page() {
+  const version = useRef(3);
   const handled = useHandledAllergens({
     initial: {
       version: 3,
@@ -42,6 +44,8 @@ function Page() {
       handledAllergens: scenario === 'saved' ? ['milk', 'egg', 'sesame'] : [],
     },
     allergens: ALLERGENS,
+    groups: [{ code: 'tree-nuts', members: ALLERGENS.slice(1, 10).map((item) => item.code) }],
+    version,
     csrfToken: 'csrf',
   });
   return <>{handled.section(true)}</>;

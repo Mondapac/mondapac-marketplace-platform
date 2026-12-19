@@ -61,6 +61,7 @@ export default async function StoreProfilePage({
         claimTerms={page.claimTerms}
         settings={page.settings}
         allergens={page.allergens}
+        allergenGroups={page.allergenGroups}
         csrfToken={page.session.csrfToken}
         canEdit={page.session.permissionKeys.includes(STORE_PROFILE_EDIT_PERMISSION)}
         activities={page.activities}
