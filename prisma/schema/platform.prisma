@@ -571,3 +571,124 @@ model AiPlaygroundDay {
   @@map("ai_playground_days")
   @@schema("platform")
 }
+
+/// A ServiceArea of a Market (ADR-0060 decision 1; ADR-0005 decision 7 as amended): its code,
+/// names, region and the two switches. Seeded once per Market from config/service-areas/ by the
+/// system actor; from then on the store is the source of truth. `code` is set at creation and
+/// never changes (left out of the column UPDATE grant and guarded by a trigger); an area is
+/// archived, never deleted (trigger). Written only by platform/persistence/service-areas/.
+/// CHECKs, triggers and grants in the migration.
+model ServiceArea {
+  marketId                String    @map("market_id") @db.VarChar(8)
+  tenantId                String    @map("tenant_id")
+  /// ^[a-z0-9][a-z0-9-]{0,63}$ (CHECK), as configuration codes are.
+  code                    String    @db.VarChar(64)
+  /// `{ "<language tag>": "<name>" }`, always with "en" (CHECK).
+  names                   Json      @db.JsonB
+  /// The Market region (state) as the address region field writes it, or null.
+  region                  String?   @db.VarChar(8)
+  sellerOnboardingEnabled Boolean   @map("seller_onboarding_enabled")
+  deliveryEnabled         Boolean   @map("delivery_enabled")
+  /// 1 when made, +1 for each later change; only grows (trigger).
+  version                 Int
+  createdAt               DateTime  @map("created_at") @db.Timestamptz(6)
+  /// Null for an area the platform seeded from configuration.
+  createdByAccountId      String?   @map("created_by_account_id") @db.Uuid
+  updatedAt               DateTime  @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId      String?   @map("updated_by_account_id") @db.Uuid
+  /// Set with `archivedByAccountId` (pair CHECK); an archived area has both switches off.
+  archivedAt              DateTime? @map("archived_at") @db.Timestamptz(6)
+  archivedByAccountId     String?   @map("archived_by_account_id") @db.Uuid
+
+  postcodes ServiceAreaPostcode[]
+  outline   ServiceAreaOutline?
+  history   ServiceAreaHistory[]
+
+  @@id([marketId, code], map: "service_areas_pkey")
+  @@map("service_areas")
+  @@schema("platform")
+}
+
+/// One postcode entry of a ServiceArea (ADR-0060 decision 5): a digits-only interval stored as
+/// (length, low, high), so "0800" and "800" stay apart, or an exact postcode of letters and
+/// digits. No postcode belongs to two areas of a Market: a GiST exclusion constraint on
+/// (market, tenant, length, int8range) refuses an overlapping interval, a unique index a repeated
+/// exact postcode. Deleted only when an area's postcodes change (the history row keeps them).
+model ServiceAreaPostcode {
+  marketId String  @map("market_id") @db.VarChar(8)
+  tenantId String  @map("tenant_id")
+  /// UUIDv7.
+  id       String  @db.Uuid
+  areaCode String  @map("area_code") @db.VarChar(64)
+  /// The entry's place in the area's list, from 0, so the list reads back as it was written.
+  position Int     @db.SmallInt
+  /// Digits of an interval's ends, 1 to 10 (CHECK); null for an exact entry.
+  length   Int?    @db.SmallInt
+  low      BigInt?
+  high     BigInt?
+  /// An exact postcode, upper-case ASCII letters and digits with at least one letter (CHECK);
+  /// null for an interval.
+  exact    String? @db.VarChar(10)
+
+  area ServiceArea @relation(fields: [marketId, areaCode], references: [marketId, code], onDelete: Restrict, onUpdate: Restrict, map: "service_area_postcodes_area_fkey")
+
+  @@id([marketId, id], map: "service_area_postcodes_pkey")
+  @@index([marketId, areaCode], map: "service_area_postcodes_market_id_area_code_idx")
+  @@map("service_area_postcodes")
+  @@schema("platform")
+}
+
+/// The outline of a ServiceArea for the storefront map (ADR-0060 decision 6), apart from the area
+/// so a postcode question never reads geometry. Stored with the postcode list it was built from
+/// and the source's credit. An area without a row shows no outline.
+model ServiceAreaOutline {
+  marketId    String   @map("market_id") @db.VarChar(8)
+  tenantId    String   @map("tenant_id")
+  areaCode    String   @map("area_code") @db.VarChar(64)
+  /// A GeoJSON MultiPolygon in WGS 84 degrees (CHECK on type and size).
+  boundary    Json     @db.JsonB
+  /// The area's postcode entries the outline was built from, as text.
+  postcodes   Json     @db.JsonB
+  /// `{ name, licence, attribution, url? }` of the postal-area data (CC BY needs credit).
+  source      Json     @db.JsonB
+  /// 1 when built, +1 for each rebuild.
+  version     Int
+  builtAt     DateTime @map("built_at") @db.Timestamptz(6)
+
+  area ServiceArea @relation(fields: [marketId, areaCode], references: [marketId, code], onDelete: Restrict, onUpdate: Restrict, map: "service_area_outlines_area_fkey")
+
+  @@id([marketId, areaCode], map: "service_area_outlines_pkey")
+  @@map("service_area_outlines")
+  @@schema("platform")
+}
+
+/// One row per change of a ServiceArea, insert-only (ADR-0060 decision 3, ADR-0009 V4): who, when,
+/// what kind of change, and the area before and after. A trigger rejects UPDATE, DELETE and
+/// TRUNCATE. No personal data: actors are account ids, the rest is area configuration.
+model ServiceAreaHistory {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  /// UUIDv7.
+  id                 String   @db.Uuid
+  areaCode           String   @map("area_code") @db.VarChar(64)
+  /// The area's version after this change.
+  version            Int
+  /// seeded | created | switched | postcodes | names | region | archived (CHECK).
+  change             String   @db.VarChar(16)
+  /// The area as it was; null for `seeded` and `created`.
+  before             Json?    @db.JsonB
+  after              Json     @db.JsonB
+  changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
+  /// Null for a change the platform made (the seed).
+  changedByAccountId String?  @map("changed_by_account_id") @db.Uuid
+  /// The admin's reason, 1 to 500 trimmed characters (CHECK), when the change carried one.
+  note               String?
+
+  area ServiceArea @relation(fields: [marketId, areaCode], references: [marketId, code], onDelete: Restrict, onUpdate: Restrict, map: "service_area_history_area_fkey")
+
+  @@id([marketId, id], map: "service_area_history_pkey")
+  /// The History list of one area, newest first.
+  @@index([marketId, areaCode, changedAt(sort: Desc)], map: "service_area_history_market_id_area_code_changed_at_idx")
+  @@map("service_area_history")
+  @@schema("platform")
+}

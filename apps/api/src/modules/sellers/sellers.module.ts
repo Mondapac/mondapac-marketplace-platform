@@ -204,6 +204,13 @@ import { RecheckCultureCertificates } from './application/use-cases/recheck-cult
 import { RecheckCulturesOfIssuer } from './application/use-cases/recheck-cultures-of-issuer.use-case';
 import { ApplySignupCultures } from './application/use-cases/apply-signup-cultures.use-case';
 import { SeedSellerCultures } from './application/use-cases/seed-seller-cultures.use-case';
+import { SeedServiceAreas } from './application/use-cases/seed-service-areas.use-case';
+import { seedServiceAreasJob } from './presentation/jobs/seed-service-areas.job';
+import { SERVICE_AREA_SET_LOCK } from './application/ports/service-area-set-lock';
+import {
+  SERVICE_AREA_STORE,
+  ServiceAreaSeeds,
+} from '../../platform/market-config/service-area-store';
 import { seedSellerCulturesJob } from './presentation/jobs/seed-seller-cultures.job';
 import { SellerCultureDecide } from './application/use-cases/seller-culture-decide.use-case';
 import { SellerCulturesAdminList } from './application/use-cases/seller-cultures-admin-list.use-case';
@@ -371,6 +378,9 @@ const PORT = {
   ids: ID_GENERATOR,
   clock: CLOCK,
   languages: AREA_NAME_LANGUAGES,
+  serviceAreaStore: SERVICE_AREA_STORE,
+  serviceAreaSeeds: ServiceAreaSeeds,
+  serviceAreaLock: SERVICE_AREA_SET_LOCK,
 } as const satisfies Record<string, InjectionToken>;
 
 type PortName = keyof typeof PORT;
@@ -510,6 +520,8 @@ const REVIEW_DECISION_PORTS = {
     },
     PersistenceModule.outboxWriterFor('sellers'),
     PersistenceModule.auditWriterFor('sellers'),
+    // The ServiceArea store (ADR-0060): sellers' use cases own the admin page and the seed.
+    PersistenceModule.serviceAreaStore(),
     PersistenceModule.auditTrailReaderFor('sellers'),
     PersistenceModule.subjectActivityReaderFor('sellers'),
     changeTrailProvider(),
@@ -1095,6 +1107,16 @@ const REVIEW_DECISION_PORTS = {
       outbox: true,
       clock: true,
     }),
+    // The one-time seed of the ServiceArea store from configuration (ADR-0060 decision 1).
+    useCaseProvider(SeedServiceAreas, {
+      unitOfWork: true,
+      serviceAreaStore: true,
+      serviceAreaSeeds: true,
+      serviceAreaLock: true,
+      audit: true,
+      ids: true,
+      clock: true,
+    }),
     useCaseProvider(SeedSellerCultures, {
       unitOfWork: true,
       sellerCultures: true,
@@ -1422,6 +1444,7 @@ const REVIEW_DECISION_PORTS = {
         RunSellerHealthRequests,
         PurgeSellerHealth,
         SeedSellerCultures,
+        SeedServiceAreas,
       ],
       (
         backfill: BackfillSellerFiles,
@@ -1432,6 +1455,7 @@ const REVIEW_DECISION_PORTS = {
         healthRequests: RunSellerHealthRequests,
         purgeHealth: PurgeSellerHealth,
         seedCultures: SeedSellerCultures,
+        seedAreas: SeedServiceAreas,
       ) => [
         backfillSellerFilesJob(backfill),
         purgeExpiredJob(purge),
@@ -1441,6 +1465,7 @@ const REVIEW_DECISION_PORTS = {
         sellerHealthRequestsJob(healthRequests),
         purgeSellerHealthJob(purgeHealth),
         seedSellerCulturesJob(seedCultures),
+        seedServiceAreasJob(seedAreas),
       ],
     ),
     registerSubscriptionsFrom(

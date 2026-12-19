@@ -447,6 +447,46 @@ describe.each(['AU', 'ZZ'] as const)('settings.lock-page in market %s', (code) =
   });
 });
 
+describe.each(['AU', 'ZZ'] as const)('sellers.lock-service-area-set in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+
+  it.each([
+    ['exclusive', 'pg_advisory_xact_lock('],
+    ['shared', 'pg_advisory_xact_lock_shared('],
+  ] as const)(
+    'takes the %s area-set lock keyed on the unit Market and tenant',
+    async (mode, fn) => {
+      const { runner, seen } = runnerAnswering([{ locked: true }]);
+      const rows = await runNamedStatement(runner, market, 'sellers.lock-service-area-set', {
+        mode,
+      });
+      expect(rows).toEqual([{ locked: true }]);
+      expect(seen[0]!.sql).toContain(fn);
+      expect(seen[0]!.sql).toContain('1710::int4');
+      expect(seen[0]!.values).toEqual([market.marketId, market.tenantId]);
+      const request = { operation: '$queryRaw', args: seen[0] };
+      expect(isApprovedStatement(request, market)).toBe(true);
+      expect(isApprovedStatement(request, other)).toBe(false);
+      expect(isApprovedStatement({ operation: '$executeRaw', args: seen[0] }, market)).toBe(false);
+      const extra = { sql: seen[0]!.sql, values: [market.marketId, market.tenantId, 'x'] };
+      expect(isApprovedStatement({ operation: '$queryRaw', args: extra }, market)).toBe(false);
+    },
+  );
+
+  it('refuses another mode and a missing row', async () => {
+    const { runner } = runnerAnswering([]);
+    await expect(
+      runNamedStatement(runner, market, 'sellers.lock-service-area-set', {
+        mode: 'update' as 'shared',
+      }),
+    ).rejects.toBeInstanceOf(NamedStatementRefusedError);
+    await expect(
+      runNamedStatement(runner, market, 'sellers.lock-service-area-set', { mode: 'shared' }),
+    ).rejects.toBeInstanceOf(NamedStatementRefusedError);
+  });
+});
+
 describe.each(['AU', 'ZZ'] as const)('languages.lock-translation-sync in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');

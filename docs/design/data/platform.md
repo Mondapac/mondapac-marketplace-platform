@@ -1303,3 +1303,37 @@ reserved to that folder by `scripts/check-prisma-boundaries.mjs`, `AI_USAGE_TABL
   `ai_budget_reservations`: in-flight calls only. Partition `ai_calls` by month when it passes 50M
   rows or its purge no longer finishes within one run.
 - No text, customer id, IP or personal key in any of the four tables.
+
+## 15. ServiceArea store (ADR-0060, phase 1, 2026-12-19)
+
+Migration `20261219020000_platform_service_areas`; models `ServiceArea*` in
+`prisma/schema/platform.prisma`; reserved to `platform/persistence/service-areas/`
+(`SERVICE_AREA_TABLES` in `scripts/check-prisma-boundaries.mjs`).
+
+| Table | Key | What it holds |
+|---|---|---|
+| `service_areas` | (market_id, code) | names (JSONB, `en` required), region, the two switches, version, created/updated/archived by and at |
+| `service_area_postcodes` | (market_id, id) | one entry per row: an interval (length 1-10, low, high as BIGINT) or an exact postcode with at least one letter; `position` keeps the list order |
+| `service_area_outlines` | (market_id, area_code) | the MultiPolygon, the postcode list it was built from, the source credit |
+| `service_area_history` | (market_id, id) | one row per change: kind, before, after, who (null only for `seeded`), note |
+
+- No postcode in two areas: `service_area_postcodes_no_overlap_excl` is
+  `EXCLUDE USING gist (market_id WITH =, tenant_id WITH =, length WITH =, int8range(low, high, '[]') WITH &&) WHERE exact IS NULL`
+  (btree_gist from `extensions`); `service_area_postcodes_exact_key` is unique on exact postcodes.
+  The length keeps "0800" apart from "800". Overlapping entries inside one area are merged before
+  they are stored.
+- Triggers: the code, Market and tenant of an area never change, its version only grows, an
+  archived area stays archived (`service_areas_guard_update`); no DELETE on areas and outlines,
+  no UPDATE on postcode entries, no UPDATE or DELETE on history, no TRUNCATE on any of the four
+  (`service_areas_reject_mutation`, SQLSTATE 23001).
+- Grants (phase 1): `mondapac_app` has SELECT and INSERT on all four. Phase 2 adds the column
+  UPDATE of the switches, names, version and archive columns (never `code`); phase 3 the DELETE
+  of current postcode entries (ADR-0060 decision 3).
+- Lock: `sellers.lock-service-area-set` (named statement, advisory class 1710, key `hashtext` of
+  `service-area-set:<market>:<tenant>`): exclusive for the seed and every area change, shared for a
+  seller's address save (phase 4); taken before any area or seller-file row.
+- Seed: job `sellers.seed-service-areas` (worker start, then daily) under the exclusive lock; a
+  Market with no area row gets every configured area as version 1 with a `seeded` history row and an
+  audit row `sellers.service-area.seeded`; a Market with areas is never written. A read error throws.
+- Size: fewer than 50 areas and a few hundred entries per Market; outlines up to the 20 000-point
+  cap (CHECK at 2 MB per row).
