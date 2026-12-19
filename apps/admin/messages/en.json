@@ -17215,16 +17215,20 @@
   },
   "serviceAreas": {
     "title": "Service areas",
-    "section": "Area names",
+    "section": "Areas",
     "permission-view": "Sellers: view",
-    "intro": "The names buyers and sellers see for each service area. The code, postcodes and switches come from configuration and do not change here.",
+    "intro": "The service areas of this Market: their names, and whether sellers can sign up and buyers get delivery in each. The code and postcodes do not change here.",
     "read-only": "You can see the names but not change them. Changing a name needs the service area edit permission.",
     "no-access": "You don't have access to service areas.",
     "unavailable": "The service areas could not be loaded. Try again later.",
     "col": {
       "area": "Area",
       "names": "Names",
-      "actions": "Actions"
+      "actions": "Actions",
+      "postcodes": "Postcodes",
+      "sellers": "Sellers",
+      "sign-up": "Seller sign-up",
+      "delivery": "Delivery"
     },
     "empty": "No service areas are configured for this Market.",
     "edited": "Edited",
@@ -17251,6 +17255,76 @@
       "denied": "Your role cannot change service area names.",
       "unavailable": "Service areas are not available right now. Try again shortly.",
       "unknown": "Something went wrong. Try again."
+    },
+    "postcodes-more": "and {count, plural, one {# more} other {# more}}",
+    "postcode-count": "({count, plural, one {# postcode} other {# postcodes}})",
+    "switch": {
+      "unavailable": "The switches could not be loaded. Names can still be changed; try again later for the switches.",
+      "read-only": "You can see the switches but not change them. Changing them needs the service area manage permission.",
+      "label": {
+        "sign-up": "Seller sign-up in {name}",
+        "delivery": "Delivery in {name}"
+      },
+      "on": "On",
+      "off": "Off",
+      "title": {
+        "sign-up-on": "Turn on seller sign-up in {name}?",
+        "sign-up-off": "Turn off seller sign-up in {name}?",
+        "delivery-on": "Turn on delivery in {name}?",
+        "delivery-off": "Turn off delivery in {name}?"
+      },
+      "body": {
+        "sign-up-on": "Sellers whose business address is in this area can sign up and submit their application.",
+        "sign-up-off": "New sellers in this area can no longer submit an application. Sellers already approved keep selling.",
+        "delivery-on": "Buyers in this area can get delivery from the Market's sellers.",
+        "delivery-off": "Buyers in this area can no longer get delivery. Orders already placed are not changed."
+      },
+      "counts": "This area has {postcodes, plural, one {# postcode} other {# postcodes}} and {sellers, plural, one {# seller} other {# sellers}}.",
+      "code-asked": "You will be asked for your authenticator code.",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "confirm": {
+        "on": "Turn on",
+        "off": "Turn off"
+      },
+      "done": {
+        "sign-up-on": "Seller sign-up turned on in {name}.",
+        "sign-up-off": "Seller sign-up turned off in {name}.",
+        "delivery-on": "Delivery turned on in {name}.",
+        "delivery-off": "Delivery turned off in {name}."
+      },
+      "error": {
+        "stale": "Someone else changed this area. Reload the page and try again.",
+        "not-found": "This area no longer exists. Reload the page.",
+        "csrf": "Your session needs a refresh. Reload the page and try again.",
+        "denied": "Your role cannot change service area switches.",
+        "enrol": "Set up your authenticator app first, then try again.",
+        "unavailable": "Service areas are not available right now. Try again shortly.",
+        "unknown": "Something went wrong. Try again."
+      }
+    },
+    "history": {
+      "open": "History",
+      "title": "Service area history",
+      "close": "Close",
+      "area": "Area",
+      "all": "All areas",
+      "failed": "The history could not be loaded. Try again later.",
+      "loading": "Loading…",
+      "empty": "No changes yet.",
+      "list": "Changes",
+      "switched": {
+        "sign-up-on": "Seller sign-up turned on",
+        "sign-up-off": "Seller sign-up turned off",
+        "delivery-on": "Delivery turned on",
+        "delivery-off": "Delivery turned off"
+      },
+      "seeded": "Added from configuration",
+      "other": "Changed ({change})",
+      "by-at": "{name}, {when}",
+      "system": "System",
+      "unknown": "Unknown person",
+      "capped": "Only the latest 50 changes are shown."
     }
   },
   "languages": {

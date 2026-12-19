@@ -24,3 +24,21 @@ export function languageLabel(tag: string): string {
     return tag;
   }
 }
+
+const SWITCH_BY_CODE: Readonly<Record<string, string>> = {
+  'conflict.stale': 'stale',
+  'service-area.not-found': 'not-found',
+  'request.csrf': 'csrf',
+  'access.denied': 'denied',
+  'second-factor.enrolment-required': 'enrol',
+  'validation.failed': 'unknown',
+};
+
+/** The message key (under `serviceAreas.switch.error`) for a refused switch. */
+export function switchProblemOf(failure: ApiFailure): string {
+  const named = SWITCH_BY_CODE[failure.code];
+  if (named !== undefined) return named;
+  if (failure.status === 403) return 'denied';
+  if (failure.status === 409) return 'stale';
+  return failure.status === 503 || failure.status === 0 ? 'unavailable' : 'unknown';
+}

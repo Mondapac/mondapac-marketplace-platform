@@ -50,7 +50,73 @@ const areas =
           [],
         ),
       ];
-window.fetch = () => Promise.resolve(new Response('{}', { status: 200 }));
+const switchRow = (
+  code: string,
+  postcodes: string[],
+  postcodeCount: number,
+  sellerCount: number,
+  deliveryEnabled = true,
+) => ({
+  code,
+  region: 'QLD',
+  sellerOnboardingEnabled: true,
+  deliveryEnabled,
+  version: 1,
+  postcodes,
+  postcodeCount,
+  sellerCount,
+});
+const switches =
+  state === 'no-switches'
+    ? null
+    : {
+        canManage: state !== 'viewer',
+        areas: [
+          switchRow('brisbane', ['4000-4179', '4205-4207', '4300-4306', '4500-4521'], 214, 12),
+          switchRow('gold-coast', ['4207-4230'], 24, 3),
+          switchRow('sunshine-coast', ['4550-4575'], 26, 0, false),
+        ],
+      };
+const history = {
+  entries: [
+    {
+      code: 'sunshine-coast',
+      version: 2,
+      change: 'switched',
+      before: { switch: 'delivery', on: true },
+      after: { switch: 'delivery', on: false },
+      changedAt: '2026-12-19T01:00:00Z',
+      changedBy: 'Sara Admin',
+      bySystem: false,
+      note: null,
+    },
+    ...['brisbane', 'gold-coast', 'sunshine-coast'].map((code) => ({
+      code,
+      version: 1,
+      change: 'seeded',
+      before: null,
+      after: {},
+      changedAt: '2026-12-19T00:10:00Z',
+      changedBy: null,
+      bySystem: true,
+      note: null,
+    })),
+  ],
+};
+window.fetch = (input: string | URL | Request) =>
+  Promise.resolve(
+    new Response(
+      JSON.stringify(
+        (input instanceof Request ? input.url : input.toString()).includes('/history')
+          ? history
+          : {},
+      ),
+      {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      },
+    ),
+  );
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -66,6 +132,7 @@ createRoot(document.getElementById('root')!).render(
       ) : (
         <ServiceAreaNamesPanel
           initial={{ defaultLanguage: 'en', languages: ['en', 'fa', 'ar'], areas }}
+          switches={switches}
           csrfToken="tok"
         />
       )}

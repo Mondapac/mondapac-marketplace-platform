@@ -36,7 +36,17 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
-    for (const step of ['list', 'menu', 'dialog', 'empty', 'error']) {
+    for (const step of [
+      'list',
+      'menu',
+      'dialog',
+      'switch',
+      'history',
+      'viewer',
+      'no-switches',
+      'empty',
+      'error',
+    ]) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
@@ -44,7 +54,7 @@ for (const scheme of ['light', 'dark']) {
       });
       const page = await ctx.newPage();
       await page.goto(
-        `http://127.0.0.1:${port}/?state=${step === 'menu' || step === 'dialog' ? 'list' : step}`,
+        `http://127.0.0.1:${port}/?state=${['menu', 'dialog', 'switch', 'history'].includes(step) ? 'list' : step}`,
       );
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
@@ -58,6 +68,14 @@ for (const scheme of ['light', 'dark']) {
         if (step === 'dialog') await page.getByRole('menuitem', { name: 'Edit names…' }).click();
         await page.waitForTimeout(300);
       }
+      if (step === 'switch') {
+        await page.getByRole('switch', { name: 'Delivery in Greater Brisbane' }).click();
+        await page.waitForTimeout(300);
+      }
+      if (step === 'history') {
+        await page.getByRole('button', { name: 'History' }).click();
+        await page.getByText('Delivery turned off').waitFor();
+      }
       await page.waitForTimeout(300);
       const over = await page.evaluate(
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
@@ -65,7 +83,7 @@ for (const scheme of ['light', 'dark']) {
       console.log(step, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${step}-${width}-${scheme}.png`),
-        fullPage: step !== 'menu' && step !== 'dialog',
+        fullPage: !['menu', 'dialog', 'switch', 'history'].includes(step),
       });
       await ctx.close();
     }

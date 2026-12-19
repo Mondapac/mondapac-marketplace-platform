@@ -1,27 +1,89 @@
 'use client';
 
-import { Badge, Menu, SettingsPage, SettingsSection } from '@mondapac/ui';
+import { Badge, Banner, Button, Menu, SettingsPage, SettingsSection, Switch } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { EditNamesDialog } from './edit-names-dialog.tsx';
 import { languageLabel } from './errors.ts';
+import { HistoryDialog } from './history-dialog.tsx';
+import { SwitchDialog, type AskedSwitch } from './switch-dialog.tsx';
 import { callApi } from '../api/client.ts';
-import { AREAS_PATH, ROW_ACTIONS, type AreaNames, type AreaRow } from './types.ts';
+import {
+  AREA_SWITCHES_PATH,
+  AREAS_PATH,
+  entryLabel,
+  ROW_ACTIONS,
+  type AreaNames,
+  type AreaRow,
+  type AreaSwitched,
+  type AreaSwitches,
+  type AreaSwitchName,
+  type AreaSwitchRow,
+} from './types.ts';
 
-/** Settings › Service areas: every area with its names; an admin who may edit changes them. */
+/** How many postcode entries a row shows before "and N more". */
+const SHOWN_ENTRIES = 4;
+
+/**
+ * Settings › Service areas: every area with its names, postcodes, sellers and its two switches
+ * (ADR-0060 phase 2). An admin who may edit names changes them; one who holds the manage key
+ * switches seller sign-up and delivery, each after a confirm dialog and a two-step code. The
+ * History button shows the newest changes. Without the switches (their read failed) the names
+ * still show, with a notice.
+ */
 export function ServiceAreaNamesPanel({
   initial,
+  switches: initialSwitches,
   csrfToken,
 }: {
   readonly initial: AreaNames;
+  /** Null when the switches could not be read. */
+  readonly switches: AreaSwitches | null;
   readonly csrfToken: string;
 }) {
   const t = useTranslations('serviceAreas');
   const [areas, setAreas] = useState(initial.areas);
+  const [switches, setSwitches] = useState(initialSwitches);
   const [editing, setEditing] = useState<string | null>(null);
+  const [asked, setAsked] = useState<AskedSwitch | null>(null);
+  const [history, setHistory] = useState(false);
   const editingArea = areas.find((area) => area.code === editing) ?? null;
+  // A names save answers the names row only: the switches keep what the switches read said.
   const replace = (next: AreaRow) =>
     setAreas((all) => all.map((area) => (area.code === next.code ? next : area)));
+  const switchOf = (code: string) => switches?.areas.find((row) => row.code === code) ?? null;
+  const switched = (next: AreaSwitched) =>
+    setSwitches((all) =>
+      all === null
+        ? all
+        : {
+            ...all,
+            areas: all.areas.map((row) =>
+              row.code === next.code
+                ? {
+                    ...row,
+                    sellerOnboardingEnabled: next.sellerOnboardingEnabled,
+                    deliveryEnabled: next.deliveryEnabled,
+                    version: next.version,
+                  }
+                : row,
+            ),
+          },
+    );
+  // After a stale or missing area: read the switches again; a failed read keeps what is shown.
+  const reloadSwitches = async () => {
+    const result = await callApi<AreaSwitches>('GET', AREA_SWITCHES_PATH);
+    if (!result.ok) return;
+    setSwitches(result.body);
+    // An open dialog sends the version just read, so a second try is not stale again.
+    setAsked((open) => {
+      if (open === null) return open;
+      const fresh = result.body.areas.find((row) => row.code === open.area.code);
+      return fresh === undefined ? null : { ...open, area: fresh };
+    });
+  };
+  const canManage = switches?.canManage === true;
+  const nameOfArea = (area: AreaRow) => area.names[initial.defaultLanguage]?.name ?? area.code;
   // After a refused save the row (or the caller's rights) may have changed: read the list again.
   // A failed read keeps what is shown.
   const reload = async () => {
@@ -33,15 +95,52 @@ export function ServiceAreaNamesPanel({
   // With no rows nothing says what the caller may do, so the neutral intro is shown.
   const readOnly = areas.length > 0 && !hasActions;
 
+  const ask = (area: AreaRow, row: AreaSwitchRow, which: AreaSwitchName, on: boolean) =>
+    setAsked({ area: row, name: nameOfArea(area), which, on });
+
+  const switchCell = (area: AreaRow, row: AreaSwitchRow | null, which: AreaSwitchName) => {
+    if (row === null) return <span className="text-fg-muted">-</span>;
+    const on = which === 'delivery' ? row.deliveryEnabled : row.sellerOnboardingEnabled;
+    const label = t(`switch.label.${which === 'delivery' ? 'delivery' : 'sign-up'}`, {
+      name: nameOfArea(area),
+    });
+    return (
+      <span className="inline-flex items-center gap-2">
+        <Switch
+          checked={on}
+          aria-label={label}
+          disabled={!canManage}
+          onCheckedChange={(next) => ask(area, row, which, next)}
+        />
+        <span className="text-fg-secondary">{on ? t('switch.on') : t('switch.off')}</span>
+      </span>
+    );
+  };
+
+  const description = [
+    readOnly ? t('read-only') : t('intro'),
+    switches !== null && !canManage && areas.length > 0 ? t('switch.read-only') : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <SettingsPage title={t('title')}>
-      <SettingsSection title={t('section')} description={readOnly ? t('read-only') : t('intro')}>
-        <div className="p-5">
+    <SettingsPage
+      title={t('title')}
+      actions={
+        <Button variant="secondary" onClick={() => setHistory(true)}>
+          {t('history.open')}
+        </Button>
+      }
+    >
+      <SettingsSection title={t('section')} description={description}>
+        <div className="flex flex-col gap-4 p-5">
+          {switches === null ? <Banner tone="attention">{t('switch.unavailable')}</Banner> : null}
           {areas.length === 0 ? (
             <p className="rounded-lg border border-line p-4 text-sm text-fg-muted">{t('empty')}</p>
           ) : (
             <div className="relative overflow-x-auto rounded-lg border border-line">
-              <table className="w-full text-start text-sm max-sm:block sm:min-w-120">
+              <table className="w-full text-start text-sm max-sm:block sm:min-w-200">
                 <caption className="sr-only">{t('title')}</caption>
                 <thead className="bg-muted text-fg-muted max-sm:hidden">
                   <tr>
@@ -50,6 +149,18 @@ export function ServiceAreaNamesPanel({
                     </th>
                     <th scope="col" className="px-3 py-3 font-medium">
                       {t('col.names')}
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-medium">
+                      {t('col.postcodes')}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-3 text-end font-medium">
+                      {t('col.sellers')}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-3 font-medium">
+                      {t('col.sign-up')}
+                    </th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-3 font-medium">
+                      {t('col.delivery')}
                     </th>
                     {hasActions ? (
                       <th scope="col" className="px-3 py-3 font-medium">
@@ -60,7 +171,8 @@ export function ServiceAreaNamesPanel({
                 </thead>
                 <tbody className="divide-y divide-line-row max-sm:block">
                   {areas.map((area) => {
-                    const label = area.names[initial.defaultLanguage]?.name ?? area.code;
+                    const label = nameOfArea(area);
+                    const sw = switchOf(area.code);
                     return (
                       <tr key={area.code} className="max-sm:relative max-sm:block max-sm:p-4">
                         <td className="px-3 py-3 align-top max-sm:block max-sm:p-0 max-sm:pe-12">
@@ -86,6 +198,36 @@ export function ServiceAreaNamesPanel({
                               );
                             })}
                           </ul>
+                        </td>
+                        <td className="px-3 py-3 align-top max-sm:mt-3 max-sm:block max-sm:p-0">
+                          <span className="text-fg-muted sm:sr-only">{t('col.postcodes')}: </span>
+                          {sw === null ? (
+                            <span className="text-fg-muted">-</span>
+                          ) : (
+                            <>
+                              <span dir="ltr">
+                                {sw.postcodes.slice(0, SHOWN_ENTRIES).map(entryLabel).join(', ')}
+                              </span>
+                              {sw.postcodes.length > SHOWN_ENTRIES
+                                ? ` ${t('postcodes-more', { count: sw.postcodes.length - SHOWN_ENTRIES })}`
+                                : ''}
+                              <div className="text-fg-muted">
+                                {t('postcode-count', { count: sw.postcodeCount })}
+                              </div>
+                            </>
+                          )}
+                        </td>
+                        <td className="px-3 py-3 align-top tabular-nums max-sm:mt-2 max-sm:block max-sm:p-0 sm:text-end">
+                          <span className="text-fg-muted sm:sr-only">{t('col.sellers')}: </span>
+                          {sw === null ? '-' : sw.sellerCount}
+                        </td>
+                        <td className="px-3 py-3 align-top max-sm:mt-3 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:p-0">
+                          <span className="text-fg-muted sm:hidden">{t('col.sign-up')}</span>
+                          {switchCell(area, sw, 'sellerOnboarding')}
+                        </td>
+                        <td className="px-3 py-3 align-top max-sm:mt-3 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:p-0">
+                          <span className="text-fg-muted sm:hidden">{t('col.delivery')}</span>
+                          {switchCell(area, sw, 'delivery')}
                         </td>
                         {hasActions ? (
                           <td className="px-3 py-3 align-top max-sm:absolute max-sm:end-2 max-sm:top-2 max-sm:p-0">
@@ -123,6 +265,22 @@ export function ServiceAreaNamesPanel({
           onRefused={() => void reload()}
         />
       )}
+      {asked === null ? null : (
+        <SwitchDialog
+          key={`${asked.area.code}:${asked.which}`}
+          asked={asked}
+          csrfToken={csrfToken}
+          onClose={() => setAsked(null)}
+          onSwitched={switched}
+          onStale={() => void reloadSwitches()}
+        />
+      )}
+      {history ? (
+        <HistoryDialog
+          areas={areas.map((area) => ({ code: area.code, name: nameOfArea(area) }))}
+          onClose={() => setHistory(false)}
+        />
+      ) : null}
     </SettingsPage>
   );
 }
