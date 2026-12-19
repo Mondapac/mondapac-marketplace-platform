@@ -27,7 +27,7 @@ export function brandProposalMail(facts: BrandProposalMailFacts): BrandProposalM
       text: [
         `Good news: the brand "${facts.name}" you proposed is now in the brand list.`,
         '',
-        'Products that name it in the Brand field are linked to it when they are published. Open your product in the seller panel and pick it in the Brand field.',
+        'Your published products that name it in the Brand field are now linked to it. In the seller panel you can also pick it in the Brand field.',
       ].join('\n'),
     };
   }
