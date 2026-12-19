@@ -7,7 +7,11 @@ import { panelConfig } from '../../../../src/server/config.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
 import { ProductsList } from '../../../../src/catalog/products-list.tsx';
-import { filtersFromLink, VIEW_PERMISSION } from '../../../../src/catalog/products-types.ts';
+import {
+  brandNameFromLink,
+  filtersFromLink,
+  VIEW_PERMISSION,
+} from '../../../../src/catalog/products-types.ts';
 import { displayZone } from '../../../../src/shared/format.ts';
 
 export async function generateMetadata() {
@@ -25,6 +29,7 @@ export default async function ProductsPage({
   if (gate.kind === 'unavailable') {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
+  const params = await searchParams;
   const title = t('catalog.products.title');
   const allowed = gate.session.permissionKeys.includes(VIEW_PERMISSION);
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
@@ -43,7 +48,8 @@ export default async function ProductsPage({
           permissionKeys={gate.session.permissionKeys}
           csrfToken={gate.session.csrfToken}
           paging={paging}
-          linkFilters={filtersFromLink(await searchParams)}
+          linkFilters={filtersFromLink(params)}
+          brandName={brandNameFromLink(params)}
         />
       ) : (
         <>

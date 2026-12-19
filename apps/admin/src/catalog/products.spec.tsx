@@ -103,6 +103,7 @@ function mount(
   permissionKeys: readonly string[] = ALL_KEYS,
   market: { readonly id: string; readonly name: string } = { id: 'AU', name: 'Australia' },
   linkFilters: Filters = {},
+  brandName: string | null = null,
 ) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -114,6 +115,7 @@ function mount(
         permissionKeys={permissionKeys}
         csrfToken="csrf-1"
         linkFilters={linkFilters}
+        brandName={brandName}
       />
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
     </NextIntlClientProvider>,
@@ -302,6 +304,25 @@ describe('admin product list', () => {
       screen.getByRole('button', { name: 'Remove filter Photo status is Needs attention' }),
     );
     await waitFor(() => expect(lastList()).not.toContain('photo='));
+  });
+
+  // Brands v2: «View products» on the Brands list links here with the brand and its name.
+  it('opens on all products of the brand a link names, with its name as a chip', async () => {
+    const brandId = '0190a000-0000-7000-8000-0000000000b1';
+    serve(() => page([row()]));
+    mount(ALL_KEYS, undefined, filtersFromLink({ brandId }), 'Saffron & Co');
+    await screen.findByText('Lamb cutlets 500 g');
+    expect(lastList()).toContain('view=all');
+    expect(lastList()).toContain(`brandId=${brandId}`);
+    expect(screen.getByText('Brand is Saffron & Co')).toBeTruthy();
+    // The brand is not a panel condition: applying another filter keeps it.
+    fireEvent.click(screen.getByRole('button', { name: 'Filter (1)' }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(lastList()).toContain(`brandId=${brandId}`));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Brand is Saffron & Co' }));
+    await waitFor(() => expect(lastList()).not.toContain('brandId='));
+    expect(filtersFromLink({ brandId: 'nope' })).toEqual({});
   });
 
   it('takes from a link only the filters and values the list knows', () => {

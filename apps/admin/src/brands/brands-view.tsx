@@ -1,25 +1,22 @@
 'use client';
 
-import { Banner, Button, LoadError, PageHeader, SkeletonRows, Tabs, toast } from '@mondapac/ui';
+import { Banner, Button, LinkButton, PageHeader, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
+import { BrandBulkDialog } from './brand-bulk-dialog.tsx';
 import { BrandConfirmDialog } from './brand-confirm-dialog.tsx';
 import { BrandFormDialog } from './brand-form-dialog.tsx';
-import { BrandMergeDialog } from './brand-merge-dialog.tsx';
 import { BrandsList, type RowDialog } from './brands-list.tsx';
-import { MergeQueue } from './merge-queue.tsx';
-import { API_QUEUE, type MergeBody, type QueueBody, type QueueGroup } from './types.ts';
-
-type Load = 'loading' | 'ready' | 'failed';
-type Section = 'brands' | 'duplicates';
+import { API_QUEUE, DUPLICATES_PATH, type QueueBody } from './types.ts';
 
 /**
- * The brands of the platform (shared by every Market): the list (Active, Proposed, Archived; a
- * super list) and the possible duplicates (the merge queue). A holder of `catalog.brand.edit`
- * also gets the writes in the row Actions menu; a reader gets the list and no actions. Every
- * decision is confirmed in a dialog and checked again by the API.
+ * The brands of the platform (shared by every Market): one list (Active, Proposed, Archived, All; a
+ * super list). The header carries Duplicates (n), which opens the merge queue on a page of its own,
+ * and New brand. A holder of `catalog.brand.edit` also gets the bulk decisions and the writes in the
+ * row Actions menu; a reader gets the list and no actions. Every decision is confirmed in a dialog
+ * and checked again by the API.
  */
 export function BrandsView({
   title,
@@ -29,8 +26,9 @@ export function BrandsView({
   accountId,
   marketId,
   zone,
+  storefrontOrigin,
 }: {
-  /** The page's h1; the New button sits in its row on the Brands tab. */
+  /** The page's h1; the header buttons sit in its row. */
   readonly title: string;
   readonly canEdit: boolean;
   readonly csrfToken: string;
@@ -39,42 +37,37 @@ export function BrandsView({
   readonly marketId: string;
   /** The IANA zone of the table's times and of the Created presets. */
   readonly zone: string;
+  /** The storefront's origin for «View on site», or null. */
+  readonly storefrontOrigin: string | null;
 }) {
   const t = useTranslations('brands');
-  const tl = useTranslations('load');
-  const [section, setSection] = useState<Section>('brands');
-  const [groups, setGroups] = useState<readonly QueueGroup[]>([]);
-  const [queueLoad, setQueueLoad] = useState<Load>('loading');
+  const [duplicates, setDuplicates] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<RowDialog | null>(null);
   const [refresh, setRefresh] = useState(0);
 
-  const fetchQueue = useCallback(async () => {
-    setQueueLoad('loading');
+  // How many groups of possible duplicates wait: the number on the header button.
+  const fetchDuplicates = useCallback(async () => {
     const result = await callApi<QueueBody>('GET', API_QUEUE);
     if (!result.ok) {
-      if (result.failure.status === 401) {
-        window.location.assign('/session-ended');
-        return;
-      }
-      setQueueLoad('failed');
+      if (result.failure.status === 401) window.location.assign('/session-ended');
+      setDuplicates(null);
       return;
     }
-    setGroups(result.body.groups);
-    setQueueLoad('ready');
+    setDuplicates(result.body.groups.length);
   }, []);
 
   useEffect(() => {
-    void fetchQueue();
-  }, [fetchQueue]);
+    void fetchDuplicates();
+  }, [fetchDuplicates]);
 
   const refreshAll = useCallback(() => {
     setRefresh((value) => value + 1);
-    void fetchQueue();
-  }, [fetchQueue]);
+    void fetchDuplicates();
+  }, [fetchDuplicates]);
 
   const close = () => setDialog(null);
-  // The brand changed or vanished meanwhile: close, say so, and read the lists again.
+  // The brand changed or vanished meanwhile: close, say so, and read the list again.
   const stale = () => {
     close();
     setNotice(t('stale'));
@@ -87,106 +80,70 @@ export function BrandsView({
     refreshAll();
   };
 
+  const actions = (
+    <>
+      <LinkButton variant="secondary" href={DUPLICATES_PATH}>
+        {duplicates === null ? t('duplicates') : t('duplicates-count', { count: duplicates })}
+      </LinkButton>
+      {canEdit ? <Button onClick={() => setDialog({ kind: 'form' })}>{t('new')}</Button> : null}
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title={title}
-        {...(canEdit && section === 'brands'
-          ? { actions: <Button onClick={() => setDialog({ kind: 'form' })}>{t('new')}</Button> }
-          : {})}
-      />
-      <Tabs
-        label={t('tabs')}
-        items={[
-          { id: 'brands', label: t('tab.brands'), help: 'Brands' },
-          {
-            id: 'duplicates',
-            help: 'Duplicates',
-            label: `${t('tab.duplicates')}${queueLoad === 'ready' ? ` (${groups.length})` : ''}`,
-          },
-        ]}
-        activeId={section}
-        onSelect={(id) => {
-          setSection(id as Section);
-          setNotice(null);
-        }}
-      />
+      <PageHeader title={title} />
       {notice === null ? null : <Banner tone="info">{notice}</Banner>}
-      {section === 'duplicates' ? (
-        queueLoad === 'loading' ? (
-          <SkeletonRows label={t('loading')} rows={3} />
-        ) : queueLoad === 'failed' ? (
-          <LoadError
-            className="flex flex-col items-start gap-3 rounded-lg border border-line bg-surface p-6"
-            message={t('queue.error')}
-            retryLabel={tl('retry')}
-            onRetry={() => void fetchQueue()}
-          />
-        ) : (
+      <BrandsList
+        paging={paging}
+        accountId={accountId}
+        marketId={marketId}
+        zone={zone}
+        csrfToken={csrfToken}
+        refreshKey={refresh}
+        onOpen={setDialog}
+        canEdit={canEdit}
+        storefrontOrigin={storefrontOrigin}
+        onCreate={() => setDialog({ kind: 'form' })}
+        headerAction={actions}
+        dialogs={
           <>
-            <MergeQueue
-              groups={groups}
-              canEdit={canEdit}
-              csrfToken={csrfToken}
-              onSettled={() => refreshAll()}
-            />
+            {dialog?.kind === 'form' ? (
+              <BrandFormDialog
+                {...(dialog.brand === undefined ? {} : { brand: dialog.brand })}
+                csrfToken={csrfToken}
+                onClose={close}
+                onStale={stale}
+                onSaved={(brand) => {
+                  const created = dialog.brand === undefined;
+                  done(t(created ? 'done.created' : 'done.saved', { name: brand.name }));
+                }}
+              />
+            ) : null}
+            {dialog?.kind === 'confirm' ? (
+              <BrandConfirmDialog
+                kind={dialog.action}
+                brand={dialog.brand}
+                csrfToken={csrfToken}
+                onClose={close}
+                onStale={stale}
+                onDone={(brand) => done(t(`done.${dialog.action}`, { name: brand.name }))}
+              />
+            ) : null}
+            {dialog?.kind === 'bulk' ? (
+              <BrandBulkDialog
+                kind={dialog.action}
+                rows={dialog.rows}
+                csrfToken={csrfToken}
+                onClose={close}
+                onFinished={() => {
+                  setNotice(null);
+                  refreshAll();
+                }}
+              />
+            ) : null}
           </>
-        )
-      ) : (
-        <BrandsList
-          paging={paging}
-          accountId={accountId}
-          marketId={marketId}
-          zone={zone}
-          csrfToken={csrfToken}
-          refreshKey={refresh}
-          onOpen={setDialog}
-          headerAction={null}
-          dialogs={
-            <>
-              {dialog?.kind === 'form' ? (
-                <BrandFormDialog
-                  {...(dialog.brand === undefined ? {} : { brand: dialog.brand })}
-                  csrfToken={csrfToken}
-                  onClose={close}
-                  onStale={stale}
-                  onSaved={(brand) => {
-                    const created = dialog.brand === undefined;
-                    done(t(created ? 'done.created' : 'done.saved', { name: brand.name }));
-                  }}
-                />
-              ) : null}
-              {dialog?.kind === 'confirm' ? (
-                <BrandConfirmDialog
-                  kind={dialog.action}
-                  brand={dialog.brand}
-                  csrfToken={csrfToken}
-                  onClose={close}
-                  onStale={stale}
-                  onDone={(brand) => done(t(`done.${dialog.action}`, { name: brand.name }))}
-                />
-              ) : null}
-              {dialog?.kind === 'merge' ? (
-                <BrandMergeDialog
-                  target={dialog.brand}
-                  csrfToken={csrfToken}
-                  onClose={close}
-                  onStale={stale}
-                  onMerged={(result: MergeBody) =>
-                    done(
-                      t('done.merged', {
-                        count: result.merged.length,
-                        name: result.brand.name,
-                        moved: result.merged.reduce((sum, entry) => sum + entry.productsMoved, 0),
-                      }),
-                    )
-                  }
-                />
-              ) : null}
-            </>
-          }
-        />
-      )}
+        }
+      />
     </div>
   );
 }

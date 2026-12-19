@@ -103,8 +103,10 @@ export interface Filters {
   readonly scope?: Scope;
   readonly categoryId?: string;
   readonly photo?: PhotoFilter;
+  /** A brand, set by a link from the Brands list (not a panel field). */
+  readonly brandId?: string;
 }
-export const FILTER_FIELDS = ['status', 'scope', 'categoryId', 'photo'] as const;
+export const FILTER_FIELDS = ['status', 'scope', 'categoryId', 'photo', 'brandId'] as const;
 export type FilterField = (typeof FILTER_FIELDS)[number];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -128,12 +130,23 @@ export function filtersFromLink(
   const scope = pick('scope', SCOPES);
   const categoryId = one('categoryId');
   const photo = pick('photo', PHOTO_FILTERS);
+  const brandId = one('brandId');
   return {
     ...(status === undefined ? {} : { status }),
     ...(scope === undefined ? {} : { scope }),
     ...(categoryId !== undefined && UUID.test(categoryId) ? { categoryId } : {}),
     ...(photo === undefined ? {} : { photo }),
+    ...(brandId !== undefined && UUID.test(brandId) ? { brandId } : {}),
   };
+}
+
+/** The brand name a link from the Brands list carries for the filter chip (plain text, 120 at most). */
+export function brandNameFromLink(
+  params: Readonly<Record<string, string | readonly string[] | undefined>>,
+): string | null {
+  const value = params['brandName'];
+  // eslint-disable-next-line no-control-regex -- the control characters are what it refuses
+  return typeof value === 'string' && /^[^\u0000-\u001f\u007f]{1,120}$/u.test(value) ? value : null;
 }
 
 export interface Query {
