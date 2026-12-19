@@ -148,7 +148,7 @@ describe('Missing details list', () => {
       ok(page([item(3, { missing: ['food.allergens-incomplete', 'food.nutrition-missing'] })])),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Food data' }));
-    expect(await screen.findByText('Allergens not complete')).toBeTruthy();
+    expect(await screen.findByText('Allergen list incomplete')).toBeTruthy();
     expect(screen.getByText('Nutrition panel missing')).toBeTruthy();
     expect(screen.queryByText('food.allergens-incomplete')).toBeNull();
     expect(String(call.mock.calls.at(-1)?.[1])).toContain('details=food');
@@ -278,6 +278,33 @@ describe('Email sellers', () => {
     vi.unstubAllGlobals();
   });
 
+  it('exports the Food data view with details=food', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response('a', { status: 200, headers: { 'Content-Type': 'text/csv' } }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    call.mockResolvedValue(ok(page([item(1, { missing: ['food.nutrition-missing'] })])));
+    mount();
+    await screen.findByText('Product 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Food data' }));
+    await waitFor(() => expect(String(call.mock.calls.at(-1)?.[1])).toContain('details=food'));
+    await screen.findByText('Nutrition panel missing');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Product 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Export…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export products missing details' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]), 'http://x');
+    expect(url.pathname).toBe('/api/catalog/admin/reports/products-missing-details/export');
+    expect(url.searchParams.get('details')).toBe('food');
+    vi.unstubAllGlobals();
+  });
+
   it('is not offered to a reader, in the bulk menu or the row menu', async () => {
     call.mockResolvedValueOnce(ok(page([item(1)])));
     mount();
@@ -311,9 +338,23 @@ describe('Email sellers', () => {
   });
 
   it('does not email sellers about food data gaps, in the row menu or the bulk menu', async () => {
-    call.mockResolvedValueOnce(ok(page([item(1, { missing: ['food.allergens-incomplete'] })])));
+    call.mockResolvedValue(ok(page([item(9)])));
     mountEditable();
+    await screen.findByText('Product 9');
+    call.mockResolvedValue(
+      ok(
+        page([
+          item(1, {
+            missing: ['food.allergens-incomplete'],
+            lastEmailedAt: '2026-11-08T03:00:00.000Z',
+          }),
+        ]),
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Food data' }));
     await screen.findByText('Product 1');
+    // A required-details email is not about food data: the column says so instead of its date.
+    expect(screen.getByText('Not emailed for food data')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Product 1' }));
     expect(await screen.findByRole('menuitem', { name: 'Open product' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Email seller…' })).toBeNull();

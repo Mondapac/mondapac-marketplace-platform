@@ -16155,7 +16155,7 @@
       "load-error": "We could not load the report.",
       "info": {
         "title": "These products stay on sale",
-        "body": "These products lack a detail that is now asked for. Required details, such as a required attribute or the storage temperature, are asked at the seller’s next submit. Food data gaps, such as an incomplete allergen list or a missing nutrition panel, never block a submit."
+        "body": "These products lack a detail that is now asked for. Required details, such as a required attribute or the storage temperature, must be filled before the seller’s next submit is accepted. Food data gaps, such as an incomplete allergen list or a missing nutrition panel, never block a submit."
       },
       "unreadable": {
         "title": "Some attribute sets could not be read",
@@ -16222,7 +16222,7 @@
       },
       "list": {
         "title": "Products missing details",
-        "intro": "Published products that lack a detail now asked for, such as a required attribute or the storage temperature. They stay on sale; the seller is refused at the next submit until it is filled.",
+        "intro": "These products lack a detail that is now asked for. Required details, such as a required attribute or the storage temperature, must be filled before the seller’s next submit is accepted. Food data gaps, such as an incomplete allergen list or a missing nutrition panel, never block a submit.",
         "tabs": "Report views",
         "tab": {
           "required": "Required details",
@@ -16327,9 +16327,10 @@
         }
       },
       "food-gap": {
-        "allergens": "Allergens not complete",
+        "allergens": "Allergen list incomplete",
         "nutrition": "Nutrition panel missing"
-      }
+      },
+      "not-emailed-food": "Not emailed for food data"
     },
     "waiting": {
       "label": "Requests waiting for a second administrator",

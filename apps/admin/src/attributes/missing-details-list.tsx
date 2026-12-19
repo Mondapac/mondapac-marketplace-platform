@@ -34,8 +34,13 @@ const STORAGE_TEMPERATURE_CODE = 'shipping.storage-temperature';
  * The food data gap codes of the Food data tab (`details=food`, diet and allergen DA3): never a
  * blocker of a submit, and not emailed to sellers (Email sellers is about required details only).
  */
-const FOOD_GAP_CODES = ['food.allergens-incomplete', 'food.nutrition-missing'] as const;
-const isFoodGap = (code: string): boolean => (FOOD_GAP_CODES as readonly string[]).includes(code);
+const FOOD_GAP_PREFIX = 'food.';
+/** The message key of each known food gap code; an unknown `food.*` code shows as it is. */
+const FOOD_GAP_KEYS: Readonly<Record<string, string>> = {
+  'food.allergens-incomplete': 'food-gap.allergens',
+  'food.nutrition-missing': 'food-gap.nutrition',
+};
+const isFoodGap = (code: string): boolean => code.startsWith(FOOD_GAP_PREFIX);
 /** A row of the Food data tab: every gap it lists is a food data gap. */
 export const onlyFoodGaps = (row: MissingDetailsItem): boolean =>
   row.missing.length > 0 && row.missing.every(isFoodGap);
@@ -157,10 +162,8 @@ export function MissingDetailsList({
                     <Badge tone="attention">
                       {code === STORAGE_TEMPERATURE_CODE
                         ? t('storage-temperature')
-                        : isFoodGap(code)
-                          ? t(
-                              `food-gap.${code === 'food.allergens-incomplete' ? 'allergens' : 'nutrition'}`,
-                            )
+                        : FOOD_GAP_KEYS[code] !== undefined
+                          ? t(FOOD_GAP_KEYS[code])
                           : code}
                     </Badge>
                   </li>
@@ -175,9 +178,11 @@ export function MissingDetailsList({
             skeleton: 'date',
             cell: (row) => (
               <span className="text-fg-muted">
-                {row.lastEmailedAt === null
-                  ? t('never-emailed')
-                  : instantInZone(row.lastEmailedAt, locale, zone)}
+                {onlyFoodGaps(row)
+                  ? t('not-emailed-food')
+                  : row.lastEmailedAt === null
+                    ? t('never-emailed')
+                    : instantInZone(row.lastEmailedAt, locale, zone)}
               </span>
             ),
           };
@@ -235,7 +240,7 @@ export function MissingDetailsList({
                 label: tl('bulk.email'),
                 run: (rows: readonly MissingDetailsRow[]) => {
                   const required = rows.filter((row) => !onlyFoodGaps(row));
-                  if (required.length === 0 && rows.length > 0) toast.info(tl('bulk.email-food'));
+                  if (required.length === 0) toast.info(tl('bulk.email-food'));
                   else if (emailable(required).length === 0) toast.info(tl('bulk.email-none'));
                   else setEmailing(required);
                 },
