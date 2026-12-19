@@ -89,8 +89,19 @@ export const DELIVERY_SETTINGS_CHANGES: ChangeScope = {
   },
   ignoreKeys: ['requestId'],
   // The Market's rows hold `settingsShape` (method codes, minutes, margin, rounding). A seller's
-  // methods row names `sellerMethods`, which its sides do not hold: shown by name only.
-  values: 'sides',
+  // methods row (`sellerMethods`) is not on the list: shown by name only.
+  values: {
+    sides: [
+      'enabled',
+      'sameDayCutoffMinutes',
+      'scheduledDaysAhead',
+      'scheduledWindowMinutes',
+      'readyPrepMinutes',
+      'marginKind',
+      'marginValue',
+      'roundingStepMinor',
+    ],
+  },
 };
 
 export interface DeliverySettingsView {

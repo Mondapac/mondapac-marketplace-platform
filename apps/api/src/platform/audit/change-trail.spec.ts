@@ -242,7 +242,7 @@ describe.each(MARKETS)('ChangeTrail in %s', (code) => {
 
     const values = await t.trail.history(
       t.context,
-      { ...SCOPE, ignoreKeys: ['proof'], values: 'sides' },
+      { ...SCOPE, ignoreKeys: ['proof'], values: { sides: ['percent', 'show'] } },
       {},
     );
     expect(values.ok && values.value.items[0]?.changes).toEqual([
@@ -254,7 +254,22 @@ describe.each(MARKETS)('ChangeTrail in %s', (code) => {
     expect(JSON.stringify(values)).not.toContain('p-2');
   });
 
-  it("words the values with the scope's own function, dropping a field that is not a name", async () => {
+  it('shows only the side keys on the allow-list, never a key added to a side later', async () => {
+    const t = setUp();
+    await t.save({ percent: 30, note: 'new secret' }, { percent: 20, note: 'old secret' });
+    const result = await t.trail.history(
+      t.context,
+      { ...SCOPE, values: { sides: ['percent'] } },
+      {},
+    );
+    expect(result.ok && result.value.items[0]?.fields).toEqual(['note', 'percent']);
+    expect(result.ok && result.value.items[0]?.changes).toEqual([
+      { field: 'percent', before: 20, after: 30 },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('secret');
+  });
+
+  it("words the values with the scope's own function, dropping a bad name or a value that is not plain", async () => {
     const t = setUp();
     await t.save({ score: 9 }, { score: 7 });
     const result = await t.trail.history(
@@ -265,6 +280,7 @@ describe.each(MARKETS)('ChangeTrail in %s', (code) => {
         values: () => [
           { field: 'reliability', before: 7, after: 9 },
           { field: 'bad key', before: 1, after: 2 },
+          { field: 'shape', before: { a: 1 } as never, after: 2 },
         ],
       },
       {},

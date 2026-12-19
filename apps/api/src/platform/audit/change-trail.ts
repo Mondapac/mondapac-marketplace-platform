@@ -101,13 +101,15 @@ export interface ChangeScope {
    */
   readonly versionOf?: (row: AuditTrailRow) => number | null;
   /**
-   * Opts the page in to before and after values (revision history phase 3). `sides`: the values of
-   * the row's named fields read from its two sides, for a page whose audit sides hold only setting
-   * values the page's own viewers already see (codes, numbers, switches); never for a side that
-   * holds personal data, a secret or free text. A function: the scope words them itself. Omitted:
-   * field names only.
+   * Opts the page in to before and after values (revision history phase 3). `{ sides }`: the values
+   * of the row's named fields read from its two sides, only for the side keys listed (an explicit
+   * allow-list, so a key added to a side later is never shown by accident; Hassan); list only keys
+   * that hold setting values the page's own viewers already see (codes, numbers, switches), never
+   * personal data, a secret or free text. A function: the scope words them itself; its values still
+   * pass the plain-value check. Omitted: field names only.
    */
-  readonly values?: 'sides' | ((row: AuditTrailRow) => readonly FieldChange[]);
+  readonly values?:
+    { readonly sides: readonly string[] } | ((row: AuditTrailRow) => readonly FieldChange[]);
 }
 
 export interface ChangeHistoryInput {
@@ -210,10 +212,20 @@ function changesOfRow(
   fields: readonly string[],
 ): { changes?: readonly FieldChange[] } {
   if (scope.values === undefined) return {};
-  const changes =
-    scope.values === 'sides'
-      ? sideChanges(row.before, row.after, fields)
-      : scope.values(row).filter((change) => FIELD_NAME.test(change.field));
+  const values = scope.values;
+  if (typeof values !== 'function') {
+    const allowed = new Set(values.sides);
+    const shown = fields.filter((field) => allowed.has(field));
+    return { changes: sideChanges(row.before, row.after, shown).slice(0, MAX_FIELDS) };
+  }
+  // A scope's own wording still passes the plain-value check: no object or long text leaves.
+  const changes = values(row).flatMap((change) => {
+    const before = changeValueOf(change.before);
+    const after = changeValueOf(change.after);
+    return FIELD_NAME.test(change.field) && before !== undefined && after !== undefined
+      ? [{ field: change.field, before, after }]
+      : [];
+  });
   return { changes: changes.slice(0, MAX_FIELDS) };
 }
 

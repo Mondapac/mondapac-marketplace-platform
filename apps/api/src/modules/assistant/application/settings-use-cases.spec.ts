@@ -470,7 +470,7 @@ describe.each(TEST_MARKET_IDS)('assistant settings use cases in market %s', (cod
       [T0, 'Sara K.', ['enabled']],
     ]);
     expect(page.ok && page.value.items.map((i) => i.changes)).toEqual([
-      [{ field: 'users', before: expect.any(String) as string, after: 'customers-only' }],
+      [{ field: 'users', before: 'guests-and-customers', after: 'customers-only' }],
       [{ field: 'enabled', before: false, after: true }],
     ]);
     expect(JSON.stringify(page)).not.toContain('Secret greeting');

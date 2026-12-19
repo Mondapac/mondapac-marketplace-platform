@@ -300,8 +300,8 @@ describe.each([['AU'], ['ZZ']] as const)('delivery settings in market %s', (code
       ]);
       expect(page.ok && page.value.items[0]?.changes).toEqual([]);
       expect(page.ok && page.value.items[1]?.changes).toEqual([
-        { field: 'marginKind', before: expect.any(String) as string, after: 'percent' },
-        { field: 'marginValue', before: expect.any(Number) as number, after: 500 },
+        { field: 'marginKind', before: 'none', after: 'percent' },
+        { field: 'marginValue', before: 0, after: 500 },
         { field: 'scheduledDaysAhead', before: 7, after: 3 },
       ]);
       expect((await history({ limit: 0 })).ok).toBe(false);

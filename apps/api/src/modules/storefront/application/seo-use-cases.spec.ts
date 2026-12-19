@@ -622,7 +622,43 @@ describe.each(TEST_MARKET_IDS)('SEO settings use cases in market %s', (code) => 
       );
     });
 
-    it('names an image or an address without its value, and keeps names when a version is gone', async () => {
+    it('names an image, an address or the page templates without their values', async () => {
+      await setProtected(
+        managePart({
+          tradingName: 'Mondapac',
+          logo: IMAGE,
+          postalAddress: {
+            street: '1 Queen St',
+            city: 'Brisbane',
+            state: 'QLD',
+            postcode: '4000',
+            country: 'AU',
+          },
+        }),
+      );
+      await setEdit(
+        editPart({
+          siteName: 'Two',
+          pageTemplates: {
+            ...DEFAULT_SEO_SETTINGS.pageTemplates,
+            home: { title: 'Shop halal', description: null },
+          },
+        }),
+        1,
+      );
+      const page = await history();
+      const rows = page.ok ? page.value.items : [];
+      expect(rows.map((i) => [i.version, [...i.fields].sort()])).toEqual([
+        [2, ['pageTemplates', 'siteName']],
+        [1, ['logo', 'postalAddress', 'tradingName']],
+      ]);
+      expect(rows.map((i) => i.changes)).toEqual([
+        [{ field: 'siteName', before: DEFAULT_SEO_SETTINGS.siteName, after: 'Two' }],
+        [{ field: 'tradingName', before: null, after: 'Mondapac' }],
+      ]);
+    });
+
+    it('keeps the field names but shows no values when a version is gone', async () => {
       await setEdit(editPart({ siteName: 'One' }));
       await setEdit(editPart({ siteName: 'Two' }), 1);
       store.rows.splice(0, 1);

@@ -553,7 +553,17 @@ export const SELLER_SETTINGS_CHANGES: ChangeScope = {
   actions: [AssistantSellerSettingsChanged.action],
   targetId: 'seller-assistant-settings',
   // The sides are `sellerSnapshot`: a switch and counts, all on the card.
-  values: 'sides',
+  values: {
+    sides: [
+      'enabled',
+      'userMessagesPer10Minutes',
+      'sellerFilesPerHour',
+      'liveChangeSetsPerSeller',
+      'maxRowsPerFile',
+      'features',
+      'retentionDays',
+    ],
+  },
 };
 
 function sellerSnapshot(version: number, settings: SellerAssistantSettings) {

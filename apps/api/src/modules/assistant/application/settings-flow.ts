@@ -76,7 +76,7 @@ export const ASSISTANT_SETTINGS_CHANGES: ChangeScope = {
   actions: [AssistantSettingsChanged.action],
   targetId: 'assistant-settings',
   // The sides are `auditSnapshot`: switches, a user group code and day counts, all on the page.
-  values: 'sides',
+  values: { sides: ['enabled', 'users', 'retentionDays'] },
 };
 
 /** What the storefront may read without a session: the safe subset only. */
