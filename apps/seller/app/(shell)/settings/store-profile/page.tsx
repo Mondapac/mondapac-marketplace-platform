@@ -60,6 +60,7 @@ export default async function StoreProfilePage({
         initial={page.view}
         claimTerms={page.claimTerms}
         settings={page.settings}
+        allergens={page.allergens}
         csrfToken={page.session.csrfToken}
         canEdit={page.session.permissionKeys.includes(STORE_PROFILE_EDIT_PERMISSION)}
         activities={page.activities}

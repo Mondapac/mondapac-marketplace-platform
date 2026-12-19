@@ -2,7 +2,7 @@
 
 import { Banner, Button, SettingInput, SettingRow, SettingsSection, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import {
@@ -70,6 +70,8 @@ export function useMinimumOrder({
   const [problem, setProblem] = useState<Problem | null>(null);
   const [retry, setRetry] = useState(60);
   const [saving, setSaving] = useState(false);
+  /** The store settings version after this hook's last save, for a save of the same settings next. */
+  const lastVersion = useRef<number | null>(null);
 
   const parsed = parseAmount(text, locale, currency, maximumAmount);
   const savedAmount = saved.minimumOrder?.amount ?? null;
@@ -97,6 +99,7 @@ export function useMinimumOrder({
     const reply = await guarded<StoreSettingsView>('PUT', MINIMUM_ORDER_PATH, body, csrfToken);
     setSaving(false);
     if (reply.ok) {
+      lastVersion.current = reply.body.version;
       setSaved(reply.body);
       setText(textOf(reply.body));
       toast.success(
@@ -154,6 +157,7 @@ export function useMinimumOrder({
     invalid: problem === 'amount',
     saving,
     save,
+    lastVersion,
     discard,
     banner,
     section: (canEdit: boolean) =>

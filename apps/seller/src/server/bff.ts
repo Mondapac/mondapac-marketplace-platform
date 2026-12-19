@@ -150,6 +150,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'reporting/seller/monthly-goal',
     // The minimum order of the store (sellers UX 3.1a): its own key, a two-step code when guarded.
     'sellers/store-settings/minimum-order',
+    // The allergens handled on site (diet and allergen plan, decision P2): the whole list.
+    'sellers/store-settings/handled-allergens',
   ]),
   DELETE: new Set(['sellers/store-profile/logo', 'sellers/store-profile/banner']),
   POST: new Set([
