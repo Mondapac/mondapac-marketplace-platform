@@ -5119,7 +5119,7 @@
       },
       "bottom": {
         "title": "Bottom bar",
-        "company": "The company line (year, legal name and ABN) is set in Business details, not here.",
+        "company": "The company line (year, legal name and ABN) is set in <link>Settings › Business details</link>, not here.",
         "legal": "Terms, Privacy and Cookie settings always show.",
         "marks": "Payment marks",
         "back-to-top": "Show the Back to top button"
@@ -24728,13 +24728,6 @@
       "sellerPages": "Seller pages",
       "siteIcon": "Site icon",
       "indexing": "Let search engines list the site",
-      "tradingName": "Trading name",
-      "legalName": "Legal name",
-      "street": "Street address",
-      "city": "Suburb or city",
-      "state": "State",
-      "postcode": "Postcode",
-      "country": "Country code",
       "contactEmail": "Contact email",
       "contactPhone": "Contact phone",
       "googleVerification": "Google Search Console code",
@@ -24746,13 +24739,6 @@
       "titleTemplate": "Keep '{title}' in the template, use only '{title}' and '{site}', at most 40 characters.",
       "defaultDescription": "Use 50 to 160 characters.",
       "shareAlt": "Describe the picture in 1 to 125 characters.",
-      "tradingName": "Use at most 100 characters, with no special characters such as < and >.",
-      "legalName": "Use at most 150 characters, with no special characters such as < and >.",
-      "street": "Enter the street, at most 100 characters, or leave the whole address empty.",
-      "city": "Enter the suburb or city, at most 60 characters, or leave the whole address empty.",
-      "state": "Enter the state, at most 30 characters, or leave the whole address empty.",
-      "postcode": "Use 3 to 10 letters, digits, spaces or dashes.",
-      "country": "Use the two-letter country code, for example AU.",
       "contactEmail": "Enter an email address, such as support@example.com.",
       "contactPhone": "Use the international form with + and the country code, for example +61712345678.",
       "googleVerification": "Paste only the code: 10 to 100 letters, digits, dashes or underscores.",
@@ -24904,14 +24890,10 @@
       "confirm": "Turn on"
     },
     "business": {
-      "title": "Business details",
-      "intro": "Who runs the shop, as search engines show it. These facts go into the site's structured data.",
-      "legal-help": "The registered company name, for example MONDA PAC PTY LTD.",
-      "trading-help": "The name the shop trades under, when it differs from the legal name.",
-      "address-help": "The postal address of the business. Fill in every line, or leave them all empty.",
-      "country-help": "Two letters, for example AU.",
+      "title": "Contact",
+      "intro": "How search engines can contact the shop. These facts go into the site's structured data.",
       "phone-help": "In international form, for example +61712345678.",
-      "elsewhere": "The ABN and the social media links come from Settings › Social media, and the logo from the Site icon card above."
+      "elsewhere": "The legal and trading names, the ABN and the address come from <link>Settings › Business details</link>, the social media links from Settings › Social media, and the logo from the Site icon card above."
     },
     "tools": {
       "title": "Verification & analytics",
@@ -24921,6 +24903,6 @@
       "analytics-help": "The GA4 measurement ID, such as G-ABC123XYZ9. It replaces the server default."
     },
     "manage-only": "Only admins who manage SEO can change these.",
-    "read-only-edit": "You can change the indexing switch, business details and codes, but not the other settings."
+    "read-only-edit": "You can change the indexing switch, contact details and codes, but not the other settings."
   }
 }

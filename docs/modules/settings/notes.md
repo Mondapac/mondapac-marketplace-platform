@@ -309,7 +309,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   `settings.market-text-setting.changed` (only "set or not set", never the text; the text is on the
   history row).
 - Public read: `GET settings/public/footer` (anonymous) answers the networks that are on AND have a
-  link, in a fixed order, and the ABN. An unreadable store answers none. The buyer site reads it
+  link, in a fixed order, the ABN and the Business details names and address. An unreadable store answers none. The buyer site reads it
   with the shell (`loadShellContent`), re-checks every link, and hides the whole icon row when none
   qualifies. The copyright line shows "ABN 12 345 678 901" only when one is set.
 
@@ -320,8 +320,10 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   `.manage`, both protected). Every change spends a fresh two-step code
   (`settings.business-details.change`, Hassan PR 1930: the legal name and ABN appear on every page
   and mail). The one source of the company's details: the footer company line, the search
-  engines' organisation data and the mail footer read them (wired in the next PRs of the phase,
-  which also take these fields off the SEO page).
+  engines' organisation data and the mail footer read them. The public read `GET settings/public/footer`
+  also answers `legalName`, `tradingName` and `address` (all five parts, or null while one is unset);
+  the buyer site's company line and the home page's OnlineStore node use them, and the SEO page no
+  longer edits them (PR 2 of the phase). The mail footer follows in PR 3.
 - Eight settings, each `none` until set: `business-legal-name` (at most 150 characters),
   `business-trading-name` (100), `company-abn` (eleven digits with valid check digits; the code it
   had on Social media, so a stored ABN stays in force), `business-address-street` (100),

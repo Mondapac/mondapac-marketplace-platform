@@ -1,11 +1,53 @@
-import { FOOTER_NETWORKS, type FooterDetails, type FooterNetwork } from './types.ts';
+import {
+  FOOTER_NETWORKS,
+  type BusinessAddress,
+  type FooterDetails,
+  type FooterNetwork,
+} from './types.ts';
 
-// The footer's social links and ABN (`GET settings/public/footer`, settings module, footer pages
-// phase 4). The API only answers networks that are switched on with a link; this reads the answer
-// again before it reaches a page, so a bad answer shows less, never a link we did not mean: each
-// link must be https on its own network's host, and the ABN eleven digits.
+// The footer's social links and Business details (`GET settings/public/footer`, settings module,
+// footer pages phase 4 and footer management phase 4). The API only answers networks that are
+// switched on with a link; this reads the answer again before it reaches a page, so a bad answer
+// shows less, never a link we did not mean: each link must be https on its own network's host,
+// the ABN eleven digits, and each business text plain (no control, format or markup character)
+// within the API's length.
 
-export const NO_FOOTER_DETAILS: FooterDetails = { social: [], abn: null };
+export const NO_FOOTER_DETAILS: FooterDetails = {
+  social: [],
+  abn: null,
+  legalName: null,
+  tradingName: null,
+  address: null,
+};
+
+// What the API refuses in a business text; a text that holds one is dropped, never shown.
+const UNSAFE_TEXT = /(?!\u200C)[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}<>]/u;
+
+/** A business text as the API keeps it: plain, trimmed, 1 to `max` characters; else null. */
+function businessText(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null;
+  const count = Array.from(value).length;
+  if (count < 1 || count > max || value.trim() !== value || UNSAFE_TEXT.test(value)) return null;
+  return value;
+}
+
+/** The address with all five parts well formed; null otherwise (never a part-address). */
+function addressOf(value: unknown): BusinessAddress | null {
+  if (!isObject(value)) return null;
+  const street = businessText(value.street, 100);
+  const city = businessText(value.city, 60);
+  const state = businessText(value.state, 30);
+  const postcode =
+    typeof value.postcode === 'string' &&
+    /^(?=.{3,12}$)[A-Za-z0-9](?:[A-Za-z0-9 -]*[A-Za-z0-9])?$/u.test(value.postcode)
+      ? value.postcode
+      : null;
+  const country =
+    typeof value.country === 'string' && /^[A-Z]{2}$/u.test(value.country) ? value.country : null;
+  if (street === null || city === null || state === null || postcode === null || country === null)
+    return null;
+  return { street, city, state, postcode, country };
+}
 
 /** The hosts each network's links may use (the host itself or a sub-domain). */
 const HOSTS: Readonly<Record<FooterNetwork, readonly string[]>> = {
@@ -60,7 +102,13 @@ export function footerDetailsOf(body: unknown): FooterDetails {
   // The footer lists them in the one fixed order, whatever order the answer came in.
   social.sort((a, b) => FOOTER_NETWORKS.indexOf(a.network) - FOOTER_NETWORKS.indexOf(b.network));
   const abn = typeof body.abn === 'string' && /^[0-9]{11}$/u.test(body.abn) ? body.abn : null;
-  return { social, abn };
+  return {
+    social,
+    abn,
+    legalName: businessText(body.legalName, 150),
+    tradingName: businessText(body.tradingName, 100),
+    address: addressOf(body.address),
+  };
 }
 
 /** Eleven digits as the usual `12 345 678 901`. */

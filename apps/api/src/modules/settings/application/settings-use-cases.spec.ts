@@ -3524,7 +3524,10 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         'off',
       );
       expect(view.ok && view.value.find((row) => row.code === 'social-x-url')?.value).toBe('none');
-      expect(await footer()).toEqual({ ok: true, value: { social: [], abn: null } });
+      expect(await footer()).toEqual({
+        ok: true,
+        value: { social: [], abn: null, legalName: null, tradingName: null, address: null },
+      });
       expect(ReadPublicFooterDetails.access.rule).toEqual({ kind: 'anonymous' });
     });
 
@@ -3560,6 +3563,9 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         value: {
           social: [{ network: 'instagram', url: 'https://www.instagram.com/mondapac' }],
           abn: ABN,
+          legalName: null,
+          tradingName: null,
+          address: null,
         },
       });
       // Audited as set or not set, never as the text.
@@ -3616,7 +3622,10 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         changes: [{ code: 'social-youtube-url', value: 'none', expectedVersion: 1 }],
       });
       expect(cleared.ok).toBe(true);
-      expect(await footer()).toEqual({ ok: true, value: { social: [], abn: null } });
+      expect(await footer()).toEqual({
+        ok: true,
+        value: { social: [], abn: null, legalName: null, tradingName: null, address: null },
+      });
     });
 
     it.each([
@@ -3690,7 +3699,10 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ],
       });
       store.failReads = true;
-      expect(await footer()).toEqual({ ok: true, value: { social: [], abn: null } });
+      expect(await footer()).toEqual({
+        ok: true,
+        value: { social: [], abn: null, legalName: null, tradingName: null, address: null },
+      });
     });
   });
 
@@ -3755,10 +3767,36 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       const text = JSON.stringify(audit.entries);
       expect(text).not.toContain('MONDA PAC');
       expect(text).not.toContain('Clontarf');
-      // The ABN the footer already reads keeps its code.
+      // The buyer site reads them all from the public footer answer.
+      expect(await new ReadPublicFooterDetails(gate, deps).execute(anonymous, {})).toEqual({
+        ok: true,
+        value: {
+          social: [],
+          abn: ABN,
+          legalName: 'MONDA PAC PTY LTD',
+          tradingName: 'Mondapac',
+          address: {
+            street: 'U 10 80 Example Esp',
+            city: 'Clontarf',
+            state: 'QLD',
+            postcode: '4019',
+            country: 'AU',
+          },
+        },
+      });
+    });
+
+    it('gives the public read no address until all five parts are set', async () => {
+      await saveBusiness({
+        changes: [
+          { code: 'business-legal-name', value: 'MONDA PAC PTY LTD', expectedVersion: 0 },
+          { code: 'business-address-street', value: '1 Example St', expectedVersion: 0 },
+          { code: 'business-address-city', value: 'Clontarf', expectedVersion: 0 },
+        ],
+      });
       expect(await new ReadPublicFooterDetails(gate, deps).execute(anonymous, {})).toMatchObject({
         ok: true,
-        value: { abn: ABN },
+        value: { legalName: 'MONDA PAC PTY LTD', address: null },
       });
     });
 

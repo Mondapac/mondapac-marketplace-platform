@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-seo-business-columns-drop",
+  "area": "storefront",
+  "title": "Drop the business columns of the SEO settings",
+  "desc": "Since footer management phase 4 the legal name, trading name, ABN and postal address live in Settings › Business details. The storefront SEO settings still hold legal_name, trading_name, abn and the address_* columns, sent back unchanged by the admin SEO page and no longer read by the buyer site. Remove them from the API body, the domain and the table in a migration.",
+  "src": "Footer management phase 4 (PR 2, footer and SEO read Business details)",
+  "date": "2026-12-19",
+  "trig": "When the storefront SEO settings next get a migration, or one release after phase 4 is deployed",
+  "prio": "پایین",
+  "status": "موکول"
+}

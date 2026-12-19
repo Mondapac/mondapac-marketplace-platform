@@ -160,6 +160,7 @@ import {
   reviewsBlockedWordBody,
   FooterDetailsBody,
   footerDetailsBody,
+  NO_FOOTER_DETAILS,
   StorefrontListingBody,
   storefrontListingBody,
 } from './settings.dto';
@@ -2175,10 +2176,12 @@ export class PublicSettingsController {
 
   @Get('footer')
   @ApiOperation({
-    summary: 'The footer social links and ABN (public)',
+    summary: 'The footer social links and Business details (public)',
     description:
-      'No session needed. Only the networks switched on AND with a link, in a fixed order, and the ' +
-      'ABN as eleven digits (null when none). An unreadable store answers no links and no ABN.',
+      'No session needed. Only the networks switched on AND with a link, in a fixed order; the ' +
+      'ABN as eleven digits, the legal and trading names and the address (all five parts or null) ' +
+      'from Settings › General › Business details, each null when not set. An unreadable store ' +
+      'answers no links and no details.',
   })
   @ApiOkResponse({ type: FooterDetailsBody })
   async footerDetails(
@@ -2188,7 +2191,7 @@ export class PublicSettingsController {
     response.setHeader('Cache-Control', 'no-store');
     const result = await this.footer.execute(context, {});
     // The use case never fails (its error type is never).
-    return footerDetailsBody(result.ok ? result.value : { social: [], abn: null });
+    return footerDetailsBody(result.ok ? result.value : NO_FOOTER_DETAILS);
   }
 
   @Get('storefront-listing')

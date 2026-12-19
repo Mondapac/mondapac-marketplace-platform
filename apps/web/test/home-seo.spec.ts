@@ -66,7 +66,41 @@ describe('business facts', () => {
     expect(facts.logo).toBe(
       `https://img.shop.example/storefront/site-icons/AU/${VERSION}/icon-512.png`,
     );
-    expect(facts.organization).toBe(DEFAULT_SITE_SEO.organization);
+    expect(facts.organization).toEqual({
+      ...DEFAULT_SITE_SEO.organization,
+      legalName: null,
+      tradingName: null,
+      postalAddress: null,
+    });
+  });
+
+  it('takes the names and address from Business details, not from the SEO settings', () => {
+    const address = {
+      street: '1 Example St',
+      city: 'Clontarf',
+      state: 'QLD',
+      postcode: '4019',
+      country: 'AU',
+    };
+    const facts = businessOf(
+      site({
+        organization: {
+          legalName: 'OLD SEO NAME',
+          tradingName: 'Old',
+          postalAddress: { ...address, city: 'Old town' },
+          contactEmail: 'hello@shop.example',
+          contactPhone: '+61400000000',
+        },
+      }),
+      shell({ ...footer, legalName: 'MONDA PAC PTY LTD', tradingName: 'Mondapac', address }),
+    );
+    expect(facts.organization).toEqual({
+      legalName: 'MONDA PAC PTY LTD',
+      tradingName: 'Mondapac',
+      postalAddress: address,
+      contactEmail: 'hello@shop.example',
+      contactPhone: '+61400000000',
+    });
   });
 
   it('gives no logo without an uploaded icon or on a plain http origin', () => {

@@ -89,7 +89,7 @@ export function Footer({
   readonly area: string;
   /** The admin's site logo; absent shows the built-in icon and store name. */
   readonly logo?: SiteLogo | undefined;
-  /** The social links and ABN from the admin's settings. */
+  /** The social links, ABN and legal name from the admin's settings. */
   readonly details?: FooterDetails;
   /** The published footer (CMS › Footer); absent draws the built-in one. */
   readonly page?: FooterPage;
@@ -99,7 +99,8 @@ export function Footer({
   const t = useTranslations('footer');
   const store = useTranslations('store');
   const name = store('name');
-  const company = store('title');
+  // The company line names the legal entity from Business details; the store title until it is set.
+  const company = details.legalName ?? store('title');
   const desktop = useDesktop();
   const { deliverTo, deliverGuess, setDeliverOpen } = useStore();
   const shown = deliverTo ? deliverToLabel(deliverTo) : area;
@@ -189,7 +190,7 @@ export function Footer({
       </div>
       <div className="fbase">
         <div className="fl">
-          <span suppressHydrationWarning>
+          <span suppressHydrationWarning dir="auto">
             {details.abn === null
               ? t('copyright', { year, name: company })
               : t('copyright-abn', { year, name: company, abn: abnShown(details.abn) })}

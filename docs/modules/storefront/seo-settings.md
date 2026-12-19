@@ -150,10 +150,11 @@ With `storefront.seo.manage` the tab also changes the protected fields (`src/seo
 - **Status** gains the switch "Let search engines list the site". Turning it on opens a launch check
   (four items, all to be ticked); turning it off needs none. It is disabled while `sampleDataLock` is
   true. A badge says when a saved `on` is not in force here (env ceiling off or sample data).
-- **Business details**: legal name, trading name, postal address (all five lines or none; country as
-  two letters), contact email and phone (E.164). The ABN and social links stay in Settings › Social
-  media and the logo is the Site icon (decision Q1): the tab sends `logo` and `abn` back unchanged and
-  the buyer site does not read them.
+- **Contact** (was Business details): contact email and phone (E.164). Since footer management phase 4
+  the legal name, trading name, ABN and postal address are edited only in Settings › Business details
+  (the settings module), and the card links there. The tab sends `logo`, `abn`, `tradingName`,
+  `legalName` and `postalAddress` back as saved; their columns stay (register item
+  FE-20261219-seo-business-columns-drop) and the buyer site no longer reads them.
 - **Verification & analytics**: the Google and Bing codes and the GA4 id, with the note on GA4
   enhanced measurement.
 
@@ -167,10 +168,7 @@ draft with a message. When nothing saved yet, closing the code dialog keeps the 
 The page compares protected values the way the API stores them (NFC, trimmed, email in lower case,
 country and GA4 id in upper case), so a saved value never shows as a change again. The switch is a
 checkbox row, like the other settings rows. A user with only `storefront.seo.manage` can save the
-protected cards; the edit fields then show read only. The brief's prefill of the company details
-(MONDA PAC PTY LTD and its address) is not built into the code, which keeps no company data per
-Market: the fields start empty and the help text shows those values as examples; the admin enters
-them once.
+protected cards; the edit fields then show read only.
 
 ## Known gaps (tracked)
 
@@ -229,8 +227,9 @@ template, no share image and the leaf icon. Every field of the answer is checked
   Market wins; `STOREFRONT_GA4_IDS` is the fallback while the panel has none. The proxy's CSP, the
   layout's tag, the cookie settings page and the consent action all use it.
 - **OnlineStore.** The home page node gets `legalName`, `alternateName` (the trading name when it
-  differs from the site name), `address`, `email`, `telephone` from Business details; `taxID` (the ABN)
-  and `sameAs` (the enabled links) from the Social media settings, through the footer's answer, so the
+  differs from the site name), `address` and `taxID` (the ABN) from Settings › Business details, and
+  `sameAs` (the enabled links) from the Social media settings, all through the footer's answer
+  (`settings/public/footer`), and `email`, `telephone` from the SEO Contact card, so the
   two never differ (Q1, option A); `logo` is the uploaded site icon at 512 px on an https image
   origin. The Appearance logo is not used: its largest size is 80 px high and Google needs at least
   112 px (register item FE-20261217-site-logo-seo-size). The S1 columns `logo`, `abn` and `sameAs`
