@@ -5372,7 +5372,7 @@
         "promotions": "Promotion rules",
         "review-policy": "Approval rules",
         "offer-review": "Offer review",
-        "food-data": "Allergen data entry",
+        "food-data": "Food data",
         "order-acceptance": "Order acceptance",
         "emergency-stop": "Emergency stop",
         "reviews": "Buyer reviews",
@@ -11444,7 +11444,7 @@
           "change": "change the blocked words list"
         },
         "food-data": {
-          "change": "change the Allergen data entry settings"
+          "change": "change the Food data settings"
         },
         "business-details": {
           "change": "change the business details"
@@ -23018,13 +23018,13 @@
     "categories-link": "Flagged categories"
   },
   "food-data-settings": {
-    "title": "Allergen data entry",
-    "permission-view": "View the Allergen data entry settings",
-    "load-failed": "The Allergen data entry settings could not be loaded.",
+    "title": "Food data",
+    "permission-view": "View the Food data settings",
+    "load-failed": "The Food data settings could not be loaded.",
     "read-only": "You can see these settings but not change them.",
     "version-defaults": "Starting values, never changed",
     "changed-before": "Changed before",
-    "saved": "Allergen data entry settings saved.",
+    "saved": "Food data settings saved.",
     "invalid-number": "Enter a whole number from {min} to {max}.",
     "state": {
       "on": "On",

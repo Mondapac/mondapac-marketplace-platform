@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +20,7 @@ import { expectToast } from '../../test/toast-spy.ts';
 import { FoodDataPanel } from './food-data-panel.tsx';
 import { foodDataAnswerOf, numberValueOf, settingOf, type FoodDataAnswer } from './types.ts';
 
-// Settings › Allergen data entry: the buyer site switch (owner request, 19 Dec 2026), the entry
+// Settings › Food data: the buyer site switch (owner request, 19 Dec 2026), the entry
 // methods with their status, the label thresholds and the "free from" coverage.
 
 const call = vi.mocked(callApi);
@@ -58,7 +58,7 @@ const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save chan
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
-describe('allergen data entry answers', () => {
+describe('food data answers', () => {
   it('falls back to the starting values when the API names no row', () => {
     expect(settingOf({ settings: [] }, 'food-buyer-display')).toMatchObject({ value: 'off' });
     expect(settingOf({ settings: [] }, 'food-low-salt-max-mg')).toMatchObject({ value: '120' });
@@ -101,7 +101,7 @@ describe('FoodDataPanel', () => {
     mount();
     fireEvent.click(toggle('Show diet and allergen data to buyers'));
     save();
-    await expectToast('Allergen data entry settings saved.', 'success');
+    await expectToast('Food data settings saved.', 'success');
     expect(call.mock.calls[0]?.[0]).toBe('PUT');
     expect(call.mock.calls[0]?.[2]).toEqual({
       changes: [{ code: 'food-buyer-display', value: 'on', expectedVersion: 0 }],
@@ -127,5 +127,58 @@ describe('FoodDataPanel', () => {
     expect(toggle('Show diet and allergen data to buyers').disabled).toBe(true);
     expect(field('Low sugar: most sugars (g)').disabled).toBe(true);
     expect(screen.getByText('You can see these settings but not change them.')).toBeTruthy();
+  });
+
+  it('sends the buyer switch and a changed number together, each with its version', async () => {
+    call
+      .mockResolvedValueOnce({ ok: true, status: 200, body: { settings: [] } })
+      .mockResolvedValueOnce({ ok: true, status: 200, body: defaults() });
+    mount();
+    fireEvent.click(toggle('Show diet and allergen data to buyers'));
+    fireEvent.change(field('Low salt: most sodium (mg)'), { target: { value: '150' } });
+    save();
+    await expectToast('Food data settings saved.', 'success');
+    expect(call.mock.calls[0]?.[2]).toEqual({
+      changes: [
+        { code: 'food-buyer-display', value: 'on', expectedVersion: 0 },
+        { code: 'food-low-salt-max-mg', value: '150', expectedVersion: 0 },
+      ],
+    });
+  });
+
+  it('keeps the draft and says nothing when the two-step code is cancelled', async () => {
+    call.mockResolvedValueOnce({ ok: false, failure: { status: 0, code: 'step-up.cancelled' } });
+    mount();
+    fireEvent.click(toggle('Show diet and allergen data to buyers'));
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(toggle('Show diet and allergen data to buyers').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+  });
+
+  it('keeps the draft and says so when the API refuses the save', async () => {
+    call.mockResolvedValueOnce({ ok: false, failure: { status: 403, code: 'access.denied' } });
+    mount();
+    fireEvent.click(toggle('Show diet and allergen data to buyers'));
+    save();
+    expect(
+      await screen.findByText("You don't have permission to change these settings."),
+    ).toBeTruthy();
+    expect(toggle('Show diet and allergen data to buyers').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  });
+
+  it('on a stale version reads the settings again to compare', async () => {
+    call
+      .mockResolvedValueOnce({ ok: false, failure: { status: 409, code: 'settings.conflict' } })
+      .mockResolvedValueOnce({ ok: true, status: 200, body: defaults() });
+    mount();
+    fireEvent.click(toggle('Show diet and allergen data to buyers'));
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+    expect(call.mock.calls[1]).toEqual(['GET', 'settings/admin/food-data']);
   });
 });

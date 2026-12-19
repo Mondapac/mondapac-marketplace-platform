@@ -67,7 +67,7 @@ const sentValue = (code: Code, typed: string): string | null =>
   isNumberCode(code) ? numberValueOf(code, typed) : typed;
 
 /**
- * Settings › Catalogue › Allergen data entry (diet and allergen plan): whether the buyer site
+ * Settings › Food & diet › Food data (diet and allergen plan): whether the buyer site
  * shows diet and allergen data and the Food preferences page, how sellers may fill the data
  * (manual entry is always on), the thresholds of the computed labels and when a category offers
  * a "free from" filter. One save writes every changed setting with the version the admin saw, all

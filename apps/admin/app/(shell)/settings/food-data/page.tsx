@@ -17,7 +17,7 @@ export async function generateMetadata() {
   return { title: t('food-data-settings.title') };
 }
 
-/** Settings › Catalogue › Allergen data entry: buyer site switch, entry methods, label thresholds. */
+/** Settings › Food & diet › Food data: buyer site switch, entry methods, label thresholds. */
 export default async function FoodDataSettingsPage() {
   const gate = await requireSession();
   const t = await getTranslations();

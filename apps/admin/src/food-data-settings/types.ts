@@ -1,4 +1,4 @@
-// Answers and keys of the Market's Allergen data entry routes (apps/api settings module; diet and
+// Answers and keys of the Market's Food data routes (apps/api settings module; diet and
 // allergen plan DA1, buyer site switch DA5). The panel follows what the API answers.
 
 export const FOOD_DATA_VIEW_PERMISSION = 'settings.food-data.view';
