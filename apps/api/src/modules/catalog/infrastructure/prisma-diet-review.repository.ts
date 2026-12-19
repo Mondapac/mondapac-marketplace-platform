@@ -3,6 +3,7 @@ import type { AttributeValues, Id, MarketContext, MarketId } from '@mondapac/sha
 import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
+import { likeLiteral } from './like-literal';
 import type {
   DietReviewFilter,
   DietReviewPage,
@@ -123,6 +124,17 @@ export class PrismaDietReviewRepository implements DietReviewRepository {
     return row === null ? null : reviewOf(row);
   }
 
+  async findManyByIds(
+    market: MarketContext,
+    ids: readonly Id<'DietReview'>[],
+  ): Promise<readonly DietReview[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.tx(market).catalogProductDietReview.findMany({
+      where: { marketId: market.marketId, id: { in: [...ids] } },
+    });
+    return rows.map(reviewOf);
+  }
+
   async latestDecision(
     market: MarketContext,
     productId: Id<'Product'>,
@@ -172,11 +184,61 @@ export class PrismaDietReviewRepository implements DietReviewRepository {
       where: listWhere(market, filter),
     });
   }
+
+  async sellerIds(
+    market: MarketContext,
+    status: DietReviewStatus | undefined,
+    limit: number,
+  ): Promise<readonly Id<'Seller'>[]> {
+    // GROUP BY without ORDER BY/LIMIT, so the status index picks the rows (as the other review
+    // queues' seller options); sorted and capped here.
+    const groups = await this.prisma.tx(market).catalogProductDietReview.groupBy({
+      by: ['ownerSellerId'],
+      where: {
+        marketId: market.marketId,
+        ownerSellerId: { not: null },
+        ...(status === undefined ? {} : { status }),
+      },
+    });
+    return groups
+      .flatMap((group) => (group.ownerSellerId === null ? [] : [group.ownerSellerId]))
+      .sort()
+      .slice(0, limit) as Id<'Seller'>[];
+  }
 }
 
-/** The `where` of the list and its count, so both keep the same rows. */
+/**
+ * The `where` of the list and its count, so both keep the same rows. The text search (`q`) is the
+ * product's code, its published name in the Market default locale (relation filters on catalog's
+ * own tables, as the other review queues; see review-queue-search.ts for the expected plan) or a
+ * store the sellers module matched.
+ */
 function listWhere(market: MarketContext, filter: DietReviewFilter) {
+  const and: Prisma.CatalogProductDietReviewWhereInput[] = [];
+  if (filter.openedFrom) and.push({ openedAt: { gte: toDate(filter.openedFrom) } });
+  if (filter.openedTo) and.push({ openedAt: { lt: toDate(filter.openedTo) } });
+  if (filter.search !== undefined) {
+    const part = { contains: likeLiteral(filter.search.text), mode: 'insensitive' as const };
+    and.push({
+      OR: [
+        { product: { is: { productCode: part } } },
+        {
+          product: {
+            is: {
+              publishedRevision: {
+                is: { texts: { some: { locale: filter.search.locale, name: part } } },
+              },
+            },
+          },
+        },
+        ...(filter.search.sellerIds.length === 0
+          ? []
+          : [{ ownerSellerId: { in: [...filter.search.sellerIds] } }]),
+      ],
+    });
+  }
   return {
+    ...(and.length === 0 ? {} : { AND: and }),
     marketId: market.marketId,
     ...(filter.status === undefined ? {} : { status: filter.status }),
     ...(filter.scope === undefined
