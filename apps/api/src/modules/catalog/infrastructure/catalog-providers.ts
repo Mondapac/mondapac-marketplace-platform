@@ -538,6 +538,17 @@ import {
   PrismaDietReviewRepository,
   PrismaDietReviewSourceReader,
 } from './prisma-diet-review.repository';
+import { PrismaDietFactsReader } from './prisma-diet-facts.reader';
+import { SellersHandledAllergensReader } from './sellers-handled-allergens.reader';
+import { SettingsFoodThresholdsReader } from './settings-food-thresholds.reader';
+import {
+  DIET_FACTS_READER,
+  FOOD_THRESHOLDS_READER,
+  HANDLED_ALLERGENS_READER,
+  type DietFactsReader,
+  type FoodThresholdsReader,
+  type HandledAllergensReader,
+} from '../application/ports/diet-facts';
 import {
   DIET_REVIEW_REPOSITORY,
   DIET_REVIEW_SAMPLER,
@@ -685,6 +696,25 @@ export const catalogProviders: readonly Provider[] = [
     provide: DIET_REVIEW_SAMPLER,
     inject: [CATALOG_SECRET],
     useFactory: (secret: Uint8Array): DietReviewSampler => new HmacDietReviewSampler(secret),
+  },
+  // Diet and allergen DA2: the reads of `dietFacts`, the sellers' shop level (fail closed) and the
+  // computed-label thresholds (safe values on any failure).
+  {
+    provide: DIET_FACTS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DietFactsReader => new PrismaDietFactsReader(prisma),
+  },
+  {
+    provide: HANDLED_ALLERGENS_READER,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): HandledAllergensReader =>
+      new SellersHandledAllergensReader(sellers),
+  },
+  {
+    provide: FOOD_THRESHOLDS_READER,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): FoodThresholdsReader =>
+      new SettingsFoodThresholdsReader(settings),
   },
   {
     provide: SellerReviewProbation,

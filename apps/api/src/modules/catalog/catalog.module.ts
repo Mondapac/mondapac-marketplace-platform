@@ -498,6 +498,13 @@ import { sweepOrphanImageFilesJob } from './presentation/jobs/sweep-orphan-image
 import { sweepOrphanImagesJob } from './presentation/jobs/sweep-orphan-images.job';
 import { ReevaluateTags } from './application/use-cases/reevaluate-tags.use-case';
 import { OfferBadgesQuery } from './application/use-cases/offer-badges.use-case';
+import { DietFactsQuery } from './application/use-cases/diet-facts.use-case';
+import { DietFactsSystemQuery } from './application/use-cases/diet-facts-system.use-case';
+import {
+  DIET_FACTS_READER,
+  FOOD_THRESHOLDS_READER,
+  HANDLED_ALLERGENS_READER,
+} from './application/ports/diet-facts';
 import { OfferListingsQuery } from './application/use-cases/offer-listings.use-case';
 import { OfferListingsSystemQuery } from './application/use-cases/offer-listings-system.use-case';
 import { OFFER_LISTINGS_READER } from './application/ports/offer-listings.reader';
@@ -865,6 +872,9 @@ const PORT = {
   dietReviews: DIET_REVIEW_REPOSITORY,
   dietSources: DIET_REVIEW_SOURCE_READER,
   dietSampler: DIET_REVIEW_SAMPLER,
+  dietFactsReader: DIET_FACTS_READER,
+  handledAllergens: HANDLED_ALLERGENS_READER,
+  foodThresholds: FOOD_THRESHOLDS_READER,
   postReviewsList: AdminOfferPostReviewsList,
   postReviewApprove: AdminOfferPostReviewApprove,
   stepUp: STEP_UP_CONSUMER,
@@ -4272,6 +4282,20 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       policy: true,
       clock: true,
     }),
+    useCaseProvider(DietFactsQuery, {
+      unitOfWork: true,
+      dietFactsReader: true,
+      dietSampler: true,
+      handledAllergens: true,
+      foodThresholds: true,
+    }),
+    useCaseProvider(DietFactsSystemQuery, {
+      unitOfWork: true,
+      dietFactsReader: true,
+      dietSampler: true,
+      handledAllergens: true,
+      foodThresholds: true,
+    }),
     useCaseProvider(OfferBadgesQuery, {
       unitOfWork: true,
       offers: true,
@@ -4306,6 +4330,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         OfferListingsQuery,
         OfferListingsSystemQuery,
         OfferBadgesQuery,
+        DietFactsQuery,
+        DietFactsSystemQuery,
         PublishedProductQuery,
         BrandProductIdsQuery,
         PublishedProductImagesQuery,
@@ -4325,6 +4351,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         offerListings: OfferListingsQuery,
         offerListingsSystem: OfferListingsSystemQuery,
         offerBadges: OfferBadgesQuery,
+        dietFacts: DietFactsQuery,
+        dietFactsSystem: DietFactsSystemQuery,
         publishedProduct: PublishedProductQuery,
         brandProductIds: BrandProductIdsQuery,
         publishedProductImages: PublishedProductImagesQuery,
@@ -4344,6 +4372,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
           offerListings,
           offerListingsSystem,
           offerBadges,
+          dietFacts,
+          dietFactsSystem,
           publishedProduct,
           brandProductIds,
           publishedProductImages,
