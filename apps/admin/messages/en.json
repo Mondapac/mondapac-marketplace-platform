@@ -13675,6 +13675,7 @@
         "body": "The country replaces the origin of every ticked brand, up to 50 at a time. If you choose no country, the origin of every ticked brand is cleared.",
         "confirm": "{count, plural, one {Set origin} other {Set origin of # brands}}",
         "country": "Origin country",
+        "pick": "Choose a country or clear the origin",
         "none": "No country (clear the origin)"
       },
       "reason-text": {

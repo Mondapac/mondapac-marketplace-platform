@@ -16,6 +16,8 @@ import {
 
 export type BulkKind = 'approve' | 'turn-down' | 'archive' | 'merge' | 'set-origin';
 
+const CLEAR = '__clear';
+
 /** The reason codes the bulk route gives for a row it left alone, and the message of each. */
 const REASONS: Readonly<Record<string, string>> = {
   'brand.not-draft': 'not-draft',
@@ -49,7 +51,8 @@ export function BrandBulkDialog({
   const tb = useTranslations('brands.bulk');
   const [reason, setReason] = useState('');
   const [targetId, setTargetId] = useState('');
-  const [country, setCountry] = useState<string | null>(null);
+  // '' is no choice yet; CLEAR is the explicit choice to remove the origin.
+  const [country, setCountry] = useState('');
   const [search, setSearch] = useState('');
   const [found, setFound] = useState<readonly BrandListRow[]>([]);
   const names = useMemo(() => new Intl.DisplayNames(['en'], { type: 'region' }), []);
@@ -111,12 +114,15 @@ export function BrandBulkDialog({
     ) : kind === 'set-origin' ? (
       <Select
         label={tb('set-origin.country')}
-        placeholder={tb('set-origin.none')}
-        value={country ?? ''}
-        options={COUNTRY_CODES.map((code) => ({ value: code, label: names.of(code) ?? code })).sort(
-          (a, b) => a.label.localeCompare(b.label, 'en'),
-        )}
-        onChange={(event) => setCountry(event.target.value === '' ? null : event.target.value)}
+        placeholder={tb('set-origin.pick')}
+        value={country}
+        options={[
+          { value: CLEAR, label: tb('set-origin.none') },
+          ...COUNTRY_CODES.map((code) => ({ value: code, label: names.of(code) ?? code })).sort(
+            (a, b) => a.label.localeCompare(b.label, 'en'),
+          ),
+        ]}
+        onChange={(event) => setCountry(event.target.value)}
       />
     ) : undefined;
 
@@ -128,7 +134,7 @@ export function BrandBulkDialog({
       : kind === 'merge'
         ? { targetBrandId: pickedTarget }
         : kind === 'set-origin'
-          ? { originCountry: country }
+          ? { originCountry: country === CLEAR ? null : country }
           : {};
 
   return (
@@ -140,7 +146,7 @@ export function BrandBulkDialog({
       body={t('body', { count, name: nameOf })}
       confirm={t('confirm', { count })}
       confirmVariant={kind === 'approve' || kind === 'set-origin' ? 'primary' : 'destructive-solid'}
-      ready={kind !== 'merge' || pickedTarget !== ''}
+      ready={kind === 'merge' ? pickedTarget !== '' : kind === 'set-origin' ? country !== '' : true}
       {...(fields === undefined ? {} : { fields })}
       extraBody={extraBody}
       reasonText={(code, n) => {

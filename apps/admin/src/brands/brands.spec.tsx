@@ -812,6 +812,10 @@ describe('admin brands', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
       fireEvent.click(await screen.findByRole('menuitem', { name: 'Set origin country…' }));
       dialog = await screen.findByRole('dialog');
+      // Nothing is chosen at first, so a quick click cannot clear the origin.
+      expect(
+        within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Set origin' }).disabled,
+      ).toBe(true);
       fireEvent.change(within(dialog).getByLabelText('Origin country'), {
         target: { value: 'NZ' },
       });
