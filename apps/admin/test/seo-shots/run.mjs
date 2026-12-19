@@ -86,8 +86,8 @@ const views = [
     async (page) => {
       await page.getByLabel('Google Analytics 4 ID').fill('UA-12345-1');
       await page.getByLabel('Google Analytics 4 ID').press('Tab');
-      await page.getByLabel('Postcode').fill('4');
-      await page.getByLabel('Postcode').press('Tab');
+      await page.getByLabel('Contact phone').fill('0712345678');
+      await page.getByLabel('Contact phone').press('Tab');
     },
   ],
   [

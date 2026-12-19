@@ -1055,7 +1055,15 @@ function BottomSection({
   const chosen = new Set(draft.bottomBar.paymentMarks);
   return (
     <Card title={t('bottom.title')}>
-      <p className="m-0 text-sm text-fg-muted">{t('bottom.company')}</p>
+      <p className="m-0 text-sm text-fg-muted">
+        {t.rich('bottom.company', {
+          link: (chunks) => (
+            <a className="font-medium text-link underline" href="/settings/business-details">
+              {chunks}
+            </a>
+          ),
+        })}
+      </p>
       <p className="m-0 text-sm text-fg-muted">{t('bottom.legal')}</p>
       <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
         <legend className="mb-1 text-sm font-medium">{t('bottom.marks')}</legend>

@@ -14,20 +14,18 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import {
   BOUNDS,
-  COUNTRY,
   E164,
   EMAIL,
   GA4,
-  hasForbiddenText,
-  POSTCODE,
-  textLength,
   VERIFICATION,
   type ManageSettings,
   type SeoAnswer,
 } from './types.ts';
 
-// The protected cards of the SEO tab (phase 3): the indexing switch, Business details and
-// Verification & analytics. They change only the tab's draft; the tab's one save bar writes them
+// The protected cards of the SEO tab (phase 3): the indexing switch, Contact and Verification &
+// analytics. The legal and trading names, the ABN and the address moved to Settings › General ›
+// Business details (footer management phase 4), the one source the site reads them from; this tab
+// sends back what it holds for them unchanged. They change only the tab's draft; the tab's one save bar writes them
 // with `PUT storefront/admin/seo/protected`, which asks for the admin's two-step code.
 
 const P = 'seo-settings';
@@ -35,13 +33,6 @@ const P = 'seo-settings';
 /** The protected fields as the admin types them: an empty text is "not set". */
 export interface ManageDraft {
   readonly indexing: 'on' | 'off';
-  readonly tradingName: string;
-  readonly legalName: string;
-  readonly street: string;
-  readonly city: string;
-  readonly state: string;
-  readonly postcode: string;
-  readonly country: string;
   readonly contactEmail: string;
   readonly contactPhone: string;
   readonly googleVerification: string;
@@ -50,13 +41,6 @@ export interface ManageDraft {
 }
 
 export const MANAGE_TEXT_KEYS = [
-  'tradingName',
-  'legalName',
-  'street',
-  'city',
-  'state',
-  'postcode',
-  'country',
   'contactEmail',
   'contactPhone',
   'googleVerification',
@@ -68,13 +52,6 @@ export type ManageTextKey = (typeof MANAGE_TEXT_KEYS)[number];
 export function manageDraftOf(m: ManageSettings): ManageDraft {
   return {
     indexing: m.indexing,
-    tradingName: m.tradingName ?? '',
-    legalName: m.legalName ?? '',
-    street: m.postalAddress?.street ?? '',
-    city: m.postalAddress?.city ?? '',
-    state: m.postalAddress?.state ?? '',
-    postcode: m.postalAddress?.postcode ?? '',
-    country: m.postalAddress?.country ?? '',
     contactEmail: m.contactEmail ?? '',
     contactPhone: m.contactPhone ?? '',
     googleVerification: m.googleVerification ?? '',
@@ -84,14 +61,14 @@ export function manageDraftOf(m: ManageSettings): ManageDraft {
 }
 
 /**
- * A text as the API stores it: trimmed and NFC; the email in lower case, the country code and
- * the GA4 id in upper case. Comparing stored forms keeps a save that the API normalised from
+ * A text as the API stores it: trimmed and NFC; the email in lower case and the GA4 id in upper
+ * case. Comparing stored forms keeps a save that the API normalised from
  * looking unsaved.
  */
 export function normalised(key: ManageTextKey, text: string): string {
   const value = text.normalize('NFC').trim();
   if (key === 'contactEmail') return value.toLowerCase();
-  if (key === 'country' || key === 'analyticsId') return value.toUpperCase();
+  if (key === 'analyticsId') return value.toUpperCase();
   return value;
 }
 
@@ -102,33 +79,23 @@ export function sameManage(a: ManageDraft, b: ManageDraft): boolean {
   );
 }
 
-const ADDRESS_KEYS = ['street', 'city', 'state', 'postcode', 'country'] as const;
-
 /**
- * The body of `PUT .../protected`: every protected field. `logo` and `abn` go back as they were
- * saved (not edited here, decision Q1).
+ * The body of `PUT .../protected`: every protected field. `logo`, `abn`, the names and the address
+ * go back as they were saved (not edited here: decision Q1, and Business details since footer
+ * management phase 4).
  */
 export function manageBody(draft: ManageDraft, saved: ManageSettings): ManageSettings {
   const value = (key: ManageTextKey): string | null => {
     const text = normalised(key, draft[key]);
     return text === '' ? null : text;
   };
-  const anyAddress = ADDRESS_KEYS.some((key) => draft[key].trim() !== '');
   return {
     indexing: draft.indexing,
     logo: saved.logo,
-    tradingName: value('tradingName'),
-    legalName: value('legalName'),
+    tradingName: saved.tradingName,
+    legalName: saved.legalName,
     abn: saved.abn,
-    postalAddress: anyAddress
-      ? {
-          street: normalised('street', draft.street),
-          city: normalised('city', draft.city),
-          state: normalised('state', draft.state),
-          postcode: normalised('postcode', draft.postcode),
-          country: normalised('country', draft.country),
-        }
-      : null,
+    postalAddress: saved.postalAddress,
     contactEmail: value('contactEmail'),
     contactPhone: value('contactPhone'),
     googleVerification: value('googleVerification'),
@@ -137,25 +104,9 @@ export function manageBody(draft: ManageDraft, saved: ManageSettings): ManageSet
   };
 }
 
-/** The protected fields that fail the API's rules, by draft key (the address all or nothing). */
+/** The protected fields that fail the API's rules, by draft key. */
 export function manageProblems(d: ManageDraft): readonly ManageTextKey[] {
   const out: ManageTextKey[] = [];
-  const text = (key: ManageTextKey, max: number, min = 0) => {
-    const value = d[key].trim();
-    if (value === '' && min === 0) return;
-    const length = textLength(value);
-    if (length < Math.max(min, 1) || length > max || hasForbiddenText(value)) out.push(key);
-  };
-  text('tradingName', BOUNDS.tradingName);
-  text('legalName', BOUNDS.legalName);
-  const anyAddress = ADDRESS_KEYS.some((key) => d[key].trim() !== '');
-  if (anyAddress) {
-    text('street', BOUNDS.street, 1);
-    text('city', BOUNDS.city, 1);
-    text('state', BOUNDS.state, 1);
-    if (!POSTCODE.test(d.postcode.trim())) out.push('postcode');
-    if (!COUNTRY.test(normalised('country', d.country))) out.push('country');
-  }
   const pattern = (key: ManageTextKey, rule: RegExp, max = Infinity) => {
     const value = normalised(key, d[key]);
     if (value !== '' && (!rule.test(value) || value.length > max)) out.push(key);
@@ -336,7 +287,7 @@ function TextRow({
   );
 }
 
-/** Business details: the facts of the store's OnlineStore markup (protected). */
+/** Contact: the email and phone of the store's OnlineStore markup (protected). */
 export function BusinessCard(props: CardsProps) {
   const t = useTranslations();
   const row = (
@@ -349,20 +300,26 @@ export function BusinessCard(props: CardsProps) {
       title={t(`${P}.business.title`)}
       description={`${t(`${P}.business.intro`)}${props.canManage ? '' : ` ${t(`${P}.manage-only`)}`}`}
     >
-      {row('legalName', BOUNDS.legalName + 40, { help: t(`${P}.business.legal-help`) })}
-      {row('tradingName', BOUNDS.tradingName + 40, { help: t(`${P}.business.trading-help`) })}
-      {row('street', BOUNDS.street + 40, { help: t(`${P}.business.address-help`) })}
-      {row('city', BOUNDS.city + 20)}
-      {row('state', BOUNDS.state + 10)}
-      {row('postcode', 20, { ltr: true })}
-      {row('country', 2, { ltr: true, help: t(`${P}.business.country-help`) })}
       {row('contactEmail', BOUNDS.contactEmail, { ltr: true, inputMode: 'email' })}
       {row('contactPhone', 20, {
         ltr: true,
         inputMode: 'tel',
         help: t(`${P}.business.phone-help`),
       })}
-      <p className="px-5 py-4 text-sm text-fg-muted">{t(`${P}.business.elsewhere`)}</p>
+      <p className="px-5 py-4 text-sm text-fg-muted">
+        {t.rich(`${P}.business.elsewhere`, {
+          link: (chunks) => (
+            <a className="font-medium text-link underline" href="/settings/business-details">
+              {chunks}
+            </a>
+          ),
+          social: (chunks) => (
+            <a className="font-medium text-link underline" href="/settings/storefront/social-media">
+              {chunks}
+            </a>
+          ),
+        })}
+      </p>
     </SettingsSection>
   );
 }

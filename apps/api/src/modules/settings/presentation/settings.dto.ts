@@ -802,18 +802,52 @@ export class FooterSocialLinkBody {
   @ApiProperty({ example: 'https://www.instagram.com/mondapac' }) url!: string;
 }
 
+export class BusinessAddressBody {
+  @ApiProperty({ example: '1 Example Street' }) street!: string;
+  @ApiProperty({ example: 'Ponsonby' }) city!: string;
+  @ApiProperty({ example: 'Auckland' }) state!: string;
+  @ApiProperty({ example: '1011' }) postcode!: string;
+  @ApiProperty({ example: 'NZ', description: 'ISO 3166-1 alpha-2.' }) country!: string;
+}
+
 export class FooterDetailsBody {
   @ApiProperty({ type: [FooterSocialLinkBody] }) social!: FooterSocialLinkBody[];
   @ApiProperty({ type: String, nullable: true, description: 'Eleven digits, or null.' })
   abn!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Business details: legal name.' })
+  legalName!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Business details: trading name.' })
+  tradingName!: string | null;
+  @ApiProperty({
+    type: BusinessAddressBody,
+    nullable: true,
+    description: 'Business details: the address, only when all five parts are set.',
+  })
+  address!: BusinessAddressBody | null;
 }
 
-export const footerDetailsBody = (details: {
+export interface FooterDetailsView {
   readonly social: readonly { readonly network: string; readonly url: string }[];
   readonly abn: string | null;
-}): FooterDetailsBody => ({
+  readonly legalName: string | null;
+  readonly tradingName: string | null;
+  readonly address: BusinessAddressBody | null;
+}
+
+export const NO_FOOTER_DETAILS: FooterDetailsView = {
+  social: [],
+  abn: null,
+  legalName: null,
+  tradingName: null,
+  address: null,
+};
+
+export const footerDetailsBody = (details: FooterDetailsView): FooterDetailsBody => ({
   social: details.social.map(({ network, url }) => ({ network, url })),
   abn: details.abn,
+  legalName: details.legalName,
+  tradingName: details.tradingName,
+  address: details.address === null ? null : { ...details.address },
 });
 
 export class StorefrontListingBody {

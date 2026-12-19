@@ -11,7 +11,7 @@ import { manageBody, manageDraftOf, manageProblems } from './protected-cards.tsx
 import { SeoPanel } from './seo-panel.tsx';
 import { EMPTY_MANAGE, type ManageSettings, type SeoAnswer } from './types.ts';
 
-// SEO tab phase 3: the indexing switch, Business details and Verification & analytics, saved with
+// SEO tab phase 3: the indexing switch, Contact and Verification & analytics, saved with
 // `PUT storefront/admin/seo/protected` (manage permission, two-step code asked by the API).
 
 const call = vi.mocked(callApi);
@@ -94,27 +94,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('protected helpers', () => {
-  it('sends every protected field, logo and ABN as saved, the address whole or not at all', () => {
+  it('sends the business fields as saved and the edited contact and analytics fields', () => {
     const saved: ManageSettings = {
       ...EMPTY_MANAGE,
       logo: { ref: 'x', alt: 'y' },
       abn: '53004085616',
-    };
-    const draft = {
-      ...manageDraftOf(saved),
-      legalName: ' MONDA PAC PTY LTD ',
-      street: 'U 10 80 Hornibrook Esp',
-      city: 'Clontarf',
-      state: 'QLD',
-      postcode: '4019',
-      country: 'au',
-      analyticsId: 'G-ABC123XYZ9',
-    };
-    expect(manageBody(draft, saved)).toEqual({
-      ...EMPTY_MANAGE,
-      logo: { ref: 'x', alt: 'y' },
-      abn: '53004085616',
       legalName: 'MONDA PAC PTY LTD',
+      tradingName: 'Mondapac',
       postalAddress: {
         street: 'U 10 80 Hornibrook Esp',
         city: 'Clontarf',
@@ -122,20 +108,15 @@ describe('protected helpers', () => {
         postcode: '4019',
         country: 'AU',
       },
-      analyticsId: 'G-ABC123XYZ9',
-    });
+    };
+    const draft = { ...manageDraftOf(saved), analyticsId: ' G-ABC123XYZ9 ' };
+    expect(manageBody(draft, saved)).toEqual({ ...saved, analyticsId: 'G-ABC123XYZ9' });
     expect(manageBody(manageDraftOf(EMPTY_MANAGE), EMPTY_MANAGE)).toEqual(EMPTY_MANAGE);
   });
 
   it('finds the fields the API would refuse', () => {
     const base = manageDraftOf(EMPTY_MANAGE);
     expect(manageProblems(base)).toEqual([]);
-    expect(manageProblems({ ...base, city: 'Clontarf' })).toEqual([
-      'street',
-      'state',
-      'postcode',
-      'country',
-    ]);
     expect(
       manageProblems({
         ...base,
@@ -144,10 +125,8 @@ describe('protected helpers', () => {
         googleVerification: '<meta>',
         bingVerification: 'short',
         analyticsId: 'UA-1-1',
-        legalName: 'A <b>',
       }),
     ).toEqual([
-      'legalName',
       'contactEmail',
       'contactPhone',
       'googleVerification',
@@ -160,10 +139,15 @@ describe('protected helpers', () => {
 describe('protected cards', () => {
   it('shows the cards; without the manage key there is no switch and the fields are read only', () => {
     mount(answer(), false);
-    expect(screen.getByText('Business details')).toBeTruthy();
+    expect(screen.getByText('Contact')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('link', { name: 'Settings › General › Business details' })
+        .getAttribute('href'),
+    ).toBe('/settings/business-details');
     expect(screen.getByText('Verification & analytics')).toBeTruthy();
     expect(screen.queryByRole('switch', { name: 'Let search engines list the site' })).toBeNull();
-    expect(screen.getByLabelText<HTMLInputElement>('Legal name').disabled).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>('Contact email').disabled).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>('Google Analytics 4 ID').disabled).toBe(true);
   });
 
@@ -226,12 +210,14 @@ describe('protected cards', () => {
     ]);
     mount();
     type('Site name', 'Mondapac AU');
-    type('Legal name', 'MONDA PAC PTY LTD');
+    type('Contact email', 'info@shop.example');
     await save();
     await screen.findByText(
       'The other changes are saved, but the protected settings are not. Save again to enter your code.',
     );
-    expect(screen.getByLabelText<HTMLInputElement>('Legal name').value).toBe('MONDA PAC PTY LTD');
+    expect(screen.getByLabelText<HTMLInputElement>('Contact email').value).toBe(
+      'info@shop.example',
+    );
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
   });
 
@@ -265,15 +251,19 @@ describe('protected cards', () => {
 
   it('lets a manage-only admin save the protected part alone, and says what is read only', async () => {
     route([
-      { ok: true, status: 200, body: body(answer({ legalName: 'X PTY LTD' }, { version: 4 })) },
+      {
+        ok: true,
+        status: 200,
+        body: body(answer({ contactEmail: 'info@shop.example' }, { version: 4 })),
+      },
     ]);
     mount(answer(), true, false);
     expect(
       screen.getByText(
-        'You can change the indexing switch, business details and codes, but not the other settings.',
+        'You can change the indexing switch, contact details and codes, but not the other settings.',
       ),
     ).toBeTruthy();
-    type('Legal name', 'X PTY LTD');
+    type('Contact email', 'info@shop.example');
     await save();
     await waitFor(() => expect(writes().length).toBe(1));
     expect(writes()[0]![1]).toBe('storefront/admin/seo/protected');
@@ -286,11 +276,13 @@ describe('protected cards', () => {
     ]);
     mount();
     type('Site name', 'Mondapac AU');
-    type('Legal name', 'MONDA PAC PTY LTD');
+    type('Contact email', 'info@shop.example');
     await save();
     await screen.findByText(
       'The other changes are saved, but someone changed the protected settings meanwhile. Reload the page and try again.',
     );
-    expect(screen.getByLabelText<HTMLInputElement>('Legal name').value).toBe('MONDA PAC PTY LTD');
+    expect(screen.getByLabelText<HTMLInputElement>('Contact email').value).toBe(
+      'info@shop.example',
+    );
   });
 });

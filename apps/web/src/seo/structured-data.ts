@@ -25,9 +25,10 @@ const SCHEMA = 'https://schema.org';
 const DESCRIPTION_MAX = 5000;
 
 /**
- * The business facts of the OnlineStore node (SEO settings, phase 3). The texts come from the SEO
- * tab's Business details card; the ABN and the social links from the Social media settings (the
- * footer's answer, so the two never differ); the logo from the Market's site icon. Every value
+ * The business facts of the OnlineStore node (SEO settings, phase 3). The names, address and ABN
+ * come from Settings › General › Business details and the social links from the Social media
+ * settings, both through the footer's answer, so the footer and the markup never differ; the
+ * contact email and phone from the SEO settings; the logo from the Market's site icon. Every value
  * has already been checked by its reader (`seo-settings.ts`, `footer-details.ts`).
  */
 export interface StoreBusinessInfo {

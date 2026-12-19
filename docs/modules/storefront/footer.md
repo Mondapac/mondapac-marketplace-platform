@@ -105,13 +105,15 @@ footer (`BUILT_IN_FOOTER`, Market-neutral, only pages the app serves), so the fo
   only. The about text shows only its first sentence on a phone.
 - Contact lines: support email from Support contact (the built-in address while none is set);
   "Delivering to ... Change" opens the Deliver-to window; social icons from Social media.
-- Bottom bar: `© {year} {brand}` with the year from the clock, ` · ABN` from Social media until phase 4 moves
-  the company line (legal name, ABN) to Business details; Terms, Privacy and Cookies are always drawn; the
+- Bottom bar: `© {year} {company}` with the year from the clock, the legal name from Settings › Business
+  details (the brand name while none is set) and ` · ABN` from the same page (phase 4; the public read
+  `settings/public/footer` carries `legalName`, `tradingName`, `abn` and the address, the address only when
+  all five parts are set); Terms, Privacy and Cookies are always drawn; the
   chosen payment marks (drawn in the brand's colours, no official artwork bundled) and the Back to top button.
 - Drift guard: `test/footer-page.spec.tsx` checks every link of the built-in footer, and every site page
   the API marks `live` in `FOOTER_SITE_PAGES`, against the real routes of `apps/web/app`.
-- The old `footer.*` message keys (trust, columns, links) are no longer read; phase 4 removes them
-  (`footer.email` stays: the contact form and the assistant read it).
+- Phase 4 removed the old `footer.*` message keys (trust, about, columns and their links) and their draft
+  fa/ar rows; `footer.email` stays (the contact form and the assistant read it).
 
 ## Deferred (register: docs/future-enhancements)
 

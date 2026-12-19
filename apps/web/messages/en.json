@@ -95,59 +95,12 @@
     "sponsored": "Sponsored"
   },
   "footer": {
-    "trust": {
-      "certificates": "Certificates checked",
-      "certificates-body": "Certificates are reviewed by our team before they show.",
-      "delivery": "Local sellers, clear delivery",
-      "delivery-body": "Minimum orders are shown for each seller, and delivery is priced at checkout.",
-      "gst": "Prices include GST",
-      "gst-body": "Shipping is shown for each seller before you pay.",
-      "secure": "Secure checkout",
-      "secure-body": "Card details are handled by our payment provider, not stored by us."
-    },
-    "about": "Mondapac is a Brisbane marketplace for local food sellers: butchers, bakers, pantry makers and more. Every product shows where it comes from, and certificates are checked by our team before a label appears. Prices include GST, each seller shows its own minimum order, and delivery is priced at checkout.",
     "email": "support@mondapac.com.au",
     "delivering": "Delivering to {area}",
     "delivering-near": "Delivering near {area}",
     "social": "Social media",
-    "shop": "Shop",
-    "shop-links": {
-      "browse": "Browse products",
-      "offers": "Offers",
-      "best-sellers": "Best sellers",
-      "new": "New this week",
-      "express": "Express, same day",
-      "sellers": "Sellers",
-      "brands": "Brands",
-      "certified": "Certified products",
-      "saved": "Saved lists"
-    },
-    "help": "Help",
-    "help-links": {
-      "delivery": "Delivery and minimum orders",
-      "track": "Track my order",
-      "returns": "Returns and refunds",
-      "contact": "Contact support",
-      "faq": "Help centre"
-    },
-    "sell": "Sell with us",
-    "sell-links": {
-      "become": "Become a seller",
-      "sign-in": "Seller sign in",
-      "guidelines": "Seller guidelines",
-      "seller-terms": "Seller terms",
-      "labels": "Certificate labels"
-    },
-    "company": "Mondapac",
-    "company-links": {
-      "about": "About us",
-      "terms": "Terms of use",
-      "privacy": "Privacy policy",
-      "cookies": "Cookie settings",
-      "review-policy": "Review policy"
-    },
-    "copyright": "© {year} {name}",
-    "copyright-abn": "© {year} {name} · ABN {abn}",
+    "copyright": "© {year} <company>{name}</company>",
+    "copyright-abn": "© {year} <company>{name}</company> · ABN {abn}",
     "change": "Change",
     "terms": "Terms",
     "privacy": "Privacy",

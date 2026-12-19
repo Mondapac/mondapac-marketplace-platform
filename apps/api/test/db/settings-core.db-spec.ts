@@ -678,6 +678,9 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
       expect(footer.ok && footer.value).toEqual({
         social: [{ network: 'instagram', url: link }],
         abn: null,
+        legalName: null,
+        tradingName: null,
+        address: null,
       });
       const history = await owner.query(
         'SELECT value FROM settings.market_setting_history WHERE market_id = $1 AND code = $2',

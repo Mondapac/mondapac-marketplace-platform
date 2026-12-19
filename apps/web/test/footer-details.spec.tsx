@@ -65,6 +65,9 @@ describe('footer details answer', () => {
         { network: 'x', url: 'https://x.com/mondapac' },
       ],
       abn: '51824753556',
+      legalName: null,
+      tradingName: null,
+      address: null,
     });
   });
 
@@ -73,6 +76,37 @@ describe('footer details answer', () => {
     expect(footerDetailsOf('x')).toEqual(NO_FOOTER_DETAILS);
     expect(footerDetailsOf({ social: 'x', abn: 12 })).toEqual(NO_FOOTER_DETAILS);
     expect(footerDetailsOf({ social: [], abn: '1234' })).toEqual(NO_FOOTER_DETAILS);
+  });
+
+  it('takes the Business details only when each text is plain and the address whole', () => {
+    const address = {
+      street: 'U 10 80 Example Esp',
+      city: 'Clontarf',
+      state: 'QLD',
+      postcode: '4019',
+      country: 'AU',
+    };
+    expect(
+      footerDetailsOf({ social: [], abn: null, legalName: 'MONDA PAC PTY LTD', address }),
+    ).toMatchObject({ legalName: 'MONDA PAC PTY LTD', tradingName: null, address });
+    const refused = ['', ' MONDA', 'A<b>', 'A\u202EB', 'A\nB', 'A\u3164B', 'A  B', 'none', 'NONE'];
+    const more = ['Cafe\u0301', 'e\u0301\u0301\u0301', 'M\u0410ND\u0410', 'A'.repeat(151), 12];
+    for (const legalName of [...refused, ...more]) {
+      expect(footerDetailsOf({ social: [], legalName }).legalName).toBeNull();
+    }
+    expect(footerDetailsOf({ social: [], tradingName: 'B'.repeat(100) }).tradingName).toBe(
+      'B'.repeat(100),
+    );
+    expect(footerDetailsOf({ social: [], tradingName: 'B'.repeat(101) }).tradingName).toBeNull();
+    expect(footerDetailsOf({ social: [], legalName: 'شرکت\u200Cنمونه' }).legalName).toBe(
+      'شرکت\u200Cنمونه',
+    );
+    expect(
+      footerDetailsOf({ social: [], address: { ...address, country: 'au' } }).address,
+    ).toBeNull();
+    expect(
+      footerDetailsOf({ social: [], address: { ...address, street: undefined } }).address,
+    ).toBeNull();
   });
 
   it('checks a link: https, own host, no port, no white space', () => {
@@ -102,7 +136,11 @@ describe('Footer', () => {
   it('hides the whole icon row and shows no ABN when nothing is set', () => {
     const footer = mount();
     expect(within(footer).queryByRole('group', { name: 'Social media' })).toBeNull();
-    expect(within(footer).getByText(`© ${YEAR} Mondapac`)).toBeTruthy();
+    expect(
+      within(footer).getByText(
+        (_, el) => el?.tagName === 'SPAN' && el.textContent === `© ${YEAR} Mondapac`,
+      ),
+    ).toBeTruthy();
     expect(footer.textContent).not.toContain('ABN');
     expect(footer.textContent).not.toContain('00 000 000 000');
   });
@@ -126,7 +164,21 @@ describe('Footer', () => {
       expect(a.getAttribute('target')).toBe('_blank');
       expect(a.getAttribute('rel')).toBe('noopener noreferrer');
     }
-    expect(within(footer).getByText(`© ${YEAR} Mondapac · ABN 51 824 753 556`)).toBeTruthy();
+    expect(
+      within(footer).getByText(
+        (_, el) =>
+          el?.tagName === 'SPAN' && el.textContent === `© ${YEAR} Mondapac · ABN 51 824 753 556`,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('names the legal entity from Business details in the company line', () => {
+    const footer = mount({ social: [], abn: '51824753556', legalName: 'MONDA PAC PTY LTD' });
+    const name = within(footer).getByText('MONDA PAC PTY LTD');
+    expect(name.tagName).toBe('BDI');
+    expect(name.parentElement!.textContent).toBe(
+      `© ${YEAR} MONDA PAC PTY LTD · ABN 51 824 753 556`,
+    );
   });
 
   it('says Help centre where it said FAQs', () => {

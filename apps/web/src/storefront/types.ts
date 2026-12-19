@@ -243,6 +243,23 @@ export interface FooterDetails {
   readonly social: readonly { readonly network: FooterNetwork; readonly url: string }[];
   /** The company ABN as eleven digits; null shows none. */
   readonly abn: string | null;
+  /**
+   * Settings › General › Business details (footer management phase 4): the legal name for the
+   * copyright line, the trading name and address for the search engines. Null: not set.
+   */
+  readonly legalName?: string | null;
+  readonly tradingName?: string | null;
+  readonly address?: BusinessAddress | null;
+}
+
+/** The company's address, all five parts. */
+export interface BusinessAddress {
+  readonly street: string;
+  readonly city: string;
+  readonly state: string;
+  readonly postcode: string;
+  /** ISO 3166-1 alpha-2. */
+  readonly country: string;
 }
 
 import type { FooterPage } from './footer-page.ts';

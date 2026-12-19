@@ -23,11 +23,22 @@ export function verificationOf(site: SiteSeo): Pick<Metadata, 'verification'> {
   };
 }
 
-/** The OnlineStore node's business facts from the settings, the footer answer and the site icon. */
+/**
+ * The OnlineStore node's business facts. The legal and trading names, the address and the ABN come
+ * from Business details through the footer answer (footer management phase 4: one source, so the
+ * footer and the markup never differ); the contact email and phone from the SEO settings; the logo
+ * from the site icon.
+ */
 export function businessOf(site: SiteSeo, shell: StorefrontContent): StoreBusinessInfo {
   const logo = uploadedIconUrl(site, 'icon-512.png');
+  const footer = shell.footer;
   return {
-    organization: site.organization,
+    organization: {
+      ...site.organization,
+      legalName: footer?.legalName ?? null,
+      tradingName: footer?.tradingName ?? null,
+      postalAddress: footer?.address ?? null,
+    },
     abn: shell.footer?.abn ?? null,
     sameAs: (shell.footer?.social ?? []).map((link) => link.url),
     ...(logo === undefined || !logo.startsWith('https://') ? {} : { logo }),
