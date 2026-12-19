@@ -4,9 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  # GitHub merge queue: each queued pull request is tested again on top of the newest main (plus
+  # the pull requests ahead of it in the queue) before it lands. The queue runs the full main
+  # matrix (both Node versions), the same jobs a push to main runs.
+  merge_group:
 
 # A newer push to a pull request cancels its older run. On main every commit gets its own group
-# and is never cancelled, so each merge gets a CI verdict of its own.
+# and is never cancelled, so each merge gets a CI verdict of its own. A merge queue run takes the
+# same rule as main: its own group (its sha), never cancelled by another queue entry.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -546,3 +551,26 @@ jobs:
           # parallel load a unit sometimes could not start its transaction in time (owner
           # decision 2026-10-20). Local runs keep the default.
           TEST_DB_MAX_WORKERS: '2'
+
+  # One check that stands for the whole run, for the branch rule and the merge queue to require:
+  # it passes only when every job above passed. A failed, cancelled or skipped job turns it red,
+  # so requiring this one check hides nothing. The job names of the Node matrix differ between a
+  # pull request (.nvmrc only) and the queue or main (both versions); this name does not.
+  ci-result:
+    name: CI result
+    if: always()
+    needs: [verify, ops-data-smoke, lint, api-tests, package-tests, db-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "::error::A CI job ended with '$result'."
+              exit 1
+            fi
+          done
