@@ -73,7 +73,14 @@ export function ServiceAreaNamesPanel({
   // After a stale or missing area: read the switches again; a failed read keeps what is shown.
   const reloadSwitches = async () => {
     const result = await callApi<AreaSwitches>('GET', AREA_SWITCHES_PATH);
-    if (result.ok) setSwitches(result.body);
+    if (!result.ok) return;
+    setSwitches(result.body);
+    // An open dialog sends the version just read, so a second try is not stale again.
+    setAsked((open) => {
+      if (open === null) return open;
+      const fresh = result.body.areas.find((row) => row.code === open.area.code);
+      return fresh === undefined ? null : { ...open, area: fresh };
+    });
   };
   const canManage = switches?.canManage === true;
   const nameOfArea = (area: AreaRow) => area.names[initial.defaultLanguage]?.name ?? area.code;
