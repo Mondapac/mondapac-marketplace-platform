@@ -23,6 +23,7 @@ import { FormSaveBar, useEditorLeaveGuard } from '../shared/form-save-bar.tsx';
 import { When } from '../shared/when.tsx';
 import { BrandBulkDialog } from './brand-bulk-dialog.tsx';
 import { BrandConfirmDialog, type ConfirmKind } from './brand-confirm-dialog.tsx';
+import { BrandHistory } from './brand-history.tsx';
 import { uploadProblemOf, type BrandProblem } from './brand-errors.ts';
 import {
   EMPTY_FORM,
@@ -644,6 +645,11 @@ export function BrandPage({
                   </dd>
                 </dl>
               </Card>
+              <BrandHistory
+                brandId={brand.id}
+                proposedBySellerName={brand.proposedBySellerName}
+                reloadKey={`${brand.version}:${brand.updatedAt}`}
+              />
             </div>
           )}
         </div>
