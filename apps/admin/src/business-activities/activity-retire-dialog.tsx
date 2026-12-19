@@ -80,10 +80,10 @@ export function ActivityRetireDialog({
   useEffect(() => {
     if (!deactivating) return;
     let current = true;
-    void callApi<ActivityPage>('GET', `${API_ACTIVITIES}?status=active&limit=100`).then(
+    void callApi<Partial<ActivityPage>>('GET', `${API_ACTIVITIES}?status=active&limit=100`).then(
       (answer) => {
         if (!current) return;
-        if (!answer.ok || !Array.isArray(answer.body.items)) {
+        if (!answer.ok || answer.body.items === undefined) {
           setOptions([]);
           return;
         }
@@ -149,12 +149,12 @@ export function ActivityRetireDialog({
     const byId = new Map(rows.map((row) => [row.id, row]));
     setRefused(
       failed.map((result) => ({
-        name: nameOf(byId.get(result.id) ?? ({ id: result.id, code: result.id } as RetireRow)),
+        name: ((row) => (row === undefined ? result.id : nameOf(row)))(byId.get(result.id)),
         key: activityProblemOf({
           status: 409,
           code: result.code ?? 'unknown',
           ...(result.fields === undefined ? {} : { details: { fields: result.fields } }),
-        } as never).key,
+        }).key,
       })),
     );
     if (done > 0) onChanged(done);

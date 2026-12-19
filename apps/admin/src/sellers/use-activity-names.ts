@@ -10,12 +10,12 @@ export interface ActivityName {
 }
 
 interface Page {
-  readonly items: readonly {
+  readonly items?: readonly {
     readonly id: string;
     readonly code: string;
     readonly names: Readonly<Record<string, string>>;
   }[];
-  readonly locales: { readonly default: string };
+  readonly locales?: { readonly default: string };
 }
 
 /**
@@ -28,7 +28,7 @@ export function useActivityNames(): readonly ActivityName[] {
   useEffect(() => {
     let current = true;
     void callApi<Page>('GET', 'catalog/admin/business-activities?limit=100').then((result) => {
-      if (!current || !result.ok || !Array.isArray(result.body.items)) return;
+      if (!current || !result.ok || result.body.items === undefined) return;
       const locale = result.body.locales?.default ?? 'en';
       setNames(
         result.body.items.map((item) => ({ id: item.id, name: item.names[locale] ?? item.code })),

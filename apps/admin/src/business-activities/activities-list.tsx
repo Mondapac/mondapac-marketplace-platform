@@ -353,8 +353,8 @@ function useCategoryOptions(): readonly { readonly value: string; readonly label
   const [options, setOptions] = useState<readonly { value: string; label: string }[]>([]);
   useEffect(() => {
     let current = true;
-    void callApi<CategoryTree>('GET', API_CATEGORIES).then((answer) => {
-      if (!current || !answer.ok || !Array.isArray(answer.body.categories)) return;
+    void callApi<Partial<CategoryTree>>('GET', API_CATEGORIES).then((answer) => {
+      if (!current || !answer.ok || answer.body.categories === undefined) return;
       setOptions(
         answer.body.categories
           .filter((category) => category.depth <= CATEGORY_MAX_DEPTH)
