@@ -1107,6 +1107,113 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         lines: [{ orderLineId: o.lineId, quantity }],
         expectedRefunds,
       });
+    /**
+     * Two seller refunds of one seller, in turn at the seller's guard, and neither ever waits on a
+     * lock in PostgreSQL. A waiter on a lock that a paused unit of this Jest worker holds has only
+     * the role's lock_timeout (3 s): sent at once, a pause of the worker longer than that while
+     * the first held the guard row ended the second with 55P03 on CI (main 85ed013, 19 Dec 2026).
+     *
+     * So the first to reach the refund's tax step goes on and stops in its writing unit right
+     * after it made and locked the guard row; the other stops at the tax step, its read of the
+     * seller order already done and its writing unit not yet open. Then an outside insert and lock
+     * of the guard row, with no wait, must end with 55P03 (the first's unit holds the row); the
+     * first commits and settles, and only then does the other go on.
+     * `together` starts both at once; otherwise the second starts once the first holds the guard.
+     * Answers the results in the order of `requests`, and which of the two went first.
+     */
+    const inTurnAtGuard = async <T>(
+      sellerId: Id<'Seller'>,
+      requests: readonly [
+        (use: OrderingDependencies) => Promise<T>,
+        (use: OrderingDependencies) => Promise<T>,
+      ],
+      together: boolean,
+    ): Promise<{ readonly results: readonly [T, T]; readonly first: 0 | 1 }> => {
+      const base = deps;
+      const signal = () => {
+        let fire!: () => void;
+        const fired = new Promise<void>((resolve) => (fire = resolve));
+        return { fire, fired };
+      };
+      const firstHolds = signal();
+      const firstGo = signal();
+      const otherParked = signal();
+      const otherGo = signal();
+
+      // The refund's tax step runs once per request, before its writing unit opens (refund-flow
+      // executeRefund): the second call is the other request, parked there.
+      let atTax = 0;
+      const tax = Object.create(base.tax) as typeof base.tax;
+      tax.reverseRefundTax = async (...args) => {
+        atTax += 1;
+        if (atTax === 2) {
+          otherParked.fire();
+          await otherGo.fired;
+        }
+        return base.tax.reverseRefundTax(...args);
+      };
+      let atGuard = 0;
+      const refunds = Object.create(base.refunds) as typeof base.refunds;
+      refunds.guardSellerRefunds = async (...args) => {
+        const guard = await base.refunds.guardSellerRefunds(...args);
+        atGuard += 1;
+        if (atGuard === 1) {
+          firstHolds.fire();
+          await firstGo.fired;
+        }
+        return guard;
+      };
+      const use = { ...base, tax, refunds };
+      const tagged = (index: 0 | 1) => requests[index](use).then((result) => ({ index, result }));
+
+      const one = tagged(0);
+      if (!together) await firstHolds.fired;
+      const two = tagged(1);
+      await Promise.all([firstHolds.fired, otherParked.fired]);
+
+      // The first's unit holds the guard row: made (not yet committed) or locked by its update.
+      const tryGuard = async () => {
+        await sql.query('BEGIN');
+        try {
+          await sql.query("SET LOCAL lock_timeout = '1ms'");
+          await sql.query(
+            `INSERT INTO ordering.seller_refund_guards
+               (market_id, tenant_id, seller_id, checked_at, last_alerted_at, alerts)
+             VALUES ($1, $2, $3, now(), NULL, 0) ON CONFLICT DO NOTHING`,
+            [market.marketId, market.tenantId, sellerId],
+          );
+          await sql.query(
+            `SELECT 1 FROM ordering.seller_refund_guards
+              WHERE market_id = $1 AND seller_id = $2 FOR UPDATE`,
+            [market.marketId, sellerId],
+          );
+          return 'free';
+        } catch (error) {
+          if ((error as { code?: string }).code === '55P03') return 'held';
+          throw error;
+        } finally {
+          await sql.query('ROLLBACK');
+        }
+      };
+      expect(await tryGuard()).toBe('held');
+
+      firstGo.fire();
+      const first = (await Promise.race([one, two])).index;
+      otherGo.fire();
+      const [a, b] = await Promise.all([one, two]);
+      return { results: [a.result, b.result], first };
+    };
+    /** One unit marked unavailable on a seller order, with the dependencies given. */
+    const refundOne = (
+      use: OrderingDependencies,
+      sellerId: Id<'Seller'>,
+      o: { sellerOrderId: Id<'SellerOrder'>; lineId: Id<'OrderLine'> },
+    ) =>
+      new SellerMarkUnavailable(gate, use).execute(sellerOf(sellerId), {
+        sellerOrderId: o.sellerOrderId,
+        lines: [{ orderLineId: o.lineId, quantity: 1 }],
+        expectedRefunds: 0,
+      });
     const storedOf = async (refundId: string) =>
       (
         await sql.query<{
@@ -1317,8 +1424,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
 
     it('lets one of two requests sent at once through, never both', async () => {
       const o = await paidOrder();
+      const request = (use: OrderingDependencies) => refundOne(use, o.sellerId, o);
 
-      const both = await Promise.all([unavailable(o, 1), unavailable(o, 1)]);
+      // Both read the seller order before either writes; the second writes after the first.
+      const { results: both } = await inTurnAtGuard(o.sellerId, [request, request], true);
 
       expect(both.filter((r) => r.ok)).toHaveLength(1);
       const refused = both.find((r) => !r.ok);
@@ -3065,7 +3174,11 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         const a = await paidOrder(sellerId);
         const b = await paidOrder(sellerId);
 
-        const both = await Promise.all([unavailable(a, 1), unavailable(b, 1)]);
+        const { results: both } = await inTurnAtGuard(
+          sellerId,
+          [(use) => refundOne(use, sellerId, a), (use) => refundOne(use, sellerId, b)],
+          true,
+        );
 
         expect(both.filter((r) => r.ok)).toHaveLength(1);
         expect(both.find((r) => !r.ok)).toEqual({
@@ -3075,48 +3188,28 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         expect(gateway.refunds).toHaveLength(1);
       });
 
-      it('makes a second refund of a new seller wait for the first under the guard, then count it', async () => {
+      it("holds a new seller's guard row through the first refund's unit, and the second then counts it", async () => {
         const sellerId = ids.next<'Seller'>();
         await setCap(sellerId, 1, '9999999999');
         const a = await paidOrder(sellerId);
         const b = await paidOrder(sellerId);
-        // The first refund stops right after it made and locked the seller's guard row.
-        const real = deps.refunds;
-        let entered!: () => void;
-        const inGuard = new Promise<void>((resolve) => (entered = resolve));
-        let release!: () => void;
-        const held = new Promise<void>((resolve) => (release = resolve));
-        const holding = Object.create(real) as typeof real;
-        holding.guardSellerRefunds = async (...args) => {
-          const guard = await real.guardSellerRefunds(...args);
-          entered();
-          await held;
-          return guard;
-        };
-        const first = new SellerMarkUnavailable(gate, { ...deps, refunds: holding }).execute(
-          sellerOf(sellerId),
-          {
-            sellerOrderId: a.sellerOrderId,
-            lines: [{ orderLineId: a.lineId, quantity: 1 }],
-            expectedRefunds: 0,
-          },
+        // The first refund stops right after it made and locked the seller's guard row; an
+        // outside insert and lock of the row then ends with 55P03 (the row is held), and the
+        // second, sent then, goes on only once the first committed. That the guard counts only
+        // after it locked the row is read in guardSellerRefunds, not timed here: a second unit
+        // waiting on the lock would again depend on this worker never pausing for 3 s.
+        const {
+          results: [first, second],
+          first: went,
+        } = await inTurnAtGuard(
+          sellerId,
+          [(use) => refundOne(use, sellerId, a), (use) => refundOne(use, sellerId, b)],
+          false,
         );
-        await inGuard;
-        const second = unavailable(b, 1);
-        // Wait until the second is blocked on the guard row the first holds.
-        for (let tries = 0; ; tries += 1) {
-          const blocked = await sql.query<{ n: string }>(
-            `SELECT count(*) AS n FROM pg_stat_activity
-              WHERE cardinality(pg_blocking_pids(pid)) > 0 AND query ILIKE '%seller_refund_guards%'`,
-          );
-          if (blocked.rows[0]!.n !== '0') break;
-          if (tries > 200) throw new Error('the second refund never waited on the guard row');
-          await new Promise((resolve) => setTimeout(resolve, 25));
-        }
-        release();
 
-        expect((await first).ok).toBe(true);
-        expect(await second).toEqual({
+        expect(went).toBe(0);
+        expect(first.ok).toBe(true);
+        expect(second).toEqual({
           ok: false,
           error: { code: 'ordering.refund-limit-reached', limit: 'count' },
         });
