@@ -4,6 +4,7 @@ import { TEST_POSTAL_AREA_DIRS } from '../../../test/support/test-config';
 import {
   dissolvePolygons,
   MAX_OUTLINE_POINTS,
+  MAX_OUTLINE_POSTAL_AREAS,
   PostalAreaOutlines,
   simplifyPolygons,
 } from './service-area-outline';
@@ -102,5 +103,22 @@ describe('PostalAreaOutlines', () => {
     expect(built?.source.attribution).toBe(
       'Based on Australian Bureau of Statistics data, CC BY 4.0, simplified',
     );
+  });
+
+  it('answers a whole-country list as too large from a count, without dissolving', () => {
+    const built = outlines.build(market('AU'), ['0000-9999']);
+    expect(built?.postalAreas).toBeGreaterThan(MAX_OUTLINE_POSTAL_AREAS);
+    expect(built?.boundary.coordinates).toEqual([]);
+    expect(built?.points).toBeGreaterThan(MAX_OUTLINE_POINTS);
+  });
+
+  it('answers the same list again from memory, and keeps a missing file as none', () => {
+    const fresh = new PostalAreaOutlines(TEST_POSTAL_AREA_DIRS);
+    const first = fresh.build(market('ZZ'), ['1000001-1000002']);
+    expect(fresh.build(market('ZZ'), ['1000001-1000002'])).toBe(first);
+    expect(fresh.build(market('ZZ'), ['3000001'])).not.toBe(first);
+    const none = new PostalAreaOutlines([path.join(__dirname, 'no-such-dir')], 10);
+    expect(none.build(market('ZZ'), ['1'])).toBeNull();
+    expect(none.build(market('ZZ'), ['2'])).toBeNull();
   });
 });

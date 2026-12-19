@@ -19,6 +19,16 @@ const MIN_AREA_SQUARE_DEGREES = 0.0001;
 const DECIMALS = 4;
 /** The storefront map's cap (service-area-boundaries.ts): a browser draws every point. */
 export const MAX_OUTLINE_POINTS = 20_000;
+/**
+ * The most postal areas one outline is built from. Dissolving costs about the square of the shared
+ * edges, so a list that covers more (a whole state) is answered as too large from a cheap count of
+ * its raw points, without dissolving (Hassan's review of #1958). Greater Brisbane covers 128.
+ */
+export const MAX_OUTLINE_POSTAL_AREAS = 500;
+/** How long a parsed postal-area file is kept after its last use (about 55 MB for AU). */
+export const POSTAL_AREA_FILE_KEPT_MS = 60_000;
+/** How many built outlines are kept, so the same list checked again is answered from memory. */
+const KEPT_OUTLINES = 16;
 
 /** The outline of an area as the server builds it on save (ADR-0060 decision 6). */
 export interface BuiltAreaOutline {
@@ -197,10 +207,20 @@ export function buildAreaOutline(
 ): BuiltAreaOutline {
   const covered = postalAreasCovered(file, entries);
   const polygons = covered.flatMap((code) => polygonsOf(file.byPostcode.get(code)!));
+  const { name, licence, attribution } = file.source;
+  if (covered.length > MAX_OUTLINE_POSTAL_AREAS) {
+    let raw = 0;
+    for (const polygon of polygons) for (const ring of polygon) raw += ring.length;
+    return {
+      boundary: { type: 'MultiPolygon', coordinates: [] },
+      source: { name, licence, attribution },
+      postalAreas: covered.length,
+      points: Math.max(raw, MAX_OUTLINE_POINTS + 1),
+    };
+  }
   const coordinates = simplifyPolygons(dissolvePolygons(polygons));
   let points = 0;
   for (const polygon of coordinates) for (const ring of polygon) points += ring.length;
-  const { name, licence, attribution } = file.source;
   return {
     boundary: { type: 'MultiPolygon', coordinates },
     source: { name, licence, attribution },
@@ -212,18 +232,57 @@ export function buildAreaOutline(
 /**
  * Builds a ServiceArea's outline from the Market's bundled postal-area file (ADR-0060 decision 6):
  * config/postal-areas/<MARKET>/postal-areas.geojson, read when an area is checked or saved and
- * dropped after (the AU file takes about 55 MB of heap once parsed), never at boot or on a map
- * read. Nothing calls an outside service. A Market without a file answers null: its areas have no
+ * dropped a minute after its last use (the AU file takes about 55 MB of heap once parsed; a form's
+ * Check and Save come seconds apart), never at boot or on a map read. The last 16 outlines are kept
+ * too, so the same list checked again costs nothing. Nothing calls an outside service. A Market without a file answers null: its areas have no
  * outline. An unreadable or invalid file throws.
  */
 export class PostalAreaOutlines {
-  constructor(private readonly directories: readonly string[]) {}
+  /** The parsed file of a Market, dropped {@link POSTAL_AREA_FILE_KEPT_MS} after its last use. */
+  readonly #files = new Map<
+    MarketId,
+    { readonly file: PostalAreaFile | null; timer: ReturnType<typeof setTimeout> }
+  >();
+  /** The latest outlines built, by Market and entry list, oldest first. */
+  readonly #outlines = new Map<string, BuiltAreaOutline>();
+
+  constructor(
+    private readonly directories: readonly string[],
+    private readonly keptMs: number = POSTAL_AREA_FILE_KEPT_MS,
+  ) {}
 
   build(market: MarketId, entries: readonly string[]): BuiltAreaOutline | null {
-    for (const directory of this.directories) {
-      const file = loadPostalAreaFile(directory, market);
-      if (file !== undefined) return buildAreaOutline(file, entries);
+    const cacheKey = `${market}\n${entries.join('\n')}`;
+    const kept = this.#outlines.get(cacheKey);
+    if (kept !== undefined) return kept;
+    const file = this.#fileOf(market);
+    if (file === null) return null;
+    const built = buildAreaOutline(file, entries);
+    this.#outlines.set(cacheKey, built);
+    if (this.#outlines.size > KEPT_OUTLINES) {
+      this.#outlines.delete(this.#outlines.keys().next().value!);
     }
-    return null;
+    return built;
+  }
+
+  /** The Market's file, read once and kept a short while; a read error is never kept. */
+  #fileOf(market: MarketId): PostalAreaFile | null {
+    const held = this.#files.get(market);
+    if (held !== undefined) {
+      held.timer.refresh();
+      return held.file;
+    }
+    let file: PostalAreaFile | null = null;
+    for (const directory of this.directories) {
+      const found = loadPostalAreaFile(directory, market);
+      if (found !== undefined) {
+        file = found;
+        break;
+      }
+    }
+    const timer = setTimeout(() => this.#files.delete(market), this.keptMs);
+    timer.unref();
+    this.#files.set(market, { file, timer });
+    return file;
   }
 }
