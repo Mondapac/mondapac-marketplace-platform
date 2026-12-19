@@ -149,7 +149,8 @@ export class PrismaDietReviewRepository implements DietReviewRepository {
     const rows = await this.prisma.tx(market).catalogProductDietReview.findMany({
       where: listWhere(market, filter),
       orderBy:
-        page.sort === 'decided'
+        // The open tab has no decision time: it is always in the opened order.
+        page.sort === 'decided' && filter.status !== 'open'
           ? [
               // A status tab has decided_at all null (open) or all set, so the plain order lets
               // `product_diet_reviews_decided_idx` serve it; "All" puts open rows last.
@@ -279,7 +280,7 @@ export class PrismaDietReviewSourceReader implements DietReviewSourceReader {
         attributeValues: revision === undefined ? null : valuesOf(revision.attributeValues),
         authorAccountIds:
           revision === undefined
-            ? []
+            ? null
             : ([revision.authorAccountId, revision.actingAdminAccountId].filter(
                 (id): id is string => id !== null,
               ) as Id<'Account'>[]),

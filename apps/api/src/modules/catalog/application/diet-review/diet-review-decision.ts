@@ -144,9 +144,9 @@ async function decide(
       [{ productId: review.state.productId, revisionId: review.state.revisionId }],
       'en',
     );
-    const authors = facts.get(review.state.revisionId)?.authorAccountIds;
+    const authors = facts.get(review.state.revisionId)?.authorAccountIds ?? null;
     // Unreadable authors: refuse (fail closed), never a decision on what may be one's own.
-    if (authors === undefined) return err({ code: 'access.unavailable' } as const);
+    if (authors === null) return err({ code: 'access.unavailable' } as const);
     if (authors.includes(actor.accountId)) {
       return err({ code: 'diet-review.own-submission' } as const);
     }

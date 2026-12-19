@@ -56,8 +56,8 @@ ALTER TABLE "catalog"."product_diet_reviews"
   ADD CONSTRAINT "product_diet_reviews_reasons_check" CHECK (
     "reasons" IS NOT NULL
     AND array_position("reasons", NULL) IS NULL
-    AND cardinality("reasons") BETWEEN 1 AND 6
-    AND "reasons" <@ ARRAY['legal-claim', 'high-risk-allergen', 'energy-mismatch', 'sample',
+    AND cardinality("reasons") BETWEEN 1 AND 7
+    AND "reasons" <@ ARRAY['legal-claim', 'high-risk-allergen', 'animal-free-claim', 'energy-mismatch', 'sample',
       'buyer-report', 'label-mismatch']::text[]),
   ADD CONSTRAINT "product_diet_reviews_decided_check" CHECK (
     CASE "status"

@@ -27,6 +27,7 @@ import {
 export const DIET_REVIEW_REASONS = [
   'legal-claim',
   'high-risk-allergen',
+  'animal-free-claim',
   'energy-mismatch',
   'sample',
   'buyer-report',
@@ -52,9 +53,9 @@ export const DIET_REVIEW_REJECT_REASONS = [
 export type DietReviewRejectReason = (typeof DIET_REVIEW_REJECT_REASONS)[number];
 
 /**
- * The allergens whose absence an admin checks before a "free from" claim shows (plan section 8:
- * "high-risk allergens"): the ones behind most severe reactions. Tree nuts are named one by one.
- * A Market that does not list one never stores it, so the rule needs no Market.
+ * The allergens behind most severe reactions (plan section 8: "high-risk allergens"). Tree nuts
+ * are named one by one. A complete statement is checked whatever it lists (it also claims the
+ * absence of the other mandatory allergens); this list is what the admin looks at first.
  */
 export const HIGH_RISK_ALLERGENS: readonly string[] = Object.freeze([
   'peanut',
@@ -140,14 +141,11 @@ export function dietReviewReasonsOf(input: {
   if (facts.diet.some((diet) => (LEGAL_CLAIM_DIETS as readonly string[]).includes(diet))) {
     reasons.push('legal-claim');
   }
-  if (
-    facts.statementComplete &&
-    HIGH_RISK_ALLERGENS.some(
-      (code) => !facts.contains.includes(code) && !facts.mayContain.includes(code),
-    )
-  ) {
-    reasons.push('high-risk-allergen');
-  }
+  // A complete statement is a "free from" claim on every mandatory allergen it leaves out (soy,
+  // lupin and sulphites as much as the high-risk ones), so it is always checked (Hassan, PR 1962).
+  if (facts.statementComplete) reasons.push('high-risk-allergen');
+  // "No animal ingredients" reads as free from milk and egg to an allergic buyer.
+  if (facts.diet.includes('no-animal-ingredients')) reasons.push('animal-free-claim');
   if (input.warnings.some((warning) => warning.code === 'food-facts.energy-mismatch')) {
     reasons.push('energy-mismatch');
   }

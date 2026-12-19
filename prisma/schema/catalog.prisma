@@ -1163,7 +1163,8 @@ model CatalogProductDietReview {
   marketId           String                 @map("market_id") @db.VarChar(8)
   tenantId           String                 @map("tenant_id")
   productId          String                 @map("product_id") @db.Uuid
-  /// The owning seller of a SELLER product; null for PLATFORM (the seller filter).
+  /// The owning seller of a SELLER product when the row opened; null for PLATFORM (the seller
+  /// filter). Frozen: a later change of owner shows on the next row, not this one.
   ownerSellerId      String?                @map("owner_seller_id") @db.Uuid
   /// The published revision whose facts the row is about (same product).
   revisionId         String                 @map("revision_id") @db.Uuid
@@ -1171,7 +1172,7 @@ model CatalogProductDietReview {
   factsHash          String                 @map("facts_hash")
   /// open | approved | rejected | superseded.
   status             String
-  /// legal-claim | high-risk-allergen | energy-mismatch | sample | buyer-report | label-mismatch.
+  /// legal-claim | high-risk-allergen | animal-free-claim | energy-mismatch | sample | buyer-report | label-mismatch.
   reasons            String[]
   openedAt           DateTime               @map("opened_at") @db.Timestamptz(6)
   updatedAt          DateTime               @map("updated_at") @db.Timestamptz(6)

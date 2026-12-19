@@ -692,8 +692,10 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   `catalog.product-revision-published.v1` (`catalog.diet-review-intake`, system actor) reads the
   product's CURRENT published revision and decides from its food facts alone
   (`domain/diet-review.ts`): a legal content claim (gluten-free, lactose-free:
-  `legal-claim`), a complete allergen statement that leaves a high-risk allergen out (peanut,
-  each tree nut, sesame, fish, crustacean, mollusc, milk, egg: `high-risk-allergen`), an energy
+  `legal-claim`), any complete allergen statement (it claims the absence of every mandatory
+  allergen it leaves out: `high-risk-allergen`; the high-risk ones, peanut, each tree nut,
+  sesame, fish, crustacean, mollusc, milk and egg, are what the admin checks first), the
+  `no-animal-ingredients` diet (reads as free from milk and egg: `animal-free-claim`), an energy
   that does not read against the macros (`energy-mismatch`, the DA1 warning), or, for facts with
   none of these, the keyed 5% sample (`sample`; HMAC under its own HKDF label of the catalog
   secret, over Market, product and facts fingerprint, so the same facts always draw the same
@@ -702,7 +704,10 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   facts: sorted codes, the statement flag, the basis, the nutrition rows and the ingredients
   text). Same facts again (a redelivery, a revision that changed something else) change nothing;
   changed facts supersede the open row (`superseded`, no decider) and open a new one if they need
-  it; facts an admin already decided never reopen.
+  it; facts an admin already decided never reopen (a rejected seller changes the facts to be
+  reviewed again; asking for a new review of the same facts is FE-20261219-diet-review-ask-again).
+  `owner_seller_id` is the owner at intake time, never updated (a later ownership change shows
+  the old owner on the row; the product read shows the current one).
 - **Decisions.** `GET/POST catalog/admin/diet-reviews[/:id[/approve|/reject]]`, admin only:
   list (`catalog.product.view`; status, reasons, seller, scope; opened/decided sort; pages with
   total), read with the facts (note only for a decider), approve or reject with a reason code
@@ -715,5 +720,6 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   approved (`permissiveFactsShown`, fail closed). `dietFacts` and the search document read it.
 - **Table.** `catalog.product_diet_reviews` (migration 20261219180000): one open row per product
   (partial unique), guard trigger (born open at version 1, only gains reasons while open, decided
-  once, never deleted), column grants. Not yet: export and bulk approve of the super list (with
+  once, never deleted), column grants. Growth: one row per fact change that needs review plus
+  the 5% sample, so a few rows per food product a year; decided rows stay as history. Not yet: export and bulk approve of the super list (with
   the DA3 queue page), the event that reindexes search after a decision (part 2).

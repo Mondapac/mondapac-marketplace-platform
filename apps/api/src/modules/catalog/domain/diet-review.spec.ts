@@ -62,7 +62,7 @@ describe('Diet review reasons (diet and allergen DA2)', () => {
     ).toEqual(['legal-claim']);
   });
 
-  it('sends a complete statement that leaves a high-risk allergen out to review', () => {
+  it('always sends a complete statement to review, even with every high-risk allergen declared', () => {
     expect(
       dietReviewReasonsOf({
         facts: facts({ statementComplete: true, contains: ['milk'] }),
@@ -70,16 +70,23 @@ describe('Diet review reasons (diet and allergen DA2)', () => {
         sampleBucket: NOT_DRAWN,
       }),
     ).toEqual(['high-risk-allergen']);
-  });
-
-  it('needs no high-risk check when every high-risk allergen is declared', () => {
     expect(
       dietReviewReasonsOf({
         facts: facts({ statementComplete: true, contains: [...HIGH_RISK_ALLERGENS] }),
         warnings: [],
         sampleBucket: NOT_DRAWN,
       }),
-    ).toEqual([]);
+    ).toEqual(['high-risk-allergen']);
+  });
+
+  it('sends a no-animal-ingredients claim to review as an animal-free claim', () => {
+    expect(
+      dietReviewReasonsOf({
+        facts: facts({ diet: ['no-animal-ingredients'] }),
+        warnings: [],
+        sampleBucket: NOT_DRAWN,
+      }),
+    ).toEqual(['animal-free-claim']);
   });
 
   it('sends an energy that does not read to review, and samples only facts with no other reason', () => {

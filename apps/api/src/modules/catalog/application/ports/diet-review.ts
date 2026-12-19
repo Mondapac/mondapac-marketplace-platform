@@ -79,8 +79,11 @@ export interface DietReviewProductFacts {
   readonly name: string | null;
   /** The attribute values of the row's revision (its facts), or null when unreadable. */
   readonly attributeValues: AttributeValues | null;
-  /** The accounts behind the row's revision (author and, acting as, the admin behind it). */
-  readonly authorAccountIds: readonly Id<'Account'>[];
+  /**
+   * The accounts behind the row's revision (author and, acting as, the admin behind it); null
+   * when the revision could not be read (a decision is then refused: fail closed).
+   */
+  readonly authorAccountIds: readonly Id<'Account'>[] | null;
 }
 
 /** Reads of products for the Diet review queue, in the caller's unit; no join across modules. */

@@ -410,5 +410,88 @@ describe.each(TEST_MARKETS)(
         ),
       ).rejects.toThrow(/DELETE is not allowed/);
     });
+
+    it('keeps the guard on every path: insert, open row, decision and TRUNCATE', async () => {
+      const { productId, revisionId } = await product(glutenFree);
+      const base = { ...baseOf(market), product_id: productId, revision_id: revisionId };
+      const direct = (row: Record<string, unknown>) =>
+        owner.query(
+          `INSERT INTO catalog.product_diet_reviews (id, market_id, tenant_id, product_id, revision_id,
+           facts_hash, status, reasons, opened_at, updated_at, decided_at, decided_by_account_id,
+           reject_reason, version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(), now(), $9, $10, $11, $12)`,
+          [
+            uuid7(),
+            base.market_id,
+            base.tenant_id,
+            base.product_id,
+            base.revision_id,
+            HASH,
+            row.status ?? 'open',
+            row.reasons ?? ['legal-claim'],
+            row.decided_at ?? null,
+            row.decided_by ?? null,
+            row.reject_reason ?? null,
+            row.version ?? 1,
+          ],
+        );
+      await expect(
+        direct({ status: 'approved', decided_at: new Date(), decided_by: uuid7() }),
+      ).rejects.toThrow(/inserted open at version 1/);
+      await expect(direct({ version: 2 })).rejects.toThrow(/inserted open at version 1/);
+      await expect(direct({ reasons: ['legal-claim', 'legal-claim'] })).rejects.toThrow(
+        /a reason is listed once/,
+      );
+
+      await intake().execute(testCallContext(market, 'system'), { productId });
+      const change = (set: string, params: unknown[] = []) =>
+        owner.query(
+          `UPDATE catalog.product_diet_reviews SET ${set}
+           WHERE market_id = $1 AND product_id = $2 AND status = 'open'`,
+          [code, productId, ...params],
+        );
+      await expect(
+        change(`facts_hash = $3, updated_at = now(), version = version + 1`, [
+          `sha256:${'d'.repeat(64)}`,
+        ]),
+      ).rejects.toThrow(/immutable column changed/);
+      await expect(change(`updated_at = now(), version = version + 2`)).rejects.toThrow(
+        /version must rise by one/,
+      );
+      await expect(
+        change(`reasons = ARRAY['sample'], updated_at = now(), version = version + 1`),
+      ).rejects.toThrow(/an open row only gains reasons/);
+      await expect(
+        change(
+          `reasons = ARRAY['legal-claim', 'legal-claim'], updated_at = now(), version = version + 1`,
+        ),
+      ).rejects.toThrow(/a reason is listed once/);
+      await expect(
+        change(
+          `status = 'approved', reasons = ARRAY['legal-claim', 'sample'], decided_at = now(),
+          decided_by_account_id = $3, updated_at = now(), version = version + 1`,
+          [uuid7()],
+        ),
+      ).rejects.toThrow(/a decision changes no reason/);
+      await expect(
+        change(
+          `status = 'approved', decided_at = now() + interval '1 hour',
+          decided_by_account_id = $3, updated_at = now(), version = version + 1`,
+          [uuid7()],
+        ),
+      ).rejects.toThrow(/decided_at outside tolerance/);
+      await expect(
+        change(
+          `status = 'rejected', decided_at = now(), decided_by_account_id = $3,
+          updated_at = now(), version = version + 1`,
+          [uuid7()],
+        ),
+      ).rejects.toThrow(/product_diet_reviews_decided_check/);
+      await expect(owner.query(`TRUNCATE catalog.product_diet_reviews`)).rejects.toThrow(
+        /append-only, TRUNCATE is not allowed/,
+      );
+      expect(await rows(productId)).toEqual([
+        { status: 'open', reasons: ['legal-claim'], version: 1 },
+      ]);
+    });
   },
 );
