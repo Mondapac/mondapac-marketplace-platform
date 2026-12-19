@@ -492,6 +492,9 @@ function HistoryLine({
       </span>
       <span className="font-medium text-fg">{t(`certification.history.${entry.event}`)}</span>
       <time
+        // Rendered on the server and again in the browser: the text uses a fixed clock so both agree;
+        // "how long ago" depends on the moment it is worked out, so the hint may differ.
+        suppressHydrationWarning
         dateTime={entry.at}
         title={relativeTime(entry.at, locale)}
         className="whitespace-nowrap text-fg-muted"
