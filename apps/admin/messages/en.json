@@ -14567,7 +14567,7 @@
       "actions": {
         "header": "Actions",
         "for": "Actions for {name}",
-        "edit": "Edit…",
+        "edit": "Edit",
         "sellers": "View sellers",
         "activate": "Activate",
         "deactivate": "Deactivate…",
@@ -14580,6 +14580,150 @@
         "button": "Bulk action",
         "selected": "{count, plural, one {# activity selected} other {# activities selected}}",
         "all-open": "All matching activities selected"
+      }
+    },
+    "page": {
+      "title-loading": "Business activity",
+      "new-title": "New business activity",
+      "gone": "This business activity no longer exists. It may have been deleted.",
+      "back": "Back to business activities",
+      "load-error": "The business activity could not be loaded.",
+      "retry": "Try again",
+      "loading": "Loading the business activity…",
+      "removal": {
+        "note": "Removing categories takes {categories, plural, one {# category} other {# categories}} and {products, plural, one {# published product} other {# published products}} out of reach for {sellers, plural, one {# seller} other {# sellers}}.",
+        "unknown": "Removing categories takes {categories, plural, one {# category} other {# categories}} and {products, plural, one {# published product} other {# published products}} out of reach. The number of sellers could not be read."
+      },
+      "delete": {
+        "button": "Delete",
+        "active": "Deactivate the activity before you delete it.",
+        "used": "Sellers still carry this activity, so it cannot be deleted."
+      },
+      "view-sellers": "View sellers",
+      "stale": "Someone changed this activity meanwhile. Reload it to see the latest version; your changes were not saved.",
+      "reload": "Reload",
+      "details": "Details",
+      "active-off": "Turning Active off saves your other changes first, then asks where its sellers move.",
+      "categories": "Categories",
+      "missing": "{count, plural, one {# linked category is} other {# linked categories are}} no longer at level 1 or 2 and will be dropped when you save.",
+      "preview": {
+        "button": "Preview as seller",
+        "title": "What a seller sees",
+        "close": "Close",
+        "body": "A seller with this activity can sell in these departments and categories, and everything below them.",
+        "empty": "No categories yet. A seller with this activity could not sell anything."
+      },
+      "history": {
+        "error": {
+          "load": "The history could not be loaded.",
+          "more": "The older changes could not be loaded.",
+          "changes": "The changes could not be loaded."
+        },
+        "empty-value": "(empty)",
+        "gone-category": "Deleted category {id}",
+        "field": {
+          "category": "Category",
+          "name": "Name",
+          "status": "Status",
+          "description": "Description"
+        },
+        "status": {
+          "active": "Active",
+          "inactive": "Inactive"
+        },
+        "who": {
+          "system": "System",
+          "platform": "Platform",
+          "former": "Former member"
+        },
+        "summary": {
+          "settings": "{count, plural, one {# setting} other {# settings}}",
+          "added": "{count, plural, one {# category added} other {# categories added}}",
+          "removed": "{count, plural, one {# category removed} other {# categories removed}}",
+          "translations": "{count, plural, one {# name} other {# names}}"
+        },
+        "baseline": "State when history started",
+        "action": {
+          "baseline": "History started",
+          "created": "Created",
+          "edited": "Edited",
+          "activated": "Activated",
+          "deactivated": "Deactivated",
+          "deleted": "Deleted"
+        },
+        "revision": "Revision {number}",
+        "reason": "Reason: {reason}",
+        "group": {
+          "settings": "Settings",
+          "added": "Categories added",
+          "removed": "Categories removed",
+          "translations": "Names"
+        },
+        "col": {
+          "field": "Field",
+          "before": "Before",
+          "after": "After"
+        },
+        "show-all": "Show all {count}",
+        "sign": {
+          "added": "Added",
+          "removed": "Removed"
+        },
+        "bulk": "Bulk change",
+        "expand-all": "Expand all",
+        "load-more": "Load older changes",
+        "loading": "Loading…",
+        "empty": "No changes yet.",
+        "retry": "Try again",
+        "showing": "Showing {count, plural, one {# revision} other {# revisions}}",
+        "list": "History of this activity",
+        "close": "Close"
+      },
+      "history-title": "History",
+      "save-confirm": "Save…",
+      "new-summary": "Fill in the name and pick categories to create the activity.",
+      "side": "Reach and sellers",
+      "confirm": {
+        "title": "Remove categories?",
+        "body": "Sellers keep their products, but they cannot add new offers in the removed categories. Their existing offers stay on sale.",
+        "cancel": "Cancel",
+        "save": "Save changes"
+      },
+      "reach": {
+        "title": "Reach",
+        "loading": "Counting…",
+        "error": "The reach could not be counted.",
+        "departments": "Departments",
+        "categories": "Categories",
+        "product-categories": "Product categories",
+        "published": "Published products",
+        "platform": "Platform products",
+        "help": "What a seller with this activity can sell, counted from the categories ticked now."
+      },
+      "sellers": {
+        "title": "Sellers",
+        "no-access": "You cannot see the sellers list.",
+        "loading": "Loading sellers…",
+        "error": "The sellers could not be loaded.",
+        "none": "No seller carries this activity.",
+        "unnamed": "Unnamed store",
+        "main": "Main",
+        "extra": "Extra",
+        "view-all": "View all {count, plural, one {# seller} other {# sellers}}",
+        "view-all-unknown": "View all sellers"
+      },
+      "tree": {
+        "search": "Search categories",
+        "no-match": "No category matches your search.",
+        "empty": "There are no categories yet.",
+        "label": "Categories this activity reaches",
+        "show": "Show the categories of {name}",
+        "hide": "Hide the categories of {name}",
+        "show-short": "Show {count, plural, one {# category} other {# categories}}",
+        "hide-short": "Hide",
+        "counts": "{categoryCount, plural, one {{categories} category} other {{categories} categories}} · {productCount, plural, one {{products} published product} other {{products} published products}}",
+        "inherited": "{name} (included with its department)",
+        "help": "Ticking a department includes all its categories and everything below them. Tick a category alone to reach only that branch."
       }
     }
   },

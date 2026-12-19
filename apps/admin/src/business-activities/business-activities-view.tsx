@@ -1,19 +1,19 @@
 'use client';
 
 import { Banner, Button, toast } from '@mondapac/ui';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { ActivityRetireDialog } from './activity-retire-dialog.tsx';
-import { ActivityFormDialog } from './activity-form-dialog.tsx';
 import { ActivitiesList, type ActivityDialog } from './activities-list.tsx';
-import type { Locales } from './types.ts';
+import { NEW_ACTIVITY_PATH, type Locales } from './types.ts';
 
 /**
  * The business activities of the Market (Grocery, Butcher, ...) as a super list. A holder of
- * `catalog.business-activity.edit` also gets New activity…, the row Actions menu (Edit…, View
+ * `catalog.business-activity.edit` also gets New activity, the row Actions menu (Edit, View
  * sellers, Activate, Deactivate…, Delete…) and the bulk actions; a reader gets the list and no
- * actions.
+ * actions. A row opens the activity's own page (`activity-page.tsx`).
  */
 export function BusinessActivitiesView({
   canEdit,
@@ -32,6 +32,7 @@ export function BusinessActivitiesView({
   readonly zone: string;
 }) {
   const t = useTranslations('business-activities');
+  const router = useRouter();
   const [locales, setLocales] = useState<Locales | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<ActivityDialog | null>(null);
@@ -39,12 +40,6 @@ export function BusinessActivitiesView({
 
   const close = () => setDialog(null);
   const reload = () => setRefresh((value) => value + 1);
-  // The activity changed or vanished meanwhile: close, say so, and read the list again.
-  const stale = () => {
-    close();
-    setNotice(t('stale'));
-    reload();
-  };
   const defaultLocale = locales?.default ?? 'en';
 
   return (
@@ -63,30 +58,11 @@ export function BusinessActivitiesView({
         refreshKey={refresh}
         headerAction={
           canEdit && locales !== null ? (
-            <Button onClick={() => setDialog({ kind: 'form' })}>{t('new')}</Button>
+            <Button onClick={() => router.push(NEW_ACTIVITY_PATH)}>{t('new')}</Button>
           ) : null
         }
         dialogs={
           <>
-            {dialog?.kind === 'form' && locales !== null ? (
-              <ActivityFormDialog
-                {...(dialog.activity === undefined ? {} : { activity: dialog.activity })}
-                locales={locales}
-                csrfToken={csrfToken}
-                onClose={close}
-                onStale={stale}
-                onSaved={(activity) => {
-                  close();
-                  setNotice(null);
-                  toast.success(
-                    t(dialog.activity === undefined ? 'done.created' : 'done.saved', {
-                      name: activity.names[locales.default] ?? activity.code,
-                    }),
-                  );
-                  reload();
-                }}
-              />
-            ) : null}
             {dialog?.kind === 'retire' ? (
               <ActivityRetireDialog
                 action={dialog.action}

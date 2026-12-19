@@ -17,6 +17,7 @@ import type { RetireAction } from './activity-retire-dialog.tsx';
 import {
   API_ACTIVITIES,
   API_CATEGORIES,
+  activityPath,
   CATEGORY_MAX_DEPTH,
   type ActivityListExtras,
   type ActivityPage,
@@ -32,13 +33,11 @@ import {
  */
 export type ActivityListRow = ActivityRow &
   ActivityListExtras & { readonly actions: readonly string[] };
-export type ActivityDialog =
-  | { readonly kind: 'form'; readonly activity?: ActivityRow }
-  | {
-      readonly kind: 'retire';
-      readonly action: RetireAction;
-      readonly rows: readonly ActivityListRow[];
-    };
+export type ActivityDialog = {
+  readonly kind: 'retire';
+  readonly action: RetireAction;
+  readonly rows: readonly ActivityListRow[];
+};
 
 /** How many category names a row shows before "and N more". */
 const CATEGORY_NAMES_SHOWN = 3;
@@ -109,7 +108,7 @@ export function ActivitiesList({
         items.push({
           id: 'edit',
           label: tl('actions.edit'),
-          onSelect: () => onOpen({ kind: 'form', activity: row }),
+          onSelect: () => router.push(activityPath(row.id)),
         });
       }
       if (row.actions.length > 0) {
@@ -292,10 +291,7 @@ export function ActivitiesList({
             })),
           }
         : {}),
-      rowLink: {
-        open: (row) =>
-          row.actions.includes('edit') ? () => onOpen({ kind: 'form', activity: row }) : null,
-      },
+      rowLink: { href: (row) => activityPath(row.id) },
       icon: 'package',
       savedKey: 'admin.catalog.business-activities',
     }),
