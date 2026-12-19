@@ -173,6 +173,20 @@ describe.each(FIXTURES)('allowedCategoryIdsForSeller in market $code', ({ code, 
     expect(categoryIdsAtOrBelow(chain, [c('hand')]).has(c('elsewhere'))).toBe(true);
   });
 
+  it('leaves out a merge cycle, a merge into an unknown id and one into an archived category', () => {
+    const odd = [
+      ...tree,
+      node('loop-a', null, 'merged', 'loop-b'),
+      node('loop-b', null, 'merged', 'loop-a'),
+      node('lost', null, 'merged', 'nowhere'),
+      node('into-archived', null, 'merged', 'drinks'),
+    ];
+    const scope = categoryIdsAtOrBelow(odd, [c('food')]);
+    for (const id of ['loop-a', 'loop-b', 'lost', 'into-archived']) {
+      expect(scope.has(c(id))).toBe(false);
+    }
+  });
+
   it('joins the scopes of every active activity, main and extra', async () => {
     assigned = ok([FOOD, TOOLS]);
     expect(await allowed()).toEqual(
