@@ -36,6 +36,33 @@ export interface MailBusinessNumberFormat {
   readonly groups: readonly number[];
 }
 
+const REGION_NAMES = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'code' });
+
+/**
+ * Remembers each Market's details for `ttlMs` (Mohammad, PR 1936): a bulk send reads the store
+ * once a minute, not once a mail; a change in Business details reaches mails within that time.
+ * A failed read is not remembered.
+ */
+export function rememberedFor(
+  source: MailCompanyDetailsSource,
+  ttlMs: number,
+  now: () => number,
+): MailCompanyDetailsSource {
+  const kept = new Map<
+    string,
+    { readonly at: number; readonly value: MailCompanyDetails | null }
+  >();
+  return {
+    async read(market) {
+      const hit = kept.get(market.marketId);
+      if (hit !== undefined && now() - hit.at < ttlMs) return hit.value;
+      const value = await source.read(market);
+      kept.set(market.marketId, { at: now(), value });
+      return value;
+    },
+  };
+}
+
 function grouped(digits: string, groups: readonly number[]): string {
   if (groups.reduce((sum, size) => sum + size, 0) !== digits.length) return digits;
   const parts: string[] = [];
@@ -66,9 +93,7 @@ export function companyLineOf(
   if (address !== null) {
     let line = `${address.street}, ${address.city} ${address.state} ${address.postcode}`;
     if (address.country !== marketCountry) {
-      const name = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'code' }).of(
-        address.country,
-      );
+      const name = REGION_NAMES.of(address.country);
       line += `, ${name ?? address.country}`;
     }
     parts.push(line);

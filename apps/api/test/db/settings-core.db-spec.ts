@@ -1,4 +1,3 @@
-import { SettingsMailCompanyDetails } from '../../src/modules/settings/application/mail-company-details-reader';
 import { devNull } from 'node:os';
 import type { INestApplicationContext } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -12,6 +11,7 @@ import {
 import { Client } from 'pg';
 import { AppModule } from '../../src/app.module';
 import { SettingsModule } from '../../src/modules/settings';
+import { SettingsMailCompanyDetails } from '../../src/modules/settings/application/mail-company-details-reader';
 import {
   MARKET_SETTING_REPOSITORY,
   type MarketSettingRepository,

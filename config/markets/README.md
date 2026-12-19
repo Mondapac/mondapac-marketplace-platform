@@ -522,7 +522,9 @@ are fixed in the adapter; `environment` picks one. Prices come in the Market's d
   (`<base>/logo-horizontal-fullcolour@2x.png`, `<base>/logo-horizontal-reverse@2x.png`; the
   storefront serves them from `apps/web/public/email/`); `supportEmail` (optional) is the footer's
   "Need help?" address. The footer's company line is built from Settings › General › Business
-  details (legal name, business number, address) once a legal name is set there;
+  details (legal name, business number, address) once a legal name is set there (only in a Market
+  with a `mailLayout`: without one a mail stays plain text with no company line; the details are
+  read at most once a minute per Market, and a failed read is logged and keeps `companyLine`);
   `businessNumber` (optional: `label` such as "ABN" and digit `groups` such as [2, 3, 3, 3]) says
   how the number is written, and it is left out while absent. `companyLine` (optional, plain text
   up to 200 characters) is the line used only while Business details has no legal name. Each is

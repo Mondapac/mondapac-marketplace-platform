@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import { marketIntlLocale } from '../../market-config/market-config';
 import type { MarketRegistry } from '../../market-config/market-registry';
@@ -13,11 +14,15 @@ export interface MailCompanySource {
   readonly marketOf: (message: MailMessage) => MarketContext | null;
 }
 
+const logger = new Logger('MailLayout');
+
 /**
- * A Market's frame settings from its configuration (`mailLayout`; absent: plain text only). The
- * company line is built from Settings › General › Business details once a legal name is set
- * there (footer management phase 4); until then, or when the store cannot be read, it is the
- * configured `companyLine`, so a mail never goes out without one because of a read failure.
+ * A Market's frame settings from its configuration (`mailLayout`; absent: plain text only, with
+ * no company line). The company line is built from Settings › General › Business details once a
+ * legal name is set there (footer management phase 4); until then, or when the store cannot be
+ * read, it is the configured `companyLine`, so a mail never goes out without one because of a
+ * read failure. A failed read is logged with the Market and the error's class only (Hassan and
+ * Mohammad, PR 1936): a mail sent inside a unit of work, or a lasting reader fault, shows up.
  */
 export async function mailLayoutSettings(
   markets: MarketRegistry,
@@ -27,7 +32,7 @@ export async function mailLayoutSettings(
   const market = markets.get(message.marketId);
   const layout = market.mailLayout;
   let companyLine = layout?.companyLine ?? null;
-  const context = company?.marketOf(message) ?? null;
+  const context = layout === undefined ? null : (company?.marketOf(message) ?? null);
   if (company !== null && context !== null) {
     try {
       const details = await company.details.read(context);
@@ -38,8 +43,12 @@ export async function mailLayoutSettings(
           market.customers?.address.countryCode ?? null,
         );
       }
-    } catch {
-      // Unreadable store: the configured line stands.
+    } catch (error) {
+      logger.warn({
+        msg: 'mail.company-line.read-failed',
+        marketId: message.marketId,
+        error: error instanceof Error ? error.name : 'unknown',
+      });
     }
   }
   return {

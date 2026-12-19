@@ -1,9 +1,13 @@
 import { mintMarketContext, parseMarketId, type MarketContext } from '@mondapac/shared-kernel';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
+import { Logger } from '@nestjs/common';
 import {
   companyLineOf,
+  rememberedFor,
   type MailCompanyDetails,
 } from '../src/platform/mail/layout/company-details';
+import { readMailText } from '../src/platform/mail/layout/mail-document';
+import { renderHtml, renderPlainText } from '../src/platform/mail/layout/render-mail';
 import { mailLayoutSettings } from '../src/platform/mail/layout/laid-out-mail-transport';
 import type { MailMessage } from '../src/platform/mail/mail-transport';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
@@ -70,7 +74,9 @@ describe('companyLineOf', () => {
 
 describe.each(TEST_MARKET_IDS.map(String))('mailLayoutSettings in market %s', (code) => {
   const message = messageIn(code);
-  const configured = markets.get(message.marketId).mailLayout?.companyLine ?? null;
+  const layout = markets.get(message.marketId).mailLayout;
+  const configured = layout?.companyLine ?? null;
+  afterEach(() => jest.restoreAllMocks());
 
   it('keeps the configured line while Business details has no legal name', async () => {
     const settings = await mailLayoutSettings(markets, message, {
@@ -80,12 +86,29 @@ describe.each(TEST_MARKET_IDS.map(String))('mailLayoutSettings in market %s', (c
     expect(settings.companyLine).toBe(configured);
   });
 
-  it('keeps the configured line when the store cannot be read or the Market is not hosted', async () => {
+  it('keeps the configured line and logs the Market when the store cannot be read', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    class NestedUnitOfWorkError extends Error {
+      override readonly name = 'NestedUnitOfWorkError';
+    }
     const failing = await mailLayoutSettings(markets, message, {
-      details: { read: () => Promise.reject(new Error('down')) },
+      details: { read: () => Promise.reject(new NestedUnitOfWorkError('secret detail')) },
       marketOf: contextOf,
     });
     expect(failing.companyLine).toBe(configured);
+    if (layout === undefined) {
+      expect(warn).not.toHaveBeenCalled();
+    } else {
+      expect(warn).toHaveBeenCalledWith({
+        msg: 'mail.company-line.read-failed',
+        marketId: message.marketId,
+        error: 'NestedUnitOfWorkError',
+      });
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('secret detail');
+    }
+  });
+
+  it('keeps the configured line when the Market is not hosted', async () => {
     const notHosted = await mailLayoutSettings(markets, message, {
       details: { read: () => Promise.resolve(DETAILS) },
       marketOf: () => null,
@@ -93,7 +116,7 @@ describe.each(TEST_MARKET_IDS.map(String))('mailLayoutSettings in market %s', (c
     expect(notHosted.companyLine).toBe(configured);
   });
 
-  it('builds the line from Business details once a legal name is set, for this Market only', async () => {
+  it('builds the line from Business details for this Market only, and none without a mail frame', async () => {
     const asked: string[] = [];
     const settings = await mailLayoutSettings(markets, message, {
       details: {
@@ -104,8 +127,66 @@ describe.each(TEST_MARKET_IDS.map(String))('mailLayoutSettings in market %s', (c
       },
       marketOf: contextOf,
     });
-    expect(asked).toEqual([code]);
-    expect(settings.companyLine).toMatch(/^MONDA PAC PTY LTD · /u);
-    expect(settings.companyLine).toContain('U 10 80 Hornibrook Esp, Clontarf QLD 4019');
+    if (layout === undefined) {
+      // A Market that lays out no mail frame gets no company line, as before.
+      expect(asked).toEqual([]);
+      expect(settings.companyLine).toBeNull();
+    } else {
+      expect(asked).toEqual([code]);
+      expect(settings.companyLine).toMatch(/^MONDA PAC PTY LTD · /u);
+      expect(settings.companyLine).toContain('U 10 80 Hornibrook Esp, Clontarf QLD 4019');
+    }
+  });
+});
+
+describe('the built line in the laid-out mail', () => {
+  it('is escaped in the HTML part and unchanged in the plain text', () => {
+    const line = companyLineOf(
+      { legalName: "Smith & O'Brien PTY LTD", businessNumber: null, address: null },
+      ABN,
+      'AU',
+    );
+    const settings = {
+      locale: 'en-AU',
+      html: true,
+      assetBaseUrl: 'https://example.test/email',
+      supportEmail: null,
+      companyLine: line,
+      linkOrigins: ['https://example.test'],
+    };
+    const doc = readMailText('Hello', 'account', 'Hello');
+    const html = renderHtml(doc, 'Hello', settings, undefined) ?? '';
+    expect(html).toContain('Smith &amp; O&#39;Brien PTY LTD');
+    expect(html).not.toContain("Smith & O'Brien");
+    expect(renderPlainText(doc, settings)).toContain("Smith & O'Brien PTY LTD");
+  });
+});
+
+describe('rememberedFor', () => {
+  it('reads each Market once within the time, again after it, and never keeps a failure', async () => {
+    let at = 0;
+    let reads = 0;
+    let fail = false;
+    const source = rememberedFor(
+      {
+        read: () => {
+          reads += 1;
+          return fail ? Promise.reject(new Error('down')) : Promise.resolve(DETAILS);
+        },
+      },
+      60_000,
+      () => at,
+    );
+    const au = mintMarketContext(messageIn('AU').marketId, PLATFORM_TENANT_ID);
+    await source.read(au);
+    at = 59_999;
+    await source.read(au);
+    expect(reads).toBe(1);
+    at = 60_000;
+    fail = true;
+    await expect(source.read(au)).rejects.toThrow('down');
+    fail = false;
+    await source.read(au);
+    expect(reads).toBe(3);
   });
 });
