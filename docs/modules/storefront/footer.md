@@ -19,11 +19,17 @@ One JSON document per Market, five areas, each with one data source:
 
 A link target is one of `site-page` (a key of the closed list `FOOTER_SITE_PAGES` in `domain/footer.ts`),
 `info-page` (an information page of Content › Pages), `category` (an id), `path` (a site path) or
-`external` (`https` only, no user name or password, no port, ≤300). Ids are short codes (a-z, 0-9, `-`):
+`external` (`https` only, no user name or password, no port, ≤300, and kept exactly as sent: a URL the
+parser would rewrite, such as `https://x.example` without its `/`, is refused; a site path never holds `//`). Ids are short codes (a-z, 0-9, `-`):
 unique per list, links unique across the document, because the translation keys are built from them.
 Texts are plain one-line text: no control characters and no `<` or `>` (code `markup`). Every address the
-buyer app receives is built by code from the target. `DEFAULT_FOOTER` holds the texts of design section 5;
-buyers see it until the first publish, and "Reset to default" saves it as the draft.
+buyer app receives is built by code from the target.
+
+Default footer: Market data (tax wording, city, payment provider), so it is configuration:
+`config/storefront-footer-defaults/<MARKET>.json` (`{ market, note?, document }`, checked like an admin's
+save at start-up; a bad file stops the API). `AU.json` holds the texts of design section 5. A Market with
+no file starts from the Market-neutral built-in `DEFAULT_FOOTER` in `domain/footer.ts`. Buyers see the
+Market's default until the first publish, and "Reset to default" saves it as the draft.
 
 Hidden links (john's Q3): a link whose page is not live is left out for buyers and gets a status for the
 admin: `page-not-live` (a coming-soon site page, or an information page with no published version),
@@ -43,8 +49,14 @@ entry turns live in the same change. A column with no live link is left out.
   copies a published version into a new draft (`storefront.version-not-found`, 404, for any other).
 - The admin view lists the last 30 published versions with who, when, `restoredFrom` and the sections that
   changed against the version before (no super list: under 50 rows).
-- A stored document is checked again on read; a row that fails is never served (buyers keep the newest
-  good version, or the built-in footer).
+- A stored document is checked again on read; a row that fails is never served: buyers and the
+  translation sync take the newest readable of the last 10 published versions (else the Market's default).
+- A save, publish or restore runs in a short write unit that reads only the newest version; the admin
+  view (history, page and category lookups) is read afterwards in a read-only unit.
+- `restored_from` is a foreign key to `(market_id, version)` of the same table (rows are never deleted).
+- Growth: one row (about 8 KiB at most) per save, publish or restore; a busy Market makes a few hundred
+  a year. Reads use the primary key and the partial index on published rows, so no retention job is
+  needed now; if the table ever passes about 100 000 rows, keep the published rows and the newest drafts.
 
 ## Permissions, audit, events
 
@@ -73,8 +85,10 @@ entry turns live in the same change. A column with no live link is left out.
 The public read lives in storefront, which owns the document; the buyer app reads it beside
 `GET settings/public/footer` (social links, ABN) and caches both with its other public settings
 (phase 3), and draws its built-in footer on any error, so the footer is never empty. With a Published
-language each text with a Reviewed translation answers it; a translation holding a tag is ignored (the
-English stays). Every answer is `no-store`; writes need the admin session's CSRF token.
+language each text with a Reviewed translation answers it; a translation must pass the checks of the English it replaces
+(no markup, no hidden characters, at most twice the field's length), else the English stays. Translations
+follow a publish through the event, so for a short time after a publish a changed text shows in English.
+The public read asks Content › Pages only when the published footer links to an information page or a path. Every answer is `no-store`; writes need the admin session's CSRF token.
 
 ## Deferred (register: docs/future-enhancements)
 

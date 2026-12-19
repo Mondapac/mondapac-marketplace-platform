@@ -2,7 +2,7 @@
   "id": "FE-20261219-storefront-footer-per-market",
   "area": "storefront",
   "title": "A separate footer per Market",
-  "desc": "Each Market already has its own footer document; give a new Market its own default texts (today the built-in default is the launch Market's English) and review the site page list per Market.",
+  "desc": "Each Market already has its own footer document and its own default footer file (config/storefront-footer-defaults/<MARKET>.json; a Market with none starts from the Market-neutral built-in one). Still to do for a second Market: write its default file and review the site page list (FOOTER_SITE_PAGES) and payment marks per Market.",
   "src": "Footer management design v3, section 10 (18 Dec 2026); recorded in footer phase 1 PR",
   "date": "2026-12-19",
   "trig": "When a second Market opens",

@@ -166,8 +166,10 @@ const site = (key: string): FooterTarget => ({ kind: 'site-page', key });
 const info = (key: string): FooterTarget => ({ kind: 'info-page', key });
 
 /**
- * The footer before an admin saves one, and what "Reset to default" brings back: the texts of
- * design section 5 (the launch Market's English; an admin of another Market edits its own copy).
+ * The built-in footer, Market-neutral: what a Market with no default of its own starts from
+ * (before an admin saves one, and on "Reset to default"). A Market's own default (its tax wording,
+ * its city, its payment provider) is Market data in `config/storefront-footer-defaults/<MARKET>.json`
+ * (ADR-0003 decision 2); the launch Market's holds the texts of design section 5.
  */
 export const DEFAULT_FOOTER: FooterDocument = {
   trustBar: {
@@ -190,11 +192,11 @@ export const DEFAULT_FOOTER: FooterDocument = {
         shown: true,
       },
       {
-        id: 'gst',
+        id: 'prices',
         icon: 'receipt',
-        title: 'Prices include GST',
-        shortTitle: 'GST included',
-        text: 'The price you see includes GST. Nothing is added at checkout but delivery.',
+        title: 'Clear prices',
+        shortTitle: 'Clear prices',
+        text: 'The price you see is the price you pay. Nothing is added at checkout but delivery.',
         shown: true,
       },
       {
@@ -202,14 +204,14 @@ export const DEFAULT_FOOTER: FooterDocument = {
         icon: 'lock',
         title: 'Secure checkout',
         shortTitle: 'Secure checkout',
-        text: 'Payments are handled by Stripe. We never store your card details.',
+        text: 'Payments are handled by our payment provider. We never store your card details.',
         shown: true,
       },
     ],
   },
   about: {
     text:
-      "Brisbane's local food sellers in one place: butchers, bakers, pantry makers and more. " +
+      'Local food sellers in one place: butchers, bakers, pantry makers and more. ' +
       'Every product shows who made it and where it comes from.',
   },
   contact: { supportEmail: true, deliveringTo: true, socialLinks: true },
@@ -293,7 +295,9 @@ function external(problems: Problems, path: string, value: unknown): string | nu
   const checked = href(problems, path, value);
   if (checked === null) return null;
   const url = new URL(checked);
-  if (url.port !== '' || MARKUP.test(checked)) {
+  // Kept only as sent: a URL the parser rewrites (case, encoding, dots, a lone host) is refused,
+  // so what the admin reviewed is what buyers open, and the stored form is never longer.
+  if (url.port !== '' || checked !== value || MARKUP.test(checked)) {
     problem(problems, path, 'format');
     return null;
   }
@@ -327,7 +331,8 @@ function target(problems: Problems, path: string, value: unknown): FooterTarget 
     case 'path': {
       only('path');
       const raw = value.path;
-      if (typeof raw !== 'string' || !sitePath(raw)) {
+      // `//` anywhere is refused: never a protocol-relative address, never an empty segment.
+      if (typeof raw !== 'string' || !sitePath(raw) || raw.includes('//')) {
         problem(problems, at(path, 'path'), raw === undefined ? 'required' : 'format');
         return null;
       }
@@ -675,16 +680,24 @@ export interface PublicFooter {
  * out (john's Q3), a column with no link left left out, and each text in the buyer's language
  * when a Reviewed translation exists (`translated`, by key; the English otherwise).
  */
+/** How much longer than the English a translated text may be. */
+const TRANSLATION_ROOM = 2;
+
 export function publicFooterOf(
   document: FooterDocument,
   facts: FooterLinkFacts,
   translated: Readonly<Record<string, string>> | null,
 ): PublicFooter {
-  const say = (key: string, english: string): string => {
+  // A translation meets the checks of the English it replaces (no hidden characters, no markup,
+  // NFC), with room for longer languages (twice the field's limit); otherwise the English shows.
+  const say = (key: string, english: string, max: number): string => {
     const message = translated?.[key];
     if (message === undefined) return english;
     const plainText = plainOf(message);
-    return plainText === null || plainText.trim() === '' ? english : plainText;
+    if (plainText === null) return english;
+    const problems: Problems = [];
+    const checked = text(problems, key, plainText, max * TRANSLATION_ROOM);
+    return checked === null || problems.length > 0 || MARKUP.test(checked) ? english : checked;
   };
   const items = document.trustBar.shown
     ? document.trustBar.items
@@ -692,15 +705,15 @@ export function publicFooterOf(
         .map((item) => ({
           id: item.id,
           icon: item.icon,
-          title: say(keys.trustTitle(item.id), item.title),
-          shortTitle: say(keys.trustShort(item.id), item.shortTitle),
-          text: say(keys.trustText(item.id), item.text),
+          title: say(keys.trustTitle(item.id), item.title, FOOTER_LIMITS.trustTitle),
+          shortTitle: say(keys.trustShort(item.id), item.shortTitle, FOOTER_LIMITS.trustShortTitle),
+          text: say(keys.trustText(item.id), item.text, FOOTER_LIMITS.trustText),
         }))
     : [];
   const columns = document.columns
     .map((column) => ({
       id: column.id,
-      title: say(keys.column(column.id), column.title),
+      title: say(keys.column(column.id), column.title, FOOTER_LIMITS.columnTitle),
       links: column.links.flatMap((entry) => {
         if (!entry.shown) return [];
         const address = footerHref(entry.target, facts);
@@ -708,7 +721,7 @@ export function publicFooterOf(
         return [
           {
             id: entry.id,
-            label: say(keys.link(entry.id), entry.label),
+            label: say(keys.link(entry.id), entry.label, FOOTER_LIMITS.linkLabel),
             href: address,
             external: entry.target.kind === 'external',
           },
@@ -718,7 +731,7 @@ export function publicFooterOf(
     .filter((column) => column.links.length > 0);
   return {
     trustBar: { shown: document.trustBar.shown && items.length > 0, items },
-    about: { text: say(keys.about(), document.about.text) },
+    about: { text: say(keys.about(), document.about.text, FOOTER_LIMITS.about) },
     contact: document.contact,
     columns,
     bottomBar: document.bottomBar,

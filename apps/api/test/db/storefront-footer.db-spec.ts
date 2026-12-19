@@ -103,6 +103,29 @@ describe.each(TEST_MARKETS)('footer versions in market %s (database)', (code) =>
     expect(theirs.map((record) => record.document?.about.text)).not.toContain(draft.about.text);
   });
 
+  it('lets one of two simultaneous writes of a version win, with no error and no overwrite', async () => {
+    const write = (target: typeof market, text: string) =>
+      inUnit(target, () =>
+        store.append(target, {
+          version: 40,
+          kind: 'draft',
+          document: { ...DEFAULT_FOOTER, about: { text } },
+          restoredFrom: null,
+          changedAt: at,
+          changedBy: uuid7() as Id<'Account'>,
+        }),
+      );
+    // Two units at once, each on its own connection: the second waits on the key, then writes
+    // nothing (no error, no overwrite), so the use case answers it as a conflict.
+    const answers = await Promise.all([
+      write(market, 'First admin'),
+      write(market, 'Second admin'),
+    ]);
+    expect([...answers].sort()).toEqual([false, true]);
+    const kept = await inUnit(market, () => store.find(market, 40));
+    expect(kept?.document?.about.text).toBe(answers[0] ? 'First admin' : 'Second admin');
+  });
+
   it('answers a stored document that fails the checks as null, never served', async () => {
     const damaged = { ...DEFAULT_FOOTER, about: { text: '<script>x</script>' } };
     await sql.query(
@@ -151,6 +174,9 @@ describe.each(TEST_MARKETS)('footer versions in market %s (database)', (code) =>
     );
     await expect(insert({ restored_from: 0 })).rejects.toThrow(
       /footer_versions_restored_from_check/,
+    );
+    await expect(insert({ restored_from: 899 })).rejects.toThrow(
+      /footer_versions_market_id_restored_from_fkey/,
     );
     await expect(insert({ kind: null })).rejects.toThrow(/null value/);
     await expect(insert({})).resolves.toBeDefined();

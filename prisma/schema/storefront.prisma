@@ -604,18 +604,21 @@ model StorefrontAppearanceSettings {
 /// primary key refuses two admins writing from the same version. `document` is
 /// { trustBar, about, contact, columns, bottomBar }, checked by the application on write and on read.
 model StorefrontFooterVersion {
-  marketId     String   @map("market_id") @db.VarChar(8)
+  marketId       String                    @map("market_id") @db.VarChar(8)
   /// 1 for the first admin change, +1 for each later one.
-  version      Int
-  tenantId     String   @map("tenant_id")
+  version        Int
+  tenantId       String                    @map("tenant_id")
   /// draft or published (CHECK).
-  kind         String   @db.VarChar(9)
-  document     Json
+  kind           String                    @db.VarChar(9)
+  document       Json
   /// The published version a restore copied (and its publish carries on); null otherwise (CHECK: older).
-  restoredFrom Int?     @map("restored_from")
-  changedAt    DateTime @map("changed_at") @db.Timestamptz(6)
+  restoredFrom   Int?                      @map("restored_from")
+  changedAt      DateTime                  @map("changed_at") @db.Timestamptz(6)
   /// The admin account (a plain id, no foreign key).
-  changedBy    String   @map("changed_by") @db.Uuid
+  changedBy      String                    @map("changed_by") @db.Uuid
+  /// The version `restoredFrom` names, in the same Market (rows are never deleted).
+  restoredSource StorefrontFooterVersion?  @relation("StorefrontFooterRestoredFrom", fields: [marketId, restoredFrom], references: [marketId, version], onDelete: Restrict, onUpdate: Restrict)
+  restoredCopies StorefrontFooterVersion[] @relation("StorefrontFooterRestoredFrom")
 
   @@id([marketId, version])
   @@map("footer_versions")

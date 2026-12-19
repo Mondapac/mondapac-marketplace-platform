@@ -6,6 +6,8 @@ import { LANGUAGES_FACADE, type LanguagesFacade } from '../../languages';
 import { FacadePageTranslations } from './facade-page-translations';
 import { PAGE_SEEDS, type PageSeeds } from '../application/ports/page-seeds';
 import { FilePageSeeds } from './seed/file-page-seeds';
+import { FileFooterDefaults } from './seed/file-footer-defaults';
+import { FOOTER_DEFAULTS, type FooterDefaults } from '../application/ports/footer-defaults';
 import { POPUP_REPOSITORY, type PopupRepository } from '../application/ports/popup.repository';
 import { PAGE_REPOSITORY, type PageRepository } from '../application/ports/page.repository';
 import { SLIDE_REPOSITORY, type SlideRepository } from '../application/ports/slide.repository';
@@ -173,4 +175,9 @@ export const storefrontProviders: readonly FactoryProvider[] = [
       new FacadePageTranslations(languages),
   },
   { provide: PAGE_SEEDS, inject: [], useFactory: (): PageSeeds => new FilePageSeeds() },
+  {
+    provide: FOOTER_DEFAULTS,
+    inject: [],
+    useFactory: (): FooterDefaults => new FileFooterDefaults(),
+  },
 ];

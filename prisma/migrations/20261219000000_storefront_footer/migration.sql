@@ -31,6 +31,13 @@ ALTER TABLE "storefront"."footer_versions"
   ADD CONSTRAINT "footer_versions_restored_from_check" CHECK (
     "restored_from" IS NULL OR ("restored_from" >= 1 AND "restored_from" < "version"));
 
+-- A restore names a version of the same Market (rows are never deleted, so Restrict never fires).
+ALTER TABLE "storefront"."footer_versions"
+  ADD CONSTRAINT "footer_versions_market_id_restored_from_fkey"
+  FOREIGN KEY ("market_id", "restored_from")
+  REFERENCES "storefront"."footer_versions" ("market_id", "version")
+  ON DELETE RESTRICT ON UPDATE RESTRICT;
+
 -- What buyers see and the version history read the newest published rows of a Market.
 CREATE INDEX "footer_versions_published_idx"
   ON "storefront"."footer_versions" ("market_id", "version" DESC)

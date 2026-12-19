@@ -20,7 +20,7 @@ import {
 } from '../../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../../domain/audit';
 import { DEFAULT_FOOTER, type FooterDocument } from '../../domain/footer';
-import type { PageRecord, PageRepository, VersionSummary } from '../ports/page.repository';
+import type { PageRepository } from '../ports/page.repository';
 import type { FooterDependencies } from '../storefront-dependencies';
 import { PublishStorefrontFooter } from '../use-cases/publish-footer.use-case';
 import { RestoreStorefrontFooterVersion } from '../use-cases/restore-footer-version.use-case';
@@ -51,24 +51,15 @@ const KEYS: Record<string, readonly string[]> = {
 };
 
 /** The pages the footer asks about: which information pages have a published version. */
-class InfoPages implements Pick<PageRepository, 'listPages' | 'summaries'> {
-  readonly rows: PageRecord[] = [];
-  readonly summaryRows: VersionSummary[] = [];
-  publish(key: string, n: number): void {
-    const pageId = id<'StorefrontPage'>(0x900 + n);
-    this.rows.push({ id: pageId, kind: 'system', systemKey: key } as unknown as PageRecord);
-    this.summaryRows.push({
-      pageId,
-      draftVersionNo: null,
-      publishedVersionNo: 1,
-      publishedAt: T0,
-    });
+class InfoPages implements Pick<PageRepository, 'publishedSystemKeys'> {
+  readonly published: string[] = [];
+  calls = 0;
+  publish(key: string): void {
+    this.published.push(key);
   }
-  listPages() {
-    return Promise.resolve(this.rows);
-  }
-  summaries() {
-    return Promise.resolve(this.summaryRows);
+  publishedSystemKeys(_m: MarketContext, keys: readonly string[]) {
+    this.calls += 1;
+    return Promise.resolve(this.published.filter((key) => keys.includes(key)));
   }
 }
 
@@ -117,6 +108,7 @@ describe.each([
   let translations: Record<string, Record<string, string>>;
   let categories: { id: string; parentId: string | null; slug: string }[] | null;
   let blockedTerms: readonly string[];
+  let marketDefaults: Record<string, FooterDocument>;
   let deps: FooterDependencies;
 
   beforeEach(() => {
@@ -128,9 +120,13 @@ describe.each([
     translations = {};
     categories = [{ id: MEAT, parentId: null, slug: 'meat' }];
     blockedTerms = [];
+    marketDefaults = {};
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       footers: store,
+      footerDefaults: {
+        forMarket: (target: MarketContext) => marketDefaults[target.marketId] ?? DEFAULT_FOOTER,
+      },
       pages: pages as unknown as PageRepository,
       links: {
         categories: () => Promise.resolve(categories),
@@ -199,7 +195,7 @@ describe.each([
     expect(forBuyer.trustBar.items.map((item) => item.id)).toEqual([
       'certificates',
       'delivery',
-      'gst',
+      'prices',
       'secure',
     ]);
     const shop = forBuyer.columns.find((column) => column.id === 'shop')!;
@@ -214,7 +210,7 @@ describe.each([
   });
 
   it('shows a link to an information page once that page is published', async () => {
-    pages.publish('about', 1);
+    pages.publish('about');
     const forBuyer = await publicFooter();
     const about = forBuyer.columns.find((column) => column.id === 'about')!;
     expect(about.links).toEqual([
@@ -338,6 +334,12 @@ describe.each([
     ['a link with a port', ['external', { kind: 'external', url: 'https://x.example:8443/' }]],
     ['a path that is not a site path', ['path', { kind: 'path', path: '//evil.example' }]],
     ['a path that climbs', ['path', { kind: 'path', path: '/a/../admin' }]],
+    ['a path with // inside', ['path', { kind: 'path', path: '/help//evil.example' }]],
+    [
+      'an external link the URL parser would rewrite',
+      ['external', { kind: 'external', url: 'https://X.example/a/./b' }],
+    ],
+    ['an external link with no path', ['external', { kind: 'external', url: 'https://x.example' }]],
     ['an unknown site page', ['site-page', { kind: 'site-page', key: 'admin' }]],
     ['an unknown information page', ['info-page', { kind: 'info-page', key: 'checkout' }]],
     ['a category that is no id', ['category', { kind: 'category', id: 'meat' }]],
@@ -441,7 +443,11 @@ describe.each([
     expect(draft.linkStatus['soon']).toBe('page-not-live');
     await value(publish(1));
     let forBuyer = await publicFooter();
-    expect(forBuyer.trustBar.items.map((item) => item.id)).toEqual(['delivery', 'gst', 'secure']);
+    expect(forBuyer.trustBar.items.map((item) => item.id)).toEqual([
+      'delivery',
+      'prices',
+      'secure',
+    ]);
     expect(forBuyer.columns[0]!.links.map((entry) => entry.id)).toEqual([
       'sellers',
       'brands',
@@ -512,6 +518,21 @@ describe.each([
     expect(inFarsi.about.text).toBe('فروشندگان محلی');
     // A message with a tag cannot be read as plain text: the English stays.
     expect(inFarsi.columns[0]!.title).toBe('Shop');
+    // A quoted tag, a hidden character or a text far too long reads as plain text but is no
+    // safe footer text: the English stays.
+    translations = {
+      fa: {
+        'page.footer.about': "'<img src=x onerror=alert(1)>'",
+        'page.footer.columns.shop.title': 'خر\u200eید',
+        'page.footer.links.offers.label': 'ا'.repeat(81),
+        'page.footer.columns.help.title': 'راهنما',
+      },
+    };
+    const guarded = await publicFooter('fa');
+    expect(guarded.about.text).toBe(DEFAULT_FOOTER.about.text);
+    expect(guarded.columns[0]!.title).toBe('Shop');
+    expect(guarded.columns[0]!.links[0]!.label).toBe('Offers');
+    expect(guarded.columns[1]!.title).toBe('راهنما');
     expect((await publicFooter('xx')).language).toBeNull();
   });
 
@@ -540,5 +561,62 @@ describe.each([
     const forBuyer = await publicFooter();
     expect(forBuyer.version).toBe(0);
     expect(forBuyer.about.text).toBe(DEFAULT_FOOTER.about.text);
+  });
+
+  it('serves the previous good version when the newest published row is damaged', async () => {
+    const first = clone(DEFAULT_FOOTER) as { about: { text: string } };
+    first.about.text = 'First published text';
+    await value(save(first, 0));
+    await value(publish(1));
+    const rows = store.versions.get(market.marketId)!;
+    rows.push({
+      version: 3,
+      kind: 'published',
+      document: null,
+      restoredFrom: null,
+      changedAt: T0,
+      changedBy: ADMIN,
+    });
+    const forBuyer = await publicFooter();
+    expect(forBuyer.version).toBe(2);
+    expect(forBuyer.about.text).toBe('First published text');
+    await value(run(SyncStorefrontFooterTexts, system));
+    expect(synced.at(-1)!.texts.find((entry) => entry.key === 'page.footer.about')?.english).toBe(
+      'First published text',
+    );
+  });
+
+  it('asks no information pages when the footer links to none', async () => {
+    const next = clone(DEFAULT_FOOTER) as {
+      columns: { links: { target: { kind: string } }[] }[];
+    };
+    for (const column of next.columns) {
+      column.links = column.links.filter(
+        (entry) => entry.target.kind !== 'info-page' && entry.target.kind !== 'path',
+      );
+    }
+    next.columns = next.columns.filter((column) => column.links.length > 0);
+    await value(save(next, 0));
+    await value(publish(1));
+    pages.calls = 0;
+    await publicFooter();
+    expect(pages.calls).toBe(0);
+  });
+
+  it("starts each Market from its own default footer, and never from another Market's", async () => {
+    const own = clone(DEFAULT_FOOTER) as { about: { text: string } };
+    own.about.text = `Local food in ${code}.`;
+    marketDefaults[market.marketId] = own as unknown as FooterDocument;
+    const first = await view();
+    expect(first.draft.document.about.text).toBe(`Local food in ${code}.`);
+    expect(first.defaults.about.text).toBe(`Local food in ${code}.`);
+    expect((await publicFooter()).about.text).toBe(`Local food in ${code}.`);
+    const elsewhere = await value<FooterAdminView>(
+      run(ViewStorefrontFooter, actorIn(other, ADMIN)),
+    );
+    expect(elsewhere.defaults).toEqual(DEFAULT_FOOTER);
+    // Saving the Market's default unchanged is a first draft that changed nothing.
+    const saved = await value<FooterAdminView>(save(own, 0));
+    expect(saved.version).toBe(1);
   });
 });

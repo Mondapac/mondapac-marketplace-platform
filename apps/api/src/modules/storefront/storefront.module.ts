@@ -59,6 +59,7 @@ import { ViewStorefrontSlideImage } from './application/use-cases/view-slide-ima
 import { AdminSlideImageController } from './presentation/admin-slide-image.controller';
 import { APPEARANCE_LOOK_STORE } from './application/ports/appearance-look.store';
 import { FOOTER_STORE } from './application/ports/footer.store';
+import { FOOTER_DEFAULTS } from './application/ports/footer-defaults';
 import { PublishStorefrontFooter } from './application/use-cases/publish-footer.use-case';
 import { RestoreStorefrontFooterVersion } from './application/use-cases/restore-footer-version.use-case';
 import { SaveStorefrontFooterDraft } from './application/use-cases/save-footer-draft.use-case';
@@ -233,6 +234,7 @@ const FOOTER_PORTS: readonly [keyof FooterDependencies, InjectionToken][] = [
   ['outbox', OUTBOX_WRITER],
   ['pageTranslations', PAGE_TRANSLATIONS],
   ['footers', FOOTER_STORE],
+  ['footerDefaults', FOOTER_DEFAULTS],
 ];
 
 /** The footer use cases share their own dependency object (CMS › Footer). */

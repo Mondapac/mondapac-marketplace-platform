@@ -10,7 +10,6 @@ import {
 import { StorefrontFooterPublishedEvent } from '../../domain/events';
 import { isRecord, problem, type Problems } from '../../domain/fields';
 import {
-  DEFAULT_FOOTER,
   FOOTER_ICONS,
   FOOTER_INFO_PAGES,
   FOOTER_LIMITS,
@@ -41,7 +40,7 @@ import type { FooterDependencies } from '../storefront-dependencies';
 // draft. The history is insert-only (`storefront.footer_versions`): every save, publish and
 // restore appends a version, so two admins cannot overwrite each other (a stale
 // `expectedVersion` is a conflict) and nothing is ever lost. Until the first publish buyers see
-// the built-in footer (`DEFAULT_FOOTER`). A publish hands the visible texts to translation
+// the Market's default footer (`FooterDefaults`: its configuration file, else the built-in one). A publish hands the visible texts to translation
 // (`page.footer.*`) through storefront's own event subscriber.
 
 const logger = new Logger('StorefrontFooter');
@@ -148,17 +147,29 @@ async function publishedInfoPages(
   deps: FooterDependencies,
   market: MarketContext,
 ): Promise<Set<string>> {
-  const keys = new Set(FOOTER_INFO_PAGES.map((page) => page.key));
-  const rows = (await deps.pages.listPages(market, 500)).filter(
-    (row) => row.kind === 'system' && row.systemKey !== null && keys.has(row.systemKey),
+  const keys = FOOTER_INFO_PAGES.map((page) => page.key);
+  return new Set(await deps.pages.publishedSystemKeys(market, keys));
+}
+
+/** The document links to an information page or a path (which may be an information page). */
+const asksInfoPages = (document: FooterDocument): boolean =>
+  document.columns.some((column) =>
+    column.links.some((entry) => entry.target.kind === 'info-page' || entry.target.kind === 'path'),
   );
-  if (rows.length === 0) return new Set();
-  const published = new Set(
-    (await deps.pages.summaries(market))
-      .filter((entry) => entry.publishedVersionNo !== null)
-      .map((entry) => entry.pageId as string),
-  );
-  return new Set(rows.filter((row) => published.has(row.id)).map((row) => row.systemKey!));
+
+/**
+ * How many published versions are read to find the newest readable one: a damaged row (its
+ * document no longer parses) is passed over, so buyers keep the previous good version.
+ */
+const PUBLISHED_LOOKBACK = 10;
+
+/** The newest readable published version, in the unit of the caller; null before the first. */
+async function livePublished(
+  deps: FooterDependencies,
+  market: MarketContext,
+): Promise<FooterVersionRecord | null> {
+  const rows = await deps.footers.published(market, PUBLISHED_LOOKBACK);
+  return rows.find((record) => record.document !== null) ?? null;
 }
 
 /** The live category paths, asked of catalog outside the unit; null on a fault (never guessed). */
@@ -190,7 +201,10 @@ function linkStatuses(
   return out;
 }
 
-function versionViews(records: readonly FooterVersionRecord[]): FooterVersionView[] {
+function versionViews(
+  records: readonly FooterVersionRecord[],
+  defaults: FooterDocument,
+): FooterVersionView[] {
   // `records` is newest first; one more than shown is read, so the oldest shown has a "before".
   return records.slice(0, FOOTER_VERSIONS_SHOWN).map((record, index) => {
     const previous = records[index + 1]?.document ?? null;
@@ -198,7 +212,7 @@ function versionViews(records: readonly FooterVersionRecord[]): FooterVersionVie
       record.document === null
         ? []
         : previous === null
-          ? changedFooterSections(DEFAULT_FOOTER, record.document)
+          ? changedFooterSections(defaults, record.document)
           : changedFooterSections(previous, record.document);
     return {
       version: record.version,
@@ -226,14 +240,18 @@ async function snapshot(deps: FooterDependencies, market: MarketContext): Promis
 }
 
 /** The working copy of a snapshot: the newest readable document, else the built-in one. */
-const workingCopy = (state: Snapshot): FooterDocument => state.latest?.document ?? DEFAULT_FOOTER;
+const workingCopy = (
+  state: { readonly latest: FooterVersionRecord | null },
+  defaults: FooterDocument,
+): FooterDocument => state.latest?.document ?? defaults;
 
 async function adminView(
   deps: FooterDependencies,
   context: CallContext,
   state: Snapshot,
 ): Promise<FooterAdminView> {
-  const document = workingCopy(state);
+  const defaults = deps.footerDefaults.forMarket(context.market);
+  const document = workingCopy(state, defaults);
   const facts: FooterLinkFacts = {
     publishedInfoPages: state.infoPages,
     categoryPaths: await liveCategories(deps, context, document),
@@ -256,8 +274,8 @@ async function adminView(
       footerTextsByPath(document),
       deps.blockedWords.termsFor(context.market),
     ),
-    versions: versionViews(state.published),
-    defaults: DEFAULT_FOOTER,
+    versions: versionViews(state.published, defaults),
+    defaults,
     choices: {
       icons: FOOTER_ICONS,
       paymentMarks: PAYMENT_MARKS,
@@ -308,12 +326,21 @@ function closedInput(
   return fields.length > 0 ? fields : input;
 }
 
+/** What a change reads in its write unit: only the newest version (the working copy). */
+interface WriteState {
+  readonly latest: FooterVersionRecord | null;
+}
+
 type Change = (
-  state: Snapshot,
+  state: WriteState,
   admin: { readonly accountId: Id<'Account'> },
 ) => Promise<Result<'unchanged' | number, FooterFailure>>;
 
-/** Runs one change in a unit, then answers the admin view as it is after it. */
+/**
+ * Runs one change in a short write unit that reads only the newest version, then answers the
+ * admin view, read afterwards in a read-only unit (so the history and the page lookups hold no
+ * write transaction open).
+ */
 async function change(
   deps: FooterDependencies,
   context: CallContext,
@@ -324,18 +351,19 @@ async function change(
   const admin = adminOf(context);
   if (admin === null) return err({ code: 'access.denied' });
   try {
-    const result = await deps.unitOfWork.run<Snapshot, FooterFailure>(context.market, async () => {
-      const state = await snapshot(deps, context.market);
-      if ((state.latest?.version ?? 0) !== expected) return err({ code: 'storefront.conflict' });
-      const outcome = await body(state, admin);
-      if (!outcome.ok) return outcome;
-      return ok(outcome.value === 'unchanged' ? state : await snapshot(deps, context.market));
-    });
+    const result = await deps.unitOfWork.run<'unchanged' | number, FooterFailure>(
+      context.market,
+      async () => {
+        const latest = await deps.footers.latest(context.market);
+        if ((latest?.version ?? 0) !== expected) return err({ code: 'storefront.conflict' });
+        return body({ latest }, admin);
+      },
+    );
     if (!result.ok) return result;
-    return ok(await adminView(deps, context, result.value));
   } catch (error) {
     return failed(error, msg, context);
   }
+  return viewFooter(deps, context);
 }
 
 /**
@@ -358,7 +386,7 @@ export async function saveFooterDraft(
   }
   const now = deps.clock.now();
   return change(deps, context, expected, 'storefront.footer-save.failed', async (state, admin) => {
-    const before = workingCopy(state);
+    const before = workingCopy(state, deps.footerDefaults.forMarket(context.market));
     const sections = changedFooterSections(before, next);
     if (sections.length === 0 && state.latest !== null) return ok('unchanged');
     const version = (state.latest?.version ?? 0) + 1;
@@ -408,7 +436,7 @@ export async function publishFooter(
       if (latest === null || latest.kind !== 'draft' || latest.document === null) {
         return err({ code: 'storefront.nothing-to-publish' });
       }
-      const live = state.published.find((record) => record.document !== null) ?? null;
+      const live = await livePublished(deps, context.market);
       const version = latest.version + 1;
       const written = await deps.footers.append(context.market, {
         version,
@@ -425,7 +453,10 @@ export async function publishFooter(
           before: { version: live?.version ?? 0 },
           after: {
             version,
-            changed: changedFooterSections(live?.document ?? DEFAULT_FOOTER, latest.document),
+            changed: changedFooterSections(
+              live?.document ?? deps.footerDefaults.forMarket(context.market),
+              latest.document,
+            ),
           },
         }),
       );
@@ -499,7 +530,7 @@ export async function restoreFooterVersion(
 const LANGUAGE = /^[a-z]{2,3}$/u;
 
 /**
- * The footer the buyer site draws, with no session: the newest published version (the built-in
+ * The footer the buyer site draws, with no session: the newest readable published version (the built-in
  * footer before the first), hidden and not-live links left out, texts in `language` where a
  * Reviewed translation exists. A fault answers `access.unavailable`; the buyer app then draws its
  * own built-in footer, so the footer is never empty.
@@ -516,14 +547,14 @@ export async function viewPublicFooter(
     >(
       context.market,
       async () => {
-        const live =
-          (await deps.footers.published(context.market, 1)).find(
-            (record) => record.document !== null,
-          ) ?? null;
+        const live = await livePublished(deps, context.market);
+        const document = live?.document ?? deps.footerDefaults.forMarket(context.market);
         return ok({
           version: live?.version ?? 0,
-          document: live?.document ?? DEFAULT_FOOTER,
-          infoPages: await publishedInfoPages(deps, context.market),
+          document,
+          infoPages: asksInfoPages(document)
+            ? await publishedInfoPages(deps, context.market)
+            : new Set<string>(),
         });
       },
       { readOnly: true },
@@ -573,7 +604,7 @@ export async function syncFooterTexts(
   const read = await deps.unitOfWork.run<FooterDocument | null, never>(
     context.market,
     async () => {
-      const live = (await deps.footers.published(context.market, 1))[0] ?? null;
+      const live = await livePublished(deps, context.market);
       return ok(live?.document ?? null);
     },
     { readOnly: true },
