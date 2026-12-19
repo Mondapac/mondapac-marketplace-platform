@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-service-area-view-on-map",
+  "area": "admin",
+  "title": "دکمهٔ View on map در منوی ردیف Service areas",
+  "desc": "طرح service-areas-editor v2 در منوی «…» هر ردیف گزینهٔ View on map داشت. پنل ادمین نقشه (Mapbox) ندارد؛ فاز ۳ طرح محدوده را فقط در فرم Edit area و پس از Check، به صورت SVG بدون نقشهٔ زمینه، نشان می‌دهد.",
+  "src": "ADR-0060 فاز ۳ و طرح service-areas-editor v2 بخش ۴.۲",
+  "date": "2026-12-19",
+  "trig": "وقتی پنل ادمین یک جزء نقشه با کاشی (مثل نقشهٔ تحویل فروشگاه) بگیرد",
+  "prio": "پایین",
+  "status": "موکول"
+}
