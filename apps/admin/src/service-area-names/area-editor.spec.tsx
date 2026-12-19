@@ -246,6 +246,60 @@ describe.each(['AU', 'ZZ'] as const)('AreaEditor in Market %s', (market) => {
     );
   });
 
+  it('chooses the fleets of the area and saves them with it (phase 5)', async () => {
+    const fleetOptions = [
+      { code: 'mondapac_drive', name: 'Mondapac Drive', enabled: true },
+      { code: 'uber_direct', name: 'Uber Direct', enabled: false },
+    ];
+    mountEditor(formOf(market, { fleets: ['mondapac_drive'], fleetOptions }));
+    expect(screen.getByRole('heading', { name: 'Fleets serving this area' })).toBeTruthy();
+    const drive = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Mondapac Drive' });
+    const uber = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Uber Direct' });
+    expect(drive.checked).toBe(true);
+    expect(uber.checked).toBe(false);
+    // An off fleet is greyed and says why, but can still be chosen.
+    expect(uber.disabled).toBe(false);
+    expect(screen.getByText(/Off in the fleet settings/)).toBeTruthy();
+    expect(screen.getByText(/Australia Post serves addresses outside/)).toBeTruthy();
+    // Clearing every fleet warns that nothing will be booked here.
+    fireEvent.click(drive);
+    expect(screen.getByText(/No fleet is chosen/)).toBeTruthy();
+    fireEvent.click(uber);
+    expect(screen.queryByText(/No fleet is chosen/)).toBeNull();
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { code: m.code, version: 5, changed: true },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save area' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/settings/service-areas'));
+    expect(call).toHaveBeenCalledWith(
+      'PUT',
+      `sellers/admin/service-areas/${m.code}`,
+      {
+        name: m.name,
+        region: m.region,
+        postcodes: [...m.held],
+        fleets: ['uber_direct'],
+        note: null,
+        expectedVersion: 4,
+      },
+      'csrf',
+    );
+  });
+
+  it('discards a fleet change with the rest of the form', () => {
+    const fleetOptions = [{ code: 'mondapac_drive', name: 'Mondapac Drive', enabled: true }];
+    mountEditor(formOf(market, { fleets: [], fleetOptions }));
+    const drive = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Mondapac Drive' });
+    fireEvent.click(drive);
+    expect(drive.checked).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(
+      screen.getByRole<HTMLInputElement>('checkbox', { name: 'Mondapac Drive' }).checked,
+    ).toBe(false);
+  });
+
   it('says sellers would move after a Check that drops postcodes, and on a refused save', async () => {
     mountEditor(formOf(market));
     fireEvent.change(screen.getByLabelText('Postcodes and ranges'), {

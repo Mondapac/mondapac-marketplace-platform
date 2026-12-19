@@ -71,6 +71,16 @@ export interface AreaSwitches {
   readonly areas: readonly AreaSwitchRow[];
   /** The regions an area may name in this Market (phase 3), for the Add area form. */
   readonly regions?: readonly string[];
+  /** The city fleets an area may list (phase 5), for the Add area form. */
+  readonly fleets?: readonly AreaFleetOption[];
+}
+
+/** A city fleet the area form offers (ADR-0060 phase 5). Australia Post is never one. */
+export interface AreaFleetOption {
+  readonly code: string;
+  readonly name: string;
+  /** False when the platform settings switch the fleet off: shown greyed, books nothing. */
+  readonly enabled: boolean;
 }
 
 export interface AreaSwitched {
@@ -170,6 +180,10 @@ export interface AreaForm {
   readonly sellerCount: number;
   /** The regions an area may name in this Market, in configuration order. */
   readonly regions: readonly string[];
+  /** The city fleets that serve the area, by code (phase 5). */
+  readonly fleets?: readonly string[];
+  /** The city fleets the area may list, in order; none: the form shows no Fleets section. */
+  readonly fleetOptions?: readonly AreaFleetOption[];
 }
 
 /** Why one postcode entry was refused: its form, the Market's pattern, the region, another area. */
