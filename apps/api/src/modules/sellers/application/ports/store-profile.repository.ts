@@ -8,6 +8,8 @@ export interface StoreSettings {
   readonly approved: boolean;
   /** As stored: null is "no minimum". The currency may differ from the Market's after a change. */
   readonly minimumOrder: Money | null;
+  /** The allergens handled on site (decision P2), as stored; empty when none are declared. */
+  readonly handledAllergens: readonly string[];
 }
 
 /**
@@ -47,6 +49,16 @@ export interface StoreProfileRepository {
     limit: number,
   ): Promise<readonly Id<'Seller'>[]>;
 
+  /**
+   * The allergens handled on site of each of the ids that has a store profile and an approved
+   * revision in the Market (decision P2). A seller without an approved revision, an unknown id and
+   * an id of another Market are not in the answer. The caller bounds the list (at most 100).
+   */
+  approvedHandledAllergens(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, readonly string[]>>;
+
   /** The settings of the seller in the Market, or null (no profile, another Market's seller). */
   find(market: MarketContext, sellerId: Id<'Seller'>): Promise<StoreSettings | null>;
 
@@ -61,6 +73,22 @@ export interface StoreProfileRepository {
     change: {
       readonly expectedVersion: number;
       readonly minimumOrder: Money | null;
+      readonly changedByAccountId: Id<'Account'>;
+      readonly changedAt: Temporal.Instant;
+    },
+  ): Promise<number | null>;
+
+  /**
+   * Replaces the allergens handled on site and raises the version, only where the stored version
+   * is still `expectedVersion`. Answers the new version, or null and writes nothing when another
+   * unit changed the profile first.
+   */
+  saveHandledAllergens(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    change: {
+      readonly expectedVersion: number;
+      readonly handledAllergens: readonly string[];
       readonly changedByAccountId: Id<'Account'>;
       readonly changedAt: Temporal.Instant;
     },

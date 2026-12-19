@@ -156,6 +156,9 @@ import { AdminSellerNames } from './application/use-cases/admin-seller-names.use
 import { ADMIN_STORE_NAMES_READER } from './application/ports/admin-store-names.reader';
 import { SellerSummaries } from './application/use-cases/seller-summaries.use-case';
 import { ActiveSinceSystem } from './application/use-cases/active-since-system.use-case';
+import { HandledAllergens } from './application/use-cases/handled-allergens.use-case';
+import { HandledAllergensSystem } from './application/use-cases/handled-allergens-system.use-case';
+import { StoreSettingsSaveHandledAllergens } from './application/use-cases/store-settings-save-handled-allergens.use-case';
 import { ActiveSince } from './application/use-cases/active-since.use-case';
 import { BlogAccessSystem } from './application/use-cases/blog-access-system.use-case';
 import { BlogAccess } from './application/use-cases/blog-access.use-case';
@@ -679,6 +682,15 @@ const REVIEW_DECISION_PORTS = {
       teamMembers: true,
     }),
     useCaseProvider(StoreSettingsSaveMinimumOrder, {
+      unitOfWork: true,
+      storeProfiles: true,
+      minimumOrderPolicy: true,
+      audit: true,
+      counters: true,
+      counterKeys: true,
+      clock: true,
+    }),
+    useCaseProvider(StoreSettingsSaveHandledAllergens, {
       unitOfWork: true,
       storeProfiles: true,
       minimumOrderPolicy: true,
@@ -1234,6 +1246,9 @@ const REVIEW_DECISION_PORTS = {
     // Since when a seller has been approved, for promotions' new-seller rule: the read pair.
     useCaseProvider(ActiveSince, { unitOfWork: true, sellingFacts: true }),
     useCaseProvider(ActiveSinceSystem, { unitOfWork: true, sellingFacts: true }),
+    // Diet and allergen plan, decision P2: the allergens handled on site, read by catalog.
+    useCaseProvider(HandledAllergens, { unitOfWork: true, storeProfiles: true }),
+    useCaseProvider(HandledAllergensSystem, { unitOfWork: true, storeProfiles: true }),
     useCaseProvider(ViewBlogAccessUseCase, { unitOfWork: true, blogAccess: true }),
     useCaseProvider(BlogAccessSetUseCase, {
       unitOfWork: true,
@@ -1303,6 +1318,8 @@ const REVIEW_DECISION_PORTS = {
         OfferReviewStoppedSellers,
         ActiveSince,
         ActiveSinceSystem,
+        HandledAllergens,
+        HandledAllergensSystem,
         ReviewerBusinessDetailsRead,
         PublishedStoreSellerId,
         PublishedStoreSlugs,
@@ -1344,6 +1361,8 @@ const REVIEW_DECISION_PORTS = {
         offerReviewStoppedSellers: OfferReviewStoppedSellers,
         activeSince: ActiveSince,
         activeSinceSystem: ActiveSinceSystem,
+        handledAllergens: HandledAllergens,
+        handledAllergensSystem: HandledAllergensSystem,
         reviewerBusinessDetails: ReviewerBusinessDetailsRead,
         publishedStoreSellerId: PublishedStoreSellerId,
         publishedStoreSlugs: PublishedStoreSlugs,
@@ -1385,6 +1404,8 @@ const REVIEW_DECISION_PORTS = {
           offerReviewStoppedSellers,
           activeSince,
           activeSinceSystem,
+          handledAllergens,
+          handledAllergensSystem,
           reviewerBusinessDetails,
           publishedStoreSellerId,
           publishedStoreSlugs,

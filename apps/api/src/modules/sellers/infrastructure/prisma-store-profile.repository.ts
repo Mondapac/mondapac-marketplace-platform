@@ -83,6 +83,27 @@ export class PrismaStoreProfileRepository implements StoreProfileRepository {
     return rows.map((row) => row.sellerId as Id<'Seller'>);
   }
 
+  async approvedHandledAllergens(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, readonly string[]>> {
+    if (sellerIds.length === 0) return new Map();
+    if (sellerIds.length > MAX_IDS) {
+      throw new RangeError('approvedHandledAllergens: at most 100 ids');
+    }
+    const rows = await this.prisma.tx(market).sellersStoreProfile.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId: { in: [...sellerIds] },
+        sellerFile: { approvedRevisionId: { not: null } },
+      },
+      select: { sellerId: true, handledAllergens: true },
+    });
+    return new Map(
+      rows.map((row) => [row.sellerId as Id<'Seller'>, [...row.handledAllergens]] as const),
+    );
+  }
+
   async find(market: MarketContext, sellerId: Id<'Seller'>): Promise<StoreSettings | null> {
     const row = await this.prisma.tx(market).sellersStoreProfile.findFirst({
       where: { marketId: market.marketId, sellerId },
@@ -90,6 +111,7 @@ export class PrismaStoreProfileRepository implements StoreProfileRepository {
         version: true,
         minimumOrderAmount: true,
         minimumOrderCurrency: true,
+        handledAllergens: true,
         sellerFile: { select: { approvedRevisionId: true } },
       },
     });
@@ -98,6 +120,7 @@ export class PrismaStoreProfileRepository implements StoreProfileRepository {
       version: row.version,
       approved: row.sellerFile.approvedRevisionId !== null,
       minimumOrder: minimumOf(row),
+      handledAllergens: [...row.handledAllergens],
     };
   }
 
@@ -113,6 +136,23 @@ export class PrismaStoreProfileRepository implements StoreProfileRepository {
         minimumOrderCurrency: change.minimumOrder?.currency ?? null,
         minimumOrderChangedAt: new Date(change.changedAt.epochMilliseconds),
         minimumOrderChangedByAccountId: change.changedByAccountId,
+        version: { increment: 1 },
+      },
+    });
+    return result.count === 1 ? change.expectedVersion + 1 : null;
+  }
+
+  async saveHandledAllergens(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    change: Parameters<StoreProfileRepository['saveHandledAllergens']>[2],
+  ): Promise<number | null> {
+    const result = await this.prisma.tx(market).sellersStoreProfile.updateMany({
+      where: { marketId: market.marketId, sellerId, version: change.expectedVersion },
+      data: {
+        handledAllergens: [...change.handledAllergens],
+        handledAllergensChangedAt: new Date(change.changedAt.epochMilliseconds),
+        handledAllergensChangedByAccountId: change.changedByAccountId,
         version: { increment: 1 },
       },
     });

@@ -48,3 +48,31 @@ export function parseMinimumOrderBody(body: unknown): MinimumOrderBody | readonl
   }
   return problems.length > 0 ? problems : { expectedVersion: version as number, minimumOrder };
 }
+
+/** The body of `PUT store-settings/handled-allergens` as the use case takes it. */
+export interface HandledAllergensBody {
+  readonly expectedVersion: number;
+  readonly handledAllergens: readonly unknown[];
+}
+
+/**
+ * Shape only (decision P2): `expectedVersion` a JSON integer and `handledAllergens` an array (the
+ * whole new list; empty clears it). Which codes are allowed is the use case's.
+ */
+export function parseHandledAllergensBody(
+  body: unknown,
+): HandledAllergensBody | readonly FieldProblem[] {
+  if (!isRecord(body)) return [{ path: '', code: 'type' }];
+  const problems = unknownFields(body, ['expectedVersion', 'handledAllergens']);
+  const version = body.expectedVersion;
+  if (version === undefined) problems.push({ path: 'expectedVersion', code: 'required' });
+  else if (typeof version !== 'number' || !Number.isSafeInteger(version)) {
+    problems.push({ path: 'expectedVersion', code: 'type' });
+  }
+  const list = body.handledAllergens;
+  if (list === undefined) problems.push({ path: 'handledAllergens', code: 'required' });
+  else if (!Array.isArray(list)) problems.push({ path: 'handledAllergens', code: 'type' });
+  return problems.length > 0
+    ? problems
+    : { expectedVersion: version as number, handledAllergens: list as readonly unknown[] };
+}

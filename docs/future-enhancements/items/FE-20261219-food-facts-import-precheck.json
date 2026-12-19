@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-food-facts-import-precheck",
+  "area": "catalog",
+  "title": "Food rules in the product import pre-check",
+  "desc": "The XLSX product imports (seller and platform) check attribute values row by row but not the food rules (an allergen in both lists, a diet the allergens contradict, a panel without its basis): such a row is refused only at submit. Add them to both row checks with the allergen and nutrition import columns.",
+  "src": "Diet and allergen build DA1 part 4, 2026-12-19",
+  "date": "2026-12-19",
+  "trig": "DA3 adds the allergen and nutrition import columns",
+  "prio": "پایین",
+  "status": "موکول"
+}

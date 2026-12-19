@@ -1099,6 +1099,8 @@
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "sellers.handled-allergens", "rule": "anonymous" },
+  { "name": "sellers.handled-allergens-system", "rule": "system" },
   { "name": "sellers.may-propose-categories", "rule": "anonymous" },
   { "name": "sellers.may-propose-categories-system", "rule": "system" },
   {

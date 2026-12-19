@@ -37,6 +37,7 @@ import { reviewsPack } from './packs/reviews.mjs';
 import { promotionsPack } from './packs/promotions.mjs';
 import { sellersPack } from './packs/sellers.mjs';
 import { approveOpen } from './packs/requests.mjs';
+import { businessDetailsPack } from './packs/business.mjs';
 import { DATA_VERSION, STATE_DIR, readState, writeState } from './state.mjs';
 
 /** The packs in the order they run. */
@@ -147,13 +148,18 @@ const reachable = (url) => async () => {
  * and the certification types of `config/certification-seed/<Market>.json`
  * (`certification.seed-certification-types`). Both jobs run when the worker starts, which is
  * often the moment the loader starts too (CI starts the API and the worker, then waits only for
- * the API). The loader waits for them, so the claim vocabulary step below never races the seed
- * for a code and the seeded types always come from the seed file.
+ * the API), and the Market's service areas (`sellers.seed-service-areas`, ADR-0060, when the
+ * Market has a service-area file). The loader waits for them, so the claim vocabulary step below
+ * never races the seed for a code, the seeded types always come from the seed file and no seller
+ * signs up before its area exists.
  */
 const certificationSeedFile = resolve(ROOT, 'config/certification-seed', `${market}.json`);
 const seededCodes = existsSync(certificationSeedFile)
   ? JSON.parse(readFileSync(certificationSeedFile, 'utf8')).types.map((type) => type.code)
   : [];
+const hasServiceAreas = existsSync(
+  resolve(ROOT, process.env.SERVICE_AREA_CONFIG_DIR ?? 'config/service-areas', `${market}.json`),
+);
 const workerSeeded = (client) => async () => {
   const role = await client.query(
     `SELECT 1 FROM identity.roles WHERE market_id = $1 AND scope = 'platform' AND kind = 'system'`,
@@ -164,7 +170,15 @@ const workerSeeded = (client) => async () => {
     'SELECT count(*)::int AS n FROM certification.certification_types WHERE market_id = $1 AND code = ANY($2)',
     [market, seededCodes],
   );
-  return types.rows[0].n === seededCodes.length;
+  if (types.rows[0].n !== seededCodes.length) return false;
+  // `sellers.seed-service-areas` (ADR-0060): the sellers' sign-up and every delivery question read
+  // the Market's ServiceArea store, which the worker fills from SERVICE_AREA_CONFIG_DIR at start.
+  if (!hasServiceAreas) return true;
+  const areas = await client.query(
+    'SELECT count(*)::int AS n FROM platform.service_areas WHERE market_id = $1',
+    [market],
+  );
+  return areas.rows[0].n > 0;
 };
 
 const releaseLock = acquireRun(STATE_DIR, 'the loader', { withinReset: values['within-reset'] });
@@ -212,6 +226,18 @@ try {
     log,
   });
   state.packs = { ...state.packs, admin: 'done' };
+  save();
+
+  // The company's legal name, ABN and address (footer, organisation data, mail footer).
+  log('[business] Business details of the Market');
+  await businessDetailsPack({
+    admin,
+    reviewer,
+    scenario: SCENARIO,
+    secret: state.admin.secret,
+    log,
+  });
+  state.packs = { ...state.packs, business: 'done' };
   save();
 
   // Later packs read what the catalog pack made, so it always runs (a rerun changes nothing).

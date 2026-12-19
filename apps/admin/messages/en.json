@@ -15945,7 +15945,7 @@
       "load-error": "We could not load the report.",
       "info": {
         "title": "These products stay on sale",
-        "body": "An attribute set gained a required detail after these products were approved. The seller is refused at the next submit until it is filled."
+        "body": "These products lack a detail that is now asked for, such as a required attribute or the storage temperature. The seller is refused at the next submit until it is filled."
       },
       "unreadable": {
         "title": "Some attribute sets could not be read",
@@ -16012,7 +16012,7 @@
       },
       "list": {
         "title": "Products missing required details",
-        "intro": "Published products with a required detail still empty. They stay on sale; the seller is refused at the next submit until it is filled.",
+        "intro": "Published products that lack a detail now asked for, such as a required attribute or the storage temperature. They stay on sale; the seller is refused at the next submit until it is filled.",
         "tabs": "Report views",
         "tab": {
           "all": "All"

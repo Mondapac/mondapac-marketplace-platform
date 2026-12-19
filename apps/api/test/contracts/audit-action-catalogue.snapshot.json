@@ -4080,6 +4080,18 @@
     }
   },
   {
+    "action": "sellers.handled-allergens.changed",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "allergens": "listOf(enumOf(peanut|almond|brazil-nut|cashew|hazelnut|macadamia|pecan|pine-nut|pistachio|walnut|milk|egg|sesame|soy|fish|crustacean|mollusc|lupin|wheat|gluten|sulphites|celery|mustard), max 32)"
+    },
+    "after": {
+      "allergens": "listOf(enumOf(peanut|almond|brazil-nut|cashew|hazelnut|macadamia|pecan|pine-nut|pistachio|walnut|milk|egg|sesame|soy|fish|crustacean|mollusc|lupin|wheat|gluten|sulphites|celery|mustard), max 32)"
+    }
+  },
+  {
     "action": "sellers.minimum-order.changed",
     "targetType": "sellers.seller",
     "targetId": "id",

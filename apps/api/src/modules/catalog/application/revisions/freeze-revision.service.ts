@@ -17,6 +17,7 @@ import type { ProductFamilyResolver } from '../attributes/product-family-resolve
 import type { AttributeRepository } from '../ports/attribute.repository';
 import type { AttributeValueSuggestionStore } from '../ports/attribute-value-suggestion.store';
 import { MAX_TREE_NODES } from '../../domain/category-tree';
+import { foodFactsRevisionIssues } from '../../domain/food-facts';
 import { checkProductCategories } from '../../domain/product-category-rules';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { CategoryTreeReader } from '../ports/category-tree.reader';
@@ -217,6 +218,10 @@ export class FreezeRevision {
         })),
       );
     }
+    // The food rules (diet and allergen plan, DA1 part 4): an allergen both contained and "may
+    // contain", a declared diet the allergens contradict, a panel without its basis or with rows
+    // that cannot sit together. Only a feature set with the Food facts group has them.
+    issues.push(...foodFactsRevisionIssues(schema, values));
     if (frozen.ok && axesIssues.length === 0) {
       // A Simple product's one variant carries no options; the handler still sees it (CC2).
       const drafts: VariantDraft[] = frozen.value.variants.map((variant) => ({

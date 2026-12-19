@@ -18,3 +18,24 @@ proposals, missing-details email), certification (certificate and issuer queues)
 (admin KPI top sellers). Ordering and pricing keep the public name (an unapproved seller has no
 orders or Offers). The store-name search stays on approved names (FE register item
 `FE-20261129-admin-search-unapproved-seller-name`).
+
+## Allergens handled on site (diet and allergen plan, DA1 part 3, 2026-12-19)
+
+Decision P2 of the diet and allergen plan (`handoffs/diet-allergens/build-brief.md`): a seller
+may declare the allergens handled in the kitchen or shop, and catalog adds them as "may contain"
+to every fresh product of that seller's own (`effectiveMayContain` in catalog's
+`domain/food-facts.ts`).
+
+- Stored on `sellers.store_profiles.handled_allergens` (`TEXT[]`, empty = none declared) with
+  who and when changed; codes come from `ALLERGEN_CODES` in the shared kernel, put in that
+  list's order, each once, at most 32 (CHECKs on size, no NULL element, changed-by pair). The
+  table-level grant already covers the new columns, so `expected-privileges.ts` is unchanged.
+- It shares the store settings row version with the minimum order: a save names the version it
+  read (`conflict.stale` otherwise). `PUT /sellers/store-settings/handled-allergens`, rule
+  `sellers.store-settings.edit`, approved sellers only; the read answer carries the list.
+- Audit `sellers.handled-allergens.changed` (before and after lists); a save that changes
+  nothing writes and audits nothing. No event: catalog reads the list live through
+  `SellersFacade.handledAllergensOf(context, sellerIds)` (approved sellers only, up to 100 ids
+  per call; an unknown or unapproved seller is absent, so catalog adds nothing for it).
+- Not built here: the seller panel page (DA3) and the buyer wording (DA4). A code that the
+  Market's own allergen list does not carry is kept but shown only where the Market lists it.
