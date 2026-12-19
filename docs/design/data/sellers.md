@@ -1674,6 +1674,11 @@ save that passes a read-only preflight and changes the postcodes; over 20 000 po
 Saves run under the exclusive area-set lock and check the version again. Until phase 4 moves sellers
 with their postcode, a save that drops a postcode of an area holding sellers, and an archive of such
 an area, is refused (`service-area.sellers-would-move`, with the count from `AreaSellerCounts`).
+The count is read under the exclusive lock, but submitting a seller file does not take the shared
+lock yet, so a submit racing a shrinking save can still stamp the old area; phase 4 takes the shared
+lock on address save and submit and its re-stamp job corrects any such stamp. A region change does
+not move sellers (the region only bounds the postcodes) and is allowed. Archive turns both switches
+off in the same unit (the confirm dialog says so; history keeps the earlier switch state).
 Audit rows `sellers.service-area.created`, `.edited`, `.archived` carry counts and flags, never a
 postcode or a name. No column of sellers changes. The design's count of saved buyer addresses is
 deferred (FE-20261219-service-area-buyer-address-count): buyer addresses keep no clear postcode.
