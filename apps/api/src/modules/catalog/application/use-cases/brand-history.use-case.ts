@@ -1,9 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
-import type {
-  AuditTrailReader,
-  AuditTrailRow,
+import {
+  AuditReadRefusedError,
+  type AuditTrailReader,
+  type AuditTrailRow,
 } from '../../../../platform/audit/audit-trail-reader';
 import type { ChangeActorSource } from '../../../../platform/audit/change-trail';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
@@ -29,7 +30,7 @@ export const MAX_BRAND_HISTORY_PAGE = 50;
 const ACTOR_BATCH = 100;
 
 /** The brand's own audit actions, read as its history (at most 8, the audit reader's limit). */
-const ACTIONS = {
+export const BRAND_HISTORY_ACTIONS = {
   [BrandCreatedAudit.action]: 'created',
   [BrandProposedAudit.action]: 'proposed',
   [BrandEditedAudit.action]: 'edited',
@@ -40,7 +41,7 @@ const ACTIONS = {
   [BrandMergeDismissedAudit.action]: 'merge-dismissed',
 } as const;
 
-export type BrandHistoryAction = (typeof ACTIONS)[keyof typeof ACTIONS];
+export type BrandHistoryAction = (typeof BRAND_HISTORY_ACTIONS)[keyof typeof BRAND_HISTORY_ACTIONS];
 
 /** The parts of a brand an edit can change, as the audit row says (never the text). */
 export const BRAND_EDIT_PARTS = ['name', 'slug', 'summary', 'originCountry', 'pictures'] as const;
@@ -144,7 +145,9 @@ const flagOf = (side: Readonly<Record<string, unknown>>, key: string): boolean |
 export function brandHistoryFacts(
   row: Pick<AuditTrailRow, 'action' | 'before' | 'after'>,
 ): Omit<BrandHistoryItem, 'id' | 'at' | 'by'> | null {
-  const action = (ACTIONS as Readonly<Record<string, BrandHistoryAction>>)[row.action];
+  const action = (BRAND_HISTORY_ACTIONS as Readonly<Record<string, BrandHistoryAction>>)[
+    row.action
+  ];
   if (action === undefined) return null;
   const before = objectOf(row.before);
   const after = objectOf(row.after);
@@ -252,7 +255,7 @@ export class BrandHistory extends UseCase<
           if (brand === undefined) return err({ code: 'brand.not-found' } as const);
           // One row more than the page tells whether another page exists.
           const history = await this.deps.auditTrail.historyOf(market, {
-            actions: Object.keys(ACTIONS),
+            actions: Object.keys(BRAND_HISTORY_ACTIONS),
             targetId: id.value,
             after,
             limit: limit + 1,
@@ -263,7 +266,16 @@ export class BrandHistory extends UseCase<
       );
       if (!read.ok) return read;
       rows = read.value;
-    } catch {
+    } catch (error) {
+      // A refused scope (AuditReadRefusedError) is a programming error: named in the log so it is
+      // found, while the card says the history could not be loaded.
+      this.#logger.error({
+        msg: 'catalog.brand-history.read-failed',
+        error: error instanceof Error ? error.name : 'unknown',
+        reason: error instanceof AuditReadRefusedError ? error.reason : undefined,
+        marketId: market.marketId,
+        correlationId: context.correlationId,
+      });
       return err({ code: 'access.unavailable' });
     }
 

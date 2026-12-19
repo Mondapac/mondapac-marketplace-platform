@@ -30,7 +30,12 @@ const entry = (n: number, over: Partial<BrandHistoryEntry>): BrandHistoryEntry =
 function mount(reloadKey = '3:a') {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <BrandHistory brandId={BRAND} proposedBySellerName="Bondi Pantry" reloadKey={reloadKey} />
+      <BrandHistory
+        brandId={BRAND}
+        proposedBySellerName="Bondi Pantry"
+        reloadKey={reloadKey}
+        zone="Australia/Brisbane"
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -74,23 +79,43 @@ describe('the brand History card', () => {
       }),
     );
     mount();
-    const list = await screen.findByRole('list', { name: 'Changes of this brand' });
+    const list = await screen.findByRole('list', { name: 'Changes to this brand' });
     expect(call).toHaveBeenCalledWith('GET', `catalog/admin/brands/${BRAND}/history?limit=10`);
     const text = list.textContent ?? '';
-    expect(text).toContain('2 parts changed');
-    expect(text).toContain('Name, Logo or header');
+    expect(text).toContain('Name · Logo or header changed');
+    // An unchanged status is not a fact of an edit.
+    expect(text).not.toContain('Status');
     expect(text).toContain('2 brands merged into this one');
     expect(text).toContain('Former admin');
     expect(text).toContain('2 added · 1 removed');
     expect(text).toContain("Seller's proposal approved");
     expect(text).toContain('Bondi Pantry');
     expect(text).toContain('Turned down');
+    expect(text).toContain('Proposal turned down');
     expect(text).toContain('Platform');
     expect(screen.queryByText('Older changes could not be loaded. Try again.')).toBeNull();
     // A status that changed is a fact inside the card; an unchanged one is not.
     const approved = within(list).getByText('Approved').closest('li');
     fireEvent.click(within(approved as HTMLElement).getByRole('button'));
     expect(within(approved as HTMLElement).getByText('Proposed → Active')).toBeTruthy();
+  });
+
+  it('reads the history again when the brand is saved', async () => {
+    call.mockResolvedValue(ok({ items: [entry(1, { action: 'created' })], next: null }));
+    const view = mount('3:a');
+    await screen.findByText('Created');
+    view.rerender(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <BrandHistory
+          brandId={BRAND}
+          proposedBySellerName={null}
+          reloadKey="4:b"
+          zone="Australia/Brisbane"
+        />
+      </NextIntlClientProvider>,
+    );
+    await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(2));
+    expect(call).toHaveBeenLastCalledWith('GET', `catalog/admin/brands/${BRAND}/history?limit=10`);
   });
 
   it('reads older changes with the last id, and says when there are none', async () => {

@@ -19,7 +19,9 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BRAND_READ } from '../../contracts/permissions';
-import { BrandHistory, brandHistoryFacts } from './brand-history.use-case';
+import { MAX_AUDIT_TRAIL_ACTIONS } from '../../../../platform/audit/audit-trail-reader';
+import { CATALOG_AUDIT_ACTIONS, CATALOG_BRAND_TARGET } from '../../domain/audit';
+import { BRAND_HISTORY_ACTIONS, BrandHistory, brandHistoryFacts } from './brand-history.use-case';
 
 // Brands v2 phase 5: the brand page's History card, read from the brand's own audit rows.
 
@@ -252,6 +254,17 @@ describe.each(['AU', 'ZZ'] as const)('brand history in market %s', (code) => {
     actorsFail = true;
     const down = await make().execute(context(), { brandId: BRAND });
     expect(!down.ok && down.error.code).toBe('access.unavailable');
+  });
+});
+
+describe('the brand history scope', () => {
+  it("names catalog's own brand actions only, within the audit reader's limit", () => {
+    const actions = Object.keys(BRAND_HISTORY_ACTIONS);
+    expect(actions.length).toBeLessThanOrEqual(MAX_AUDIT_TRAIL_ACTIONS);
+    for (const action of actions) {
+      const definition = CATALOG_AUDIT_ACTIONS.find((entry) => entry.action === action);
+      expect(definition?.targetType).toBe(CATALOG_BRAND_TARGET);
+    }
   });
 });
 

@@ -14412,20 +14412,22 @@
         "approved": "Approved",
         "archived": "Archived",
         "turned-down": "Turned down",
-        "merged": "Brands merged in",
+        "merged": "Merged",
         "aliases-changed": "Spellings changed",
-        "merge-dismissed": "Kept apart"
+        "merge-dismissed": "Not a duplicate"
       },
       "summary": {
-        "created": "Added by an admin",
-        "proposed": "Proposed by a seller as their own brand",
-        "edited": "{count, plural, =0 {Saved with no change to its details} one {# part changed} other {# parts changed}}",
-        "approved": "Draft approved",
+        "created": "New brand",
+        "proposed": "Seller's own brand",
+        "edited": "{parts} changed",
+        "edited-nothing": "Saved with no change to its details",
+        "approved": "Approved",
         "approved-proposal": "Seller's proposal approved",
         "archived": "Taken off the site",
+        "turned-down": "Proposal turned down",
         "merged": "{brands, plural, one {# brand} other {# brands}} merged into this one",
         "aliases": "{added} added · {removed} removed",
-        "kept-apart": "Marked as a different brand from {others, plural, one {# similar brand} other {# similar brands}}"
+        "kept-apart": "Kept apart from {others, plural, one {# similar brand} other {# similar brands}}"
       },
       "part": {
         "name": "Name",
@@ -14435,25 +14437,24 @@
         "pictures": "Logo or header"
       },
       "fact": {
-        "changed": "Changed",
-        "nothing": "Nothing",
         "status": "Status",
         "from-to": "{before} → {after}",
         "reason": "Reason",
         "reason-given": "Given",
-        "reason-none": "Not given",
+        "reason-none": "None given",
         "products-moved": "Products moved",
         "spellings-added": "Spellings added",
         "products-linked": "Products linked",
-        "group-size": "Brands in the group"
+        "group-size": "Brands in the group",
+        "time": "Time"
       },
       "who": {
-        "seller": "A seller",
+        "seller": "The seller",
         "system": "Platform",
         "former": "Former admin"
       },
       "none": "None",
-      "list": "Changes of this brand",
+      "list": "Changes to this brand",
       "empty": "No changes recorded yet.",
       "loading": "Loading the history",
       "failed": "The history could not be loaded.",

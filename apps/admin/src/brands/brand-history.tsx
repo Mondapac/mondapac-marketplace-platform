@@ -115,12 +115,15 @@ export function BrandHistory({
   brandId,
   proposedBySellerName,
   reloadKey,
+  zone,
 }: {
   readonly brandId: string;
   /** The store that proposed the brand, named on its "Proposed" change. */
   readonly proposedBySellerName: string | null;
   /** A change of this (the brand's version) reads the history again. */
   readonly reloadKey: string;
+  /** The zone the page shows times in (the Status card's), so both cards agree. */
+  readonly zone: string;
 }) {
   const t = useTranslations('brands.history');
   const tb = useTranslations('brands');
@@ -164,7 +167,13 @@ export function BrandHistory({
     const count = (key: string) => entry.counts[key] ?? 0;
     switch (entry.action) {
       case 'edited':
-        return t('summary.edited', { count: entry.changed.length });
+        return entry.changed.length === 0
+          ? t('summary.edited-nothing')
+          : t('summary.edited', {
+              parts: entry.changed.map((part) => t(`part.${part}`)).join(' · '),
+            });
+      case 'archived':
+        return entry.status?.before === 'draft' ? t('summary.turned-down') : t('summary.archived');
       case 'approved':
         return entry.proposedBySeller === true
           ? t('summary.approved-proposal')
@@ -182,29 +191,24 @@ export function BrandHistory({
 
   /** What the card shows when opened: never empty, so an open card always says something. */
   const factsOf = (entry: BrandHistoryEntry): RevisionFactsItem['facts'] => {
-    const facts: { label: string; value: string }[] = [];
+    // The exact time first: the line above says "2 days ago", and a phone has no hover hint.
+    const facts: { label: string; value: string }[] = [
+      { label: t('fact.time'), value: absoluteTime(entry.at, locale, zone) },
+    ];
     const count = (label: string, key: string) => {
       const value = entry.counts[key];
       if (value !== undefined) facts.push({ label: t(`fact.${label}`), value: String(value) });
     };
-    if (entry.action === 'edited') {
-      facts.push({
-        label: t('fact.changed'),
-        value:
-          entry.changed.length === 0
-            ? t('fact.nothing')
-            : entry.changed.map((part) => t(`part.${part}`)).join(', '),
-      });
-    }
     if (entry.status !== null) {
       const { before, after } = entry.status;
-      facts.push({
-        label: t('fact.status'),
-        value:
-          before === null || before === after
-            ? statusOf(after)
-            : t('fact.from-to', { before: statusOf(before), after: statusOf(after) }),
-      });
+      // A new brand's status as it started; any other change's status only when it moved.
+      if (before === null) facts.push({ label: t('fact.status'), value: statusOf(after) });
+      else if (before !== after) {
+        facts.push({
+          label: t('fact.status'),
+          value: t('fact.from-to', { before: statusOf(before), after: statusOf(after) }),
+        });
+      }
     }
     if (entry.action === 'archived' && entry.reasonGiven !== null) {
       facts.push({
@@ -226,8 +230,10 @@ export function BrandHistory({
     title: titleOf(entry),
     summary: summaryOf(entry),
     who: whoOf(entry),
-    when: absoluteTime(entry.at, locale),
-    whenHint: relativeTime(entry.at, locale),
+    // "2 days ago" keeps who and when on one line in the side column; the exact time, in the
+    // page's zone (the Status card's), is the hint.
+    when: relativeTime(entry.at, locale),
+    whenHint: absoluteTime(entry.at, locale, zone),
     dateTime: entry.at,
     facts: factsOf(entry),
   }));

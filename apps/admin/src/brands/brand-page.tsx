@@ -649,6 +649,7 @@ export function BrandPage({
                 brandId={brand.id}
                 proposedBySellerName={brand.proposedBySellerName}
                 reloadKey={`${brand.version}:${brand.updatedAt}`}
+                zone={zone}
               />
             </div>
           )}

@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
@@ -64,6 +64,9 @@ class FakeAuditTrail implements AuditTrailReader {
       targetId: scope.targetId ?? '',
     }));
     const start = scope.after === null ? 0 : rows.findIndex((r) => r.id === scope.after) + 1;
+    if (start === 0 && scope.after !== null) {
+      return Promise.resolve(err({ code: 'cursor.unknown' as const }));
+    }
     return Promise.resolve(ok(rows.slice(start, start + scope.limit)));
   }
 }
@@ -220,5 +223,15 @@ describe('brand history route over HTTP (integration)', () => {
     const bad = await http().get(`${path}?limit=51`).set(editor).expect(400);
     expect(bad.body).toMatchObject({ code: 'validation.failed' });
     await http().get(`/catalog/admin/brands/${MISSING}/history`).set(editor).expect(404);
+    await http().get('/catalog/admin/brands/not-a-uuid/history').set(editor).expect(404);
+    const unknown = await http()
+      .get(`${path}?after=${id<'AuditEntry'>(0xa0ff)}`)
+      .set(editor)
+      .expect(400);
+    expect(unknown.body).toMatchObject({
+      code: 'validation.failed',
+      details: { fields: [{ path: 'after', code: 'unknown' }] },
+    });
+    await http().get(`${path}?after=x`).set(editor).expect(400);
   });
 });
