@@ -207,10 +207,22 @@ export {
   type WhoKind,
 } from './settings/change-time.ts';
 export {
+  formatChangeValue,
+  humanCode,
+  humanField,
+  isFieldChange,
+  settingsChangeRows,
+  type ChangeValueData,
+  type ChangeWords,
+  type FieldChangeData,
+} from './settings/change-values.ts';
+export {
   SettingsHistoryDrawer,
+  SettingsHistoryList,
   useSettingsHistory,
   type HistoryPageData,
   type SettingsHistoryDrawerProps,
+  type SettingsChangeRow,
   type SettingsHistoryItem,
   type SettingsHistoryState,
 } from './settings/settings-history.tsx';

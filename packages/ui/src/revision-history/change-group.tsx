@@ -4,7 +4,7 @@ import { Button } from '../form/button.tsx';
 import type { RevisionChangeView, RevisionGroup } from './types.ts';
 
 export interface ChangeGroupLabels {
-  /** The group's heading, upper-case by style: "Values added". */
+  /** The group's heading, upper-case by style: "Values added"; empty: no heading. */
   readonly title: (group: RevisionGroup) => string;
   readonly field: string;
   readonly before: string;
@@ -71,12 +71,16 @@ export function ChangeGroup({
 }: ChangeGroupProps) {
   const asChips = group === 'added' || group === 'removed';
   const shown = asChips ? changes.slice(0, chipLimit) : changes;
-  const heading = `${labels.title(group)} · ${count}`;
+  const title = labels.title(group);
+  // An empty title draws no heading (a settings drawer's card says the count in its summary).
+  const heading = title === '' ? labels.field : `${title} · ${count}`;
   return (
     <section aria-label={heading} className="mt-4 first:mt-0">
-      <h4 className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
-        {heading}
-      </h4>
+      {title === '' ? null : (
+        <h4 className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+          {heading}
+        </h4>
+      )}
       {asChips ? (
         <ul className="flex flex-wrap gap-2">
           {shown.map((change, index) => (

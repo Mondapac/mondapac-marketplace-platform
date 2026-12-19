@@ -5,6 +5,8 @@ import { Button } from '../form/button.tsx';
 import { EmptyState } from '../form/empty-state.tsx';
 import { Icon } from '../icon/icon.tsx';
 import { useModal } from '../overlay/dialog.tsx';
+import { ChangeGroup, type ChangeGroupLabels } from '../revision-history/change-group.tsx';
+import { RevisionCard } from '../revision-history/revision-card.tsx';
 
 /** One change of a settings page as its history shows it; the page words every part. */
 export interface SettingsHistoryItem {
@@ -15,8 +17,32 @@ export interface SettingsHistoryItem {
   readonly when: string;
   /** The ISO instant, for `<time>`. */
   readonly dateTime: string;
-  /** "Changed: Reason, Status". Field names only, never a value. */
+  /**
+   * With `changes`: the card's summary line ("3 settings changed"). Without: the line under who
+   * and when ("Changed: Reason, Status").
+   */
   readonly what: string;
+  /**
+   * The fields of the change with their readable values (revision history phase 3): drawn as a
+   * collapsed card with a Setting / Before / After table. A field whose values are not shown has
+   * an empty `before` and "Changed" as its `after`. Omitted or empty: the plain line.
+   */
+  readonly changes?: readonly SettingsChangeRow[];
+  /** Actions on the card, under its table (e.g. the SEO card's Restore). */
+  readonly actions?: ReactNode;
+  /** A card title ("Version 4"); who and when then go on the meta line. Default: who. */
+  readonly title?: string;
+  /** Labels beside the title ("Current"). */
+  readonly badges?: ReactNode;
+}
+
+/** One field of a settings change, already worded by the page. */
+export interface SettingsChangeRow {
+  /** "Audience percent". */
+  readonly label: string;
+  /** "20", "Off", "—"; empty when the value is not shown. */
+  readonly before: string;
+  readonly after: string;
 }
 
 export type SettingsHistoryState =
@@ -49,6 +75,10 @@ export interface SettingsHistoryDrawerProps {
     readonly retry: string;
     readonly loadMore: string;
     readonly moreFailed: string;
+    /** The table heads of a card; needed when an item carries `changes`. */
+    readonly setting?: string;
+    readonly before?: string;
+    readonly after?: string;
   };
 }
 
@@ -137,22 +167,7 @@ export function SettingsHistoryDrawer({
               />
             ) : (
               <>
-                <ul className="divide-y divide-line-row">
-                  {state.items.map((item) => (
-                    <li key={item.id} className="flex flex-col gap-1 px-4 py-3 sm:px-6">
-                      <span className="break-words text-sm text-fg">
-                        <span className="font-medium">{item.who}</span>
-                        <span aria-hidden="true"> · </span>
-                        <time dateTime={item.dateTime} className="text-fg-muted">
-                          {item.when}
-                        </time>
-                      </span>
-                      {item.what === '' ? null : (
-                        <span className="break-words text-xs text-fg-muted">{item.what}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                <SettingsHistoryList items={state.items} labels={labels} />
                 {state.hasMore ? (
                   <div className="flex flex-col items-center gap-2 p-4">
                     {state.moreFailed ? (
@@ -171,6 +186,111 @@ export function SettingsHistoryDrawer({
         </div>
       ) : null}
     </dialog>
+  );
+}
+
+/**
+ * The changes of a settings history: a collapsed card per change that carries `changes` (the
+ * newest open, the others one click away), the plain who · when line for one that does not.
+ */
+export function SettingsHistoryList({
+  items,
+  labels,
+}: {
+  readonly items: readonly SettingsHistoryItem[];
+  readonly labels: Pick<SettingsHistoryDrawerProps['labels'], 'setting' | 'before' | 'after'>;
+}) {
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
+  const first = items[0]?.id;
+  // The newest change starts open; a click flips any card from its starting state.
+  const isOpen = (id: string) => (id === first) !== toggled.has(id);
+  const flip = (id: string) =>
+    setToggled((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const groupLabels: ChangeGroupLabels = {
+    title: () => '',
+    field: labels.setting ?? '',
+    before: labels.before ?? '',
+    after: labels.after ?? '',
+    showAll: () => '',
+    added: '',
+    removed: '',
+  };
+  return (
+    <ul className="flex flex-col gap-2 p-4 sm:px-6">
+      {items.map((item) => {
+        const time = (
+          <time dateTime={item.dateTime} className="text-fg-muted">
+            {item.when}
+          </time>
+        );
+        const meta =
+          item.title === undefined ? (
+            time
+          ) : (
+            <>
+              {item.who}
+              <span aria-hidden="true"> · </span>
+              {time}
+            </>
+          );
+        if (item.changes === undefined || item.changes.length === 0) {
+          return (
+            <li key={item.id} className="flex flex-col gap-1 rounded-md border border-line p-4">
+              <span className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere text-fg">
+                <span className="font-semibold">{item.title ?? item.who}</span>
+                {item.title === undefined ? (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    {time}
+                  </>
+                ) : (
+                  item.badges
+                )}
+              </span>
+              {item.title === undefined ? null : (
+                <span className="text-sm text-fg-muted">{meta}</span>
+              )}
+              {item.what === '' ? null : (
+                <span className="text-sm wrap-anywhere text-fg-muted">{item.what}</span>
+              )}
+              {item.actions === undefined ? null : <div className="mt-2">{item.actions}</div>}
+            </li>
+          );
+        }
+        return (
+          <RevisionCard
+            key={item.id}
+            title={item.title ?? item.who}
+            badges={item.badges}
+            summary={item.what}
+            meta={meta}
+            open={isOpen(item.id)}
+            onToggle={() => flip(item.id)}
+          >
+            <ChangeGroup
+              group="settings"
+              count={item.changes.length}
+              changes={item.changes.map((change) => ({
+                group: 'settings',
+                label: change.label,
+                item: null,
+                locale: null,
+                before: change.before,
+                after: change.after,
+              }))}
+              labels={groupLabels}
+              onShowAll={() => undefined}
+            />
+            {item.actions === undefined ? null : <div className="mt-3">{item.actions}</div>}
+          </RevisionCard>
+        );
+      })}
+    </ul>
   );
 }
 

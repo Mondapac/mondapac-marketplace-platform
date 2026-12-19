@@ -5524,7 +5524,15 @@
       "who-platform": "Mondapac",
       "who-unnamed": "Someone",
       "changed": "Changed: {fields}",
-      "saved": "Saved"
+      "saved": "Saved",
+      "summary": "{count, plural, one {# setting changed} other {# settings changed}}",
+      "setting": "Setting",
+      "before": "Before",
+      "after": "After",
+      "on": "On",
+      "off": "Off",
+      "empty-value": "—",
+      "changed-value": "Changed"
     },
     "drawer": {
       "close": "Close",

@@ -1,10 +1,15 @@
 'use client';
 
 import {
+  humanField,
+  isFieldChange,
   relativeTime,
+  settingsChangeRows,
   SettingsHistoryDrawer,
   useSettingsHistory,
   whoKind,
+  type ChangeWords,
+  type FieldChangeData,
   type LastChangedValue,
   type SettingsHistoryItem,
   type SettingsPageProps,
@@ -13,10 +18,14 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 
-/** One row of a settings history as the API answers it (names and field names only). */
+/**
+ * One row of a settings history as the API answers it: names, field names and, on pages that show
+ * them, the fields' plain values before and after (revision history phase 3).
+ */
 interface ChangeRow extends LastChangedValue {
   readonly id: string;
   readonly fields: readonly string[];
+  readonly changes?: readonly FieldChangeData[];
 }
 
 interface ChangePage {
@@ -25,6 +34,10 @@ interface ChangePage {
 }
 
 const PAGE = 20;
+
+/** Absent (a page that shows names only) or a list of field changes. */
+const changesValid = (changes: unknown): boolean =>
+  changes === undefined || (Array.isArray(changes) && changes.every(isFieldChange));
 
 const isValue = (value: unknown): value is LastChangedValue => {
   if (typeof value !== 'object' || value === null) return false;
@@ -36,10 +49,21 @@ const isValue = (value: unknown): value is LastChangedValue => {
   );
 };
 
-/** "audiencePercent" as "Audience percent": a field name from the API, worded for a reader. */
-export function humanField(name: string): string {
-  const spaced = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+export { humanField };
+
+/** The words of a change's values in this panel. */
+export function useChangeWords(overrides: Partial<ChangeWords> = {}): ChangeWords {
+  const t = useTranslations('settings.history');
+  const locale = useLocale();
+  return {
+    locale,
+    on: t('on'),
+    off: t('off'),
+    empty: t('empty-value'),
+    changed: t('changed-value'),
+    fieldLabel: humanField,
+    ...overrides,
+  };
 }
 
 /**
@@ -72,7 +96,8 @@ export function useChangeHistory(
           (row: unknown) =>
             isValue(row) &&
             typeof (row as { id?: unknown }).id === 'string' &&
-            Array.isArray((row as { fields?: unknown }).fields),
+            Array.isArray((row as { fields?: unknown }).fields) &&
+            changesValid((row as { changes?: unknown }).changes),
         );
       if (!valid) return null;
       return body as ChangePage;
@@ -80,6 +105,7 @@ export function useChangeHistory(
     [historyPath],
   );
   const history = useSettingsHistory(load);
+  const words = useChangeWords();
 
   const whoOf = (value: LastChangedValue): string => {
     const kind = whoKind(value);
@@ -94,7 +120,8 @@ export function useChangeHistory(
     what:
       row.fields.length === 0
         ? t('history.saved')
-        : t('history.changed', { fields: row.fields.map(humanField).join(', ') }),
+        : t('history.summary', { count: row.fields.length }),
+    changes: settingsChangeRows(row.fields, row.changes, words),
   }));
 
   let line: SettingsPageProps['lastChanged'];
@@ -145,6 +172,9 @@ export function useChangeHistory(
         retry: t('history.retry'),
         loadMore: t('history.load-more'),
         moreFailed: t('history.more-failed'),
+        setting: t('history.setting'),
+        before: t('history.before'),
+        after: t('history.after'),
       }}
     />
   );

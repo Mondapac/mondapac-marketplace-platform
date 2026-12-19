@@ -72,7 +72,8 @@ const history = {
         at: '2026-12-16T10:00:00Z',
         byDisplayName: 'Sara K.',
         byKind: 'member',
-        fields: ['siteName'],
+        fields: ['siteName', 'logo'],
+        changes: [{ field: 'siteName', before: 'mondapac', after: 'My shop' }],
       },
       {
         id: 'b',
@@ -340,6 +341,20 @@ describe('SeoPanel', () => {
       { imageId: ICON },
       'csrf',
     ]);
+  });
+
+  it('shows each version as a card with the fields before and after, the newest open', async () => {
+    route();
+    mount();
+    expect(await screen.findByText('Version 3')).toBeTruthy();
+    expect(screen.getByText('2 settings changed')).toBeTruthy();
+    const rows = within(screen.getByRole('table', { name: 'Setting' }))
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => r.textContent);
+    // A typed text stays as typed (no code wording); an image is named with "Changed".
+    expect(rows).toEqual(['Site nameBefore:mondapacAfter:My shop', 'LogoBefore:After:Changed']);
+    expect(screen.queryByRole('button', { name: 'Show older changes' })).toBeNull();
   });
 
   it('turns Restore off while the tab has unsaved edits', async () => {

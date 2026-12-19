@@ -685,8 +685,11 @@ describe('StoreProfile last changed and history (panel settings T3a, ST4)', () =
 
     const dialog = await screen.findByRole('dialog', { name: 'History' });
     expect(call).toHaveBeenCalledWith('GET', 'sellers/store-profile/history?limit=20');
-    expect(await within(dialog).findByText('Changed: About')).toBeTruthy();
-    expect(within(dialog).getByText('Changed: Logo')).toBeTruthy();
+    // The newest change is an open card naming the field; the older one a closed card.
+    expect(await within(dialog).findByText('About')).toBeTruthy();
+    expect(within(dialog).getAllByText('1 setting changed')).toHaveLength(2);
+    fireEvent.click(within(dialog).getByRole('button', { name: /Mondapac/ }));
+    expect(within(dialog).getByText('Logo')).toBeTruthy();
     expect(within(dialog).getByText('Amir R.')).toBeTruthy();
     expect(within(dialog).getByText('Mondapac')).toBeTruthy();
   });
@@ -815,7 +818,8 @@ describe('the minimum order card', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'View history' }));
     const dialog = await screen.findByRole('dialog', { name: 'History' });
-    expect(await within(dialog).findByText('Changed: Minimum order')).toBeTruthy();
+    expect(await within(dialog).findByText('Minimum order')).toBeTruthy();
+    expect(within(dialog).getByText('1 setting changed')).toBeTruthy();
   });
 
   it('has no card without the settings', () => {

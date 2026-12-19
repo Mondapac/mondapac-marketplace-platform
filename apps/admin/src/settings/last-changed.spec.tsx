@@ -136,11 +136,65 @@ describe('the history drawer', () => {
       'GET',
       'notifications/admin/support-contact/history?limit=20',
     );
-    expect(await within(dialog).findByText('Changed: Email')).toBeTruthy();
+    // The newest change is an open card: its field with "Changed" (no values on this page).
+    expect(await within(dialog).findByText('1 setting changed')).toBeTruthy();
+    expect(within(dialog).getByText('Email')).toBeTruthy();
     expect(within(dialog).getByText('Sara K.')).toBeTruthy();
     expect(within(dialog).getByText('Mondapac')).toBeTruthy();
-    expect(within(dialog).getByText('Changed: Audience percent, Enabled')).toBeTruthy();
+    expect(within(dialog).getByText('2 settings changed')).toBeTruthy();
+    // The older card is closed until clicked.
+    expect(within(dialog).queryByText('Audience percent')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Mondapac/ }));
+    expect(within(dialog).getByText('Audience percent')).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: 'Show older changes' })).toBeNull();
+  });
+
+  it('shows each field before and after where the page gives values', async () => {
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        items: [
+          row({
+            fields: ['audiencePercent', 'enabled', 'users', 'methods', 'logo'],
+            changes: [
+              { field: 'audiencePercent', before: 1250, after: 30 },
+              { field: 'enabled', before: false, after: true },
+              { field: 'users', before: 'guests-and-customers', after: 'customers-only' },
+              { field: 'methods', before: [], after: ['same-day', 'pickup'] },
+            ],
+          }),
+        ],
+        next: null,
+      },
+    });
+    mount(contact());
+    open();
+    const dialog = await screen.findByRole('dialog', { name: 'History' });
+    expect(await within(dialog).findByText('5 settings changed')).toBeTruthy();
+    const rows = within(dialog)
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => r.textContent);
+    expect(rows).toEqual([
+      'Audience percentBefore:1,250After:30',
+      'EnabledBefore:OffAfter:On',
+      'UsersBefore:Guests and customersAfter:Customers only',
+      'MethodsBefore:—After:Same day, Pickup',
+      'LogoBefore:After:Changed',
+    ]);
+  });
+
+  it('refuses a history row whose values are not plain', async () => {
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: { items: [row({ changes: [{ field: 'x', before: { a: 1 }, after: 1 }] })], next: null },
+    });
+    mount(contact());
+    open();
+    const dialog = await screen.findByRole('dialog', { name: 'History' });
+    expect(await within(dialog).findByText('The history could not be loaded.')).toBeTruthy();
   });
 
   it('shows a loading status first, then the empty state', async () => {
@@ -162,7 +216,7 @@ describe('the history drawer', () => {
     expect(await within(dialog).findByText('The history could not be loaded.')).toBeTruthy();
     call.mockResolvedValueOnce({ ok: true, status: 200, body: { items: [row()], next: null } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
-    expect(await within(dialog).findByText('Changed: Email')).toBeTruthy();
+    expect(await within(dialog).findByText('1 setting changed')).toBeTruthy();
     expect(call).toHaveBeenCalledTimes(2);
   });
 
@@ -183,12 +237,12 @@ describe('the history drawer', () => {
     mount(contact());
     open();
     const dialog = await screen.findByRole('dialog', { name: 'History' });
-    await within(dialog).findByText('Changed: Email');
+    await within(dialog).findByText('1 setting changed');
 
     call.mockResolvedValueOnce({ ok: false, failure: { status: 0, code: 'network' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Show older changes' }));
     expect(await within(dialog).findByText('Older changes could not be loaded.')).toBeTruthy();
-    expect(within(dialog).getByText('Changed: Email')).toBeTruthy();
+    expect(within(dialog).getByText('1 setting changed')).toBeTruthy();
     expect(call).toHaveBeenLastCalledWith(
       'GET',
       'notifications/admin/support-contact/history?limit=20&after=cursor-1',
@@ -200,7 +254,7 @@ describe('the history drawer', () => {
       body: { items: [row({ id: 'r9', fields: ['version'] })], next: null },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Show older changes' }));
-    await waitFor(() => expect(within(dialog).getAllByText(/^Changed:/)).toHaveLength(2));
+    await waitFor(() => expect(within(dialog).getAllByText(/settings? changed$/)).toHaveLength(2));
     expect(within(dialog).queryByRole('button', { name: 'Show older changes' })).toBeNull();
   });
 
@@ -213,7 +267,7 @@ describe('the history drawer', () => {
     mount(contact());
     open();
     let dialog = await screen.findByRole('dialog', { name: 'History' });
-    await within(dialog).findByText('Changed: Email');
+    await within(dialog).findByText('1 setting changed');
 
     // The older page never answers before the drawer closes.
     call.mockReturnValueOnce(new Promise(() => undefined) as never);
@@ -228,7 +282,7 @@ describe('the history drawer', () => {
     });
     open();
     dialog = await screen.findByRole('dialog', { name: 'History' });
-    await within(dialog).findByText('Changed: Email');
+    await within(dialog).findByText('1 setting changed');
     const older = within(dialog).getByRole('button', { name: 'Show older changes' });
     expect((older as HTMLButtonElement).disabled).toBe(false);
 
@@ -238,7 +292,7 @@ describe('the history drawer', () => {
       body: { items: [row({ id: 'r9', fields: ['version'] })], next: null },
     });
     fireEvent.click(older);
-    await waitFor(() => expect(within(dialog).getAllByText(/^Changed:/)).toHaveLength(2));
+    await waitFor(() => expect(within(dialog).getAllByText(/settings? changed$/)).toHaveLength(2));
   });
 
   it('closes with the close button and reads again when opened again', async () => {
@@ -246,7 +300,7 @@ describe('the history drawer', () => {
     mount(contact());
     open();
     const dialog = await screen.findByRole('dialog', { name: 'History' });
-    await within(dialog).findByText('Changed: Email');
+    await within(dialog).findByText('1 setting changed');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close history' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'History' })).toBeNull());
     open();

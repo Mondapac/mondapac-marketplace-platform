@@ -5,15 +5,20 @@ import {
   Banner,
   Button,
   Dialog,
+  isFieldChange,
   relativeTime,
+  SettingsHistoryList,
   SettingsSection,
+  settingsChangeRows,
   whoKind,
+  type FieldChangeData,
   type LastChangedValue,
+  type SettingsHistoryItem,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
-import { humanField } from '../settings/last-changed.tsx';
+import { useChangeWords } from '../settings/last-changed.tsx';
 import { seoProblemOf } from './errors.ts';
 import { SEO_HISTORY_PATH, SEO_RESTORE_PATH, seoAnswerOf, type SeoAnswer } from './types.ts';
 
@@ -24,6 +29,7 @@ interface Row extends LastChangedValue {
   readonly id: string;
   readonly version: number;
   readonly fields: readonly string[];
+  readonly changes?: readonly FieldChangeData[];
 }
 
 const isRow = (value: unknown): value is Row => {
@@ -34,13 +40,17 @@ const isRow = (value: unknown): value is Row => {
     typeof row.version === 'number' &&
     typeof row.at === 'string' &&
     Array.isArray(row.fields) &&
+    (row.changes === undefined ||
+      (Array.isArray(row.changes) && (row.changes as unknown[]).every(isFieldChange))) &&
     (row.byKind === 'member' || row.byKind === 'platform' || row.byKind === 'system')
   );
 };
 
 /**
- * The History card: the last 20 versions of the SEO settings (who, when, which fields), each with
- * a Restore that brings the version back as a new one. Restore is its own action, so it waits
+ * The History card: the versions of the SEO settings, 20 at a time with "Show older", each a
+ * collapsed card (the newest open) with who, when and every changed field before and after
+ * (revision history phase 3; an image, the address and the page templates say "Changed"), and a
+ * Restore that brings the version back as a new one. Restore is its own action, so it waits
  * while the tab has unsaved edits. A restore of a version that changes protected settings needs
  * the manage permission and is refused with its reason otherwise.
  */
@@ -63,26 +73,58 @@ export function useHistory({
   const locale = useLocale();
   const [rows, setRows] = useState<readonly Row[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [next, setNext] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  // Texts the admin typed (site name, descriptions) stay as typed: no code wording.
+  const words = useChangeWords({ humanizeCodes: false });
   const [target, setTarget] = useState<Row | null>(null);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
 
-  const load = useCallback(async () => {
-    setFailed(false);
-    const result = await callApi<{ items?: unknown }>('GET', `${SEO_HISTORY_PATH}?limit=${PAGE}`);
+  /** One page of versions; null when the read failed (a 401 leaves the page). */
+  const page = useCallback(async (after: string | null) => {
+    const query = new URLSearchParams({ limit: String(PAGE) });
+    if (after !== null) query.set('after', after);
+    const result = await callApi<{ items?: unknown; next?: unknown }>(
+      'GET',
+      `${SEO_HISTORY_PATH}?${query.toString()}`,
+    );
     if (!result.ok) {
       if (result.failure.status === 401) window.location.assign('/session-ended');
-      setFailed(true);
-      return;
+      return null;
     }
-    const items = result.body.items;
-    if (!Array.isArray(items) || !items.every(isRow)) {
-      setFailed(true);
-      return;
-    }
-    setRows(items);
+    const { items, next: cursor } = result.body;
+    if (!Array.isArray(items) || !items.every(isRow)) return null;
+    return { items, next: typeof cursor === 'string' ? cursor : null };
   }, []);
+
+  const load = useCallback(async () => {
+    setFailed(false);
+    setMoreFailed(false);
+    const answer = await page(null);
+    if (answer === null) {
+      setFailed(true);
+      return;
+    }
+    setRows(answer.items);
+    setNext(answer.next);
+  }, [page]);
+
+  async function more() {
+    if (next === null || loadingMore) return;
+    setLoadingMore(true);
+    setMoreFailed(false);
+    const answer = await page(next);
+    setLoadingMore(false);
+    if (answer === null) {
+      setMoreFailed(true);
+      return;
+    }
+    setRows((current) => [...(current ?? []), ...answer.items]);
+    setNext(answer.next);
+  }
 
   useEffect(() => {
     void load();
@@ -137,28 +179,22 @@ export function useHistory({
               {t('restore-blocked')}
             </p>
           ) : null}
-          <ul className="flex flex-col divide-y divide-line px-5">
-            {rows.map((row) => (
-              <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="font-medium">
-                    {t('row-title', { version: row.version })}
-                    {row.version === version ? (
-                      <span className="ms-2 inline-block">
-                        <Badge tone="info">{t('current')}</Badge>
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="text-sm text-fg-secondary">
-                    {t('row-who', { who: whoOf(row), when: relativeTime(row.at, locale) })}
-                  </span>
-                  <span className="text-sm text-fg-muted">
-                    {row.fields.length === 0
-                      ? ts('history.saved')
-                      : ts('history.changed', { fields: row.fields.map(humanField).join(', ') })}
-                  </span>
-                </div>
-                {canEdit && row.version !== version ? (
+          <SettingsHistoryList
+            items={rows.map((row): SettingsHistoryItem => ({
+              id: row.id,
+              title: t('row-title', { version: row.version }),
+              badges:
+                row.version === version ? <Badge tone="info">{t('current')}</Badge> : undefined,
+              who: whoOf(row),
+              when: relativeTime(row.at, locale),
+              dateTime: row.at,
+              what:
+                row.fields.length === 0
+                  ? ts('history.saved')
+                  : ts('history.summary', { count: row.fields.length }),
+              changes: settingsChangeRows(row.fields, row.changes, words),
+              actions:
+                canEdit && row.version !== version ? (
                   <Button
                     variant="secondary"
                     disabled={dirty}
@@ -171,10 +207,26 @@ export function useHistory({
                   >
                     {t('restore')}
                   </Button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+                ) : undefined,
+            }))}
+            labels={{
+              setting: ts('history.setting'),
+              before: ts('history.before'),
+              after: ts('history.after'),
+            }}
+          />
+          {next === null ? null : (
+            <div className="flex flex-col items-center gap-2 px-5 pb-4">
+              {moreFailed ? (
+                <p role="alert" className="text-sm text-critical-fg">
+                  {ts('history.more-failed')}
+                </p>
+              ) : null}
+              <Button variant="secondary" onClick={() => void more()} disabled={loadingMore}>
+                {ts('history.load-more')}
+              </Button>
+            </div>
+          )}
         </>
       )}
     </SettingsSection>
