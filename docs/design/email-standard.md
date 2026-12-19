@@ -24,8 +24,8 @@ later, follows this standard**: customer, seller and admin, transactional and ma
   `apps/api/src/platform/mail/layout/email-tokens.ts`, kept so by a spec). Logos:
   `apps/web/public/email/` (served by the storefront at `<mailLayout.assetBaseUrl>/…`).
 - Market settings: `mailLayout` in `config/markets/<MARKET>.json` (`config/markets/README.md`):
-  `html`, `assetBaseUrl`, `linkOrigins`, and the footer's `supportEmail` and `companyLine`, each left out while
-  absent.
+  `html`, `assetBaseUrl`, `linkOrigins`, and the footer's `supportEmail`, `businessNumber` and
+  `companyLine`, each left out while absent.
 - Checks: `apps/api/test/email-standard.spec.ts` lays out every platform mail and checks the
   skeleton, the copy rules (brand "Mondapac", no unfilled slot) and the technical rules (escaping,
   no raw URL, size, light scheme, unsubscribe only on marketing); it also fails when a file outside
@@ -49,8 +49,10 @@ later, follows this standard**: customer, seller and admin, transactional and ma
 
 - HTML part (section 9, HF13): sent where the Market's `mailLayout.html` is on (AU: on; john
   chose "HTML and plain text" on 5 Dec 2026; one config value turns it off).
-- Footer company line and support address: Market configuration; AU leaves both out until john
-  gives them.
+- Footer company line: built from Settings › General › Business details (legal name, business
+  number written by `mailLayout.businessNumber`, address) once a legal name is set there (footer
+  management phase 4, port `MAIL_COMPANY_DETAILS` implemented by settings); until then, or when
+  the store cannot be read, the configured `companyLine`. Support address: Market configuration.
 - A mail without its own footer line gets "This is an automatic message from Mondapac. Replies are
   not read."; one whose text asks for a reply gets "This email was sent by Mondapac." instead.
 - Seller and admin mails stay English only (john, 11 Nov 2026).

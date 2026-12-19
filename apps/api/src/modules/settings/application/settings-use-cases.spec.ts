@@ -87,6 +87,7 @@ import { ChangeAiGatewayEmergencyStop } from './use-cases/change-ai-gateway-emer
 import { ChangeAiGatewayLimits } from './use-cases/change-ai-gateway-limits.use-case';
 import { ViewAiGatewaySettings } from './use-cases/view-ai-gateway-settings.use-case';
 import { SettingsAiGatewayControls } from './ai-gateway-controls-reader';
+import { SettingsMailCompanyDetails } from './mail-company-details-reader';
 import { NO_CAPS, NO_MODEL_LISTS } from '../../../platform/ai/gateway-controls';
 import type { AiModelChoices, ModelChoiceProblem } from '../../../platform/ai/model-choices';
 import { ChangeAiModels } from './use-cases/change-ai-models.use-case';
@@ -3797,6 +3798,38 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(await new ReadPublicFooterDetails(gate, deps).execute(anonymous, {})).toMatchObject({
         ok: true,
         value: { legalName: 'MONDA PAC PTY LTD', address: null },
+      });
+    });
+
+    it('gives the mail frame nothing until a legal name is set, then the names, number and address', async () => {
+      const mail = () => new SettingsMailCompanyDetails(deps).read(adminCtx().market);
+      await saveBusiness({ changes: [{ code: 'company-abn', value: ABN, expectedVersion: 0 }] });
+      expect(await mail()).toBeNull();
+      await saveBusiness({
+        changes: [
+          { code: 'business-legal-name', value: 'MONDA PAC PTY LTD', expectedVersion: 0 },
+          { code: 'business-address-street', value: '1 Example St', expectedVersion: 0 },
+        ],
+      });
+      expect(await mail()).toEqual({
+        legalName: 'MONDA PAC PTY LTD',
+        businessNumber: ABN,
+        address: null,
+      });
+      await saveBusiness({
+        changes: [
+          { code: 'business-address-city', value: 'Clontarf', expectedVersion: 0 },
+          { code: 'business-address-state', value: 'QLD', expectedVersion: 0 },
+          { code: 'business-address-postcode', value: '4019', expectedVersion: 0 },
+          { code: 'business-address-country', value: 'AU', expectedVersion: 0 },
+        ],
+      });
+      expect((await mail())?.address).toEqual({
+        street: '1 Example St',
+        city: 'Clontarf',
+        state: 'QLD',
+        postcode: '4019',
+        country: 'AU',
       });
     });
 

@@ -1,7 +1,9 @@
-import { Global, Module } from '@nestjs/common';
+import { Module, type DynamicModule, type Type } from '@nestjs/common';
 import type { AppConfig } from '../config/app-config';
 import { APP_CONFIG } from '../config/config.module';
 import { MarketRegistry } from '../market-config/market-registry';
+import { MarketContextFactory } from '../market-context/market-context.factory';
+import { MAIL_COMPANY_DETAILS, type MailCompanyDetailsSource } from './layout/company-details';
 import { LaidOutMailTransport, mailLayoutSettings } from './layout/laid-out-mail-transport';
 import { MAIL_TRANSPORT, type MailAdapter } from './mail-transport';
 import { MailpitHttpTransport, UnconfiguredMailTransport } from './mailpit-http-transport';
@@ -26,20 +28,41 @@ export function mailTransportFor(config: AppConfig): MailAdapter {
   return new MailpitHttpTransport(config.mailCatcherUrl);
 }
 
-/** Global: exports the port's token only (identity design 9; ADR-0023, note on ADR-0008). */
-@Global()
-@Module({
-  providers: [
-    {
-      provide: MAIL_TRANSPORT,
-      inject: [APP_CONFIG, MarketRegistry],
-      // Every mail is laid out by the email standard before the adapter sends it.
-      useFactory: (config: AppConfig, markets: MarketRegistry) =>
-        new LaidOutMailTransport(mailTransportFor(config), (message) =>
-          mailLayoutSettings(markets, message),
-        ),
-    },
-  ],
-  exports: [MAIL_TRANSPORT],
-})
-export class MailModule {}
+/**
+ * Global: exports the port's token only (identity design 9; ADR-0023, note on ADR-0008).
+ * `app.module.ts` passes the module that provides and exports `MAIL_COMPANY_DETAILS` (settings'
+ * Business details, footer management phase 4), so `platform/` imports no module.
+ */
+@Module({})
+export class MailModule {
+  static register(companyDetailsProvider: Type): DynamicModule {
+    return {
+      module: MailModule,
+      global: true,
+      imports: [companyDetailsProvider],
+      providers: [
+        {
+          provide: MAIL_TRANSPORT,
+          inject: [APP_CONFIG, MarketRegistry, MarketContextFactory, MAIL_COMPANY_DETAILS],
+          // Every mail is laid out by the email standard before the adapter sends it.
+          useFactory: (
+            config: AppConfig,
+            markets: MarketRegistry,
+            contexts: MarketContextFactory,
+            details: MailCompanyDetailsSource,
+          ) =>
+            new LaidOutMailTransport(mailTransportFor(config), (message) =>
+              mailLayoutSettings(markets, message, {
+                details,
+                marketOf: (sent) => {
+                  const context = contexts.forMarket(sent.marketId);
+                  return context.ok ? context.value : null;
+                },
+              }),
+            ),
+        },
+      ],
+      exports: [MAIL_TRANSPORT],
+    };
+  }
+}

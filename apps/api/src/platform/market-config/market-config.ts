@@ -1339,7 +1339,21 @@ const mailLayoutSchema = z.strictObject({
   linkOrigins: z.array(z.url().max(200)).min(1).max(20),
   /** The footer's "Need help?" address. Absent: the line is left out. */
   supportEmail: z.email().max(254).optional(),
-  /** The footer's company line: business name, ABN, postal address. Absent: left out. */
+  /**
+   * How the footer's company line writes the business number from Settings › Business details
+   * (footer management phase 4): its name and digit groups. Absent: the number is left out.
+   */
+  businessNumber: z
+    .strictObject({
+      label: z.string().regex(/^[A-Za-z][A-Za-z .-]{0,19}$/u, 'must be a short Latin name'),
+      groups: z.array(z.number().int().min(1).max(10)).min(1).max(8),
+    })
+    .optional(),
+  /**
+   * The footer's company line used only while Settings › Business details has no legal name
+   * (footer management phase 4; register item FE-20261219-mail-company-line-config-drop).
+   * Absent: left out.
+   */
   companyLine: z
     .string()
     .min(1)

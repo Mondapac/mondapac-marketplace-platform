@@ -1,23 +1,54 @@
+import type { MarketContext } from '@mondapac/shared-kernel';
 import { marketIntlLocale } from '../../market-config/market-config';
 import type { MarketRegistry } from '../../market-config/market-registry';
 import type { MailAdapter, MailMessage, MailTransport } from '../mail-transport';
+import { companyLineOf, type MailCompanyDetailsSource } from './company-details';
 import { readMailText } from './mail-document';
 import { renderHtml, renderPlainText, type MailLayoutSettings } from './render-mail';
 
-/** A Market's frame settings from its configuration (`mailLayout`; absent: plain text only). */
-export function mailLayoutSettings(
+/** Where a mail's company details come from: the Market's Business details. */
+export interface MailCompanySource {
+  readonly details: MailCompanyDetailsSource;
+  /** The Market's context for the read; null when the Market is not hosted here. */
+  readonly marketOf: (message: MailMessage) => MarketContext | null;
+}
+
+/**
+ * A Market's frame settings from its configuration (`mailLayout`; absent: plain text only). The
+ * company line is built from Settings › General › Business details once a legal name is set
+ * there (footer management phase 4); until then, or when the store cannot be read, it is the
+ * configured `companyLine`, so a mail never goes out without one because of a read failure.
+ */
+export async function mailLayoutSettings(
   markets: MarketRegistry,
   message: MailMessage,
-): MailLayoutSettings {
+  company: MailCompanySource | null = null,
+): Promise<MailLayoutSettings> {
   const market = markets.get(message.marketId);
   const layout = market.mailLayout;
+  let companyLine = layout?.companyLine ?? null;
+  const context = company?.marketOf(message) ?? null;
+  if (company !== null && context !== null) {
+    try {
+      const details = await company.details.read(context);
+      if (details !== null) {
+        companyLine = companyLineOf(
+          details,
+          layout?.businessNumber ?? null,
+          market.customers?.address.countryCode ?? null,
+        );
+      }
+    } catch {
+      // Unreadable store: the configured line stands.
+    }
+  }
   return {
     // `lang` of the HTML part: the Market's language with its region (ADR-0057 decision 3).
     locale: marketIntlLocale(market),
     html: layout?.html ?? false,
     assetBaseUrl: layout?.assetBaseUrl ?? null,
     supportEmail: layout?.supportEmail ?? null,
-    companyLine: layout?.companyLine ?? null,
+    companyLine,
     linkOrigins: layout?.linkOrigins ?? [],
   };
 }
@@ -32,14 +63,14 @@ export function mailLayoutSettings(
 export class LaidOutMailTransport implements MailTransport {
   constructor(
     private readonly adapter: MailAdapter,
-    private readonly settingsOf: (message: MailMessage) => MailLayoutSettings,
+    private readonly settingsOf: (message: MailMessage) => Promise<MailLayoutSettings>,
   ) {}
 
-  send(message: MailMessage): Promise<void> {
-    const settings = this.settingsOf(message);
+  async send(message: MailMessage): Promise<void> {
+    const settings = await this.settingsOf(message);
     const doc = readMailText(message.text, message.family, message.subject);
     const html = renderHtml(doc, message.subject, settings, message.marketingTopic);
-    return this.adapter.send({
+    await this.adapter.send({
       to: message.to,
       from: message.from,
       subject: message.subject,

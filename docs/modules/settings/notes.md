@@ -323,7 +323,11 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   engines' organisation data and the mail footer read them. The public read `GET settings/public/footer`
   also answers `legalName`, `tradingName` and `address` (all five parts, or null while one is unset);
   the buyer site's company line and the home page's OnlineStore node use them, and the SEO page no
-  longer edits them (PR 2 of the phase). The mail footer follows in PR 3.
+  longer edits them (PR 2 of the phase). Every mail's footer company line is built from them
+  (PR 3): settings implements `platform/mail`'s `MAIL_COMPANY_DETAILS` port
+  (`SettingsMailCompanyDetails`, a read-only unit of the mail's Market, not a use case), and the
+  frame keeps the configured `mailLayout.companyLine` while no legal name is set or the store
+  cannot be read.
 - Eight settings, each `none` until set: `business-legal-name` (at most 150 characters),
   `business-trading-name` (100), `company-abn` (eleven digits with valid check digits; the code it
   had on Social media, so a stored ABN stays in force), `business-address-street` (100),
