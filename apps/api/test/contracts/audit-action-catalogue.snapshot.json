@@ -2130,6 +2130,26 @@
     }
   },
   {
+    "action": "customers.food-preferences.removed",
+    "targetType": "customers.food-preferences",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": null
+  },
+  {
+    "action": "customers.food-preferences.saved",
+    "targetType": "customers.food-preferences",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "consentSource": "enumOf(account|assistant)",
+      "consentVersion": "enumOf(food-preferences-1)",
+      "firstSave": "boolean"
+    }
+  },
+  {
     "action": "customers.saved-filter.changed",
     "targetType": "customers.saved-filter",
     "targetId": "id",
