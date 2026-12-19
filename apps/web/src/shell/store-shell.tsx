@@ -101,7 +101,13 @@ export function StoreShell({
               {children}
             </main>
           </div>
-          <Footer area={content.delivery.label} details={content.footer} logo={content.logo} />
+          <Footer
+            area={content.delivery.label}
+            details={content.footer}
+            logo={content.logo}
+            {...(content.footerPage === undefined ? {} : { page: content.footerPage })}
+            supportEmail={content.supportEmail ?? null}
+          />
           <Dock>
             <ConsentBar initial={consent} analyticsAvailable={analyticsAvailable} />
             <TabBar />

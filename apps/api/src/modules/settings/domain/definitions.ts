@@ -996,6 +996,102 @@ const STOREFRONT_LISTING_DEFINITIONS: readonly SettingDefinition[] = [
   },
 ];
 
+/**
+ * The Catalogue › Allergen data entry page (diet and allergen plan, DA1; owner decision of 18 Dec
+ * 2026): how sellers fill a food product's diet and allergen data, the thresholds of the labels
+ * computed from the nutrition panel, and when the buyer site offers a "free from" filter. Manual
+ * entry is always possible and has no switch. `catalog` reads these through the settings facade.
+ *
+ * - `food-entry-label-photo`: AI reads the pack label photo and prefills the form, each value kept
+ *   only once the seller confirms it. It works only while the platform AI is on and its capability
+ *   switch (`ai-capability-catalog-label-read`, DA2) is on; otherwise sellers enter by hand.
+ * - `food-entry-barcode`: prefill from the GTIN in an open product database. It cannot be switched
+ *   on until the database's licence is cleared ({@link FOOD_ENTRY_BARCODE_CLEARED}).
+ * - The three thresholds are per 100 g or 100 mL, whole grams (sugars, carbohydrate) and
+ *   milligrams (sodium). The defaults are starting values that each Market checks against its own
+ *   food code before release; a safe value of 0 lets no product read "low" on a guess.
+ * - `food-free-from-coverage-percent`: the share of a category's products with a complete allergen
+ *   statement before the category offers a "free from" filter (decision P4: 50 %).
+ */
+export const FOOD_ENTRY_LABEL_PHOTO_CODE = 'food-entry-label-photo';
+export const FOOD_ENTRY_BARCODE_CODE = 'food-entry-barcode';
+export const FOOD_LOW_SUGAR_MAX_CODE = 'food-low-sugar-max-g';
+export const FOOD_LOW_SALT_MAX_CODE = 'food-low-salt-max-mg';
+export const FOOD_LOW_CARB_MAX_CODE = 'food-low-carb-max-g';
+export const FOOD_FREE_FROM_COVERAGE_CODE = 'food-free-from-coverage-percent';
+export const FOOD_ENTRY_ON_OFF_VALUES = ['off', 'on'] as const;
+
+/**
+ * Whether the barcode lookup's data licence is cleared (security and legal review). While false, a
+ * change that switches `food-entry-barcode` on is refused; clearing it is a reviewed code change.
+ */
+export const FOOD_ENTRY_BARCODE_CLEARED = false;
+
+/** The two entry methods that can be switched (manual entry has no switch). */
+export const FOOD_ENTRY_METHOD_CODES: readonly string[] = Object.freeze([
+  FOOD_ENTRY_LABEL_PHOTO_CODE,
+  FOOD_ENTRY_BARCODE_CODE,
+]);
+
+/** Every code of the Allergen data entry page, in page order. */
+export const FOOD_DATA_CODES: readonly string[] = Object.freeze([
+  ...FOOD_ENTRY_METHOD_CODES,
+  FOOD_LOW_SUGAR_MAX_CODE,
+  FOOD_LOW_SALT_MAX_CODE,
+  FOOD_LOW_CARB_MAX_CODE,
+  FOOD_FREE_FROM_COVERAGE_CODE,
+]);
+
+const FOOD_DATA_DEFINITIONS: readonly SettingDefinition[] = [
+  {
+    code: FOOD_ENTRY_LABEL_PHOTO_CODE,
+    label: 'Allergen data entry: read from label photo, seller confirms',
+    values: FOOD_ENTRY_ON_OFF_VALUES,
+    defaultValue: 'off',
+    safeValue: 'off',
+  },
+  {
+    code: FOOD_ENTRY_BARCODE_CODE,
+    label: 'Allergen data entry: barcode lookup, seller confirms',
+    values: FOOD_ENTRY_ON_OFF_VALUES,
+    defaultValue: 'off',
+    safeValue: 'off',
+  },
+  {
+    code: FOOD_LOW_SUGAR_MAX_CODE,
+    label: 'Low sugar: most sugars per 100 g or 100 mL (g)',
+    values: [],
+    integer: { min: 0, max: 50 },
+    defaultValue: '5',
+    safeValue: '0',
+  },
+  {
+    code: FOOD_LOW_SALT_MAX_CODE,
+    label: 'Low salt: most sodium per 100 g or 100 mL (mg)',
+    values: [],
+    integer: { min: 0, max: 2000 },
+    defaultValue: '120',
+    safeValue: '0',
+  },
+  {
+    code: FOOD_LOW_CARB_MAX_CODE,
+    label: 'Low carb: most carbohydrate per 100 g or 100 mL (g)',
+    values: [],
+    integer: { min: 0, max: 50 },
+    defaultValue: '5',
+    safeValue: '0',
+  },
+  {
+    code: FOOD_FREE_FROM_COVERAGE_CODE,
+    label: 'Free from filter: products with a complete allergen statement (%)',
+    values: [],
+    integer: { min: 1, max: 100 },
+    defaultValue: '50',
+    // An unreadable store shows the filter only where every product has a complete statement.
+    safeValue: '100',
+  },
+];
+
 export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
   {
     code: LIST_PAGING_CODE,
@@ -1719,6 +1815,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
   ...SOCIAL_DEFINITIONS,
   ...AGENTS_DEFINITIONS,
   ...STOREFRONT_LISTING_DEFINITIONS,
+  ...FOOD_DATA_DEFINITIONS,
 ]);
 
 export const SETTING_CODES: readonly string[] = SETTING_DEFINITIONS.map((d) => d.code);

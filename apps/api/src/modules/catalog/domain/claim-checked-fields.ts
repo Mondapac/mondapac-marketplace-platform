@@ -321,6 +321,13 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   OfferShippingSafety: {
     noCustomerText: 'two codes from the kernel lists (storage temperature, dangerous goods)',
   },
+  FoodFacts: {
+    noCustomerText:
+      'codes from the kernel lists and numbers read from attribute values; the ingredients text is an attribute value and is claim-checked as one',
+  },
+  FoodFactsWarning: { noCustomerText: 'a warning code' },
+  FoodFactsCheck: { noCustomerText: 'issue and warning codes' },
+  ComputedDietThresholds: { noCustomerText: 'three numbers of the Market' },
   SellUnitOutcome: { noCustomerText: 'lists of SellUnitState' },
   ImportColumn: { noCustomerText: 'fixed header names of the import template' },
   IgnoredColumn: { noCustomerText: 'a header of the file, shown to the admin only' },

@@ -1458,6 +1458,13 @@
     }
   },
   {
+    "type": "storefront.footer-published.v1",
+    "aggregateType": "footer",
+    "fields": {
+      "version": "integer"
+    }
+  },
+  {
     "type": "storefront.info-page-published.v1",
     "aggregateType": "page",
     "fields": {

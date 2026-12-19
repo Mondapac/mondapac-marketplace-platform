@@ -123,7 +123,8 @@ describe.each(['AU', 'ZZ'] as const)('seller import Offer rows in market %s', (c
   });
 
   describe('own-import.row-offer-create', () => {
-    function createRig() {
+    const CAT_IN = '0193a000-0000-7000-8000-000000000011';
+    function createRig(productCategories: readonly string[] = [CAT_IN]) {
       const state = productState();
       const stored: Offer[] = [];
       const inner = new OwnOfferCreateOnPlatformProduct(gate, {
@@ -135,6 +136,16 @@ describe.each(['AU', 'ZZ'] as const)('seller import Offer rows in market %s', (c
           add: () => Promise.reject(new Error('unused')),
           findById: () => Promise.resolve(Product.restore(state)),
           save: () => Promise.reject(new Error('unused')),
+        },
+        revisions: {
+          claimShapes: (_m: unknown, refs: readonly object[]) =>
+            Promise.resolve(
+              refs.map((ref) => ({ ...ref, categoryIds: productCategories, variantIds: [] })),
+            ),
+        },
+        sellerCategories: {
+          allowedCategoryIdsForSeller: () =>
+            Promise.resolve({ ok: true, value: new Set([CAT_IN]) }),
         },
         offers: {
           add: (_m: unknown, offer: Offer) => {
@@ -184,6 +195,18 @@ describe.each(['AU', 'ZZ'] as const)('seller import Offer rows in market %s', (c
       expect(outcome.ok).toBe(true);
       expect(r.stored).toHaveLength(1);
       expect(r.stored[0]!.state).toMatchObject({ status: 'draft', handling: null, listed: false });
+    });
+
+    it('fails the row with category.not-in-activity when the product is outside the activities', async () => {
+      const r = createRig(['0193a000-0000-7000-8000-000000000012']);
+      const outcome = await r.useCase.execute(context, {
+        productId: r.state.id,
+        sellerSku: 'SKU-1',
+        conditionCode: condition,
+        description: { [locale]: 'A tidy listing' },
+      });
+      expect(outcome).toEqual({ ok: false, error: { code: 'category.not-in-activity' } });
+      expect(r.stored).toHaveLength(0);
     });
 
     it('refuses a caller that is not a seller before anything is read', async () => {

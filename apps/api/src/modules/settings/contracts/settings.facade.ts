@@ -2,12 +2,14 @@ import type { CallContext, Money, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { CartMode } from '../domain/definitions';
 import type { AgentsSettings } from '../application/use-cases/read-agents-settings.use-case';
+import type { FoodDataSettings } from '../application/use-cases/read-food-data-settings.use-case';
 import type { OfferReviewPolicySettings } from '../application/use-cases/read-offer-review-policy.use-case';
 import type { OrderAcceptanceSettings } from '../application/use-cases/read-order-acceptance.use-case';
 import type { ReviewsStoredSettings } from '../application/use-cases/read-reviews-settings.use-case';
 
 export type {
   AgentsSettings,
+  FoodDataSettings,
   OfferReviewPolicySettings,
   OrderAcceptanceSettings,
   ReviewsStoredSettings,
@@ -33,6 +35,14 @@ export interface SettingsFacade {
    * code lifetimes; the rates, payout switches and amounts never reach an anonymous answer.
    */
   agentsSettings(context: CallContext): Promise<AgentsSettings>;
+
+  /**
+   * The Market's Allergen data entry settings (diet and allergen plan, DA1): the two entry method
+   * switches, whether the label reading can work now (`labelReadReady`), the computed label thresholds and the "free from" coverage, for any caller including
+   * the system actor. Never an error: an unreadable store, a refusal or a throw answers every safe
+   * value (both methods off, no "low" label on a guess, "free from" only at 100 %).
+   */
+  foodDataSettings(context: CallContext): Promise<FoodDataSettings>;
 
   /**
    * Whether the AI description writer is on in the Market (AIS-03). Never an error: a store that

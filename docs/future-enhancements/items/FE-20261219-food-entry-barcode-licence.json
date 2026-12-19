@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-food-entry-barcode-licence",
+  "area": "catalog",
+  "title": "Barcode lookup for allergen data entry",
+  "desc": "The Allergen data entry page has a barcode lookup switch (food-entry-barcode) that cannot be switched on while FOOD_ENTRY_BARCODE_CLEARED is false. The open product database's licence (ODbL) needs Hassan and the lawyer; then DA2 builds the adapter and a reviewed PR sets the constant.",
+  "src": "Diet and allergen build DA1 part 2, 2026-12-19",
+  "date": "2026-12-19",
+  "trig": "Hassan and the lawyer clear the ODbL licence",
+  "prio": "پایین",
+  "status": "موکول"
+}

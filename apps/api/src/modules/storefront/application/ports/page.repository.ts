@@ -68,6 +68,8 @@ export interface PageRepository {
   summaries(market: MarketContext): Promise<readonly VersionSummary[]>;
   findPage(market: MarketContext, id: Id<'StorefrontPage'>): Promise<PageRecord | null>;
   findSystemPage(market: MarketContext, key: string): Promise<PageRecord | null>;
+  /** Of the system pages named by `keys`, the keys of those with a published version. */
+  publishedSystemKeys(market: MarketContext, keys: readonly string[]): Promise<readonly string[]>;
   findBySlug(market: MarketContext, slug: string): Promise<PageRecord | null>;
 
   /**

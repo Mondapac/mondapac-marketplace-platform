@@ -1225,6 +1225,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'storefront.site_logo_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Storefront settings, Appearance tab: the look versions are insert-only.
     'storefront.appearance_settings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // CMS › Footer (footer management phase 1): the footer versions are insert-only.
+    'storefront.footer_versions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // SEO tab phase 1: share image, site icon files and the icon choice, all insert-only.
     'storefront.seo_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.seo_image_renditions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

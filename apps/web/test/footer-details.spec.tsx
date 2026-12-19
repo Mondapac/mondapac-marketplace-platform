@@ -23,6 +23,9 @@ vi.mock('next/navigation', () => ({
 
 afterEach(cleanup);
 
+// The copyright line takes the year from the clock, never from a text.
+const YEAR = new Date().getFullYear();
+
 function mount(details?: FooterDetails) {
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -99,7 +102,7 @@ describe('Footer', () => {
   it('hides the whole icon row and shows no ABN when nothing is set', () => {
     const footer = mount();
     expect(within(footer).queryByRole('group', { name: 'Social media' })).toBeNull();
-    expect(within(footer).getByText('© 2026 Mondapac')).toBeTruthy();
+    expect(within(footer).getByText(`© ${YEAR} Mondapac`)).toBeTruthy();
     expect(footer.textContent).not.toContain('ABN');
     expect(footer.textContent).not.toContain('00 000 000 000');
   });
@@ -123,7 +126,7 @@ describe('Footer', () => {
       expect(a.getAttribute('target')).toBe('_blank');
       expect(a.getAttribute('rel')).toBe('noopener noreferrer');
     }
-    expect(within(footer).getByText('© 2026 Mondapac. ABN 51 824 753 556')).toBeTruthy();
+    expect(within(footer).getByText(`© ${YEAR} Mondapac · ABN 51 824 753 556`)).toBeTruthy();
   });
 
   it('says Help centre where it said FAQs', () => {

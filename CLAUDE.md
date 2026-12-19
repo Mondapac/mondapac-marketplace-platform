@@ -73,7 +73,8 @@ strategy implementation, not in core logic.
   only a fallback - each seller, fulfilment location and address has its own zone, and
   cut-offs, expiries, reports and notifications are evaluated in the owning party's zone.
   No raw Date arithmetic in domain code; use the injected Clock. Rollout within a Market
-  is city by city via ServiceArea config (launch: Greater Brisbane).
+  is city by city via ServiceAreas (launch: Greater Brisbane), managed in the admin panel and
+  seeded once from config (ADR-0060).
 - Tax is computed via a per-market TaxStrategy, not hardcoded. Australia's strategy: GST 10%,
   handled explicitly in pricing/invoices (ABN captured at vendor onboarding).
 - Certification is fully generalized (see docs/features/08-certifications.md, CERT-*): an

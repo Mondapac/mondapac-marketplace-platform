@@ -378,3 +378,31 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   (`apps/web/src/catalog/listing-settings-source.ts`); a failed or malformed read, or the API off, means
   numbered pages of 24. The first batch and the numbered pager are always in the HTML; `through` is capped
   at `maxProducts / pageSize`, and a `?through=` address is `noindex`. Brand, store and offers pages follow in phase 4.
+
+## Allergen data entry (diet and allergen plan, DA1 part 2)
+
+- Brief: project file `handoffs/diet-allergens/build-brief.md` (owner said build 18 Dec 2026). The admin page
+  (Settings › Catalogue › Allergen data entry) is built in DA3; this part is the API only. No migration
+  (definitions in code, rows in `market_settings`).
+- Six settings: `food-entry-label-photo` and `food-entry-barcode` (`off`/`on`, off by default and safe;
+  manual entry has no switch and always works), `food-low-sugar-max-g` (0 to 50; 5),
+  `food-low-salt-max-mg` (0 to 2000; 120), `food-low-carb-max-g` (0 to 50; 5) and
+  `food-free-from-coverage-percent` (1 to 100; 50, decision P4). Safe values: both methods off, thresholds 0
+  (no "low" label on a guess), coverage 100. The threshold defaults are starting values; each Market checks
+  them against its food code before release (register `food-thresholds-liquids`).
+- The barcode switch cannot be turned on while `FOOD_ENTRY_BARCODE_CLEARED` is false (`validation.failed`,
+  field code `licence-pending`, before any code is spent); register `food-entry-barcode-licence`.
+- Keys `settings.food-data.view` and `.manage`, both protected. `GET settings/admin/food-data` answers the
+  six settings, `labelRead { ready, reason }` and `barcodeAvailable`. `PUT settings/admin/food-data`
+  (`changes` + `note`, all or nothing) spends a fresh two-step code on every change
+  (`settings.food-data.change`, in-place step-up) and audits each setting (`market-setting.changed` for the
+  switches, `number-changed` for the numbers). Switching a method off needs a code too: unlike the AI stop,
+  nothing here is an emergency brake (the AI Gateway's own stop and capability switch are), and a threshold or
+  coverage change moves what buyers see, so the whole page is one protected action.
+- `labelRead.ready` is true only when the method is on, the AI emergency stop is off and the capability
+  switch `ai-capability-catalog-label-read` exists and is on. That switch is registered with the capability
+  `catalog.label-read` in DA2, so until then the reason is `capability-missing` and sellers enter by hand
+  (fail closed). The gateway still checks its own gates on each call; the status is never a permission.
+- Facade: `SettingsFacade.foodDataSettings(context)` for any caller (anonymous use case plus a system twin);
+  never an error, every safe value on an unreadable store. It also answers `labelReadReady` (the same rule as
+  the page's `labelRead.ready`), so the seller form shows the photo button only when the reading can work.

@@ -2,6 +2,8 @@ import {
   SETTINGS_AGENTS_MANAGE,
   SETTINGS_AGENTS_VIEW,
   SETTINGS_STOREFRONT_LISTING_MANAGE,
+  SETTINGS_FOOD_DATA_MANAGE,
+  SETTINGS_FOOD_DATA_VIEW,
   SETTINGS_STOREFRONT_LISTING_VIEW,
 } from '../contracts/permissions';
 import { loosensAgents } from './settings-flow';
@@ -41,6 +43,7 @@ import {
   SETTING_DEFINITIONS,
   SOCIAL_CODES,
   STOREFRONT_LISTING_CODES,
+  FOOD_DATA_CODES,
 } from '../domain/definitions';
 import { readSettingValue, SETTING_SUBJECT_KIND } from './settings-flow';
 import type { ContentWordsDependencies } from './content-blocked-words';
@@ -106,6 +109,16 @@ import { ChangeSocialMediaSettings } from './use-cases/change-social-media-setti
 import { ViewSocialMediaSettings } from './use-cases/view-social-media-settings.use-case';
 import { ReadPublicFooterDetails } from './use-cases/read-public-footer-details.use-case';
 import { ChangeStorefrontListingSettings } from './use-cases/change-storefront-listing-settings.use-case';
+import {
+  ChangeFoodDataSettings,
+  checkFoodData,
+} from './use-cases/change-food-data-settings.use-case';
+import {
+  ViewFoodDataSettings,
+  labelReadStatus,
+} from './use-cases/view-food-data-settings.use-case';
+import { ReadFoodDataSettings } from './use-cases/read-food-data-settings.use-case';
+import { ReadFoodDataSettingsSystem } from './use-cases/read-food-data-settings-system.use-case';
 import { ReadPublicStorefrontListing } from './use-cases/read-public-storefront-listing.use-case';
 import { ViewStorefrontListingSettings } from './use-cases/view-storefront-listing-settings.use-case';
 import { ViewOrderAcceptanceSettings } from './use-cases/view-order-acceptance-settings.use-case';
@@ -3772,6 +3785,190 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
     });
   });
 
+  describe('Allergen data entry (diet and allergen plan, DA1)', () => {
+    const saveFood = (input: Record<string, unknown>, context = adminCtx()) =>
+      new ChangeFoodDataSettings(gate, deps).execute(context, input);
+    const viewFood = (context = adminCtx()) =>
+      new ViewFoodDataSettings(gate, deps).execute(context, {});
+    const system = () => testCallContext(market, 'system', 'settings-sys-food');
+    const facade = () =>
+      new SettingsFacadeImplementation(
+        new ReadAiDescriptionWriter(gate, deps),
+        new ReadCartMode(gate, deps),
+        new ReadMonthlyRevenueTarget(gate, deps),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        new ReadFoodDataSettings(gate, deps),
+        new ReadFoodDataSettingsSystem(gate, deps),
+      );
+
+    it('shows both methods off, the starting thresholds and 50 % coverage at version 0', async () => {
+      const view = await viewFood();
+      expect(
+        view.ok && view.value.settings.map((row) => [row.code, row.value, row.version]),
+      ).toEqual([
+        ['food-entry-label-photo', 'off', 0],
+        ['food-entry-barcode', 'off', 0],
+        ['food-low-sugar-max-g', '5', 0],
+        ['food-low-salt-max-mg', '120', 0],
+        ['food-low-carb-max-g', '5', 0],
+        ['food-free-from-coverage-percent', '50', 0],
+      ]);
+      expect(view.ok && view.value.labelRead).toEqual({ ready: false, reason: 'method-off' });
+      expect(view.ok && view.value.barcodeAvailable).toBe(false);
+      expect(await facade().foodDataSettings(sellerCtx())).toEqual({
+        labelPhoto: false,
+        labelReadReady: false,
+        barcode: false,
+        thresholds: { lowSugarMax: 5, lowSaltMax: 120, lowCarbMax: 5 },
+        freeFromCoveragePercent: 50,
+      });
+    });
+
+    it('spends a two-step code on every change, audits each setting and the facade reads them', async () => {
+      const saved = await saveFood({
+        changes: [
+          { code: 'food-entry-label-photo', value: 'on', expectedVersion: 0 },
+          { code: 'food-low-sugar-max-g', value: '4', expectedVersion: 0 },
+          { code: 'food-free-from-coverage-percent', value: 60, expectedVersion: 0 },
+        ],
+      });
+      expect(saved.ok).toBe(true);
+      expect(spentProofs).toEqual(['settings.food-data.change']);
+      expect(audit.entries.map(({ action, targetId }) => [action, targetId])).toEqual([
+        ['settings.market-setting.changed', 'food-entry-label-photo'],
+        ['settings.market-setting.number-changed', 'food-low-sugar-max-g'],
+        ['settings.market-setting.number-changed', 'food-free-from-coverage-percent'],
+      ]);
+      for (const context of [sellerCtx(), anonymous, system()]) {
+        expect(await facade().foodDataSettings(context)).toEqual({
+          labelPhoto: true,
+          // AI capability not registered yet (DA2): the form keeps manual entry.
+          labelReadReady: false,
+          barcode: false,
+          thresholds: { lowSugarMax: 4, lowSaltMax: 120, lowCarbMax: 5 },
+          freeFromCoveragePercent: 60,
+        });
+      }
+      // Switching a method off spends a code too.
+      await saveFood({
+        changes: [{ code: 'food-entry-label-photo', value: 'off', expectedVersion: 1 }],
+      });
+      expect(spentProofs).toHaveLength(2);
+    });
+
+    it('saves nothing without a fresh two-step code', async () => {
+      proofLeft = false;
+      const result = await saveFood({
+        changes: [{ code: 'food-low-salt-max-mg', value: '100', expectedVersion: 0 }],
+      });
+      expect(result).toEqual({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey: 'settings.food-data.change' },
+      });
+      expect(store.written).toHaveLength(0);
+      expect(audit.entries).toHaveLength(0);
+    });
+
+    it('refuses the barcode lookup while its licence is not cleared, before any code is spent', async () => {
+      const result = await saveFood({
+        changes: [{ code: 'food-entry-barcode', value: 'on', expectedVersion: 0 }],
+      });
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          code: 'validation.failed',
+          fields: [{ path: 'food-entry-barcode', code: 'licence-pending' }],
+        },
+      });
+      expect(spentProofs).toHaveLength(0);
+      expect(store.written).toHaveLength(0);
+    });
+
+    it.each([
+      ['a sugar threshold above 50', 'food-low-sugar-max-g', '51'],
+      ['a negative salt threshold', 'food-low-salt-max-mg', '-1'],
+      ['a salt threshold above 2000', 'food-low-salt-max-mg', '2001'],
+      ['a decimal carb threshold', 'food-low-carb-max-g', '2.5'],
+      ['a coverage of 0', 'food-free-from-coverage-percent', '0'],
+      ['a coverage above 100', 'food-free-from-coverage-percent', '101'],
+      ['an unknown method value', 'food-entry-label-photo', 'yes'],
+    ])('refuses %s', async (_name, code, value) => {
+      const result = await saveFood({ changes: [{ code, value, expectedVersion: 0 }] });
+      expect(result).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+      expect(store.written).toHaveLength(0);
+    });
+
+    it('refuses a stale version, a code of another page, an acting-as session and a seller', async () => {
+      await saveFood({
+        changes: [{ code: 'food-low-carb-max-g', value: '3', expectedVersion: 0 }],
+      });
+      expect(
+        await saveFood({
+          changes: [{ code: 'food-low-carb-max-g', value: '4', expectedVersion: 0 }],
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'settings.conflict' } });
+      expect(
+        await saveFood({
+          changes: [{ code: 'cart-mode', value: 'single-store', expectedVersion: 0 }],
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+      const changes = [{ code: 'food-low-carb-max-g', value: '4', expectedVersion: 1 }];
+      expect(await saveFood({ changes }, actingAs(adminCtx()))).toMatchObject({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      expect(await saveFood({ changes }, sellerCtx())).toMatchObject({ ok: false });
+    });
+
+    it('fails closed: the label reading is not ready until its capability switch exists', async () => {
+      await saveFood({
+        changes: [{ code: 'food-entry-label-photo', value: 'on', expectedVersion: 0 }],
+      });
+      const view = await viewFood();
+      expect(view.ok && view.value.labelRead).toEqual({
+        ready: false,
+        reason: 'capability-missing',
+      });
+    });
+
+    it('answers every safe value when the store cannot be read', async () => {
+      await saveFood({
+        changes: [{ code: 'food-entry-label-photo', value: 'on', expectedVersion: 0 }],
+      });
+      store.failReads = true;
+      expect(await facade().foodDataSettings(sellerCtx())).toEqual({
+        labelPhoto: false,
+        labelReadReady: false,
+        barcode: false,
+        thresholds: { lowSugarMax: 0, lowSaltMax: 0, lowCarbMax: 0 },
+        freeFromCoveragePercent: 100,
+      });
+    });
+
+    it('declares protected keys on the view and the change and an anonymous read', () => {
+      expect(ViewFoodDataSettings.access.rule).toEqual({
+        kind: 'permissions',
+        allOf: ['settings.food-data.view'],
+      });
+      expect(ChangeFoodDataSettings.access.rule).toEqual({
+        kind: 'permissions',
+        allOf: ['settings.food-data.manage'],
+      });
+      expect(SETTINGS_FOOD_DATA_VIEW.protected).toBe(true);
+      expect(SETTINGS_FOOD_DATA_MANAGE.protected).toBe(true);
+      expect(ReadFoodDataSettings.access.rule).toEqual({ kind: 'anonymous' });
+      expect(ReadFoodDataSettingsSystem.access.rule).toEqual({ kind: 'system' });
+    });
+  });
+
   describe('buyer reviews (reviews v2 phase 0)', () => {
     const config = markets.get(market.marketId).reviews;
     const defaultOf = () => reviewsDefaultOf(config);
@@ -4803,5 +5000,41 @@ describe('storefront listing settings audit targets', () => {
     expect(
       choices.filter((code) => !(SETTING_TARGET_IDS as readonly string[]).includes(code)),
     ).toEqual([]);
+  });
+});
+
+describe('food data settings', () => {
+  it('lists the switches among the choice targets and every number among the number targets', () => {
+    const rows = SETTING_DEFINITIONS.filter((d) => FOOD_DATA_CODES.includes(d.code));
+    expect(rows).toHaveLength(6);
+    const numbers = rows.filter((d) => d.integer !== undefined).map((d) => d.code);
+    const choices = rows.filter((d) => d.integer === undefined).map((d) => d.code);
+    expect(
+      numbers.filter((code) => !(NUMBER_SETTING_TARGET_IDS as readonly string[]).includes(code)),
+    ).toEqual([]);
+    expect(
+      choices.filter((code) => !(SETTING_TARGET_IDS as readonly string[]).includes(code)),
+    ).toEqual([]);
+  });
+
+  it('reads the label status from the stop and the capability switch, failing closed', () => {
+    expect(labelReadStatus(null, true)).toEqual({ ready: false, reason: 'unreadable' });
+    expect(labelReadStatus({}, false)).toEqual({ ready: false, reason: 'method-off' });
+    expect(labelReadStatus({ 'ai-gateway-emergency-stop': 'on' }, true)).toEqual({
+      ready: false,
+      reason: 'ai-stopped',
+    });
+    // No switch for catalog.label-read is registered yet (DA2 adds it).
+    expect(labelReadStatus({}, true)).toEqual({ ready: false, reason: 'capability-missing' });
+  });
+
+  it('allows the barcode lookup on only once its licence is cleared', () => {
+    const on = new Map([['food-entry-barcode', 'on']]);
+    const changed = new Set(['food-entry-barcode']);
+    expect(checkFoodData(on, changed, false)).toEqual([
+      { path: 'food-entry-barcode', code: 'licence-pending' },
+    ]);
+    expect(checkFoodData(on, changed, true)).toEqual([]);
+    expect(checkFoodData(new Map([['food-entry-barcode', 'off']]), changed, false)).toEqual([]);
   });
 });

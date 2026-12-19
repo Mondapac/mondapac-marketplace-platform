@@ -41,6 +41,8 @@ import { ChangeSocialMediaSettings } from '../application/use-cases/change-socia
 import { ViewSocialMediaSettings } from '../application/use-cases/view-social-media-settings.use-case';
 import { ViewStorefrontListingSettings } from '../application/use-cases/view-storefront-listing-settings.use-case';
 import { ChangeStorefrontListingSettings } from '../application/use-cases/change-storefront-listing-settings.use-case';
+import { ViewFoodDataSettings } from '../application/use-cases/view-food-data-settings.use-case';
+import { ChangeFoodDataSettings } from '../application/use-cases/change-food-data-settings.use-case';
 import {
   ReadPublicStorefrontListing,
   STOREFRONT_LISTING_SAFE,
@@ -96,6 +98,7 @@ import {
   SETTINGS_EMERGENCY_STOP_STEP_UP,
   SETTINGS_OFFER_REVIEW_STEP_UP,
   SETTINGS_ORDER_ACCEPTANCE_STEP_UP,
+  SETTINGS_FOOD_DATA_STEP_UP,
   SETTINGS_REVIEWS_STEP_UP,
 } from '../contracts/step-up';
 import { closedBody, refusal } from './http-answers';
@@ -119,6 +122,8 @@ import {
   SettingChangeBody,
   settingChangeBody,
   SettingsChangeListBody,
+  FoodDataSettingsBody,
+  foodDataSettingsBody,
   settingsChangeListBody,
   SettingsListBody,
   settingsListBody,
@@ -242,6 +247,8 @@ export class AdminSettingsController {
     private readonly changeAgents: ChangeAgentsSettings,
     private readonly viewStorefrontListing: ViewStorefrontListingSettings,
     private readonly changeStorefrontListing: ChangeStorefrontListingSettings,
+    private readonly viewFoodData: ViewFoodDataSettings,
+    private readonly changeFoodData: ChangeFoodDataSettings,
   ) {}
 
   // The reviews blocked words (reviews v2 phase 0, PR 1b): their own list, per language.
@@ -1747,6 +1754,85 @@ export class AdminSettingsController {
     logRoute(
       this.#logger,
       'settings.change-storefront-listing-settings-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
+  @Get('food-data')
+  @ApiOperation({
+    summary: 'The Catalogue Allergen data entry page of the Market (admin)',
+    description:
+      'Needs settings.food-data.view (diet and allergen plan, DA1). food-entry-label-photo and ' +
+      'food-entry-barcode (off or on; off by default; manual entry is always possible), ' +
+      'food-low-sugar-max-g (0 to 50; 5), food-low-salt-max-mg (0 to 2000; 120), ' +
+      'food-low-carb-max-g (0 to 50; 5) and food-free-from-coverage-percent (1 to 100; 50), ' +
+      'each with its version (0 while the default is in force); labelRead says whether the ' +
+      'label reading can work now and why not; barcodeAvailable is false while the barcode ' +
+      'database licence is not cleared.',
+  })
+  @ApiOkResponse({ type: FoodDataSettingsBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async foodDataSettings(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewFoodData.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-food-data-settings-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return foodDataSettingsBody(result.value);
+  }
+
+  @Put('food-data')
+  @HttpCode(200)
+  @RequiresStepUp(SETTINGS_FOOD_DATA_STEP_UP)
+  @ApiOperation({
+    summary: 'Change the Allergen data entry page of the Market (admin)',
+    description:
+      'Needs settings.food-data.manage (protected); refused in an acting-as session. Every ' +
+      'change needs a fresh two-step proof of this admin (`POST identity/admin/step-up/verify` ' +
+      'for settings.food-data.change; without it 403 second-factor.required with ' +
+      'details.actionKey). `changes` lists each changed setting once with the version the admin ' +
+      'saw. All or nothing: a stale version is 409 settings.conflict and nothing is saved. A ' +
+      'value outside its bounds is validation.failed; switching food-entry-barcode on while its ' +
+      'licence is not cleared is validation.failed with code licence-pending. Each change is ' +
+      'audited and, where reviewed, opens its own review request. ' +
+      REVIEWED,
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeOfferReviewRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description:
+      'access.denied, request.csrf, second-factor.required or second-factor.enrolment-required',
+  })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putFoodData(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['changes', 'note']);
+    if (invalid !== null) throw invalid;
+    const { changes, note } = requestBody as { changes?: unknown; note?: unknown };
+    const result = await this.changeFoodData.execute(context, { changes, note });
+    logRoute(
+      this.#logger,
+      'settings.change-food-data-settings-route',
       context,
       result.ok ? 'set' : result.error.code,
     );

@@ -117,6 +117,7 @@ export const OWN_OFFER_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'offer.sku-taken': 409,
   'offer.none-selling': 422,
   'type.not-allowed': 422,
+  'category.not-in-activity': 422,
   'setting.sell-from-catalogue-off': 422,
   'claim-text.refused': 422,
   'request.throttled': 429,
@@ -549,7 +550,9 @@ export class OwnOfferController {
   })
   @ApiUnprocessableEntityResponse({
     type: ApiErrorBody,
-    description: 'claim-text.refused, type.not-allowed or setting.sell-from-catalogue-off',
+    description:
+      'claim-text.refused, type.not-allowed, category.not-in-activity (no category of the product ' +
+      "is inside the seller's business activities) or setting.sell-from-catalogue-off",
   })
   @ApiTooManyRequestsResponse({
     type: ApiErrorBody,

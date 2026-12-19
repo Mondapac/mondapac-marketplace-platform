@@ -837,3 +837,38 @@ export const storefrontListingBody = (listing: {
   autoLoads: listing.autoLoads,
   maxProducts: listing.maxProducts,
 });
+
+export class FoodLabelReadStatusBody {
+  @ApiProperty({
+    description:
+      'True only when the label photo method is on, the AI emergency stop is off and the ' +
+      "capability's own switch exists and is on. The AI Gateway still checks each call.",
+  })
+  ready!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: ['method-off', 'ai-stopped', 'capability-missing', 'capability-off', 'unreadable'],
+    description: 'Why it is not ready (sellers then enter by hand); null when it is.',
+  })
+  reason!: string | null;
+}
+
+export class FoodDataSettingsBody {
+  @ApiProperty({ type: [SettingBody] }) settings!: SettingBody[];
+  @ApiProperty({ type: FoodLabelReadStatusBody }) labelRead!: FoodLabelReadStatusBody;
+  @ApiProperty({
+    description: 'False while the barcode database licence is not cleared: the switch is disabled.',
+  })
+  barcodeAvailable!: boolean;
+}
+
+export const foodDataSettingsBody = (view: {
+  readonly settings: readonly SettingView[];
+  readonly labelRead: { readonly ready: boolean; readonly reason: string | null };
+  readonly barcodeAvailable: boolean;
+}): FoodDataSettingsBody => ({
+  settings: settingsListBody(view.settings).settings,
+  labelRead: { ready: view.labelRead.ready, reason: view.labelRead.reason },
+  barcodeAvailable: view.barcodeAvailable,
+});

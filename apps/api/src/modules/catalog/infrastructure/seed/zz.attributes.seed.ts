@@ -1,4 +1,11 @@
 import type { SeededDefinition, SeededFamily } from '../../application/ports/attribute-seed';
+import { foodFactsDefinitions } from './food-facts.seed';
+
+/**
+ * The fixture Market's own allergen list: it lists celery and mustard (as the EU does) and not
+ * lupin, so a test that passes only for the Australian list is caught.
+ */
+export const ZZ_ALLERGENS: readonly string[] = ['peanut', 'milk', 'egg', 'celery', 'mustard'];
 
 /**
  * The attributes of the fixture Market `ZZ` (catalog design 7.2): a different material attribute,
@@ -93,6 +100,7 @@ export const ZZ_ATTRIBUTE_DEFINITIONS: readonly SeededDefinition[] = [
     names: { ja: 'Description', en: 'Description' },
     options: [],
   },
+  ...foodFactsDefinitions(ZZ_ALLERGENS, (english) => ({ ja: english, en: english })),
 ];
 
 export const ZZ_ATTRIBUTE_FAMILIES: readonly SeededFamily[] = [

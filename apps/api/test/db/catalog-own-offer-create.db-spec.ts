@@ -17,6 +17,7 @@ import { simpleProductType } from '../../src/modules/catalog/domain/product-type
 import { ConfigCatalogMarketPolicy } from '../../src/modules/catalog/infrastructure/config-catalog-market-policy';
 import { PrismaOfferRepository } from '../../src/modules/catalog/infrastructure/prisma-offer.repository';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
+import { PrismaProductRevisionRepository } from '../../src/modules/catalog/infrastructure/prisma-product-revision.repository';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { ownerTestDatabaseUrl } from './test-database';
@@ -42,6 +43,10 @@ describe.each(TEST_MARKETS)(
     let products: PrismaProductRepository;
     let appended: string[];
     let failOutbox = false;
+    /** The seller's activity scope as the stub answers it; null = cannot be read. */
+    let scope: Set<string> | null = new Set();
+    /** The category every published fixture product is in (made in beforeAll). */
+    let inCategory = '';
     const policy = new ConfigCatalogMarketPolicy(
       new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS)),
     );
@@ -72,9 +77,18 @@ describe.each(TEST_MARKETS)(
         contentFilter: { isBlocked: () => false },
         unitOfWork: persistence.unitOfWork,
         products,
+        revisions: new PrismaProductRevisionRepository(persistence.service),
         offers: new PrismaOfferRepository(persistence.service, ids),
         eligibility: { isEligible: () => Promise.resolve(true) },
         allowedTypes: { allowedFor: () => Promise.resolve('all' as const) },
+        sellerCategories: {
+          allowedCategoryIdsForSeller: () =>
+            Promise.resolve(
+              scope === null
+                ? { ok: false as const, error: { code: 'access.unavailable' as const } }
+                : { ok: true as const, value: scope as Set<Id<'Category'>> },
+            ),
+        },
         check: {
           execute: (_c: unknown, texts: readonly { locale: string }[]) =>
             Promise.resolve({
@@ -99,11 +113,45 @@ describe.each(TEST_MARKETS)(
         clock,
         ids,
       });
+      inCategory = await platformCategory();
     });
     beforeEach(() => {
       appended = [];
       failOutbox = false;
+      scope = new Set([inCategory]);
     });
+
+    /** An active level 1 platform category of this Market. */
+    async function platformCategory(): Promise<string> {
+      const id = uuid7();
+      const revisionId = uuid7();
+      const base = { market_id: market.marketId, tenant_id: market.tenantId };
+      await owner.query(
+        `INSERT INTO catalog.category_trees (market_id, tenant_id, version) VALUES ($1, $2, 1)
+           ON CONFLICT DO NOTHING`,
+        [market.marketId, market.tenantId],
+      );
+      await owner.query(
+        `INSERT INTO catalog.platform_categories
+           (id, market_id, tenant_id, slug, parent_id, status, merged_into_id, vertical_root_code,
+            published_revision_id, created_by_kind, version, created_at)
+         VALUES ($1, $2, $3, $4, NULL, 'active', NULL, NULL, NULL, 'seed', 1, $5)`,
+        [id, base.market_id, base.tenant_id, `c-${uuid7().slice(-12)}`, T0.toString()],
+      );
+      await owner.query(
+        `INSERT INTO catalog.platform_category_revisions
+           (id, market_id, tenant_id, category_id, revision_no, parent_id, change_kind, author_kind,
+            author_account_id, created_at)
+         VALUES ($1, $2, $3, $4, 1, NULL, 'created', 'seed', NULL, $5)`,
+        [revisionId, base.market_id, base.tenant_id, id, T0.toString()],
+      );
+      await owner.query(
+        `UPDATE catalog.platform_categories SET published_revision_id = $3
+          WHERE market_id = $1 AND id = $2`,
+        [market.marketId, id, revisionId],
+      );
+      return id;
+    }
     afterAll(async () => {
       await owner.end();
       await persistence.close();
@@ -181,6 +229,12 @@ describe.each(TEST_MARKETS)(
           acting_admin_account_id: null,
           submitted_at: T0.toString(),
         });
+        await insertRow('product_revision_categories', {
+          ...base,
+          revision_id: revisionId,
+          category_id: inCategory,
+          position: 1,
+        });
         await owner.query(
           `UPDATE catalog.products SET status = 'published', published_revision_id = $3
              WHERE market_id = $1 AND id = $2`,
@@ -235,6 +289,25 @@ describe.each(TEST_MARKETS)(
       const before = await counts();
       const result = await useCase.execute(sellerContext(), request(productId));
       expect(result).toEqual({ ok: false, error: { code: 'product.not-found' } });
+      expect(await counts()).toEqual({ ...before });
+    });
+
+    it('refuses a product outside the seller’s business activities and leaves nothing behind', async () => {
+      const productId = await platformProduct();
+      scope = new Set([await platformCategory()]);
+      const before = await counts();
+      const result = await useCase.execute(sellerContext(), request(productId));
+      expect(result).toEqual({ ok: false, error: { code: 'category.not-in-activity' } });
+      expect(await counts()).toEqual({ ...before });
+      expect(appended).toEqual([]);
+    });
+
+    it('refuses with access.unavailable when the activity scope cannot be read', async () => {
+      const productId = await platformProduct();
+      scope = null;
+      const before = await counts();
+      const result = await useCase.execute(sellerContext(), request(productId));
+      expect(result).toEqual({ ok: false, error: { code: 'access.unavailable' } });
       expect(await counts()).toEqual({ ...before });
     });
 

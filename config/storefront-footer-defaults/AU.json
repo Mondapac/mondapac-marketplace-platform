@@ -1,0 +1,243 @@
+{
+  "market": "AU",
+  "note": "The texts of footer management design v3, section 5 (john, 18-19 Dec 2026).",
+  "document": {
+    "trustBar": {
+      "shown": true,
+      "items": [
+        {
+          "id": "certificates",
+          "icon": "seal",
+          "title": "Certificates checked",
+          "shortTitle": "Certificates checked",
+          "text": "Our team reviews each seller's certificates before a label shows.",
+          "shown": true
+        },
+        {
+          "id": "delivery",
+          "icon": "truck",
+          "title": "Local sellers, clear delivery",
+          "shortTitle": "Clear delivery",
+          "text": "Each seller shows its minimum order. Delivery is priced at checkout.",
+          "shown": true
+        },
+        {
+          "id": "gst",
+          "icon": "receipt",
+          "title": "Prices include GST",
+          "shortTitle": "GST included",
+          "text": "The price you see includes GST. Nothing is added at checkout but delivery.",
+          "shown": true
+        },
+        {
+          "id": "secure",
+          "icon": "lock",
+          "title": "Secure checkout",
+          "shortTitle": "Secure checkout",
+          "text": "Payments are handled by Stripe. We never store your card details.",
+          "shown": true
+        }
+      ]
+    },
+    "about": {
+      "text": "Brisbane's local food sellers in one place: butchers, bakers, pantry makers and more. Every product shows who made it and where it comes from."
+    },
+    "contact": {
+      "supportEmail": true,
+      "deliveringTo": true,
+      "socialLinks": true
+    },
+    "columns": [
+      {
+        "id": "shop",
+        "title": "Shop",
+        "links": [
+          {
+            "id": "offers",
+            "label": "Offers",
+            "target": {
+              "kind": "site-page",
+              "key": "offers"
+            },
+            "shown": true
+          },
+          {
+            "id": "sellers",
+            "label": "Sellers",
+            "target": {
+              "kind": "site-page",
+              "key": "sellers"
+            },
+            "shown": true
+          },
+          {
+            "id": "brands",
+            "label": "Brands",
+            "target": {
+              "kind": "site-page",
+              "key": "brands"
+            },
+            "shown": true
+          },
+          {
+            "id": "saved-lists",
+            "label": "Saved lists",
+            "target": {
+              "kind": "site-page",
+              "key": "saved-lists"
+            },
+            "shown": true
+          },
+          {
+            "id": "browse",
+            "label": "Browse products",
+            "target": {
+              "kind": "site-page",
+              "key": "browse"
+            },
+            "shown": true
+          },
+          {
+            "id": "express",
+            "label": "Express, same day",
+            "target": {
+              "kind": "site-page",
+              "key": "express"
+            },
+            "shown": true
+          }
+        ]
+      },
+      {
+        "id": "help",
+        "title": "Help",
+        "links": [
+          {
+            "id": "help-centre",
+            "label": "Help centre",
+            "target": {
+              "kind": "info-page",
+              "key": "help"
+            },
+            "shown": true
+          },
+          {
+            "id": "track-order",
+            "label": "Track my order",
+            "target": {
+              "kind": "site-page",
+              "key": "track-order"
+            },
+            "shown": true
+          },
+          {
+            "id": "help-delivery",
+            "label": "Delivery and minimum orders",
+            "target": {
+              "kind": "info-page",
+              "key": "help-delivery"
+            },
+            "shown": true
+          },
+          {
+            "id": "help-returns",
+            "label": "Returns and refunds",
+            "target": {
+              "kind": "info-page",
+              "key": "help-returns"
+            },
+            "shown": true
+          },
+          {
+            "id": "help-contact",
+            "label": "Contact us",
+            "target": {
+              "kind": "info-page",
+              "key": "help-contact"
+            },
+            "shown": true
+          }
+        ]
+      },
+      {
+        "id": "sell",
+        "title": "Sell with us",
+        "links": [
+          {
+            "id": "become-seller",
+            "label": "Become a seller",
+            "target": {
+              "kind": "site-page",
+              "key": "become-seller"
+            },
+            "shown": true
+          },
+          {
+            "id": "seller-sign-in",
+            "label": "Seller sign in",
+            "target": {
+              "kind": "site-page",
+              "key": "seller-sign-in"
+            },
+            "shown": true
+          },
+          {
+            "id": "seller-guidelines",
+            "label": "Seller guidelines",
+            "target": {
+              "kind": "info-page",
+              "key": "seller-guidelines"
+            },
+            "shown": true
+          },
+          {
+            "id": "seller-terms",
+            "label": "Seller terms",
+            "target": {
+              "kind": "info-page",
+              "key": "seller-terms"
+            },
+            "shown": true
+          }
+        ]
+      },
+      {
+        "id": "about",
+        "title": "About",
+        "links": [
+          {
+            "id": "about-us",
+            "label": "About Mondapac",
+            "target": {
+              "kind": "info-page",
+              "key": "about"
+            },
+            "shown": true
+          },
+          {
+            "id": "certificate-labels",
+            "label": "Certificate labels",
+            "target": {
+              "kind": "info-page",
+              "key": "help-certificates"
+            },
+            "shown": true
+          },
+          {
+            "id": "review-policy",
+            "label": "Review policy",
+            "target": {
+              "kind": "info-page",
+              "key": "review-policy"
+            },
+            "shown": true
+          }
+        ]
+      }
+    ],
+    "bottomBar": {
+      "paymentMarks": ["visa", "mastercard", "apple-pay", "google-pay"],
+      "backToTop": true
+    }
+  }
+}
