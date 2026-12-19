@@ -20,6 +20,20 @@ export const SCENARIO = {
   admin: { email: 'admin@ops.example', displayName: 'Ops Admin' },
   // The second admin: approves what waits for a second admin's approval (System requests).
   reviewer: { email: 'reviewer@ops.example', displayName: 'Ops Reviewer' },
+  // Settings › General › Business details (pack business): the company as the Australian Business
+  // Register lists it (ABN 66 703 524 752, entity MONDA PAC PTY LTD, business address
+  // U 10 80 Hornibrook Esp, Clontarf QLD 4019), owner request of 19 Dec 2026. Public register data
+  // only: no person, no email.
+  business: {
+    'business-legal-name': 'MONDA PAC PTY LTD',
+    'business-trading-name': 'Mondapac',
+    'company-abn': '66703524752',
+    'business-address-street': 'Unit 10, 80 Hornibrook Esplanade',
+    'business-address-city': 'Clontarf',
+    'business-address-state': 'QLD',
+    'business-address-postcode': '4019',
+    'business-address-country': 'AU',
+  },
   catalog: CATALOG,
   sellers: SELLERS,
   products: PRODUCTS,

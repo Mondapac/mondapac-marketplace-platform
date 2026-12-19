@@ -10,6 +10,14 @@ import {
   matchClaimTerms,
   prepareVocabulary,
 } from '../src/modules/certification/domain/claim-text-matcher';
+import {
+  BUSINESS_CODES,
+  BUSINESS_TEXT_MAX,
+  COMPANY_ABN_CODE,
+  isKnownCountry,
+  isPlainBusinessText,
+  isValidAbn,
+} from '../src/modules/settings/domain/definitions';
 import { RESERVED_SLUGS } from '../src/modules/storefront/domain/templates';
 
 // scripts/ops-data (the operational test data loader, phase 2): the guards that keep it off any
@@ -956,5 +964,25 @@ describe('the ops-data offers pack after the submit (BUG-021)', () => {
     expect(JSON.parse(result.out.trim().split('\n').pop()!)).toEqual({
       error: 'submit offer SUN-001: unexpected answer {"status":"queued"}',
     });
+  });
+});
+
+describe('the ops-data AU business details', () => {
+  it('names only Business details codes, each a value the settings page accepts', () => {
+    const answer = run(`
+      import { SCENARIO } from './scripts/ops-data/scenarios/AU/index.mjs';
+      console.log(JSON.stringify(SCENARIO.business));`);
+    expect(answer.status).toBe(0);
+    const business = JSON.parse(answer.out.trim()) as Record<string, string>;
+    expect(Object.keys(business).sort()).toEqual([...BUSINESS_CODES].sort());
+    for (const [code, value] of Object.entries(business)) {
+      const max = BUSINESS_TEXT_MAX[code];
+      if (max !== undefined) expect([code, isPlainBusinessText(value, max)]).toEqual([code, true]);
+    }
+    expect(isValidAbn(business[COMPANY_ABN_CODE]!)).toBe(true);
+    expect(business['business-address-postcode']).toMatch(
+      /^[A-Za-z0-9][A-Za-z0-9 -]{1,10}[A-Za-z0-9]$/,
+    );
+    expect(isKnownCountry(business['business-address-country']!)).toBe(true);
   });
 });
