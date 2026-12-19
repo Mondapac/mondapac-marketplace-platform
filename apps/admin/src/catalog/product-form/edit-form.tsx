@@ -7,6 +7,8 @@ import {
   Card,
   DescriptionWriter,
   Dialog,
+  FOOD_FACTS_COPY,
+  isFoodFactsField,
   LoadError,
   Select,
   TextAreaField,
@@ -27,6 +29,7 @@ import { AfterSaveCard, ImagesAfterSave } from './pre-creation.tsx';
 import { AddSizesDialog } from './add-sizes-dialog.tsx';
 import { canAddSizes, maxAxesOf, publishedAxesOf } from './add-sizes.ts';
 import { AttributesSection } from './attributes-section.tsx';
+import { FoodFactsCard } from './food-facts-card.tsx';
 import { CategoriesField } from './categories-field.tsx';
 import { ShippingSafetySection } from './shipping-safety-section.tsx';
 import { dangerousGoodsOf, storageTemperatureOf, withShippingSafety } from './shipping-safety.ts';
@@ -318,6 +321,9 @@ export function EditForm({
   const taxOptions = useTaxCategoryOptions(form.taxCategories);
   const configurable = product.variantModel === 'options';
   const attributeFields = form.fields.filter((field) => !field.isVariantOption);
+  // The locked Food facts group has its own card (DA3); the rest stay in the details card.
+  const foodFields = attributeFields.filter((field) => isFoodFactsField(field.code));
+  const detailFields = attributeFields.filter((field) => !isFoodFactsField(field.code));
   const [content, setContent] = useState(product.workingCopy?.content);
   const [texts, setTexts] = useState(() => {
     const saved = textsOf(content, defaultLocale);
@@ -852,13 +858,16 @@ export function EditForm({
           {...(stale ? { title: t('banner.stale-title') } : {})}
         >
           <p>{stale ? t('banner.stale-body') : t(`error.${problem.key}`, problem.values)}</p>
-          {problem.details.length + tagSentences.length > 0 ? (
+          {problem.details.length + tagSentences.length + (problem.foodIssues?.length ?? 0) > 0 ? (
             <ul className="mt-1 list-disc ps-5 text-sm">
               {tagSentences.map((line) => (
                 <li key={line}>{line}</li>
               ))}
               {problem.details.map((line) => (
                 <li key={line}>{line}</li>
+              ))}
+              {[...new Set((problem.foodIssues ?? []).map((item) => item.code))].map((code) => (
+                <li key={code}>{FOOD_FACTS_COPY.issues[code] ?? code}</li>
               ))}
             </ul>
           ) : null}
@@ -1057,7 +1066,7 @@ export function EditForm({
             </Card>
           )}
           <AttributesSection
-            fields={attributeFields}
+            fields={detailFields}
             inputs={inputs}
             defaultLocale={defaultLocale}
             refused={refused}
@@ -1070,6 +1079,26 @@ export function EditForm({
               edited();
             }}
           />
+          {foodFields.length === 0 ? null : (
+            <FoodFactsCard
+              fields={foodFields}
+              inputs={inputs}
+              defaultLocale={defaultLocale}
+              refused={refused}
+              issues={problem?.foodIssues ?? []}
+              netQuantity={
+                single === undefined ? null : { amount: single.netAmount, unit: single.netUnit }
+              }
+              onChange={(changes) => {
+                const next = { ...inputs };
+                for (const change of changes) next[change.code] = change.value;
+                setInputs(next);
+                const codes = changes.map((change) => change.code);
+                clearRefused((item) => item.ref !== null && codes.includes(item.ref));
+                edited();
+              }}
+            />
+          )}
           {creating !== null ? (
             <AfterSaveCard title={t('variants')} text={t('create.variants-after-save')} />
           ) : (

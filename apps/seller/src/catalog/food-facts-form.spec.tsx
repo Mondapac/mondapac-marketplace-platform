@@ -1,0 +1,164 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as Ui from '@mondapac/ui';
+import messages from '../../messages/en.json';
+
+vi.mock('@mondapac/ui', async (original) => ({
+  ...(await original<typeof Ui>()),
+  // These tests count the form's own calls; the writer's status read is tested in writer-in-form.
+  DescriptionWriter: () => null,
+}));
+vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+const refresh = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+
+import { callApi } from '../api/client.ts';
+import { EditForm } from './edit-form.tsx';
+import type { FormField, ProductView } from './types.ts';
+
+const words = (en: string) => ({ 'en-AU': en });
+const option = (code: string, en: string) => ({ code, labels: words(en) });
+const ALLERGENS = [option('peanut', 'Peanut'), option('milk', 'Milk')];
+const field = (
+  code: string,
+  dataType: string,
+  en: string,
+  over: Partial<FormField> = {},
+): FormField => ({
+  code,
+  dataType,
+  localizable: false,
+  required: false,
+  isVariantOption: false,
+  bounds: {},
+  names: words(en),
+  options: [],
+  ...over,
+});
+const FOOD_FIELDS: FormField[] = [
+  field('size', 'text', 'Size'),
+  field('food-diet', 'multi-select', 'Diet', { options: [option('vegetarian', 'Vegetarian')] }),
+  field('food-contains', 'multi-select', 'Contains', { options: ALLERGENS }),
+  field('food-may-contain', 'multi-select', 'May contain', { options: ALLERGENS }),
+  field('food-allergen-statement-complete', 'boolean', 'Allergen statement complete'),
+  field('food-sugars', 'decimal', 'Sugars (g per 100 g or 100 mL)', {
+    bounds: { min: 0, max: 100 },
+  }),
+];
+
+const call = vi.mocked(callApi);
+const reload = vi.fn();
+const product = (over: Partial<ProductView> = {}): ProductView => ({
+  productId: 'p1',
+  productCode: 'P00000001',
+  typeCode: 'grocery',
+  familyCode: 'food',
+  variantModel: 'single',
+  status: 'draft',
+  pausedAt: null,
+  variants: [
+    { variantId: 'v1', state: 'active', variantCode: 'P-000001-0v1' },
+    { variantId: 'v2', state: 'retired', variantCode: 'P-000001-0v2' },
+  ],
+  maxVariants: 5,
+  sensitiveFields: [],
+  lastChangedAt: '2026-10-01T00:00:00Z',
+  createdAt: '2026-10-01T00:00:00Z',
+  pendingSubmittedAt: null,
+  form: { taxCategories: [], units: [], fields: FOOD_FIELDS, categories: [] },
+  workingCopy: {
+    content: {
+      texts: { 'en-AU': { name: 'Olive oil' }, ar: { name: 'زيت' } },
+      attributeValues: { 'food-contains': ['peanut'] },
+      storageTemperature: 'ambient',
+    },
+    lastSavedAt: '2026-10-01T00:00:00Z',
+    baseRevisionId: null,
+  },
+  published: null,
+  pending: null,
+  ...over,
+});
+const mount = (p: ProductView = product()) =>
+  render(
+    <NextIntlClientProvider locale="en-AU" messages={messages}>
+      <EditForm
+        product={p}
+        photos={[]}
+        locales={['en-AU', 'ar']}
+        defaultLocale="en-AU"
+        marketName="Australia"
+        csrfToken="csrf"
+      />
+    </NextIntlClientProvider>,
+  );
+const saved = { ok: true, status: 200, body: { variantIds: ['v1'], refusedFields: [] } } as const;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.defineProperty(window, 'location', {
+    value: {
+      assign: vi.fn(),
+      reload,
+      href: `${document.baseURI.replace(/\/$/, '')}/products/p1/edit`,
+    },
+    writable: true,
+  });
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+});
+afterEach(cleanup);
+
+describe('EditForm Food facts card', () => {
+  it('shows the Food facts group in its own card, not in the product details', () => {
+    mount();
+    expect(screen.getByRole('heading', { name: 'Food facts' })).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Allergen: Peanut' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Contains' })).toBeNull();
+    expect(screen.getByLabelText(/^Size/)).toBeTruthy();
+  });
+
+  it('saves the allergen marks and the complete statement as attribute values', async () => {
+    call.mockResolvedValue(saved);
+    mount();
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'Allergen: Milk' })).getByRole('radio', {
+        name: 'May contain',
+      }),
+    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Allergen statement complete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    const body = call.mock.calls[0]![2] as {
+      content: { attributeValues: Record<string, unknown> };
+    };
+    expect(body.content.attributeValues).toEqual({
+      'food-contains': ['peanut'],
+      'food-may-contain': ['milk'],
+      'food-allergen-statement-complete': true,
+    });
+  });
+
+  it('tells a food refusal of the submit in words', async () => {
+    call.mockResolvedValue({
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'revision.not-ready',
+        details: { issues: [{ path: 'food-sugars', code: 'food-facts.sugars-over-carbohydrate' }] },
+      },
+    });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for review' }));
+    await waitFor(() =>
+      expect(screen.getAllByText('Sugars cannot be more than carbohydrate.').length).toBe(2),
+    );
+    expect(screen.queryByText(/food-sugars: food-facts/)).toBeNull();
+  });
+});
