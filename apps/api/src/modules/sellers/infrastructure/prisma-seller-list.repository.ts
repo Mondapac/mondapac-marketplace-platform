@@ -48,7 +48,17 @@ const FILE_SELECT = {
   approvedRevisionId: true,
   createdAt: true,
   lastChangedAt: true,
+  /** Only the ids and the main flag: the list shows the main activity and how many there are. */
+  businessActivities: { select: { activityId: true, isMain: true } },
 } as const;
+
+/** The activity filter on a file: a business activity id, `none` for no activity, or no filter. */
+function activityWhere(activityId: string | null | undefined): Prisma.SellersSellerFileWhereInput {
+  if (activityId === null || activityId === undefined) return {};
+  return activityId === 'none'
+    ? { businessActivities: { none: {} } }
+    : { businessActivities: { some: { activityId } } };
+}
 
 type FileRow = Prisma.SellersSellerFileGetPayload<{ select: typeof FILE_SELECT }>;
 
@@ -216,7 +226,14 @@ export class PrismaSellerListRepository implements SellerListRepository {
       marketId: market.marketId,
       status: 'pending',
       ...(query.kind === null ? {} : { kind: query.kind }),
-      ...(query.areaCode === null ? {} : { sellerFile: { serviceAreaCode: query.areaCode } }),
+      ...(query.areaCode === null && query.activityId == null
+        ? {}
+        : {
+            sellerFile: {
+              ...(query.areaCode === null ? {} : { serviceAreaCode: query.areaCode }),
+              ...activityWhere(query.activityId),
+            },
+          }),
       ...(query.onlyIds === null ? {} : { sellerId: { in: [...query.onlyIds] } }),
     };
   }
@@ -240,6 +257,7 @@ export class PrismaSellerListRepository implements SellerListRepository {
       revisions: { none: { marketId: market.marketId, status: 'pending' } },
       ...(query.onlyIds === null ? {} : { sellerId: { in: [...query.onlyIds] } }),
       ...(query.areaCode === null ? {} : { serviceAreaCode: query.areaCode }),
+      ...activityWhere(query.activityId),
       ...(and.length === 0 ? {} : { AND: and }),
     };
   }
@@ -252,6 +270,7 @@ export class PrismaSellerListRepository implements SellerListRepository {
     return {
       marketId: market.marketId,
       ...(query.areaCode === null ? {} : { serviceAreaCode: query.areaCode }),
+      ...activityWhere(query.activityId),
       ...(query.onlyIds === null ? {} : { sellerId: { in: [...query.onlyIds] } }),
     };
   }
@@ -414,6 +433,10 @@ function listed(
     hasAddress: extra.hasAddress,
     createdAt: toInstant(file.createdAt),
     lastChangedAt: toInstant(file.lastChangedAt),
+    mainActivityId:
+      (file.businessActivities.find((held) => held.isMain)?.activityId as
+        Id<'BusinessActivity'> | undefined) ?? null,
+    activityCount: file.businessActivities.length,
     pending:
       extra.pending === null
         ? null

@@ -336,6 +336,47 @@ describe.each(TEST_MARKETS)('the admin seller list in market %s', (code) => {
       expect(none).toEqual([]);
     });
 
+    it('filters every file tab by business activity or by none, and reads the main activity', async () => {
+      const carrier = await newFile(1, { address: envelope(60), area: 'open' });
+      const bare = await newFile(2, { address: envelope(60), area: 'open' });
+      const extraOnly = await newFile(3, { address: envelope(60), area: 'open' });
+      const [butcher, bakery] = [randomUUID(), randomUUID()];
+      const assign = (sellerId: string, activityId: string, isMain: boolean) =>
+        owner.query(
+          `INSERT INTO sellers.seller_business_activities
+             (market_id, tenant_id, seller_id, activity_id, is_main, assigned_by, assigned_at)
+           SELECT market_id, tenant_id, seller_id, $3, $4, $5, now()
+             FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2`,
+          [code, sellerId, activityId, isMain, ACCOUNT],
+        );
+      await assign(carrier, butcher, true);
+      await assign(carrier, bakery, false);
+      await assign(extraOnly, bakery, false);
+
+      const withButcher = await read(() => list.all(market, q({ activityId: butcher })));
+      const withBakery = await read(() => list.incomplete(market, q({ activityId: bakery })));
+      const none = await read(() => list.all(market, q({ activityId: 'none' })));
+      expect(idsOf(withButcher)).toEqual([carrier]);
+      expect(withButcher[0]).toMatchObject({ mainActivityId: butcher, activityCount: 2 });
+      expect(idsOf(withBakery).sort()).toEqual([carrier, extraOnly].sort());
+      expect(withBakery.find((row) => row.sellerId === extraOnly)).toMatchObject({
+        mainActivityId: null,
+        activityCount: 1,
+      });
+      expect(idsOf(none)).toEqual([bare]);
+      expect(await read(() => list.countMatching(market, 'all', q({ activityId: 'none' })))).toBe(
+        1,
+      );
+      expect(await read(() => list.countMatching(market, 'all', q({ activityId: bakery })))).toBe(
+        2,
+      );
+      madeHere = [];
+      await owner.query(
+        'DELETE FROM sellers.seller_business_activities WHERE market_id = $1 AND seller_id = ANY($2)',
+        [code, [carrier, bare, extraOnly]],
+      );
+    });
+
     it('uses the partial index of migration 7 (data design A4)', async () => {
       await newFile(1);
       const plan = await owner.query<{ 'QUERY PLAN': string }>(

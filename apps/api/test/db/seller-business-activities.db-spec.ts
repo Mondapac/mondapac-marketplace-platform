@@ -143,6 +143,32 @@ describe.each(TEST_MARKETS)(
       expect(rows.rows).toEqual([{ activity_id: c, is_main: true }]);
     });
 
+    it('counts the sellers carrying each activity and those with it as main, inside the Market', async () => {
+      const [first, second, third] = [
+        await insertSeller(),
+        await insertSeller(),
+        await insertSeller(other),
+      ];
+      const [a, b, unused] = [uuid7(), uuid7(), uuid7()];
+      await inUnit(() => repository.replace(market, first, next(a, [b])));
+      await inUnit(() => repository.replace(market, second, next(b, [a])));
+      await inUnitOf(other)(() => repository.replace(other, third, next(a)));
+
+      const counts = await inUnit(() =>
+        repository.usage(market, [a, b, unused] as Id<'BusinessActivity'>[]),
+      );
+      expect(counts.get(a as Id<'BusinessActivity'>)).toEqual({
+        sellerCount: 2,
+        mainSellerCount: 1,
+      });
+      expect(counts.get(b as Id<'BusinessActivity'>)).toEqual({
+        sellerCount: 2,
+        mainSellerCount: 1,
+      });
+      expect(counts.has(unused as Id<'BusinessActivity'>)).toBe(false);
+      expect(await inUnit(() => repository.usage(market, []))).toEqual(new Map());
+    });
+
     it('keeps an assignment inside its Market', async () => {
       const sellerId = await insertSeller();
       await inUnit(() => repository.replace(market, sellerId, next(uuid7())));

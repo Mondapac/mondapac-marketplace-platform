@@ -24,6 +24,10 @@ function activityFilters(
     to: filter.createdTo ?? null,
   });
   if (created !== undefined) filters.push({ createdAt: created });
+  if (filter.categoryId != null) {
+    filters.push({ categories: { some: { categoryId: filter.categoryId } } });
+  }
+  if (filter.onlyWithoutCategories === true) filters.push({ categories: { none: {} } });
   if (filter.search !== null) {
     const typed = likeLiteral(filter.search);
     filters.push({
@@ -51,6 +55,20 @@ export class PrismaBusinessActivityReader implements BusinessActivityReader {
     return new Set(rows.map((row) => row.id as Id<'BusinessActivity'>));
   }
 
+  async publishedProductCount(
+    market: MarketContext,
+    categoryIds: readonly Id<'Category'>[],
+  ): Promise<number> {
+    if (categoryIds.length === 0) return 0;
+    return this.prisma.tx(market).catalogProduct.count({
+      where: {
+        marketId: market.marketId,
+        status: 'published',
+        publishedRevision: { categories: { some: { categoryId: { in: [...categoryIds] } } } },
+      },
+    });
+  }
+
   async listActive(market: MarketContext): Promise<readonly BusinessActivityState[]> {
     const rows = await this.prisma.tx(market).catalogBusinessActivity.findMany({
       where: { marketId: market.marketId, status: 'active' },
@@ -65,9 +83,13 @@ export class PrismaBusinessActivityReader implements BusinessActivityReader {
     market: MarketContext,
     query: BusinessActivityPageQuery,
   ): Promise<readonly BusinessActivityState[]> {
-    const field = { code: 'code', status: 'status', created: 'createdAt', updated: 'updatedAt' }[
-      query.sort
-    ] as 'code' | 'status' | 'createdAt' | 'updatedAt';
+    const field = {
+      code: 'code',
+      status: 'status',
+      created: 'createdAt',
+      updated: 'updatedAt',
+      sellers: 'code',
+    }[query.sort] as 'code' | 'status' | 'createdAt' | 'updatedAt';
     const rows = await this.prisma.tx(market).catalogBusinessActivity.findMany({
       where: { marketId: market.marketId, AND: activityFilters(query) },
       include: ACTIVITY_INCLUDE,

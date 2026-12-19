@@ -171,6 +171,39 @@ describe.each(TEST_MARKETS)(
       await expect(inUnit(() => repository.add(market, missing))).rejects.toThrow();
     });
 
+    it('filters by a linked category or by having none, and counts products without error', async () => {
+      const unique = letters(tag());
+      const category = await insertCategory();
+      const linked = activity(`${unique}-linked`, { categoryIds: [category] });
+      const bare = activity(`${unique}-bare`);
+      await inUnit(() => repository.add(market, linked));
+      await inUnit(() => repository.add(market, bare));
+      const base = {
+        status: null,
+        search: unique,
+        sort: 'code',
+        direction: 'asc',
+        offset: 0,
+        limit: 10,
+      } as const;
+
+      const inCategory = await inUnit(() => reader.page(market, { ...base, categoryId: category }));
+      expect(inCategory.map((row) => row.id)).toEqual([linked.id]);
+      const none = await inUnit(() =>
+        reader.page(market, { ...base, onlyWithoutCategories: true }),
+      );
+      expect(none.map((row) => row.id)).toEqual([bare.id]);
+      expect(
+        await inUnit(() => reader.count(market, { ...base, onlyWithoutCategories: true })),
+      ).toBe(1);
+      // The sellers sort is the use case's job; the reader falls back to the code order.
+      const bySellers = await inUnit(() => reader.page(market, { ...base, sort: 'sellers' }));
+      expect(bySellers.map((row) => row.id)).toEqual([bare.id, linked.id]);
+
+      expect(await inUnit(() => reader.publishedProductCount(market, []))).toBe(0);
+      expect(await inUnit(() => reader.publishedProductCount(market, [category]))).toBe(0);
+    });
+
     it('lists by code with keyset paging, a status filter and a search in any locale', async () => {
       const unique = letters(tag());
       const states = ['a', 'b', 'c'].map((suffix) =>

@@ -177,6 +177,17 @@ export class SellerListRowView {
   })
   serviceAreaName!: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'uuid',
+    description: 'The main business activity of the seller (an id); null when it has none.',
+  })
+  mainActivityId!: string | null;
+
+  @ApiProperty({ description: 'How many business activities the seller carries.' })
+  activityCount!: number;
+
   @ApiProperty({ type: String, nullable: true, description: 'IANA zone id of the seller.' })
   timezone!: string | null;
 
@@ -310,6 +321,13 @@ export class SellerSuperListRequest {
   areaCode?: string;
 
   @ApiPropertyOptional({
+    description:
+      'The tabs read from the seller files only: sellers carrying this business activity (an id), ' +
+      'or `none` for sellers with no activity.',
+  })
+  activityId?: string;
+
+  @ApiPropertyOptional({
     minLength: SEARCH_MIN_LENGTH,
     maxLength: SEARCH_MAX_LENGTH,
     description:
@@ -370,6 +388,7 @@ export class SellerSuperListExportRequest {
   })
   outsideArea?: boolean | 'true' | 'false';
   @ApiPropertyOptional() areaCode?: string;
+  @ApiPropertyOptional() activityId?: string;
   @ApiPropertyOptional({ minLength: SEARCH_MIN_LENGTH, maxLength: SEARCH_MAX_LENGTH }) q?: string;
   @ApiPropertyOptional({ enum: SELLER_LIST_SORT_KEYS }) sort?: string;
   @ApiPropertyOptional({ enum: ['asc', 'desc'] }) direction?: string;

@@ -46,6 +46,10 @@ class Rows implements SellerBusinessActivityRepository {
   readonly log: ChangeLogEntry[] = [];
   replaced = 0;
 
+  usage() {
+    return Promise.resolve(new Map());
+  }
+
   seed(market: MarketContext, sellerId: Id<'Seller'>): void {
     this.sellers.add(key(market, sellerId));
   }

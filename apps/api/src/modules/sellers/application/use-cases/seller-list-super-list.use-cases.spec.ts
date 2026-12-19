@@ -266,6 +266,20 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
       expect((await t.ask({ view: 'incomplete' })).total).toBe(4);
     });
 
+    it('filters by business activity or none, and shows the main activity on the row', async () => {
+      const t = setUp();
+      const butcher = '01990000-0000-7000-8000-00000000b001' as Id<'BusinessActivity'>;
+      const has = t.add({ mainActivityId: butcher, activityCount: 2 });
+      const none = t.add({});
+
+      expect(await t.idsOf({ activityId: butcher })).toEqual([has]);
+      expect(await t.idsOf({ activityId: 'none' })).toEqual([none]);
+      const page = await t.ask({ activityId: butcher });
+      expect(page.items[0]).toMatchObject({ mainActivityId: butcher, activityCount: 2 });
+      const bare = await t.ask({ activityId: 'none' });
+      expect(bare.items[0]).toMatchObject({ mainActivityId: null, activityCount: 0 });
+    });
+
     it('sorts by name A to Z and Z to A, a nameless file last then first, ties on the seller id', async () => {
       const t = setUp();
       const beta = t.add({ storeName: 'Beta' });
@@ -345,6 +359,8 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
         { outsideArea: 'true' },
         { view: 'incomplete', outsideArea: 'yes' },
         { areaCode: 'Not An Area!' },
+        { activityId: 'not-a-uuid' },
+        { view: 'approved', activityId: 'none' },
         { view: 'approved', areaCode: 'open-area' },
         { q: 'a' },
         { q: 'bad\u0000text' },

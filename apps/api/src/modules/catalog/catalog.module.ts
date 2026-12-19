@@ -1569,6 +1569,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       ids: true,
     }),
     useCaseProvider(BusinessActivityList, {
+      treeReader: true,
+      sellerActivities: true,
       unitOfWork: true,
       activityReader: true,
       policy: true,
