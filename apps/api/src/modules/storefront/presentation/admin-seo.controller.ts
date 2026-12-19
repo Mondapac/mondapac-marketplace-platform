@@ -95,7 +95,7 @@ export class AdminSeoController {
     summary: 'The versions of the SEO settings (admin)',
     description:
       'Needs storefront.seo.view. Newest first: the version, when, who (a display name, never an ' +
-      'email) and the names of the fields that changed, never their values. Paged with after (the ' +
+      'email) and the fields that changed with their plain values before and after (changes). Paged with after (the ' +
       'next of the previous page) and limit (1 to 50, default 20).',
   })
   @ApiQuery({ name: 'after', required: false })

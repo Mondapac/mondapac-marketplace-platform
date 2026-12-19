@@ -164,7 +164,7 @@ export class AdminWalletController {
     summary: 'The changes of the wallet state (admin)',
     description:
       'Needs wallet.settings.view. Newest first: when, who (a display name, never an email) and ' +
-      'the names of the fields that changed (status, reason), never their values and never the ' +
+      'the fields that changed (status, reason) with their values before and after, never the ' +
       'two-step proof, from the audit log. Paged with after (the next of the previous page) and ' +
       'limit (1 to 50, default 20).',
   })
