@@ -372,15 +372,20 @@ describe('ServiceAreaNamesPanel switches', () => {
     await waitFor(() => expect(signUp().getAttribute('aria-checked')).toBe('false'));
     // A second try from the open dialog sends the version just read.
     call.mockResolvedValueOnce({ ok: false, failure: { status: 409, code: 'conflict.stale' } });
+    call.mockResolvedValueOnce({ ok: false, failure: { status: 0, code: 'network' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
     await waitFor(() =>
-      expect(call).toHaveBeenLastCalledWith(
+      expect(call).toHaveBeenNthCalledWith(
+        3,
         'PUT',
         'sellers/admin/service-areas/brisbane/switch',
         { switch: 'sellerOnboarding', on: false, expectedVersion: 4 },
         'csrf',
       ),
     );
+    // The second stale answer reads again; a failed read keeps what is shown.
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(4));
+    expect(signUp().getAttribute('aria-checked')).toBe('false');
   });
 
   it('disables the switches without the manage permission and says why', () => {
