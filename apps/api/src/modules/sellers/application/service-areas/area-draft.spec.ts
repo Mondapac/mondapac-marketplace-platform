@@ -1,4 +1,4 @@
-import { checkAreaDraft, holdsAll } from './area-draft';
+import { checkAreaDraft, holdsAll, parseAreaForm } from './area-draft';
 import type { ServiceAreaRules } from '../ports/service-area-rules';
 
 // The pure checks of the area form (ADR-0060 decision 5, phase 3).
@@ -82,5 +82,32 @@ describe('holdsAll', () => {
     expect(holdsAll(['4000-4010'], ['4000-4004', '4006-4010'])).toBe(false);
     expect(holdsAll(['SW1A1AA'], ['4000'])).toBe(false);
     expect(holdsAll(['0800'], ['800'])).toBe(false);
+  });
+});
+
+describe('parseAreaForm', () => {
+  const regions = new Map([['QLD', []]]);
+  const form = (patch: Record<string, unknown>) =>
+    parseAreaForm(
+      { name: 'Gold Coast', region: 'QLD', postcodes: ['4208-4230'], ...patch },
+      [],
+      regions,
+    );
+
+  it('takes a plain name and note', () => {
+    const parsed = form({ note: 'Launch area' });
+    expect(parsed.fields).toEqual([]);
+    expect(parsed.form?.note).toBe('Launch area');
+  });
+
+  it.each([
+    ['a bidi override', 'Gold\u202ECoast'],
+    ['a zero-width joiner', 'Gold\u200DCoast'],
+    ['a line separator', 'Gold\u2028Coast'],
+    ['a paragraph separator', 'Gold\u2029Coast'],
+    ['a control character', 'Gold\u0007Coast'],
+  ])('refuses %s in the name and in the note', (_label, text) => {
+    expect(form({ name: text }).fields).toEqual([{ path: 'name', code: 'format' }]);
+    expect(form({ note: text }).fields).toEqual([{ path: 'note', code: 'format' }]);
   });
 });

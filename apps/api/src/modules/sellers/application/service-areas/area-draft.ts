@@ -193,8 +193,10 @@ export interface ParsedAreaForm {
 }
 
 function isPlainText(value: string): boolean {
-  // No control characters (a name is shown in panels and on the storefront map).
-  return !/\p{Cc}/u.test(value);
+  // No control, format (bidi overrides such as U+202E), unassigned or private-use characters and
+  // no line or paragraph separators: a name is shown in panels and on the storefront map, a note
+  // in History (Hassan's review of #1958, as in #1950).
+  return !/[\p{C}\p{Zl}\p{Zp}]/u.test(value);
 }
 
 /**
@@ -249,6 +251,7 @@ export function parseAreaForm(
     else {
       const trimmed = note.trim();
       if (trimmed.length > MAX_NOTE_LENGTH) fields.push({ path: 'note', code: 'too-long' });
+      else if (!isPlainText(trimmed)) fields.push({ path: 'note', code: 'format' });
       else if (trimmed.length > 0) cleanNote = trimmed;
     }
   }

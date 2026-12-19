@@ -1671,6 +1671,9 @@ as a seller. Each entry is checked against the Market's seller postcode pattern,
 archived; refusals answer the entries (`service-area.postcodes-refused`). The outline is built from
 the bundled postal-area file (`PostalAreaOutlines`, `POSTAL_AREA_DIR`) outside the unit, only for a
 save that passes a read-only preflight and changes the postcodes; over 20 000 points is refused.
+The parsed file is kept a minute after its last use and the last 16 outlines are kept, so Check
+and Save of one list read it once; a list covering more than 500 postal areas is answered as too
+large from a count, without dissolving.
 Saves run under the exclusive area-set lock and check the version again. Until phase 4 moves sellers
 with their postcode, a save that drops a postcode of an area holding sellers, and an archive of such
 an area, is refused (`service-area.sellers-would-move`, with the count from `AreaSellerCounts`).
