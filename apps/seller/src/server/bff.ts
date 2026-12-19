@@ -89,6 +89,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'catalog/seller/imports/current',
     // The tags a product may carry (catalog topics; query: `search`, `afterId`, `limit`).
     'catalog/seller/topics',
+    // The Brand field of the product form (brands v2 phase 4; query: `search`, `limit`): active
+    // brands only, and the brand the typed text would be linked to. The API checks the edit key.
+    'catalog/seller/brand-picker',
     // The Products list (list mode; query: view, q, status, categoryId, paused, typeCode, sort,
     // direction, page, pageSize). The keyset parameters (`afterId`, `limit`) are read by the
     // panel's server pages only and do not cross.
@@ -487,6 +490,7 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
   },
   'identity/seller/team': { after: UUID },
   'catalog/seller/topics': { search: null, afterId: UUID, limit: /^[0-9]{1,3}$/ },
+  'catalog/seller/brand-picker': { search: null, limit: /^[0-9]{1,2}$/ },
   'catalog/seller/products/platform-search': {
     q: null,
     barcodes: /^[0-9A-Za-z ,;-]{1,4000}$/,

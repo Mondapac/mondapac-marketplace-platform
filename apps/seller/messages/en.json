@@ -2107,6 +2107,15 @@
         "topics": "tags",
         "images": "images"
       },
+      "brand": {
+        "help": "Pick your brand from the list. If it is not there, type it as it is written on the pack.",
+        "list": "Brands in the list",
+        "loading": "Finding brands…",
+        "alias": "Also written as {alias}",
+        "linked": "Linked to the brand {name}.",
+        "will-link": "Will be linked to the brand {name}.",
+        "unlinked": "Not in the brand list yet. Your text is kept, and our team links it to a brand."
+      },
       "attribute": {
         "unset": "Not set",
         "matched": "Matched from “{from}”. Check it before you submit.",

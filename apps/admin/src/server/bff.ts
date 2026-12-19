@@ -267,6 +267,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The product tags (catalog topics; query: `status`, `group`, `q`, `search`, `afterId`, `limit`,
     // `page`, `pageSize`, `paging`, `sort`, `direction`).
     'catalog/admin/topics',
+    // The Brand field of the platform product form (brands v2 phase 4; query: `search`, `limit`):
+    // active brands and the brand the typed text would be linked to.
+    'catalog/admin/brand-picker',
     // The attributes (catalog; query: `search`, `type`, `status`, `usedIn`, `missing`, `afterId`,
     // `limit`) and the feature sets (attribute families), read only (attributes package A1).
     'catalog/admin/attributes',
@@ -2080,6 +2083,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
+  'catalog/admin/brand-picker': ['search', 'limit'],
   'catalog/admin/topics': [
     'status',
     'group',
@@ -3497,6 +3501,9 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     paging: /^(pages|prev-next)$/,
     sort: /^(code|status|created|updated|sellers)$/,
     direction: /^(asc|desc)$/,
+  },
+  'catalog/admin/brand-picker': {
+    limit: /^[0-9]{1,2}$/,
   },
   'catalog/admin/topics': {
     status: /^(active|archived)$/,
