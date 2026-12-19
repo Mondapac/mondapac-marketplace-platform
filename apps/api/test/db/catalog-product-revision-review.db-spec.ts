@@ -914,6 +914,39 @@ describe.each(TEST_MARKETS)(
       expect(none.ok && none.value).toEqual({ records: [], total: 0 });
     });
 
+    it('reads a published revision with its publish kind, and a replaced one with no decision', async () => {
+      const first = await submitted();
+      await approve.execute(adminContext(), { ...first, checksConfirmed: ALL_CHECKS });
+      const { productId } = first;
+      await saveCopy(productId, 'Dates, new box', first.revisionId);
+      const second = await submit.execute(sellerContext(), { productId, replacePending: false });
+      if (!second.ok) throw new Error(second.error.code);
+      await saveCopy(productId, 'Dates, newer box', first.revisionId);
+      const third = await submit.execute(sellerContext(), { productId, replacePending: true });
+      if (!third.ok) throw new Error(third.error.code);
+      const history = new PrismaProductRevisionHistoryReader(persistence.service);
+      const read = await persistence.unitOfWork.run(
+        market,
+        async () => ok(await history.page(market, productId, null, 20)),
+        { readOnly: true },
+      );
+      if (!read.ok) throw new Error('read failed');
+      expect(read.value.total).toBe(3);
+      const [newest, replaced, published] = read.value.records;
+      expect(newest).toMatchObject({ revisionNo: 3, decision: null });
+      // Replacing a waiting revision records no decision on it today: the history shows it plain.
+      expect(replaced).toMatchObject({ revisionNo: 2, decision: null });
+      expect(published).toMatchObject({
+        revisionNo: 1,
+        decision: {
+          outcome: 'published',
+          publishKind: 'reviewed',
+          supersededCause: null,
+          decidedByKind: 'admin',
+        },
+      });
+    });
+
     it('filters an update with a photo against PostgreSQL: firstPublication false, hasImages true', async () => {
       const first = await submitted();
       await approve.execute(adminContext(), { ...first, checksConfirmed: ALL_CHECKS });

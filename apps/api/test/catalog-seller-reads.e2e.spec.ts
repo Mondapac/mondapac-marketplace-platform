@@ -122,10 +122,22 @@ describe('seller read routes over HTTP (integration)', () => {
           // the shop sent and an admin sent back.
           .overrideProvider(PRODUCT_REVISION_HISTORY_READER)
           .useValue({
-            page: () =>
+            // Three revisions, newest first, paged by `below` and `limit` as the database does.
+            page: (_market: unknown, _product: unknown, below: number | null, limit: number) =>
               Promise.resolve({
-                total: 1,
+                total: 3,
                 records: [
+                  ...[3, 2].map((no) => ({
+                    revisionId: id<'ProductRevision'>(0xd000 + no),
+                    revisionNo: no,
+                    kind: 'submission' as const,
+                    authorKind: 'admin' as const,
+                    authorAccountId: id<'Account'>(0xa0a0),
+                    actingAdminAccountId: null,
+                    submittedAt: START.add({ hours: 1 + no }),
+                    sensitiveReasons: [],
+                    decision: null,
+                  })),
                   {
                     revisionId: id<'ProductRevision'>(0xd001),
                     revisionNo: 1,
@@ -145,7 +157,9 @@ describe('seller read routes over HTTP (integration)', () => {
                       decidedAt: START.add({ hours: 1 }),
                     },
                   },
-                ],
+                ]
+                  .filter((row) => below === null || row.revisionNo < below)
+                  .slice(0, limit),
               }),
           })
           .overrideProvider(OFFER_REPOSITORY)
@@ -849,17 +863,38 @@ describe('seller read routes over HTTP (integration)', () => {
       }
     });
 
+    // The owner, named by identity to its own team.
+    const OWN_AUTHOR = { kind: 'member', displayName: 'Owner' };
     it('lists the revisions of an own product, never naming an admin', async () => {
       await boot();
       await seeded(code);
       const session = sessionOf(code);
-      const list = await get(code, `/catalog/seller/products/${PRODUCT}/revision-history`, session);
+      const list = await get(
+        code,
+        `/catalog/seller/products/${PRODUCT}/revision-history?limit=2`,
+        session,
+      );
       expect(list.status).toBe(200);
       expect(list.headers['cache-control']).toBe('no-store');
       expect(list.body).toMatchObject({
         items: [
+          { no: 3, by: { kind: 'platform', displayName: null }, actingAs: false },
+          { no: 2, by: { kind: 'platform', displayName: null }, actingAs: false },
+        ],
+        next: 2,
+        total: 3,
+      });
+      const older = await get(
+        code,
+        `/catalog/seller/products/${PRODUCT}/revision-history?limit=2&before=2`,
+        session,
+      );
+      expect(older.status).toBe(200);
+      expect(older.body).toMatchObject({
+        items: [
           {
             no: 1,
+            by: OWN_AUTHOR,
             reasons: ['name'],
             actingAs: false,
             decision: {
@@ -870,12 +905,12 @@ describe('seller read routes over HTTP (integration)', () => {
           },
         ],
         next: null,
-        total: 1,
+        total: 3,
       });
-      expect(['member', 'team']).toContain(
-        (list.body as { items: { by: { kind: string } }[] }).items[0]?.by.kind,
-      );
-      expect(JSON.stringify(list.body)).not.toContain(id<'Account'>(0xa0a0));
+      for (const body of [list.body, older.body]) {
+        expect(JSON.stringify(body)).not.toContain(id<'Account'>(0xa0a0));
+        expect(JSON.stringify(body)).not.toContain(OWNER);
+      }
       const bad = await get(
         code,
         `/catalog/seller/products/${PRODUCT}/revision-history?before=0`,
@@ -891,6 +926,13 @@ describe('seller read routes over HTTP (integration)', () => {
       expect(other.body).toEqual({ statusCode: 404, code: 'product.not-found' });
       const malformed = await get(code, '/catalog/seller/products/nope/revision-history', session);
       expect(malformed.status).toBe(404);
+      product = Product.restore({ ...state(code), status: 'withdrawn' });
+      const withdrawn = await get(
+        code,
+        `/catalog/seller/products/${PRODUCT}/revision-history`,
+        session,
+      );
+      expect(withdrawn.body).toEqual({ statusCode: 404, code: 'product.not-found' });
     });
 
     it('lists and reads Offers, hiding another seller’s and a malformed id', async () => {
