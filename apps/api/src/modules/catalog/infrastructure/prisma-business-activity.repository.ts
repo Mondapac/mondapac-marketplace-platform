@@ -99,10 +99,17 @@ export class PrismaBusinessActivityRepository implements BusinessActivityReposit
     id: Id<'BusinessActivity'>,
     revision: ActivityRevisionMeta,
   ): Promise<boolean> {
+    // Take the row lock before reading the snapshot (a no-op update), so a save racing the delete
+    // waits and the 'deleted' revision records the state that was really removed.
+    const locked = await this.prisma.tx(market).catalogBusinessActivity.updateMany({
+      where: { marketId: market.marketId, id },
+      data: { version: { increment: 0 } },
+    });
+    if (locked.count === 0) return false;
     const last = await this.findById(market, id);
     if (last === null) return false;
-    // The names and the links go with the activity (ON DELETE CASCADE). The delete takes the row
-    // lock first, so a save racing it finds no row (stale) instead of a revision number clash.
+    // The names and the links go with the activity (ON DELETE CASCADE). A save racing it finds no
+    // row (stale) instead of a revision number clash.
     const { count } = await this.prisma.tx(market).catalogBusinessActivity.deleteMany({
       where: { marketId: market.marketId, id },
     });
