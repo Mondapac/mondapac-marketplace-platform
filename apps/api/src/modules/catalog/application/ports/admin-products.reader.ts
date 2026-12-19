@@ -22,6 +22,8 @@ export interface AdminProductsFilter {
   readonly categoryId: Id<'Category'> | null;
   readonly typeCode: string | null;
   readonly sellerId: Id<'Seller'> | null;
+  /** Only products whose `brand_id` is this brand; null for any brand. */
+  readonly brandId: Id<'Brand'> | null;
   /**
    * `needs-attention` (photo studio 3d): only published, not paused products whose published
    * version shows a photo with at least one quality warning; null for no photo condition.

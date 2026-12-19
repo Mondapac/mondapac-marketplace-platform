@@ -100,7 +100,15 @@ export function statusFilterOf(raw: unknown): Result<BrandStatus | null, Validat
 }
 
 /** The filter keys the admin Brands list and its export both read. */
-export const BRAND_FILTER_KEYS = ['status', 'originCountry', 'createdFrom', 'createdTo'] as const;
+export const BRAND_FILTER_KEYS = [
+  'status',
+  'originCountry',
+  'createdFrom',
+  'createdTo',
+  'onlyWithoutLogo',
+  'onlyWithoutProducts',
+  'onlyProposedBySellers',
+] as const;
 
 /** The filter of the admin Brands list (and its export), as {@link brandListFilterOf} reads it. */
 export interface BrandListFilter {
@@ -111,6 +119,24 @@ export interface BrandListFilter {
   readonly createdFrom: Temporal.Instant | null;
   /** Created before this instant (exclusive). */
   readonly createdTo: Temporal.Instant | null;
+  /** Only brands without a logo image. */
+  readonly onlyWithoutLogo: boolean;
+  /** Only brands with no published product in this Market. */
+  readonly onlyWithoutProducts: boolean;
+  /** Only brands a seller proposed. */
+  readonly onlyProposedBySellers: boolean;
+}
+
+/** A switch filter: absent or empty is off; true, false, "true", "false", "1" and "0" are read. */
+function switchOf(
+  record: Readonly<Record<string, unknown>>,
+  path: string,
+): Result<boolean, ValidationFailure> {
+  const raw = record[path];
+  if (raw === undefined || raw === null || raw === '' || raw === false) return ok(false);
+  if (raw === true || raw === 'true' || raw === '1') return ok(true);
+  if (raw === 'false' || raw === '0') return ok(false);
+  return invalid(path, 'type');
 }
 
 const COUNTRY_CODE = /^[A-Z]{2}$/;
@@ -137,6 +163,12 @@ export function brandListFilterOf(
     if (!COUNTRY_CODE.test(rawCountry)) return invalid('originCountry', 'format');
     originCountry = rawCountry;
   }
+  const onlyWithoutLogo = switchOf(record, 'onlyWithoutLogo');
+  if (!onlyWithoutLogo.ok) return onlyWithoutLogo;
+  const onlyWithoutProducts = switchOf(record, 'onlyWithoutProducts');
+  if (!onlyWithoutProducts.ok) return onlyWithoutProducts;
+  const onlyProposedBySellers = switchOf(record, 'onlyProposedBySellers');
+  if (!onlyProposedBySellers.ok) return onlyProposedBySellers;
   const range = parseInstantRange({ from: record['createdFrom'], to: record['createdTo'] }, '');
   if (!range.ok) {
     return invalidFields(
@@ -151,6 +183,9 @@ export function brandListFilterOf(
     originCountry,
     createdFrom: range.value.from,
     createdTo: range.value.to,
+    onlyWithoutLogo: onlyWithoutLogo.value,
+    onlyWithoutProducts: onlyWithoutProducts.value,
+    onlyProposedBySellers: onlyProposedBySellers.value,
   });
 }
 

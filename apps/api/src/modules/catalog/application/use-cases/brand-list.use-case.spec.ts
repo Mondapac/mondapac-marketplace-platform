@@ -95,8 +95,12 @@ describe.each(['AU', 'ZZ'] as const)('brand list filters in market %s', (code) =
       unitOfWork,
       brandReader: brands,
       brandEditProbe: { execute: () => Promise.resolve({ ok: true }) },
+      sellerNames: {
+        storeNames: (_context, ids) =>
+          Promise.resolve(new Map(ids.map((id) => [id, `Store ${id.slice(-4)}`]))),
+      },
     });
-    return { useCase, seen, units: () => units };
+    return { useCase, seen, brands, units: () => units };
   }
 
   const namesOf = (result: Result<{ items: readonly { name: string }[] }, unknown>) => {
@@ -142,6 +146,65 @@ describe.each(['AU', 'ZZ'] as const)('brand list filters in market %s', (code) =
     const cursor = await useCase.execute(admin(), { originCountry: 'AU', q: 'n', limit: 10 });
     expect(namesOf(cursor)).toEqual(['Bondi Foods', 'Draft Brand']);
     expect(seen.lists[0]).toMatchObject({ originCountry: 'AU', search: 'n', afterId: null });
+  });
+
+  it('shows product, seller and alias counts, the proposing store and the merge target', async () => {
+    const { useCase, brands } = setup();
+    brands.productCounts.set(`${market.marketId}:${brandId(1)}`, 7);
+    brands.sellerCounts.set(`${market.marketId}:${brandId(1)}`, 3);
+    brands.seedAlias(brandId(1), 'Acme');
+    brands.seedAlias(brandId(1), 'ACME Tea Co');
+    const seller = '01990000-0000-7000-8000-0000000000aa' as Id<'Seller'>;
+    brands.seed(
+      brandState(brandId(4), 'Draft Brand', { status: 'draft', proposedBySellerId: seller }),
+    );
+    brands.seed(
+      brandState(brandId(5), 'Old Acme', { status: 'archived', mergedIntoId: brandId(1) }),
+    );
+    const result = await useCase.execute(admin(), { pageSize: 10 });
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    const row = (name: string) => result.value.items.find((item) => item.name === name)!;
+    expect(row('Acme Tea')).toMatchObject({ productCount: 7, sellerCount: 3, aliasCount: 2 });
+    expect(row('Bondi Foods')).toMatchObject({ productCount: 0, sellerCount: 0, aliasCount: 0 });
+    expect(row('Draft Brand').proposedBySellerName).toBe('Store 00aa');
+    expect(row('Acme Tea').proposedBySellerName).toBeNull();
+    expect(row('Old Acme').mergedIntoName).toBe('Acme Tea');
+    expect(row('Acme Tea').mergedIntoName).toBeNull();
+  });
+
+  it('filters by the three switches and sorts by product count', async () => {
+    const { useCase, brands, seen } = setup();
+    brands.productCounts.set(`${market.marketId}:${brandId(1)}`, 2);
+    brands.productCounts.set(`${market.marketId}:${brandId(3)}`, 9);
+    brands.seed(brandState(brandId(2), 'Bondi Foods', { logoImageId: crypto.randomUUID() }));
+    brands.seed(
+      brandState(brandId(4), 'Draft Brand', {
+        status: 'draft',
+        proposedBySellerId: '01990000-0000-7000-8000-0000000000aa' as Id<'Seller'>,
+      }),
+    );
+    expect(namesOf(await useCase.execute(admin(), { onlyWithoutLogo: 'true' }))).toEqual([
+      'Acme Tea',
+      'Draft Brand',
+      'Kiwi Kitchen',
+    ]);
+    expect(namesOf(await useCase.execute(admin(), { onlyWithoutProducts: 'true' }))).toEqual([
+      'Bondi Foods',
+      'Draft Brand',
+    ]);
+    expect(namesOf(await useCase.execute(admin(), { onlyProposedBySellers: true }))).toEqual([
+      'Draft Brand',
+    ]);
+    expect(
+      namesOf(await useCase.execute(admin(), { sort: 'products', direction: 'desc' })),
+    ).toEqual(['Kiwi Kitchen', 'Acme Tea', 'Bondi Foods', 'Draft Brand']);
+    expect(seen.pages.at(-1)).toMatchObject({ sort: 'products', direction: 'desc' });
+    // "false" and "0" switch a filter off; anything else is refused.
+    expect(namesOf(await useCase.execute(admin(), { onlyWithoutLogo: 'false' }))).toHaveLength(4);
+    expect(await useCase.execute(admin(), { onlyWithoutLogo: 'maybe' })).toEqual({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'onlyWithoutLogo', code: 'type' }] },
+    });
   });
 
   it('treats empty values as no filter', async () => {

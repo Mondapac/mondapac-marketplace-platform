@@ -555,6 +555,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
         categoryId: null,
         typeCode: null,
         sellerId: mine,
+        brandId: null,
         photo: null,
         text: null,
         locale,
@@ -574,6 +575,48 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
         [newer.productId, 'published'],
       ]);
     });
+  });
+
+  it('filters the ids by brand: only products whose brand_id is the one asked for', async () => {
+    const mine = seller();
+    const withBrand = await make({ sellerId: mine });
+    const otherBrand = await make({ sellerId: mine });
+    await make({ sellerId: mine });
+    const newBrand = async (): Promise<string> => {
+      const id = uuid7();
+      await owner.query(
+        `INSERT INTO catalog.brands (id, slug, name, name_key, status, created_at, updated_at, version)
+         VALUES ($1, $2, $3, $2, 'active', now(), now(), 1)`,
+        [id, `b-${id.slice(-12)}`, `Brand ${id.slice(-6)}`],
+      );
+      return id;
+    };
+    const brand = await newBrand();
+    await owner.query('UPDATE catalog.products SET brand_id = $2 WHERE id = $1', [
+      withBrand.productId,
+      brand,
+    ]);
+    await owner.query('UPDATE catalog.products SET brand_id = $2 WHERE id = $1', [
+      otherBrand.productId,
+      await newBrand(),
+    ]);
+    const reader = new PrismaAdminProductsReader(db.service);
+    const filter = {
+      matches: [{ status: 'published' as const, paused: false }],
+      scope: null,
+      categoryId: null,
+      typeCode: null,
+      sellerId: mine,
+      brandId: brand as Id<'Brand'>,
+      photo: null,
+      text: null,
+      locale,
+    };
+
+    expect(await run(market, () => reader.ids(market, filter, 10))).toEqual([withBrand.productId]);
+    expect(
+      await run(market, () => reader.ids(market, { ...filter, brandId: null }, 10)),
+    ).toHaveLength(3);
   });
 
   it('searches the name in the Market locale, ignoring case, and the product code', async () => {

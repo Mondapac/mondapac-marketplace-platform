@@ -69,7 +69,7 @@ export class AdminProductListController {
       'Needs catalog.product.view. `view` is a tab: active (published), inactive (unpublished ' +
       'and withdrawn) or all (every status but draft and discarded); default active. `q` matches ' +
       'a part of the name (Market default locale) or of the product code. Filters: scope, ' +
-      'status, categoryId, typeCode, sellerId. `sort` is name, updated or created (default ' +
+      'status, categoryId, typeCode, sellerId, brandId. `sort` is name, updated or created (default ' +
       'updated), `direction` asc or desc (default asc for name, desc otherwise). `page` is 1 to ' +
       '1000 and `pageSize` 1 to 100 (default 25). `counts` holds the three tab counts for the ' +
       'same search and filters. Sorting by name over more than 5000 matches is refused with ' +
@@ -82,6 +82,11 @@ export class AdminProductListController {
   @ApiQuery({ name: 'categoryId', required: false, description: 'A platform category id.' })
   @ApiQuery({ name: 'typeCode', required: false, description: 'A product type code.' })
   @ApiQuery({ name: 'sellerId', required: false, description: 'The owning seller id.' })
+  @ApiQuery({
+    name: 'brandId',
+    required: false,
+    description: 'The brand id (products of this brand).',
+  })
   @ApiQuery({
     name: 'photo',
     required: false,

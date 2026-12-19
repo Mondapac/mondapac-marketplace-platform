@@ -25,7 +25,14 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 const T0 = Temporal.Instant.from('2026-10-28T00:00:00Z');
 /** No country or creation filter. */
-const ANY = { originCountry: null, createdFrom: null, createdTo: null } as const;
+const ANY = {
+  originCountry: null,
+  createdFrom: null,
+  createdTo: null,
+  onlyWithoutLogo: false,
+  onlyWithoutProducts: false,
+  onlyProposedBySellers: false,
+} as const;
 const T1 = Temporal.Instant.from('2026-10-28T01:00:00Z');
 let sequence = 0;
 const uuid7 = (): string =>
@@ -592,6 +599,140 @@ describe.each(TEST_MARKETS)('catalog brands in market %s (database integration)'
         reader.list(market, { ...base, originCountry: 'AU', afterId: null, limit: 5 }),
       );
       expect(cursor.items.map((state) => state.id)).toEqual([a]);
+    });
+
+    it('counts published products and sellers per brand in this Market, with aliases', async () => {
+      const unique = letters(tag());
+      const [big, small, empty] = [
+        await addBrand(newBrand(`${unique}a`, { name: `Xx${unique} big` })),
+        await addBrand(newBrand(`${unique}b`, { name: `Xx${unique} small` })),
+        await addBrand(newBrand(`${unique}c`, { name: `Xx${unique} empty` })),
+      ];
+      const sellerOne = uuid7();
+      const sellerTwo = uuid7();
+      const row = async (table: string, values: Record<string, unknown>) => {
+        const columns = Object.keys(values);
+        await owner.query(
+          `INSERT INTO catalog.${table} (${columns.join(', ')}) VALUES (${columns.map((_, i) => `$${i + 1}`).join(', ')})`,
+          Object.values(values),
+        );
+      };
+      // A published product needs a published revision (a CHECK), which needs a family revision.
+      const make = async (
+        target: typeof market,
+        brand: Brand,
+        status: 'published' | 'draft',
+        seller: string | null,
+      ) => {
+        const productId = await insertProduct(
+          target,
+          seller === null
+            ? {}
+            : { scope: 'SELLER', owner_seller_id: seller, created_by_seller_id: seller },
+        );
+        if (status === 'published') {
+          const scope = { market_id: target.marketId, tenant_id: target.tenantId };
+          const familyId = uuid7();
+          const familyRevisionId = uuid7();
+          const revisionId = uuid7();
+          await row('attribute_families', {
+            id: familyId,
+            ...scope,
+            code: `f-${familyId.slice(-10)}`,
+            status: 'active',
+            created_by_kind: 'seed',
+            version: 1,
+            created_at: T0.toString(),
+          });
+          await row('attribute_family_revisions', {
+            id: familyRevisionId,
+            ...scope,
+            family_id: familyId,
+            revision_no: 1,
+            groups: '[]',
+            author_kind: 'seed',
+            created_at: T0.toString(),
+          });
+          await row('product_revisions', {
+            id: revisionId,
+            ...scope,
+            product_id: productId,
+            revision_no: 1,
+            revision_kind: 'submission',
+            type_code: 'simple',
+            base_revision_id: null,
+            reverted_from_revision_id: null,
+            family_revision_id: familyRevisionId,
+            definition_revision_ids: [],
+            tax_category_code: 'standard',
+            attribute_values: '{}',
+            field_provenance: null,
+            sensitive: false,
+            sensitive_reasons: [],
+            content_schema_version: 1,
+            content_hash: `sha256:${'1'.repeat(64)}`,
+            author_kind: 'admin',
+            author_account_id: uuid7(),
+            acting_admin_account_id: null,
+            submitted_at: T0.toString(),
+          });
+          await owner.query(
+            `UPDATE catalog.products SET status = 'published', published_revision_id = $3
+               WHERE market_id = $1 AND id = $2`,
+            [target.marketId, productId, revisionId],
+          );
+        }
+        await app.query('UPDATE catalog.products SET brand_id = $1 WHERE id = $2', [
+          brand.state.id,
+          productId,
+        ]);
+      };
+      // big: three published (two sellers, one platform) and a draft that does not count.
+      await make(market, big, 'published', sellerOne);
+      await make(market, big, 'published', sellerOne);
+      await make(market, big, 'published', sellerTwo);
+      await make(market, big, 'draft', sellerTwo);
+      // small: one published platform product, and one in the other Market.
+      await make(market, small, 'published', null);
+      await make(other, small, 'published', sellerOne);
+      await app.query(
+        'INSERT INTO catalog.brand_aliases (id, brand_id, alias, created_at) VALUES ($1, $2, $3, now())',
+        [uuid7(), big.state.id, `Xx${unique} alias`],
+      );
+
+      const stats = await inUnit(() =>
+        reader.rowStats(market, [big.state.id, small.state.id, empty.state.id]),
+      );
+      expect(stats.get(big.state.id)).toEqual({ productCount: 3, sellerCount: 2, aliasCount: 1 });
+      expect(stats.get(small.state.id)).toEqual({ productCount: 1, sellerCount: 0, aliasCount: 0 });
+      expect(stats.get(empty.state.id)).toEqual({ productCount: 0, sellerCount: 0, aliasCount: 0 });
+      expect(await inUnit(() => reader.rowStats(market, []))).toEqual(new Map());
+
+      // The switches and the sort by products, over the same three brands.
+      const base = { ...ANY, status: null, search: `Xx${unique}` };
+      const page = (filter: BrandPageFilter, direction: 'asc' | 'desc') =>
+        inUnit(() =>
+          reader.page(market, { ...filter, sort: 'products', direction, offset: 0, limit: 10 }),
+        );
+      expect((await page(base, 'desc')).map((state) => state.id)).toEqual([
+        big.state.id,
+        small.state.id,
+        empty.state.id,
+      ]);
+      expect((await page(base, 'asc')).map((state) => state.id)).toEqual([
+        empty.state.id,
+        small.state.id,
+        big.state.id,
+      ]);
+      const without = { ...base, onlyWithoutProducts: true };
+      expect((await page(without, 'desc')).map((state) => state.id)).toEqual([empty.state.id]);
+      expect(await inUnit(() => reader.count(market, without))).toBe(1);
+      // In the other Market only `small` has a published product.
+      expect(await inUnitOf(other)(() => reader.count(other, without))).toBe(2);
+      expect(await inUnit(() => reader.count(market, { ...base, onlyWithoutLogo: true }))).toBe(3);
+      expect(
+        await inUnit(() => reader.count(market, { ...base, onlyProposedBySellers: true })),
+      ).toBe(0);
     });
 
     it('knows whether a seller has an ownBrand product in this Market only', async () => {

@@ -381,6 +381,7 @@ describe.each(['AU', 'ZZ'] as const)('admin products list in market %s', (code) 
 
   it('passes the filters, sort and page on, and the offset follows the page', async () => {
     const category = ids.next<'Category'>();
+    const brand = ids.next<'Brand'>();
     const { useCase, listCalls } = setup({ counts: [60, 60, 0] });
 
     await useCase.execute(adminContext(), {
@@ -389,6 +390,7 @@ describe.each(['AU', 'ZZ'] as const)('admin products list in market %s', (code) 
       categoryId: category,
       typeCode: 'simple',
       sellerId,
+      brandId: brand,
       photo: 'needs-attention',
       sort: 'name',
       direction: 'desc',
@@ -402,6 +404,7 @@ describe.each(['AU', 'ZZ'] as const)('admin products list in market %s', (code) 
         categoryId: category,
         typeCode: 'simple',
         sellerId,
+        brandId: brand,
         photo: 'needs-attention',
         text: null,
       },
@@ -463,6 +466,7 @@ describe.each(['AU', 'ZZ'] as const)('admin products list in market %s', (code) 
       [{ direction: 'up' }, 'direction', 'value'],
       [{ categoryId: 'nope' }, 'categoryId', 'format'],
       [{ sellerId: 'nope' }, 'sellerId', 'format'],
+      [{ brandId: 'nope' }, 'brandId', 'format'],
       [{ typeCode: 'No Space' }, 'typeCode', 'format'],
       [{ photo: 'blurry' }, 'photo', 'value'],
       [{ q: 'x'.repeat(101) }, 'q', 'length'],

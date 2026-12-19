@@ -8,6 +8,7 @@ import type {
   BrandPageFilter,
   BrandPageQuery,
   BrandReader,
+  BrandRowStats,
   MergeQueueRecord,
   PublicBrandRecord,
 } from '../application/ports/brand.reader';
@@ -26,8 +27,22 @@ function ceilDate(instant: Temporal.Instant): Date {
   return new Date(instant.epochNanoseconds % 1_000_000n === 0n ? ms : ms + 1);
 }
 
-function brandFilters(filter: BrandPageFilter): Prisma.CatalogBrandWhereInput[] {
+/** The most brands a list sorted by product count reads before it sorts them. */
+const SORT_BY_PRODUCTS_MAX = 20_000;
+
+/** A published product counts for its brand; a draft, a retired or a withdrawn one does not. */
+const PUBLISHED = 'published';
+
+function brandFilters(
+  filter: BrandPageFilter,
+  withProducts: readonly string[] | null = null,
+): Prisma.CatalogBrandWhereInput[] {
   const filters: Prisma.CatalogBrandWhereInput[] = [];
+  if (filter.onlyWithoutLogo) filters.push({ logoImageId: null });
+  if (filter.onlyProposedBySellers) filters.push({ proposedBySellerId: { not: null } });
+  if (filter.onlyWithoutProducts && withProducts !== null) {
+    filters.push({ id: { notIn: [...withProducts] } });
+  }
   if (filter.status !== null) filters.push({ status: filter.status });
   if (filter.originCountry !== null) filters.push({ originCountry: filter.originCountry });
   if (filter.createdFrom !== null)
@@ -55,9 +70,22 @@ function brandFilters(filter: BrandPageFilter): Prisma.CatalogBrandWhereInput[] 
 export class PrismaBrandReader implements BrandReader {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** The ids of the brands with a published product in the Market (only when the filter needs them). */
+  async #brandsWithProducts(
+    market: MarketContext,
+    filter: BrandPageFilter,
+  ): Promise<readonly string[] | null> {
+    if (!filter.onlyWithoutProducts) return null;
+    const rows = await this.prisma.tx(market).catalogProduct.groupBy({
+      by: ['brandId'],
+      where: { marketId: market.marketId, status: PUBLISHED, brandId: { not: null } },
+    });
+    return rows.map((row) => row.brandId!);
+  }
+
   async list(market: MarketContext, query: BrandListQuery): Promise<BrandListPage> {
     const tx = this.prisma.tx(market);
-    const filters = brandFilters(query);
+    const filters = brandFilters(query, await this.#brandsWithProducts(market, query));
     if (query.afterId !== null) {
       // Keyset by (name, id): the page starts after the row the cursor names.
       const cursor = await tx.catalogBrand.findFirst({
@@ -82,12 +110,19 @@ export class PrismaBrandReader implements BrandReader {
   }
 
   async page(market: MarketContext, query: BrandPageQuery): Promise<readonly BrandState[]> {
-    const field = { name: 'name', status: 'status', created: 'createdAt', updated: 'updatedAt' }[
-      query.sort
-    ] as 'name' | 'status' | 'createdAt' | 'updatedAt';
-    const filters = brandFilters(query);
-    const rows = await this.prisma.tx(market).catalogBrand.findMany({
-      where: filters.length === 0 ? {} : { AND: filters },
+    const field = {
+      name: 'name',
+      status: 'status',
+      created: 'createdAt',
+      updated: 'updatedAt',
+      products: 'name',
+    }[query.sort] as 'name' | 'status' | 'createdAt' | 'updatedAt';
+    const filters = brandFilters(query, await this.#brandsWithProducts(market, query));
+    const tx = this.prisma.tx(market);
+    const where: Prisma.CatalogBrandWhereInput = filters.length === 0 ? {} : { AND: filters };
+    if (query.sort === 'products') return this.#pageByProducts(market, query, where);
+    const rows = await tx.catalogBrand.findMany({
+      where,
       orderBy: [{ [field]: query.direction }, { id: query.direction }],
       skip: query.offset,
       take: query.limit,
@@ -95,8 +130,84 @@ export class PrismaBrandReader implements BrandReader {
     return rows.map(brandStateOf);
   }
 
+  /**
+   * A page sorted by published product count. Products point at a brand by a plain column (no
+   * relation to order by), so the counts of the Market are read once, the matching brands are
+   * ordered here (ties by name, then id) and the page is cut; the page's rows are then read.
+   */
+  async #pageByProducts(
+    market: MarketContext,
+    query: BrandPageQuery,
+    where: Prisma.CatalogBrandWhereInput,
+  ): Promise<readonly BrandState[]> {
+    const tx = this.prisma.tx(market);
+    const matching = await tx.catalogBrand.findMany({
+      where,
+      select: { id: true, name: true },
+      take: SORT_BY_PRODUCTS_MAX,
+    });
+    const counts = await this.#productCounts(market);
+    const sign = query.direction === 'asc' ? 1 : -1;
+    const ordered = matching.sort((a, b) => {
+      const byCount = (counts.get(a.id) ?? 0) - (counts.get(b.id) ?? 0);
+      if (byCount !== 0) return sign * byCount;
+      if (a.name !== b.name) return a.name < b.name ? -1 : 1;
+      return a.id < b.id ? -1 : 1;
+    });
+    const ids = ordered.slice(query.offset, query.offset + query.limit).map((row) => row.id);
+    if (ids.length === 0) return [];
+    const rows = await tx.catalogBrand.findMany({ where: { id: { in: ids } } });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return ids.flatMap((id) => {
+      const row = byId.get(id);
+      return row === undefined ? [] : [brandStateOf(row)];
+    });
+  }
+
+  async #productCounts(market: MarketContext): Promise<ReadonlyMap<string, number>> {
+    const rows = await this.prisma.tx(market).catalogProduct.groupBy({
+      by: ['brandId'],
+      where: { marketId: market.marketId, status: PUBLISHED, brandId: { not: null } },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.brandId!, row._count._all]));
+  }
+
+  async rowStats(
+    market: MarketContext,
+    ids: readonly Id<'Brand'>[],
+  ): Promise<ReadonlyMap<Id<'Brand'>, BrandRowStats>> {
+    const stats = new Map<Id<'Brand'>, BrandRowStats>();
+    if (ids.length === 0) return stats;
+    const tx = this.prisma.tx(market);
+    const [products, aliases] = await Promise.all([
+      tx.catalogProduct.groupBy({
+        by: ['brandId', 'ownerSellerId'],
+        where: { marketId: market.marketId, status: PUBLISHED, brandId: { in: [...ids] } },
+        _count: { _all: true },
+      }),
+      tx.catalogBrandAlias.groupBy({
+        by: ['brandId'],
+        where: { brandId: { in: [...ids] } },
+        _count: { _all: true },
+      }),
+    ]);
+    const aliasCounts = new Map(aliases.map((row) => [row.brandId, row._count._all]));
+    for (const id of ids) {
+      const mine = products.filter((row) => row.brandId === id);
+      stats.set(id, {
+        productCount: mine.reduce((sum, row) => sum + row._count._all, 0),
+        sellerCount: new Set(
+          mine.flatMap((row) => (row.ownerSellerId === null ? [] : [row.ownerSellerId])),
+        ).size,
+        aliasCount: aliasCounts.get(id) ?? 0,
+      });
+    }
+    return stats;
+  }
+
   async count(market: MarketContext, filter: BrandPageFilter): Promise<number> {
-    const filters = brandFilters(filter);
+    const filters = brandFilters(filter, await this.#brandsWithProducts(market, filter));
     return this.prisma
       .tx(market)
       .catalogBrand.count({ where: filters.length === 0 ? {} : { AND: filters } });

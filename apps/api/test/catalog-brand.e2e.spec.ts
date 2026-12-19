@@ -250,6 +250,7 @@ describe('brand routes over HTTP (integration)', () => {
     expect(document.paths[`${ADMIN}/{brandId}/archive`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}/approve`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}/merge`]).toHaveProperty('post');
+    expect(document.paths[`${ADMIN}/bulk`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/merge-queue`]).toHaveProperty('get');
     expect(document.paths[`${ADMIN}/export`]).toHaveProperty('get');
     for (const status of ['200', '400', '403', '404', '413']) {
@@ -326,6 +327,7 @@ describe('brand routes over HTTP (integration)', () => {
           ['post', `${ADMIN}/${DRAFT}/approve`, { version: 1 }],
           ['post', `${ADMIN}/${BRAND_A}/merge`, { sourceBrandIds: [BRAND_B] }],
           ['post', `${ADMIN}/merge-queue/dismiss`, { groupKey: 'x' }],
+          ['post', `${ADMIN}/bulk`, { action: 'approve', items: [{ id: DRAFT, version: 1 }] }],
         ] as const) {
           const refused = await http()[method](path).set(viewer).send(body).expect(403);
           expect(refused.body).toMatchObject({ code: 'access.denied' });
@@ -633,6 +635,80 @@ describe('brand routes over HTTP (integration)', () => {
           .expect(200);
         expect(blank.body).toMatchObject({ brand: { status: 'archived' } });
         expect(brands.brands.get(BRAND_B)).toMatchObject({ archiveReason: null });
+      });
+
+      it('runs a bulk action row by row: done, skipped, and the audit trail per row', async () => {
+        await boot();
+        await seeded(code);
+        const editor = adminSession(code, EDITOR, 6);
+        const answer = await http()
+          .post(`${ADMIN}/bulk`)
+          .set(editor)
+          .send({
+            action: 'approve',
+            items: [
+              { id: DRAFT, version: 1 },
+              { id: BRAND_A, version: 1 },
+              { id: MISSING, version: 1 },
+            ],
+          })
+          .expect(200);
+        expect(answer.body).toMatchObject({
+          action: 'approve',
+          counts: { done: 1, skipped: 2, failed: 0 },
+          results: [
+            { id: DRAFT, outcome: 'done' },
+            { id: BRAND_A, outcome: 'skipped', reason: 'brand.not-draft' },
+            { id: MISSING, outcome: 'skipped', reason: 'brand.not-found' },
+          ],
+        });
+        expect(brands.brands.get(DRAFT)!.status).toBe('active');
+        const bad = await http()
+          .post(`${ADMIN}/bulk`)
+          .set(editor)
+          .send({ action: 'approve', items: [] })
+          .expect(400);
+        expect(bad.body).toMatchObject({ code: 'validation.failed' });
+        const tooMany = await http()
+          .post(`${ADMIN}/bulk`)
+          .set(editor)
+          .send({
+            action: 'archive',
+            items: Array.from({ length: 51 }, (_, n) => ({
+              id: id<'Brand'>(0xd000 + n),
+              version: 1,
+            })),
+          })
+          .expect(413);
+        expect(tooMany.body).toMatchObject({ code: 'batch.too-large' });
+      });
+
+      it('lists the counts, the switches and the sort by products', async () => {
+        await boot();
+        await seeded(code);
+        brands.productCounts.set(`${code}:${BRAND_B}`, 4);
+        brands.sellerCounts.set(`${code}:${BRAND_B}`, 2);
+        brands.seedAlias(BRAND_B, 'Fuji');
+        const viewer = adminSession(code, VIEWER, 2);
+        const sorted = await http()
+          .get(`${ADMIN}?sort=products&direction=desc&pageSize=10`)
+          .set(viewer)
+          .expect(200);
+        const rows = (sorted.body as { items: { id: string; productCount: number }[] }).items;
+        expect(rows[0]).toMatchObject({
+          id: BRAND_B,
+          productCount: 4,
+          sellerCount: 2,
+          aliasCount: 1,
+        });
+        const proposed = await http()
+          .get(`${ADMIN}?onlyProposedBySellers=true`)
+          .set(viewer)
+          .expect(200);
+        expect((proposed.body as { items: { id: string }[] }).items.map((row) => row.id)).toEqual([
+          DRAFT,
+        ]);
+        await http().get(`${ADMIN}?onlyWithoutLogo=maybe`).set(viewer).expect(400);
       });
 
       it('approves a proposal once, making it active', async () => {

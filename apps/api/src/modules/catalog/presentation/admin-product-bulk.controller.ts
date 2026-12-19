@@ -160,6 +160,7 @@ export class AdminProductBulkController {
   @ApiQuery({ name: 'categoryId', required: false })
   @ApiQuery({ name: 'typeCode', required: false })
   @ApiQuery({ name: 'sellerId', required: false })
+  @ApiQuery({ name: 'brandId', required: false })
   @ApiQuery({ name: 'photo', required: false, description: 'needs-attention' })
   @ApiOkResponse({
     description:

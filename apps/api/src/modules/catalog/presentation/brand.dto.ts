@@ -46,6 +46,64 @@ export class BrandListItemBody extends BrandBody {
     description: 'The row actions of the Actions menu the caller may run: edit, merge, deactivate.',
   })
   actions!: string[];
+  @ApiProperty({ description: "Published products of the request's Market with this brand." })
+  productCount!: number;
+  @ApiProperty({ description: 'Distinct sellers who own those products.' }) sellerCount!: number;
+  @ApiProperty({ description: 'Other spellings that resolve to this brand.' }) aliasCount!: number;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: "The proposing seller's store name; null for an admin brand or an unknown name.",
+  })
+  proposedBySellerName!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The name of the brand a merge moved this brand into; null if it was not merged.',
+  })
+  mergedIntoName!: string | null;
+}
+
+export class BrandBulkItemRequest {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ description: 'The row version the list showed; a changed row is skipped.' })
+  version!: number;
+}
+
+export class BrandBulkRequest {
+  @ApiProperty({ enum: ['approve', 'turn-down', 'archive', 'merge', 'set-origin'] })
+  action!: string;
+  @ApiProperty({
+    required: false,
+    type: [BrandBulkItemRequest],
+    description: '1 to 50 rows, no id twice. Send this or `selector`.',
+  })
+  items?: BrandBulkItemRequest[];
+  @ApiProperty({
+    required: false,
+    type: Object,
+    description:
+      'The list filter (status, originCountry, createdFrom, createdTo, onlyWithoutLogo, ' +
+      'onlyWithoutProducts, onlyProposedBySellers, q); it must match at most 50 brands, else ' +
+      'batch.too-large. Send this or `items`.',
+  })
+  selector?: Record<string, unknown>;
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    type: String,
+    description: 'turn-down and archive: the optional reason (as the single archive takes it).',
+  })
+  reason?: string | null;
+  @ApiProperty({ required: false, format: 'uuid', description: 'merge: the active target brand.' })
+  targetBrandId?: string;
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    type: String,
+    description: 'set-origin: ISO 3166-1 alpha-2 upper case, or null to clear.',
+  })
+  originCountry?: string | null;
 }
 
 export class BrandListBody {
