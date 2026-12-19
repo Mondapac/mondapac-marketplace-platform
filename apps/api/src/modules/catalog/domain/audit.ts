@@ -3,6 +3,7 @@ import type { ProductScope } from './product';
 import { OFFER_REVIEW_REASONS } from './offer-review-policy';
 import { OFFER_HANDLING_AUDIT_CODES } from './offer-handling';
 import { OFFER_CHANGE_REASONS } from './events';
+import { DIET_REVIEW_REJECT_REASONS } from './diet-review';
 import {
   MAX_PROPOSED_TAG_TYPES,
   OFFER_CHANGE_FIELDS,
@@ -1405,6 +1406,31 @@ export const PhotoStudioReprocessStartedAudit = defineAuditAction({
   },
 });
 
+/**
+ * An admin approved the food facts of a product on the Diet review queue (diet and allergen DA2):
+ * its permissive facts ("free from", diet labels) show from now on. Ids only.
+ */
+export const DietReviewApprovedAudit = defineAuditAction({
+  action: 'catalog.product.diet-review-approved',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  after: { dietReviewId: auditField.id() },
+});
+
+/**
+ * An admin rejected the food facts of a product on the Diet review queue (DA2): its permissive
+ * facts stay hidden. The reason code; the note is never audited.
+ */
+export const DietReviewRejectedAudit = defineAuditAction({
+  action: 'catalog.product.diet-review-rejected',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  after: {
+    dietReviewId: auditField.id(),
+    rejectReason: auditField.enumOf(DIET_REVIEW_REJECT_REASONS),
+  },
+});
+
 export const CATALOG_AUDIT_ACTIONS = [
   ProductPausedAudit,
   ProductResumedAudit,
@@ -1497,4 +1523,6 @@ export const CATALOG_AUDIT_ACTIONS = [
   PhotoCutoutChangedAudit,
   PhotoStudioSettingsChangedAudit,
   PhotoStudioReprocessStartedAudit,
+  DietReviewApprovedAudit,
+  DietReviewRejectedAudit,
 ] as const;

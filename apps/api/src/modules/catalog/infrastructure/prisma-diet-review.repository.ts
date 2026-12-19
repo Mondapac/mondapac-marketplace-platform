@@ -1,0 +1,290 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import type { AttributeValues, Id, MarketContext, MarketId } from '@mondapac/shared-kernel';
+import type { Prisma } from '../../../generated/prisma/client';
+import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
+import type {
+  DietReviewFilter,
+  DietReviewPage,
+  DietReviewProductFacts,
+  DietReviewRepository,
+  DietReviewSource,
+  DietReviewSourceReader,
+} from '../application/ports/diet-review';
+import {
+  DietReview,
+  type DietReviewDecision,
+  type DietReviewReason,
+  type DietReviewRejectReason,
+  type DietReviewStatus,
+} from '../domain/diet-review';
+
+type Row = Prisma.CatalogProductDietReviewGetPayload<object>;
+
+/** The partial unique of the open row (one `open` row per product). */
+const OPEN_ROW_KEY = 'product_diet_reviews_open_product_key';
+
+const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+const toInstant = (date: Date): Temporal.Instant =>
+  Temporal.Instant.fromEpochMilliseconds(date.getTime());
+
+function reviewOf(row: Row): DietReview {
+  return DietReview.restore({
+    id: row.id as Id<'DietReview'>,
+    marketId: row.marketId as MarketId,
+    productId: row.productId as Id<'Product'>,
+    ownerSellerId: row.ownerSellerId as Id<'Seller'> | null,
+    revisionId: row.revisionId as Id<'ProductRevision'>,
+    factsHash: row.factsHash,
+    status: row.status as DietReviewStatus,
+    reasons: Object.freeze([...row.reasons]) as readonly DietReviewReason[],
+    openedAt: toInstant(row.openedAt),
+    updatedAt: toInstant(row.updatedAt),
+    decidedAt: row.decidedAt === null ? null : toInstant(row.decidedAt),
+    decidedByAccountId: row.decidedByAccountId as Id<'Account'> | null,
+    rejectReason: row.rejectReason as DietReviewRejectReason | null,
+    note: row.note,
+    version: row.version,
+  });
+}
+
+/**
+ * {@link DietReviewRepository} over Prisma, in the caller's unit. Every `where` leads with the
+ * caller's Market. A change is one conditional update on the version read, so two deciders cannot
+ * both win; the guard trigger refuses any other change of a decided row and every DELETE.
+ */
+export class PrismaDietReviewRepository implements DietReviewRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async insert(market: MarketContext, review: DietReview): Promise<void> {
+    const state = review.state;
+    if (!review.isNew) throw new Error('insert: the row is already stored');
+    if (state.marketId !== market.marketId) throw new Error('insert: the row is of another Market');
+    try {
+      await this.prisma.tx(market).catalogProductDietReview.create({
+        data: {
+          id: state.id,
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          productId: state.productId,
+          ownerSellerId: state.ownerSellerId,
+          revisionId: state.revisionId,
+          factsHash: state.factsHash,
+          status: state.status,
+          reasons: [...state.reasons],
+          openedAt: toDate(state.openedAt),
+          updatedAt: toDate(state.updatedAt),
+          version: state.version,
+        },
+        select: { id: true },
+      });
+    } catch (error) {
+      // Another unit opened a row for this product first: the caller asks again.
+      if (this.prisma.violatedConstraint(error) === OPEN_ROW_KEY) {
+        throw new StaleAggregateError('diet-review', state.productId);
+      }
+      throw error;
+    }
+  }
+
+  async save(market: MarketContext, review: DietReview): Promise<boolean> {
+    const state = review.state;
+    if (state.version === review.loadedVersion) throw new Error('save: nothing changed');
+    const { count } = await this.prisma.tx(market).catalogProductDietReview.updateMany({
+      where: { marketId: market.marketId, id: state.id, version: review.loadedVersion },
+      data: {
+        status: state.status,
+        reasons: [...state.reasons],
+        updatedAt: toDate(state.updatedAt),
+        decidedAt: state.decidedAt === null ? null : toDate(state.decidedAt),
+        decidedByAccountId: state.decidedByAccountId,
+        rejectReason: state.rejectReason,
+        note: state.note,
+        version: state.version,
+      },
+    });
+    return count === 1;
+  }
+
+  async findOpenByProduct(
+    market: MarketContext,
+    productId: Id<'Product'>,
+  ): Promise<DietReview | null> {
+    const row = await this.prisma.tx(market).catalogProductDietReview.findFirst({
+      where: { marketId: market.marketId, productId, status: 'open' },
+    });
+    return row === null ? null : reviewOf(row);
+  }
+
+  async findById(market: MarketContext, id: Id<'DietReview'>): Promise<DietReview | null> {
+    const row = await this.prisma.tx(market).catalogProductDietReview.findFirst({
+      where: { marketId: market.marketId, id },
+    });
+    return row === null ? null : reviewOf(row);
+  }
+
+  async latestDecision(
+    market: MarketContext,
+    productId: Id<'Product'>,
+    factsHash: string,
+  ): Promise<DietReviewDecision | null> {
+    const row = await this.prisma.tx(market).catalogProductDietReview.findFirst({
+      where: {
+        marketId: market.marketId,
+        productId,
+        factsHash,
+        status: { in: ['approved', 'rejected'] },
+      },
+      orderBy: [{ decidedAt: 'desc' }, { id: 'desc' }],
+      select: { status: true },
+    });
+    return row === null ? null : (row.status as DietReviewDecision);
+  }
+
+  async list(
+    market: MarketContext,
+    page: DietReviewPage,
+    filter: DietReviewFilter,
+  ): Promise<readonly DietReview[]> {
+    const rows = await this.prisma.tx(market).catalogProductDietReview.findMany({
+      where: listWhere(market, filter),
+      orderBy:
+        page.sort === 'decided'
+          ? [
+              // A status tab has decided_at all null (open) or all set, so the plain order lets
+              // `product_diet_reviews_decided_idx` serve it; "All" puts open rows last.
+              filter.status === undefined
+                ? { decidedAt: { sort: page.direction, nulls: 'last' as const } }
+                : { decidedAt: page.direction },
+              { openedAt: page.direction },
+              { id: page.direction },
+            ]
+          : [{ openedAt: page.direction }, { id: page.direction }],
+      ...(page.offset === 0 ? {} : { skip: page.offset }),
+      take: page.limit,
+    });
+    return rows.map(reviewOf);
+  }
+
+  async count(market: MarketContext, filter: DietReviewFilter): Promise<number> {
+    return this.prisma.tx(market).catalogProductDietReview.count({
+      where: listWhere(market, filter),
+    });
+  }
+}
+
+/** The `where` of the list and its count, so both keep the same rows. */
+function listWhere(market: MarketContext, filter: DietReviewFilter) {
+  return {
+    marketId: market.marketId,
+    ...(filter.status === undefined ? {} : { status: filter.status }),
+    ...(filter.scope === undefined
+      ? {}
+      : { ownerSellerId: filter.scope === 'platform' ? null : { not: null } }),
+    // A seller is a SELLER scope, so the seller wins over `scope`.
+    ...(filter.sellerId === undefined ? {} : { ownerSellerId: filter.sellerId }),
+    ...(filter.reasons === undefined || filter.reasons.length === 0
+      ? {}
+      : { reasons: { hasSome: [...filter.reasons] } }),
+  } satisfies Prisma.CatalogProductDietReviewWhereInput;
+}
+
+const valuesOf = (value: unknown): AttributeValues | null =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as AttributeValues)
+    : null;
+
+/**
+ * {@link DietReviewSourceReader} over Prisma, in the caller's unit: catalog's own products,
+ * revisions and texts, one statement each, no join.
+ */
+export class PrismaDietReviewSourceReader implements DietReviewSourceReader {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async published(
+    market: MarketContext,
+    productId: Id<'Product'>,
+  ): Promise<DietReviewSource | null> {
+    const tx = this.prisma.tx(market);
+    const product = await tx.catalogProduct.findFirst({
+      where: { marketId: market.marketId, id: productId },
+      select: { id: true, ownerSellerId: true, publishedRevisionId: true },
+    });
+    if (product === null || product.publishedRevisionId === null) return null;
+    const revision = await tx.catalogProductRevision.findFirst({
+      where: { marketId: market.marketId, id: product.publishedRevisionId },
+      select: { id: true, attributeValues: true },
+    });
+    if (revision === null) return null;
+    return {
+      productId: product.id as Id<'Product'>,
+      ownerSellerId: product.ownerSellerId as Id<'Seller'> | null,
+      revisionId: revision.id as Id<'ProductRevision'>,
+      attributeValues: valuesOf(revision.attributeValues) ?? {},
+    };
+  }
+
+  async rowFacts(
+    market: MarketContext,
+    rows: readonly {
+      readonly productId: Id<'Product'>;
+      readonly revisionId: Id<'ProductRevision'>;
+    }[],
+    locale: string,
+  ): Promise<ReadonlyMap<Id<'ProductRevision'>, DietReviewProductFacts>> {
+    const result = new Map<Id<'ProductRevision'>, DietReviewProductFacts>();
+    if (rows.length === 0) return result;
+    const tx = this.prisma.tx(market);
+    const productIds = [...new Set(rows.map((row) => row.productId))];
+    const revisionIds = [...new Set(rows.map((row) => row.revisionId))];
+    const [products, revisions] = await Promise.all([
+      tx.catalogProduct.findMany({
+        where: { marketId: market.marketId, id: { in: productIds } },
+        select: { id: true, productCode: true, publishedRevisionId: true },
+      }),
+      tx.catalogProductRevision.findMany({
+        where: { marketId: market.marketId, id: { in: revisionIds } },
+        select: {
+          id: true,
+          attributeValues: true,
+          authorAccountId: true,
+          actingAdminAccountId: true,
+        },
+      }),
+    ]);
+    // The name is the product's published one (what a buyer sees now).
+    const published = products.flatMap((product) =>
+      product.publishedRevisionId === null ? [] : [product.publishedRevisionId],
+    );
+    const texts =
+      published.length === 0
+        ? []
+        : await tx.catalogProductRevisionText.findMany({
+            where: { marketId: market.marketId, revisionId: { in: published }, locale },
+            select: { revisionId: true, name: true },
+          });
+    const nameByRevision = new Map(texts.map((text) => [text.revisionId, text.name]));
+    const productById = new Map(products.map((product) => [product.id, product]));
+    const revisionById = new Map(revisions.map((revision) => [revision.id, revision]));
+    for (const row of rows) {
+      const product = productById.get(row.productId);
+      const revision = revisionById.get(row.revisionId);
+      if (product === undefined) continue;
+      result.set(row.revisionId, {
+        productCode: product.productCode,
+        name:
+          product.publishedRevisionId === null
+            ? null
+            : (nameByRevision.get(product.publishedRevisionId) ?? null),
+        attributeValues: revision === undefined ? null : valuesOf(revision.attributeValues),
+        authorAccountIds:
+          revision === undefined
+            ? []
+            : ([revision.authorAccountId, revision.actingAdminAccountId].filter(
+                (id): id is string => id !== null,
+              ) as Id<'Account'>[]),
+      });
+    }
+    return result;
+  }
+}

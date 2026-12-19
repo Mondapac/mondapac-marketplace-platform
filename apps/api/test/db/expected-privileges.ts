@@ -2167,6 +2167,21 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'catalog.offer_post_review_reasons': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Diet and allergen DA2: a Diet review row gains reasons while open and is decided once; its
+    // product, revision and facts fingerprint never move.
+    'catalog.product_diet_reviews': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'decided_at',
+        'decided_by_account_id',
+        'note',
+        'reasons',
+        'reject_reason',
+        'status',
+        'updated_at',
+        'version',
+      ],
+    },
     // Slice 4: a standing moves its probation state and version, never its identity; credits and
     // the category flag change log are insert-only; a category's flags move with their at/by.
     'catalog.seller_review_standings': {

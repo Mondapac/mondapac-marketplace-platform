@@ -122,6 +122,7 @@ model CatalogProduct {
   aiListingSuggestions CatalogAiListingSuggestion[]
   reviewCredits        CatalogSellerReviewCredit[]
   postReviews          CatalogOfferPostReview[]
+  dietReviews          CatalogProductDietReview[]
 
   /// The target of composite foreign keys (C3).
   @@unique([marketId, id])
@@ -760,6 +761,7 @@ model CatalogProductRevision {
   variants               CatalogProductRevisionVariant[]
   images                 CatalogProductRevisionImage[]
   decision               CatalogProductRevisionDecision?
+  dietReviews            CatalogProductDietReview[]
   tagCopies              CatalogOfferTag[]
   reevaluationRequests   CatalogTagReevaluationRequest[]
   categoryMoveItems      CatalogCategoryProductMoveItem[]
@@ -1147,6 +1149,53 @@ model CatalogOfferPostReview {
   /// Offer) and `offer_post_reviews_decided_idx` (market_id, status, decided_at, opened_at, id)
   /// WHERE status <> 'open', for the decided tabs sorted by the decision.
   @@map("offer_post_reviews")
+  @@schema("catalog")
+}
+
+/// The Diet review queue (diet and allergen plan section 8, DA2): food facts of a published
+/// product an admin checks by hand (a legal claim, a complete allergen statement, an energy that
+/// does not read, the 5% sample). Bound to one set of facts by `facts_hash`. At most one `open`
+/// row per product (partial unique); born open, decided once into approved | rejected by an admin
+/// or superseded by the system. The CHECKs, the partial unique, the guard trigger and the grants
+/// are hand-written in the migration. The note is never logged, audited or shown to the seller.
+model CatalogProductDietReview {
+  id                 String                 @id @db.Uuid
+  marketId           String                 @map("market_id") @db.VarChar(8)
+  tenantId           String                 @map("tenant_id")
+  productId          String                 @map("product_id") @db.Uuid
+  /// The owning seller of a SELLER product; null for PLATFORM (the seller filter).
+  ownerSellerId      String?                @map("owner_seller_id") @db.Uuid
+  /// The published revision whose facts the row is about (same product).
+  revisionId         String                 @map("revision_id") @db.Uuid
+  /// `sha256:` and 64 hex digits: the fingerprint of the food facts reviewed.
+  factsHash          String                 @map("facts_hash")
+  /// open | approved | rejected | superseded.
+  status             String
+  /// legal-claim | high-risk-allergen | energy-mismatch | sample | buyer-report | label-mismatch.
+  reasons            String[]
+  openedAt           DateTime               @map("opened_at") @db.Timestamptz(6)
+  updatedAt          DateTime               @map("updated_at") @db.Timestamptz(6)
+  decidedAt          DateTime?              @map("decided_at") @db.Timestamptz(6)
+  decidedByAccountId String?                @map("decided_by_account_id") @db.Uuid
+  /// A reject reason code; reject only.
+  rejectReason       String?                @map("reject_reason")
+  /// 1 to 2000 characters, optional. Never logged, audited or shown to the seller.
+  note               String?
+  version            Int
+  product            CatalogProduct         @relation(fields: [marketId, productId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  revision           CatalogProductRevision @relation(fields: [marketId, productId, revisionId], references: [marketId, productId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// The admin list (status tab, opened order).
+  @@index([marketId, status, openedAt, id])
+  /// The "All" view.
+  @@index([marketId, openedAt, id])
+  /// The seller filter.
+  @@index([marketId, ownerSellerId, openedAt, id])
+  /// A product's rows and the decision on its current facts.
+  @@index([marketId, productId, factsHash])
+  /// Also, in SQL only: the partial unique `product_diet_reviews_open_product_key` (one open row
+  /// per product) and `product_diet_reviews_decided_idx` for the decided tabs.
+  @@map("product_diet_reviews")
   @@schema("catalog")
 }
 

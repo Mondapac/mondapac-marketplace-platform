@@ -523,6 +523,19 @@ import {
 } from '../application/ports/offer-post-review';
 import { PrismaOfferPostReviewRepository } from './prisma-offer-post-review.repository';
 import { HmacOfferPostReviewSampler } from './hmac-offer-post-review-sampler';
+import { HmacDietReviewSampler } from './hmac-diet-review-sampler';
+import {
+  PrismaDietReviewRepository,
+  PrismaDietReviewSourceReader,
+} from './prisma-diet-review.repository';
+import {
+  DIET_REVIEW_REPOSITORY,
+  DIET_REVIEW_SAMPLER,
+  DIET_REVIEW_SOURCE_READER,
+  type DietReviewRepository,
+  type DietReviewSampler,
+  type DietReviewSourceReader,
+} from '../application/ports/diet-review';
 import {
   PrismaOfferReviewQueueFacts,
   PrismaOfferReviewReferralStore,
@@ -643,6 +656,25 @@ export const catalogProviders: readonly Provider[] = [
     inject: [CATALOG_SECRET],
     useFactory: (secret: Uint8Array): OfferPostReviewSampler =>
       new HmacOfferPostReviewSampler(secret),
+  },
+  // Diet and allergen DA2: the Diet review queue, its product reads and its keyed sample (its own
+  // HKDF label from the catalog stack secret; the key is never logged).
+  {
+    provide: DIET_REVIEW_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DietReviewRepository =>
+      new PrismaDietReviewRepository(prisma),
+  },
+  {
+    provide: DIET_REVIEW_SOURCE_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DietReviewSourceReader =>
+      new PrismaDietReviewSourceReader(prisma),
+  },
+  {
+    provide: DIET_REVIEW_SAMPLER,
+    inject: [CATALOG_SECRET],
+    useFactory: (secret: Uint8Array): DietReviewSampler => new HmacDietReviewSampler(secret),
   },
   {
     provide: SellerReviewProbation,

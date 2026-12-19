@@ -462,6 +462,27 @@
     }
   },
   {
+    "action": "catalog.product.diet-review-approved",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "dietReviewId": "id"
+    }
+  },
+  {
+    "action": "catalog.product.diet-review-rejected",
+    "targetType": "catalog.product",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "dietReviewId": "id",
+      "rejectReason": "enumOf(label-photo-missing|label-photo-unreadable|differs-from-label|claim-not-supported|other)"
+    }
+  },
+  {
     "action": "catalog.photo-studio.settings-changed",
     "targetType": "catalog.photo-studio",
     "targetId": "enumOf(market)",
