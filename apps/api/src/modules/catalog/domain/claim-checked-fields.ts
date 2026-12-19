@@ -337,6 +337,13 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
       'ids, codes, a fingerprint and the admin note (never shown to a buyer or the seller)',
   },
   DietReview: { noCustomerText: 'aggregate class around DietReviewState' },
+  VocabularyOption: {
+    noCustomerText:
+      'a copy of an AttributeOption read back for the buyer; the labels are checked where the option is saved',
+  },
+  FoodVocabularyEntry: { noCustomerText: 'a kernel code and the label of its AttributeOption' },
+  FoodVocabularyGroup: { noCustomerText: 'kernel codes' },
+  FoodVocabulary: { noCustomerText: 'lists of FoodVocabularyEntry and FoodVocabularyGroup, codes' },
   SellUnitOutcome: { noCustomerText: 'lists of SellUnitState' },
   ImportColumn: { noCustomerText: 'fixed header names of the import template' },
   IgnoredColumn: { noCustomerText: 'a header of the file, shown to the admin only' },

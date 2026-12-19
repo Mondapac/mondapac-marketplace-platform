@@ -286,6 +286,11 @@ import {
 } from '../application/ports/public-category.reader';
 import { PrismaPublicCategoryReader } from './prisma-public-category.reader';
 import {
+  FOOD_VOCABULARY_READER,
+  type FoodVocabularyReader,
+} from '../application/ports/food-vocabulary.reader';
+import { PrismaFoodVocabularyReader } from './prisma-food-vocabulary.reader';
+import {
   PRODUCT_SELL_UNIT_FACTS_READER,
   type ProductSellUnitFactsReader,
 } from '../application/ports/product-sell-unit-facts.reader';
@@ -1161,6 +1166,12 @@ export const catalogProviders: readonly Provider[] = [
     provide: CATEGORY_TREE_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CategoryTreeReader => new PrismaCategoryTreeReader(prisma),
+  },
+  {
+    provide: FOOD_VOCABULARY_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): FoodVocabularyReader =>
+      new PrismaFoodVocabularyReader(prisma),
   },
   {
     provide: PUBLIC_CATEGORY_READER,

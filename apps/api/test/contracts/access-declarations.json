@@ -193,6 +193,7 @@
   { "name": "catalog.public-brand", "rule": "anonymous" },
   { "name": "catalog.public-brands-az", "rule": "anonymous" },
   { "name": "catalog.public-category-tree", "rule": "anonymous" },
+  { "name": "catalog.public-food-vocabulary", "rule": "anonymous" },
   { "name": "catalog.public-photo-tile", "rule": "anonymous" },
   { "name": "catalog.published-image-read", "rule": "anonymous" },
   { "name": "catalog.published-offer-ids", "rule": "system" },
@@ -415,6 +416,11 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "customers.read-own-food-preferences",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "customers.read-own-last-order",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -423,11 +429,21 @@
   { "name": "customers.reconcile-seller-customers", "rule": "system" },
   { "name": "customers.record-customer-timeline", "rule": "system" },
   {
+    "name": "customers.remove-food-preferences",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "customers.request-account-deletion",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
   { "name": "customers.resolve-store-invitation", "rule": "anonymous" },
+  {
+    "name": "customers.save-food-preferences",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   {
     "name": "customers.set-default-address",
     "rule": "own-resources",
@@ -443,6 +459,11 @@
   },
   {
     "name": "customers.view-account-deletion-request",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "customers.view-food-preferences",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
