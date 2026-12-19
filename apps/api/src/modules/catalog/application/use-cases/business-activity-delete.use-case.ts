@@ -6,6 +6,7 @@ import {
   activityIdOf,
   adminAccountOf,
   closedInput,
+  revisionOf,
 } from '../business-activities/business-activity-views';
 import type {
   LifecycleDependencies,
@@ -35,7 +36,7 @@ export class BusinessActivityDelete extends UseCase<
     gate: UseCaseGate,
     private readonly deps: Pick<
       LifecycleDependencies,
-      'unitOfWork' | 'activities' | 'sellerActivities'
+      'unitOfWork' | 'activities' | 'sellerActivities' | 'ids' | 'clock'
     >,
   ) {
     super(gate);
@@ -45,7 +46,8 @@ export class BusinessActivityDelete extends UseCase<
     context: CallContext,
     input: DeleteInput,
   ): Promise<Result<{ readonly deleted: true }, LifecycleFailure>> {
-    if (adminAccountOf(context) === null) return err({ code: 'access.denied' });
+    const accountId = adminAccountOf(context);
+    if (accountId === null) return err({ code: 'access.denied' });
     const body = closedInput(input, ['activityId']);
     if (!body.ok) return body;
     const id = activityIdOf(body.value['activityId'], 'activityId');
@@ -78,7 +80,11 @@ export class BusinessActivityDelete extends UseCase<
         if (found.status !== 'inactive') {
           return err({ code: 'business-activity.not-inactive' } as const);
         }
-        const removed = await this.deps.activities.remove(market, id.value);
+        const removed = await this.deps.activities.remove(
+          market,
+          id.value,
+          revisionOf(this.deps, accountId, 'deleted'),
+        );
         return removed
           ? ok({ deleted: true as const })
           : err({ code: 'business-activity.not-found' } as const);

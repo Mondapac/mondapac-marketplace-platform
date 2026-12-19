@@ -1,10 +1,11 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
 import {
   BUSINESS_ACTIVITY_STATUSES,
   type BusinessActivityState,
   type BusinessActivityStatus,
 } from '../../domain/business-activity';
+import type { ActivityRevisionMeta } from '../../domain/business-activity-revision';
 import type { ClaimTextMatcher } from '../ports/claim-text-matcher';
 
 export const ACTIVITY_PAGE_DEFAULT = 25;
@@ -59,6 +60,22 @@ export function viewOf(state: BusinessActivityState): BusinessActivityView {
 export function adminAccountOf(context: CallContext): Id<'Account'> | null {
   const { actor } = context;
   return actor.kind === 'authenticated' && actor.population === 'admin' ? actor.accountId : null;
+}
+
+/** The revision a write of `context`'s admin appends (business activities v2, phase 2). */
+export function revisionOf(
+  deps: { readonly ids: IdGenerator; readonly clock: Clock },
+  accountId: Id<'Account'>,
+  action: ActivityRevisionMeta['action'],
+  reason: string | null = null,
+): ActivityRevisionMeta {
+  return {
+    id: deps.ids.next<'BusinessActivityRevision'>(),
+    action,
+    authorAccountId: accountId,
+    reason,
+    at: deps.clock.now(),
+  };
 }
 
 export function activityIdOf(

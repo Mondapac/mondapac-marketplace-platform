@@ -44,6 +44,9 @@ import {
 import { BusinessActivityCreate } from '../application/use-cases/business-activity-create.use-case';
 import { BusinessActivityBulk } from '../application/use-cases/business-activity-bulk.use-case';
 import { BusinessActivityImpact } from '../application/use-cases/business-activity-impact.use-case';
+import { BusinessActivityReach } from '../application/use-cases/business-activity-reach.use-case';
+import { BusinessActivityCategoryTree } from '../application/use-cases/business-activity-category-tree.use-case';
+import { BusinessActivityRevisionList } from '../application/use-cases/business-activity-revision-list.use-case';
 import { BusinessActivityActivate } from '../application/use-cases/business-activity-activate.use-case';
 import { BusinessActivityDeactivate } from '../application/use-cases/business-activity-deactivate.use-case';
 import { BusinessActivityDelete } from '../application/use-cases/business-activity-delete.use-case';
@@ -56,6 +59,9 @@ import {
   BusinessActivityDeactivateRequest,
   BusinessActivityDeletedBody,
   BusinessActivityImpactBody,
+  BusinessActivityReachBody,
+  BusinessActivityCategoryTreeBody,
+  BusinessActivityRevisionListBody,
   BusinessActivityRetiredBody,
   BusinessActivityVersionRequest,
   BusinessActivityCreateRequest,
@@ -123,6 +129,9 @@ export class BusinessActivityAdminController {
     private readonly activateActivity: BusinessActivityActivate,
     private readonly deleteActivity: BusinessActivityDelete,
     private readonly bulkActivities: BusinessActivityBulk,
+    private readonly reachOf: BusinessActivityReach,
+    private readonly categoryTree: BusinessActivityCategoryTree,
+    private readonly revisionList: BusinessActivityRevisionList,
   ) {}
 
   @Get()
@@ -279,6 +288,97 @@ export class BusinessActivityAdminController {
     @Body() body: unknown,
   ): Promise<BusinessActivityBulkBody> {
     return this.bulk('delete', context, request, response, body);
+  }
+
+  @Get('reach')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Preview what a set of category branches reaches',
+    description:
+      'Needs catalog.business-activity.read. `categoryIds` is a comma-separated list (at most ' +
+      '100 UUIDs, saved or not): the departments, categories, product categories, published ' +
+      'products and platform products a seller of the activity would reach (the same scope as ' +
+      "the seller's picker). With `activityId`, `removed` counts what the change takes from the " +
+      'saved activity and the sellers carrying it. Reads only.',
+  })
+  @ApiQuery({ name: 'categoryIds', required: false })
+  @ApiQuery({ name: 'activityId', required: false })
+  @ApiOkResponse({ type: BusinessActivityReachBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'business-activity.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async reach(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Query() query: Record<string, unknown>,
+  ): Promise<BusinessActivityReachBody> {
+    const result = await this.reachOf.execute(context, query);
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BusinessActivityReachBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.business-activity-reach', context, outcome);
+  }
+
+  @Get('category-tree')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'The category branches an activity may link',
+    description:
+      'Needs catalog.business-activity.read. Live categories on level 1 and 2, depth first, ' +
+      'each with the live categories below it and the published products it reaches.',
+  })
+  @ApiOkResponse({ type: BusinessActivityCategoryTreeBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async branches(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Query() query: Record<string, unknown>,
+  ): Promise<BusinessActivityCategoryTreeBody> {
+    const result = await this.categoryTree.execute(context, query);
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BusinessActivityCategoryTreeBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.business-activity-category-tree', context, outcome);
+  }
+
+  @Get(':activityId/revisions')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'The history of a business activity',
+    description:
+      'Needs catalog.business-activity.read. Newest first, each with who, when, the action, the ' +
+      'reason and its changes against the revision before. Keyset paged: `after` is the `next` ' +
+      'of the last page, `limit` 1 to 50 (default 20). The author is an admin display name, ' +
+      'never an address.',
+  })
+  @ApiParam(ACTIVITY_PARAM)
+  @ApiQuery({ name: 'after', required: false })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiOkResponse({ type: BusinessActivityRevisionListBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'business-activity.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async revisions(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('activityId') activityId: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<BusinessActivityRevisionListBody> {
+    const result = await this.revisionList.execute(context, { ...query, activityId });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BusinessActivityRevisionListBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.business-activity-revision-list', context, outcome);
   }
 
   @Get(':activityId/impact')

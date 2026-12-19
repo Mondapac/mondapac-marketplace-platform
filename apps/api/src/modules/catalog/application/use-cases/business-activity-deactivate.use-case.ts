@@ -10,6 +10,7 @@ import {
   closedInput,
   invalid,
   invalidFields,
+  revisionOf,
   versionOf,
   viewOf,
   type BusinessActivityView,
@@ -82,7 +83,8 @@ export class BusinessActivityDeactivate extends UseCase<
     context: CallContext,
     input: DeactivateInput,
   ): Promise<Result<DeactivateOutput, LifecycleFailure>> {
-    if (adminAccountOf(context) === null) return err({ code: 'access.denied' });
+    const accountId = adminAccountOf(context);
+    if (accountId === null) return err({ code: 'access.denied' });
     const body = closedInput(input, ['activityId', 'version', 'replacementActivityId', 'reason']);
     if (!body.ok) return body;
     const id = activityIdOf(body.value['activityId'], 'activityId');
@@ -157,7 +159,12 @@ export class BusinessActivityDeactivate extends UseCase<
           if (found === null) return err({ code: 'business-activity.not-found' } as const);
           if (found.version !== version.value) return err({ code: 'conflict.stale' } as const);
           const next = setStatus(this.deps, found, 'inactive');
-          await this.deps.activities.save(market, next, found.version);
+          await this.deps.activities.save(
+            market,
+            next,
+            found.version,
+            revisionOf(this.deps, accountId, 'deactivated', reason.value),
+          );
           return ok(viewOf(next));
         },
       );

@@ -7,6 +7,7 @@ import {
   activityIdOf,
   adminAccountOf,
   closedInput,
+  revisionOf,
   versionOf,
   viewOf,
   type BusinessActivityView,
@@ -35,7 +36,10 @@ export class BusinessActivityActivate extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: Pick<LifecycleDependencies, 'unitOfWork' | 'activities' | 'clock'>,
+    private readonly deps: Pick<
+      LifecycleDependencies,
+      'unitOfWork' | 'activities' | 'clock' | 'ids'
+    >,
   ) {
     super(gate);
   }
@@ -44,7 +48,8 @@ export class BusinessActivityActivate extends UseCase<
     context: CallContext,
     input: ActivateInput,
   ): Promise<Result<{ readonly activity: BusinessActivityView }, LifecycleFailure>> {
-    if (adminAccountOf(context) === null) return err({ code: 'access.denied' });
+    const accountId = adminAccountOf(context);
+    if (accountId === null) return err({ code: 'access.denied' });
     const body = closedInput(input, ['activityId', 'version']);
     if (!body.ok) return body;
     const id = activityIdOf(body.value['activityId'], 'activityId');
@@ -64,7 +69,12 @@ export class BusinessActivityActivate extends UseCase<
           return err({ code: 'business-activity.already-active' } as const);
         }
         const next = setStatus(this.deps as LifecycleDependencies, found, 'active');
-        await this.deps.activities.save(market, next, found.version);
+        await this.deps.activities.save(
+          market,
+          next,
+          found.version,
+          revisionOf(this.deps, accountId, 'activated'),
+        );
         return ok({ activity: viewOf(next) });
       });
     } catch (error) {

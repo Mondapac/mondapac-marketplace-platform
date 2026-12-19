@@ -1,7 +1,7 @@
 import type { ContentFilter } from '../../../../platform/content-filter/content-filter';
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, IdGenerator, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -14,6 +14,7 @@ import {
   closedInput,
   invalidFields,
   refuseClaimWords,
+  revisionOf,
   statusOf,
   versionOf,
   viewOf,
@@ -25,6 +26,7 @@ import type { BusinessActivityRepository } from '../ports/business-activity.repo
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { CategoryTreeReader } from '../ports/category-tree.reader';
 import type { ClaimTextMatcher } from '../ports/claim-text-matcher';
+import type { SellerActivityReader } from '../ports/seller-activity.reader';
 
 export interface BusinessActivityEditInput {
   readonly activityId?: unknown;
@@ -41,6 +43,8 @@ export type BusinessActivityEditFailure =
   | { readonly code: 'access.denied' }
   | { readonly code: 'business-activity.not-found' }
   | { readonly code: 'business-activity.name-taken' }
+  | { readonly code: 'business-activity.in-use' }
+  | { readonly code: 'access.unavailable' }
   | { readonly code: 'conflict.stale' }
   | ValidationFailure;
 
@@ -53,6 +57,9 @@ export interface BusinessActivityEditDependencies {
   readonly policy: CatalogMarketPolicy;
   readonly matcher: ClaimTextMatcher;
   readonly clock: Clock;
+  readonly ids: IdGenerator;
+  /** Whether sellers carry the activity: an edit may not turn off an activity in use. */
+  readonly sellerActivities: Pick<SellerActivityReader, 'usageOf'>;
 }
 
 const EDIT_KEYS = [
@@ -70,7 +77,9 @@ const EDIT_KEYS = [
  * the key `catalog.business-activity.edit` and the admin population. The request is the whole
  * content (a field left out is cleared; `status` left out keeps it) and the version the admin saw;
  * a later version is `conflict.stale`. The code never changes. Claim words and category levels are
- * checked as in `business-activity.create`.
+ * checked as in `business-activity.create`. Turning an activity off here is allowed only while no
+ * seller carries it (`business-activity.in-use`): otherwise `business-activity.deactivate` moves
+ * the sellers first (ADR-0040 obligation 2). Every save appends an `edited` revision.
  */
 export class BusinessActivityEdit extends UseCase<
   BusinessActivityEditInput,
@@ -109,7 +118,8 @@ export class BusinessActivityEdit extends UseCase<
     context: CallContext,
     input: BusinessActivityEditInput,
   ): Promise<Result<{ readonly activity: BusinessActivityView }, BusinessActivityEditFailure>> {
-    if (adminAccountOf(context) === null) return err({ code: 'access.denied' });
+    const accountId = adminAccountOf(context);
+    if (accountId === null) return err({ code: 'access.denied' });
     const body = closedInput(input, EDIT_KEYS);
     if (!body.ok) return body;
     const id = activityIdOf(body.value['activityId'], 'activityId');
@@ -136,6 +146,13 @@ export class BusinessActivityEdit extends UseCase<
     const claim = await refuseClaimWords(this.deps.matcher, context, content.value);
     if (claim !== null) return err(claim);
     const { activities } = this.deps;
+    // The sellers module opens its own units, so this is read before the unit opens.
+    let carried = false;
+    if (status === 'inactive') {
+      const usage = await this.deps.sellerActivities.usageOf(context, [id.value]);
+      if (!usage.ok) return err({ code: 'access.unavailable' });
+      carried = (usage.value.get(id.value)?.sellerCount ?? 0) > 0;
+    }
 
     try {
       return await this.deps.unitOfWork.run<
@@ -145,6 +162,9 @@ export class BusinessActivityEdit extends UseCase<
         const found = await activities.findById(market, id.value);
         if (found === null) return err({ code: 'business-activity.not-found' } as const);
         if (found.version !== version.value) return err({ code: 'conflict.stale' } as const);
+        if (carried && found.status === 'active') {
+          return err({ code: 'business-activity.in-use' } as const);
+        }
         const categories = await checkLinkedCategories(
           market,
           content.value.categoryIds,
@@ -160,7 +180,12 @@ export class BusinessActivityEdit extends UseCase<
           updatedAt: this.deps.clock.now(),
           version: found.version + 1,
         };
-        const saved = await activities.save(market, next, found.version);
+        const saved = await activities.save(
+          market,
+          next,
+          found.version,
+          revisionOf(this.deps, accountId, 'edited'),
+        );
         if (saved !== null) {
           // The code of an existing activity never changes, so only a name can collide.
           return err({ code: 'business-activity.name-taken' } as const);

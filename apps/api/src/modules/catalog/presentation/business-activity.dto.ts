@@ -184,3 +184,41 @@ export class BusinessActivityBulkBody {
   })
   results!: Record<string, unknown>[];
 }
+
+export class BusinessActivityReachBody {
+  @ApiProperty({
+    description:
+      'What a seller of the activity reaches: `departments`, `categories` (level 2), ' +
+      '`productCategories` (level 3 and deeper), `publishedProducts` and `platformProducts`.',
+  })
+  reach!: Record<string, unknown>;
+  @ApiProperty({
+    nullable: true,
+    description:
+      'With `activityId`: what the change takes from the saved activity (`categories`, ' +
+      '`publishedProducts` leaving the reach, `sellerCount`, `mainSellerCount`; a seller count is ' +
+      'null when it could not be read). Null when nothing is lost.',
+  })
+  removed!: Record<string, unknown> | null;
+}
+
+export class BusinessActivityCategoryTreeBody {
+  @ApiProperty({
+    description:
+      'The live categories on level 1 and 2, depth first: `id`, `parentId`, `depth` (0 or 1), ' +
+      '`name`, `categoryCount` (live categories below) and `publishedProducts` (at or below).',
+  })
+  branches!: Record<string, unknown>[];
+}
+
+export class BusinessActivityRevisionListBody {
+  @ApiProperty({
+    description:
+      'Newest first: `no`, `action` (baseline, created, edited, activated, deactivated, deleted), ' +
+      '`at`, `by` ({ kind, displayName }), `reason` and `changes` against the revision before ' +
+      '(group settings, added, removed or translations).',
+  })
+  items!: Record<string, unknown>[];
+  @ApiProperty({ nullable: true, description: 'The `after` of the next page, or null.' })
+  next!: number | null;
+}

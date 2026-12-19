@@ -8,6 +8,7 @@ import type {
   BusinessActivityRepository,
 } from '../application/ports/business-activity.repository';
 import type { BusinessActivityState, BusinessActivityStatus } from '../domain/business-activity';
+import type { ActivityRevisionMeta } from '../domain/business-activity-revision';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -53,6 +54,7 @@ export class PrismaBusinessActivityRepository implements BusinessActivityReposit
   async add(
     market: MarketContext,
     state: BusinessActivityState,
+    revision: ActivityRevisionMeta,
   ): Promise<BusinessActivityConflict | null> {
     const tx = this.prisma.tx(market);
     try {
@@ -77,6 +79,7 @@ export class PrismaBusinessActivityRepository implements BusinessActivityReposit
       if (conflict !== null) return conflict;
       throw error;
     }
+    await this.#appendRevision(market, state, revision, 1);
     return null;
   }
 
@@ -91,12 +94,21 @@ export class PrismaBusinessActivityRepository implements BusinessActivityReposit
     return row === null ? null : activityStateOf(row);
   }
 
-  async remove(market: MarketContext, id: Id<'BusinessActivity'>): Promise<boolean> {
-    // The names and the links go with the activity (ON DELETE CASCADE).
+  async remove(
+    market: MarketContext,
+    id: Id<'BusinessActivity'>,
+    revision: ActivityRevisionMeta,
+  ): Promise<boolean> {
+    const last = await this.findById(market, id);
+    if (last === null) return false;
+    // The names and the links go with the activity (ON DELETE CASCADE). The delete takes the row
+    // lock first, so a save racing it finds no row (stale) instead of a revision number clash.
     const { count } = await this.prisma.tx(market).catalogBusinessActivity.deleteMany({
       where: { marketId: market.marketId, id },
     });
-    return count > 0;
+    if (count === 0) return false;
+    await this.#appendRevision(market, last, revision, await this.#nextRevisionNo(market, id));
+    return true;
   }
 
   async codeTaken(market: MarketContext, code: string): Promise<boolean> {
@@ -111,6 +123,7 @@ export class PrismaBusinessActivityRepository implements BusinessActivityReposit
     market: MarketContext,
     state: BusinessActivityState,
     expectedVersion: number,
+    revision: ActivityRevisionMeta,
   ): Promise<BusinessActivityConflict | null> {
     const tx = this.prisma.tx(market);
     try {
@@ -136,7 +149,51 @@ export class PrismaBusinessActivityRepository implements BusinessActivityReposit
       if (conflict !== null) return conflict;
       throw error;
     }
+    // The update above holds the row lock until the unit ends, so two saves of one activity
+    // number their revisions one after the other.
+    await this.#appendRevision(
+      market,
+      state,
+      revision,
+      await this.#nextRevisionNo(market, state.id),
+    );
     return null;
+  }
+
+  async #nextRevisionNo(market: MarketContext, id: Id<'BusinessActivity'>): Promise<number> {
+    const last = await this.prisma.tx(market).catalogBusinessActivityRevision.findFirst({
+      where: { marketId: market.marketId, activityId: id },
+      orderBy: { revisionNo: 'desc' },
+      select: { revisionNo: true },
+    });
+    return (last?.revisionNo ?? 0) + 1;
+  }
+
+  async #appendRevision(
+    market: MarketContext,
+    state: BusinessActivityState,
+    revision: ActivityRevisionMeta,
+    revisionNo: number,
+  ): Promise<void> {
+    await this.prisma.tx(market).catalogBusinessActivityRevision.create({
+      data: {
+        id: revision.id,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        activityId: state.id,
+        revisionNo,
+        action: revision.action,
+        code: state.code,
+        status: state.status,
+        description: state.description,
+        names: Object.fromEntries(state.names.map((entry) => [entry.locale, entry.name])),
+        categoryIds: [...state.categoryIds].sort(),
+        reason: revision.reason,
+        authorAccountId: revision.authorAccountId,
+        createdAt: toDate(revision.at),
+      },
+      select: { id: true },
+    });
   }
 
   async #writeSets(market: MarketContext, state: BusinessActivityState): Promise<void> {

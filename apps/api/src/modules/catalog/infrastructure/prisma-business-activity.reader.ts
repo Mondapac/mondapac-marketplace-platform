@@ -1,3 +1,4 @@
+import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { Prisma } from '../../../generated/prisma/client';
 import { instantRangeWhere } from '../../../platform/list-query';
@@ -10,7 +11,11 @@ import type {
   BusinessActivityPageQuery,
   BusinessActivityReader,
 } from '../application/ports/business-activity.reader';
-import type { BusinessActivityState } from '../domain/business-activity';
+import type { BusinessActivityState, BusinessActivityStatus } from '../domain/business-activity';
+import type {
+  ActivityRevisionAction,
+  ActivityRevisionRecord,
+} from '../domain/business-activity-revision';
 import { likeLiteral } from './like-literal';
 import { ACTIVITY_INCLUDE, activityStateOf } from './prisma-business-activity.repository';
 
@@ -67,6 +72,70 @@ export class PrismaBusinessActivityReader implements BusinessActivityReader {
         publishedRevision: { categories: { some: { categoryId: { in: [...categoryIds] } } } },
       },
     });
+  }
+
+  async publishedProductReach(
+    market: MarketContext,
+    categoryIds: readonly Id<'Category'>[],
+    unless: readonly Id<'Category'>[] = [],
+  ): Promise<{ readonly all: number; readonly platform: number }> {
+    if (categoryIds.length === 0) return { all: 0, platform: 0 };
+    const rows = await this.prisma.tx(market).catalogProduct.groupBy({
+      by: ['scope'],
+      where: {
+        marketId: market.marketId,
+        status: 'published',
+        publishedRevision: { categories: { some: { categoryId: { in: [...categoryIds] } } } },
+        ...(unless.length === 0
+          ? {}
+          : {
+              NOT: {
+                publishedRevision: { categories: { some: { categoryId: { in: [...unless] } } } },
+              },
+            }),
+      },
+      _count: { _all: true },
+    });
+    let all = 0;
+    let platform = 0;
+    for (const row of rows) {
+      all += row._count._all;
+      if (row.scope === 'PLATFORM') platform += row._count._all;
+    }
+    return { all, platform };
+  }
+
+  async revisions(
+    market: MarketContext,
+    activityId: Id<'BusinessActivity'>,
+    beforeNo: number | null,
+    limit: number,
+  ): Promise<readonly ActivityRevisionRecord[]> {
+    const rows = await this.prisma.tx(market).catalogBusinessActivityRevision.findMany({
+      where: {
+        marketId: market.marketId,
+        activityId,
+        ...(beforeNo === null ? {} : { revisionNo: { lt: beforeNo } }),
+      },
+      orderBy: { revisionNo: 'desc' },
+      take: limit,
+    });
+    return rows.map((row) => ({
+      id: row.id as Id<'BusinessActivityRevision'>,
+      activityId: row.activityId as Id<'BusinessActivity'>,
+      revisionNo: row.revisionNo,
+      action: row.action as ActivityRevisionAction,
+      code: row.code,
+      status: row.status as BusinessActivityStatus,
+      description: row.description,
+      names: Object.entries(row.names as Record<string, string>)
+        .map(([locale, name]) => ({ locale, name }))
+        .sort((a, b) => (a.locale < b.locale ? -1 : a.locale > b.locale ? 1 : 0)),
+      categoryIds: row.categoryIds as Id<'Category'>[],
+      reason: row.reason,
+      authorAccountId: row.authorAccountId as Id<'Account'> | null,
+      createdAt: Temporal.Instant.fromEpochMilliseconds(row.createdAt.getTime()),
+    }));
   }
 
   async listActive(market: MarketContext): Promise<readonly BusinessActivityState[]> {
