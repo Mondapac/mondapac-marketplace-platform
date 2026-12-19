@@ -256,6 +256,57 @@ describe.each(['AU', 'ZZ'] as const)('products missing required details in marke
     expect(MISSING_STORAGE_TEMPERATURE).toContain('.');
   });
 
+  describe('food data gaps (diet and allergen plan, DA1 part 4)', () => {
+    const food = schemaOf([
+      field('origin', { required: true }),
+      field('food-contains', {
+        dataType: 'multi-select',
+        bounds: { options: [{ code: 'milk' }, { code: 'egg' }] },
+      }),
+      field('food-allergen-statement-complete', { dataType: 'boolean', bounds: {} }),
+      field('food-sugars', { dataType: 'decimal', bounds: { min: 0, max: 100 } }),
+      field('food-sodium', { dataType: 'decimal', bounds: { min: 0, max: 40000 } }),
+    ]);
+
+    it('lists with details=food the food products short of allergen or nutrition data only', async () => {
+      schemas['dairy'] = food;
+      const dairy = { revisionFamilyCode: 'dairy', primaryCategoryId: 'cat:dairy' };
+      reader.rows = [
+        product(1, dairy),
+        product(2, {
+          ...dairy,
+          attributeValues: { 'food-allergen-statement-complete': true, 'food-sodium': '120' },
+        }),
+        product(3, { ...dairy, attributeValues: { 'food-sugars': '4.5' } }),
+        // Not a food set: no food gap, whatever its values.
+        product(4),
+      ];
+
+      const foodGaps = await useCase().execute(context(), { details: 'food' });
+      const required = await useCase().execute(context(), {});
+
+      expect(foodGaps.ok && foodGaps.value.items.map((i) => [i.productCode, i.missing])).toEqual([
+        ['P1', ['food.allergens-incomplete', 'food.nutrition-missing']],
+        ['P3', ['food.allergens-incomplete']],
+      ]);
+      // The required view is unchanged: food data never holds back a submit.
+      expect(required.ok && required.value.items.map((i) => [i.productCode, i.missing])).toEqual([
+        ['P1', ['origin']],
+        ['P2', ['origin']],
+        ['P3', ['origin']],
+        ['P4', ['origin', 'storage']],
+      ]);
+    });
+
+    it('refuses an unknown details kind', async () => {
+      const result = await useCase().execute(context(), { details: 'diet' });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'details', code: 'format' }] },
+      });
+    });
+  });
+
   it('wants the default-locale value of a localizable text, not another language', async () => {
     if (second === null) return;
     reader.rows = [

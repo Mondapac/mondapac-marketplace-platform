@@ -1,4 +1,4 @@
-import type { NetQuantity } from '@mondapac/shared-kernel';
+import type { AttributeSchema, AttributeValues, NetQuantity } from '@mondapac/shared-kernel';
 import {
   FOOD_FACTS_GROUP,
   FOOD_FACTS_FIELDS,
@@ -250,6 +250,116 @@ export function effectiveMayContain(
   shopLevel: readonly string[],
 ): readonly string[] {
   return [...new Set([...own, ...shopLevel])].filter((code) => !contains.includes(code));
+}
+
+/** A decimal attribute value (decimal text) as a number; anything else is absent. */
+function decimalOf(value: unknown): number | undefined {
+  if (typeof value !== 'string' || value.trim() === '') return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+function codesOf(value: unknown): readonly string[] {
+  return Array.isArray(value)
+    ? value.filter((code): code is string => typeof code === 'string')
+    : [];
+}
+
+/**
+ * The food facts of a product read from its attribute values (the codes of
+ * `FOOD_FACTS_FIELDS` and `NUTRIENT_FIELDS`). Lenient: a value of the wrong type reads as absent,
+ * because the attribute validator refuses it on its own.
+ */
+export function foodFactsOf(values: AttributeValues): FoodFacts {
+  const basis = values[FOOD_FACTS_FIELDS.basis];
+  const nutrition: Partial<Record<NutrientKey, number>> = {};
+  for (const [key, code] of Object.entries(NUTRIENT_FIELDS) as [NutrientKey, string][]) {
+    const number = decimalOf(values[code]);
+    if (number !== undefined) nutrition[key] = number;
+  }
+  return {
+    diet: codesOf(values[FOOD_FACTS_FIELDS.diet]),
+    contains: codesOf(values[FOOD_FACTS_FIELDS.contains]),
+    mayContain: codesOf(values[FOOD_FACTS_FIELDS.mayContain]),
+    statementComplete: values[FOOD_FACTS_FIELDS.statementComplete] === true,
+    basis:
+      typeof basis === 'string' && (NUTRITION_BASES as readonly string[]).includes(basis)
+        ? (basis as NutritionBasis)
+        : null,
+    nutrition,
+  };
+}
+
+/**
+ * The Market's allergen list as a feature set offers it: the options of its "Contains" field.
+ * Null when the feature set has no Food facts group (not a food set): no food rule applies.
+ */
+export function offeredAllergensOf(schema: AttributeSchema): readonly string[] | null {
+  const field = schema.fields.find((candidate) => candidate.code === FOOD_FACTS_FIELDS.contains);
+  if (field === undefined) return null;
+  return (field.bounds.options ?? []).map((option) => option.code);
+}
+
+/** Where a refusal of {@link checkFoodFacts} points in the product form: an attribute code. */
+const ISSUE_PATHS: Readonly<Record<FoodFactsIssue['code'], string>> = {
+  'food-facts.contains-and-may-contain': FOOD_FACTS_FIELDS.mayContain,
+  'food-facts.diet-conflict': FOOD_FACTS_FIELDS.diet,
+  'food-facts.allergen-not-offered': FOOD_FACTS_FIELDS.contains,
+  'food-facts.basis-required': FOOD_FACTS_FIELDS.basis,
+  'food-facts.sugars-over-carbohydrate': NUTRIENT_FIELDS.sugars,
+  'food-facts.saturated-over-total-fat': NUTRIENT_FIELDS.fatSaturated,
+  'food-facts.macros-over-100': NUTRIENT_FIELDS.carbohydrate,
+};
+
+/**
+ * The food rules a submit is refused for (DA1 part 4), as revision issues: path is the attribute
+ * the seller fixes, code the rule; never a value. Empty for a feature set without Food facts.
+ * One issue per path and code: two conflicting allergens are one thing to fix in the form.
+ */
+export function foodFactsRevisionIssues(
+  schema: AttributeSchema,
+  values: AttributeValues,
+): readonly { readonly path: string; readonly code: FoodFactsIssue['code'] }[] {
+  const offered = offeredAllergensOf(schema);
+  if (offered === null) return [];
+  const found = new Map<string, { path: string; code: FoodFactsIssue['code'] }>();
+  for (const issue of checkFoodFacts(foodFactsOf(values), offered).issues) {
+    const path =
+      issue.code === 'food-facts.allergen-not-offered' &&
+      !codesOf(values[FOOD_FACTS_FIELDS.contains]).includes(issue.allergen)
+        ? FOOD_FACTS_FIELDS.mayContain
+        : ISSUE_PATHS[issue.code];
+    found.set(`${path}|${issue.code}`, { path, code: issue.code });
+  }
+  return [...found.values()];
+}
+
+/** A food product whose allergen statement is not marked complete (Missing details, DA1). */
+export const MISSING_FOOD_ALLERGENS = 'food.allergens-incomplete';
+/** A food product with no row of the nutrition panel (Missing details, DA1). */
+export const MISSING_FOOD_NUTRITION = 'food.nutrition-missing';
+
+/**
+ * The food data gaps of a product for the Missing details report (plan section 10; decision ت۶:
+ * the panel is optional). These never refuse a submit and never take a product off sale: they
+ * measure coverage. Empty for a feature set without Food facts. A gap is named only when the
+ * feature set offers the field, so a Market without a nutrition panel is not asked for one.
+ */
+export function foodDataGaps(schema: AttributeSchema, values: AttributeValues): readonly string[] {
+  if (offeredAllergensOf(schema) === null) return [];
+  const has = (code: string) => schema.fields.some((field) => field.code === code);
+  const gaps: string[] = [];
+  if (
+    has(FOOD_FACTS_FIELDS.statementComplete) &&
+    values[FOOD_FACTS_FIELDS.statementComplete] !== true
+  ) {
+    gaps.push(MISSING_FOOD_ALLERGENS);
+  }
+  const nutrients = Object.values(NUTRIENT_FIELDS).filter(has);
+  if (nutrients.length > 0 && nutrients.every((code) => decimalOf(values[code]) === undefined)) {
+    gaps.push(MISSING_FOOD_NUTRITION);
+  }
+  return gaps;
 }
 
 export {

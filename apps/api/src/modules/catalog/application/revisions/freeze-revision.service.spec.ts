@@ -164,6 +164,105 @@ describe.each(MARKETS)(
       ...extra,
     });
 
+    describe('food rules (diet and allergen plan, DA1 part 4)', () => {
+      const field = (
+        fieldCode: string,
+        dataType: 'multi-select' | 'select' | 'boolean' | 'decimal',
+        options: readonly string[] = [],
+      ): AttributeSchema['fields'][number] => ({
+        code: fieldCode,
+        dataType,
+        localizable: false,
+        required: false,
+        isVariantOption: false,
+        material: false,
+        claimChecked: true,
+        bounds:
+          dataType === 'decimal'
+            ? { min: 0, max: 4000 }
+            : { options: options.map((option) => ({ code: option })) },
+      });
+      // The Market's allergen list differs between the fixtures, as it does between Markets.
+      const allergens =
+        code === 'AU' ? ['milk', 'egg', 'wheat', 'gluten'] : ['milk', 'egg', 'celery'];
+      const foodSchema = (): AttributeSchema => ({
+        ...schemaOf(),
+        fields: [
+          ...schemaOf().fields,
+          field('food-diet', 'multi-select', [
+            'vegetarian',
+            'no-animal-ingredients',
+            'gluten-free',
+          ]),
+          field('food-contains', 'multi-select', allergens),
+          field('food-may-contain', 'multi-select', allergens),
+          field('food-allergen-statement-complete', 'boolean'),
+          field('food-nutrition-basis', 'select', ['per-100g', 'per-100ml']),
+          field('food-carbohydrate', 'decimal'),
+          field('food-sugars', 'decimal'),
+        ],
+      });
+      const issuesWith = async (food: Record<string, unknown>) => {
+        const result = await service.freeze(
+          market,
+          product('simple'),
+          copyOf(
+            ready({
+              attributeValues: { origin: 'AU', tagline: { [locale]: 'Sweet' }, ...food },
+            }),
+          ),
+        );
+        return result.ok
+          ? []
+          : result.error.code === 'revision.not-ready'
+            ? result.error.issues
+            : [{ path: '', code: result.error.code }];
+      };
+
+      it('freezes consistent food facts and an empty Food facts group', async () => {
+        schema = foodSchema();
+        expect(await issuesWith({})).toEqual([]);
+        expect(
+          await issuesWith({
+            'food-diet': ['vegetarian'],
+            'food-contains': ['milk'],
+            'food-may-contain': ['egg'],
+            'food-allergen-statement-complete': true,
+            'food-nutrition-basis': 'per-100g',
+            'food-carbohydrate': '12.5',
+            'food-sugars': '4',
+          }),
+        ).toEqual([]);
+      });
+
+      it('refuses an allergen in both lists, a diet the allergens contradict and a panel without basis', async () => {
+        schema = foodSchema();
+        expect(
+          await issuesWith({
+            'food-diet': ['no-animal-ingredients'],
+            'food-contains': ['milk', 'egg'],
+            'food-may-contain': ['milk'],
+            'food-sugars': '20',
+            'food-carbohydrate': '10',
+          }),
+        ).toEqual([
+          { path: 'food-may-contain', code: 'food-facts.contains-and-may-contain' },
+          { path: 'food-diet', code: 'food-facts.diet-conflict' },
+          { path: 'food-nutrition-basis', code: 'food-facts.basis-required' },
+          { path: 'food-sugars', code: 'food-facts.sugars-over-carbohydrate' },
+        ]);
+      });
+
+      it('applies no food rule to a feature set without Food facts', async () => {
+        schema = schemaOf();
+        const issues = await issuesWith({
+          'food-contains': ['milk'],
+          'food-may-contain': ['milk'],
+        });
+        expect(issues.some((issue) => issue.code.startsWith('food-facts.'))).toBe(false);
+      });
+    });
+
     describe('category rules (categories C5a)', () => {
       const node = (id: string, parentId: string | null, status = 'active') => ({
         id: id as Id<'Category'>,
