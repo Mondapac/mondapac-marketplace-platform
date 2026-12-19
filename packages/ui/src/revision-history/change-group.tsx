@@ -4,7 +4,7 @@ import { Button } from '../form/button.tsx';
 import type { RevisionChangeView, RevisionGroup } from './types.ts';
 
 export interface ChangeGroupLabels {
-  /** The group's heading, upper-case by style: "Values added". */
+  /** The group's heading, upper-case by style: "Values added"; empty: no heading. */
   readonly title: (group: RevisionGroup) => string;
   readonly field: string;
   readonly before: string;
@@ -71,12 +71,17 @@ export function ChangeGroup({
 }: ChangeGroupProps) {
   const asChips = group === 'added' || group === 'removed';
   const shown = asChips ? changes.slice(0, chipLimit) : changes;
-  const heading = `${labels.title(group)} · ${count}`;
+  const title = labels.title(group);
+  // An empty title draws no heading and names no region (a settings card says the count in its
+  // summary line).
+  const heading = title === '' ? undefined : `${title} · ${count}`;
   return (
     <section aria-label={heading} className="mt-4 first:mt-0">
-      <h4 className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
-        {heading}
-      </h4>
+      {heading === undefined ? null : (
+        <h4 className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">
+          {heading}
+        </h4>
+      )}
       {asChips ? (
         <ul className="flex flex-wrap gap-2">
           {shown.map((change, index) => (
@@ -117,10 +122,16 @@ export function ChangeGroup({
                     </span>
                   ) : null}
                 </span>
-                <span role="cell" className="text-fg-muted">
-                  <span className="me-1 lg:hidden">{labels.before}:</span>
-                  <Value text={change.before} sign="−" word={labels.before} long={long} />
-                </span>
+                {change.before === '' ? (
+                  // A field named without its values (a settings history): no Before to show, so
+                  // the phone layout drops the line instead of an empty "Before:".
+                  <span role="cell" className="max-lg:hidden" />
+                ) : (
+                  <span role="cell" className="text-fg-muted">
+                    <span className="me-1 lg:hidden">{labels.before}:</span>
+                    <Value text={change.before} sign="−" word={labels.before} long={long} />
+                  </span>
+                )}
                 <span role="cell" className="text-fg">
                   <span className="me-1 text-fg-muted lg:hidden">{labels.after}:</span>
                   <Value text={change.after} sign="+" word={labels.after} long={long} />
