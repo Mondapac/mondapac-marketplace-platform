@@ -344,6 +344,14 @@ export const adminNav: NavConfig = {
       anyOf: ['storefront.page.read'],
     },
     {
+      id: 'footer',
+      icon: 'layout',
+      labelKey: 'nav.footer',
+      href: '/content/footer',
+      group: 'cms',
+      anyOf: ['storefront.footer.read'],
+    },
+    {
       id: 'translations',
       icon: 'file',
       labelKey: 'nav.translations',
