@@ -4,6 +4,10 @@
 -- columns stay NULL until the first change. No grant change (UPDATE is already granted).
 
 -- AlterTable
+-- A short lock wait: the ALTER takes an exclusive lock and must not queue behind a long
+-- transaction (and hold every reader of the table behind it); a timeout fails the deploy cleanly.
+SET lock_timeout = '5s';
+
 ALTER TABLE "sellers"."store_profiles" ADD COLUMN     "handled_allergens" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
 ADD COLUMN     "handled_allergens_changed_at" TIMESTAMPTZ(6),
 ADD COLUMN     "handled_allergens_changed_by_account_id" UUID;
