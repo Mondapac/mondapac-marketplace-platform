@@ -22,11 +22,12 @@ const fieldsOf = (result: ReturnType<typeof SELLER_LIST.parsePayload>) =>
   result.ok ? null : result.error.fields;
 
 describe('the sellers saved-filter lists', () => {
-  it('registers the three admin lists, guarded by the key their list routes check', () => {
+  it('registers the four admin lists, guarded by the key their list routes check', () => {
     expect(SELLERS_LISTS.map((list) => list.listKey)).toEqual([
       'admin.sellers.list',
       'admin.sellers.health-queue',
       'admin.sellers.seller-activity',
+      'admin.sellers.activity-requests',
     ]);
     expect(SellerList.access.rule).toEqual({ kind: 'permissions', allOf: [SELLER_LIST.viewKey] });
     expect(SellerHealthQueueRead.access.rule).toEqual({

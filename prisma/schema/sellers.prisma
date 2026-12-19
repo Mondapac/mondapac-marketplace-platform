@@ -147,6 +147,7 @@ model SellersSellerFile {
   businessActivities             SellersSellerBusinessActivity[]
   businessActivityChanges        SellersSellerBusinessActivityChange[]
   activityRequest                SellersSellerActivityRequest?
+  activityChangeRequests         SellersSellerActivityChangeRequest[]
   offerReviewFlagChanges         SellersOfferReviewFlagChange[]
   cultures                       SellersSellerCulture[]
   healthDays                     SellersSellerHealthDay[]
@@ -661,6 +662,44 @@ model SellersSellerActivityRequest {
 
   @@id([marketId, sellerId])
   @@map("seller_activity_requests")
+  @@schema("sellers")
+}
+
+/// A change of business activities an APPROVED seller asks for (business activities v2 phase 3;
+/// ADR-0040 decision 4): the whole wanted set (one main activity, up to nine extras) and a short
+/// note, decided by an admin in the Requests queue. A request is only a request: approving it runs
+/// the admin change (change log, step-up) in the same unit. At most one OPEN request per seller
+/// (partial unique index, hand-written). The before set is what the seller carried when asking.
+/// Ids, the seller's note and the admin's reason only; the CHECKs are hand-written in the migration.
+model SellersSellerActivityChangeRequest {
+  id                  String            @id @db.Uuid
+  marketId            String            @map("market_id") @db.VarChar(8)
+  tenantId            String            @map("tenant_id")
+  sellerId            String            @map("seller_id") @db.Uuid
+  /// open | approved | turned-down | withdrawn (CHECK). Only an open request changes.
+  status              String
+  /// Optimistic version: 1 at insert, raised by the decision.
+  version             Int
+  beforeMainId        String?           @map("before_main_id") @db.Uuid
+  beforeExtraIds      String[]          @map("before_extra_ids") @db.Uuid
+  requestedMainId     String            @map("requested_main_id") @db.Uuid
+  requestedExtraIds   String[]          @map("requested_extra_ids") @db.Uuid
+  /// The seller's note, 0 to 500 characters, trimmed; read by admins.
+  note                String
+  requestedBy         String            @map("requested_by") @db.Uuid
+  requestedAt         DateTime          @map("requested_at") @db.Timestamptz(6)
+  /// Who decided (an admin) or withdrew (the seller's account); all four NULL while open (CHECK).
+  decidedBy           String?           @map("decided_by") @db.Uuid
+  decidedAt           DateTime?         @map("decided_at") @db.Timestamptz(6)
+  /// The admin's reason, sent to the seller; required to turn down, optional to approve.
+  decisionReason      String?           @map("decision_reason")
+  sellerFile          SellersSellerFile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  /// The admin queue: by status, oldest first (keyset on requested_at, id).
+  @@index([marketId, status, requestedAt, id], map: "seller_activity_change_requests_queue_idx")
+  /// A seller's own requests, newest first.
+  @@index([marketId, sellerId, requestedAt], map: "seller_activity_change_requests_seller_idx")
+  @@map("seller_activity_change_requests")
   @@schema("sellers")
 }
 

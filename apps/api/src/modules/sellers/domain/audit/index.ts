@@ -267,6 +267,49 @@ export const SellerActivityExported = defineAuditAction({
   },
 });
 
+/**
+ * An approved seller asked for another set of business activities (business activities v2 phase
+ * 3). Ids only; the note stays in the request row.
+ */
+export const ActivityChangeRequested = defineAuditAction({
+  action: 'sellers.activity-change-request.create',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: {
+    requestId: auditField.id(),
+    mainActivityId: auditField.id(),
+    extraActivityIds: auditField.listOf(auditField.id(), 9),
+  },
+});
+
+/**
+ * A seller's change request was closed: approved or turned down by an admin, or withdrawn by the
+ * seller. The reason stays in the request row; an approval also writes
+ * `sellers.business-activities.change` when the set changed.
+ */
+export const ActivityChangeRequestClosed = defineAuditAction({
+  action: 'sellers.activity-change-request.close',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: {
+    requestId: auditField.id(),
+    outcome: auditField.enumOf(['approved', 'turned-down', 'withdrawn'] as const),
+  },
+});
+
+/** An admin took the Requests file of business activity changes (CSV or XLSX). */
+export const ActivityChangeRequestsExported = defineAuditAction({
+  action: 'sellers.activity-change-requests.exported',
+  targetType: 'sellers.activity-change-requests',
+  targetId: auditField.enumOf(['activity-change-requests'] as const),
+  actors: ['authenticated'],
+  after: {
+    format: auditField.enumOf(['csv', 'xlsx'] as const),
+    selection: auditField.enumOf(['ids', 'matching'] as const),
+    rowCount: auditField.integer(),
+  },
+});
+
 /** Every audited action of sellers, for its module's registration. */
 export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
   BusinessDetailsViewed,
@@ -283,6 +326,9 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   OfferReviewFullReviewChanged,
   OfferReviewStopChanged,
   BusinessActivitiesChanged,
+  ActivityChangeRequested,
+  ActivityChangeRequestClosed,
+  ActivityChangeRequestsExported,
   CulturesAttachedAtSignup,
   ServiceAreaNamesChanged,
   ServiceAreaSeeded,

@@ -19,3 +19,26 @@ export interface BusinessActivityDirectory {
 }
 
 export const BUSINESS_ACTIVITY_DIRECTORY = Symbol('BUSINESS_ACTIVITY_DIRECTORY');
+
+/** The code and the default-locale name of an activity, and whether it is active. */
+export interface ActivityLabel {
+  readonly code: string;
+  readonly name: string;
+  readonly active: boolean;
+}
+
+/**
+ * The code and name of activities in any status (business activities v2 phase 3: the Requests file
+ * and the request mails), over catalog's `businessActivityLabels`. The same late-bound object as
+ * {@link BusinessActivityDirectory}. Unavailable answers no partial map; an unknown id is absent.
+ */
+export interface BusinessActivityLabels {
+  labelsOf(
+    context: CallContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<
+    Result<ReadonlyMap<Id<'BusinessActivity'>, ActivityLabel>, BusinessActivityDirectoryUnavailable>
+  >;
+}
+
+export const BUSINESS_ACTIVITY_LABELS = Symbol('BUSINESS_ACTIVITY_LABELS');

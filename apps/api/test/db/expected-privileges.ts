@@ -393,6 +393,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['extra_activity_ids', 'main_activity_id', 'requested_at', 'requested_by'],
     },
     'sellers.seller_business_activity_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Business activities v2 phase 3: a seller's change request; only its decision columns change.
+    'sellers.seller_activity_change_requests': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['decided_at', 'decided_by', 'decision_reason', 'status', 'version'],
+    },
     // Offer approval slice 4 (ADR-0051 decision 4): the Offer review flag change log is insert-only.
     'sellers.offer_review_flag_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Multi-culture package 2 (ADR-0047 decision 3): a membership is never deleted; a request, a
