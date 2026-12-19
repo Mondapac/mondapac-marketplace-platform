@@ -123,4 +123,28 @@ describe('the platform product form: Food facts card', () => {
       'food-allergen-statement-complete': true,
     });
   });
+
+  it('keeps every field in the details card when the set has no allergen list', async () => {
+    const plain = {
+      ...product,
+      form: {
+        ...product.form,
+        fields: product.form.fields.filter(
+          (item) => item.code !== 'food-contains' && item.code !== 'food-may-contain',
+        ),
+      },
+    };
+    mocks.call.mockImplementation((method: string, path: string) =>
+      Promise.resolve(
+        path === `catalog/admin/platform-products/${ID}`
+          ? { ok: true, status: 200, body: plain }
+          : path.endsWith('/images')
+            ? { ok: true, status: 200, body: { images: [] } }
+            : { ok: false, failure: { status: 404, code: 'unknown' } },
+      ),
+    );
+    mount();
+    await screen.findByText('Allergen statement complete');
+    expect(screen.queryByRole('heading', { name: 'Food facts' })).toBeNull();
+  });
 });

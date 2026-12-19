@@ -217,6 +217,9 @@ export function FoodFactsSection({
         <p id={noneHelpId} className="text-sm text-fg-muted">
           {COPY.noneOfTheseHelp}
         </p>
+        <p className={noneOnScreen ? 'text-sm text-attention-fg' : 'sr-only'} aria-live="polite">
+          {noneOnScreen ? COPY.noneKeptOnlyComplete : ''}
+        </p>
         <ul className="flex max-w-3xl flex-col divide-y divide-line rounded-md border border-line">
           {allergens.map((allergen) => (
             <li
@@ -257,9 +260,6 @@ export function FoodFactsSection({
             </ul>
           </div>
         )}
-        {noneOnScreen ? (
-          <p className="text-sm text-attention-fg">{COPY.noneKeptOnlyComplete}</p>
-        ) : null}
         {problems([
           ...shownErrors(FOOD_FIELDS.contains, FOOD_FIELDS.mayContain),
           ...allergenIssues,
