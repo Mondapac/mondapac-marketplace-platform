@@ -163,6 +163,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'shipping/admin/delivery-settings',
     // The service areas with their names (sellers, ADR-0041), read-only.
     'sellers/admin/service-areas',
+    // The Seller sign-up and Delivery switches of every area with their counts, and the history
+    // of area changes (sellers, ADR-0060 phase 2; query: `area`).
+    'sellers/admin/service-areas/switches',
+    'sellers/admin/service-areas/history',
     // The Market's buyer languages (languages, ADR-0057): the list. One language's history is
     // read by its code (LANGUAGE_ROUTES).
     'languages/admin/languages',
@@ -1258,6 +1262,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'shipping/admin/fleet-board': ['range'],
   // The history of one AI Gateway setting: its code and how many versions (the API validates both).
   'settings/admin/ai-gateway/history': ['code', 'limit'],
+  'sellers/admin/service-areas/history': ['area'],
   'settings/admin/ai-models/history': ['code', 'limit'],
   // The history of one buyer reviews setting (the API validates both again).
   'settings/admin/reviews/history': ['code', 'limit'],
@@ -2358,6 +2363,9 @@ const ACCOUNT_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   direction: /^(asc|desc)$/,
 };
 const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
+  'sellers/admin/service-areas/history': {
+    area: /^[a-z0-9][a-z0-9-]{0,63}$/,
+  },
   'settings/admin/ai-gateway/history': {
     code: /^ai-[a-z0-9-]{1,80}$/,
     limit: /^[0-9]{1,2}$/,
@@ -3843,6 +3851,8 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':language': (value) => /^[a-z]{2,3}$/.test(value),
   // One lawyer sign-off of a language (languages, phase 10).
   ':signOff': (value) => UUID.test(value),
+  // A service area code (sellers, ADR-0060): lower-case letters, digits and hyphens.
+  ':area': (value) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(value),
 };
 const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
   // The history of one buyer language (languages, ADR-0057).
@@ -3861,6 +3871,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // One module's settings and switch, and the order of a slot's modules.
     'storefront/admin/pages/:page/slots/:slot/modules/:placement',
     'storefront/admin/pages/:page/slots/:slot/order',
+    // A Seller sign-up or Delivery switch of one service area (sellers, ADR-0060 phase 2; step-up).
+    'sellers/admin/service-areas/:area/switch',
   ],
   POST: [
     // A module added to a slot.

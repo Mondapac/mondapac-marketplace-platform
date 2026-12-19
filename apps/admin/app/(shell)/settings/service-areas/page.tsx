@@ -5,7 +5,9 @@ import { ServiceAreaNamesPanel } from '../../../../src/service-area-names/servic
 import {
   AREAS_PATH,
   AREAS_VIEW_PERMISSION,
+  AREA_SWITCHES_PATH,
   type AreaNames,
+  type AreaSwitches,
 } from '../../../../src/service-area-names/types.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
@@ -42,8 +44,11 @@ export default async function ServiceAreaNamesPage() {
       />,
     );
   }
-  const read = await serverGet<AreaNames>(AREAS_PATH);
-  if (read.kind === 'signed-out') redirect('/session-ended');
+  const [read, switchesRead] = await Promise.all([
+    serverGet<AreaNames>(AREAS_PATH),
+    serverGet<AreaSwitches>(AREA_SWITCHES_PATH),
+  ]);
+  if (read.kind === 'signed-out' || switchesRead.kind === 'signed-out') redirect('/session-ended');
   if (read.kind !== 'ok') {
     return shell(
       <SettingsPage title={title}>
@@ -55,5 +60,9 @@ export default async function ServiceAreaNamesPage() {
       </SettingsPage>,
     );
   }
-  return shell(<ServiceAreaNamesPanel initial={read.body} csrfToken={csrfToken} />);
+  // The switches are a second read: when it fails the names still show, with a notice.
+  const switches = switchesRead.kind === 'ok' ? switchesRead.body : null;
+  return shell(
+    <ServiceAreaNamesPanel initial={read.body} switches={switches} csrfToken={csrfToken} />,
+  );
 }

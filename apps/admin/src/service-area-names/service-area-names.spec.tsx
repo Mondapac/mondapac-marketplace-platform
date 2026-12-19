@@ -6,11 +6,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
 
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+vi.mock('../step-up/step-up.tsx', async () => {
+  const api = await import('../api/client.ts');
+  return {
+    useGuardedCall: () => api.callApi,
+    isStepUpCancelled: (result: { ok: boolean; failure?: { code: string } }) =>
+      !result.ok && result.failure?.code === 'step-up.cancelled',
+  };
+});
 
 import { callApi } from '../api/client.ts';
-import { areaProblemOf, languageLabel } from './errors.ts';
+import { areaProblemOf, languageLabel, switchProblemOf } from './errors.ts';
 import { ServiceAreaNamesPanel } from './service-area-names-panel.tsx';
-import type { AreaNames, AreaRow } from './types.ts';
+import {
+  entryLabel,
+  historyOf,
+  type AreaNames,
+  type AreaRow,
+  type AreaSwitchRow,
+  type AreaSwitches,
+} from './types.ts';
 
 const call = vi.mocked(callApi);
 const wrap = (node: ReactNode) => (
@@ -33,8 +48,23 @@ const data = (areas: readonly AreaRow[] = [row()]): AreaNames => ({
   languages: ['en', 'fa', 'ar'],
   areas,
 });
-const mount = (initial: AreaNames) =>
-  render(wrap(<ServiceAreaNamesPanel initial={initial} csrfToken="csrf" />));
+const switchRow = (patch: Partial<AreaSwitchRow> = {}): AreaSwitchRow => ({
+  code: 'brisbane',
+  region: 'QLD',
+  sellerOnboardingEnabled: true,
+  deliveryEnabled: true,
+  version: 3,
+  postcodes: ['4000-4179', '4205'],
+  postcodeCount: 181,
+  sellerCount: 12,
+  ...patch,
+});
+const switchData = (
+  areas: readonly AreaSwitchRow[] = [switchRow()],
+  canManage = true,
+): AreaSwitches => ({ canManage, areas });
+const mount = (initial: AreaNames, switches: AreaSwitches | null = switchData()) =>
+  render(wrap(<ServiceAreaNamesPanel initial={initial} switches={switches} csrfToken="csrf" />));
 const openEditor = () => {
   fireEvent.click(screen.getByRole('button', { name: /^Actions for / }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Edit names…' }));
@@ -84,7 +114,7 @@ describe('ServiceAreaNamesPanel', () => {
   it('says so when the Market has no service areas', () => {
     mount(data([]));
     expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.getByText(/The names buyers and sellers see/)).toBeTruthy();
+    expect(screen.getByText(/The service areas of this Market/)).toBeTruthy();
     expect(screen.queryByText(/can see the names but not change/)).toBeNull();
     expect(screen.getByText('No service areas are configured for this Market.')).toBeTruthy();
   });
@@ -259,6 +289,207 @@ describe('ServiceAreaNamesPanel', () => {
   });
 });
 
+describe('ServiceAreaNamesPanel switches', () => {
+  const signUp = () => screen.getByRole('switch', { name: 'Seller sign-up in Greater Brisbane' });
+  const delivery = () => screen.getByRole('switch', { name: 'Delivery in Greater Brisbane' });
+
+  it('shows postcodes, the seller count and both switches with their state in words', () => {
+    mount(data(), switchData([switchRow({ deliveryEnabled: false })]));
+    expect(screen.getByText('4000\u20134179, 4205')).toBeTruthy();
+    expect(screen.getByText('(181 postcodes)')).toBeTruthy();
+    expect(screen.getByText('12')).toBeTruthy();
+    expect(signUp().getAttribute('aria-checked')).toBe('true');
+    expect(delivery().getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText('On')).toBeTruthy();
+    expect(screen.getByText('Off')).toBeTruthy();
+  });
+
+  it('asks before turning delivery off, with the counts, and sends the version once', async () => {
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        code: 'brisbane',
+        sellerOnboardingEnabled: true,
+        deliveryEnabled: false,
+        version: 4,
+        changed: true,
+      },
+    });
+    mount(data());
+    fireEvent.click(delivery());
+    const dialog = screen.getByRole('dialog', { name: 'Turn off delivery in Greater Brisbane?' });
+    expect(within(dialog).getByText('This area has 181 postcodes and 12 sellers.')).toBeTruthy();
+    expect(within(dialog).getByText(/asked for your authenticator code/)).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await waitFor(() => expect(delivery().getAttribute('aria-checked')).toBe('false'));
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenCalledWith(
+      'PUT',
+      'sellers/admin/service-areas/brisbane/switch',
+      { switch: 'delivery', on: false, expectedVersion: 3 },
+      'csrf',
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('changes nothing when the dialog is cancelled', () => {
+    mount(data());
+    fireEvent.click(signUp());
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(signUp().getAttribute('aria-checked')).toBe('true');
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('keeps the switch as it was when the code step is cancelled', async () => {
+    call.mockResolvedValue({ ok: false, failure: { status: 403, code: 'step-up.cancelled' } });
+    mount(data());
+    fireEvent.click(signUp());
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(signUp().getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+  });
+
+  it('says another person changed the area and reads the switches again on a stale version', async () => {
+    call.mockResolvedValueOnce({ ok: false, failure: { status: 409, code: 'conflict.stale' } });
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: switchData([switchRow({ sellerOnboardingEnabled: false, version: 4 })]),
+    });
+    mount(data());
+    fireEvent.click(signUp());
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await waitFor(() => expect(within(dialog).getByText(/Someone else changed/)).toBeTruthy());
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('GET', 'sellers/admin/service-areas/switches'),
+    );
+    await waitFor(() => expect(signUp().getAttribute('aria-checked')).toBe('false'));
+  });
+
+  it('disables the switches without the manage permission and says why', () => {
+    mount(data(), switchData([switchRow()], false));
+    expect((signUp() as HTMLButtonElement).disabled).toBe(true);
+    expect((delivery() as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/needs the service area manage permission/)).toBeTruthy();
+  });
+
+  it('still shows the names when the switches could not be read', () => {
+    mount(data(), null);
+    expect(screen.getByText(/The switches could not be loaded/)).toBeTruthy();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Actions for Greater Brisbane' })).toBeTruthy();
+  });
+
+  it('works for another Market: the switch of the named area is sent', async () => {
+    const other: AreaNames = {
+      defaultLanguage: 'ms',
+      languages: ['ms'],
+      areas: [
+        row({
+          code: 'kl',
+          region: 'WP',
+          names: { ms: { name: 'Kuala Lumpur', configuredName: 'Kuala Lumpur', edited: false } },
+        }),
+      ],
+    };
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        code: 'kl',
+        sellerOnboardingEnabled: true,
+        deliveryEnabled: true,
+        version: 2,
+        changed: true,
+      },
+    });
+    mount(
+      other,
+      switchData([
+        switchRow({
+          code: 'kl',
+          region: 'WP',
+          deliveryEnabled: false,
+          version: 1,
+          postcodes: ['50000-60000'],
+          postcodeCount: 1,
+          sellerCount: 1,
+        }),
+      ]),
+    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Delivery in Kuala Lumpur' }));
+    const dialog = screen.getByRole('dialog', { name: 'Turn on delivery in Kuala Lumpur?' });
+    expect(within(dialog).getByText('This area has 1 postcode and 1 seller.')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn on' }));
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('switch', { name: 'Delivery in Kuala Lumpur' })
+          .getAttribute('aria-checked'),
+      ).toBe('true'),
+    );
+    expect(call).toHaveBeenCalledWith(
+      'PUT',
+      'sellers/admin/service-areas/kl/switch',
+      { switch: 'delivery', on: true, expectedVersion: 1 },
+      'csrf',
+    );
+  });
+});
+
+describe('History dialog', () => {
+  const entry = {
+    code: 'brisbane',
+    version: 4,
+    change: 'switched',
+    before: { switch: 'delivery', on: true },
+    after: { switch: 'delivery', on: false },
+    changedAt: '2026-12-19T01:00:00Z',
+    changedBy: 'Sara Admin',
+    bySystem: false,
+    note: null,
+  };
+
+  it('lists the changes of every area and of one area', async () => {
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: {
+        entries: [
+          entry,
+          { ...entry, version: 1, change: 'seeded', before: null, after: {}, bySystem: true },
+        ],
+      },
+    });
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { entries: [] } });
+    mount(data());
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
+    const dialog = screen.getByRole('dialog', { name: 'Service area history' });
+    await waitFor(() => expect(within(dialog).getByText('Delivery turned off')).toBeTruthy());
+    expect(within(dialog).getByText('Added from configuration')).toBeTruthy();
+    expect(within(dialog).getByText(/^System, /)).toBeTruthy();
+    expect(call).toHaveBeenCalledWith('GET', 'sellers/admin/service-areas/history');
+    fireEvent.change(within(dialog).getByLabelText('Area'), { target: { value: 'brisbane' } });
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith('GET', 'sellers/admin/service-areas/history?area=brisbane'),
+    );
+    await waitFor(() => expect(within(dialog).getByText('No changes yet.')).toBeTruthy());
+  });
+
+  it('says so when the history cannot be read', async () => {
+    call.mockResolvedValue({ ok: false, failure: { status: 503, code: 'access.unavailable' } });
+    mount(data());
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
+    await waitFor(() => expect(screen.getByText(/history could not be loaded/)).toBeTruthy());
+  });
+});
+
 describe('helpers', () => {
   it('maps failures to message keys', () => {
     expect(areaProblemOf({ status: 400, code: 'validation.failed' })).toBe('invalid');
@@ -266,6 +497,21 @@ describe('helpers', () => {
     expect(areaProblemOf({ status: 403, code: 'whatever' })).toBe('denied');
     expect(areaProblemOf({ status: 0, code: 'network' })).toBe('unavailable');
     expect(areaProblemOf({ status: 500, code: 'x' })).toBe('unknown');
+  });
+
+  it('maps switch failures to message keys', () => {
+    expect(switchProblemOf({ status: 409, code: 'conflict.stale' })).toBe('stale');
+    expect(switchProblemOf({ status: 404, code: 'service-area.not-found' })).toBe('not-found');
+    expect(switchProblemOf({ status: 403, code: 'whatever' })).toBe('denied');
+    expect(switchProblemOf({ status: 0, code: 'network' })).toBe('unavailable');
+    expect(switchProblemOf({ status: 500, code: 'x' })).toBe('unknown');
+  });
+
+  it('reads only a well-formed history answer and shows ranges with an en dash', () => {
+    expect(historyOf({ entries: 'no' })).toBeNull();
+    expect(historyOf({ entries: [{ code: 'a' }] })).toBeNull();
+    expect(historyOf({ entries: [] })).toEqual([]);
+    expect(entryLabel('4000-4179')).toBe('4000\u20134179');
   });
 
   it('words a language in English, and falls back to the tag', () => {
