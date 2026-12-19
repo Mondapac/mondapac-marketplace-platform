@@ -718,7 +718,7 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   once; permissive ones ("free from", diet labels) show only when no row with the current
   fingerprint is open and either the facts need no review or the latest decision on them
   approved (`permissiveFactsShown`, fail closed). `dietFacts` and the search document read it.
-- **Table.** `catalog.product_diet_reviews` (migration 20261219180000): one open row per product
+- **Table.** `catalog.product_diet_reviews` (migration 20261219210000): one open row per product
   (partial unique), guard trigger (born open at version 1, only gains reasons while open, decided
   once, never deleted), column grants. Growth: one row per fact change that needs review plus
   the 5% sample, so a few rows per food product a year; decided rows stay as history. Not yet: export and bulk approve of the super list (with

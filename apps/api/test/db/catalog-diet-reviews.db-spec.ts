@@ -28,7 +28,7 @@ import {
 import { ownerTestDatabaseUrl } from './test-database';
 
 // The Diet review queue on PostgreSQL, for both Market fixtures (diet and allergen DA2; migration
-// 20261219180000_catalog_product_diet_reviews): the intake after a publish (open, idempotent,
+// 20261219210000_catalog_product_diet_reviews): the intake after a publish (open, idempotent,
 // superseded by newer facts, nothing for facts that need no review, nothing again for decided
 // facts), the admin list, read and decisions (own revision refused, stale version, the guard),
 // and the Market boundary.
