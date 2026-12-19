@@ -239,8 +239,26 @@ export async function ensureStarterActivities(admin, locale) {
       entry.departments === null
         ? departments.map((row) => row.id)
         : entry.departments.map((name) => idsByName.get(name)).filter((id) => id !== undefined);
+    if (categoryIds.length !== (entry.departments ?? departments).length) {
+      throw new Error(`starter activity ${entry.code}: a department name is missing from the tree`);
+    }
     const existing = byCode.get(entry.code);
-    if (existing !== undefined) continue;
+    if (existing !== undefined) {
+      // Repairs an activity made before the catalog pack ran (no departments), or switched off.
+      const detail = await admin.ok('GET', `/catalog/admin/business-activities/${existing.id}`);
+      const row = detail.activity ?? detail;
+      const empty = (row.categoryIds ?? []).length === 0;
+      if (empty || row.status === 'inactive') {
+        await admin.ok('PUT', `/catalog/admin/business-activities/${existing.id}`, {
+          version: row.version,
+          names: row.names,
+          description: row.description ?? null,
+          categoryIds: empty ? categoryIds : row.categoryIds,
+          status: 'active',
+        });
+      }
+      continue;
+    }
     const legacy = entry.code === MAIN_ACTIVITY_CODE ? byCode.get('general') : undefined;
     if (legacy !== undefined) {
       const detail = await admin.ok('GET', `/catalog/admin/business-activities/${legacy.id}`);
