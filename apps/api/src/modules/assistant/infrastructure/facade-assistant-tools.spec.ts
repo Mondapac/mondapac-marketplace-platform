@@ -10,6 +10,7 @@ import type { SettingsFacade } from '../../settings';
 import type { SupportContactFacade } from '../../notifications';
 import type { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
 import { FacadeAssistantTools, sellerText } from './facade-assistant-tools';
+import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 
 // get_product and get_seller (B1): facades only, seller text as delimited data, no price, stock or
 // badge text to the model, the price and store name on every product card.
@@ -123,7 +124,7 @@ describe.each(TEST_MARKET_IDS)(
         {} as CatalogAssistantFacade,
         {} as SupportContactFacade,
         sellers,
-        areas,
+        new FixedServiceAreaReader(areas),
         {} as CartAssistantFacade,
         {} as SettingsFacade,
       );

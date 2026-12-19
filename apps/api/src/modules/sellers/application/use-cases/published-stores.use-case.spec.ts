@@ -186,11 +186,13 @@ describe.each([
       publishedContent,
       clock,
       onboardingAreas: {
-        nameOf: (_m: unknown, code: string) => (code === 'area-1' ? 'Area One' : null),
+        namesOf: () => Promise.resolve(new Map([['area-1', 'Area One']])),
       } as never,
       areas: {
-        areaFor: (_m: unknown, postcode: string) =>
-          postcode === '4000' ? { code: 'area-2', sellerOnboardingEnabled: true } : null,
+        lookup: () =>
+          Promise.resolve((postcode: string) =>
+            postcode === '4000' ? { code: 'area-2', sellerOnboardingEnabled: true } : null,
+          ),
       } as never,
       areaNames: {
         edited: () => Promise.resolve(editedNames),

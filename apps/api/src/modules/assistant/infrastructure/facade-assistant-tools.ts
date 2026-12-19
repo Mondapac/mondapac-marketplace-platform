@@ -11,7 +11,7 @@ import type {
   AssistantSpecial,
   SearchAssistantFacade,
 } from '../../search';
-import type { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
+import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import type { AssistantTools, ToolOutcome } from '../application/ports/assistant-tools';
 import type { AssistantCard, CartActionCard, CartCard } from '../domain/cards';
 import { TOOL_ITEM_LIMIT, type CartChange, type ToolRequest } from '../domain/tools';
@@ -153,7 +153,7 @@ export class FacadeAssistantTools implements AssistantTools {
     private readonly catalog: CatalogAssistantFacade,
     private readonly support: SupportContactFacade,
     private readonly sellers: SellersFacade,
-    private readonly areas: ServiceAreaDirectory,
+    private readonly areas: ServiceAreaReader,
     private readonly cart: CartAssistantFacade,
     private readonly settings: SettingsFacade,
   ) {}
@@ -271,9 +271,12 @@ export class FacadeAssistantTools implements AssistantTools {
     const store = await this.sellers.publishedStore(context, slug);
     if (!store.ok) return store.error.code === 'sellers.store-not-found' ? notFound : failed;
     const { name, serviceAreaCode, sellingSince } = store.value;
-    const city =
-      this.areas.areasOf(context.market.marketId).find((area) => area.code === serviceAreaCode)
-        ?.names['en'] ?? null;
+    // The store card's city only: unreadable areas show none.
+    const areas = await this.areas
+      .directoryOf(context.market)
+      .then((directory) => directory.areasOf(context.market.marketId))
+      .catch(() => []);
+    const city = areas.find((area) => area.code === serviceAreaCode)?.names['en'] ?? null;
     const productCount = await this.search.storeProductCount(context, { slug, name });
     return shown([{ kind: 'seller', sellerId, slug, name, city, sellingSince, productCount }], {
       sellerId,

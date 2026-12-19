@@ -42,6 +42,7 @@ import { SetSellerDeliveryMethods } from './use-cases/set-seller-delivery-method
 import { ViewDeliverySettingsHistory } from './use-cases/view-delivery-settings-history.use-case';
 import { ViewDeliverySettings } from './use-cases/view-delivery-settings.use-case';
 import { ViewSellerDeliveryMethods } from './use-cases/view-seller-delivery-methods.use-case';
+import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 
 // The delivery settings in memory on both Market fixtures (AU: Brisbane, AUD; ZZ: Tokyo, JPY):
 // defaults, saving with a version, the audit of every change, the methods a seller supports, what
@@ -151,7 +152,7 @@ describe.each([['AU'], ['ZZ']] as const)('delivery settings in market %s', (code
     const unitOfWork = new FakeUnitOfWork();
     deps = {
       unitOfWork,
-      policy: new ConfigShippingPolicy(markets, areas),
+      policy: new ConfigShippingPolicy(markets, new FixedServiceAreaReader(areas)),
       sellers,
       audit,
       review,

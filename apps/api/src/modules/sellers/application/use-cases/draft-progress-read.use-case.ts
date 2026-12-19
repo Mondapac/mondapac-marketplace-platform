@@ -161,7 +161,7 @@ export class DraftProgressRead extends UseCase<
           ? null
           : !(
               draft.serviceAreaCode !== null &&
-              onboardingAreas.openCodes(market).includes(draft.serviceAreaCode)
+              (await onboardingAreas.openCodes(market)).includes(draft.serviceAreaCode)
             );
       const statusInput = {
         access: account.state,
@@ -178,7 +178,7 @@ export class DraftProgressRead extends UseCase<
         draft.serviceAreaCode === null
           ? null
           : ((await areaNames.edited(market)).get(draft.serviceAreaCode)?.['en'] ??
-            onboardingAreas.nameOf(market, draft.serviceAreaCode));
+            (await onboardingAreas.nameOf(market, draft.serviceAreaCode)));
       return ok({
         sellerId,
         status,

@@ -1339,5 +1339,15 @@ Migration `20261219020000_platform_service_areas`; models `ServiceArea*` in
 - Seed: job `sellers.seed-service-areas` (worker start, then daily) under the exclusive lock; a
   Market with no area row gets every configured area as version 1 with a `seeded` history row and an
   audit row `sellers.service-area.seeded`; a Market with areas is never written. A read error throws.
+- Reads: `ServiceAreaReader` (`platform/market-config`, Prisma adapter
+  `platform/persistence/service-areas/prisma-service-area-reader.ts`) answers every question
+  (`areaFor`, onboarding areas, delivery zone, the delivery map) from the store, in the caller's
+  open unit or in a read-only unit of its own (ADR-0025); no per-process copy. One query reads the
+  Market's areas with their entries (ordered by code and position); the map adds one query on
+  `service_area_outlines` for the areas open for delivery, so a postcode question never reads
+  geometry. Archived areas are left out. A read error throws: gate questions (checkout delivery,
+  seller sign-up, the map, promotions' zone) catch it and answer "outside every area"; the
+  seller's address save and file submit abort. Cross-area lanes stay in `config/service-areas/`.
+  `GET shipping/delivery-area-map` is counted per origin in the `default` class.
 - Size: fewer than 50 areas and a few hundred entries per Market; outlines up to the 20 000-point
   cap (CHECK at 2 MB per row, measured as stored size with `pg_column_size`).

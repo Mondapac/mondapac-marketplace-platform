@@ -58,6 +58,7 @@ import { MyFileSaveGeneral } from './my-file-save-general.use-case';
 import { MyFileSaveIdentifier } from './my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from './my-file-save-slug.use-case';
 import { MyFileValidateIdentifier } from './my-file-validate-identifier.use-case';
+import { FixedServiceAreaReader } from '../../../../platform/market-config/service-area-reader';
 
 // The seller's draft in memory (sellers design 3.1, 3.5, 4.2, 4.3, 6.2, 6.5, 8.1; spike 3
 // record): the four `my-file.*` use cases and `form-descriptors.read`, on both Market fixtures.
@@ -292,7 +293,7 @@ function setUp() {
       cipher,
       addressFormats: formats,
       zones: formats,
-      areas: new DirectoryServiceAreas(directory),
+      areas: new DirectoryServiceAreas(new FixedServiceAreaReader(directory)),
       registerChecks,
       registerPolicy,
       clock,
@@ -314,7 +315,7 @@ function setUp() {
         zonesOf: (market, region) =>
           locationState.noZoneList ? null : formats.zonesOf(market, region),
       },
-      areas: new DirectoryServiceAreas(directory),
+      areas: new DirectoryServiceAreas(new FixedServiceAreaReader(directory)),
       locationZones: locationResolver,
     }),
     saveSlug: new MyFileSaveSlug(gate, {

@@ -240,18 +240,20 @@ describe.each(TEST_MARKET_IDS)('sellers.list in market %s', (code) => {
     forget: () => {},
   };
   const areas: OnboardingAreas = {
-    openCodes: () => ['open-area'],
-    nameOf: (_market, code) => (code === 'open-area' ? 'Open Area' : null),
-    all: () => [{ code: 'open-area', name: 'Open Area' }],
-    configured: () => [
-      {
-        code: 'open-area',
-        region: null,
-        names: { en: 'Open Area' },
-        sellerOnboardingEnabled: true,
-        deliveryEnabled: false,
-      },
-    ],
+    openCodes: () => Promise.resolve(['open-area']),
+    nameOf: (_market, code) => Promise.resolve(code === 'open-area' ? 'Open Area' : null),
+    namesOf: () => Promise.resolve(new Map([['open-area', 'Open Area']])),
+    all: () => Promise.resolve([{ code: 'open-area', name: 'Open Area' }]),
+    configured: () =>
+      Promise.resolve([
+        {
+          code: 'open-area',
+          region: null,
+          names: { en: 'Open Area' },
+          sellerOnboardingEnabled: true,
+          deliveryEnabled: false,
+        },
+      ]),
   };
 
   function setUp() {

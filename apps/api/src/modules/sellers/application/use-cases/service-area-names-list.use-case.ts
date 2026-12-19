@@ -55,7 +55,7 @@ export class ServiceAreaNamesList extends UseCase<
     context: CallContext,
   ): Promise<Result<ServiceAreaNamesPage, { readonly code: 'access.denied' }>> {
     const { market } = context;
-    const configured = this.deps.onboardingAreas.configured(market);
+    const configured = await this.deps.onboardingAreas.configured(market);
     const writable = await this.deps.languages.writable(context);
     const languages = languagesOf(
       writable,
