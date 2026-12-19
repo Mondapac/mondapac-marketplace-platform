@@ -90,6 +90,11 @@
     "reason": "The buyer site's menus, category pages and sitemap for a visitor with no session (categories C6a): the live platform category tree (ids, slugs, names, order, short descriptions, English SEO fields, menu flags, whether live products exist); no seller category, no count, nothing unpublished."
   },
   {
+    "name": "catalog.public-food-vocabulary",
+    "rule": "anonymous",
+    "reason": "The words of a buyer's food preferences and the buyer site's allergen filters (diet and allergen plan, DA5): the Market's legal allergen codes and declared diets from the published options of the Food facts attributes, named in the asked locale, the tree-nuts group and the computed diet codes; nothing about a product, seller or buyer; no-store."
+  },
+  {
     "name": "catalog.public-photo-tile",
     "rule": "anonymous",
     "reason": "The buyer site's product tile background for a visitor with no session (photo studio phase 3j): one #RRGGBB colour, the Market's studio background, or null while the studio is off; nothing else of the settings; no-store."
