@@ -82,6 +82,7 @@ import {
   SELLER_REVIEW_RESTORED,
   SELLER_DELIVERY_PROBLEM,
   SELLER_PRICE_HOLD_DECIDED,
+  SELLER_BRAND_PROPOSAL_DECIDED,
   SELLER_PRODUCT_CHANGES_REQUESTED,
   SELLER_IMPORT_FINISHED,
   SELLER_PRODUCT_PUBLISHED,
@@ -170,6 +171,7 @@ const SELLER_KIND_ACCESS: Readonly<Record<SellerNoticeKind, AccessDeclaration>> 
     [SELLER_PRODUCT_CHANGES_REQUESTED]: catalog,
     [SELLER_OFFER_TAG_CHANGED]: catalog,
     [SELLER_IMAGE_TAKEN_DOWN]: catalog,
+    [SELLER_BRAND_PROPOSAL_DECIDED]: catalog,
     [SELLER_PRICE_HOLD_DECIDED]: seeing('price', PRICING_PRICE_VIEW.key),
     // The plan's "owner of the seller account": in Phase 2 only the Seller Owner holds this
     // protected key (no default role may list one), so it stands for the owner.

@@ -335,6 +335,24 @@ describe('SellerNotifications drawer', () => {
       `/products/${PRODUCT}`,
     ],
     [
+      'a brand proposal turned down',
+      {
+        kind: 'seller.brand-proposal-decided',
+        params: { brandId: VARIANT, outcome: 'turned-down' },
+      },
+      /Your brand proposal was not accepted/,
+      '/products',
+    ],
+    [
+      'a brand proposal approved',
+      {
+        kind: 'seller.brand-proposal-decided',
+        params: { brandId: VARIANT, outcome: 'approved' },
+      },
+      /Your brand proposal was approved and is in the brand list/,
+      '/products',
+    ],
+    [
       'a tag suspended',
       {
         kind: 'seller.offer-tag-changed',

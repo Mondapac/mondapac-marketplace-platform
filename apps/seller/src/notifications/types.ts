@@ -16,6 +16,8 @@ export const PRODUCT_CHANGES_REQUESTED = 'seller.product-changes-requested';
 export const OFFER_TAG_CHANGED = 'seller.offer-tag-changed';
 export const IMAGE_TAKEN_DOWN = 'seller.image-taken-down';
 export const PRICE_HOLD_DECIDED = 'seller.price-hold-decided';
+/** A brand the seller proposed was decided (brands v2 phase 4): the brand id and the outcome. */
+export const BRAND_PROPOSAL_DECIDED = 'seller.brand-proposal-decided';
 export const ACCESS_CHANGED = 'seller.access-changed';
 // Buyer reviews (package 4b).
 export const REVIEW_POSTED = 'seller.review-posted';
@@ -73,6 +75,8 @@ export interface NoticeParams {
   readonly reviewId?: string;
   readonly rating?: number;
   readonly imageId?: string;
+  /** seller.brand-proposal-decided: the brand the seller proposed. */
+  readonly brandId?: string;
   /** seller.low-stock: units left. */
   readonly onlyLeft?: number;
   /** Certificate kinds. */

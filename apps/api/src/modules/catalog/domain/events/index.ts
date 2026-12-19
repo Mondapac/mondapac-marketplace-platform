@@ -526,6 +526,27 @@ export const SellerCategoryMerged = defineEvent({
   },
 });
 
+/** What became of a seller's brand proposal (brands v2 phase 4). */
+export const BRAND_PROPOSAL_OUTCOMES = ['approved', 'turned-down', 'merged'] as const;
+export type BrandProposalOutcome = (typeof BRAND_PROPOSAL_OUTCOMES)[number];
+
+/**
+ * An admin decided a seller's brand proposal (brands v2 phase 4): approved (the brand is active),
+ * turned down (the draft was archived) or merged (the draft was joined with a brand already in the
+ * list). Published only for a draft that a seller proposed; an admin's own draft has no one to
+ * tell. The aggregate version is the brand's after the decision. Ids and the outcome only: the
+ * seller panel notice and the result mail read the brand's name and the reason through catalog.
+ */
+export const BrandProposalDecided = defineEvent({
+  type: 'catalog.brand-proposal-decided.v1',
+  aggregateType: 'brand',
+  payload: {
+    brandId: eventField.id(),
+    sellerId: eventField.id(),
+    outcome: eventField.enumOf(BRAND_PROPOSAL_OUTCOMES),
+  },
+});
+
 export const CATALOG_EVENTS: readonly EventDefinition[] = [
   VariantAdded,
   VariantRemoved,
@@ -568,4 +589,5 @@ export const CATALOG_EVENTS: readonly EventDefinition[] = [
   CultureStatusChanged,
   CultureCategoryMarkChanged,
   CultureApprovalsInvalidated,
+  BrandProposalDecided,
 ];

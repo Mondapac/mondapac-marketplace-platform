@@ -603,6 +603,8 @@ import {
 } from './presentation/own-topic-suggestion.controller';
 import { TOPIC_SUGGESTION_STORE } from './application/ports/topic-suggestion.store';
 import { SendAttributeSuggestionNotices } from './application/use-cases/send-attribute-suggestion-notices.use-case';
+import { SendBrandProposalMail } from './application/use-cases/send-brand-proposal-mail.use-case';
+import { brandProposalMailSubscriptions } from './presentation/subscribers/brand-proposal-mail.subscriptions';
 import { sendAttributeSuggestionNoticesJob } from './presentation/jobs/send-attribute-suggestion-notices.job';
 import { AttributeSuggestionController } from './presentation/attribute-suggestion.controller';
 import { VARIANT_REQUEST_STORE } from './application/ports/variant-request.store';
@@ -2075,6 +2077,13 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       audit: true,
       clock: true,
     }),
+    useCaseProvider(SendBrandProposalMail, {
+      unitOfWork: true,
+      brands: true,
+      ownerContacts: true,
+      mailTransport: true,
+      mailSettings: true,
+    }),
     useCaseProvider(SendAttributeSuggestionNotices, {
       unitOfWork: true,
       suggestions: true,
@@ -2587,9 +2596,27 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       audit: true,
       contentFilter: true,
     }),
-    useCaseProvider(BrandArchive, { unitOfWork: true, brands: true, clock: true, audit: true }),
-    useCaseProvider(BrandApprove, { unitOfWork: true, brands: true, clock: true, audit: true }),
-    useCaseProvider(BrandMerge, { unitOfWork: true, brands: true, clock: true, audit: true }),
+    useCaseProvider(BrandArchive, {
+      unitOfWork: true,
+      brands: true,
+      clock: true,
+      audit: true,
+      outbox: true,
+    }),
+    useCaseProvider(BrandApprove, {
+      unitOfWork: true,
+      brands: true,
+      clock: true,
+      audit: true,
+      outbox: true,
+    }),
+    useCaseProvider(BrandMerge, {
+      unitOfWork: true,
+      brands: true,
+      clock: true,
+      audit: true,
+      outbox: true,
+    }),
     useCaseProvider(BrandMergeQueueList, { unitOfWork: true, brandReader: true }),
     useCaseProvider(BrandBulk, {
       unitOfWork: true,
@@ -4077,6 +4104,10 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         sendMissingDetailsEmailsJob(missingDetailsEmails),
         sendTopicSuggestionNoticesJob(topicSuggestionNotices),
       ],
+    ),
+    // Brands v2 phase 4: the result mail of a seller's brand proposal.
+    registerSubscriptionsFrom('catalog', [SendBrandProposalMail], (mail: SendBrandProposalMail) =>
+      brandProposalMailSubscriptions(mail),
     ),
     // Seller category proposals: SEL-26 switched off cancels the pending ones (categories C9a).
     registerSubscriptionsFrom(

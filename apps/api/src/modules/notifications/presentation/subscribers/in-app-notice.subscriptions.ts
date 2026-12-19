@@ -3,6 +3,7 @@ import {
   type RegisteredSubscription,
 } from '../../../../platform/events/event-subscriptions';
 import {
+  BrandProposalDecided,
   OfferChangesRequested,
   OfferPublished,
   OfferTagRemoved,
@@ -47,6 +48,7 @@ import {
   ADMIN_SELLER_CERTIFICATE_SUBMITTED,
   ADMIN_SELLER_FILE_SUBMITTED,
   SELLER_ACCESS_CHANGED,
+  SELLER_BRAND_PROPOSAL_DECIDED,
   SELLER_CERTIFICATE_DECIDED,
   SELLER_CERTIFICATE_ENDED,
   SELLER_CERTIFICATE_EXPIRING,
@@ -116,6 +118,7 @@ export const SELLER_NOTICE_SUBSCRIBERS = {
   tagRemoved: 'notifications.seller-tag-removed-notice',
   tagRestored: 'notifications.seller-tag-restored-notice',
   imageTakenDown: 'notifications.seller-image-notice',
+  brandProposalDecided: 'notifications.seller-brand-proposal-notice',
   priceHoldDecided: 'notifications.seller-price-hold-notice',
   accessApproved: 'notifications.seller-access-approved-notice',
   accessReinstated: 'notifications.seller-access-reinstated-notice',
@@ -409,6 +412,20 @@ export function inAppNoticeSubscriptions(
               imageId: event.payload.imageId,
               reason: event.payload.reasonCode,
             },
+          },
+          delivery,
+          context,
+        ),
+    }),
+    subscription({
+      name: names.brandProposalDecided,
+      event: BrandProposalDecided,
+      handle: (event, delivery, context) =>
+        seller(names.brandProposalDecided)(
+          {
+            kind: SELLER_BRAND_PROPOSAL_DECIDED,
+            owner: bySeller(event.payload.sellerId),
+            params: { brandId: event.payload.brandId, outcome: event.payload.outcome },
           },
           delivery,
           context,

@@ -1458,6 +1458,15 @@
     }
   },
   {
+    "type": "catalog.brand-proposal-decided.v1",
+    "aggregateType": "brand",
+    "fields": {
+      "brandId": "id",
+      "sellerId": "id",
+      "outcome": "enumOf(approved|turned-down|merged)"
+    }
+  },
+  {
     "type": "storefront.footer-published.v1",
     "aggregateType": "footer",
     "fields": {
