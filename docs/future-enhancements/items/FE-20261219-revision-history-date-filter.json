@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-revision-history-date-filter",
+  "area": "admin",
+  "title": "فیلتر تاریخ در نمای Changes",
+  "desc": "API فیلتر from و to را دارد ولی نمای Changes هنوز انتخابگر تاریخ ندارد.",
+  "src": "apps/admin/src/attributes/attribute-revisions.tsx و docs/modules/catalog/notes.md",
+  "date": "2026-12-19",
+  "trig": "ساخت فاز ۱ نمایش Revision ها، ۱۹ دسامبر",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -27,7 +27,6 @@ import {
   useApprovalAction,
   useSentForApproval,
 } from '../shared/review-note.tsx';
-import { shortId } from '../shared/short-id.ts';
 import { When } from '../shared/when.tsx';
 import { AttributeEditForm } from './attribute-edit-form.tsx';
 import { usePhone } from './use-phone.ts';
@@ -39,7 +38,7 @@ import {
   MergeValuesDialog,
 } from './restructure-dialogs.tsx';
 import { BASE_UNIT, type FieldErrors } from './editor.ts';
-import { changeLineOf } from './history.ts';
+import { AttributeRevisions } from './attribute-revisions.tsx';
 import { useRevealWhenStacked } from './reveal.ts';
 import { useSelectLabels } from './select-labels.ts';
 import { useAttributeCall } from './use-attribute-call.ts';
@@ -51,7 +50,6 @@ import {
   directionOf,
   languageName,
   textIn,
-  type AttributeChange,
   type AttributeDetail,
   type AttributeWrite,
   type DetailTab,
@@ -391,7 +389,7 @@ export function AttributeDetailPanel({
                     {id === 'details' ? <DetailsTab detail={load.detail} /> : null}
                     {id === 'values' ? <ValuesTab detail={load.detail} /> : null}
                     {id === 'used-in' ? <UsedInTab detail={load.detail} /> : null}
-                    {id === 'history' ? <HistoryTab detail={load.detail} /> : null}
+                    {id === 'history' ? <AttributeRevisions attributeId={load.detail.id} /> : null}
                   </div>
                 </details>
               ))}
@@ -411,7 +409,7 @@ export function AttributeDetailPanel({
               {tab === 'details' ? <DetailsTab detail={load.detail} /> : null}
               {tab === 'values' ? <ValuesTab detail={load.detail} /> : null}
               {tab === 'used-in' ? <UsedInTab detail={load.detail} /> : null}
-              {tab === 'history' ? <HistoryTab detail={load.detail} /> : null}
+              {tab === 'history' ? <AttributeRevisions attributeId={load.detail.id} /> : null}
             </>
           )}
         </>
@@ -914,136 +912,4 @@ function UsedInTab({ detail }: { readonly detail: AttributeDetail }) {
       )}
     </div>
   );
-}
-
-function HistoryTab({ detail }: { readonly detail: AttributeDetail }) {
-  const t = useTranslations('attributes');
-  const { locales } = detail;
-  const labels = new Map(
-    detail.options.map((option) => [
-      option.code,
-      textIn(option.labels, locales.default, locales.default, option.code),
-    ]),
-  );
-  return (
-    <div className="flex flex-col gap-3">
-      <ol className="flex flex-col gap-3">
-        {detail.history.map((entry) => (
-          <li key={entry.revisionNo} className="rounded-md border border-line p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <span className="font-semibold text-fg">
-                {t('history.revision', { number: entry.revisionNo })}
-              </span>
-              <span className="text-sm text-fg-muted">
-                <When iso={entry.createdAt} missing={t('none')} />
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-fg-muted">
-              {entry.authorKind === 'admin' && entry.authorAccountId !== null
-                ? t('history.by-admin', { id: shortId(entry.authorAccountId) })
-                : t(`author.${entry.authorKind}`)}
-            </p>
-            {entry.changes.length === 0 ? (
-              <p className="mt-2 text-sm">{t('history.created')}</p>
-            ) : (
-              <ul className="mt-2 flex list-disc flex-col gap-1 ps-5 text-sm">
-                {entry.changes.map((change) => (
-                  <li key={change.field} className="wrap-anywhere">
-                    <ChangeText
-                      change={change}
-                      supported={locales.supported}
-                      labelOf={(code) => labels.get(code) ?? code}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ol>
-      {detail.historyTruncated ? (
-        <p className="text-sm text-fg-muted">{t('history.truncated')}</p>
-      ) : null}
-    </div>
-  );
-}
-
-function ChangeText({
-  change,
-  supported,
-  labelOf,
-}: {
-  readonly change: AttributeChange;
-  readonly supported: readonly string[];
-  readonly labelOf: (code: string) => string;
-}) {
-  const t = useTranslations('attributes');
-  const line = changeLineOf(change, supported);
-  const show = (value: AttributeChange['before']) => {
-    if (value === null) return t('history.empty');
-    if (typeof value === 'boolean') {
-      if (line.key === 'option-active') return value ? t('values.active') : t('values.inactive');
-      return value ? t('yes') : t('no');
-    }
-    return String(value);
-  };
-  if (line.key === 'internal-note') return <>{t('history.change.internal-note')}</>;
-  if (line.key === 'option-added' || line.key === 'option-removed') {
-    return <>{t(`history.change.${line.key}`, { value: labelOf(line.code) })}</>;
-  }
-  let what: string;
-  switch (line.key) {
-    case 'other':
-      what = line.field;
-      break;
-    case 'bound':
-      what = t('history.change.bound', { bound: t(`field.${boundKey(line.bound)}`) });
-      break;
-    case 'measure':
-      what = t('history.change.measure', {
-        setting: t(`field.measure-${measureKey(line.setting)}`),
-      });
-      break;
-    case 'name':
-      what = t('history.change.name', { language: line.language });
-      break;
-    case 'help':
-      what = t('history.change.help', { language: line.language });
-      break;
-    case 'option-label':
-      what = t('history.change.option-label', {
-        value: labelOf(line.code),
-        language: line.language,
-      });
-      break;
-    case 'option-active':
-    case 'option-position':
-      what = t(`history.change.${line.key}`, { value: labelOf(line.code) });
-      break;
-    default:
-      what = t(`history.change.${line.key}`);
-  }
-  return (
-    <>
-      {t.rich('history.from-to', {
-        what,
-        before: show(change.before),
-        after: show(change.after),
-        // A value in another script keeps its own direction inside the English line.
-        v: (chunks) => <bdi>{chunks}</bdi>,
-      })}
-    </>
-  );
-}
-
-function measureKey(setting: string): 'dimension' | 'units' | 'default-unit' | 'decimals' {
-  if (setting === 'defaultUnit') return 'default-unit';
-  if (setting === 'dimension' || setting === 'units' || setting === 'decimals') return setting;
-  return 'units';
-}
-
-function boundKey(bound: string): 'max-length' | 'min' | 'max' | 'limit' {
-  if (bound === 'maxLength') return 'max-length';
-  if (bound === 'min' || bound === 'max') return bound;
-  return 'limit';
 }
