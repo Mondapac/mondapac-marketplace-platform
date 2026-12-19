@@ -343,7 +343,9 @@ describe.each(TEST_MARKET_IDS)('service area editor (%s)', (code) => {
       const big = await t.create.execute(contextOf(t, code), {
         body: { code: 'big', name: 'B', region: null, postcodes: [...d.held] },
       });
-      expect(big).toEqual(err({ code: 'service-area.outline-too-large', points: 20_001 }));
+      expect(big).toEqual(
+        err({ code: 'service-area.outline-too-large', points: 20_001, postalAreas: 9 }),
+      );
     });
 
     it('commits nothing when the two-step code is refused', async () => {

@@ -94,6 +94,13 @@ describe('parseAreaForm', () => {
       regions,
     );
 
+  it('refuses a zero-width joiner in the name, keeps one in a Persian note', () => {
+    expect(form({ name: 'Gold\u200DCoast' }).fields).toEqual([{ path: 'name', code: 'format' }]);
+    const note = 'منطقه\u200Cهای تازه';
+    expect(form({ note }).fields).toEqual([]);
+    expect(form({ note }).form?.note).toBe(note);
+  });
+
   it('takes a plain name and note', () => {
     const parsed = form({ note: 'Launch area' });
     expect(parsed.fields).toEqual([]);
@@ -102,7 +109,6 @@ describe('parseAreaForm', () => {
 
   it.each([
     ['a bidi override', 'Gold\u202ECoast'],
-    ['a zero-width joiner', 'Gold\u200DCoast'],
     ['a line separator', 'Gold\u2028Coast'],
     ['a paragraph separator', 'Gold\u2029Coast'],
     ['a control character', 'Gold\u0007Coast'],

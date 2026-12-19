@@ -192,6 +192,14 @@ export interface ParsedAreaForm {
   readonly raw: Record<string, unknown>;
 }
 
+/**
+ * A note as a name, except that the zero-width non-joiner and joiner (U+200C, U+200D) are kept:
+ * Persian and Arabic notes need them (Hassan's third review of #1958).
+ */
+function isPlainNote(value: string): boolean {
+  return !/(?![\u200C\u200D])[\p{C}\p{Zl}\p{Zp}]/u.test(value);
+}
+
 function isPlainText(value: string): boolean {
   // No control, format (bidi overrides such as U+202E), unassigned or private-use characters and
   // no line or paragraph separators: a name is shown in panels and on the storefront map, a note
@@ -251,7 +259,7 @@ export function parseAreaForm(
     else {
       const trimmed = note.trim();
       if (trimmed.length > MAX_NOTE_LENGTH) fields.push({ path: 'note', code: 'too-long' });
-      else if (!isPlainText(trimmed)) fields.push({ path: 'note', code: 'format' });
+      else if (!isPlainNote(trimmed)) fields.push({ path: 'note', code: 'format' });
       else if (trimmed.length > 0) cleanNote = trimmed;
     }
   }

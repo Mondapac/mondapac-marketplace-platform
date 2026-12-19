@@ -81,7 +81,11 @@ export type ServiceAreaEditFailure =
       readonly problems: readonly AreaEntryProblem[];
     }
   | { readonly code: 'service-area.sellers-would-move'; readonly sellerCount: number }
-  | { readonly code: 'service-area.outline-too-large'; readonly points: number }
+  | {
+      readonly code: 'service-area.outline-too-large';
+      readonly points: number;
+      readonly postalAreas: number;
+    }
   | {
       readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
       readonly actionKey: string;
@@ -247,7 +251,11 @@ export class AreaSaveSteps {
       return err({ code: 'access.unavailable' });
     }
     if (preview?.tooLarge === true) {
-      return err({ code: 'service-area.outline-too-large', points: preview.points });
+      return err({
+        code: 'service-area.outline-too-large',
+        points: preview.points,
+        postalAreas: preview.postalAreas,
+      });
     }
     return ok({ preview, entries: alone.entries });
   }
