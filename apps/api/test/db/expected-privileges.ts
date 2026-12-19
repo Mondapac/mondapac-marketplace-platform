@@ -197,8 +197,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // ADR-0060 phase 1 (migration 20261219020000_platform_service_areas): the ServiceArea store
     // is read and seeded; phase 2 (20261219050000_service_area_switch_grant) adds the switches'
     // column UPDATE grant; phase 3 (20261219220000_service_area_edit_grant) the names, region and
-    // archive columns, the postcode-entry DELETE and the outline rebuild. History is insert-only
-    // (trigger), code never in a grant.
+    // archive columns, the postcode-entry DELETE and the outline rebuild; phase 5
+    // (20261219230000_service_area_fleets) the fleets per area (an edit replaces them) and the
+    // once-per-Market fleet seed marker. History is insert-only (trigger), code never in a grant.
     'platform.service_areas': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -219,6 +220,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['boundary', 'built_at', 'postcodes', 'source', 'version'],
     },
     'platform.service_area_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'platform.service_area_fleets': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'platform.service_area_fleet_seeds': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/identity.md section 7 (slice 3; PM3): the envelope copy is immutable to
     // the application; DELETE arrives with the prune job.
     'platform.event_delivery': {

@@ -28,6 +28,11 @@ export interface ServiceAreaOutlineSeed {
 export interface MarketServiceAreaSeed {
   readonly areas: readonly ServiceAreaSeed[];
   readonly outlines: readonly ServiceAreaOutlineSeed[];
+  /**
+   * The city fleets that serve each area code, from the fleets' lists in config/markets (phase
+   * 5): seeded once per Market, for the areas the store holds then.
+   */
+  readonly fleets: ReadonlyMap<string, readonly string[]>;
 }
 
 /**
@@ -35,10 +40,22 @@ export interface MarketServiceAreaSeed {
  * (`loadServiceAreaConfig`). A Market this Region Stack does not host has none.
  */
 export class ServiceAreaSeeds {
-  constructor(private readonly byMarket: ReadonlyMap<string, MarketServiceAreaSeed>) {}
+  constructor(
+    private readonly byMarket: ReadonlyMap<string, Omit<MarketServiceAreaSeed, 'fleets'>>,
+    private readonly fleetsOf: (marketId: string) => ReadonlyMap<string, readonly string[]> = () =>
+      new Map(),
+  ) {}
 
   of(marketId: string): MarketServiceAreaSeed | null {
-    return this.byMarket.get(marketId) ?? null;
+    const seed = this.byMarket.get(marketId);
+    return seed === undefined ? null : { ...seed, fleets: this.fleetsOf(marketId) };
+  }
+
+  /** The same seeds, with the fleets' area lists of each Market's configuration. */
+  withFleets(
+    fleetsOf: (marketId: string) => ReadonlyMap<string, readonly string[]>,
+  ): ServiceAreaSeeds {
+    return new ServiceAreaSeeds(this.byMarket, fleetsOf);
   }
 }
 
@@ -53,6 +70,8 @@ export interface StoredServiceArea {
   readonly archived: boolean;
   /** The postcode entries in their list order, as text ("4000-4179", "4205", "SW1A1AA"). */
   readonly postcodes: readonly string[];
+  /** The city fleets that serve the area (phase 5), by fleet code, sorted; none when archived. */
+  readonly fleets: readonly string[];
 }
 
 /** An area's outline as the store holds it. */
@@ -84,6 +103,8 @@ export interface ServiceAreaCreate {
   readonly postcodes: readonly string[];
   /** Null when the Market has no postal-area file or the entries cover no postal area. */
   readonly outline: ServiceAreaOutlineWrite | null;
+  /** The city fleets that serve the area (phase 5), by fleet code; may be empty. */
+  readonly fleets: readonly string[];
   readonly by: string;
   readonly note: string | null;
 }
@@ -98,8 +119,13 @@ export interface ServiceAreaEdit {
   readonly postcodes: readonly string[];
   /** The rebuilt outline when the postcodes changed and one could be built; else null. */
   readonly outline: ServiceAreaOutlineWrite | null;
+  /**
+   * The fleets that serve the area (phase 5); replace the area's current rows when `after` names
+   * `fleets`.
+   */
+  readonly fleets: readonly string[];
   /** The kind the history row records: the largest of the changes. */
-  readonly change: 'postcodes' | 'region' | 'names';
+  readonly change: 'postcodes' | 'region' | 'fleets' | 'names';
   /** The changed fields only, before and after, as the history row keeps them. */
   readonly before: Readonly<Record<string, unknown>>;
   readonly after: Readonly<Record<string, unknown>>;
@@ -134,7 +160,7 @@ export interface ServiceAreaSwitchChange {
 
 /** The change kinds a history row records (`service_area_history.change`). */
 export type ServiceAreaChangeKind =
-  'seeded' | 'created' | 'switched' | 'postcodes' | 'names' | 'region' | 'archived';
+  'seeded' | 'created' | 'switched' | 'postcodes' | 'names' | 'region' | 'fleets' | 'archived';
 
 /** One history row of an area, as the admin History reads it. Values are the stored JSON. */
 export interface ServiceAreaHistoryRow {
@@ -228,8 +254,8 @@ export interface ServiceAreaStore {
 
   /**
    * Archives an area that is not archived, on the version the admin saw: both switches off,
-   * archived at and by, its postcode entries deleted (freed), an `archived` history row with the
-   * switches and postcodes before. The code stays reserved; the outline row stays and is not drawn.
+   * archived at and by, its postcode entries and fleets deleted (freed), an `archived` history row
+   * with the switches, postcodes and fleets before. The code stays reserved; the outline row stays and is not drawn.
    * Answers the new version, or null when no row matched.
    */
   archiveArea(
@@ -237,6 +263,19 @@ export interface ServiceAreaStore {
     archive: ServiceAreaArchive,
     services: { readonly ids: IdGenerator; readonly clock: Clock },
   ): Promise<number | null>;
+
+  /**
+   * Seeds the fleets that serve each area once per Market (phase 5): when the Market has no fleet
+   * seed row yet, inserts it and, for each area of `fleetsByArea` that the store holds and that is
+   * not archived, one row per fleet. Answers false and writes nothing when the Market was seeded
+   * before (so an admin's later choice, even "no fleet", is never overwritten). The caller holds
+   * the area-set lock.
+   */
+  seedFleets(
+    market: MarketContext,
+    fleetsByArea: ReadonlyMap<string, readonly string[]>,
+    services: { readonly clock: Clock },
+  ): Promise<boolean>;
 
   /**
    * The newest history rows of the Market (of one area when `code` is given), newest first, at

@@ -12,6 +12,7 @@ import {
   type DeliveryAreaMap,
   type ServiceAreaDefinition,
 } from '../../market-config/service-area-directory';
+import { ServiceAreaFleetCoverage } from '../../market-config/service-area-fleets';
 import type { ServiceAreaReader } from '../../market-config/service-area-reader';
 import type { ServiceAreaStore, StoredServiceArea } from '../../market-config/service-area-store';
 import type { UnitOfWork } from '../../unit-of-work/unit-of-work';
@@ -88,6 +89,13 @@ export class PrismaServiceAreaReader implements ServiceAreaReader {
       return { rows: areas, boundaries: shapes };
     });
     return this.directory(market, rows, boundaries).deliveryMap(market.marketId);
+  }
+
+  async fleetCoverageOf(market: MarketContext): Promise<ServiceAreaFleetCoverage> {
+    const rows = await this.read(market, () => this.store.listAreas(market));
+    return new ServiceAreaFleetCoverage(
+      new Map(rows.filter((row) => !row.archived).map((row) => [row.code, row.fleets])),
+    );
   }
 
   private directory(

@@ -260,6 +260,7 @@ describe.each(TEST_MARKET_IDS)('service area editor (%s)', (code) => {
             postcodeEntries: 1,
             postcodeCount: d.freeCount,
             outline: true,
+            fleetCount: 0,
             stepUpVerifiedAt: VERIFIED,
           },
         }),
@@ -410,6 +411,8 @@ describe.each(TEST_MARKET_IDS)('service area editor (%s)', (code) => {
             postcodes: true,
             postcodeEntries: 2,
             outline: true,
+            fleets: false,
+            fleetCount: 0,
             stepUpVerifiedAt: VERIFIED,
           },
         }) as unknown,
@@ -613,6 +616,8 @@ describe.each(TEST_MARKET_IDS)('service area editor (%s)', (code) => {
           version: 3,
           sellerCount: 7,
           regions: expect.arrayContaining([d.region, d.otherRegion]) as unknown[],
+          fleets: [],
+          fleetOptions: expect.any(Array) as unknown[],
         }),
       );
     });

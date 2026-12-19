@@ -35,6 +35,11 @@ const START = Temporal.Instant.from('2026-12-19T02:00:00Z');
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 
 const SEED: MarketServiceAreaSeed = {
+  // Fleets per area from config/markets (phase 5); `east` is an area the store does not hold.
+  fleets: new Map([
+    ['north', ['mondapac_drive', 'uber_direct']],
+    ['east', ['mondapac_drive']],
+  ]),
   areas: [
     {
       code: 'north',
@@ -66,6 +71,7 @@ const SEED: MarketServiceAreaSeed = {
 class MemoryStore implements ServiceAreaStore {
   readonly areas: StoredServiceArea[] = [];
   readonly inserted: SeededServiceArea[] = [];
+  fleetSeeded = false;
   failReads = false;
 
   countAreas(): Promise<number> {
@@ -93,6 +99,7 @@ class MemoryStore implements ServiceAreaStore {
       version: 1,
       archived: false,
       postcodes: seeded.area.postcodes,
+      fleets: [],
     });
     return Promise.resolve(true);
   }
@@ -111,6 +118,19 @@ class MemoryStore implements ServiceAreaStore {
 
   archiveArea(): Promise<number | null> {
     return Promise.reject(new Error('the seed never archives'));
+  }
+
+  seedFleets(
+    _market: MarketContext,
+    fleetsByArea: ReadonlyMap<string, readonly string[]>,
+  ): Promise<boolean> {
+    if (this.fleetSeeded) return Promise.resolve(false);
+    this.fleetSeeded = true;
+    for (const [index, row] of this.areas.entries()) {
+      const fleets = fleetsByArea.get(row.code);
+      if (!row.archived && fleets !== undefined) this.areas[index] = { ...row, fleets };
+    }
+    return Promise.resolve(true);
   }
 
   listHistory(): Promise<readonly ServiceAreaHistoryRow[]> {
@@ -149,7 +169,9 @@ function setUp(code: string, seeds = true) {
   const seed = new SeedServiceAreas(createUseCaseGate(markets, authorisation), {
     unitOfWork,
     serviceAreaStore: store,
-    serviceAreaSeeds: new ServiceAreaSeeds(seeds ? new Map([[market.marketId, SEED]]) : new Map()),
+    serviceAreaSeeds: new ServiceAreaSeeds(
+      seeds ? new Map([[market.marketId, SEED]]) : new Map(),
+    ).withFleets(() => SEED.fleets),
     serviceAreaLock,
     audit,
     ids,
@@ -176,7 +198,7 @@ describe.each(TEST_MARKET_IDS)('sellers.seed-service-areas in market %s', (code)
   it('seeds every configured area once, under the exclusive lock, with one audit row each', async () => {
     const t = setUp(code);
     const done = await t.seed.execute(t.system, {});
-    expect(done).toEqual({ ok: true, value: { seeded: 2, differences: 0 } });
+    expect(done).toEqual({ ok: true, value: { seeded: 2, differences: 0, fleetAreas: 1 } });
     expect(t.units).toEqual(['write']);
     expect(t.locks).toEqual(['exclusive']);
     expect(t.store.inserted.map((row) => [row.area.code, row.outline?.code ?? null])).toEqual([
@@ -186,7 +208,32 @@ describe.each(TEST_MARKET_IDS)('sellers.seed-service-areas in market %s', (code)
     expect(t.audits.map((entry) => [entry.action, entry.after])).toEqual([
       ['sellers.service-area.seeded', { postcodeEntries: 2, outline: true }],
       ['sellers.service-area.seeded', { postcodeEntries: 1, outline: false }],
+      ['sellers.service-area.fleets-seeded', { fleetCount: 2 }],
     ]);
+    expect(t.store.areas.map((row) => [row.code, row.fleets])).toEqual([
+      ['north', ['mondapac_drive', 'uber_direct']],
+      ['south', []],
+    ]);
+  });
+
+  it('seeds the fleets once in a Market whose areas were seeded before phase 5', async () => {
+    const t = setUp(code);
+    t.store.areas.push({
+      ...SEED.areas[0]!,
+      version: 4,
+      archived: false,
+      postcodes: ['4000-4020', '4100'],
+      fleets: [],
+    });
+    const first = await t.seed.execute(t.system, {});
+    expect(first).toEqual({ ok: true, value: { seeded: 0, differences: 1, fleetAreas: 1 } });
+    expect(t.store.areas[0]!.fleets).toEqual(['mondapac_drive', 'uber_direct']);
+    // An admin clears every fleet; the seed never puts them back.
+    t.store.areas[0] = { ...t.store.areas[0]!, fleets: [] };
+    const again = await t.seed.execute(t.system, {});
+    expect(again).toEqual({ ok: true, value: { seeded: 0, differences: 1, fleetAreas: 0 } });
+    expect(t.store.areas[0].fleets).toEqual([]);
+    expect(t.audits.map((entry) => entry.action)).toEqual(['sellers.service-area.fleets-seeded']);
   });
 
   it('never writes a Market that has areas, and counts what differs from configuration', async () => {
@@ -212,11 +259,12 @@ describe.each(TEST_MARKET_IDS)('sellers.seed-service-areas in market %s', (code)
       version: 3,
       archived: false,
       postcodes: ['4200'],
+      fleets: [],
     });
     const again = await t.seed.execute(t.system, {});
-    expect(again).toEqual({ ok: true, value: { seeded: 0, differences: 1 } });
+    expect(again).toEqual({ ok: true, value: { seeded: 0, differences: 1, fleetAreas: 0 } });
     expect(t.store.inserted).toHaveLength(2);
-    expect(t.audits).toHaveLength(2);
+    expect(t.audits).toHaveLength(3);
   });
 
   it('throws on a read error instead of taking it for "no areas"', async () => {
@@ -230,7 +278,7 @@ describe.each(TEST_MARKET_IDS)('sellers.seed-service-areas in market %s', (code)
     const t = setUp(code, false);
     expect(await t.seed.execute(t.system, {})).toEqual({
       ok: true,
-      value: { seeded: 0, differences: 0 },
+      value: { seeded: 0, differences: 0, fleetAreas: 0 },
     });
     expect(t.units).toEqual([]);
     const other = setUp(code);

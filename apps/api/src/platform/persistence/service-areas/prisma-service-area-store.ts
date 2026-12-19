@@ -72,6 +72,17 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
       list.push(textOf(row));
       byArea.set(row.areaCode, list);
     }
+    const fleets = await tx.serviceAreaFleet.findMany({
+      where,
+      select: { areaCode: true, fleetCode: true },
+      orderBy: [{ areaCode: 'asc' }, { fleetCode: 'asc' }],
+    });
+    const fleetsByArea = new Map<string, string[]>();
+    for (const row of fleets) {
+      const list = fleetsByArea.get(row.areaCode) ?? [];
+      list.push(row.fleetCode);
+      fleetsByArea.set(row.areaCode, list);
+    }
     return areas.map((row) => ({
       code: row.code,
       names: row.names as Record<string, string>,
@@ -81,6 +92,7 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
       version: row.version,
       archived: row.archivedAt !== null,
       postcodes: byArea.get(row.code) ?? [],
+      fleets: fleetsByArea.get(row.code) ?? [],
     }));
   }
 
@@ -94,6 +106,11 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
       select: { areaCode: true, position: true, length: true, low: true, high: true, exact: true },
       orderBy: { position: 'asc' },
     });
+    const fleets = await tx.serviceAreaFleet.findMany({
+      where: { ...where, areaCode: code },
+      select: { fleetCode: true },
+      orderBy: { fleetCode: 'asc' },
+    });
     return {
       code: row.code,
       names: row.names as Record<string, string>,
@@ -103,6 +120,7 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
       version: row.version,
       archived: row.archivedAt !== null,
       postcodes: postcodes.map(textOf),
+      fleets: fleets.map((fleet) => fleet.fleetCode),
     };
   }
 
@@ -266,6 +284,7 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
     });
     if (inserted.count === 0) return false;
     await this.insertEntries(market, area.code, area.postcodes, services.ids);
+    await this.insertFleets(market, area.code, area.fleets, area.by, at);
     if (area.outline !== null) await this.writeOutline(market, area.code, area.outline, 1, at);
     await tx.serviceAreaHistory.create({
       data: {
@@ -281,6 +300,7 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
           sellerOnboardingEnabled: false,
           deliveryEnabled: false,
           postcodes: [...area.postcodes],
+          fleets: [...area.fleets],
           outline: area.outline !== null,
         },
         changedAt: at,
@@ -317,6 +337,10 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
       if (edit.outline !== null) {
         await this.writeOutline(market, edit.code, edit.outline, version, at);
       }
+    }
+    if (Object.hasOwn(edit.after, 'fleets')) {
+      await tx.serviceAreaFleet.deleteMany({ where: { ...scope, areaCode: edit.code } });
+      await this.insertFleets(market, edit.code, edit.fleets, edit.by, at);
     }
     await tx.serviceAreaHistory.create({
       data: {
@@ -362,6 +386,7 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
     });
     if (updated.count === 0) return null;
     await tx.serviceAreaPostcode.deleteMany({ where: { ...scope, areaCode: archive.code } });
+    await tx.serviceAreaFleet.deleteMany({ where: { ...scope, areaCode: archive.code } });
     await tx.serviceAreaHistory.create({
       data: {
         ...scope,
@@ -373,14 +398,59 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
           sellerOnboardingEnabled: before.sellerOnboardingEnabled,
           deliveryEnabled: before.deliveryEnabled,
           postcodes: [...before.postcodes],
+          fleets: [...before.fleets],
         },
-        after: { archived: true, postcodes: [] },
+        after: { archived: true, postcodes: [], fleets: [] },
         changedAt: at,
         changedByAccountId: archive.by,
         note: archive.note,
       },
     });
     return version;
+  }
+
+  async seedFleets(
+    market: MarketContext,
+    fleetsByArea: ReadonlyMap<string, readonly string[]>,
+    services: { readonly clock: Clock },
+  ): Promise<boolean> {
+    const tx = this.prisma.tx(market);
+    const scope = { marketId: market.marketId, tenantId: market.tenantId };
+    const at = timestampOf(services.clock);
+    const marked = await tx.serviceAreaFleetSeed.createMany({
+      data: [{ ...scope, seededAt: at }],
+      skipDuplicates: true,
+    });
+    if (marked.count === 0) return false;
+    const open = await tx.serviceArea.findMany({
+      where: { ...scope, archivedAt: null, code: { in: [...fleetsByArea.keys()] } },
+      select: { code: true },
+    });
+    for (const { code } of open) {
+      await this.insertFleets(market, code, fleetsByArea.get(code) ?? [], null, at);
+    }
+    return true;
+  }
+
+  /** The fleets that serve an area, one row each (the list holds no repeat). */
+  private async insertFleets(
+    market: MarketContext,
+    code: string,
+    fleets: readonly string[],
+    by: string | null,
+    at: Date,
+  ): Promise<void> {
+    if (fleets.length === 0) return;
+    await this.prisma.tx(market).serviceAreaFleet.createMany({
+      data: [...new Set(fleets)].map((fleetCode) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        areaCode: code,
+        fleetCode,
+        createdAt: at,
+        createdByAccountId: by,
+      })),
+    });
   }
 
   /** The area's postcode entries as rows, in list order (storable: no overlap in the list). */

@@ -3,6 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_SELLER_VIEW } from '../../contracts/permissions';
 import { AREA_CODE } from '../service-areas/area-draft';
+import { fleetOptionsOf, type ServiceAreaFleetOption } from './service-area-switches-view.use-case';
 import type {
   ServiceAreaEditFailure,
   ServiceAreaEditorDependencies,
@@ -19,6 +20,10 @@ export interface ServiceAreaFormView {
   readonly sellerCount: number;
   /** The regions an area may name in this Market, in configuration order. */
   readonly regions: readonly string[];
+  /** The city fleets that serve the area now (phase 5), by code. */
+  readonly fleets: readonly string[];
+  /** The city fleets the area may list, in the form's order. */
+  readonly fleetOptions: readonly ServiceAreaFleetOption[];
 }
 
 /**
@@ -58,7 +63,9 @@ export class ServiceAreaRead extends UseCase<
     if (typeof code !== 'string' || !AREA_CODE.test(code)) {
       return err({ code: 'service-area.not-found' });
     }
-    const regions = [...this.deps.serviceAreaRules.rulesOf(market).regions.keys()];
+    const rules = this.deps.serviceAreaRules.rulesOf(market);
+    const regions = [...rules.regions.keys()];
+    const fleetOptions = fleetOptionsOf(rules.fleets);
     try {
       return await this.deps.unitOfWork.run<ServiceAreaFormView, ServiceAreaEditFailure>(
         market,
@@ -74,6 +81,8 @@ export class ServiceAreaRead extends UseCase<
             version: area.version,
             sellerCount,
             regions,
+            fleets: [...area.fleets],
+            fleetOptions,
           });
         },
         { readOnly: true },

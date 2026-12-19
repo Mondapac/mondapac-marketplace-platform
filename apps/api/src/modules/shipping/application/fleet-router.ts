@@ -25,6 +25,7 @@ import type {
   CarrierQuoteStop,
   CarrierStop,
 } from './ports/carrier-gateway';
+import type { FleetAreaCoverage } from './ports/carrier-policy';
 import type { ShippingDependencies } from './shipping-dependencies';
 
 // The fleet router (delivery models, package 3): which fleet books a seller order. The fleets
@@ -84,16 +85,39 @@ export async function serviceAreaOrUnreadable(
   }
 }
 
-/** The fleets that can carry `need` in the Market, with what each declares. */
-export function capableFleets(
+/**
+ * The fleets that can carry `need` in the Market, with what each declares, or {@link UNREADABLE}
+ * when the ServiceArea store cannot be read (logged). A city fleet's areas are the ones the store
+ * lists for it (ADR-0060 phase 5, chosen on the admin area page), never its configured list; a
+ * fleet limited to trips outside the city areas keeps its own declaration.
+ */
+export async function capableFleets(
   deps: ShippingDependencies,
   context: CallContext,
   need: FleetNeed,
-): { readonly gateway: CarrierGateway; readonly capabilities: FleetCapabilities }[] {
+): Promise<
+  | { readonly gateway: CarrierGateway; readonly capabilities: FleetCapabilities }[]
+  | typeof UNREADABLE
+> {
+  let coverage: FleetAreaCoverage;
+  try {
+    coverage = await deps.carrierPolicy.fleetCoverageOf(context.market);
+  } catch (error) {
+    logger.warn({
+      msg: 'shipping.service-areas.unreadable',
+      error,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return UNREADABLE;
+  }
   const found: { gateway: CarrierGateway; capabilities: FleetCapabilities }[] = [];
   for (const gateway of deps.fleets.all()) {
-    const capabilities = gateway.capabilities(context.market);
-    if (capabilities === null) continue;
+    const declared = gateway.capabilities(context.market);
+    if (declared === null) continue;
+    const capabilities: FleetCapabilities = declared.outsideCityAreasOnly
+      ? declared
+      : { ...declared, serviceAreas: coverage.areasOf(gateway.fleet) };
     const mismatch = mismatchOf(capabilities, need);
     if (mismatch !== null) {
       logger.debug({
@@ -193,9 +217,9 @@ export async function routeBooking(
   const { attempt, rule, reliability } = state.value;
 
   const excluded = input.exclude ?? [];
-  const capable = capableFleets(deps, context, need).filter(
-    ({ gateway }) => !excluded.includes(gateway.fleet),
-  );
+  const found = await capableFleets(deps, context, need);
+  if (found === UNREADABLE) return { kind: 'unavailable' };
+  const capable = found.filter(({ gateway }) => !excluded.includes(gateway.fleet));
 
   // An earlier try went quiet: it may have booked. A fleet that dedupes is asked again, first;
   // one that cannot is never asked again (and nobody else is asked instead).
