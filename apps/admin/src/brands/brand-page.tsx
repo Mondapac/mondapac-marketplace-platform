@@ -43,6 +43,7 @@ import {
   ALT_MAX,
   API_BRANDS,
   API_BRAND_IMAGES,
+  API_UNLINKED,
   BRANDS_PATH,
   IMAGE_ACCEPT,
   IMAGE_TYPES,
@@ -59,6 +60,7 @@ import {
   type BrandSlot,
   type BrandStatus,
   type BrandWrap,
+  type UnlinkedLinkAnswer,
 } from './types.ts';
 import { useBrandCall } from './use-brand-call.ts';
 
@@ -109,9 +111,15 @@ export function BrandPage({
   csrfToken,
   zone,
   storefrontOrigin,
+  fromName = null,
 }: {
   /** The brand as read on the server; null on /new. */
   readonly brand: BrandDetail | null;
+  /**
+   * On /new from the Unlinked names page (phase 3, «Create brand…»): the typed name fills the name,
+   * and after the brand is created that name is linked to it (aliases and products).
+   */
+  readonly fromName?: { readonly name: string; readonly nameKey: string } | null;
   readonly canEdit: boolean;
   readonly csrfToken: string;
   readonly zone: string;
@@ -134,7 +142,9 @@ export function BrandPage({
     brand === null ? EMPTY_FORM : formOf(brand),
   );
   const [version, setVersion] = useState(brand?.version ?? 0);
-  const [form, setForm] = useState<BrandFormState>(baseline);
+  const [form, setForm] = useState<BrandFormState>(() =>
+    brand === null && fromName !== null ? { ...baseline, name: fromName.name } : baseline,
+  );
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<BrandProblem | null>(null);
   const [typed, setTyped] = useState('');
@@ -261,8 +271,26 @@ export function BrandPage({
         }),
       );
     }
+    if (brand === null && fromName !== null) await linkTypedName(id, fromName.nameKey);
     if (brand === null) router.replace(brandPath(id));
     else router.refresh();
+  }
+
+  // After «Create brand…»: the typed name's spellings become aliases and its products get the brand.
+  async function linkTypedName(id: string, nameKey: string) {
+    const answer = await callApi<UnlinkedLinkAnswer>(
+      'POST',
+      `${API_UNLINKED}/link`,
+      { nameKey, brandId: id },
+      csrfToken,
+    );
+    if (answer.ok) {
+      toast.success(tb('unlinked.linked-after-create', { count: answer.body.productsLinked }));
+    } else if (answer.failure.status === 401) {
+      window.location.assign('/session-ended');
+    } else {
+      toast.error(tb('unlinked.link-after-create-failed'));
+    }
   }
 
   const done = (message: string) => {
@@ -406,6 +434,9 @@ export function BrandPage({
             ? t('archived')
             : t('merged', { name: brand.mergedIntoName ?? tb('merged-into') })}
         </Banner>
+      ) : null}
+      {brand === null && createdId === null && fromName !== null ? (
+        <Banner tone="info">{tb('unlinked.from-name', { name: fromName.name })}</Banner>
       ) : null}
       {createdId === null ? null : <Banner tone="info">{t('created-spellings-left')}</Banner>}
       {problem === null ? null : (

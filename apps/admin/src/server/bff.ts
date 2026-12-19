@@ -252,6 +252,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // queue. One brand is not read by the panel: the list rows carry the version a change needs.
     'catalog/admin/brands',
     'catalog/admin/brands/merge-queue',
+    // Brand names sellers typed that match no brand (brands v2 phase 3; query: `view`,
+    // `onlyFromSeveralSellers`, `q`, `sort`, `direction`, `page`, `pageSize`, `paging`) and their
+    // export as a file.
+    'catalog/admin/unlinked-brand-names',
+    'catalog/admin/unlinked-brand-names/export',
     // The category tree and one category with its path and history (catalog), read-only.
     'catalog/admin/categories',
     // The export of the category tree as a file (catalog, categories C7a; query: `format`,
@@ -613,6 +618,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // cap of this path is the larger image one.
     'catalog/admin/brands/images',
     'catalog/admin/brands/merge-queue/dismiss',
+    // Link a typed brand name to a live brand (adds the spellings as aliases, links the products),
+    // or ignore up to 200 names / stop ignoring them (brands v2 phase 3).
+    'catalog/admin/unlinked-brand-names/link',
+    'catalog/admin/unlinked-brand-names/ignore',
     // A new business activity (catalog), and Activate, Deactivate or Delete up to 50 of them (the
     // last two ask a fresh two-step code: catalog.business-activity.retire).
     'catalog/admin/business-activities',
@@ -2223,6 +2232,24 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   'catalog/admin/variants/issue-counts': ['typeCode'],
   'catalog/admin/variants/export': ['format', 'q', 'typeCode', 'issue'],
+  'catalog/admin/unlinked-brand-names': [
+    'view',
+    'onlyFromSeveralSellers',
+    'q',
+    'page',
+    'pageSize',
+    'paging',
+    'sort',
+    'direction',
+  ],
+  'catalog/admin/unlinked-brand-names/export': [
+    'format',
+    'view',
+    'onlyFromSeveralSellers',
+    'q',
+    'sort',
+    'direction',
+  ],
   'catalog/admin/brands/export': [
     'format',
     'status',
@@ -3205,6 +3232,26 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     pageSize: /^([1-9][0-9]?|100)$/,
     paging: /^(pages|prev-next)$/,
     sort: /^(newest|code|gtin)$/,
+    direction: /^(asc|desc)$/,
+  },
+  'catalog/admin/unlinked-brand-names/export': {
+    format: /^(csv|xlsx)$/,
+    view: /^(open|ignored)$/,
+    onlyFromSeveralSellers: /^(true|false)$/,
+    // eslint-disable-next-line no-control-regex -- the control characters are what it refuses
+    q: /^[^\u0000-\u001f\u007f]{1,100}$/u,
+    sort: /^(products|sellers|name|spellings)$/,
+    direction: /^(asc|desc)$/,
+  },
+  'catalog/admin/unlinked-brand-names': {
+    view: /^(open|ignored)$/,
+    onlyFromSeveralSellers: /^(true|false)$/,
+    // eslint-disable-next-line no-control-regex -- the control characters are what it refuses
+    q: /^[^\u0000-\u001f\u007f]{1,100}$/u,
+    page: /^[1-9][0-9]{0,3}$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+    sort: /^(products|sellers|name|spellings)$/,
     direction: /^(asc|desc)$/,
   },
   'catalog/admin/brands/export': {
