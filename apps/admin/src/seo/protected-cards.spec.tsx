@@ -141,7 +141,9 @@ describe('protected cards', () => {
     mount(answer(), false);
     expect(screen.getByText('Contact')).toBeTruthy();
     expect(
-      screen.getByRole('link', { name: 'Settings › Business details' }).getAttribute('href'),
+      screen
+        .getByRole('link', { name: 'Settings › General › Business details' })
+        .getAttribute('href'),
     ).toBe('/settings/business-details');
     expect(screen.getByText('Verification & analytics')).toBeTruthy();
     expect(screen.queryByRole('switch', { name: 'Let search engines list the site' })).toBeNull();

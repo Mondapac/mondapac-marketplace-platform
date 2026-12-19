@@ -39,6 +39,9 @@ export function firstSentence(text: string): string {
 }
 
 /** Desktop shows every column open; phones fold them. */
+/** Isolates the company name, so a Persian or Arabic legal name never turns the line around. */
+const ISOLATE = { company: (chunks: ReactNode) => <bdi>{chunks}</bdi> };
+
 function useDesktop(): boolean {
   const [desktop, setDesktop] = useState(false);
   useEffect(() => {
@@ -190,10 +193,15 @@ export function Footer({
       </div>
       <div className="fbase">
         <div className="fl">
-          <span suppressHydrationWarning dir="auto">
+          <span suppressHydrationWarning>
             {details.abn === null
-              ? t('copyright', { year, name: company })
-              : t('copyright-abn', { year, name: company, abn: abnShown(details.abn) })}
+              ? t.rich('copyright', { year, name: company, ...ISOLATE })
+              : t.rich('copyright-abn', {
+                  year,
+                  name: company,
+                  abn: abnShown(details.abn),
+                  ...ISOLATE,
+                })}
           </span>
           <Link href="/terms">{t('terms')}</Link>
           <Link href="/privacy">{t('privacy')}</Link>

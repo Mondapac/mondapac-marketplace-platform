@@ -89,9 +89,18 @@ describe('footer details answer', () => {
     expect(
       footerDetailsOf({ social: [], abn: null, legalName: 'MONDA PAC PTY LTD', address }),
     ).toMatchObject({ legalName: 'MONDA PAC PTY LTD', tradingName: null, address });
-    for (const legalName of ['', ' MONDA', 'A<b>', 'A\u202EB', 'A'.repeat(151), 12]) {
+    const refused = ['', ' MONDA', 'A<b>', 'A\u202EB', 'A\nB', 'A\u3164B', 'A  B', 'none', 'NONE'];
+    const more = ['Cafe\u0301', 'e\u0301\u0301\u0301', 'M\u0410ND\u0410', 'A'.repeat(151), 12];
+    for (const legalName of [...refused, ...more]) {
       expect(footerDetailsOf({ social: [], legalName }).legalName).toBeNull();
     }
+    expect(footerDetailsOf({ social: [], tradingName: 'B'.repeat(100) }).tradingName).toBe(
+      'B'.repeat(100),
+    );
+    expect(footerDetailsOf({ social: [], tradingName: 'B'.repeat(101) }).tradingName).toBeNull();
+    expect(footerDetailsOf({ social: [], legalName: 'شرکت\u200Cنمونه' }).legalName).toBe(
+      'شرکت\u200Cنمونه',
+    );
     expect(
       footerDetailsOf({ social: [], address: { ...address, country: 'au' } }).address,
     ).toBeNull();
@@ -127,7 +136,11 @@ describe('Footer', () => {
   it('hides the whole icon row and shows no ABN when nothing is set', () => {
     const footer = mount();
     expect(within(footer).queryByRole('group', { name: 'Social media' })).toBeNull();
-    expect(within(footer).getByText(`© ${YEAR} Mondapac`)).toBeTruthy();
+    expect(
+      within(footer).getByText(
+        (_, el) => el?.tagName === 'SPAN' && el.textContent === `© ${YEAR} Mondapac`,
+      ),
+    ).toBeTruthy();
     expect(footer.textContent).not.toContain('ABN');
     expect(footer.textContent).not.toContain('00 000 000 000');
   });
@@ -151,14 +164,21 @@ describe('Footer', () => {
       expect(a.getAttribute('target')).toBe('_blank');
       expect(a.getAttribute('rel')).toBe('noopener noreferrer');
     }
-    expect(within(footer).getByText(`© ${YEAR} Mondapac · ABN 51 824 753 556`)).toBeTruthy();
+    expect(
+      within(footer).getByText(
+        (_, el) =>
+          el?.tagName === 'SPAN' && el.textContent === `© ${YEAR} Mondapac · ABN 51 824 753 556`,
+      ),
+    ).toBeTruthy();
   });
 
   it('names the legal entity from Business details in the company line', () => {
     const footer = mount({ social: [], abn: '51824753556', legalName: 'MONDA PAC PTY LTD' });
-    expect(
-      within(footer).getByText(`© ${YEAR} MONDA PAC PTY LTD · ABN 51 824 753 556`),
-    ).toBeTruthy();
+    const name = within(footer).getByText('MONDA PAC PTY LTD');
+    expect(name.tagName).toBe('BDI');
+    expect(name.parentElement!.textContent).toBe(
+      `© ${YEAR} MONDA PAC PTY LTD · ABN 51 824 753 556`,
+    );
   });
 
   it('says Help centre where it said FAQs', () => {

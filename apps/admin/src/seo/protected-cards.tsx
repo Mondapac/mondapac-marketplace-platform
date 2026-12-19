@@ -313,6 +313,11 @@ export function BusinessCard(props: CardsProps) {
               {chunks}
             </a>
           ),
+          social: (chunks) => (
+            <a className="font-medium text-link underline" href="/settings/storefront/social-media">
+              {chunks}
+            </a>
+          ),
         })}
       </p>
     </SettingsSection>

@@ -252,7 +252,11 @@ describe('Footer from the document', () => {
 
   it('takes the year from the clock and always draws the legal links', () => {
     const { footer } = mount(footerPageOf(answer())!);
-    expect(within(footer).getByText(`© ${YEAR} Mondapac`)).toBeTruthy();
+    expect(
+      within(footer).getByText(
+        (_, el) => el?.tagName === 'SPAN' && el.textContent === `© ${YEAR} Mondapac`,
+      ),
+    ).toBeTruthy();
     for (const [name, href] of [
       ['Terms', '/terms'],
       ['Privacy', '/privacy'],

@@ -35,18 +35,11 @@ export const BOUNDS = {
   alt: 125,
   templateTitle: 120,
   templateDescription: 160,
-  tradingName: 100,
-  legalName: 150,
-  street: 100,
-  city: 60,
-  state: 30,
   contactEmail: 254,
 } as const;
 
 // The API's patterns (apps/api storefront domain/seo-settings.ts), checked here only so an obvious
 // mistake never leaves the page.
-export const POSTCODE = /^[A-Za-z0-9 -]{3,10}$/u;
-export const COUNTRY = /^[A-Z]{2}$/u;
 export const E164 = /^\+[1-9][0-9]{7,14}$/u;
 export const EMAIL =
   /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/u;

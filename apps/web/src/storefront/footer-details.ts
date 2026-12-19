@@ -20,14 +20,30 @@ export const NO_FOOTER_DETAILS: FooterDetails = {
   address: null,
 };
 
-// What the API refuses in a business text; a text that holds one is dropped, never shown.
-const UNSAFE_TEXT = /(?!\u200C)[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}<>]/u;
+// The API's rule for a business text (settings `isPlainBusinessText`); a text that breaks it is
+// dropped, never shown.
+const UNSAFE_TEXT =
+  /(?!\u200C)[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\u034F\u115F\u1160\u2800\u3164\uFFA0<>]/u;
+const STACKED_MARKS = /\p{M}{3,}/u;
+const LATIN = /\p{Script=Latin}/u;
+const CYRILLIC_OR_GREEK = /[\p{Script=Cyrillic}\p{Script=Greek}]/u;
 
-/** A business text as the API keeps it: plain, trimmed, 1 to `max` characters; else null. */
+/** A business text as the API keeps it: plain, NFC, trimmed, 1 to `max` characters; else null. */
 function businessText(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null;
   const count = Array.from(value).length;
-  if (count < 1 || count > max || value.trim() !== value || UNSAFE_TEXT.test(value)) return null;
+  if (
+    count < 1 ||
+    count > max ||
+    value.trim() !== value ||
+    value.normalize('NFC') !== value ||
+    value.toLowerCase() === 'none' ||
+    value.includes('  ') ||
+    UNSAFE_TEXT.test(value) ||
+    STACKED_MARKS.test(value) ||
+    value.split(/\s+/u).some((word) => LATIN.test(word) && CYRILLIC_OR_GREEK.test(word))
+  )
+    return null;
   return value;
 }
 
