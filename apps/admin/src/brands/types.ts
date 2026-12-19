@@ -54,6 +54,8 @@ export interface BrandWrap {
 
 export interface QueueBrand extends BrandRow {
   readonly productCount: number;
+  /** Sellers who own its published products (brands v2 phase 3). */
+  readonly sellerCount: number;
 }
 
 export interface QueueGroup {
@@ -134,4 +136,42 @@ export interface AliasesAnswer {
   readonly removed: number;
   readonly productsLinked: number;
   readonly moreToLink: boolean;
+}
+
+/** The Unlinked names page (brands v2 phase 3): brand names sellers typed that match no brand. */
+export const UNLINKED_PATH = '/catalog/brands/unlinked';
+export const API_UNLINKED = 'catalog/admin/unlinked-brand-names';
+/** The new brand page, filled with a typed name; after the save, that name is linked to it. */
+export const newBrandFromName = (name: string, nameKey: string): string =>
+  `${NEW_BRAND_PATH}?${new URLSearchParams({ name: name.slice(0, NAME_MAX), fromUnlinked: nameKey }).toString()}`;
+
+/** The views of the Unlinked names list. */
+export const UNLINKED_TABS = ['open', 'ignored'] as const;
+export type UnlinkedTab = (typeof UNLINKED_TABS)[number];
+
+/** One row of `GET catalog/admin/unlinked-brand-names`: one name key, every spelling under it. */
+export interface UnlinkedNameRow {
+  readonly nameKey: string;
+  /** The most used spelling. */
+  readonly name: string;
+  readonly spellings: readonly { readonly text: string; readonly productCount: number }[];
+  readonly spellingCount: number;
+  readonly productCount: number;
+  readonly sellerCount: number;
+  readonly ignoredAt: string | null;
+  readonly closestBrand: {
+    readonly id: string;
+    readonly name: string;
+    readonly slug: string;
+    readonly logoImageId: string | null;
+  } | null;
+  /** `link` (also Create brand…), `ignore`, `unignore`, by the caller's keys and the row. */
+  readonly actions: readonly string[];
+}
+
+/** `POST catalog/admin/unlinked-brand-names/link`. */
+export interface UnlinkedLinkAnswer {
+  readonly brand: BrandRow;
+  readonly aliasesAdded: readonly string[];
+  readonly productsLinked: number;
 }

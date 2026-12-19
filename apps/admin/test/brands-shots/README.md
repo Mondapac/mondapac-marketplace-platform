@@ -10,3 +10,8 @@ The brand page (brands v2 phase 2): after the build above, run
     CHROME_PATH=<chrome binary, optional> node test/brands-shots/page-shots.mjs <out-dir>
 
 for a live brand with pictures, a proposal and a new brand.
+
+Brands v2 phase 3 (Unlinked names, Duplicates with logos, a brand made from a typed name, the Link
+dialog): after the build, run
+
+    CHROME_PATH=<chrome binary, optional> node test/brands-shots/phase3-shots.mjs <out-dir>

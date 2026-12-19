@@ -6,6 +6,7 @@ import { BrandPage } from '../../src/brands/brand-page.tsx';
 import { BrandsView } from '../../src/brands/brands-view.tsx';
 import type { BrandDetail } from '../../src/brands/types.ts';
 import { DuplicatesView } from '../../src/brands/duplicates-view.tsx';
+import { UnlinkedView } from '../../src/brands/unlinked-view.tsx';
 
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const brand = (n: number, name: string, status: string, origin: string | null, extra = {}) => ({
@@ -40,10 +41,65 @@ const brand = (n: number, name: string, status: string, origin: string | null, e
 const q = new URLSearchParams(location.search);
 const draft = q.get('tab') === 'draft';
 const empty = q.get('tab') === 'empty';
-const queued = (n: number, name: string, products: number, status = 'active') => ({
-  ...brand(n, name, status, 'AU'),
+const queued = (n: number, name: string, products: number, status = 'active', logo = false) => ({
+  ...brand(n, name, status, 'AU', logo ? { logoImageId: id(500 + n) } : {}),
   productCount: products,
+  sellerCount: Math.min(products, 1 + (n % 4)),
 });
+// The Unlinked names list (brands v2 phase 3).
+const unlinkedRow = (
+  key: string,
+  spellings: [string, number][],
+  sellers: number,
+  closest: [number, string] | null,
+  ignoredAt: string | null = null,
+) => ({
+  nameKey: key,
+  name: spellings[0]![0],
+  spellings: spellings.map(([text, productCount]) => ({ text, productCount })),
+  spellingCount: spellings.length,
+  productCount: spellings.reduce((sum, [, count]) => sum + count, 0),
+  sellerCount: sellers,
+  ignoredAt,
+  closestBrand:
+    closest === null
+      ? null
+      : { id: id(closest[0]), name: closest[1], slug: 'x', logoImageId: null },
+  actions: ['link', ignoredAt === null ? 'ignore' : 'unignore'],
+});
+const unlinkedItems = (ignored: boolean) =>
+  ignored
+    ? [unlinkedRow('test', [['test', 1]], 1, null, '2026-12-18T01:00:00.000Z')]
+    : [
+        unlinkedRow(
+          'alnoorfoodsptyltd',
+          [
+            ['Al Noor Foods Pty Ltd', 9],
+            ['AL NOOR FOODS PTY LTD', 3],
+          ],
+          3,
+          [1, 'Al Noor Foods'],
+        ),
+        unlinkedRow('zaytoonfarm', [['Zaytoon Farm', 3]], 1, null),
+        unlinkedRow(
+          'barakadate',
+          [
+            ['baraka date', 2],
+            ['Baraka-Date', 1],
+            ['BARAKA DATE', 1],
+            ['Baraka  Date.', 1],
+            ['barakadate', 1],
+          ],
+          2,
+          [2, 'Baraka Dates'],
+        ),
+        unlinkedRow(
+          'medinaspicehouse',
+          [['Medina Spice House Australia and New Zealand Distribution', 2]],
+          2,
+          null,
+        ),
+      ];
 const items = empty
   ? []
   : draft
@@ -87,7 +143,22 @@ window.fetch = ((input: string, init?: RequestInit) => {
       ),
     );
   let body: unknown = { code: 'not-found' };
-  if (path === 'catalog/admin/brands')
+  if (path === 'catalog/admin/unlinked-brand-names') {
+    const ignored = input.includes('view=ignored');
+    body = {
+      items: unlinkedItems(ignored),
+      total: unlinkedItems(ignored).length,
+      page: 1,
+      pageSize: 25,
+      paging: 'pages',
+      hasNext: false,
+      openCount: 4,
+      capped: false,
+    };
+  } else if (path === 'lists/admin/saved-filters') body = { items: [], canShare: false };
+  else if (path === 'catalog/admin/brands' && input.includes('limit='))
+    body = { items, nextAfterId: null };
+  else if (path === 'catalog/admin/brands')
     body = {
       items,
       total: empty ? 0 : draft ? 2 : 61,
@@ -102,7 +173,7 @@ window.fetch = ((input: string, init?: RequestInit) => {
         {
           groupKey: 'a',
           brands: [
-            queued(1, 'Al Noor Foods', 11),
+            queued(1, 'Al Noor Foods', 11, 'active', true),
             queued(2, 'Al-Noor Foods', 2),
             queued(3, 'AL NOOR FOODS.', 1, 'draft'),
           ],
@@ -150,6 +221,11 @@ const brandPage =
             : null) as BrandDetail | null
       }
       canEdit={view !== 'page-readonly'}
+      fromName={
+        view === 'page-new' && q.has('from')
+          ? { name: 'Zaytoon Farm', nameKey: 'zaytoonfarm' }
+          : null
+      }
       csrfToken="tok"
       zone="Australia/Brisbane"
       storefrontOrigin="https://shop.example"
@@ -159,7 +235,16 @@ createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <main className="mx-auto max-w-7xl p-4 md:p-6">
       {brandPage ??
-        (duplicatesPage ? (
+        (view === 'unlinked' ? (
+          <UnlinkedView
+            title={messages.brands.unlinked.title}
+            canEdit
+            csrfToken="tok"
+            paging="pages"
+            accountId={id(99)}
+            marketId="AU"
+          />
+        ) : duplicatesPage ? (
           <DuplicatesView title={messages.brands['duplicates-title']} canEdit csrfToken="tok" />
         ) : (
           <BrandsView
