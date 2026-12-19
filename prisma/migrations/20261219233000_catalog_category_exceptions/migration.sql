@@ -38,7 +38,8 @@ ALTER TABLE "catalog"."category_exceptions"
   ADD CONSTRAINT "category_exceptions_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
   ADD CONSTRAINT "category_exceptions_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
   ADD CONSTRAINT "category_exceptions_reason_check" CHECK (
-    char_length("reason") BETWEEN 1 AND 300 AND "reason" = btrim("reason")),
+    char_length("reason") BETWEEN 1 AND 300 AND "reason" = btrim("reason")
+    AND "reason" !~ '[[:cntrl:]]'),
   ADD CONSTRAINT "category_exceptions_ends_at_check" CHECK (
     "ends_at" IS NULL OR "ends_at" > "created_at");
 

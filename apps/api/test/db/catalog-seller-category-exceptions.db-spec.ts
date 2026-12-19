@@ -119,6 +119,7 @@ describe.each(TEST_MARKETS)(
       expect(await insertRow({ reason: '' })).toBe('23514');
       expect(await insertRow({ reason: ' padded ' })).toBe('23514');
       expect(await insertRow({ reason: 'x'.repeat(301) })).toBe('23514');
+      expect(await insertRow({ reason: 'two\nlines' })).toBe('23514');
       expect(await insertRow({ ends_at: T0.toString() })).toBe('23514');
       expect(await insertRow({ ends_at: T1.toString() })).toBe('23514');
       expect(await insertRow({ category_id: uuid7() })).toBe('23503');
