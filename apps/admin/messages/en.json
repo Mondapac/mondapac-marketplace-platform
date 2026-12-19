@@ -664,7 +664,8 @@
       },
       "sellers": {
         "applications": "Seller applications",
-        "health-queue": "Sellers needing a look"
+        "health-queue": "Sellers needing a look",
+        "activity-requests": "Business activity change requests"
       },
       "reviews": {
         "held": "Reviews held for a moderator",

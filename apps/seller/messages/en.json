@@ -4975,6 +4975,7 @@
       "certificate-expiring": "Your <strong>certificate</strong> expires in {days, plural, one {# day} other {# days}}",
       "certificate-ended": "{cause, select, expired {Your <strong>certificate</strong> has expired} revoked {Your <strong>certificate</strong> was revoked} other {Your <strong>certificate</strong> is no longer valid}}",
       "issuer-request-answered": "{outcome, select, issuer_added {The <strong>issuer</strong> you asked for was added} not_accepted {Your <strong>issuer request</strong> was not accepted} other {Your <strong>issuer request</strong> was answered}}",
+      "activity-request-decided": "{outcome, select, approved {Your <strong>business activity change</strong> was approved} turned_down {Your <strong>business activity change</strong> was not approved} other {Your <strong>business activity change</strong> was decided}}",
       "offer-published": "Your <strong>offer</strong> is published",
       "offer-changes-requested": "Your <strong>offer</strong> needs changes: {reason, select, content_unclear {the content is unclear} description_claim {the description makes a claim} sku_or_condition {check the SKU or condition} handling_unclear {the handling is unclear} other {see the offer}}",
       "product-published": "Your <strong>product</strong> changes are published",

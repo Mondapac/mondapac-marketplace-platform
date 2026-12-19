@@ -25,7 +25,7 @@ import {
 import { PRICING_PRICE_HOLD_VIEW } from '../pricing';
 import { REVIEWS_MODERATION_QUEUE, REVIEWS_SELLER_VIEW } from '../reviews';
 import { SECURITY_VIEW } from '../security';
-import { SELLERS_SELLER_VIEW } from '../sellers';
+import { SELLERS_BUSINESS_ACTIVITY_MANAGE, SELLERS_SELLER_VIEW } from '../sellers';
 import { checkWorkQueueSources } from './application/work-queue-source';
 import { workQueueSources, type WorkQueueOwners } from './dashboard.module';
 
@@ -69,6 +69,7 @@ describe('the bound work-queue sources', () => {
     sellers: {
       applications: record('sellers.applications'),
       unhealthySellers: record('sellers.unhealthySellers'),
+      activityChangeRequests: record('sellers.activityChangeRequests'),
     },
     security: { openAlerts: record('security.openAlerts') },
     certification: {
@@ -258,6 +259,13 @@ describe('the bound work-queue sources', () => {
         live: false,
       },
       {
+        key: 'sellers.activity-requests',
+        panel: 'admin',
+        level: 'review',
+        requires: [SELLERS_BUSINESS_ACTIVITY_MANAGE.key],
+        live: false,
+      },
+      {
         key: 'catalog.brand-merges',
         panel: 'admin',
         level: 'review',
@@ -377,6 +385,7 @@ describe('the bound work-queue sources', () => {
       'reviews.moderationHeld',
       'reviews.moderationReported',
       'sellers.unhealthySellers',
+      'sellers.activityChangeRequests',
       'catalog.brandMerges',
       'catalog.categoryProposals',
       'catalog.photosNeedAttention',

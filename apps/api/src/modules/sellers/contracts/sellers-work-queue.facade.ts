@@ -22,6 +22,12 @@ export interface SellersWorkQueueFacade {
     context: CallContext,
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
+  /** The open business activity change requests (business activities v2 phase 3). */
+  activityChangeRequests(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
 }
 
 /** Nest token of the {@link SellersWorkQueueFacade}, provided and exported by `SellersModule`. */
