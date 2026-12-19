@@ -299,3 +299,39 @@ describe('Mondapac Intelligence tab', () => {
     expect(inHouseAnswerOf({ ...EMPTY, rollbacks: [ROLLBACK] })?.rollbacks).toHaveLength(1);
   });
 });
+
+describe('Mondapac Intelligence history', () => {
+  it('shows the first setting as cards with a chip for each setting', async () => {
+    const [first] = IN_HOUSE_CODES;
+    call.mockImplementation((method: string, path: string) =>
+      method === 'GET' && path.includes('/history')
+        ? ok({
+            history: [
+              {
+                code: first,
+                version: 3,
+                previousValue: null,
+                value: 'shadow',
+                changedAt: '2026-12-18T00:45:00Z',
+                changedBy: null,
+                note: 'Trial',
+                current: true,
+              },
+            ],
+          })
+        : ok(WITH_MODEL),
+    );
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <InHousePanel canManage csrfToken="tok" />
+      </NextIntlClientProvider>,
+    );
+    const card = (await screen.findByText('Version 3')).closest('li')!;
+    expect(within(card).getByText('Current')).toBeTruthy();
+    expect(within(card).getByText('Former team member')).toBeTruthy();
+    expect(screen.getAllByRole('radio').length).toBe(IN_HOUSE_CODES.length);
+    expect(
+      call.mock.calls.some(([, path]) => String(path).includes(`code=${first}&limit=21`)),
+    ).toBe(true);
+  });
+});

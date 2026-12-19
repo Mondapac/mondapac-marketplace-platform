@@ -359,6 +359,7 @@ import {
 } from './application/ports/culture-visibility-sources';
 import { CatalogActivitiesFacadeImplementation } from './presentation/catalog-activities.facade';
 import { BusinessActivitiesActiveQuery } from './application/use-cases/business-activities-active.use-case';
+import { BusinessActivityLabelsQuery } from './application/use-cases/business-activity-labels.use-case';
 import { CatalogAssistantFacadeImplementation } from './presentation/catalog-assistant.facade';
 import { CatalogSellerAssistantFacadeImplementation } from './presentation/catalog-seller-assistant.facade';
 import { CATALOG_INDEX_FACADE } from './contracts/catalog-index.facade';
@@ -571,6 +572,10 @@ import { BrandExport } from './application/use-cases/brand-export.use-case';
 import { BrandMerge } from './application/use-cases/brand-merge.use-case';
 import { BrandBulk } from './application/use-cases/brand-bulk.use-case';
 import { BrandMergeQueueDismiss } from './application/use-cases/brand-merge-queue-dismiss.use-case';
+import { UnlinkedBrandNameLink } from './application/use-cases/unlinked-brand-name-link.use-case';
+import { UnlinkedBrandNamesExport } from './application/use-cases/unlinked-brand-names-export.use-case';
+import { UnlinkedBrandNamesIgnore } from './application/use-cases/unlinked-brand-names-ignore.use-case';
+import { UnlinkedBrandNamesList } from './application/use-cases/unlinked-brand-names-list.use-case';
 import { BrandMergeQueueList } from './application/use-cases/brand-merge-queue-list.use-case';
 import { OwnBrandPropose } from './application/use-cases/own-brand-propose.use-case';
 import { BrandProductIdsQuery } from './application/use-cases/brand-product-ids.use-case';
@@ -579,6 +584,7 @@ import { PublicBrandsAzQuery } from './application/use-cases/public-brands-az.us
 import { PublicPhotoTileQuery } from './application/use-cases/public-photo-tile.use-case';
 import { PublicPhotoTileController } from './presentation/public-photo-tile.controller';
 import { BrandAdminController } from './presentation/brand-admin.controller';
+import { UnlinkedBrandNamesController } from './presentation/unlinked-brand-names.controller';
 import { AttributeAdminController } from './presentation/attribute-admin.controller';
 import { AttributeRelaxationController } from './presentation/attribute-relaxation.controller';
 import { OwnAttributeSuggestionsList } from './application/use-cases/own-attribute-suggestions-list.use-case';
@@ -695,6 +701,7 @@ import { CategoryRevisionList } from './application/use-cases/category-revision-
 import { CATEGORY_EDIT_STORE } from './application/ports/category-edit.store';
 import { BRAND_IMAGE_PROCESSOR } from './application/ports/brand-image-processor';
 import { BRAND_IMAGE_STORE } from './application/ports/brand-image.store';
+import { UNLINKED_BRAND_NAMES_STORE } from './application/ports/unlinked-brand-names.store';
 import { CATEGORY_IMAGE_STORE } from './application/ports/category-image.store';
 import {
   AGE_RULE_REGIONS,
@@ -987,6 +994,7 @@ const PORT = {
   store: CATEGORY_EDIT_STORE,
   categoryImages: CATEGORY_IMAGE_STORE,
   brandImages: BRAND_IMAGE_STORE,
+  unlinkedNames: UNLINKED_BRAND_NAMES_STORE,
   brandImageProcessor: BRAND_IMAGE_PROCESSOR,
   ageRules: CATEGORY_AGE_RULE_STORE,
   ageRuleRegions: AGE_RULE_REGIONS,
@@ -1344,6 +1352,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     PublicCategoryController,
     PublicProductImageController,
     BrandAdminController,
+    UnlinkedBrandNamesController,
     AttributeAdminController,
     AttributeRelaxationController,
     AttributeRestructureController,
@@ -1631,13 +1640,19 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       activityReader: true,
       policy: true,
+      treeReader: true,
     }),
     useCaseProvider(BusinessActivitiesActiveQuery, { unitOfWork: true, activityReader: true }),
+    useCaseProvider(BusinessActivityLabelsQuery, {
+      unitOfWork: true,
+      activityReader: true,
+      policy: true,
+    }),
     {
       provide: CATALOG_ACTIVITIES_FACADE,
-      inject: [BusinessActivitiesActiveQuery],
-      useFactory: (active: BusinessActivitiesActiveQuery) =>
-        new CatalogActivitiesFacadeImplementation(active),
+      inject: [BusinessActivitiesActiveQuery, BusinessActivityLabelsQuery],
+      useFactory: (active: BusinessActivitiesActiveQuery, labels: BusinessActivityLabelsQuery) =>
+        new CatalogActivitiesFacadeImplementation(active, labels),
     },
     useCaseProvider(BusinessActivityGet, { unitOfWork: true, activities: true }),
     useCaseProvider(BusinessActivityImpact, {
@@ -2599,6 +2614,31 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(BrandMergeQueueDismiss, {
       unitOfWork: true,
       brands: true,
+      clock: true,
+      audit: true,
+    }),
+    useCaseProvider(UnlinkedBrandNamesList, {
+      unitOfWork: true,
+      unlinkedNames: true,
+      brandEditProbe: true,
+    }),
+    useCaseProvider(UnlinkedBrandNamesExport, {
+      unitOfWork: true,
+      unlinkedNames: true,
+      sheetWriter: true,
+      clock: true,
+    }),
+    useCaseProvider(UnlinkedBrandNameLink, {
+      unitOfWork: true,
+      brands: true,
+      unlinkedNames: true,
+      clock: true,
+      audit: true,
+    }),
+    useCaseProvider(UnlinkedBrandNamesIgnore, {
+      unitOfWork: true,
+      unlinkedNames: true,
+      ids: true,
       clock: true,
       audit: true,
     }),

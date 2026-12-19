@@ -43,6 +43,7 @@ const brand = (n: number, over: Partial<BrandRow> = {}): BrandRow => ({
 const queued = (n: number, products: number, over: Partial<BrandRow> = {}): QueueBrand => ({
   ...brand(n, over),
   productCount: products,
+  sellerCount: Math.min(products, 2),
 });
 
 type Handler = ApiResult<unknown> | ((body: unknown) => ApiResult<unknown>);
@@ -104,6 +105,16 @@ const lists = (active: BrandRow[] = [], draft: BrandRow[] = [], archived: BrandR
   'GET catalog/admin/brands?status=draft': page(draft),
   'GET catalog/admin/brands?status=archived': page(archived),
   'GET catalog/admin/brands/merge-queue': ok(emptyQueue),
+  'GET catalog/admin/unlinked-brand-names': ok({
+    items: [],
+    total: 0,
+    page: 1,
+    pageSize: 1,
+    paging: 'prev-next',
+    hasNext: false,
+    openCount: 7,
+    capped: false,
+  }),
 });
 
 function mount(canEdit = true) {
@@ -537,6 +548,12 @@ describe('admin brands', () => {
       mountDuplicates();
       expect(await screen.findByText('“Saffron and Co”')).toBeTruthy();
       expect(screen.getByText('11 products')).toBeTruthy();
+      // Phase 3: each line has the brand's logo or monogram, a link to its page and its sellers.
+      expect(screen.getByRole('link', { name: '“Saffron & Co”' }).getAttribute('href')).toBe(
+        `/catalog/brands/${id(1)}`,
+      );
+      expect(screen.getAllByText('2 sellers').length).toBeGreaterThan(0);
+      expect(screen.getByText('1 seller')).toBeTruthy();
       expect(screen.getByLabelText('Merge into')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Merge 2 into Saffron & Co' }));
       const dialog = screen.getByRole('dialog');
@@ -612,6 +629,8 @@ describe('admin brands', () => {
       expect(screen.queryByRole('button', { name: /^Brands$/ })).toBeNull();
       const duplicates = await screen.findByRole('link', { name: 'Duplicates (1)' });
       expect(duplicates.getAttribute('href')).toBe('/catalog/brands/duplicates');
+      const unlinked = await screen.findByRole('link', { name: 'Unlinked names (7)' });
+      expect(unlinked.getAttribute('href')).toBe('/catalog/brands/unlinked');
       fireEvent.click(screen.getByRole('button', { name: 'All' }));
       await waitFor(() => expect(askedParams().some((p) => !p.has('status'))).toBe(true));
     });

@@ -1,11 +1,20 @@
 'use client';
 
-import { SaveBar, SettingsPage, SettingsViewOnlyBanner, type LastChangedValue } from '@mondapac/ui';
+import {
+  Banner,
+  Card,
+  SaveBar,
+  SettingsPage,
+  SettingsViewOnlyBanner,
+  type LastChangedValue,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useChangeHistory } from '../settings/last-changed.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
+import { BusinessActivitiesCard } from './business-activities-card.tsx';
+import type { BusinessActivitiesCardData } from './business-activities.ts';
 import type { StoreProfileView } from './types.ts';
 import type { StoreSettingsView } from './minimum-order.ts';
 import { useMinimumOrder } from './use-minimum-order.tsx';
@@ -31,6 +40,9 @@ export function StoreProfile({
   canEdit,
   claimTerms = [],
   settings = null,
+  activities = 'hidden',
+  locale = 'en',
+  requestChange = false,
 }: {
   readonly initial: StoreProfileView;
   readonly csrfToken: string;
@@ -39,6 +51,11 @@ export function StoreProfile({
   readonly claimTerms?: readonly string[];
   /** The store settings for the minimum order card; null hides the card. */
   readonly settings?: StoreSettingsView | null;
+  /** The Business activities card; `hidden` leaves it out. It is not part of the save bar. */
+  readonly activities?: BusinessActivitiesCardData | 'hidden' | 'unavailable';
+  readonly locale?: string;
+  /** Opens "Request a change…" at once (reached from a "no activity" message). */
+  readonly requestChange?: boolean;
 }) {
   const t = useTranslations();
   const chrome = useSettingsChrome();
@@ -106,6 +123,18 @@ export function StoreProfile({
       {profile.about(canEdit)}
       {profile.pictures(canEdit)}
       {minimum.section(canEdit)}
+      {activities === 'hidden' ? null : activities === 'unavailable' ? (
+        <Card title={t('store-profile.activities.title')}>
+          <Banner tone="critical">{t('store-profile.activities.unavailable')}</Banner>
+        </Card>
+      ) : (
+        <BusinessActivitiesCard
+          data={activities}
+          locale={locale}
+          csrfToken={csrfToken}
+          openOnLoad={requestChange}
+        />
+      )}
     </SettingsPage>
   );
 }

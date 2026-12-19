@@ -515,6 +515,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON sellers.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'sellers.seller_business_activities_one_main_key':
     'CREATE UNIQUE INDEX seller_business_activities_one_main_key ON sellers.seller_business_activities USING btree (market_id, seller_id) WHERE is_main',
+  // Business activities v2 phase 3: at most one open change request per seller.
+  'sellers.seller_activity_change_requests_one_open_key':
+    "CREATE UNIQUE INDEX seller_activity_change_requests_one_open_key ON sellers.seller_activity_change_requests USING btree (market_id, seller_id) WHERE (status = 'open'::text)",
   // Multi-culture package 1: at most one default culture per Market.
   'catalog.cultures_one_default_key':
     'CREATE UNIQUE INDEX cultures_one_default_key ON catalog.cultures USING btree (market_id) WHERE is_default',

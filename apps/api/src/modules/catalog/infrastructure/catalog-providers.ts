@@ -420,6 +420,10 @@ import {
 import { PrismaProductDetailsGapReader } from './prisma-product-details-gap.reader';
 import { BRAND_ASSIGNER, type BrandAssigner } from '../application/ports/brand-assigner';
 import {
+  UNLINKED_BRAND_NAMES_STORE,
+  type UnlinkedBrandNamesStore,
+} from '../application/ports/unlinked-brand-names.store';
+import {
   BUSINESS_ACTIVITY_REPOSITORY,
   type BusinessActivityRepository,
 } from '../application/ports/business-activity.repository';
@@ -475,6 +479,7 @@ import {
   type AdminCategoryReader,
 } from '../application/ports/admin-category.reader';
 import { PrismaBrandAssigner } from './prisma-brand.assigner';
+import { PrismaUnlinkedBrandNamesStore } from './prisma-unlinked-brand-names.store';
 
 const CATALOG_SECRET = Symbol('CATALOG_SECRET');
 
@@ -936,6 +941,12 @@ export const catalogProviders: readonly Provider[] = [
     provide: BRAND_ASSIGNER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): BrandAssigner => new PrismaBrandAssigner(prisma),
+  },
+  {
+    provide: UNLINKED_BRAND_NAMES_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): UnlinkedBrandNamesStore =>
+      new PrismaUnlinkedBrandNamesStore(prisma),
   },
   {
     provide: OFFER_REPOSITORY,

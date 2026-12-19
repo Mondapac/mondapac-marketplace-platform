@@ -5675,9 +5675,16 @@
       "load-more": "Show older changes",
       "more-failed": "Older changes could not be loaded.",
       "who-platform": "Mondapac",
-      "who-unnamed": "Someone",
-      "changed": "Changed: {fields}",
-      "saved": "Saved"
+      "who-unnamed": "Former team member",
+      "saved": "Saved",
+      "summary": "{count, plural, one {# setting changed} other {# settings changed}}",
+      "setting": "Setting",
+      "before": "Before",
+      "after": "After",
+      "on": "On",
+      "off": "Off",
+      "empty-value": "—",
+      "changed-value": "Changed"
     },
     "drawer": {
       "close": "Close",
@@ -13912,7 +13919,8 @@
         "alt-long": "The description is too long (200 characters at most).",
         "refused": "The server did not accept this value.",
         "blocked-term": "This text has a word that is not allowed. Change the wording."
-      }
+      },
+      "reload": "Reload"
     },
     "confirm": {
       "approve": {
@@ -13956,7 +13964,9 @@
       "cancel": "Cancel",
       "confirm-title": "Merge into {name}?",
       "confirm-yes": "{count, plural, one {Merge # value} other {Merge # values}}",
-      "confirm-body": "{count, plural, one {# other value is} other {# other values are}} archived and {moved, plural, one {# product moves} other {# products move}} to {name}. The old names stay as aliases."
+      "confirm-body": "{count, plural, one {# other value is} other {# other values are}} archived and {moved, plural, one {# product moves} other {# products move}} to {name}. The old names stay as aliases.",
+      "sellers": "{count, plural, one {# seller} other {# sellers}}",
+      "logo-alt": "Logo of {name}"
     },
     "bulk": {
       "reason": {
@@ -14203,6 +14213,145 @@
       "merged": "This brand was merged into {name}. It cannot be changed.",
       "reload": "Show the latest version",
       "created-spellings-left": "The brand was created. Its other spellings are not saved yet: fix them and save again."
+    },
+    "unlinked": {
+      "title": "Unlinked brand names",
+      "button": "Unlinked names",
+      "button-count": "Unlinked names ({count, number})",
+      "back-to-brands": "Back to brands",
+      "list": {
+        "title": "Unlinked brand names",
+        "tabs": "Unlinked name views",
+        "tab": {
+          "open": "Open",
+          "ignored": "Ignored"
+        },
+        "search": {
+          "label": "Search names",
+          "placeholder": "Name as typed"
+        },
+        "filter": {
+          "title": "Filter names",
+          "name": {
+            "onlyFromSeveralSellers": "Sellers"
+          },
+          "value": {
+            "onlyFromSeveralSellers": "Two or more"
+          }
+        },
+        "sort": {
+          "by": "Sort by",
+          "order": "Order",
+          "field": {
+            "products": "Products",
+            "sellers": "Sellers",
+            "spellings": "Spellings",
+            "name": "Name"
+          },
+          "az": {
+            "first": "A to Z",
+            "second": "Z to A"
+          },
+          "date": {
+            "first": "Newest first",
+            "second": "Oldest first"
+          },
+          "count": {
+            "first": "Most first",
+            "second": "Fewest first"
+          }
+        },
+        "sorted": "Sorted by {field}, {order}",
+        "col": {
+          "name": "Name as typed",
+          "products": "Products",
+          "sellers": "Sellers",
+          "spellings": "Spellings",
+          "closest": "Closest brand"
+        },
+        "chip-search": "Search: {text}",
+        "loading": "Loading names",
+        "match": "{count, plural, one {# name matches} other {# names match}}",
+        "range": "{from}–{to} of {total}",
+        "too-many": "More than {limit} names match. Add a search to see the rest.",
+        "no-access": "You do not have access to the brands.",
+        "error": {
+          "unavailable": "The names could not be loaded. Check your connection and try again.",
+          "refused": "The search cannot be used. Change it and try again."
+        },
+        "empty": {
+          "title": "No unlinked names",
+          "body": "Brand names sellers type that match no brand show here.",
+          "no-match": "No names match",
+          "no-match-help": "Change the search or clear it."
+        },
+        "select": {
+          "page": "Select all names on this page",
+          "page-short": "Select all on this page",
+          "row": "Select {name}"
+        },
+        "selection": {
+          "selected": "{count, plural, one {# name selected} other {# names selected}}",
+          "all": "{count, plural, one {The # matching name is selected} other {All # matching names are selected}}",
+          "all-open": "All matching names are selected",
+          "select-all": "Select all {count, number} matching",
+          "select-all-open": "Select all matching",
+          "clear": "Clear selection"
+        },
+        "actions": {
+          "header": "Actions",
+          "for": "Actions for {name}",
+          "link": "Link to brand…",
+          "create": "Create brand…",
+          "open-closest": "Open {name}",
+          "ignore": "Ignore",
+          "unignore": "Stop ignoring"
+        },
+        "bulk": {
+          "button": "Bulk action",
+          "selected": "{count, plural, one {# name selected} other {# names selected}}",
+          "all-open": "All matching names selected",
+          "export": "Export…",
+          "ignore": "Ignore",
+          "unignore": "Stop ignoring"
+        },
+        "export": {
+          "title": "Export unlinked names",
+          "body": "The file holds every name the current view, search and filters match.",
+          "legend": "File format",
+          "csv": "CSV",
+          "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+          "xlsx": "XLSX",
+          "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+          "confirm": "Export",
+          "cancel": "Cancel",
+          "pending": "Preparing the file",
+          "done": "File downloaded",
+          "too-large": "More than {max} names match. Narrow the filter and export again.",
+          "unavailable": "The file could not be made. Try again in a moment."
+        },
+        "also": "Also typed as {spellings}",
+        "also-more": "{count, plural, one {and # more} other {and # more}}",
+        "no-closest": "No close brand",
+        "link-to": "Link to {name}"
+      },
+      "link": {
+        "title": "Link “{name}” to a brand",
+        "body": "{count, plural, one {The spelling becomes an alias of the brand you pick} other {The # spellings become aliases of the brand you pick}}, and {products, plural, one {# product gets} other {# products get}} that brand.",
+        "search": "Find a live brand",
+        "target": "Brand",
+        "pick": "Pick a brand",
+        "none": "No live brand matches. Change the search, or create a brand from this name.",
+        "cancel": "Cancel",
+        "yes": "Link",
+        "done": "“{name}” is linked to {brand}. {count, plural, =0 {No product changed.} one {# product now has this brand.} other {# products now have this brand.}}"
+      },
+      "ignored": "{count, plural, =0 {Nothing changed.} one {# name is ignored.} other {# names are ignored.}}",
+      "unignored": "{count, plural, =0 {Nothing changed.} one {# name is back in Open.} other {# names are back in Open.}}",
+      "ignore-error": "The names could not be changed. Try again.",
+      "from-name": "This brand is made from the name sellers typed: “{name}”. After you save, those products are linked to it.",
+      "linked-after-create": "{count, plural, =0 {No product changed.} one {# product now has this brand.} other {# products now have this brand.}}",
+      "link-after-create-failed": "The brand is saved, but the typed name could not be linked. Link it from the Unlinked names page."
     }
   },
   "reviews-moderation": {
@@ -17713,21 +17862,11 @@
     },
     "history": {
       "section": "History",
-      "intro": "The latest 50 changes of one setting. Restoring makes a new change and always asks for your two-step code.",
-      "setting": "Setting",
-      "show": "Show history",
-      "list": "Changes",
-      "empty": "No changes yet. The default is in force.",
-      "failed": "Couldn't load the history.",
+      "intro": "The changes of one setting, newest first. Restoring makes a new change and always asks for your two-step code.",
       "default": "default",
-      "current": "In force",
-      "unknown": "an admin",
-      "change": "Version {version}: {before} to {after}",
-      "by-at": "{name}, {when}",
       "restore": "Restore version {version}",
       "restore-value": "Restore version {version}: {value}",
-      "restore-default": "Restore the default",
-      "capped": "Older changes are in the audit log."
+      "restore-default": "Restore the default"
     },
     "error": {
       "invalid": "This value isn't allowed.",
@@ -18178,21 +18317,11 @@
     },
     "history": {
       "section": "History",
-      "intro": "The latest 50 changes of one setting. Restoring makes a new change and always asks for your two-step code.",
-      "setting": "Setting",
-      "show": "Show history",
-      "list": "Changes",
-      "empty": "No changes yet. The default is in force.",
-      "failed": "Couldn't load the history.",
+      "intro": "The changes of one setting, newest first. Restoring makes a new change and always asks for your two-step code.",
       "default": "default",
-      "current": "In force",
-      "unknown": "an admin",
-      "change": "Version {version}: {before} to {after}",
-      "by-at": "{name}, {when}",
       "restore": "Restore version {version}",
       "restore-value": "Restore version {version}: {value}",
-      "restore-default": "Restore the default",
-      "capped": "Older changes are in the audit log."
+      "restore-default": "Restore the default"
     },
     "error": {
       "invalid": "A choice isn't allowed. Check the models and the threshold.",
@@ -22299,6 +22428,21 @@
           "Each change is kept in the history and the audit log."
         ],
         "related": []
+      },
+      "catalog-brands-unlinked": {
+        "title": "Unlinked brand names",
+        "about": "Brand names sellers typed on published products that match no brand. Link a name to a brand (its spellings become aliases and the products get the brand), create a brand from it, or ignore it.",
+        "good": [],
+        "related": [
+          {
+            "label": "Brands",
+            "href": "/catalog/brands"
+          },
+          {
+            "label": "Duplicate brands",
+            "href": "/catalog/brands/duplicates"
+          }
+        ]
       }
     },
     "tabbed": {
@@ -24095,18 +24239,8 @@
     },
     "history": {
       "section": "History",
-      "intro": "The latest changes of one setting, newest first. Older changes stay in the audit log.",
-      "setting": "Setting",
-      "loading": "Loading…",
-      "failed": "Couldn't load the history. Try again.",
-      "empty": "Not changed yet.",
-      "list": "Changes",
-      "change": "Version {version}: {before} → {after}",
-      "current": "In force",
-      "by-at": "{name}, {when}",
-      "unknown": "An admin",
-      "initial": "Initial value",
-      "capped": "Showing the latest 50 changes."
+      "intro": "The changes of one setting, newest first. Choose the setting above the list.",
+      "initial": "Initial value"
     },
     "error": {
       "invalid": "One of these values isn't allowed.",
@@ -25344,7 +25478,6 @@
       "load-failed": "Couldn't load the history.",
       "row-title": "Version {version}",
       "current": "Current",
-      "row-who": "{who} · {when}",
       "restore": "Restore",
       "restore-version": "Restore version {version}",
       "restore-blocked": "Save or discard your changes first.",
@@ -25415,5 +25548,21 @@
     },
     "manage-only": "Only admins who manage SEO can change these.",
     "read-only-edit": "You can change the indexing switch, contact details and codes, but not the other settings."
+  },
+  "setting-history": {
+    "setting": "Setting",
+    "before": "Before",
+    "after": "After",
+    "version": "Version {version}",
+    "current": "Current",
+    "unknown": "Former team member",
+    "summary": "{setting} changed",
+    "summary-note": "{setting} changed · Note: {note}",
+    "loading": "Loading history",
+    "empty": "No changes yet.",
+    "failed": "Couldn't load the history.",
+    "retry": "Try again",
+    "load-more": "Show older changes",
+    "more-failed": "Older changes could not be loaded."
   }
 }

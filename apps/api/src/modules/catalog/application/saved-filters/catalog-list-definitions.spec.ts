@@ -10,6 +10,7 @@ import { CategoryChangeList } from '../use-cases/category-change-list.use-case';
 import { AttributeAdminList } from '../use-cases/attribute-admin-list.use-case';
 import { AttributeSuggestionList } from '../use-cases/attribute-suggestion-list.use-case';
 import { BrandList } from '../use-cases/brand-list.use-case';
+import { UnlinkedBrandNamesList } from '../use-cases/unlinked-brand-names-list.use-case';
 import { BusinessActivityList } from '../use-cases/business-activity-list.use-case';
 import { CategoryProposalList } from '../use-cases/category-proposal-list.use-case';
 import { OwnAttributeSuggestionsList } from '../use-cases/own-attribute-suggestions-list.use-case';
@@ -38,7 +39,7 @@ const fieldsOf = (list: ListDefinition, payload: unknown) => {
 const UUID = '0199aaaa-0000-7000-8000-000000000001';
 
 describe('the catalog phase 2 saved-filter lists', () => {
-  it('registers the fifteen admin lists and the two seller lists, each in the audit vocabulary', () => {
+  it('registers the sixteen admin lists and the two seller lists, each in the audit vocabulary', () => {
     expect(CATALOG_PHASE2_LISTS.map((list) => list.listKey)).toEqual([
       'admin.catalog.variants',
       'admin.catalog.variant-requests',
@@ -48,6 +49,7 @@ describe('the catalog phase 2 saved-filter lists', () => {
       'admin.catalog.products-missing-details',
       'admin.catalog.attribute-suggestions',
       'admin.catalog.brands',
+      'admin.catalog.unlinked-brand-names',
       'admin.catalog.business-activities',
       'admin.catalog.tags',
       'admin.catalog.tag-suggestions',
@@ -77,6 +79,7 @@ describe('the catalog phase 2 saved-filter lists', () => {
       ['admin.catalog.products-missing-details', ProductsMissingDetailsList],
       ['admin.catalog.attribute-suggestions', AttributeSuggestionList],
       ['admin.catalog.brands', BrandList],
+      ['admin.catalog.unlinked-brand-names', UnlinkedBrandNamesList],
       ['admin.catalog.business-activities', BusinessActivityList],
       ['admin.catalog.tags', TopicList],
       ['admin.catalog.tag-suggestions', TopicSuggestionList],
@@ -288,6 +291,27 @@ describe('the catalog phase 2 saved-filter lists', () => {
       expect(fieldsOf(list, { v: 1, filters, sort: 'name', direction: 'asc' })).toEqual([
         { path, code },
       ]);
+    });
+  });
+
+  describe('admin.catalog.unlinked-brand-names', () => {
+    const list = byKey('admin.catalog.unlinked-brand-names');
+    it('keeps the view, the switch and the search', () => {
+      const payload = {
+        v: 1,
+        q: 'nestle',
+        filters: { view: 'ignored', onlyFromSeveralSellers: 'true' },
+        sort: 'products',
+        direction: 'desc',
+      };
+      const result = list.parsePayload(payload);
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(list.parsePayload(result.value)).toEqual(result);
+    });
+    it('refuses an unknown view', () => {
+      expect(
+        fieldsOf(list, { v: 1, filters: { view: 'x' }, sort: 'products', direction: 'desc' }),
+      ).toEqual([{ path: 'payload.filters.view', code: 'value' }]);
     });
   });
 

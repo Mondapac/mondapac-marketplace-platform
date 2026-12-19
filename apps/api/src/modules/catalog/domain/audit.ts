@@ -849,6 +849,28 @@ export const BrandMergeDismissedAudit = defineAuditAction({
   after: { groupSize: auditField.integer() },
 });
 
+/** The audit target type of a brand text an admin set aside (brands v2 phase 3, Unlinked names). */
+export const CATALOG_IGNORED_BRAND_NAME_TARGET = 'catalog.ignored-brand-name';
+
+/**
+ * An admin set an unlinked brand text aside ("Ignore" on the Unlinked names page). The count of
+ * products it had, never the text.
+ */
+export const BrandNameIgnoredAudit = defineAuditAction({
+  action: 'catalog.brand-name.ignored',
+  targetType: CATALOG_IGNORED_BRAND_NAME_TARGET,
+  actors: ['authenticated'],
+  after: { productCount: auditField.integer() },
+});
+
+/** An admin brought a set-aside brand text back to the Open view ("Stop ignoring"). */
+export const BrandNameUnignoredAudit = defineAuditAction({
+  action: 'catalog.brand-name.unignored',
+  targetType: CATALOG_IGNORED_BRAND_NAME_TARGET,
+  actors: ['authenticated'],
+  after: { productCount: auditField.integer() },
+});
+
 /** The audit target type of a feature set, stored as an attribute family (package A4). */
 export const CATALOG_ATTRIBUTE_FAMILY_TARGET = 'catalog.attribute-family';
 
@@ -1487,6 +1509,8 @@ export const CATALOG_AUDIT_ACTIONS = [
   BrandMergeDismissedAudit,
   BrandImageUploadedAudit,
   BrandAliasesChangedAudit,
+  BrandNameIgnoredAudit,
+  BrandNameUnignoredAudit,
   AttributeFamilyCreatedAudit,
   AttributeFamilyRevisedAudit,
   AttributeImportRanAudit,
