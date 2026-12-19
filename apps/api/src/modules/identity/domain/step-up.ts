@@ -20,6 +20,7 @@ export const STEP_UP_ACTION_KEYS = [
   'catalog.photo-cutout.change',
   'catalog.photo-studio.change',
   'catalog.photo-studio.reprocess',
+  'catalog.seller-category-exception.change',
   'commission-payouts.commission-rate.edit',
   'commission-payouts.dispute.attribute',
   'commission-payouts.payout-hold.place',
