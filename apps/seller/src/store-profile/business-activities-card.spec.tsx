@@ -196,6 +196,33 @@ describe('BusinessActivitiesCard', () => {
     expect(screen.getByRole('button', { name: 'Request a change…' })).toBeTruthy();
   });
 
+  it('reads the requests again when the withdrawal finds it decided meanwhile', async () => {
+    const open = request({ version: 3 });
+    const decided = request({
+      version: 4,
+      status: 'approved',
+      decidedAt: '2026-12-19T01:00:00Z',
+    });
+    call
+      .mockResolvedValueOnce({
+        ok: false,
+        failure: { status: 409, code: 'activity-request.not-open' },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        body: { assigned: decided.requested, open: null, latest: [decided] },
+      });
+    mount(data({ open, latest: [open] }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw request' }));
+
+    expect(await screen.findByText(/decided or changed meanwhile/)).toBeTruthy();
+    expect(call).toHaveBeenLastCalledWith('GET', 'sellers/own-activity-requests');
+    expect(await screen.findByText(/Your request was approved on/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Request a change…' })).toBeTruthy();
+  });
+
   it('shows the reason of the latest turned-down request', () => {
     const decided = request({
       status: 'turned-down',

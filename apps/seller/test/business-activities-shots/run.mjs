@@ -34,7 +34,20 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH 
 const browser = await chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
 );
-const all = ['card', 'open', 'turned-down', 'none', 'dialog'];
+const all = (process.env.SHOTS_ONLY ?? '').split(',').filter(Boolean);
+if (all.length === 0) {
+  all.push(
+    'card',
+    'open',
+    'turned-down',
+    'none',
+    'load-error',
+    'dialog',
+    'dialog-unchanged',
+    'dialog-too-many',
+    'dialog-open-exists',
+  );
+}
 for (const scheme of ['light', 'dark']) {
   for (const scenario of all) {
     for (const width of [1280, 768, 375]) {
@@ -50,6 +63,14 @@ for (const scheme of ['light', 'dark']) {
         scheme,
       );
       await page.waitForTimeout(200);
+      if (scenario.startsWith('dialog-')) {
+        // Unchanged sends as it opened; the API refusals first remove Bakery.
+        if (scenario !== 'dialog-unchanged') {
+          await page.getByRole('button', { name: 'Remove Bakery' }).click();
+        }
+        await page.getByRole('button', { name: 'Send request' }).click();
+        await page.waitForTimeout(200);
+      }
       const over = await page.evaluate(
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );

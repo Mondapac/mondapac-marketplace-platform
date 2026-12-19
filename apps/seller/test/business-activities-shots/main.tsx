@@ -1,4 +1,5 @@
-import { NextIntlClientProvider } from 'next-intl';
+import { Banner, Card } from '@mondapac/ui';
+import { NextIntlClientProvider, useTranslations } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
@@ -56,20 +57,37 @@ const turnedDown = request({
 const requests: Record<string, ActivityRequests> = {
   card: { assigned, open: null, latest: [] },
   dialog: { assigned, open: null, latest: [] },
+  'dialog-unchanged': { assigned, open: null, latest: [] },
+  'dialog-too-many': { assigned, open: null, latest: [] },
+  'dialog-open-exists': { assigned, open: null, latest: [] },
   open: { assigned, open, latest: [open] },
   'turned-down': { assigned, open: null, latest: [turnedDown] },
   none: { assigned: { mainActivityId: null, extraActivityIds: [] }, open: null, latest: [] },
 };
 
+// The card when a read failed: the page draws this instead (store-profile.tsx).
+function LoadError() {
+  const t = useTranslations();
+  return (
+    <Card title={t('store-profile.activities.title')}>
+      <Banner tone="critical">{t('store-profile.activities.unavailable')}</Banner>
+    </Card>
+  );
+}
+
 createRoot(globalThis.document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" timeZone="Australia/Brisbane" messages={messages}>
     <main className="mx-auto max-w-3xl p-4 sm:p-8">
-      <BusinessActivitiesCard
-        data={{ requests: requests[scenario] ?? requests['card']!, catalogue }}
-        locale="en-AU"
-        csrfToken="csrf"
-        openOnLoad={scenario === 'dialog'}
-      />
+      {scenario === 'load-error' ? (
+        <LoadError />
+      ) : (
+        <BusinessActivitiesCard
+          data={{ requests: requests[scenario] ?? requests['card']!, catalogue }}
+          locale="en-AU"
+          csrfToken="csrf"
+          openOnLoad={scenario.startsWith('dialog')}
+        />
+      )}
     </main>
   </NextIntlClientProvider>,
 );

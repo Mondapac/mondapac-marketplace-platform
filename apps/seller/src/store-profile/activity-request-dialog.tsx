@@ -204,7 +204,8 @@ export function ActivityRequestDialog({
           dir="auto"
           error={fieldError('note')}
           counter={t('store-profile.activities.request.note.counter', {
-            count: note.length,
+            // The API counts characters (code points), not UTF-16 units.
+            count: [...note].length,
             max: ACTIVITY_NOTE_MAX,
           })}
           onChange={(event) => setNote(event.target.value)}

@@ -94,7 +94,13 @@ export function BusinessActivitiesCard({
       window.location.assign('/session-ended');
       return;
     }
-    setProblem(requestProblemOf(result.failure));
+    const found = requestProblemOf(result.failure);
+    setProblem(found);
+    // Decided or changed meanwhile: show the request as it is now.
+    if (found.form === 'store-profile.activities.request.error.stale') {
+      const fresh = await callApi<ActivityRequests>('GET', ACTIVITY_REQUESTS_PATH);
+      if (fresh.ok) setRequests(fresh.body);
+    }
   }
 
   const extras = assigned.extraActivityIds.map(named);
