@@ -234,9 +234,13 @@ export function AiModelsPanel({
       } else {
         const key = gatewayProblemOf(result.failure);
         setProblem(key);
-        if (key === 'conflict' && !(await reload())) {
-          setProblem('refresh');
-          setStale(true);
+        if (key === 'conflict') {
+          // Someone saved first: the settings and the history on screen are both read again.
+          setHistoryKey((current) => current + 1);
+          if (!(await reload())) {
+            setProblem('refresh');
+            setStale(true);
+          }
         }
         setFieldProblems(fieldProblemsOf(result.failure.details?.fields ?? [], t));
       }
@@ -277,14 +281,15 @@ export function AiModelsPanel({
       setNoteError('required');
       return;
     }
-    await write('POST', MODELS_REVERT_PATH, {
+    const restored = await write('POST', MODELS_REVERT_PATH, {
       code,
       version,
       expectedVersion: find(rows, code).version,
       ...(note.trim() === '' ? {} : { note: note.trim() }),
     });
-    // Saved or refused as stale, the history on screen is the one to read again.
-    setHistoryKey((key) => key + 1);
+    // A restore that saved is a new version to show; a stale one reads the history again in
+    // `write`, and any other refusal changed nothing.
+    if (restored) setHistoryKey((key) => key + 1);
   }
 
   const setList = (task: Task, list: readonly string[]) =>

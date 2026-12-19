@@ -309,7 +309,7 @@ describe('ReviewsSettingsPanel', () => {
     expect(sent()[0]?.[1]).toBe(
       'settings/admin/reviews/history?code=reviews-emergency-stop&limit=21',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Status', pressed: false }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Status', checked: false }));
     await vi.waitFor(() =>
       expect(sent().at(-1)?.[1]).toBe(
         'settings/admin/reviews/history?code=reviews-status&limit=21',

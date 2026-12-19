@@ -1,9 +1,11 @@
 'use client';
 
 import {
+  absoluteTime,
   Badge,
   Banner,
   Button,
+  ChoiceChips,
   relativeTime,
   SettingsHistoryList,
   type SettingsHistoryItem,
@@ -70,6 +72,8 @@ export function SettingHistoryCards({
   const [moreFailed, setMoreFailed] = useState(false);
   // Every read carries a ticket; an answer whose ticket is no longer the latest is dropped.
   const ticket = useRef(0);
+  // "Try again" after a failed first read asks for it once more.
+  const [attempt, setAttempt] = useState(0);
 
   const read = useCallback(
     async (wanted: string, before: number | null) => {
@@ -102,7 +106,7 @@ export function SettingHistoryCards({
       setEntries(rows.slice(0, PAGE));
       setMore(rows.length > PAGE);
     })();
-  }, [code, read, reloadKey]);
+  }, [code, read, reloadKey, attempt]);
 
   async function older() {
     const last = entries?.at(-1);
@@ -126,7 +130,8 @@ export function SettingHistoryCards({
     title: t('version', { version: entry.version }),
     badges: entry.current ? <Badge tone="info">{t('current')}</Badge> : undefined,
     who: entry.changedBy ?? t('unknown'),
-    when: relativeTime(entry.changedAt, locale),
+    when: absoluteTime(entry.changedAt, locale),
+    whenHint: relativeTime(entry.changedAt, locale),
     dateTime: entry.changedAt,
     what:
       entry.note === null
@@ -144,31 +149,36 @@ export function SettingHistoryCards({
 
   return (
     <div className="flex flex-col gap-3 py-4">
-      <div role="group" aria-label={t('setting')} className="flex flex-wrap gap-2 px-5">
-        {codes.map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={option === code}
-            onClick={() => setCode(option)}
-            className={`min-h-(--mp-size-control) rounded-full border px-3 text-sm focus-visible:outline-2 focus-visible:outline-focus ${
-              option === code
-                ? 'border-accent bg-selected font-medium text-link'
-                : 'border-line bg-surface text-fg hover:bg-muted'
-            }`}
-          >
-            {labelOf(option)}
-          </button>
-        ))}
+      <div className="px-5">
+        <ChoiceChips
+          label={t('setting')}
+          value={code}
+          options={codes.map((option) => ({ value: option, label: labelOf(option) }))}
+          onChange={setCode}
+        />
       </div>
       {failed ? (
-        <div className="px-5">
+        <div className="flex flex-col items-start gap-3 px-5">
           <Banner tone="critical">{t('failed')}</Banner>
+          <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
+            {t('retry')}
+          </Button>
         </div>
       ) : entries === null ? (
-        <p role="status" className="px-5 text-sm text-fg-muted">
-          {t('loading')}
-        </p>
+        <div role="status" className="px-5">
+          <span className="sr-only">{t('loading')}</span>
+          <ul aria-hidden="true" className="flex flex-col gap-2">
+            {[0, 1, 2].map((row) => (
+              <li
+                key={row}
+                className="flex flex-col gap-2 rounded-md border border-line p-4 motion-safe:animate-pulse"
+              >
+                <span className="h-3 w-2/5 rounded-sm bg-muted" />
+                <span className="h-3 w-3/5 rounded-sm bg-muted" />
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : entries.length === 0 ? (
         <p className="px-5 text-sm">{t('empty')}</p>
       ) : (

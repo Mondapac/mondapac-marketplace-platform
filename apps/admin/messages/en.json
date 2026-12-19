@@ -25398,12 +25398,13 @@
     "after": "After",
     "version": "Version {version}",
     "current": "Current",
-    "unknown": "Someone",
+    "unknown": "Former team member",
     "summary": "{setting} changed",
     "summary-note": "{setting} changed · Note: {note}",
     "loading": "Loading history",
     "empty": "No changes yet.",
     "failed": "Couldn't load the history.",
+    "retry": "Try again",
     "load-more": "Show older changes",
     "more-failed": "Older changes could not be loaded."
   }

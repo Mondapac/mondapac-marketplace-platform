@@ -185,7 +185,7 @@ describe('Settings › AI Gateway', () => {
   it('lists the history as cards and restores a version with the version in force', async () => {
     routed({ history: [{ ...entry, version: 2, value: 'none', current: true }, entry] });
     view();
-    fireEvent.click(screen.getByRole('button', { name: 'Market, per day' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Market, per day' }));
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith(
         'GET',
@@ -210,7 +210,7 @@ describe('Settings › AI Gateway', () => {
   it('can restore the default from the oldest entry', async () => {
     routed({ history: [entry] });
     view();
-    fireEvent.click(screen.getByRole('button', { name: 'Market, per day' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Market, per day' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Restore the default' }));
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith(
@@ -232,8 +232,8 @@ describe('Settings › AI Gateway', () => {
         : ok({ history: [] }),
     );
     view();
-    fireEvent.click(screen.getByRole('button', { name: 'Market, per day' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Guests, per day' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Market, per day' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Guests, per day' }));
     release({ ok: true, status: 200, body: { history: [entry] } });
     await Promise.resolve();
     await Promise.resolve();

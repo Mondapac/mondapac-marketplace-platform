@@ -129,7 +129,11 @@ export function AiGatewayPanel({
       } else {
         const key = gatewayProblemOf(result.failure);
         setProblem(key);
-        if (key === 'conflict' && !(await reload())) setProblem('refresh');
+        if (key === 'conflict') {
+          // Someone saved first: the settings and the history on screen are both read again.
+          setHistoryKey((current) => current + 1);
+          if (!(await reload())) setProblem('refresh');
+        }
       }
     }
     setBusy(null);
@@ -187,14 +191,15 @@ export function AiGatewayPanel({
   async function restore(code: string, version: number) {
     const sent = needNote(code === STOP_CODE);
     if (sent === false) return;
-    await write('revert', 'POST', GATEWAY_REVERT_PATH, {
+    const restored = await write('revert', 'POST', GATEWAY_REVERT_PATH, {
       code,
       version,
       expectedVersion: find(rows, code).version,
       ...(sent === null ? {} : { note: sent }),
     });
-    // Saved or refused as stale, the list on screen is the one to refresh.
-    setHistoryKey((key) => key + 1);
+    // A restore that saved is a new version to show; a stale one reads the history again in
+    // `write`, and any other refusal changed nothing.
+    if (restored) setHistoryKey((key) => key + 1);
   }
 
   const disabled = !canManage || busy !== null;
