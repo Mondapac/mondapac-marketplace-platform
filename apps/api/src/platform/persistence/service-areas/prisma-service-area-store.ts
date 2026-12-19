@@ -4,6 +4,10 @@ import { postcodeEntryText, storableEntries } from '../../market-config/postcode
 import type { AreaBoundary, BoundarySource } from '../../market-config/service-area-boundaries';
 import type {
   SeededServiceArea,
+  ServiceAreaArchive,
+  ServiceAreaCreate,
+  ServiceAreaEdit,
+  ServiceAreaOutlineWrite,
   ServiceAreaChangeKind,
   ServiceAreaHistoryRow,
   ServiceAreaStore,
@@ -109,7 +113,7 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
     if (codes.length === 0) return [];
     const rows = await this.prisma.tx(market).serviceAreaOutline.findMany({
       where: { marketId: market.marketId, tenantId: market.tenantId, areaCode: { in: [...codes] } },
-      select: { areaCode: true, boundary: true, source: true },
+      select: { areaCode: true, boundary: true, source: true, postcodes: true },
       orderBy: { areaCode: 'asc' },
     });
     return rows.map((row) => {
@@ -118,6 +122,9 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
         code: row.areaCode,
         boundary: row.boundary as unknown as AreaBoundary,
         source: { name: source.name, licence: source.licence, attribution: source.attribution },
+        postcodes: Array.isArray(row.postcodes)
+          ? row.postcodes.filter((entry): entry is string => typeof entry === 'string')
+          : [],
       };
     });
   }
@@ -150,22 +157,7 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
     });
     if (inserted.count === 0) return false;
     const entries = storableEntries(area.postcodes);
-    await tx.serviceAreaPostcode.createMany({
-      data: entries.map((entry, position) => ({
-        ...scope,
-        id: services.ids.next<'ServiceAreaPostcode'>(),
-        areaCode: area.code,
-        position,
-        ...(entry.kind === 'exact'
-          ? { length: null, low: null, high: null, exact: entry.value }
-          : {
-              length: entry.interval.length,
-              low: BigInt(entry.interval.low),
-              high: BigInt(entry.interval.high),
-              exact: null,
-            }),
-      })),
-    });
+    await this.insertEntries(market, area.code, area.postcodes, services.ids);
     if (outline !== null) {
       await tx.serviceAreaOutline.create({
         data: {
@@ -244,6 +236,205 @@ export class PrismaServiceAreaStore implements ServiceAreaStore {
       },
     });
     return version;
+  }
+
+  async insertCreated(
+    market: MarketContext,
+    area: ServiceAreaCreate,
+    services: { readonly ids: IdGenerator; readonly clock: Clock },
+  ): Promise<boolean> {
+    const tx = this.prisma.tx(market);
+    const scope = { marketId: market.marketId, tenantId: market.tenantId };
+    const at = timestampOf(services.clock);
+    const inserted = await tx.serviceArea.createMany({
+      data: [
+        {
+          ...scope,
+          code: area.code,
+          names: { ...area.names },
+          region: area.region,
+          sellerOnboardingEnabled: false,
+          deliveryEnabled: false,
+          version: 1,
+          createdAt: at,
+          createdByAccountId: area.by,
+          updatedAt: at,
+          updatedByAccountId: area.by,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    if (inserted.count === 0) return false;
+    await this.insertEntries(market, area.code, area.postcodes, services.ids);
+    if (area.outline !== null) await this.writeOutline(market, area.code, area.outline, 1, at);
+    await tx.serviceAreaHistory.create({
+      data: {
+        ...scope,
+        id: services.ids.next<'ServiceAreaHistory'>(),
+        areaCode: area.code,
+        version: 1,
+        change: 'created',
+        before: undefined,
+        after: {
+          names: { ...area.names },
+          region: area.region,
+          sellerOnboardingEnabled: false,
+          deliveryEnabled: false,
+          postcodes: [...area.postcodes],
+          outline: area.outline !== null,
+        },
+        changedAt: at,
+        changedByAccountId: area.by,
+        note: area.note,
+      },
+    });
+    return true;
+  }
+
+  async updateArea(
+    market: MarketContext,
+    edit: ServiceAreaEdit,
+    services: { readonly ids: IdGenerator; readonly clock: Clock },
+  ): Promise<number | null> {
+    const tx = this.prisma.tx(market);
+    const scope = { marketId: market.marketId, tenantId: market.tenantId };
+    const at = timestampOf(services.clock);
+    const version = edit.expectedVersion + 1;
+    const updated = await tx.serviceArea.updateMany({
+      where: { ...scope, code: edit.code, version: edit.expectedVersion, archivedAt: null },
+      data: {
+        names: { ...edit.names },
+        region: edit.region,
+        version,
+        updatedAt: at,
+        updatedByAccountId: edit.by,
+      },
+    });
+    if (updated.count === 0) return null;
+    if (Object.hasOwn(edit.after, 'postcodes')) {
+      await tx.serviceAreaPostcode.deleteMany({ where: { ...scope, areaCode: edit.code } });
+      await this.insertEntries(market, edit.code, edit.postcodes, services.ids);
+      if (edit.outline !== null) {
+        await this.writeOutline(market, edit.code, edit.outline, version, at);
+      }
+    }
+    await tx.serviceAreaHistory.create({
+      data: {
+        ...scope,
+        id: services.ids.next<'ServiceAreaHistory'>(),
+        areaCode: edit.code,
+        version,
+        change: edit.change,
+        before: { ...edit.before } as object,
+        after: { ...edit.after } as object,
+        changedAt: at,
+        changedByAccountId: edit.by,
+        note: edit.note,
+      },
+    });
+    return version;
+  }
+
+  async archiveArea(
+    market: MarketContext,
+    archive: ServiceAreaArchive,
+    services: { readonly ids: IdGenerator; readonly clock: Clock },
+  ): Promise<number | null> {
+    const tx = this.prisma.tx(market);
+    const scope = { marketId: market.marketId, tenantId: market.tenantId };
+    const at = timestampOf(services.clock);
+    const before = await this.findArea(market, archive.code);
+    if (before === null || before.archived || before.version !== archive.expectedVersion) {
+      return null;
+    }
+    const version = archive.expectedVersion + 1;
+    const updated = await tx.serviceArea.updateMany({
+      where: { ...scope, code: archive.code, version: archive.expectedVersion, archivedAt: null },
+      data: {
+        sellerOnboardingEnabled: false,
+        deliveryEnabled: false,
+        archivedAt: at,
+        archivedByAccountId: archive.by,
+        version,
+        updatedAt: at,
+        updatedByAccountId: archive.by,
+      },
+    });
+    if (updated.count === 0) return null;
+    await tx.serviceAreaPostcode.deleteMany({ where: { ...scope, areaCode: archive.code } });
+    await tx.serviceAreaHistory.create({
+      data: {
+        ...scope,
+        id: services.ids.next<'ServiceAreaHistory'>(),
+        areaCode: archive.code,
+        version,
+        change: 'archived',
+        before: {
+          sellerOnboardingEnabled: before.sellerOnboardingEnabled,
+          deliveryEnabled: before.deliveryEnabled,
+          postcodes: [...before.postcodes],
+        },
+        after: { archived: true, postcodes: [] },
+        changedAt: at,
+        changedByAccountId: archive.by,
+        note: archive.note,
+      },
+    });
+    return version;
+  }
+
+  /** The area's postcode entries as rows, in list order (storable: no overlap in the list). */
+  private async insertEntries(
+    market: MarketContext,
+    code: string,
+    postcodes: readonly string[],
+    ids: IdGenerator,
+  ): Promise<void> {
+    const entries = storableEntries(postcodes);
+    if (entries.length === 0) return;
+    await this.prisma.tx(market).serviceAreaPostcode.createMany({
+      data: entries.map((entry, position) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        id: ids.next<'ServiceAreaPostcode'>(),
+        areaCode: code,
+        position,
+        ...(entry.kind === 'exact'
+          ? { length: null, low: null, high: null, exact: entry.value }
+          : {
+              length: entry.interval.length,
+              low: BigInt(entry.interval.low),
+              high: BigInt(entry.interval.high),
+              exact: null,
+            }),
+      })),
+    });
+  }
+
+  /** Inserts the area's outline, or rebuilds the one it has (no DELETE on outlines). */
+  private async writeOutline(
+    market: MarketContext,
+    code: string,
+    outline: ServiceAreaOutlineWrite,
+    version: number,
+    at: Date,
+  ): Promise<void> {
+    const data = {
+      boundary: outline.boundary as unknown as object,
+      postcodes: [...outline.postcodes],
+      source: { ...outline.source },
+      version,
+      builtAt: at,
+    };
+    const tx = this.prisma.tx(market);
+    const scope = { marketId: market.marketId, tenantId: market.tenantId };
+    const rebuilt = await tx.serviceAreaOutline.updateMany({
+      where: { ...scope, areaCode: code },
+      data,
+    });
+    if (rebuilt.count === 0) {
+      await tx.serviceAreaOutline.create({ data: { ...scope, areaCode: code, ...data } });
+    }
   }
 
   async listHistory(

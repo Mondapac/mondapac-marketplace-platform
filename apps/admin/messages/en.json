@@ -11562,6 +11562,7 @@
           "change": "change a seller's Offer review stop"
         },
         "service-area": {
+          "save": "add, edit or archive a service area",
           "switch": "switch seller sign-up or delivery of a service area"
         }
       },

@@ -9,6 +9,7 @@ import { MarketRegistry } from './market-registry';
 import { loadServiceAreaConfig, type ServiceAreaConfig } from './service-area-config';
 import { ServiceAreaDirectory } from './service-area-directory';
 import { ServiceAreaSeeds } from './service-area-store';
+import { PostalAreaOutlines } from './service-area-outline';
 import { SERVICE_AREA_READER } from './service-area-reader';
 import { PersistenceModule } from '../persistence/persistence.module';
 
@@ -63,9 +64,17 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
       inject: [SERVICE_AREA_CONFIG],
       useFactory: (config: ServiceAreaConfig) => config.seeds,
     },
+    // The outline builder of the admin area form (ADR-0060 decision 6): reads the bundled
+    // postal-area file of a Market on each check or save, never at boot.
+    {
+      provide: PostalAreaOutlines,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => new PostalAreaOutlines(config.postalAreaDirs),
+    },
   ],
   exports: [
     MarketRegistry,
+    PostalAreaOutlines,
     SERVICE_AREA_READER,
     ServiceAreaSeeds,
     ContentFilter,

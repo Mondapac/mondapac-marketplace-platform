@@ -60,6 +60,59 @@ export interface StoredServiceAreaOutline {
   readonly code: string;
   readonly boundary: AreaBoundary;
   readonly source: BoundarySource;
+  /**
+   * The postcode entries the outline was built from. A reader draws the outline only while they
+   * are the area's current entries, so a stale shape is never shown.
+   */
+  readonly postcodes: readonly string[];
+}
+
+/** An outline built from the bundled postal-area file on save (ADR-0060 decision 6). */
+export interface ServiceAreaOutlineWrite {
+  readonly boundary: AreaBoundary;
+  readonly source: BoundarySource;
+  /** The area's postcode entries it was built from, as the store writes them. */
+  readonly postcodes: readonly string[];
+}
+
+/** A new area an admin adds (phase 3): both switches off, version 1. */
+export interface ServiceAreaCreate {
+  readonly code: string;
+  readonly names: Readonly<Record<string, string>>;
+  readonly region: string | null;
+  /** Storable entries (no overlap inside the list), in list order. */
+  readonly postcodes: readonly string[];
+  /** Null when the Market has no postal-area file or the entries cover no postal area. */
+  readonly outline: ServiceAreaOutlineWrite | null;
+  readonly by: string;
+  readonly note: string | null;
+}
+
+/** An admin's edit of an area's English name, region and postcodes (phase 3). */
+export interface ServiceAreaEdit {
+  readonly code: string;
+  readonly expectedVersion: number;
+  readonly names: Readonly<Record<string, string>>;
+  readonly region: string | null;
+  /** Storable entries; replace the area's current entries when they differ. */
+  readonly postcodes: readonly string[];
+  /** The rebuilt outline when the postcodes changed and one could be built; else null. */
+  readonly outline: ServiceAreaOutlineWrite | null;
+  /** The kind the history row records: the largest of the changes. */
+  readonly change: 'postcodes' | 'region' | 'names';
+  /** The changed fields only, before and after, as the history row keeps them. */
+  readonly before: Readonly<Record<string, unknown>>;
+  readonly after: Readonly<Record<string, unknown>>;
+  readonly by: string;
+  readonly note: string | null;
+}
+
+/** An admin archives an area (phase 3): both switches off, postcodes freed, code reserved. */
+export interface ServiceAreaArchive {
+  readonly code: string;
+  readonly expectedVersion: number;
+  readonly by: string;
+  readonly note: string | null;
 }
 
 /** One of an area's two switches (ADR-0060 decision 5): seller sign-up or delivery. */
@@ -145,6 +198,43 @@ export interface ServiceAreaStore {
   setSwitch(
     market: MarketContext,
     change: ServiceAreaSwitchChange,
+    services: { readonly ids: IdGenerator; readonly clock: Clock },
+  ): Promise<number | null>;
+
+  /**
+   * Inserts an area an admin adds as version 1 with both switches off, its postcode entries, its
+   * outline when one was built and a `created` history row. Answers false and writes nothing when
+   * the Market already has an area of that code, archived or not (codes are never reused).
+   */
+  insertCreated(
+    market: MarketContext,
+    area: ServiceAreaCreate,
+    services: { readonly ids: IdGenerator; readonly clock: Clock },
+  ): Promise<boolean>;
+
+  /**
+   * Updates the names and region of an area that is not archived by a conditional UPDATE on the
+   * version the admin saw; when the postcodes differ, deletes its current entries and inserts the
+   * new ones, and writes or rebuilds the outline when one is given; writes one history row of
+   * `edit.change`. Answers the new version, or null when no row matched (nothing written then).
+   * The caller holds the area-set lock and checked overlap; the exclusion constraint still refuses
+   * a postcode of another area (thrown).
+   */
+  updateArea(
+    market: MarketContext,
+    edit: ServiceAreaEdit,
+    services: { readonly ids: IdGenerator; readonly clock: Clock },
+  ): Promise<number | null>;
+
+  /**
+   * Archives an area that is not archived, on the version the admin saw: both switches off,
+   * archived at and by, its postcode entries deleted (freed), an `archived` history row with the
+   * switches and postcodes before. The code stays reserved; the outline row stays and is not drawn.
+   * Answers the new version, or null when no row matched.
+   */
+  archiveArea(
+    market: MarketContext,
+    archive: ServiceAreaArchive,
     services: { readonly ids: IdGenerator; readonly clock: Clock },
   ): Promise<number | null>;
 

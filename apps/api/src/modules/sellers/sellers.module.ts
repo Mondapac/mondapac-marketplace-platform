@@ -217,6 +217,17 @@ import { ServiceAreaSwitchesView } from './application/use-cases/service-area-sw
 import { ServiceAreaSwitchUseCase } from './application/use-cases/service-area-switch.use-case';
 import { ServiceAreaHistory } from './application/use-cases/service-area-history.use-case';
 import { ServiceAreaSwitchesController } from './presentation/service-area-switches.controller';
+import { ServiceAreaEditorController } from './presentation/service-area-editor.controller';
+import { ServiceAreaArchiveUseCase } from './application/use-cases/service-area-archive.use-case';
+import { ServiceAreaCheck } from './application/use-cases/service-area-check.use-case';
+import { ServiceAreaCreateUseCase } from './application/use-cases/service-area-create.use-case';
+import { ServiceAreaEditUseCase } from './application/use-cases/service-area-edit.use-case';
+import { ServiceAreaRead } from './application/use-cases/service-area-read.use-case';
+import {
+  SERVICE_AREA_OUTLINE_BUILDER,
+  SERVICE_AREA_RULES,
+  type ServiceAreaRuleSource,
+} from './application/ports/service-area-rules';
 import {
   SERVICE_AREA_STORE,
   ServiceAreaSeeds,
@@ -393,6 +404,8 @@ const PORT = {
   serviceAreaSeeds: ServiceAreaSeeds,
   serviceAreaLock: SERVICE_AREA_SET_LOCK,
   sellerCounts: AREA_SELLER_COUNTS,
+  serviceAreaRules: SERVICE_AREA_RULES,
+  serviceAreaOutlines: SERVICE_AREA_OUTLINE_BUILDER,
 } as const satisfies Record<string, InjectionToken>;
 
 type PortName = keyof typeof PORT;
@@ -414,6 +427,20 @@ function useCaseProvider<D, U>(
       new type(gate, Object.fromEntries(names.map((name, index) => [name, values[index]])) as D),
   };
 }
+
+/** The ports of the three area saves (ADR-0060 phase 3). */
+const SERVICE_AREA_EDITOR_PORTS = {
+  unitOfWork: true,
+  serviceAreaStore: true,
+  serviceAreaLock: true,
+  sellerCounts: true,
+  serviceAreaRules: true,
+  serviceAreaOutlines: true,
+  audit: true,
+  stepUp: true,
+  ids: true,
+  clock: true,
+} as const;
 
 /** The ports of the three Offer review flag changes (SEL-25, risk-based Offer approval slice 4). */
 const OFFER_REVIEW_FLAG_CHANGE_PORTS = {
@@ -505,6 +532,7 @@ const REVIEW_DECISION_PORTS = {
     SellerListController,
     ServiceAreaNamesController,
     ServiceAreaSwitchesController,
+    ServiceAreaEditorController,
     SellerHealthController,
     OwnSellerHealthController,
     StoreSettingsController,
@@ -1026,6 +1054,7 @@ const REVIEW_DECISION_PORTS = {
         PORT.serviceAreaStore,
         PORT.sellerCounts,
         ServiceAreaManageProbe,
+        PORT.serviceAreaRules,
       ],
       useFactory: (
         gate: UseCaseGate,
@@ -1033,14 +1062,35 @@ const REVIEW_DECISION_PORTS = {
         serviceAreaStore: ServiceAreaStore,
         sellerCounts: AreaSellerCounts,
         manageProbe: ServiceAreaManageProbe,
+        serviceAreaRules: ServiceAreaRuleSource,
       ) =>
         new ServiceAreaSwitchesView(gate, {
           unitOfWork,
           serviceAreaStore,
           sellerCounts,
           manageProbe,
+          serviceAreaRules,
         }),
     },
+    // Add, edit and archive an area (ADR-0060 phase 3), over HTTP through
+    // ServiceAreaEditorController: the protected `sellers.service-area.manage` with a fresh
+    // two-step code (`sellers.service-area.save`); the form read under `sellers.seller.view`.
+    useCaseProvider(ServiceAreaCreateUseCase, SERVICE_AREA_EDITOR_PORTS),
+    useCaseProvider(ServiceAreaEditUseCase, SERVICE_AREA_EDITOR_PORTS),
+    useCaseProvider(ServiceAreaArchiveUseCase, SERVICE_AREA_EDITOR_PORTS),
+    useCaseProvider(ServiceAreaCheck, {
+      unitOfWork: true,
+      serviceAreaStore: true,
+      sellerCounts: true,
+      serviceAreaRules: true,
+      serviceAreaOutlines: true,
+    }),
+    useCaseProvider(ServiceAreaRead, {
+      unitOfWork: true,
+      serviceAreaStore: true,
+      sellerCounts: true,
+      serviceAreaRules: true,
+    }),
     useCaseProvider(ServiceAreaSwitchUseCase, {
       unitOfWork: true,
       serviceAreaStore: true,
