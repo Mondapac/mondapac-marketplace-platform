@@ -698,6 +698,9 @@ import { ProductsMissingDetailsList } from './application/use-cases/products-mis
 import { ProductsMissingDetailsExport } from './application/use-cases/products-missing-details-export.use-case';
 import { ADMIN_CATEGORY_READER } from './application/ports/admin-category.reader';
 import { CATEGORY_HISTORY_READER } from './application/ports/category-history.reader';
+import { PRODUCT_REVISION_HISTORY_READER } from './application/ports/product-revision-history.reader';
+import { OwnProductRevisionHistory } from './application/use-cases/own-product-revision-history.use-case';
+import { ProductRevisionHistoryAdmin } from './application/use-cases/product-revision-history.use-case';
 import { CategoryChangeExport } from './application/use-cases/category-change-export.use-case';
 import { CategoryChangeList } from './application/use-cases/category-change-list.use-case';
 import { CategoryRevisionList } from './application/use-cases/category-revision-list.use-case';
@@ -995,6 +998,7 @@ const PORT = {
   brandReader: BRAND_READER,
   adminCategoryReader: ADMIN_CATEGORY_READER,
   categoryHistoryReader: CATEGORY_HISTORY_READER,
+  revisionHistory: PRODUCT_REVISION_HISTORY_READER,
   store: CATEGORY_EDIT_STORE,
   categoryImages: CATEGORY_IMAGE_STORE,
   brandImages: BRAND_IMAGE_STORE,
@@ -1175,6 +1179,13 @@ const ATTRIBUTE_EDIT_PORTS = {
 const ATTRIBUTE_HISTORY_PORTS = {
   unitOfWork: true,
   attributeAdminReader: true,
+  actors: true,
+} as const;
+
+const PRODUCT_REVISION_HISTORY_PORTS = {
+  unitOfWork: true,
+  products: true,
+  revisionHistory: true,
   actors: true,
 } as const;
 
@@ -3695,6 +3706,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       outbox: true,
       clock: true,
     }),
+    useCaseProvider(ProductRevisionHistoryAdmin, PRODUCT_REVISION_HISTORY_PORTS),
+    useCaseProvider(OwnProductRevisionHistory, PRODUCT_REVISION_HISTORY_PORTS),
     useCaseProvider(ProductRevisionAdminRead, {
       unitOfWork: true,
       products: true,
