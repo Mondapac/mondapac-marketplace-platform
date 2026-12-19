@@ -65,6 +65,7 @@ import {
 } from '../security';
 import {
   SELLERS_FACADE,
+  SELLERS_BUSINESS_ACTIVITY_MANAGE,
   SELLERS_SELLER_VIEW,
   type SellersFacade,
   SELLERS_WORK_QUEUE_FACADE,
@@ -286,6 +287,15 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       requires: [SELLERS_SELLER_VIEW.key],
       live: false,
       count: (context, query) => sellers.unhealthySellers(context, query),
+    },
+    {
+      // Business activities v2 phase 3: sellers asking to change their business activities.
+      key: 'sellers.activity-requests',
+      panel: 'admin',
+      level: 'review',
+      requires: [SELLERS_BUSINESS_ACTIVITY_MANAGE.key],
+      live: false,
+      count: (context, query) => sellers.activityChangeRequests(context, query),
     },
     {
       key: 'catalog.brand-merges',

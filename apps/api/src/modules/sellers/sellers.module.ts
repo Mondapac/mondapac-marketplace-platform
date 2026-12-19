@@ -39,6 +39,9 @@ import {
   SELLER_MAIL_POLICY,
   SELLER_OWNER_CONTACT,
 } from './application/ports/ai-access-notice.ports';
+import { CountActivityChangeRequests } from './application/use-cases/count-activity-change-requests.use-case';
+import { SendActivityRequestResultMail } from './application/use-cases/send-activity-request-result-mail.use-case';
+import { activityRequestMailSubscriptions } from './presentation/subscribers/activity-request-mail.subscriptions';
 import { SendAiAccessNotice } from './application/use-cases/send-ai-access-notice.use-case';
 import { aiAccessNoticeSubscriptions } from './presentation/subscribers/ai-access-notice.subscriptions';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
@@ -387,6 +390,7 @@ const PORT = {
   businessActivities: SELLER_BUSINESS_ACTIVITY_REPOSITORY,
   activityRequests: SELLER_ACTIVITY_REQUEST_REPOSITORY,
   activityChangeRequests: SELLER_ACTIVITY_CHANGE_REQUEST_REPOSITORY,
+  activityLabels: BUSINESS_ACTIVITY_LABELS,
   activityDirectory: BUSINESS_ACTIVITY_DIRECTORY,
   sellerCultures: SELLER_CULTURE_REPOSITORY,
   applySignup: ApplySignupCultures,
@@ -567,22 +571,30 @@ const REVIEW_DECISION_PORTS = {
     StoreProfileController,
   ],
   providers: [
-    ...[CountSellerApplications, CountUnhealthySellers].map((type) => ({
-      provide: type,
-      inject: [USE_CASE_GATE, UNIT_OF_WORK, SELLERS_WORK_QUEUE_COUNT_READER],
-      useFactory: (
-        gate: UseCaseGate,
-        unitOfWork: UnitOfWork,
-        counts: SellersWorkQueueCountReader,
-      ) => new type(gate, { unitOfWork, counts }),
-    })),
+    ...[CountSellerApplications, CountUnhealthySellers, CountActivityChangeRequests].map(
+      (type) => ({
+        provide: type,
+        inject: [USE_CASE_GATE, UNIT_OF_WORK, SELLERS_WORK_QUEUE_COUNT_READER],
+        useFactory: (
+          gate: UseCaseGate,
+          unitOfWork: UnitOfWork,
+          counts: SellersWorkQueueCountReader,
+        ) => new type(gate, { unitOfWork, counts }),
+      }),
+    ),
     {
       provide: SELLERS_WORK_QUEUE_FACADE,
-      inject: [CountSellerApplications, CountUnhealthySellers],
+      inject: [CountSellerApplications, CountUnhealthySellers, CountActivityChangeRequests],
       useFactory: (
         applications: CountSellerApplications,
         unhealthySellers: CountUnhealthySellers,
-      ) => new SellersWorkQueueFacadeImplementation(applications, unhealthySellers),
+        activityChangeRequests: CountActivityChangeRequests,
+      ) =>
+        new SellersWorkQueueFacadeImplementation(
+          applications,
+          unhealthySellers,
+          activityChangeRequests,
+        ),
     },
     PersistenceModule.outboxWriterFor('sellers'),
     PersistenceModule.auditWriterFor('sellers'),
@@ -1160,6 +1172,15 @@ const REVIEW_DECISION_PORTS = {
       transport: true,
       mailPolicy: true,
     }),
+    useCaseProvider(SendActivityRequestResultMail, {
+      unitOfWork: true,
+      activityChangeRequests: true,
+      businessActivities: true,
+      activityLabels: true,
+      contacts: true,
+      transport: true,
+      mailPolicy: true,
+    }),
     useCaseProvider(ViewAiAccessUseCase, { unitOfWork: true, aiAccessSetting: true }),
     // SEL-25, the Offer review flags (risk-based Offer approval slice 4): the read pair behind
     // `offerReviewFlagsOf`, the admin's read and the three changes.
@@ -1651,17 +1672,26 @@ const REVIEW_DECISION_PORTS = {
     ),
     registerSubscriptionsFrom(
       'sellers',
-      [CreateSellerFile, AfterSubmission, CloseDecision, ApplySignupCultures, SendAiAccessNotice],
+      [
+        CreateSellerFile,
+        AfterSubmission,
+        CloseDecision,
+        ApplySignupCultures,
+        SendAiAccessNotice,
+        SendActivityRequestResultMail,
+      ],
       (
         createFile: CreateSellerFile,
         afterSubmission: AfterSubmission,
         closeDecision: CloseDecision,
         applySignupCultures: ApplySignupCultures,
         aiAccessNotice: SendAiAccessNotice,
+        activityRequestMail: SendActivityRequestResultMail,
       ) => [
         ...sellerFileSubscriptions(createFile, afterSubmission, applySignupCultures),
         ...decisionSubscriptions(closeDecision),
         ...aiAccessNoticeSubscriptions(aiAccessNotice),
+        ...activityRequestMailSubscriptions(activityRequestMail),
       ],
     ),
   ],
