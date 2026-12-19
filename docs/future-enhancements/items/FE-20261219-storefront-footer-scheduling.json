@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-storefront-footer-scheduling",
+  "area": "storefront",
+  "title": "Scheduled footer changes",
+  "desc": "Publish a footer version from a chosen date and time (for example a holiday trust message), then return to the previous one.",
+  "src": "Footer management design v3, section 10 (18 Dec 2026); recorded in footer phase 1 PR",
+  "date": "2026-12-19",
+  "trig": "When marketing asks for timed footer messages",
+  "prio": "پایین",
+  "status": "موکول"
+}

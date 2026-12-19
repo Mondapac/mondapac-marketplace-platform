@@ -40,7 +40,20 @@ export const StorefrontInfoPagePublishedEvent = defineEvent({
   payload: { versionNo: eventField.integer() },
 });
 
+/**
+ * A platform admin published a version of the footer (footer management phase 1). The aggregate
+ * is the Market's footer; its version is the published version number. No text: storefront's own
+ * subscriber re-reads the published footer and hands its words to translation, so a late or
+ * repeated delivery converges.
+ */
+export const StorefrontFooterPublishedEvent = defineEvent({
+  type: 'storefront.footer-published.v1',
+  aggregateType: 'footer',
+  payload: { version: eventField.integer() },
+});
+
 export const STOREFRONT_EVENTS: readonly EventDefinition[] = [
+  StorefrontFooterPublishedEvent,
   StorefrontSeoIndexingChangedEvent,
   StorefrontSeoIndexingChangedV2Event,
   StorefrontInfoPagePublishedEvent,

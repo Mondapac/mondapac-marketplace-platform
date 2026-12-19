@@ -58,6 +58,8 @@ import {
   type AppearanceLookStore,
 } from '../application/ports/appearance-look.store';
 import { PrismaAppearanceLookStore } from './prisma-appearance-look.store';
+import { FOOTER_STORE, type FooterStore } from '../application/ports/footer.store';
+import { PrismaFooterStore } from './prisma-footer.store';
 import { PrismaSiteLogoStore } from './prisma-site-logo.store';
 import { SharpSiteLogoProcessor } from './sharp-site-logo-processor';
 import { SharpSlideImageProcessor } from './sharp-slide-image-processor';
@@ -114,6 +116,11 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AppearanceLookStore =>
       new PrismaAppearanceLookStore(prisma),
+  },
+  {
+    provide: FOOTER_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): FooterStore => new PrismaFooterStore(prisma),
   },
   {
     provide: SITE_LOGO_PROCESSOR,

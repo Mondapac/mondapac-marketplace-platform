@@ -4655,6 +4655,45 @@
     }
   },
   {
+    "action": "storefront.footer.draft-saved",
+    "targetType": "storefront.footer",
+    "targetId": "enumOf(footer)",
+    "actors": ["authenticated"],
+    "before": {
+      "version": "integer"
+    },
+    "after": {
+      "changed": "listOf(enumOf(trust-bar|about|contact|columns|bottom-bar), max 5)",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "storefront.footer.published",
+    "targetType": "storefront.footer",
+    "targetId": "enumOf(footer)",
+    "actors": ["authenticated"],
+    "before": {
+      "version": "integer"
+    },
+    "after": {
+      "changed": "listOf(enumOf(trust-bar|about|contact|columns|bottom-bar), max 5)",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "storefront.footer.restored",
+    "targetType": "storefront.footer",
+    "targetId": "enumOf(footer)",
+    "actors": ["authenticated"],
+    "before": {
+      "version": "integer"
+    },
+    "after": {
+      "from": "integer",
+      "version": "integer"
+    }
+  },
+  {
     "action": "storefront.site-logo.changed",
     "targetType": "storefront.site-logo",
     "targetId": "enumOf(site-logo)",
