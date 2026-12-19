@@ -78,6 +78,7 @@ export const RESTRUCTURE_STATUS: Readonly<Record<string, number>> = Object.freez
   'attribute-definition.merge-material': 409,
   'attribute-definition.convert-invalid': 422,
   'attribute-definition.convert-variant': 409,
+  'attribute-definition.system-locked': 409,
   'attribute-definition.convert-material': 409,
   'attribute-definition.convert-merged': 409,
   'attribute.merge-blocked': 409,

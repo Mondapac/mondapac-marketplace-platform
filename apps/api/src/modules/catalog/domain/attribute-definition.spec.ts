@@ -628,3 +628,122 @@ describe('AttributeDefinition.convertTextToSelect (core group plan, phase 3)', (
     });
   });
 });
+
+describe('a platform-owned food facts definition (diet and allergen plan, DA1)', () => {
+  const LATER = Temporal.Instant.from('2026-11-02T00:00:00Z');
+  const make = () => {
+    const created = AttributeDefinition.create(
+      input({
+        code: 'food-contains',
+        dataType: 'multi-select',
+        material: true,
+        isVariantOption: false,
+        options: [
+          { code: 'milk', labels: { xx: 'Milk' }, active: true, position: 0 },
+          { code: 'egg', labels: { xx: 'Egg' }, active: true, position: 1 },
+        ],
+      }),
+    );
+    if (!created.ok) throw new Error(created.error.code);
+    return created.value;
+  };
+  const revise = (definition: AttributeDefinition, change: Record<string, unknown> = {}) => {
+    const { state } = definition;
+    return definition.revise({
+      revisionId: 'r2' as Id<'AttributeDefinitionRevision'>,
+      names: state.names,
+      material: state.material,
+      isVariantOption: state.isVariantOption,
+      bounds: state.bounds,
+      options: state.options,
+      display: state.display,
+      now: LATER,
+      ...change,
+    });
+  };
+
+  it('lets names, help text and value labels change', () => {
+    const definition = make();
+    const result = revise(definition, {
+      names: { xx: 'Contains (new words)' },
+      display: { ...definition.state.display, helpText: { xx: 'Read the pack' } },
+      options: [
+        { code: 'milk', labels: { xx: 'Cow milk' }, active: true, position: 0 },
+        { code: 'egg', labels: { xx: 'Egg' }, active: true, position: 1 },
+      ],
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it('refuses a change of its rules: flag, limits, a value switched off or moved', () => {
+    const definition = make();
+    const refused = (change: Record<string, unknown>) => {
+      const result = revise(definition, change);
+      return result.ok ? null : result.error.code;
+    };
+    expect(refused({ material: false })).toBe('attribute-definition.system-locked');
+    expect(refused({ bounds: { maxLength: 5 } })).toBe('attribute-definition.system-locked');
+    expect(
+      refused({
+        options: [
+          { code: 'milk', labels: { xx: 'Milk' }, active: false, position: 0 },
+          { code: 'egg', labels: { xx: 'Egg' }, active: true, position: 1 },
+        ],
+      }),
+    ).toBe('attribute-definition.system-locked');
+    expect(
+      refused({
+        options: [
+          ...definition.state.options,
+          { code: 'soy', labels: { xx: 'Soy' }, active: true, position: 2 },
+        ],
+      }),
+    ).toBe('attribute-definition.system-locked');
+  });
+
+  it('cannot have its material flag cleared, not even by the two-person request', () => {
+    const definition = make();
+    expect(definition.relaxableMaterial()).toEqual({ code: 'attribute-definition.system-locked' });
+    const cleared = definition.clearMaterial({
+      revisionId: 'r2' as Id<'AttributeDefinitionRevision'>,
+      now: LATER,
+    });
+    expect(cleared.ok ? null : cleared.error.code).toBe('attribute-definition.system-locked');
+  });
+
+  it('cannot be archived, merged, converted or given a value', () => {
+    const definition = make();
+    expect(definition.archivable()).toEqual({ code: 'attribute-definition.system-locked' });
+    const lock = (result: { ok: boolean; error?: { code: string } }) =>
+      result.ok ? null : result.error?.code;
+    expect(
+      lock(
+        definition.mergeValues({
+          revisionId: 'r2' as Id<'AttributeDefinitionRevision'>,
+          source: 'egg',
+          target: 'milk',
+          now: LATER,
+        }),
+      ),
+    ).toBe('attribute-definition.system-locked');
+    expect(
+      lock(
+        definition.convertType({
+          revisionId: 'r2' as Id<'AttributeDefinitionRevision'>,
+          to: 'multi-select',
+          now: LATER,
+        }),
+      ),
+    ).toBe('attribute-definition.system-locked');
+    expect(
+      lock(
+        definition.addOption({
+          revisionId: 'r2' as Id<'AttributeDefinitionRevision'>,
+          code: 'soy',
+          labels: { xx: 'Soy' },
+          now: LATER,
+        }),
+      ),
+    ).toBe('attribute-definition.system-locked');
+  });
+});

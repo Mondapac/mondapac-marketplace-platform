@@ -294,6 +294,8 @@ export function featureSetDomainFailureOf(
       return { code: refusal.code, fields: [{ path: refusal.path, code: 'core' }] };
     case 'attribute-family.attribute-retired':
       return { code: refusal.code, fields: [{ path: refusal.path, code: 'retired' }] };
+    case 'attribute-family.food-facts-invalid':
+      return { code: refusal.code, fields: [{ path: refusal.path, code: 'food-facts' }] };
     default:
       return { code: refusal.code };
   }

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261218-au-origin-statement-group",
+  "area": "catalog",
+  "title": "Australia-only food origin statement group",
+  "desc": "The full origin sentence and the percent of Australian ingredients (Country of Origin Food Labelling) belong to a separate Australia-only group of the food sets, not to the shared Food facts group; not built in the diet and allergen build.",
+  "src": "Core group research 2026-12-10; diet and allergen build brief 2026-12-18 (Core alignment)",
+  "date": "2026-12-18",
+  "trig": "A seller or the lawyer asks for the full Australian origin statement on the product page",
+  "prio": "پایین",
+  "status": "موکول"
+}

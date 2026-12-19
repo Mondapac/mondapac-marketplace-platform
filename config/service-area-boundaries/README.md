@@ -1,5 +1,10 @@
 # config/service-area-boundaries
 
+> **Moving to the database (ADR-0060, 2026-12-18).** Once the Service area store lands, outlines are
+> built by the server from the bundled postal-area file (`config/postal-areas/<MARKET>/`) when an
+> area is saved, and this file only seeds a new Market; the start-up check against the live postcode
+> list then goes away. Until then it works as described below.
+
 The outline of each ServiceArea (config/service-areas), drawn by the storefront's Deliver to map
 (FE-098). One `<MARKET>.json` per Market, generated, never edited by hand:
 

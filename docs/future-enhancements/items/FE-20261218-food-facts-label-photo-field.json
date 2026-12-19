@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261218-food-facts-label-photo-field",
+  "area": "catalog",
+  "title": "Label photo stored with the food facts",
+  "desc": "The pack label photo is not an attribute (there is no image type): DA2 stores it with its data category and the review queue; until then the Food facts group holds no photo field.",
+  "src": "Diet and allergen build DA1, 2026-12-18",
+  "date": "2026-12-18",
+  "trig": "DA2 label reading ships",
+  "prio": "پایین",
+  "status": "موکول"
+}
