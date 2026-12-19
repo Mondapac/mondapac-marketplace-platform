@@ -730,6 +730,9 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText: 'a family group code and its PublishedSpecification rows',
   },
   BrandProductIds: { noCustomerText: 'product ids and one flag; no text' },
+  BrandPictureView: {
+    noCustomerText: 'a picture id, its pixel size and code-built paths; no text',
+  },
   PublishedProductVariant: {
     noCustomerText: 'published Variant label read back from a revision, with ids and a position',
   },

@@ -65,6 +65,11 @@
     "reason": "The guest cart is read with the cart cookie of the browser: a guest has no account or session."
   },
   {
+    "name": "catalog.brand-image-view",
+    "rule": "anonymous",
+    "reason": "The buyer site loads a brand logo or header picture for a visitor with no session (brands v2 phase 2): one stored size of a brand picture found by its unguessable id, the Market in the path; always a server-written PNG, JPEG, WebP or AVIF, hash checked, cached for a year because a new upload has a new id; nothing else is returned. The admin preview route serves the same bytes under the admin session."
+  },
+  {
     "name": "catalog.category-slug-resolve",
     "rule": "anonymous",
     "reason": "The buyer site's /c/{slug} page for a visitor with no session (categories C6a): whether a slug names a live platform category, or the one slug to redirect to (slug history, merges, archives, a hidden category's nearest shown ancestor); public slugs only, another Market's slug is not found."

@@ -52,6 +52,7 @@
   { "name": "cart.view-saved", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "catalog.active-cultures", "rule": "anonymous" },
   { "name": "catalog.active-cultures-system", "rule": "system" },
+  { "name": "catalog.brand-image-view", "rule": "anonymous" },
   { "name": "catalog.brand-product-ids", "rule": "anonymous" },
   { "name": "catalog.business-activities-active", "rule": "anonymous" },
   { "name": "catalog.cancel-pending-proposals", "rule": "system" },
