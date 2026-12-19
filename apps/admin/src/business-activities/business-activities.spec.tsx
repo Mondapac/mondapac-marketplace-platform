@@ -309,11 +309,11 @@ describe('admin business activities', () => {
     await screen.findByText('Activity 1');
     expect(screen.queryByRole('button', { name: /^(Edit|Deactivate)/ })).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Activity 1' }));
-    expect(await screen.findByRole('menuitem', { name: 'Edit…' })).toBeTruthy();
+    expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: 'Deactivate…' })).toBeTruthy();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     fireEvent.click(await screen.findByRole('button', { name: 'Actions for Activity 2' }));
-    expect(await screen.findByRole('menuitem', { name: 'Edit…' })).toBeTruthy();
+    expect(await screen.findByRole('menuitem', { name: 'Edit' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Deactivate…' })).toBeNull();
   });
 
@@ -494,112 +494,24 @@ describe('admin business activities', () => {
     expect(within(dialog).getByRole('button', { name: 'Close' })).toBeTruthy();
   });
 
-  describe('the form', () => {
-    it('creates an activity with a second language and categories at level 1 and 2', async () => {
-      serve({
-        ...base(),
-        'POST catalog/admin/business-activities': ok({ activity: activity(9) }),
-      });
-      mount();
-      fireEvent.click(await screen.findByRole('button', { name: 'New activity' }));
-      const dialog = screen.getByRole('dialog');
-      fireEvent.change(within(dialog).getByLabelText('English (required)'), {
-        target: { value: 'Butcher' },
-      });
-      // The code is suggested from the name and sent only when typed.
-      expect(within(dialog).getByLabelText('Code').getAttribute('placeholder')).toBe('butcher');
-      // Add a language from the searchable list.
-      fireEvent.click(within(dialog).getByRole('combobox', { name: 'Add language' }));
-      fireEvent.click(await screen.findByRole('option', { name: /Arabic/ }));
-      fireEvent.change(within(dialog).getByLabelText('Arabic'), { target: { value: 'جزار' } });
-      // The categories: the closed field has no "Search" placeholder; the deep level is not offered.
-      const field = within(dialog).getByRole('combobox', { name: 'Categories' });
-      expect(field.textContent).not.toContain('Search');
-      // The list's Category filter reads the tree too.
-      await waitFor(() => expect(calls('GET', 'catalog/categories')).toHaveLength(2));
-      fireEvent.click(field);
-      expect(screen.queryByRole('option', { name: /Beef/ })).toBeNull();
-      fireEvent.click(await screen.findByRole('option', { name: /Meat/ }));
-      expect(screen.getByText('Fresh > Meat')).toBeTruthy();
-      fireEvent.keyDown(screen.getAllByRole('combobox').at(-1)!, { key: 'Escape' });
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Create activity' }));
-      await expectToast('Activity 9 was created.');
-      expect(calls('POST', 'catalog/admin/business-activities')[0]).toEqual([
-        'POST',
-        'catalog/admin/business-activities',
-        {
-          names: { en: 'Butcher', ar: 'جزار' },
-          description: null,
-          categoryIds: [id(102)],
-        },
-        'csrf-1',
-      ]);
-    });
+  it('opens the activity page from the row name, the Edit item and New activity', async () => {
+    serve(base([activity(1, { names: { en: 'Grocery' } })]));
+    mount();
+    const link = await screen.findByRole('link', { name: 'Grocery' });
+    expect(link.getAttribute('href')).toBe(`/catalog/business-activities/${id(1)}`);
+    await act('Grocery', 'Edit');
+    expect(push).toHaveBeenCalledWith(`/catalog/business-activities/${id(1)}`);
+    fireEvent.click(screen.getByRole('button', { name: 'New activity' }));
+    expect(push).toHaveBeenCalledWith('/catalog/business-activities/new');
+    // The form lives on the page now: no dialog opens from the list.
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 
-    it('needs the default language name before it sends anything', async () => {
-      serve(base());
-      mount();
-      fireEvent.click(await screen.findByRole('button', { name: 'New activity' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Create activity' }));
-      expect(await screen.findByText('Enter a name.')).toBeTruthy();
-      expect(calls('POST', 'catalog/admin/business-activities')).toHaveLength(0);
-    });
-
-    it('edits with the version seen, shows the code read-only and the saved languages', async () => {
-      serve({
-        ...base([
-          activity(1, {
-            code: 'grocery',
-            names: { en: 'Grocery', ar: 'بقالة' },
-            categoryIds: [id(102)],
-          }),
-        ]),
-        'PUT catalog/admin/business-activities/': ok({ activity: activity(1) }),
-      });
-      mount();
-      await act('Grocery', 'Edit…');
-      const dialog = await screen.findByRole('dialog');
-      const code = within(dialog).getByLabelText<HTMLInputElement>('Code');
-      expect(code.readOnly).toBe(true);
-      expect(code.value).toBe('grocery');
-      expect(within(dialog).getByText('Names in: English, Arabic')).toBeTruthy();
-      expect(await within(dialog).findByText('Meat')).toBeTruthy();
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-      await expectToast('Activity 1 was saved.');
-      const put = calls('PUT', 'catalog/admin/business-activities/')[0];
-      expect(put?.[2]).toMatchObject({ version: 3, status: 'active', categoryIds: [id(102)] });
-      expect(put?.[2]).not.toHaveProperty('code');
-    });
-
-    it('shows the refusal of a certification claim at the name it came from', async () => {
-      serve({
-        ...base(),
-        'POST catalog/admin/business-activities': refuse(422, 'business-activity.claim-word', {
-          fields: [{ path: 'names.en', code: 'claim-word' }],
-        }),
-      });
-      mount();
-      fireEvent.click(await screen.findByRole('button', { name: 'New activity' }));
-      fireEvent.change(screen.getByLabelText('English (required)'), { target: { value: 'X' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Create activity' }));
-      expect(
-        await screen.findByText('Names cannot claim a certification such as halal.'),
-      ).toBeTruthy();
-      expect(screen.getByText(/Names cannot claim a certification\. Remove/)).toBeTruthy();
-    });
-
-    it('reloads the list on a stale version and says so', async () => {
-      serve({
-        ...base([activity(1, { names: { en: 'Grocery' } })]),
-        'PUT catalog/admin/business-activities/': refuse(409, 'conflict.stale'),
-      });
-      mount();
-      await act('Grocery', 'Edit…');
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Reload the list' }));
-      expect(await screen.findByText(/That activity changed while you were looking/)).toBeTruthy();
-      expect(calls('GET', 'catalog/admin/business-activities').length).toBeGreaterThan(1);
-    });
+  it('lets a reader open the activity page too', async () => {
+    serve(base([activity(1, { names: { en: 'Grocery' } })]));
+    mount(false);
+    const link = await screen.findByRole('link', { name: 'Grocery' });
+    expect(link.getAttribute('href')).toBe(`/catalog/business-activities/${id(1)}`);
   });
 
   it('maps refusals to message keys and fields', () => {

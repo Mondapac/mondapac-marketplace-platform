@@ -85,3 +85,89 @@ export interface CategoryTree {
     readonly depth: number;
   }[];
 }
+
+/** The activity page of one activity, or of a new one. */
+export const activityPath = (id: string): string => `${ACTIVITIES_PATH}/${encodeURIComponent(id)}`;
+export const NEW_ACTIVITY_PATH = `${ACTIVITIES_PATH}/new`;
+
+/** One branch an activity may link (GET `.../category-tree`): a live category on level 1 or 2. */
+export interface ActivityBranch {
+  readonly id: string;
+  readonly parentId: string | null;
+  /** 0 for a department, 1 for a category under it. */
+  readonly depth: number;
+  readonly name: string;
+  /** Live categories below it, at any depth. */
+  readonly categoryCount: number;
+  /** Published products at or below it. */
+  readonly publishedProducts: number;
+}
+
+/** The answer of GET `.../category-tree`. */
+export interface BranchTreeBody {
+  readonly branches: readonly ActivityBranch[];
+  readonly locales: Locales;
+}
+
+/** The answer of GET `.../reach`. */
+export interface ReachBody {
+  readonly reach: {
+    readonly departments: number;
+    readonly categories: number;
+    readonly productCategories: number;
+    readonly publishedProducts: number;
+    readonly platformProducts: number;
+  };
+  /** What the change takes from the saved activity; null when nothing. */
+  readonly removed: {
+    readonly categories: number;
+    readonly publishedProducts: number;
+    /** Null when the sellers could not be counted. */
+    readonly sellerCount: number | null;
+    readonly mainSellerCount: number | null;
+  } | null;
+}
+
+export type RevisionAction =
+  'baseline' | 'created' | 'edited' | 'activated' | 'deactivated' | 'deleted';
+
+/** One change of a revision (GET `.../:id/revisions`). Values are raw: the page words them. */
+export type ActivityChange =
+  | {
+      readonly group: 'settings';
+      readonly field: 'status' | 'description';
+      readonly before: string | null;
+      readonly after: string | null;
+    }
+  | {
+      readonly group: 'added' | 'removed';
+      readonly field: 'category';
+      readonly categoryId: string;
+      /** Null when the category is no longer live. */
+      readonly categoryName: string | null;
+    }
+  | {
+      readonly group: 'translations';
+      readonly field: 'name';
+      readonly locale: string;
+      readonly before: string | null;
+      readonly after: string | null;
+    };
+
+export interface ActivityRevision {
+  readonly no: number;
+  readonly action: RevisionAction;
+  readonly at: string;
+  readonly by: {
+    readonly kind: 'member' | 'platform' | 'system';
+    readonly displayName: string | null;
+  };
+  readonly reason: string | null;
+  readonly changes: readonly ActivityChange[];
+}
+
+/** The answer of GET `.../:id/revisions`. */
+export interface RevisionPage {
+  readonly items: readonly ActivityRevision[];
+  readonly next: number | null;
+}
