@@ -50,6 +50,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/catalog/categories/import', slug: 'catalog-categories-import' },
     { route: '/catalog/brands', slug: 'catalog-brands' },
     { route: '/catalog/brands/duplicates', slug: 'catalog-brands-duplicates' },
+    { route: '/catalog/brands/unlinked', slug: 'catalog-brands-unlinked' },
     { route: '/catalog/brands/new', slug: 'catalog-brands-new' },
     { route: '/catalog/brands/[brandId]', slug: 'catalog-brands-brandId' },
     { route: '/catalog/business-activities', slug: 'catalog-business-activities' },

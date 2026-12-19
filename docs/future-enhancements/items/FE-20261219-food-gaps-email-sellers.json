@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-food-gaps-email-sellers",
+  "area": "catalog",
+  "title": "Email sellers about food data gaps",
+  "desc": "Missing details lists food data gaps with details=food, but Email sellers still mails only the details a submit requires, because its approved text says the details are required. Food gaps need their own seller email text, approved by john, before they can be mailed.",
+  "src": "Diet and allergen build DA1 part 4, 2026-12-19",
+  "date": "2026-12-19",
+  "trig": "john approves the seller email text for food data (before DA release)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

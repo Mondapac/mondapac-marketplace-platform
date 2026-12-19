@@ -1,7 +1,7 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { BrandAssigner } from '../application/ports/brand-assigner';
-import { BRAND_NAME_MAX, isBrandSlug, tidyBrandName } from '../domain/brand';
+import { BRAND_NAME_MAX, brandNameKey, isBrandSlug, tidyBrandName } from '../domain/brand';
 
 /**
  * {@link BrandAssigner} on `catalog.brands`, `brand_aliases` and `catalog.products.brand_id`. The
@@ -18,9 +18,14 @@ export class PrismaBrandAssigner implements BrandAssigner {
     brandValue: string | null,
   ): Promise<void> {
     const brandId = brandValue === null ? null : await this.#resolve(market, brandValue);
+    const text = brandTextOf(brandValue);
     await this.prisma.tx(market).catalogProduct.updateMany({
       where: { marketId: market.marketId, id: productId },
-      data: { brandId },
+      data: {
+        brandId,
+        brandText: text?.text ?? null,
+        brandTextKey: text?.key ?? null,
+      },
     });
   }
 
@@ -63,4 +68,19 @@ export class PrismaBrandAssigner implements BrandAssigner {
     });
     return alias === null ? null : alias.brandId;
   }
+}
+
+/**
+ * The tidy published text and its near-duplicate key, as `products.brand_text` and
+ * `brand_text_key` store them (brands v2 phase 3, the Unlinked names list); null when there is no
+ * text, it is longer than a brand name may be, or it has no letter or digit.
+ */
+export function brandTextOf(
+  value: string | null,
+): { readonly text: string; readonly key: string } | null {
+  if (value === null) return null;
+  const text = tidyBrandName(value);
+  if (text === '' || text.length > BRAND_NAME_MAX) return null;
+  const key = brandNameKey(text);
+  return key === '' ? null : { text, key };
 }

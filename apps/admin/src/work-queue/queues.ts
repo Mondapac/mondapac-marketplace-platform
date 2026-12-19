@@ -160,7 +160,8 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
   {
     key: 'catalog.brand-merges',
     requires: 'catalog.brand.read',
-    href: '/catalog/brands',
+    // Brands v2 phase 3: straight to the Duplicates page (FE-120 for brands).
+    href: '/catalog/brands/duplicates',
     signal: 'age',
   },
   {

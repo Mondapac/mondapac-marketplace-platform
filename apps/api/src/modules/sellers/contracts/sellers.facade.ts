@@ -326,6 +326,25 @@ export interface SellersFacade {
   >;
 
   /**
+   * `handledAllergensOf` (diet and allergen plan, decision P2): the allergens each approved seller
+   * handles on site, which catalog applies as "may contain" to the seller's own fresh products
+   * (`effectiveMayContain`). Codes of the shared allergen list in its order; catalog keeps only
+   * the codes the Market offers. A seller without an approved revision, an unknown id and an id
+   * of another Market are absent, byte-identical. At most 100 ids. A read error is
+   * `sellers.unavailable`: the caller fails closed and never reads it as "nothing handled". Two
+   * use cases behind this method. Not exposed over HTTP.
+   */
+  handledAllergensOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'Seller'>, readonly string[]>,
+      AccessDenied | SellersValidationFailed | SellersUnavailable
+    >
+  >;
+
+  /**
    * `publishedStoreSellerId` (storefront products package): the seller that holds `slug` as a
    * store address, or `null`. Yes only under the published-store rules of the public store page
    * (an approved revision, a `held` slug, and the may-sell contract says yes); an unknown,

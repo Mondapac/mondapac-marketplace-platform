@@ -17,6 +17,7 @@ import {
   ApiUnauthorizedResponse,
   ApiUnsupportedMediaTypeResponse,
 } from '@nestjs/swagger';
+import { ALLERGEN_CODES } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
 import { Call } from '../../../platform/call-context/call-context.decorator';
@@ -37,9 +38,15 @@ import {
   type StoreSettingsView,
 } from '../application/use-cases/store-settings-read.use-case';
 import { StoreSettingsSaveMinimumOrder } from '../application/use-cases/store-settings-save-minimum-order.use-case';
+import { StoreSettingsSaveHandledAllergens } from '../application/use-cases/store-settings-save-handled-allergens.use-case';
 import { errorOf, fail, type MyFileError } from './my-file.answer';
 import { SellersErrorBody } from './my-file.dto';
-import { parseMinimumOrderBody, type MinimumOrderBody } from './store-settings.body';
+import {
+  parseHandledAllergensBody,
+  parseMinimumOrderBody,
+  type HandledAllergensBody,
+  type MinimumOrderBody,
+} from './store-settings.body';
 
 export class MinimumOrderAmountBody {
   @ApiProperty({ description: 'Minor units of the Market currency, a whole number above zero.' })
@@ -73,6 +80,27 @@ export class StoreSettingsBody {
 
   @ApiProperty({ description: 'The largest amount, in minor units of that currency.' })
   maximumAmount!: number;
+
+  @ApiProperty({
+    type: [String],
+    enum: ALLERGEN_CODES,
+    description:
+      'The allergens handled on site, applied as "may contain" to your own fresh products; ' +
+      'empty: none declared.',
+  })
+  handledAllergens!: string[];
+}
+
+export class SaveHandledAllergensRequest {
+  @ApiProperty({ description: 'The version the settings were read at (stale: conflict.stale).' })
+  expectedVersion!: number;
+
+  @ApiProperty({
+    type: [String],
+    enum: ALLERGEN_CODES,
+    description: 'The whole new list (empty clears it); each code once, at most 32.',
+  })
+  handledAllergens!: string[];
 }
 
 export class MinimumOrderChangeRoleBody {
@@ -154,6 +182,7 @@ const bodyOf = (view: StoreSettingsView): StoreSettingsBody => ({
       : { amount: Number(view.minimumOrder.amount), currency: view.minimumOrder.currency },
   currency: view.currency,
   maximumAmount: Number(view.maximumAmount),
+  handledAllergens: [...view.handledAllergens],
 });
 
 /**
@@ -173,6 +202,7 @@ export class StoreSettingsController {
   constructor(
     private readonly read: StoreSettingsRead,
     private readonly saveMinimumOrder: StoreSettingsSaveMinimumOrder,
+    private readonly saveHandledAllergens: StoreSettingsSaveHandledAllergens,
     private readonly minimumOrderHistory: StoreSettingsMinimumOrderHistory,
   ) {}
 
@@ -297,6 +327,57 @@ export class StoreSettingsController {
       throw fail(400, 'validation.failed', { fields: parsed });
     }
     const result = await this.saveMinimumOrder.execute(context, parsed as MinimumOrderBody);
+    return bodyOf(this.settle(msg, context, response, result, 'saved'));
+  }
+
+  @Put('handled-allergens')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Set the allergens handled on site',
+    description:
+      'The allergens your kitchen or shop handles (decision P2): every fresh product of your own ' +
+      'then shows them as "may contain". handledAllergens is the whole new list (empty clears ' +
+      'it): known codes, each once, at most 32; the Market shows only the codes it lists. A stale ' +
+      'expectedVersion is conflict.stale. Audited; no event (read live).',
+  })
+  @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
+  @ApiBody({ type: SaveHandledAllergensRequest })
+  @ApiOkResponse({ type: StoreSettingsBody })
+  @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
+  @ApiUnauthorizedResponse({
+    type: SellersErrorBody,
+    description: 'session.invalid or access.unauthenticated',
+  })
+  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'request.csrf or access.denied' })
+  @ApiNotFoundResponse({ type: SellersErrorBody, description: 'file.not-found' })
+  @ApiConflictResponse({ type: SellersErrorBody, description: 'conflict.stale (read and retry)' })
+  @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })
+  @ApiTooManyRequestsResponse({
+    type: SellersErrorBody,
+    description: 'request.throttled (details.retryAfterSeconds, Retry-After)',
+  })
+  @ApiServiceUnavailableResponse({
+    type: SellersErrorBody,
+    description: 'sellers.unavailable or access.unavailable',
+  })
+  async putHandledAllergens(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<StoreSettingsBody> {
+    response.setHeader('Cache-Control', NO_STORE);
+    const msg = 'sellers.store-settings-save-handled-allergens';
+    if (request.is('application/json') !== 'application/json') {
+      this.log(msg, context, 'request.body-unsupported');
+      throw fail(415, 'request.body-unsupported');
+    }
+    const parsed = parseHandledAllergensBody(body);
+    if (Array.isArray(parsed)) {
+      this.log(msg, context, 'validation.failed');
+      throw fail(400, 'validation.failed', { fields: parsed });
+    }
+    const result = await this.saveHandledAllergens.execute(context, parsed as HandledAllergensBody);
     return bodyOf(this.settle(msg, context, response, result, 'saved'));
   }
 

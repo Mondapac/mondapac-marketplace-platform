@@ -84,7 +84,7 @@ export class AdminSellerAssistantSettingsController {
     summary: 'The changes of the seller assistant settings (admin)',
     description:
       'Needs assistant.settings.view. Newest first: when, who (a display name) and the names of ' +
-      'the fields that changed, never their values. Paged with after and limit (1 to 50, default ' +
+      'the fields that changed with their values before and after (changes). Paged with after and limit (1 to 50, default ' +
       '20).',
   })
   @ApiQuery({ name: 'after', required: false })

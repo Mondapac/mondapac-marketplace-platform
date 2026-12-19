@@ -87,6 +87,13 @@ model CatalogProduct {
   /// key exists: a hand-written trigger refuses a value that names no brand, and brands are never
   /// deleted.
   brandId              String?                           @map("brand_id") @db.Uuid
+  /// The published `brand` text, tidied as a publish tidies it (inner spaces folded, ends trimmed;
+  /// 1 to 120 characters), whether or not it named a brand (brands v2 phase 3). Null when the
+  /// published revision has no brand text, or before the first publish. Written with `brand_id`.
+  brandText            String?                           @map("brand_text") @db.VarChar(120)
+  /// The near-duplicate key of `brand_text` (`brandNameKey`: lower case, "&" read as "and",
+  /// letters and digits only); both or neither (CHECK). The Unlinked names list groups by it.
+  brandTextKey         String?                           @map("brand_text_key")
   matchedIntoProductId String?                           @map("matched_into_product_id") @db.Uuid
   promotedAt           DateTime?                         @map("promoted_at") @db.Timestamptz(6)
   retiredAt            DateTime?                         @map("retired_at") @db.Timestamptz(6)
@@ -133,6 +140,8 @@ model CatalogProduct {
   @@index([marketId, ownerSellerId, id], map: "products_market_id_owner_seller_id_id_idx")
   /// The live product count of a brand page and the merge move (brand package).
   @@index([marketId, brandId], map: "products_market_id_brand_id_idx")
+  /// The Unlinked names list (brands v2 phase 3): the texts of a Market's products by key.
+  @@index([marketId, brandTextKey], map: "products_market_id_brand_text_key_idx")
   @@map("products")
   @@schema("catalog")
 }
@@ -2184,6 +2193,27 @@ model CatalogBusinessActivityCategory {
   @@id([marketId, activityId, categoryId])
   @@index([marketId, categoryId])
   @@map("business_activity_categories")
+  @@schema("catalog")
+}
+
+/// A brand text an admin chose to leave unlinked in one Market (brands v2 phase 3, "Ignore" on the
+/// Unlinked names page), such as "No brand" or "Generic": its name key no longer shows in the
+/// list's Open view. "Stop ignoring" deletes the row. The CHECKs and the grants are hand-written
+/// in the migration.
+model CatalogIgnoredBrandName {
+  id                 String   @id @db.Uuid
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  /// The near-duplicate key of the ignored text (`brandNameKey`), as `products.brand_text_key`.
+  nameKey            String   @map("name_key")
+  /// The spelling the admin saw when ignoring it (the group's most used one), for the list.
+  name               String   @db.VarChar(120)
+  ignoredByAccountId String   @map("ignored_by_account_id") @db.Uuid
+  createdAt          DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@unique([marketId, nameKey])
+  @@unique([marketId, id])
+  @@map("ignored_brand_names")
   @@schema("catalog")
 }
 

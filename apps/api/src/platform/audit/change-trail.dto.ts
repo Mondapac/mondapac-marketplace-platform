@@ -23,15 +23,55 @@ export class LastChangedDto {
   byKind!: ChangeByKind;
 }
 
+export class FieldChangeDto {
+  @ApiProperty({ description: 'The field name, e.g. audiencePercent.' })
+  field!: string;
+  @ApiProperty({
+    nullable: true,
+    oneOf: [
+      { type: 'string' },
+      { type: 'number' },
+      { type: 'boolean' },
+      {
+        type: 'array',
+        items: { oneOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }] },
+      },
+    ],
+    description: 'The value before the change; null when it was empty.',
+  })
+  before!: unknown;
+  @ApiProperty({
+    nullable: true,
+    oneOf: [
+      { type: 'string' },
+      { type: 'number' },
+      { type: 'boolean' },
+      {
+        type: 'array',
+        items: { oneOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }] },
+      },
+    ],
+    description: 'The value after the change; null when it is empty.',
+  })
+  after!: unknown;
+}
+
 export class ChangeHistoryItemDto extends LastChangedDto {
   @ApiProperty({ description: 'The id of the change; also the cursor of the next page.' })
   id!: string;
   @ApiProperty({
     type: [String],
-    description:
-      'Names of the fields that changed, never their values. Empty when the change does not say.',
+    description: 'Names of the fields that changed. Empty when the change does not say.',
   })
   fields!: string[];
+  @ApiProperty({
+    required: false,
+    type: [FieldChangeDto],
+    description:
+      'On pages that show values: the before and after of the fields that may be shown (codes, ' +
+      'numbers, switches, short texts). A field of `fields` missing here is shown by name only.',
+  })
+  changes?: FieldChangeDto[];
   @ApiProperty({
     required: false,
     description: 'The settings version the change made, on pages whose versions can be restored.',

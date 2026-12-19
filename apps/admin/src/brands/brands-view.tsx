@@ -8,12 +8,20 @@ import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { BrandBulkDialog } from './brand-bulk-dialog.tsx';
 import { BrandConfirmDialog } from './brand-confirm-dialog.tsx';
 import { BrandsList, type RowDialog } from './brands-list.tsx';
-import { API_QUEUE, DUPLICATES_PATH, NEW_BRAND_PATH, type QueueBody } from './types.ts';
+import {
+  API_QUEUE,
+  API_UNLINKED,
+  DUPLICATES_PATH,
+  NEW_BRAND_PATH,
+  UNLINKED_PATH,
+  type QueueBody,
+} from './types.ts';
 
 /**
  * The brands of the platform (shared by every Market): one list (Active, Proposed, Archived, All; a
- * super list). The header carries Duplicates (n), which opens the merge queue on a page of its own,
- * and New brand (its own page). A holder of `catalog.brand.edit` also gets the bulk decisions and the writes in the
+ * super list). The header carries Unlinked names (n) (brand names sellers typed that match no
+ * brand, phase 3), Duplicates (n), which opens the merge queue on a page of its own, and New brand
+ * (its own page). A holder of `catalog.brand.edit` also gets the bulk decisions and the writes in the
  * row Actions menu; a reader gets the list and no actions. Every decision is confirmed in a dialog
  * and checked again by the API.
  */
@@ -41,6 +49,7 @@ export function BrandsView({
 }) {
   const t = useTranslations('brands');
   const [duplicates, setDuplicates] = useState<number | null>(null);
+  const [unlinked, setUnlinked] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dialog, setDialog] = useState<RowDialog | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -56,14 +65,25 @@ export function BrandsView({
     setDuplicates(result.body.groups.length);
   }, []);
 
+  // How many typed names wait in the Open view: the number on the Unlinked names button.
+  const fetchUnlinked = useCallback(async () => {
+    const result = await callApi<{ readonly openCount: number }>(
+      'GET',
+      `${API_UNLINKED}?page=1&pageSize=1&paging=prev-next`,
+    );
+    setUnlinked(result.ok ? result.body.openCount : null);
+  }, []);
+
   useEffect(() => {
     void fetchDuplicates();
-  }, [fetchDuplicates]);
+    void fetchUnlinked();
+  }, [fetchDuplicates, fetchUnlinked]);
 
   const refreshAll = useCallback(() => {
     setRefresh((value) => value + 1);
     void fetchDuplicates();
-  }, [fetchDuplicates]);
+    void fetchUnlinked();
+  }, [fetchDuplicates, fetchUnlinked]);
 
   const close = () => setDialog(null);
   // The brand changed or vanished meanwhile: close, say so, and read the list again.
@@ -81,6 +101,9 @@ export function BrandsView({
 
   const actions = (
     <>
+      <LinkButton variant="secondary" href={UNLINKED_PATH}>
+        {unlinked === null ? t('unlinked.button') : t('unlinked.button-count', { count: unlinked })}
+      </LinkButton>
       <LinkButton variant="secondary" href={DUPLICATES_PATH}>
         {duplicates === null ? t('duplicates') : t('duplicates-count', { count: duplicates })}
       </LinkButton>

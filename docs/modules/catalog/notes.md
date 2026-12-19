@@ -660,3 +660,28 @@ with. The walking, paging and naming code is shared with attributes in
 `application/history/revision-history-read.ts`; the groups and limits in
 `revision-history-views.ts`. Deferred: store SEO, menu flag and position per revision so their
 before and after can be shown (`FE-20261219-revision-history-category-settings-values`).
+
+## Food rules at submit and food data gaps (diet and allergen plan, DA1 part 4, 2026-12-19)
+
+- **Submit.** `FreezeRevision` now runs `foodFactsRevisionIssues` (in `domain/food-facts.ts`)
+  after the attribute check, for a feature set that has the Food facts group (its "Contains"
+  field; the field's options are the Market's allergen list). A submit is refused as
+  `revision.not-ready` for an allergen in both "Contains" and "May contain"
+  (`food-facts.contains-and-may-contain`), a declared diet the allergens contradict
+  (`food-facts.diet-conflict`), an allergen the Market does not list, a panel row without its
+  basis (`food-facts.basis-required`), and panel rows that cannot sit together (sugars over
+  carbohydrate, saturated over total fat, protein + fat + carbohydrate over 100 g). The path is
+  the attribute the seller fixes; one issue per path and rule. Values are never echoed. The
+  energy warning (`food-facts.energy-mismatch`) does not refuse: the Diet review queue (DA2)
+  takes it. Stored revisions are never judged again; the rules apply from the next submit.
+- **Missing details.** `details=food` on the Missing details list and its export lists food
+  products whose allergen statement is not marked complete (`food.allergens-incomplete`) or
+  whose nutrition panel is empty (`food.nutrition-missing`). These are coverage gaps (decision
+  ت۶: the panel is optional) and never hold back a submit or take a product off sale, so the
+  default `details=required` view is unchanged. "Email sellers" still mails only required
+  details: food gaps wait for their own seller text (register `FE-20261219-food-gaps-email-sellers`).
+  The admin banner and intro of the report now say "a detail now asked for" (the open Core item:
+  the storage temperature is not an attribute).
+- **Not here.** The shop-level "may contain" (`SellersFacade.handledAllergensOf`) is read where
+  the facts are shown (DA2 `dietFacts`, DA4), fail closed; the import pre-check of the food rules
+  waits for the import columns (register `FE-20261219-food-facts-import-precheck`).

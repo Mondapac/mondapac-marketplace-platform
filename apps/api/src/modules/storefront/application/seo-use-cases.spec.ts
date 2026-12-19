@@ -589,7 +589,7 @@ describe.each(TEST_MARKET_IDS)('SEO settings use cases in market %s', (code) => 
   });
 
   describe('history and restore', () => {
-    it('lists the versions newest first with who, when, the changed field names and the version', async () => {
+    it('lists the versions newest first with who, when, the changed fields with before and after, and the version', async () => {
       await setEdit(editPart({ siteName: 'First' }));
       await setProtected(managePart({ tradingName: 'Mondapac' }), 1);
       const page = await history();
@@ -603,6 +603,7 @@ describe.each(TEST_MARKET_IDS)('SEO settings use cases in market %s', (code) => 
               byKind: 'member',
               fields: ['tradingName'],
               version: 2,
+              changes: [{ field: 'tradingName', before: null, after: 'Mondapac' }],
             },
             {
               id: expect.any(String) as string,
@@ -611,12 +612,61 @@ describe.each(TEST_MARKET_IDS)('SEO settings use cases in market %s', (code) => 
               byKind: 'member',
               fields: ['siteName'],
               version: 1,
+              changes: [
+                { field: 'siteName', before: DEFAULT_SEO_SETTINGS.siteName, after: 'First' },
+              ],
             },
           ],
           next: null,
         }),
       );
-      expect(JSON.stringify(page)).not.toContain('Mondapac');
+    });
+
+    it('names an image, an address or the page templates without their values', async () => {
+      await setProtected(
+        managePart({
+          tradingName: 'Mondapac',
+          logo: IMAGE,
+          postalAddress: {
+            street: '1 Queen St',
+            city: 'Brisbane',
+            state: 'QLD',
+            postcode: '4000',
+            country: 'AU',
+          },
+        }),
+      );
+      await setEdit(
+        editPart({
+          siteName: 'Two',
+          pageTemplates: {
+            ...DEFAULT_SEO_SETTINGS.pageTemplates,
+            home: { title: 'Shop halal', description: null },
+          },
+        }),
+        1,
+      );
+      const page = await history();
+      const rows = page.ok ? page.value.items : [];
+      expect(rows.map((i) => [i.version, [...i.fields].sort()])).toEqual([
+        [2, ['pageTemplates', 'siteName']],
+        [1, ['logo', 'postalAddress', 'tradingName']],
+      ]);
+      expect(rows.map((i) => i.changes)).toEqual([
+        [{ field: 'siteName', before: DEFAULT_SEO_SETTINGS.siteName, after: 'Two' }],
+        [{ field: 'tradingName', before: null, after: 'Mondapac' }],
+      ]);
+    });
+
+    it('keeps the field names but shows no values when a version is gone', async () => {
+      await setEdit(editPart({ siteName: 'One' }));
+      await setEdit(editPart({ siteName: 'Two' }), 1);
+      store.rows.splice(0, 1);
+      const page = await history();
+      expect(page.ok && page.value.items.map((i) => [i.version, i.fields, i.changes])).toEqual([
+        [2, ['siteName'], []],
+        [1, ['siteName'], []],
+      ]);
     });
 
     it('pages the history and refuses a bad limit', async () => {

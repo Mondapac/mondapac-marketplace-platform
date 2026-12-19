@@ -139,6 +139,7 @@ describe.each(TEST_MARKETS)('seller two-step rules per action in market %s', (co
                   minimumOrder: null,
                   currency: 'AUD',
                   maximumAmount: 1n,
+                  handledAllergens: [],
                   delivery: null,
                 }),
               );
