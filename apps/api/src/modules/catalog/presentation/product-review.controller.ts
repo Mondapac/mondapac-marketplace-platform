@@ -38,7 +38,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { ProductRevisionAdminRead } from '../application/use-cases/revision-review-read.use-case';
-import { ProductRevisionHistoryAdmin } from '../application/use-cases/product-revision-history-admin.use-case';
+import { ProductRevisionHistoryAdmin } from '../application/use-cases/product-revision-history.use-case';
 import { ProductRevisionApprove } from '../application/use-cases/product-revision-approve.use-case';
 import { ProductRevisionRequestChanges } from '../application/use-cases/product-revision-request-changes.use-case';
 import { closedBody, refusalWith } from './http-answers';

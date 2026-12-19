@@ -21,7 +21,7 @@ import type {
   ProductRevisionHistoryRecord,
 } from '../ports/product-revision-history.reader';
 import { OwnProductRevisionHistory } from './own-product-revision-history.use-case';
-import { ProductRevisionHistoryAdmin } from './product-revision-history-admin.use-case';
+import { ProductRevisionHistoryAdmin } from './product-revision-history.use-case';
 
 // The revision history of one seller product (revision history phase 4) in memory, on both Market
 // fixtures: the access rule, who may be named on each side (admins never named to a seller, the

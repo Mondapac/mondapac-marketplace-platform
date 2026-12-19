@@ -138,6 +138,11 @@
   },
   { "name": "catalog.own-product-read", "rule": "permissions", "whenSellerNotApproved": "allow" },
   {
+    "name": "catalog.own-product-revision-history",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  {
     "name": "catalog.own-products-export",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
