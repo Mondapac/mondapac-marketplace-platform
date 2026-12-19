@@ -268,7 +268,7 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
         ),
       ),
     ).toBe('allowed');
-    // Phase 3 (20261219120000_service_area_edit_grant): names, region, the archive columns, the
+    // Phase 3 (20261219220000_service_area_edit_grant): names, region, the archive columns, the
     // postcode-entry DELETE and the outline rebuild.
     for (const statement of [
       `UPDATE platform.service_areas SET names = '{"en":"X"}', region = 'X',

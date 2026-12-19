@@ -196,7 +196,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // ADR-0060 phase 1 (migration 20261219020000_platform_service_areas): the ServiceArea store
     // is read and seeded; phase 2 (20261219050000_service_area_switch_grant) adds the switches'
-    // column UPDATE grant; phase 3 (20261219120000_service_area_edit_grant) the names, region and
+    // column UPDATE grant; phase 3 (20261219220000_service_area_edit_grant) the names, region and
     // archive columns, the postcode-entry DELETE and the outline rebuild. History is insert-only
     // (trigger), code never in a grant.
     'platform.service_areas': {

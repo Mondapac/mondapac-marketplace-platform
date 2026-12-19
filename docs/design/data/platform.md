@@ -1333,7 +1333,7 @@ Migration `20261219020000_platform_service_areas`; models `ServiceArea*` in
 - Grants (phase 1): `mondapac_app` has SELECT and INSERT on all four. Phase 2
   (`20261219050000_service_area_switch_grant`) adds the column UPDATE of `seller_onboarding_enabled`,
   `delivery_enabled`, `version`, `updated_at` and `updated_by_account_id` only (never `code`,
-  names, region or the archive columns). Phase 3 (`20261219120000_service_area_edit_grant`) adds the
+  names, region or the archive columns). Phase 3 (`20261219220000_service_area_edit_grant`) adds the
   column UPDATE of `names`, `region`, `archived_at` and `archived_by_account_id`, the DELETE of
   current postcode entries, and the column UPDATE of an outline's `boundary`, `postcodes`, `source`,
   `version` and `built_at` (ADR-0060 decision 3). `code`, `market_id`, `tenant_id` and `created_*`
