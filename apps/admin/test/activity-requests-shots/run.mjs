@@ -73,7 +73,10 @@ for (const scheme of ['light', 'dark']) {
       }
       if (name === 'bulk-approve') {
         for (const store of ['Al-Noor Halal Meats', 'Bay Fresh Fish']) {
-          await page.getByRole('checkbox', { name: `Select ${store}` }).first().check();
+          await page
+            .getByRole('checkbox', { name: `Select ${store}` })
+            .first()
+            .check();
         }
         await page.getByRole('button', { name: /^Bulk action/ }).click();
         await page.getByRole('menuitem', { name: 'Approve ticked…' }).click();
