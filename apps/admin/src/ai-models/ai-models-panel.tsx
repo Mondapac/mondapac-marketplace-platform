@@ -13,12 +13,12 @@ import {
   Tabs,
   toast,
 } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { gatewayProblemOf } from '../ai-gateway/errors.ts';
-import { find, historyOf, type GatewaySetting, type HistoryEntry } from '../ai-gateway/types.ts';
-import { formatInstant } from '../shared/format.ts';
+import { find, historyOf, type GatewaySetting } from '../ai-gateway/types.ts';
+import { SettingHistoryCards } from '../shared/setting-history-cards.tsx';
 import { REVIEW_NOTE_MAX, isNoteFailure, useSentForReview } from '../shared/review-note.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { EvaluationPanel } from './evaluation-panel.tsx';
@@ -125,7 +125,6 @@ export function AiModelsPanel({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('ai-models');
-  const locale = useLocale();
   const guarded = useGuardedCall();
   const sentForReview = useSentForReview();
   const [answer, setAnswer] = useState(initial);
@@ -140,10 +139,8 @@ export function AiModelsPanel({
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<string | null>(null);
   const [percentError, setPercentError] = useState(false);
-  const [historyCode, setHistoryCode] = useState(MODEL_CODES[0] ?? '');
-  const [history, setHistory] = useState<readonly HistoryEntry[] | null>(null);
-  const [historyFailed, setHistoryFailed] = useState(false);
-  const historyWanted = useRef<string>(MODEL_CODES[0] ?? '');
+  // A save or a restore reads the History section's setting again.
+  const [historyKey, setHistoryKey] = useState(0);
   // The last 30 days per model and task type (G5e): the scorecard and the preview's estimate.
   const [usage, setUsage] = useState<ModelUsage | null>(null);
   const [usageFailed, setUsageFailed] = useState(false);
@@ -221,7 +218,7 @@ export function AiModelsPanel({
         setStale(true);
       }
       setNote('');
-      if (history !== null && path === MODELS_PATH) void loadHistory(historyCode);
+      if (path === MODELS_PATH) setHistoryKey((key) => key + 1);
       toast.success(t('saved'));
       sentForReview(result.body);
       setBusy(false);
@@ -274,39 +271,20 @@ export function AiModelsPanel({
     setPreviewing(false);
   }
 
-  async function loadHistory(code: string) {
-    historyWanted.current = code;
-    setHistoryCode(code);
-    setHistory(null);
-    setHistoryFailed(false);
-    const result = await callApi<unknown>(
-      'GET',
-      `${MODELS_HISTORY_PATH}?code=${encodeURIComponent(code)}`,
-    );
-    if (!result.ok && result.failure.status === 401) {
-      window.location.assign('/session-ended');
-      return;
-    }
-    // A slow answer for a setting the admin has moved away from must not show under another one.
-    if (historyWanted.current !== code) return;
-    const entries = result.ok ? historyOf(result.body) : null;
-    if (entries === null) setHistoryFailed(true);
-    else setHistory(entries);
-  }
-
   /** Restores what the admin sees in one history row (`version` 0 is the default). */
   async function restore(code: string, version: number) {
     if (reviewed && note.trim() === '') {
       setNoteError('required');
       return;
     }
-    const saved = await write('POST', MODELS_REVERT_PATH, {
+    await write('POST', MODELS_REVERT_PATH, {
       code,
       version,
       expectedVersion: find(rows, code).version,
       ...(note.trim() === '' ? {} : { note: note.trim() }),
     });
-    if (saved || historyWanted.current === code) await loadHistory(code);
+    // Saved or refused as stale, the history on screen is the one to read again.
+    setHistoryKey((key) => key + 1);
   }
 
   const setList = (task: Task, list: readonly string[]) =>
@@ -629,83 +607,40 @@ export function AiModelsPanel({
           ) : null}
 
           <SettingsSection title={t('history.section')} description={t('history.intro')}>
-            <div className="flex flex-col gap-4 px-5 py-4">
-              <Select
-                label={t('history.setting')}
-                options={MODEL_CODES.map((code) => ({ value: code, label: t(`code.${code}`) }))}
-                value={historyCode}
-                onChange={(event) => {
-                  historyWanted.current = event.target.value;
-                  setHistory(null);
-                  setHistoryFailed(false);
-                  setHistoryCode(event.target.value);
-                }}
-              />
-              <div>
-                <Button variant="secondary" onClick={() => void loadHistory(historyCode)}>
-                  {t('history.show')}
-                </Button>
-              </div>
-              {historyFailed ? <Banner tone="critical">{t('history.failed')}</Banner> : null}
-              {history !== null && history.length === 0 ? (
-                <p className="text-sm">{t('history.empty')}</p>
-              ) : null}
-              {history !== null && history.length > 0 ? (
-                <ul className="flex flex-col divide-y divide-line" aria-label={t('history.list')}>
-                  {history.map((entry) => (
-                    <li
-                      key={entry.version}
-                      className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center"
+            <SettingHistoryCards
+              path={MODELS_HISTORY_PATH}
+              codes={MODEL_CODES}
+              labelOf={(code) => t(`code.${code}`)}
+              valueOf={(_code, value) => shown(value)}
+              parse={historyOf}
+              reloadKey={historyKey}
+              actions={(entry) =>
+                canManage && !entry.current ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="secondary"
+                      disabled={disabled || dirty}
+                      aria-label={t('history.restore-value', {
+                        version: entry.version,
+                        value: shown(entry.value),
+                      })}
+                      onClick={() => void restore(entry.code, entry.version)}
                     >
-                      <div className="flex-1 text-sm">
-                        <p>
-                          {t('history.change', {
-                            version: entry.version,
-                            before: shown(entry.previousValue),
-                            after: shown(entry.value),
-                          })}
-                          {entry.current ? <Badge tone="info">{t('history.current')}</Badge> : null}
-                        </p>
-                        <p className="break-words text-fg-muted">
-                          {t('history.by-at', {
-                            name: entry.changedBy ?? t('history.unknown'),
-                            when: formatInstant(entry.changedAt, locale),
-                          })}
-                          {entry.note === null ? '' : ` · ${entry.note}`}
-                        </p>
-                      </div>
-                      {canManage && !entry.current ? (
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            variant="secondary"
-                            disabled={disabled || dirty}
-                            aria-label={t('history.restore-value', {
-                              version: entry.version,
-                              value: shown(entry.value),
-                            })}
-                            onClick={() => void restore(entry.code, entry.version)}
-                          >
-                            {t('history.restore', { version: entry.version })}
-                          </Button>
-                          {entry.previousValue === null ? (
-                            <Button
-                              variant="secondary"
-                              disabled={disabled || dirty}
-                              onClick={() => void restore(entry.code, 0)}
-                            >
-                              {t('history.restore-default')}
-                            </Button>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {history !== null && history.length >= 50 ? (
-                <p className="text-sm text-fg-muted">{t('history.capped')}</p>
-              ) : null}
-            </div>
+                      {t('history.restore', { version: entry.version })}
+                    </Button>
+                    {entry.previousValue === null ? (
+                      <Button
+                        variant="secondary"
+                        disabled={disabled || dirty}
+                        onClick={() => void restore(entry.code, 0)}
+                      >
+                        {t('history.restore-default')}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : undefined
+              }
+            />
           </SettingsSection>
         </div>
       )}

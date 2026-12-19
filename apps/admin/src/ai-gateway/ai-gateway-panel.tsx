@@ -4,7 +4,6 @@ import {
   Badge,
   Banner,
   Button,
-  Select,
   SettingRow,
   SettingsPage,
   SettingsSection,
@@ -14,9 +13,10 @@ import {
   toast,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { formatInstant } from '../shared/format.ts';
+import { SettingHistoryCards } from '../shared/setting-history-cards.tsx';
 import { REVIEW_NOTE_MAX, isNoteFailure, useSentForReview } from '../shared/review-note.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { gatewayProblemOf } from './errors.ts';
@@ -38,7 +38,6 @@ import {
   microToDollars,
   settingsOf,
   type GatewaySetting,
-  type HistoryEntry,
 } from './types.ts';
 
 type Busy = 'stop' | 'capability' | 'limits' | 'revert' | null;
@@ -72,10 +71,8 @@ export function AiGatewayPanel({
   const [noteError, setNoteError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
-  const [historyCode, setHistoryCode] = useState<string>(STOP_CODE);
-  const [history, setHistory] = useState<readonly HistoryEntry[] | null>(null);
-  const [historyFailed, setHistoryFailed] = useState(false);
-  const historyWanted = useRef<string>(STOP_CODE);
+  // A restore reads the History section's setting again.
+  const [historyKey, setHistoryKey] = useState(0);
 
   const stop = find(rows, STOP_CODE);
   const stopOn = stop.value === 'on';
@@ -186,38 +183,18 @@ export function AiGatewayPanel({
     if (saved) setDrafts({});
   }
 
-  async function loadHistory(code: string) {
-    historyWanted.current = code;
-    setHistoryCode(code);
-    setHistory(null);
-    setHistoryFailed(false);
-    const answer = await callApi<unknown>(
-      'GET',
-      `${GATEWAY_HISTORY_PATH}?code=${encodeURIComponent(code)}`,
-    );
-    if (!answer.ok && answer.failure.status === 401) {
-      window.location.assign('/session-ended');
-      return;
-    }
-    // A slow answer for a setting the admin has moved away from must not show under another one.
-    if (historyWanted.current !== code) return;
-    const entries = answer.ok ? historyOf(answer.body) : null;
-    if (entries === null) setHistoryFailed(true);
-    else setHistory(entries);
-  }
-
   /** Restores what the admin sees in one history row (`version` 0 is the default). */
   async function restore(code: string, version: number) {
     const sent = needNote(code === STOP_CODE);
     if (sent === false) return;
-    const saved = await write('revert', 'POST', GATEWAY_REVERT_PATH, {
+    await write('revert', 'POST', GATEWAY_REVERT_PATH, {
       code,
       version,
       expectedVersion: find(rows, code).version,
       ...(sent === null ? {} : { note: sent }),
     });
     // Saved or refused as stale, the list on screen is the one to refresh.
-    if (saved || historyWanted.current === code) await loadHistory(code);
+    setHistoryKey((key) => key + 1);
   }
 
   const disabled = !canManage || busy !== null;
@@ -380,83 +357,40 @@ export function AiGatewayPanel({
       </SettingsSection>
 
       <SettingsSection title={t('history.section')} description={t('history.intro')}>
-        <div className="flex flex-col gap-4 px-5 py-4">
-          <Select
-            label={t('history.setting')}
-            options={HISTORY_CODES.map((code) => ({ value: code, label: label(code) }))}
-            value={historyCode}
-            onChange={(event) => {
-              historyWanted.current = event.target.value;
-              setHistory(null);
-              setHistoryFailed(false);
-              setHistoryCode(event.target.value);
-            }}
-          />
-          <div>
-            <Button variant="secondary" onClick={() => void loadHistory(historyCode)}>
-              {t('history.show')}
-            </Button>
-          </div>
-          {historyFailed ? <Banner tone="critical">{t('history.failed')}</Banner> : null}
-          {history !== null && history.length === 0 ? (
-            <p className="text-sm">{t('history.empty')}</p>
-          ) : null}
-          {history !== null && history.length > 0 ? (
-            <ul className="flex flex-col divide-y divide-line" aria-label={t('history.list')}>
-              {history.map((entry) => (
-                <li
-                  key={entry.version}
-                  className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center"
+        <SettingHistoryCards
+          path={GATEWAY_HISTORY_PATH}
+          codes={HISTORY_CODES}
+          labelOf={label}
+          valueOf={showValue}
+          parse={historyOf}
+          reloadKey={historyKey}
+          actions={(entry) =>
+            canManage && !entry.current ? (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={disabled}
+                  aria-label={t('history.restore-value', {
+                    version: entry.version,
+                    value: showValue(entry.code, entry.value),
+                  })}
+                  onClick={() => void restore(entry.code, entry.version)}
                 >
-                  <div className="flex-1 text-sm">
-                    <p>
-                      {t('history.change', {
-                        version: entry.version,
-                        before: showValue(entry.code, entry.previousValue),
-                        after: showValue(entry.code, entry.value),
-                      })}
-                      {entry.current ? <Badge tone="info">{t('history.current')}</Badge> : null}
-                    </p>
-                    <p className="break-words text-fg-muted">
-                      {t('history.by-at', {
-                        name: entry.changedBy ?? t('history.unknown'),
-                        when: formatInstant(entry.changedAt, locale),
-                      })}
-                      {entry.note === null ? '' : ` · ${entry.note}`}
-                    </p>
-                  </div>
-                  {canManage && !entry.current ? (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        variant="secondary"
-                        disabled={disabled}
-                        aria-label={t('history.restore-value', {
-                          version: entry.version,
-                          value: showValue(entry.code, entry.value),
-                        })}
-                        onClick={() => void restore(entry.code, entry.version)}
-                      >
-                        {t('history.restore', { version: entry.version })}
-                      </Button>
-                      {entry.previousValue === null ? (
-                        <Button
-                          variant="secondary"
-                          disabled={disabled}
-                          onClick={() => void restore(entry.code, 0)}
-                        >
-                          {t('history.restore-default')}
-                        </Button>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {history !== null && history.length >= 50 ? (
-            <p className="text-sm text-fg-muted">{t('history.capped')}</p>
-          ) : null}
-        </div>
+                  {t('history.restore', { version: entry.version })}
+                </Button>
+                {entry.previousValue === null ? (
+                  <Button
+                    variant="secondary"
+                    disabled={disabled}
+                    onClick={() => void restore(entry.code, 0)}
+                  >
+                    {t('history.restore-default')}
+                  </Button>
+                ) : null}
+              </div>
+            ) : undefined
+          }
+        />
       </SettingsSection>
     </SettingsPage>
   );

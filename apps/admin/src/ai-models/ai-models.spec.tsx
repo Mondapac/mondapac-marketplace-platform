@@ -249,7 +249,10 @@ describe('Settings › AI Models', () => {
   it('reads the usage once on open, with the view key path', async () => {
     view({ canManage: false });
     await waitFor(() => expect(call).toHaveBeenCalledWith('GET', 'settings/admin/ai-models/usage'));
-    expect(call).toHaveBeenCalledTimes(1);
+    // The History section reads its first setting too; the usage is read once.
+    expect(
+      call.mock.calls.filter(([, path]) => path === 'settings/admin/ai-models/usage'),
+    ).toHaveLength(1);
   });
 
   it('estimates the monthly cost change when a first model changes (G5e)', async () => {
