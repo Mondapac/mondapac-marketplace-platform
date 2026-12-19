@@ -18,6 +18,7 @@ import { MarketRegistry } from '../../../../platform/market-config/market-regist
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { BusinessActivityState } from '../../domain/business-activity';
+import type { ActivityRevisionMeta } from '../../domain/business-activity-revision';
 import type { StoredCategoryNode } from '../../domain/category-tree';
 import type {
   BusinessActivityReader,
@@ -55,23 +56,26 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
   const second = locales.supported.find((l) => l !== main)!;
 
   const rows = new Map<string, BusinessActivityState>();
+  const written: (ActivityRevisionMeta & { activityId: string })[] = [];
   let taken: 'business-activity.name-taken' | null = null;
   const activities: BusinessActivityRepository = {
-    add: (_m, state) => {
+    add: (_m, state, revision) => {
       if ([...rows.values()].some((row) => row.code === state.code)) {
         return Promise.resolve('business-activity.code-taken');
       }
       rows.set(state.id, state);
+      written.push({ activityId: state.id, ...revision });
       return Promise.resolve(null);
     },
     findById: (_m, id) => Promise.resolve(rows.get(id) ?? null),
     codeTaken: (_m, wanted) => Promise.resolve([...rows.values()].some((r) => r.code === wanted)),
-    save: (_m, state, expectedVersion) => {
+    save: (_m, state, expectedVersion, revision) => {
       if (rows.get(state.id)?.version !== expectedVersion) {
         throw new StaleAggregateError('business-activity', state.id);
       }
       if (taken !== null) return Promise.resolve(taken);
       rows.set(state.id, state);
+      written.push({ activityId: state.id, ...revision });
       return Promise.resolve(null);
     },
     remove: (_m, id) => Promise.resolve(rows.delete(id)),
@@ -105,6 +109,8 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
       );
   const activityReader: BusinessActivityReader = {
     publishedProductCount: () => Promise.resolve(0),
+    publishedProductReach: () => Promise.resolve({ all: 0, platform: 0 }),
+    revisions: () => Promise.resolve([]),
     page: (_m, query) => {
       const sign = query.direction === 'asc' ? 1 : -1;
       const keyOf = (r: BusinessActivityState): string =>
@@ -182,7 +188,22 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
       policy,
       matcher,
       clock,
+      ids,
       contentFilter: new ContentFilter(markets),
+      sellerActivities: {
+        usageOf: (_c, wanted) =>
+          usage === null
+            ? Promise.resolve({ ok: false, error: { code: 'access.unavailable' } })
+            : Promise.resolve({
+                ok: true,
+                value: new Map(
+                  wanted.map((id) => [
+                    id,
+                    usage?.get(id) ?? { sellerCount: 0, mainSellerCount: 0 },
+                  ]),
+                ),
+              }),
+      },
     }),
     get: new BusinessActivityGet(gate, { unitOfWork, activities }),
     list: new BusinessActivityList(gate, {
@@ -223,6 +244,7 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
 
   beforeEach(() => {
     rows.clear();
+    written.length = 0;
     taken = null;
     usage = null;
   });
@@ -395,6 +417,7 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
 
     it('replaces the content, keeps the code and raises the version', async () => {
       const activity = await created();
+      usage = new Map();
 
       const result = await build().edit.execute(admin, {
         activityId: activity.id,
@@ -414,6 +437,47 @@ describe.each(FIXTURES)('business-activity use cases in market $code', ({ code, 
         categoryIds: [cat(2)],
         version: 2,
       });
+    });
+
+    it('refuses to turn off an activity sellers carry, and fails closed when unread', async () => {
+      const activity = await created();
+      usage = new Map([[activity.id, { sellerCount: 3, mainSellerCount: 1 }]]);
+      const off = {
+        activityId: activity.id,
+        version: 1,
+        status: 'inactive',
+        names: { [main]: 'Grocery' },
+        categoryIds: [cat(1)],
+      };
+
+      expect(await build().edit.execute(admin, off)).toEqual({
+        ok: false,
+        error: { code: 'business-activity.in-use' },
+      });
+      usage = null;
+      expect(await build().edit.execute(admin, off)).toEqual({
+        ok: false,
+        error: { code: 'access.unavailable' },
+      });
+      expect(rows.get(activity.id)).toMatchObject({ status: 'active', version: 1 });
+      // Keeping it on needs no seller read at all.
+      expect((await build().edit.execute(admin, { ...off, status: 'active' })).ok).toBe(true);
+    });
+
+    it('appends a created and an edited revision by the admin', async () => {
+      const activity = await created();
+      await build().edit.execute(admin, {
+        activityId: activity.id,
+        version: 1,
+        names: { [main]: 'Groceries' },
+      });
+
+      expect(written.map((entry) => [entry.activityId, entry.action])).toEqual([
+        [activity.id, 'created'],
+        [activity.id, 'edited'],
+      ]);
+      const author = (admin.actor as { readonly accountId: string }).accountId;
+      expect(written.every((entry) => entry.authorAccountId === author)).toBe(true);
     });
 
     it('keeps the status when it is left out', async () => {

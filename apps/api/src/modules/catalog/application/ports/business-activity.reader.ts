@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { BusinessActivityState, BusinessActivityStatus } from '../../domain/business-activity';
+import type { ActivityRevisionRecord } from '../../domain/business-activity-revision';
 
 export interface BusinessActivityListQuery {
   readonly status: BusinessActivityStatus | null;
@@ -70,6 +71,29 @@ export interface BusinessActivityReader {
     market: MarketContext,
     categoryIds: readonly Id<'Category'>[],
   ): Promise<number>;
+
+  /**
+   * Published products carrying one of these categories in their published revision (a product
+   * counts once), split by product scope: `platform` counts PLATFORM products only, `all` both.
+   * Optionally leaves out products that also carry one of `unless` (still in reach). Zero for an
+   * empty list.
+   */
+  publishedProductReach(
+    market: MarketContext,
+    categoryIds: readonly Id<'Category'>[],
+    unless?: readonly Id<'Category'>[],
+  ): Promise<{ readonly all: number; readonly platform: number }>;
+
+  /**
+   * The revisions of one activity, newest first: those numbered below `beforeNo` (all when null),
+   * at most `limit`. The history of a deleted activity is kept but no longer read.
+   */
+  revisions(
+    market: MarketContext,
+    activityId: Id<'BusinessActivity'>,
+    beforeNo: number | null,
+    limit: number,
+  ): Promise<readonly ActivityRevisionRecord[]>;
 
   /** The ACTIVE activities of the Market, by code (at most {@link ACTIVE_ACTIVITIES_CAP}). */
   listActive(market: MarketContext): Promise<readonly BusinessActivityState[]>;

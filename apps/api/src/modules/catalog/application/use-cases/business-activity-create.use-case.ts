@@ -18,6 +18,7 @@ import {
   invalid,
   invalidFields,
   refuseClaimWords,
+  revisionOf,
   viewOf,
   type BusinessActivityView,
   type ClaimWordFailure,
@@ -154,7 +155,11 @@ export class BusinessActivityCreate extends UseCase<
         createdBy: accountId,
         now: this.deps.clock.now(),
       });
-      const added = await activities.add(market, state);
+      const added = await activities.add(
+        market,
+        state,
+        revisionOf(this.deps, accountId, 'created'),
+      );
       if (added !== null) return err({ code: added } as const);
       return ok({ activity: viewOf(state) });
     });

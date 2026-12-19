@@ -218,6 +218,30 @@ removed; the proposal form's parent list. Business activities v2 future items: F
 (storefront pages by activity, AI activity suggestion at sign-up, per-activity commission and
 delivery rules, activity icons).
 
+## Business activity history and reach (business activities v2, phase 2, 19 Dec 2026)
+
+- `catalog.business_activity_revisions` (insert-only, grants SELECT and INSERT): every write of an
+  activity appends the whole definition after the change (code, status, description, names as an
+  object of locale to name, linked category ids) with the action (`created`, `edited`, `activated`,
+  `deactivated`, `deleted`), the admin and the reason (a deactivation). The repository writes it in
+  the same unit as the activity (`add`, `save`, `remove` take the revision), so no write is missed.
+  No foreign key to the activity: a deleted activity's history stays. The migration wrote a
+  `baseline` revision 1 (no author) for every existing activity.
+- `GET catalog/admin/business-activities/:id/revisions`: newest first, keyset by revision number,
+  each with its changes against the revision before (settings, branches added and removed, names
+  per locale); authors are named through identity's change-actors rule.
+- `GET .../reach?categoryIds=...&activityId=...`: departments, categories, product categories,
+  published and platform products a seller of the activity would reach, computed with
+  `categoryIdsAtOrBelow` (the seller's own scope). With `activityId`, `removed` counts the live
+  categories lost, the published products leaving the reach (no category left inside) and the
+  sellers carrying the activity. The product count is of all published products, not only those
+  sellers' (FE-20261219-business-activities-seller-products-out-of-reach).
+- `GET .../category-tree`: live level 1 and 2 branches with the live categories below and the
+  published products each reaches, for the activity page's tree.
+- `PUT .../:id` (edit) may turn an activity off only while no seller carries it
+  (`business-activity.in-use`, 409; unread usage is 503): otherwise the deactivate route moves the
+  sellers first (ADR-0040 obligation 2).
+
 ## Offer review policy at first publication (ADR-0051, risk-based Offer approval slice 2)
 
 A seller's Offer submit (`own-offer.submit`) no longer reads the Market's `approval-required`

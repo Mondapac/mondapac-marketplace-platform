@@ -2,6 +2,7 @@ import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
+  SequenceIdGenerator,
   testAuthenticatedActor,
   testCallContext,
   testMarketContext,
@@ -14,6 +15,7 @@ import { MarketRegistry } from '../../../../platform/market-config/market-regist
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { BusinessActivityState } from '../../domain/business-activity';
+import type { ActivityRevisionMeta } from '../../domain/business-activity-revision';
 import type { BusinessActivityReader } from '../ports/business-activity.reader';
 import type { BusinessActivityRepository } from '../ports/business-activity.repository';
 import type { CategoryTreeReader } from '../ports/category-tree.reader';
@@ -43,6 +45,7 @@ describe.each(['AU', 'ZZ'] as const)('retiring business activities in market %s'
   const usage = new Map<string, ActivitySellerUsage>();
   let usageDown = false;
   let moveCalls: { from: string; to: string | null; reason: string }[] = [];
+  let revisions: (ActivityRevisionMeta & { activityId: string })[] = [];
   let moveDown = false;
 
   const stateOf = (n: number, status: 'active' | 'inactive' = 'active'): BusinessActivityState => ({
@@ -62,14 +65,18 @@ describe.each(['AU', 'ZZ'] as const)('retiring business activities in market %s'
     add: () => Promise.resolve(null),
     findById: (_m, id) => Promise.resolve(rows.get(id) ?? null),
     codeTaken: () => Promise.resolve(false),
-    save: (_m, state, expected) => {
+    save: (_m, state, expected, revision) => {
       if (rows.get(state.id)?.version !== expected) {
         throw new StaleAggregateError('business-activity', state.id);
       }
       rows.set(state.id, state);
+      revisions.push({ activityId: state.id, ...revision });
       return Promise.resolve(null);
     },
-    remove: (_m, id) => Promise.resolve(rows.delete(id)),
+    remove: (_m, id, revision) => {
+      revisions.push({ activityId: id, ...revision });
+      return Promise.resolve(rows.delete(id));
+    },
   };
   const activityReader = {
     activeIds: (_m: MarketContext, ids: readonly Id<'BusinessActivity'>[]) =>
@@ -108,7 +115,14 @@ describe.each(['AU', 'ZZ'] as const)('retiring business activities in market %s'
   const unitOfWork = {
     run: <T, E>(_m: MarketContext, work: () => Promise<Result<T, E>>) => work(),
   } as unknown as UnitOfWork;
-  const deps = { unitOfWork, activities, activityReader, sellerActivities, clock };
+  const deps = {
+    unitOfWork,
+    activities,
+    activityReader,
+    sellerActivities,
+    clock,
+    ids: new SequenceIdGenerator(clock),
+  };
 
   const deactivate = new BusinessActivityDeactivate(gate, deps);
   const activate = new BusinessActivityActivate(gate, deps);
@@ -147,6 +161,7 @@ describe.each(['AU', 'ZZ'] as const)('retiring business activities in market %s'
     usageDown = false;
     moveDown = false;
     moveCalls = [];
+    revisions = [];
     for (const n of [1, 2, 3]) rows.set(act(n), stateOf(n));
   });
 
@@ -185,6 +200,29 @@ describe.each(['AU', 'ZZ'] as const)('retiring business activities in market %s'
     expect(result.ok && result.value).toMatchObject({ moved: 5, mainMoved: 2 });
     expect(moveCalls).toEqual([{ from: act(1), to: act(2), reason: 'Merged into Grocery' }]);
     expect(rows.get(act(1))).toMatchObject({ status: 'inactive', version: 2 });
+    expect(revisions).toEqual([
+      expect.objectContaining({
+        activityId: act(1),
+        action: 'deactivated',
+        reason: 'Merged into Grocery',
+        authorAccountId: '01990000-0000-7000-8000-0000000000a1',
+      }),
+    ]);
+  });
+
+  it('appends an activated and a deleted revision with the admin as author', async () => {
+    rows.set(act(1), { ...stateOf(1), status: 'inactive' });
+    expect((await activate.execute(adminContext, { activityId: act(1), version: 1 })).ok).toBe(
+      true,
+    );
+    rows.set(act(3), { ...stateOf(3), status: 'inactive' });
+    expect((await remove.execute(adminContext, { activityId: act(3) })).ok).toBe(true);
+
+    expect(revisions.map((r) => [r.activityId, r.action, r.reason])).toEqual([
+      [act(1), 'activated', null],
+      [act(3), 'deleted', null],
+    ]);
+    expect(new Set(revisions.map((r) => r.id)).size).toBe(2);
   });
 
   it('asks for a replacement when a seller has the activity as main, and changes nothing', async () => {

@@ -2187,6 +2187,39 @@ model CatalogBusinessActivityCategory {
   @@schema("catalog")
 }
 
+/// A revision of a business activity (business activities v2, phase 2; insert-only): the whole
+/// definition after each save, so the History card can compare two neighbours. No foreign key to
+/// the activity: the history outlives a deleted activity (its last row is `deleted`). The CHECKs
+/// and the grants are hand-written in the migration.
+model CatalogBusinessActivityRevision {
+  id              String   @id @db.Uuid
+  marketId        String   @map("market_id") @db.VarChar(8)
+  tenantId        String   @map("tenant_id")
+  activityId      String   @map("activity_id") @db.Uuid
+  /// 1, 2, 3 ... per activity; the unique key refuses two writers of one number.
+  revisionNo      Int      @map("revision_no")
+  /// baseline | created | edited | activated | deactivated | deleted.
+  action          String
+  code            String
+  /// active | inactive, after the change.
+  status          String
+  description     String?
+  /// The names after the change: an object of locale to name.
+  names           Json     @db.JsonB
+  /// The linked category branches after the change, in id order.
+  categoryIds     String[] @map("category_ids") @db.Uuid
+  /// The admin's reason (a deactivation); null otherwise.
+  reason          String?
+  /// The admin who saved; null for the baseline written by the migration.
+  authorAccountId String?  @map("author_account_id") @db.Uuid
+  createdAt       DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@unique([marketId, activityId, revisionNo])
+  @@unique([marketId, id])
+  @@map("business_activity_revisions")
+  @@schema("catalog")
+}
+
 /// A category's feature set and filter list (attributes package A4, categories C8): the root holds
 /// the pointer to the current revision and the version a write names. The CHECKs, the insert-only
 /// triggers and the grants are hand-written in the migration.

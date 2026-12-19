@@ -519,6 +519,9 @@ import { BusinessActivityCreate } from './application/use-cases/business-activit
 import { BusinessActivityEdit } from './application/use-cases/business-activity-edit.use-case';
 import { BusinessActivityBulk } from './application/use-cases/business-activity-bulk.use-case';
 import { BusinessActivityImpact } from './application/use-cases/business-activity-impact.use-case';
+import { BusinessActivityReach } from './application/use-cases/business-activity-reach.use-case';
+import { BusinessActivityCategoryTree } from './application/use-cases/business-activity-category-tree.use-case';
+import { BusinessActivityRevisionList } from './application/use-cases/business-activity-revision-list.use-case';
 import { BusinessActivityActivate } from './application/use-cases/business-activity-activate.use-case';
 import { BusinessActivityDeactivate } from './application/use-cases/business-activity-deactivate.use-case';
 import { BusinessActivityDelete } from './application/use-cases/business-activity-delete.use-case';
@@ -1628,18 +1631,48 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       activityReader: true,
       sellerActivities: true,
     }),
+    useCaseProvider(BusinessActivityReach, {
+      unitOfWork: true,
+      activities: true,
+      activityReader: true,
+      treeReader: true,
+      policy: true,
+      sellerActivities: true,
+    }),
+    useCaseProvider(BusinessActivityCategoryTree, {
+      unitOfWork: true,
+      activityReader: true,
+      treeReader: true,
+      policy: true,
+    }),
+    useCaseProvider(BusinessActivityRevisionList, {
+      unitOfWork: true,
+      activities: true,
+      activityReader: true,
+      treeReader: true,
+      policy: true,
+      actors: true,
+    }),
     useCaseProvider(BusinessActivityDeactivate, {
       unitOfWork: true,
       activities: true,
       activityReader: true,
       sellerActivities: true,
       clock: true,
+      ids: true,
     }),
-    useCaseProvider(BusinessActivityActivate, { unitOfWork: true, activities: true, clock: true }),
+    useCaseProvider(BusinessActivityActivate, {
+      unitOfWork: true,
+      activities: true,
+      clock: true,
+      ids: true,
+    }),
     useCaseProvider(BusinessActivityDelete, {
       unitOfWork: true,
       activities: true,
       sellerActivities: true,
+      clock: true,
+      ids: true,
     }),
     useCaseProvider(BusinessActivityBulk, {
       unitOfWork: true,
@@ -1647,6 +1680,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       activityReader: true,
       sellerActivities: true,
       clock: true,
+      ids: true,
     }),
     useCaseProvider(BusinessActivityCreate, {
       contentFilter: true,
@@ -1666,6 +1700,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       policy: true,
       matcher: true,
       clock: true,
+      ids: true,
+      sellerActivities: true,
     }),
     useCaseProvider(TopicList, {
       unitOfWork: true,

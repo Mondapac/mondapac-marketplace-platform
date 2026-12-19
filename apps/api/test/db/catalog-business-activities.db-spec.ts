@@ -3,6 +3,7 @@ import { Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
 import type { BusinessActivityState } from '../../src/modules/catalog/domain/business-activity';
+import type { ActivityRevisionMeta } from '../../src/modules/catalog/domain/business-activity-revision';
 import { PrismaBusinessActivityReader } from '../../src/modules/catalog/infrastructure/prisma-business-activity.reader';
 import { PrismaBusinessActivityRepository } from '../../src/modules/catalog/infrastructure/prisma-business-activity.repository';
 import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
@@ -27,6 +28,13 @@ let sequence = 0;
 const uuid7 = (): string =>
   uuidV7(Date.now() + sequence++, crypto.getRandomValues(new Uint8Array(10)));
 const tag = (): string => randomUUID().replaceAll('-', '').slice(0, 10);
+const rev = (action: ActivityRevisionMeta['action']): ActivityRevisionMeta => ({
+  id: uuid7() as Id<'BusinessActivityRevision'>,
+  action,
+  authorAccountId: uuid7() as Id<'Account'>,
+  reason: null,
+  at: T1,
+});
 const letters = (value: string): string =>
   value.replace(/[0-9]/g, (digit) => 'abcdefghij'[Number(digit)]!);
 
@@ -105,7 +113,7 @@ describe.each(TEST_MARKETS)(
         categoryIds: [category],
       });
 
-      expect(await inUnit(() => repository.add(market, state))).toBeNull();
+      expect(await inUnit(() => repository.add(market, state, rev('created')))).toBeNull();
       const found = await inUnit(() => repository.findById(market, state.id));
 
       expect(found).toEqual(state);
@@ -116,13 +124,15 @@ describe.each(TEST_MARKETS)(
     it('deletes an activity with its names and links, only in its own Market', async () => {
       const category = await insertCategory();
       const state = activity(letters(tag()), { categoryIds: [category] });
-      await inUnit(() => repository.add(market, state));
+      await inUnit(() => repository.add(market, state, rev('created')));
 
-      expect(await inUnitOf(other)(() => repository.remove(other, state.id))).toBe(false);
+      expect(await inUnitOf(other)(() => repository.remove(other, state.id, rev('deleted')))).toBe(
+        false,
+      );
       expect(await inUnit(() => repository.findById(market, state.id))).not.toBeNull();
-      expect(await inUnit(() => repository.remove(market, state.id))).toBe(true);
+      expect(await inUnit(() => repository.remove(market, state.id, rev('deleted')))).toBe(true);
       expect(await inUnit(() => repository.findById(market, state.id))).toBeNull();
-      expect(await inUnit(() => repository.remove(market, state.id))).toBe(false);
+      expect(await inUnit(() => repository.remove(market, state.id, rev('deleted')))).toBe(false);
       const left = await sql.query(
         'SELECT 1 FROM catalog.business_activity_names WHERE activity_id = $1',
         [state.id],
@@ -132,7 +142,7 @@ describe.each(TEST_MARKETS)(
 
     it('keeps an activity inside its Market', async () => {
       const state = activity(letters(tag()));
-      await inUnit(() => repository.add(market, state));
+      await inUnit(() => repository.add(market, state, rev('created')));
 
       expect(await inUnitOf(other)(() => repository.findById(other, state.id))).toBeNull();
       expect(await inUnitOf(other)(() => repository.codeTaken(other, state.code))).toBe(false);
@@ -140,9 +150,11 @@ describe.each(TEST_MARKETS)(
 
     it('lets the other Market reuse a code and a name, but not this Market', async () => {
       const unique = letters(tag());
-      expect(await inUnit(() => repository.add(market, activity(unique)))).toBeNull();
+      expect(
+        await inUnit(() => repository.add(market, activity(unique), rev('created'))),
+      ).toBeNull();
 
-      expect(await inUnit(() => repository.add(market, activity(unique)))).toBe(
+      expect(await inUnit(() => repository.add(market, activity(unique), rev('created')))).toBe(
         'business-activity.code-taken',
       );
       expect(
@@ -150,17 +162,20 @@ describe.each(TEST_MARKETS)(
           repository.add(
             market,
             activity(`${unique}b`, { names: [{ locale: 'en', name: `ACTIVITY ${unique}` }] }),
+            rev('created'),
           ),
         ),
       ).toBe('business-activity.name-taken');
-      expect(await inUnitOf(other)(() => repository.add(other, activity(unique)))).toBeNull();
+      expect(
+        await inUnitOf(other)(() => repository.add(other, activity(unique), rev('created'))),
+      ).toBeNull();
     });
 
     it('replaces names and links as a set under the version it was read at', async () => {
       const unique = letters(tag());
       const [first, second] = [await insertCategory(), await insertCategory()];
       const state = activity(unique, { categoryIds: [first] });
-      await inUnit(() => repository.add(market, state));
+      await inUnit(() => repository.add(market, state, rev('created')));
 
       const edited: BusinessActivityState = {
         ...state,
@@ -171,21 +186,131 @@ describe.each(TEST_MARKETS)(
         updatedAt: T1,
         version: 2,
       };
-      expect(await inUnit(() => repository.save(market, edited, 1))).toBeNull();
+      expect(await inUnit(() => repository.save(market, edited, 1, rev('edited')))).toBeNull();
 
       expect(await inUnit(() => repository.findById(market, state.id))).toEqual(edited);
       await expect(
-        inUnit(() => repository.save(market, { ...edited, version: 3 }, 1)),
+        inUnit(() => repository.save(market, { ...edited, version: 3 }, 1, rev('edited'))),
       ).rejects.toBeInstanceOf(StaleAggregateError);
+    });
+
+    it('appends a revision per write, numbered per activity, and keeps them after a delete', async () => {
+      const unique = letters(tag());
+      const category = await insertCategory();
+      const state = activity(unique, { categoryIds: [category], description: 'First' });
+      await inUnit(() => repository.add(market, state, rev('created')));
+      const edited: BusinessActivityState = {
+        ...state,
+        status: 'inactive',
+        description: null,
+        names: [
+          { locale: 'ar', name: `جزار ${unique}` },
+          { locale: 'en', name: `Renamed ${unique}` },
+        ],
+        categoryIds: [],
+        updatedAt: T1,
+        version: 2,
+      };
+      const reason = { ...rev('deactivated'), reason: 'Merged into Grocery' };
+      await inUnit(() => repository.save(market, edited, 1, reason));
+
+      const history = await inUnit(() => reader.revisions(market, state.id, null, 10));
+      expect(history.map((row) => [row.revisionNo, row.action])).toEqual([
+        [2, 'deactivated'],
+        [1, 'created'],
+      ]);
+      expect(history[0]).toMatchObject({
+        code: state.code,
+        status: 'inactive',
+        description: null,
+        names: edited.names,
+        categoryIds: [],
+        reason: 'Merged into Grocery',
+        authorAccountId: reason.authorAccountId,
+      });
+      expect(history[1]).toMatchObject({ categoryIds: [category], description: 'First' });
+      expect(await inUnit(() => reader.revisions(market, state.id, 2, 10))).toHaveLength(1);
+      expect(await inUnitOf(other)(() => reader.revisions(other, state.id, null, 10))).toEqual([]);
+
+      expect(await inUnit(() => repository.remove(market, state.id, rev('deleted')))).toBe(true);
+      const kept = await sql.query(
+        'SELECT revision_no, action FROM catalog.business_activity_revisions WHERE activity_id = $1 ORDER BY revision_no',
+        [state.id],
+      );
+      expect(kept.rows).toEqual([
+        { revision_no: 1, action: 'created' },
+        { revision_no: 2, action: 'deactivated' },
+        { revision_no: 3, action: 'deleted' },
+      ]);
+    });
+
+    it('writes no revision when a save is refused for a taken name', async () => {
+      const unique = letters(tag());
+      const first = activity(`${unique}a`);
+      const second = activity(`${unique}b`);
+      await inUnit(() => repository.add(market, first, rev('created')));
+      await inUnit(() => repository.add(market, second, rev('created')));
+      const clash = { ...second, names: first.names, version: 2 };
+      expect(await inUnit(() => repository.save(market, clash, 1, rev('edited')))).toBe(
+        'business-activity.name-taken',
+      );
+      expect(await inUnit(() => reader.revisions(market, second.id, null, 10))).toHaveLength(1);
+    });
+
+    it('keeps the revision table insert-only and its rows inside their bounds', async () => {
+      const state = activity(letters(tag()));
+      await inUnit(() => repository.add(market, state, rev('created')));
+      await expect(
+        sql.query(
+          `INSERT INTO catalog.business_activity_revisions
+             (id, market_id, tenant_id, activity_id, revision_no, action, code, status, names,
+              category_ids, author_account_id, created_at)
+           VALUES ($1, $2, $3, $4, 2, 'renamed', $5, 'active', '{}', '{}', $6, now())`,
+          [uuid7(), market.marketId, market.tenantId, state.id, state.code, uuid7()],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        sql.query(
+          `INSERT INTO catalog.business_activity_revisions
+             (id, market_id, tenant_id, activity_id, revision_no, action, code, status, names,
+              category_ids, author_account_id, created_at)
+           VALUES ($1, $2, $3, $4, 1, 'edited', $5, 'active', '{}', '{}', $6, now())`,
+          [uuid7(), market.marketId, market.tenantId, state.id, state.code, uuid7()],
+        ),
+      ).rejects.toMatchObject({ code: '23505' });
+      await expect(
+        sql.query(
+          `INSERT INTO catalog.business_activity_revisions
+             (id, market_id, tenant_id, activity_id, revision_no, action, code, status, names,
+              category_ids, author_account_id, created_at)
+           VALUES ($1, $2, $3, $4, 9, 'edited', $5, 'active', '{}', '{}', NULL, now())`,
+          [uuid7(), market.marketId, market.tenantId, state.id, state.code],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+    });
+
+    it('counts the published reach of a scope, zero for no category', async () => {
+      const category = await insertCategory();
+      expect(await inUnit(() => reader.publishedProductReach(market, []))).toEqual({
+        all: 0,
+        platform: 0,
+      });
+      expect(
+        await inUnit(() => reader.publishedProductReach(market, [category], [category])),
+      ).toEqual({ all: 0, platform: 0 });
+      expect(await inUnit(() => reader.publishedProductReach(market, [category]))).toEqual({
+        all: 0,
+        platform: 0,
+      });
     });
 
     it('refuses a link to a category of another Market or to none', async () => {
       const foreign = await insertCategory(other);
       const state = activity(letters(tag()), { categoryIds: [foreign] });
 
-      await expect(inUnit(() => repository.add(market, state))).rejects.toThrow();
+      await expect(inUnit(() => repository.add(market, state, rev('created')))).rejects.toThrow();
       const missing = activity(letters(tag()), { categoryIds: [uuid7() as Id<'Category'>] });
-      await expect(inUnit(() => repository.add(market, missing))).rejects.toThrow();
+      await expect(inUnit(() => repository.add(market, missing, rev('created')))).rejects.toThrow();
     });
 
     it('filters by a linked category or by having none, and counts products without error', async () => {
@@ -193,8 +318,8 @@ describe.each(TEST_MARKETS)(
       const category = await insertCategory();
       const linked = activity(`${unique}-linked`, { categoryIds: [category] });
       const bare = activity(`${unique}-bare`);
-      await inUnit(() => repository.add(market, linked));
-      await inUnit(() => repository.add(market, bare));
+      await inUnit(() => repository.add(market, linked, rev('created')));
+      await inUnit(() => repository.add(market, bare, rev('created')));
       const base = {
         status: null,
         search: unique,
@@ -232,7 +357,7 @@ describe.each(TEST_MARKETS)(
           ],
         }),
       );
-      for (const state of states) await inUnit(() => repository.add(market, state));
+      for (const state of states) await inUnit(() => repository.add(market, state, rev('created')));
 
       const page1 = await inUnit(() =>
         reader.list(market, { status: null, search: unique, afterId: null, limit: 2 }),
@@ -335,7 +460,7 @@ describe.each(TEST_MARKETS)(
       expect(await insertActivity({ tenant_id: 'BAD' })).toBe('23514');
 
       const state = activity(letters(tag()));
-      await inUnit(() => repository.add(market, state));
+      await inUnit(() => repository.add(market, state, rev('created')));
       const insertName = (locale: string, name: string) =>
         sqlState(
           sql,
@@ -353,9 +478,9 @@ describe.each(TEST_MARKETS)(
       const inactive = activity(letters(tag()), { status: 'inactive' });
       const foreign = activity(letters(tag()));
       const unknown = uuid7() as Id<'BusinessActivity'>;
-      await inUnit(() => repository.add(market, active));
-      await inUnit(() => repository.add(market, inactive));
-      await inUnitOf(other)(() => repository.add(other, foreign));
+      await inUnit(() => repository.add(market, active, rev('created')));
+      await inUnit(() => repository.add(market, inactive, rev('created')));
+      await inUnitOf(other)(() => repository.add(other, foreign, rev('created')));
 
       const answer = await inUnit(() =>
         reader.activeIds(market, [active.id, inactive.id, foreign.id, unknown]),
@@ -366,7 +491,7 @@ describe.each(TEST_MARKETS)(
 
     it('never lets the application change a code or a creator', async () => {
       const state = activity(letters(tag()));
-      await inUnit(() => repository.add(market, state));
+      await inUnit(() => repository.add(market, state, rev('created')));
 
       expect(
         await sqlState(sql, 'UPDATE catalog.business_activities SET code = $2 WHERE id = $1', [

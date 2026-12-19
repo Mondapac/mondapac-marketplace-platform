@@ -1,5 +1,5 @@
 import { ok } from '@mondapac/shared-kernel';
-import type { Clock, Result } from '@mondapac/shared-kernel';
+import type { Clock, IdGenerator, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { BusinessActivityState } from '../../domain/business-activity';
 import type { BusinessActivityReader } from '../ports/business-activity.reader';
@@ -27,6 +27,8 @@ export interface LifecycleDependencies {
   readonly activityReader: BusinessActivityReader;
   readonly sellerActivities: SellerActivityReader;
   readonly clock: Clock;
+  /** Numbers the revision each write appends. */
+  readonly ids: IdGenerator;
 }
 
 /** Reads the reason of a retirement: 1 to 300 characters, no control characters. */
