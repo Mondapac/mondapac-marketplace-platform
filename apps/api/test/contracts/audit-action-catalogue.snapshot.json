@@ -251,6 +251,28 @@
     }
   },
   {
+    "action": "catalog.brand-image.uploaded",
+    "targetType": "catalog.brand-image",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "slot": "enumOf(logo|header)"
+    }
+  },
+  {
+    "action": "catalog.brand.aliases-changed",
+    "targetType": "catalog.brand",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "added": "integer",
+      "productsLinked": "integer",
+      "removed": "integer"
+    }
+  },
+  {
     "action": "catalog.brand.approved",
     "targetType": "catalog.brand",
     "targetId": "id",

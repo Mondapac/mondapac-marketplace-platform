@@ -4,7 +4,13 @@ import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
 import type { BrandRepository } from '../application/ports/brand.repository';
-import { Brand, sameBrandSpelling, type BrandState, type BrandStatus } from '../domain/brand';
+import {
+  Brand,
+  brandValueOf,
+  sameBrandSpelling,
+  type BrandState,
+  type BrandStatus,
+} from '../domain/brand';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -206,6 +212,92 @@ export class PrismaBrandRepository implements BrandRepository {
       if (count === 1) added.push(alias);
     }
     return added;
+  }
+
+  async spellingHolders(
+    market: MarketContext,
+    spelling: string,
+    except: Id<'Brand'>,
+    limit: number,
+  ): Promise<readonly BrandState[]> {
+    const rows = await this.prisma.tx(market).catalogBrand.findMany({
+      where: {
+        id: { not: except },
+        OR: [
+          { status: { not: 'archived' }, name: { equals: spelling, mode: 'insensitive' } },
+          { aliases: { some: { alias: { equals: spelling, mode: 'insensitive' } } } },
+        ],
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map(brandStateOf);
+  }
+
+  async removeAliases(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    aliases: readonly string[],
+  ): Promise<number> {
+    if (aliases.length === 0) return 0;
+    const { count } = await this.prisma.tx(market).catalogBrandAlias.deleteMany({
+      where: { brandId, alias: { in: [...aliases] } },
+    });
+    return count;
+  }
+
+  async linkUnbranded(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    spellings: readonly string[],
+    limit: number,
+  ): Promise<{ readonly linked: number; readonly more: boolean }> {
+    if (spellings.length === 0) return { linked: 0, more: false };
+    const tx = this.prisma.tx(market);
+    // The JSON filter narrows the rows: a published `brand` text that contains the longest word of
+    // a spelling, any case (the stored text is as typed, so its spaces may differ). The exact match,
+    // after the same tidying a publish applies, is decided here.
+    const words = [
+      ...new Set(
+        spellings.map((spelling) =>
+          spelling
+            .split(/\s+/u)
+            .reduce((longest, word) => (word.length > longest.length ? word : longest), ''),
+        ),
+      ),
+    ].filter((word) => word !== '');
+    const candidates = await tx.catalogProduct.findMany({
+      where: {
+        marketId: market.marketId,
+        brandId: null,
+        publishedRevisionId: { not: null },
+        OR: words.map((word) => ({
+          publishedRevision: {
+            attributeValues: { path: ['brand'], string_contains: word, mode: 'insensitive' },
+          },
+        })),
+      },
+      orderBy: { id: 'asc' },
+      take: limit + 1,
+      select: { id: true, publishedRevision: { select: { attributeValues: true } } },
+    });
+    const ids: string[] = [];
+    for (const row of candidates.slice(0, limit)) {
+      const values = row.publishedRevision?.attributeValues;
+      const text =
+        typeof values === 'object' && values !== null && !Array.isArray(values)
+          ? brandValueOf(values)
+          : null;
+      if (text !== null && spellings.some((spelling) => sameBrandSpelling(spelling, text))) {
+        ids.push(row.id);
+      }
+    }
+    if (ids.length === 0) return { linked: 0, more: candidates.length > limit };
+    const { count } = await tx.catalogProduct.updateMany({
+      where: { marketId: market.marketId, id: { in: ids }, brandId: null },
+      data: { brandId },
+    });
+    return { linked: count, more: candidates.length > limit };
   }
 
   async moveAliases(market: MarketContext, from: Id<'Brand'>, to: Id<'Brand'>): Promise<void> {

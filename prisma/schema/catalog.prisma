@@ -2007,7 +2007,8 @@ model CatalogBrand {
   /// The normalised form of the name (trimmed, lowercase, "&" as "and", letters and digits only):
   /// two names with the same key are near-duplicates. Not unique: the backfill keeps both.
   nameKey            String                       @map("name_key")
-  /// Image ids from the brand's own image upload (a later package); no foreign key until it exists.
+  /// The brand's own pictures (brands v2 phase 2): a `logo` and a `header` picture of
+  /// `brand_images`; the use case checks the slot.
   logoImageId        String?                      @map("logo_image_id") @db.Uuid
   logoAlt            String?                      @map("logo_alt")
   headerImageId      String?                      @map("header_image_id") @db.Uuid
@@ -2034,12 +2035,56 @@ model CatalogBrand {
   mergedFrom         CatalogBrand[]               @relation("BrandMerge")
   aliases            CatalogBrandAlias[]
   mergeCandidates    CatalogBrandMergeCandidate[]
+  logoImage          CatalogBrandImage?           @relation("BrandLogo", fields: [logoImageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  headerImage        CatalogBrandImage?           @relation("BrandHeader", fields: [headerImageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   /// The admin list filter and the A to Z list.
   @@index([status, name], map: "brands_status_name_idx")
   /// The near-duplicate check.
   @@index([nameKey], map: "brands_name_key_idx")
   @@map("brands")
+  @@schema("catalog")
+}
+
+/// @market-scope none: a brand picture belongs to brands, which are shared by every Market.
+/// One uploaded brand picture (brands v2 phase 2): a `logo` (fitted in a square, transparent) or a
+/// `header` (cropped to 4 to 1). Written again by the shared image pipeline; the upload is not kept.
+/// Insert-only (a trigger refuses an update); an unused picture stays. CHECKs hand-written.
+model CatalogBrandImage {
+  id                String                       @id @db.Uuid
+  /// logo | header (CHECK).
+  slot              String
+  uploaderAccountId String                       @map("uploader_account_id") @db.Uuid
+  /// The size of the largest rendition.
+  pixelWidth        Int                          @map("pixel_width")
+  pixelHeight       Int                          @map("pixel_height")
+  /// The size of the upload in bytes (abuse review); the upload itself is not kept.
+  byteSize          Int                          @map("byte_size")
+  createdAt         DateTime                     @map("created_at") @db.Timestamptz(6)
+  renditions        CatalogBrandImageRendition[]
+  logoOf            CatalogBrand[]               @relation("BrandLogo")
+  headerOf          CatalogBrand[]               @relation("BrandHeader")
+
+  @@map("brand_images")
+  @@schema("catalog")
+}
+
+/// @market-scope none: a rendition belongs to a brand picture, shared by every Market.
+/// One size and format of a brand picture: l128 and l256 (logo; PNG, WebP, AVIF) or h800 and h1600
+/// (header; JPEG, WebP, AVIF). The key is `brand-images/<image id>/<size>-<format>` (CHECK).
+model CatalogBrandImageRendition {
+  imageId     String            @map("image_id") @db.Uuid
+  sizeCode    String            @map("size_code")
+  formatCode  String            @map("format_code")
+  objectKey   String            @unique @map("object_key")
+  sha256      Bytes
+  byteSize    Int               @map("byte_size")
+  pixelWidth  Int               @map("pixel_width")
+  pixelHeight Int               @map("pixel_height")
+  image       CatalogBrandImage @relation(fields: [imageId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([imageId, sizeCode, formatCode])
+  @@map("brand_image_renditions")
   @@schema("catalog")
 }
 

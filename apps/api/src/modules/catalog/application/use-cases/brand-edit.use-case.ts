@@ -25,6 +25,8 @@ import {
   type BrandView,
   type ValidationFailure,
 } from '../brands/brand-views';
+import { wrongBrandPictures } from '../brands/brand-pictures';
+import type { BrandImageStore } from '../ports/brand-image.store';
 import type { BrandRepository } from '../ports/brand.repository';
 import { similarOf, SIMILAR_LIMIT, type SimilarBrand } from './brand-create.use-case';
 
@@ -53,6 +55,8 @@ export type BrandEditFailure =
   | ValidationFailure;
 
 export interface BrandEditDependencies {
+  /** The uploaded brand pictures: a newly named logo or header must be one, of its slot. */
+  readonly brandImages: BrandImageStore;
   /** The Market's content filter: public text with a blocked term is refused. */
   readonly contentFilter: ContentFilter;
   readonly unitOfWork: UnitOfWork;
@@ -156,6 +160,13 @@ export class BrandEdit extends UseCase<
               return err({ code: 'brand.near-duplicate', brands: similar.map(similarOf) } as const);
             }
           }
+          const pictures = await wrongBrandPictures(
+            this.deps.brandImages,
+            market,
+            content.value,
+            found.state,
+          );
+          if (pictures !== null) return err(pictures);
           const next = found.edit({
             content: content.value,
             ...(typeof slug === 'string' ? { slug } : {}),

@@ -9,7 +9,11 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import type { Id } from '@mondapac/shared-kernel';
-import { brandState, MemoryBrands } from '../../../../../test/support/catalog-brand-fakes';
+import {
+  brandState,
+  MemoryBrandImages,
+  MemoryBrands,
+} from '../../../../../test/support/catalog-brand-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { AuthorisationCheck } from '../../../../platform/authz';
@@ -77,7 +81,14 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
 
   const build = () => {
     const gate = createUseCaseGate(markets, check);
-    const base = { unitOfWork, brands, clock, audit, contentFilter: new ContentFilter(markets) };
+    const base = {
+      unitOfWork,
+      brands,
+      brandImages: new MemoryBrandImages(),
+      clock,
+      audit,
+      contentFilter: new ContentFilter(markets),
+    };
     return {
       create: new BrandCreate(gate, { ...base, ids }),
       edit: new BrandEdit(gate, base),

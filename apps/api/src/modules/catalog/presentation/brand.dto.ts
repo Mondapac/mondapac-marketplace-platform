@@ -29,11 +29,83 @@ export class BrandBody {
   @ApiProperty({ description: 'The version a change must name.' }) version!: number;
 }
 
+/** A brand picture with the public path of each size and format. */
+export class BrandPictureBody {
+  @ApiProperty({ format: 'uuid' }) imageId!: string;
+  @ApiProperty({ description: 'Pixel width of the largest size.' }) width!: number;
+  @ApiProperty({ description: 'Pixel height of the largest size.' }) height!: number;
+  @ApiProperty({
+    description:
+      'Per size (l128, l256 for a logo; h800, h1600 for a header): per format (png, webp, avif ' +
+      'for a logo; jpeg, webp, avif for a header) the path under the API.',
+    type: 'object',
+    additionalProperties: { type: 'object', additionalProperties: { type: 'string' } },
+  })
+  sizes!: Record<string, Record<string, string>>;
+}
+
 export class BrandDetailBody extends BrandBody {
   @ApiProperty({ type: [String], description: 'Other spellings that resolve to this brand.' })
   aliases!: string[];
-  @ApiProperty({ description: "Products of the request's Market that point at this brand." })
+  @ApiProperty({
+    description: "Products of the request's Market that point at this brand, any status.",
+  })
   productCount!: number;
+  @ApiProperty({ description: "Published products of the request's Market with this brand." })
+  publishedProductCount!: number;
+  @ApiProperty({ description: 'Distinct sellers who own those published products.' })
+  sellerCount!: number;
+  @ApiProperty({ type: BrandPictureBody, nullable: true }) logo!: BrandPictureBody | null;
+  @ApiProperty({ type: BrandPictureBody, nullable: true }) header!: BrandPictureBody | null;
+  @ApiProperty({ nullable: true, type: String, description: 'Store name of the proposing seller.' })
+  proposedBySellerName!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'Name of the merge target.' })
+  mergedIntoName!: string | null;
+}
+
+export class BrandImageUploadRequest {
+  @ApiProperty({ enum: ['logo', 'header'] }) slot!: string;
+  @ApiProperty({
+    description:
+      'The picture as base64: JPEG, PNG or WebP (read from the content). A logo: at most 2 MiB, ' +
+      'at least 64 x 64 px, no wider or taller than 4 to 1. A header: at most 4 MiB, at least ' +
+      '800 x 200 px; cropped to 4 to 1 at the centre.',
+  })
+  image!: string;
+}
+
+export class BrandImageUploadBody {
+  @ApiProperty({ enum: ['logo', 'header'] }) slot!: string;
+  @ApiProperty({
+    type: BrandPictureBody,
+    description: 'Save `picture.imageId` as the logoImageId or headerImageId of a brand.',
+  })
+  picture!: BrandPictureBody;
+}
+
+export class BrandAliasesRequest {
+  @ApiProperty({ description: 'The version of the brand the admin saw.' }) version!: number;
+  @ApiProperty({
+    type: [String],
+    description:
+      'The whole list of other spellings (1 to 120 characters each, at most 100 sent, at most 20 ' +
+      'kept when adding). Compared apart from case and spaces.',
+  })
+  aliases!: string[];
+}
+
+export class BrandAliasesBody {
+  @ApiProperty({ type: BrandBody }) brand!: BrandBody;
+  @ApiProperty({ type: [String], description: 'The stored spellings, A to Z.' }) aliases!: string[];
+  @ApiProperty() added!: number;
+  @ApiProperty() removed!: number;
+  @ApiProperty({
+    description:
+      "Published products of the request's Market linked to the brand by the new spellings.",
+  })
+  productsLinked!: number;
+  @ApiProperty({ description: 'More products may match; they link on their next publish.' })
+  moreToLink!: boolean;
 }
 
 export class BrandWrapBody {

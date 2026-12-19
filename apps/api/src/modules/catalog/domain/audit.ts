@@ -814,6 +814,32 @@ export const BrandMergedAudit = defineAuditAction({
   },
 });
 
+/** The audit target type of a brand picture (brands v2 phase 2). */
+export const CATALOG_BRAND_IMAGE_TARGET = 'catalog.brand-image';
+
+/** An admin uploaded a brand picture (not yet shown anywhere until a brand is saved with it). */
+export const BrandImageUploadedAudit = defineAuditAction({
+  action: 'catalog.brand-image.uploaded',
+  targetType: CATALOG_BRAND_IMAGE_TARGET,
+  actors: ['authenticated'],
+  after: { slot: auditField.enumOf(['logo', 'header'] as const) },
+});
+
+/**
+ * An admin changed the other spellings (aliases) of a brand. Counts only, never a spelling: how many
+ * were added and removed, and how many published products the added ones linked to the brand.
+ */
+export const BrandAliasesChangedAudit = defineAuditAction({
+  action: 'catalog.brand.aliases-changed',
+  targetType: CATALOG_BRAND_TARGET,
+  actors: ['authenticated'],
+  after: {
+    added: auditField.integer(),
+    removed: auditField.integer(),
+    productsLinked: auditField.integer(),
+  },
+});
+
 /** An admin decided that the brands of a merge-queue group are different brands. One row per brand. */
 export const BrandMergeDismissedAudit = defineAuditAction({
   action: 'catalog.brand.merge-dismissed',
@@ -1433,6 +1459,8 @@ export const CATALOG_AUDIT_ACTIONS = [
   BrandArchivedAudit,
   BrandMergedAudit,
   BrandMergeDismissedAudit,
+  BrandImageUploadedAudit,
+  BrandAliasesChangedAudit,
   AttributeFamilyCreatedAudit,
   AttributeFamilyRevisedAudit,
   AttributeImportRanAudit,

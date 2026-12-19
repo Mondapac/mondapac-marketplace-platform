@@ -188,6 +188,11 @@ import {
   PRODUCT_IMAGE_REPOSITORY,
   type ProductImageRepository,
 } from '../application/ports/product-image.repository';
+import {
+  BRAND_IMAGE_PROCESSOR,
+  type BrandImageProcessor,
+} from '../application/ports/brand-image-processor';
+import { BRAND_IMAGE_STORE, type BrandImageStore } from '../application/ports/brand-image.store';
 import { IMAGE_PROCESSOR, type ImageProcessor } from '../application/ports/image-processor';
 import { PrismaProductImageRepository } from './prisma-product-image.repository';
 import {
@@ -439,7 +444,9 @@ import { PrismaBrandRepository } from './prisma-brand.repository';
 import { PrismaBrandReader } from './prisma-brand.reader';
 import { PrismaAdminCategoryReader } from './prisma-admin-category.reader';
 import { PrismaCategoryEditStore } from './prisma-category-edit.store';
+import { PrismaBrandImageStore } from './prisma-brand-image.store';
 import { PrismaCategoryImageStore } from './prisma-category-image.store';
+import { SharpBrandImageProcessor } from './sharp-brand-image-processor';
 import { PrismaCategoryAgeRuleStore } from './prisma-category-age-rule.store';
 import { ConfigAgeRuleRegions } from './config-age-rule-regions';
 import {
@@ -800,6 +807,15 @@ export const catalogProviders: readonly Provider[] = [
     provide: CATEGORY_IMAGE_STORE,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CategoryImageStore => new PrismaCategoryImageStore(prisma),
+  },
+  {
+    provide: BRAND_IMAGE_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): BrandImageStore => new PrismaBrandImageStore(prisma),
+  },
+  {
+    provide: BRAND_IMAGE_PROCESSOR,
+    useFactory: (): BrandImageProcessor => new SharpBrandImageProcessor(),
   },
   {
     provide: CATEGORY_AGE_RULE_STORE,

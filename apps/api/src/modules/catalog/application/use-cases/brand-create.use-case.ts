@@ -24,6 +24,8 @@ import {
   type BrandView,
   type ValidationFailure,
 } from '../brands/brand-views';
+import { wrongBrandPictures } from '../brands/brand-pictures';
+import type { BrandImageStore } from '../ports/brand-image.store';
 import type { BrandRepository } from '../ports/brand.repository';
 
 export interface BrandCreateInput {
@@ -54,6 +56,8 @@ export type BrandCreateFailure =
   | ValidationFailure;
 
 export interface BrandCreateDependencies {
+  /** The uploaded brand pictures: a named logo or header must be one, of its slot. */
+  readonly brandImages: BrandImageStore;
   /** The Market's content filter: public text with a blocked term is refused. */
   readonly contentFilter: ContentFilter;
   readonly unitOfWork: UnitOfWork;
@@ -157,6 +161,13 @@ export class BrandCreate extends UseCase<
         if (similar.length > 0) {
           return err({ code: 'brand.near-duplicate', brands: similar.map(similarOf) } as const);
         }
+        const pictures = await wrongBrandPictures(
+          this.deps.brandImages,
+          market,
+          content.value,
+          null,
+        );
+        if (pictures !== null) return err(pictures);
         let slug: string;
         if (typeof givenSlug === 'string') {
           if (await brands.slugTaken(market, givenSlug))

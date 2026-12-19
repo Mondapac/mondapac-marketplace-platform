@@ -11,7 +11,17 @@ import type {
   MergeQueueRecord,
   PublicBrandRecord,
 } from '../../src/modules/catalog/application/ports/brand.reader';
+import type {
+  BrandImageFacts,
+  BrandImageStore,
+  NewBrandImage,
+  StoredBrandRendition,
+} from '../../src/modules/catalog/application/ports/brand-image.store';
 import type { BrandRepository } from '../../src/modules/catalog/application/ports/brand.repository';
+import type {
+  BrandImageFormat,
+  BrandImageSize,
+} from '../../src/modules/catalog/domain/brand-image';
 import {
   Brand,
   brandNameKey,
@@ -40,6 +50,8 @@ export class MemoryBrands implements BrandRepository, BrandReader {
   readonly liveCounts = new Map<string, number>();
   /** `${marketId}:${brandId}` -> ids of the live products. */
   readonly liveProducts = new Map<string, Id<'Product'>[]>();
+  /** `${marketId}:${lower(spelling)}` -> published products with no brand and that brand text. */
+  readonly unbranded = new Map<string, number>();
 
   seed(state: BrandState): void {
     this.brands.set(state.id, state);
@@ -60,6 +72,7 @@ export class MemoryBrands implements BrandRepository, BrandReader {
     this.ownBrandSellers.clear();
     this.liveCounts.clear();
     this.liveProducts.clear();
+    this.unbranded.clear();
   }
 
   // --- BrandRepository
@@ -159,6 +172,64 @@ export class MemoryBrands implements BrandRepository, BrandReader {
       added.push(alias);
     }
     return Promise.resolve(added);
+  }
+
+  spellingHolders(
+    _market: MarketContext,
+    spelling: string,
+    except: Id<'Brand'>,
+    limit: number,
+  ): Promise<readonly BrandState[]> {
+    const holder = this.aliases.get(spelling.trim().toLowerCase());
+    return Promise.resolve(
+      [...this.brands.values()]
+        .filter(
+          (row) =>
+            row.id !== except &&
+            (holder === row.id ||
+              (row.status !== 'archived' && sameBrandSpelling(row.name, spelling))),
+        )
+        .slice(0, limit),
+    );
+  }
+
+  removeAliases(
+    _market: MarketContext,
+    brandId: Id<'Brand'>,
+    aliases: readonly string[],
+  ): Promise<number> {
+    let removed = 0;
+    for (const alias of aliases) {
+      const key = alias.toLowerCase();
+      if (this.aliases.get(key) === brandId && this.spellings.get(key) === alias) {
+        this.aliases.delete(key);
+        this.spellings.delete(key);
+        removed += 1;
+      }
+    }
+    return Promise.resolve(removed);
+  }
+
+  linkUnbranded(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    spellings: readonly string[],
+    limit: number,
+  ): Promise<{ readonly linked: number; readonly more: boolean }> {
+    let linked = 0;
+    let more = false;
+    for (const spelling of spellings) {
+      const key = `${market.marketId}:${spelling.trim().toLowerCase()}`;
+      const waiting = this.unbranded.get(key) ?? 0;
+      const take = Math.min(waiting, limit - linked);
+      if (take < waiting) more = true;
+      linked += take;
+      if (waiting - take === 0) this.unbranded.delete(key);
+      else this.unbranded.set(key, waiting - take);
+      const counted = `${market.marketId}:${brandId}`;
+      this.productCounts.set(counted, (this.productCounts.get(counted) ?? 0) + take);
+    }
+    return Promise.resolve({ linked, more });
   }
 
   moveAliases(_market: MarketContext, from: Id<'Brand'>, to: Id<'Brand'>): Promise<void> {
@@ -404,4 +475,56 @@ export function brandState(
     version: 1,
     ...overrides,
   };
+}
+
+/** In-memory brand pictures: what the upload stored, and the facts a brand save checks. */
+export class MemoryBrandImages implements BrandImageStore {
+  readonly images = new Map<string, NewBrandImage>();
+  failInsert = false;
+
+  /** A picture as if it had been uploaded, with no renditions. */
+  seed(id: string, slot: 'logo' | 'header', width = 256, height = 128): void {
+    this.images.set(id, {
+      id: id as Id<'BrandImage'>,
+      slot,
+      uploaderAccountId: '00000000-0000-7000-8000-000000000001' as Id<'Account'>,
+      width,
+      height,
+      uploadedBytes: 1,
+      createdAt: Temporal.Instant.from('2026-12-19T00:00:00Z'),
+      renditions: [],
+    });
+  }
+
+  insert(_market: MarketContext, image: NewBrandImage): Promise<void> {
+    if (this.failInsert) return Promise.reject(new Error('insert failed'));
+    this.images.set(image.id, image);
+    return Promise.resolve();
+  }
+
+  facts(
+    _market: MarketContext,
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, BrandImageFacts>> {
+    const found = new Map<string, BrandImageFacts>();
+    for (const id of ids) {
+      const image = this.images.get(id);
+      if (image !== undefined) {
+        found.set(id, { id, slot: image.slot, width: image.width, height: image.height });
+      }
+    }
+    return Promise.resolve(found);
+  }
+
+  rendition(
+    _market: MarketContext,
+    imageId: Id<'BrandImage'>,
+    size: BrandImageSize,
+    format: BrandImageFormat,
+  ): Promise<StoredBrandRendition | null> {
+    const image = this.images.get(imageId);
+    return Promise.resolve(
+      image?.renditions.find((entry) => entry.size === size && entry.format === format) ?? null,
+    );
+  }
 }
