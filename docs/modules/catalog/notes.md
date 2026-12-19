@@ -241,6 +241,15 @@ delivery rules, activity icons).
 - Removing an exception narrows the scope at once; existing products and Offers are not touched
   (ADR-0040 obligation 1). Audit `catalog.seller-category-exception.added` / `.removed` (ids and the
   end; the reason stays in the row).
+- Admin panel: card "Extra categories" on the seller page (Selling tab, saves at once): the list
+  with reason, end and who added it, "Add categories" (dialog: level 1-2 picker from
+  `.../business-activities/category-tree`, reason, optional end date = the end of that day in the
+  admin's browser zone) and Remove with a confirm; both writes ask the two-step code. Screenshots
+  harness `apps/admin/test/extra-categories-shots`.
+- Deferred (docs/future-enhancements): sellers-with-exceptions count on the activity page
+  (`FE-20261219-business-activities-exception-count-on-activity`), the seller's own view and mails
+  (`...-exception-seller-view`), editing an end date or reason and a history of removed reasons
+  (`...-exception-edit-end`).
 
 ## Business activity history and reach (business activities v2, phase 2, 19 Dec 2026)
 
