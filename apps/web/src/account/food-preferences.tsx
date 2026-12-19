@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
@@ -33,7 +33,7 @@ type Loaded =
   | { readonly kind: 'failed' }
   | { readonly kind: 'ok'; readonly kept: FoodPreferences };
 
-type Note = null | 'saved' | 'deleted' | 'failed' | 'consent-changed';
+type Note = null | 'saved' | 'sample-saved' | 'deleted' | 'failed' | 'consent-changed';
 
 export function FoodPreferencesPage({
   vocabulary,
@@ -57,6 +57,11 @@ export function FoodPreferencesPage({
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState<null | 'save' | 'delete'>(null);
   const [note, setNote] = useState<Note>(null);
+  const noteRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    // Delete takes its own button away: the result note gets the focus instead.
+    if (note === 'deleted') noteRef.current?.focus();
+  }, [note]);
 
   const take = (kept: FoodPreferences) => {
     setLoaded({ kind: 'ok', kept });
@@ -102,7 +107,7 @@ export function FoodPreferencesPage({
     if (empty || !agreed || busy !== null) return;
     setNote(null);
     if (!signedIn) {
-      setNote('saved');
+      setNote('sample-saved');
       return;
     }
     setBusy('save');
@@ -131,10 +136,15 @@ export function FoodPreferencesPage({
 
   const setLevel = (code: string, level: Level) => {
     setNote(null);
+    // A chosen group covers its members: their own levels are dropped, never sent beside it.
+    const members = vocabulary?.groups.find((g) => g.code === code)?.members ?? [];
     setLevels((now) => {
       const next = { ...now };
       if (level === 'none') delete next[code];
-      else next[code] = level;
+      else {
+        next[code] = level;
+        for (const member of members) delete next[member];
+      }
       return next;
     });
   };
@@ -153,9 +163,7 @@ export function FoodPreferencesPage({
     <AccountFrame title={title}>
       <p className="ac-note">
         <Icon name="info" />
-        <span>
-          {t('intro')} {t('sellers')}
-        </span>
+        <span>{t('intro')}</span>
       </p>
       {signedIn ? null : (
         <p className="ac-note ac-warn">
@@ -203,7 +211,11 @@ export function FoodPreferencesPage({
                   />
                   <span>{t('consent')}</span>
                 </label>
-                {empty ? <p className="fp-hint">{t('pick-one')}</p> : null}
+                {empty ? (
+                  <p className="fp-hint">{t('pick-one')}</p>
+                ) : !agreed ? (
+                  <p className="fp-hint">{t('tick-to-save')}</p>
+                ) : null}
                 <div className="ac-acts">
                   <button
                     type="button"
@@ -243,6 +255,8 @@ export function FoodPreferencesPage({
       <div className="ac-live" role="status">
         {note === null ? null : (
           <p
+            ref={noteRef}
+            tabIndex={-1}
             className={
               note === 'failed' || note === 'consent-changed' ? 'ac-note ac-warn' : 'ac-note'
             }
@@ -291,7 +305,9 @@ function AllergenCard({
   return (
     <section className="ac-card" aria-labelledby={`${id}-h`}>
       <h2 id={`${id}-h`}>{t('allergens')}</h2>
-      <p className="fp-hint">{t('allergens-help')}</p>
+      <p className="fp-hint" id={`${id}-help`}>
+        {t('allergens-help')}
+      </p>
       <ul className="fp-list">
         {rows.map((row) => {
           const group = row.group ? undefined : groupOf(row.code);
@@ -318,6 +334,7 @@ function AllergenCard({
                 className="ac-seg fp-seg"
                 role="group"
                 aria-label={t('level-label', { name: row.name })}
+                aria-describedby={`${id}-help`}
               >
                 {LEVELS.map((choice) => (
                   <button
@@ -368,6 +385,7 @@ function DietCard({
   return (
     <section className="ac-card" aria-labelledby={`${id}-h`}>
       <h2 id={`${id}-h`}>{t('diets')}</h2>
+      <p className="fp-hint">{t('diets-help')}</p>
       <ul className="fp-diets">
         {words.map((diet) => (
           <li key={diet.code}>

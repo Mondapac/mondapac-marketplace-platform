@@ -24,6 +24,7 @@ export interface FoodVocabulary {
 }
 
 const CODE = /^[a-z][a-z0-9-]{0,39}$/;
+const KNOWN_GROUPS: ReadonlySet<string> = new Set(['tree-nuts']);
 const MAX_WORDS = 60;
 /** The computed diets this site has words for; an unknown one is left out. */
 export const COMPUTED_DIETS = ['low-sugar', 'low-salt', 'low-carb'] as const;
@@ -59,7 +60,9 @@ export function foodVocabularyOf(body: unknown): FoodVocabulary | null {
     const members = group.members.filter(
       (m): m is string => typeof m === 'string' && listed.has(m),
     );
-    if (members.length > 0 && !listed.has(group.code)) groups.push({ code: group.code, members });
+    // Only groups this site has a name for (messages `account.food.group-*`).
+    if (members.length > 0 && KNOWN_GROUPS.has(group.code))
+      groups.push({ code: group.code, members });
   }
   const computed = new Set(body.computedDiets);
   return {

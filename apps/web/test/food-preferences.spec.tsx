@@ -106,8 +106,7 @@ const writes = () =>
     ([url, init]) =>
       String(url) === '/api/customers/me/food-preferences' && (init?.method ?? 'GET') !== 'GET',
   );
-const levelGroup = (name: string) =>
-  screen.getByRole('group', { name: `${name}: how do you avoid it?` });
+const levelGroup = (name: string) => screen.getByRole('group', { name: `${name}: choose a level` });
 const consentBox = () => screen.getByRole('checkbox', { name: /I agree that you keep/ });
 const saveButton = () => screen.getByRole('button', { name: 'Save food preferences' });
 
@@ -231,8 +230,71 @@ describe('the page', () => {
     await screen.findByText('Allergens');
     fireEvent.click(within(levelGroup('All tree nuts')).getByRole('button', { name: 'Avoid' }));
 
-    expect(screen.queryByRole('group', { name: 'Almond: how do you avoid it?' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Almond: choose a level' })).toBeNull();
     expect(screen.getByText(/^Covers Almond, Brazil nut, .*, Walnut\.$/)).toBeTruthy();
+  });
+
+  it('sends a chosen group without the levels of its members, and a preference as such', async () => {
+    answers['PUT customers/me/food-preferences'] = SAVED;
+    await draw();
+    await screen.findByText('Allergens');
+    fireEvent.click(within(levelGroup('Almond')).getByRole('button', { name: 'Allergy' }));
+    fireEvent.click(within(levelGroup('Milk')).getByRole('button', { name: 'Avoid' }));
+    fireEvent.click(within(levelGroup('All tree nuts')).getByRole('button', { name: 'Avoid' }));
+    fireEvent.click(consentBox());
+    fireEvent.click(saveButton());
+
+    await screen.findByText('Saved.');
+    expect(JSON.parse(writes()[0]![1]?.body as string)).toMatchObject({
+      allergens: [
+        { code: 'tree-nuts', level: 'preference' },
+        { code: 'milk', level: 'preference' },
+      ],
+    });
+  });
+
+  it('shows the members again, unset, when the group goes back to No', async () => {
+    await draw();
+    await screen.findByText('Allergens');
+    fireEvent.click(within(levelGroup('Almond')).getByRole('button', { name: 'Allergy' }));
+    fireEvent.click(within(levelGroup('All tree nuts')).getByRole('button', { name: 'Allergy' }));
+    fireEvent.click(within(levelGroup('All tree nuts')).getByRole('button', { name: 'No' }));
+
+    expect(
+      within(levelGroup('Almond')).getByRole('button', { name: 'No' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it('says so when a save fails, and keeps the choices', async () => {
+    answers['PUT customers/me/food-preferences'] = { status: 500, body: {} };
+    await draw();
+    await screen.findByText('Allergens');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Vegetarian' }));
+    fireEvent.click(consentBox());
+    fireEvent.click(saveButton());
+
+    await screen.findByText('Something went wrong. Please try again.');
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Vegetarian' }).checked).toBe(
+      true,
+    );
+  });
+
+  it('offers a retry when the saved choices cannot be read', async () => {
+    answers['GET customers/me/food-preferences'] = { status: 500, body: {} };
+    await draw();
+    await screen.findByText('We could not load your food preferences.');
+    answers['GET customers/me/food-preferences'] = SAVED;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    await screen.findByRole('button', { name: /Delete my food preferences/ });
+  });
+
+  it('asks for the tick when choices are made but the box is not ticked', async () => {
+    await draw();
+    await screen.findByText('Allergens');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Vegetarian' }));
+
+    expect(screen.getByText('Tick the box above to save.')).toBeTruthy();
   });
 
   it('asks for the tick again when the consent text changed', async () => {
@@ -260,7 +322,8 @@ describe('the page', () => {
     await draw();
     fireEvent.click(await screen.findByRole('button', { name: /Delete my food preferences/ }));
 
-    await screen.findByText('Your food preferences are deleted.');
+    const done = await screen.findByText('Your food preferences are deleted.');
+    await waitFor(() => expect(document.activeElement).toBe(done.parentElement));
     expect(writes().map(([, init]) => init?.method)).toEqual(['DELETE']);
     expect(screen.queryByRole('button', { name: /Delete my food preferences/ })).toBeNull();
     expect((consentBox() as HTMLInputElement).checked).toBe(false);
@@ -282,6 +345,7 @@ describe('the page', () => {
     fireEvent.click(consentBox());
     fireEvent.click(saveButton());
 
+    expect(await screen.findByText('Preview only: nothing was saved.')).toBeTruthy();
     expect(writes()).toEqual([]);
   });
 });
