@@ -362,6 +362,9 @@ export function TypeProposalCard({
         <span className="text-fg-muted">{t('sent')}: </span>
         {/* UTC, as every other time on the type pages. */}
         <time
+          // Rendered on the server and again in the browser: the text uses a fixed clock so both agree;
+          // "how long ago" depends on the moment it is worked out, so the hint may differ.
+          suppressHydrationWarning
           dateTime={proposal.proposedAt}
           title={relativeTime(proposal.proposedAt, locale)}
           className="whitespace-nowrap"

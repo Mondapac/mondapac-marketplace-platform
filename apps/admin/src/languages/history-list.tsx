@@ -38,11 +38,14 @@ export function HistoryList({
             </div>
           )}
           <time
+            // Rendered on the server and again in the browser: the text uses a fixed clock so both agree;
+            // "how long ago" depends on the moment it is worked out, so the hint may differ.
+            suppressHydrationWarning
             className="whitespace-nowrap text-fg-muted"
             dateTime={entry.changedAt}
             title={relativeTime(entry.changedAt, locale)}
           >
-            {absoluteTime(entry.changedAt, locale)}
+            {`${absoluteTime(entry.changedAt, locale, 'UTC')} UTC`}
           </time>
         </li>
       ))}
