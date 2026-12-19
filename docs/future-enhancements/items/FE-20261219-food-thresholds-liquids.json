@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-food-thresholds-liquids",
+  "area": "catalog",
+  "title": "Separate low sugar and low carb thresholds for liquids",
+  "desc": "DA1 keeps one threshold per computed label (whole grams or milligrams per 100 g or 100 mL). Food codes often set a lower limit for liquids (per 100 mL) and decimal limits; add liquid thresholds and tenths when a Market's food code needs them.",
+  "src": "Diet and allergen build DA1 part 2, 2026-12-19",
+  "date": "2026-12-19",
+  "trig": "FSANZ threshold check before release, or a Market whose code differs for liquids",
+  "prio": "متوسط",
+  "status": "موکول"
+}

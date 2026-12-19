@@ -128,6 +128,9 @@ export const SETTING_TARGET_IDS = [
   'agents-payout-manual',
   // Storefront product listings (lazy load phase 1).
   'storefront-listing-style',
+  // Allergen data entry (diet and allergen plan, DA1).
+  'food-entry-label-photo',
+  'food-entry-barcode',
 ] as const;
 
 /** Every AI cap code (AI Gateway, G4), the target id of its audit row. */
@@ -223,6 +226,11 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'storefront-listing-page-size',
   'storefront-listing-auto-loads',
   'storefront-listing-max-products',
+  // Allergen data entry thresholds (diet and allergen plan, DA1).
+  'food-low-sugar-max-g',
+  'food-low-salt-max-mg',
+  'food-low-carb-max-g',
+  'food-free-from-coverage-percent',
 ] as const;
 
 /** An admin changed a Market setting. */

@@ -64,6 +64,13 @@ export const SETTINGS_REVIEWS_STEP_UP = 'settings.reviews.change';
 export const SETTINGS_CONTENT_STEP_UP = 'settings.content.change';
 
 /**
+ * Any change of the Allergen data entry page (`PUT settings/admin/food-data`, diet and allergen
+ * plan DA1): an entry method switched on or off (one sends pack photos to a model), or a label
+ * threshold or the "free from" coverage changed.
+ */
+export const SETTINGS_FOOD_DATA_STEP_UP = 'settings.food-data.change';
+
+/**
  * The step-up actions settings owns (Hassan, PR 2b). Both are admin actions: a platform admin
  * presents a fresh two-step code (`POST identity/admin/step-up/verify`) before the change, and the
  * proof is spent in the change's own unit (ADR-0018). One change can send every new Offer of the
@@ -117,4 +124,6 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   { key: SETTINGS_CONTENT_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
   // Agents (ADR-0045 decision 9): every change.
   { key: SETTINGS_AGENTS_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
+  // Allergen data entry (diet and allergen plan, DA1): every change.
+  { key: SETTINGS_FOOD_DATA_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
 ];

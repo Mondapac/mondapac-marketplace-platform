@@ -1204,6 +1204,8 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "settings.read-cart-mode", "rule": "anonymous" },
+  { "name": "settings.read-food-data-settings", "rule": "anonymous" },
+  { "name": "settings.read-food-data-settings-system", "rule": "system" },
   {
     "name": "settings.read-list-paging",
     "rule": "own-resources",

@@ -15,6 +15,11 @@ import type { ReadPublicOrderAcceptance } from '../application/use-cases/read-pu
 import type { ReadReviewsSettings } from '../application/use-cases/read-reviews-settings.use-case';
 import type { ReadReviewsSettingsSystem } from '../application/use-cases/read-reviews-settings-system.use-case';
 import type { ReadReviewsBlockedWords } from '../application/use-cases/read-reviews-blocked-words.use-case';
+import {
+  FOOD_DATA_SAFE_SETTINGS,
+  type ReadFoodDataSettings,
+} from '../application/use-cases/read-food-data-settings.use-case';
+import type { ReadFoodDataSettingsSystem } from '../application/use-cases/read-food-data-settings-system.use-case';
 import type { SettingsFacade } from '../contracts/settings.facade';
 
 /** {@link SettingsFacade} on the settings use cases; a refusal or a throw is off (or
@@ -33,7 +38,23 @@ export class SettingsFacadeImplementation implements SettingsFacade {
     private readonly readReviewsBlockedWords?: ReadReviewsBlockedWords,
     private readonly readAgentsSettings?: ReadAgentsSettings,
     private readonly readAgentsSettingsSystem?: ReadAgentsSettingsSystem,
+    private readonly readFoodDataSettings?: ReadFoodDataSettings,
+    private readonly readFoodDataSettingsSystem?: ReadFoodDataSettingsSystem,
   ) {}
+
+  async foodDataSettings(context: CallContext) {
+    try {
+      // The gate admits the system actor under `system` rules only: a job reads its own twin.
+      const answer =
+        context.actor.kind === 'system'
+          ? await this.readFoodDataSettingsSystem?.execute(context, {})
+          : await this.readFoodDataSettings?.execute(context, {});
+      if (answer?.ok) return answer.value;
+    } catch {
+      // The safe values below.
+    }
+    return FOOD_DATA_SAFE_SETTINGS;
+  }
 
   async agentsSettings(context: CallContext) {
     try {
