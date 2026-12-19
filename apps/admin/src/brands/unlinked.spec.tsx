@@ -185,6 +185,28 @@ describe('admin Unlinked brand names (brands v2 phase 3)', () => {
     expect(await within(dialog).findByRole('button', { name: 'Reload' })).toBeTruthy();
   });
 
+  it('names the brand that already holds a spelling, with a link to its page', async () => {
+    serve({
+      'GET catalog/admin/unlinked-brand-names': listOf([row()]),
+      'GET catalog/admin/brands?': ok({ items: [], nextAfterId: null }),
+      // The API names the holder in `details.brands` (a field the shared failure type omits).
+      'POST catalog/admin/unlinked-brand-names/link': {
+        ok: false,
+        failure: {
+          status: 409,
+          code: 'brand.alias-taken',
+          details: { brands: [{ id: id(3), name: 'Nestle Australia' }] },
+        },
+      } as unknown as ApiResult<unknown>,
+    });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Link to Nestlé' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Link' }));
+    const holder = await within(dialog).findByRole('link', { name: 'Nestle Australia' });
+    expect(holder.getAttribute('href')).toBe(`/catalog/brands/${id(3)}`);
+  });
+
   it('ignores a name from the row menu and offers Create brand… with the typed name', async () => {
     const assign = vi.fn();
     Object.defineProperty(window, 'location', {

@@ -8,6 +8,7 @@ import {
   API_BRANDS,
   API_UNLINKED,
   SOURCE_PAGE_SIZE,
+  brandPath,
   type BrandPage,
   type BrandRow,
   type UnlinkedLinkAnswer,
@@ -108,7 +109,23 @@ export function UnlinkedLinkDialog({
       }
     >
       <div className="flex flex-col gap-3">
-        {problem === null ? null : <Banner tone="critical">{tr(problem.key)}</Banner>}
+        {problem === null ? null : (
+          <Banner tone="critical">
+            <p className="m-0">{tr(problem.key)}</p>
+            {/* A spelling another brand holds (alias-taken): name that brand, with its page. */}
+            {problem.others.length === 0 ? null : (
+              <ul className="mt-2 list-disc ps-5">
+                {problem.others.map((other) => (
+                  <li key={other.id} className="break-words">
+                    <a className="text-link underline" href={brandPath(other.id)}>
+                      {other.name}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Banner>
+        )}
         <p>{t('body', { count: row.spellingCount, products: row.productCount })}</p>
         <TextField
           label={t('search')}
