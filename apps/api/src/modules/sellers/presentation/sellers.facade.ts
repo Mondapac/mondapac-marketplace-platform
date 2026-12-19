@@ -3,6 +3,7 @@ import type { AccessDenied } from '../../../platform/authz';
 import type { ActiveSinceSystem } from '../application/use-cases/active-since-system.use-case';
 import type { ActiveSince } from '../application/use-cases/active-since.use-case';
 import type { SellerBusinessActivities } from '../application/use-cases/seller-business-activities.use-case';
+import type { SellerActivityUsage } from '../application/use-cases/seller-activity-usage.use-case';
 import type { SellerBusinessActivitiesSystem } from '../application/use-cases/seller-business-activities-system.use-case';
 import type { BlogAccessSystem } from '../application/use-cases/blog-access-system.use-case';
 import type { BlogAccess } from '../application/use-cases/blog-access.use-case';
@@ -42,6 +43,7 @@ import type {
   OfferReviewFlagsOf,
   ReviewerBusinessDetails,
   SellerBusinessActivitiesMap,
+  SellerActivityUsageMap,
   SellerDetailsNotFound,
   SellerFileNotFound,
   SellersFacade,
@@ -66,6 +68,7 @@ export interface SellersFacadeUseCases {
   readonly allowedProductTypesSystem: AllowedProductTypesSystem;
   readonly sellerBusinessActivities: SellerBusinessActivities;
   readonly sellerBusinessActivitiesSystem: SellerBusinessActivitiesSystem;
+  readonly sellerActivityUsage: SellerActivityUsage;
   readonly blogAccess: BlogAccess;
   readonly blogAccessSystem: BlogAccessSystem;
   readonly mayProposeCategories: MayProposeCategories;
@@ -175,6 +178,15 @@ export class SellersFacadeImplementation implements SellersFacade {
         ? this.useCases.sellerBusinessActivitiesSystem
         : this.useCases.sellerBusinessActivities;
     return useCase.execute(context, { sellerIds });
+  }
+
+  activityUsage(
+    context: CallContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<
+    Result<SellerActivityUsageMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  > {
+    return this.useCases.sellerActivityUsage.execute(context, { activityIds });
   }
 
   blogAccessOf(

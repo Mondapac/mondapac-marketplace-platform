@@ -22,6 +22,12 @@ const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 export function modelMatches(tab: FileTab, row: ListedSeller, query: ListPageQuery): boolean {
   if (query.onlyIds !== null && !query.onlyIds.includes(row.sellerId)) return false;
   if (query.areaCode !== null && row.serviceAreaCode !== query.areaCode) return false;
+  if (query.activityId != null) {
+    const carried = (row.activityCount ?? 0) > 0;
+    if (query.activityId === 'none' ? carried : row.mainActivityId !== query.activityId) {
+      return false;
+    }
+  }
   if (tab === 'awaiting-review') {
     return row.pending !== null && (query.kind === null || row.pending.kind === query.kind);
   }

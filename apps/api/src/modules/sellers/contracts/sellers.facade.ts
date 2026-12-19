@@ -6,6 +6,14 @@ import type { PublishedStore, PublishedStoreCard } from '../domain/published-sto
 /** One answer per distinct requested seller (sellers design 7.2). */
 export type SellingEligibilityMap = ReadonlyMap<Id<'Seller'>, { readonly eligible: boolean }>;
 
+/** How many sellers carry one business activity, and how many have it as their main one. */
+export interface SellerActivityUsageOf {
+  readonly sellerCount: number;
+  readonly mainSellerCount: number;
+}
+
+export type SellerActivityUsageMap = ReadonlyMap<Id<'BusinessActivity'>, SellerActivityUsageOf>;
+
 /**
  * What one seller carries (ADR-0040 decision 4): the main business activity, or null when none is
  * assigned, and every assigned activity with the main one first. An id of `catalog`'s activities,
@@ -197,6 +205,20 @@ export interface SellersFacade {
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<
     Result<SellerBusinessActivitiesMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  >;
+
+  /**
+   * `activityUsage` (business activities v2, phase 1): per distinct requested activity (at most
+   * 200, refused whole above), how many sellers carry it and how many have it as their main one.
+   * Answered to an admin holding `sellers.business-activity.view`; any other caller is
+   * `access.denied`. Counts only, no seller is named. A read error is `sellers.unavailable`. Not
+   * exposed over HTTP.
+   */
+  activityUsage(
+    context: CallContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<
+    Result<SellerActivityUsageMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
   >;
 
   /**

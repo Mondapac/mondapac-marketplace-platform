@@ -71,6 +71,10 @@ export interface SellerListRow {
   readonly serviceAreaCode: string | null;
   /** The area's English display name, or null when no code or the area left the configuration. */
   readonly serviceAreaName: string | null;
+  /** The main business activity (an id of catalog's activities), null when the seller has none. */
+  readonly mainActivityId: string | null;
+  /** How many business activities the seller carries. */
+  readonly activityCount: number;
   /** IANA zone of the seller (ADR-0005), never an offset. */
   readonly timezone: string | null;
   readonly createdAt: string;
@@ -569,6 +573,8 @@ export function rowOf(
     submittedAt: row.pending?.submittedAt.toString() ?? null,
     serviceAreaCode: row.serviceAreaCode,
     serviceAreaName: areaName,
+    mainActivityId: row.mainActivityId ?? null,
+    activityCount: row.activityCount ?? 0,
     timezone: row.operatingTimezone,
     createdAt: row.createdAt.toString(),
     lastChangedAt: row.lastChangedAt.toString(),

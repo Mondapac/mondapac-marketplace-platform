@@ -189,6 +189,7 @@ import { SELLER_BUSINESS_ACTIVITY_REPOSITORY } from './application/ports/seller-
 import { SellerActivitiesGetUseCase } from './application/use-cases/seller-activities-get.use-case';
 import { SellerActivitiesSetUseCase } from './application/use-cases/seller-activities-set.use-case';
 import { SellerBusinessActivities } from './application/use-cases/seller-business-activities.use-case';
+import { SellerActivityUsage } from './application/use-cases/seller-activity-usage.use-case';
 import { SellerBusinessActivitiesSystem } from './application/use-cases/seller-business-activities-system.use-case';
 import { CultureApprovedMembers } from './application/use-cases/culture-approved-members.use-case';
 import { CultureDemoteApprovals } from './application/use-cases/culture-demote-approvals.use-case';
@@ -1134,6 +1135,7 @@ const REVIEW_DECISION_PORTS = {
       unitOfWork: true,
       businessActivities: true,
     }),
+    useCaseProvider(SellerActivityUsage, { unitOfWork: true, businessActivities: true }),
     // Since when a seller has been approved, for promotions' new-seller rule: the read pair.
     useCaseProvider(ActiveSince, { unitOfWork: true, sellingFacts: true }),
     useCaseProvider(ActiveSinceSystem, { unitOfWork: true, sellingFacts: true }),
@@ -1193,6 +1195,7 @@ const REVIEW_DECISION_PORTS = {
         AllowedProductTypesSystem,
         SellerBusinessActivities,
         SellerBusinessActivitiesSystem,
+        SellerActivityUsage,
         BlogAccess,
         BlogAccessSystem,
         MayProposeCategories,
@@ -1232,6 +1235,7 @@ const REVIEW_DECISION_PORTS = {
         allowedProductTypesSystem: AllowedProductTypesSystem,
         sellerBusinessActivities: SellerBusinessActivities,
         sellerBusinessActivitiesSystem: SellerBusinessActivitiesSystem,
+        sellerActivityUsage: SellerActivityUsage,
         blogAccess: BlogAccess,
         blogAccessSystem: BlogAccessSystem,
         mayProposeCategories: MayProposeCategories,
@@ -1271,6 +1275,7 @@ const REVIEW_DECISION_PORTS = {
           allowedProductTypesSystem,
           sellerBusinessActivities,
           sellerBusinessActivitiesSystem,
+          sellerActivityUsage,
           blogAccess,
           blogAccessSystem,
           mayProposeCategories,

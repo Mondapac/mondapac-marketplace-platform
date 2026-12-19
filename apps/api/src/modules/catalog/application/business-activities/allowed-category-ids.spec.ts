@@ -93,6 +93,7 @@ describe.each(FIXTURES)('allowedCategoryIdsForSeller in market $code', ({ code, 
   let units: number;
   const sellerActivities: SellerActivityReader = {
     activityIdsOf: () => Promise.resolve(assigned),
+    usageOf: () => Promise.resolve({ ok: false, error: { code: 'access.unavailable' } }),
   };
   const unitOfWork = {
     run: <T, E>(m: MarketContext, work: () => Promise<Result<T, E>>, options?: unknown) => {

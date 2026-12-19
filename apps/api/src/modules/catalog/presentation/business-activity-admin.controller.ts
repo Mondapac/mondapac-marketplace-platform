@@ -110,7 +110,7 @@ export class BusinessActivityAdminController {
     description:
       'Needs catalog.business-activity.read. Read by page number (`page`, `pageSize`, with a ' +
       'total) or Previous and Next (`paging=prev-next`), sorted by `sort` (code, status, created, ' +
-      'updated) and `direction`; or, as the older panel and the pickers do, keyset-paged by code: ' +
+      'updated, sellers) and `direction`; or, as the older panel and the pickers do, keyset-paged by code: ' +
       'send `nextAfterId` of the previous page as `afterId` (`afterId`/`limit` do not mix with the ' +
       'page keys). `status` filters; `createdFrom` (inclusive) and `createdTo` (exclusive), ISO 8601 instants with an offset, filter by creation time; `q` (older name `search`) matches a name in any locale or ' +
       'the code. `pageSize` and `limit` are 1 to 100. Each row names the `actions` the caller ' +
@@ -129,9 +129,30 @@ export class BusinessActivityAdminController {
     description:
       'ISO 8601 instant with an offset or Z; activities created before it (exclusive), after createdFrom.',
   })
+  @ApiQuery({
+    name: 'categoryId',
+    required: false,
+    description: 'Only activities that link this category directly.',
+  })
+  @ApiQuery({
+    name: 'onlyWithoutCategories',
+    required: false,
+    description: 'true: only activities that link no category.',
+  })
+  @ApiQuery({
+    name: 'onlyUnused',
+    required: false,
+    description:
+      'true: only activities no seller carries (page-numbered reads only). When the seller counts ' +
+      'cannot be read the filter keeps every row.',
+  })
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'search', required: false, deprecated: true, description: 'Older name of q.' })
-  @ApiQuery({ name: 'sort', required: false, enum: ['code', 'status', 'created', 'updated'] })
+  @ApiQuery({
+    name: 'sort',
+    required: false,
+    enum: ['code', 'status', 'created', 'updated', 'sellers'],
+  })
   @ApiQuery({ name: 'direction', required: false, enum: ['asc', 'desc'] })
   @ApiQuery({ name: 'page', required: false })
   @ApiQuery({ name: 'pageSize', required: false })
