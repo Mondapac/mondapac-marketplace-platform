@@ -7,6 +7,7 @@ import {
   Card,
   DescriptionWriter,
   FOOD_FACTS_COPY,
+  FOOD_FIELDS,
   isFoodFactsField,
   TextAreaField,
   TextField,
@@ -201,9 +202,13 @@ export function EditForm({
   const { form } = product;
   const configurable = product.variantModel === 'options';
   const attributeFields = form.fields.filter((field) => !field.isVariantOption);
-  // The locked Food facts group has its own card (DA3); the rest stay in the details card.
-  const foodFields = attributeFields.filter((field) => isFoodFactsField(field.code));
-  const detailFields = attributeFields.filter((field) => !isFoodFactsField(field.code));
+  // The locked Food facts group has its own card (DA3); the rest stay in the details card. A set
+  // without the allergen list is not a food set (the API reads it so too): no card then.
+  const foodSet = attributeFields.some((field) => field.code === FOOD_FIELDS.contains);
+  const foodFields = foodSet ? attributeFields.filter((field) => isFoodFactsField(field.code)) : [];
+  const detailFields = foodSet
+    ? attributeFields.filter((field) => !isFoodFactsField(field.code))
+    : attributeFields;
   const [categoryIds, setCategoryIds] = useState<string[]>(() => categoryIdsOf(content));
   const [taxCategoryCode, setTaxCategoryCode] = useState(() => taxCategoryOf(content));
   const [storageTemperature, setStorageTemperature] = useState(() => storageTemperatureOf(content));
@@ -705,7 +710,7 @@ export function EditForm({
                           productId={adding ? null : product.productId}
                           title={texts.name}
                           category={writerCategory(form.categories, categoryIds, defaultLocale)}
-                          details={writerDetails(attributeFields, inputs, defaultLocale)}
+                          details={writerDetails(detailFields, inputs, defaultLocale)}
                           current={texts.description}
                           onText={(next) => change('description', next)}
                         />

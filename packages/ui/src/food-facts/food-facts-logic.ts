@@ -1,4 +1,4 @@
-import { FOOD_FIELDS, NUTRIENT_CODES } from './food-facts-codes.ts';
+import { FOOD_FIELDS } from './food-facts-codes.ts';
 
 /**
  * The working state of the Food facts card, kept as the product form keeps every attribute: a
@@ -110,10 +110,9 @@ export function servingsPerPackage(
   return Math.round(((Number(amountText) * factor) / size) * 10) / 10;
 }
 
-/** True when any row of the nutrition panel has a value (the basis is then required). */
-export function hasNutrition(values: FoodValues): boolean {
-  return NUTRIENT_CODES.some((code) => {
-    const value = values[code];
-    return typeof value === 'string' && value.trim() !== '';
-  });
+/** Stored allergens the Market no longer offers: kept until the seller removes them. */
+export function unofferedOf(values: FoodValues, offered: readonly string[]): readonly string[] {
+  return [...new Set([...containsOf(values), ...mayContainOf(values)])].filter(
+    (code) => !offered.includes(code),
+  );
 }

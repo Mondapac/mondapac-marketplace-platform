@@ -44,8 +44,10 @@ const FIELDS: FoodFactsField[] = [
 function Harness({
   initial = {},
   issues = [],
+  fields = FIELDS,
   onValues,
 }: {
+  readonly fields?: readonly FoodFactsField[];
   readonly initial?: FoodValues;
   readonly issues?: readonly { path: string; code: string }[];
   readonly onValues?: (values: FoodValues) => void;
@@ -53,7 +55,7 @@ function Harness({
   const [values, setValues] = useState<FoodValues>(initial);
   return (
     <FoodFactsSection
-      fields={FIELDS}
+      fields={fields}
       values={values}
       defaultLocale="en"
       issues={issues}
@@ -102,6 +104,12 @@ describe('food facts logic', () => {
     expect(servingsPerPackage(values, { amount: '500', unit: 'ml' })).toBeNull();
     expect(servingsPerPackage(values, { amount: '6', unit: 'each' })).toBeNull();
     expect(servingsPerPackage({ ...values, [FOOD_FIELDS.servingSize]: '0' }, null)).toBeNull();
+    const liquid: FoodValues = {
+      [FOOD_FIELDS.basis]: 'per-100ml',
+      [FOOD_FIELDS.servingSize]: '250',
+    };
+    expect(servingsPerPackage(liquid, { amount: '1.5', unit: 'l' })).toBe(6);
+    expect(servingsPerPackage(liquid, { amount: '500', unit: 'g' })).toBeNull();
   });
 });
 
@@ -170,5 +178,62 @@ describe('FoodFactsSection', () => {
       <Harness initial={{ [FOOD_FIELDS.basis]: 'per-100g', [FOOD_FIELDS.servingSize]: '25' }} />,
     );
     expect(screen.getByText('About 20 servings per package, from the net quantity.')).toBeTruthy();
+  });
+
+  it('turning the statement off removes it from the values', () => {
+    let last: FoodValues = {};
+    render(
+      <Harness
+        initial={{ [FOOD_FIELDS.statementComplete]: true }}
+        onValues={(values) => (last = values)}
+      />,
+    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Allergen statement complete' }));
+    expect(last[FOOD_FIELDS.statementComplete]).toBeUndefined();
+  });
+
+  it('warns that a None mark is kept only with a complete statement', () => {
+    render(<Harness />);
+    fireEvent.click(within(row('Egg')).getByRole('radio', { name: 'None' }));
+    expect(screen.getByText(/None marks are saved only when/)).toBeTruthy();
+  });
+
+  it('lets the seller remove a stored allergen the Market no longer offers', () => {
+    let last: FoodValues = {};
+    render(
+      <Harness
+        initial={{ [FOOD_FIELDS.contains]: ['milk', 'celery'] }}
+        onValues={(values) => (last = values)}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove celery' }));
+    expect(last[FOOD_FIELDS.contains]).toEqual(['milk']);
+  });
+
+  it('shows serving size without a nutrition panel', () => {
+    render(
+      <Harness
+        fields={FIELDS.filter(
+          (item) =>
+            item.code !== FOOD_FIELDS.basis &&
+            !item.code.startsWith('food-energy') &&
+            item.code !== 'food-sugars',
+        )}
+      />,
+    );
+    expect(screen.queryByText('Nutrition information')).toBeNull();
+    expect(screen.getByLabelText(/Serving size/)).toBeTruthy();
+  });
+
+  it('tells an allergen refusal on both lists once', () => {
+    render(
+      <Harness
+        issues={[
+          { path: FOOD_FIELDS.contains, code: 'food-facts.allergen-not-offered' },
+          { path: FOOD_FIELDS.mayContain, code: 'food-facts.allergen-not-offered' },
+        ]}
+      />,
+    );
+    expect(screen.getAllByText(/is not on this Market’s list/)).toHaveLength(1);
   });
 });

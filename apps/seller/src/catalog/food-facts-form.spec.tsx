@@ -161,4 +161,21 @@ describe('EditForm Food facts card', () => {
     );
     expect(screen.queryByText(/food-sugars: food-facts/)).toBeNull();
   });
+
+  it('keeps every field in the details card when the set has no allergen list', () => {
+    mount(
+      product({
+        form: {
+          taxCategories: [],
+          units: [],
+          categories: [],
+          fields: FOOD_FIELDS.filter(
+            (item) => item.code !== 'food-contains' && item.code !== 'food-may-contain',
+          ),
+        },
+      }),
+    );
+    expect(screen.queryByRole('heading', { name: 'Food facts' })).toBeNull();
+    expect(screen.getByLabelText(/^Sugars/)).toBeTruthy();
+  });
 });

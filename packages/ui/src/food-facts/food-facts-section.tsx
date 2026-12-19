@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Banner } from '../form/banner.tsx';
 import { Button } from '../form/button.tsx';
 import { Card } from '../form/card.tsx';
@@ -19,6 +19,7 @@ import {
   noneOfThese,
   servingsPerPackage,
   statementCompleteOf,
+  unofferedOf,
   type AllergenMark,
   type FoodChange,
   type FoodValue,
@@ -77,6 +78,7 @@ export function FoodFactsSection({
   disabled = false,
 }: FoodFactsSectionProps) {
   const [noneMarks, setNoneMarks] = useState<ReadonlySet<string>>(() => new Set());
+  const noneHelpId = useId();
   const field = (code: string) => fields.find((item) => item.code === code);
   const contains = field(FOOD_FIELDS.contains);
   if (contains === undefined) return null;
@@ -84,10 +86,13 @@ export function FoodFactsSection({
     const found = field(code);
     return found === undefined ? code : labelOf(found.names, defaultLocale, code);
   };
-  const issuesAt = (...paths: string[]) =>
-    issues
-      .filter((issue) => paths.includes(issue.path))
-      .map((issue) => COPY.issues[issue.code] ?? `${issue.path}: ${issue.code}`);
+  const issuesAt = (...paths: string[]) => [
+    ...new Set(
+      issues
+        .filter((issue) => paths.includes(issue.path))
+        .map((issue) => COPY.issues[issue.code] ?? COPY.issueFallback),
+    ),
+  ];
   const set = (code: string, value: FoodValue | undefined) => onChange([{ code, value }]);
   const text = (code: string) => {
     const value = values[code];
@@ -101,7 +106,24 @@ export function FoodFactsSection({
   const offered = allergens.map((item) => item.code);
   const complete = statementCompleteOf(values);
   const count = markedCount(values, offered, noneMarks);
-  const markOptions = MARKS.map((mark) => ({ value: mark, label: COPY.marks[mark] }));
+  const markOptions = MARKS.map((mark) => ({
+    value: mark,
+    label: COPY.marks[mark],
+    ...(mark === 'contains' ? { tone: 'critical' as const } : {}),
+  }));
+  const unoffered = unofferedOf(values, offered);
+  const noneOnScreen =
+    !complete &&
+    offered.some((code) => noneMarks.has(code) && markOf(values, code, noneMarks) === 'none');
+  const shownErrors = (...codes: string[]) => [
+    ...new Set(codes.map((code) => errorOf(code)).filter((text) => text !== undefined)),
+  ];
+  const problems = (list: readonly string[]) =>
+    list.map((message) => (
+      <p key={message} className="text-sm text-critical-fg">
+        {message}
+      </p>
+    ));
 
   function mark(allergen: string, next: string) {
     const chosen = next as AllergenMark;
@@ -168,41 +190,34 @@ export function FoodFactsSection({
               }}
             />
           ))}
-          {errorOf(FOOD_FIELDS.diet) === undefined ? null : (
-            <p className="text-sm text-critical-fg">{errorOf(FOOD_FIELDS.diet)}</p>
-          )}
-          {dietIssues.map((message) => (
-            <p key={message} className="text-sm text-critical-fg">
-              {message}
-            </p>
-          ))}
+          {problems([...shownErrors(FOOD_FIELDS.diet), ...dietIssues])}
         </fieldset>
       )}
 
       <fieldset className="flex flex-col gap-3" disabled={disabled}>
         <legend className="text-sm font-medium text-fg">{COPY.allergens}</legend>
         <p className="text-sm text-fg-muted">{COPY.allergensHelp}</p>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-start">
-            <span className="text-sm text-fg-secondary" aria-live="polite">
-              {COPY.progress(count, offered.length)}
-            </span>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={disabled}
-              title={COPY.noneOfTheseHelp}
-              onClick={() => {
-                setNoneMarks(new Set(offered));
-                onChange(noneOfThese());
-              }}
-            >
-              {COPY.noneOfThese}
-            </Button>
-          </div>
+        <div className="flex max-w-3xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-sm text-fg-secondary" aria-live="polite">
+            {COPY.progress(count, offered.length)}
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={disabled}
+            aria-describedby={noneHelpId}
+            onClick={() => {
+              setNoneMarks(new Set(offered));
+              onChange(noneOfThese());
+            }}
+          >
+            {COPY.noneOfThese}
+          </Button>
         </div>
-        <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
+        <p id={noneHelpId} className="text-sm text-fg-muted">
+          {COPY.noneOfTheseHelp}
+        </p>
+        <ul className="flex max-w-3xl flex-col divide-y divide-line rounded-md border border-line">
           {allergens.map((allergen) => (
             <li
               key={allergen.code}
@@ -221,11 +236,34 @@ export function FoodFactsSection({
             </li>
           ))}
         </ul>
-        {allergenIssues.map((message) => (
-          <p key={message} className="text-sm text-critical-fg">
-            {message}
-          </p>
-        ))}
+        {unoffered.length === 0 ? null : (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-medium text-fg">{COPY.notOffered}</p>
+            <ul className="flex flex-wrap gap-2">
+              {unoffered.map((code) => (
+                <li key={code}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={disabled}
+                    aria-label={COPY.remove(code)}
+                    onClick={() => onChange(marked(values, code, ''))}
+                  >
+                    {code} · {COPY.removeShort}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {noneOnScreen ? (
+          <p className="text-sm text-attention-fg">{COPY.noneKeptOnlyComplete}</p>
+        ) : null}
+        {problems([
+          ...shownErrors(FOOD_FIELDS.contains, FOOD_FIELDS.mayContain),
+          ...allergenIssues,
+        ])}
         {field(FOOD_FIELDS.statementComplete) === undefined ? null : (
           <SwitchRow
             name={`attribute.${FOOD_FIELDS.statementComplete}`}
@@ -238,6 +276,7 @@ export function FoodFactsSection({
             }
           />
         )}
+        {problems(shownErrors(FOOD_FIELDS.statementComplete))}
         {!complete && offered.length > 0 && count === offered.length ? (
           <Banner tone="info">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -293,11 +332,12 @@ export function FoodFactsSection({
             />
           )}
           <div className="grid gap-3 sm:grid-cols-2">{nutrients.map(numberField)}</div>
-          {nutritionIssues.map((message) => (
-            <p key={message} className="text-sm text-critical-fg">
-              {message}
-            </p>
-          ))}
+          {problems(nutritionIssues)}
+        </fieldset>
+      )}
+      {field(FOOD_FIELDS.servingSize) === undefined &&
+      field(FOOD_FIELDS.shelfLife) === undefined ? null : (
+        <div className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
             {numberField(FOOD_FIELDS.servingSize)}
             {numberField(FOOD_FIELDS.shelfLife)}
@@ -305,7 +345,7 @@ export function FoodFactsSection({
           {servings === null ? null : (
             <p className="text-sm text-fg-secondary">{COPY.servings(servings)}</p>
           )}
-        </fieldset>
+        </div>
       )}
     </Card>
   );
