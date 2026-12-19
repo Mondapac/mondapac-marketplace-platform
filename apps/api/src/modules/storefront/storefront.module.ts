@@ -58,6 +58,17 @@ import { UploadStorefrontSlideImage } from './application/use-cases/upload-slide
 import { ViewStorefrontSlideImage } from './application/use-cases/view-slide-image.use-case';
 import { AdminSlideImageController } from './presentation/admin-slide-image.controller';
 import { APPEARANCE_LOOK_STORE } from './application/ports/appearance-look.store';
+import { FOOTER_STORE } from './application/ports/footer.store';
+import { FOOTER_DEFAULTS } from './application/ports/footer-defaults';
+import { PublishStorefrontFooter } from './application/use-cases/publish-footer.use-case';
+import { RestoreStorefrontFooterVersion } from './application/use-cases/restore-footer-version.use-case';
+import { SaveStorefrontFooterDraft } from './application/use-cases/save-footer-draft.use-case';
+import { SyncStorefrontFooterTexts } from './application/use-cases/sync-footer-texts.use-case';
+import { ViewPublicStorefrontFooter } from './application/use-cases/view-public-footer.use-case';
+import { ViewStorefrontFooter } from './application/use-cases/view-footer.use-case';
+import { AdminFooterController } from './presentation/admin-footer.controller';
+import { PublicFooterController } from './presentation/public-footer.controller';
+import { footerTextsSubscriptions } from './presentation/subscribers/footer-texts.subscriptions';
 import { SITE_LOGO_PROCESSOR } from './application/ports/site-logo-processor';
 import { SITE_LOGO_STORE } from './application/ports/site-logo.store';
 import { SaveStorefrontLook } from './application/use-cases/save-appearance-look.use-case';
@@ -86,6 +97,7 @@ import { POPUP_TERMS } from './application/ports/popup-terms';
 import { SLIDE_TARGETS } from './application/ports/slide-targets';
 import type {
   AppearanceLookDependencies,
+  FooterDependencies,
   SeoDependencies,
   SiteLogoDependencies,
   SeoImageDependencies,
@@ -212,6 +224,36 @@ function appearanceLookUseCaseProvider<U>(
   };
 }
 
+const FOOTER_PORTS: readonly [keyof FooterDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['audit', AUDIT_WRITER],
+  ['clock', CLOCK],
+  ['pages', PAGE_REPOSITORY],
+  ['links', LINK_TARGETS],
+  ['blockedWords', SITE_BLOCKED_WORDS],
+  ['outbox', OUTBOX_WRITER],
+  ['pageTranslations', PAGE_TRANSLATIONS],
+  ['footers', FOOTER_STORE],
+  ['footerDefaults', FOOTER_DEFAULTS],
+];
+
+/** The footer use cases share their own dependency object (CMS › Footer). */
+function footerUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: FooterDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...FOOTER_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          FOOTER_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as FooterDependencies,
+      ),
+  };
+}
+
 const LOGO_PORTS: readonly [keyof SiteLogoDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['audit', AUDIT_WRITER],
@@ -330,6 +372,8 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
     AdminSlideImageController,
     AdminSiteLogoController,
     AdminAppearanceLookController,
+    AdminFooterController,
+    PublicFooterController,
     PublicSiteLogoController,
     PublicSiteLogoImageController,
     PublicStorefrontController,
@@ -415,6 +459,21 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
       infoPageTextsSubscriptions(sync),
     ),
     exportPopupsProvider,
+    ...[
+      ViewStorefrontFooter,
+      SaveStorefrontFooterDraft,
+      PublishStorefrontFooter,
+      RestoreStorefrontFooterVersion,
+      ViewPublicStorefrontFooter,
+      SyncStorefrontFooterTexts,
+    ].map((type) =>
+      footerUseCaseProvider(type as new (gate: UseCaseGate, deps: FooterDependencies) => unknown),
+    ),
+    registerSubscriptionsFrom(
+      'storefront',
+      [SyncStorefrontFooterTexts],
+      (sync: SyncStorefrontFooterTexts) => footerTextsSubscriptions(sync),
+    ),
     ...[ViewStorefrontLook, SaveStorefrontLook, ViewPublicStorefrontLook].map((type) =>
       appearanceLookUseCaseProvider(
         type as new (gate: UseCaseGate, deps: AppearanceLookDependencies) => unknown,

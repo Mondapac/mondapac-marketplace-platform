@@ -123,6 +123,21 @@ class MemoryPages implements PageRepository {
   findSystemPage(_m: MarketContext, key: string) {
     return Promise.resolve([...this.pages.values()].find((p) => p.systemKey === key) ?? null);
   }
+  publishedSystemKeys(_m: MarketContext, keys: readonly string[]) {
+    const published = new Set(
+      [...this.versionRows.values()].filter((v) => v.state === 'published').map((v) => v.pageId),
+    );
+    return Promise.resolve(
+      [...this.pages.values()].flatMap((p) =>
+        p.kind === 'system' &&
+        p.systemKey !== null &&
+        keys.includes(p.systemKey) &&
+        published.has(p.id)
+          ? [p.systemKey]
+          : [],
+      ),
+    );
+  }
   findBySlug(_m: MarketContext, slug: string) {
     return Promise.resolve([...this.pages.values()].find((p) => p.slug === slug) ?? null);
   }

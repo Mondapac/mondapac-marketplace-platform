@@ -5,6 +5,7 @@ import { POSITION_KEYS, SLIDE_SCOPES } from './slide-positions';
 import { POPUP_FORMATS } from './popups';
 import { MAX_REORDER_SLIDES, SLIDE_KINDS } from './slides';
 import { LOOK_SECTIONS } from './appearance-look';
+import { FOOTER_SECTIONS } from './footer';
 import { LOGO_SLOTS } from './site-logo';
 import { LINKED_TYPES, TEMPLATES } from './templates';
 
@@ -350,7 +351,51 @@ export const StorefrontAppearanceChanged = defineAuditAction({
   },
 });
 
+/** The audit target type of the footer document (one per Market). */
+export const FOOTER_TARGET = 'storefront.footer';
+
+const FOOTER_CHANGED = auditField.listOf(
+  auditField.enumOf(FOOTER_SECTIONS),
+  FOOTER_SECTIONS.length,
+);
+
+/**
+ * An admin saved the footer draft: who, when and which sections changed (the texts are in the
+ * insert-only `storefront.footer_versions` history, never in the audit).
+ */
+export const StorefrontFooterDraftSaved = defineAuditAction({
+  action: 'storefront.footer.draft-saved',
+  targetType: FOOTER_TARGET,
+  targetId: auditField.enumOf(['footer'] as const),
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: { version: auditField.integer(), changed: FOOTER_CHANGED },
+});
+
+/** An admin published the footer draft: buyers see it from now on. `changed`: against the version buyers saw. */
+export const StorefrontFooterPublished = defineAuditAction({
+  action: 'storefront.footer.published',
+  targetType: FOOTER_TARGET,
+  targetId: auditField.enumOf(['footer'] as const),
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: { version: auditField.integer(), changed: FOOTER_CHANGED },
+});
+
+/** An admin copied an earlier published footer version into the draft (`from`). */
+export const StorefrontFooterRestored = defineAuditAction({
+  action: 'storefront.footer.restored',
+  targetType: FOOTER_TARGET,
+  targetId: auditField.enumOf(['footer'] as const),
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: { version: auditField.integer(), from: auditField.integer() },
+});
+
 export const STOREFRONT_AUDIT_ACTIONS = [
+  StorefrontFooterDraftSaved,
+  StorefrontFooterPublished,
+  StorefrontFooterRestored,
   StorefrontAppearanceChanged,
   StorefrontSiteLogoUploaded,
   StorefrontSiteLogoChanged,

@@ -13,6 +13,8 @@ import type { SlideImageProcessor } from './ports/slide-image-processor';
 import type { SlideImageStore } from './ports/slide-image.store';
 import type { SiteLogoProcessor } from './ports/site-logo-processor';
 import type { AppearanceLookStore } from './ports/appearance-look.store';
+import type { FooterStore } from './ports/footer.store';
+import type { FooterDefaults } from './ports/footer-defaults';
 import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
 import type { PopupTerms } from './ports/popup-terms';
@@ -88,6 +90,25 @@ export interface AppearanceLookDependencies extends Pick<
   'unitOfWork' | 'audit' | 'clock'
 > {
   readonly appearanceLooks: AppearanceLookStore;
+}
+
+/**
+ * What the footer use cases need (CMS › Footer): the footer history, and the pages, categories,
+ * blocked words, outbox and translations its links and texts depend on.
+ */
+export interface FooterDependencies extends Pick<
+  StorefrontDependencies,
+  | 'unitOfWork'
+  | 'audit'
+  | 'clock'
+  | 'pages'
+  | 'links'
+  | 'blockedWords'
+  | 'outbox'
+  | 'pageTranslations'
+> {
+  readonly footers: FooterStore;
+  readonly footerDefaults: FooterDefaults;
 }
 
 /** What the SEO tab picture use cases need (SEO tab, phase 1): the share image and the site icon. */
