@@ -11259,6 +11259,9 @@
         },
         "content": {
           "change": "change the blocked words list"
+        },
+        "food-data": {
+          "change": "change the Allergen data entry settings"
         }
       },
       "assistant": {

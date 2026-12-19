@@ -32,6 +32,8 @@ import { RevertAiGatewaySetting } from '../src/modules/settings/application/use-
 import { RevertAiModelsSetting } from '../src/modules/settings/application/use-cases/revert-ai-models-setting.use-case';
 import { ViewAiGatewayHistory } from '../src/modules/settings/application/use-cases/view-ai-gateway-history.use-case';
 import { ViewReviewsSettings } from '../src/modules/settings/application/use-cases/view-reviews-settings.use-case';
+import { ViewFoodDataSettings } from '../src/modules/settings/application/use-cases/view-food-data-settings.use-case';
+import { ChangeFoodDataSettings } from '../src/modules/settings/application/use-cases/change-food-data-settings.use-case';
 import { ChangeReviewsSettings } from '../src/modules/settings/application/use-cases/change-reviews-settings.use-case';
 import { ChangeReviewsEmergencyStop } from '../src/modules/settings/application/use-cases/change-reviews-emergency-stop.use-case';
 import { ViewReviewsHistory } from '../src/modules/settings/application/use-cases/view-reviews-history.use-case';
@@ -154,6 +156,10 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
           .useValue(stub('change-stop'))
           .overrideProvider(ViewReviewsSettings)
           .useValue(stub('view-reviews'))
+          .overrideProvider(ViewFoodDataSettings)
+          .useValue(stub('view-food-data'))
+          .overrideProvider(ChangeFoodDataSettings)
+          .useValue(stub('change-food-data'))
           .overrideProvider(ChangeReviewsSettings)
           .useValue(stub('change-reviews'))
           .overrideProvider(ChangeReviewsEmergencyStop)
@@ -704,6 +710,54 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
     expect(calls[1]?.input).toEqual({ changes, note: 'Launch' });
     expect(calls[2]?.input).toEqual(stop);
     expect(calls[3]?.input).toEqual({ code: 'reviews-status', limit: 5 });
+  });
+
+  it('reads the Allergen data entry page with its AI status and saves it only with a fresh code (DA1)', async () => {
+    await boot();
+    const session = sessionOf('admin', 11);
+    const path = '/settings/admin/food-data';
+    const row = { code: 'food-entry-label-photo', value: 'off', version: 0, updatedAt: null };
+    next = ok({
+      settings: [{ ...row, review: NOT_REVIEWED }],
+      labelRead: { ready: false, reason: 'method-off' },
+      barcodeAvailable: false,
+    });
+    const read = await call('get', path, 'admin', session);
+    expect(read.status).toBe(200);
+    expect(read.headers['cache-control']).toBe('no-store');
+    expect(read.body).toEqual({
+      settings: [{ ...row, review: NOT_REVIEWED }],
+      labelRead: { ready: false, reason: 'method-off' },
+      barcodeAvailable: false,
+    });
+
+    const changes = [{ code: 'food-entry-label-photo', value: 'on', expectedVersion: 0 }];
+    next = ok([]);
+    const noCode = await call('put', path, 'admin', session, { changes });
+    expect(noCode.status).toBe(403);
+    expect(noCode.body).toEqual({
+      statusCode: 403,
+      code: 'second-factor.required',
+      details: { actionKey: 'settings.food-data.change' },
+    });
+    prove(11, 'settings.food-data.change');
+    const saved = await call('put', path, 'admin', session, { changes });
+    expect(saved.status).toBe(200);
+    expect(saved.body).toEqual({ settings: [] });
+    prove(11, 'settings.food-data.change');
+    expect((await call('put', path, 'admin', session, { changes, extra: 1 })).status).toBe(400);
+    prove(11, 'settings.food-data.change');
+    next = err({
+      code: 'validation.failed',
+      fields: [{ path: 'food-entry-barcode', code: 'licence-pending' }],
+    });
+    expect((await call('put', path, 'admin', session, { changes })).status).toBe(400);
+    expect(calls.map((c) => c.name)).toEqual([
+      'view-food-data',
+      'change-food-data',
+      'change-food-data',
+    ]);
+    expect(calls[1]?.input).toEqual({ changes, note: undefined });
   });
 
   it('reads the AI Gateway settings and saves the caps and the AI stop with closed bodies (G4a)', async () => {
