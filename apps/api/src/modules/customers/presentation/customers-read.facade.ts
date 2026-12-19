@@ -23,7 +23,12 @@ export class CustomersReadFacadeImplementation implements CustomersReadFacade {
 
   async ownFoodPreferences(context: CallContext) {
     if (this.ownFood === undefined) return err({ code: 'access.unavailable' } as const);
-    return this.ownFood.execute(context, {});
+    try {
+      return await this.ownFood.execute(context, {});
+    } catch {
+      // Never a rejected promise a caller could miss: it cannot check, and says so.
+      return err({ code: 'customers.unavailable' } as const);
+    }
   }
 
   async isOwnGroupMember(context: CallContext, groupId: string) {

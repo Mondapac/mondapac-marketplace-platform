@@ -3,8 +3,8 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { SubjectKeyService } from '../../../platform/subject-keys/subject-key-service';
 import type { FoodPreferencesCipher } from '../application/ports/food-preferences.repository';
 import {
-  foodPreferencesFromJson,
   foodPreferencesToJson,
+  readStoredFoodPreferences,
   type FoodPreferencesContent,
 } from '../domain/food-preferences';
 import { FOOD_PREFERENCES_CONTENT_LABEL } from './address-labels';
@@ -33,6 +33,6 @@ export class SubjectKeyFoodPreferencesCipher implements FoodPreferencesCipher {
       FOOD_PREFERENCES_CONTENT_LABEL,
       sealed,
     );
-    return opened.ok ? ok(foodPreferencesFromJson(opened.value)) : err(opened.error);
+    return opened.ok ? ok(readStoredFoodPreferences(opened.value)) : err(opened.error);
   }
 }

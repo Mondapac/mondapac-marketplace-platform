@@ -504,16 +504,25 @@ export async function executeAccountDeletions(
         failed += 1;
         continue;
       }
+      // The buyer's own rows first, in a READ COMMITTED unit of its own: the address-book lock is
+      // taken first, and each delete then sees every row a writer that held the lock committed (a
+      // serializable unit takes its snapshot before it waits for the lock, so it would miss one).
+      // A writer that waits for the lock after this unit finds the key destroyed and saves nothing
+      // (food preferences seal under the lock). Safe to repeat when the closing unit below fails.
+      const removed = await deps.unitOfWork.run<boolean, never>(market, async () => {
+        await deps.addresses.lockBook(market, request.accountId);
+        await deps.addresses.removeAllOf(market, request.accountId);
+        await deps.foodPreferences.remove(market, request.accountId);
+        return ok(true);
+      });
+      if (!removed.ok) {
+        failed += 1;
+        continue;
+      }
       const closed = await deps.unitOfWork.run<boolean, never>(
         market,
         async () => {
           const now = deps.clock.now();
-          // The address-book lock first: a parallel add runs at READ COMMITTED, which a
-          // serializable delete cannot see, so without it an add could outlive the erasure.
-          await deps.addresses.lockBook(market, request.accountId);
-          await deps.addresses.removeAllOf(market, request.accountId);
-          // The same lock covers the food preferences (DA5), so a save cannot outlive this.
-          await deps.foodPreferences.remove(market, request.accountId);
           await deps.readModels.removeAllOf(market, request.accountId);
           if (!(await deps.requests.complete(market, request.id, claimedAt, now))) return ok(false);
           await deps.audit.record(

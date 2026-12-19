@@ -105,11 +105,12 @@ describe.each(TEST_MARKETS)('buyer food preferences store in market %s (database
       source = 'account',
       marketId: string = market.marketId,
       consentedAt = 'now()',
+      createdAt = 'now()',
     ) =>
       code_(
         sql.query(
           `INSERT INTO customers.food_preferences (market_id, tenant_id, account_id, content_ciphertext, consent_version, consent_source, consented_at, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, ${consentedAt}, now(), now())`,
+           VALUES ($1, $2, $3, $4, $5, $6, ${consentedAt}, ${createdAt}, now())`,
           [marketId, market.tenantId, ids.next(), sealed, version, source],
         ),
       );
@@ -124,6 +125,16 @@ describe.each(TEST_MARKETS)('buyer food preferences store in market %s (database
         FOOD_CONSENT_VERSION,
         'account',
         market.marketId,
+        "now() + interval '1 day'",
+      ),
+    ).toBe(CHECK);
+    expect(
+      await insertRow(
+        SEALED,
+        FOOD_CONSENT_VERSION,
+        'account',
+        market.marketId,
+        'now()',
         "now() + interval '1 day'",
       ),
     ).toBe(CHECK);
@@ -173,5 +184,33 @@ describe.each(TEST_MARKETS)('buyer food preferences store in market %s (database
     expect(
       deps.audit.entries.filter((e) => (e.after as { firstSave: boolean }).firstSave),
     ).toHaveLength(1);
+  });
+
+  it('an erasure delete that waits for the lock removes the row a save committed meanwhile', async () => {
+    // The erasure deletes in a READ COMMITTED unit after the lock: it sees the row a save that
+    // held the lock committed while it waited (a serializable unit would not, its snapshot
+    // being older than the lock).
+    const accountId = ids.next<'Account'>();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let locked!: () => void;
+    const lockTaken = new Promise<void>((resolve) => (locked = resolve));
+    const save = db.unitOfWork.run(market, async () => {
+      await store.lockAccount(market, accountId);
+      locked();
+      await held;
+      await store.save(market, record(accountId));
+      return ok(true);
+    });
+    await lockTaken;
+    const erase = db.unitOfWork.run(market, async () => {
+      await store.lockAccount(market, accountId);
+      return ok(await store.remove(market, accountId));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    release();
+    expect((await save).ok).toBe(true);
+    expect(await erase).toEqual(ok(true));
+    expect(await value(market, () => store.find(market, accountId))).toBeNull();
   });
 });

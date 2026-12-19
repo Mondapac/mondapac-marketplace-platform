@@ -1,8 +1,8 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import {
-  foodPreferencesFromJson,
   foodPreferencesToJson,
+  readStoredFoodPreferences,
   type FoodPreferencesContent,
 } from '../../domain/food-preferences';
 import type {
@@ -55,6 +55,6 @@ export class ReversibleFoodPreferencesCipher implements FoodPreferencesCipher {
     const prefix = `${key(market, accountId)}:`;
     const plain = Buffer.from(sealed.slice('v1.'.length), 'base64url').toString();
     if (!plain.startsWith(prefix)) throw new Error('sealed for another subject');
-    return Promise.resolve(ok(foodPreferencesFromJson(plain.slice(prefix.length))));
+    return Promise.resolve(ok(readStoredFoodPreferences(plain.slice(prefix.length))));
   }
 }

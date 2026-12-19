@@ -1032,13 +1032,23 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
   profile is refused (`allergens` `empty`): the buyer removes it instead.
 - Audit `customers.food-preferences.saved` (consent version, source, first save) and
   `customers.food-preferences.removed`; never a code of the profile. Logs carry outcome codes only.
-- Writes take the account's address-book advisory lock (`customers.lock-address-book`), the lock
-  the erasure unit takes, so a save never outlives an erasure. The erasure removes the row in the
-  same unit as the addresses; the destroyed key already makes it unreadable.
+- Writes take the account's address-book advisory lock (`customers.lock-address-book`) and seal
+  the content under it, so a save that waited for an erasure finds the key destroyed and keeps
+  nothing. The erasure removes the addresses and the food preferences in a READ COMMITTED unit of
+  their own under that lock, before its serializable closing unit (a serializable snapshot is
+  older than the lock wait; review of PR 1961, Mojtaba). Data design: docs/design/data/customers.md
+  section 7.
+- Over HTTP the consent source is always `account` (`consentSource` is not a body key); the
+  assistant passes `assistant` in code. Acting-as sessions are refused in the flow.
+- Consent version: a row saved under an older text stays valid until a new text says otherwise;
+  the GET returns the stored `consentVersion`, so the page can ask again when it differs.
 - `CustomersReadFacade.ownFoodPreferences(context)`: the signed-in buyer's own profile for other
-  modules (cart warning, assistant); `own-resources`, customer session only; fail closed.
+  modules (cart warning, assistant); `own-resources`, customer session only. Fail closed: a
+  destroyed key, a malformed text, a stored code the lists no longer know, or a thrown error is
+  `customers.unavailable`, never "none" (the owner's GET still shows what is left).
 - Never shown to a seller or an admin; not used for "For you", promotions or analytics.
 - Deferred (register): `FE-20261219-food-preferences-data-export` (personal data export),
   `FE-20261219-food-preferences-assistant-consent` (assistant asks to save),
-  `FE-20261219-food-allergy-substitution-guard` (order substitution guard, after DA2 dietFacts).
+  `FE-20261219-food-allergy-substitution-guard` (order substitution guard, after DA2 dietFacts),
+  `FE-20261219-address-save-seal-under-lock` (the address book still seals before its lock).
   The storefront account page is DA5 PR 2.

@@ -188,6 +188,17 @@ describe('customer food preferences routes over HTTP', () => {
         code: 'validation.failed',
         details: { fields: [{ path: 'accountId', code: 'unknown-field' }] },
       });
+      // The consent source is never the browser's claim: over HTTP it is always the account page.
+      const claimedSource = await http()
+        .put(PATH)
+        .set(headers)
+        .send(body({ consentSource: 'assistant' }));
+      expect(claimedSource.status).toBe(400);
+      expect(claimedSource.body).toEqual({
+        statusCode: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'consentSource', code: 'unknown-field' }] },
+      });
       const badCode = await http()
         .put(PATH)
         .set(headers)

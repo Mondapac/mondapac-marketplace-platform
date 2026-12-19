@@ -25,6 +25,15 @@ export class PrismaFoodPreferencesRepository implements FoodPreferencesRepositor
   async find(market: MarketContext, accountId: Id<'Account'>) {
     const row = await this.prisma.tx(market).customersFoodPreferences.findFirst({
       where: { marketId: market.marketId, accountId },
+      select: {
+        accountId: true,
+        contentCiphertext: true,
+        consentVersion: true,
+        consentSource: true,
+        consentedAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
     });
     if (row === null) return null;
     return {

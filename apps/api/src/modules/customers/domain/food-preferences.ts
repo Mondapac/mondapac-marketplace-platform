@@ -44,7 +44,10 @@ export const FOOD_ALLERGENS_MAX = PREFERENCE_ALLERGENS.length;
  */
 export const FOOD_CONSENT_VERSION = 'food-preferences-1';
 
-/** Where the consent was given: the account page, or (later) the assistant's "save this?" question. */
+/**
+ * Where the consent was given: the account page, or (later) the assistant's "save this?" question.
+ * The HTTP route never takes it from the body (always `account`); the assistant passes it in code.
+ */
 export const FOOD_CONSENT_SOURCES = ['account', 'assistant'] as const;
 export type FoodConsentSource = (typeof FOOD_CONSENT_SOURCES)[number];
 
@@ -60,7 +63,7 @@ export interface FoodPreferencesContent {
 }
 
 export interface FoodConsent {
-  readonly version: string;
+  readonly version: typeof FOOD_CONSENT_VERSION;
   readonly source: FoodConsentSource;
 }
 
@@ -168,32 +171,41 @@ export const foodPreferencesToJson = (content: FoodPreferencesContent): string =
     diets: [...content.diets],
   });
 
-/**
- * Reads an opened profile back. A stored code the current lists no longer know is dropped (fail
- * safe for display); a malformed text is an empty profile.
- */
-export function foodPreferencesFromJson(json: string): FoodPreferencesContent {
+/** An opened profile, and whether every stored code is still known and the text well formed. */
+export interface StoredFoodPreferences {
+  readonly content: FoodPreferencesContent;
+  /**
+   * False when the text was malformed or a stored code is no longer in the current lists: the
+   * owner still sees what is left, but another module's read fails closed (an allergy is never
+   * silently dropped from a cart warning).
+   */
+  readonly intact: boolean;
+}
+
+const isAvoided = (entry: unknown): entry is AvoidedAllergen =>
+  typeof entry === 'object' &&
+  entry !== null &&
+  PREFERENCE_ALLERGENS.includes((entry as AvoidedAllergen).code) &&
+  (AVOID_LEVELS as readonly string[]).includes((entry as AvoidedAllergen).level);
+
+/** Reads an opened profile back; see {@link StoredFoodPreferences.intact}. */
+export function readStoredFoodPreferences(json: string): StoredFoodPreferences {
+  const broken: StoredFoodPreferences = { content: { allergens: [], diets: [] }, intact: false };
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(json);
-    if (typeof parsed !== 'object' || parsed === null) return { allergens: [], diets: [] };
-    const { allergens, diets } = parsed as { allergens?: unknown; diets?: unknown };
-    return {
-      allergens: Array.isArray(allergens)
-        ? allergens
-            .filter(
-              (entry): entry is AvoidedAllergen =>
-                typeof entry === 'object' &&
-                entry !== null &&
-                PREFERENCE_ALLERGENS.includes((entry as AvoidedAllergen).code) &&
-                (AVOID_LEVELS as readonly string[]).includes((entry as AvoidedAllergen).level),
-            )
-            .map(({ code, level }) => ({ code, level }))
-        : [],
-      diets: Array.isArray(diets)
-        ? diets.filter((code): code is string => PREFERENCE_DIETS.includes(code as string))
-        : [],
-    };
+    parsed = JSON.parse(json);
   } catch {
-    return { allergens: [], diets: [] };
+    return broken;
   }
+  if (typeof parsed !== 'object' || parsed === null) return broken;
+  const { allergens, diets } = parsed as { allergens?: unknown; diets?: unknown };
+  if (!Array.isArray(allergens) || !Array.isArray(diets)) return broken;
+  const keptAllergens = allergens.filter(isAvoided).map(({ code, level }) => ({ code, level }));
+  const keptDiets = diets.filter((code): code is string =>
+    PREFERENCE_DIETS.includes(code as string),
+  );
+  return {
+    content: { allergens: keptAllergens, diets: keptDiets },
+    intact: keptAllergens.length === allergens.length && keptDiets.length === diets.length,
+  };
 }

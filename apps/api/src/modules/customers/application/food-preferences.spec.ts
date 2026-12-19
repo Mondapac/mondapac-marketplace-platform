@@ -13,7 +13,13 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { FOOD_CONSENT_VERSION } from '../domain/food-preferences';
 import { CustomersReadFacadeImplementation } from '../presentation/customers-read.facade';
-import type { FoodPreferencesDependencies } from './food-preferences-flow';
+import {
+  ownFoodPreferences,
+  removeFoodPreferences,
+  saveFoodPreferences,
+  viewFoodPreferences,
+  type FoodPreferencesDependencies,
+} from './food-preferences-flow';
 import { RecordingAudit } from './testing/in-memory-account-deletion';
 import {
   InMemoryFoodPreferences,
@@ -291,6 +297,36 @@ describe.each([['AU'], ['ZZ']] as const)('buyer food preferences in market %s', 
     expect(store.rows.size).toBe(0);
   });
 
+  it('refuses an acting-as session (staff acting as the buyer) in the flow itself', async () => {
+    // The flow is called directly: the gate may already refuse such a context, and this proves
+    // the flow does too (the reserved actingAs marker).
+    const actingAs = Object.assign(
+      Object.create(Object.getPrototypeOf(alice) as object) as object,
+      alice,
+      { actor: { ...alice.actor, actingAs: { adminAccountId: id<'Account'>(0xad) } } },
+    ) as typeof alice;
+    for (const result of [
+      await viewFoodPreferences(deps, actingAs),
+      await saveFoodPreferences(deps, actingAs, consented()),
+      await removeFoodPreferences(deps, actingAs),
+      await ownFoodPreferences(deps, actingAs),
+    ]) {
+      expect(result).toEqual({ ok: false, error: { code: 'access.denied' } });
+    }
+    expect(store.locked).toEqual([]);
+  });
+
+  it('seals under the lock: a save after the erasure destroyed the key keeps nothing', async () => {
+    cipher.destroyed.add(ALICE);
+    await expect(uc.save.execute(alice, consented())).resolves.toEqual({
+      ok: false,
+      error: { code: 'access.denied' },
+    });
+    expect(store.locked).toEqual([ALICE]);
+    expect(store.rows.size).toBe(0);
+    expect(audit.entries).toEqual([]);
+  });
+
   it('refuses a guest', async () => {
     const guest = testCallContext(market, 'anonymous');
     await expect(uc.view.execute(guest, {})).resolves.toMatchObject({ ok: false });
@@ -330,7 +366,10 @@ describe.each([['AU'], ['ZZ']] as const)('buyer food preferences in market %s', 
 
     it('fails closed when the store fails or the read is not bound', async () => {
       store.find = () => Promise.reject(new Error('down'));
-      await expect(facade().ownFoodPreferences(alice)).rejects.toThrow('down');
+      await expect(facade().ownFoodPreferences(alice)).resolves.toEqual({
+        ok: false,
+        error: { code: 'customers.unavailable' },
+      });
       const unbound = new CustomersReadFacadeImplementation(
         null as never,
         null as never,
@@ -341,6 +380,36 @@ describe.each([['AU'], ['ZZ']] as const)('buyer food preferences in market %s', 
       await expect(unbound.ownFoodPreferences(alice)).resolves.toEqual({
         ok: false,
         error: { code: 'access.unavailable' },
+      });
+    });
+
+    it('fails closed when the key is destroyed or a stored code is no longer known', async () => {
+      await uc.save.execute(alice, consented());
+      cipher.destroyed.add(ALICE);
+      await expect(facade().ownFoodPreferences(alice)).resolves.toEqual({
+        ok: false,
+        error: { code: 'customers.unavailable' },
+      });
+      cipher.destroyed.delete(ALICE);
+      const row = [...store.rows.values()][0]!;
+      const plain = Buffer.from(row.sealed.slice(3), 'base64url').toString();
+      const prefix = plain.slice(0, plain.indexOf(':') + 1);
+      const retired = JSON.stringify({
+        allergens: [{ code: 'retired-code', level: 'allergy' }],
+        diets: [],
+      });
+      store.rows.set([...store.rows.keys()][0]!, {
+        ...row,
+        sealed: `v1.${Buffer.from(prefix + retired).toString('base64url')}`,
+      });
+      await expect(facade().ownFoodPreferences(alice)).resolves.toEqual({
+        ok: false,
+        error: { code: 'customers.unavailable' },
+      });
+      // The owner still reads what is left and can save again.
+      await expect(uc.view.execute(alice, {})).resolves.toMatchObject({
+        ok: true,
+        value: { saved: true, allergens: [] },
       });
     });
   });

@@ -1,5 +1,9 @@
 import type { Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
-import type { FoodConsentSource, FoodPreferencesContent } from '../../domain/food-preferences';
+import type {
+  FoodConsentSource,
+  FoodPreferencesContent,
+  StoredFoodPreferences,
+} from '../../domain/food-preferences';
 import type { AccountKeyDestroyed } from './address-cipher';
 
 /** One buyer's stored food preferences: the sealed content and the consent beside it. */
@@ -53,7 +57,7 @@ export interface FoodPreferencesCipher {
     market: MarketContext,
     accountId: Id<'Account'>,
     sealed: string,
-  ): Promise<Result<FoodPreferencesContent, AccountKeyDestroyed>>;
+  ): Promise<Result<StoredFoodPreferences, AccountKeyDestroyed>>;
 }
 
 export const FOOD_PREFERENCES_CIPHER = Symbol('FOOD_PREFERENCES_CIPHER');

@@ -34,8 +34,6 @@ export class FoodPreferencesRequest {
   consent!: true;
   @ApiProperty({ enum: [FOOD_CONSENT_VERSION], description: 'The version of the text shown.' })
   consentVersion!: string;
-  @ApiProperty({ required: false, enum: FOOD_CONSENT_SOURCES, default: 'account' })
-  consentSource?: string;
   @ApiProperty({ type: [AvoidedAllergenBody], description: 'Each code once.' })
   allergens!: AvoidedAllergenBody[];
   @ApiProperty({ type: [String], enum: PREFERENCE_DIETS, description: 'Each diet once.' })
@@ -58,10 +56,13 @@ export class FoodPreferencesBody {
   @ApiProperty({ required: false, type: [String] }) diets?: string[];
 }
 
+/**
+ * The keys a save may carry. Not `consentSource`: over HTTP the source is always `account`
+ * (the assistant passes its own in code), so the consent evidence is never the browser's claim.
+ */
 export const FOOD_PREFERENCES_FIELDS: readonly string[] = [
   'consent',
   'consentVersion',
-  'consentSource',
   'allergens',
   'diets',
 ];
