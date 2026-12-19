@@ -79,6 +79,8 @@ export function BrandBulkDialog({
   const count = rows.length;
   const nameOf = first?.name ?? '';
   const options = found.filter((brand) => !rowIds.has(brand.id));
+  // A target that the new search no longer lists is not kept: the button must not act on it unseen.
+  const pickedTarget = options.some((brand) => brand.id === targetId) ? targetId : '';
 
   const fields =
     kind === 'archive' || kind === 'turn-down' ? (
@@ -101,7 +103,7 @@ export function BrandBulkDialog({
         <Select
           label={tb('merge.target')}
           placeholder={tb('merge.pick')}
-          value={targetId}
+          value={pickedTarget}
           options={options.map((brand) => ({ value: brand.id, label: brand.name }))}
           onChange={(event) => setTargetId(event.target.value)}
         />
@@ -124,7 +126,7 @@ export function BrandBulkDialog({
         ? {}
         : { reason: reason.trim() }
       : kind === 'merge'
-        ? { targetBrandId: targetId }
+        ? { targetBrandId: pickedTarget }
         : kind === 'set-origin'
           ? { originCountry: country }
           : {};
@@ -138,7 +140,7 @@ export function BrandBulkDialog({
       body={t('body', { count, name: nameOf })}
       confirm={t('confirm', { count })}
       confirmVariant={kind === 'approve' || kind === 'set-origin' ? 'primary' : 'destructive-solid'}
-      ready={kind !== 'merge' || targetId !== ''}
+      ready={kind !== 'merge' || pickedTarget !== ''}
       {...(fields === undefined ? {} : { fields })}
       extraBody={extraBody}
       reasonText={(code, n) => {

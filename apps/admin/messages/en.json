@@ -13672,10 +13672,10 @@
       },
       "set-origin": {
         "title": "{count, plural, one {Set the origin country of {name}?} other {Set the origin country of # brands?}}",
-        "body": "The country replaces the origin of every ticked brand. Choose no country to clear it.",
+        "body": "The country replaces the origin of every ticked brand, up to 50 at a time. If you choose no country, the origin of every ticked brand is cleared.",
         "confirm": "{count, plural, one {Set origin} other {Set origin of # brands}}",
         "country": "Origin country",
-        "none": "No country (clear it)"
+        "none": "No country (clear the origin)"
       },
       "reason-text": {
         "not-draft": "{count, plural, one {# brand is not a proposal and was left as it is.} other {# brands are not proposals and were left as they are.}}",

@@ -856,6 +856,30 @@ describe('admin brands', () => {
       );
     });
 
+    it('drops the picked merge target when a new search no longer lists it', async () => {
+      serve({ ...lists([brand(1), brand(2)]), 'POST catalog/admin/brands/bulk': bulkAnswer(1) });
+      mount();
+      await screen.findByText('Brand 1');
+      await act('Brand 1', 'Merge into…');
+      const dialog = await screen.findByRole('dialog');
+      const target = await within(dialog).findByRole('option', { name: 'Brand 2' });
+      fireEvent.change(within(dialog).getByLabelText('Merge into'), {
+        target: { value: (target as HTMLOptionElement).value },
+      });
+      expect(
+        within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Merge brand' }).disabled,
+      ).toBe(false);
+      serve({ ...lists([brand(1)]), 'POST catalog/admin/brands/bulk': bulkAnswer(1) });
+      fireEvent.change(within(dialog).getByLabelText('Find the brand to keep'), {
+        target: { value: 'zzz' },
+      });
+      await waitFor(() =>
+        expect(
+          within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Merge brand' }).disabled,
+        ).toBe(true),
+      );
+    });
+
     it('offers New brand in the empty state to a writer, and not to a reader', async () => {
       serve(lists());
       mount();
