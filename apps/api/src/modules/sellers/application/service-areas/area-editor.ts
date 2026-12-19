@@ -132,13 +132,28 @@ export function stepUpFailure(refusal: StepUpRefusal): ServiceAreaEditFailure {
 }
 
 /** The outline of the valid entries, built outside the unit (it reads a large file). */
+const outlineLogger = new Logger('ServiceAreaOutline');
+
 export function previewOf(
   deps: Pick<ServiceAreaEditorDependencies, 'serviceAreaOutlines'>,
   context: CallContext,
   entries: readonly string[],
 ): ServiceAreaOutlinePreview | null {
   if (entries.length === 0) return null;
-  const built = deps.serviceAreaOutlines.build(context.market.marketId, entries);
+  let built: ReturnType<ServiceAreaOutlineBuilder['build']>;
+  try {
+    built = deps.serviceAreaOutlines.build(context.market.marketId, entries);
+  } catch (error) {
+    // The postal-area file is missing, unreadable or malformed: the caller answers
+    // `access.unavailable`; the log names the error kind only, never the file's content.
+    outlineLogger.error({
+      msg: 'sellers.service-area-outline-failed',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+      error: error instanceof Error ? error.name : typeof error,
+    });
+    throw error;
+  }
   if (built === null || built.postalAreas === 0) return null;
   return { ...built, tooLarge: built.points > MAX_OUTLINE_POINTS };
 }
