@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, Button, Dialog } from '@mondapac/ui';
+import { absoluteTime, Banner, Button, Dialog, relativeTime } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { ImpactLine, useImpactCount } from './impact-count.tsx';
@@ -13,15 +13,6 @@ type Answer = 'approve' | 'reject' | 'withdraw';
 const NO_OTHER_ADMIN = 'review.no-other-admin';
 
 /** A date in UTC, as the design shows it ("22 Nov 2026 (UTC)"). */
-function utcDate(iso: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(iso));
-}
-
 /**
  * A proposed new type: who proposed it and why, the count of texts its claim terms will match, and
  * what this admin may do. The proposer may withdraw and change it but not approve or reject; any
@@ -97,7 +88,13 @@ export function TypeCreationCard({
       <p className="text-sm">{t('hidden')}</p>
       <p className="text-sm wrap-anywhere">
         {proposer ? t('proposed-by-you') : t('proposed-by-other')}{' '}
-        {t('on', { date: utcDate(proposal.proposedAt, locale) })}
+        <time
+          dateTime={proposal.proposedAt}
+          title={relativeTime(proposal.proposedAt, locale)}
+          className="whitespace-nowrap"
+        >
+          {t('on', { date: absoluteTime(proposal.proposedAt, locale) })}
+        </time>
         {reason === null ? null : (
           <>
             {' · '}

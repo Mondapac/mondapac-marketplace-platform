@@ -226,6 +226,13 @@ describe('LanguagesPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'History' }));
     expect(await screen.findByText('Persian: Added as Draft')).toBeTruthy();
     expect(call).toHaveBeenCalledWith('GET', 'languages/admin/languages/fa/history');
+    // The time as every history in the panels shows it: no "UTC", kept on one line, how long ago
+    // on hover.
+    const time = document.querySelector('time[datetime="2026-12-06T01:00:00Z"]');
+    expect(time?.textContent).toMatch(/^6 Dec 2026, /);
+    expect(time?.textContent).not.toContain('UTC');
+    expect(time?.className).toContain('whitespace-nowrap');
+    expect(time?.getAttribute('title')).toBeTruthy();
   });
 });
 

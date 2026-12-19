@@ -3497,7 +3497,7 @@
         "hidden": "Sellers and customers don't see this type yet.",
         "proposed-by-you": "Proposed by you",
         "proposed-by-other": "Proposed by another admin",
-        "on": "on {date} (UTC)",
+        "on": "on {date}",
         "reason": "Reason",
         "no-issuer": "No issuer of this type is active. Certificates of this type can't be approved until one is.",
         "add-issuer": "Add an issuer",

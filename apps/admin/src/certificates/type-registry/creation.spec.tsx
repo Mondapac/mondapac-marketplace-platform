@@ -272,7 +272,8 @@ describe('Proposed type page', () => {
     view(proposed(proposal()));
     expect(screen.getByText('Proposed')).toBeTruthy();
     expect(screen.getByText('Waiting for a second admin.')).toBeTruthy();
-    expect(screen.getByText(/Proposed by you on 22 Nov 2026 \(UTC\)/)).toBeTruthy();
+    expect(screen.getByText(/Proposed by you/).textContent).toContain('Proposed by you');
+    expect(screen.getByText(/^on 22 Nov 2026, /, { selector: 'time' })).toBeTruthy();
     expect(screen.getByText('You proposed this. Another admin has to approve it.')).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Approve type' }).disabled).toBe(
       true,
