@@ -31,14 +31,36 @@ export const isBrandSlug = (value: unknown): value is string =>
   typeof value === 'string' && value.length <= SLUG_MAX && SLUG.test(value);
 
 /**
- * Where a brand's picture is served from, by its image id. None yet: the brand's own image upload
- * and its public route are a later package (the API holds only the ids), so no brand shows a
- * picture and the page uses its monogram and the neutral header. The parsers below take this as a
- * parameter, so the day the route exists only the argument of the loader changes.
+ * Where a brand's picture is served from, by its image id and slot (brands v2 phase 2: the API's
+ * public route `catalog/brand-images/<market>/<id>/<size>`). Undefined: no picture, so the page
+ * uses the brand's monogram and the neutral header.
  */
-export type BrandImageSource = (imageId: string) => BrandImage | undefined;
+export type BrandImageSource = (imageId: string, slot: 'logo' | 'header') => BrandImage | undefined;
 
+/** No pictures (no image origin, or a host with no Market): monograms and the neutral header. */
 export const NO_BRAND_IMAGES: BrandImageSource = () => undefined;
+
+const MARKET_ID = /^[A-Z]{2}$/u;
+
+/**
+ * The brand pictures of a photo origin and Market (`STOREFRONT_IMAGE_ORIGIN`, the host's Market),
+ * built by code from a checked id only: the logo at 256 px and the header at 1600 x 400, as WebP.
+ * The sizes reserve the space; the boxes fit the picture (`object-fit`).
+ */
+export function brandImageBuilder(
+  origin: string | null,
+  marketId: string | null,
+): BrandImageSource {
+  if (origin === null || marketId === null || !MARKET_ID.test(marketId)) return NO_BRAND_IMAGES;
+  return (imageId, slot) => {
+    if (!UUID.test(imageId)) return undefined;
+    const id = imageId.toLowerCase();
+    const base = `${origin}/catalog/brand-images/${marketId}/${id}`;
+    return slot === 'logo'
+      ? { src: `${base}/l256.webp`, width: 256, height: 256 }
+      : { src: `${base}/h1600.webp`, width: 1600, height: 400 };
+  };
+}
 
 const logoOf = (
   id: unknown,
@@ -47,7 +69,7 @@ const logoOf = (
 ): (BrandImage & { readonly alt: string }) | undefined => {
   const text = textOf(alt, 200);
   if (typeof id !== 'string' || !UUID.test(id) || text === undefined) return undefined;
-  const image = images(id);
+  const image = images(id, 'logo');
   return image === undefined ? undefined : { ...image, alt: text };
 };
 
@@ -114,7 +136,7 @@ export function brandOf(body: unknown, images: BrandImageSource = NO_BRAND_IMAGE
   const logo = logoOf(body.logoImageId, body.logoAlt, images);
   const header =
     typeof body.headerImageId === 'string' && UUID.test(body.headerImageId)
-      ? images(body.headerImageId)
+      ? images(body.headerImageId, 'header')
       : undefined;
   return {
     slug: body.slug,

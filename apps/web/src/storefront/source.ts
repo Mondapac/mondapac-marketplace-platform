@@ -17,7 +17,7 @@ import { liveCartOf, type LiveCart } from '../cart/live-cart.ts';
 import { categoriesOf, loadHome, type HomeContent } from './home-source.ts';
 import { readOnce, treeOf } from './category-tree.ts';
 import { departmentsOf } from './departments.ts';
-import { photoUrls } from './photo-source.ts';
+import { brandImages, photoUrls } from './photo-source.ts';
 import { tileBackgroundOf } from './tile-background.ts';
 import { offersChunkOf, offersPath, type OffersPage } from './offers.ts';
 import { sampleOffers } from './sample-offers.ts';
@@ -32,7 +32,6 @@ import { productsPage, walkPage, WALK_CHUNK } from './product-walk.ts';
 import {
   BRAND_PAGE_SIZE,
   BRAND_PREVIEW_SIZE,
-  NO_BRAND_IMAGES,
   brandIndexOf,
   brandOf,
   brandPageOf,
@@ -440,9 +439,9 @@ class BrandReadFailed extends Error {
  * off. Any failure throws, so the page shows its error state rather than "no brands".
  */
 export async function loadBrands(): Promise<BrandIndex> {
-  const answer = await apiGet<unknown>('catalog/brands');
+  const [answer, images] = await Promise.all([apiGet<unknown>('catalog/brands'), brandImages()]);
   if (answer.kind === 'off') return sampleBrandIndex();
-  const index = answer.kind === 'ok' ? brandIndexOf(answer.body, NO_BRAND_IMAGES) : null;
+  const index = answer.kind === 'ok' ? brandIndexOf(answer.body, images) : null;
   if (index === null) throw new BrandReadFailed('brands');
   return index;
 }
@@ -468,16 +467,17 @@ export async function loadBrand(
   const size = all ? list.pageSize : BRAND_PREVIEW_SIZE;
   const span = all ? list.span : 1;
   const shown = all ? page : 1;
-  const [answer, products] = await Promise.all([
+  const [answer, products, images] = await Promise.all([
     apiGet<unknown>(`catalog/brands/${encodeURIComponent(slug)}`),
     loadBrandProducts(slug, shown, size, span),
+    brandImages(),
   ]);
   if (answer.kind === 'off') return sampleBrandPage(slug, shown, size, all, span);
   if (answer.kind === 'failed') {
     if (answer.status === 404 && answer.code === 'brand.not-found') return undefined;
     throw new BrandReadFailed('brand');
   }
-  const brand = brandOf(answer.body, NO_BRAND_IMAGES);
+  const brand = brandOf(answer.body, images);
   if (brand === null) throw new BrandReadFailed('brand');
   return brandPageOf(brand, products, all);
 }
