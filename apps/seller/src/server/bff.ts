@@ -354,6 +354,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // A change set of the seller assistant (30 minutes): the rows as suggestions (PR 6).
     'assistant/own/seller-assistant/change-sets/:id',
     'catalog/seller/products/:id/images/:id/:size',
+    // The revisions of an own product, for its History (revision history phase 4; query:
+    // `before`, `limit`).
+    'catalog/seller/products/:id/revision-history',
     // The thumbnail of a PLATFORM product (Offer list, "On the platform"): a published photo from
     // the API's public image route. Only the thumb size, and only the Market of this panel's host
     // (`:market`): the API takes that route's Market from the path, not from `x-market-id`.
@@ -601,6 +604,10 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string, RegExp
   'catalog/seller/products/:id/images/:id/:size': { version: /^(studio|original)$/ },
   'customers/seller/customers/:code': { page: /^[0-9]{1,4}$/, pageSize: /^[0-9]{1,3}$/ },
   'catalog/seller/imports/:id/report': { kind: /^(errors|full)$/ },
+  'catalog/seller/products/:id/revision-history': {
+    before: /^[1-9][0-9]{0,8}$/,
+    limit: /^([1-9]|[1-4][0-9]|50)$/,
+  },
   // "You receive (est.)" of the offer page (Offer page PR 4): up to 20 `variantId:priceMinor`.
   'pricing/seller/offers/:id/receive-estimates': { lines: RECEIVE_LINES },
 };

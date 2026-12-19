@@ -3524,6 +3524,68 @@
       "restarted": "A shorter review applies to your next offers",
       "progress": "{count} of {target} offers reviewed",
       "help": "Until these are reviewed, new offers may wait for our review before they go on sale."
+    },
+    "history": {
+      "title": "History",
+      "entry": "Version {number}",
+      "none": "No versions yet. A version is made each time the product is submitted.",
+      "loading": "Loading the history",
+      "failed": "The history could not be loaded.",
+      "retry": "Try again",
+      "load-more": "Show older",
+      "more-failed": "Older versions could not be loaded. Try again.",
+      "showing": "Showing {shown} of {total, plural, one {# version} other {# versions}}",
+      "live": "Live",
+      "waiting": "Waiting for review",
+      "no-decision": "No decision",
+      "decided": "{outcome} by {who} · {at}",
+      "summary": {
+        "created": "First version",
+        "details": "Details changed",
+        "changed": "Changed: {fields}"
+      },
+      "field": {
+        "platform-categories": "category",
+        "tax-category": "tax category",
+        "name": "name",
+        "primary-image": "main image",
+        "image-added-or-replaced": "new images",
+        "variant-removed": "removed variants",
+        "gtin-changed": "variant barcodes (GTIN)",
+        "topics-changed": "tags"
+      },
+      "fact": {
+        "decision": "Decision",
+        "reason": "Reason"
+      },
+      "who": {
+        "platform": "Mondapac team",
+        "system": "Mondapac",
+        "team": "Your team",
+        "former": "Former team member"
+      },
+      "kind": {
+        "submission": "Submitted",
+        "revert": "Reverted to an earlier version",
+        "tax-override": "Tax category set by Mondapac",
+        "category-override": "Category set by Mondapac"
+      },
+      "outcome": {
+        "published": "Published",
+        "changes-requested": "Sent back",
+        "superseded": "Replaced"
+      },
+      "reason": {
+        "content-unclear": "The content is unclear",
+        "description-claim": "The description makes a claim we can't accept",
+        "sku-or-condition": "The SKU or condition doesn't match the product",
+        "handling-unclear": "The handling is unclear",
+        "photos": "The photos need changes",
+        "category": "The category doesn't fit",
+        "tax-category": "The tax category doesn't fit",
+        "duplicate": "The product is already on Mondapac",
+        "other": "A problem we explained in the email we sent you"
+      }
     }
   },
   "stock": {

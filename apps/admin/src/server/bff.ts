@@ -1197,6 +1197,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/categories/:id/revisions',
     'catalog/admin/categories/:id/changes',
     'catalog/admin/categories/:id/changes/export',
+    // The revisions of a seller product, for the version review's History card (phase 4).
+    'catalog/admin/products/:id/revision-history',
     'catalog/admin/feature-sets/:id',
     // The feature set and filters of one category, with what it ends up with (attributes A4).
     'catalog/admin/categories/:id/attribute-links',
@@ -3334,6 +3336,10 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     // The API's own cursor: epoch milliseconds of the record, a dot and the entry id.
     cursor: /^[0-9]{1,15}\.[0-9a-f-]{36}$/,
   },
+  'catalog/admin/products/:id/revision-history': {
+    before: /^[1-9][0-9]{0,8}$/,
+    limit: /^([1-9]|[1-4][0-9]|50)$/,
+  },
   'catalog/admin/attributes/:id/revisions': {
     after: /^[0-9]{1,9}$/,
     limit: /^([1-9]|[1-4][0-9]|50)$/,
@@ -3621,6 +3627,7 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'limit',
     'cursor',
   ],
+  'catalog/admin/products/:id/revision-history': ['before', 'limit'],
   'catalog/admin/attributes/:id/revisions': ['after', 'limit', 'bulkOnly'],
   'catalog/admin/attributes/:id/changes': [
     'group',

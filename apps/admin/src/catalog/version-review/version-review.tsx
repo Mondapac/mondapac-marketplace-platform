@@ -3,6 +3,7 @@
 import { Badge, Banner, Card, PageHeader } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { ProductRevisions } from './product-revisions.tsx';
 import { formatInstant } from '../../shared/format.ts';
 import { REVISION_REASONS } from '../types.ts';
 import { DecisionCard } from './decision.tsx';
@@ -264,7 +265,11 @@ export function VersionReview({
               nextHref={nextHref}
             />
           ) : null}
-          <History read={read} />
+          <ProductRevisions
+            productId={read.productId}
+            thisRevisionId={revision.revisionId}
+            storeName={read.storeName}
+          />
         </aside>
       </div>
     </div>
@@ -447,54 +452,5 @@ function VariantFacts({
         </>
       )}
     </div>
-  );
-}
-
-/** The product's versions, newest first, with who sent each and what became of it. */
-function History({ read }: { readonly read: RevisionRead }) {
-  const t = useTranslations('catalog.version.history');
-  const td = useTranslations('catalog.version.decision');
-  const locale = useLocale();
-  const reasonLabel = (code: string) =>
-    td.has(`reason-code.${code}`) ? td(`reason-code.${code}`) : code;
-  return (
-    <Card title={t('title')}>
-      {read.history.length === 0 ? (
-        <p className="text-fg-muted">{t('none')}</p>
-      ) : (
-        <ol className="flex flex-col gap-3 border-s-2 border-line ps-4">
-          {read.history.map((entry) => (
-            <li key={entry.revisionId} className="flex flex-col gap-0.5 text-sm">
-              <span className="font-medium">
-                {t('entry', { number: entry.revisionNo })}
-                {entry.revisionId === read.revision.revisionId ? ` · ${t('this')}` : ''}
-              </span>
-              <span className="text-fg-muted">
-                {t('sent', {
-                  kind: t.has(`kind.${entry.kind}`) ? t(`kind.${entry.kind}`) : entry.kind,
-                  author: t.has(`author.${entry.authorKind}`)
-                    ? t(`author.${entry.authorKind}`)
-                    : entry.authorKind,
-                  at: formatInstant(entry.submittedAt, locale),
-                })}
-              </span>
-              {entry.decision === null ? (
-                <span>{t('waiting')}</span>
-              ) : (
-                <span>
-                  {t.has(`outcome.${entry.decision.outcome}`)
-                    ? t(`outcome.${entry.decision.outcome}`)
-                    : entry.decision.outcome}
-                  {entry.decision.reasonCode === null
-                    ? ''
-                    : ` · ${t('reason', { reason: reasonLabel(entry.decision.reasonCode) })}`}
-                  {` · ${formatInstant(entry.decision.decidedAt, locale)}`}
-                </span>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-    </Card>
   );
 }

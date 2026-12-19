@@ -7951,16 +7951,12 @@
         "title": "History",
         "none": "No history yet.",
         "entry": "Revision {number}",
-        "this": "this version",
-        "sent": "{kind} by {author}, {at}",
+        "this": "This version",
         "kind": {
           "submission": "Submitted",
-          "revert": "Reverted",
-          "tax-override": "Tax change"
-        },
-        "author": {
-          "seller": "the seller",
-          "admin": "an admin"
+          "revert": "Reverted to an earlier version",
+          "tax-override": "Tax category set by an admin",
+          "category-override": "Category set by an admin"
         },
         "waiting": "Waiting for review",
         "outcome": {
@@ -7968,7 +7964,34 @@
           "changes-requested": "Sent back",
           "superseded": "Replaced"
         },
-        "reason": "reason: {reason}"
+        "live": "Live",
+        "loading": "Loading the history",
+        "failed": "The history could not be loaded.",
+        "retry": "Try again",
+        "load-more": "Show older",
+        "more-failed": "Older revisions could not be loaded. Try again.",
+        "showing": "Showing {shown} of {total, plural, one {# revision} other {# revisions}}",
+        "compare": "Compare with published",
+        "no-decision": "No decision",
+        "decided": "{outcome} by {who} · {at}",
+        "summary": {
+          "created": "Created",
+          "created-with": "Created · {fields}",
+          "details": "Details changed",
+          "changed": "Changed: {fields}"
+        },
+        "fact": {
+          "kind": "Kind",
+          "decision": "Decision",
+          "reason": "Reason"
+        },
+        "who": {
+          "seller": "The seller",
+          "system": "Platform",
+          "platform": "Mondapac team",
+          "former": "Former team member",
+          "acting": "{name} for the seller"
+        }
       },
       "topic-archived": "{name} (archived)"
     },
