@@ -5341,6 +5341,7 @@
         "orders": "Orders",
         "delivery": "Delivery",
         "catalogue": "Catalogue",
+        "food": "Food & diet",
         "storefront": "Storefront",
         "money": "Money & tax",
         "marketing": "Marketing",
@@ -5371,6 +5372,7 @@
         "promotions": "Promotion rules",
         "review-policy": "Approval rules",
         "offer-review": "Offer review",
+        "food-data": "Allergen data entry",
         "order-acceptance": "Order acceptance",
         "emergency-stop": "Emergency stop",
         "reviews": "Buyer reviews",
@@ -5395,6 +5397,7 @@
         "promotions": "Promotions,discounts,free delivery,first order",
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
+        "food-data": "Allergens,allergy,diet,food,nutrition,Food preferences,label photo,barcode,low sugar,low salt,low carb,free from",
         "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready",
         "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0",
         "reviews": "Reviews,ratings,stars,buyer reviews,moderation,publish,seller reply,emergency stop",
@@ -5428,6 +5431,7 @@
         "roles": "Sets of permissions to give admins",
         "review-policy": "Which changes a second admin must review",
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
+        "food-data": "Whether buyers see diet and allergen data, and how sellers fill it",
         "order-acceptance": "Whether sellers accept each order by hand, and how long they have",
         "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident",
         "reviews": "Whether buyers review products and rate sellers, how reviews are checked, and what sellers may do",
@@ -22051,6 +22055,16 @@
         ],
         "related": []
       },
+      "settings-food-data": {
+        "title": "Food data",
+        "about": "Whether buyers see diet and allergen data and the Food preferences page, how sellers enter food facts, and the numbers behind the low sugar, low salt and low carb labels.",
+        "good": [
+          "Saving asks for a fresh two-step code.",
+          "Buyer display stays off until you switch it on.",
+          "Each change is kept in the history and the audit log."
+        ],
+        "related": []
+      },
       "settings-delivery": {
         "title": "Delivery rules",
         "about": "Which delivery methods the Market offers and when same-day orders close.",
@@ -23002,6 +23016,74 @@
       "unknown": "Something went wrong. Try again."
     },
     "categories-link": "Flagged categories"
+  },
+  "food-data-settings": {
+    "title": "Allergen data entry",
+    "permission-view": "View the Allergen data entry settings",
+    "load-failed": "The Allergen data entry settings could not be loaded.",
+    "read-only": "You can see these settings but not change them.",
+    "version-defaults": "Starting values, never changed",
+    "changed-before": "Changed before",
+    "saved": "Allergen data entry settings saved.",
+    "invalid-number": "Enter a whole number from {min} to {max}.",
+    "state": {
+      "on": "On",
+      "off": "Off"
+    },
+    "section": {
+      "buyers": "Buyer site",
+      "entry": "How sellers enter the data",
+      "labels": "Computed labels",
+      "filter": "Free from filter"
+    },
+    "buyers-intro": "Keep this off until the Market's allergen data is ready to show.",
+    "entry-intro": "Sellers can always type the data by hand.",
+    "labels-intro": "Per 100 g or 100 mL. A product reads \"low\" only at or under these values. Check them against the Market's food code before switching the buyer site on.",
+    "food-buyer-display": {
+      "label": "Show diet and allergen data to buyers",
+      "help": "On: product pages show allergens and diets, buyers can filter by them, and the Food preferences page is in their account. Off: buyers see none of it."
+    },
+    "food-entry-label-photo": {
+      "label": "Read from label photo, seller confirms",
+      "help": "AI reads the pack label and fills the form; the seller checks every value."
+    },
+    "food-entry-barcode": {
+      "label": "Barcode lookup, seller confirms",
+      "help": "Fill the form from an open product database by barcode; the seller checks every value.",
+      "help-pending": "Not available yet: the database's licence is still being checked."
+    },
+    "label-read": {
+      "ai-stopped": "It works only when the AI emergency stop is off.",
+      "capability-missing": "It works once the label reading AI capability is set up.",
+      "capability-off": "It works once the label reading AI capability is switched on.",
+      "unreadable": "Its status could not be read."
+    },
+    "food-low-sugar-max-g": {
+      "label": "Low sugar: most sugars (g)",
+      "help": "From {min} to {max} g per 100 g or 100 mL."
+    },
+    "food-low-salt-max-mg": {
+      "label": "Low salt: most sodium (mg)",
+      "help": "From {min} to {max} mg per 100 g or 100 mL."
+    },
+    "food-low-carb-max-g": {
+      "label": "Low carb: most carbohydrate (g)",
+      "help": "From {min} to {max} g per 100 g or 100 mL."
+    },
+    "food-free-from-coverage-percent": {
+      "label": "Products with a complete allergen statement (%)",
+      "help": "A category offers a \"free from\" filter once this share of its products, from {min} to {max} %, has a complete statement."
+    },
+    "error": {
+      "invalid": "One of these values isn't allowed.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    }
   },
   "order-acceptance-settings": {
     "title": "Order acceptance",

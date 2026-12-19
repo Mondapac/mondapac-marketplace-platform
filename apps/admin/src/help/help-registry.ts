@@ -100,6 +100,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/storefront/listings', slug: 'settings-storefront-listings' },
     { route: '/settings/order-acceptance', slug: 'settings-order-acceptance' },
     { route: '/settings/offer-review', slug: 'settings-offer-review' },
+    { route: '/settings/food-data', slug: 'settings-food-data' },
     { route: '/settings/emergency-stop', slug: 'settings-emergency-stop' },
     { route: '/settings/photo-studio', slug: 'settings-photo-studio' },
     { route: '/settings/reviews', slug: 'settings-reviews' },
