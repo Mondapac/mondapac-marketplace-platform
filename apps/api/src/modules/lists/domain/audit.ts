@@ -46,6 +46,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.catalog.products-missing-details',
   'admin.catalog.attribute-suggestions',
   'admin.catalog.brands',
+  'admin.catalog.unlinked-brand-names',
   'admin.catalog.business-activities',
   'admin.catalog.tags',
   'admin.catalog.tag-suggestions',

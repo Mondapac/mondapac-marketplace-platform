@@ -1784,6 +1784,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'brand_id',
+        'brand_text',
+        'brand_text_key',
         'discarded_at',
         'family_code',
         'last_changed_at',
@@ -1839,6 +1841,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['resolution', 'resolved_at', 'resolved_by', 'status'],
     },
+    // Brands v2 phase 3: an ignored brand name is added or removed, never changed.
+    'catalog.ignored_brand_names': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Catalog business-activity package: the code and creator never change; names and category links
     // are replaced as a set, so they may be deleted (as the activity itself, while unused).
     'catalog.business_activities': {

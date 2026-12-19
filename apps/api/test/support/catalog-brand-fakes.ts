@@ -18,6 +18,11 @@ import type {
   StoredBrandRendition,
 } from '../../src/modules/catalog/application/ports/brand-image.store';
 import type { BrandRepository } from '../../src/modules/catalog/application/ports/brand.repository';
+import type { UnlinkedBrandNamesStore } from '../../src/modules/catalog/application/ports/unlinked-brand-names.store';
+import type {
+  IgnoredNameRecord,
+  UnlinkedTextRow,
+} from '../../src/modules/catalog/application/brands/unlinked-names';
 import type {
   BrandImageFormat,
   BrandImageSize,
@@ -526,5 +531,86 @@ export class MemoryBrandImages implements BrandImageStore {
     return Promise.resolve(
       image?.renditions.find((entry) => entry.size === size && entry.format === format) ?? null,
     );
+  }
+}
+
+/** Unlinked products as rows of (text, seller); a link marks them linked. */
+export class MemoryUnlinkedBrandNames implements UnlinkedBrandNamesStore {
+  products: { text: string; seller: string | null; brandId: string | null }[] = [];
+  readonly ignoredRows = new Map<string, IgnoredNameRecord & { id: string }>();
+  closest = new Map<string, BrandState>();
+
+  textRows(_market: MarketContext, limit: number): Promise<readonly UnlinkedTextRow[]> {
+    const rows = new Map<string, UnlinkedTextRow>();
+    for (const product of this.products.filter((one) => one.brandId === null)) {
+      const key = `${product.text}|${product.seller ?? ''}`;
+      const found = rows.get(key);
+      rows.set(key, {
+        nameKey: brandNameKey(product.text),
+        text: product.text,
+        sellerId: product.seller,
+        productCount: (found?.productCount ?? 0) + 1,
+      });
+    }
+    return Promise.resolve([...rows.values()].slice(0, limit));
+  }
+  ignored(): Promise<ReadonlyMap<string, IgnoredNameRecord>> {
+    return Promise.resolve(new Map(this.ignoredRows));
+  }
+  closestBrands(
+    _market: MarketContext,
+    groups: readonly { readonly nameKey: string }[],
+  ): Promise<ReadonlyMap<string, BrandState>> {
+    return Promise.resolve(
+      new Map(
+        groups.flatMap((group) => {
+          const brand = this.closest.get(group.nameKey);
+          return brand === undefined ? [] : [[group.nameKey, brand] as const];
+        }),
+      ),
+    );
+  }
+  spellingsOf(_market: MarketContext, nameKey: string): Promise<readonly string[]> {
+    return Promise.resolve(
+      [
+        ...new Set(
+          this.products
+            .filter((one) => one.brandId === null && brandNameKey(one.text) === nameKey)
+            .map((one) => one.text),
+        ),
+      ].sort(),
+    );
+  }
+  linkByKey(_market: MarketContext, brandId: Id<'Brand'>, nameKey: string): Promise<number> {
+    let count = 0;
+    for (const product of this.products) {
+      if (product.brandId === null && brandNameKey(product.text) === nameKey) {
+        product.brandId = brandId;
+        count += 1;
+      }
+    }
+    return Promise.resolve(count);
+  }
+  ignore(
+    _market: MarketContext,
+    names: readonly { readonly id: string; readonly nameKey: string; readonly name: string }[],
+  ): Promise<readonly { readonly id: string; readonly nameKey: string }[]> {
+    const fresh = names.filter((name) => !this.ignoredRows.has(name.nameKey));
+    for (const name of fresh) {
+      this.ignoredRows.set(name.nameKey, { ...name, ignoredAt: '2026-12-19T10:00:00Z' });
+    }
+    return Promise.resolve(fresh.map(({ id: rowId, nameKey }) => ({ id: rowId, nameKey })));
+  }
+  unignore(
+    _market: MarketContext,
+    nameKeys: readonly string[],
+  ): Promise<readonly { readonly id: string; readonly nameKey: string }[]> {
+    const gone = nameKeys.flatMap((key) => {
+      const row = this.ignoredRows.get(key);
+      if (row === undefined) return [];
+      this.ignoredRows.delete(key);
+      return [{ id: row.id, nameKey: key }];
+    });
+    return Promise.resolve(gone);
   }
 }

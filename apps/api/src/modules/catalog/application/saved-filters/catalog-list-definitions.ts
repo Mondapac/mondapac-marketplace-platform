@@ -24,6 +24,7 @@ import {
 } from '../../contracts/permissions';
 import { listFilterOf } from '../attributes/attribute-admin-views';
 import { BRAND_FILTER_KEYS, brandListFilterOf } from '../brands/brand-views';
+import { UNLINKED_FILTER_KEYS, UNLINKED_SORTS, unlinkedFilterOf } from '../brands/unlinked-names';
 import { statusOf as activityStatusOf } from '../business-activities/business-activity-views';
 import { ACTIVITY_SORTS } from '../ports/business-activity.reader';
 import { BRAND_SORTS } from '../ports/brand.reader';
@@ -314,6 +315,34 @@ const BRANDS: ListDefinition = {
           canonical: canonicalQuery({ q: text, status, originCountry, createdFrom, createdTo }),
         }
       );
+    },
+  }),
+};
+
+/** The Unlinked names page (brands v2 phase 3): the tab (`view`) is saved as its parameter. */
+const UNLINKED_BRAND_NAMES: ListDefinition = {
+  listKey: 'admin.catalog.unlinked-brand-names',
+  population: 'admin',
+  viewKey: CATALOG_BRAND_READ.key,
+  shareKey: CATALOG_SAVED_FILTER_SHARE.key,
+  parsePayload: savedListPayloadParser({
+    views: null,
+    filterKeys: UNLINKED_FILTER_KEYS,
+    sorts: UNLINKED_SORTS,
+    read(query) {
+      const { text, refusal } = textOf(query, 120);
+      if (refusal !== null) return refusal;
+      const parsed = unlinkedFilterOf(query, text);
+      if (!parsed.ok) return { fields: fieldsOf(parsed.error), canonical: {} };
+      const { view, onlyFromSeveralSellers } = parsed.value;
+      return {
+        fields: [],
+        canonical: canonicalQuery({
+          q: text,
+          view: view === 'open' ? null : view,
+          onlyFromSeveralSellers: onlyFromSeveralSellers ? 'true' : null,
+        }),
+      };
     },
   }),
 };
@@ -640,6 +669,7 @@ export const CATALOG_PHASE2_LISTS: readonly ListDefinition[] = [
   MISSING_DETAILS,
   ATTRIBUTE_SUGGESTIONS,
   BRANDS,
+  UNLINKED_BRAND_NAMES,
   BUSINESS_ACTIVITIES,
   TAGS,
   TAG_SUGGESTIONS,

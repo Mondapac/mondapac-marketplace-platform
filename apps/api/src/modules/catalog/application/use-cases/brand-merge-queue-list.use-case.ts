@@ -19,6 +19,8 @@ export interface BrandMergeQueueGroup {
   readonly brands: readonly (BrandView & {
     /** Products of the request's Market that use this brand. */
     readonly productCount: number;
+    /** Distinct sellers who own its published products in the Market (brands v2 phase 3). */
+    readonly sellerCount: number;
   })[];
 }
 
@@ -85,16 +87,25 @@ export class BrandMergeQueueList extends UseCase<
     const { market } = context;
     const read = await this.deps.unitOfWork.run(
       market,
-      async () => ok(await this.deps.brandReader.mergeQueue(market, MERGE_QUEUE_LIMIT)),
+      async () => {
+        const groups = await this.deps.brandReader.mergeQueue(market, MERGE_QUEUE_LIMIT);
+        const stats = await this.deps.brandReader.rowStats(
+          market,
+          groups.flatMap((group) => group.brands.map((entry) => entry.brand.id)),
+        );
+        return ok({ groups, stats });
+      },
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
+    const { groups, stats } = read.value;
     return ok({
-      groups: read.value.map((group) => ({
+      groups: groups.map((group) => ({
         groupKey: group.groupKey,
         brands: group.brands.map((entry) => ({
           ...viewOf(entry.brand),
           productCount: entry.productCount,
+          sellerCount: stats.get(entry.brand.id)?.sellerCount ?? 0,
         })),
       })),
     });

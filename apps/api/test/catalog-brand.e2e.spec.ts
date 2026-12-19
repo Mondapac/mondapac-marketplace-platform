@@ -8,6 +8,7 @@ import { BRAND_IMAGE_STORE } from '../src/modules/catalog/application/ports/bran
 import { BRAND_READER } from '../src/modules/catalog/application/ports/brand.reader';
 import { BRAND_REPOSITORY } from '../src/modules/catalog/application/ports/brand.repository';
 import { SELLER_ELIGIBILITY_READER } from '../src/modules/catalog/application/ports/seller-eligibility.reader';
+import { UNLINKED_BRAND_NAMES_STORE } from '../src/modules/catalog/application/ports/unlinked-brand-names.store';
 import { BRAND_ADMIN_STATUS } from '../src/modules/catalog/presentation/brand-admin.controller';
 import { OWN_BRAND_STATUS } from '../src/modules/catalog/presentation/own-brand.controller';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
@@ -19,7 +20,12 @@ import { CLOCK } from '../src/platform/clock/clock.module';
 import { MemoryObjectStore } from '../src/platform/storage/disk-object-store';
 import { OBJECT_STORE } from '../src/platform/storage/object-store';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
-import { brandState, MemoryBrandImages, MemoryBrands } from './support/catalog-brand-fakes';
+import {
+  brandState,
+  MemoryBrandImages,
+  MemoryBrands,
+  MemoryUnlinkedBrandNames,
+} from './support/catalog-brand-fakes';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { createTestApp } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
@@ -59,6 +65,7 @@ describe('brand routes over HTTP (integration)', () => {
   let eligible: boolean;
   const brands = new MemoryBrands();
   const brandImages = new MemoryBrandImages();
+  let unlinked = new MemoryUnlinkedBrandNames();
   const objects = new MemoryObjectStore();
   const http = () => request(app.getHttpServer());
 
@@ -80,7 +87,9 @@ describe('brand routes over HTTP (integration)', () => {
           .overrideProvider(OBJECT_STORE)
           .useValue(objects)
           .overrideProvider(SELLER_ELIGIBILITY_READER)
-          .useValue({ isEligible: () => Promise.resolve(eligible) }),
+          .useValue({ isEligible: () => Promise.resolve(eligible) })
+          .overrideProvider(UNLINKED_BRAND_NAMES_STORE)
+          .useValue(unlinked),
     }));
   }
 
@@ -227,6 +236,7 @@ describe('brand routes over HTTP (integration)', () => {
   beforeEach(() => {
     fakes.reset();
     brands.reset();
+    unlinked = new MemoryUnlinkedBrandNames();
     clock = new FixedClock(START);
     eligible = true;
   });
@@ -785,10 +795,19 @@ describe('brand routes over HTTP (integration)', () => {
           { groupKey: 'acmetea', brandId: BRAND_A, status: 'open' },
           { groupKey: 'acmetea', brandId: BRAND_B, status: 'open' },
         );
+        brands.sellerCounts.set(`${code}:${BRAND_A}`, 2);
         const editor = adminSession(code, EDITOR, 8);
         const queue = await http().get(`${ADMIN}/merge-queue`).set(editor).expect(200);
         expect(queue.body).toMatchObject({
-          groups: [{ groupKey: 'acmetea', brands: [{ id: BRAND_A }, { id: BRAND_B }] }],
+          groups: [
+            {
+              groupKey: 'acmetea',
+              brands: [
+                { id: BRAND_A, sellerCount: 2 },
+                { id: BRAND_B, sellerCount: 0 },
+              ],
+            },
+          ],
         });
         const dismissed = await http()
           .post(`${ADMIN}/merge-queue/dismiss`)
@@ -961,6 +980,102 @@ describe('brand routes over HTTP (integration)', () => {
           .set(editor)
           .send({ version: 2, aliases: [], extra: true })
           .expect(400);
+      });
+    });
+
+    describe('admin routes: the Unlinked names page', () => {
+      const UNLINKED = '/catalog/admin/unlinked-brand-names';
+      const seedTexts = () => {
+        unlinked.products = [
+          { text: 'Acme Tea Co', seller: 's1', brandId: null },
+          { text: 'ACME TEA CO.', seller: 's2', brandId: null },
+          { text: 'Generic', seller: null, brandId: null },
+        ];
+      };
+
+      it('lets the Viewer list and export, and refuses its writes', async () => {
+        await boot();
+        await seeded(code);
+        seedTexts();
+        const viewer = adminSession(code, VIEWER, 30);
+        const list = await http().get(UNLINKED).set(viewer).expect(200);
+        expect(list.headers['cache-control']).toContain('no-store');
+        expect(list.body).toMatchObject({
+          total: 2,
+          openCount: 2,
+          items: [
+            { nameKey: 'acmeteaco', productCount: 2, sellerCount: 2, actions: [] },
+            { nameKey: 'generic', productCount: 1, sellerCount: 0, actions: [] },
+          ],
+        });
+        const file = await http().get(`${UNLINKED}/export`).set(viewer).expect(200);
+        expect(file.headers['content-disposition']).toContain('unlinked-brand-names-');
+        expect(file.text.split('\r\n')[0]).toContain('Name as typed');
+        await http().get(UNLINKED).query({ view: 'archived' }).set(viewer).expect(400);
+        for (const [path, body] of [
+          [`${UNLINKED}/link`, { nameKey: 'acmeteaco', brandId: BRAND_A }],
+          [`${UNLINKED}/ignore`, { ignored: true, nameKeys: ['generic'] }],
+        ] as const) {
+          const refused = await http().post(path).set(viewer).send(body).expect(403);
+          expect(refused.body).toMatchObject({ code: 'access.denied' });
+        }
+        await http()
+          .get(UNLINKED)
+          .set(adminSession(code, MODERATOR, 31))
+          .expect(403);
+      });
+
+      it('links a name to a brand and sets one aside, with the CSRF token', async () => {
+        await boot();
+        await seeded(code);
+        seedTexts();
+        const editor = adminSession(code, EDITOR, 32);
+        const withoutCsrf: Record<string, string> = { ...editor };
+        delete withoutCsrf['x-csrf-token'];
+        await http()
+          .post(`${UNLINKED}/link`)
+          .set(withoutCsrf)
+          .send({ nameKey: 'acmeteaco', brandId: BRAND_A })
+          .expect(403);
+        const linked = await http()
+          .post(`${UNLINKED}/link`)
+          .set(editor)
+          .send({ nameKey: 'acmeteaco', brandId: BRAND_A })
+          .expect(200);
+        expect(linked.body).toMatchObject({
+          aliasesAdded: ['ACME TEA CO.', 'Acme Tea Co'],
+          productsLinked: 2,
+          brand: { id: BRAND_A, version: 2 },
+        });
+        const gone = await http()
+          .post(`${UNLINKED}/link`)
+          .set(editor)
+          .send({ nameKey: 'acmeteaco', brandId: BRAND_A })
+          .expect(404);
+        expect(gone.body).toMatchObject({ code: 'brand-name.not-found' });
+        const draft = await http()
+          .post(`${UNLINKED}/link`)
+          .set(editor)
+          .send({ nameKey: 'generic', brandId: DRAFT })
+          .expect(409);
+        expect(draft.body).toMatchObject({ code: 'brand.not-active' });
+        await http()
+          .post(`${UNLINKED}/ignore`)
+          .set(editor)
+          .send({ ignored: true, nameKeys: ['generic'], extra: 1 })
+          .expect(400);
+        const ignored = await http()
+          .post(`${UNLINKED}/ignore`)
+          .set(editor)
+          .send({ ignored: true, nameKeys: ['generic'] })
+          .expect(200);
+        expect(ignored.body).toEqual({ changed: 1, skipped: 0 });
+        const open = await http().get(UNLINKED).set(editor).expect(200);
+        expect(open.body).toMatchObject({ total: 0, openCount: 0 });
+        const set = await http().get(UNLINKED).query({ view: 'ignored' }).set(editor).expect(200);
+        expect(set.body).toMatchObject({
+          items: [{ nameKey: 'generic', actions: ['link', 'unignore'] }],
+        });
       });
     });
 

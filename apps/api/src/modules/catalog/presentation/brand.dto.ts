@@ -278,6 +278,10 @@ export class BrandMergeBody {
 export class MergeQueueBrandBody extends BrandBody {
   @ApiProperty({ description: "Products of the request's Market that use this brand." })
   productCount!: number;
+  @ApiProperty({
+    description: 'Distinct sellers who own its published products in the Market.',
+  })
+  sellerCount!: number;
 }
 
 export class MergeQueueGroupBody {
