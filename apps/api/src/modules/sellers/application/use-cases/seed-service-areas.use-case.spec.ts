@@ -22,6 +22,7 @@ import {
   type ServiceAreaStore,
   type StoredServiceArea,
   type StoredServiceAreaOutline,
+  type ServiceAreaHistoryRow,
 } from '../../../../platform/market-config/service-area-store';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { ServiceAreaSetLock } from '../ports/service-area-set-lock';
@@ -76,6 +77,10 @@ class MemoryStore implements ServiceAreaStore {
     return Promise.resolve(this.areas);
   }
 
+  findArea(_market: MarketContext, code: string): Promise<StoredServiceArea | null> {
+    return Promise.resolve(this.areas.find((row) => row.code === code) ?? null);
+  }
+
   listOutlines(): Promise<readonly StoredServiceAreaOutline[]> {
     return Promise.resolve([]);
   }
@@ -90,6 +95,14 @@ class MemoryStore implements ServiceAreaStore {
       postcodes: seeded.area.postcodes,
     });
     return Promise.resolve(true);
+  }
+
+  setSwitch(): Promise<number | null> {
+    return Promise.reject(new Error('the seed never switches'));
+  }
+
+  listHistory(): Promise<readonly ServiceAreaHistoryRow[]> {
+    return Promise.resolve([]);
   }
 }
 

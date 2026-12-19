@@ -195,9 +195,19 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['runs'],
     },
     // ADR-0060 phase 1 (migration 20261219020000_platform_service_areas): the ServiceArea store
-    // is only read and seeded so far; phase 2 adds the switches' column UPDATE grant and phase 3
-    // the postcode-entry DELETE. History is insert-only (trigger), code never in a grant.
-    'platform.service_areas': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // is read and seeded; phase 2 (20261219050000_service_area_switch_grant) adds the switches'
+    // column UPDATE grant and phase 3 the postcode-entry DELETE. History is insert-only
+    // (trigger), code never in a grant.
+    'platform.service_areas': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'delivery_enabled',
+        'seller_onboarding_enabled',
+        'updated_at',
+        'updated_by_account_id',
+        'version',
+      ],
+    },
     'platform.service_area_postcodes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'platform.service_area_outlines': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'platform.service_area_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

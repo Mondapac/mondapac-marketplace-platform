@@ -1330,9 +1330,16 @@ Migration `20261219020000_platform_service_areas`; models `ServiceArea*` in
   archived area stays archived (`service_areas_guard_update`); no DELETE on areas and outlines,
   no UPDATE on postcode entries, no UPDATE or DELETE on history, no TRUNCATE on any of the four
   (`service_areas_reject_mutation`, SQLSTATE 23001).
-- Grants (phase 1): `mondapac_app` has SELECT and INSERT on all four. Phase 2 adds the column
-  UPDATE of the switches, names, version and archive columns (never `code`); phase 3 the DELETE
-  of current postcode entries (ADR-0060 decision 3).
+- Grants (phase 1): `mondapac_app` has SELECT and INSERT on all four. Phase 2
+  (`20261219050000_service_area_switch_grant`) adds the column UPDATE of `seller_onboarding_enabled`,
+  `delivery_enabled`, `version`, `updated_at` and `updated_by_account_id` only (never `code`,
+  names, region or the archive columns); phase 3 adds what the area form needs and the DELETE of
+  current postcode entries (ADR-0060 decision 3).
+- Switch (phase 2): `setSwitch` is one conditional `UPDATE ... WHERE version = expected AND
+  archived_at IS NULL AND <switch> = NOT on` (0 rows: stale, archived or already held) and a
+  `switched` history row (`before`/`after`: `{ switch, on }`) of the new version, in the caller's
+  unit under the exclusive area-set lock. `listHistory` reads the newest rows (of one area or all)
+  ordered by `changed_at DESC`, code, version, at most 50 for the admin History.
 - Lock: `sellers.lock-service-area-set` (named statement, advisory class 1710, key `hashtext` of
   `service-area-set:<market>:<tenant>`): exclusive for the seed and every area change, shared for a
   seller's address save (phase 4); taken before any area or seller-file row.

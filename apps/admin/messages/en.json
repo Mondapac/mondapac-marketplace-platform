@@ -11560,6 +11560,9 @@
         },
         "offer-review-stop": {
           "change": "change a seller's Offer review stop"
+        },
+        "service-area": {
+          "switch": "switch seller sign-up or delivery of a service area"
         }
       },
       "system-requests": {

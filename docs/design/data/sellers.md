@@ -1645,6 +1645,22 @@ probe `sellers.service-area-edit-probe`), else empty. The response of
 `POST /sellers/admin/service-areas/names` always carries `edit-names` on its `area`, since its
 caller just passed the edit check. No query or table change.
 
+Switches and History (ADR-0060 phase 2, 2026-12-19): `GET /sellers/admin/service-areas/switches`
+(`sellers.seller.view`) answers the areas that are not archived from the ServiceArea store in one
+read-only unit, with version, postcode entries, how many postcodes they cover (each number of a
+range counts), how many seller files hold the area code (one `GROUP BY service_area_code` on
+`seller_files` of the Market, drafts included, port `AreaSellerCounts`) and `canManage` (probe
+`sellers.service-area-manage-probe`). `PUT /sellers/admin/service-areas/:code/switch` (protected
+`sellers.service-area.manage`, step-up `sellers.service-area.switch` checked on the route and spent
+in the unit, refused when acting as a seller) takes `{ switch, on, expectedVersion }`; under the
+exclusive area-set lock it reads the area, answers `conflict.stale` for another version and
+`changed: false` for a value already held, then sets the switch, writes the `switched` history row
+and one audit row `sellers.service-area.switched` (switch, before and after, version, when the code
+was verified). `GET /sellers/admin/service-areas/history?area=` (`sellers.seller.view`) answers the
+newest 50 rows, names from identity's `changeActors`. The count reads the new index
+`seller_files_market_id_service_area_code_idx` `(market_id, service_area_code)` (migration
+`20261219050000_service_area_switch_grant`); no column of sellers changes.
+
 ## 25. Seller health tables: retention and revisit triggers (2026-11-03; Mojtaba review)
 Tables `seller_health_days` (migration `20261101070000_sellers_health_store`) and `seller_health_snapshots`. Rows are written by the hourly job `sellers.seller-health` (last 3 local days per seller, in the seller's zone) and deleted by `sellers.purge-seller-health` (every 6 hours; migration `20261103150000_sellers_health_retention` grants DELETE to the application role and nothing else may delete). Rows older than 400 days go: the longest window a Market may set is 366 days plus the 3-day recount, and the cut is made on the UTC date, so no score reads a deleted day.
 - **Future index (owner request 2026-11-03), not built.** Add `@@index([marketId, day])` on `SellersSellerHealthDay` with a later migration. Today the table has only its primary key `(market_id, seller_id, day)`; `seller_health_snapshots` already has `(market_id, day, score)`. PostgreSQL 17 has no B-tree skip scan (arrives in 18), so the purge's `DELETE ... WHERE market_id = $1 AND day < $2` reads the whole Market's rows four times a day. That is fine at launch size (sellers x 400 days, a few million rows at most; each run deletes about one day of rows in one short transaction, no batching needed).

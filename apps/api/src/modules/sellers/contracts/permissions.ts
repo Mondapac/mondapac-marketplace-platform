@@ -116,6 +116,19 @@ export const SELLERS_SERVICE_AREA_EDIT = definePermission('sellers', {
 });
 
 /**
+ * Manage the Market's service areas (ADR-0060 decision 4): switch seller sign-up and delivery of
+ * an area on or off (phase 2); later also create an area, edit its postcodes and region, and choose
+ * its fleets. Platform scope and protected: only the Platform Administrator holds it unless a
+ * senior custom role is given it; every change also asks the admin for a fresh two-step code
+ * (`sellers.service-area.switch`). `sellers.service-area.edit` stays for names only.
+ */
+export const SELLERS_SERVICE_AREA_MANAGE = definePermission('sellers', {
+  key: 'sellers.service-area.manage',
+  scope: 'platform',
+  protected: true,
+});
+
+/**
  * Read the business activities a seller carries and who last changed them and why (ADR-0040
  * decision 4). Platform scope, not protected. The Viewer role lists it (seed version 27).
  */
@@ -238,6 +251,7 @@ export const SELLERS_PERMISSIONS = declarePermissions('sellers', [
   SELLERS_SELLER_SETTINGS_EDIT,
   SELLERS_SELLER_VIEW,
   SELLERS_SERVICE_AREA_EDIT,
+  SELLERS_SERVICE_AREA_MANAGE,
   SELLERS_STORE_PROFILE_EDIT,
   SELLERS_STORE_PROFILE_VIEW,
   SELLERS_STORE_SETTINGS_EDIT,
