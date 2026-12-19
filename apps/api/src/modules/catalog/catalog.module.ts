@@ -684,7 +684,7 @@ import { ADMIN_CATEGORY_READER } from './application/ports/admin-category.reader
 import { CATEGORY_HISTORY_READER } from './application/ports/category-history.reader';
 import { PRODUCT_REVISION_HISTORY_READER } from './application/ports/product-revision-history.reader';
 import { OwnProductRevisionHistory } from './application/use-cases/own-product-revision-history.use-case';
-import { ProductRevisionHistoryAdmin } from './application/use-cases/product-revision-history-admin.use-case';
+import { ProductRevisionHistoryAdmin } from './application/use-cases/product-revision-history.use-case';
 import { CategoryChangeExport } from './application/use-cases/category-change-export.use-case';
 import { CategoryChangeList } from './application/use-cases/category-change-list.use-case';
 import { CategoryRevisionList } from './application/use-cases/category-revision-list.use-case';
