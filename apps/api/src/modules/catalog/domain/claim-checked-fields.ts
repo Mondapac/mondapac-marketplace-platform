@@ -571,6 +571,15 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   BusinessActivityState: {
     noCustomerText: 'a business activity as stored; panel-only text, see BusinessActivityContent',
   },
+  // The history of a business activity (business activities v2, phase 2): admin-panel only.
+  ActivityRevisionMeta: { noCustomerText: 'ids, an action code, an admin reason and an instant' },
+  ActivityDefinition: {
+    noCustomerText:
+      'a snapshot of a business activity (code, status, names, description, category ids), copied from BusinessActivityState after its claim check; admin panel only',
+  },
+  ActivityRevisionRecord: {
+    noCustomerText: 'a stored revision of a business activity; see ActivityDefinition',
+  },
   RateVerdict: { noCustomerText: 'numbers' },
   SavedFilter: {
     noCustomerText:
