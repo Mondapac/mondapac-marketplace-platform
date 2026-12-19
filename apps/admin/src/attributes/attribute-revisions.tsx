@@ -200,6 +200,10 @@ function TimelineView({
         'GET',
         `${base}/changes${queryString({ revision, group, limit })}`,
       );
+      if (!result.ok && result.failure.status === 401) {
+        window.location.assign('/session-ended');
+        return null;
+      }
       return result.ok ? result.body.items.map(changeViewOf) : null;
     },
     [base],
@@ -364,6 +368,10 @@ function ChangesView({
       } catch {
         throw new Error('unavailable');
       }
+      if (response.status === 401) {
+        window.location.assign('/session-ended');
+        throw new Error('unavailable');
+      }
       if (!response.ok) {
         const code = (
           (await response.json().catch((): unknown => null)) as { code?: string } | null
@@ -445,7 +453,6 @@ function ChangesView({
     <SuperList
       heading={{
         embedded: true,
-        note: t('changes-note'),
         actions: (
           <Button
             variant="secondary"

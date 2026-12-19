@@ -16221,13 +16221,12 @@
         "added": "Added",
         "removed": "Removed"
       },
-      "show-all": "Show all {count} →",
+      "show-all": "Show all {count}",
       "who": {
         "platform": "Platform",
         "former": "Former team member"
       },
       "only-bulk": "Only bulk changes",
-      "changes-note": "Every change on this attribute, newest first.",
       "changes-caption": "Attribute changes",
       "changes-empty": "No changes match.",
       "search": {

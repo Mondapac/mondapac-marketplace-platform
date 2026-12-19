@@ -92,7 +92,10 @@ export function ChangeGroup({
         </ul>
       ) : (
         <div role="table" aria-label={heading} className="text-sm">
-          <div role="row" className="hidden grid-cols-3 gap-3 px-1 pb-1 text-fg-muted lg:grid">
+          <div
+            role="row"
+            className="grid-cols-3 gap-3 px-1 pb-1 text-fg-muted max-lg:sr-only lg:grid"
+          >
             <span role="columnheader">{labels.field}</span>
             <span role="columnheader">{labels.before}</span>
             <span role="columnheader">{labels.after}</span>
