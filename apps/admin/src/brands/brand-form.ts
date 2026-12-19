@@ -1,16 +1,26 @@
-import { ALIAS_MAX, ALT_MAX, NAME_MAX, SUMMARY_MAX, type BrandRow } from './types.ts';
+import {
+  ALIAS_MAX,
+  ALT_MAX,
+  NAME_MAX,
+  SUMMARY_MAX,
+  type BrandDetail,
+  type BrandPicture,
+} from './types.ts';
 
-// The brand form as state, the request body it makes and the checks that run before a request is
-// sent (the API checks the same things and answers `validation.failed` with `details.fields`).
+// The brand page's form as state, the request bodies it makes and the checks that run before a
+// request is sent (the API checks the same things and answers `validation.failed` with
+// `details.fields`). The pictures are uploaded when chosen and only named here; the other
+// spellings are saved by their own route after the content.
 
 export interface BrandFormState {
   readonly name: string;
   readonly slug: string;
   readonly summary: string;
   readonly originCountry: string;
-  readonly logoImageId: string;
+  readonly logo: BrandPicture | null;
   readonly logoAlt: string;
-  readonly headerImageId: string;
+  readonly header: BrandPicture | null;
+  readonly aliases: readonly string[];
 }
 
 export const EMPTY_FORM: BrandFormState = {
@@ -18,31 +28,33 @@ export const EMPTY_FORM: BrandFormState = {
   slug: '',
   summary: '',
   originCountry: '',
-  logoImageId: '',
+  logo: null,
   logoAlt: '',
-  headerImageId: '',
+  header: null,
+  aliases: [],
 };
 
-export const formOf = (brand: BrandRow): BrandFormState => ({
+export const formOf = (brand: BrandDetail): BrandFormState => ({
   name: brand.name,
   slug: brand.slug,
   summary: brand.summary ?? '',
   originCountry: brand.originCountry ?? '',
-  logoImageId: brand.logoImageId ?? '',
+  logo: brand.logo,
   logoAlt: brand.logoAlt ?? '',
-  headerImageId: brand.headerImageId ?? '',
+  header: brand.header,
+  aliases: brand.aliases,
 });
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const COUNTRY = /^[A-Za-z]{2}$/;
+const COUNTRY = /^[A-Z]{2}$/;
 
-export type FieldName = keyof BrandFormState;
+export type FieldName =
+  'name' | 'slug' | 'summary' | 'originCountry' | 'logo' | 'logoAlt' | 'header';
 export type FieldErrors = Partial<Record<FieldName, string>>;
 
 /** Message keys under `brands.form.error` by field; empty when the form can be sent. */
 export function checkForm(form: BrandFormState, slugEditable: boolean): FieldErrors {
-  const errors: Record<string, string> = {};
+  const errors: FieldErrors = {};
   const name = form.name.trim();
   if (name === '') errors.name = 'name-required';
   else if (name.length > NAME_MAX) errors.name = 'name-long';
@@ -50,16 +62,11 @@ export function checkForm(form: BrandFormState, slugEditable: boolean): FieldErr
     errors.slug = 'slug-format';
   }
   if (form.summary.trim().length > SUMMARY_MAX) errors.summary = 'summary-long';
-  if (form.originCountry.trim() !== '' && !COUNTRY.test(form.originCountry.trim())) {
+  if (form.originCountry !== '' && !COUNTRY.test(form.originCountry)) {
     errors.originCountry = 'country-format';
   }
-  const logo = form.logoImageId.trim();
-  if (logo !== '' && !UUID.test(logo)) errors.logoImageId = 'image-format';
-  if (logo !== '' && form.logoAlt.trim() === '') errors.logoAlt = 'alt-required';
-  if (logo === '' && form.logoAlt.trim() !== '') errors.logoAlt = 'alt-without-logo';
+  if (form.logo !== null && form.logoAlt.trim() === '') errors.logoAlt = 'alt-required';
   if (form.logoAlt.trim().length > ALT_MAX) errors.logoAlt = 'alt-long';
-  const header = form.headerImageId.trim();
-  if (header !== '' && !UUID.test(header)) errors.headerImageId = 'image-format';
   return errors;
 }
 
@@ -67,18 +74,61 @@ const orNull = (value: string): string | null => (value.trim() === '' ? null : v
 
 /**
  * The body of create and edit. An edit replaces the whole content, so an empty field is sent as
- * null (cleared). The slug is sent only while it can change.
+ * null (cleared). The slug is sent only while it can change. Without a logo its alt text goes too.
  */
 export function bodyOf(form: BrandFormState, slugEditable: boolean): Record<string, unknown> {
   return {
     name: form.name.trim(),
     ...(slugEditable && form.slug.trim() !== '' ? { slug: form.slug.trim() } : {}),
     summary: orNull(form.summary),
-    originCountry: orNull(form.originCountry)?.toUpperCase() ?? null,
-    logoImageId: orNull(form.logoImageId),
-    logoAlt: orNull(form.logoAlt),
-    headerImageId: orNull(form.headerImageId),
+    originCountry: form.originCountry === '' ? null : form.originCountry,
+    logoImageId: form.logo?.imageId ?? null,
+    logoAlt: form.logo === null ? null : orNull(form.logoAlt),
+    headerImageId: form.header?.imageId ?? null,
   };
+}
+
+/** The parts of the content the brand route saves (everything but the other spellings). */
+export function sameContent(a: BrandFormState, b: BrandFormState): boolean {
+  return (
+    a.name === b.name &&
+    a.slug === b.slug &&
+    a.summary === b.summary &&
+    a.originCountry === b.originCountry &&
+    a.logo?.imageId === b.logo?.imageId &&
+    a.logoAlt === b.logoAlt &&
+    a.header?.imageId === b.header?.imageId
+  );
+}
+
+/** Two spellings are the same apart from case and runs of spaces (as the API compares them). */
+export const sameSpelling = (a: string, b: string): boolean =>
+  a.trim().replace(/\s+/gu, ' ').toLocaleLowerCase('en') ===
+  b.trim().replace(/\s+/gu, ' ').toLocaleLowerCase('en');
+
+export function sameAliases(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((alias, index) => alias === b[index]);
+}
+
+/**
+ * One typed spelling added to the list, or the reason it is not (a key under
+ * `brands.page.aliases.error`).
+ */
+export function addAlias(
+  list: readonly string[],
+  typed: string,
+  name: string,
+):
+  | { readonly ok: true; readonly list: readonly string[] }
+  | { readonly ok: false; readonly error: string } {
+  const alias = typed.trim().replace(/\s+/gu, ' ');
+  if (alias === '') return { ok: false, error: 'empty' };
+  if (alias.length > NAME_MAX) return { ok: false, error: 'long' };
+  if (!/\p{L}/u.test(alias)) return { ok: false, error: 'no-letters' };
+  if (sameSpelling(alias, name)) return { ok: false, error: 'same-as-name' };
+  if (list.some((other) => sameSpelling(other, alias))) return { ok: false, error: 'duplicate' };
+  if (list.length >= ALIAS_MAX) return { ok: false, error: 'limit' };
+  return { ok: true, list: [...list, alias] };
 }
 
 /**
@@ -86,23 +136,19 @@ export function bodyOf(form: BrandFormState, slugEditable: boolean): Record<stri
  * that is not allowed says so (`blocked-term`, unified blocked words phase 4).
  */
 export function fieldsOf(paths: readonly string[], blocked: readonly string[] = []): FieldErrors {
-  const out: Record<string, string> = {};
+  const FIELD: Readonly<Record<string, FieldName>> = {
+    name: 'name',
+    slug: 'slug',
+    summary: 'summary',
+    originCountry: 'originCountry',
+    logoImageId: 'logo',
+    logoAlt: 'logoAlt',
+    headerImageId: 'header',
+  };
+  const out: FieldErrors = {};
   for (const path of paths) {
-    if (path in EMPTY_FORM) out[path] = blocked.includes(path) ? 'blocked-term' : 'refused';
+    const field = FIELD[path];
+    if (field !== undefined) out[field] = blocked.includes(path) ? 'blocked-term' : 'refused';
   }
   return out;
-}
-
-/** Extra spellings typed one per line or separated by commas: trimmed, de-duplicated, capped. */
-export function parseAliases(text: string): {
-  readonly aliases: string[];
-  readonly tooMany: boolean;
-} {
-  const seen = new Set<string>();
-  for (const part of text.split(/[\n,]/)) {
-    const alias = part.trim();
-    if (alias !== '') seen.add(alias);
-  }
-  const aliases = [...seen];
-  return { aliases: aliases.slice(0, ALIAS_MAX), tooMany: aliases.length > ALIAS_MAX };
 }
