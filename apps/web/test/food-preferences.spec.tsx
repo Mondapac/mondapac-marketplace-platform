@@ -7,6 +7,7 @@ import { AccountArea } from '../src/account/account-area.tsx';
 import { forgetReviewsOpen } from '../src/account/account-nav.ts';
 import { forgetCsrfToken } from '../src/account/customer-api.ts';
 import { FoodPreferencesPage } from '../src/account/food-preferences.tsx';
+import { foodDisplayOf } from '../src/account/food-display-source.ts';
 import { foodPreferencesOf } from '../src/account/food-preferences-api.ts';
 import {
   foodVocabularyOf,
@@ -121,6 +122,14 @@ describe('the relay', () => {
 });
 
 describe('the answers', () => {
+  it('shows food data only for an answer of enabled true (the admin switch, off on any doubt)', () => {
+    expect(foodDisplayOf({ enabled: true })).toBe(true);
+    expect(foodDisplayOf({ enabled: false })).toBe(false);
+    expect(foodDisplayOf({ enabled: 'true' })).toBe(false);
+    expect(foodDisplayOf(null)).toBe(false);
+    expect(foodDisplayOf([])).toBe(false);
+  });
+
   it('keeps a saved answer and a not-saved one', () => {
     expect(foodPreferencesOf(SAVED.body)).toEqual({
       saved: true,

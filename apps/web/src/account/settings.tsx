@@ -35,6 +35,7 @@ export function AccountSettings({
   textSize,
   languages = [],
   language = null,
+  foodPreferences = false,
 }: {
   readonly palette: Palette;
   readonly textSize: TextSize;
@@ -42,6 +43,8 @@ export function AccountSettings({
   readonly languages?: readonly string[];
   /** The language kept on the account, or null; one no longer published shows a one-time notice. */
   readonly language?: string | null;
+  /** The Market shows buyers the Food preferences page (admin Food data switch); off hides its link. */
+  readonly foodPreferences?: boolean;
 }) {
   const title = useTranslations('account.titles')('settings');
   return (
@@ -53,7 +56,7 @@ export function AccountSettings({
       <PasswordCard />
       <AppearanceCard palette={palette} textSize={textSize} />
       <EmailsCard />
-      <PrivacyCard />
+      <PrivacyCard foodPreferences={foodPreferences} />
     </AccountFrame>
   );
 }
@@ -579,7 +582,7 @@ function Toggle({
   );
 }
 
-function PrivacyCard() {
+function PrivacyCard({ foodPreferences }: { readonly foodPreferences: boolean }) {
   const t = useTranslations('account.settings');
   const { profile, source } = useAccount();
   const deletion = useDeletion(source.live);
@@ -591,9 +594,11 @@ function PrivacyCard() {
         <Link className="btn ghost" href="/cookies">
           {t('cookies')}
         </Link>
-        <Link className="btn ghost" href="/account/food-preferences">
-          {t('food')}
-        </Link>
+        {foodPreferences ? (
+          <Link className="btn ghost" href="/account/food-preferences">
+            {t('food')}
+          </Link>
+        ) : null}
         <button className="btn ghost" type="button" disabled={asked} onClick={() => setAsked(true)}>
           {t('download')}
         </button>
