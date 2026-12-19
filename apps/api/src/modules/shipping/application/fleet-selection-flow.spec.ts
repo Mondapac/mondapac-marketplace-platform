@@ -391,7 +391,7 @@ describe.each([['AU'], ['ZZ']] as const)('fleet selection in market %s', (code) 
     expect(await view()).toMatchObject({ ok: true, value: { lastChanged } });
   });
 
-  it('lists the changes of every model, method and score, naming the field and never a value', async () => {
+  it('lists the changes of every model, method and score, with rule and score values, never a model name', async () => {
     actors.labels.set(ADMIN, { kind: 'member', displayName: 'Sara K.' });
     const model = await created('Secret model name');
     clock.advance(Temporal.Duration.from({ minutes: 1 }));
@@ -411,6 +411,17 @@ describe.each([['AU'], ['ZZ']] as const)('fleet selection in market %s', (code) 
       ['activeModel'],
       ['kind', 'weightEta', 'weightPrice', 'weightReliability'],
       ['model'],
+    ]);
+    expect(page.ok && page.value.items.map((i) => i.changes)).toEqual([
+      [{ field: 'reliability', before: null, after: 70 }],
+      [],
+      [
+        { field: 'kind', before: 'cheapest', after: 'weighted' },
+        { field: 'weightEta', before: null, after: 70 },
+        { field: 'weightPrice', before: null, after: 20 },
+        { field: 'weightReliability', before: null, after: 10 },
+      ],
+      [],
     ]);
     expect(JSON.stringify(page)).not.toContain('Secret');
     const first = await history({ limit: 3 });

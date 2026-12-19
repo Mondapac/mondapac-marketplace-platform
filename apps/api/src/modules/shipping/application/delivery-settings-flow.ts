@@ -88,6 +88,9 @@ export const DELIVERY_SETTINGS_CHANGES: ChangeScope = {
     [SellerDeliveryMethodsReverted.action]: ['sellerMethods'],
   },
   ignoreKeys: ['requestId'],
+  // The Market's rows hold `settingsShape` (method codes, minutes, margin, rounding). A seller's
+  // methods row names `sellerMethods`, which its sides do not hold: shown by name only.
+  values: 'sides',
 };
 
 export interface DeliverySettingsView {

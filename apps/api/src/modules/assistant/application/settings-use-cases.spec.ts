@@ -457,7 +457,7 @@ describe.each(TEST_MARKET_IDS)('assistant settings use cases in market %s', (cod
     expect(degraded.ok && degraded.value.lastChanged).toBeNull();
   });
 
-  it('lists the history with the changed field names only, never a value', async () => {
+  it('lists the history with the changed settings before and after, never the welcome text', async () => {
     actors.labels.set(ADMIN, { kind: 'member', displayName: 'Sara K.' });
     await set(on({ welcomeText: 'Secret greeting' }));
     clock.advance(Temporal.Duration.from({ minutes: 3 }));
@@ -468,6 +468,10 @@ describe.each(TEST_MARKET_IDS)('assistant settings use cases in market %s', (cod
     expect(page.ok && page.value.items.map((i) => [i.at, i.byDisplayName, i.fields])).toEqual([
       [T0.add({ minutes: 3 }), 'Sara K.', ['users']],
       [T0, 'Sara K.', ['enabled']],
+    ]);
+    expect(page.ok && page.value.items.map((i) => i.changes)).toEqual([
+      [{ field: 'users', before: expect.any(String) as string, after: 'customers-only' }],
+      [{ field: 'enabled', before: false, after: true }],
     ]);
     expect(JSON.stringify(page)).not.toContain('Secret greeting');
     expect((await history({ limit: 0 })).ok).toBe(false);

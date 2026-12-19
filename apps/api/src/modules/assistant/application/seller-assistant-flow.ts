@@ -552,6 +552,8 @@ export interface SellerSettingsPage extends SellerSettingsView {
 export const SELLER_SETTINGS_CHANGES: ChangeScope = {
   actions: [AssistantSellerSettingsChanged.action],
   targetId: 'seller-assistant-settings',
+  // The sides are `sellerSnapshot`: a switch and counts, all on the card.
+  values: 'sides',
 };
 
 function sellerSnapshot(version: number, settings: SellerAssistantSettings) {

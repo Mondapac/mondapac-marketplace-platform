@@ -27,14 +27,32 @@ export interface LastChanged {
   readonly byKind: ChangeByKind;
 }
 
+/**
+ * A setting's value as its history may show it: a plain value, a short list of plain values, or
+ * null (empty). A value that is none of these (an object, a long text) is never shown.
+ */
+export type ChangeValue = string | number | boolean | null | readonly (string | number | boolean)[];
+
+/** One field of a change with its value before and after (revision history phase 3). */
+export interface FieldChange {
+  readonly field: string;
+  readonly before: ChangeValue;
+  readonly after: ChangeValue;
+}
+
 /** One change of the history list: when, who, and the names of the fields that changed. */
 export interface ChangeHistoryItem extends LastChanged {
   /** The audit row's id, also the cursor of the next page. */
   readonly id: string;
-  /** Field names only (never a value). Empty when the row does not say which. */
+  /** Field names. Empty when the row does not say which. */
   readonly fields: readonly string[];
   /** The settings version the change made, when the scope can say (see `ChangeScope.versionOf`). */
   readonly version?: number;
+  /**
+   * The before and after of the fields whose values may be shown, on a scope that opts in (see
+   * `ChangeScope.values`). A field of `fields` missing here is shown by its name only.
+   */
+  readonly changes?: readonly FieldChange[];
 }
 
 export interface ChangeHistoryPage {
@@ -82,6 +100,14 @@ export interface ChangeScope {
    * when the row does not say. Omitted: the history carries no versions.
    */
   readonly versionOf?: (row: AuditTrailRow) => number | null;
+  /**
+   * Opts the page in to before and after values (revision history phase 3). `sides`: the values of
+   * the row's named fields read from its two sides, for a page whose audit sides hold only setting
+   * values the page's own viewers already see (codes, numbers, switches); never for a side that
+   * holds personal data, a secret or free text. A function: the scope words them itself. Omitted:
+   * field names only.
+   */
+  readonly values?: 'sides' | ((row: AuditTrailRow) => readonly FieldChange[]);
 }
 
 export interface ChangeHistoryInput {
@@ -100,6 +126,9 @@ export const MAX_CHANGE_HISTORY_PAGE = 50;
 
 /** At most this many field names per change, each one a plain identifier. */
 const MAX_FIELDS = 32;
+/** The longest text and list a shown value may have; a longer one is not shown. */
+export const MAX_CHANGE_TEXT = 300;
+export const MAX_CHANGE_LIST = 50;
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
 
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -136,6 +165,56 @@ export function fieldsOfRow(row: AuditTrailRow, scope: ChangeScope): readonly st
   const fixed = scope.fixedFields?.[row.action];
   if (fixed !== undefined) return fixed;
   return changedFields(row.before, row.after, scope.ignoreKeys);
+}
+
+const isPlain = (value: unknown): value is string | number | boolean =>
+  (typeof value === 'string' && value.length <= MAX_CHANGE_TEXT) ||
+  (typeof value === 'number' && Number.isFinite(value)) ||
+  typeof value === 'boolean';
+
+/** A side value as the history may show it, or undefined when it may not be shown. */
+export function changeValueOf(value: unknown): ChangeValue | undefined {
+  if (value === null || value === undefined) return null;
+  if (isPlain(value)) return value;
+  if (Array.isArray(value) && value.length <= MAX_CHANGE_LIST && value.every(isPlain)) {
+    return value;
+  }
+  return undefined;
+}
+
+/**
+ * The before and after of `fields` read from two sides: a field whose either value cannot be shown
+ * (an object, a long text), or that neither side holds, is left out, so it is shown by its name
+ * only. A side that lacks a field the other holds was empty: null.
+ */
+export function sideChanges(
+  before: unknown,
+  after: unknown,
+  fields: readonly string[],
+): FieldChange[] {
+  const left = objectOf(before);
+  const right = objectOf(after);
+  return fields.flatMap((field) => {
+    // A field neither side holds (named by a fixed list) has no values to show.
+    if (!Object.hasOwn(left, field) && !Object.hasOwn(right, field)) return [];
+    const was = changeValueOf(left[field]);
+    const is = changeValueOf(right[field]);
+    return was === undefined || is === undefined ? [] : [{ field, before: was, after: is }];
+  });
+}
+
+/** The values of one row on a scope that opts in; undefined on one that does not. */
+function changesOfRow(
+  row: AuditTrailRow,
+  scope: ChangeScope,
+  fields: readonly string[],
+): { changes?: readonly FieldChange[] } {
+  if (scope.values === undefined) return {};
+  const changes =
+    scope.values === 'sides'
+      ? sideChanges(row.before, row.after, fields)
+      : scope.values(row).filter((change) => FIELD_NAME.test(change.field));
+  return { changes: changes.slice(0, MAX_FIELDS) };
 }
 
 function versionOfRow(row: AuditTrailRow, scope: ChangeScope): { version?: number } {
@@ -246,13 +325,17 @@ export class ChangeTrail {
     const page = rows.slice(0, limit);
     const labels = await this.labelsOf(context, page);
     return ok({
-      items: page.map((row) => ({
-        id: row.id,
-        at: row.occurredAt,
-        ...whoOf(row, labels),
-        fields: fieldsOfRow(row, scope),
-        ...versionOfRow(row, scope),
-      })),
+      items: page.map((row) => {
+        const fields = fieldsOfRow(row, scope);
+        return {
+          id: row.id,
+          at: row.occurredAt,
+          ...whoOf(row, labels),
+          fields,
+          ...versionOfRow(row, scope),
+          ...changesOfRow(row, scope, fields),
+        };
+      }),
       next: rows.length > limit ? page[page.length - 1]!.id : null,
     });
   }
@@ -311,6 +394,7 @@ export interface ChangeHistoryBody {
     readonly id: string;
     readonly fields: readonly string[];
     readonly version?: number;
+    readonly changes?: readonly FieldChange[];
   })[];
   readonly next: string | null;
 }
@@ -323,6 +407,7 @@ export const changeHistoryBody = (page: ChangeHistoryPage): ChangeHistoryBody =>
     byKind: item.byKind,
     fields: item.fields,
     ...(item.version === undefined ? {} : { version: item.version }),
+    ...(item.changes === undefined ? {} : { changes: item.changes }),
   })),
   next: page.next,
 });

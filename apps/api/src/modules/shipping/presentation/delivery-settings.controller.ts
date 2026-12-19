@@ -106,7 +106,7 @@ export class DeliverySettingsController {
     summary: 'The changes of the delivery rules',
     description:
       'Needs shipping.delivery-settings.view. Newest first: when, who (a display name, never an ' +
-      'email) and the names of the fields that changed, never their values, from the audit log. ' +
+      'email) and the fields that changed with their plain values before and after (changes), from the audit log. ' +
       'Includes the methods set for a seller (field sellerMethods). Paged with after (the next ' +
       'of the previous page) and limit (1 to 50, default 20).',
   })

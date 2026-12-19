@@ -282,7 +282,7 @@ describe.each([['AU'], ['ZZ']] as const)('delivery settings in market %s', (code
       });
     });
 
-    it('lists the changes with the field names only, the seller methods included', async () => {
+    it('lists the changes with before and after, the seller methods by name only', async () => {
       actors.labels.set(ADMIN, { kind: 'member', displayName: 'Sara K.' });
       await save({
         ...SETTINGS,
@@ -298,7 +298,12 @@ describe.each([['AU'], ['ZZ']] as const)('delivery settings in market %s', (code
         ['Sara K.', ['sellerMethods']],
         ['Sara K.', ['marginKind', 'marginValue', 'scheduledDaysAhead']],
       ]);
-      expect(JSON.stringify(page)).not.toContain('500');
+      expect(page.ok && page.value.items[0]?.changes).toEqual([]);
+      expect(page.ok && page.value.items[1]?.changes).toEqual([
+        { field: 'marginKind', before: expect.any(String) as string, after: 'percent' },
+        { field: 'marginValue', before: expect.any(Number) as number, after: 500 },
+        { field: 'scheduledDaysAhead', before: 7, after: 3 },
+      ]);
       expect((await history({ limit: 0 })).ok).toBe(false);
       expect((await history({}, customer)).ok).toBe(false);
       expect((await history({}, actor('seller'))).ok).toBe(false);
