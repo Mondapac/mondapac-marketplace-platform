@@ -41,6 +41,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.catalog.variants',
   'admin.catalog.variant-requests',
   'admin.catalog.attributes',
+  'admin.catalog.attribute-changes',
   'admin.catalog.products-missing-details',
   'admin.catalog.attribute-suggestions',
   'admin.catalog.brands',

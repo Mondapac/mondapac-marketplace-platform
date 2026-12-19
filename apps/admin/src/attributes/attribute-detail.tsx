@@ -38,6 +38,7 @@ import {
   MergeValuesDialog,
 } from './restructure-dialogs.tsx';
 import { BASE_UNIT, type FieldErrors } from './editor.ts';
+import type { ChangesListContext } from './attribute-changes-list.tsx';
 import { AttributeRevisions } from './attribute-revisions.tsx';
 import { useRevealWhenStacked } from './reveal.ts';
 import { useSelectLabels } from './select-labels.ts';
@@ -80,6 +81,7 @@ export function AttributeDetailPanel({
   canEdit = false,
   canRestructure = false,
   csrfToken = '',
+  changesList,
   onChanged,
   onOpenWaiting,
   startEditing = false,
@@ -90,6 +92,8 @@ export function AttributeDetailPanel({
   /** `catalog.attribute.restructure`: merge values and archive (attributes A8). */
   readonly canRestructure?: boolean;
   readonly csrfToken?: string;
+  /** What the History tab's Changes super list needs: the Market's paging and the session. */
+  readonly changesList: ChangesListContext;
   /** An attribute was saved, published or discarded: the list reads it again. */
   readonly onChanged?: () => void;
   /** Opens the Waiting for you tab, where an already open request is. */
@@ -389,7 +393,9 @@ export function AttributeDetailPanel({
                     {id === 'details' ? <DetailsTab detail={load.detail} /> : null}
                     {id === 'values' ? <ValuesTab detail={load.detail} /> : null}
                     {id === 'used-in' ? <UsedInTab detail={load.detail} /> : null}
-                    {id === 'history' ? <AttributeRevisions attributeId={load.detail.id} /> : null}
+                    {id === 'history' ? (
+                      <AttributeRevisions attributeId={load.detail.id} list={changesList} />
+                    ) : null}
                   </div>
                 </details>
               ))}
@@ -409,7 +415,9 @@ export function AttributeDetailPanel({
               {tab === 'details' ? <DetailsTab detail={load.detail} /> : null}
               {tab === 'values' ? <ValuesTab detail={load.detail} /> : null}
               {tab === 'used-in' ? <UsedInTab detail={load.detail} /> : null}
-              {tab === 'history' ? <AttributeRevisions attributeId={load.detail.id} /> : null}
+              {tab === 'history' ? (
+                <AttributeRevisions attributeId={load.detail.id} list={changesList} />
+              ) : null}
             </>
           )}
         </>

@@ -337,7 +337,14 @@ describe('admin attribute reads over HTTP (integration)', () => {
       expect(revisionOne.body).toMatchObject({ items: [], total: 0, next: null });
       await http().get(`${ATTRIBUTES}/${PACK}/revisions/7/changes`).set(session).expect(404);
       const all = await http().get(`${ATTRIBUTES}/${PACK}/changes`).set(session).expect(200);
-      expect(all.body).toEqual({ items: [], next: null });
+      expect(all.body).toEqual({
+        items: [],
+        total: 0,
+        page: 1,
+        pageSize: 25,
+        paging: 'pages',
+        hasNext: false,
+      });
       await http().get(`${ATTRIBUTES}/${PACK}/changes?group=nope`).set(session).expect(400);
       const csv = await http().get(`${ATTRIBUTES}/${PACK}/changes/export`).set(session).expect(200);
       expect(csv.headers['content-disposition']).toContain('attribute-changes-');

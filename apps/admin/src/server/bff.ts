@@ -2220,8 +2220,14 @@ const ATTRIBUTE_CHANGE_SHAPES: Readonly<Record<string, RegExp>> = {
   revision: /^[0-9]{1,9}$/,
   from: /^\d{4}-\d{2}-\d{2}$/,
   to: /^\d{4}-\d{2}-\d{2}$/,
-  after: /^[0-9]{1,9}\.[0-9]{1,9}$/,
-  limit: /^([1-9][0-9]?|1[0-9]{2}|200)$/,
+};
+/** The page query of the Changes list (the list query contract). */
+const ATTRIBUTE_CHANGE_PAGE_SHAPES: Readonly<Record<string, RegExp>> = {
+  sort: /^revision$/,
+  direction: /^(asc|desc)$/,
+  page: /^[1-9][0-9]{0,3}$/,
+  pageSize: /^([1-9][0-9]?|1[0-9]{2}|200)$/,
+  paging: /^(pages|prev-next)$/,
 };
 /** The review queue's search text: 2 to 100 characters once trimmed (the API judges the minimum). */
 const QUEUE_SEARCH_TEXT = /^[\s\S]{1,100}$/;
@@ -3233,7 +3239,10 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     limit: /^([1-9]|[1-4][0-9]|50)$/,
     bulkOnly: /^(true|false)$/,
   },
-  'catalog/admin/attributes/:id/changes': ATTRIBUTE_CHANGE_SHAPES,
+  'catalog/admin/attributes/:id/changes': {
+    ...ATTRIBUTE_CHANGE_SHAPES,
+    ...ATTRIBUTE_CHANGE_PAGE_SHAPES,
+  },
   'catalog/admin/attributes/:id/changes/export': {
     ...ATTRIBUTE_CHANGE_SHAPES,
     format: /^(csv|xlsx)$/,
@@ -3496,8 +3505,11 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'revision',
     'from',
     'to',
-    'after',
-    'limit',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
   ],
   'catalog/admin/attributes/:id/changes/export': ['format', 'group', 'q', 'revision', 'from', 'to'],
   'commission-payouts/admin/sellers/:id/ledger/export': [
