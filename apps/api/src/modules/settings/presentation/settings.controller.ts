@@ -188,6 +188,10 @@ function logRoute(logger: Logger, msg: string, context: CallContext, outcome: st
 const limitOf = (limit: unknown): unknown =>
   typeof limit === 'string' && /^[0-9]{1,3}$/.test(limit) ? Number(limit) : limit;
 
+/** A history `before` query as a number when it is plain digits; absent stays absent. */
+const beforeOf = (before: unknown): unknown =>
+  typeof before === 'string' && /^[0-9]{1,9}$/.test(before) ? Number(before) : before;
+
 /** The editable Market settings, for admins. Every answer is `Cache-Control: no-store`. */
 
 /** How a change is reviewed (Admin Inbox › System requests), for every setting write. */
@@ -483,10 +487,15 @@ export class AdminSettingsController {
       'Needs settings.reviews.view. The latest changes of one reviews setting (`code`, the ' +
       'emergency stop included), newest first, at most `limit` (1 to 50, default 50): each ' +
       'version with the value before and after, when, the admin (display name, or null) and the ' +
-      'note, and which one is in force. Older changes stay in the audit log.',
+      'note, and which one is in force. The next page: `before` set to the last version shown.',
   })
   @ApiQuery({ name: 'code', required: true })
   @ApiQuery({ name: 'limit', required: false })
+  @ApiQuery({
+    name: 'before',
+    required: false,
+    description: 'Only versions below this one: the last version of the previous page.',
+  })
   @ApiOkResponse({ type: SettingHistoryBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
@@ -496,9 +505,14 @@ export class AdminSettingsController {
     @Res({ passthrough: true }) response: Response,
     @Query('code') code?: unknown,
     @Query('limit') limit?: unknown,
+    @Query('before') before?: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const result = await this.viewReviewsHistory.execute(context, { code, limit: limitOf(limit) });
+    const result = await this.viewReviewsHistory.execute(context, {
+      code,
+      limit: limitOf(limit),
+      ...(before === undefined ? {} : { before: beforeOf(before) }),
+    });
     logRoute(
       this.#logger,
       'settings.view-reviews-history-route',
@@ -906,10 +920,15 @@ export class AdminSettingsController {
       'or in-house (`code`), ' +
       'newest first, at most `limit` (1 to 50, default 50): each version with the value before ' +
       'and after, when, the admin (display name, or null) and the note, and which one is in ' +
-      'force. Older changes stay in the audit log.',
+      'force. The next page: `before` set to the last version of this one.',
   })
   @ApiQuery({ name: 'code', required: true })
   @ApiQuery({ name: 'limit', required: false })
+  @ApiQuery({
+    name: 'before',
+    required: false,
+    description: 'Only versions below this one: the last version of the previous page.',
+  })
   @ApiOkResponse({ type: SettingHistoryBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
@@ -919,9 +938,14 @@ export class AdminSettingsController {
     @Res({ passthrough: true }) response: Response,
     @Query('code') code?: unknown,
     @Query('limit') limit?: unknown,
+    @Query('before') before?: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const result = await this.viewAiModelsHistory.execute(context, { code, limit: limitOf(limit) });
+    const result = await this.viewAiModelsHistory.execute(context, {
+      code,
+      limit: limitOf(limit),
+      ...(before === undefined ? {} : { before: beforeOf(before) }),
+    });
     logRoute(
       this.#logger,
       'settings.view-ai-models-history-route',
@@ -1170,10 +1194,15 @@ export class AdminSettingsController {
       'Needs settings.ai-gateway.view. The latest changes of one setting of the AI Gateway (`code`), ' +
       'newest first, at most `limit` (1 to 50, default 50): each version with the value before ' +
       'and after, when, the admin (display name, or null) and the note, and which one is in ' +
-      'force. Older changes stay in the audit log.',
+      'force. The next page: `before` set to the last version of this one.',
   })
   @ApiQuery({ name: 'code', required: true })
   @ApiQuery({ name: 'limit', required: false })
+  @ApiQuery({
+    name: 'before',
+    required: false,
+    description: 'Only versions below this one: the last version of the previous page.',
+  })
   @ApiOkResponse({ type: SettingHistoryBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
@@ -1183,11 +1212,13 @@ export class AdminSettingsController {
     @Res({ passthrough: true }) response: Response,
     @Query('code') code?: unknown,
     @Query('limit') limit?: unknown,
+    @Query('before') before?: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
     const result = await this.viewAiGatewayHistory.execute(context, {
       code,
       limit: limitOf(limit),
+      ...(before === undefined ? {} : { before: beforeOf(before) }),
     });
     logRoute(
       this.#logger,

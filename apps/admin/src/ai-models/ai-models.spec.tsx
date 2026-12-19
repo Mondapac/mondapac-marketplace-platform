@@ -249,7 +249,10 @@ describe('Settings › AI Models', () => {
   it('reads the usage once on open, with the view key path', async () => {
     view({ canManage: false });
     await waitFor(() => expect(call).toHaveBeenCalledWith('GET', 'settings/admin/ai-models/usage'));
-    expect(call).toHaveBeenCalledTimes(1);
+    // The History section reads its first setting too; the usage is read once.
+    expect(
+      call.mock.calls.filter(([, path]) => path === 'settings/admin/ai-models/usage'),
+    ).toHaveLength(1);
   });
 
   it('estimates the monthly cost change when a first model changes (G5e)', async () => {
@@ -428,5 +431,54 @@ describe('usage helpers', () => {
     expect(monthlyChangeOf(usage, 'write', null, 'claude-haiku-5-5')).toEqual({ kind: 'unknown' });
     const idle = { ...usage, tasks: [{ ...usage.tasks[0]!, calls: 0 }] };
     expect(monthlyChangeOf(idle, 'chat', null, 'claude-haiku-5-5')).toEqual({ kind: 'no-usage' });
+  });
+});
+
+describe('AI models history', () => {
+  const entry = (version: number, value: string, previousValue: string | null) => ({
+    code: 'ai-models-chat',
+    version,
+    previousValue,
+    value,
+    changedAt: '2026-12-18T00:45:00Z',
+    changedBy: 'Sara K.',
+    note: null,
+    current: version === 2,
+  });
+  const historyReads = () =>
+    call.mock.calls.filter(([method, path]) => method === 'GET' && path.includes('/history'));
+
+  it('shows the chosen setting as cards and reads them again only after a restore that saved', async () => {
+    let refuse = true;
+    call.mockImplementation((method: string, path: string) => {
+      if (method === 'GET' && path.includes('/history'))
+        return ok({
+          history: [entry(2, 'claude-haiku-5-5', 'old-model'), entry(1, 'old-model', null)],
+        });
+      if (method === 'POST' && path.endsWith('/revert'))
+        return refuse
+          ? Promise.resolve({
+              ok: false as const,
+              failure: { status: 422, code: 'validation.failed', details: { fields: [] } },
+            })
+          : ok({ settings: ANSWER.settings });
+      if (method === 'GET') return ok(path.includes('usage') ? USAGE : ANSWER);
+      return ok({});
+    });
+    view();
+    const card = (await screen.findByText('Version 1')).closest('li')!;
+    expect(screen.getByRole('radio', { name: 'Chat models' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(historyReads()[0]?.[1]).toContain('code=ai-models-chat&limit=21');
+    fireEvent.click(within(card).getByRole('button', { name: /Version 1/u }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Restore version 1: old-model' }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    // A refusal changed nothing, so the history is not read again.
+    expect(historyReads()).toHaveLength(1);
+    refuse = false;
+    fireEvent.click(within(card).getByRole('button', { name: 'Restore version 1: old-model' }));
+    await waitFor(() => expect(historyReads()).toHaveLength(2));
+    expect(writes()[1]?.[2]).toMatchObject({ code: 'ai-models-chat', version: 1 });
   });
 });

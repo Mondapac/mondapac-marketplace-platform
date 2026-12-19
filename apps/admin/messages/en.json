@@ -17862,21 +17862,11 @@
     },
     "history": {
       "section": "History",
-      "intro": "The latest 50 changes of one setting. Restoring makes a new change and always asks for your two-step code.",
-      "setting": "Setting",
-      "show": "Show history",
-      "list": "Changes",
-      "empty": "No changes yet. The default is in force.",
-      "failed": "Couldn't load the history.",
+      "intro": "The changes of one setting, newest first. Restoring makes a new change and always asks for your two-step code.",
       "default": "default",
-      "current": "In force",
-      "unknown": "an admin",
-      "change": "Version {version}: {before} to {after}",
-      "by-at": "{name}, {when}",
       "restore": "Restore version {version}",
       "restore-value": "Restore version {version}: {value}",
-      "restore-default": "Restore the default",
-      "capped": "Older changes are in the audit log."
+      "restore-default": "Restore the default"
     },
     "error": {
       "invalid": "This value isn't allowed.",
@@ -18327,21 +18317,11 @@
     },
     "history": {
       "section": "History",
-      "intro": "The latest 50 changes of one setting. Restoring makes a new change and always asks for your two-step code.",
-      "setting": "Setting",
-      "show": "Show history",
-      "list": "Changes",
-      "empty": "No changes yet. The default is in force.",
-      "failed": "Couldn't load the history.",
+      "intro": "The changes of one setting, newest first. Restoring makes a new change and always asks for your two-step code.",
       "default": "default",
-      "current": "In force",
-      "unknown": "an admin",
-      "change": "Version {version}: {before} to {after}",
-      "by-at": "{name}, {when}",
       "restore": "Restore version {version}",
       "restore-value": "Restore version {version}: {value}",
-      "restore-default": "Restore the default",
-      "capped": "Older changes are in the audit log."
+      "restore-default": "Restore the default"
     },
     "error": {
       "invalid": "A choice isn't allowed. Check the models and the threshold.",
@@ -24259,18 +24239,8 @@
     },
     "history": {
       "section": "History",
-      "intro": "The latest changes of one setting, newest first. Older changes stay in the audit log.",
-      "setting": "Setting",
-      "loading": "Loading…",
-      "failed": "Couldn't load the history. Try again.",
-      "empty": "Not changed yet.",
-      "list": "Changes",
-      "change": "Version {version}: {before} → {after}",
-      "current": "In force",
-      "by-at": "{name}, {when}",
-      "unknown": "An admin",
-      "initial": "Initial value",
-      "capped": "Showing the latest 50 changes."
+      "intro": "The changes of one setting, newest first. Choose the setting above the list.",
+      "initial": "Initial value"
     },
     "error": {
       "invalid": "One of these values isn't allowed.",
@@ -25578,5 +25548,21 @@
     },
     "manage-only": "Only admins who manage SEO can change these.",
     "read-only-edit": "You can change the indexing switch, contact details and codes, but not the other settings."
+  },
+  "setting-history": {
+    "setting": "Setting",
+    "before": "Before",
+    "after": "After",
+    "version": "Version {version}",
+    "current": "Current",
+    "unknown": "Former team member",
+    "summary": "{setting} changed",
+    "summary-note": "{setting} changed · Note: {note}",
+    "loading": "Loading history",
+    "empty": "No changes yet.",
+    "failed": "Couldn't load the history.",
+    "retry": "Try again",
+    "load-more": "Show older changes",
+    "more-failed": "Older changes could not be loaded."
   }
 }

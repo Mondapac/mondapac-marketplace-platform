@@ -49,7 +49,14 @@ const view = (over: Partial<Parameters<typeof AiGatewayPanel>[0]> = {}) =>
   );
 const ok = (body: unknown) => Promise.resolve({ ok: true as const, status: 200, body });
 
-beforeEach(() => call.mockReset());
+const isHistory = (method: string, path: string) => method === 'GET' && path.includes('/history');
+/** The calls other than the History section's reads (it reads its first setting on open). */
+const writes = () => call.mock.calls.filter(([method, path]) => !isHistory(method, path));
+
+beforeEach(() => {
+  call.mockReset();
+  call.mockImplementation(() => ok({ history: [] }));
+});
 afterEach(cleanup);
 
 describe('AI Gateway money', () => {
@@ -94,11 +101,13 @@ describe('Settings › AI Gateway', () => {
   });
 
   it('asks for a note before the emergency stop, then sends it with the version', async () => {
-    call.mockImplementation(() => ok({ settings: [] }));
+    call.mockImplementation((method, path) =>
+      isHistory(method, path) ? ok({ history: [] }) : ok({ settings: [] }),
+    );
     view();
     fireEvent.click(screen.getByRole('button', { name: 'Stop all AI' }));
     expect(await screen.findByText('Write a note first.')).toBeTruthy();
-    expect(call).not.toHaveBeenCalled();
+    expect(writes()).toEqual([]);
     fireEvent.change(screen.getByLabelText('Note for this change'), {
       target: { value: 'Cost spike' },
     });
@@ -114,7 +123,9 @@ describe('Settings › AI Gateway', () => {
   });
 
   it('sends only the changed caps, in micro-dollars', async () => {
-    call.mockImplementation(() => ok({ settings: [] }));
+    call.mockImplementation((method, path) =>
+      isHistory(method, path) ? ok({ history: [] }) : ok({ settings: [] }),
+    );
     view();
     fireEvent.change(screen.getByLabelText('Market, per day'), { target: { value: '25.5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save caps' }));
@@ -135,7 +146,7 @@ describe('Settings › AI Gateway', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save caps' }));
     expect(screen.getByText('Enter dollars such as 10 or 0.5, or none.')).toBeTruthy();
-    expect(call).not.toHaveBeenCalled();
+    expect(writes()).toEqual([]);
   });
 
   it('switches a capability off without a note', async () => {
@@ -171,11 +182,20 @@ describe('Settings › AI Gateway', () => {
       method === 'GET' && path.includes('/history') ? ok(history) : ok({ settings: ROWS }),
     );
 
-  it('lists the history and restores a version with the version in force', async () => {
-    routed({ history: [entry, { ...entry, version: 2, value: 'none', current: true }] });
+  it('lists the history as cards and restores a version with the version in force', async () => {
+    routed({ history: [{ ...entry, version: 2, value: 'none', current: true }, entry] });
     view();
-    fireEvent.change(screen.getByLabelText('Setting'), { target: { value: 'ai-cap-market-day' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Show history' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Market, per day' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'GET',
+        'settings/admin/ai-gateway/history?code=ai-cap-market-day&limit=21',
+      ),
+    );
+    // The newest card is open with its value before and after; the older one opens on a click.
+    expect(await screen.findByText('Version 2')).toBeTruthy();
+    expect(screen.getAllByText('Market, per day changed · Note: first')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: /^Version 1/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Restore version 1: US$5' }));
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith(
@@ -190,8 +210,7 @@ describe('Settings › AI Gateway', () => {
   it('can restore the default from the oldest entry', async () => {
     routed({ history: [entry] });
     view();
-    fireEvent.change(screen.getByLabelText('Setting'), { target: { value: 'ai-cap-market-day' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Show history' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Market, per day' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Restore the default' }));
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith(
@@ -213,9 +232,8 @@ describe('Settings › AI Gateway', () => {
         : ok({ history: [] }),
     );
     view();
-    fireEvent.change(screen.getByLabelText('Setting'), { target: { value: 'ai-cap-market-day' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Show history' }));
-    fireEvent.change(screen.getByLabelText('Setting'), { target: { value: 'ai-cap-guest-day' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Market, per day' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Guests, per day' }));
     release({ ok: true, status: 200, body: { history: [entry] } });
     await Promise.resolve();
     await Promise.resolve();
@@ -227,7 +245,6 @@ describe('Settings › AI Gateway', () => {
       history: [{ ...entry, code: 'ai-gateway-emergency-stop', value: 'off', previousValue: 'on' }],
     });
     view();
-    fireEvent.click(screen.getByRole('button', { name: 'Show history' }));
     fireEvent.click(await screen.findByRole('button', { name: /Restore version 1/ }));
     expect(await screen.findByText('Write a note first.')).toBeTruthy();
     expect(call.mock.calls.some(([method]) => method === 'POST')).toBe(false);
@@ -253,8 +270,13 @@ describe('Settings › AI Gateway', () => {
   });
 
   it('leaves the screen alone when the code dialog is cancelled', async () => {
-    call.mockImplementation(() =>
-      Promise.resolve({ ok: false as const, failure: { status: 0, code: 'step-up.cancelled' } }),
+    call.mockImplementation((method, path) =>
+      isHistory(method, path)
+        ? ok({ history: [] })
+        : Promise.resolve({
+            ok: false as const,
+            failure: { status: 0, code: 'step-up.cancelled' },
+          }),
     );
     view();
     fireEvent.click(screen.getByRole('switch', { name: 'Buyer assistant chat' }));
