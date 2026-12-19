@@ -318,6 +318,23 @@ describe.each([
       expect(quotes.rows.size).toBe(0);
     });
 
+    it('answers failed, asking no fleet, when the ServiceAreas cannot be read', async () => {
+      const policy = deps.carrierPolicy as ConfigCarrierPolicy;
+      deps = {
+        ...deps,
+        carrierPolicy: Object.assign(Object.create(policy) as ConfigCarrierPolicy, {
+          serviceAreaOf: () => Promise.reject(new Error('database down')),
+        }),
+      };
+      const before = drive.quoted.length;
+      const unread = await ask();
+      expect(unread.ok && unread.value.get(SELLER)!.quotes).toMatchObject({
+        instant: { kind: 'failed' },
+      });
+      expect(drive.quoted.length).toBe(before);
+      expect(quotes.rows.size).toBe(0);
+    });
+
     it('does not use a price outside the Market bounds or in another currency', async () => {
       bounds = { minMinor: 500, maxMinor: 1200 };
       uber.price = money(1100);

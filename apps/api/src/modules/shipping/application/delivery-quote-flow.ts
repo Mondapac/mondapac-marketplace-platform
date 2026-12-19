@@ -26,7 +26,7 @@ import {
   type Candidate,
 } from '../domain/fleet-selection';
 import { readAvailability } from './delivery-settings-flow';
-import { capableFleets, quoteFleets } from './fleet-router';
+import { capableFleets, quoteFleets, serviceAreaOrUnreadable, UNREADABLE } from './fleet-router';
 import type { CarrierParcel, CarrierQuote, CarrierQuoteStop } from './ports/carrier-gateway';
 import { sellerIdsOf } from './seller-ids';
 import type { ShippingDependencies } from './shipping-dependencies';
@@ -177,6 +177,9 @@ async function askFleets(
 ): Promise<DeliveryQuote | 'no-fleet' | 'failed'> {
   const { market } = context;
   const parcel = parcelOf(deps, context, ask, seller);
+  const pickupArea = await serviceAreaOrUnreadable(deps, context, pickupPostcode);
+  const dropoffArea = await serviceAreaOrUnreadable(deps, context, ask.dropoff.postcode);
+  if (pickupArea === UNREADABLE || dropoffArea === UNREADABLE) return 'failed';
   const need: FleetNeed = {
     method,
     hasWindow: method === 'scheduled',
@@ -185,8 +188,8 @@ async function askFleets(
     itemCount: parcel.itemCount,
     declaredValue: parcel.declaredValue,
     classes: [],
-    pickupArea: await deps.carrierPolicy.serviceAreaOf(market, pickupPostcode),
-    dropoffArea: await deps.carrierPolicy.serviceAreaOf(market, ask.dropoff.postcode),
+    pickupArea,
+    dropoffArea,
   };
   const capable = capableFleets(deps, context, need);
   if (capable.length === 0) return 'no-fleet';

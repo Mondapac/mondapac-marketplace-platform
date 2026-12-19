@@ -122,12 +122,8 @@ export class ConfigCarrierPolicy implements CarrierPolicy {
   }
 
   async serviceAreaOf(market: MarketContext, postcode: string): Promise<string | null> {
-    try {
-      return (
-        (await this.areas.directoryOf(market)).areaFor(market.marketId, postcode)?.code ?? null
-      );
-    } catch {
-      return null;
-    }
+    // A read error is thrown, never read as "no area": a fleet limited to trips outside the city
+    // areas accepts a null area, so null on error would open it to an in-city trip.
+    return (await this.areas.directoryOf(market)).areaFor(market.marketId, postcode)?.code ?? null;
   }
 }

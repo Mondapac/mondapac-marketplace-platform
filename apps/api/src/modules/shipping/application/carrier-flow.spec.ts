@@ -325,6 +325,20 @@ describe.each([
       expect(written).toEqual([]);
     });
 
+    it('answers unavailable when the ServiceAreas cannot be read, never routing as outside every area', async () => {
+      const policy = deps.carrierPolicy as ConfigCarrierPolicy;
+      deps = {
+        ...deps,
+        carrierPolicy: Object.assign(Object.create(policy) as ConfigCarrierPolicy, {
+          serviceAreaOf: () => Promise.reject(new Error('database down')),
+        }),
+      };
+      expect(await book()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+      expect(carrier.booked).toEqual([]);
+      expect(bookings.rows.size).toBe(0);
+      expect(written).toEqual([]);
+    });
+
     it('validates the input by path and refuses any caller but the system', async () => {
       const bad = await book({ sellerOrderId: 'SO-1', dropoff: { ...dropoff(), postcode: '' } });
       expect(bad).toEqual(

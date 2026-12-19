@@ -58,6 +58,32 @@ const quoteStopOf = (stop: CarrierStop): CarrierQuoteStop => ({
   region: stop.region,
 });
 
+/** The answer of {@link serviceAreaOrUnreadable} when the ServiceAreas cannot be read. */
+export const UNREADABLE = Symbol('unreadable-service-areas');
+
+/**
+ * The ServiceArea of a trip's postcode for the fleet checks, or {@link UNREADABLE} when the areas
+ * cannot be read (logged). Never null for an error: a fleet limited to trips outside the city
+ * areas takes null as "outside", so the caller answers unavailable instead (ADR-0060 decision 2).
+ */
+export async function serviceAreaOrUnreadable(
+  deps: ShippingDependencies,
+  context: CallContext,
+  postcode: string,
+): Promise<string | null | typeof UNREADABLE> {
+  try {
+    return await deps.carrierPolicy.serviceAreaOf(context.market, postcode);
+  } catch (error) {
+    logger.warn({
+      msg: 'shipping.service-areas.unreadable',
+      error,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    return UNREADABLE;
+  }
+}
+
 /** The fleets that can carry `need` in the Market, with what each declares. */
 export function capableFleets(
   deps: ShippingDependencies,

@@ -21,7 +21,14 @@ import { parseDriveWebhook, toFleetStatus } from '../domain/drive-webhook-event'
 import { assessFallback } from '../domain/delivery-fallback';
 import { CarrierDeliveryProgressed, DeliveryFallbackOverCap } from '../domain/events';
 import { isFleetCode, TEMPERATURES, type FleetCode, type FleetNeed } from '../domain/fleet';
-import { capableFleets, quoteFleets, quoteRequestOf, routeBooking } from './fleet-router';
+import {
+  capableFleets,
+  quoteFleets,
+  quoteRequestOf,
+  routeBooking,
+  serviceAreaOrUnreadable,
+  UNREADABLE,
+} from './fleet-router';
 import type { CarrierBookingRequest, CarrierGateway } from './ports/carrier-gateway';
 import type { DeliveryFallbackRecord } from './ports/fleet-ledger.repository';
 import type { ShippingDependencies } from './shipping-dependencies';
@@ -233,7 +240,8 @@ export async function bookCarrierDelivery(
     return err({ code: 'validation.failed', fields });
   }
   const { market } = context;
-  const dropoffArea = await deps.carrierPolicy.serviceAreaOf(market, dropoff.stop.postcode);
+  const dropoffArea = await serviceAreaOrUnreadable(deps, context, dropoff.stop.postcode);
+  if (dropoffArea === UNREADABLE) return err(UNAVAILABLE);
   // With no fleet on for the Market nothing is read; the pickup is read below.
   if (!deps.fleets.all().some((gateway) => gateway.capabilities(market) !== null)) {
     log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', sellerOrderId });
@@ -267,7 +275,8 @@ export async function bookCarrierDelivery(
     });
     return ok('no-carrier');
   }
-  const pickupArea = await deps.carrierPolicy.serviceAreaOf(market, pickupStop.stop.postcode);
+  const pickupArea = await serviceAreaOrUnreadable(deps, context, pickupStop.stop.postcode);
+  if (pickupArea === UNREADABLE) return err(UNAVAILABLE);
   const need: FleetNeed = {
     method: service.service.method,
     hasWindow: service.service.window !== null,

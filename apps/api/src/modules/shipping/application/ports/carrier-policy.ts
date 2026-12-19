@@ -35,8 +35,9 @@ export interface CarrierPolicy {
   fleetDisplayName(market: MarketContext, fleet: FleetCode): string;
 
   /**
-   * The code of the ServiceArea a postcode falls in, whatever its flags; null when none, and when
-   * the areas cannot be read (fail closed).
+   * The code of the ServiceArea a postcode falls in, whatever its flags; null when none. Throws
+   * when the areas cannot be read (never null for it: a fleet limited to trips outside the city
+   * areas takes null as "outside"); the caller answers that it is unavailable, to be retried.
    */
   serviceAreaOf(market: MarketContext, postcode: string): Promise<string | null>;
 }
