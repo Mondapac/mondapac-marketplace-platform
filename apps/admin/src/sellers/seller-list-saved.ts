@@ -22,7 +22,12 @@ export const LIST_KEY = 'admin.sellers.list';
 export interface SavedPayload {
   readonly v: 1;
   readonly view: Tab;
-  readonly filters?: { kind?: string; outsideArea?: string; areaCode?: string };
+  readonly filters?: {
+    kind?: string;
+    outsideArea?: string;
+    areaCode?: string;
+    activityId?: string;
+  };
   readonly sort?: Sort;
   readonly direction?: Direction;
 }
@@ -58,6 +63,7 @@ export function queryOf(payload: SavedPayload): Query {
     ...(strings['kind'] === undefined ? {} : { kind: strings['kind'] }),
     ...(strings['outsideArea'] === 'true' ? { outsideArea: 'true' } : {}),
     ...(strings['areaCode'] === undefined ? {} : { areaCode: strings['areaCode'] }),
+    ...(strings['activityId'] === undefined ? {} : { activityId: strings['activityId'] }),
   });
   const sort = SORTS.find((value) => value === payload.sort) ?? DEFAULT_QUERY.sort;
   const direction: Direction =

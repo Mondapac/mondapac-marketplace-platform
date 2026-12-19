@@ -33,6 +33,7 @@ import {
   DEFAULT_COLUMNS,
   DEFAULT_QUERY,
   MAX_PAGED_ROWS,
+  NO_ACTIVITY,
   PAGE_SIZES,
   SEARCH_MAX,
   SEARCH_MIN,
@@ -52,6 +53,7 @@ import {
   type OptionalColumn,
   type Query,
 } from './seller-list-query.ts';
+import { useActivityNames } from './use-activity-names.ts';
 import { LIST_KEY, payloadOf, queryOf, type SavedPayload } from './seller-list-saved.ts';
 import { SellersBulk } from './sellers-bulk.tsx';
 import { HealthCell, StatusCell } from './sellers-cells.tsx';
@@ -165,6 +167,8 @@ export function SellersList({
     },
   });
   const [areas, setAreas] = useState<SellerSuperPage['areas']>([]);
+  // The business activities, for the Activity column and filter; empty when they cannot be read.
+  const activities = useActivityNames();
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [columns, setColumns] = useState<readonly OptionalColumn[]>(DEFAULT_COLUMNS);
@@ -296,6 +300,11 @@ export function SellersList({
   const valueLabel = (field: FilterField, value: string): string => {
     if (field === 'kind') return t(`kind.${value === 'identity-change' ? value : 'onboarding'}`);
     if (field === 'outsideArea') return t('filter.outside-area-yes');
+    if (field === 'activityId') {
+      return value === NO_ACTIVITY
+        ? t('filter.activity-none')
+        : (activities.find((activity) => activity.id === value)?.name ?? value);
+    }
     return areas.find((area) => area.code === value)?.name ?? areaName(value) ?? value;
   };
   const chips = [
@@ -308,7 +317,7 @@ export function SellersList({
             onRemove: () => list.reset({ q: '' }),
           },
         ]),
-    ...(['kind', 'outsideArea', 'areaCode'] as const).flatMap((field) => {
+    ...(['kind', 'outsideArea', 'areaCode', 'activityId'] as const).flatMap((field) => {
       const value = filters[field];
       return value === undefined
         ? []
@@ -377,6 +386,29 @@ export function SellersList({
               <span className="text-fg-muted">{t('not-given')}</span>
             ),
         };
+      case 'activity': {
+        return {
+          id,
+          header: t('col.activity'),
+          cell: (row) => {
+            if (row.activityCount === undefined)
+              return <span className="text-fg-muted">{'—'}</span>;
+            if (row.activityCount === 0) {
+              return <span className="text-fg-muted">{t('activity-none')}</span>;
+            }
+            const main = activities.find((activity) => activity.id === row.mainActivityId)?.name;
+            const extra = row.activityCount - 1;
+            return (
+              <span className="block min-w-0 wrap-anywhere">
+                {main ?? t('activity-unknown')}
+                {extra > 0 ? (
+                  <span className="text-fg-muted">{` ${t('activity-more', { count: extra })}`}</span>
+                ) : null}
+              </span>
+            );
+          },
+        };
+      }
       case 'submitted':
         return {
           id,
@@ -623,6 +655,7 @@ export function SellersList({
                   view={query.view}
                   filters={filters}
                   areas={areas}
+                  activities={activities}
                   onApply={(next) => list.change({ filters: next })}
                   close={close}
                 />

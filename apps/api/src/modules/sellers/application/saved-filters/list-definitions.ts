@@ -71,6 +71,9 @@ function sellerListProblems(payload: ClosedListPayload): readonly Problem[] {
   if (filters['areaCode'] !== undefined && isStateTab(tab)) {
     problems.push({ path: 'payload.filters.areaCode', code: 'outside-view' });
   }
+  if (filters['activityId'] !== undefined && isStateTab(tab)) {
+    problems.push({ path: 'payload.filters.activityId', code: 'outside-view' });
+  }
   if (isStateTab(tab)) {
     if (payload.sort !== undefined && payload.sort !== 'queue') {
       problems.push({ path: 'payload.sort', code: 'outside-view' });
@@ -81,6 +84,9 @@ function sellerListProblems(payload: ClosedListPayload): readonly Problem[] {
   }
   return problems;
 }
+
+/** An activity of the Sellers list filter: its id, or `none` for sellers with no activity. */
+const ACTIVITY_FILTER = /^(?:none|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 const SELLER_LIST: ListDefinition = {
   listKey: 'admin.sellers.list',
@@ -95,6 +101,7 @@ const SELLER_LIST: ListDefinition = {
       ['kind', { kind: 'word', values: LIST_KINDS }],
       ['outsideArea', { kind: 'flag' }],
       ['areaCode', { kind: 'text', pattern: AREA_CODE }],
+      ['activityId', { kind: 'text', pattern: ACTIVITY_FILTER }],
     ],
     sorts: ['queue', 'name'],
     check: sellerListProblems,

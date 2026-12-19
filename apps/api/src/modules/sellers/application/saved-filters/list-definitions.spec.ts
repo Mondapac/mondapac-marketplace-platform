@@ -106,6 +106,8 @@ describe('the sellers saved-filter lists', () => {
       ['awaiting-review', { kind: 'identity-change', areaCode: 'greater-brisbane' }, 'name', 'asc'],
       ['incomplete', { outsideArea: true, areaCode: 'akl-1' }, 'queue', 'desc'],
       ['all', { areaCode: 'greater-brisbane' }, 'name', 'desc'],
+      ['all', { activityId: 'none' }, 'queue', 'desc'],
+      ['incomplete', { activityId: '01990000-0000-7000-8000-000000000a01' }, 'queue', 'desc'],
       ['changes-needed', undefined, 'queue', 'desc'],
       ['not-approved', undefined, undefined, undefined],
       ['approved', undefined, 'queue', undefined],
@@ -147,6 +149,11 @@ describe('the sellers saved-filter lists', () => {
         { v: 1, view: 'incomplete', filters: { outsideArea: 'true' } },
         'payload.filters.outsideArea',
         'type',
+      ],
+      [
+        { v: 1, view: 'all', filters: { activityId: 'General' } },
+        'payload.filters.activityId',
+        'format',
       ],
       [
         { v: 1, view: 'all', filters: { areaCode: 'Greater Brisbane' } },

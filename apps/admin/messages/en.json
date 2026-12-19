@@ -1255,6 +1255,7 @@
         "health": "Health",
         "kind": "Submission",
         "area": "Service area",
+        "activity": "Business activity",
         "submitted": "Submitted",
         "changed": "Last change",
         "seller-id": "Seller ID",
@@ -1298,6 +1299,9 @@
         "no-match-help": "Change or clear the search and filters to see more sellers."
       },
       "not-given": "Not given",
+      "activity-none": "None",
+      "activity-unknown": "Unknown activity",
+      "activity-more": "+{count}",
       "search": {
         "label": "Search",
         "placeholder": "Store name or shop address",
@@ -1310,13 +1314,15 @@
         "name": {
           "kind": "Submission",
           "outsideArea": "Outside the service area",
-          "areaCode": "Service area"
+          "areaCode": "Service area",
+          "activityId": "Business activity"
         },
         "kind": {
           "onboarding": "New application",
           "identity-change": "Change request"
         },
-        "outside-area-yes": "Only outside the area"
+        "outside-area-yes": "Only outside the area",
+        "activity-none": "No business activity"
       },
       "sort": {
         "by": "Sort by",
