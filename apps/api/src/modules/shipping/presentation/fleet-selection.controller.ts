@@ -113,7 +113,7 @@ export class FleetSelectionController {
     summary: 'The changes of the delivery fleets page',
     description:
       'Needs shipping.fleet-selection.view. Newest first: when, who (a display name, never an ' +
-      'email) and the names of the fields that changed, never their values, from the audit log: ' +
+      'email) and the fields that changed with their plain values before and after (changes), from the audit log: ' +
       'a model made or edited, the active model of a method, a reliability score. Paged with ' +
       'after (the next of the previous page) and limit (1 to 50, default 20).',
   })

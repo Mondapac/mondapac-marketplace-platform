@@ -33,6 +33,7 @@ import { ViewAccountDeletionSettings } from '../../src/modules/customers/applica
 import { CUSTOMERS_AUDIT_ACTIONS } from '../../src/modules/customers/domain/audit';
 import { CUSTOMERS_EVENTS } from '../../src/modules/customers/domain/events';
 import { ConfigAddressPolicy } from '../../src/modules/customers/infrastructure/config-address-policy';
+import { PrismaFoodPreferencesRepository } from '../../src/modules/customers/infrastructure/prisma-food-preferences.repository';
 import { PrismaCustomerReadModelRepository } from '../../src/modules/customers/infrastructure/prisma-customer-read-models.repository';
 import { PrismaAccountDeletionRequestRepository } from '../../src/modules/customers/infrastructure/prisma-account-deletion-request.repository';
 import { PrismaAccountDeletionSettingsRepository } from '../../src/modules/customers/infrastructure/prisma-account-deletion-settings.repository';
@@ -374,6 +375,7 @@ describe.each(TEST_MARKETS)(
         requests: new PrismaAccountDeletionRequestRepository(db.service),
         addresses,
         readModels: new PrismaCustomerReadModelRepository(db.service),
+        foodPreferences: new PrismaFoodPreferencesRepository(db.service),
         accountDeletionSettings: settingsRepo(),
         ids,
         clock,
@@ -559,7 +561,7 @@ describe.each(TEST_MARKETS)(
       expect((await rows(BUYER)).map((r) => r.status)).toEqual(['completed']);
     });
 
-    it('the executor deletes the address rows of the account only and closes the request once', async () => {
+    it('the executor deletes the address and food preference rows of the account only and closes the request once', async () => {
       await ask();
       for (const [n, owner] of [
         [1, BUYER],
@@ -573,6 +575,21 @@ describe.each(TEST_MARKETS)(
             sealed: SEALED,
             countryCode: 'AU',
             isDefault: false,
+            createdAt: T0,
+            updatedAt: T0,
+          });
+          return ok(undefined);
+        });
+      }
+      // DA5: each buyer has food preferences; only the erased account's go.
+      for (const owner of [BUYER, OTHER_BUYER]) {
+        await db.unitOfWork.run(market, async () => {
+          await new PrismaFoodPreferencesRepository(db.service).save(market, {
+            accountId: owner,
+            sealed: SEALED,
+            consentVersion: 'food-preferences-1',
+            consentSource: 'account',
+            consentedAt: T0,
             createdAt: T0,
             updatedAt: T0,
           });
@@ -594,6 +611,12 @@ describe.each(TEST_MARKETS)(
         [code, [BUYER, OTHER_BUYER]],
       );
       expect(left.rows).toEqual([{ account_id: OTHER_BUYER }]);
+      const food = await sql.query<{ account_id: string }>(
+        `SELECT account_id FROM customers.food_preferences
+          WHERE market_id = $1 AND account_id = ANY($2::uuid[])`,
+        [code, [BUYER, OTHER_BUYER]],
+      );
+      expect(food.rows).toEqual([{ account_id: OTHER_BUYER }]);
       expect((await rows(BUYER)).map((r) => r.status)).toEqual(['completed']);
       expect(await rows(OTHER_BUYER)).toEqual([]);
       const completed = await sql.query(

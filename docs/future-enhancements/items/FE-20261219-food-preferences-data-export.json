@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-food-preferences-data-export",
+  "area": "users",
+  "title": "Buyer food preferences in the personal data export",
+  "desc": "Plan section 11 says the buyer's food preferences appear in their personal data export. No buyer personal data export exists yet; when it is built, it must include customers.food_preferences (codes, consent version, source and date), opened with the account's subject key.",
+  "src": "DA5 build (PR 1), 2026-12-19",
+  "date": "2026-12-19",
+  "trig": "When a buyer personal data export (access request) is built",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -17,6 +17,7 @@ vi.mock('./server-fetch.ts', () => ({ serverGet: mocks.serverGet }));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 vi.mock('next-intl/server', () => ({
   getTranslations: () => Promise.resolve((key: string) => key),
+  getLocale: () => Promise.resolve('en'),
 }));
 vi.mock('./settings-shell.tsx', () => ({
   SettingsShell: ({ children, title }: { children: React.ReactNode; title: string }) => (
@@ -24,7 +25,9 @@ vi.mock('./settings-shell.tsx', () => ({
   ),
 }));
 vi.mock('../store-profile/store-profile.tsx', () => ({
-  StoreProfile: ({ canEdit }: { canEdit: boolean }) => <section data-can-edit={String(canEdit)} />,
+  StoreProfile: ({ canEdit, requestChange }: { canEdit: boolean; requestChange: boolean }) => (
+    <section data-can-edit={String(canEdit)} data-request-change={String(requestChange)} />
+  ),
 }));
 
 import StoreProfilePage from '../../app/(shell)/settings/store-profile/page.tsx';
@@ -83,6 +86,62 @@ describe('loadStoreProfilePage', () => {
     },
   );
 
+  describe('the Business activities card', () => {
+    const ACTIVITY_KEYS = [
+      'sellers.store-profile.view',
+      'sellers.business-identity.edit',
+      'catalog.own-product.edit',
+    ];
+    const REQUESTS = {
+      assigned: { mainActivityId: null, extraActivityIds: [] },
+      open: null,
+      latest: [],
+    };
+    const CATALOGUE = { items: [], defaultLocale: 'en' };
+
+    it('reads the requests and the activities for a member who may ask for a change', async () => {
+      signedIn({ permissionKeys: ACTIVITY_KEYS });
+      mocks.serverGet.mockImplementation((path: string) =>
+        Promise.resolve(
+          path === 'sellers/own-activity-requests'
+            ? { kind: 'ok', body: REQUESTS }
+            : path === 'catalog/own/business-activities'
+              ? { kind: 'ok', body: CATALOGUE }
+              : { kind: 'ok', body: VIEW },
+        ),
+      );
+
+      expect(await loadStoreProfilePage()).toMatchObject({
+        kind: 'ok',
+        activities: { requests: REQUESTS, catalogue: CATALOGUE },
+      });
+    });
+
+    it('is hidden, with no read, without the permission to ask', async () => {
+      signedIn();
+
+      expect(await loadStoreProfilePage()).toMatchObject({ kind: 'ok', activities: 'hidden' });
+      expect(mocks.serverGet).not.toHaveBeenCalledWith('sellers/own-activity-requests');
+    });
+
+    it('is unavailable, while the rest of the page still shows, when a read fails', async () => {
+      signedIn({ permissionKeys: ACTIVITY_KEYS });
+      mocks.serverGet.mockImplementation((path: string) =>
+        Promise.resolve(
+          path === 'catalog/own/business-activities'
+            ? { kind: 'unavailable' }
+            : { kind: 'ok', body: VIEW },
+        ),
+      );
+
+      expect(await loadStoreProfilePage()).toMatchObject({
+        kind: 'ok',
+        view: VIEW,
+        activities: 'unavailable',
+      });
+    });
+  });
+
   it('sends a seller who is not approved to the setup, before any read', async () => {
     signedIn({ sellerAccessState: 'pending' });
 
@@ -127,7 +186,15 @@ describe('loadStoreProfilePage', () => {
 });
 
 describe('the Store profile page', () => {
-  const render = async () => renderToStaticMarkup(await StoreProfilePage());
+  const render = async (query: Record<string, string> = {}) =>
+    renderToStaticMarkup(await StoreProfilePage({ searchParams: Promise.resolve(query) }));
+
+  it('opens the activity request at once when asked by the link of a "no activity" message', async () => {
+    signedIn();
+
+    expect(await render({ request: 'business-activity' })).toContain('data-request-change="true"');
+    expect(await render()).toContain('data-request-change="false"');
+  });
 
   it('renders the editable profile for an owner', async () => {
     signedIn();

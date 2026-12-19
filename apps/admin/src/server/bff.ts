@@ -134,6 +134,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // export as a file (the chosen ids or the list's own query).
     'sellers/admin/health-queue/list',
     'sellers/admin/health-queue/export',
+    // Sellers' business activity change requests as a super list (sellers, business activities v2
+    // phase 3; query: `view`, `q`, `activityId`, `sellerId`, `from`, `to`, `sort`, `direction`,
+    // `paging`, `page`, `pageSize`), how many are open (Requests (n)) and the list as a file.
+    'sellers/admin/activity-requests',
+    'sellers/admin/activity-requests/count',
+    'sellers/admin/activity-requests/export',
     // The open issuer requests as a super list (certification; query: `view`, `type`, `q`,
     // `sellerId`, `from`, `to`, `sort`, `direction`, `paging`, `page`, `pageSize`) and its export
     // as a file (the chosen ids or the list's own query). One request is read by its page server.
@@ -348,6 +354,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/ai-models/in-house',
     // The Offer review policy (settings; keys settings.offer-review.view / .manage).
     'settings/admin/offer-review',
+    // The Food data page (settings; keys settings.food-data.view / .manage).
+    'settings/admin/food-data',
     // The Order acceptance settings (settings; keys settings.order-acceptance.view / .manage).
     'settings/admin/order-acceptance',
     // The footer Social media settings (settings; keys settings.social-media.view / .manage).
@@ -460,6 +468,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',
+    // The Food data page (settings): every changed setting with its `expectedVersion`,
+    // all or nothing; protected key settings.food-data.manage, a fresh two-step code each save.
+    'settings/admin/food-data',
     // The storefront Appearance logo (storefront): the slots, the footer switch, the alt text and
     // `expectedVersion`.
     'storefront/admin/appearance/logo',
@@ -681,6 +692,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   POST: [
+    // A seller's business activity change request approved (two-step code) or turned down with a
+    // reason, with the version seen (sellers, business activities v2 phase 3).
+    'sellers/admin/activity-requests/:id/approve',
+    'sellers/admin/activity-requests/:id/turn-down',
     // A business activity made inactive (its sellers move; two-step code) or active again.
     'catalog/admin/business-activities/:id/deactivate',
     'catalog/admin/business-activities/:id/activate',
@@ -899,6 +914,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Decide a seller's size request with the version seen (catalog, variants V7).
     // Approve or reject up to 50 rows of a queue at once (each row is decided as the caller).
     'catalog/admin/variant-requests/bulk-decide',
+    // Approve or turn down up to 50 business activity change requests (sellers; two-step code).
+    'sellers/admin/activity-requests/bulk',
     'catalog/admin/topic-suggestions/bulk-decide',
     'catalog/admin/category-proposals/bulk-decide',
     'catalog/admin/review-queue/bulk-decide',
@@ -1864,6 +1881,33 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'paging',
     'page',
     'pageSize',
+  ],
+  // The view, filters, sort and page mode of the business activity Requests queue (the API validates).
+  'sellers/admin/activity-requests': [
+    'view',
+    'q',
+    'activityId',
+    'sellerId',
+    'from',
+    'to',
+    'sort',
+    'direction',
+    'paging',
+    'page',
+    'pageSize',
+  ],
+  'sellers/admin/activity-requests/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'q',
+    'activityId',
+    'sellerId',
+    'from',
+    'to',
+    'sort',
+    'direction',
   ],
   'sellers/admin/health-queue/export': [
     'format',
@@ -3025,6 +3069,33 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     page: /^[1-9][0-9]{0,4}$/,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
+  'sellers/admin/activity-requests': {
+    view: /^(open|approved|turned-down|withdrawn|all)$/,
+    // A store name prefix, no control characters (the API keys it and checks the length again).
+    q: /^[^\p{Cc}]{1,100}$/u,
+    activityId: UUID,
+    sellerId: UUID,
+    from: ISO_INSTANT,
+    to: ISO_INSTANT,
+    sort: /^(requested|decided)$/,
+    direction: /^(asc|desc)$/,
+    paging: /^(pages|prev-next)$/,
+    page: /^[1-9][0-9]{0,4}$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+  },
+  'sellers/admin/activity-requests/export': {
+    format: /^(csv|xlsx)$/,
+    columns: /^(current|decided-by|request-id)(,(current|decided-by|request-id)){0,2}$/,
+    ids: UUID_LIST_200,
+    view: /^(open|approved|turned-down|withdrawn|all)$/,
+    q: /^[^\p{Cc}]{1,100}$/u,
+    activityId: UUID,
+    sellerId: UUID,
+    from: ISO_INSTANT,
+    to: ISO_INSTANT,
+    sort: /^(requested|decided)$/,
+    direction: /^(asc|desc)$/,
+  },
   'sellers/admin/health-queue/export': {
     format: /^(csv|xlsx)$/,
     columns: /^(seller-id|day)(,(seller-id|day)){0,1}$/,
@@ -3784,6 +3855,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'languages/admin/translation-list/export:ids': 7400,
   'settings/admin/content/blocked-words/export:ids': 7400,
   'sellers/admin/health-queue/export:ids': 7400,
+  'sellers/admin/activity-requests/export:ids': 7400,
   'certification/admin/issuer-requests/export:ids': 7400,
   'certification/admin/seller-certificates/export:ids': 7400,
   'commission-payouts/admin/sellers/:id/ledger/export:ids': 7400,
@@ -3861,6 +3933,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'commission-payouts/admin/sellers/:id/ledger/export',
   'commission-payouts/admin/sellers/:id/payout-holds/export',
   'sellers/admin/:id/activity/export',
+  // Business activities v2 phase 3: a bad `ids` or filter refuses, never widens the file.
+  'sellers/admin/activity-requests/export',
 ]);
 
 /** The first known key of a strict target whose value cannot cross, or null. */

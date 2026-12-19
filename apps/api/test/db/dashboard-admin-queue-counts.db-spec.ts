@@ -67,6 +67,8 @@ describe.each(TEST_MARKETS)('dashboard admin queue counts in market %s (database
       'pricing.priceHolds': (stale) => pricing.priceHolds(market, NOW, stale),
       'sellers.applications': (stale) => sellers.applications(market, NOW, stale),
       'sellers.unhealthySellers': () => sellers.unhealthySellers(market, NOW),
+      'sellers.activityChangeRequests': (stale) =>
+        sellers.activityChangeRequests(market, NOW, stale),
       'payments.failedWebhooks': (stale) => payments.failedWebhooks(market, NOW, stale),
       'payments.restrictedAccounts': (stale) => payments.restrictedAccounts(market, NOW, stale),
       'commissionPayouts.failedPayouts': (stale) => payouts.failedPayouts(market, NOW, stale),
@@ -95,6 +97,7 @@ describe.each(TEST_MARKETS)('dashboard admin queue counts in market %s (database
     'pricing.priceHolds',
     'sellers.applications',
     'sellers.unhealthySellers',
+    'sellers.activityChangeRequests',
     'payments.failedWebhooks',
     'payments.restrictedAccounts',
     'commissionPayouts.failedPayouts',

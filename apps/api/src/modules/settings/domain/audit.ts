@@ -129,6 +129,7 @@ export const SETTING_TARGET_IDS = [
   // Storefront product listings (lazy load phase 1).
   'storefront-listing-style',
   // Allergen data entry (diet and allergen plan, DA1).
+  'food-buyer-display',
   'food-entry-label-photo',
   'food-entry-barcode',
 ] as const;

@@ -1,7 +1,14 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { relativeTime, whoKind } from './change-time.ts';
-import { SettingsHistoryDrawer, type SettingsHistoryDrawerProps } from './settings-history.tsx';
+import { absoluteTime, relativeTime, whoKind } from './change-time.ts';
+import {
+  SettingsHistoryDrawer,
+  SettingsHistoryList,
+  type SettingsHistoryDrawerProps,
+  type SettingsHistoryItem,
+} from './settings-history.tsx';
 import { SettingsPage } from './settings-page.tsx';
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
@@ -46,6 +53,15 @@ describe('relativeTime', () => {
   it('reads a bad value as an empty text, and follows the locale', () => {
     expect(relativeTime('nope', 'en', now)).toBe('');
     expect(relativeTime('2026-10-29T12:00:00Z', 'de', now)).toBe('vorgestern');
+  });
+});
+
+describe('absoluteTime', () => {
+  it('gives the date and time in the locale and zone, and an empty text for a bad value', () => {
+    expect(absoluteTime('2026-12-18T00:45:00Z', 'en-AU', 'Australia/Brisbane')).toMatch(
+      /18 Dec 2026.*10:45/u,
+    );
+    expect(absoluteTime('nope', 'en-AU')).toBe('');
   });
 });
 
@@ -147,5 +163,48 @@ describe('SettingsHistoryDrawer', () => {
     expect(out).toContain('Show older');
     expect(out).toContain('Older changes could not be loaded.');
     expect(out).toContain('aria-label="Close history"');
+  });
+});
+
+describe('SettingsHistoryList', () => {
+  const item = (id: string, overrides: Partial<SettingsHistoryItem> = {}): SettingsHistoryItem => ({
+    id,
+    who: 'Sara K.',
+    when: '18 Dec 2026, 10:45 am',
+    whenHint: '2 days ago',
+    dateTime: '2026-12-18T00:45:00Z',
+    what: '1 setting changed',
+    changes: [{ label: 'Enabled', before: 'Off', after: 'On' }],
+    ...overrides,
+  });
+  const words = { setting: 'Setting', before: 'Before', after: 'After' };
+
+  it('puts who and when first with how long ago as the hint, and a named-only field has no Before', () => {
+    render(
+      <SettingsHistoryList
+        items={[item('a', { changes: [{ label: 'Logo', before: '', after: 'Changed' }] })]}
+        labels={words}
+      />,
+    );
+    const header = screen.getByRole('button', { expanded: true });
+    expect(header.textContent).toBe('▾Sara K. · 18 Dec 2026, 10:45 am1 setting changed');
+    expect(header.querySelector('time')?.getAttribute('title')).toBe('2 days ago');
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(rows.map((row) => row.textContent)).toEqual(['LogoAfter:Changed']);
+    // No heading, so the group names no region of its own.
+    expect(screen.queryByRole('region')).toBeNull();
+    cleanup();
+  });
+
+  it('keeps the cards the reader opened or closed when older changes are added', () => {
+    const view = render(<SettingsHistoryList items={[item('a'), item('b')]} labels={words} />);
+    const [first, second] = screen.getAllByRole('button');
+    fireEvent.click(first!);
+    fireEvent.click(second!);
+    view.rerender(<SettingsHistoryList items={[item('a'), item('b'), item('c')]} labels={words} />);
+    expect(
+      screen.getAllByRole('button').map((button) => button.getAttribute('aria-expanded')),
+    ).toEqual(['false', 'true', 'false']);
+    cleanup();
   });
 });

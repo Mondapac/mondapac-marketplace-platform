@@ -44,7 +44,10 @@ lives in this table (like `assistant.settings`). It moves when that store lands.
 Answers of GET, PUT, PUT protected and restore:
 `{ version, settings, sampleDataLock, envCeiling, lastChanged }`. `lastChanged` is
 `{ version, at, by }` or null at version 0. History items: version, when, who (display name,
-never an email) and the names of the changed fields, never their values.
+never an email), the names of the changed fields and `changes` (revision history phase 3): each
+plain field's value before and after, read from the stored versions (version 1 against the code
+defaults). An image, the address and the page templates are named only. The public contact
+fields show values because the storefront already publishes them (Hassan signed off, 2026-12-19).
 
 Refusals: `validation.failed` 400 with `details.fields[{path, code}]`; `access.denied` 403;
 `second-factor.required` or `second-factor.enrolment-required` 403 with `details.actionKey`;

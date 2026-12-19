@@ -328,6 +328,22 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   FoodFactsWarning: { noCustomerText: 'a warning code' },
   FoodFactsCheck: { noCustomerText: 'issue and warning codes' },
   ComputedDietThresholds: { noCustomerText: 'three numbers of the Market' },
+  FingerprintFacts: {
+    noCustomerText:
+      'FoodFacts plus the ingredients attribute value, read to fingerprint the facts; never written',
+  },
+  DietReviewState: {
+    noCustomerText:
+      'ids, codes, a fingerprint and the admin note (never shown to a buyer or the seller)',
+  },
+  DietReview: { noCustomerText: 'aggregate class around DietReviewState' },
+  VocabularyOption: {
+    noCustomerText:
+      'a copy of an AttributeOption read back for the buyer; the labels are checked where the option is saved',
+  },
+  FoodVocabularyEntry: { noCustomerText: 'a kernel code and the label of its AttributeOption' },
+  FoodVocabularyGroup: { noCustomerText: 'kernel codes' },
+  FoodVocabulary: { noCustomerText: 'lists of FoodVocabularyEntry and FoodVocabularyGroup, codes' },
   SellUnitOutcome: { noCustomerText: 'lists of SellUnitState' },
   ImportColumn: { noCustomerText: 'fixed header names of the import template' },
   IgnoredColumn: { noCustomerText: 'a header of the file, shown to the admin only' },
@@ -579,6 +595,11 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   },
   ActivityRevisionRecord: {
     noCustomerText: 'a stored revision of a business activity; see ActivityDefinition',
+  },
+  // Activity names for the sellers' change-request queue (business activities v2, phase 3).
+  BusinessActivityLabel: {
+    noCustomerText:
+      'the code, default-locale name and status of a business activity, read from BusinessActivityState; admin panel only',
   },
   RateVerdict: { noCustomerText: 'numbers' },
   SavedFilter: {

@@ -3,6 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
   AI_GATEWAY_EMERGENCY_STOP_CODE,
+  FOOD_BUYER_DISPLAY_CODE,
   FOOD_DATA_CODES,
   FOOD_ENTRY_BARCODE_CLEARED,
   FOOD_ENTRY_BARCODE_CODE,
@@ -19,6 +20,11 @@ import { FOOD_LABEL_READ_SWITCH_CODE, labelReadStatus } from './view-food-data-s
 
 /** The Market's Allergen data entry settings as `catalog` uses them (DA1). */
 export interface FoodDataSettings {
+  /**
+   * The buyer site shows diet and allergen data and offers Food preferences. False on an
+   * unreadable store: a buyer site that cannot tell shows none.
+   */
+  readonly buyerDisplay: boolean;
   /** The label photo reading is switched on for sellers (the AI Gateway still decides each call). */
   readonly labelPhoto: boolean;
   /**
@@ -46,6 +52,7 @@ function valuesOf(
   const number = (code: string) => Number(pick(code));
   const labelPhoto = pick(FOOD_ENTRY_LABEL_PHOTO_CODE) === 'on';
   return Object.freeze({
+    buyerDisplay: pick(FOOD_BUYER_DISPLAY_CODE) === 'on',
     labelPhoto,
     labelReadReady: labelReadStatus(stored, labelPhoto).ready,
     barcode: FOOD_ENTRY_BARCODE_CLEARED && pick(FOOD_ENTRY_BARCODE_CODE) === 'on',

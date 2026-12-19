@@ -3,7 +3,7 @@
 import { Banner, Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
-import { callApi } from '../../api/client.ts';
+import { isStepUpCancelled, useGuardedCall } from '../../step-up/step-up.tsx';
 
 export interface BulkRow {
   readonly id: string;
@@ -36,7 +36,8 @@ export interface BulkResult {
  * 2 confirmation that names how many rows and what follows, with focus on Cancel and a red
  * confirm. The server decides each row through the queue's own single decision, as the caller; a row
  * that changed or was decided meanwhile is skipped, never forced. The answer is told in the dialog
- * (done, skipped, failed) and closing it reads the list again.
+ * (done, skipped, failed) and closing it reads the list again. A route that asks a fresh two-step
+ * code gets it through the panel's step-up dialog; closing that dialog leaves this one as it was.
  */
 export function BulkDecideDialog({
   endpoint,
@@ -98,6 +99,7 @@ export function BulkDecideDialog({
   readonly onFinished: () => void;
 }) {
   const t = useTranslations('bulk-decide');
+  const call = useGuardedCall();
   const cancel = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
@@ -111,7 +113,7 @@ export function BulkDecideDialog({
     busy.current = true;
     setPending(true);
     setProblem(null);
-    const result = await callApi<BulkAnswer>(
+    const result = await call<BulkAnswer>(
       'POST',
       endpoint,
       {
@@ -146,6 +148,7 @@ export function BulkDecideDialog({
       onFinished();
       return;
     }
+    if (isStepUpCancelled(result)) return;
     if (result.failure.status === 401) {
       window.location.assign('/session-ended');
       return;

@@ -51,12 +51,14 @@ export interface MarketSettingRepository {
   lockPage(market: MarketContext, page: SettingsLockedPage): Promise<void>;
   /**
    * The latest `limit` history rows of one setting of the Market, newest version first (the
-   * primary key's order; G4d3).
+   * primary key's order; G4d3), below `beforeVersion` when given (the next page; revision history
+   * phase 3).
    */
   history(
     market: MarketContext,
     code: string,
     limit: number,
+    beforeVersion?: number,
   ): Promise<readonly MarketSettingHistoryRecord[]>;
   /** The history row that made `version` of one setting of the Market, or null (G4d3). */
   historyVersion(

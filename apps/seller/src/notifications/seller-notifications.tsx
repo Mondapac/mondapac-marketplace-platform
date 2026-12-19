@@ -18,6 +18,7 @@ import {
   DELIVERY_PROBLEM,
   CERTIFICATE_DECIDED,
   CERTIFICATE_ENDED,
+  ACTIVITY_REQUEST_DECIDED,
   CERTIFICATE_EXPIRING,
   IMAGE_TAKEN_DOWN,
   ISSUER_REQUEST_ANSWERED,
@@ -64,6 +65,7 @@ function lookOf(notice: ListedNotice): Look {
     outcome === 'rejected' ||
     outcome === 'changes-requested' ||
     outcome === 'not-accepted' ||
+    outcome === 'turned-down' ||
     cause !== undefined ||
     change === 'suspended' ||
     change === 'removed';
@@ -97,6 +99,8 @@ function lookOf(notice: ListedNotice): Look {
       return { icon: 'tag', tone: bad ? 'attention' : 'success', category: 'prices' };
     case ACCESS_CHANGED:
       return { icon: 'key', tone: 'neutral', category: 'account' };
+    case ACTIVITY_REQUEST_DECIDED:
+      return { icon: 'store', tone: bad ? 'attention' : 'success', category: 'account' };
     case REVIEW_POSTED:
       // A low rating is the one a seller wants to answer first.
       return {
@@ -124,6 +128,8 @@ function hrefOf(notice: ListedNotice): string | null {
     case ORDER_PAID:
     case ORDER_ANSWER_SOON:
       return sellerOrderId ? `/orders/${sellerOrderId}` : '/orders';
+    case ACTIVITY_REQUEST_DECIDED:
+      return '/settings/store-profile#business-activities';
     case LOW_STOCK:
       return offerId ? `/offers/${offerId}/stock` : null;
     case PRICE_HOLD_DECIDED:
@@ -213,6 +219,8 @@ export function SellerNotifications({ csrfToken }: { readonly csrfToken: string 
         return t.rich('kind.certificate-ended', { strong, cause: key(p.cause) });
       case ISSUER_REQUEST_ANSWERED:
         return t.rich('kind.issuer-request-answered', { strong, outcome: key(p.outcome) });
+      case ACTIVITY_REQUEST_DECIDED:
+        return t.rich('kind.activity-request-decided', { strong, outcome: key(p.outcome) });
       case OFFER_PUBLISHED:
         return t.rich('kind.offer-published', { strong });
       case OFFER_CHANGES_REQUESTED:

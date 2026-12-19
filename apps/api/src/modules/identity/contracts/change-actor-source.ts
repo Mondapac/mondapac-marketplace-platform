@@ -6,6 +6,7 @@ import {
 } from '../../../platform/audit/audit-trail-reader';
 import {
   CHANGE_TRAIL,
+  ChangeActorsRefused,
   ChangeTrail,
   type ChangeActorLabel,
   type ChangeActorSource,
@@ -27,7 +28,7 @@ export function changeActorSourceOf(identity: IdentityFacade): ChangeActorSource
     ): Promise<ReadonlyMap<string, ChangeActorLabel>> {
       if (accountIds.length === 0) return new Map();
       const result = await identity.changeActors(context, accountIds as readonly Id<'Account'>[]);
-      if (!result.ok) throw new Error(`identity.changeActors refused: ${result.error.code}`);
+      if (!result.ok) throw new ChangeActorsRefused(result.error.code);
       return new Map(
         result.value.map((row) => [
           row.accountId,

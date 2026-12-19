@@ -60,6 +60,19 @@ export class PrismaBusinessActivityReader implements BusinessActivityReader {
     return new Set(rows.map((row) => row.id as Id<'BusinessActivity'>));
   }
 
+  async byIds(
+    market: MarketContext,
+    ids: readonly Id<'BusinessActivity'>[],
+  ): Promise<readonly BusinessActivityState[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.tx(market).catalogBusinessActivity.findMany({
+      where: { marketId: market.marketId, id: { in: [...ids] } },
+      include: ACTIVITY_INCLUDE,
+      orderBy: [{ code: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(activityStateOf);
+  }
+
   async publishedProductCount(
     market: MarketContext,
     categoryIds: readonly Id<'Category'>[],

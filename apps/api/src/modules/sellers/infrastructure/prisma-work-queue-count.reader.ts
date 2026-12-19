@@ -56,4 +56,27 @@ export class PrismaSellersWorkQueueCountReader implements SellersWorkQueueCountR
     );
     return { count: found.sellers.length, overdue: 0, oldestAt: null };
   }
+
+  async activityChangeRequests(
+    market: MarketContext,
+    _now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount> {
+    // The queue index (market_id, status, requested_at, id) serves all three.
+    const requests = this.prisma.tx(market).sellersSellerActivityChangeRequest;
+    const where = { marketId: market.marketId, status: 'open' };
+    const [all, overdue] = await Promise.all([
+      requests.aggregate({ where, _count: { _all: true }, _min: { requestedAt: true } }),
+      requests.count({ where: { ...where, requestedAt: { lt: toDate(staleBefore) } } }),
+    ]);
+    const oldest = all._min.requestedAt;
+    return {
+      count: all._count._all,
+      overdue,
+      oldestAt:
+        all._count._all === 0 || oldest === null
+          ? null
+          : Temporal.Instant.fromEpochMilliseconds(oldest.getTime()),
+    };
+  }
 }

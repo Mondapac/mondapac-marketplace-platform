@@ -1,19 +1,28 @@
 import { LoadError, SettingsPage } from '@mondapac/ui';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { SettingsNoAccess } from '../../../../src/settings/settings-no-access.tsx';
 import { SettingsShell } from '../../../../src/server/settings-shell.tsx';
 import { loadStoreProfilePage } from '../../../../src/server/store-profile-page.ts';
 import { StoreProfile } from '../../../../src/store-profile/store-profile.tsx';
 import { STORE_PROFILE_EDIT_PERMISSION } from '../../../../src/store-profile/types.ts';
+import {
+  REQUEST_CHANGE_QUERY,
+  REQUEST_CHANGE_VALUE,
+} from '../../../../src/store-profile/business-activities.ts';
 
 export async function generateMetadata() {
   const t = await getTranslations();
   return { title: t('store-profile.title') };
 }
 
-export default async function StoreProfilePage() {
+export default async function StoreProfilePage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<Readonly<Record<string, string | string[] | undefined>>>;
+}) {
   const t = await getTranslations();
   const page = await loadStoreProfilePage();
+  const query = await searchParams;
   if (page.kind === 'unavailable') {
     const error = (
       <LoadError
@@ -53,6 +62,9 @@ export default async function StoreProfilePage() {
         settings={page.settings}
         csrfToken={page.session.csrfToken}
         canEdit={page.session.permissionKeys.includes(STORE_PROFILE_EDIT_PERMISSION)}
+        activities={page.activities}
+        locale={await getLocale()}
+        requestChange={query[REQUEST_CHANGE_QUERY] === REQUEST_CHANGE_VALUE}
       />
     </SettingsShell>
   );

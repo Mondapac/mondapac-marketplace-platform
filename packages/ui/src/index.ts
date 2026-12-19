@@ -131,6 +131,7 @@ export {
   type SegmentedControlProps,
   type SegmentedOption,
 } from './form/segmented-control.tsx';
+export { ChoiceChips, type ChoiceChipOption, type ChoiceChipsProps } from './form/choice-chips.tsx';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './form/radio-group.tsx';
 export { ActionRow, type ActionRowProps } from './form/action-row.tsx';
 export { FieldAction, type FieldActionProps } from './form/field-action.tsx';
@@ -201,6 +202,7 @@ export {
 export { NoAccess, type NoAccessProps } from './settings/no-access.tsx';
 export { SettingsTitle } from './settings/settings-title.tsx';
 export {
+  absoluteTime,
   relativeTime,
   whoKind,
   type ChangeByKind,
@@ -208,10 +210,22 @@ export {
   type WhoKind,
 } from './settings/change-time.ts';
 export {
+  formatChangeValue,
+  humanCode,
+  humanField,
+  isFieldChange,
+  settingsChangeRows,
+  type ChangeValueData,
+  type ChangeWords,
+  type FieldChangeData,
+} from './settings/change-values.ts';
+export {
   SettingsHistoryDrawer,
+  SettingsHistoryList,
   useSettingsHistory,
   type HistoryPageData,
   type SettingsHistoryDrawerProps,
+  type SettingsChangeRow,
   type SettingsHistoryItem,
   type SettingsHistoryState,
 } from './settings/settings-history.tsx';

@@ -436,3 +436,27 @@ model CustomersSellerAttribution {
   @@map("seller_attributions")
   @@schema("customers")
 }
+
+/// A buyer's food preferences (diet and allergen plan, DA5): kept only with the buyer's explicit
+/// consent, one row per account and Market, erased with the account. Health-related personal data:
+/// never shown to a seller or an admin, never used for "For you", promotions or analytics.
+model CustomersFoodPreferences {
+  marketId          String   @map("market_id") @db.VarChar(8)
+  tenantId          String   @map("tenant_id")
+  /// The buyer account (identity), a plain id with no foreign key.
+  accountId         String   @map("account_id") @db.Uuid
+  /// Personal; the canonical JSON of the codes (allergens with their level, diets), sealed under
+  /// the account's subject key.
+  contentCiphertext String   @map("content_ciphertext")
+  /// The version of the consent text the buyer agreed to (e.g. food-preferences-1).
+  consentVersion    String   @map("consent_version") @db.VarChar(32)
+  /// Where the consent was given: account or assistant.
+  consentSource     String   @map("consent_source") @db.VarChar(16)
+  consentedAt       DateTime @map("consented_at") @db.Timestamptz(6)
+  createdAt         DateTime @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@id([marketId, accountId])
+  @@map("food_preferences")
+  @@schema("customers")
+}
