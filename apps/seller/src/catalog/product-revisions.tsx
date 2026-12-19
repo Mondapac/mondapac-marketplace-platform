@@ -194,7 +194,7 @@ export function ProductRevisions({ productId }: { readonly productId: string }) 
       // Waiting, or replaced before anyone decided: the card never opens on nothing.
       facts.push({
         label: t('fact.decision'),
-        value: entry.current === 'pending' ? t('waiting') : t('no-decision'),
+        value: entry.current === 'pending' ? t('pending') : t('no-decision'),
       });
     }
     const outcome = decision?.outcome;

@@ -85,7 +85,7 @@ describe('ProductRevisions (seller)', () => {
     expect(newest.textContent).toContain('Ali R.');
     expect(newest.textContent).toContain('Waiting for review');
     // The open card never shows an empty body: the waiting state is its decision.
-    expect(screen.getByText('Waiting for review', { selector: 'dd' })).toBeTruthy();
+    expect(screen.getByText('Not decided yet', { selector: 'dd' })).toBeTruthy();
 
     const override = screen.getByRole('button', { name: /Version 2/ });
     expect(override.getAttribute('aria-expanded')).toBe('false');
@@ -101,6 +101,44 @@ describe('ProductRevisions (seller)', () => {
     expect(sentBack.querySelector('time')?.className).toContain('whitespace-nowrap');
     expect(screen.getByText('The photos need changes')).toBeTruthy();
     expect(screen.getByText('Showing 3 of 3 versions')).toBeTruthy();
+  });
+
+  it('words a team not yet named, a withdrawal and an unknown reason', async () => {
+    call.mockResolvedValueOnce(
+      page(
+        [
+          entry(2, {
+            by: { kind: 'team', displayName: null },
+            decision: {
+              outcome: 'superseded',
+              publishKind: null,
+              supersededCause: 'withdrawn',
+              reasonCode: null,
+              at: '2026-12-18T11:00:00Z',
+              by: { kind: 'team', displayName: null },
+            },
+          }),
+          entry(1, {
+            decision: {
+              outcome: 'changes-requested',
+              publishKind: null,
+              supersededCause: null,
+              reasonCode: 'something-new',
+              at: '2026-12-17T11:00:00Z',
+              by: { kind: 'platform', displayName: null },
+            },
+          }),
+        ],
+        null,
+        2,
+      ),
+    );
+    mount();
+    const newest = await screen.findByRole('button', { name: /Version 2/ });
+    expect(newest.textContent).toContain('Your team');
+    expect(screen.getByText('Withdrawn by your team', { selector: 'dd' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Version 1/ }));
+    expect(screen.getByText('A problem we explained in the email we sent you')).toBeTruthy();
   });
 
   it('pages with Show older and says when an older page fails', async () => {

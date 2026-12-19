@@ -106,7 +106,7 @@ describe('ProductRevisions', () => {
     // One label beside the title: this page's revision; its waiting state moves into the card.
     expect(within(cards[0]!).getByText('This version')).toBeTruthy();
     expect(within(cards[0]!).queryByText('Waiting for review')).toBeNull();
-    expect(screen.getByText('Waiting for review', { selector: 'dd' })).toBeTruthy();
+    expect(screen.getByText('Not decided yet', { selector: 'dd' })).toBeTruthy();
     expect(screen.getByRole('list', { name: 'Revisions of this product' }).tagName).toBe('OL');
     // The page's own version links nowhere.
     expect(screen.queryByRole('link', { name: 'Compare with published' })).toBeNull();
@@ -234,7 +234,7 @@ describe('ProductRevisions', () => {
     );
     mount(R(9), 'Cedar Lane', false);
     const card = await screen.findByRole('button', { name: /Revision 2/ });
-    expect(card.textContent).toContain('Changed: variant option added');
+    expect(card.textContent).toContain('Changed: new variant options');
     expect(screen.getByText('Withdrawn by Cedar Lane', { selector: 'dd' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Revision 1/ }));
     expect(screen.getByText('Published automatically', { selector: 'dd' })).toBeTruthy();

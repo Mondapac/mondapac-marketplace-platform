@@ -112,11 +112,13 @@ export function RevisionFactsList({
             summary={item.summary}
             meta={
               <>
-                <span>{item.who}</span>
-                <span aria-hidden="true"> · </span>
-                <time dateTime={item.dateTime} title={item.whenHint} className="whitespace-nowrap">
-                  {item.when}
-                </time>
+                <span>{item.who}</span>{' '}
+                <span className="whitespace-nowrap">
+                  <span aria-hidden="true">· </span>
+                  <time dateTime={item.dateTime} title={item.whenHint}>
+                    {item.when}
+                  </time>
+                </span>
               </>
             }
             open={isOpen(item.id)}

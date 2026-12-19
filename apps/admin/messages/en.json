@@ -8006,10 +8006,10 @@
           "name": "name",
           "primary-image": "main photo",
           "image-added-or-replaced": "new photos",
-          "variant-removed": "variant removed",
-          "gtin-changed": "GTIN changed",
+          "variant-removed": "removed variants",
+          "gtin-changed": "variant barcodes (GTIN)",
           "topics-changed": "tags",
-          "axis-added": "variant option added"
+          "axis-added": "new variant options"
         },
         "who-in": {
           "seller": "the seller",
@@ -8017,7 +8017,8 @@
           "platform": "the Mondapac team",
           "former": "a former admin"
         },
-        "no-decision": "Not reviewed"
+        "no-decision": "Not reviewed",
+        "pending": "Not decided yet"
       },
       "topic-archived": "{name} (archived)"
     },

@@ -3602,7 +3602,8 @@
         "team": "your team",
         "former": "a former team member"
       },
-      "no-decision": "Not reviewed"
+      "no-decision": "Not reviewed",
+      "pending": "Not decided yet"
     }
   },
   "stock": {
