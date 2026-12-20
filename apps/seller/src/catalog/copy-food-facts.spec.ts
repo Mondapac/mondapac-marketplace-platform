@@ -2,17 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { copiedFoodChanges, sourceContentOf } from './copy-food-facts.ts';
 import type { FormField, ProductView } from './types.ts';
 
-const field = (code: string, dataType: string): FormField =>
-  ({
-    code,
-    dataType,
-    localizable: false,
-    required: false,
-    isVariantOption: false,
-    bounds: {},
-    names: {},
-    options: [],
-  }) as FormField;
+const field = (code: string, dataType: string): FormField => ({
+  code,
+  dataType,
+  localizable: false,
+  required: false,
+  isVariantOption: false,
+  bounds: {},
+  names: {},
+  options: [],
+});
 const FIELDS = [
   field('food-contains', 'multi-select'),
   field('food-may-contain', 'multi-select'),
