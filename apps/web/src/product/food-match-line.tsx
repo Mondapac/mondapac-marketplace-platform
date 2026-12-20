@@ -61,6 +61,7 @@ export function FoodMatchLine({
   const locale = useLocale();
   const shown = read.kind !== 'hidden' && names !== undefined;
   const preferences = useOwnFoodPreferences(shown);
+  const words = useFoodWords(names ?? NO_NAMES);
   if (!shown || preferences === null || preferences === 'loading') return null;
 
   const facts = read.kind === 'shown' ? foodOfOffer(read.food, offerId) : null;
@@ -74,37 +75,14 @@ export function FoodMatchLine({
         });
   if (match.kind === 'none') return null;
 
-  const list = (items: readonly string[]) =>
-    new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(items);
-  const lower = (text: string) => text.toLocaleLowerCase(locale);
-  const own = (words: Readonly<Record<string, string>>, code: string) =>
-    Object.hasOwn(words, code) ? words[code]! : code.replace(/-/g, ' ');
-  const allergenName = (code: string) =>
-    isGroup(code) ? t(`match-group-${code}`) : lower(own(names.allergens, code));
-  const dietName = (code: string) =>
-    isComputed(code) ? lower(t(`diet-${code}`)) : lower(own(names.diets, code));
-
   if (match.kind === 'clash') {
-    const group = (level: FoodClash['level'], how: FoodClash['how']) =>
-      match.clashes
-        .filter((c) => c.level === level && c.how === how)
-        .map((c) => allergenName(c.code));
-    const sentences = [
-      ['allergy', 'contains'],
-      ['allergy', 'may-contain'],
-      ['preference', 'contains'],
-    ]
-      .map(([level, how]) => ({
-        key: `clash-${level}-${how}` as const,
-        names: group(level as FoodClash['level'], how as FoodClash['how']),
-      }))
-      .filter((s) => s.names.length > 0);
+    const sentences = words.clashSentences(match.clashes);
     return (
       <div className="fd-match bad">
         <Icon name="warn" />
         <p>
-          {sentences.map((s) => (
-            <span key={s.key}>{t(s.key, { names: list(s.names) })} </span>
+          {sentences.map((sentence) => (
+            <span key={sentence}>{sentence} </span>
           ))}
           <SeeDetails />
         </p>
@@ -114,8 +92,8 @@ export function FoodMatchLine({
 
   if (match.kind === 'match') {
     const items = [
-      ...match.allergens.map((code) => t('match-no', { name: allergenName(code) })),
-      ...match.diets.map(dietName),
+      ...match.allergens.map((code) => t('match-no', { name: words.allergenName(code) })),
+      ...match.diets.map(words.dietName),
     ];
     return (
       <div className="fd-match ok">
@@ -144,6 +122,41 @@ export function FoodMatchLine({
       </p>
     </div>
   );
+}
+
+const NO_NAMES: FoodNames = { allergens: {}, diets: {} };
+
+/** The names a food line says: lower case in a sentence, a group by its own words. */
+export function useFoodWords(names: FoodNames) {
+  const t = useTranslations('product.food');
+  const locale = useLocale();
+  const lower = (text: string) => text.toLocaleLowerCase(locale);
+  const own = (words: Readonly<Record<string, string>>, code: string) =>
+    Object.hasOwn(words, code) ? words[code]! : code.replace(/-/g, ' ');
+  const allergenName = (code: string) =>
+    isGroup(code) ? t(`match-group-${code}`) : lower(own(names.allergens, code));
+  const dietName = (code: string) =>
+    isComputed(code) ? lower(t(`diet-${code}`)) : lower(own(names.diets, code));
+  const list = (items: readonly string[]) =>
+    new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(items);
+  /** One sentence per kind of clash, allergies first. */
+  const clashSentences = (clashes: readonly FoodClash[]): string[] =>
+    (
+      [
+        ['allergy', 'contains'],
+        ['allergy', 'may-contain'],
+        ['preference', 'contains'],
+      ] as const
+    )
+      .map(([level, how]) => ({
+        key: `clash-${level}-${how}` as const,
+        names: clashes
+          .filter((c) => c.level === level && c.how === how)
+          .map((c) => allergenName(c.code)),
+      }))
+      .filter((s) => s.names.length > 0)
+      .map((s) => t(s.key, { names: list(s.names) }));
+  return { allergenName, dietName, clashSentences };
 }
 
 const isGroup = (code: string): code is (typeof FOOD_GROUP_CODES)[number] =>

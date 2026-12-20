@@ -1,7 +1,9 @@
 import 'server-only';
 import { apiGet } from '../storefront/api.ts';
 import type { ProductDetail } from '../storefront/types.ts';
+import { loadFoodVocabulary } from '../account/food-vocabulary-source.ts';
 import { productFoodOf, sampleProductFood, type ProductFoodRead } from './food-facts.ts';
+import type { FoodNames } from './food-section.tsx';
 
 /** The most Offers one read asks (the API's limit). */
 const MAX_OFFERS = 50;
@@ -27,4 +29,37 @@ export async function loadProductFood(product: ProductDetail): Promise<ProductFo
   if (read.kind === 'off') return sampleProductFood(product.id, offerIds);
   if (read.kind === 'failed') return { kind: 'unavailable' };
   return productFoodOf(read.body, product.id, offerIds);
+}
+
+/** Allergen and diet names in the buyer's language; empty when the list cannot be read. */
+export async function loadFoodNames(locale: string): Promise<FoodNames> {
+  const vocabulary = await loadFoodVocabulary(locale);
+  if (vocabulary === null) return { allergens: {}, diets: {} };
+  return {
+    allergens: Object.fromEntries(vocabulary.allergens.map((word) => [word.code, word.name])),
+    diets: Object.fromEntries(vocabulary.diets.map((word) => [word.code, word.name])),
+    groups: Object.fromEntries(vocabulary.groups.map((group) => [group.code, group.members])),
+  };
+}
+
+/**
+ * The facts of the cart's Offers (`GET catalog/food-facts`, DA4 cart warning), in the API's own
+ * shape so the browser checks it with the same parser. The sample's facts while the API is off;
+ * null when the read fails (the cart then says it cannot check).
+ */
+export async function loadOffersFood(offerIds: readonly string[]): Promise<unknown> {
+  const read = await apiGet<unknown>(
+    `catalog/food-facts?offerIds=${offerIds.map(encodeURIComponent).join(',')}`,
+  );
+  if (read.kind === 'ok') return read.body;
+  if (read.kind === 'failed') return null;
+  // The sample: an Offer id is the product id, or `<product>:<seller>`.
+  const offers: { offerId: string; facts: unknown }[] = [];
+  for (const id of offerIds) {
+    const sample = sampleProductFood(id.split(':')[0] ?? id, [id]);
+    if (sample.kind !== 'shown') continue;
+    const facts = sample.food.offers[id.toLowerCase()];
+    if (facts !== undefined) offers.push({ offerId: id, facts });
+  }
+  return { shown: true, offers, products: [] };
 }

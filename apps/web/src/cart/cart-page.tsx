@@ -15,6 +15,12 @@ import { useStore, type StockChange } from '../shell/store-context.tsx';
 import { sellerFreeOf, type CartGroup, type CartGroupLine, type CartView } from './cart.ts';
 import { useServerPricedView } from './cart-pricing.ts';
 import {
+  CartFoodNotice,
+  LineFoodNote,
+  useCartFoodCheck,
+  type CartFoodCheck,
+} from './cart-food.tsx';
+import {
   DiscountBox,
   FreeDeliveryCard,
   ItemThumb,
@@ -46,6 +52,7 @@ export function CartPage() {
   const { customer, online, stockChanges, setStockChanges, live } = useStore();
   const view = useServerPricedView();
   const [notice, setNotice] = useState(true);
+  const food = useCartFoodCheck(view);
 
   // The drawer's Checkout of a blocked cart lands here with the seller's anchor.
   useEffect(() => {
@@ -93,6 +100,7 @@ export function CartPage() {
       </div>
       <CheckoutProgress current="cart" signedIn={customer !== null} />
       <StockNotice changes={stockChanges} onDismiss={() => setStockChanges(null)} />
+      <CartFoodNotice check={food} />
       {notice && changed?.item.addedAt ? (
         <div className="cnote" role="status">
           <Icon name="info" />
@@ -116,6 +124,7 @@ export function CartPage() {
               key={group.seller.id}
               group={group}
               notice={notice}
+              food={food}
               free={sellerFreeOf(view, group.seller.id)}
             />
           ))}
@@ -193,10 +202,13 @@ function CheckoutAction({
 function SellerGroup({
   group,
   notice,
+  food,
   free,
 }: {
   readonly group: CartGroup;
   readonly notice: boolean;
+  /** The lines against the buyer's food preferences (DA4). */
+  readonly food: CartFoodCheck;
   /** The per-seller mode: this seller's progress to free delivery, if the server sent one. */
   readonly free?: FreeDelivery | undefined;
 }) {
@@ -246,6 +258,7 @@ function SellerGroup({
               {notice && line.item.addedAt ? (
                 <span className="pn">{t('line-price-updated')}</span>
               ) : null}
+              <LineFoodNote check={food} lineId={line.id} />
               <span className="cact">
                 <RemoveLine line={line} />
                 <SaveLine line={line} />
