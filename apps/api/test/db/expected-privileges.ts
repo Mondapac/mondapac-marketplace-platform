@@ -2218,6 +2218,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'version',
       ],
     },
+    // Diet and allergen DA2 part 4: a product's "last verified" date moves; its product never.
+    'catalog.product_food_verifications': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['account_id', 'facts_hash', 'reminded_at', 'source', 'verified_at', 'version'],
+    },
     // Slice 4: a standing moves its probation state and version, never its identity; credits and
     // the category flag change log are insert-only; a category's flags move with their at/by.
     'catalog.seller_review_standings': {

@@ -338,6 +338,9 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   },
   DietReview: { noCustomerText: 'aggregate class around DietReviewState' },
   DietFactsReviewState: { noCustomerText: 'a flag and a decision code of the queue' },
+  FoodVerificationState: {
+    noCustomerText: 'ids, a fingerprint, instants, a source code and a version; no food value',
+  },
   VocabularyOption: {
     noCustomerText:
       'a copy of an AttributeOption read back for the buyer; the labels are checked where the option is saved',
