@@ -172,6 +172,18 @@ const envSchema = z.object({
   // Both or neither: with neither, the AWS default credential chain applies (an instance role).
   OBJECT_STORE_S3_ACCESS_KEY_ID: z.string().min(1).max(256).optional(),
   OBJECT_STORE_S3_SECRET_ACCESS_KEY: z.string().min(1).max(512).optional(),
+  // Subject keys' regional wrapping key (platform-foundations design 4 row 10). `local` (the
+  // default) is the stand-in of development and CI and refuses any other NODE_ENV; `kms` wraps
+  // with an AWS KMS symmetric key, named by its full key ARN (never an alias), with the AWS
+  // default credential chain only (an instance role; no key pair here).
+  SUBJECT_KEY_WRAPPER: z.enum(['local', 'kms']).default('local'),
+  SUBJECT_KEY_KMS_KEY_ARN: z
+    .string()
+    .regex(
+      /^arn:aws[a-z-]*:kms:[a-z]{2}(-[a-z]+)+-\d:\d{12}:key\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      'must be a KMS key ARN such as arn:aws:kms:ap-southeast-2:111122223333:key/<uuid> (not an alias)',
+    )
+    .optional(),
   // File storage pilot F12: the ClamAV daemon (clamd) that scans certificate files. Unset: no scan,
   // which is allowed only while CERTIFICATION_REVIEWER_DOCUMENTS_ENABLED is false.
   CLAMD_HOST: z.string().min(1).max(255).optional(),
@@ -627,6 +639,11 @@ export interface AppConfig {
    */
   readonly objectStore: ObjectStoreConfig | null;
   /**
+   * The regional wrapping key of subject keys (`SUBJECT_KEY_WRAPPER`, default `local`), read by
+   * `platform/subject-keys/` alone.
+   */
+  readonly keyWrapper: KeyWrapperConfig;
+  /**
    * The ClamAV daemon (`CLAMD_HOST`, `CLAMD_PORT`, `CLAMD_TIMEOUT_MS`), or null: then no scan runs.
    * Required when `certificationReviewerDocumentsEnabled` is true (checked at start-up).
    */
@@ -841,6 +858,62 @@ export type ObjectStoreConfig =
         readonly secretAccessKey: string;
       } | null;
     };
+
+/** The regional wrapping key of subject keys (`SUBJECT_KEY_WRAPPER`). Holds no secret. */
+export type KeyWrapperConfig =
+  | { readonly driver: 'local' }
+  | { readonly driver: 'kms'; readonly keyArn: string; readonly region: string };
+
+/**
+ * Variables that would make the KMS client use another identity than the instance role, or send
+ * data keys to another endpoint (security review of PR 2011, S2). Refused with `kms`.
+ */
+const KMS_REFUSED_AWS_VARIABLES = [
+  'AWS_ENDPOINT_URL',
+  'AWS_ENDPOINT_URL_KMS',
+  'AWS_ACCESS_KEY_ID',
+  'AWS_SECRET_ACCESS_KEY',
+  'AWS_SESSION_TOKEN',
+  'AWS_PROFILE',
+  'AWS_WEB_IDENTITY_TOKEN_FILE',
+] as const;
+
+function keyWrapperSettings(
+  data: {
+    SUBJECT_KEY_WRAPPER: 'local' | 'kms';
+    SUBJECT_KEY_KMS_KEY_ARN?: string | undefined;
+  },
+  env: Record<string, string | undefined>,
+): { config: KeyWrapperConfig; issues: string[] } {
+  const arn = data.SUBJECT_KEY_KMS_KEY_ARN;
+  if (data.SUBJECT_KEY_WRAPPER === 'local') {
+    return {
+      config: { driver: 'local' },
+      issues:
+        arn === undefined
+          ? []
+          : ['SUBJECT_KEY_KMS_KEY_ARN: only valid when SUBJECT_KEY_WRAPPER is kms'],
+    };
+  }
+  if (arn === undefined) {
+    return {
+      config: { driver: 'local' },
+      issues: ['SUBJECT_KEY_KMS_KEY_ARN: required when SUBJECT_KEY_WRAPPER is kms'],
+    };
+  }
+  const refused = KMS_REFUSED_AWS_VARIABLES.filter((name) => env[name] !== undefined);
+  if (refused.length > 0) {
+    return {
+      config: { driver: 'local' },
+      issues: refused.map(
+        (name) =>
+          `${name}: must be unset when SUBJECT_KEY_WRAPPER is kms (the key service uses the instance role and the regional AWS endpoint only)`,
+      ),
+    };
+  }
+  // The ARN's fourth field is the key's region; the client is pinned to it.
+  return { config: { driver: 'kms', keyArn: arn, region: arn.split(':')[3] ?? '' }, issues: [] };
+}
 
 /** The object store settings; an incomplete set is refused at start-up. Issues hold no secret. */
 /** The Redis connection of the rate-limit counters (ADR-0054). The password is a secret. */
@@ -1239,6 +1312,10 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     ? objectStoreSettings(parsed.data)
     : { config: null, issues: [] };
   issues.push(...objectStore.issues);
+  const keyWrapper = parsed.success
+    ? keyWrapperSettings(parsed.data, env)
+    : { config: { driver: 'local' } as const, issues: [] };
+  issues.push(...keyWrapper.issues);
   if (
     parsed.success &&
     parsed.data.CERTIFICATION_REVIEWER_DOCUMENTS_ENABLED === 'true' &&
@@ -1342,6 +1419,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     rateLimitStore: Object.freeze(rateLimitStore.config),
     mailCatcherUrl: parsed.data.MAIL_CATCHER_URL ?? null,
     objectStore: objectStore.config,
+    keyWrapper: Object.freeze(keyWrapper.config),
     malwareScanner:
       parsed.data.CLAMD_HOST === undefined
         ? null

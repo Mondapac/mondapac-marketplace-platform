@@ -14,9 +14,8 @@ const BASE64URL = /^[A-Za-z0-9_-]+$/;
 /**
  * The local and CI stand-in of the regional wrapping key (PF 4 row 10). Its key is derived
  * from a constant of this file: it is NOT a secret and protects nothing, which is why the
- * wrapper refuses to start in production. Development and CI data are synthetic. The deployed
- * adapter (a key service holding the real wrapping key) is Kazem's, with the first deployed
- * environment; the wrapped-key format and the identifier are his too (data design 11.4, K1).
+ * wrapper refuses to start in production. Development and CI data are synthetic. Deployed
+ * stacks use the AWS KMS adapter (`kms-key-wrapper.ts`); a row wrapped here never unwraps there.
  */
 export const LOCAL_WRAPPING_KEY_ID = 'local-stand-in-1';
 

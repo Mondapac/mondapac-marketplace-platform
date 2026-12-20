@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-subject-keys-kms-rewrap",
+  "area": "infra",
+  "title": "بازپیچیدن کلید کاربران به کلید KMS دیگر",
+  "desc": "دستور یکباره‌ای که ردیف‌های subject_keys را از کلید قدیمی (local یا KMS قبلی) باز و با کلید جدید KMS می‌پیچد؛ امروز فقط یک ARN پذیرفته می‌شود.",
+  "src": "docs/security/runbooks/subject-keys-kms.md",
+  "date": "2026-12-20",
+  "trig": "پیش از جایگزینی دستی کلید KMS یا انتقال پشته‌ای که با local داده گرفته است",
+  "prio": "متوسط",
+  "status": "موکول"
+}
