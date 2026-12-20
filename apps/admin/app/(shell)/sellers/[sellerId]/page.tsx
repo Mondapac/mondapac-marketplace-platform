@@ -93,6 +93,15 @@ import {
 import { CulturesCard } from '../../../../src/sellers/cultures-card.tsx';
 import { culturesPath, type SellerCultures } from '../../../../src/sellers/cultures-types.ts';
 import { SellerActivitiesCard } from '../../../../src/sellers/seller-activities-card.tsx';
+import { ExtraCategoriesCard } from '../../../../src/sellers/extra-categories-card.tsx';
+import {
+  EXTRA_CATEGORIES_EDIT_PERMISSION,
+  EXTRA_CATEGORIES_READ_PERMISSION,
+  extraCategoriesPath,
+  extraCategoryOptions,
+  type ExtraCategoryList,
+  type ExtraCategoryOption,
+} from '../../../../src/sellers/extra-categories-types.ts';
 import { SellerEditForm } from '../../../../src/sellers/seller-edit-form.tsx';
 import {
   ACTIVITIES_MANAGE_PERMISSION,
@@ -256,6 +265,32 @@ async function loadActivities(
     }
   }
   return { seller: read.body, options };
+}
+
+/**
+ * The seller's extra categories and the level 1-2 categories that may be opened, or null when the
+ * role cannot see them or the list cannot be read. A tree that cannot be read leaves no choices.
+ */
+async function loadExtraCategories(
+  sellerId: string,
+  permissionKeys: readonly string[],
+): Promise<{
+  readonly list: ExtraCategoryList;
+  readonly options: ExtraCategoryOption[];
+} | null> {
+  if (!permissionKeys.includes(EXTRA_CATEGORIES_READ_PERMISSION)) return null;
+  const [read, tree] = await Promise.all([
+    serverGet<ExtraCategoryList>(extraCategoriesPath(sellerId)),
+    serverGet<{
+      branches: { id: string; parentId: string | null; depth: number; name: string }[];
+    }>('catalog/admin/business-activities/category-tree'),
+  ]);
+  if (read.kind === 'signed-out' || tree.kind === 'signed-out') redirect('/session-ended');
+  if (read.kind !== 'ok') return null;
+  return {
+    list: read.body,
+    options: tree.kind === 'ok' ? extraCategoryOptions(tree.body.branches) : [],
+  };
 }
 
 type CommissionRead =
@@ -433,16 +468,18 @@ export default async function SellerReviewPage({
         </div>
       );
     } else if (tab === 'selling') {
-      const [methods, activities, refundLimits, reviewFlags, reviewStanding] = await Promise.all([
-        loadMethods(sellerId, permissionKeys.includes(DELIVERY_VIEW_PERMISSION)),
-        loadActivities(sellerId, permissionKeys),
-        loadRefundLimits(sellerId, permissionKeys.includes(REFUND_LIMITS_VIEW_PERMISSION)),
-        loadReviewFlags(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
-        loadStanding(
-          sellerId,
-          STANDING_VIEW_PERMISSIONS.every((key) => permissionKeys.includes(key)),
-        ),
-      ]);
+      const [methods, activities, refundLimits, reviewFlags, reviewStanding, extraCategories] =
+        await Promise.all([
+          loadMethods(sellerId, permissionKeys.includes(DELIVERY_VIEW_PERMISSION)),
+          loadActivities(sellerId, permissionKeys),
+          loadRefundLimits(sellerId, permissionKeys.includes(REFUND_LIMITS_VIEW_PERMISSION)),
+          loadReviewFlags(sellerId, permissionKeys.includes(SELLER_VIEW_PERMISSION)),
+          loadStanding(
+            sellerId,
+            STANDING_VIEW_PERMISSIONS.every((key) => permissionKeys.includes(key)),
+          ),
+          loadExtraCategories(sellerId, permissionKeys),
+        ]);
       const zone = localZone(gate.session.timezone, gate.session.marketTimezone);
       panel = (
         <>
@@ -459,6 +496,15 @@ export default async function SellerReviewPage({
                   stop: permissionKeys.includes(FLAG_PERMISSIONS.stop),
                 }}
                 zone={zone}
+              />
+            )}
+            {extraCategories === null ? null : (
+              <ExtraCategoriesCard
+                sellerId={sellerId}
+                initial={extraCategories.list}
+                options={extraCategories.options}
+                canEdit={permissionKeys.includes(EXTRA_CATEGORIES_EDIT_PERMISSION)}
+                csrfToken={csrfToken}
               />
             )}
             {permissionKeys.includes(SETTINGS_EDIT_PERMISSION) ? (

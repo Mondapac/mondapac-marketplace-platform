@@ -9,6 +9,8 @@ export interface ApiFailure {
     /** The action a guarded route asks a fresh two-step code for (`second-factor.required`). */
     readonly actionKey?: string;
     readonly fields?: readonly { readonly path: string; readonly code: string }[];
+    /** `review.checklist-incomplete`, `offer.checklist-incomplete`: the items left unticked. */
+    readonly missing?: readonly string[];
     /** `system-requests.already-pending`: the number of the proposal that waits (SR-n). */
     readonly pendingNumber?: number;
     /** `revision.not-ready`: what the draft still lacks. */
