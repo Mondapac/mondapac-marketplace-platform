@@ -2313,6 +2313,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   'catalog/admin/reports/products-missing-details/export': [
     'format',
+    'details',
     'sellerId',
     'familyCode',
     'q',
@@ -2320,6 +2321,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'direction',
   ],
   'catalog/admin/reports/products-missing-details': [
+    'details',
     'sellerId',
     'familyCode',
     'afterId',
@@ -3597,6 +3599,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'catalog/admin/reports/products-missing-details/export': {
     format: /^(csv|xlsx)$/,
+    details: /^(required|food)$/,
     sellerId: UUID,
     familyCode: /^[a-z][a-z0-9_-]{0,63}$/,
     q: SEARCH_TEXT,
@@ -3604,6 +3607,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     direction: /^(asc|desc)$/,
   },
   'catalog/admin/reports/products-missing-details': {
+    details: /^(required|food)$/,
     sellerId: UUID,
     familyCode: /^[a-z][a-z0-9_-]{0,63}$/,
     limit: /^[0-9]{1,3}$/,

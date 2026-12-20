@@ -3,6 +3,7 @@ import { Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
 import { Brand } from '../../src/modules/catalog/domain/brand';
+import { PrismaBrandReader } from '../../src/modules/catalog/infrastructure/prisma-brand.reader';
 import { PrismaBrandPicker } from '../../src/modules/catalog/infrastructure/prisma-brand-picker';
 import { PrismaBrandRepository } from '../../src/modules/catalog/infrastructure/prisma-brand.repository';
 import { TEST_MARKETS } from '../support/test-config';
@@ -122,5 +123,30 @@ describe.each(TEST_MARKETS)('brand picker in market %s (database integration)', 
     expect((await inUnit(() => picker.resolve(market, `${word} alias`)))?.id).toBe(brand.state.id);
     expect(await inUnit(() => picker.resolve(market, `Draft ${word}`))).toBeNull();
     expect(await inUnit(() => picker.resolve(market, `${word} nothing`))).toBeNull();
+  });
+
+  it("reads one seller's proposals, newest first, any status, and no other seller's", async () => {
+    const reader = new PrismaBrandReader(persistence.service);
+    const first = await addBrand(`Pp first ${tag()}`, 'draft');
+    const seller = first.state.proposedBySellerId!;
+    await addBrand(`Pp other ${tag()}`, 'draft');
+    const created = Brand.create({
+      id: uuid7() as Id<'Brand'>,
+      content: {
+        name: `Pp second ${tag()}`,
+        summary: null,
+        originCountry: null,
+        logoImageId: null,
+        logoAlt: null,
+        headerImageId: null,
+      },
+      slug: `pp-second-${tag()}`,
+      origin: { kind: 'seller', sellerId: seller },
+      now: T0.add({ hours: 1 }),
+    });
+    if (!created.ok) throw new Error(created.error.code);
+    expect(await inUnit(() => repository.add(market, created.value))).toBeNull();
+    const rows = await inUnit(() => reader.proposalsBy(market, seller, 20));
+    expect(rows.map((row) => row.id)).toEqual([created.value.state.id, first.state.id]);
   });
 });

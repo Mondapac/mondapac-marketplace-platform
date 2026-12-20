@@ -18,8 +18,37 @@ const BRANDS = [
   { name: 'Golden Acre', aliases: [] },
 ];
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-globalThis.fetch = (input: RequestInfo | URL) => {
+const PROPOSALS = {
+  items: [
+    {
+      id: id(20),
+      name: 'Old Mill',
+      status: 'turned-down',
+      reason: 'This is a shop name, not a brand on the pack.',
+      proposedAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-02T00:00:00Z',
+    },
+    {
+      id: id(21),
+      name: 'Sunny Valley',
+      status: 'approved',
+      reason: null,
+      proposedAt: '2026-11-01T00:00:00Z',
+      updatedAt: '2026-11-03T00:00:00Z',
+    },
+  ],
+  openCount: 0,
+  maxOpen: 5,
+  hasOwnBrandProduct: true,
+};
+globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : input.toString(), 'http://x');
+  if (url.pathname.endsWith('/own-brand')) {
+    return Promise.resolve(new Response(JSON.stringify({ productId: id(1), ownBrand: true })));
+  }
+  if (url.pathname.endsWith('catalog/seller/brands') && init?.method !== 'POST') {
+    return Promise.resolve(new Response(JSON.stringify(PROPOSALS)));
+  }
   const search = (url.searchParams.get('search') ?? '').toLowerCase();
   const items = BRANDS.flatMap((brand, n) => {
     const inName = brand.name.toLowerCase().includes(search);
@@ -61,6 +90,8 @@ const START: Record<string, string> = {
   alias: 'Barakah',
   unlinked: "Grandma's Kitchen",
   empty: '',
+  own: "Grandma's Kitchen",
+  dialog: "Grandma's Kitchen",
 };
 
 function Page() {
@@ -83,6 +114,7 @@ function Page() {
           csrfToken="csrf"
           suggestions={[]}
           onSuggested={() => undefined}
+          ownBrand={scenario === 'own' || scenario === 'dialog'}
         />
       </main>
     </NextIntlClientProvider>

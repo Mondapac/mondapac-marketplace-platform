@@ -2109,6 +2109,50 @@
         "topics": "tags",
         "images": "images"
       },
+      "own-brand": {
+        "switch": "This is my own brand",
+        "switch-help": "Turn on when your business makes or owns this brand. You can then propose it for the brand list.",
+        "saves-at-once": "Saves at once",
+        "yes": "Yes",
+        "no": "No",
+        "propose": "Propose this brand…",
+        "propose-help": "Our team reviews it before it joins the brand list.",
+        "propose-needs-name": "Type the brand name above first.",
+        "limit": "You have {max} proposals waiting. Propose another once one is decided.",
+        "others": "Your other brand proposals:",
+        "sent": "Proposal sent.",
+        "load-failed": "Your brand proposals could not be loaded. Reload the page to see them.",
+        "status": {
+          "waiting": "Your proposal {name} is waiting for review.",
+          "approved": "{name} was approved and is in the brand list.",
+          "turned-down": "Your proposal {name} was turned down.",
+          "turned-down-reason": "Your proposal {name} was turned down. Reason: {reason}",
+          "merged": "Your proposal {name} was joined with a brand already in the list.",
+          "archived": "{name} is no longer in the brand list."
+        },
+        "dialog": {
+          "title": "Propose a brand",
+          "intro": "Tell us about the brand your business makes or owns. Our team checks it; once approved, it joins the brand list.",
+          "name": "Brand name",
+          "origin": "Origin country",
+          "origin-none": "Not set",
+          "summary": "About the brand",
+          "optional": "optional",
+          "cancel": "Cancel",
+          "send": "Send proposal",
+          "sending": "Sending…"
+        },
+        "error": {
+          "invalid": "Check the brand name and the text, then try again.",
+          "near-duplicate": "A brand with a similar name is already in the list: {names}. Pick it in the Brand field instead.",
+          "limit": "You already have 5 proposals waiting. Propose another once one is decided.",
+          "own-brand-required": "Turn on This is my own brand first.",
+          "not-eligible": "Your shop cannot do this yet. Finish your seller setup first.",
+          "not-editable": "This product cannot be changed now.",
+          "stale": "This product changed in another tab. Reload the page and try again.",
+          "other": "That did not work. Try again in a moment."
+        }
+      },
       "brand": {
         "help": "Pick your brand from the list. If it is not there, type it as it is written on the pack.",
         "list": "Brands in the list",
@@ -7347,7 +7391,19 @@
       "denied": "You do not have access to change this setting.",
       "csrf": "Your session needs refreshing. Reload the page and try again.",
       "unavailable": "The setting is unavailable right now. Try again later.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "handled-allergens": {
+        "conflict": "This setting was changed somewhere else. {current} Check the list and save again.",
+        "invalid": "One of these allergens is not on the list any more. Reload the page and try again."
+      }
+    },
+    "handled-allergens": {
+      "title": "Allergens handled on site",
+      "label": "Allergens handled",
+      "group": { "tree-nuts": "Tree nuts" },
+      "help": "Tick the allergens handled where you make or pack your own fresh products. Buyers see them as \"May contain\" on those products, unless a product already says \"Contains\". Packaged products keep their own label.",
+      "none-line": "None ticked. Your fresh products show only their own allergen details.",
+      "current": "Saved now: {list}"
     }
   },
   "assistant": {

@@ -714,6 +714,17 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   (`catalog.product.approve`; never in a Login-as-Seller session; the author of the revision
   under review is `diet-review.own-submission`; stale version is `conflict.stale`). Audit
   `catalog.product.diet-review-approved|rejected` (ids and the reason code; the note never).
+- **Super list routes (DA3).** The list also takes `q` (product code, published name in the
+  Market default locale, or a public store name through `sellers.searchStoreNames`), `openedFrom`
+  / `openedTo`, and answers `sellers` (the seller filter options, at most 100) and
+  `searchCapped` (and `sellersCapped`). The search matches the current published name, the
+  name the row shows. `GET .../export` (csv or xlsx, through the list use case, at most 1,000 rows;
+  ids, codes and names only, never a food value or the note). `POST .../bulk-approve`
+  (`{ items: [{ id, version }] }`, 1 to 50): each row runs the single approve use case, so the
+  shared `decideDietReview` keeps the own-revision refusal, the version check and one audit row
+  per row; a row not decidable now is `skipped` with its code; refused whole in Login as Seller.
+  No bulk reject (a rejection names its reason per row). Saved filters: list key
+  `admin.catalog.diet-reviews` (status, reasons, scope, age preset, seller, `q`).
 - **What it means for buyers (DA2 part 2).** Restrictive facts ("contains", "may contain") show at
   once; permissive ones ("free from", diet labels) show only when no row with the current
   fingerprint is open and either the facts need no review or the latest decision on them
@@ -721,8 +732,8 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
 - **Table.** `catalog.product_diet_reviews` (migration 20261219210000): one open row per product
   (partial unique), guard trigger (born open at version 1, only gains reasons while open, decided
   once, never deleted), column grants. Growth: one row per fact change that needs review plus
-  the 5% sample, so a few rows per food product a year; decided rows stay as history. Not yet: export and bulk approve of the super list (with
-  the DA3 queue page), the event that reindexes search after a decision (part 2).
+  the 5% sample, so a few rows per food product a year; decided rows stay as history. Not yet:
+  the event that reindexes search after a decision (DA2).
 
 ## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)
 

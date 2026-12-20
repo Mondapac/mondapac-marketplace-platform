@@ -135,6 +135,8 @@ export interface ProductView {
   /** `single`: one fixed variant; `configurable`: variants defined by option values. */
   readonly variantModel: string;
   readonly status: string;
+  /** The seller says the product carries their own brand (brands v2 phase 4 switch). */
+  readonly ownBrand?: boolean;
   /** When an admin paused the product (the seller's offers are off sale); null when not paused. */
   readonly pausedAt: string | null;
   readonly variants: readonly {

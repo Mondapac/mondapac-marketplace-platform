@@ -45,6 +45,7 @@ const views = [
   ['admin-edit-variant-details', 'variants', 'Tick the combinations you sell', null, null],
   ['admin-edit-simple-net-quantity', 'simple', 'Net quantity', null, null],
   ['admin-edit-sellers-selling-it', 'sellers', 'Sellers selling it', null, 'sellers'],
+  ['admin-edit-food-facts', 'food', 'Food facts', null, 'food'],
 ];
 const only = process.env.ONLY;
 for (const scheme of ['light', 'dark']) {
@@ -101,7 +102,12 @@ for (const scheme of ['light', 'dark']) {
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
       const file = join(out, `${name}-${width}-${scheme}.png`);
-      if (shoot === 'sellers') {
+      if (shoot === 'food') {
+        await page
+          .getByRole('heading', { name: 'Food facts' })
+          .locator('..')
+          .screenshot({ path: file });
+      } else if (shoot === 'sellers') {
         await page
           .getByRole('heading', { name: 'Sellers selling it' })
           .locator('..')

@@ -1,10 +1,11 @@
-import type { AttributeValues, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { AttributeValues, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
   DietReview,
   DietReviewDecision,
   DietReviewReason,
   DietReviewStatus,
 } from '../../domain/diet-review';
+import type { QueueTextSearch } from './own-catalog.reader';
 
 /** The filters of the Diet review list; absent means no filter. */
 export interface DietReviewFilter {
@@ -16,6 +17,12 @@ export interface DietReviewFilter {
   readonly sellerId?: Id<'Seller'>;
   /** Only PLATFORM products (`platform`) or only SELLER products (`seller`). */
   readonly scope?: 'platform' | 'seller';
+  /** Opened at or after this instant (inclusive). */
+  readonly openedFrom?: Temporal.Instant | null;
+  /** Opened before this instant (exclusive). */
+  readonly openedTo?: Temporal.Instant | null;
+  /** The product code, the product's published name or a matching store (`q`). */
+  readonly search?: QueueTextSearch;
 }
 
 export interface DietReviewPage {
@@ -61,6 +68,22 @@ export interface DietReviewRepository {
   ): Promise<readonly DietReview[]>;
 
   count(market: MarketContext, filter: DietReviewFilter): Promise<number>;
+
+  /** The rows of these ids in the Market (unknown ids are left out), one statement. */
+  findManyByIds(
+    market: MarketContext,
+    ids: readonly Id<'DietReview'>[],
+  ): Promise<readonly DietReview[]>;
+
+  /**
+   * The owning sellers of the rows in a status (absent: every status), sorted, at most `limit`:
+   * the seller filter's options. PLATFORM rows have none.
+   */
+  sellerIds(
+    market: MarketContext,
+    status: DietReviewStatus | undefined,
+    limit: number,
+  ): Promise<readonly Id<'Seller'>[]>;
 }
 export const DIET_REVIEW_REPOSITORY = Symbol('CATALOG_DIET_REVIEW_REPOSITORY');
 
