@@ -190,7 +190,7 @@ describe.each(TEST_MARKET_IDS)('sellers.fill-operating-postcodes in market %s', 
   afterAll(() => jest.restoreAllMocks());
 
   it('stores the postcode and the area it falls in, under the shared lock, correcting a stale code', async () => {
-    const t = setUp(code as keyof typeof FIXTURES);
+    const t = setUp(code);
     t.stamps.files.set('s1', {
       address: t.sealedOf(t.inside),
       operatingPostcode: null,
@@ -225,7 +225,7 @@ describe.each(TEST_MARKET_IDS)('sellers.fill-operating-postcodes in market %s', 
   });
 
   it('leaves a file whose address cannot be read with its code, and goes on with the rest', async () => {
-    const t = setUp(code as keyof typeof FIXTURES);
+    const t = setUp(code);
     t.stamps.files.set('s1', {
       address: t.sealedOf(t.inside),
       operatingPostcode: null,
@@ -256,7 +256,7 @@ describe.each(TEST_MARKET_IDS)('sellers.fill-operating-postcodes in market %s', 
   });
 
   it('never overwrites an address the seller saved between the read and the write', async () => {
-    const t = setUp(code as keyof typeof FIXTURES);
+    const t = setUp(code);
     t.stamps.files.set('s1', {
       address: t.sealedOf(t.inside),
       operatingPostcode: null,
@@ -280,7 +280,7 @@ describe.each(TEST_MARKET_IDS)('sellers.fill-operating-postcodes in market %s', 
   });
 
   it('writes nothing while the Market has no area yet (the seed comes first)', async () => {
-    const t = setUp(code as keyof typeof FIXTURES);
+    const t = setUp(code);
     t.noAreas();
     t.stamps.files.set('s1', {
       address: t.sealedOf(t.fixture.outside),
@@ -298,7 +298,7 @@ describe.each(TEST_MARKET_IDS)('sellers.fill-operating-postcodes in market %s', 
   });
 
   it('walks every page in seller id order', async () => {
-    const t = setUp(code as keyof typeof FIXTURES);
+    const t = setUp(code);
     for (let i = 0; i < FILL_PAGE_SIZE + 5; i += 1) {
       const id = `s${String(i).padStart(4, '0')}`;
       t.stamps.files.set(id, {
@@ -318,7 +318,7 @@ describe.each(TEST_MARKET_IDS)('sellers.fill-operating-postcodes in market %s', 
   });
 
   it('refuses any actor but the system', async () => {
-    const t = setUp(code as keyof typeof FIXTURES);
+    const t = setUp(code);
     const ids = new SequenceIdGenerator(
       new FixedClock(Temporal.Instant.from('2026-12-20T03:00:00Z')),
     );
