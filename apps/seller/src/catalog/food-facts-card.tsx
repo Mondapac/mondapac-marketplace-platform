@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Banner,
   Button,
   FoodFactsSection,
   toast,
@@ -40,6 +41,9 @@ export function FoodFactsCard({
 }) {
   const t = useTranslations();
   const [copying, setCopying] = useState(false);
+  /** The product the facts were last copied from: the card keeps asking for a label check. */
+  const [copiedFrom, setCopiedFrom] = useState<string | null>(null);
+  const [copies, setCopies] = useState(0);
   function errorOf(code: string): string | undefined {
     if (refused.some((item) => item.ref === code)) return t('catalog.edit.refused-field');
     const field = fields.find((item) => item.code === code);
@@ -65,6 +69,14 @@ export function FoodFactsCard({
             {t('catalog.edit.food-copy.open')}
           </Button>
         }
+        notice={
+          copiedFrom === null ? null : (
+            <Banner tone="attention">
+              {t('catalog.edit.food-copy.copied', { name: copiedFrom })}
+            </Banner>
+          )
+        }
+        marksResetKey={copies}
       />
       {copying ? (
         <CopyFoodFactsDialog
@@ -74,6 +86,8 @@ export function FoodFactsCard({
           onApply={(changes, from) => {
             setCopying(false);
             onChange(changes);
+            setCopiedFrom(from);
+            setCopies((value) => value + 1);
             toast.success(t('catalog.edit.food-copy.done', { name: from }));
           }}
         />

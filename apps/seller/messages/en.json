@@ -2315,7 +2315,7 @@
         "results": "Your products",
         "loading": "Loading your products",
         "none-found": "No product matches.",
-        "reading": "Reading its food facts…",
+        "reading": "Reading the food facts of {name}…",
         "failed": "Your products could not be read. Try again.",
         "nothing": "{name} has no food facts to copy. Pick another product.",
         "confirm-body": "Replace the food facts on this form with those of {name}? Fields that product leaves empty are cleared here.",
@@ -2323,7 +2323,11 @@
         "back": "Back",
         "cancel": "Cancel",
         "confirm": "Copy food facts",
-        "done": "Food facts copied from {name}. Check them against the pack label."
+        "done": "Food facts copied from {name}. Check them against the pack label.",
+        "read-failed": "The food facts of {name} could not be read. Pick it again.",
+        "retry": "Try again",
+        "more": "Showing your 25 most recently changed products. Search to find others.",
+        "copied": "Copied from {name}. Check every value against this product’s own pack label before you submit."
       }
     },
     "offer-edit": {

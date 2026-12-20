@@ -9,8 +9,8 @@ export interface CopiedFoodChange {
 }
 
 /**
- * The content to copy food facts from: the seller's working copy, else the live revision, else
- * the one in review (the newest the seller wrote).
+ * The content to copy food facts from, newest first: the seller's working copy, else the
+ * revision in review, else the live one.
  */
 export function sourceContentOf(
   product: Pick<ProductView, 'workingCopy' | 'published' | 'pending'>,

@@ -47,7 +47,7 @@ const fillAdd = async (page) => {
 };
 const openCopy = async (page) => {
   await page.getByRole('button', { name: 'Copy from another product…' }).click();
-  await page.getByText('Brown rice crackers 150 g').waitFor();
+  await page.getByText('Sella basmati rice 5 kg').waitFor();
 };
 const views = [
   ['seller-edit', 'edit', 'Sella basmati rice'],
@@ -61,7 +61,7 @@ const views = [
     'Food facts',
     async (page) => {
       await openCopy(page);
-      await page.getByText('Brown rice crackers 150 g').click();
+      await page.getByText('Sella basmati rice 5 kg').click();
       await page.getByRole('button', { name: 'Copy food facts' }).waitFor();
     },
   ],
@@ -71,7 +71,7 @@ const views = [
     'Food facts',
     async (page) => {
       await openCopy(page);
-      await page.getByText('Brown rice crackers 150 g').click();
+      await page.getByText('Sella basmati rice 5 kg').click();
       await page.getByRole('button', { name: 'Copy food facts' }).click();
       await page.getByRole('heading', { name: 'Food facts' }).scrollIntoViewIfNeeded();
     },

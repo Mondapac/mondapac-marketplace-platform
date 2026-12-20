@@ -284,4 +284,96 @@ describe('EditForm Food facts card', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Copy food facts' })).toBeNull();
   });
+
+  it('drops a screen-only None mark when facts are copied, so it never outlives them', async () => {
+    const other = product({
+      productId: 'p2',
+      workingCopy: {
+        content: { attributeValues: { 'food-contains': ['peanut'] } },
+        lastSavedAt: '',
+        baseRevisionId: null,
+      },
+    });
+    call.mockImplementation((method: string, path: string) => {
+      if (path.startsWith('catalog/seller/products?')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          body: {
+            items: [{ productId: 'p2', productCode: 'P2', name: 'Peanut bar', draftName: null }],
+            total: 1,
+            page: 1,
+            pageSize: 25,
+            counts: { all: 1, drafts: 0, live: 1, inactive: 0, inReview: 0 },
+          },
+        }) as never;
+      }
+      return Promise.resolve({ ok: true, status: 200, body: other }) as never;
+    });
+    mount();
+    const milk = () => screen.getByRole('radiogroup', { name: 'Allergen: Milk' });
+    fireEvent.click(within(milk()).getByRole('radio', { name: 'None' }));
+    expect(
+      within(milk()).getByRole('radio', { name: 'None' }).getAttribute('aria-checked') === 'true',
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy from another product…' }));
+    fireEvent.click(await screen.findByText('Peanut bar'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy food facts' }));
+    await waitFor(() =>
+      expect(
+        within(milk()).getByRole('radio', { name: 'None' }).getAttribute('aria-checked') === 'true',
+      ).toBe(false),
+    );
+    expect(screen.getByText(/Copied from Peanut bar\. Check every value/)).toBeTruthy();
+  });
+
+  it('tells a failed read of the picked product, applies nothing, and Back applies nothing', async () => {
+    let fail = true;
+    call.mockImplementation((method: string, path: string) => {
+      if (path.startsWith('catalog/seller/products?')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          body: {
+            items: [{ productId: 'p2', productCode: 'P2', name: 'Rice crackers', draftName: null }],
+            total: 1,
+            page: 1,
+            pageSize: 25,
+            counts: { all: 1, drafts: 0, live: 1, inactive: 0, inReview: 0 },
+          },
+        }) as never;
+      }
+      if (fail) return Promise.resolve({ ok: false, failure: { status: 503, code: 'x' } }) as never;
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        body: product({
+          productId: 'p2',
+          workingCopy: {
+            content: { attributeValues: { 'food-may-contain': ['milk'] } },
+            lastSavedAt: '',
+            baseRevisionId: null,
+          },
+        }),
+      }) as never;
+    });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy from another product…' }));
+    fireEvent.click(await screen.findByText('Rice crackers'));
+    expect(
+      await screen.findByText('The food facts of Rice crackers could not be read. Pick it again.'),
+    ).toBeTruthy();
+    fail = false;
+    fireEvent.click(screen.getByText('Rice crackers'));
+    const back = await screen.findByRole('button', { name: 'Back' });
+    await waitFor(() => expect(document.activeElement).toBe(back));
+    fireEvent.click(back);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(
+      within(screen.getByRole('radiogroup', { name: 'Allergen: Peanut' }))
+        .getByRole('radio', { name: 'Contains' })
+        .getAttribute('aria-checked') === 'true',
+    ).toBe(true);
+  });
 });

@@ -115,13 +115,13 @@ const ownProducts = {
     {
       productId: id(2),
       productCode: 'MP-004131',
-      name: 'Brown rice crackers 150 g',
+      name: 'Sella basmati rice 5 kg',
       draftName: null,
     },
     {
       productId: id(3),
       productCode: 'MP-004140',
-      name: 'Sesame rice crackers 100 g',
+      name: 'Sella basmati rice 10 kg',
       draftName: null,
     },
   ],
@@ -136,11 +136,12 @@ const crackers = {
   published: {
     content: {
       attributeValues: {
-        'food-diet': ['vegetarian', 'gluten-free'],
-        'food-contains': ['soy'],
+        'food-diet': ['vegetarian', 'vegan', 'gluten-free'],
+
         'food-may-contain': ['sesame'],
         'food-allergen-statement-complete': true,
-        'food-ingredients': 'Brown rice (92%), soy sauce (water, soybeans, salt), sea salt.',
+        'food-ingredients':
+          'Parboiled basmati rice (100%). Packed in a facility that also handles sesame.',
       },
     },
   },

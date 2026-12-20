@@ -41,9 +41,18 @@ export function CopyFoodFactsDialog({
   const t = useTranslations('catalog.edit.food-copy');
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<readonly ProductRow[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [more, setMore] = useState(false);
+  const [listFailed, setListFailed] = useState(false);
+  const [readFailed, setReadFailed] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [step, setStep] = useState<Step>({ kind: 'pick' });
-  const confirm = useRef<HTMLButtonElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const reads = useRef(0);
+
+  // The confirm step takes focus on its safe button: the picked row is gone from the page.
+  useEffect(() => {
+    if (step.kind === 'confirm') back.current?.focus();
+  }, [step.kind]);
 
   useEffect(() => {
     let live = true;
@@ -62,10 +71,12 @@ export function CopyFoodFactsDialog({
           (result) => {
             if (!live) return;
             if (result.ok) {
-              setFailed(false);
+              setListFailed(false);
               setRows(result.body.items.filter((row) => row.productId !== productId));
+              setMore(result.body.total > result.body.items.length);
             } else {
-              setFailed(true);
+              setListFailed(true);
+              setRows([]);
             }
           },
         );
@@ -76,16 +87,21 @@ export function CopyFoodFactsDialog({
       live = false;
       clearTimeout(timer);
     };
-  }, [query, productId]);
+  }, [query, productId, attempt]);
 
   async function pick(row: ProductRow) {
+    if (step.kind === 'reading') return;
+    reads.current += 1;
+    const mine = reads.current;
+    setReadFailed(null);
     setStep({ kind: 'reading', row });
     const result = await callApi<ProductView>(
       'GET',
       `catalog/seller/products/${encodeURIComponent(row.productId)}`,
     );
+    if (mine !== reads.current) return;
     if (!result.ok) {
-      setFailed(true);
+      setReadFailed(nameOf(row));
       setStep({ kind: 'pick' });
       return;
     }
@@ -93,25 +109,42 @@ export function CopyFoodFactsDialog({
     setStep(changes === null ? { kind: 'nothing', row } : { kind: 'confirm', row, changes });
   }
 
+  const close = () => {
+    // A read still on its way is dropped: nothing is applied after the dialog closed.
+    reads.current += 1;
+    onClose();
+  };
+
+  const status =
+    step.kind === 'reading'
+      ? t('reading', { name: nameOf(step.row) })
+      : rows === null
+        ? t('loading')
+        : rows.length === 0 && !listFailed
+          ? t('none-found')
+          : more
+            ? t('more')
+            : '';
+
   const confirming = step.kind === 'confirm';
   return (
     <Dialog
       open
       title={t('title')}
-      onClose={onClose}
-      {...(confirming ? { initialFocus: confirm } : {})}
+      onClose={close}
       actions={
         <>
-          <Button
-            variant="secondary"
-            onClick={confirming ? () => setStep({ kind: 'pick' }) : onClose}
-          >
-            {confirming ? t('back') : t('cancel')}
-          </Button>
           {confirming ? (
-            <Button ref={confirm} onClick={() => onApply(step.changes, nameOf(step.row))}>
-              {t('confirm')}
+            <Button ref={back} variant="secondary" onClick={() => setStep({ kind: 'pick' })}>
+              {t('back')}
             </Button>
+          ) : (
+            <Button variant="secondary" onClick={close}>
+              {t('cancel')}
+            </Button>
+          )}
+          {confirming ? (
+            <Button onClick={() => onApply(step.changes, nameOf(step.row))}>{t('confirm')}</Button>
           ) : null}
         </>
       }
@@ -132,32 +165,35 @@ export function CopyFoodFactsDialog({
             maxLength={100}
             onChange={(event) => setQuery(event.target.value)}
           />
-          {failed ? <Banner tone="critical">{t('failed')}</Banner> : null}
+          <p className="m-0 text-sm text-fg-muted" role="status">
+            {status}
+          </p>
+          {listFailed ? (
+            <div className="flex flex-col items-start gap-2">
+              <Banner tone="critical">{t('failed')}</Banner>
+              <Button variant="secondary" onClick={() => setAttempt((value) => value + 1)}>
+                {t('retry')}
+              </Button>
+            </div>
+          ) : null}
+          {readFailed === null ? null : (
+            <Banner tone="critical">{t('read-failed', { name: readFailed })}</Banner>
+          )}
           {step.kind === 'nothing' ? (
             <Banner tone="info">{t('nothing', { name: nameOf(step.row) })}</Banner>
           ) : null}
-          {rows === null ? (
-            <p className="m-0 text-sm text-fg-muted" role="status">
-              {t('loading')}
-            </p>
-          ) : rows.length === 0 ? (
-            <p className="m-0 text-sm text-fg-muted">{t('none-found')}</p>
-          ) : (
+          {rows === null || rows.length === 0 ? null : (
             <ul role="list" aria-label={t('results')} className="m-0 flex flex-col p-0">
               {rows.map((row) => (
                 <li key={row.productId} className="border-b border-line last:border-b-0">
                   <button
                     type="button"
-                    disabled={step.kind === 'reading'}
+                    aria-disabled={step.kind === 'reading' ? true : undefined}
                     onClick={() => void pick(row)}
-                    className="flex min-h-12 w-full flex-col items-start justify-center px-2 py-2 text-start hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60"
+                    className="flex min-h-12 w-full flex-col items-start justify-center px-2 py-2 text-start hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-60"
                   >
                     <span className="font-medium text-fg wrap-anywhere">{nameOf(row)}</span>
-                    <span className="font-mono text-sm text-fg-muted">
-                      {step.kind === 'reading' && step.row.productId === row.productId
-                        ? t('reading')
-                        : row.productCode}
-                    </span>
+                    <span className="font-mono text-sm text-fg-muted">{row.productCode}</span>
                   </button>
                 </li>
               ))}
