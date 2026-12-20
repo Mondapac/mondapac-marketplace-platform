@@ -2,6 +2,9 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Clock, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
 import type {
   SeededServiceArea,
+  ServiceAreaArchive,
+  ServiceAreaCreate,
+  ServiceAreaEdit,
   ServiceAreaHistoryRow,
   ServiceAreaStore,
   ServiceAreaSwitchChange,
@@ -63,8 +66,18 @@ export class InMemoryServiceAreaStore implements ServiceAreaStore {
     return Promise.resolve(this.area(market, code) ?? null);
   }
 
-  listOutlines(): Promise<readonly StoredServiceAreaOutline[]> {
-    return Promise.resolve([]);
+  /** Outlines written by `insertCreated` and `updateArea`, by Market and code. */
+  readonly outlines = new Map<string, StoredServiceAreaOutline>();
+
+  listOutlines(
+    market: MarketContext,
+    codes: readonly string[],
+  ): Promise<readonly StoredServiceAreaOutline[]> {
+    return Promise.resolve(
+      codes
+        .map((code) => this.outlines.get(`${market.marketId}:${code}`))
+        .filter((outline): outline is StoredServiceAreaOutline => outline !== undefined),
+    );
   }
 
   insertSeeded(market: MarketContext, seeded: SeededServiceArea): Promise<boolean> {
@@ -98,6 +111,106 @@ export class InMemoryServiceAreaStore implements ServiceAreaStore {
       note: change.note,
     });
     void services.ids;
+    return Promise.resolve(version);
+  }
+
+  insertCreated(
+    market: MarketContext,
+    area: ServiceAreaCreate,
+    services: { readonly ids: IdGenerator; readonly clock: Clock },
+  ): Promise<boolean> {
+    if (this.area(market, area.code) !== undefined) return Promise.resolve(false);
+    this.put(market, {
+      code: area.code,
+      names: area.names,
+      region: area.region,
+      postcodes: area.postcodes,
+    });
+    if (area.outline !== null) {
+      this.outlines.set(`${market.marketId}:${area.code}`, { code: area.code, ...area.outline });
+    }
+    this.history.push({
+      marketId: market.marketId,
+      code: area.code,
+      version: 1,
+      change: 'created',
+      before: null,
+      after: { postcodes: [...area.postcodes], outline: area.outline !== null },
+      changedAt: services.clock.now(),
+      changedBy: area.by,
+      note: area.note,
+    });
+    return Promise.resolve(true);
+  }
+
+  updateArea(
+    market: MarketContext,
+    edit: ServiceAreaEdit,
+    services: { readonly ids: IdGenerator; readonly clock: Clock },
+  ): Promise<number | null> {
+    const held = this.#areas.get(market.marketId)?.find((row) => row.area.code === edit.code);
+    if (held === undefined || held.area.archived || held.area.version !== edit.expectedVersion) {
+      return Promise.resolve(null);
+    }
+    const version = held.area.version + 1;
+    held.area = {
+      ...held.area,
+      names: edit.names,
+      region: edit.region,
+      postcodes: edit.postcodes,
+      version,
+    };
+    if (edit.outline !== null) {
+      this.outlines.set(`${market.marketId}:${edit.code}`, { code: edit.code, ...edit.outline });
+    }
+    this.history.push({
+      marketId: market.marketId,
+      code: edit.code,
+      version,
+      change: edit.change,
+      before: edit.before,
+      after: edit.after,
+      changedAt: services.clock.now(),
+      changedBy: edit.by,
+      note: edit.note,
+    });
+    return Promise.resolve(version);
+  }
+
+  archiveArea(
+    market: MarketContext,
+    archive: ServiceAreaArchive,
+    services: { readonly ids: IdGenerator; readonly clock: Clock },
+  ): Promise<number | null> {
+    const held = this.#areas.get(market.marketId)?.find((row) => row.area.code === archive.code);
+    if (held === undefined || held.area.archived || held.area.version !== archive.expectedVersion) {
+      return Promise.resolve(null);
+    }
+    const version = held.area.version + 1;
+    const before = held.area;
+    held.area = {
+      ...held.area,
+      sellerOnboardingEnabled: false,
+      deliveryEnabled: false,
+      archived: true,
+      postcodes: [],
+      version,
+    };
+    this.history.push({
+      marketId: market.marketId,
+      code: archive.code,
+      version,
+      change: 'archived',
+      before: {
+        sellerOnboardingEnabled: before.sellerOnboardingEnabled,
+        deliveryEnabled: before.deliveryEnabled,
+        postcodes: [...before.postcodes],
+      },
+      after: { archived: true, postcodes: [] },
+      changedAt: services.clock.now(),
+      changedBy: archive.by,
+      note: archive.note,
+    });
     return Promise.resolve(version);
   }
 

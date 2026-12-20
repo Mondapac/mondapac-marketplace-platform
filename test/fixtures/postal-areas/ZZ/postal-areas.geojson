@@ -1,0 +1,120 @@
+{
+  "type": "FeatureCollection",
+  "market": "ZZ",
+  "field": "poa",
+  "source": { "name": "Synthetic test postal areas", "licence": "CC0", "attribution": "Test data" },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "poa": "1000001" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [10, 10],
+            [11, 10],
+            [11, 11],
+            [10, 11],
+            [10, 10]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "poa": "1000002" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [11, 10],
+            [12, 10],
+            [12, 11],
+            [11, 11],
+            [11, 10]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "poa": "2000001" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [20, 10],
+            [21, 10],
+            [21, 11],
+            [20, 11],
+            [20, 10]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "poa": "2000002" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [21, 10],
+            [22, 10],
+            [22, 11],
+            [21, 11],
+            [21, 10]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "poa": "3000001" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [30, 10],
+            [31, 10],
+            [31, 11],
+            [30, 11],
+            [30, 10]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "poa": "3000002" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [31, 10],
+            [32, 10],
+            [32, 11],
+            [31, 11],
+            [31, 10]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "poa": "3000003" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [32, 10],
+            [33, 10],
+            [33, 11],
+            [32, 11],
+            [32, 10]
+          ]
+        ]
+      }
+    }
+  ]
+}

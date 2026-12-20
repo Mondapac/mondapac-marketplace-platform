@@ -51,6 +51,7 @@ export const STEP_UP_ACTION_KEYS = [
   'sellers.business-activity.change',
   'sellers.offer-review-stop.change',
   'sellers.offer-review-trust.change',
+  'sellers.service-area.save',
   'sellers.service-area.switch',
   'sellers.store-terms.change',
   'settings.agents.change',

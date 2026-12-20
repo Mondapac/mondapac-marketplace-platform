@@ -1,6 +1,10 @@
 import { ok } from '@mondapac/shared-kernel';
 import type { MarketContext, MarketId } from '@mondapac/shared-kernel';
-import { parsePostcodeEntries } from '../../market-config/postcode-entry';
+import {
+  parsePostcodeEntries,
+  postcodeEntryText,
+  storableEntries,
+} from '../../market-config/postcode-entry';
 import type { MarketBoundaries } from '../../market-config/service-area-boundaries';
 import {
   ServiceAreaDirectory,
@@ -27,6 +31,21 @@ function definitionOf(row: StoredServiceArea): ServiceAreaDefinition {
   });
 }
 
+/** The entries as the store writes them ("ZZ1 9AA" is "ZZ19AA"), or null when one is invalid. */
+function canonical(entries: readonly string[]): string | null {
+  try {
+    return storableEntries(entries).map(postcodeEntryText).join(',');
+  } catch {
+    return null;
+  }
+}
+
+/** Whether another list holds the same storable entries as `entries`, in the same order. */
+function sameEntries(entries: readonly string[]): (other: readonly string[]) => boolean {
+  const own = canonical(entries);
+  return (other) => own !== null && canonical(other) === own;
+}
+
 /**
  * {@link ServiceAreaReader} on the ServiceArea store (ADR-0060 decision 2). Inside an open unit it
  * reads with that unit (`tx(market)`), so a use case sees what it wrote and what was committed
@@ -50,10 +69,14 @@ export class PrismaServiceAreaReader implements ServiceAreaReader {
     const { rows, boundaries } = await this.read(market, async () => {
       const areas = await this.store.listAreas(market);
       const open = areas.filter((row) => !row.archived && row.deliveryEnabled);
-      const outlines = await this.store.listOutlines(
+      const stored = await this.store.listOutlines(
         market,
         open.map((row) => row.code),
       );
+      // An outline is drawn only while it was built from the area's current postcodes (an edit
+      // without a postal-area file leaves the old shape behind; it is never shown).
+      const current = new Map(open.map((row) => [row.code, sameEntries(row.postcodes)]));
+      const outlines = stored.filter((outline) => current.get(outline.code)?.(outline.postcodes));
       const shapes = new Map<MarketId, MarketBoundaries>();
       const first = outlines[0];
       if (first !== undefined) {

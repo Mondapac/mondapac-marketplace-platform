@@ -1333,8 +1333,22 @@ Migration `20261219020000_platform_service_areas`; models `ServiceArea*` in
 - Grants (phase 1): `mondapac_app` has SELECT and INSERT on all four. Phase 2
   (`20261219050000_service_area_switch_grant`) adds the column UPDATE of `seller_onboarding_enabled`,
   `delivery_enabled`, `version`, `updated_at` and `updated_by_account_id` only (never `code`,
-  names, region or the archive columns); phase 3 adds what the area form needs and the DELETE of
-  current postcode entries (ADR-0060 decision 3).
+  names, region or the archive columns). Phase 3 (`20261219220000_service_area_edit_grant`) adds the
+  column UPDATE of `names`, `region`, `archived_at` and `archived_by_account_id`, the DELETE of
+  current postcode entries, and the column UPDATE of an outline's `boundary`, `postcodes`, `source`,
+  `version` and `built_at` (ADR-0060 decision 3). `code`, `market_id`, `tenant_id` and `created_*`
+  stay out of every grant.
+- Add, edit, archive (phase 3): `insertCreated` inserts version 1 with both switches off, its
+  entries, the outline when one was built and a `created` row (`ON CONFLICT DO NOTHING` on the
+  code: a code is never reused, archived or not). `updateArea` is one conditional `UPDATE ... WHERE
+  version = expected AND archived_at IS NULL` of names and region; when the postcodes change it
+  deletes the area's entries and inserts the new list (the exclusion constraint refuses another
+  area's postcode), rebuilds the outline (`UPDATE`, else `INSERT`) and writes one history row of
+  kind `postcodes`, else `region`, else `names`, with only the changed fields before and after.
+  `archiveArea` sets both switches off and `archived_*` on the version seen, deletes the entries
+  (freed) and writes an `archived` row (switches and postcodes before); the outline row stays.
+  The map draws an outline only while its stored `postcodes` are the area's current entries, so a
+  shape left behind by an edit without a postal-area file is never shown.
 - Switch (phase 2): `setSwitch` is one conditional `UPDATE ... WHERE version = expected AND
   archived_at IS NULL AND <switch> = NOT on` (0 rows: stale, archived or already held) and a
   `switched` history row (`before`/`after`: `{ switch, on }`) of the new version, in the caller's
