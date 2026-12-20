@@ -2,6 +2,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketId } from '@mondapac/shared-kernel';
 import {
   foodVerificationDueAt,
+  remindedNow,
   verifiedByConfirm,
   verifiedByPublish,
   type FoodVerificationState,
@@ -55,5 +56,14 @@ describe.each(['AU', 'ZZ'])('food facts verification in %s', (marketId) => {
 
   it('refuses a malformed fingerprint', () => {
     expect(() => verifiedByPublish(null, { ...input, factsHash: 'x', now: T0 })).toThrow();
+  });
+
+  it('marks the yearly reminder once, only when due', () => {
+    const first = verifiedByPublish(null, { ...input, factsHash: A, now: T0 })!;
+    const due = foodVerificationDueAt(T0);
+    expect(() => remindedNow(first, due.subtract({ seconds: 1 }))).toThrow('not due yet');
+    const reminded = remindedNow(first, due);
+    expect(reminded).toEqual({ ...first, remindedAt: due, version: 2 });
+    expect(() => remindedNow(reminded, due.add({ hours: 1 }))).toThrow('reminded already');
   });
 });

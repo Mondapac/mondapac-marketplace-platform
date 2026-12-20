@@ -149,5 +149,15 @@ export interface FoodVerificationRepository {
    * False when another unit wrote first (the caller asks again).
    */
   save(market: MarketContext, next: FoodVerificationState): Promise<boolean>;
+
+  /**
+   * The yearly reminder's scan: products of a seller (SELLER scope, published) whose verification
+   * is at or before `verifiedBefore` and not reminded yet, oldest first, at most `limit`.
+   */
+  listDue(
+    market: MarketContext,
+    verifiedBefore: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly Id<'Product'>[]>;
 }
 export const FOOD_VERIFICATION_REPOSITORY = Symbol('CATALOG_FOOD_VERIFICATION_REPOSITORY');

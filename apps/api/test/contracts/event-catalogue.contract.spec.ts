@@ -218,6 +218,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.seller-certificate-expiring-notice',
       'notifications.seller-certificate-revoked-notice',
       'notifications.seller-delivery-problem-notice',
+      'notifications.seller-food-facts-confirmation-notice',
       'notifications.seller-image-notice',
       'notifications.seller-import-finished-notice',
       'notifications.seller-issuer-request-notice',
@@ -429,6 +430,10 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     // A decided Diet review changes what diet facets a product's Offers carry (DA2 part 3).
     expect(subscriptions.subscribersOf('catalog.diet-review-decided.v1')).toEqual([
       'search.index-diet-review-decided',
+    ]);
+    // DA2 part 4: the yearly "Still correct?" reminder becomes the seller's in-app notice only.
+    expect(subscriptions.subscribersOf('catalog.food-facts-confirmation-due.v1')).toEqual([
+      'notifications.seller-food-facts-confirmation-notice',
     ]);
     // ... and so does an Offer's handling change, and a seller's shop-level "may contain" (P2).
     expect(subscriptions.subscribersOf('catalog.offer-handling-changed.v1')).toEqual([

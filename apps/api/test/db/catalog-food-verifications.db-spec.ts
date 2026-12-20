@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Temporal, uuidV7 } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, MarketContext, PendingEvent } from '@mondapac/shared-kernel';
 import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { FoodVerificationIntake } from '../../src/modules/catalog/application/use-cases/food-verification-intake.use-case';
@@ -8,12 +8,14 @@ import { OwnFoodFactsConfirm } from '../../src/modules/catalog/application/use-c
 import { OwnFoodVerification } from '../../src/modules/catalog/application/use-cases/own-food-verification.use-case';
 import { PlatformFoodFactsConfirm } from '../../src/modules/catalog/application/use-cases/platform-food-facts-confirm.use-case';
 import { PlatformFoodVerification } from '../../src/modules/catalog/application/use-cases/platform-food-verification.use-case';
+import { SendFoodFactsReminders } from '../../src/modules/catalog/application/use-cases/send-food-facts-reminders.use-case';
 import { ConfigCatalogMarketPolicy } from '../../src/modules/catalog/infrastructure/config-catalog-market-policy';
 import {
   PrismaDietReviewSourceReader,
   PrismaFoodVerificationRepository,
 } from '../../src/modules/catalog/infrastructure/prisma-diet-review.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
+import type { OutboxWriter } from '../../src/platform/events/outbox-writer';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
@@ -28,8 +30,8 @@ import { ownerTestDatabaseUrl } from './test-database';
 // The "last verified" date of food facts on PostgreSQL, for both Market fixtures (diet and allergen
 // DA2 part 4; migration 20261220060000_catalog_product_food_verifications): a publish of changed
 // facts verifies them, the same facts keep their date, the owner confirms the facts shown now
-// (stale facts refused), another owner's or Market's product is not found, and rows are never
-// deleted.
+// (stale facts refused), another owner's or Market's product is not found, the yearly reminder
+// goes out once per verification, and rows are never deleted.
 
 const T0 = '2026-12-19T00:00:00Z';
 const HASH = `sha256:${'c'.repeat(64)}`;
@@ -326,6 +328,93 @@ describe.each(TEST_MARKETS)(
       expect(await stored(productId)).toEqual([
         { source: 'confirm', version: 1, account_id: expect.any(String) as string },
       ]);
+    });
+
+    it('reminds the seller once a year, once per verification, only for the facts verified', async () => {
+      const events: PendingEvent[] = [];
+      const outbox: OutboxWriter = {
+        append: (_context, appended) => {
+          events.push(...appended);
+          return Promise.resolve();
+        },
+      };
+      const intake = new FoodVerificationIntake(gate, deps());
+      const verifiedDaysAgo = async (productId: string, days: number) => {
+        await intake.execute(system(), { productId });
+        await owner.query(
+          `UPDATE catalog.product_food_verifications SET verified_at = $3
+          WHERE market_id = $1 AND product_id = $2`,
+          [code, productId, now.subtract({ hours: days * 24 }).toString()],
+        );
+      };
+      const due = await product(vegetarian);
+      await verifiedDaysAgo(due.productId, 400);
+      const fresh = await product(vegetarian);
+      await verifiedDaysAgo(fresh.productId, 300);
+      // Due, but the product shows other facts now (the intake has not run): not reminded.
+      const changed = await product(vegetarian);
+      await verifiedDaysAgo(changed.productId, 400);
+      const next = await revision(
+        changed.productId,
+        changed.familyRevisionId,
+        2,
+        { ...vegetarian, 'food-ingredients': 'Rice' },
+        changed.author,
+      );
+      await owner.query(`UPDATE catalog.products SET published_revision_id = $2 WHERE id = $1`, [
+        changed.productId,
+        next,
+      ]);
+      // Another Market's due product is never reminded from this Market.
+      const elsewhere = await product(vegetarian, other);
+      await new FoodVerificationIntake(gate, deps()).execute(testCallContext(other, 'system'), {
+        productId: elsewhere.productId,
+      });
+      await owner.query(
+        `UPDATE catalog.product_food_verifications SET verified_at = $2 WHERE product_id = $1`,
+        [elsewhere.productId, now.subtract({ hours: 400 * 24 }).toString()],
+      );
+
+      const send = new SendFoodFactsReminders(gate, { ...deps(), outbox });
+      const first = await send.execute(system(), {});
+      expect(first.ok).toBe(true);
+      const mine = (productId: string) =>
+        events.filter((event) => event.payload.productId === productId);
+      expect(mine(due.productId)).toEqual([
+        expect.objectContaining({
+          type: 'catalog.food-facts-confirmation-due.v1',
+          aggregateId: due.productId,
+          aggregateVersion: 2,
+          payload: { productId: due.productId, sellerId: due.sellerId },
+        }),
+      ]);
+      for (const skipped of [fresh, changed, elsewhere]) {
+        expect(mine(skipped.productId)).toEqual([]);
+      }
+      const remindedOf = async (productId: string) =>
+        (
+          await owner.query<{ reminded_at: Date | null }>(
+            `SELECT reminded_at FROM catalog.product_food_verifications WHERE product_id = $1`,
+            [productId],
+          )
+        ).rows[0]?.reminded_at ?? null;
+      expect(await remindedOf(due.productId)).not.toBeNull();
+      expect(await remindedOf(changed.productId)).toBeNull();
+      // A second run does not remind again.
+      events.length = 0;
+      expect(await send.execute(system(), {})).toMatchObject({ ok: true });
+      expect(mine(due.productId)).toEqual([]);
+      // A confirmation starts the year again and clears the reminder.
+      const read = await new OwnFoodVerification(gate, deps()).execute(sellerOf(due.sellerId), {
+        productId: due.productId,
+      });
+      if (!read.ok) throw new Error(read.error.code);
+      expect(read.value.due).toBe(true);
+      await new OwnFoodFactsConfirm(gate, deps()).execute(sellerOf(due.sellerId), {
+        productId: due.productId,
+        factsHash: read.value.factsHash,
+      });
+      expect(await remindedOf(due.productId)).toBeNull();
     });
 
     it('never deletes a row, and keeps the source and the account together', async () => {

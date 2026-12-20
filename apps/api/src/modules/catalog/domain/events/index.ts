@@ -577,6 +577,21 @@ export const DietReviewDecided = defineEvent({
   },
 });
 
+/**
+ * The food facts of a seller's product were last verified a year ago (diet and allergen DA2 part
+ * 4, plan 15b): the yearly "Still correct?" reminder, once per verification, from the daily
+ * `catalog.send-food-facts-reminders` job. Notifications shows the seller an in-app notice. The
+ * aggregate is the product's verification row (its id is the product's); ids only.
+ */
+export const FoodFactsConfirmationDue = defineEvent({
+  type: 'catalog.food-facts-confirmation-due.v1',
+  aggregateType: 'food-verification',
+  payload: {
+    productId: eventField.id(),
+    sellerId: eventField.id(),
+  },
+});
+
 export const CATALOG_EVENTS: readonly EventDefinition[] = [
   VariantAdded,
   VariantRemoved,
@@ -622,4 +637,5 @@ export const CATALOG_EVENTS: readonly EventDefinition[] = [
   CultureApprovalsInvalidated,
   BrandProposalDecided,
   DietReviewDecided,
+  FoodFactsConfirmationDue,
 ];
