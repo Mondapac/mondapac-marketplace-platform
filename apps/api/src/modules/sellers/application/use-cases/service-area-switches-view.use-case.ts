@@ -7,6 +7,7 @@ import type { ServiceAreaStore } from '../../../../platform/market-config/servic
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SELLERS_SELLER_VIEW, SELLERS_SERVICE_AREA_MANAGE } from '../../contracts/permissions';
 import type { AreaSellerCounts } from '../ports/area-seller-counts';
+import type { ServiceAreaRuleSource } from '../ports/service-area-rules';
 
 /** One area of the Service areas page as the switches show it. */
 export interface ServiceAreaSwitchRow {
@@ -28,6 +29,8 @@ export interface ServiceAreaSwitchesPage {
   /** Whether the caller holds `sellers.service-area.manage` (the switches can be used). */
   readonly canManage: boolean;
   readonly areas: readonly ServiceAreaSwitchRow[];
+  /** The regions an area may name in this Market (the area form's Region list). */
+  readonly regions: readonly string[];
 }
 
 export type ServiceAreaSwitchesFailure =
@@ -39,6 +42,7 @@ export interface ServiceAreaSwitchesViewDependencies {
   readonly sellerCounts: AreaSellerCounts;
   /** `sellers.service-area-manage-probe`, asked once per request. */
   readonly manageProbe: PermissionProbe;
+  readonly serviceAreaRules: ServiceAreaRuleSource;
 }
 
 /** How many postcodes the entries cover: every number of a range, and each exact postcode. */
@@ -100,6 +104,7 @@ export class ServiceAreaSwitchesView extends UseCase<
     const { areas, counts } = read.value;
     return ok({
       canManage: held.has(SELLERS_SERVICE_AREA_MANAGE.key),
+      regions: [...this.deps.serviceAreaRules.rulesOf(market).regions.keys()],
       areas: areas
         .filter((area) => !area.archived)
         .map((area) => ({

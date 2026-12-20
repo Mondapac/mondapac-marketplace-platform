@@ -909,10 +909,31 @@ describe('relay allowlist for seller decisions', () => {
     const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
     expect((await relay(config, read, base.split('/'), fetchImpl)).status).toBe(200);
     expect((await call('POST', `${base}/names`)).status).toBe(200);
-    expect((await call('POST', base)).status).toBe(404);
-    expect((await call('PUT', `${base}/names`)).status).toBe(404);
+    expect((await call('PUT', base)).status).toBe(404);
+    expect((await call('DELETE', `${base}/names`)).status).toBe(404);
     expect((await call('DELETE', `${base}/names`)).status).toBe(404);
     expect((await call('POST', `${base}/names/extra`)).status).toBe(404);
+  });
+
+  it('relays add, check, form, save and archive of one service area on their exact paths', async () => {
+    const base = 'sellers/admin/service-areas';
+    const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
+    const form = new Request(`http://admin.localhost:3002/api/${base}/brisbane/form`, {
+      headers: sameOrigin,
+    });
+    expect((await relay(config, form, `${base}/brisbane/form`.split('/'), fetchImpl)).status).toBe(
+      200,
+    );
+    expect((await call('POST', base)).status).toBe(200);
+    expect((await call('POST', `${base}/check`)).status).toBe(200);
+    expect((await call('PUT', `${base}/brisbane`)).status).toBe(200);
+    expect((await call('POST', `${base}/brisbane/archive`)).status).toBe(200);
+    // The area code is checked as a segment: upper case, a leading hyphen or a dot never pass.
+    expect((await call('PUT', `${base}/Brisbane`)).status).toBe(404);
+    expect((await call('PUT', `${base}/-x`)).status).toBe(404);
+    expect((await call('POST', `${base}/a.b/archive`)).status).toBe(404);
+    expect((await call('DELETE', `${base}/brisbane`)).status).toBe(404);
+    expect((await call('POST', `${base}/brisbane/archive/extra`)).status).toBe(404);
   });
 
   it('relays the delivery settings of the Market and of a seller on their exact paths only', async () => {

@@ -1661,6 +1661,31 @@ newest 50 rows, names from identity's `changeActors`. The count reads the new in
 `seller_files_market_id_service_area_code_idx` `(market_id, service_area_code)` (migration
 `20261219050000_service_area_switch_grant`); no column of sellers changes.
 
+Add, edit and archive (ADR-0060 phase 3, 2026-12-19): `GET /sellers/admin/service-areas/:code/form`
+(`sellers.seller.view`) reads one area for the edit form with the Market's regions.
+`POST .../check`, `POST /sellers/admin/service-areas`, `PUT .../:code` and `POST .../:code/archive`
+need the protected `sellers.service-area.manage`; the three saves also a fresh two-step code
+(`sellers.service-area.save`, checked on the route and spent in the unit) and are refused when acting
+as a seller. Each entry is checked against the Market's seller postcode pattern, the chosen region's
+`shipping.postcodeRegions` ranges (port `ServiceAreaRules`) and every other area that is not
+archived; refusals answer the entries (`service-area.postcodes-refused`). The outline is built from
+the bundled postal-area file (`PostalAreaOutlines`, `POSTAL_AREA_DIR`) outside the unit, only for a
+save that passes a read-only preflight and changes the postcodes; over 20 000 points is refused.
+The parsed file is kept a minute after its last use and the last 16 outlines are kept, so Check
+and Save of one list read it once; a list covering more than 500 postal areas is answered as too
+large from a count, without dissolving.
+Saves run under the exclusive area-set lock and check the version again. Until phase 4 moves sellers
+with their postcode, a save that drops a postcode of an area holding sellers, and an archive of such
+an area, is refused (`service-area.sellers-would-move`, with the count from `AreaSellerCounts`).
+The count is read under the exclusive lock, but submitting a seller file does not take the shared
+lock yet, so a submit racing a shrinking save can still stamp the old area; phase 4 takes the shared
+lock on address save and submit and its re-stamp job corrects any such stamp. A region change does
+not move sellers (the region only bounds the postcodes) and is allowed. Archive turns both switches
+off in the same unit (the confirm dialog says so; history keeps the earlier switch state).
+Audit rows `sellers.service-area.created`, `.edited`, `.archived` carry counts and flags, never a
+postcode or a name. No column of sellers changes. The design's count of saved buyer addresses is
+deferred (FE-20261219-service-area-buyer-address-count): buyer addresses keep no clear postcode.
+
 ## 25. Seller health tables: retention and revisit triggers (2026-11-03; Mojtaba review)
 Tables `seller_health_days` (migration `20261101070000_sellers_health_store`) and `seller_health_snapshots`. Rows are written by the hourly job `sellers.seller-health` (last 3 local days per seller, in the seller's zone) and deleted by `sellers.purge-seller-health` (every 6 hours; migration `20261103150000_sellers_health_retention` grants DELETE to the application role and nothing else may delete). Rows older than 400 days go: the longest window a Market may set is 366 days plus the 3-day recount, and the cut is made on the UTC date, so no score reads a deleted day.
 - **Future index (owner request 2026-11-03), not built.** Add `@@index([marketId, day])` on `SellersSellerHealthDay` with a later migration. Today the table has only its primary key `(market_id, seller_id, day)`; `seller_health_snapshots` already has `(market_id, day, score)`. PostgreSQL 17 has no B-tree skip scan (arrives in 18), so the purge's `DELETE ... WHERE market_id = $1 AND day < $2` reads the whole Market's rows four times a day. That is fine at launch size (sellers x 400 days, a few million rows at most; each run deletes about one day of rows in one short transaction, no batching needed).

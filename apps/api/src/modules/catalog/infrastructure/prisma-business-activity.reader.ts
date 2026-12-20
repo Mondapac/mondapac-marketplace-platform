@@ -17,7 +17,11 @@ import type {
   ActivityRevisionRecord,
 } from '../domain/business-activity-revision';
 import { likeLiteral } from './like-literal';
-import { ACTIVITY_INCLUDE, activityStateOf } from './prisma-business-activity.repository';
+import {
+  ACTIVITY_INCLUDE,
+  activityStateOf,
+  checklistOf,
+} from './prisma-business-activity.repository';
 
 function activityFilters(
   filter: BusinessActivityPageFilter,
@@ -145,6 +149,7 @@ export class PrismaBusinessActivityReader implements BusinessActivityReader {
         .map(([locale, name]) => ({ locale, name }))
         .sort((a, b) => (a.locale < b.locale ? -1 : a.locale > b.locale ? 1 : 0)),
       categoryIds: row.categoryIds as Id<'Category'>[],
+      reviewChecklist: checklistOf(row.reviewChecklist),
       reason: row.reason,
       authorAccountId: row.authorAccountId as Id<'Account'> | null,
       createdAt: Temporal.Instant.fromEpochMilliseconds(row.createdAt.getTime()),

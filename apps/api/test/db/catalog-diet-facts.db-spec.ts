@@ -16,6 +16,7 @@ import {
   PrismaDietReviewSourceReader,
 } from '../../src/modules/catalog/infrastructure/prisma-diet-review.repository';
 import type { AuditWriter } from '../../src/platform/audit/audit-writer';
+import type { OutboxWriter } from '../../src/platform/events/outbox-writer';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
@@ -62,6 +63,8 @@ describe.each(TEST_MARKETS)('catalog dietFacts in market %s (database integratio
       return Promise.resolve();
     },
   };
+  // The decided event is checked in catalog-diet-reviews.db-spec.ts.
+  const outbox: OutboxWriter = { append: () => Promise.resolve() };
 
   beforeAll(async () => {
     owner = new Client({ connectionString: ownerTestDatabaseUrl() });
@@ -207,6 +210,7 @@ describe.each(TEST_MARKETS)('catalog dietFacts in market %s (database integratio
     dietReviews: reviews(),
     dietSources: sources(),
     audit,
+    outbox,
     clock,
   });
   const admin = (target: MarketContext = market, accountId = uuid7() as Id<'Account'>) =>

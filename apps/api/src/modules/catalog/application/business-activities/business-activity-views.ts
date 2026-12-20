@@ -36,6 +36,8 @@ export interface BusinessActivityView {
   readonly names: Readonly<Record<string, string>>;
   readonly description: string | null;
   readonly categoryIds: readonly string[];
+  /** The review checklist in display order (business activities v2, phase 5). */
+  readonly reviewChecklist: readonly { readonly id: string; readonly text: string }[];
   readonly createdAt: string;
   readonly updatedAt: string;
   /** The version a change must name. */
@@ -50,6 +52,7 @@ export function viewOf(state: BusinessActivityState): BusinessActivityView {
     names: Object.fromEntries(state.names.map((entry) => [entry.locale, entry.name])),
     description: state.description,
     categoryIds: state.categoryIds,
+    reviewChecklist: state.reviewChecklist.map((item) => ({ id: item.id, text: item.text })),
     createdAt: state.createdAt.toString(),
     updatedAt: state.updatedAt.toString(),
     version: state.version,
@@ -126,7 +129,7 @@ export type ClaimWordFailure =
   | { readonly code: 'access.unavailable' };
 
 /**
- * Refuses a name or description that asserts a certification (halal and the like): an activity is a
+ * Refuses a name, description or review checklist item that asserts a certification (halal and the like): an activity is a
  * business scope, never a claim. Runs the claim-term matcher outside any unit (it opens its own);
  * an unavailable matcher fails closed.
  */
@@ -136,6 +139,7 @@ export async function refuseClaimWords(
   content: {
     readonly names: readonly { readonly locale: string; readonly name: string }[];
     readonly description: string | null;
+    readonly reviewChecklist?: readonly { readonly text: string }[] | null;
   },
 ): Promise<ClaimWordFailure | null> {
   const texts = [
@@ -153,6 +157,12 @@ export async function refuseClaimWords(
             text: content.description,
           },
         ]),
+    // Checklist items are written in the Market's default locale (the required name's locale).
+    ...(content.reviewChecklist ?? []).map((item, index) => ({
+      path: `reviewChecklist.${index}.text`,
+      locale: content.names[0]?.locale ?? 'en',
+      text: item.text,
+    })),
   ];
   const answer = await matcher.match(
     context,

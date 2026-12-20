@@ -9,6 +9,12 @@ export const SELLERS_OFFER_REVIEW_STOP_STEP_UP = 'sellers.offer-review-stop.chan
  * switch`, ADR-0060 phase 2). Checked on the route and spent in the change's unit.
  */
 export const SELLERS_SERVICE_AREA_SWITCH_STEP_UP = 'sellers.service-area.switch';
+/**
+ * Adding an area, editing its name, region or postcodes, or archiving it (`POST
+ * sellers/admin/service-areas`, `PUT .../:code`, `POST .../:code/archive`, ADR-0060 phase 3).
+ * Checked on the route and spent in the change's unit.
+ */
+export const SELLERS_SERVICE_AREA_SAVE_STEP_UP = 'sellers.service-area.save';
 
 /**
  * The step-up actions sellers owns (seller OTP policy): a seller's own rule decides whether each asks
@@ -42,6 +48,14 @@ export const SELLERS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   // may sign up or check out with delivery in a whole area.
   {
     key: SELLERS_SERVICE_AREA_SWITCH_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
+  // ADR-0060 phase 3: adding, reshaping or archiving an area changes which postcodes a whole area
+  // serves.
+  {
+    key: SELLERS_SERVICE_AREA_SAVE_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

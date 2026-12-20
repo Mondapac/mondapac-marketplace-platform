@@ -1,8 +1,10 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { AllergenCode, CallContext, Result } from '@mondapac/shared-kernel';
+import type { AllergenCode, CallContext, IdGenerator, Result } from '@mondapac/shared-kernel';
+import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_STORE_SETTINGS_EDIT } from '../../contracts/permissions';
 import { HandledAllergensChanged } from '../../domain/audit';
+import { HandledAllergensChangedEvent } from '../../domain/events';
 import { parseHandledAllergens, sameAllergens } from '../../domain/handled-allergens';
 import { SAVE_LIMITS } from '../../domain/rate-limits';
 import { logDraftOutcome, reserveRateLimits, sellerActorOf } from '../draft/draft-support';
@@ -13,6 +15,12 @@ import {
   type MinimumOrderSaveDependencies,
   type StoreSettingsView,
 } from '../store-settings/store-settings';
+
+/** The save's ports: the store settings ones, plus the outbox of `sellers.handled-allergens-changed.v1`. */
+export interface HandledAllergensSaveDependencies extends MinimumOrderSaveDependencies {
+  readonly outbox: OutboxWriter;
+  readonly ids: IdGenerator;
+}
 
 /** The request as the seller sends it: the version the page read and the whole new list. */
 export interface HandledAllergensSaveInput {
@@ -27,8 +35,9 @@ export interface HandledAllergensSaveInput {
  * only; the seller is always `ActorContext.sellerId`. In order: the saves limit is reserved; the
  * list is checked (known codes of the shared list, no repeats, at most 32) and put in the list's
  * order; one read-write unit refuses a stale `expectedVersion` (`conflict.stale`), writes over
- * that version and records `sellers.handled-allergens.changed` with before and after. A save that
- * changes nothing writes and audits nothing. No event: catalog reads the list live.
+ * that version, records `sellers.handled-allergens.changed` with before and after and appends
+ * `sellers.handled-allergens-changed.v1` (search re-indexes the seller's Offers; catalog itself reads
+ * the list live). A save that changes nothing writes, audits and publishes nothing.
  */
 export class StoreSettingsSaveHandledAllergens extends UseCase<
   HandledAllergensSaveInput,
@@ -43,7 +52,7 @@ export class StoreSettingsSaveHandledAllergens extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: MinimumOrderSaveDependencies,
+    private readonly deps: HandledAllergensSaveDependencies,
   ) {
     super(gate);
   }
@@ -122,6 +131,14 @@ export class StoreSettingsSaveHandledAllergens extends UseCase<
               after: { allergens: wanted.value as readonly AllergenCode[] },
             }),
           );
+          await this.deps.outbox.append(context, [
+            HandledAllergensChangedEvent.record({
+              aggregateId: this.deps.ids.next(),
+              aggregateVersion: 1,
+              occurredAt: clock.now(),
+              payload: { sellerId: owner.sellerId },
+            }),
+          ]);
           return ok(view(newVersion, wanted.value));
         },
       );

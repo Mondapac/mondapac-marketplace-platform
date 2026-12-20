@@ -3144,6 +3144,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       dietReviews: true,
       dietSources: true,
       audit: true,
+      outbox: true,
       clock: true,
     }),
     useCaseProvider(AdminDietReviewReject, {
@@ -3151,6 +3152,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       dietReviews: true,
       dietSources: true,
       audit: true,
+      outbox: true,
       clock: true,
     }),
     useCaseProvider(AdminOfferPostReviewTakeDown, {

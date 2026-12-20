@@ -44,6 +44,7 @@ describe('activity revision changes (pure)', () => {
     description: 'Meat',
     names: [{ locale: 'en', name: 'Butcher' }],
     categoryIds: [cat(1), cat(2)],
+    reviewChecklist: [],
   };
 
   it('lists settings, added and removed branches, then names, in display order', () => {
@@ -65,6 +66,50 @@ describe('activity revision changes (pure)', () => {
       { group: 'removed', field: 'category', categoryId: cat(1) },
       { group: 'translations', field: 'name', locale: 'ar', before: null, after: 'جزار' },
       { group: 'translations', field: 'name', locale: 'en', before: 'Butcher', after: 'Butchers' },
+    ]);
+  });
+
+  it('lists checklist items added, removed and reworded, in checklist order', () => {
+    const item = (n: number) =>
+      `01990000-0000-7000-8000-00000000c00${n}` as Id<'ActivityChecklistItem'>;
+    const before = {
+      ...base,
+      reviewChecklist: [
+        { id: item(1), text: 'Licence seen' },
+        { id: item(2), text: 'Cold room' },
+      ],
+    };
+
+    const changes = activityChanges(before, {
+      ...base,
+      reviewChecklist: [
+        { id: item(3), text: 'Scales checked' },
+        { id: item(2), text: 'Cold room checked' },
+      ],
+    });
+
+    expect(changes).toEqual([
+      {
+        group: 'added',
+        field: 'checklist-item',
+        itemId: item(3),
+        before: null,
+        after: 'Scales checked',
+      },
+      {
+        group: 'removed',
+        field: 'checklist-item',
+        itemId: item(1),
+        before: 'Licence seen',
+        after: null,
+      },
+      {
+        group: 'changed',
+        field: 'checklist-item',
+        itemId: item(2),
+        before: 'Cold room',
+        after: 'Cold room checked',
+      },
     ]);
   });
 
@@ -215,6 +260,7 @@ describe.each(['AU', 'ZZ'] as const)('activity page reads in market %s', (code) 
     description: null,
     names: [{ locale, name: 'Butcher' }],
     categoryIds,
+    reviewChecklist: [],
     reason: null,
     authorAccountId: action === 'baseline' ? null : ADMIN,
     createdAt: T0.add({ minutes: no }),
@@ -237,6 +283,7 @@ describe.each(['AU', 'ZZ'] as const)('activity page reads in market %s', (code) 
       code: 'butcher',
       status: 'active',
       description: null,
+      reviewChecklist: [],
       names: [{ locale, name: 'Butcher' }],
       categoryIds: [cat(1), cat(2)],
       createdBy: ADMIN,

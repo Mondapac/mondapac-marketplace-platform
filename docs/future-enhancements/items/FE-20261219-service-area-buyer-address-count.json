@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-service-area-buyer-address-count",
+  "area": "admin",
+  "title": "شمار نشانی‌های ذخیره‌شدهٔ خریداران در فرم Service area",
+  "desc": "طرح service-areas-editor v2 در فرم منطقه عدد «Saved buyer addresses now inside» را نشان می‌داد. نشانی خریدار در customers فقط به صورت رمزشده نگه داشته می‌شود و کدپستی آشکار ندارد، پس فاز ۳ این عدد را نشان نمی‌دهد و فقط شمار فروشنده‌ها را می‌آورد.",
+  "src": "ADR-0060 فاز ۳ و طرح service-areas-editor v2 بخش ۴.۲",
+  "date": "2026-12-19",
+  "trig": "وقتی customers کدپستی آشکار نشانی را (مثل operating_postcode فروشنده) نگه دارد یا شمارشی بدون رمزگشایی فراهم شود",
+  "prio": "پایین",
+  "status": "موکول"
+}

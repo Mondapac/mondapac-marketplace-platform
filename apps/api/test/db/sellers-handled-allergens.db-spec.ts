@@ -242,6 +242,8 @@ describe.each(TEST_MARKETS)('the allergens handled on site in market %s', (code)
           counters,
           counterKeys: new HmacRateCounterKeys(new Uint8Array(32).fill(7)),
           clock,
+          ids,
+          outbox: { append: () => Promise.resolve() },
         }),
         batch: new HandledAllergens(gate, shared),
       };

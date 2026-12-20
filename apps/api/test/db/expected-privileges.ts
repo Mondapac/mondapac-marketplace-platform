@@ -196,20 +196,28 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // ADR-0060 phase 1 (migration 20261219020000_platform_service_areas): the ServiceArea store
     // is read and seeded; phase 2 (20261219050000_service_area_switch_grant) adds the switches'
-    // column UPDATE grant and phase 3 the postcode-entry DELETE. History is insert-only
+    // column UPDATE grant; phase 3 (20261219220000_service_area_edit_grant) the names, region and
+    // archive columns, the postcode-entry DELETE and the outline rebuild. History is insert-only
     // (trigger), code never in a grant.
     'platform.service_areas': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'archived_at',
+        'archived_by_account_id',
         'delivery_enabled',
+        'names',
+        'region',
         'seller_onboarding_enabled',
         'updated_at',
         'updated_by_account_id',
         'version',
       ],
     },
-    'platform.service_area_postcodes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    'platform.service_area_outlines': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'platform.service_area_postcodes': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'platform.service_area_outlines': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['boundary', 'built_at', 'postcodes', 'source', 'version'],
+    },
     'platform.service_area_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/identity.md section 7 (slice 3; PM3): the envelope copy is immutable to
     // the application; DELETE arrives with the prune job.
@@ -1862,9 +1870,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'catalog.ignored_brand_names': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Catalog business-activity package: the code and creator never change; names and category links
     // are replaced as a set, so they may be deleted (as the activity itself, while unused).
+    // Business activities v2 phase 5: an edit replaces the review checklist.
     'catalog.business_activities': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: ['description', 'status', 'updated_at', 'version'],
+      columnUpdate: ['description', 'review_checklist', 'status', 'updated_at', 'version'],
     },
     'catalog.business_activity_names': {
       table: ['DELETE', 'INSERT', 'SELECT'],

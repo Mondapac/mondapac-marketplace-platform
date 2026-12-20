@@ -55,7 +55,7 @@ export interface BusinessActivityCreateDependencies {
   readonly ids: IdGenerator;
 }
 
-const CREATE_KEYS = ['code', 'names', 'description', 'categoryIds'] as const;
+const CREATE_KEYS = ['code', 'names', 'description', 'categoryIds', 'reviewChecklist'] as const;
 const MAX_CODE_PROBES = 50;
 
 /**
@@ -154,6 +154,7 @@ export class BusinessActivityCreate extends UseCase<
         content: content.value,
         createdBy: accountId,
         now: this.deps.clock.now(),
+        newItemId: () => this.deps.ids.next<'ActivityChecklistItem'>(),
       });
       const added = await activities.add(
         market,

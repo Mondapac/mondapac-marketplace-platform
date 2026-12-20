@@ -435,6 +435,11 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
       cultures: {
         visibleCodes: () => Promise.resolve(new Map()),
       },
+      // No food facts on any Offer ("not recorded" answers null).
+      diets: {
+        dietFacts: (_context, offerIds) =>
+          Promise.resolve(new Map(offerIds.map((offerId) => [offerId, null]))),
+      },
       storeDirectory: { publicStores: () => Promise.resolve(new Map()) },
       filterSource: { filters: () => Promise.resolve([]) },
       policy,
@@ -1357,6 +1362,26 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
               new Map(offerIds.flatMap((o) => (visible.has(o) ? [[o, visible.get(o)!]] : []))),
             ),
         },
+        // The first Offer's buyer-facing diet facts (DA2 part 3); the second has none.
+        diets: {
+          dietFacts: (_context, offerIds) =>
+            Promise.resolve(
+              new Map(
+                offerIds.map((offerId) => [
+                  offerId,
+                  offerId === first
+                    ? {
+                        contains: ['milk'],
+                        mayContain: [],
+                        statementComplete: true,
+                        freeFrom: ['peanut'],
+                        diets: ['vegetarian'],
+                      }
+                    : null,
+                ]),
+              ),
+            ),
+        },
         storeDirectory: { publicStores: () => Promise.resolve(new Map()) },
         filterSource: { filters: () => Promise.resolve([]) },
         policy,
@@ -1389,6 +1414,19 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
       });
       expect(await codesOf(first)).toEqual(['general', certified]);
       expect(await codesOf(second)).toEqual(['general']);
+      // The diet facets are stored and found by the facet index (DA2 part 3), in this Market only.
+      const withFacet = async (facet: string, on: MarketContext = market) =>
+        (
+          await sql.query<{ offer_id: string }>(
+            'SELECT offer_id FROM "search"."offer_documents" WHERE market_id = $1 AND facet_codes @> ARRAY[$2]::text[] ORDER BY offer_id',
+            [on.marketId, facet],
+          )
+        ).rows.map((row) => row.offer_id);
+      expect(await withFacet('food-contains=milk')).toEqual([first]);
+      expect(await withFacet('food-free-from=peanut')).toEqual([first]);
+      expect(await withFacet('food-statement=complete')).toEqual([first]);
+      expect(await withFacet('food-diet=vegetarian')).toEqual([first]);
+      expect(await withFacet('food-contains=milk', other)).toEqual([]);
 
       // A culture hid the category: catalog answers the plain culture only, and the subtree
       // re-sync of the mark event (keyset paged over the real index) rewrites both documents.
