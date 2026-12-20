@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Banner } from '../form/banner.tsx';
 import { Button } from '../form/button.tsx';
 import { Card } from '../form/card.tsx';
@@ -53,6 +53,15 @@ export interface FoodFactsSectionProps {
   /** The single variant's net quantity, for the servings-per-package line; null when unknown. */
   readonly netQuantity?: NetQuantityInput | null;
   readonly disabled?: boolean;
+  /** Tools of the form at the top of the card, such as "Copy from another product…". */
+  readonly tools?: ReactNode;
+  /** A notice of the form under the intro, full width (for example "Copied from …"). */
+  readonly notice?: ReactNode;
+  /**
+   * Changes when the form replaces the facts as a whole (a copy from another product): the
+   * screen-only "None" marks are dropped then, so none of them outlives the facts it was for.
+   */
+  readonly marksResetKey?: number;
 }
 
 const labelOf = (map: Readonly<Record<string, string>>, locale: string, fallback: string) =>
@@ -76,8 +85,14 @@ export function FoodFactsSection({
   issues = [],
   netQuantity = null,
   disabled = false,
+  tools,
+  notice,
+  marksResetKey = 0,
 }: FoodFactsSectionProps) {
   const [noneMarks, setNoneMarks] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    setNoneMarks(new Set());
+  }, [marksResetKey]);
   const noneHelpId = useId();
   const field = (code: string) => fields.find((item) => item.code === code);
   const contains = field(FOOD_FIELDS.contains);
@@ -166,7 +181,11 @@ export function FoodFactsSection({
 
   return (
     <Card title={COPY.title}>
-      <p className="text-sm text-fg-secondary">{COPY.intro}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="m-0 text-sm text-fg-secondary">{COPY.intro}</p>
+        {tools ?? null}
+      </div>
+      {notice ?? null}
 
       {diet === undefined ? null : (
         <fieldset className="flex flex-col gap-2" disabled={disabled}>
