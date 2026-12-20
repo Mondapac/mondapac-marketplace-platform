@@ -4387,7 +4387,7 @@
   {
     "action": "settings.market-text-setting.changed",
     "targetType": "settings.market-setting",
-    "targetId": "enumOf(social-instagram-url|social-facebook-url|social-tiktok-url|social-youtube-url|social-x-url|social-linkedin-url|social-pinterest-url|social-whatsapp-url|social-telegram-url|business-legal-name|business-trading-name|company-abn|business-address-street|business-address-city|business-address-state|business-address-postcode|business-address-country)",
+    "targetId": "enumOf(social-instagram-url|social-facebook-url|social-tiktok-url|social-youtube-url|social-x-url|social-linkedin-url|social-pinterest-url|social-whatsapp-url|social-telegram-url|business-legal-name|business-trading-name|company-abn|business-address-street|business-address-city|business-address-state|business-address-postcode|business-address-country|food-text-match|food-text-clash-allergy-contains|food-text-clash-allergy-may-contain|food-text-clash-preference-contains|food-text-not-recorded|food-text-checking|food-text-unconfirmed|food-text-unknown|food-text-cart-count|food-text-cart-footer|food-text-cart-unknown|food-text-cart-line-unknown)",
     "actors": ["authenticated"],
     "before": {
       "set": "boolean"

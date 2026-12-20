@@ -23550,7 +23550,8 @@
       "buyers": "Buyer site",
       "entry": "How sellers enter the data",
       "labels": "Computed labels",
-      "filter": "Free from filter"
+      "filter": "Free from filter",
+      "texts": "Buyer warning texts"
     },
     "buyers-intro": "Keep this off until the Market's allergen data is ready to show.",
     "entry-intro": "Sellers can always type the data by hand.",
@@ -23599,6 +23600,31 @@
       "throttled": "Too many attempts. Wait a moment and try again.",
       "unavailable": "The service isn't available right now. Try again.",
       "unknown": "Something went wrong. Try again."
+    },
+    "texts-intro": "The English texts buyers see in the product page's food preferences line and the cart's allergy warning. Leave a box empty to use the site's own text. Other languages are set on the Translations page.",
+    "text-site": "Site's own text",
+    "text-help": "Site's text: \"{site}\"",
+    "text-help-placeholder": "Site's text: \"{site}\" Keep {placeholder} once: the site puts the allergens in its place.",
+    "text-counter": "{count} of {max}",
+    "text-problem": {
+      "too-long": "Use {max} characters or fewer.",
+      "characters": "Use plain text: no < or >, no invisible characters, and not the word none.",
+      "placeholder": "Keep {placeholder} exactly once.",
+      "braces": "Curly brackets are only allowed in {placeholder}."
+    },
+    "text": {
+      "match": "Product page: matches food preferences",
+      "clash-allergy-contains": "Product page: contains an allergy",
+      "clash-allergy-may-contain": "Product page: may contain an allergy",
+      "clash-preference-contains": "Product page: contains an avoided allergen",
+      "not-recorded": "Product page: allergens not recorded",
+      "checking": "Product page: details being checked",
+      "unconfirmed": "Product page: cannot confirm",
+      "unknown": "Product page: cannot check now",
+      "cart-count": "Cart: items that do not suit",
+      "cart-footer": "Cart: warning footer",
+      "cart-unknown": "Cart: cannot check the cart",
+      "cart-line-unknown": "Cart: cannot check one item"
     }
   },
   "order-acceptance-settings": {

@@ -1170,6 +1170,58 @@ export const FOOD_ENTRY_METHOD_CODES: readonly string[] = Object.freeze([
   FOOD_ENTRY_BARCODE_CODE,
 ]);
 
+/**
+ * The buyer site's food warning texts (owner decision of 20 Dec 2026, DA4): an admin may replace
+ * the English text of each line the product page's match line and the cart's allergy warning show.
+ * Each is `none` (the site's own text) or plain text of up to {@link FOOD_TEXT_MAX} characters.
+ * A text that names allergens or a count must keep its placeholder (`{names}`, `{count}`), and no
+ * other brace is allowed: the buyer site puts the names in, nothing else is read as a template.
+ * Other languages come from the Translations page; these replace the Market's default language.
+ */
+export const FOOD_TEXT_MAX = 200;
+export const FOOD_TEXTS = Object.freeze({
+  match: '{names}',
+  'clash-allergy-contains': '{names}',
+  'clash-allergy-may-contain': '{names}',
+  'clash-preference-contains': '{names}',
+  'not-recorded': null,
+  checking: null,
+  unconfirmed: null,
+  unknown: null,
+  'cart-count': '{count}',
+  'cart-footer': null,
+  'cart-unknown': null,
+  'cart-line-unknown': null,
+} as const satisfies Readonly<Record<string, '{names}' | '{count}' | null>>);
+export type FoodTextKey = keyof typeof FOOD_TEXTS;
+export const FOOD_TEXT_KEYS = Object.freeze(Object.keys(FOOD_TEXTS) as FoodTextKey[]);
+export const foodTextCode = (key: FoodTextKey): string => `food-text-${key}`;
+/** The buyer text codes: free text, audited as set or not set like {@link TEXT_VALUE_CODES}. */
+export const FOOD_TEXT_CODES: readonly string[] = Object.freeze(FOOD_TEXT_KEYS.map(foodTextCode));
+
+/** Plain text that keeps its placeholder once and has no other brace. */
+export function isFoodText(value: string, placeholder: '{names}' | '{count}' | null): boolean {
+  if (!isPlainBusinessText(value, FOOD_TEXT_MAX)) return false;
+  const rest = placeholder === null ? value : value.split(placeholder).join('');
+  if (/[{}]/u.test(rest)) return false;
+  return placeholder === null || value.split(placeholder).length === 2;
+}
+
+const FOOD_TEXT_LABELS: Readonly<Record<FoodTextKey, string>> = {
+  match: 'Buyer text: matches food preferences',
+  'clash-allergy-contains': 'Buyer text: contains an allergy',
+  'clash-allergy-may-contain': 'Buyer text: may contain an allergy',
+  'clash-preference-contains': 'Buyer text: contains an avoided allergen',
+  'not-recorded': 'Buyer text: allergens not recorded',
+  checking: 'Buyer text: details being checked',
+  unconfirmed: 'Buyer text: cannot confirm',
+  unknown: 'Buyer text: cannot check now',
+  'cart-count': 'Buyer text: cart items that do not suit',
+  'cart-footer': 'Buyer text: cart warning footer',
+  'cart-unknown': 'Buyer text: cart cannot be checked',
+  'cart-line-unknown': 'Buyer text: cart line cannot be checked',
+};
+
 /** Every code of the Allergen data entry page, in page order. */
 export const FOOD_DATA_CODES: readonly string[] = Object.freeze([
   FOOD_BUYER_DISPLAY_CODE,
@@ -1178,6 +1230,7 @@ export const FOOD_DATA_CODES: readonly string[] = Object.freeze([
   FOOD_LOW_SALT_MAX_CODE,
   FOOD_LOW_CARB_MAX_CODE,
   FOOD_FREE_FROM_COVERAGE_CODE,
+  ...FOOD_TEXT_CODES,
 ]);
 
 const FOOD_DATA_DEFINITIONS: readonly SettingDefinition[] = [
@@ -1235,6 +1288,19 @@ const FOOD_DATA_DEFINITIONS: readonly SettingDefinition[] = [
     // An unreadable store shows the filter only where every product has a complete statement.
     safeValue: '100',
   },
+  ...FOOD_TEXT_KEYS.map(
+    (key): SettingDefinition => ({
+      code: foodTextCode(key),
+      label: FOOD_TEXT_LABELS[key],
+      values: [SOCIAL_NONE],
+      // A first, cheap bound; `valid` checks the characters, the length and the placeholder.
+      pattern: new RegExp(`^[^\\s][\\s\\S]{0,${FOOD_TEXT_MAX * 2 - 1}}$`, 'u'),
+      valid: (value) => isFoodText(value, FOOD_TEXTS[key]),
+      defaultValue: SOCIAL_NONE,
+      // An unreadable store shows the site's own texts.
+      safeValue: SOCIAL_NONE,
+    }),
+  ),
 ];
 
 export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([

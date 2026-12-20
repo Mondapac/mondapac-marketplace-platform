@@ -61,12 +61,12 @@ const DEFAULTS: Readonly<Record<string, string>> = {
   [COVERAGE_CODE]: '50',
 };
 
-/** One row of an answer, or its default when the API did not name it. */
+/** One row of an answer, or its default when the API did not name it (a text: `none`). */
 export function settingOf(answer: Pick<FoodDataAnswer, 'settings'>, code: string): FoodDataSetting {
   return (
     answer.settings.find((row) => row.code === code) ?? {
       code,
-      value: DEFAULTS[code] ?? '',
+      value: DEFAULTS[code] ?? (code.startsWith('food-text-') ? 'none' : ''),
       version: 0,
       updatedAt: null,
     }
@@ -114,4 +114,127 @@ export function foodDataAnswerOf(value: unknown): FoodDataAnswer | null {
         }
       : { ready: false, reason: null };
   return { settings: rows, labelRead, barcodeAvailable: value['barcodeAvailable'] === true };
+}
+
+/** The stored value of a buyer text the site writes itself (an empty box on the page). */
+export const TEXT_NONE = 'none';
+/** The most characters a buyer text may have (the API checks the same). */
+export const TEXT_MAX = 200;
+
+/**
+ * The buyer site's food warning texts (owner decision of 20 Dec 2026, DA4), in page order: the
+ * placeholder each must keep once (`{names}`, `{count}`, or none) and the site's own English text,
+ * shown in the empty box. Same keys as the API's `FOOD_TEXTS`.
+ */
+export const BUYER_TEXTS = [
+  {
+    key: 'match',
+    placeholder: '{names}',
+    site: 'Matches your food preferences: {names}. Check the label.',
+  },
+  {
+    key: 'clash-allergy-contains',
+    placeholder: '{names}',
+    site: 'Contains {names}, which you marked as an allergy.',
+  },
+  {
+    key: 'clash-allergy-may-contain',
+    placeholder: '{names}',
+    site: 'May contain {names}, which you marked as an allergy.',
+  },
+  {
+    key: 'clash-preference-contains',
+    placeholder: '{names}',
+    site: 'Contains {names}, which you avoid.',
+  },
+  {
+    key: 'not-recorded',
+    placeholder: null,
+    site: 'Allergen information not recorded. Check the label.',
+  },
+  {
+    key: 'checking',
+    placeholder: null,
+    site: "These details are being checked, so we can't say yet if this suits your food preferences.",
+  },
+  {
+    key: 'unconfirmed',
+    placeholder: null,
+    site: "We can't confirm this suits your food preferences. Check the label.",
+  },
+  {
+    key: 'unknown',
+    placeholder: null,
+    site: "We can't check this against your food preferences right now. Check the label.",
+  },
+  {
+    key: 'cart-count',
+    placeholder: '{count}',
+    site: "{count} items in your cart don't suit your food preferences.",
+  },
+  {
+    key: 'cart-footer',
+    placeholder: null,
+    site: "Based on the seller's information. Always check the label before eating.",
+  },
+  {
+    key: 'cart-unknown',
+    placeholder: null,
+    site: "We can't check your cart against your food preferences right now. Check the labels before eating.",
+  },
+  {
+    key: 'cart-line-unknown',
+    placeholder: null,
+    site: "Can't check this against your food preferences. Check the label.",
+  },
+] as const satisfies readonly {
+  readonly key: string;
+  readonly placeholder: '{names}' | '{count}' | null;
+  readonly site: string;
+}[];
+
+export type BuyerText = (typeof BUYER_TEXTS)[number];
+export type TextCode = `food-text-${BuyerText['key']}`;
+export const textCodeOf = (text: BuyerText): TextCode => `food-text-${text.key}`;
+export const TEXT_CODES: readonly TextCode[] = BUYER_TEXTS.map(textCodeOf);
+
+/** What the page shows in a text box for a stored value (none is an empty box). */
+export const textShownOf = (stored: string): string => (stored === TEXT_NONE ? '' : stored);
+
+// The characters the API refuses (settings definitions, `isPlainBusinessText`): controls, invisible
+// format characters, separators, surrogates, private-use and unassigned code points, letters that
+// render as a blank, and markup characters. U+200C (zero-width non-joiner) stays allowed.
+const FORBIDDEN_TEXT =
+  /(?!\u200C)[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\u034F\u115F\u1160\u2800\u3164\uFFA0<>]/u;
+const STACKED_MARKS = /\p{M}{3,}/u;
+const LATIN = /\p{Script=Latin}/u;
+const CYRILLIC_OR_GREEK = /[\p{Script=Cyrillic}\p{Script=Greek}]/u;
+
+/** Why a typed buyer text cannot be saved, or null when it can. */
+export type TextProblem = 'too-long' | 'characters' | 'placeholder' | 'braces';
+
+/**
+ * A buyer text typed in a box as the API stores it: empty is `none`; in NFC, inner runs of spaces
+ * become one and both ends are trimmed. Refused when it is too long, holds a character the API
+ * refuses, does not keep its placeholder exactly once, or has any other brace.
+ */
+export function textValueOf(
+  text: BuyerText,
+  typed: string,
+): { readonly value: string } | { readonly problem: TextProblem } {
+  const value = typed.normalize('NFC').trim().replace(/\s+/gu, ' ');
+  if (value === '') return { value: TEXT_NONE };
+  if (Array.from(value).length > TEXT_MAX) return { problem: 'too-long' };
+  if (
+    FORBIDDEN_TEXT.test(value) ||
+    STACKED_MARKS.test(value) ||
+    value.toLowerCase() === TEXT_NONE ||
+    value.split(' ').some((word) => LATIN.test(word) && CYRILLIC_OR_GREEK.test(word))
+  ) {
+    return { problem: 'characters' };
+  }
+  const parts = text.placeholder === null ? [value] : value.split(text.placeholder);
+  if (text.placeholder !== null && parts.length !== 2) return { problem: 'placeholder' };
+  if (parts.some((part) => /[{}]/u.test(part))) return { problem: 'braces' };
+  return { value };
 }
