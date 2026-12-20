@@ -243,6 +243,9 @@ import { ApplySignupCultures } from './application/use-cases/apply-signup-cultur
 import { SeedSellerCultures } from './application/use-cases/seed-seller-cultures.use-case';
 import { SeedServiceAreas } from './application/use-cases/seed-service-areas.use-case';
 import { seedServiceAreasJob } from './presentation/jobs/seed-service-areas.job';
+import { FillOperatingPostcodes } from './application/use-cases/fill-operating-postcodes.use-case';
+import { fillOperatingPostcodesJob } from './presentation/jobs/fill-operating-postcodes.job';
+import { SELLER_AREA_STAMPS } from './application/ports/seller-area-stamps';
 import { SERVICE_AREA_SET_LOCK } from './application/ports/service-area-set-lock';
 import { AREA_SELLER_COUNTS, type AreaSellerCounts } from './application/ports/area-seller-counts';
 import { ServiceAreaManageProbe } from './application/use-cases/service-area-manage-probe.use-case';
@@ -440,6 +443,7 @@ const PORT = {
   serviceAreaSeeds: ServiceAreaSeeds,
   serviceAreaLock: SERVICE_AREA_SET_LOCK,
   sellerCounts: AREA_SELLER_COUNTS,
+  areaStamps: SELLER_AREA_STAMPS,
   serviceAreaRules: SERVICE_AREA_RULES,
   serviceAreaOutlines: SERVICE_AREA_OUTLINE_BUILDER,
 } as const satisfies Record<string, InjectionToken>;
@@ -860,6 +864,7 @@ const REVIEW_DECISION_PORTS = {
       addressFormats: true,
       zones: true,
       areas: true,
+      serviceAreaLock: true,
       locationZones: true,
       clock: true,
     }),
@@ -921,6 +926,7 @@ const REVIEW_DECISION_PORTS = {
       policy: true,
       identifierSchemes: true,
       areas: true,
+      serviceAreaLock: true,
       addressFormats: true,
       cipher: true,
       sealer: true,
@@ -1385,6 +1391,16 @@ const REVIEW_DECISION_PORTS = {
       ids: true,
       clock: true,
     }),
+    // Sellers follow their postcode (ADR-0060 decision 7): the clear postcode of older files.
+    useCaseProvider(FillOperatingPostcodes, {
+      unitOfWork: true,
+      areaStamps: true,
+      cipher: true,
+      addressFormats: true,
+      areas: true,
+      serviceAreaLock: true,
+      serviceAreaStore: true,
+    }),
     useCaseProvider(SeedSellerCultures, {
       unitOfWork: true,
       sellerCultures: true,
@@ -1740,6 +1756,7 @@ const REVIEW_DECISION_PORTS = {
         PurgeSellerHealth,
         SeedSellerCultures,
         SeedServiceAreas,
+        FillOperatingPostcodes,
       ],
       (
         backfill: BackfillSellerFiles,
@@ -1751,6 +1768,7 @@ const REVIEW_DECISION_PORTS = {
         purgeHealth: PurgeSellerHealth,
         seedCultures: SeedSellerCultures,
         seedAreas: SeedServiceAreas,
+        fillPostcodes: FillOperatingPostcodes,
       ) => [
         backfillSellerFilesJob(backfill),
         purgeExpiredJob(purge),
@@ -1761,6 +1779,7 @@ const REVIEW_DECISION_PORTS = {
         purgeSellerHealthJob(purgeHealth),
         seedSellerCulturesJob(seedCultures),
         seedServiceAreasJob(seedAreas),
+        fillOperatingPostcodesJob(fillPostcodes),
       ],
     ),
     registerSubscriptionsFrom(

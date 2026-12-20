@@ -98,6 +98,11 @@ export interface AddressDraftInput {
   readonly registeredAddress: Sealed<'registered-address'> | null;
   /** From `ServiceAreaDirectory.areaFor` on the operating postcode, or null for none. */
   readonly serviceAreaCode: string | null;
+  /**
+   * The operating address's postcode in clear (ADR-0060 decision 7), stored beside the sealed
+   * address so an area change can move the seller without opening it.
+   */
+  readonly operatingPostcode: string;
   /** The zones of the operating address's region (Market configuration), or null for none. */
   readonly zones: RegionZones | null;
   readonly zone: ZoneChoice;
@@ -193,6 +198,8 @@ export class SellerFile {
   #state: SellerFileState;
   readonly #persistedVersion: number;
   readonly #events: PendingEvent[] = [];
+  /** The clear postcode of an address saved on this instance; null when no address was saved. */
+  #savedOperatingPostcode: string | null = null;
 
   private constructor(state: SellerFileState, persistedVersion: number) {
     this.#state = Object.freeze(state);
@@ -243,6 +250,23 @@ export class SellerFile {
   }
 
   /** The version the file had when it was read: the repository writes only over it. */
+  /**
+   * What an address save on this instance writes besides the draft (ADR-0060 decision 7): the
+   * clear operating postcode with the area code it fell in. Null when no address was saved, so a
+   * save of another group never writes the area code it read (an area change may have moved the
+   * seller since, under the area-set lock that only address saves take).
+   */
+  get addressWrite(): {
+    readonly operatingPostcode: string;
+    readonly serviceAreaCode: string | null;
+  } | null {
+    if (this.#savedOperatingPostcode === null) return null;
+    return {
+      operatingPostcode: this.#savedOperatingPostcode,
+      serviceAreaCode: this.#state.draft.serviceAreaCode,
+    };
+  }
+
   get persistedVersion(): number {
     return this.#persistedVersion;
   }
@@ -320,6 +344,7 @@ export class SellerFile {
       now,
       requirements,
     );
+    this.#savedOperatingPostcode = input.operatingPostcode;
     return ok(undefined);
   }
 

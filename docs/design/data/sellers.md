@@ -1686,6 +1686,27 @@ Audit rows `sellers.service-area.created`, `.edited`, `.archived` carry counts a
 postcode or a name. No column of sellers changes. The design's count of saved buyer addresses is
 deferred (FE-20261219-service-area-buyer-address-count): buyer addresses keep no clear postcode.
 
+Sellers follow their postcode, part 1 (ADR-0060 decision 7, phase 4, 2026-12-20): migration
+`20261220030000_sellers_operating_postcode` adds `seller_files.operating_postcode` (TEXT NULL, the
+same CHECK as `business_file_revisions.operating_postcode`) and the index
+`(market_id, operating_postcode)`. The table-level UPDATE grant of slice 1 covers it; no grant
+changes. The address save (`my-file.save-address`) now takes the Market's area-set lock shared as
+the first statement of its write unit, then reads the area of the operating postcode in that unit,
+and writes the clear postcode with the code. Only an address save writes `service_area_code` and
+`operating_postcode`: every other draft save leaves both columns alone, so a save that read the file
+before an area change committed never writes back the code it read (an area change therefore does
+not need to raise the file's version, which would also mark the register result of a pending
+revision as changed). `my-file.submit` takes the shared lock first in its write unit and reads the
+area again: when the postcode now falls in no area, or in one that no longer takes sellers, the
+submit answers `address.outside-service-area` (as a fresh submit would); when it falls in another
+open area the submit is `conflict.stale` and the seller submits again. The job `sellers.fill-operating-postcodes` (rule
+`system`, worker start and daily) fills the column for older files: pages of 100 in seller id order
+are read to the end (no page cap, so unreadable files never hide the ones after them), each address is opened outside any read-write unit and only its
+postcode kept, then one unit per page takes the shared lock and writes postcode and code where the
+file still holds the same address and no postcode. Nothing is written while the Market's store has
+no area (not seeded yet). A file whose address cannot be read (key destroyed) keeps NULL and its
+code; the run logs counts only. Part 2 (re-stamp on an area change) follows in its own PR.
+
 ## 25. Seller health tables: retention and revisit triggers (2026-11-03; Mojtaba review)
 Tables `seller_health_days` (migration `20261101070000_sellers_health_store`) and `seller_health_snapshots`. Rows are written by the hourly job `sellers.seller-health` (last 3 local days per seller, in the seller's zone) and deleted by `sellers.purge-seller-health` (every 6 hours; migration `20261103150000_sellers_health_retention` grants DELETE to the application role and nothing else may delete). Rows older than 400 days go: the longest window a Market may set is 366 days plus the 3-day recount, and the cut is made on the UTC date, so no score reads a deleted day.
 - **Future index (owner request 2026-11-03), not built.** Add `@@index([marketId, day])` on `SellersSellerHealthDay` with a later migration. Today the table has only its primary key `(market_id, seller_id, day)`; `seller_health_snapshots` already has `(market_id, day, score)`. PostgreSQL 17 has no B-tree skip scan (arrives in 18), so the purge's `DELETE ... WHERE market_id = $1 AND day < $2` reads the whole Market's rows four times a day. That is fine at launch size (sellers x 400 days, a few million rows at most; each run deletes about one day of rows in one short transaction, no batching needed).

@@ -1133,6 +1133,7 @@
   { "name": "sellers.culture-approved-members", "rule": "anonymous" },
   { "name": "sellers.culture-demote-approvals", "rule": "anonymous" },
   { "name": "sellers.culture-demote-approvals-system", "rule": "system" },
+  { "name": "sellers.fill-operating-postcodes", "rule": "system" },
   {
     "name": "sellers.form-descriptors-read",
     "rule": "permissions",

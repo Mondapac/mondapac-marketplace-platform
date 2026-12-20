@@ -6,6 +6,8 @@ import {
 import { PrismaServiceAreaSetLock } from './prisma-service-area-set-lock';
 import { AREA_SELLER_COUNTS, type AreaSellerCounts } from '../application/ports/area-seller-counts';
 import { PrismaAreaSellerCounts } from './prisma-area-seller-counts';
+import { SELLER_AREA_STAMPS, type SellerAreaStamps } from '../application/ports/seller-area-stamps';
+import { PrismaSellerAreaStamps } from './prisma-seller-area-stamps';
 import {
   SERVICE_AREA_OUTLINE_BUILDER,
   SERVICE_AREA_RULES,
@@ -589,6 +591,11 @@ export const sellerProviders: readonly FactoryProvider[] = [
     provide: AREA_SELLER_COUNTS,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AreaSellerCounts => new PrismaAreaSellerCounts(prisma),
+  },
+  {
+    provide: SELLER_AREA_STAMPS,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerAreaStamps => new PrismaSellerAreaStamps(prisma),
   },
   {
     provide: SERVICE_AREA_NAMES_REPOSITORY,
