@@ -100,6 +100,7 @@ describe('SearchProducts with attribute filters', () => {
   // The food filters (DA2 part 3b): off unless a test switches them on.
   let foodAnswer: Awaited<ReturnType<FoodFilterSource['foodFilters']>>;
   let coverageRows: readonly FacetRow[] | null;
+  const foodAsks: { market: string; locale: string }[] = [];
 
   const reader: OfferSearchReader = {
     search: (_market, request) => {
@@ -142,7 +143,12 @@ describe('SearchProducts with attribute filters', () => {
       zeroResults: new MemoryZeroResultLog(),
       storeDirectory: { publicStores: () => Promise.resolve(new Map()) },
       filterSource,
-      foodFilters: { foodFilters: () => Promise.resolve(foodAnswer) },
+      foodFilters: {
+        foodFilters: (context: CallContext, locale: string) => {
+          foodAsks.push({ market: context.market.marketId, locale });
+          return Promise.resolve(foodAnswer);
+        },
+      },
       policy: new ConfigSearchPolicy(markets),
       visibility: {
         visible: (_context: CallContext, list: readonly { offerId: Id<'Offer'> }[]) =>
@@ -186,6 +192,7 @@ describe('SearchProducts with attribute filters', () => {
     named = [];
     foodAnswer = { state: 'off' };
     coverageRows = null;
+    foodAsks.length = 0;
   });
 
   it('lists a category with its filters and their counts, and reads the plain index when nothing is picked', async () => {
@@ -472,6 +479,31 @@ describe('SearchProducts with attribute filters', () => {
       expect(codes(page)).not.toContain('food-free-from');
       expect(scopes.at(-1)).toMatchObject({ ranges: [], price: null });
     });
+
+    it('also reads the coverage without a picked price alone', async () => {
+      on(50);
+      rows = [row(1, 'food-statement=complete', 'food-free-from=milk')];
+      coverageRows = [row(1, 'food-statement=complete', 'food-free-from=milk'), row(2), row(3)];
+      const page = await value({ category: CATEGORY, price: '100..' });
+      expect(codes(page)).not.toContain('food-free-from');
+      expect(scopes.at(-1)).toMatchObject({ ranges: [], price: null });
+    });
+
+    it.each(['AU', 'ZZ'])(
+      'asks for the food filters in the caller Market %s and its own locale',
+      async (marketId) => {
+        on(50);
+        const here = testMarketContext(marketId, 'default');
+        const caller = testCallContext(here, 'anonymous', `search-food-${marketId}`);
+        const result = await new SearchProducts(gate, deps()).execute(caller, {
+          category: CATEGORY,
+        });
+        expect(result.ok).toBe(true);
+        expect(foodAsks).toEqual([
+          { market: marketId, locale: new ConfigSearchPolicy(markets).settings(here).locale },
+        ]);
+      },
+    );
 
     it('never offers a catalog filter on a raw Food facts attribute', async () => {
       on(0);
