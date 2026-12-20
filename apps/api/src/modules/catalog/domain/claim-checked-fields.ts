@@ -737,6 +737,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText: 'a category id, a locale tag, brand addresses and country codes',
   },
   SearchFilterUnavailable: { noCustomerText: 'one error code' },
+  FoodVocabularyUnavailable: { noCustomerText: 'one error code' },
   CatalogFiltersFacade: { noCustomerText: 'a facade interface: no text of its own' },
   OfferReviewQueueSnapshot: {
     noCustomerText: 'a count and a timestamp of the review queue: no text',
