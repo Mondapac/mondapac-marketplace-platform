@@ -103,7 +103,7 @@ const refusal = (error: Refusal, response: Response, context?: CallContext): Htt
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
 const UNAUTHORIZED = 'session.invalid (the cookie is cleared) or access.unauthenticated';
 const ACTIVITY_PARAM = { name: 'activityId', description: 'The business activity. A UUID v7.' };
-const CONTENT_KEYS = ['code', 'description', 'categoryIds'] as const;
+const CONTENT_KEYS = ['code', 'description', 'categoryIds', 'reviewChecklist'] as const;
 
 /**
  * Business-activity administration over HTTP (catalog business-activity package): list, read,
@@ -621,7 +621,9 @@ export class BusinessActivityAdminController {
     summary: 'Replace the content of a business activity',
     description:
       'Needs catalog.business-activity.edit. The whole content and the version the admin saw: a ' +
-      'field left out is cleared (status left out is unchanged). The code never changes.',
+      'field left out is cleared (status and reviewChecklist left out are unchanged). The code ' +
+      'never changes. A reviewChecklist item keeps its id when it names an item the activity ' +
+      'has; any other item gets a new id.',
   })
   @ApiParam(ACTIVITY_PARAM)
   @ApiHeader(CSRF)

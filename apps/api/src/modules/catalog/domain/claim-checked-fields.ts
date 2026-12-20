@@ -592,6 +592,10 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   TopicLocales: { noCustomerText: 'locale codes' },
   TopicState: { table: 'TOPIC_FIELDS' },
   TopicTerm: { table: 'TOPIC_TERM_FIELDS' },
+  ReviewChecklistItem: {
+    noCustomerText:
+      'an id and the text of a reviewer check of a business activity (admin panel only); refused when it asserts a certification, as the activity names',
+  },
   BusinessActivityState: {
     noCustomerText: 'a business activity as stored; panel-only text, see BusinessActivityContent',
   },

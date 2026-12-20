@@ -34,6 +34,11 @@ export interface ActivityDefinition {
   /** By locale, in code order. */
   readonly names: readonly { readonly locale: string; readonly name: string }[];
   readonly categoryIds: readonly Id<'Category'>[];
+  /** The review checklist in display order (phase 5); empty for revisions saved before it. */
+  readonly reviewChecklist: readonly {
+    readonly id: Id<'ActivityChecklistItem'>;
+    readonly text: string;
+  }[];
 }
 
 /** A stored revision. */
@@ -50,8 +55,8 @@ export interface ActivityRevisionRecord extends ActivityDefinition {
 
 /**
  * One change of a revision, grouped as the shared revision-history pattern groups them:
- * `settings` (status, description), `added` and `removed` (category branches), `translations`
- * (a name in one locale). Values are raw: the page words them.
+ * `settings` (status, description), `added` and `removed` (category branches, checklist items),
+ * `changed` (a checklist item's text), `translations` (a name in one locale). Values are raw: the page words them.
  */
 export type ActivityChange =
   | {
@@ -71,11 +76,20 @@ export type ActivityChange =
       readonly locale: string;
       readonly before: string | null;
       readonly after: string | null;
+    }
+  | {
+      readonly group: 'added' | 'removed' | 'changed';
+      readonly field: 'checklist-item';
+      readonly itemId: Id<'ActivityChecklistItem'>;
+      /** The text before (null when added) and after (null when removed). */
+      readonly before: string | null;
+      readonly after: string | null;
     };
 
 /**
  * The changes from `before` to `after` (pure), in display order: settings, categories added,
- * categories removed, names by locale. With no `before` (the first revision) every set value is a
+ * categories removed, checklist items added, removed and changed (in checklist order), names by
+ * locale. With no `before` (the first revision) every set value is a
  * change from nothing, so a created activity shows what it was created with.
  */
 export function activityChanges(
@@ -105,6 +119,42 @@ export function activityChanges(
   for (const id of [...was].sort()) {
     if (!now.has(id)) {
       changes.push({ group: 'removed', field: 'category', categoryId: id as Id<'Category'> });
+    }
+  }
+  const oldItems = new Map((before?.reviewChecklist ?? []).map((item) => [item.id, item.text]));
+  const newItems = new Map(after.reviewChecklist.map((item) => [item.id, item.text]));
+  for (const item of after.reviewChecklist) {
+    if (!oldItems.has(item.id)) {
+      changes.push({
+        group: 'added',
+        field: 'checklist-item',
+        itemId: item.id,
+        before: null,
+        after: item.text,
+      });
+    }
+  }
+  for (const item of before?.reviewChecklist ?? []) {
+    if (!newItems.has(item.id)) {
+      changes.push({
+        group: 'removed',
+        field: 'checklist-item',
+        itemId: item.id,
+        before: item.text,
+        after: null,
+      });
+    }
+  }
+  for (const item of after.reviewChecklist) {
+    const was = oldItems.get(item.id);
+    if (was !== undefined && was !== item.text) {
+      changes.push({
+        group: 'changed',
+        field: 'checklist-item',
+        itemId: item.id,
+        before: was,
+        after: item.text,
+      });
     }
   }
   const oldNames = new Map((before?.names ?? []).map((entry) => [entry.locale, entry.name]));

@@ -2,6 +2,24 @@ import { ApiProperty } from '@nestjs/swagger';
 
 // Bodies and answers of the business-activity routes (catalog business-activity package).
 
+export class BusinessActivityChecklistItemBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ description: '1 to 120 characters; never a certification claim.' })
+  text!: string;
+}
+
+export class BusinessActivityChecklistItemRequest {
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    format: 'uuid',
+    description: 'The id of an item the activity has; left out for a new item.',
+  })
+  id?: string | null;
+  @ApiProperty({ description: '1 to 120 characters, unique in the list (any case).' })
+  text!: string;
+}
+
 export class BusinessActivityBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ description: 'Lower case words joined by hyphens; fixed after creation.' })
@@ -19,6 +37,11 @@ export class BusinessActivityBody {
     description: 'The category branches (level 1 or 2) the activity reaches; children inherit.',
   })
   categoryIds!: string[];
+  @ApiProperty({
+    type: () => [BusinessActivityChecklistItemBody],
+    description: 'The review checklist a reviewer ticks when approving a seller in the activity.',
+  })
+  reviewChecklist!: BusinessActivityChecklistItemBody[];
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
   @ApiProperty({ description: 'The version a change must name.' }) version!: number;
@@ -116,6 +139,12 @@ export class BusinessActivityCreateRequest {
     description: 'Live category ids on level 1 or 2 of the tree, at most 100.',
   })
   categoryIds?: string[];
+  @ApiProperty({
+    required: false,
+    type: [BusinessActivityChecklistItemRequest],
+    description: 'The review checklist, at most 10 items.',
+  })
+  reviewChecklist?: BusinessActivityChecklistItemRequest[];
 }
 
 export class BusinessActivityEditRequest {
@@ -130,6 +159,13 @@ export class BusinessActivityEditRequest {
   names!: Record<string, string>;
   @ApiProperty({ required: false, nullable: true, type: String }) description?: string | null;
   @ApiProperty({ required: false, type: [String] }) categoryIds?: string[];
+  @ApiProperty({
+    required: false,
+    type: [BusinessActivityChecklistItemRequest],
+    description:
+      'The review checklist, at most 10 items; left out or null: unchanged; [] clears it.',
+  })
+  reviewChecklist?: BusinessActivityChecklistItemRequest[];
 }
 
 export class BusinessActivityImpactBody {
