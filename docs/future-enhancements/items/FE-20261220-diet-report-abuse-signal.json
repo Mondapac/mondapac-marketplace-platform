@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-diet-report-abuse-signal",
+  "area": "catalog",
+  "title": "Buyer diet reports: signal when approved facts are reopened",
+  "desc": "Each verified account can reopen an approved set of facts once, for 20 products a day, so many accounts can keep a product's permissive facts hidden. Add a log code or counter when a report reopens approved facts, and an admin view of accounts that report a lot (Hassan, PR 2008).",
+  "src": "docs/modules/catalog/notes.md (Buyer report of a mistake in food facts)",
+  "date": "2026-12-20",
+  "trig": "Before the storefront report button ships (DA4)",
+  "prio": "بالا",
+  "status": "موکول"
+}

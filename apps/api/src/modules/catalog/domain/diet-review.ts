@@ -23,7 +23,7 @@ import {
  * supersedes the open one. Codes only: no value, ingredient or note is ever logged or audited.
  */
 
-/** Why food facts wait for a human. `buyer-report` and `label-mismatch` come with later slices. */
+/** Why food facts wait for a human. `label-mismatch` comes with the label read (DA2 part 4). */
 export const DIET_REVIEW_REASONS = [
   'legal-claim',
   'high-risk-allergen',
@@ -355,9 +355,11 @@ function later(now: Temporal.Instant, floor: Temporal.Instant): Temporal.Instant
 
 /**
  * Whether the permissive facts of a product may show (plan section 9, "pending review" rule), from
- * what the queue holds for its current fingerprint: never while a row is open; otherwise when the
- * facts needed no review, or the latest decision on these very facts approved them. Fail closed:
- * anything the caller could not read counts as "not approved".
+ * what the queue holds for its current fingerprint: never while a row is open, nor when the latest
+ * decision on these very facts rejected them (also facts the rules alone send to no review, whose
+ * row a buyer's report opened: DA2 part 4); otherwise when the facts needed no review, or the
+ * latest decision approved them. Fail closed: anything the caller could not read counts as "not
+ * approved".
  */
 export function permissiveFactsShown(input: {
   readonly needsReview: boolean;
@@ -366,6 +368,7 @@ export function permissiveFactsShown(input: {
   readonly latestDecision: DietReviewDecision | null;
 }): boolean {
   if (input.openRow) return false;
+  if (input.latestDecision === 'rejected') return false;
   if (!input.needsReview) return true;
   return input.latestDecision === 'approved';
 }

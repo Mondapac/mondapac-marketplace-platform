@@ -2,10 +2,10 @@
   "id": "FE-20261219-food-allergy-substitution-guard",
   "area": "orders",
   "title": "Order substitution never brings in a buyer's allergy",
-  "desc": "Decision P3: for an allergen the buyer marks as allergy, an order substitution must never introduce a product that contains or may contain it. Agreed with the DA2 thread: a small separate PR after DA5 merges, using CustomersReadFacade.ownFoodPreferences (or a system read for the order's buyer) and CatalogFacade.dietFacts, failing closed.",
+  "desc": "Decision P3: for an allergen the buyer marks as allergy, an order substitution must never introduce a product that contains or may contain it. Agreed with the DA2 thread: a small separate PR after DA5 merges, using CustomersReadFacade.ownFoodPreferences (or a system read for the order's buyer) and CatalogFacade.dietFacts, failing closed. Checked 20 Dec 2026 (DA2 part 5): ordering has no substitution path yet (a seller accepts, rejects or cancels; no item is replaced), so there is no path to guard; the guard is built with the substitution feature, in the same PR.",
   "src": "DA5 build (PR 1), coordination with DA2, 2026-12-19",
   "date": "2026-12-19",
-  "trig": "After DA5 PR 1 and DA2 dietFacts are merged",
+  "trig": "An order substitution path (a seller replaces an item of an order) is designed or built",
   "prio": "بالا",
   "status": "موکول"
 }

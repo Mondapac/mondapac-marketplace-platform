@@ -338,6 +338,8 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   },
   DietReview: { noCustomerText: 'aggregate class around DietReviewState' },
   DietFactsReviewState: { noCustomerText: 'a flag and a decision code of the queue' },
+  DietReport: { noCustomerText: 'ids, a fingerprint, a reason code and an instant; no buyer text' },
+  DietReportSummary: { noCustomerText: 'a count and reason codes' },
   FoodPanel: {
     noCustomerText:
       'numbers and the ingredients attribute value read back from a published revision for the buyer; the text is checked where the revision is saved (product.attribute-text-value)',

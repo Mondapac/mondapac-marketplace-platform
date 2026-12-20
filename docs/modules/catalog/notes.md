@@ -892,6 +892,38 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
 - **Not yet.** The seller panel's "Still correct?" button on the Food facts card (DA3 follow-up);
   showing the date to buyers (FE-20261220-food-last-verified-buyer-display).
 
+## Buyer report of a mistake in food facts (diet and allergen plan, DA2 part 4, 2026-12-20)
+
+- **Route.** `POST /catalog/food-facts/reports` (use case `catalog.report-diet-mistake`, rule
+  `own-resources`, customer session only, never acting-as; CSRF; closed JSON body
+  `{ productId, reason }`; `no-store`). Reason codes only (`domain/diet-report.ts`):
+  allergen-not-listed, allergen-listed-wrongly, diet-label-wrong, nutrition-wrong,
+  ingredients-wrong, other. No free text reaches the admin, the seller or a log.
+- **Refusals.** `catalog.food-data-off` (404) while the buyer display switch is off or unreadable;
+  `catalog.product-not-found` (404) for a product not published in the Market or without food
+  facts; `catalog.diet-report-limit` (429) past 20 reports of the account in 24 hours
+  (FE-20261220-diet-report-daily-cap-setting); `conflict.retry` (409) after 3 lost races.
+- **Effect.** One unit: the report is about the product's current published facts (its fingerprint).
+  The same account reporting the same facts again changes nothing (one row per account and facts).
+  An open row of these facts gains `buyer-report`; otherwise a new row opens with `buyer-report` and
+  the rules' reasons (also for facts an admin approved before; an open row of older facts is
+  superseded) and `catalog.diet-review-reported.v1` makes search re-index the product, so its
+  permissive facts hide until an admin decides. One report is enough: hiding a permissive fact is
+  the safe side (FE-20261220-diet-report-threshold-after-approval; abuse signal
+  FE-20261220-diet-report-abuse-signal; retention and erasure
+  FE-20261220-diet-report-retention-erasure).
+- **Rejected facts stay hidden.** `permissiveFactsShown` now hides facts whose latest decision on
+  the same fingerprint is `rejected`, also facts the rules alone send to no review.
+- **Seller edits.** When newer facts supersede an open row that holds `buyer-report`, the intake
+  opens a row of the new facts with `buyer-report` too: an edit does not clear a report. Exception:
+  an edit back to facts an admin already decided opens nothing; that decision stands.
+- **Daily cap.** Best-effort: the count and the insert are two steps, so parallel requests of one
+  account can pass 20 by a few. Each still needs its own facts and product.
+- **Admin view.** `GET catalog/admin/diet-reviews/:id` answers `buyerReports: { count, reasons }`.
+- **Storage.** `catalog.product_diet_reports` (migration 20261220090000), insert-only (triggers),
+  unique (market, product, facts_hash, account), the account id of identity without a key.
+- **Storefront.** The button and the relay allow-list entry come with DA4.
+
 ## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)
 
 - **Read.** `GET /catalog/food-vocabulary?locale=` (use case `catalog.public-food-vocabulary`, rule

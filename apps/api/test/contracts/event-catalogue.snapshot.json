@@ -1507,6 +1507,14 @@
     }
   },
   {
+    "type": "catalog.diet-review-reported.v1",
+    "aggregateType": "diet-review",
+    "fields": {
+      "dietReviewId": "id",
+      "productId": "id"
+    }
+  },
+  {
     "type": "storefront.footer-published.v1",
     "aggregateType": "footer",
     "fields": {

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-diet-report-retention-erasure",
+  "area": "catalog",
+  "title": "Buyer diet reports: retention and account erasure",
+  "desc": "catalog.product_diet_reports keeps the reporting account id with the product and a reason such as allergen-not-listed (which hints at the buyer's allergy), forever: the insert-only triggers block any purge. Decide a retention period and an erasure path (account deletion), with a documented trigger exception and an index for the purge (Hassan and Mojtaba, PR 2008).",
+  "src": "docs/modules/catalog/notes.md (Buyer report of a mistake in food facts)",
+  "date": "2026-12-20",
+  "trig": "Before the storefront report button ships (DA4), or the first account erasure request",
+  "prio": "بالا",
+  "status": "موکول"
+}
