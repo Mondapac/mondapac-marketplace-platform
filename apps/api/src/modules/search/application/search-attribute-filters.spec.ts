@@ -18,6 +18,7 @@ import {
 } from './ports/offer-facet.reader';
 import type { OfferSearchReader, OfferSearchRequest } from './ports/offer-search.reader';
 import type { FilterDefinition, SearchFilterSource } from './ports/search-filters';
+import type { FoodFilterSource } from './ports/food-filters';
 import { MemoryZeroResultLog } from './testing/memory-zero-result-log';
 import type { SearchDependencies } from './search-dependencies';
 import { StubCardFacts } from './testing/stub-card-facts';
@@ -96,6 +97,10 @@ describe('SearchProducts with attribute filters', () => {
   let numbers: readonly NumberRow[];
   let offered: readonly FilterDefinition[] | null;
   let named: readonly FilterDefinition[] | null;
+  // The food filters (DA2 part 3b): off unless a test switches them on.
+  let foodAnswer: Awaited<ReturnType<FoodFilterSource['foodFilters']>>;
+  let coverageRows: readonly FacetRow[] | null;
+  const foodAsks: { market: string; locale: string }[] = [];
 
   const reader: OfferSearchReader = {
     search: (_market, request) => {
@@ -110,7 +115,9 @@ describe('SearchProducts with attribute filters', () => {
     },
     facetRows: (_market, scope) => {
       scopes.push(scope);
-      return Promise.resolve(rows);
+      // The second read of a food listing with a range or price: the scope without them.
+      const plainScope = scope.ranges.length === 0 && scope.price === null;
+      return Promise.resolve(plainScope && coverageRows !== null ? coverageRows : rows);
     },
     numberRows: (_market, scope, attrs) => {
       numberScopes.push({ scope, attrs });
@@ -136,6 +143,12 @@ describe('SearchProducts with attribute filters', () => {
       zeroResults: new MemoryZeroResultLog(),
       storeDirectory: { publicStores: () => Promise.resolve(new Map()) },
       filterSource,
+      foodFilters: {
+        foodFilters: (context: CallContext, locale: string) => {
+          foodAsks.push({ market: context.market.marketId, locale });
+          return Promise.resolve(foodAnswer);
+        },
+      },
       policy: new ConfigSearchPolicy(markets),
       visibility: {
         visible: (_context: CallContext, list: readonly { offerId: Id<'Offer'> }[]) =>
@@ -177,6 +190,9 @@ describe('SearchProducts with attribute filters', () => {
     numbers = [];
     offered = [diet, weight];
     named = [];
+    foodAnswer = { state: 'off' };
+    coverageRows = null;
+    foodAsks.length = 0;
   });
 
   it('lists a category with its filters and their counts, and reads the plain index when nothing is picked', async () => {
@@ -361,6 +377,172 @@ describe('SearchProducts with attribute filters', () => {
     expect(result).toEqual({
       ok: false,
       error: { code: 'validation.failed', fields: [{ path: 'sort', code: 'unavailable' }] },
+    });
+  });
+
+  describe('food filters (diet and allergen plan, DA2 part 3b)', () => {
+    const foodDiet: FilterDefinition = {
+      code: 'food-diet',
+      name: 'Diet',
+      kind: 'choice',
+      options: [
+        { code: 'vegetarian', label: 'Vegetarian' },
+        { code: 'low-sugar', label: 'low-sugar' },
+      ],
+      redirects: {},
+    };
+    const freeFrom: FilterDefinition = {
+      code: 'food-free-from',
+      name: 'Free from',
+      kind: 'choice',
+      options: [
+        { code: 'milk', label: 'Milk' },
+        { code: 'peanut', label: 'Peanut' },
+      ],
+      redirects: {},
+    };
+    const on = (percent = 50) => {
+      foodAnswer = {
+        state: 'on',
+        set: { definitions: [foodDiet, freeFrom], freeFromCoveragePercent: percent },
+      };
+    };
+    const codes = (page: { filters: readonly { code: string }[] | null }) =>
+      (page.filters ?? []).map((f) => f.code);
+
+    it('offers Diet and Free from on the reviewed diet facets when coverage is reached', async () => {
+      on(50);
+      rows = [
+        row(1, 'food-statement=complete', 'food-free-from=milk', 'food-diet=vegetarian'),
+        row(2, 'food-contains=milk', 'food-diet=low-sugar'),
+      ];
+      const page = await value({ category: CATEGORY });
+      // The catalog Diet filter has no product here, so it is hidden as usual.
+      expect(codes(page)).toEqual(['food-diet', 'food-free-from']);
+      expect(page.filters.find((f) => f.code === 'food-free-from')!.options).toEqual([
+        { code: 'milk', label: 'Milk', count: 1, selected: false },
+      ]);
+    });
+
+    it('hides Free from below the coverage, but keeps it while a value is picked', async () => {
+      on(60);
+      rows = [row(1, 'food-statement=complete', 'food-free-from=milk'), row(2), row(3)];
+      expect(codes(await value({ category: CATEGORY }))).not.toContain('food-free-from');
+      const picked = await value({ category: CATEGORY, filter: 'food-free-from:milk' });
+      expect(codes(picked)).toContain('food-free-from');
+      expect(narrowed.at(-1)!.choiceGroups).toEqual([['food-free-from=milk']]);
+    });
+
+    it('counts a product once, whatever its Offers, and hides Free from for a cut read', async () => {
+      on(50);
+      rows = [
+        row(1, 'food-statement=complete'),
+        { ...row(1), offerId: id<'Offer'>(0x2001) },
+        row(2),
+        row(3),
+      ];
+      // One product of three is complete: 33 %.
+      expect(codes(await value({ category: CATEGORY }))).not.toContain('food-free-from');
+      rows = Array.from({ length: MAX_FACET_ROWS + 1 }, (_, n) =>
+        row(n + 1, 'food-statement=complete'),
+      );
+      expect(codes(await value({ category: CATEGORY }))).not.toContain('food-free-from');
+    });
+
+    it('offers nothing while the switch is off, and refuses an asked food filter (never widened)', async () => {
+      rows = [row(1, 'food-statement=complete', 'food-free-from=milk')];
+      expect(codes(await value({ category: CATEGORY }))).toEqual([]);
+      expect(await search({ category: CATEGORY, filter: 'food-free-from:milk' })).toEqual({
+        ok: false,
+        error: { code: 'search.unavailable' },
+      });
+      expect(narrowed).toEqual([]);
+    });
+
+    it('hides Free from just below the percent and for an empty scope', async () => {
+      on(50);
+      // 49 of 100 products complete.
+      rows = Array.from({ length: 100 }, (_, n) =>
+        n < 49 ? row(n + 1, 'food-statement=complete', 'food-free-from=milk') : row(n + 1),
+      );
+      expect(codes(await value({ category: CATEGORY }))).not.toContain('food-free-from');
+      rows = [];
+      expect(codes(await value({ category: CATEGORY }))).not.toContain('food-free-from');
+    });
+
+    it('counts the coverage over the text and category scope, not the picked range or price', async () => {
+      on(50);
+      // The range narrows to one complete product (100 %); the scope is 1 of 3 (33 %).
+      rows = [row(1, 'food-statement=complete', 'food-free-from=milk')];
+      coverageRows = [row(1, 'food-statement=complete', 'food-free-from=milk'), row(2), row(3)];
+      const page = await value({ category: CATEGORY, range: 'weight:100..500' });
+      expect(codes(page)).not.toContain('food-free-from');
+      expect(scopes.at(-1)).toMatchObject({ ranges: [], price: null });
+    });
+
+    it('also reads the coverage without a picked price alone', async () => {
+      on(50);
+      rows = [row(1, 'food-statement=complete', 'food-free-from=milk')];
+      coverageRows = [row(1, 'food-statement=complete', 'food-free-from=milk'), row(2), row(3)];
+      const page = await value({ category: CATEGORY, price: '100..' });
+      expect(codes(page)).not.toContain('food-free-from');
+      expect(scopes.at(-1)).toMatchObject({ ranges: [], price: null });
+    });
+
+    it.each(['AU', 'ZZ'])(
+      'asks for the food filters in the caller Market %s and its own locale',
+      async (marketId) => {
+        on(50);
+        const here = testMarketContext(marketId, 'default');
+        const caller = testCallContext(here, 'anonymous', `search-food-${marketId}`);
+        const result = await new SearchProducts(gate, deps()).execute(caller, {
+          category: CATEGORY,
+        });
+        expect(result.ok).toBe(true);
+        expect(foodAsks).toEqual([
+          { market: marketId, locale: new ConfigSearchPolicy(markets).settings(here).locale },
+        ]);
+      },
+    );
+
+    it('never offers a catalog filter on a raw Food facts attribute', async () => {
+      on(0);
+      offered = [
+        diet,
+        { ...foodDiet, name: 'Raw diet' },
+        { ...diet, code: 'food-allergen-statement-complete', kind: 'toggle', options: [] },
+      ];
+      rows = [row(1, 'food-diet=vegetarian', 'food-statement=complete')];
+      const page = await value({ category: CATEGORY });
+      expect(page.filters.filter((f) => f.code === 'food-diet').map((f) => f.name)).toEqual([
+        'Diet',
+      ]);
+      expect(codes(page)).not.toContain('food-allergen-statement-complete');
+    });
+
+    it('refuses a food filter it cannot check, and lists plainly when none is asked', async () => {
+      foodAnswer = null;
+      expect(await search({ category: CATEGORY, filter: 'food-free-from:milk' })).toEqual({
+        ok: false,
+        error: { code: 'search.unavailable' },
+      });
+      expect(codes(await value({ category: CATEGORY }))).not.toContain('food-diet');
+    });
+
+    it('adds the food filters back after the global list is named', async () => {
+      on(0);
+      offered = [brandFilter, originFilter];
+      named = [brandFilter, originFilter];
+      rows = [row(1, 'food-diet=vegetarian', 'food-statement=complete', 'food-free-from=milk')];
+      const page = await value({ q: 'tea' });
+      // One product, complete: Free from is offered on the global list too, after Diet.
+      expect(codes(page)).toEqual(['food-diet', 'food-free-from']);
+      on(100);
+      rows = [
+        row(1, 'food-diet=vegetarian', 'food-statement=complete', 'food-free-from=milk'),
+        row(2),
+      ];
+      expect(codes(await value({ q: 'tea' }))).toEqual(['food-diet']);
     });
   });
 });

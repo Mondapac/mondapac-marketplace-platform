@@ -4551,8 +4551,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     }),
     {
       provide: CATALOG_FILTERS_FACADE,
-      inject: [SearchFiltersQuery],
-      useFactory: (query: SearchFiltersQuery) => new CatalogFiltersFacadeImplementation(query),
+      inject: [SearchFiltersQuery, PublicFoodVocabularyQuery],
+      useFactory: (query: SearchFiltersQuery, vocabulary: PublicFoodVocabularyQuery) =>
+        new CatalogFiltersFacadeImplementation(query, vocabulary),
     },
     {
       provide: CATALOG_ASSISTANT_FACADE,
