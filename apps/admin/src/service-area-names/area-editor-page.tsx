@@ -16,7 +16,7 @@ import {
 
 /**
  * The server part of Add area (no code) and Edit area (one code): the session, the manage key,
- * and the form read. A new area reads its Market's regions from a blank form of the API.
+ * and the form read. A new area reads its Market's regions and city fleets with the switches.
  */
 export async function AreaEditorPage({ code }: { readonly code: string | null }) {
   const gate = await requireSession();
@@ -70,6 +70,8 @@ export async function AreaEditorPage({ code }: { readonly code: string | null })
       version: 0,
       sellerCount: 0,
       regions: read.body.regions ?? [],
+      fleets: [],
+      fleetOptions: read.body.fleets ?? [],
     };
     return shell(<AreaEditor initial={blank} csrfToken={csrfToken} />);
   }

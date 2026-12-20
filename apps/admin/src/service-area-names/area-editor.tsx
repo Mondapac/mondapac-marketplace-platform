@@ -4,6 +4,7 @@ import {
   BackLink,
   Banner,
   Button,
+  CheckboxRow,
   SaveBar,
   SettingInput,
   SettingRow,
@@ -58,6 +59,9 @@ interface Checked {
  * Check asks the server what the postcodes give: how many, which are refused and why (another
  * area holds them, outside the region, not a postcode), how many sellers an edit would move, and
  * the outline drawn from the bundled postal-area file. A new area starts with both switches off.
+ * Fleets (phase 5; design 4.2 and card Q4): which city fleets serve the area, a multi-choice list
+ * (checkboxes); a fleet the fleet settings switch off is marked "(off)" but can be chosen, and Australia
+ * Post (outside the city areas) is never listed. They are saved with the area, under one code.
  * Saving asks for the admin's two-step code. Until sellers are moved automatically, an edit that
  * takes postcodes away from an area with sellers is refused, and the page says so.
  */
@@ -80,6 +84,9 @@ export function AreaEditor({
   const [name, setName] = useState(initial.name);
   const [region, setRegion] = useState(initialRegion);
   const [text, setText] = useState(initialText);
+  const fleetOptions = initial.fleetOptions ?? [];
+  const initialFleets = sortedFleets(initial.fleets ?? []);
+  const [fleets, setFleets] = useState<readonly string[]>(initialFleets);
   const [touched, setTouched] = useState<ReadonlySet<Field>>(new Set());
   const [codeTaken, setCodeTaken] = useState(false);
   const [checked, setChecked] = useState<Checked | null>(null);
@@ -129,6 +136,7 @@ export function AreaEditor({
     name: name !== initial.name,
     region: region !== initialRegion,
     postcodes: entriesOf(text).join(',') !== entriesOf(initialText).join(','),
+    fleets: fleets.join(',') !== initialFleets.join(','),
   };
   const count = Object.values(changed).filter(Boolean).length;
   const current = checked !== null && checked.text === text && checked.region === region;
@@ -144,6 +152,7 @@ export function AreaEditor({
     setName(initial.name);
     setRegion(initialRegion);
     setText(initialText);
+    setFleets(initialFleets);
     setTouched(new Set());
     setCodeTaken(false);
     setChecked(null);
@@ -155,8 +164,14 @@ export function AreaEditor({
     name: trimmedName,
     region: region === '' ? null : region,
     postcodes: entries,
+    // Sent only when the Market offers city fleets (phase 5); absent keeps the area's fleets.
+    ...(fleetOptions.length > 0 ? { fleets: [...fleets] } : {}),
     note: null,
   });
+  const toggleFleet = (fleet: string, on: boolean) => {
+    setFleets((all) => sortedFleets(on ? [...all, fleet] : all.filter((one) => one !== fleet)));
+    edit();
+  };
 
   /** A refused answer as words; a session that ended goes to its page. */
   function reasonOf(failure: ApiFailure): string | null {
@@ -450,12 +465,50 @@ export function AreaEditor({
             )}
           </div>
         </SettingsSection>
+        {fleetOptions.length === 0 ? null : (
+          <SettingsSection title={t('section-fleets')} description={t('fleets-intro')}>
+            <fieldset className="m-0 flex flex-col gap-3 border-0 px-5 py-4">
+              <legend className="sr-only">{t('fleets-label')}</legend>
+              {fleetOptions.map((fleet) => (
+                <div key={fleet.code}>
+                  <CheckboxRow
+                    touch
+                    label={fleet.enabled ? fleet.name : t('fleet-off-name', { name: fleet.name })}
+                    {...(fleet.enabled ? {} : { help: t('fleet-off') })}
+                    checked={fleets.includes(fleet.code)}
+                    disabled={saving}
+                    onChange={(event) => toggleFleet(fleet.code, event.target.checked)}
+                  />
+                </div>
+              ))}
+              <p className="m-0 text-sm text-fg-muted">{t('fleets-outside')}</p>
+              {/* Announced when the last fleet is taken away; a new area starts with none, so it
+                  gets a plain note, not a warning. */}
+              <div role="status" aria-live="polite">
+                {fleets.length === 0 ? (
+                  creating ? (
+                    <p className="m-0 text-sm text-fg-secondary">{t('fleets-none-new')}</p>
+                  ) : (
+                    <Banner tone="attention">{t('fleets-none')}</Banner>
+                  )
+                ) : null}
+              </div>
+            </fieldset>
+          </SettingsSection>
+        )}
         {creating ? <p className="m-0 text-sm text-fg-muted">{t('starts-off')}</p> : null}
         <p className="m-0 text-sm text-fg-muted">{t('code-asked')}</p>
       </SettingsPage>
     </div>
   );
 }
+
+/**
+ * Fleet codes in one order (by code unit), so a list compares by its content: both the list as read
+ * and the list as edited pass through here, whatever order the API answered in.
+ */
+const sortedFleets = (codes: readonly string[]): readonly string[] =>
+  [...new Set(codes)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 /** A Check answer the server would refuse to save: refused entries, moved sellers, too large. */
 const checkBlocks = (check: AreaCheck) =>

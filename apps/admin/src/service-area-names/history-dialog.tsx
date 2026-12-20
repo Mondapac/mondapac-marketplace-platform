@@ -55,7 +55,7 @@ export function HistoryDialog({
       return t(`switched.${which}-${entry.after['on'] === true ? 'on' : 'off'}`);
     }
     if (entry.change === 'seeded') return t('seeded');
-    if (['created', 'postcodes', 'region', 'names', 'archived'].includes(entry.change)) {
+    if (['created', 'postcodes', 'region', 'fleets', 'names', 'archived'].includes(entry.change)) {
       return t(entry.change as 'created');
     }
     return t('other', { change: entry.change });
