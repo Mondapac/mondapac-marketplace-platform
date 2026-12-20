@@ -14,7 +14,7 @@ import {
 } from './purge-diet-reports.use-case';
 
 // The purge's loop: units of 500 until a short one, at most 20 units a run, and a failed unit
-// stops the run (the next run goes on).
+// fails the run (the units before it stay committed; the next run goes on).
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
@@ -29,7 +29,7 @@ describe.each(TEST_MARKET_IDS)('catalog.purge-diet-reports loop in market %s', (
     const unitOfWork = {
       run: async (_market: MarketContext, work: () => Promise<unknown>) => {
         units += 1;
-        if (units === failOn) return { ok: false, error: { code: 'x' } };
+        if (units === failOn) throw new Error('unit failed');
         return work();
       },
     } as unknown as UnitOfWork;
@@ -65,9 +65,9 @@ describe.each(TEST_MARKET_IDS)('catalog.purge-diet-reports loop in market %s', (
     expect(many.units()).toBe(DIET_REPORT_PURGE_MAX_BATCHES);
   });
 
-  it('stops at a failed unit and answers what it deleted', async () => {
+  it('fails the run at a failed unit (the scheduler logs it; the next run goes on)', async () => {
     const failing = run(DIET_REPORT_PURGE_BATCH * 3, 2);
-    expect(await failing.result).toEqual(ok({ deleted: DIET_REPORT_PURGE_BATCH }));
+    await expect(failing.result).rejects.toThrow('unit failed');
     expect(failing.units()).toBe(2);
   });
 });

@@ -35,7 +35,8 @@ export function dietReportPurgeEdge(now: Temporal.Instant): Temporal.Instant {
  * `catalog.purge-diet-reports` (FE-20261220-diet-report-retention-erasure; owner decision
  * 2026-12-20): deletes the buyers' reports of a mistake in food facts once they are older than the
  * retention, oldest first, in units of {@link DIET_REPORT_PURGE_BATCH}, at most
- * {@link DIET_REPORT_PURGE_MAX_BATCHES} units a run. The Diet review rows stay (with the reason
+ * {@link DIET_REPORT_PURGE_MAX_BATCHES} units a run; a unit that throws fails the run (the units
+ * before it stay committed, the scheduler logs the failure, the next run goes on). The Diet review rows stay (with the reason
  * `buyer-report`); only their per-reason counts shrink. Rule `system`; safe to run twice and
  * concurrently (a report another run deleted is simply not found).
  */

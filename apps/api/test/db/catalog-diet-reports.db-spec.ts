@@ -654,6 +654,7 @@ describe.each(TEST_MARKETS)(
       const original = (target[method] as (...args: unknown[]) => Promise<unknown>).bind(target);
       let waiting: (() => void)[] = [];
       let open = false;
+      let fallback: ReturnType<typeof setTimeout> | undefined;
       (target as Record<keyof T, unknown>)[method] = async (...args: unknown[]) => {
         counter.calls += 1;
         if (!open) {
@@ -661,10 +662,11 @@ describe.each(TEST_MARKETS)(
             waiting.push(resolve);
             if (waiting.length >= 2) {
               open = true;
+              clearTimeout(fallback);
               for (const release of waiting) release();
               waiting = [];
             } else {
-              setTimeout(() => {
+              fallback = setTimeout(() => {
                 open = true;
                 resolve();
               }, 3_000);
@@ -690,8 +692,9 @@ describe.each(TEST_MARKETS)(
         { ok: true, value: { reported: true } },
         { ok: true, value: { reported: true } },
       ]);
-      // Both read "not reported" first; the loser lost a write and asked again.
-      expect(asked.calls).toBeGreaterThanOrEqual(3);
+      // Both read "not reported" first; the loser lost on the open-row unique, asked again and
+      // found its report already stored ("repeated").
+      expect(asked.calls).toBe(3);
       expect(await reportCount(productId)).toBe(1);
       expect(await rows(productId)).toEqual([
         { status: 'open', reasons: ['buyer-report'], version: 1 },
