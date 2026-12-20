@@ -6,6 +6,7 @@ import type {
   DietReviewStatus,
 } from '../../domain/diet-review';
 import type { FoodVerificationState } from '../../domain/food-verification';
+import type { DietReport, DietReportSummary } from '../../domain/diet-report';
 import type { QueueTextSearch } from './own-catalog.reader';
 
 /** The filters of the Diet review list; absent means no filter. */
@@ -161,3 +162,34 @@ export interface FoodVerificationRepository {
   ): Promise<readonly Id<'Product'>[]>;
 }
 export const FOOD_VERIFICATION_REPOSITORY = Symbol('CATALOG_FOOD_VERIFICATION_REPOSITORY');
+
+/**
+ * The buyer reports of a mistake in food facts (`catalog.product_diet_reports`), in the caller's
+ * unit. Insert-only: a report is never changed or deleted.
+ */
+export interface DietReportRepository {
+  /** Inserts a report; false when this account already reported these facts of the product. */
+  insert(market: MarketContext, report: DietReport): Promise<boolean>;
+
+  /** Whether this account already reported these facts of the product. */
+  exists(
+    market: MarketContext,
+    productId: Id<'Product'>,
+    factsHash: string,
+    accountId: Id<'Account'>,
+  ): Promise<boolean>;
+
+  /** The account's reports in this Market at or after `since` (the daily cap). */
+  countSince(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    since: Temporal.Instant,
+  ): Promise<number>;
+
+  /** How many reports each row holds, per reason (rows without a report are left out). */
+  summaries(
+    market: MarketContext,
+    reviewIds: readonly Id<'DietReview'>[],
+  ): Promise<ReadonlyMap<Id<'DietReview'>, DietReportSummary>>;
+}
+export const DIET_REPORT_REPOSITORY = Symbol('CATALOG_DIET_REPORT_REPOSITORY');

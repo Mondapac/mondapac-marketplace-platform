@@ -62,6 +62,8 @@ export {
   // Diet and allergen DA2 part 3: search re-indexes a product's Offers when its review is decided.
   DietReviewDecided,
   DIET_REVIEW_OUTCOMES,
+  // DA2 part 4: ... and when a buyer's report opens a review (the permissive facts hide).
+  DietReviewReported,
   // ... and re-indexes an Offer whose handling changed (the shop-level "may contain" follows it).
   OfferHandlingChanged,
   // DA2 part 4: notifications' yearly "Still correct?" notice for a seller's food facts.

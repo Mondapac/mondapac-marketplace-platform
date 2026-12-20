@@ -6,6 +6,7 @@ import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
 import { instantRangeWhere } from '../../../platform/list-query';
 import { likeLiteral } from './like-literal';
 import type {
+  DietReportRepository,
   FoodVerificationRepository,
   DietReviewFilter,
   DietReviewPage,
@@ -22,6 +23,12 @@ import {
   type DietReviewStatus,
 } from '../domain/diet-review';
 import type { FoodVerificationSource, FoodVerificationState } from '../domain/food-verification';
+import {
+  isDietReportReason,
+  validDietReport,
+  type DietReport,
+  type DietReportSummary,
+} from '../domain/diet-report';
 
 type Row = Prisma.CatalogProductDietReviewGetPayload<object>;
 
@@ -433,5 +440,94 @@ export class PrismaFoodVerificationRepository implements FoodVerificationReposit
       take: limit,
     });
     return rows.map((row) => row.productId as Id<'Product'>);
+  }
+}
+
+/** The unique of a report (one per account and facts of a product). */
+const REPORT_KEY = 'product_diet_reports_market_id_product_id_facts_hash_accoun_key';
+
+/**
+ * {@link DietReportRepository} over Prisma, in the caller's unit. Every `where` leads with the
+ * caller's Market. Insert-only: the triggers refuse any UPDATE, DELETE or TRUNCATE.
+ */
+export class PrismaDietReportRepository implements DietReportRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async insert(market: MarketContext, report: DietReport): Promise<boolean> {
+    if (report.marketId !== market.marketId)
+      throw new Error('insert: the report is of another Market');
+    if (!validDietReport(report)) throw new Error('insert: the report is malformed');
+    try {
+      // ON CONFLICT DO NOTHING: a repeated report (or a lost race on the unique) answers false
+      // without aborting the unit.
+      const inserted = await this.prisma.tx(market).catalogProductDietReport.createMany({
+        data: [
+          {
+            id: report.id,
+            marketId: market.marketId,
+            tenantId: market.tenantId,
+            productId: report.productId,
+            factsHash: report.factsHash,
+            accountId: report.accountId,
+            reason: report.reason,
+            reviewId: report.reviewId,
+            reportedAt: toDate(report.reportedAt),
+          },
+        ],
+        skipDuplicates: true,
+      });
+      return inserted.count === 1;
+    } catch (error) {
+      if (this.prisma.violatedConstraint(error) === REPORT_KEY) return false;
+      throw error;
+    }
+  }
+
+  async exists(
+    market: MarketContext,
+    productId: Id<'Product'>,
+    factsHash: string,
+    accountId: Id<'Account'>,
+  ): Promise<boolean> {
+    const row = await this.prisma.tx(market).catalogProductDietReport.findFirst({
+      where: { marketId: market.marketId, productId, factsHash, accountId },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
+  async countSince(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    since: Temporal.Instant,
+  ): Promise<number> {
+    return this.prisma.tx(market).catalogProductDietReport.count({
+      where: { marketId: market.marketId, accountId, reportedAt: { gte: toDate(since) } },
+    });
+  }
+
+  async summaries(
+    market: MarketContext,
+    reviewIds: readonly Id<'DietReview'>[],
+  ): Promise<ReadonlyMap<Id<'DietReview'>, DietReportSummary>> {
+    const result = new Map<Id<'DietReview'>, DietReportSummary>();
+    if (reviewIds.length === 0) return result;
+    const groups = await this.prisma.tx(market).catalogProductDietReport.groupBy({
+      by: ['reviewId', 'reason'],
+      where: { marketId: market.marketId, reviewId: { in: [...new Set(reviewIds)] } },
+      _count: { _all: true },
+      orderBy: [{ reviewId: 'asc' }, { reason: 'asc' }],
+    });
+    for (const group of groups) {
+      if (!isDietReportReason(group.reason)) continue;
+      const id = group.reviewId as Id<'DietReview'>;
+      const before = result.get(id) ?? { count: 0, reasons: {} };
+      const count = group._count._all;
+      result.set(id, {
+        count: before.count + count,
+        reasons: { ...before.reasons, [group.reason]: count },
+      });
+    }
+    return result;
   }
 }

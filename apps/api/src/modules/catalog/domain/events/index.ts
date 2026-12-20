@@ -592,6 +592,22 @@ export const FoodFactsConfirmationDue = defineEvent({
   },
 });
 
+/**
+ * A buyer reported a mistake in a product's diet and allergen facts and the report opened a Diet
+ * review row (diet and allergen plan, DA2 part 4): the product's permissive facts ("free from", the
+ * complete statement, diet labels) hide until an admin decides, so search re-indexes the product's
+ * Offers. Raised only when the report opened the row (a report joining an open row changes nothing
+ * a buyer sees). The aggregate version is the new row's (1). Ids only: never the buyer or a reason.
+ */
+export const DietReviewReported = defineEvent({
+  type: 'catalog.diet-review-reported.v1',
+  aggregateType: 'diet-review',
+  payload: {
+    dietReviewId: eventField.id(),
+    productId: eventField.id(),
+  },
+});
+
 export const CATALOG_EVENTS: readonly EventDefinition[] = [
   VariantAdded,
   VariantRemoved,
@@ -638,4 +654,5 @@ export const CATALOG_EVENTS: readonly EventDefinition[] = [
   BrandProposalDecided,
   DietReviewDecided,
   FoodFactsConfirmationDue,
+  DietReviewReported,
 ];
