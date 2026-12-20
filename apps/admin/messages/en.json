@@ -11616,6 +11616,9 @@
         "photo-studio": {
           "change": "change the photo studio settings",
           "reprocess": "re-process all product photos"
+        },
+        "seller-category-exception": {
+          "change": "open or remove a category for one seller"
         }
       },
       "storefront": {

@@ -1881,6 +1881,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // Business activities v2 phase 2: the history of an activity's definition, insert-only.
     'catalog.business_activity_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Business activities v2 phase 4: a per-seller category exception is added or removed, never changed.
+    'catalog.category_exceptions': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     'catalog.category_age_rules': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['minimum_age', 'updated_at', 'updated_by'],

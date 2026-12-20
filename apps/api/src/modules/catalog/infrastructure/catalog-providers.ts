@@ -445,6 +445,11 @@ import { PrismaCultureRepository } from './prisma-culture.repository';
 import { PrismaCultureReader } from './prisma-culture.reader';
 import { PrismaBusinessActivityRepository } from './prisma-business-activity.repository';
 import { PrismaBusinessActivityReader } from './prisma-business-activity.reader';
+import { PrismaSellerCategoryExceptionRepository } from './prisma-seller-category-exception.repository';
+import {
+  SELLER_CATEGORY_EXCEPTION_REPOSITORY,
+  type SellerCategoryExceptionRepository,
+} from '../application/ports/seller-category-exception.repository';
 import { TOPIC_REPOSITORY, type TopicRepository } from '../application/ports/topic.repository';
 import { TOPIC_READER, type TopicReader } from '../application/ports/topic.reader';
 import { PrismaTopicRepository } from './prisma-topic.repository';
@@ -958,6 +963,12 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): BusinessActivityRepository =>
       new PrismaBusinessActivityRepository(prisma),
+  },
+  {
+    provide: SELLER_CATEGORY_EXCEPTION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerCategoryExceptionRepository =>
+      new PrismaSellerCategoryExceptionRepository(prisma),
   },
   {
     provide: BUSINESS_ACTIVITY_READER,
