@@ -17,6 +17,7 @@ vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers(request.host === null ? {} : { host: request.host })),
 }));
 vi.mock('next-intl/server', () => ({
+  getLocale: () => Promise.resolve('en'),
   getTranslations: (namespace: string) =>
     Promise.resolve(createTranslator({ locale: 'en', messages, namespace: namespace as 'store' })),
 }));
