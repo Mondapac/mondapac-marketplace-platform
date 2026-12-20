@@ -926,7 +926,8 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   customers deletion job calls `CatalogPrivacyFacade.forgetDietReporter` (use case
   `catalog.forget-diet-reporter`, rule `system`) after reviews detach the author; it sets
   `account_id` to NULL on every report of the account in the Market and keeps the reasons (a
-  failure leaves the deletion request `executing`, repeated later).
+  failure leaves the deletion request `executing`, repeated later). The guard trusts the app for
+  `reported_at` (FE-20261220-diet-report-reported-at-guard).
 - **Rejected facts stay hidden.** `permissiveFactsShown` now hides facts whose latest decision on
   the same fingerprint is `rejected`, also facts the rules alone send to no review.
 - **Seller edits.** When newer facts supersede an open row that holds `buyer-report`, the intake
