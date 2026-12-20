@@ -18,9 +18,14 @@ export interface FormProblem {
   readonly topicIssues?: readonly TopicIssue[];
   /** The refusals about the product's categories, told by the category field. */
   readonly categoryIssues?: CategoryIssues;
+  /** The refusals of the Food facts card (`food-facts.*`), told in words by that card. */
+  readonly foodIssues?: readonly { readonly path: string; readonly code: string }[];
   /** The screen is stale: the admin should read the product again. */
   readonly reload: boolean;
 }
+
+/** A refusal the Food facts card tells in words (DA1 part 4: FreezeRevision `food-facts.*`). */
+const isFoodIssue = (item: { readonly code: string }) => item.code.startsWith('food-facts.');
 
 const BY_CODE: Readonly<Record<string, string>> = {
   'claim-text.refused': 'claim-text',
@@ -74,9 +79,11 @@ export function problemOf(failure: ApiFailure): FormProblem {
     ...(failure.details?.issues ?? []).filter(
       (item) =>
         !(item.path.startsWith('topicIds') && topicIssuesOf([item]).length > 0) &&
-        !isCategoryIssue(item),
+        !isCategoryIssue(item) &&
+        !isFoodIssue(item),
     ),
   ].map((item) => `${item.path}: ${item.code}`);
+  const foodIssues = (failure.details?.issues ?? []).filter(isFoodIssue);
   const categoryIssues = categoryIssuesOf(failure.details?.issues ?? []);
   const hasCategoryIssues =
     categoryIssues.list !== undefined || Object.keys(categoryIssues.items).length > 0;
@@ -102,6 +109,7 @@ export function problemOf(failure: ApiFailure): FormProblem {
     details: lines,
     ...(topicIssues.length > 0 ? { topicIssues } : {}),
     ...(hasCategoryIssues ? { categoryIssues } : {}),
+    ...(foodIssues.length > 0 ? { foodIssues } : {}),
     reload: RELOAD.has(name),
   };
 }
