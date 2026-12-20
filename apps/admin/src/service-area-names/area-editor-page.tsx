@@ -13,6 +13,7 @@ import {
   areaFormPath,
   type AreaForm,
   type AreaNames,
+  type AreaRow,
   type AreaSwitches,
 } from './types.ts';
 
@@ -22,14 +23,15 @@ import {
  */
 async function areaNamesOf(): Promise<Readonly<Record<string, string>>> {
   const read = await serverGet<AreaNames>(AREA_NAMES_PATH).catch(() => null);
-  if (read?.kind !== 'ok' || !Array.isArray(read.body.areas)) return {};
-  const language = read.body.defaultLanguage;
-  return Object.fromEntries(
-    read.body.areas.flatMap((area) => {
-      const name = area.names[language]?.name;
-      return typeof name === 'string' && name !== '' ? [[area.code, name]] : [];
-    }),
-  );
+  if (read?.kind !== 'ok') return {};
+  const { areas, defaultLanguage }: AreaNames = read.body;
+  if (!Array.isArray(areas)) return {};
+  const names: Record<string, string> = {};
+  for (const area of areas as readonly AreaRow[]) {
+    const name = area.names[defaultLanguage]?.name;
+    if (typeof name === 'string' && name !== '') names[area.code] = name;
+  }
+  return names;
 }
 
 /**
