@@ -18,6 +18,7 @@ import { SELLER_BUSINESS_ACTIVITY_REPOSITORY } from '../src/modules/sellers/appl
 import { REVIEW_CHECK_REPOSITORY } from '../src/modules/sellers/application/ports/review-check.repository';
 import { SELLER_ACCESS_DECIDER } from '../src/modules/sellers/application/ports/seller-access-decider';
 import { SHOP_SLUG_REPOSITORY } from '../src/modules/sellers/application/ports/shop-slug.repository';
+import { BUSINESS_ACTIVITY_CHECKLISTS } from '../src/modules/sellers/application/ports/business-activity-directory';
 import { parseStoreName } from '../src/modules/sellers/domain/store-name';
 import {
   newPendingRevision,
@@ -91,6 +92,8 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
   let decider: FakeDecider;
   let reviewChecks: InMemoryReviewChecks;
   const sealer = new FakeSealer();
+  /** The review checklist items of 'activity-main' (business activities v2, phase 5). */
+  let checklistItems: { id: string; text: string }[] = [];
   const checks = new InMemoryRegisterChecks();
   const http = () => request(app.getHttpServer());
 
@@ -126,6 +129,19 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
                   ids.map((id) => [id, { mainActivityId: 'activity-main', extraActivityIds: [] }]),
                 ),
               ),
+          })
+          .overrideProvider(BUSINESS_ACTIVITY_CHECKLISTS)
+          .useValue({
+            checklistsOf: (_context: unknown, ids: readonly string[]) =>
+              Promise.resolve({
+                ok: true,
+                value: new Map(
+                  ids.map((id) => [
+                    id,
+                    { code: 'main', name: 'Main', active: true, items: checklistItems },
+                  ]),
+                ),
+              }),
           })
           .overrideProvider(IDENTIFIER_CLAIM_REPOSITORY)
           .useValue(new InMemoryClaims())
@@ -264,6 +280,7 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
   };
 
   beforeEach(() => {
+    checklistItems = [];
     fakes.reset();
     clock = new FixedClock(START);
     files = new InMemoryFiles();
@@ -314,6 +331,69 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
       expect((await revisions.findById(marketOf(code), SELLER, REVISION as never))?.status).toBe(
         'approved',
       );
+    });
+
+    it('reads the review checklist and approves only with every item ticked', async () => {
+      const item = `01990000-0000-7000-8000-${n12(0xe001)}`;
+      checklistItems = [{ id: item, text: 'Food business registration seen' }];
+      await boot();
+      await seeded(code);
+      const headers = sessionHeaders(code, ROOT, 1);
+
+      const list = await http()
+        .get(`/sellers/admin/${SELLER}/review/checklist?revisionId=${REVISION}`)
+        .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), ...headers });
+      expect(list.status).toBe(200);
+      expect(list.headers['cache-control']).toBe('no-store');
+      expect(list.body).toEqual({
+        activities: [
+          {
+            activityId: 'activity-main',
+            code: 'main',
+            name: 'Main',
+            active: true,
+            main: true,
+            items: [{ id: item, text: 'Food business registration seen', ticked: null }],
+          },
+        ],
+        required: 1,
+      });
+
+      const refused = await send('post', code, 'approve', { revisionId: REVISION }, headers);
+      expect(refused.status).toBe(409);
+      expect(refused.body).toEqual({
+        statusCode: 409,
+        code: 'review.checklist-incomplete',
+        details: { missing: [item] },
+      });
+      const badTicks = await send(
+        'post',
+        code,
+        'approve',
+        { revisionId: REVISION, checklistItemIds: 'all' },
+        headers,
+      );
+      expect(badTicks.status).toBe(400);
+      expect(decider.calls).toEqual([]);
+
+      const approved = await send(
+        'post',
+        code,
+        'approve',
+        { revisionId: REVISION, checklistItemIds: [item] },
+        headers,
+      );
+      expect(approved.status).toBe(200);
+      const ticked = await http()
+        .get(`/sellers/admin/${SELLER}/review/checklist?revisionId=${REVISION}`)
+        .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), ...headers });
+      const tickedBody = ticked.body as {
+        activities: { items: { ticked: unknown }[] }[];
+      };
+      expect(tickedBody.activities[0]!.items[0]!.ticked).toEqual({
+        byAccountId: ROOT,
+        at: START.toString(),
+      });
     });
 
     it('lets the Onboarding and Compliance role reject; the reason is never logged', async () => {
