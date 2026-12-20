@@ -83,7 +83,7 @@ describe('FacadeFoodFilters', () => {
         return Promise.resolve(
           ok({ ...vocabulary, locale: 'ja', allergens: [{ code: 'milk', name: '乳' }] }),
         );
-      }) as never),
+      })),
     );
     const answer = await source.foodFilters(context, 'ja');
     expect(asked).toEqual(['ja']);
