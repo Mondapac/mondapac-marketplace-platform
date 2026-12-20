@@ -403,6 +403,34 @@ describe('ReviewDetail of a first publication', () => {
     );
   });
 
+  it('gives the Main badge only to the main activity, even when it has no items', async () => {
+    const noMainItems = {
+      ...CHECKLIST,
+      activities: [
+        {
+          id: '0190a000-0000-7000-8000-0000000000d0',
+          code: 'general-store',
+          active: true,
+          names: [{ locale: 'en', name: 'General store' }],
+          items: [],
+        },
+        { ...CHECKLIST.activities[0], active: false },
+      ],
+    };
+    call.mockImplementation((method: string, path: string) =>
+      Promise.resolve(
+        method === 'GET' && path.endsWith('/review-checklist') ? ok(noMainItems) : ok(),
+      ),
+    );
+    mount({ kind: 'first', row: first() });
+    await screen.findByRole('checkbox', { name: 'Food business registration seen' });
+    expect(screen.queryByText('Main')).toBeNull();
+    expect(screen.getByText('Inactive')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Approve' }).getAttribute('aria-describedby')).toBe(
+      'review-checklist-help',
+    );
+  });
+
   it('marks the items the API names as missing, and blocks Approve when the checklist is unreadable', async () => {
     call.mockImplementation((method: string, path: string) =>
       Promise.resolve(

@@ -8044,8 +8044,7 @@
           "former": "a former admin"
         },
         "no-decision": "Not reviewed",
-        "pending": "Not decided yet",
-        "author": {}
+        "pending": "Not decided yet"
       },
       "topic-archived": "{name} (archived)"
     },

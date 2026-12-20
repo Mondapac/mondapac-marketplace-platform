@@ -5,7 +5,11 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
-import { ChecklistTicks, type TickGroup } from '../business-activities/checklist-ticks.tsx';
+import {
+  CHECKLIST_HELP_ID,
+  ChecklistTicks,
+  type TickGroup,
+} from '../business-activities/checklist-ticks.tsx';
 import { decisionProblemOf, type DecisionProblem } from './decision-errors.ts';
 import { formatInstant } from '../shared/format.ts';
 import type { ReviewRegister } from './review-types.ts';
@@ -267,6 +271,9 @@ export function DecisionPanel({
                 <Button
                   loading={running === 'approve'}
                   disabled={lockedFor('approve') || checklist.state !== 'ready' || !allTicked}
+                  {...(checklist.state === 'ready' && !allTicked
+                    ? { 'aria-describedby': CHECKLIST_HELP_ID }
+                    : {})}
                   onClick={() =>
                     void send(
                       'approve',

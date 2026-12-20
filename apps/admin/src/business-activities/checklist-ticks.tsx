@@ -3,6 +3,9 @@
 import { Badge, CheckboxRow } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 
+/** The id of the help line, named by a disabled Approve button so it says why it waits. */
+export const CHECKLIST_HELP_ID = 'review-checklist-help';
+
 /** One activity's review checklist as a reviewer sees it before approving. */
 export interface TickGroup {
   readonly key: string;
@@ -46,7 +49,9 @@ export function ChecklistTicks({
         <h4 className="m-0 text-sm font-medium text-fg">{t('title')}</h4>
         <span className="text-sm text-fg-muted">{t('count', { done, total })}</span>
       </div>
-      <p className="m-0 text-sm text-fg-muted">{t('help')}</p>
+      <p id={CHECKLIST_HELP_ID} className="m-0 text-sm text-fg-muted">
+        {t('help')}
+      </p>
       {shown.map((group) => (
         <fieldset key={group.key} className="m-0 flex flex-col gap-2 border-0 p-0">
           <legend className="mb-1 flex flex-wrap items-center gap-2 text-sm font-medium text-fg">

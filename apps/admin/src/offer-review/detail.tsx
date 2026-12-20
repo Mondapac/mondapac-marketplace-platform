@@ -4,7 +4,11 @@ import { Badge, Banner, Button, Select, TextAreaField, toast } from '@mondapac/u
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { ChecklistTicks, type TickGroup } from '../business-activities/checklist-ticks.tsx';
+import {
+  CHECKLIST_HELP_ID,
+  ChecklistTicks,
+  type TickGroup,
+} from '../business-activities/checklist-ticks.tsx';
 import { formatInstantInZone } from '../shared/format.ts';
 import { CHANGE_REASONS } from '../catalog/types.ts';
 import { ChangeDiff } from './diff-view.tsx';
@@ -176,15 +180,17 @@ export function ReviewDetail({
         setChecklist({ state: 'none' });
         return;
       }
+      // The API lists the seller's main activity first: mark it by its place in the whole list,
+      // before activities without items are left out, so an extra never takes the Main badge.
       const groups = body.activities
-        .filter((activity) => activity.items.length > 0)
         .map((activity, index) => ({
           key: activity.id,
           title: activityTitle(activity, locale),
           main: index === 0,
           active: activity.active,
           items: activity.items,
-        }));
+        }))
+        .filter((group) => group.items.length > 0);
       setChecklist(groups.length > 0 ? { state: 'ready', groups } : { state: 'none' });
     });
     return () => {
@@ -459,6 +465,9 @@ export function ReviewDetail({
               <Button
                 loading={pending === 'approve'}
                 disabled={!ready('approve') || (pending !== null && pending !== 'approve')}
+                {...(checklist.state === 'ready' && !checklistDone
+                  ? { 'aria-describedby': CHECKLIST_HELP_ID }
+                  : {})}
                 onClick={() => void decide('approve')}
               >
                 {td('approve')}
