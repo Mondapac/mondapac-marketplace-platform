@@ -530,6 +530,9 @@ import { OwnPlatformProductSearch } from './application/use-cases/own-platform-p
 import { PLATFORM_PRODUCT_SEARCH_READER } from './application/ports/platform-product-search.reader';
 import { SellerCategoryScope } from './application/business-activities/allowed-category-ids';
 import { SELLER_ACTIVITY_READER } from './application/ports/seller-activity.reader';
+import { SELLER_REVIEW_ACTIVITIES_READER } from './application/ports/seller-review-activities.reader';
+import { OFFER_REVIEW_CHECKLIST_STORE } from './application/ports/offer-review-checklist.store';
+import { OfferReviewChecklistRead } from './application/use-cases/offer-review-checklist-read.use-case';
 import { PlatformCategoryPicker } from './application/use-cases/platform-category-picker.use-case';
 import { OwnProductOptions } from './application/use-cases/own-product-options.use-case';
 import { OwnProductSaveDraft } from './application/use-cases/own-product-save-draft.use-case';
@@ -542,6 +545,7 @@ import { BrandApprove } from './application/use-cases/brand-approve.use-case';
 import { BrandArchive } from './application/use-cases/brand-archive.use-case';
 import { BUSINESS_ACTIVITY_READER } from './application/ports/business-activity.reader';
 import { BUSINESS_ACTIVITY_REPOSITORY } from './application/ports/business-activity.repository';
+import { SELLER_CATEGORY_EXCEPTION_REPOSITORY } from './application/ports/seller-category-exception.repository';
 import { BusinessActivityCreate } from './application/use-cases/business-activity-create.use-case';
 import { BusinessActivityEdit } from './application/use-cases/business-activity-edit.use-case';
 import { BusinessActivityBulk } from './application/use-cases/business-activity-bulk.use-case';
@@ -549,6 +553,9 @@ import { BusinessActivityImpact } from './application/use-cases/business-activit
 import { BusinessActivityReach } from './application/use-cases/business-activity-reach.use-case';
 import { BusinessActivityCategoryTree } from './application/use-cases/business-activity-category-tree.use-case';
 import { BusinessActivityRevisionList } from './application/use-cases/business-activity-revision-list.use-case';
+import { SellerCategoryExceptionAdd } from './application/use-cases/seller-category-exception-add.use-case';
+import { SellerCategoryExceptionList } from './application/use-cases/seller-category-exception-list.use-case';
+import { SellerCategoryExceptionRemove } from './application/use-cases/seller-category-exception-remove.use-case';
 import { BusinessActivityActivate } from './application/use-cases/business-activity-activate.use-case';
 import { BusinessActivityDeactivate } from './application/use-cases/business-activity-deactivate.use-case';
 import { BusinessActivityDelete } from './application/use-cases/business-activity-delete.use-case';
@@ -568,6 +575,7 @@ import { SeedCultures } from './application/use-cases/seed-cultures.use-case';
 import { CultureAdminController } from './presentation/culture-admin.controller';
 import { seedCulturesJob } from './presentation/jobs/seed-cultures.job';
 import { BusinessActivityAdminController } from './presentation/business-activity-admin.controller';
+import { SellerCategoryExceptionAdminController } from './presentation/seller-category-exception-admin.controller';
 import { TOPIC_READER, type TopicReader } from './application/ports/topic.reader';
 import { TOPIC_REPOSITORY } from './application/ports/topic.repository';
 import { TopicCreate } from './application/use-cases/topic-create.use-case';
@@ -1063,6 +1071,7 @@ const PORT = {
   certificateTypes: SELLER_CERTIFICATE_TYPES,
   brandAssigner: BRAND_ASSIGNER,
   activities: BUSINESS_ACTIVITY_REPOSITORY,
+  categoryExceptions: SELLER_CATEGORY_EXCEPTION_REPOSITORY,
   activityReader: BUSINESS_ACTIVITY_READER,
   cultures: CULTURE_REPOSITORY,
   cultureReader: CULTURE_READER,
@@ -1076,6 +1085,8 @@ const PORT = {
   capability: CATEGORY_PROPOSAL_CAPABILITY,
   proposalPolicy: CATEGORY_PROPOSAL_POLICY,
   sellerActivities: SELLER_ACTIVITY_READER,
+  reviewActivities: SELLER_REVIEW_ACTIVITIES_READER,
+  offerChecklist: OFFER_REVIEW_CHECKLIST_STORE,
   sellerCategories: SellerCategoryScope,
 } as const satisfies Record<string, InjectionToken>;
 
@@ -1416,6 +1427,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     CategoryAdminController,
     CategoryImportController,
     BusinessActivityAdminController,
+    SellerCategoryExceptionAdminController,
     CultureAdminController,
     TopicAdminController,
     OwnBrandController,
@@ -1592,6 +1604,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       sellerActivities: true,
       activities: true,
       treeReader: true,
+      categoryExceptions: true,
+      clock: true,
     }),
     serviceProvider(SubmitProduct, {
       unitOfWork: true,
@@ -1736,6 +1750,30 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       activityReader: true,
       treeReader: true,
       policy: true,
+    }),
+    // Business activities v2 phase 4: per-seller category exceptions (FE-167).
+    useCaseProvider(SellerCategoryExceptionList, {
+      unitOfWork: true,
+      categoryExceptions: true,
+      treeReader: true,
+      policy: true,
+      actors: true,
+      clock: true,
+    }),
+    useCaseProvider(SellerCategoryExceptionAdd, {
+      unitOfWork: true,
+      categoryExceptions: true,
+      treeReader: true,
+      policy: true,
+      sellerNames: true,
+      audit: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(SellerCategoryExceptionRemove, {
+      unitOfWork: true,
+      categoryExceptions: true,
+      audit: true,
     }),
     useCaseProvider(BusinessActivityRevisionList, {
       unitOfWork: true,
@@ -2988,6 +3026,17 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       claims: true,
       evaluator: true,
       probation: true,
+      offerChecklist: true,
+      reviewActivities: true,
+      activityReader: true,
+    }),
+    // Business activities v2, phase 5: the review checklist of a seller's first Offer.
+    useCaseProvider(OfferReviewChecklistRead, {
+      unitOfWork: true,
+      offers: true,
+      offerChecklist: true,
+      reviewActivities: true,
+      activityReader: true,
     }),
     useCaseProvider(OfferRequestChanges, {
       unitOfWork: true,
@@ -4513,8 +4562,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     }),
     {
       provide: CATALOG_FILTERS_FACADE,
-      inject: [SearchFiltersQuery],
-      useFactory: (query: SearchFiltersQuery) => new CatalogFiltersFacadeImplementation(query),
+      inject: [SearchFiltersQuery, PublicFoodVocabularyQuery],
+      useFactory: (query: SearchFiltersQuery, vocabulary: PublicFoodVocabularyQuery) =>
+        new CatalogFiltersFacadeImplementation(query, vocabulary),
     },
     {
       provide: CATALOG_ASSISTANT_FACADE,

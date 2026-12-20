@@ -27,6 +27,13 @@ import {
 } from '../search-facets';
 import { MAX_FACET_ROWS, type FacetRow, type NumberRow } from '../ports/offer-facet.reader';
 import type { FilterDefinition } from '../ports/search-filters';
+import type { FoodFilterSet } from '../ports/food-filters';
+import {
+  DIET_FACETS,
+  FOOD_FILTER_CODES,
+  isFoodFacet,
+  statementCoverage,
+} from '../../domain/diet-facets';
 import { countScope, type CategoryCount } from '../../domain/scope-counts';
 import type { SearchDependencies } from '../search-dependencies';
 import { RecentNotes } from '../recent-notes';
@@ -122,6 +129,19 @@ export interface ProductSearchPage {
     readonly productId: Id<'Product'>;
     readonly variantId: Id<'Variant'>;
   } | null;
+}
+
+/**
+ * The rows of at most {@link MAX_FACET_ROWS} documents, or null when the read held more: a cut
+ * read cannot tell a share of the scope. One document may come once per sell unit (V8).
+ */
+function cutAtCap(rows: readonly FacetRow[]): readonly FacetRow[] | null {
+  const documents = new Set<string>();
+  for (const row of rows) {
+    documents.add(row.offerId);
+    if (documents.size > MAX_FACET_ROWS) return null;
+  }
+  return rows;
 }
 
 /** The facts of one visible hit, with what its sell units say (none read: no variant, no price). */
@@ -271,17 +291,33 @@ export class SearchProducts extends UseCase<
     // attributes are the listing's filters; a request that names filters it cannot check fails closed.
     const filterable = storeSellerId === null && brandProductIds === null;
     let definitions: readonly FilterDefinition[] = [];
+    // The food filters (DA2 part 3b): only while the buyer site shows food data. They read the
+    // diet facets catalog's reviewed facts made, never a raw Food facts attribute, so a catalog
+    // filter on one (an admin could mark it) is left out.
+    let food: FoodFilterSet | null = null;
     if (filterable) {
+      const locale = this.deps.policy.settings(market).locale;
       const offered = await this.deps.filterSource.filters(context, {
         categoryId,
-        locale: this.deps.policy.settings(market).locale,
+        locale,
         brandSlugs: [],
         countryCodes: [],
       });
       if (offered === null) {
         if (asked) return err({ code: 'search.unavailable' });
       } else {
-        definitions = offered;
+        definitions = offered.filter((d) => !isFoodFacet(`${d.code}=`));
+      }
+      const foodAnswer = await this.deps.foodFilters.foodFilters(context, locale);
+      // A food filter is never dropped quietly (Hassan on PR 1994): a buyer who asked "free from
+      // milk" must not get milk. Off (or a settings store that answered its safe "off") or words
+      // that cannot be read: the request is refused, never widened.
+      if (foodAnswer === null || foodAnswer.state === 'off') {
+        const asksFood = filters.choices.some((c) => FOOD_FILTER_CODES.includes(c.attr));
+        if (asksFood) return err({ code: 'search.unavailable' });
+      } else {
+        food = foodAnswer.set;
+        definitions = [...definitions, ...food.definitions];
       }
     }
     const selection = filterable
@@ -348,6 +384,12 @@ export class SearchProducts extends UseCase<
         const rows: readonly FacetRow[] = counted
           ? await this.deps.index.facetRows(market, scope)
           : [];
+        // The "Free from" coverage is of the text and category scope only (decision P4, Sajad on
+        // PR 1994): a picked range or price must not make the filter appear or disappear.
+        const coverageRows: readonly FacetRow[] =
+          counted && food !== null && (selection.ranges.length > 0 || priceRange !== null)
+            ? await this.deps.index.facetRows(market, { ...scope, ranges: [], price: null })
+            : rows;
         // The bounds of a range are those of the whole scope, so the slider does not jump.
         const numbers: readonly NumberRow[] =
           counted && rangeCodes.length > 0
@@ -360,7 +402,7 @@ export class SearchProducts extends UseCase<
           market,
           list.map((hit) => hit.offerId),
         );
-        return ok({ list, rows, numbers, scopeRows, units });
+        return ok({ list, rows, coverageRows, numbers, scopeRows, units });
       },
       { readOnly: true },
     );
@@ -397,7 +439,14 @@ export class SearchProducts extends UseCase<
       }
     }
     const views = counted
-      ? await this.filterViews(context, definitions, selection, hits.value.rows, hits.value.numbers)
+      ? await this.filterViews(
+          context,
+          definitions,
+          selection,
+          hits.value.rows,
+          hits.value.numbers,
+          food === null ? null : { set: food, rows: hits.value.coverageRows },
+        )
       : null;
     if (
       input.noteZeroResult === true &&
@@ -543,7 +592,9 @@ export class SearchProducts extends UseCase<
     selection: ReturnType<typeof effectiveSelection>,
     allRows: readonly FacetRow[],
     numbers: readonly NumberRow[],
+    foodScope: { readonly set: FoodFilterSet; readonly rows: readonly FacetRow[] } | null,
   ): Promise<{ filters: FacetFilterView[]; complete: boolean }> {
+    const food = foodScope?.set ?? null;
     // A read cut at the cap (facets or numbers) cannot give true counts or true slider bounds.
     // The facet read is capped in documents, each of which may come once per sell unit (V8).
     const documents = new Set<string>();
@@ -579,7 +630,21 @@ export class SearchProducts extends UseCase<
         countryCodes: found('country-of-origin'),
       });
       if (named === null) return { filters: [], complete };
-      definitions = named;
+      // The global list is named again; the food filters are not catalog's and come back after it.
+      definitions = [
+        ...named.filter((d) => !isFoodFacet(`${d.code}=`)),
+        ...(food?.definitions ?? []),
+      ];
+    }
+    // "Free from" only where enough of the scope's products have a complete statement (decision
+    // P4), counted over the whole scope: a cut read cannot tell, so it is not offered. A picked
+    // value keeps it shown, so the visitor can unpick it.
+    if (foodScope !== null && food !== null) {
+      const coverage = statementCoverage(cutAtCap(foodScope.rows));
+      const pickedFreeFrom = selection.choices.some((c) => c.attr === DIET_FACETS.freeFrom);
+      if (!pickedFreeFrom && (coverage === null || coverage < food.freeFromCoveragePercent)) {
+        definitions = definitions.filter((d) => d.code !== DIET_FACETS.freeFrom);
+      }
     }
     return {
       filters: buildFilterViews({

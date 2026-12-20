@@ -212,11 +212,35 @@ Where it applies (SELLER scope only; platform and admin paths are unchanged):
   an unreadable scope refuses the check with `access.unavailable`. `my-products` files keep the
   submit-time check.
 
-Deferred (docs/future-enhancements, FE-167 to FE-170): admin per-seller exceptions; the scope in
+Deferred (docs/future-enhancements, FE-167 to FE-170): admin per-seller exceptions (built in v2
+phase 4, below); the scope in
 admin bulk moves and the `my-products` import check; an impact count before an activity or link is
 removed; the proposal form's parent list. Business activities v2 future items: FE-20261219-*
 (storefront pages by activity, AI activity suggestion at sign-up, per-activity commission and
 delivery rules, activity icons).
+
+## Per-seller category exceptions (business activities v2, phase 4, 19 Dec 2026; FE-167)
+
+- `catalog.category_exceptions` (grants SELECT, INSERT, DELETE; never updated): an admin
+  opens a live level 1 or 2 category for one seller outside the seller's business activities, with
+  a reason (1 to 300 characters, one line) and an optional end (`ends_at`, exclusive; at most 730
+  days ahead). Unique per Market, seller and category; at most 20 per seller (ended ones count
+  until removed; an add replaces an ended one of the same category). The seller id is a plain id.
+- `SellerCategoryScope.allowedCategoryIdsForSeller` adds the categories of the seller's exceptions
+  that have not ended to the activity links before `categoryIdsAtOrBelow`, so every caller (picker,
+  submit, propose, platform-product search, Offer create on a platform product, import check) sees
+  the same scope. A seller with no activity but an exception gets that branch only. A read fault is
+  `access.unavailable` (fail closed).
+- Routes `catalog/admin/sellers/:sellerId/category-exceptions`: GET (`catalog.business-activity.read`;
+  every exception, ended ones `live: false`, with the category's name, its department and the admin),
+  POST (add 1 to 10) and DELETE `/:exceptionId` (`.edit`, and a fresh two-step code for the admin
+  step-up action `catalog.seller-category-exception.change`). Refusals: `seller.not-found` (no
+  approved store), `validation.failed` (`unknown`, `too-deep`, `already-open` on `categoryIds.N`),
+  `category-exception.limit` (409, `details.max`), `category-exception.exists` (409, another admin
+  added it meanwhile; nothing written), `category-exception.not-found`.
+- Removing an exception narrows the scope at once; existing products and Offers are not touched
+  (ADR-0040 obligation 1). Audit `catalog.seller-category-exception.added` / `.removed` (ids and the
+  end; the reason stays in the row).
 
 ## Business activity history and reach (business activities v2, phase 2, 19 Dec 2026)
 
@@ -269,7 +293,22 @@ delivery rules, activity icons).
   activity still carried by the seller keeps its items; an activity catalog does not know (deleted)
   needs no tick. Ticks need a signed-in reviewer (otherwise `access.unavailable`). No activity has
   items until an admin adds them, and the admin panel that ticks them ships in this phase.
-- First product approval (catalog) comes in the next PR of phase 5.
+- First Offer approval (phase 5 PR 3): `POST catalog/admin/offers/:offerId/approve` takes
+  `checklistItemIds`. When the seller has no other Offer ever published (not deleted), every item of
+  every activity the seller carries must be named (`offer.checklist-incomplete`, 409,
+  `details.missing`); an id off those checklists is `offer.checklist-changed` (409). The activities
+  come from `sellers.sellerBusinessActivitiesForReview` (rule anonymous, in-process only, called
+  after `catalog.product.approve` is checked) and their checklists from catalog, read after the
+  eligibility checks outside any unit; unreadable is `access.unavailable` (fail closed). Ticks are
+  `catalog.offer_review_checklist_ticks` rows (insert-only, Offer and seller foreign key), stored in
+  the publishing unit. `GET catalog/admin/offers/:offerId/review-checklist` shows `required`, the
+  activities with their items, and the stored ticks. A bulk approval names no item, so a seller's
+  first Offer with a checklist is skipped there (`offer.checklist-incomplete`). An Offer the
+  risk-based policy publishes at once (no review step) is never ticked. Ticks are stored only at
+  the first publication approval, never on later edits. As for sellers, the checklist is read before
+  the publishing unit, so an item added in that moment is not required for that approval; an
+  inactive activity the seller still carries keeps its items; a seller with no activity needs no
+  tick.
 - `PUT .../:id` (edit) may turn an activity off only while no seller carries it
   (`business-activity.in-use`, 409; unread usage is 503): otherwise the deactivate route moves the
   sellers first (ADR-0040 obligation 2).

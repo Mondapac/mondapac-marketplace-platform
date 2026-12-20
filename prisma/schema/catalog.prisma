@@ -251,6 +251,7 @@ model CatalogPlatformCategory {
   publishedRevision             CatalogPlatformCategoryRevision?     @relation("CategoryPublished", fields: [marketId, id, publishedRevisionId], references: [marketId, categoryId, id], onDelete: Restrict, onUpdate: Restrict)
   productRevisions              CatalogProductRevisionCategory[]
   businessActivities            CatalogBusinessActivityCategory[]    @relation("ActivityCategory")
+  sellerExceptions              CatalogCategoryException[]     @relation("SellerCategoryException")
   ageRules                      CatalogCategoryAgeRule[]
   cultureMarks                  CatalogCultureCategory[]             @relation("CultureCategory")
   slugHistory                   CatalogPlatformCategorySlugHistory[]
@@ -984,6 +985,7 @@ model CatalogOffer {
   tags                        CatalogOfferTag[]
   sellUnits                   CatalogOfferSellUnit[]
   variantRequests             CatalogVariantRequest[]
+  checklistTicks              CatalogOfferChecklistTick[]
 
   /// The target of composite foreign keys (C3); the A1 batch read.
   @@unique([marketId, id])
@@ -2306,6 +2308,34 @@ model CatalogBusinessActivityRevision {
   @@schema("catalog")
 }
 
+/// A category branch an admin opened for one seller outside that seller's business activities
+/// (business activities v2 phase 4; FE-167): a level 1 or 2 category of the live tree, with the
+/// admin's reason and an optional end. While it has not ended, the seller's category scope
+/// (`SellerCategoryScope`) includes it and every category below it, as if an activity linked it.
+/// One row per seller and category; removing it deletes the row (the audit keeps who and when).
+/// The seller is a plain id (sellers owns it, no foreign key across schemas). The CHECKs and the
+/// grants are hand-written in the migration.
+model CatalogCategoryException {
+  id                 String                  @id @db.Uuid
+  marketId           String                  @map("market_id") @db.VarChar(8)
+  tenantId           String                  @map("tenant_id")
+  sellerId           String                  @map("seller_id") @db.Uuid
+  categoryId         String                  @map("category_id") @db.Uuid
+  /// Why the admin opened it: 1 to 300 characters, trimmed, no personal data.
+  reason             String
+  /// When it stops counting; null = until removed.
+  endsAt             DateTime?               @map("ends_at") @db.Timestamptz(6)
+  createdByAccountId String                  @map("created_by_account_id") @db.Uuid
+  createdAt          DateTime                @map("created_at") @db.Timestamptz(6)
+  category           CatalogPlatformCategory @relation("SellerCategoryException", fields: [marketId, categoryId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, sellerId, categoryId])
+  @@unique([marketId, id])
+  @@index([marketId, categoryId])
+  @@map("category_exceptions")
+  @@schema("catalog")
+}
+
 /// A category's feature set and filter list (attributes package A4, categories C8): the root holds
 /// the pointer to the current revision and the version a write names. The CHECKs, the insert-only
 /// triggers and the grants are hand-written in the migration.
@@ -2882,5 +2912,24 @@ model CatalogCategoryAgeRule {
   @@id([marketId, categoryId, regionCode])
   @@index([marketId, regionCode])
   @@map("category_age_rules")
+  @@schema("catalog")
+}
+
+/// A review checklist item an admin ticked when approving a seller's first Offer (business
+/// activities v2, phase 5; ADR-0040 decision 4). Insert-only; the item's text at the time is in
+/// the activity's revisions. The grants are hand-written in the migration.
+model CatalogOfferChecklistTick {
+  marketId          String       @map("market_id") @db.VarChar(8)
+  tenantId          String       @map("tenant_id")
+  offerId           String       @map("offer_id") @db.Uuid
+  sellerId          String       @map("seller_id") @db.Uuid
+  itemId            String       @map("item_id") @db.Uuid
+  activityId        String       @map("activity_id") @db.Uuid
+  tickedByAccountId String       @map("ticked_by_account_id") @db.Uuid
+  tickedAt          DateTime     @map("ticked_at") @db.Timestamptz(6)
+  offer             CatalogOffer @relation(fields: [marketId, offerId, sellerId], references: [marketId, id, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, offerId, itemId])
+  @@map("offer_review_checklist_ticks")
   @@schema("catalog")
 }
