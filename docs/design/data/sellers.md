@@ -1697,10 +1697,11 @@ and writes the clear postcode with the code. Only an address save writes `servic
 before an area change committed never writes back the code it read (an area change therefore does
 not need to raise the file's version, which would also mark the register result of a pending
 revision as changed). `my-file.submit` takes the shared lock first in its write unit and reads the
-area again; when it is no longer the one judged (or no longer takes sellers) the submit is
-`conflict.stale` and the seller submits again. The job `sellers.fill-operating-postcodes` (rule
+area again: when the postcode now falls in no area, or in one that no longer takes sellers, the
+submit answers `address.outside-service-area` (as a fresh submit would); when it falls in another
+open area the submit is `conflict.stale` and the seller submits again. The job `sellers.fill-operating-postcodes` (rule
 `system`, worker start and daily) fills the column for older files: pages of 100 in seller id order
-(at most 20 pages a run) are read, each address is opened outside any read-write unit and only its
+are read to the end (no page cap, so unreadable files never hide the ones after them), each address is opened outside any read-write unit and only its
 postcode kept, then one unit per page takes the shared lock and writes postcode and code where the
 file still holds the same address and no postcode. Nothing is written while the Market's store has
 no area (not seeded yet). A file whose address cannot be read (key destroyed) keeps NULL and its

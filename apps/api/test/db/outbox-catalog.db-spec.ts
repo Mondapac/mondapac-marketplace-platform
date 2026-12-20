@@ -550,6 +550,12 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX carrier_bookings_market_id_fleet_polled_at_open_idx ON shipping.carrier_bookings USING btree (market_id, fleet, polled_at NULLS FIRST, created_at) WHERE (progress = ANY (ARRAY['booked'::text, 'picked-up'::text]))",
   'sellers.seller_files_market_id_identifier_index_idx':
     'CREATE INDEX seller_files_market_id_identifier_index_idx ON sellers.seller_files USING btree (market_id, identifier_index) WHERE (identifier_index IS NOT NULL)',
+  // ADR-0060 phase 4 (docs/design/data/sellers.md, sellers follow their postcode): sellers by
+  // postcode for an area change, and the fill job's page of files still without one.
+  'sellers.seller_files_market_id_operating_postcode_idx':
+    'CREATE INDEX seller_files_market_id_operating_postcode_idx ON sellers.seller_files USING btree (market_id, operating_postcode) WHERE (operating_postcode IS NOT NULL)',
+  'sellers.seller_files_market_id_seller_id_unfilled_idx':
+    'CREATE INDEX seller_files_market_id_seller_id_unfilled_idx ON sellers.seller_files USING btree (market_id, seller_id) WHERE ((operating_postcode IS NULL) AND (address_ciphertext IS NOT NULL))',
   // docs/design/data/sellers.md 7 (A4) and 9.1 migration 7 (slice 6): the "Incomplete" tab and the
   // purge read the files that were never approved by (last_changed_at, seller_id).
   'sellers.seller_files_market_id_last_changed_at_seller_id_unapproved_idx':

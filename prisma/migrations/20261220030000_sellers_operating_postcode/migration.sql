@@ -14,6 +14,14 @@ ALTER TABLE "sellers"."seller_files"
   ADD CONSTRAINT "seller_files_operating_postcode_check" CHECK (
     "operating_postcode" IS NULL OR "operating_postcode" ~ '^[0-9A-Za-z -]{1,16}$');
 
--- An area change reads the Market's sellers by postcode (Mojtaba: per Market, as the ADR says).
+-- An area change reads the Market's sellers by postcode (per Market, as the ADR says); only rows
+-- that have one (Mojtaba review of PR 1995: partial, smaller).
 CREATE INDEX "seller_files_market_id_operating_postcode_idx"
-  ON "sellers"."seller_files" ("market_id", "operating_postcode");
+  ON "sellers"."seller_files" ("market_id", "operating_postcode")
+  WHERE "operating_postcode" IS NOT NULL;
+
+-- The fill job's page: files with an address and no postcode yet, in seller id order. Empties as
+-- the job runs (Mojtaba review of PR 1995).
+CREATE INDEX "seller_files_market_id_seller_id_unfilled_idx"
+  ON "sellers"."seller_files" ("market_id", "seller_id")
+  WHERE "operating_postcode" IS NULL AND "address_ciphertext" IS NOT NULL;

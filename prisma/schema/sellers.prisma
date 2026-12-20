@@ -163,8 +163,8 @@ model SellersSellerFile {
   @@index([marketId, storeNameKey])
   /// The seller count per service area on the admin Service areas page (ADR-0060 phase 2).
   @@index([marketId, serviceAreaCode])
-  /// Sellers by postcode when an area changes (ADR-0060 phase 4).
-  @@index([marketId, operatingPostcode])
+  // ADR-0060 phase 4: two partial indexes on operating_postcode (migration
+  // 20261220030000_sellers_operating_postcode), invisible to Prisma.
   @@map("seller_files")
   @@schema("sellers")
 }

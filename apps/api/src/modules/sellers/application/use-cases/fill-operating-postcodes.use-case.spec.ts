@@ -93,9 +93,9 @@ class MemoryStamps implements SellerAreaStamps {
   }
 }
 
-function setUp(code: keyof typeof FIXTURES) {
+function setUp(code: (typeof TEST_MARKET_IDS)[number]) {
   const market = testMarketContext(code, 'default');
-  const fixture = FIXTURES[code];
+  const fixture = FIXTURES[code as keyof typeof FIXTURES];
   const format = formats.formatOf(market)!;
   const stamps = new MemoryStamps();
   const locks: string[] = [];

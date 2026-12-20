@@ -142,8 +142,9 @@ export interface MyFileSubmitDependencies extends RegisterLookupDependencies {
  *    not block);
  * 6. the content is assembled from the decrypted draft and sealed, outside any unit;
  * 7. one read-write unit writes the submission: it first takes the Market's area-set lock shared
- *    and reads the area again (ADR-0060 decision 7: an area change committed since step 4 makes
- *    the submit `conflict.stale`); then the file row is compare-and-set on the
+ *    and reads the area again (ADR-0060 decision 7: after an area change committed since step 4,
+ *    a postcode now outside every open area answers `address.outside-service-area`, one now in
+ *    another open area makes the submit `conflict.stale`); then the file row is compare-and-set on the
  *    version this use case judged (and so locked until commit), so a save, a withdrawal or another
  *    submission that committed in between makes this one `conflict.stale`, and one that starts
  *    later waits for this commit and then withdraws the new revision itself. Only then are the
@@ -461,9 +462,12 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
       } catch (error) {
         return this.unavailable(context, 'areas-unavailable', error);
       }
-      if (area?.code !== judged.place.serviceAreaCode || area.sellerOnboardingEnabled !== true) {
-        return err({ code: 'conflict.stale' });
+      // Outside now (no area, or the area stopped taking sellers): the answer a fresh submit
+      // would give. In another open area: the judgement is stale, the seller submits again.
+      if (area === null || area.sellerOnboardingEnabled !== true) {
+        return err({ code: 'address.outside-service-area' });
       }
+      if (area.code !== judged.place.serviceAreaCode) return err({ code: 'conflict.stale' });
       const file = await files.findById(market, owner.sellerId);
       if (file === null) return err({ code: 'file.not-found' });
       // The version this use case judged is the only one it may submit; a save, a withdrawal or a

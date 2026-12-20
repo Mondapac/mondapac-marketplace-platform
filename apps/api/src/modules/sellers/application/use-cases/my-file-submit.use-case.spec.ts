@@ -155,9 +155,13 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
       return { ...words, slugs: new Set([...words.slugs, extraReserved.slug]) };
     },
   };
-  const areaState: { open: boolean; area: boolean } = { open: true, area: true };
+  const areaState: { open: boolean; area: boolean; code: string } = {
+    open: true,
+    area: true,
+    code: 'test-area',
+  };
   const placed = () =>
-    areaState.area ? { code: 'test-area', sellerOnboardingEnabled: areaState.open } : null;
+    areaState.area ? { code: areaState.code, sellerOnboardingEnabled: areaState.open } : null;
   const areas: ServiceAreas = {
     areaFor: () => Promise.resolve(placed()),
     lookup: () => Promise.resolve(placed),
@@ -429,22 +433,35 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       expect(t.revisions.rows.size).toBe(0);
     });
 
-    it('takes the shared area-set lock and refuses as stale when the area changed meanwhile', async () => {
+    it('takes the shared area-set lock and reads the area again: outside now, or stale in another area', async () => {
       const t = setUp(code);
       const s = seller(t, code);
       await complete(t, code, s);
-      t.areaLock.modes.length = 0;
-      t.areaLock.onLock = () => {
-        t.areaState.area = false;
+      const raced = async (change: () => void) => {
+        t.areaLock.modes.length = 0;
+        t.areaLock.onLock = change;
+        const result = await t.submit.execute(s.context, { origin: ORIGIN });
+        expect(t.areaLock.modes).toEqual(['shared']);
+        expect(t.revisions.rows.size).toBe(0);
+        t.areaLock.onLock = null;
+        Object.assign(t.areaState, { open: true, area: true, code: 'test-area' });
+        return result;
       };
 
-      const raced = await t.submit.execute(s.context, { origin: ORIGIN });
-
-      expect(raced).toEqual({ ok: false, error: { code: 'conflict.stale' } });
-      expect(t.areaLock.modes).toEqual(['shared']);
-      expect(t.revisions.rows.size).toBe(0);
-      t.areaLock.onLock = null;
-      t.areaState.area = true;
+      // The postcode left every area, or its area stopped taking sellers: what a fresh submit says.
+      expect(await raced(() => (t.areaState.area = false))).toEqual({
+        ok: false,
+        error: { code: 'address.outside-service-area' },
+      });
+      expect(await raced(() => (t.areaState.open = false))).toEqual({
+        ok: false,
+        error: { code: 'address.outside-service-area' },
+      });
+      // The postcode moved to another open area: the judgement is stale.
+      expect(await raced(() => (t.areaState.code = 'other-area'))).toEqual({
+        ok: false,
+        error: { code: 'conflict.stale' },
+      });
       expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
     });
 

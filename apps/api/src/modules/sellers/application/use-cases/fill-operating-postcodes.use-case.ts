@@ -32,10 +32,12 @@ export interface FillOperatingPostcodesDependencies {
   readonly serviceAreaStore: ServiceAreaStore;
 }
 
-/** Files read per page (one read unit, then one write unit under the shared lock). */
+/**
+ * Files read per page (one read unit, then one write unit under the shared lock). A run walks
+ * every page by seller id to the end, with no page cap: files whose address cannot be read stay
+ * unfilled, and a cap would let enough of them hide the files after them on every run.
+ */
 export const FILL_PAGE_SIZE = 100;
-/** Pages per run, so one run stays short; the next run continues with what is left. */
-export const FILL_MAX_PAGES = 20;
 
 /**
  * `sellers.fill-operating-postcodes` (ADR-0060 decision 7, phase 4): stores the clear operating
@@ -85,7 +87,7 @@ export class FillOperatingPostcodes extends UseCase<
     const totals = { filled: 0, moved: 0, unreadable: 0 };
     if (format === null) return ok(totals);
     let after: Id<'Seller'> | null = null;
-    for (let page = 0; page < FILL_MAX_PAGES; page += 1) {
+    for (;;) {
       const cursor: Id<'Seller'> | null = after;
       const read: Result<readonly UnfilledPostcode[], never> = await unitOfWork.run<
         readonly UnfilledPostcode[],
