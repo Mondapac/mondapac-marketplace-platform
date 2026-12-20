@@ -320,3 +320,41 @@ describe('pageOfferIds', () => {
     expect(pageOfferIds(big)).toHaveLength(50);
   });
 });
+
+describe('Food section details', () => {
+  it('names the panel by its basis and drops "per serving" without a serving size', async () => {
+    await renderPage(
+      shown({ 'whole-chicken': facts() }, { ...PANEL, basis: 'per-100ml', servingSize: null }),
+    );
+    expect(
+      screen.getByRole('button', { name: /Full panel per 100 mL, ingredients and source/ }),
+    ).toBeTruthy();
+  });
+
+  it('shows may contain "None" in the dialog for a complete statement', async () => {
+    await renderPage(shown({ 'whole-chicken': facts({ mayContain: [] }) }));
+    fireEvent.click(screen.getByRole('button', { name: /Nutrition facts/ }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('May contain:').parentElement?.textContent).toBe('May contain: None');
+  });
+
+  it('closes the sheet on a swipe down from the head, not on a drag in the body', async () => {
+    await renderPage(shown({ 'whole-chicken': facts() }));
+    fireEvent.click(screen.getByRole('button', { name: /Nutrition facts/ }));
+    const body = document.querySelector('.fd-body')!;
+    fireEvent.touchStart(body, { touches: [{ clientY: 100 }] });
+    fireEvent.touchEnd(body, { changedTouches: [{ clientY: 300 }] });
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+    const head = document.querySelector('.fd-top')!;
+    fireEvent.touchStart(head, { touches: [{ clientY: 100 }] });
+    fireEvent.touchEnd(head, { changedTouches: [{ clientY: 300 }] });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('peeks "can\'t be shown" under the closed title when the facts cannot be read', async () => {
+    await renderPage({ kind: 'unavailable' });
+    expect(document.querySelector('.acc-peek')?.textContent).toBe(
+      "Allergen information can't be shown right now",
+    );
+  });
+});

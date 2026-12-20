@@ -1304,6 +1304,7 @@
     "food": {
       "title": "Food and nutrition",
       "peek-contains": "Contains: {names}",
+      "peek-unavailable": "Allergen information can't be shown right now",
       "unavailable": "Allergen and nutrition information can't be shown right now. Check the label on the pack before eating.",
       "allergens": "Allergens",
       "not-recorded": "The seller has not recorded allergen information for this product.",

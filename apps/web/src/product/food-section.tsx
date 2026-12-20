@@ -76,10 +76,14 @@ export function FoodSection({
   // send the buyer to the label, never "not recorded" (fail closed).
   const facts = read.kind === 'shown' ? foodOfOffer(read.food, offer.id) : null;
   const panel = read.kind === 'shown' && facts !== null ? read.food.panel : null;
+  // Closed on a phone, the title still says what matters most: what it contains, or that the
+  // facts could not be read.
   const peek =
-    facts !== null && facts.recorded && facts.contains.length > 0
-      ? t('peek-contains', { names: namesOf(facts.contains, names.allergens).join(', ') })
-      : undefined;
+    facts === null
+      ? t('peek-unavailable')
+      : facts.recorded && facts.contains.length > 0
+        ? t('peek-contains', { names: namesOf(facts.contains, names.allergens).join(', ') })
+        : undefined;
   const prefs =
     preferencesHref === undefined ? null : (
       <p className="fd-prefs">
