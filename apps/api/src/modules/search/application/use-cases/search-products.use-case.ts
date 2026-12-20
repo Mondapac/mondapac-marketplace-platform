@@ -254,6 +254,15 @@ export class SearchProducts extends UseCase<
         fields: [{ path: 'sort', code: 'unavailable' }],
       });
     }
+    // A food filter the buyer site does not offer ("contains", "may contain", the statement, or a
+    // raw Food facts attribute) is refused, never dropped quietly: a buyer who asked for one must
+    // not get a list that looks filtered (Hassan on PR 1994).
+    const unsupportedFood = [...filters.choices, ...filters.ranges].some(
+      ({ attr }) => isFoodFacet(`${attr}=`) && !FOOD_FILTER_CODES.includes(attr),
+    );
+    if (unsupportedFood) {
+      return err({ code: 'validation.failed', fields: [{ path: 'filter', code: 'unsupported' }] });
+    }
     const offset = (page - 1) * pageSize;
     // An exact GTIN goes straight to that variant (V8); an unknown one is searched as text.
     const gtin = text === null ? null : gtinOfQuery(text);
