@@ -19,7 +19,11 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { addressToJson, parseAddress } from '../../domain/address';
 import type { Sealed } from '../../domain/sealed';
 import { MarketConfigSellerFormats } from '../../infrastructure/market-config-seller-formats';
-import type { SellerAreaStamps, UnfilledPostcode } from '../ports/seller-area-stamps';
+import type {
+  SellerAreaStamp,
+  SellerAreaStamps,
+  UnfilledPostcode,
+} from '../ports/seller-area-stamps';
 import type { SellerFileCipher } from '../ports/seller-file-cipher';
 import type { ServiceAreas } from '../ports/seller-market-formats';
 import { FILL_PAGE_SIZE, FillOperatingPostcodes } from './fill-operating-postcodes.use-case';
@@ -68,6 +72,14 @@ class MemoryStamps implements SellerAreaStamps {
       .slice(0, limit)
       .map(([id, file]) => ({ sellerId: id as Id<'Seller'>, address: file.address! }));
     return Promise.resolve(rows);
+  }
+
+  stampsOf(): Promise<readonly SellerAreaStamp[]> {
+    return Promise.reject(new Error('the fill never lists stamps'));
+  }
+
+  restamp(): Promise<number> {
+    return Promise.reject(new Error('the fill never moves sellers'));
   }
 
   fill(
@@ -178,7 +190,7 @@ describe.each(TEST_MARKET_IDS)('sellers.fill-operating-postcodes in market %s', 
   afterAll(() => jest.restoreAllMocks());
 
   it('stores the postcode and the area it falls in, under the shared lock, correcting a stale code', async () => {
-    const t = setUp(code);
+    const t = setUp(code as keyof typeof FIXTURES);
     t.stamps.files.set('s1', {
       address: t.sealedOf(t.inside),
       operatingPostcode: null,
@@ -213,7 +225,7 @@ describe.each(TEST_MARKET_IDS)('sellers.fill-operating-postcodes in market %s', 
   });
 
   it('leaves a file whose address cannot be read with its code, and goes on with the rest', async () => {
-    const t = setUp(code);
+    const t = setUp(code as keyof typeof FIXTURES);
     t.stamps.files.set('s1', {
       address: t.sealedOf(t.inside),
       operatingPostcode: null,
@@ -244,7 +256,7 @@ describe.each(TEST_MARKET_IDS)('sellers.fill-operating-postcodes in market %s', 
   });
 
   it('never overwrites an address the seller saved between the read and the write', async () => {
-    const t = setUp(code);
+    const t = setUp(code as keyof typeof FIXTURES);
     t.stamps.files.set('s1', {
       address: t.sealedOf(t.inside),
       operatingPostcode: null,
@@ -268,7 +280,7 @@ describe.each(TEST_MARKET_IDS)('sellers.fill-operating-postcodes in market %s', 
   });
 
   it('writes nothing while the Market has no area yet (the seed comes first)', async () => {
-    const t = setUp(code);
+    const t = setUp(code as keyof typeof FIXTURES);
     t.noAreas();
     t.stamps.files.set('s1', {
       address: t.sealedOf(t.fixture.outside),
@@ -286,7 +298,7 @@ describe.each(TEST_MARKET_IDS)('sellers.fill-operating-postcodes in market %s', 
   });
 
   it('walks every page in seller id order', async () => {
-    const t = setUp(code);
+    const t = setUp(code as keyof typeof FIXTURES);
     for (let i = 0; i < FILL_PAGE_SIZE + 5; i += 1) {
       const id = `s${String(i).padStart(4, '0')}`;
       t.stamps.files.set(id, {
@@ -306,7 +318,7 @@ describe.each(TEST_MARKET_IDS)('sellers.fill-operating-postcodes in market %s', 
   });
 
   it('refuses any actor but the system', async () => {
-    const t = setUp(code);
+    const t = setUp(code as keyof typeof FIXTURES);
     const ids = new SequenceIdGenerator(
       new FixedClock(Temporal.Instant.from('2026-12-20T03:00:00Z')),
     );

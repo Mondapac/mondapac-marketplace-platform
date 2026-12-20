@@ -7,6 +7,23 @@ export interface UnfilledPostcode {
   readonly address: Sealed<'address'>;
 }
 
+/** One seller file as an area change sees it (ADR-0060 decision 7). */
+export interface SellerAreaStamp {
+  readonly sellerId: Id<'Seller'>;
+  /** The clear operating postcode; null when not saved since phase 4 and not filled yet. */
+  readonly operatingPostcode: string | null;
+  readonly serviceAreaCode: string | null;
+  /** The store name the seller entered (clear), for the admin's list; null when none. */
+  readonly storeName: string | null;
+}
+
+/** A seller whose stored area code an area change replaces. */
+export interface AreaCodeChange {
+  readonly sellerId: Id<'Seller'>;
+  readonly from: string | null;
+  readonly to: string | null;
+}
+
 /**
  * The stored ServiceArea code of the Market's seller files (`seller_files.service_area_code`) and
  * the clear operating postcode it is computed from (ADR-0060 decision 7). Every call runs in the
@@ -38,6 +55,20 @@ export interface SellerAreaStamps {
       readonly serviceAreaCode: string | null;
     },
   ): Promise<{ readonly written: boolean; readonly codeBefore: string | null }>;
+
+  /**
+   * Every file of the Market that has a clear postcode or a stored area code, in seller id order:
+   * what an area change places again. Drafts included (they are counted per area too).
+   */
+  stampsOf(market: MarketContext): Promise<readonly SellerAreaStamp[]>;
+
+  /**
+   * Sets each file's area code from `from` to `to`, in seller id order (the order every area change
+   * writes in), only where the file still holds `from`. Answers how many rows changed. The version
+   * is left alone: only an address save writes the code otherwise, and it waits for the exclusive
+   * area-set lock the caller holds.
+   */
+  restamp(market: MarketContext, changes: readonly AreaCodeChange[]): Promise<number>;
 }
 
 export const SELLER_AREA_STAMPS = Symbol('SELLER_AREA_STAMPS');

@@ -10,7 +10,14 @@ import type {
   ServiceAreaEditFailure,
   ServiceAreaEditorDependencies,
 } from '../service-areas/area-editor';
-import { outlineWrite, sameList, checkInUnit, AreaSaveSteps } from '../service-areas/area-editor';
+import {
+  outlineWrite,
+  sameList,
+  checkInUnit,
+  AreaSaveSteps,
+  moveSellers,
+  reasonMissing,
+} from '../service-areas/area-editor';
 
 /**
  * `sellers.service-area-create` (ADR-0060 decisions 4 and 5, phase 3): an admin adds an area.
@@ -73,10 +80,12 @@ export class ServiceAreaCreateUseCase extends UseCase<
       if ((await serviceAreaStore.findArea(market, code)) !== null) {
         return err({ code: 'service-area.code-taken' });
       }
-      const check = await checkInUnit(this.deps, context, form, null);
+      const check = await checkInUnit(this.deps, context, form, null, code);
       if (check.problems.length > 0) {
         return err({ code: 'service-area.postcodes-refused', problems: check.problems });
       }
+      const missing = reasonMissing(check.plan, form.note);
+      if (missing !== null) return err(missing);
       return ok(check.entries);
     });
     if (!pre.ok) return pre;
@@ -87,10 +96,12 @@ export class ServiceAreaCreateUseCase extends UseCase<
       if ((await serviceAreaStore.findArea(market, code)) !== null) {
         return err({ code: 'service-area.code-taken' });
       }
-      const check = await checkInUnit(this.deps, context, form, null);
+      const check = await checkInUnit(this.deps, context, form, null, code);
       if (check.problems.length > 0) {
         return err({ code: 'service-area.postcodes-refused', problems: check.problems });
       }
+      const missing = reasonMissing(check.plan, form.note);
+      if (missing !== null) return err(missing);
       const spent = await this.#steps.spend(context);
       if (!spent.ok) return spent;
       const created = await serviceAreaStore.insertCreated(
@@ -110,6 +121,7 @@ export class ServiceAreaCreateUseCase extends UseCase<
         { ids, clock },
       );
       if (!created) return err({ code: 'service-area.code-taken' });
+      const sellersMoved = await moveSellers(this.deps, context, check.plan, 1);
       await audit.record(
         context,
         ServiceAreaCreated.entry(areaTargetId(market, code), {
@@ -119,6 +131,7 @@ export class ServiceAreaCreateUseCase extends UseCase<
             postcodeCount: check.postcodeCount,
             outline: outline.value.preview !== null,
             fleetCount: fleets.length,
+            sellersMoved,
             stepUpVerifiedAt: spent.value.verifiedAt,
           },
         }),

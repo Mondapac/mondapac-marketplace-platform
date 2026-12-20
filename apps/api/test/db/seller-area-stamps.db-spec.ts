@@ -36,14 +36,14 @@ describe.each(TEST_MARKETS)('seller area stamps in market %s (database)', (code)
   const other = marketOf(otherMarketOf(code));
   const created: string[] = [];
   let db: Persistence;
-  let stamps: PrismaSellerAreaStamps;
+  let areaStamps: PrismaSellerAreaStamps;
   let files: PrismaSellerFileRepository;
   let sql: Client;
   let owner: Client;
 
   beforeAll(async () => {
     db = createPersistence();
-    stamps = new PrismaSellerAreaStamps(db.service);
+    areaStamps = new PrismaSellerAreaStamps(db.service);
     files = new PrismaSellerFileRepository(db.service);
     sql = new Client({ connectionString: testDatabaseUrl() });
     owner = new Client({ connectionString: ownerTestDatabaseUrl() });
@@ -129,15 +129,15 @@ describe.each(TEST_MARKETS)('seller area stamps in market %s (database)', (code)
     await insertSeller({ address: sealedText(`${tag}other`) }, other);
 
     const mine = async (after: Id<'Seller'> | null, limit: number) =>
-      (await inUnit(() => stamps.unfilled(market, after, limit))).filter((entry) =>
+      (await inUnit(() => areaStamps.unfilled(market, after, limit))).filter((entry) =>
         entry.address.startsWith(`v1.${tag}`),
       );
-    const first = await inUnit(() => stamps.unfilled(market, null, 10_000));
+    const first = await inUnit(() => areaStamps.unfilled(market, null, 10_000));
     const ids = first.map((entry) => entry.sellerId);
     expect([...ids].sort()).toEqual(ids);
     expect((await mine(null, 10_000)).map((entry) => entry.sellerId)).toEqual([a, b]);
     expect((await mine(a, 10_000)).map((entry) => entry.sellerId)).toEqual([b]);
-    const page = await inUnit(() => stamps.unfilled(market, null, 1));
+    const page = await inUnit(() => areaStamps.unfilled(market, null, 1));
     expect(page).toHaveLength(1);
   });
 
@@ -147,12 +147,16 @@ describe.each(TEST_MARKETS)('seller area stamps in market %s (database)', (code)
 
     expect(
       await inUnitOf(other)(() =>
-        stamps.fill(other, sellerId, { address, operatingPostcode: '4000', serviceAreaCode: 'x' }),
+        areaStamps.fill(other, sellerId, {
+          address,
+          operatingPostcode: '4000',
+          serviceAreaCode: 'x',
+        }),
       ),
     ).toEqual({ written: false, codeBefore: null });
     expect(
       await inUnit(() =>
-        stamps.fill(market, sellerId, {
+        areaStamps.fill(market, sellerId, {
           address: sealedText('another') as Sealed<'address'>,
           operatingPostcode: '4000',
           serviceAreaCode: 'x',
@@ -161,7 +165,7 @@ describe.each(TEST_MARKETS)('seller area stamps in market %s (database)', (code)
     ).toEqual({ written: false, codeBefore: null });
     expect(
       await inUnit(() =>
-        stamps.fill(market, sellerId, {
+        areaStamps.fill(market, sellerId, {
           address,
           operatingPostcode: '4000',
           serviceAreaCode: null,
@@ -176,7 +180,11 @@ describe.each(TEST_MARKETS)('seller area stamps in market %s (database)', (code)
     // Filled once: a second run writes nothing.
     expect(
       await inUnit(() =>
-        stamps.fill(market, sellerId, { address, operatingPostcode: '4001', serviceAreaCode: 'y' }),
+        areaStamps.fill(market, sellerId, {
+          address,
+          operatingPostcode: '4001',
+          serviceAreaCode: 'y',
+        }),
       ),
     ).toEqual({ written: false, codeBefore: null });
   });
@@ -231,5 +239,43 @@ describe.each(TEST_MARKETS)('seller area stamps in market %s (database)', (code)
       service_area_code: 'new-area',
       version: 3,
     });
+  });
+
+  it('lists the stamps of its Market in id order and moves a code only from the value it still has', async () => {
+    const tag = randomUUID().slice(0, 8);
+    const area = `area-${tag}`;
+    const a = await insertSeller({ postcode: '4001', area });
+    const b = await insertSeller({ postcode: null, area });
+    const none = await insertSeller({});
+    const foreign = await insertSeller({ postcode: '4001', area }, other);
+
+    const stamps = await inUnit(() => areaStamps.stampsOf(market));
+    const ids = stamps.map((entry) => entry.sellerId);
+    expect([...ids].sort()).toEqual(ids);
+    expect(ids).toEqual(expect.arrayContaining([a, b]));
+    expect(ids).not.toContain(none);
+    expect(ids).not.toContain(foreign);
+    expect(stamps.find((entry) => entry.sellerId === a)).toEqual({
+      sellerId: a,
+      operatingPostcode: '4001',
+      serviceAreaCode: area,
+      storeName: null,
+    });
+
+    const moved = await inUnit(() =>
+      areaStamps.restamp(market, [
+        { sellerId: b, from: area, to: null },
+        { sellerId: a, from: 'some-other-area', to: null },
+        { sellerId: foreign, from: area, to: null },
+      ]),
+    );
+    expect(moved).toBe(1);
+    expect(await row(a)).toMatchObject({ service_area_code: area, version: 1 });
+    expect(await row(b)).toMatchObject({ service_area_code: null, version: 1 });
+    expect(await row(foreign)).toMatchObject({ service_area_code: area });
+    expect(
+      await inUnit(() => areaStamps.restamp(market, [{ sellerId: none, from: null, to: area }])),
+    ).toBe(1);
+    expect(await row(none)).toMatchObject({ service_area_code: area });
   });
 });
