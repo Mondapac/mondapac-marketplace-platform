@@ -766,6 +766,8 @@ const REVIEW_DECISION_PORTS = {
       counters: true,
       counterKeys: true,
       clock: true,
+      outbox: true,
+      ids: true,
     }),
     // Slice 2, the seller's draft (design 6.2), over HTTP through MyFileController, under
     // `sellers.business-identity.edit`: since identity slice 8a-1 the registry declares it and

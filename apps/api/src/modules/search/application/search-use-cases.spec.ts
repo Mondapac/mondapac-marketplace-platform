@@ -10,6 +10,7 @@ import type { OfferDocument, OfferHit } from '../domain/offer-document';
 import { ConfigSearchPolicy } from '../infrastructure/config-search-policy';
 import type { OfferDocumentRepository } from './ports/offer-document.repository';
 import type { FeedFacts, OfferFeed } from './ports/offer-feed';
+import type { OfferDietIndexFacts } from './ports/offer-diet-facts';
 import type { OfferSearchReader, OfferSearchRequest } from './ports/offer-search.reader';
 import type { OfferFacetReader } from './ports/offer-facet.reader';
 import type { OfferSearchIndex } from './ports/offer-search-index';
@@ -510,6 +511,26 @@ describe.each([
     },
   };
 
+  // The diet facts catalog's `dietFacts` answers per Offer (DA2 part 3); `down` fails it.
+  // An Offer not in `facts` is "not recorded" (null); one in `missing` is left out of the answer.
+  const dietSource = {
+    facts: new Map<Id<'Offer'>, OfferDietIndexFacts>(),
+    missing: new Set<Id<'Offer'>>(),
+    down: false,
+    asked: [] as Id<'Offer'>[][],
+    dietFacts(_c: CallContext, offerIds: readonly Id<'Offer'>[]) {
+      this.asked.push([...offerIds]);
+      if (this.down) return Promise.resolve(null);
+      return Promise.resolve(
+        new Map<Id<'Offer'>, OfferDietIndexFacts | null>(
+          offerIds
+            .filter((id) => !this.missing.has(id))
+            .map((id) => [id, this.facts.get(id) ?? null]),
+        ),
+      );
+    },
+  };
+
   beforeEach(() => {
     documents = new MemoryDocuments();
     storeRows = new MemoryStores();
@@ -533,6 +554,10 @@ describe.each([
     cultureSource.codes.clear();
     cultureSource.down = false;
     cultureSource.asked = [];
+    dietSource.facts.clear();
+    dietSource.missing.clear();
+    dietSource.down = false;
+    dietSource.asked = [];
     cards = new StubCardFacts();
     deps = {
       cards,
@@ -542,6 +567,7 @@ describe.each([
       index: indexOf(reader),
       categoryTree: { tree: () => Promise.resolve(treeOf.nodes) },
       cultures: cultureSource,
+      diets: dietSource,
       storeDirectory: { publicStores: () => Promise.resolve(new Map(storeNames.entries())) },
       filterSource: { filters: () => Promise.resolve([]) },
       policy: new ConfigSearchPolicy(markets),
@@ -665,6 +691,124 @@ describe.each([
           value: { upserted: 1, deleted: 0 },
         });
         expect(stored(offer(1))?.cultureCodes).toEqual([]);
+      });
+    });
+
+    describe('diet and allergen facets (diet and allergen plan, DA2 part 3)', () => {
+      const sync = (input: Parameters<SyncOfferDocuments['execute']>[1]) =>
+        new SyncOfferDocuments(gate, deps).execute(system, input);
+      const stored = (id: Id<'Offer'>) =>
+        [...documents.rows.values()].find((row) => row.document.offerId === id)?.document;
+      const reviewed: OfferDietIndexFacts = {
+        contains: ['milk', 'soy'],
+        mayContain: ['peanut'],
+        statementComplete: true,
+        freeFrom: ['egg', 'sesame'],
+        diets: ['vegetarian', 'low-sugar'],
+      };
+
+      it("indexes catalog's buyer-facing facts as facets, asked only for the Offers that get a document", async () => {
+        feed.facts_.set(offer(1), sellable());
+        feed.facts_.set(offer(2), sellable({ sellable: false }));
+        dietSource.facts.set(offer(1), reviewed);
+
+        await sync({ offerIds: [offer(1), offer(2)] });
+        expect(stored(offer(1))?.facetCodes).toEqual([
+          'food-contains=milk',
+          'food-contains=soy',
+          'food-may-contain=peanut',
+          'food-free-from=egg',
+          'food-free-from=sesame',
+          'food-diet=vegetarian',
+          'food-diet=low-sugar',
+          'food-statement=complete',
+        ]);
+        expect(dietSource.asked).toEqual([[offer(1)]]);
+      });
+
+      it('never keeps a raw Food facts facet: a claim under review is not findable', async () => {
+        feed.facts_.set(
+          offer(1),
+          sellable({
+            attributes: {
+              searchText: '',
+              facets: [
+                'brand=acme',
+                'food-diet=gluten-free',
+                'food-allergen-statement-complete=true',
+                'food-free-from=milk',
+                'food-statement=complete',
+              ],
+              numbers: {},
+            },
+          }),
+        );
+        // Under review: catalog answers the restrictive facts only.
+        dietSource.facts.set(offer(1), {
+          contains: ['wheat'],
+          mayContain: [],
+          statementComplete: false,
+          freeFrom: [],
+          diets: [],
+        });
+
+        await sync({ offerIds: [offer(1)] });
+        expect(stored(offer(1))?.facetCodes).toEqual(['food-contains=wheat', 'brand=acme']);
+      });
+
+      it('an Offer with no food facts carries no food facet', async () => {
+        feed.facts_.set(offer(1), sellable());
+        await sync({ offerIds: [offer(1)] });
+        expect(stored(offer(1))?.facetCodes).toEqual([]);
+      });
+
+      it('the facet limit never cuts an allergen: diet facets come first', async () => {
+        const many = Array.from({ length: 120 }, (_, n) => `colour=c${n}`);
+        feed.facts_.set(
+          offer(1),
+          sellable({ attributes: { searchText: '', facets: many, numbers: {} } }),
+        );
+        dietSource.facts.set(offer(1), reviewed);
+
+        await sync({ offerIds: [offer(1)] });
+        const facets = stored(offer(1))?.facetCodes ?? [];
+        expect(facets).toHaveLength(100);
+        expect(facets.slice(0, 3)).toEqual([
+          'food-contains=milk',
+          'food-contains=soy',
+          'food-may-contain=peanut',
+        ]);
+      });
+
+      it('throws when the facts cannot be read, so the delivery is retried (never indexed without allergens)', async () => {
+        feed.facts_.set(offer(1), sellable());
+        dietSource.facts.set(offer(1), reviewed);
+        await sync({ offerIds: [offer(1)] });
+        dietSource.down = true;
+
+        await expect(sync({ offerIds: [offer(1)] })).rejects.toThrow('diet facts unavailable');
+        expect(stored(offer(1))?.facetCodes).toContain('food-contains=milk');
+      });
+
+      it('throws when the answer leaves out an Offer that gets a document (never indexed without allergens)', async () => {
+        feed.facts_.set(offer(1), sellable());
+        feed.facts_.set(offer(2), sellable());
+        dietSource.missing.add(offer(2));
+
+        await expect(sync({ offerIds: [offer(1), offer(2)] })).rejects.toThrow(
+          'diet facts unavailable',
+        );
+        expect(stored(offer(1))).toBeUndefined();
+      });
+
+      it('a decided review re-reads every Offer of the product', async () => {
+        feed.facts_.set(offer(1), sellable());
+        await sync({ offerIds: [offer(1)] });
+        expect(stored(offer(1))?.facetCodes).toEqual([]);
+        dietSource.facts.set(offer(1), reviewed);
+
+        await sync({ productId: PRODUCT });
+        expect(stored(offer(1))?.facetCodes).toContain('food-free-from=egg');
       });
     });
 

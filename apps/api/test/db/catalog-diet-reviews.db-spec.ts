@@ -7,6 +7,7 @@ import type {
   Id,
   IdGenerator,
   MarketContext,
+  PendingEvent,
 } from '@mondapac/shared-kernel';
 import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
@@ -28,6 +29,7 @@ import {
   PrismaDietReviewSourceReader,
 } from '../../src/modules/catalog/infrastructure/prisma-diet-review.repository';
 import type { AuditWriter } from '../../src/platform/audit/audit-writer';
+import type { OutboxWriter } from '../../src/platform/events/outbox-writer';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
@@ -75,6 +77,13 @@ describe.each(TEST_MARKETS)(
         return Promise.resolve();
       },
     };
+    let events: PendingEvent[] = [];
+    const outbox: OutboxWriter = {
+      append: (_context, appended) => {
+        events.push(...appended);
+        return Promise.resolve();
+      },
+    };
 
     beforeAll(async () => {
       owner = new Client({ connectionString: ownerTestDatabaseUrl() });
@@ -87,6 +96,7 @@ describe.each(TEST_MARKETS)(
     });
     beforeEach(() => {
       audits = [];
+      events = [];
     });
 
     const baseOf = (target: MarketContext) => ({
@@ -220,6 +230,7 @@ describe.each(TEST_MARKETS)(
       dietReviews: reviews(),
       dietSources: sources(),
       audit,
+      outbox,
       clock,
     });
     const admin = (target: MarketContext = market, accountId = uuid7() as Id<'Account'>) =>
@@ -350,6 +361,15 @@ describe.each(TEST_MARKETS)(
         value: { status: 'approved', version: 2 },
       });
       expect(audits.map((entry) => entry.action)).toEqual(['catalog.product.diet-review-approved']);
+      // Search re-indexes the product's Offers (DA2 part 3): ids and the outcome only.
+      expect(events).toEqual([
+        expect.objectContaining({
+          type: 'catalog.diet-review-decided.v1',
+          aggregateId: row!.id,
+          aggregateVersion: 2,
+          payload: { dietReviewId: row!.id, productId, outcome: 'approved' },
+        }),
+      ]);
       // Decided once: a second decision is refused, and the same facts never reopen.
       expect(
         await new AdminDietReviewReject(gate, decisionDeps()).execute(admin(), {
@@ -358,6 +378,7 @@ describe.each(TEST_MARKETS)(
           reason: 'other',
         }),
       ).toEqual({ ok: false, error: { code: 'diet-review.not-open' } });
+      expect(events).toHaveLength(1);
       expect(await intake().execute(system, { productId })).toMatchObject({
         ok: true,
         value: { code: 'diet-review.already-decided' },
@@ -398,8 +419,28 @@ describe.each(TEST_MARKETS)(
       expect(
         await reject.execute(admin(), { id, version: 1, reason: 'label-photo-missing' }),
       ).toMatchObject({ ok: true, value: { status: 'rejected' } });
+      expect(events.map((event) => [event.type, event.payload])).toEqual([
+        ['catalog.diet-review-decided.v1', { dietReviewId: id, productId, outcome: 'rejected' }],
+      ]);
       expect(await rows(productId)).toEqual([
         { status: 'rejected', reasons: ['legal-claim'], version: 2 },
+      ]);
+    });
+
+    it('a decision whose event cannot be written is rolled back with it (one unit)', async () => {
+      const { productId } = await product(glutenFree);
+      await intake().execute(testCallContext(market, 'system'), { productId });
+      const open = await persistence.unitOfWork.run(market, async () => ({
+        ok: true as const,
+        value: await reviews().findOpenByProduct(market, productId),
+      }));
+      const id = open.ok ? open.value!.state.id : ('' as Id<'DietReview'>);
+      const failing: OutboxWriter = { append: () => Promise.reject(new Error('outbox down')) };
+      const approve = new AdminDietReviewApprove(gate, { ...decisionDeps(), outbox: failing });
+
+      await expect(approve.execute(admin(), { id, version: 1 })).rejects.toThrow('outbox down');
+      expect(await rows(productId)).toEqual([
+        { status: 'open', reasons: ['legal-claim'], version: 1 },
       ]);
     });
 

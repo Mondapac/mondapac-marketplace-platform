@@ -1,5 +1,6 @@
 import type { CardFactSource } from './card-facts';
 import type { OfferCultureSource } from './ports/offer-cultures';
+import type { OfferDietSource } from './ports/offer-diet-facts';
 import type { Clock } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { BrandProducts } from './ports/brand-products';
@@ -54,6 +55,8 @@ export interface SearchDependencies {
   readonly storeDocuments: StoreDocumentRepository;
   /** The cultures each Offer is visible in, from catalog's facade (multi-culture package 3a). */
   readonly cultures: OfferCultureSource;
+  /** The buyer-facing diet and allergen facts of each Offer, from catalog's facade (DA2 part 3). */
+  readonly diets: OfferDietSource;
   /** The server-side note of text searches that found nothing (dashboards v2, phase 2). */
   readonly zeroResults: ZeroResultLog;
   /** The seller name, seals and low stock a result card shows (product page sources). */

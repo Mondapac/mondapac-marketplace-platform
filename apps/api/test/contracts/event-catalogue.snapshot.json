@@ -1314,6 +1314,13 @@
     }
   },
   {
+    "type": "sellers.handled-allergens-changed.v1",
+    "aggregateType": "handled-allergens",
+    "fields": {
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "sellers.activity-change-request-decided.v1",
     "aggregateType": "seller-activity-change-request",
     "fields": {
@@ -1473,6 +1480,15 @@
       "brandId": "id",
       "sellerId": "id",
       "outcome": "enumOf(approved|turned-down|merged)"
+    }
+  },
+  {
+    "type": "catalog.diet-review-decided.v1",
+    "aggregateType": "diet-review",
+    "fields": {
+      "dietReviewId": "id",
+      "productId": "id",
+      "outcome": "enumOf(approved|rejected)"
     }
   },
   {
