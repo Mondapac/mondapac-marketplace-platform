@@ -1151,6 +1151,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/diet-reviews/:id',
     'catalog/admin/sellers/:id/review-standing',
     'sellers/admin/:id/offer-review',
+    // The review checklist of a seller's application and of a seller's first Offer, with the
+    // ticks stored (business activities v2, phase 5).
+    'sellers/admin/:id/review/checklist',
+    'catalog/admin/offers/:id/review-checklist',
     // One system request with its values and its history (system-requests).
     'system-requests/admin/requests/:id',
     // One category with its path and history, and the impact of a change on its subtree

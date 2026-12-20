@@ -20,9 +20,9 @@ const wrap = (node: ReactNode) => (
   </NextIntlClientProvider>
 );
 const ok = (body: unknown = {}) => ({ ok: true as const, status: 200, body });
-const fail = (status: number, code: string) => ({
+const fail = (status: number, code: string, details?: object) => ({
   ok: false as const,
-  failure: { status, code },
+  failure: { status, code, ...(details === undefined ? {} : { details }) },
 });
 
 const CHANGE_ID = '0190a000-0000-7000-8000-0000000000a1';
@@ -343,6 +343,12 @@ describe('ReviewDetail of a first publication', () => {
   it('approves naming the version it saw', async () => {
     call.mockResolvedValue(ok());
     const { onDecided } = mount({ kind: 'first', row: first() });
+    // Approve waits for the review checklist read (phase 5); this Offer needs none.
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' }).disabled).toBe(
+        false,
+      ),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(onDecided).toHaveBeenCalledWith('approve'));
     expect(call).toHaveBeenCalledWith(
@@ -351,6 +357,76 @@ describe('ReviewDetail of a first publication', () => {
       { version: 7 },
       'csrf',
     );
+  });
+
+  const ITEM_A = '0190a000-0000-7000-8000-0000000000c1';
+  const ITEM_B = '0190a000-0000-7000-8000-0000000000c2';
+  const CHECKLIST = {
+    required: true,
+    ticks: [],
+    activities: [
+      {
+        id: '0190a000-0000-7000-8000-0000000000d1',
+        code: 'butcher',
+        active: true,
+        names: [{ locale: 'en', name: 'Butcher' }],
+        items: [
+          { id: ITEM_A, text: 'Food business registration seen' },
+          { id: ITEM_B, text: 'Cold room photo seen' },
+        ],
+      },
+    ],
+  };
+
+  it("asks for the review checklist on a seller's first Offer and sends the ticked ids (phase 5)", async () => {
+    call.mockImplementation((method: string, path: string) =>
+      Promise.resolve(
+        method === 'GET' && path.endsWith('/review-checklist') ? ok(CHECKLIST) : ok(),
+      ),
+    );
+    const { onDecided } = mount({ kind: 'first', row: first() });
+    const itemA = await screen.findByRole('checkbox', { name: 'Food business registration seen' });
+    expect(screen.getByText('Butcher')).toBeTruthy();
+    expect(screen.getByText('0 of 2 ticked')).toBeTruthy();
+    const approve = screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' });
+    expect(approve.disabled).toBe(true);
+    fireEvent.click(itemA);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cold room photo seen' }));
+    expect(approve.disabled).toBe(false);
+    fireEvent.click(approve);
+    await waitFor(() => expect(onDecided).toHaveBeenCalledWith('approve'));
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      'catalog/admin/offers/0190a000-0000-7000-8000-0000000000b2/approve',
+      { version: 7, checklistItemIds: [ITEM_A, ITEM_B] },
+      'csrf',
+    );
+  });
+
+  it('marks the items the API names as missing, and blocks Approve when the checklist is unreadable', async () => {
+    call.mockImplementation((method: string, path: string) =>
+      Promise.resolve(
+        method === 'GET' && path.endsWith('/review-checklist')
+          ? ok(CHECKLIST)
+          : fail(409, 'offer.checklist-incomplete', { missing: [ITEM_B] }),
+      ),
+    );
+    mount({ kind: 'first', row: first() });
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'Food business registration seen' }),
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cold room photo seen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(
+      await screen.findByText('Tick every item of the review checklist, then approve.'),
+    ).toBeTruthy();
+    cleanup();
+    call.mockImplementation((method: string) =>
+      Promise.resolve(method === 'GET' ? fail(503, 'access.unavailable') : ok()),
+    );
+    mount({ kind: 'first', row: first() });
+    expect(await screen.findByText(/could not be loaded/)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' }).disabled).toBe(true);
   });
 });
 

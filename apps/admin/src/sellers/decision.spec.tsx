@@ -15,6 +15,17 @@ import type { ReviewRegister } from './review-types.ts';
 import { expectNoToast, expectToast } from '../../test/toast-spy.ts';
 
 const call = vi.mocked(callApi);
+/** Every call but the checklist read (phase 5), which `checklist` answers. */
+const post = vi.fn<(...args: Parameters<typeof callApi>) => Promise<unknown>>();
+let checklist: unknown = { activities: [], required: 0 };
+const ITEM_A = '0190a000-0000-7000-8000-0000000000c1';
+const ITEM_B = '0190a000-0000-7000-8000-0000000000c2';
+/** The Yes, approve button once the checklist is read. */
+async function yesButton(): Promise<HTMLButtonElement> {
+  await screen.findByText('Yes, approve');
+  await waitFor(() => expect(screen.queryByText('Loading the review checklist…')).toBeNull());
+  return screen.getByRole<HTMLButtonElement>('button', { name: 'Yes, approve' });
+}
 const SELLER = '0190a000-0000-7000-8000-0000000000a1';
 const REVISION = '0190a000-0000-7000-8000-0000000000b1';
 
@@ -49,18 +60,25 @@ function mount(
   );
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  checklist = { activities: [], required: 0 };
+  call.mockImplementation(((...args: Parameters<typeof callApi>) =>
+    args[0] === 'GET' && args[1].includes('/review/checklist')
+      ? Promise.resolve({ ok: true, status: 200, body: checklist })
+      : post(...args)) as typeof callApi);
+});
 afterEach(cleanup);
 
 describe('DecisionPanel', () => {
   it('approves the revision it was shown after one confirmation and re-reads the page', async () => {
-    call.mockResolvedValue({ ok: true, status: 200, body: { decision: 'approved' } });
+    post.mockResolvedValue({ ok: true, status: 200, body: { decision: 'approved' } });
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(call).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, approve' }));
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(await yesButton());
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-    expect(call).toHaveBeenCalledWith(
+    expect(post).toHaveBeenCalledWith(
       'POST',
       `sellers/admin/${SELLER}/review/approve`,
       { revisionId: REVISION },
@@ -70,10 +88,10 @@ describe('DecisionPanel', () => {
   });
 
   it('says the decision is settling on a 202', async () => {
-    call.mockResolvedValue({ ok: true, status: 202, body: { decision: 'in-progress' } });
+    post.mockResolvedValue({ ok: true, status: 202, body: { decision: 'in-progress' } });
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, approve' }));
+    fireEvent.click(await yesButton());
     // A receipt with an instruction stays in the page; no toast repeats it.
     expect(await screen.findByText(/being settled/)).toBeTruthy();
     expectNoToast();
@@ -94,15 +112,15 @@ describe('DecisionPanel', () => {
   });
 
   it('rejects only with a reason, trimmed, and sends it with the revision', async () => {
-    call.mockResolvedValue({ ok: true, status: 200, body: { decision: 'rejected' } });
+    post.mockResolvedValue({ ok: true, status: 200, body: { decision: 'rejected' } });
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
     const submit = screen.getByRole('button', { name: 'Reject application' });
     expect(submit.hasAttribute('disabled')).toBe(true);
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: ' ABN not active ' } });
     fireEvent.click(submit);
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
-    expect(call).toHaveBeenCalledWith(
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenCalledWith(
       'POST',
       `sellers/admin/${SELLER}/review/reject`,
       { revisionId: REVISION, reason: 'ABN not active' },
@@ -111,7 +129,7 @@ describe('DecisionPanel', () => {
   });
 
   it('records a manual check with the chosen outcome', async () => {
-    call.mockResolvedValue({ ok: true, status: 200, body: { observedOutcome: 'active' } });
+    post.mockResolvedValue({ ok: true, status: 200, body: { observedOutcome: 'active' } });
     mount();
     const record = screen.getByRole('button', { name: 'Record check' });
     expect(record.hasAttribute('disabled')).toBe(true);
@@ -119,8 +137,8 @@ describe('DecisionPanel', () => {
       target: { value: 'active' },
     });
     fireEvent.click(record);
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
-    expect(call).toHaveBeenCalledWith(
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenCalledWith(
       'PUT',
       `sellers/admin/${SELLER}/review/manual-register-check`,
       { revisionId: REVISION, observedOutcome: 'active' },
@@ -131,9 +149,10 @@ describe('DecisionPanel', () => {
 
   it('shows the spinner only on Record check, not on an open approve confirmation', async () => {
     let resolve: (value: never) => void = () => undefined;
-    call.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+    post.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await yesButton();
     fireEvent.change(screen.getByLabelText('What the register shows'), {
       target: { value: 'active' },
     });
@@ -162,13 +181,13 @@ describe('DecisionPanel', () => {
   });
 
   it('keeps the confirmation open and offers a re-read when the revision is stale', async () => {
-    call.mockResolvedValue({
+    post.mockResolvedValue({
       ok: false,
       failure: { status: 409, code: 'review.not-current-revision' },
     });
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, approve' }));
+    fireEvent.click(await yesButton());
     expect(await screen.findByText(/changed the application/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Read the application again' }));
     expect(router.refresh).toHaveBeenCalledTimes(1);
@@ -182,15 +201,101 @@ describe('DecisionPanel', () => {
 
   it('sends a double click once', async () => {
     let resolve: (value: never) => void = () => undefined;
-    call.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+    post.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    const yes = screen.getByRole('button', { name: 'Yes, approve' });
+    const yes = await yesButton();
     fireEvent.click(yes);
     fireEvent.click(yes);
-    expect(call).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledTimes(1);
     resolve({ ok: false, failure: { status: 503, code: 'x' } } as never);
     expect(await screen.findByText(/could not be sent/)).toBeTruthy();
+  });
+
+  it('asks for every checklist item before approving, and sends their ids (phase 5)', async () => {
+    checklist = {
+      required: 2,
+      activities: [
+        {
+          activityId: 'a1',
+          code: 'butcher',
+          name: 'Butcher',
+          active: true,
+          main: true,
+          items: [
+            { id: ITEM_A, text: 'Food business registration seen', ticked: null },
+            { id: ITEM_B, text: 'Cold room photo seen', ticked: null },
+          ],
+        },
+      ],
+    };
+    post.mockResolvedValue({ ok: true, status: 200, body: { decision: 'approved' } });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    const yes = await yesButton();
+    expect(screen.getByText('0 of 2 ticked')).toBeTruthy();
+    expect(yes.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Food business registration seen' }));
+    expect(yes.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cold room photo seen' }));
+    expect(yes.disabled).toBe(false);
+    fireEvent.click(yes);
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(post).toHaveBeenCalledWith(
+      'POST',
+      `sellers/admin/${SELLER}/review/approve`,
+      { revisionId: REVISION, checklistItemIds: [ITEM_A, ITEM_B] },
+      'csrf',
+    );
+  });
+
+  it('reads the checklist again when it changed meanwhile, and cannot approve without it', async () => {
+    checklist = {
+      required: 1,
+      activities: [
+        {
+          activityId: 'a1',
+          code: 'butcher',
+          name: null,
+          active: false,
+          main: false,
+          items: [{ id: ITEM_A, text: 'Licence seen', ticked: null }],
+        },
+      ],
+    };
+    post.mockResolvedValue({
+      ok: false,
+      failure: { status: 409, code: 'review.checklist-changed' },
+    });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await yesButton();
+    expect(screen.getByText('Inactive')).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Licence seen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, approve' }));
+    expect(await screen.findByText(/review checklist changed meanwhile/)).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        call.mock.calls.filter(([m, path]) => m === 'GET' && path.includes('/checklist')),
+      ).toHaveLength(2),
+    );
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Licence seen' }).checked).toBe(
+      false,
+    );
+  });
+
+  it('blocks approval when the checklist cannot be read', async () => {
+    call.mockImplementation((() =>
+      Promise.resolve({
+        ok: false,
+        failure: { status: 503, code: 'access.unavailable' },
+      })) as never);
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText(/review checklist could not be loaded/)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Yes, approve' }).disabled).toBe(
+      true,
+    );
   });
 });
 
