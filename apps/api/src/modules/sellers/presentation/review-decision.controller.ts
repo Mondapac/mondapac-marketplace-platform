@@ -96,7 +96,8 @@ export class ReviewDecisionController {
       `${CONFLICTS}, review.register-negative, review.manual-register-check-required, ` +
       'review.identifier-claimed, review.activity-required, review.checklist-incomplete ' +
       '(details.missing: the item ids left), review.checklist-changed, ' +
-      'seller-access.owner-unverified',
+      'seller-access.owner-unverified, ' +
+      'address.outside-service-area (approve: the postcode now falls in no area)',
   })
   @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })
   @ApiServiceUnavailableResponse({

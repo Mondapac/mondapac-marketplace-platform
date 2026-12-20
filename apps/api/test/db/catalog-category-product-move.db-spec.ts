@@ -702,6 +702,11 @@ describe.each(TEST_MARKETS)('catalog Move products store in market %s (database)
           zone: () => 'UTC',
         },
         mailTransport: { send: () => Promise.reject(new Error('no seller to email')) },
+        // Every category is inside each seller's activities here; the scope rule is unit-tested.
+        sellerCategories: {
+          allowedCategoryIdsForSeller: () =>
+            Promise.resolve({ ok: true, value: { has: () => true } as never }),
+        },
       });
 
     it('moves a product, publishes the override, re-asks its tags in the same unit, and fails a product whose unit failed with nothing left behind', async () => {

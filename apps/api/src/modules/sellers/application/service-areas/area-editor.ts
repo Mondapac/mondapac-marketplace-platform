@@ -15,7 +15,9 @@ import type {
 } from '../../../../platform/market-config/service-area-store';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SELLERS_SERVICE_AREA_SAVE_STEP_UP } from '../../contracts/step-up';
+import { ServiceAreaSellerMoved } from '../../domain/audit';
 import type { AreaSellerCounts } from '../ports/area-seller-counts';
+import type { SellerAreaStamps } from '../ports/seller-area-stamps';
 import type { ServiceAreaSetLock } from '../ports/service-area-set-lock';
 import type { ServiceAreaOutlineBuilder, ServiceAreaRuleSource } from '../ports/service-area-rules';
 import {
@@ -25,6 +27,12 @@ import {
   type AreaFormInput,
   type FieldProblem,
 } from './area-draft';
+import {
+  planSellerMoves,
+  summaryOf,
+  type SellerMovePlan,
+  type SellerMoveSummary,
+} from './seller-moves';
 
 /** The route's area code and the body as it came. */
 export interface ServiceAreaEditInput {
@@ -54,10 +62,12 @@ export interface ServiceAreaCheckResult {
   /** For an edit: the new list drops at least one postcode the area holds now. */
   readonly shrinks: boolean;
   /**
-   * The save would move sellers out of the area, which phase 4 of ADR-0060 brings: until then such
-   * a save is refused (`service-area.sellers-would-move`).
+   * The save moves sellers in or out of the area (ADR-0060 decision 7): their stored area code
+   * follows their postcode, and the save asks for a reason (`note`).
    */
   readonly movesSellers: boolean;
+  /** The sellers the save moves, and those of the area whose postcode is not known yet. */
+  readonly sellers: SellerMoveSummary;
   /** Null when the Market has no postal-area file or no valid entry has a postal area. */
   readonly outline: ServiceAreaOutlinePreview | null;
 }
@@ -80,7 +90,8 @@ export type ServiceAreaEditFailure =
       readonly code: 'service-area.postcodes-refused';
       readonly problems: readonly AreaEntryProblem[];
     }
-  | { readonly code: 'service-area.sellers-would-move'; readonly sellerCount: number }
+  /** The save moves sellers and the body has no reason (`note`) for it. */
+  | { readonly code: 'service-area.reason-required'; readonly moveCount: number }
   | {
       readonly code: 'service-area.outline-too-large';
       readonly points: number;
@@ -97,6 +108,7 @@ export interface ServiceAreaEditorDependencies {
   readonly serviceAreaStore: ServiceAreaStore;
   readonly serviceAreaLock: ServiceAreaSetLock;
   readonly sellerCounts: AreaSellerCounts;
+  readonly areaStamps: SellerAreaStamps;
   readonly serviceAreaRules: ServiceAreaRuleSource;
   readonly serviceAreaOutlines: ServiceAreaOutlineBuilder;
   readonly audit: AuditWriter;
@@ -107,8 +119,18 @@ export interface ServiceAreaEditorDependencies {
 
 export type ServiceAreaCheckDependencies = Pick<
   ServiceAreaEditorDependencies,
-  'unitOfWork' | 'serviceAreaStore' | 'sellerCounts' | 'serviceAreaRules' | 'serviceAreaOutlines'
+  | 'unitOfWork'
+  | 'serviceAreaStore'
+  | 'sellerCounts'
+  | 'areaStamps'
+  | 'serviceAreaRules'
+  | 'serviceAreaOutlines'
 >;
+
+/** The check as a save uses it: the answer, and the writes the move of sellers makes. */
+export type CheckedInUnit = Omit<ServiceAreaCheckResult, 'outline'> & {
+  readonly plan: SellerMovePlan;
+};
 
 /** True for an acting-as (Login as Seller) session: the reserved marker (identity design 3.4). */
 export function isActingAs(actor: CallContext['actor']): boolean {
@@ -173,13 +195,19 @@ export const outlineWrite = (
 export const sameList = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((entry, index) => entry === b[index]);
 
-/** The form against the store in the caller's unit: the check every route shares. */
+/**
+ * The form against the store in the caller's unit: the check every route shares. `code` is the
+ * area's code (the edited one, or the one a new area takes; `NEW_AREA` while it is not known).
+ * The sellers it moves are planned from every file's clear postcode against the areas as they
+ * will stand (ADR-0060 decision 7); nothing is planned while an entry is refused.
+ */
 export async function checkInUnit(
   deps: ServiceAreaCheckDependencies,
   context: CallContext,
   form: AreaFormInput,
   editing: StoredServiceArea | null,
-): Promise<Omit<ServiceAreaCheckResult, 'outline'>> {
+  code: string,
+): Promise<CheckedInUnit> {
   const { market } = context;
   const areas = await deps.serviceAreaStore.listAreas(market);
   const others = areas.filter((area) => area.code !== editing?.code);
@@ -189,12 +217,87 @@ export async function checkInUnit(
     deps.serviceAreaRules.rulesOf(market),
     others,
   );
-  if (editing === null) {
-    return { ...check, sellerCount: 0, shrinks: false, movesSellers: false };
+  const sellerCount =
+    editing === null ? 0 : ((await deps.sellerCounts.countsOf(market)).get(editing.code) ?? 0);
+  const shrinks = editing !== null && !holdsAll(editing.postcodes, check.entries);
+  const plan =
+    check.problems.length > 0
+      ? { moves: [], unplaced: [], changes: [] }
+      : planSellerMoves(
+          await deps.areaStamps.stampsOf(market),
+          [
+            ...others
+              .filter((area) => !area.archived)
+              .map((area) => ({ code: area.code, postcodes: area.postcodes })),
+            { code, postcodes: check.entries },
+          ],
+          { code, dropsPostcodes: shrinks },
+        );
+  return {
+    ...check,
+    sellerCount,
+    shrinks,
+    movesSellers: plan.moves.length > 0,
+    sellers: summaryOf(plan),
+    plan,
+  };
+}
+
+/**
+ * The sellers archiving `code` moves (ADR-0060 decision 7): the area leaves the set, so each of its
+ * sellers with a clear postcode goes to no area (no other area holds its postcode), and those
+ * without one are unplaced. Read in the caller's unit.
+ */
+export async function archivePlanInUnit(
+  deps: Pick<ServiceAreaEditorDependencies, 'serviceAreaStore' | 'areaStamps'>,
+  context: CallContext,
+  code: string,
+): Promise<SellerMovePlan> {
+  const { market } = context;
+  const areas = await deps.serviceAreaStore.listAreas(market);
+  return planSellerMoves(
+    await deps.areaStamps.stampsOf(market),
+    areas
+      .filter((area) => !area.archived && area.code !== code)
+      .map((area) => ({ code: area.code, postcodes: area.postcodes })),
+    { code, dropsPostcodes: true },
+  );
+}
+
+/**
+ * Whether a save that moves sellers has its reason: the admin's `note` (ADR-0060 decision 7: a
+ * change that moves sellers asks for a reason).
+ */
+export function reasonMissing(
+  plan: SellerMovePlan,
+  note: string | null,
+): ServiceAreaEditFailure | null {
+  if (plan.moves.length === 0 || (note !== null && note.trim().length > 0)) return null;
+  return { code: 'service-area.reason-required', moveCount: plan.moves.length };
+}
+
+/**
+ * Moves the sellers a save planned (ADR-0060 decision 7), in the save's unit after the area is
+ * written: each stored code is replaced in seller id order, and each moved seller gets one audit
+ * row. Answers how many moved. The caller holds the exclusive area-set lock.
+ */
+export async function moveSellers(
+  deps: Pick<ServiceAreaEditorDependencies, 'areaStamps' | 'audit'>,
+  context: CallContext,
+  plan: SellerMovePlan,
+  areaVersion: number,
+): Promise<number> {
+  if (plan.changes.length === 0) return 0;
+  const moved = await deps.areaStamps.restamp(context.market, plan.changes);
+  for (const move of plan.moves) {
+    await deps.audit.record(
+      context,
+      ServiceAreaSellerMoved.entry(move.sellerId, {
+        after: { direction: move.direction, areaVersion },
+      }),
+    );
   }
-  const sellerCount = (await deps.sellerCounts.countsOf(market)).get(editing.code) ?? 0;
-  const shrinks = !holdsAll(editing.postcodes, check.entries);
-  return { ...check, sellerCount, shrinks, movesSellers: shrinks && sellerCount > 0 };
+  return moved;
 }
 
 /**

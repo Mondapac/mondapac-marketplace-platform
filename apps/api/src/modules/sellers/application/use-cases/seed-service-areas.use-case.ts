@@ -14,7 +14,7 @@ import type {
   MarketServiceAreaSeed,
 } from '../../../../platform/market-config/service-area-store';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { ServiceAreaSeeded } from '../../domain/audit';
+import { ServiceAreaFleetsSeeded, ServiceAreaSeeded } from '../../domain/audit';
 import type { ServiceAreaSetLock } from '../ports/service-area-set-lock';
 import { areaTargetId } from '../service-areas/area-target-id';
 
@@ -26,6 +26,11 @@ export interface SeedServiceAreasResult {
    * switches) when the store already had areas: logged, never written (ADR-0060 decision 1).
    */
   readonly differences: number;
+  /**
+   * Areas whose fleets this run seeded from the fleets' lists in config/markets (phase 5): only
+   * on the Market's first run after phase 5, whether or not the areas were seeded with it.
+   */
+  readonly fleetAreas: number;
 }
 
 export type SeedServiceAreasFailure = { readonly code: 'access.denied' };
@@ -63,6 +68,11 @@ function sameAsSeed(stored: StoredServiceArea, seed: MarketServiceAreaSeed['area
  * per area; a store that has areas is never written, and the configured areas that differ from it
  * are counted and logged (codes only). A read error throws, so it is never taken for "no areas".
  * Safe to run twice and concurrently (the lock, then ON CONFLICT DO NOTHING).
+ *
+ * Phase 5: in the same unit, the fleets that serve each area are seeded once per Market from the
+ * fleets' `serviceAreas` lists in config/markets, for the areas the store holds and that are not
+ * archived, with one audit row per area that got a fleet. A Market seeded before (a seed row) is
+ * never written again, so an admin's later choice stands even when it is "no fleet".
  */
 export class SeedServiceAreas extends UseCase<
   Record<string, never>,
@@ -91,7 +101,7 @@ export class SeedServiceAreas extends UseCase<
     const { unitOfWork, serviceAreaStore, serviceAreaSeeds, serviceAreaLock, audit, ids, clock } =
       this.deps;
     const seed = serviceAreaSeeds.of(market.marketId);
-    if (seed === null) return ok({ seeded: 0, differences: 0 });
+    if (seed === null) return ok({ seeded: 0, differences: 0, fleetAreas: 0 });
     const differing: string[] = [];
     const result = await unitOfWork.run<SeedServiceAreasResult, never>(market, async () => {
       await serviceAreaLock.lock(market, 'exclusive');
@@ -101,7 +111,8 @@ export class SeedServiceAreas extends UseCase<
           const found = stored.find((entry) => entry.code === area.code);
           if (found === undefined || !sameAsSeed(found, area)) differing.push(area.code);
         }
-        return ok({ seeded: 0, differences: differing.length });
+        const fleetAreas = await this.seedFleets(context, seed.fleets);
+        return ok({ seeded: 0, differences: differing.length, fleetAreas });
       }
       let seeded = 0;
       for (const area of seed.areas) {
@@ -120,7 +131,8 @@ export class SeedServiceAreas extends UseCase<
         );
         seeded += 1;
       }
-      return ok({ seeded, differences: 0 });
+      const fleetAreas = await this.seedFleets(context, seed.fleets);
+      return ok({ seeded, differences: 0, fleetAreas });
     });
     if (!result.ok) return result;
     this.#logger.log({
@@ -131,5 +143,27 @@ export class SeedServiceAreas extends UseCase<
       correlationId: context.correlationId,
     });
     return ok(result.value);
+  }
+
+  /** The fleets of each area, once per Market, in the caller's unit under its lock. */
+  private async seedFleets(
+    context: CallContext,
+    fleets: ReadonlyMap<string, readonly string[]>,
+  ): Promise<number> {
+    const { market } = context;
+    const { serviceAreaStore, audit, clock } = this.deps;
+    if (!(await serviceAreaStore.seedFleets(market, fleets, { clock }))) return 0;
+    let areas = 0;
+    for (const area of await serviceAreaStore.listAreas(market)) {
+      if (area.archived || area.fleets.length === 0) continue;
+      await audit.record(
+        context,
+        ServiceAreaFleetsSeeded.entry(areaTargetId(market, area.code), {
+          after: { fleetCount: area.fleets.length },
+        }),
+      );
+      areas += 1;
+    }
+    return areas;
   }
 }

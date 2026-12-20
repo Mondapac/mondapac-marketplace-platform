@@ -4,6 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { StoredServiceArea } from '../../../../platform/market-config/service-area-store';
 import { SELLERS_SERVICE_AREA_MANAGE } from '../../contracts/permissions';
 import { AREA_CODE, parseAreaForm } from '../service-areas/area-draft';
+import { NEW_AREA } from '../service-areas/seller-moves';
 import type {
   ServiceAreaOutlinePreview,
   ServiceAreaCheckResult,
@@ -45,7 +46,7 @@ export class ServiceAreaCheck extends UseCase<
     const { market } = context;
     const parsed = parseAreaForm(
       input?.body,
-      ['code'],
+      ['code', 'fleets'],
       this.deps.serviceAreaRules.rulesOf(market).regions,
     );
     const code = parsed.raw['code'];
@@ -70,7 +71,23 @@ export class ServiceAreaCheck extends UseCase<
             if (editing === null || editing.archived)
               return err({ code: 'service-area.not-found' });
           }
-          return ok(await checkInUnit(this.deps, context, form, editing));
+          const checked = await checkInUnit(
+            this.deps,
+            context,
+            form,
+            editing,
+            editing?.code ?? NEW_AREA,
+          );
+          // The planned writes stay inside: the answer carries only the summary.
+          return ok({
+            entries: checked.entries,
+            postcodeCount: checked.postcodeCount,
+            problems: checked.problems,
+            sellerCount: checked.sellerCount,
+            shrinks: checked.shrinks,
+            movesSellers: checked.movesSellers,
+            sellers: checked.sellers,
+          });
         },
         { readOnly: true },
       );

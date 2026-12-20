@@ -5145,6 +5145,7 @@
       "review-hidden": "A <strong>customer review</strong> of one of your products was hidden by the platform",
       "review-restored": "A <strong>customer review</strong> of one of your products is visible again",
       "delivery-problem": "A customer said <strong>an order did not arrive in good order</strong>",
+      "food-facts-confirmation-due": "Are the <strong>food facts</strong> of a product still correct? Please check them",
       "other": "You have a new notification"
     },
     "category": {

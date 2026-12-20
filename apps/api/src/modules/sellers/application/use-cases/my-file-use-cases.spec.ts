@@ -316,6 +316,7 @@ function setUp() {
           locationState.noZoneList ? null : formats.zonesOf(market, region),
       },
       areas: new DirectoryServiceAreas(new FixedServiceAreaReader(directory)),
+      serviceAreaLock: { lock: () => Promise.resolve() },
       locationZones: locationResolver,
     }),
     saveSlug: new MyFileSaveSlug(gate, {
@@ -829,6 +830,7 @@ describe.each(['AU', 'ZZ'] as const)('the seller draft in %s', (code) => {
             address: 'v1.winner-address' as Sealed<'address'>,
             registeredAddress: null,
             serviceAreaCode: null,
+            operatingPostcode: '4000',
             zones: null,
             zone: { chosen: undefined, hint: undefined },
           },

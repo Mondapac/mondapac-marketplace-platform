@@ -17,6 +17,7 @@ import {
   ACCESS_CHANGED,
   BRAND_PROPOSAL_DECIDED,
   DELIVERY_PROBLEM,
+  FOOD_FACTS_CONFIRMATION_DUE,
   CERTIFICATE_DECIDED,
   CERTIFICATE_ENDED,
   ACTIVITY_REQUEST_DECIDED,
@@ -120,6 +121,8 @@ function lookOf(notice: ListedNotice): Look {
       return { icon: 'star', tone: 'neutral', category: 'reviews' };
     case DELIVERY_PROBLEM:
       return { icon: 'alert-triangle', tone: 'attention', category: 'orders' };
+    case FOOD_FACTS_CONFIRMATION_DUE:
+      return { icon: 'store', tone: 'attention', category: 'catalogue' };
     default:
       return { icon: 'bell', tone: 'neutral', category: 'other' };
   }
@@ -148,6 +151,7 @@ function hrefOf(notice: ListedNotice): string | null {
     case PRODUCT_PUBLISHED:
     case PRODUCT_CHANGES_REQUESTED:
     case IMAGE_TAKEN_DOWN:
+    case FOOD_FACTS_CONFIRMATION_DUE:
       return productId ? `/products/${productId}` : null;
     case BRAND_PROPOSAL_DECIDED:
       // No brand page for sellers: their products, where the Brand field shows the proposal.
@@ -261,6 +265,8 @@ export function SellerNotifications({ csrfToken }: { readonly csrfToken: string 
         return t.rich('kind.review-restored', { strong });
       case DELIVERY_PROBLEM:
         return t.rich('kind.delivery-problem', { strong });
+      case FOOD_FACTS_CONFIRMATION_DUE:
+        return t.rich('kind.food-facts-confirmation-due', { strong });
       default:
         return t('kind.other');
     }

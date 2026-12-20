@@ -6505,6 +6505,28 @@ describe('relay of the product revision history', () => {
   });
 });
 
+describe('relay of the brand history', () => {
+  const BRAND = '0190a000-0000-7000-8000-0000000000c1';
+  const ROW = '0190a000-0000-7000-8000-0000000000c2';
+  const path = ['catalog', 'admin', 'brands', BRAND, 'history'];
+  const get = (query: string) =>
+    new Request(`http://admin.localhost:3002/api/${path.join('/')}${query}`, {
+      method: 'GET',
+      headers: { host: 'admin.localhost:3002' },
+    });
+  const base = `http://api.test/catalog/admin/brands/${BRAND}/history`;
+
+  it('forwards only an `after` row id and a `limit` from 1 to 50', async () => {
+    const upstream = upstreamOk();
+    expect((await relay(config, get(`?limit=21&after=${ROW}&x=1`), path, upstream)).status).toBe(
+      200,
+    );
+    expect(upstream.mock.calls[0]?.[0]).toBe(`${base}?after=${ROW}&limit=21`);
+    await relay(config, get('?limit=51&after=7'), path, upstream);
+    expect(upstream.mock.calls[1]?.[0]).toBe(base);
+  });
+});
+
 describe('relay of the Missing details Food data view (diet and allergen DA3)', () => {
   const get = (target: string, query: string) =>
     new Request(`http://admin.localhost:3002/api/${target}${query}`, {

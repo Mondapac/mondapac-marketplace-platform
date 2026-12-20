@@ -191,7 +191,8 @@ async function askFleets(
     pickupArea,
     dropoffArea,
   };
-  const capable = capableFleets(deps, context, need);
+  const capable = await capableFleets(deps, context, need);
+  if (capable === UNREADABLE) return 'failed';
   if (capable.length === 0) return 'no-fleet';
 
   const pickup: CarrierQuoteStop = { postcode: pickupPostcode, locality: null, region: null };

@@ -9,6 +9,8 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { AREA_SELLER_COUNTS } from '../src/modules/sellers/application/ports/area-seller-counts';
 import { SERVICE_AREA_SET_LOCK } from '../src/modules/sellers/application/ports/service-area-set-lock';
+import { SELLER_AREA_STAMPS } from '../src/modules/sellers/application/ports/seller-area-stamps';
+import { InMemorySellerAreaStamps } from './support/in-memory-seller-area-stamps';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { SERVICE_AREA_STORE } from '../src/platform/market-config/service-area-store';
@@ -42,8 +44,14 @@ const VIEWER = accountId(2);
 
 /** Each fixture's region and postcodes (its real pattern and region table apply). */
 const DATA = {
-  AU: { region: 'QLD', held: ['4000-4009'], free: ['4208-4230'], taken: '4005' },
-  ZZ: { region: 'ZA', held: ['1000001-1000002'], free: ['3000001-3000003'], taken: '1000002' },
+  AU: { region: 'QLD', held: ['4000-4009'], free: ['4208-4230'], taken: '4005', leaves: '4001' },
+  ZZ: {
+    region: 'ZA',
+    held: ['1000001-1000002'],
+    free: ['3000001-3000003'],
+    taken: '1000002',
+    leaves: '1000001',
+  },
 } as const;
 
 const fakes = new IdentityFakes();
@@ -58,6 +66,7 @@ describe('admin service area editor over HTTP (ADR-0060 phase 3)', () => {
   let store: InMemoryServiceAreaStore;
   const locks: string[] = [];
   const sellerCounts = new Map<string, number>();
+  let stamps = new InMemorySellerAreaStamps();
   const http = () => request(app.getHttpServer());
 
   async function boot(env: Record<string, string> = {}) {
@@ -79,7 +88,9 @@ describe('admin service area editor over HTTP (ADR-0060 phase 3)', () => {
             },
           })
           .overrideProvider(AREA_SELLER_COUNTS)
-          .useValue({ countsOf: () => Promise.resolve(new Map(sellerCounts)) }),
+          .useValue({ countsOf: () => Promise.resolve(new Map(sellerCounts)) })
+          .overrideProvider(SELLER_AREA_STAMPS)
+          .useValue(stamps),
     }));
   }
 
@@ -195,6 +206,7 @@ describe('admin service area editor over HTTP (ADR-0060 phase 3)', () => {
     store = new InMemoryServiceAreaStore();
     locks.length = 0;
     sellerCounts.clear();
+    stamps = new InMemorySellerAreaStamps();
   });
   afterEach(async () => {
     await app.close();
@@ -233,6 +245,7 @@ describe('admin service area editor over HTTP (ADR-0060 phase 3)', () => {
         sellerCount: 0,
         shrinks: false,
         movesSellers: false,
+        sellers: { moveCount: 0, moves: [], unplacedCount: 0, unplaced: [] },
         outline: expect.objectContaining({
           boundary: expect.objectContaining({ type: 'MultiPolygon' }) as unknown,
           postalAreas: expect.any(Number) as number,
@@ -240,11 +253,28 @@ describe('admin service area editor over HTTP (ADR-0060 phase 3)', () => {
         }) as unknown,
       });
 
+      // A fleet the Market does not offer for city areas is refused (Australia Post serves
+      // outside them; phase 5).
+      const badFleet = await send(code, 'post', '', sessionHeaders(code, ROOT, 2), {
+        code: 'gold-coast',
+        name: 'Gold Coast',
+        region: d.region,
+        postcodes: [...d.free],
+        fleets: ['auspost'],
+      });
+      expect(badFleet.status).toBe(400);
+      expect(badFleet.body).toMatchObject({
+        code: 'validation.failed',
+        details: { fields: [{ path: 'fleets', code: 'value' }] },
+      });
+      expect(store.area(marketOf(code), 'gold-coast')).toBeUndefined();
+
       const created = await send(code, 'post', '', sessionHeaders(code, ROOT, 2), {
         code: 'gold-coast',
         name: 'Gold Coast',
         region: d.region,
         postcodes: [...d.free],
+        fleets: ['mondapac_drive'],
       });
       expect(created.status).toBe(201);
       expect(created.body).toEqual({ code: 'gold-coast', version: 1, changed: true });
@@ -260,16 +290,30 @@ describe('admin service area editor over HTTP (ADR-0060 phase 3)', () => {
         version: 1,
         sellerCount: 0,
         regions: expect.arrayContaining([d.region]) as unknown[],
+        fleets: ['mondapac_drive'],
+        fleetOptions: expect.arrayContaining([
+          { code: 'mondapac_drive', name: expect.any(String) as string, enabled: true },
+        ]) as unknown[],
       });
+      expect(
+        (form.body as { fleetOptions: { code: string }[] }).fleetOptions.map((f) => f.code),
+      ).not.toContain('auspost');
 
       const edited = await send(code, 'put', '/gold-coast', sessionHeaders(code, ROOT, 4), {
         expectedVersion: 1,
         name: 'Gold Coast City',
         region: d.region,
         postcodes: [...d.free],
+        fleets: [],
       });
       expect(edited.status).toBe(200);
       expect(edited.body).toEqual({ code: 'gold-coast', version: 2, changed: true });
+      expect(store.area(marketOf(code), 'gold-coast')?.fleets).toEqual([]);
+      expect(store.history.at(-1)).toMatchObject({
+        change: 'fleets',
+        before: { name: 'Gold Coast', fleets: ['mondapac_drive'] },
+        after: { name: 'Gold Coast City', fleets: [] },
+      });
 
       const archived = await send(
         code,
@@ -317,7 +361,14 @@ describe('admin service area editor over HTTP (ADR-0060 phase 3)', () => {
         code: 'service-area.postcodes-refused',
         details: { problems: [{ entry: d.taken, code: 'taken', area: 'harbour' }] },
       });
-      sellerCounts.set('harbour', 2);
+      // A seller whose postcode the shrink drops moves out: the save needs a reason (ADR-0060
+      // decision 7), and the archive dialog lists the area's sellers first.
+      stamps.put(marketOf(code), {
+        sellerId: 'seller-1',
+        operatingPostcode: d.leaves,
+        serviceAreaCode: 'harbour',
+        storeName: 'Corner Grocer',
+      });
       const shrink = await send(code, 'put', '/harbour', sessionHeaders(code, ROOT, 2), {
         expectedVersion: 1,
         name: 'Harbour',
@@ -326,9 +377,27 @@ describe('admin service area editor over HTTP (ADR-0060 phase 3)', () => {
       });
       expect(shrink.status).toBe(409);
       expect(shrink.body).toMatchObject({
-        code: 'service-area.sellers-would-move',
-        details: { sellerCount: 2 },
+        code: 'service-area.reason-required',
+        details: { moveCount: 1 },
       });
+      const listed = await get(code, '/harbour/archive-check', sessionHeaders(code, ROOT, 2));
+      expect(listed.status).toBe(200);
+      expect(listed.headers['cache-control']).toBe('no-store');
+      expect(listed.body).toEqual({
+        code: 'harbour',
+        version: 1,
+        sellers: {
+          moveCount: 1,
+          moves: [
+            { sellerId: 'seller-1', storeName: 'Corner Grocer', direction: 'out', otherArea: null },
+          ],
+          unplacedCount: 0,
+          unplaced: [],
+        },
+      });
+      expect(
+        (await get(code, '/harbour/archive-check', sessionHeaders(code, VIEWER, 2))).status,
+      ).toBe(403);
       const reused = await send(code, 'post', '', sessionHeaders(code, ROOT, 3), {
         code: 'harbour',
         name: 'H',

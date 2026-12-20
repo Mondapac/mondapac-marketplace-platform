@@ -509,7 +509,6 @@
       "enabled": false,
       "environment": "testbed",
       "outsideCityAreasOnly": true,
-      "serviceAreas": ["zz-central"],
       "modes": ["scheduled"],
       "productId": "7E55",
       "limits": {

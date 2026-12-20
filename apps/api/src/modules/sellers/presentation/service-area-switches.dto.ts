@@ -26,6 +26,17 @@ export class ServiceAreaSwitchRowView {
   sellerCount!: number;
 }
 
+export class ServiceAreaFleetOptionView {
+  @ApiProperty({ description: 'The fleet code (mondapac_drive, uber_direct, ...).' })
+  code!: string;
+
+  @ApiProperty({ description: 'The name the admin sees.' })
+  name!: string;
+
+  @ApiProperty({ description: 'False when configuration switches the fleet off (shown greyed).' })
+  enabled!: boolean;
+}
+
 export class ServiceAreaSwitchesBody {
   @ApiProperty({ description: 'True when the caller holds sellers.service-area.manage.' })
   canManage!: boolean;
@@ -35,6 +46,12 @@ export class ServiceAreaSwitchesBody {
 
   @ApiProperty({ type: [String], description: 'The regions an area may name in this Market.' })
   regions!: string[];
+
+  @ApiProperty({
+    type: [ServiceAreaFleetOptionView],
+    description: 'The city fleets an area may list (not Australia Post: it serves outside them).',
+  })
+  fleets!: ServiceAreaFleetOptionView[];
 }
 
 export class ServiceAreaSwitchRequest {

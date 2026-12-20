@@ -39,6 +39,7 @@ import { ChargeDelivery } from './use-cases/charge-delivery.use-case';
 import { QuoteDeliveries } from './use-cases/quote-deliveries.use-case';
 import { RecordFleetFee } from './use-cases/record-fleet-fee.use-case';
 import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
+import { declaredFleetAreas } from '../../../../test/support/fleet-areas';
 
 // The delivery price a buyer is charged (delivery models, package 5) end to end in memory, on both
 // Market fixtures (AU: greater-brisbane, AUD; ZZ: zz-central, JPY): the quote is the chosen
@@ -190,10 +191,17 @@ describe.each([
       fleets: new ListRegistry([uber, drive]),
       selection,
       deliverySettings: settings,
-      carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
-        apiKeys: {},
-        webhookSecrets: {},
-      }),
+      carrierPolicy: new ConfigCarrierPolicy(
+        markets,
+        new FixedServiceAreaReader(
+          areas,
+          declaredFleetAreas(() => deps.fleets),
+        ),
+        {
+          apiKeys: {},
+          webhookSecrets: {},
+        },
+      ),
       quotes,
       ledger,
       pickups,

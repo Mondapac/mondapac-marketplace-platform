@@ -48,6 +48,7 @@ import { PrismaAiEvaluationStore } from './ai-evaluations/prisma-ai-evaluation-s
 import { PrismaServiceAreaStore } from './service-areas/prisma-service-area-store';
 import { PrismaServiceAreaReader } from './service-areas/prisma-service-area-reader';
 import { ServiceAreaDirectory } from '../market-config/service-area-directory';
+import { configuredFleetsByArea } from '../market-config/service-area-fleets';
 import { SERVICE_AREA_READER, type ServiceAreaReader } from '../market-config/service-area-reader';
 import { SERVICE_AREA_STORE, type ServiceAreaStore } from '../market-config/service-area-store';
 import { PrismaAuditChainStore } from './audit/prisma-audit-chain-store';
@@ -297,15 +298,24 @@ export class PersistenceModule {
 
   /**
    * The ServiceArea reader every module asks (ADR-0060 decision 2), bound by `MarketConfigModule`:
-   * the store in the caller's unit, lanes from the configuration directory.
+   * the store in the caller's unit, lanes from the configuration directory, and the fleets of each
+   * area from configuration until the Market's fleet seed ran (phase 5).
    */
   static serviceAreaReader(): FactoryProvider<ServiceAreaReader> {
     return {
       provide: SERVICE_AREA_READER,
-      inject: [PrismaService, UNIT_OF_WORK, ServiceAreaDirectory],
-      useFactory: (prisma: PrismaService, unitOfWork: UnitOfWork, config: ServiceAreaDirectory) =>
-        new PrismaServiceAreaReader(new PrismaServiceAreaStore(prisma), unitOfWork, (marketId) =>
-          config.crossAreaSelling(marketId),
+      inject: [PrismaService, UNIT_OF_WORK, ServiceAreaDirectory, MarketRegistry],
+      useFactory: (
+        prisma: PrismaService,
+        unitOfWork: UnitOfWork,
+        config: ServiceAreaDirectory,
+        markets: MarketRegistry,
+      ) =>
+        new PrismaServiceAreaReader(
+          new PrismaServiceAreaStore(prisma),
+          unitOfWork,
+          (marketId) => config.crossAreaSelling(marketId),
+          (marketId) => configuredFleetsByArea(markets.get(marketId)),
         ),
     };
   }

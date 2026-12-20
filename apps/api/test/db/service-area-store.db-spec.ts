@@ -1,5 +1,6 @@
 import { Temporal, ok } from '@mondapac/shared-kernel';
 import type { Clock, MarketContext } from '@mondapac/shared-kernel';
+import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { SeededServiceArea } from '../../src/platform/market-config/service-area-store';
 import { PrismaServiceAreaSetLock } from '../../src/modules/sellers/infrastructure/prisma-service-area-set-lock';
@@ -135,6 +136,7 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
       version: 1,
       archived: false,
       postcodes: [`${b + 5}`, `${b}-${b + 4}`],
+      fleets: [],
     });
     const history = await sql.query(
       `SELECT change, version, before, after, changed_by_account_id
@@ -491,6 +493,7 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
           region: 'QLD',
           postcodes: [`${b}-${b + 3}`, `${b + 5}`],
           outline: { boundary: SQUARE, source: SOURCE, postcodes: [`${b}-${b + 3}`, `${b + 5}`] },
+          fleets: [],
           by,
           note: 'Opening',
         },
@@ -507,6 +510,7 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
       version: 1,
       archived: false,
       postcodes: [`${b}-${b + 3}`, `${b + 5}`],
+      fleets: [],
     });
     expect(await inUnit(market, () => store.listOutlines(market, [a]))).toEqual([
       { code: a, boundary: SQUARE, source: SOURCE, postcodes: [`${b}-${b + 3}`, `${b + 5}`] },
@@ -530,6 +534,7 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
             region: null,
             postcodes: ['1'],
             outline: null,
+            fleets: [],
             by,
             note: null,
           },
@@ -557,6 +562,7 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
             region: null,
             postcodes,
             outline: { boundary: SQUARE, source: SOURCE, postcodes },
+            fleets: [],
             change: 'postcodes',
             before: { postcodes: [`${b}-${b + 3}`] },
             after: { postcodes, outline: true },
@@ -594,6 +600,7 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
             region: null,
             postcodes: [`${b + 3}`],
             outline: null,
+            fleets: [],
             by,
             note: null,
           },
@@ -612,6 +619,7 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
               region: null,
               postcodes: [`${b + 6}`],
               outline: null,
+              fleets: [],
               by,
               note: null,
             },
@@ -650,8 +658,13 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
     );
     expect(rows.rows[1]).toEqual({
       change: 'archived',
-      before: { sellerOnboardingEnabled: true, deliveryEnabled: false, postcodes: [`${b}`] },
-      after: { archived: true, postcodes: [] },
+      before: {
+        sellerOnboardingEnabled: true,
+        deliveryEnabled: false,
+        postcodes: [`${b}`],
+        fleets: [],
+      },
+      after: { archived: true, postcodes: [], fleets: [] },
     });
     // The archived area is never edited again, and its freed postcode is free.
     expect(
@@ -665,6 +678,7 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
             region: null,
             postcodes: [`${b}`],
             outline: null,
+            fleets: [],
             change: 'names',
             before: {},
             after: {},
@@ -685,6 +699,7 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
             region: null,
             postcodes: [`${b}`],
             outline: null,
+            fleets: [],
             by,
             note: null,
           },
@@ -692,6 +707,188 @@ describe.each(TEST_MARKETS)('service area store in market %s (database)', (code)
         ),
       ),
     ).toBe(true);
+  });
+
+  it('keeps the fleets of an area: created, replaced by an edit, freed by an archive (phase 5)', async () => {
+    const a = area();
+    const b = nextBlock();
+    const by = randomUUID();
+    const fleetRows = async () =>
+      (
+        await sql.query<{ fleet_code: string; created_by_account_id: string | null }>(
+          `SELECT fleet_code, created_by_account_id FROM platform.service_area_fleets
+            WHERE market_id = $1 AND area_code = $2 ORDER BY fleet_code`,
+          [market.marketId, a],
+        )
+      ).rows;
+    expect(
+      await inUnit(market, () =>
+        store.insertCreated(
+          market,
+          {
+            code: a,
+            names: { en: 'Fleet area' },
+            region: null,
+            postcodes: [`${b}`],
+            outline: null,
+            fleets: ['uber_direct', 'mondapac_drive'],
+            by,
+            note: null,
+          },
+          { ids, clock },
+        ),
+      ),
+    ).toBe(true);
+    expect((await inUnit(market, () => store.findArea(market, a)))?.fleets).toEqual([
+      'mondapac_drive',
+      'uber_direct',
+    ]);
+    expect(await fleetRows()).toEqual([
+      { fleet_code: 'mondapac_drive', created_by_account_id: by },
+      { fleet_code: 'uber_direct', created_by_account_id: by },
+    ]);
+    // An edit that names the fleets replaces them, with a `fleets` history row.
+    const version = await inUnit(market, () =>
+      store.updateArea(
+        market,
+        {
+          code: a,
+          expectedVersion: 1,
+          names: { en: 'Fleet area' },
+          region: null,
+          postcodes: [`${b}`],
+          outline: null,
+          fleets: ['zoom2u'],
+          change: 'fleets',
+          before: { fleets: ['mondapac_drive', 'uber_direct'] },
+          after: { fleets: ['zoom2u'] },
+          by,
+          note: null,
+        },
+        { ids, clock },
+      ),
+    );
+    expect(version).toBe(2);
+    expect((await fleetRows()).map((row) => row.fleet_code)).toEqual(['zoom2u']);
+    // An edit that does not name them keeps them.
+    await inUnit(market, () =>
+      store.updateArea(
+        market,
+        {
+          code: a,
+          expectedVersion: 2,
+          names: { en: 'Renamed' },
+          region: null,
+          postcodes: [`${b}`],
+          outline: null,
+          fleets: [],
+          change: 'names',
+          before: { name: 'Fleet area' },
+          after: { name: 'Renamed' },
+          by,
+          note: null,
+        },
+        { ids, clock },
+      ),
+    );
+    expect((await fleetRows()).map((row) => row.fleet_code)).toEqual(['zoom2u']);
+    const kinds = await sql.query<{ change: string }>(
+      `SELECT change FROM platform.service_area_history
+        WHERE market_id = $1 AND area_code = $2 ORDER BY version`,
+      [market.marketId, a],
+    );
+    expect(kinds.rows.map((row) => row.change)).toEqual(['created', 'fleets', 'names']);
+    // The archive frees them, and the history keeps the list before.
+    expect(
+      await inUnit(market, () =>
+        store.archiveArea(market, { code: a, expectedVersion: 3, by, note: null }, { ids, clock }),
+      ),
+    ).toBe(4);
+    expect(await fleetRows()).toEqual([]);
+    // Another Market sees none of it.
+    expect(await inUnit(other, () => store.findArea(other, a))).toBeNull();
+  });
+
+  it('seeds the fleets once per Market, for the open areas it holds (phase 5)', async () => {
+    // A Market of its own, so the once-per-Market row of other tests never meets this one.
+    const own = testMarketContext(code, `t-${randomUUID().slice(0, 8)}`);
+    const a = area();
+    const gone = area();
+    const b = nextBlock();
+    await inUnit(own, () => store.insertSeeded(own, seeded(a, [`${b}`]), { ids, clock }));
+    await inUnit(own, () => store.insertSeeded(own, seeded(gone, [`${b + 1}`]), { ids, clock }));
+    await inUnit(own, () =>
+      store.archiveArea(
+        own,
+        { code: gone, expectedVersion: 1, by: randomUUID(), note: null },
+        { ids, clock },
+      ),
+    );
+    const fleets = new Map([
+      [a, ['mondapac_drive', 'uber_direct']],
+      [gone, ['mondapac_drive']],
+      ['not-held', ['mondapac_drive']],
+    ]);
+    expect(await inUnit(own, () => store.listFleets(own))).toBeNull();
+    expect(await inUnit(own, () => store.seedFleets(own, fleets, { clock }))).toBe(true);
+    // Read from the fleet rows alone: open areas only.
+    expect(await inUnit(own, () => store.listFleets(own))).toEqual(
+      new Map([[a, ['mondapac_drive', 'uber_direct']]]),
+    );
+    const listed = await inUnit(own, () => store.listAreas(own));
+    expect(listed.map((row) => [row.code, row.fleets]).sort()).toEqual(
+      [
+        [a, ['mondapac_drive', 'uber_direct']],
+        [gone, []],
+      ].sort(),
+    );
+    // Never again, even with other lists.
+    expect(
+      await inUnit(own, () => store.seedFleets(own, new Map([[a, ['zoom2u']]]), { clock })),
+    ).toBe(false);
+    expect((await inUnit(own, () => store.findArea(own, a)))?.fleets).toEqual([
+      'mondapac_drive',
+      'uber_direct',
+    ]);
+  });
+
+  it('refuses a malformed fleet code, an update and a delete of the seed row (phase 5)', async () => {
+    const a = area();
+    await inUnit(market, () =>
+      store.insertSeeded(market, seeded(a, [`${nextBlock()}`]), { ids, clock }),
+    );
+    expect(
+      await errorCode(
+        sql.query(
+          `INSERT INTO platform.service_area_fleets
+             (market_id, tenant_id, area_code, fleet_code, created_at)
+           VALUES ($1, $2, $3, 'Uber Direct', now())`,
+          [market.marketId, market.tenantId, a],
+        ),
+      ),
+    ).toBe(CHECK);
+    await sql.query(
+      `INSERT INTO platform.service_area_fleets
+         (market_id, tenant_id, area_code, fleet_code, created_at)
+       VALUES ($1, $2, $3, 'zoom2u', now())`,
+      [market.marketId, market.tenantId, a],
+    );
+    expect(
+      await errorCode(
+        sql.query(
+          `UPDATE platform.service_area_fleets SET fleet_code = 'uber_direct'
+            WHERE market_id = $1 AND area_code = $2`,
+          [market.marketId, a],
+        ),
+      ),
+    ).toBe(DENIED);
+    expect(
+      await errorCode(
+        sql.query(`DELETE FROM platform.service_area_fleet_seeds WHERE market_id = $1`, [
+          market.marketId,
+        ]),
+      ),
+    ).toBe(DENIED);
   });
 
   it('serialises area changes on the area-set lock, and lets shared holders run together', async () => {

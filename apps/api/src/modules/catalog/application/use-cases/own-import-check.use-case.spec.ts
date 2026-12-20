@@ -169,7 +169,11 @@ describe.each(['AU', 'ZZ'] as const)('own-import.check in market %s', (code) => 
           return Promise.resolve(
             options.scopeFails === true
               ? { ok: false as const, error: { code: 'access.unavailable' as const } }
-              : { ok: true as const, value: new Set(['cat-in' as Id<'Category'>]) },
+              : {
+                  ok: true as const,
+                  // 'cat-in' for catalogue rows; Meat (category 1) for the my-products rows.
+                  value: new Set(['cat-in' as Id<'Category'>, categoryId(1)]),
+                },
           );
         },
       },
@@ -316,10 +320,16 @@ describe.each(['AU', 'ZZ'] as const)('own-import.check in market %s', (code) => 
     expect(unread.jobs).toHaveLength(0);
   });
 
-  it('does not read the activity scope for a my-products file', async () => {
+  it('reads the activity scope for a my-products file too (FE-168), failing closed', async () => {
     const r = rig();
-    await r.useCase.execute(r.context(), mine(csv()));
-    expect(r.scopeReads).toHaveLength(0);
+    await r.useCase.execute(r.context(), mine(csv(row(1))));
+    expect(r.scopeReads).toHaveLength(1);
+    const unread = rig({ scopeFails: true });
+    expect(await unread.useCase.execute(unread.context(), mine(csv(row(1))))).toEqual({
+      ok: false,
+      error: { code: 'access.unavailable' },
+    });
+    expect(unread.jobs).toHaveLength(0);
   });
 
   it.each([

@@ -12,6 +12,7 @@ import {
   type DeliveryAreaMap,
   type ServiceAreaDefinition,
 } from '../../market-config/service-area-directory';
+import { ServiceAreaFleetCoverage } from '../../market-config/service-area-fleets';
 import type { ServiceAreaReader } from '../../market-config/service-area-reader';
 import type { ServiceAreaStore, StoredServiceArea } from '../../market-config/service-area-store';
 import type { UnitOfWork } from '../../unit-of-work/unit-of-work';
@@ -58,6 +59,10 @@ export class PrismaServiceAreaReader implements ServiceAreaReader {
     private readonly store: ServiceAreaStore,
     private readonly unitOfWork: UnitOfWork,
     private readonly lanes: (marketId: MarketId) => CrossAreaSelling | undefined,
+    /** The fleets configuration lists per area: the answer until the Market's fleet seed ran. */
+    private readonly configuredFleets: (
+      marketId: MarketId,
+    ) => ReadonlyMap<string, readonly string[]> = () => new Map(),
   ) {}
 
   async directoryOf(market: MarketContext): Promise<ServiceAreaDirectory> {
@@ -88,6 +93,11 @@ export class PrismaServiceAreaReader implements ServiceAreaReader {
       return { rows: areas, boundaries: shapes };
     });
     return this.directory(market, rows, boundaries).deliveryMap(market.marketId);
+  }
+
+  async fleetCoverageOf(market: MarketContext): Promise<ServiceAreaFleetCoverage> {
+    const stored = await this.read(market, () => this.store.listFleets(market));
+    return new ServiceAreaFleetCoverage(stored ?? this.configuredFleets(market.marketId));
   }
 
   private directory(

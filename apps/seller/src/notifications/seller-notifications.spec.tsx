@@ -395,6 +395,12 @@ describe('SellerNotifications drawer', () => {
       '/reviews',
     ],
     [
+      "a product's yearly food facts check",
+      { kind: 'seller.food-facts-confirmation-due', params: { productId: PRODUCT } },
+      /Are the food facts of a product still correct\? Please check them/,
+      `/products/${PRODUCT}`,
+    ],
+    [
       'a turned-down business activity change',
       {
         kind: 'seller.activity-request-decided',
