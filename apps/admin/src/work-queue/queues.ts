@@ -158,6 +158,13 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
   },
   // Review.
   {
+    // Business activities v2 phase 3: sellers asking to change their business activities.
+    key: 'sellers.activity-requests',
+    requires: 'sellers.business-activity.manage',
+    href: '/catalog/business-activities/requests',
+    signal: 'age',
+  },
+  {
     key: 'catalog.brand-merges',
     requires: 'catalog.brand.read',
     // Brands v2 phase 3: straight to the Duplicates page (FE-120 for brands).

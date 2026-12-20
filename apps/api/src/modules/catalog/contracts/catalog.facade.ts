@@ -340,6 +340,35 @@ export interface CatalogBatchTooLarge {
   readonly code: 'batch.too-large';
 }
 
+/** A read `dietFacts` needs could not be made (the sellers' shop-level list, a fault): fail closed. */
+export interface CatalogUnavailable {
+  readonly code: 'catalog.unavailable';
+}
+
+/**
+ * The diet and allergen facts a buyer may see for one Offer (diet and allergen plan section 7,
+ * DA2), from its product's PUBLISHED revision. `recorded: false`: the product holds no food facts
+ * ("not recorded", never "free from anything"). Restrictive facts always show; the permissive ones
+ * (`statementComplete`, `freeFrom`, `diets`) are empty or false until the facts are reviewed or need
+ * no review (`reviewed`). Codes are the Market's allergen and diet codes; labels are the caller's.
+ */
+export type OfferDietFacts =
+  | { readonly recorded: false }
+  | {
+      readonly recorded: true;
+      readonly reviewed: boolean;
+      readonly contains: readonly string[];
+      /** The product's own "may contain" plus the seller's shop level when handled on site. */
+      readonly mayContain: readonly string[];
+      readonly statementComplete: boolean;
+      readonly freeFrom: readonly string[];
+      /** Declared and computed (low-sugar, low-salt, low-carb) diet codes. */
+      readonly diets: readonly string[];
+    };
+
+/** The answer of `dietFacts`: per published Offer of the request; others are absent. */
+export type OfferDietFactsMap = ReadonlyMap<Id<'Offer'>, OfferDietFacts>;
+
 /**
  * The public facade of `catalog` (catalog design 9.1). Every method takes the caller's
  * `CallContext` first, unchanged, and is a thin call of one use case, so the gate runs. Other
@@ -472,6 +501,25 @@ export interface CatalogFacade {
     context: CallContext,
     offerIds: readonly Id<'Offer'>[],
   ): Promise<Result<OfferBadgesMap, AccessDenied | CatalogValidationFailed>>;
+
+  /**
+   * The diet and allergen facts of each requested published Offer (at most
+   * {@link MAX_FACADE_BATCH} ids, else `batch.too-large`), for search and the assistant. Rule
+   * `anonymous` (request actors) or `system` (jobs). Whether the facts need review is worked out at
+   * read time; the permissive facts show only when reviewed or not needed (see
+   * {@link OfferDietFacts}). Fail closed: if the sellers' shop-level list or any read fails, the
+   * whole call is `catalog.unavailable`, never a partial answer or one without the shop level.
+   * In-process only; not exposed over HTTP.
+   */
+  dietFacts(
+    context: CallContext,
+    offerIds: readonly Id<'Offer'>[],
+  ): Promise<
+    Result<
+      OfferDietFactsMap,
+      AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge | CatalogUnavailable
+    >
+  >;
 
   /**
    * The published content of one product, for the buyer's product page. Rule `anonymous`: only

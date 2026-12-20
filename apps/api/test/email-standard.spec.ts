@@ -22,8 +22,10 @@ import {
   revokedMail,
 } from '../src/modules/certification/domain/decision-mail';
 import { aiAccessEnabledMail } from '../src/modules/sellers/domain/ai-access-mail';
+import { activityRequestMail } from '../src/modules/sellers/domain/activity-request-mail';
 import { supportMessageMail } from '../src/modules/notifications/domain/support-message';
 import { suggestionNoticeMail } from '../src/modules/catalog/domain/attribute-suggestion-notice';
+import { brandProposalMail } from '../src/modules/catalog/domain/brand-proposal-mail';
 import { categoryMoveNoticeMail } from '../src/modules/catalog/domain/category-move-notice';
 import { certificateExpiryNoticeMail } from '../src/modules/catalog/domain/certificate-expiry-notice';
 import { missingDetailsEmail } from '../src/modules/catalog/domain/missing-details-email';
@@ -172,6 +174,19 @@ function sellerNoticeSamples(): Sample[] {
     text: mail.text,
   });
   const samples: Sample[] = [];
+  for (const outcome of ['approved', 'turned-down', 'merged'] as const) {
+    samples.push(
+      account(
+        `catalog-brand-proposal-${outcome}`,
+        brandProposalMail({
+          outcome,
+          name: 'Sunrise Dates',
+          mergedInto: 'Sunrise',
+          reason: 'This is a product name, not a brand.',
+        }),
+      ),
+    );
+  }
   for (const status of ['approved', 'mapped', 'rejected'] as const) {
     samples.push(
       account(
@@ -233,6 +248,24 @@ function sellerNoticeSamples(): Sample[] {
       }),
     ),
     account('sellers-ai-access-enabled', aiAccessEnabledMail()),
+    account(
+      'sellers-activity-request-approved',
+      activityRequestMail({
+        outcome: 'approved',
+        main: 'Grocery',
+        others: ['Butcher'],
+        reason: null,
+      }),
+    ),
+    account(
+      'sellers-activity-request-turned-down',
+      activityRequestMail({
+        outcome: 'turned-down',
+        main: 'Butcher',
+        others: [],
+        reason: 'Please add your food business licence to your documents first.',
+      }),
+    ),
     account(
       'notifications-support-message',
       supportMessageMail({

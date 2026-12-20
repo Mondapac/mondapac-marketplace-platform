@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef } from 'react';
 import { callApi } from '../api/client.ts';
 import {
+  DIET_REVIEWS_BADGE_PATH,
   INBOX_BADGE_SOURCES,
   ISSUER_REQUESTS_PATH,
   ORDERS_NEEDS_ACTION_PATH,
@@ -14,6 +15,7 @@ import {
   OFFER_REVIEWS_PATH,
   WORK_QUEUE_BADGE_PATH,
   inboxBadgesFromQueues,
+  offerReviewsBadge,
   offerReviewsTotalBadge,
   ordersNeedsActionBadge,
   shipmentsBadge,
@@ -29,7 +31,7 @@ const FOCUS_GAP_MS = 10_000;
 
 /**
  * Keeps the counters of the Inbox menu items fresh (seller requests, certification, catalogue
- * requests, pricing, offer reviews): when the shell loads, when the window gets focus and then
+ * requests, pricing, offer reviews, diet reviews): when the shell loads, when the window gets focus and then
  * every 60 seconds while the tab is visible. Each read is made only when the session holds the
  * key of its queue, and a failed read clears that item's badge: the menu never shows an error.
  * System requests keep their own badge (system-requests/nav-badge.tsx).
@@ -76,7 +78,7 @@ export function InboxNavBadges({
     const refresh = async () => {
       last = Date.now();
       const none = Promise.resolve(null);
-      const [queues, first, edits, after, issuers, orders, shipments] = await Promise.all([
+      const [queues, first, edits, after, issuers, orders, shipments, diet] = await Promise.all([
         workQueue ? callApi<WorkQueueAnswer>('GET', WORK_QUEUE_BADGE_PATH) : none,
         offerReviews
           ? callApi<{ totals?: Record<string, unknown> }>('GET', OFFER_FIRST_PATH)
@@ -93,6 +95,8 @@ export function InboxNavBadges({
               SHIPMENTS_COURIER_PATH,
             )
           : none,
+        // The Diet review queue needs the same key as the Offer review list.
+        offerReviews ? callApi<{ totalOpen?: unknown }>('GET', DIET_REVIEWS_BADGE_PATH) : none,
       ]);
       if (!live) return;
       const found = workQueue && queues?.ok === true ? inboxBadgesFromQueues(queues.body) : {};
@@ -100,6 +104,7 @@ export function InboxNavBadges({
         for (const source of INBOX_BADGE_SOURCES) {
           if (
             source === 'inbox-offer-reviews' ||
+            source === 'inbox-diet-reviews' ||
             source === 'inbox-certificates' ||
             source === 'orders' ||
             source === 'shipments' ||
@@ -134,6 +139,7 @@ export function InboxNavBadges({
             after: after?.ok === true ? after.body : null,
           }),
         );
+        show('inbox-diet-reviews', diet?.ok === true ? offerReviewsBadge(diet.body) : null);
       }
     };
     void refresh();

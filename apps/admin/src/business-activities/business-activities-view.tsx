@@ -1,19 +1,21 @@
 'use client';
 
-import { Banner, Button, toast } from '@mondapac/ui';
+import { Banner, Button, LinkButton, toast } from '@mondapac/ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { ActivityRetireDialog } from './activity-retire-dialog.tsx';
 import { ActivitiesList, type ActivityDialog } from './activities-list.tsx';
+import { REQUESTS_PATH } from './requests/types.ts';
 import { NEW_ACTIVITY_PATH, type Locales } from './types.ts';
 
 /**
  * The business activities of the Market (Grocery, Butcher, ...) as a super list. A holder of
  * `catalog.business-activity.edit` also gets New activity, the row Actions menu (Edit, View
  * sellers, Activate, Deactivate…, Delete…) and the bulk actions; a reader gets the list and no
- * actions. A row opens the activity's own page (`activity-page.tsx`).
+ * actions. A row opens the activity's own page (`activity-page.tsx`). A holder of
+ * `sellers.business-activity.view` also gets Requests (n), the sellers' change requests.
  */
 export function BusinessActivitiesView({
   canEdit,
@@ -22,6 +24,7 @@ export function BusinessActivitiesView({
   accountId,
   marketId,
   zone,
+  openRequests = null,
 }: {
   readonly canEdit: boolean;
   readonly csrfToken: string;
@@ -30,6 +33,11 @@ export function BusinessActivitiesView({
   readonly marketId: string;
   /** The IANA zone of the table's times and of the Created presets. */
   readonly zone: string;
+  /**
+   * The open change requests of the Market for Requests (n): null hides the button (no view key),
+   * `unknown` shows it without a count (the count could not be read).
+   */
+  readonly openRequests?: number | 'unknown' | null;
 }) {
   const t = useTranslations('business-activities');
   const router = useRouter();
@@ -57,9 +65,18 @@ export function BusinessActivitiesView({
         onLocales={setLocales}
         refreshKey={refresh}
         headerAction={
-          canEdit && locales !== null ? (
-            <Button onClick={() => router.push(NEW_ACTIVITY_PATH)}>{t('new')}</Button>
-          ) : null
+          <>
+            {openRequests === null ? null : (
+              <LinkButton variant="secondary" href={REQUESTS_PATH}>
+                {openRequests === 'unknown'
+                  ? t('requests-button-plain')
+                  : t('requests-button', { count: openRequests })}
+              </LinkButton>
+            )}
+            {canEdit && locales !== null ? (
+              <Button onClick={() => router.push(NEW_ACTIVITY_PATH)}>{t('new')}</Button>
+            ) : null}
+          </>
         }
         dialogs={
           <>

@@ -55,6 +55,7 @@
   { "name": "catalog.brand-image-view", "rule": "anonymous" },
   { "name": "catalog.brand-product-ids", "rule": "anonymous" },
   { "name": "catalog.business-activities-active", "rule": "anonymous" },
+  { "name": "catalog.business-activity-labels", "rule": "anonymous" },
   { "name": "catalog.cancel-pending-proposals", "rule": "system" },
   { "name": "catalog.category-move-products-run", "rule": "system" },
   { "name": "catalog.category-slug-resolve", "rule": "anonymous" },
@@ -62,6 +63,9 @@
   { "name": "catalog.category-tree-system", "rule": "system" },
   { "name": "catalog.cultures-by-ids", "rule": "anonymous" },
   { "name": "catalog.cultures-by-ids-system", "rule": "system" },
+  { "name": "catalog.diet-facts", "rule": "anonymous" },
+  { "name": "catalog.diet-facts-system", "rule": "system" },
+  { "name": "catalog.diet-review-intake", "rule": "system" },
   { "name": "catalog.expire-relaxation-requests", "rule": "system" },
   { "name": "catalog.offer-badges", "rule": "anonymous" },
   { "name": "catalog.offer-culture-visibility", "rule": "anonymous" },
@@ -78,6 +82,12 @@
   { "name": "catalog.offer-tax-categories", "rule": "anonymous" },
   {
     "name": "catalog.own-attribute-suggestions-list",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  { "name": "catalog.own-brand-pick", "rule": "permissions", "whenSellerNotApproved": "allow" },
+  {
+    "name": "catalog.own-brand-proposals",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
@@ -196,6 +206,7 @@
   { "name": "catalog.public-brand", "rule": "anonymous" },
   { "name": "catalog.public-brands-az", "rule": "anonymous" },
   { "name": "catalog.public-category-tree", "rule": "anonymous" },
+  { "name": "catalog.public-food-vocabulary", "rule": "anonymous" },
   { "name": "catalog.public-photo-tile", "rule": "anonymous" },
   { "name": "catalog.published-image-read", "rule": "anonymous" },
   { "name": "catalog.published-offer-ids", "rule": "system" },
@@ -217,6 +228,7 @@
   { "name": "catalog.sell-unit-labels", "rule": "anonymous" },
   { "name": "catalog.seller-product-owners", "rule": "system" },
   { "name": "catalog.send-attribute-suggestion-notices", "rule": "system" },
+  { "name": "catalog.send-brand-proposal-mail", "rule": "system" },
   { "name": "catalog.send-missing-details-emails", "rule": "system" },
   { "name": "catalog.send-offer-owner-notices", "rule": "system" },
   { "name": "catalog.send-topic-suggestion-notices", "rule": "system" },
@@ -418,6 +430,11 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "customers.read-own-food-preferences",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "customers.read-own-last-order",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -426,11 +443,21 @@
   { "name": "customers.reconcile-seller-customers", "rule": "system" },
   { "name": "customers.record-customer-timeline", "rule": "system" },
   {
+    "name": "customers.remove-food-preferences",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "customers.request-account-deletion",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
   { "name": "customers.resolve-store-invitation", "rule": "anonymous" },
+  {
+    "name": "customers.save-food-preferences",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   {
     "name": "customers.set-default-address",
     "rule": "own-resources",
@@ -446,6 +473,11 @@
   },
   {
     "name": "customers.view-account-deletion-request",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "customers.view-food-preferences",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
@@ -1203,6 +1235,7 @@
   { "name": "sellers.seller-summaries-system", "rule": "system" },
   { "name": "sellers.selling-eligibility", "rule": "anonymous" },
   { "name": "sellers.selling-eligibility-system", "rule": "system" },
+  { "name": "sellers.send-activity-request-result-mail", "rule": "system" },
   { "name": "sellers.send-ai-access-notice", "rule": "system" },
   { "name": "sellers.sweep-orphan-store-image-files", "rule": "system" },
   { "name": "settings.read-agents-settings", "rule": "anonymous" },

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261219-diet-review-ask-again",
+  "area": "catalog",
+  "title": "Seller asks for a new Diet review of rejected food facts",
+  "desc": "A rejected Diet review row binds the facts fingerprint, so the same facts never reopen; a seller who adds a label photo without changing facts cannot ask again. Add a seller request (or include label photo ids in the fingerprint) that opens a new row, and optionally a database guard against reopening decided facts by other paths.",
+  "src": "PR 1962 review (Hassan, Mojtaba), 2026-12-19",
+  "date": "2026-12-19",
+  "trig": "When the DA3 seller panel shows Diet review results",
+  "prio": "متوسط",
+  "status": "موکول"
+}

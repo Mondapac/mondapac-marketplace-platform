@@ -10,6 +10,8 @@ import {
   type AttributeInput,
   type AttributeInputs,
 } from './draft-content.ts';
+import { BrandField } from './brand-field.tsx';
+import { OwnBrandProposal } from './own-brand-proposal.tsx';
 import { SuggestValue } from './suggest-value.tsx';
 import type {
   DraftSaved,
@@ -24,6 +26,9 @@ import type {
  * phase 3), so it offers no "Suggest a value" (review R1 on PR 1833).
  */
 const CLOSED_LISTS: ReadonlySet<string> = new Set(['country-of-origin']);
+
+/** The attribute that names the product's brand: a picker of the brand list (brands v2 phase 4). */
+export const BRAND_ATTRIBUTE = 'brand';
 
 const INPUT_TYPE: Readonly<Record<string, string>> = {
   integer: 'text',
@@ -45,6 +50,7 @@ export function AttributesSection({
   suggestions,
   onSuggested,
   matched = [],
+  ownBrand = null,
 }: {
   readonly fields: readonly FormField[];
   /** The Market's units with their labels; a measure field names the ones it offers by code. */
@@ -60,6 +66,8 @@ export function AttributesSection({
   readonly onSuggested: () => void;
   /** List values offered for stored texts (core group phase 3): a hint while one is chosen. */
   readonly matched?: readonly ListValueSuggestion[];
+  /** The product's "own brand" flag (brands v2 phase 4); null: no switch under the Brand field. */
+  readonly ownBrand?: boolean | null;
 }) {
   const t = useTranslations();
   if (fields.length === 0) return null;
@@ -125,6 +133,40 @@ export function AttributesSection({
           }
         }}
       />
+    );
+  }
+
+  /** The Brand field: one of the brand list or any text (brands v2 phase 4). */
+  function brand(field: FormField) {
+    const current = inputs[field.code];
+    const value = typeof current === 'string' ? current : '';
+    const problem = attributeProblem(field, value);
+    return (
+      <div key={field.code} className="flex flex-col gap-4">
+        <BrandField
+          name={`attribute.${field.code}`}
+          label={pickLabel(field.names, defaultLocale, field.code)}
+          value={value}
+          {...(field.required ? {} : { optionalLabel: t('catalog.create.optional') })}
+          {...(field.bounds.maxLength === undefined ? {} : { maxLength: field.bounds.maxLength })}
+          error={
+            refusedAt(field.code, defaultLocale)
+              ? t('catalog.edit.refused-field')
+              : problem === null
+                ? undefined
+                : t(`catalog.edit.attribute.problem.${problem}`, {
+                    length: field.bounds.maxLength ?? 0,
+                  })
+          }
+          onChange={(text) => onChange(field.code, text)}
+        />
+        <OwnBrandProposal
+          productId={productId}
+          csrfToken={csrfToken}
+          ownBrand={ownBrand}
+          brandText={value}
+        />
+      </div>
     );
   }
 
@@ -257,6 +299,9 @@ export function AttributesSection({
         );
       }
       default:
+        if (field.code === BRAND_ATTRIBUTE && field.dataType === 'text' && !field.localizable) {
+          return brand(field);
+        }
         if (field.localizable && (field.dataType === 'text' || field.dataType === 'long-text')) {
           return (
             <div key={field.code} className="flex flex-col gap-3">

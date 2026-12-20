@@ -134,6 +134,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // export as a file (the chosen ids or the list's own query).
     'sellers/admin/health-queue/list',
     'sellers/admin/health-queue/export',
+    // Sellers' business activity change requests as a super list (sellers, business activities v2
+    // phase 3; query: `view`, `q`, `activityId`, `sellerId`, `from`, `to`, `sort`, `direction`,
+    // `paging`, `page`, `pageSize`), how many are open (Requests (n)) and the list as a file.
+    'sellers/admin/activity-requests',
+    'sellers/admin/activity-requests/count',
+    'sellers/admin/activity-requests/export',
     // The open issuer requests as a super list (certification; query: `view`, `type`, `q`,
     // `sellerId`, `from`, `to`, `sort`, `direction`, `paging`, `page`, `pageSize`) and its export
     // as a file (the chosen ids or the list's own query). One request is read by its page server.
@@ -267,6 +273,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The product tags (catalog topics; query: `status`, `group`, `q`, `search`, `afterId`, `limit`,
     // `page`, `pageSize`, `paging`, `sort`, `direction`).
     'catalog/admin/topics',
+    // The Brand field of the platform product form (brands v2 phase 4; query: `search`, `limit`):
+    // active brands and the brand the typed text would be linked to.
+    'catalog/admin/brand-picker',
     // The attributes (catalog; query: `search`, `type`, `status`, `usedIn`, `missing`, `afterId`,
     // `limit`) and the feature sets (attribute families), read only (attributes package A1).
     'catalog/admin/attributes',
@@ -298,6 +307,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // risk-based Offer approval slice 6; codes and labels only, never the note).
     'catalog/admin/offer-post-reviews',
     'catalog/admin/offer-post-reviews/export',
+    // The Diet review queue of food facts as a super list and as a file (catalog, diet and
+    // allergen DA3; ids, codes and names only, never a food value or the note).
+    'catalog/admin/diet-reviews',
+    'catalog/admin/diet-reviews/export',
     // Requests to turn off Material waiting for a second administrator (attributes A2 part 3).
     'catalog/admin/attribute-relaxations',
     // Requests to archive a Material attribute waiting for a second administrator (attributes A8).
@@ -345,6 +358,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/ai-models/in-house',
     // The Offer review policy (settings; keys settings.offer-review.view / .manage).
     'settings/admin/offer-review',
+    // The Food data page (settings; keys settings.food-data.view / .manage).
+    'settings/admin/food-data',
     // The Order acceptance settings (settings; keys settings.order-acceptance.view / .manage).
     'settings/admin/order-acceptance',
     // The footer Social media settings (settings; keys settings.social-media.view / .manage).
@@ -457,6 +472,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',
+    // The Food data page (settings): every changed setting with its `expectedVersion`,
+    // all or nothing; protected key settings.food-data.manage, a fresh two-step code each save.
+    'settings/admin/food-data',
     // The storefront Appearance logo (storefront): the slots, the footer switch, the alt text and
     // `expectedVersion`.
     'storefront/admin/appearance/logo',
@@ -678,6 +696,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   POST: [
+    // A seller's business activity change request approved (two-step code) or turned down with a
+    // reason, with the version seen (sellers, business activities v2 phase 3).
+    'sellers/admin/activity-requests/:id/approve',
+    'sellers/admin/activity-requests/:id/turn-down',
     // A business activity made inactive (its sellers move; two-step code) or active again.
     'catalog/admin/business-activities/:id/deactivate',
     'catalog/admin/business-activities/:id/activate',
@@ -808,6 +830,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/offer-post-reviews/:id/approve',
     'catalog/admin/offer-post-reviews/:id/take-down',
     'catalog/admin/offer-post-reviews/bulk-approve',
+    // Approve or reject the food facts of a Diet review row, or approve up to 50 (DA3).
+    'catalog/admin/diet-reviews/:id/approve',
+    'catalog/admin/diet-reviews/:id/reject',
+    'catalog/admin/diet-reviews/bulk-approve',
     // Approve or send back a pending product version, naming the version seen (catalog, product
     // version review); take a photo down with a reason (cannot be undone).
     'catalog/admin/products/:id/revisions/:id/approve',
@@ -896,6 +922,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Decide a seller's size request with the version seen (catalog, variants V7).
     // Approve or reject up to 50 rows of a queue at once (each row is decided as the caller).
     'catalog/admin/variant-requests/bulk-decide',
+    // Approve or turn down up to 50 business activity change requests (sellers; two-step code).
+    'sellers/admin/activity-requests/bulk',
     'catalog/admin/topic-suggestions/bulk-decide',
     'catalog/admin/category-proposals/bulk-decide',
     'catalog/admin/review-queue/bulk-decide',
@@ -1115,6 +1143,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/offer-changes/:id',
     // One post-publication review row, with its note for an admin holding the approve key (slice 6).
     'catalog/admin/offer-post-reviews/:id',
+    // One Diet review row with the food facts it is about (the note for a decider only).
+    'catalog/admin/diet-reviews/:id',
     'catalog/admin/sellers/:id/review-standing',
     'sellers/admin/:id/offer-review',
     // One system request with its values and its history (system-requests).
@@ -1866,6 +1896,33 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'page',
     'pageSize',
   ],
+  // The view, filters, sort and page mode of the business activity Requests queue (the API validates).
+  'sellers/admin/activity-requests': [
+    'view',
+    'q',
+    'activityId',
+    'sellerId',
+    'from',
+    'to',
+    'sort',
+    'direction',
+    'paging',
+    'page',
+    'pageSize',
+  ],
+  'sellers/admin/activity-requests/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'q',
+    'activityId',
+    'sellerId',
+    'from',
+    'to',
+    'sort',
+    'direction',
+  ],
   'sellers/admin/health-queue/export': [
     'format',
     'columns',
@@ -2084,6 +2141,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
+  'catalog/admin/brand-picker': ['search', 'limit'],
   'catalog/admin/topics': [
     'status',
     'group',
@@ -2151,6 +2209,32 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'openedFrom',
     'openedTo',
     'q',
+  ],
+  'catalog/admin/diet-reviews': [
+    'status',
+    'reasons',
+    'sellerId',
+    'scope',
+    'openedFrom',
+    'openedTo',
+    'q',
+    'page',
+    'pageSize',
+    'paging',
+    'sort',
+    'direction',
+  ],
+  'catalog/admin/diet-reviews/export': [
+    'format',
+    'status',
+    'reasons',
+    'sellerId',
+    'scope',
+    'openedFrom',
+    'openedTo',
+    'q',
+    'sort',
+    'direction',
   ],
   'catalog/admin/offer-changes/export': [
     'format',
@@ -2267,6 +2351,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   'catalog/admin/reports/products-missing-details/export': [
     'format',
+    'details',
     'sellerId',
     'familyCode',
     'q',
@@ -2274,6 +2359,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'direction',
   ],
   'catalog/admin/reports/products-missing-details': [
+    'details',
     'sellerId',
     'familyCode',
     'afterId',
@@ -2313,6 +2399,10 @@ const OFFER_REVIEW_REASONS_LIST =
 /** The reasons of a post-publication review row (`reasons` of its list), comma-separated. */
 const POST_REVIEW_REASONS_LIST =
   /^(sample|price-no-reference|price-reference-unavailable|price-recheck-outside|preview-contact-text)(,(sample|price-no-reference|price-reference-unavailable|price-recheck-outside|preview-contact-text)){0,4}$/;
+const DIET_REVIEW_REASON =
+  '(legal-claim|high-risk-allergen|animal-free-claim|energy-mismatch|sample|buyer-report|label-mismatch)';
+/** The Diet review `reasons` filter: one to seven known codes, comma-separated. */
+const DIET_REVIEW_REASONS_LIST = new RegExp(`^${DIET_REVIEW_REASON}(,${DIET_REVIEW_REASON}){0,6}$`);
 /** An instant as the API takes it: ISO 8601 date and time with a zone (`Z` or an offset). */
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/;
 /** At most 200 ids, the cap of a selection. */
@@ -3025,6 +3115,33 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     page: /^[1-9][0-9]{0,4}$/,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
+  'sellers/admin/activity-requests': {
+    view: /^(open|approved|turned-down|withdrawn|all)$/,
+    // A store name prefix, no control characters (the API keys it and checks the length again).
+    q: /^[^\p{Cc}]{1,100}$/u,
+    activityId: UUID,
+    sellerId: UUID,
+    from: ISO_INSTANT,
+    to: ISO_INSTANT,
+    sort: /^(requested|decided)$/,
+    direction: /^(asc|desc)$/,
+    paging: /^(pages|prev-next)$/,
+    page: /^[1-9][0-9]{0,4}$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+  },
+  'sellers/admin/activity-requests/export': {
+    format: /^(csv|xlsx)$/,
+    columns: /^(current|decided-by|request-id)(,(current|decided-by|request-id)){0,2}$/,
+    ids: UUID_LIST_200,
+    view: /^(open|approved|turned-down|withdrawn|all)$/,
+    q: /^[^\p{Cc}]{1,100}$/u,
+    activityId: UUID,
+    sellerId: UUID,
+    from: ISO_INSTANT,
+    to: ISO_INSTANT,
+    sort: /^(requested|decided)$/,
+    direction: /^(asc|desc)$/,
+  },
   'sellers/admin/health-queue/export': {
     format: /^(csv|xlsx)$/,
     columns: /^(seller-id|day)(,(seller-id|day)){0,1}$/,
@@ -3135,6 +3252,33 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     page: /^([1-9]|1[0-9]|20)$/,
     pageSize: /^([1-9]|[1-4][0-9]|50)$/,
     paging: /^(pages|prev-next)$/,
+    sort: /^(opened|decided)$/,
+    direction: /^(asc|desc)$/,
+  },
+  'catalog/admin/diet-reviews': {
+    status: /^(open|approved|rejected|superseded|all)$/,
+    reasons: DIET_REVIEW_REASONS_LIST,
+    sellerId: UUID,
+    scope: /^(platform|seller)$/,
+    openedFrom: ISO_INSTANT,
+    openedTo: ISO_INSTANT,
+    q: QUEUE_SEARCH_TEXT,
+    // The API takes pages 1 to 20 of 1 to 50 rows.
+    page: /^([1-9]|1[0-9]|20)$/,
+    pageSize: /^([1-9]|[1-4][0-9]|50)$/,
+    paging: /^(pages|prev-next)$/,
+    sort: /^(opened|decided)$/,
+    direction: /^(asc|desc)$/,
+  },
+  'catalog/admin/diet-reviews/export': {
+    format: /^(csv|xlsx)$/,
+    status: /^(open|approved|rejected|superseded|all)$/,
+    reasons: DIET_REVIEW_REASONS_LIST,
+    sellerId: UUID,
+    scope: /^(platform|seller)$/,
+    openedFrom: ISO_INSTANT,
+    openedTo: ISO_INSTANT,
+    q: QUEUE_SEARCH_TEXT,
     sort: /^(opened|decided)$/,
     direction: /^(asc|desc)$/,
   },
@@ -3510,6 +3654,9 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(code|status|created|updated|sellers)$/,
     direction: /^(asc|desc)$/,
   },
+  'catalog/admin/brand-picker': {
+    limit: /^[0-9]{1,2}$/,
+  },
   'catalog/admin/topics': {
     status: /^(active|archived)$/,
     group: /^(occasion|cuisine|use)$/,
@@ -3525,6 +3672,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'catalog/admin/reports/products-missing-details/export': {
     format: /^(csv|xlsx)$/,
+    details: /^(required|food)$/,
     sellerId: UUID,
     familyCode: /^[a-z][a-z0-9_-]{0,63}$/,
     q: SEARCH_TEXT,
@@ -3532,6 +3680,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     direction: /^(asc|desc)$/,
   },
   'catalog/admin/reports/products-missing-details': {
+    details: /^(required|food)$/,
     sellerId: UUID,
     familyCode: /^[a-z][a-z0-9_-]{0,63}$/,
     limit: /^[0-9]{1,3}$/,
@@ -3791,6 +3940,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'languages/admin/translation-list/export:ids': 7400,
   'settings/admin/content/blocked-words/export:ids': 7400,
   'sellers/admin/health-queue/export:ids': 7400,
+  'sellers/admin/activity-requests/export:ids': 7400,
   'certification/admin/issuer-requests/export:ids': 7400,
   'certification/admin/seller-certificates/export:ids': 7400,
   'commission-payouts/admin/sellers/:id/ledger/export:ids': 7400,
@@ -3868,6 +4018,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'commission-payouts/admin/sellers/:id/ledger/export',
   'commission-payouts/admin/sellers/:id/payout-holds/export',
   'sellers/admin/:id/activity/export',
+  // Business activities v2 phase 3: a bad `ids` or filter refuses, never widens the file.
+  'sellers/admin/activity-requests/export',
 ]);
 
 /** The first known key of a strict target whose value cannot cross, or null. */

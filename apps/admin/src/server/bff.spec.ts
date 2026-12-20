@@ -712,6 +712,27 @@ describe('relay allowlist for seller decisions', () => {
     expect((await relay(config, extra, [...path.split('/'), 'extra'], fetchImpl)).status).toBe(404);
   });
 
+  it('relays the brand picker read with its search and limit only (brands v2 phase 4)', async () => {
+    const path = 'catalog/admin/brand-picker';
+    const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
+    const upstream = () => {
+      const target = fetchImpl.mock.calls.at(-1)?.[0];
+      return target instanceof Request ? target.url : String(target);
+    };
+    const ask = (query: string) =>
+      relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/${path}${query}`, { headers: sameOrigin }),
+        path.split('/'),
+        fetchImpl,
+      );
+    expect((await ask('?search=Acme+Tea&limit=20&status=draft')).status).toBe(200);
+    expect(upstream()).toBe('http://api.test/catalog/admin/brand-picker?search=Acme+Tea&limit=20');
+    expect((await ask('?limit=abc')).status).toBe(200);
+    expect(upstream()).toBe('http://api.test/catalog/admin/brand-picker');
+    expect((await call('POST', path)).status).toBe(404);
+  });
+
   it('relays the AI Gateway history with its code and limit, and drops anything else', async () => {
     const path = 'settings/admin/ai-gateway/history';
     const modelsPath = 'settings/admin/ai-models/history';
@@ -5110,6 +5131,7 @@ describe('relay of the saved views of the Sales lists', () => {
     'admin.catalog.review-queue',
     'admin.catalog.offer-changes',
     'admin.catalog.offer-post-reviews',
+    'admin.catalog.diet-reviews',
     'admin.catalog.products-missing-details',
     'admin.pricing.price-holds',
     'admin.security.alerts',
@@ -6148,6 +6170,44 @@ describe('relay of the Offer review queue (risk-based Offer approval slice 5)', 
   });
 
   it.each([
+    ['GET', 'catalog/admin/diet-reviews'],
+    ['GET', 'catalog/admin/diet-reviews/export'],
+    ['GET', `catalog/admin/diet-reviews/${id}`],
+    ['POST', `catalog/admin/diet-reviews/${id}/approve`],
+    ['POST', `catalog/admin/diet-reviews/${id}/reject`],
+    ['POST', 'catalog/admin/diet-reviews/bulk-approve'],
+  ])('relays the Diet review route %s %s (DA3)', async (method, path) => {
+    expect((await sendOffer(method, path)).status).toBe(200);
+  });
+
+  it.each([
+    ['PUT', `catalog/admin/diet-reviews/${id}/approve`],
+    ['POST', 'catalog/admin/diet-reviews/nope/reject'],
+    ['POST', 'catalog/admin/diet-reviews/bulk-reject'],
+    ['POST', 'catalog/admin/diet-reviews'],
+    ['DELETE', `catalog/admin/diet-reviews/${id}`],
+  ])('refuses the Diet review route %s %s without calling the API', async (method, path) => {
+    const { status, upstream } = await sendOffer(method, path);
+    expect(status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('passes the Diet review filters and drops a value the API would refuse', async () => {
+    upstreamOk();
+    const good =
+      'status=rejected&reasons=legal-claim,sample&scope=seller&q=rice&sort=decided&direction=desc&page=2&pageSize=50&paging=pages';
+    const ok = await sendOffer('GET', `catalog/admin/diet-reviews?${good}`);
+    expect(ok.upstream.mock.calls[0]?.[0]).toBe(
+      'http://api.test/catalog/admin/diet-reviews?status=rejected&reasons=legal-claim%2Csample' +
+        '&scope=seller&q=rice&page=2&pageSize=50&paging=pages&sort=decided&direction=desc',
+    );
+    for (const query of ['status=closed', 'reasons=nope', 'scope=all', 'pageSize=51', 'page=21']) {
+      const bad = await sendOffer('GET', `catalog/admin/diet-reviews?${query}`);
+      expect(bad.upstream.mock.calls[0]?.[0]).toBe('http://api.test/catalog/admin/diet-reviews');
+    }
+  });
+
+  it.each([
     ['PUT', `catalog/admin/offer-post-reviews/${id}/approve`],
     ['POST', `catalog/admin/offer-post-reviews/${id}/reject`],
     ['POST', 'catalog/admin/offer-post-reviews/nope/take-down'],
@@ -6443,5 +6503,35 @@ describe('relay of the brand history', () => {
     expect(upstream.mock.calls[0]?.[0]).toBe(`${base}?after=${ROW}&limit=21`);
     await relay(config, get('?limit=51&after=7'), path, upstream);
     expect(upstream.mock.calls[1]?.[0]).toBe(base);
+  });
+});
+
+describe('relay of the Missing details Food data view (diet and allergen DA3)', () => {
+  const get = (target: string, query: string) =>
+    new Request(`http://admin.localhost:3002/api/${target}${query}`, {
+      method: 'GET',
+      headers: sameOrigin,
+    });
+  const forwarded = async (path: string[], query: string) => {
+    const upstream = upstreamOk();
+    await relay(config, get(path.join('/'), query), path, upstream);
+    return Object.fromEntries(new URL(upstream.mock.calls[0]?.[0] as string).searchParams);
+  };
+  const LIST = ['catalog', 'admin', 'reports', 'products-missing-details'];
+  const EXPORT = [...LIST, 'export'];
+
+  it('forwards details=food and details=required to the list and the export', async () => {
+    for (const path of [LIST, EXPORT]) {
+      for (const details of ['food', 'required']) {
+        expect((await forwarded(path, `?details=${details}`))['details']).toBe(details);
+      }
+    }
+  });
+
+  it('drops another kind of details', async () => {
+    for (const path of [LIST, EXPORT]) {
+      expect(await forwarded(path, '?details=all')).toEqual({});
+      expect(await forwarded(path, '?details=FOOD')).toEqual({});
+    }
   });
 });

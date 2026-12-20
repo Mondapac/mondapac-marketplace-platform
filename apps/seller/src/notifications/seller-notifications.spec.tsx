@@ -335,6 +335,24 @@ describe('SellerNotifications drawer', () => {
       `/products/${PRODUCT}`,
     ],
     [
+      'a brand proposal turned down',
+      {
+        kind: 'seller.brand-proposal-decided',
+        params: { brandId: VARIANT, outcome: 'turned-down' },
+      },
+      /Your brand proposal was not accepted/,
+      '/products',
+    ],
+    [
+      'a brand proposal approved',
+      {
+        kind: 'seller.brand-proposal-decided',
+        params: { brandId: VARIANT, outcome: 'approved' },
+      },
+      /Your brand proposal was approved and is in the brand list/,
+      '/products',
+    ],
+    [
       'a tag suspended',
       {
         kind: 'seller.offer-tag-changed',
@@ -375,6 +393,15 @@ describe('SellerNotifications drawer', () => {
       { kind: 'seller.delivery-problem', params: {} },
       /A customer said an order did not arrive in good order/,
       '/reviews',
+    ],
+    [
+      'a turned-down business activity change',
+      {
+        kind: 'seller.activity-request-decided',
+        params: { requestId: VARIANT, outcome: 'turned-down' },
+      },
+      /Your business activity change was not approved/,
+      '/settings/store-profile#business-activities',
     ],
   ])('opens %s on its page', async (_label, over, text, href) => {
     counts = [{ unread: 1, newest: null }];

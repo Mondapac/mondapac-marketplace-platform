@@ -393,6 +393,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['extra_activity_ids', 'main_activity_id', 'requested_at', 'requested_by'],
     },
     'sellers.seller_business_activity_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Business activities v2 phase 3: a seller's change request; only its decision columns change.
+    'sellers.seller_activity_change_requests': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['decided_at', 'decided_by', 'decision_reason', 'status', 'version'],
+    },
     // Offer approval slice 4 (ADR-0051 decision 4): the Offer review flag change log is insert-only.
     'sellers.offer_review_flag_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Multi-culture package 2 (ADR-0047 decision 3): a membership is never deleted; a request, a
@@ -1264,6 +1269,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'customers.addresses': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['content_ciphertext', 'is_default', 'updated_at'],
+    },
+    // Diet and allergen DA5: a buyer saves (sealed content and consent) and removes their own food
+    // preferences, only with consent; the erasure removes them with the account.
+    'customers.food_preferences': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'consent_source',
+        'consent_version',
+        'consented_at',
+        'content_ciphertext',
+        'updated_at',
+      ],
     },
     // Customers (package 5a): the account deletion setting is insert-only versions (the reason is
     // part of the audit evidence); the outbox is immutable to the application except the relay's
@@ -2171,6 +2188,21 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'catalog.offer_post_review_reasons': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Diet and allergen DA2: a Diet review row gains reasons while open and is decided once; its
+    // product, revision and facts fingerprint never move.
+    'catalog.product_diet_reviews': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'decided_at',
+        'decided_by_account_id',
+        'note',
+        'reasons',
+        'reject_reason',
+        'status',
+        'updated_at',
+        'version',
+      ],
+    },
     // Slice 4: a standing moves its probation state and version, never its identity; credits and
     // the category flag change log are insert-only; a category's flags move with their at/by.
     'catalog.seller_review_standings': {

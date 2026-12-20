@@ -328,6 +328,23 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   FoodFactsWarning: { noCustomerText: 'a warning code' },
   FoodFactsCheck: { noCustomerText: 'issue and warning codes' },
   ComputedDietThresholds: { noCustomerText: 'three numbers of the Market' },
+  FingerprintFacts: {
+    noCustomerText:
+      'FoodFacts plus the ingredients attribute value, read to fingerprint the facts; never written',
+  },
+  DietReviewState: {
+    noCustomerText:
+      'ids, codes, a fingerprint and the admin note (never shown to a buyer or the seller)',
+  },
+  DietReview: { noCustomerText: 'aggregate class around DietReviewState' },
+  DietFactsReviewState: { noCustomerText: 'a flag and a decision code of the queue' },
+  VocabularyOption: {
+    noCustomerText:
+      'a copy of an AttributeOption read back for the buyer; the labels are checked where the option is saved',
+  },
+  FoodVocabularyEntry: { noCustomerText: 'a kernel code and the label of its AttributeOption' },
+  FoodVocabularyGroup: { noCustomerText: 'kernel codes' },
+  FoodVocabulary: { noCustomerText: 'lists of FoodVocabularyEntry and FoodVocabularyGroup, codes' },
   SellUnitOutcome: { noCustomerText: 'lists of SellUnitState' },
   ImportColumn: { noCustomerText: 'fixed header names of the import template' },
   IgnoredColumn: { noCustomerText: 'a header of the file, shown to the admin only' },
@@ -455,6 +472,13 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText:
       "a seller's value suggestion: ids, status codes, times and the seller's own text, shown to admins only; an approval writes the value's labels through the attribute editor, which claim-checks them",
   },
+  BrandProposalMailFacts: {
+    noCustomerText:
+      'facts of the one mail to a seller about their brand proposal; never shown to buyers',
+  },
+  BrandProposalMail: {
+    noCustomerText: 'the plain-text mail to a seller; never shown to buyers',
+  },
   SuggestionNoticeFacts: {
     noCustomerText: 'facts of the one mail to a seller about a suggestion; never shown to buyers',
   },
@@ -580,6 +604,11 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   ActivityRevisionRecord: {
     noCustomerText: 'a stored revision of a business activity; see ActivityDefinition',
   },
+  // Activity names for the sellers' change-request queue (business activities v2, phase 3).
+  BusinessActivityLabel: {
+    noCustomerText:
+      'the code, default-locale name and status of a business activity, read from BusinessActivityState; admin panel only',
+  },
   RateVerdict: { noCustomerText: 'numbers' },
   SavedFilter: {
     noCustomerText:
@@ -616,6 +645,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
       "a locale, a kind and the product's own stored description detail, read back to its form",
   },
   CatalogBatchTooLarge: { noCustomerText: 'refusal code' },
+  CatalogUnavailable: { noCustomerText: 'refusal code' },
   CategoryAttributeLinkState: { noCustomerText: 'ids, attribute codes and counts; no text' },
   EffectiveAttributes: { noCustomerText: 'ids and attribute codes of a resolution; no text' },
   EffectiveFilter: { noCustomerText: 'an attribute code and a category id; no text' },

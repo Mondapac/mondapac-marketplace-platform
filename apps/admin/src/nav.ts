@@ -75,6 +75,17 @@ export const adminNav: NavConfig = {
       anyOf: ['catalog.product.view'],
       badgeSource: 'inbox-offer-reviews',
     },
+    // The Diet review queue of food facts (diet and allergen DA3): legal claims, high-risk
+    // allergens and the sample, checked against the pack label.
+    {
+      id: 'diet-reviews',
+      icon: 'inbox',
+      labelKey: 'nav.diet-reviews',
+      href: '/diet-reviews',
+      group: 'inbox',
+      badgeSource: 'inbox-diet-reviews',
+      anyOf: ['catalog.product.view'],
+    },
     {
       id: 'price-holds',
       icon: 'clock',

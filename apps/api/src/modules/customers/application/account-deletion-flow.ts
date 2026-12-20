@@ -370,7 +370,7 @@ export interface ExecuteAccountDeletionsOutput {
  * links deleted; `already-erased` on a re-run), recording the request id in its audit row; (6)
  * engagement forgets the account and reviews detaches the author of the account's reviews and
  * ratings (they stay as "Former customer", owner decisions ح6 and ن11); (7) one unit deletes the
- * account's `customers.addresses` rows, closes the request `completed` (only from `executing`, and only this run's claim),
+ * account's `customers.addresses` rows and food preferences, closes the request `completed` (only from `executing`, and only this run's claim),
  * and writes the audit row and the outbox event. A failure in a step leaves the request
  * `executing`; the next run after the claim is stale repeats the steps. Orders, tax invoices and
  * payments stay (ids only). Logs ids and counts only.
@@ -504,14 +504,25 @@ export async function executeAccountDeletions(
         failed += 1;
         continue;
       }
+      // The buyer's own rows first, in a READ COMMITTED unit of its own: the address-book lock is
+      // taken first, and each delete then sees every row a writer that held the lock committed (a
+      // serializable unit takes its snapshot before it waits for the lock, so it would miss one).
+      // A writer that waits for the lock after this unit finds the key destroyed and saves nothing
+      // (food preferences seal under the lock). Safe to repeat when the closing unit below fails.
+      const removed = await deps.unitOfWork.run<boolean, never>(market, async () => {
+        await deps.addresses.lockBook(market, request.accountId);
+        await deps.addresses.removeAllOf(market, request.accountId);
+        await deps.foodPreferences.remove(market, request.accountId);
+        return ok(true);
+      });
+      if (!removed.ok) {
+        failed += 1;
+        continue;
+      }
       const closed = await deps.unitOfWork.run<boolean, never>(
         market,
         async () => {
           const now = deps.clock.now();
-          // The address-book lock first: a parallel add runs at READ COMMITTED, which a
-          // serializable delete cannot see, so without it an add could outlive the erasure.
-          await deps.addresses.lockBook(market, request.accountId);
-          await deps.addresses.removeAllOf(market, request.accountId);
           await deps.readModels.removeAllOf(market, request.accountId);
           if (!(await deps.requests.complete(market, request.id, claimedAt, now))) return ok(false);
           await deps.audit.record(

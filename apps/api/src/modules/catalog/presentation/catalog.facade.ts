@@ -10,6 +10,8 @@ import type { OfferSellUnitsQuery } from '../application/use-cases/offer-sell-un
 import type { OfferListingsQuery } from '../application/use-cases/offer-listings.use-case';
 import type { OfferListingsSystemQuery } from '../application/use-cases/offer-listings-system.use-case';
 import type { OfferBadgesQuery } from '../application/use-cases/offer-badges.use-case';
+import type { DietFactsQuery } from '../application/use-cases/diet-facts.use-case';
+import type { DietFactsSystemQuery } from '../application/use-cases/diet-facts-system.use-case';
 import type { PublishedProductQuery } from '../application/use-cases/published-product.use-case';
 import type { BrandProductIdsQuery } from '../application/use-cases/brand-product-ids.use-case';
 import type { PublishedProductImagesQuery } from '../application/use-cases/published-product-images.use-case';
@@ -21,6 +23,8 @@ import type {
   BrandProductIds,
   CatalogBatchTooLarge,
   CatalogFacade,
+  CatalogUnavailable,
+  OfferDietFactsMap,
   CatalogValidationFailed,
   OfferBadgesMap,
   OfferListingsMap,
@@ -46,6 +50,8 @@ export interface CatalogFacadeUseCases {
   readonly offerListings: OfferListingsQuery;
   readonly offerListingsSystem: OfferListingsSystemQuery;
   readonly offerBadges: OfferBadgesQuery;
+  readonly dietFacts: DietFactsQuery;
+  readonly dietFactsSystem: DietFactsSystemQuery;
   readonly publishedProduct: PublishedProductQuery;
   readonly brandProductIds: BrandProductIdsQuery;
   readonly publishedProductImages: PublishedProductImagesQuery;
@@ -155,6 +161,21 @@ export class CatalogFacadeImplementation implements CatalogFacade {
     offerIds: readonly Id<'Offer'>[],
   ): Promise<Result<OfferBadgesMap, AccessDenied | CatalogValidationFailed>> {
     return this.useCases.offerBadges.execute(context, { offerIds });
+  }
+
+  dietFacts(
+    context: CallContext,
+    offerIds: readonly Id<'Offer'>[],
+  ): Promise<
+    Result<
+      OfferDietFactsMap,
+      AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge | CatalogUnavailable
+    >
+  > {
+    // Which of the pair; the gate still checks the rule.
+    const useCase =
+      context.actor.kind === 'system' ? this.useCases.dietFactsSystem : this.useCases.dietFacts;
+    return useCase.execute(context, { offerIds });
   }
 
   publishedProduct(

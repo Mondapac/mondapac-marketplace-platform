@@ -60,6 +60,7 @@
     "setting": {
       "support-email": "Support email address",
       "support-email-words": "contact, help, customer support, email address",
+      "food-buyer-display": "Diet and allergen data shown to buyers",
       "assistant-enabled": "Assistant switched on",
       "assistant-audience": "Show to",
       "assistant-welcome": "Welcome message",
@@ -70,6 +71,7 @@
       "wallet-state": "Wallet state",
       "wallet-state-words": "store credit, pause, freeze, turn off",
       "two-step": "Two-step sign-in",
+      "food-buyer-display-words": "allergens, allergy, diet, food preferences, buyer site, on, off",
       "assistant-enabled-words": "smart assistant, on, off, chat",
       "assistant-audience-words": "smart assistant, who sees, visitors, rollout",
       "assistant-welcome-words": "smart assistant, greeting",
@@ -159,7 +161,8 @@
     "deletion-requests": "Deletion requests",
     "customer-attributions": "Suspicious attributions",
     "offer-reviews": "Offer reviews",
-    "translations": "Translations"
+    "translations": "Translations",
+    "diet-reviews": "Diet reviews"
   },
   "home": {
     "title": "Dashboard",
@@ -662,7 +665,8 @@
       },
       "sellers": {
         "applications": "Seller applications",
-        "health-queue": "Sellers needing a look"
+        "health-queue": "Sellers needing a look",
+        "activity-requests": "Business activity change requests"
       },
       "reviews": {
         "held": "Reviews held for a moderator",
@@ -3497,7 +3501,7 @@
         "hidden": "Sellers and customers don't see this type yet.",
         "proposed-by-you": "Proposed by you",
         "proposed-by-other": "Proposed by another admin",
-        "on": "on {date} (UTC)",
+        "on": "on",
         "reason": "Reason",
         "no-issuer": "No issuer of this type is active. Certificates of this type can't be approved until one is.",
         "add-issuer": "Add an issuer",
@@ -3525,7 +3529,8 @@
             "button": "Withdraw proposal",
             "body": "The proposal is closed and the code can't be used again."
           }
-        }
+        },
+        "utc": "{time} UTC"
       }
     }
   },
@@ -5341,6 +5346,7 @@
         "orders": "Orders",
         "delivery": "Delivery",
         "catalogue": "Catalogue",
+        "food": "Food & diet",
         "storefront": "Storefront",
         "money": "Money & tax",
         "marketing": "Marketing",
@@ -5371,6 +5377,7 @@
         "promotions": "Promotion rules",
         "review-policy": "Approval rules",
         "offer-review": "Offer review",
+        "food-data": "Food data",
         "order-acceptance": "Order acceptance",
         "emergency-stop": "Emergency stop",
         "reviews": "Buyer reviews",
@@ -5395,6 +5402,7 @@
         "promotions": "Promotions,discounts,free delivery,first order",
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
+        "food-data": "Allergens,allergy,diet,food,nutrition,Food preferences,label photo,barcode,low sugar,low salt,low carb,free from",
         "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready",
         "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0",
         "reviews": "Reviews,ratings,stars,buyer reviews,moderation,publish,seller reply,emergency stop",
@@ -5428,6 +5436,7 @@
         "roles": "Sets of permissions to give admins",
         "review-policy": "Which changes a second admin must review",
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
+        "food-data": "Whether buyers see diet and allergen data, and how sellers fill it",
         "order-acceptance": "Whether sellers accept each order by hand, and how long they have",
         "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident",
         "reviews": "Whether buyers review products and rate sellers, how reviews are checked, and what sellers may do",
@@ -6712,6 +6721,15 @@
       }
     },
     "productForm": {
+      "brand": {
+        "help": "Pick the brand from the list. If it is not there, type it as it is written on the pack.",
+        "list": "Brands in the list",
+        "loading": "Finding brands…",
+        "alias": "Also written as {alias}",
+        "linked": "Linked to the brand {name}.",
+        "will-link": "Will be linked to the brand {name}.",
+        "unlinked": "Not in the brand list. The text is kept and shows on Unlinked names."
+      },
       "back": "Back to products",
       "loading": "Loading the product",
       "load-failed": "The product could not be loaded.",
@@ -11497,7 +11515,7 @@
           "change": "change the blocked words list"
         },
         "food-data": {
-          "change": "change the Allergen data entry settings"
+          "change": "change the Food data settings"
         },
         "business-details": {
           "change": "change the business details"
@@ -15118,6 +15136,192 @@
         "inherited": "{name} (included with its department)",
         "help": "Ticking a department includes all its categories and everything below them. Tick a category alone to reach only that branch."
       }
+    },
+    "requests-button": "Requests ({count, number})",
+    "requests-button-plain": "Requests",
+    "requests": {
+      "title": "Activity change requests",
+      "back": "All activities",
+      "no-access": "You do not have access to activity change requests.",
+      "none": "None",
+      "unknown-activity": "Unknown activity",
+      "unnamed-store": "A store",
+      "current": "{main} (main){count, plural, =0 {} other {, {others}}}",
+      "change": {
+        "main": "Main activity: {from} to {to}",
+        "added": "Adds: {names}",
+        "removed": "Removes: {names}",
+        "none": "No change"
+      },
+      "status": {
+        "open": "Open",
+        "approved": "Approved",
+        "turned-down": "Turned down",
+        "withdrawn": "Withdrawn"
+      },
+      "decider": {
+        "staff": "Staff",
+        "seller": "The seller",
+        "person": "A person"
+      },
+      "cancel": "Cancel",
+      "reason": "Reason for the seller",
+      "reason-help": "The seller reads this in an email and in the seller panel. Do not include personal details.",
+      "reason-optional": "Note (optional)",
+      "reason-approve-help": "Kept in the store's change log. The seller does not see it.",
+      "actions": {
+        "approve": "Approve…",
+        "turn-down": "Turn down…"
+      },
+      "dialog": {
+        "note": "Seller's note:",
+        "approve": {
+          "title": "Approve activity change",
+          "confirm": "Approve change",
+          "body": "Approve the change for {store}? The store then carries the requested activities, and what it can sell changes with them. The seller gets an email. You will be asked for a two-step code."
+        },
+        "turn-down": {
+          "title": "Turn down activity change",
+          "confirm": "Turn down request",
+          "body": "Turn down the change for {store}? The store keeps its activities. The seller reads your reason."
+        }
+      },
+      "decided": {
+        "approved": "Change approved. The seller will get an email.",
+        "approved-unchanged": "Request approved. The store already had these activities. The seller will get an email.",
+        "turned-down": "Request turned down. The seller will get an email."
+      },
+      "error": {
+        "invalid": "Check the details and try again.",
+        "not-active": "One of the requested activities is no longer active. Turn the request down, or make the activity active again first.",
+        "stale": "This request was decided, withdrawn or changed meanwhile. The list is read again.",
+        "denied": "You cannot decide activity change requests.",
+        "throttled": "Too many requests. Try again in a moment.",
+        "csrf": "Your session needs a refresh. Reload the page.",
+        "unavailable": "The service is not reachable. Try again.",
+        "unknown": "The decision could not be saved."
+      },
+      "bulk": {
+        "approve": "Approve ticked…",
+        "turn-down": "Turn down ticked…",
+        "reason": {
+          "activity-request_not-open": "{count, plural, one {# request was decided or withdrawn meanwhile.} other {# requests were decided or withdrawn meanwhile.}}",
+          "conflict_stale": "{count, plural, one {# request changed meanwhile.} other {# requests changed meanwhile.}}",
+          "validation_failed": "{count, plural, one {# request asks for an activity that is no longer active.} other {# requests ask for an activity that is no longer active.}}"
+        },
+        "dialog": {
+          "approve": {
+            "title": "Approve {count, plural, one {# activity change} other {# activity changes}}?",
+            "body": "Each ticked store then carries the activities it asked for. A request decided meanwhile is skipped. Sellers get an email. You will be asked for a two-step code.",
+            "confirm": "Approve {count, plural, one {# request} other {# requests}}"
+          },
+          "turn-down": {
+            "title": "Turn down {count, plural, one {# activity change} other {# activity changes}}?",
+            "body": "Every ticked request is closed with the reason you write, and the sellers read it. The stores keep their activities.",
+            "confirm": "Turn down {count, plural, one {# request} other {# requests}}"
+          }
+        }
+      },
+      "list": {
+        "title": "Activity change requests",
+        "search": {
+          "label": "Search change requests",
+          "placeholder": "Store name"
+        },
+        "chip-search": "Store name starts with {text}",
+        "tabs": "Change request views",
+        "tab": {
+          "open": "Open",
+          "approved": "Approved",
+          "turned-down": "Turned down",
+          "withdrawn": "Withdrawn",
+          "all": "All"
+        },
+        "filter": {
+          "title": "Filter change requests",
+          "name": {
+            "activityId": "Activity",
+            "when": "Requested"
+          }
+        },
+        "sort": {
+          "by": "Sort by",
+          "order": "Order",
+          "field": {
+            "requested": "Date requested",
+            "decided": "Date decided"
+          },
+          "date": {
+            "first": "Oldest first",
+            "second": "Newest first"
+          }
+        },
+        "sorted": "Sorted by {field}, {order}",
+        "col": {
+          "store": "Store",
+          "change": "Change",
+          "note": "Seller's note",
+          "current": "Activities now",
+          "requested": "Requested",
+          "decided": "Decided",
+          "reason": "Reason",
+          "decided-by": "Decided by",
+          "status": "Status"
+        },
+        "loading": "Loading change requests",
+        "match": "{count, plural, one {# request matches} other {# requests match}}",
+        "range": "{from}–{to} of {total}",
+        "too-many": "More than {limit} requests match. Add a filter to see the rest.",
+        "no-access": "You do not have access to activity change requests.",
+        "error": {
+          "unavailable": "The change requests could not be loaded.",
+          "refused": "The search or filter cannot be used. Change it and try again."
+        },
+        "empty": {
+          "title": "No change requests here.",
+          "body": "When a seller asks to change their business activities, the request shows here.",
+          "no-match": "No requests match.",
+          "no-match-help": "Change the search or the filters, or clear them."
+        },
+        "select": {
+          "page": "Select all requests on this page",
+          "page-short": "Select all on this page",
+          "row": "Select {name}"
+        },
+        "selection": {
+          "selected": "{count, plural, one {# request selected} other {# requests selected}}",
+          "all": "{count, plural, one {The # matching request is selected} other {All # matching requests are selected}}",
+          "all-open": "All matching requests are selected",
+          "select-all": "Select all {count, number} matching",
+          "select-all-open": "Select all matching",
+          "clear": "Clear selection"
+        },
+        "actions": {
+          "header": "Actions",
+          "for": "Actions for {name}"
+        },
+        "bulk": {
+          "button": "Bulk action",
+          "selected": "{count, plural, one {# request selected} other {# requests selected}}",
+          "all-open": "All matching requests selected",
+          "export": "Export…"
+        },
+        "export": {
+          "title": "Export change requests",
+          "body": "The file holds every request the current view and filters match.",
+          "legend": "File format",
+          "csv": "CSV",
+          "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+          "xlsx": "XLSX",
+          "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+          "confirm": "Export",
+          "cancel": "Cancel",
+          "pending": "Preparing the file",
+          "done": "File downloaded",
+          "too-large": "More than {max} requests match. Narrow the filter and export again.",
+          "unavailable": "The file could not be made. Try again in a moment."
+        }
+      }
     }
   },
   "blog": {
@@ -16055,13 +16259,13 @@
       "body": "You can view attributes. Ask a Platform Administrator to change them."
     },
     "missing-details": {
-      "label": "Products missing required details",
+      "label": "Products missing details",
       "storage-temperature": "Storage temperature",
       "loading": "Loading products",
       "load-error": "We could not load the report.",
       "info": {
         "title": "These products stay on sale",
-        "body": "These products lack a detail that is now asked for, such as a required attribute or the storage temperature. The seller is refused at the next submit until it is filled."
+        "body": "These products lack a detail that is now asked for. Required details, such as a required attribute or the storage temperature, must be filled before the seller’s next submit is accepted. Food data gaps, such as an incomplete allergen list or a missing nutrition panel, never block a submit."
       },
       "unreadable": {
         "title": "Some attribute sets could not be read",
@@ -16127,11 +16331,12 @@
         "preview-lead": "We have added new required details for some product categories. The products below are still on sale, and nothing changes for buyers right now. The next time you update one of them, you will need to fill in these details:"
       },
       "list": {
-        "title": "Products missing required details",
-        "intro": "Published products that lack a detail now asked for, such as a required attribute or the storage temperature. They stay on sale; the seller is refused at the next submit until it is filled.",
+        "title": "Products missing details",
+        "intro": "These products lack a detail that is now asked for. Required details, such as a required attribute or the storage temperature, must be filled before the seller’s next submit is accepted. Food data gaps, such as an incomplete allergen list or a missing nutrition panel, never block a submit.",
         "tabs": "Report views",
         "tab": {
-          "all": "All"
+          "required": "Required details",
+          "food": "Food data"
         },
         "search": {
           "label": "Search products",
@@ -16177,8 +16382,8 @@
           "refused": "The search cannot be used. Change it and try again."
         },
         "empty": {
-          "title": "No products are missing required details",
-          "body": "Every published product has a value for each required detail of its attribute set.",
+          "title": "Nothing is missing in this view",
+          "body": "Every published product in this view has the details it asks for.",
           "no-match": "No products match",
           "no-match-help": "Change the search or clear it."
         },
@@ -16208,7 +16413,8 @@
           "email": "Email sellers…",
           "email-none": "The selected products have no seller to email.",
           "export-selected": "Export selected as CSV",
-          "export": "Export…"
+          "export": "Export…",
+          "email-food": "Food data gaps are not emailed to sellers. Open the product, or ask the seller another way."
         },
         "partial": {
           "title": "Only part of the Market was read",
@@ -16229,7 +16435,12 @@
           "too-large": "More than {max} products match, so the file can't be made. Narrow the search or filters and export again.",
           "unavailable": "The file could not be made. Try again in a moment."
         }
-      }
+      },
+      "food-gap": {
+        "allergens": "Allergen list incomplete",
+        "nutrition": "Nutrition panel missing"
+      },
+      "not-emailed-food": "Not emailed for food data"
     },
     "waiting": {
       "label": "Requests waiting for a second administrator",
@@ -21646,6 +21857,25 @@
           }
         ]
       },
+      "catalog-business-activities-requests": {
+        "title": "Activity change requests",
+        "about": "Approved sellers ask here to change their business activities. Approving one changes what the store can sell; turning one down keeps its activities.",
+        "good": [
+          "Approving asks for a two-step code.",
+          "The seller reads the reason you give when you turn a request down.",
+          "A store has at most one open request."
+        ],
+        "related": [
+          {
+            "label": "Business activities",
+            "href": "/catalog/business-activities"
+          },
+          {
+            "label": "Sellers",
+            "href": "/sellers"
+          }
+        ]
+      },
       "customers": {
         "title": "Customers",
         "about": "Every buyer account in this Market. Open a customer to see orders, wallet, sign-ins and consent.",
@@ -22147,6 +22377,16 @@
         ],
         "related": []
       },
+      "settings-food-data": {
+        "title": "Food data",
+        "about": "Whether buyers see diet and allergen data and the Food preferences page, how sellers enter food facts, and the numbers behind the low sugar, low salt and low carb labels.",
+        "good": [
+          "Saving asks for a fresh two-step code.",
+          "Buyer display stays off until you switch it on.",
+          "Each change is kept in the history and the audit log."
+        ],
+        "related": []
+      },
       "settings-delivery": {
         "title": "Delivery rules",
         "about": "Which delivery methods the Market offers and when same-day orders close.",
@@ -22550,6 +22790,25 @@
           {
             "label": "Duplicate brands",
             "href": "/catalog/brands/duplicates"
+          }
+        ]
+      },
+      "diet-reviews": {
+        "title": "Diet reviews",
+        "about": "Products whose food facts need a check against the pack label before free-from facts and diet labels show to buyers.",
+        "good": [
+          "Open a row to compare the facts with the label, then approve or reject. A reject needs a reason, which the seller sees.",
+          "Until a row is approved, buyers see what the product contains but no free-from facts or diet labels.",
+          "You cannot decide food facts your own account entered."
+        ],
+        "related": [
+          {
+            "label": "Food data settings",
+            "href": "/settings/food-data"
+          },
+          {
+            "label": "Missing details",
+            "href": "/catalog/attributes?tab=missing-details"
           }
         ]
       }
@@ -23098,6 +23357,75 @@
       "unknown": "Something went wrong. Try again."
     },
     "categories-link": "Flagged categories"
+  },
+  "food-data-settings": {
+    "title": "Food data",
+    "permission-view": "View the Food data settings",
+    "load-failed": "The Food data settings could not be loaded.",
+    "read-only": "You can see these settings but not change them.",
+    "version-defaults": "Starting values, never changed",
+    "changed-before": "Changed before",
+    "saved": "Food data settings saved.",
+    "invalid-number": "Enter a whole number from {min} to {max}.",
+    "state": {
+      "on": "On",
+      "off": "Off"
+    },
+    "filter-intro": "Buyers can filter a category by \"free from\" only when enough of its products have a complete allergen statement.",
+    "section": {
+      "buyers": "Buyer site",
+      "entry": "How sellers enter the data",
+      "labels": "Computed labels",
+      "filter": "Free from filter"
+    },
+    "buyers-intro": "Keep this off until the Market's allergen data is ready to show.",
+    "entry-intro": "Sellers can always type the data by hand.",
+    "labels-intro": "A product reads \"low\" only at or under these values. Check them against the Market's food code before switching the buyer site on.",
+    "food-buyer-display": {
+      "label": "Show diet and allergen data to buyers",
+      "help": "On: product pages show allergens and diets, buyers can filter by them, and the Food preferences page is in their account. Off: buyers see none of it."
+    },
+    "food-entry-label-photo": {
+      "label": "Read from label photo, seller confirms",
+      "help": "AI reads the pack label and fills the form; the seller checks every value."
+    },
+    "food-entry-barcode": {
+      "label": "Barcode lookup, seller confirms",
+      "help": "Fill the form from an open product database by barcode; the seller checks every value.",
+      "help-pending": "Not available yet: the database's licence is still being checked."
+    },
+    "label-read": {
+      "ai-stopped": "Label reading works only when the AI emergency stop is off.",
+      "capability-missing": "Label reading works once the label reading AI capability is set up.",
+      "capability-off": "Label reading works once the label reading AI capability is switched on.",
+      "unreadable": "The label reading status could not be read."
+    },
+    "food-low-sugar-max-g": {
+      "label": "Low sugar: maximum sugars (g per 100 g or 100 mL)",
+      "help": "From {min} to {max}."
+    },
+    "food-low-salt-max-mg": {
+      "label": "Low salt: maximum sodium (mg per 100 g or 100 mL)",
+      "help": "From {min} to {max}."
+    },
+    "food-low-carb-max-g": {
+      "label": "Low carb: maximum carbohydrate (g per 100 g or 100 mL)",
+      "help": "From {min} to {max}."
+    },
+    "food-free-from-coverage-percent": {
+      "label": "Coverage needed to offer a Free from filter (%)",
+      "help": "A category offers a \"free from\" filter once this share of its products, from {min} to {max} %, has a complete statement."
+    },
+    "error": {
+      "invalid": "One of these values isn't allowed.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    }
   },
   "order-acceptance-settings": {
     "title": "Order acceptance",
@@ -25673,5 +26001,247 @@
     "retry": "Try again",
     "load-more": "Show older changes",
     "more-failed": "Older changes could not be loaded."
+  },
+  "diet-review": {
+    "title": "Diet reviews",
+    "no-access": "Your role cannot see the diet review. It needs the {permission} permission.",
+    "list": {
+      "title": "Diet reviews",
+      "search": {
+        "label": "Search diet reviews",
+        "placeholder": "Product name, code or store",
+        "invalid": "Enter at least 2 characters."
+      },
+      "tabs": "Diet review views",
+      "tab": {
+        "open": "Open",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "superseded": "Replaced",
+        "all": "All"
+      },
+      "filter": {
+        "title": "Filter diet reviews",
+        "name": {
+          "reasons": "Reason",
+          "scope": "Product type",
+          "age": "Open longer than",
+          "sellerId": "Store"
+        },
+        "scope": {
+          "seller": "Seller products",
+          "platform": "Platform products"
+        },
+        "age": {
+          "older-24h": "24 hours",
+          "older-48h": "48 hours",
+          "older-7d": "7 days"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "opened": "Opened",
+          "decided": "Decided"
+        },
+        "opened": {
+          "first": "Oldest first",
+          "second": "Newest first"
+        },
+        "decided": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "product": "Product",
+        "seller": "Seller",
+        "reasons": "Why it is checked",
+        "status": "Status",
+        "opened": "Opened",
+        "decided": "Decided"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading diet reviews",
+      "match": "{count, plural, one {# product matches} other {# products match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} products match. Add a filter to see the rest.",
+      "no-access": "Your role cannot see the diet review.",
+      "error": {
+        "unavailable": "The diet reviews could not be loaded. Check your connection and try again.",
+        "refused": "The filters cannot be used. Change them and try again."
+      },
+      "empty": {
+        "title": "No food facts to check",
+        "body": "Products show here when their food facts need a check against the pack label, for example a legal claim or a high-risk allergen.",
+        "no-match": "No rows match",
+        "no-match-help": "Change the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all products on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# product selected} other {# products selected}}",
+        "all": "{count, plural, one {The # matching product is selected} other {All # matching products are selected}}",
+        "all-open": "All matching products are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}",
+        "open": "Open review…",
+        "product": "Open the product",
+        "seller": "Open the seller"
+      },
+      "bulk": {
+        "button": "Actions",
+        "selected": "{count, plural, one {# product selected} other {# products selected}}",
+        "all-open": "All matching products selected",
+        "export": "Export…",
+        "approve-menu": "Approve ticked…",
+        "title": "Approve {count, plural, one {# product} other {# products}}?",
+        "body": "{count, plural, one {The food facts of the ticked product are approved as matching the pack label.} other {The food facts of the # ticked products are approved as matching the pack label.}} Their free-from facts and diet labels show to buyers. Approve only products whose facts you have compared with the pack label.",
+        "confirm": "Approve {count, plural, one {# product} other {# products}}",
+        "skipped": {
+          "stale": "{name}: changed since the list was read. Open it to decide.",
+          "not-open": "{name}: already decided.",
+          "not-found": "{name}: no longer in the list.",
+          "own": "{name}: your own account entered these facts. Another admin must decide them.",
+          "other": "{name}: could not be approved. Open it to decide."
+        },
+        "done-title": "{done} approved, {skipped} skipped"
+      },
+      "export": {
+        "title": "Export diet reviews",
+        "body": "The file holds every row the current view and filters match. It lists ids, codes and names only, never a food value or a note. Ticked rows don’t change what is exported.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} rows match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "open-named": "Review {name}",
+      "seller-unnamed": "Unnamed store",
+      "platform": "Platform product",
+      "status": {
+        "open": "Open",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "superseded": "Replaced"
+      }
+    },
+    "reason": {
+      "label": "Why it is checked",
+      "legal-claim": "Legal claim",
+      "high-risk-allergen": "High-risk allergen",
+      "animal-free-claim": "Vegan claim",
+      "energy-mismatch": "Energy does not add up",
+      "sample": "Random check",
+      "buyer-report": "Buyer report",
+      "label-mismatch": "Label differs"
+    },
+    "reject-reason": {
+      "label-photo-missing": "No label photo",
+      "label-photo-unreadable": "Label photo unreadable",
+      "differs-from-label": "Differs from the label",
+      "claim-not-supported": "Claim not supported",
+      "other": "Other"
+    },
+    "nutrient": {
+      "energy": "Energy",
+      "protein": "Protein",
+      "fatTotal": "Fat, total",
+      "fatSaturated": "Fat, saturated",
+      "carbohydrate": "Carbohydrate",
+      "sugars": "Sugars",
+      "sodium": "Sodium",
+      "value": {
+        "kj": "{value, number} kJ",
+        "g": "{value, number} g",
+        "mg": "{value, number} mg"
+      }
+    },
+    "drawer": {
+      "title": "Diet review",
+      "close": "Close",
+      "loading": "Loading the food facts",
+      "unavailable": "The food facts could not be loaded. Try again.",
+      "retry": "Try again",
+      "count-live": "{count, plural, one {# product waits for review} other {# products wait for review}}",
+      "discard": "Discard your note?",
+      "discard-body": "The note you typed is not saved.",
+      "discard-keep": "Keep editing",
+      "discard-confirm": "Discard"
+    },
+    "detail": {
+      "product": "Product",
+      "product-link": "Open the product",
+      "seller": "Seller",
+      "platform": "Platform product",
+      "seller-unnamed": "Unnamed store",
+      "why": "Why it is checked",
+      "opened": "Opened",
+      "open-help": "Compare these facts with the pack label. Until they are approved, buyers see what the product contains but no free-from facts or diet labels.",
+      "decided-approved": "Approved {at}. Free-from facts and diet labels show to buyers.",
+      "decided-rejected": "Rejected {at}: {reason}. Free-from facts and diet labels stay hidden until the seller changes the facts.",
+      "decided-superseded": "Replaced {at} by newer facts.",
+      "note-saved": "Note:",
+      "facts": "Food facts under review",
+      "facts-unavailable": "The facts of this revision could not be read. Open the product to check them.",
+      "energy-mismatch": "The energy does not add up from protein, fat and carbohydrate. It may be a typo, or kcal entered as kJ.",
+      "diet": "Diet labels",
+      "contains": "Contains",
+      "may-contain": "May contain",
+      "statement": "Allergen list",
+      "statement-complete": "Complete: every other allergen is absent",
+      "statement-partial": "Not complete: unlisted allergens are not recorded",
+      "per-100g": "Per 100 g",
+      "per-100ml": "Per 100 mL",
+      "no-nutrition": "No nutrition panel.",
+      "ingredients": "Ingredients",
+      "none": "None",
+      "note": "Note (optional)",
+      "note-help": "Kept for admins. The seller never sees it.",
+      "note-too-long": "Use {max} characters or fewer.",
+      "note-counter": "{count} of {max}",
+      "approve": "Approve",
+      "reject": "Reject…",
+      "done-approve": "Food facts approved",
+      "view-only": "Your role can read this review but not decide it."
+    },
+    "reject": {
+      "title": "Reject these food facts?",
+      "body": "Free-from facts and diet labels stay hidden. The seller is told the reason you pick and can correct the facts.",
+      "reason": "Reason",
+      "reason-choose": "Choose a reason",
+      "reason-required": "Choose a reason.",
+      "note-kept": "Your note is saved with the decision. The seller never sees it.",
+      "cancel": "Cancel",
+      "confirm": "Reject",
+      "done": "Food facts rejected"
+    },
+    "decide-error": {
+      "stale": "Someone changed this review since you opened it.",
+      "gone": "This review was already decided or replaced.",
+      "own": "Your own account entered these facts. Another admin must decide them.",
+      "denied": "Your role cannot decide this review.",
+      "invalid": "The decision could not be read. Check the reason and the note.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "unavailable": "The decision could not be saved. Try again in a moment.",
+      "unknown": "The decision could not be saved.",
+      "reload": "Reload the review"
+    }
   }
 }

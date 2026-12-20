@@ -22,4 +22,11 @@ export interface SellersWorkQueueCountReader {
     now: Temporal.Instant,
     staleBefore: Temporal.Instant,
   ): Promise<WorkQueueCount>;
+
+  /** The open business activity change requests (the Requests queue). Overdue: asked before the age limit. */
+  activityChangeRequests(
+    market: MarketContext,
+    now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+  ): Promise<WorkQueueCount>;
 }

@@ -1314,6 +1314,15 @@
     }
   },
   {
+    "type": "sellers.activity-change-request-decided.v1",
+    "aggregateType": "seller-activity-change-request",
+    "fields": {
+      "requestId": "id",
+      "sellerId": "id",
+      "outcome": "enumOf(approved|turned-down)"
+    }
+  },
+  {
     "type": "sellers.business-file-submitted.v1",
     "aggregateType": "seller-file",
     "fields": {
@@ -1455,6 +1464,15 @@
       "created": "integer",
       "updated": "integer",
       "failed": "integer"
+    }
+  },
+  {
+    "type": "catalog.brand-proposal-decided.v1",
+    "aggregateType": "brand",
+    "fields": {
+      "brandId": "id",
+      "sellerId": "id",
+      "outcome": "enumOf(approved|turned-down|merged)"
     }
   },
   {

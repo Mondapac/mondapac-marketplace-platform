@@ -76,6 +76,22 @@ describe('seller notice subscriptions', () => {
     ]);
   });
 
+  it('tells the proposing seller what became of a brand proposal', async () => {
+    const { inputs, named } = subscriptions();
+    await named(SELLER_NOTICE_SUBSCRIBERS.brandProposalDecided).handle(
+      { payload: { brandId: 'b', sellerId: 's', outcome: 'turned-down' } } as never,
+      delivery,
+      context,
+    );
+    expect(inputs.map((input) => input.item)).toEqual([
+      {
+        kind: 'seller.brand-proposal-decided',
+        owner: { by: 'seller', sellerId: 's' },
+        params: { brandId: 'b', outcome: 'turned-down' },
+      },
+    ]);
+  });
+
   it("tells a seller about its own product's revision, never about a PLATFORM one", async () => {
     const { inputs, named } = subscriptions();
     const handle = named(SELLER_NOTICE_SUBSCRIBERS.productChangesRequested).handle;
@@ -154,6 +170,24 @@ describe('seller notice subscriptions', () => {
           updated: 2,
           failed: 1,
         },
+      },
+    ]);
+  });
+
+  it('tells a seller its business activity request was decided, by ids and outcome only', async () => {
+    const { inputs, named } = subscriptions();
+    await named(SELLER_NOTICE_SUBSCRIBERS.activityRequestDecided).handle(
+      {
+        payload: { requestId: 'req-1', sellerId: 'seller-a', outcome: 'turned-down' },
+      } as never,
+      delivery,
+      context,
+    );
+    expect(inputs.map((input) => input.item)).toEqual([
+      {
+        kind: 'seller.activity-request-decided',
+        owner: { by: 'seller', sellerId: 'seller-a' },
+        params: { requestId: 'req-1', outcome: 'turned-down' },
       },
     ]);
   });

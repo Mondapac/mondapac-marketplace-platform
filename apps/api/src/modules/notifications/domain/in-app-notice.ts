@@ -66,12 +66,16 @@ export const SELLER_PRODUCT_PUBLISHED = 'seller.product-published';
 export const SELLER_PRODUCT_CHANGES_REQUESTED = 'seller.product-changes-requested';
 /** A seller import finished or stopped part way (catalog design 14c). Ids, an enum and counts. */
 export const SELLER_IMPORT_FINISHED = 'seller.import-finished';
+/** An admin approved or turned down the seller's business activity change request. */
+export const SELLER_ACTIVITY_REQUEST_DECIDED = 'seller.activity-request-decided';
 /** A certification tag of an Offer was suspended, removed or restored. */
 export const SELLER_OFFER_TAG_CHANGED = 'seller.offer-tag-changed';
 /** An image of the seller's product was taken down. */
 export const SELLER_IMAGE_TAKEN_DOWN = 'seller.image-taken-down';
 /** A held price was approved or rejected. */
 export const SELLER_PRICE_HOLD_DECIDED = 'seller.price-hold-decided';
+/** A brand the seller proposed was approved, turned down or joined with a listed brand. */
+export const SELLER_BRAND_PROPOSAL_DECIDED = 'seller.brand-proposal-decided';
 /** The seller's access was approved or reinstated. */
 export const SELLER_ACCESS_CHANGED = 'seller.access-changed';
 /** A payment of the seller's order was disputed; its money is on hold (package 8b). Ids only. */
@@ -125,6 +129,9 @@ export const IMAGE_TAKEDOWN_REASONS = [
 export const HOLD_OUTCOMES = ['approved', 'rejected'] as const;
 export const PRICE_KINDS = ['regular', 'special'] as const;
 export const ACCESS_CHANGES = ['approved', 'reinstated'] as const;
+export const ACTIVITY_REQUEST_OUTCOMES = ['approved', 'turned-down'] as const;
+/** What became of a brand proposal (catalog's `brand-proposal-decided.v1`, brands v2 phase 4). */
+export const BRAND_PROPOSAL_DECISIONS = ['approved', 'turned-down', 'merged'] as const;
 
 /** Every kind a seller may see. */
 export type SellerNoticeKind =
@@ -141,6 +148,7 @@ export type SellerNoticeKind =
   | typeof SELLER_OFFER_TAG_CHANGED
   | typeof SELLER_IMAGE_TAKEN_DOWN
   | typeof SELLER_PRICE_HOLD_DECIDED
+  | typeof SELLER_BRAND_PROPOSAL_DECIDED
   | typeof SELLER_ACCESS_CHANGED
   | typeof SELLER_ORDER_ANSWER_SOON
   | typeof SELLER_ORDER_DISPUTED
@@ -149,7 +157,8 @@ export type SellerNoticeKind =
   | typeof SELLER_REVIEW_HIDDEN
   | typeof SELLER_REVIEW_RESTORED
   | typeof SELLER_DELIVERY_PROBLEM
-  | typeof SELLER_IMPORT_FINISHED;
+  | typeof SELLER_IMPORT_FINISHED
+  | typeof SELLER_ACTIVITY_REQUEST_DECIDED;
 export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_ORDER_PAID,
   SELLER_LOW_STOCK,
@@ -164,6 +173,7 @@ export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_OFFER_TAG_CHANGED,
   SELLER_IMAGE_TAKEN_DOWN,
   SELLER_PRICE_HOLD_DECIDED,
+  SELLER_BRAND_PROPOSAL_DECIDED,
   SELLER_ACCESS_CHANGED,
   SELLER_ORDER_ANSWER_SOON,
   SELLER_ORDER_DISPUTED,
@@ -173,6 +183,7 @@ export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_REVIEW_RESTORED,
   SELLER_DELIVERY_PROBLEM,
   SELLER_IMPORT_FINISHED,
+  SELLER_ACTIVITY_REQUEST_DECIDED,
 ];
 
 /**
@@ -510,6 +521,10 @@ const PARAM_SHAPES: Readonly<
     ids: ['offerId', 'variantId', 'recordId'],
     enums: { outcome: HOLD_OUTCOMES, priceKind: PRICE_KINDS },
   },
+  [SELLER_BRAND_PROPOSAL_DECIDED]: {
+    ids: ['brandId'],
+    enums: { outcome: BRAND_PROPOSAL_DECISIONS },
+  },
   [SELLER_ACCESS_CHANGED]: { ids: [], enums: { change: ACCESS_CHANGES } },
   [SELLER_ORDER_ANSWER_SOON]: { ids: ['sellerOrderId'], enums: {} },
   [SELLER_ORDER_DISPUTED]: { ids: ['sellerOrderId', 'orderId'], enums: {} },
@@ -518,6 +533,10 @@ const PARAM_SHAPES: Readonly<
   [SELLER_REVIEW_HIDDEN]: { ids: ['reviewId', 'productId'], enums: {} },
   [SELLER_REVIEW_RESTORED]: { ids: ['reviewId', 'productId'], enums: {} },
   [SELLER_DELIVERY_PROBLEM]: { ids: [], enums: {} },
+  [SELLER_ACTIVITY_REQUEST_DECIDED]: {
+    ids: ['requestId'],
+    enums: { outcome: ACTIVITY_REQUEST_OUTCOMES },
+  },
   [SELLER_IMPORT_FINISHED]: {
     ids: ['importId', 'sellerId'],
     enums: { outcome: IMPORT_FINISH_OUTCOMES },
