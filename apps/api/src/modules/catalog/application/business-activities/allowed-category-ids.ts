@@ -1,5 +1,5 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import {
   MAX_TREE_NODES,
@@ -9,6 +9,7 @@ import {
 import type { BusinessActivityRepository } from '../ports/business-activity.repository';
 import type { CategoryTreeReader } from '../ports/category-tree.reader';
 import type { SellerActivityReader } from '../ports/seller-activity.reader';
+import type { SellerCategoryExceptionRepository } from '../ports/seller-category-exception.repository';
 
 /** The platform categories a seller may pick and save: ids only. */
 export type AllowedCategoryIds = ReadonlySet<Id<'Category'>>;
@@ -23,6 +24,9 @@ export interface SellerCategoryScopeDependencies {
   readonly sellerActivities: SellerActivityReader;
   readonly activities: Pick<BusinessActivityRepository, 'findById'>;
   readonly treeReader: Pick<CategoryTreeReader, 'nodes'>;
+  /** The admin's per-seller category exceptions (business activities v2 phase 4). */
+  readonly categoryExceptions: Pick<SellerCategoryExceptionRepository, 'liveCategoryIds'>;
+  readonly clock: Clock;
 }
 
 /**
@@ -91,8 +95,9 @@ export class SellerCategoryScope {
 
   /**
    * The ids of every category at or below a level 1-2 category linked to one of the seller's
-   * ACTIVE business activities (children inherit). A seller with no activity, or with inactive
-   * activities only, gets the empty set. Fail closed: the seller's assignment, an activity or the
+   * ACTIVE business activities, or opened for the seller by an admin's category exception that has
+   * not ended (business activities v2 phase 4; children inherit both). A seller with no activity
+   * and no exception, or with inactive activities only, gets the empty set. Fail closed: the seller's assignment, an activity or the
    * tree that cannot be read is `access.unavailable`, never "every category".
    *
    * Opens its own read-only unit after asking `sellers`, so call it outside any unit (units do not
@@ -105,7 +110,6 @@ export class SellerCategoryScope {
     const unavailable = err({ code: 'access.unavailable' as const });
     const assigned = await this.deps.sellerActivities.activityIdsOf(context, sellerId);
     if (!assigned.ok) return unavailable;
-    if (assigned.value.length === 0) return ok(new Set());
     const { market } = context;
     try {
       const read = await this.deps.unitOfWork.run(
@@ -117,6 +121,14 @@ export class SellerCategoryScope {
             // An unknown activity, another Market's and an inactive one all add nothing.
             if (activity === null || activity.status !== 'active') continue;
             for (const categoryId of activity.categoryIds) linked.add(categoryId);
+          }
+          const now = this.deps.clock.now();
+          for (const categoryId of await this.deps.categoryExceptions.liveCategoryIds(
+            market,
+            sellerId,
+            now,
+          )) {
+            linked.add(categoryId);
           }
           if (linked.size === 0) return ok({ linked, nodes: [] });
           const nodes = await this.deps.treeReader.nodes(market, MAX_TREE_NODES + 1);

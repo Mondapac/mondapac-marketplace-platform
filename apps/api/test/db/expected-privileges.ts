@@ -1881,6 +1881,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // Business activities v2 phase 2: the history of an activity's definition, insert-only.
     'catalog.business_activity_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Business activities v2 phase 4: a per-seller category exception is added or removed, never changed.
+    'catalog.category_exceptions': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     'catalog.category_age_rules': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['minimum_age', 'updated_at', 'updated_by'],
@@ -2166,6 +2171,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'catalog.offer_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'catalog.offer_review_checklist_ticks': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.offer_review_referrals': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Slice 2c: a held Offer edit is decided once; only the decision columns move; never deleted.
     'catalog.offer_pending_changes': {
@@ -2211,6 +2217,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'updated_at',
         'version',
       ],
+    },
+    // Diet and allergen DA2 part 4: a product's "last verified" date moves; its product never.
+    'catalog.product_food_verifications': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['account_id', 'facts_hash', 'reminded_at', 'source', 'verified_at', 'version'],
     },
     // Slice 4: a standing moves its probation state and version, never its identity; credits and
     // the category flag change log are insert-only; a category's flags move with their at/by.

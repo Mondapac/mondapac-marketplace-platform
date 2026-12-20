@@ -3,13 +3,35 @@
 import { ActionRow, Banner, Button, Card, Select, TextField, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
+import {
+  CHECKLIST_HELP_ID,
+  ChecklistTicks,
+  type TickGroup,
+} from '../business-activities/checklist-ticks.tsx';
 import { decisionProblemOf, type DecisionProblem } from './decision-errors.ts';
 import { formatInstant } from '../shared/format.ts';
 import type { ReviewRegister } from './review-types.ts';
 
 const OUTCOMES = ['active', 'not-found', 'cancelled'] as const;
+
+/** GET `sellers/admin/:sellerId/review/checklist` (business activities v2, phase 5). */
+interface ChecklistBody {
+  readonly activities: readonly {
+    readonly activityId: string;
+    readonly code: string | null;
+    readonly name: string | null;
+    readonly active: boolean;
+    readonly main: boolean;
+    readonly items: readonly { readonly id: string; readonly text: string }[];
+  }[];
+}
+
+type Checklist =
+  | { readonly state: 'loading' }
+  | { readonly state: 'failed' }
+  | { readonly state: 'ready'; readonly groups: readonly TickGroup[] };
 const REASON_MAX = 2000;
 
 /** A call of this panel: the manual register check, approve or reject. */
@@ -52,12 +74,49 @@ export function DecisionPanel({
   const [settling, setSettling] = useState(false);
   const [problem, setProblem] = useState<DecisionProblem | null>(null);
   const busy = useRef(false);
+  // Phase 5: the review checklist of the seller's activities, read when Approve is chosen.
+  const [checklist, setChecklist] = useState<Checklist>({ state: 'loading' });
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
+  const [checklistRead, setChecklistRead] = useState(0);
 
   const locked = pending || decisionInProgress;
   // The running button keeps focus (loading, not disabled); only the others are locked.
   const lockedFor = (action: Action) => decisionInProgress || (pending && running !== action);
   const base = `sellers/admin/${sellerId}/review`;
 
+  useEffect(() => {
+    if (step !== 'confirm-approve') return;
+    let live = true;
+    setChecklist({ state: 'loading' });
+    void callApi<ChecklistBody>(
+      'GET',
+      `${base}/checklist?${new URLSearchParams({ revisionId }).toString()}`,
+    ).then((result) => {
+      if (!live) return;
+      if (!result.ok) {
+        if (result.failure.status === 401) window.location.assign('/session-ended');
+        else setChecklist({ state: 'failed' });
+        return;
+      }
+      setChecklist({
+        state: 'ready',
+        groups: result.body.activities.map((activity) => ({
+          key: activity.activityId,
+          title: activity.name ?? activity.code ?? t('sellers.decision.checklist.gone'),
+          main: activity.main,
+          active: activity.active,
+          items: activity.items,
+        })),
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [step, base, revisionId, checklistRead, t]);
+  const required =
+    checklist.state === 'ready' ? checklist.groups.flatMap((group) => group.items) : [];
+  const allTicked = required.every((item) => ticked.has(item.id));
   async function send(
     action: Action,
     method: 'POST' | 'PUT',
@@ -89,6 +148,13 @@ export function DecisionPanel({
       return;
     }
     setProblem(decisionProblemOf(result.failure));
+    // Phase 5: point at the items left, or read a checklist that changed meanwhile again.
+    if (result.failure.code === 'review.checklist-incomplete') {
+      setMissing(new Set(result.failure.details?.missing ?? []));
+    } else if (result.failure.code === 'review.checklist-changed') {
+      setTicked(new Set());
+      setChecklistRead((value) => value + 1);
+    }
   }
 
   function recordCheck(event: FormEvent) {
@@ -181,13 +247,45 @@ export function DecisionPanel({
           {step === 'confirm-approve' ? (
             <div className="flex flex-col gap-3">
               <p>{t('sellers.decision.approve-confirm')}</p>
+              {checklist.state === 'loading' ? (
+                <p className="m-0 text-sm text-fg-muted" role="status">
+                  {t('sellers.decision.checklist.loading')}
+                </p>
+              ) : checklist.state === 'failed' ? (
+                <Banner tone="critical">
+                  {t('sellers.decision.checklist.failed')}{' '}
+                  <Button variant="link" onClick={() => setChecklistRead((value) => value + 1)}>
+                    {t('sellers.decision.checklist.retry')}
+                  </Button>
+                </Banner>
+              ) : (
+                <ChecklistTicks
+                  groups={checklist.groups}
+                  ticked={ticked}
+                  missing={missing}
+                  disabled={pending}
+                  onChange={setTicked}
+                />
+              )}
               <ActionRow>
                 <Button
                   loading={running === 'approve'}
-                  disabled={lockedFor('approve')}
+                  disabled={lockedFor('approve') || checklist.state !== 'ready' || !allTicked}
+                  {...(checklist.state === 'ready' && !allTicked
+                    ? { 'aria-describedby': CHECKLIST_HELP_ID }
+                    : {})}
                   onClick={() =>
-                    void send('approve', 'POST', `${base}/approve`, { revisionId }, (status) =>
-                      status === 202 ? 'settling' : 'approved',
+                    void send(
+                      'approve',
+                      'POST',
+                      `${base}/approve`,
+                      {
+                        revisionId,
+                        ...(required.length === 0
+                          ? {}
+                          : { checklistItemIds: required.map((item) => item.id) }),
+                      },
+                      (status) => (status === 202 ? 'settling' : 'approved'),
                     )
                   }
                 >
@@ -238,6 +336,8 @@ export function DecisionPanel({
                 onClick={() => {
                   setProblem(null);
                   setSettling(false);
+                  setTicked(new Set());
+                  setMissing(new Set());
                   setStep('confirm-approve');
                 }}
               >

@@ -12,6 +12,8 @@ export const CATALOG_PHOTO_STUDIO_STEP_UP = 'catalog.photo-studio.change';
 export const CATALOG_PHOTO_STUDIO_REPROCESS_STEP_UP = 'catalog.photo-studio.reprocess';
 /** Deactivating or deleting a business activity (single and bulk routes, business activities v2). */
 export const CATALOG_BUSINESS_ACTIVITY_RETIRE_STEP_UP = 'catalog.business-activity.retire';
+/** Adding or removing a seller's category exception (business activities v2 phase 4). */
+export const CATALOG_SELLER_CATEGORY_EXCEPTION_STEP_UP = 'catalog.seller-category-exception.change';
 
 /**
  * The step-up actions catalog owns (seller OTP policy): a seller's own rule decides whether each asks
@@ -60,6 +62,14 @@ export const CATALOG_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   // Business activities v2: Deactivate (moves sellers) and Delete. Checked on the route.
   {
     key: CATALOG_BUSINESS_ACTIVITY_RETIRE_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
+  // Business activities v2 phase 4: a seller's category exception widens what the seller may sell.
+  // Checked on the route (add and remove).
+  {
+    key: CATALOG_SELLER_CATEGORY_EXCEPTION_STEP_UP,
     defaultRequired: true,
     locked: true,
     audience: 'admin',

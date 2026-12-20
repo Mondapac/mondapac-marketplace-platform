@@ -212,11 +212,44 @@ Where it applies (SELLER scope only; platform and admin paths are unchanged):
   an unreadable scope refuses the check with `access.unavailable`. `my-products` files keep the
   submit-time check.
 
-Deferred (docs/future-enhancements, FE-167 to FE-170): admin per-seller exceptions; the scope in
+Deferred (docs/future-enhancements, FE-167 to FE-170): admin per-seller exceptions (built in v2
+phase 4, below); the scope in
 admin bulk moves and the `my-products` import check; an impact count before an activity or link is
 removed; the proposal form's parent list. Business activities v2 future items: FE-20261219-*
 (storefront pages by activity, AI activity suggestion at sign-up, per-activity commission and
 delivery rules, activity icons).
+
+## Per-seller category exceptions (business activities v2, phase 4, 19 Dec 2026; FE-167)
+
+- `catalog.category_exceptions` (grants SELECT, INSERT, DELETE; never updated): an admin
+  opens a live level 1 or 2 category for one seller outside the seller's business activities, with
+  a reason (1 to 300 characters, one line) and an optional end (`ends_at`, exclusive; at most 730
+  days ahead). Unique per Market, seller and category; at most 20 per seller (ended ones count
+  until removed; an add replaces an ended one of the same category). The seller id is a plain id.
+- `SellerCategoryScope.allowedCategoryIdsForSeller` adds the categories of the seller's exceptions
+  that have not ended to the activity links before `categoryIdsAtOrBelow`, so every caller (picker,
+  submit, propose, platform-product search, Offer create on a platform product, import check) sees
+  the same scope. A seller with no activity but an exception gets that branch only. A read fault is
+  `access.unavailable` (fail closed).
+- Routes `catalog/admin/sellers/:sellerId/category-exceptions`: GET (`catalog.business-activity.read`;
+  every exception, ended ones `live: false`, with the category's name, its department and the admin),
+  POST (add 1 to 10) and DELETE `/:exceptionId` (`.edit`, and a fresh two-step code for the admin
+  step-up action `catalog.seller-category-exception.change`). Refusals: `seller.not-found` (no
+  approved store), `validation.failed` (`unknown`, `too-deep`, `already-open` on `categoryIds.N`),
+  `category-exception.limit` (409, `details.max`), `category-exception.exists` (409, another admin
+  added it meanwhile; nothing written), `category-exception.not-found`.
+- Removing an exception narrows the scope at once; existing products and Offers are not touched
+  (ADR-0040 obligation 1). Audit `catalog.seller-category-exception.added` / `.removed` (ids and the
+  end; the reason stays in the row).
+- Admin panel: card "Extra categories" on the seller page (Selling tab, saves at once): the list
+  with reason, end and who added it, "Add categories" (dialog: level 1-2 picker from
+  `.../business-activities/category-tree`, reason, optional end date = the end of that day in the
+  admin's browser zone) and Remove with a confirm; both writes ask the two-step code. Screenshots
+  harness `apps/admin/test/extra-categories-shots`.
+- Deferred (docs/future-enhancements): sellers-with-exceptions count on the activity page
+  (`FE-20261219-business-activities-exception-count-on-activity`), the seller's own view and mails
+  (`...-exception-seller-view`), editing an end date or reason and a history of removed reasons
+  (`...-exception-edit-end`).
 
 ## Business activity history and reach (business activities v2, phase 2, 19 Dec 2026)
 
@@ -269,7 +302,22 @@ delivery rules, activity icons).
   activity still carried by the seller keeps its items; an activity catalog does not know (deleted)
   needs no tick. Ticks need a signed-in reviewer (otherwise `access.unavailable`). No activity has
   items until an admin adds them, and the admin panel that ticks them ships in this phase.
-- First product approval (catalog) comes in the next PR of phase 5.
+- First Offer approval (phase 5 PR 3): `POST catalog/admin/offers/:offerId/approve` takes
+  `checklistItemIds`. When the seller has no other Offer ever published (not deleted), every item of
+  every activity the seller carries must be named (`offer.checklist-incomplete`, 409,
+  `details.missing`); an id off those checklists is `offer.checklist-changed` (409). The activities
+  come from `sellers.sellerBusinessActivitiesForReview` (rule anonymous, in-process only, called
+  after `catalog.product.approve` is checked) and their checklists from catalog, read after the
+  eligibility checks outside any unit; unreadable is `access.unavailable` (fail closed). Ticks are
+  `catalog.offer_review_checklist_ticks` rows (insert-only, Offer and seller foreign key), stored in
+  the publishing unit. `GET catalog/admin/offers/:offerId/review-checklist` shows `required`, the
+  activities with their items, and the stored ticks. A bulk approval names no item, so a seller's
+  first Offer with a checklist is skipped there (`offer.checklist-incomplete`). An Offer the
+  risk-based policy publishes at once (no review step) is never ticked. Ticks are stored only at
+  the first publication approval, never on later edits. As for sellers, the checklist is read before
+  the publishing unit, so an item added in that moment is not required for that approval; an
+  inactive activity the seller still carries keeps its items; a seller with no activity needs no
+  tick.
 - `PUT .../:id` (edit) may turn an activity off only while no seller carries it
   (`business-activity.in-use`, 409; unread usage is 503): otherwise the deactivate route moves the
   sellers first (ADR-0040 obligation 2).
@@ -801,6 +849,32 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   at the Offer's next version, so search re-indexes it: the shop-level "may contain" follows the
   handling. A draft, or a save with the same handling, raises nothing.
 
+
+## Last verified date of food facts (diet and allergen plan, DA2 part 4, 2026-12-20)
+
+- **Record.** `catalog.product_food_verifications` (migration 20261220060000), one row per product:
+  the facts fingerprint, `verified_at`, `source` (`publish` | `confirm`), the confirming account,
+  `reminded_at` (for the yearly reminder) and a version. Never deleted (triggers). No backfill: a
+  row comes with the next publish of the facts or a confirmation.
+- **Publish.** `catalog.food-verification-intake` (system, catalog's second subscriber of
+  `catalog.product-revision-published.v1`) reads the current published revision: changed facts
+  are verified by the publish (the seller signed the label statement on submit) and the year
+  starts again; the same facts keep their date. A row of older facts never verifies newer ones.
+- **Read and confirm.** Seller (own SELLER products): `GET` and `POST .../confirm` on
+  `catalog/seller/products/:productId/food-verification` (`catalog.own-food-verification`,
+  `catalog.own-product.view`; `catalog.own-food-facts-confirm`, `catalog.own-product.edit`).
+  Admin (PLATFORM products): `catalog/admin/platform-products/:productId/food-verification`
+  (`catalog.product.view`; `catalog.platform-product.edit`). Answer: `factsHash`, `verifiedAt`,
+  `source`, `dueAt` (365 days later), `due`. The confirmation names the `factsHash` read; changed
+  facts are `catalog.food-facts-changed` (409). Never in an acting-as session. Another owner's,
+  another Market's, an unpublished product or one without food facts is `catalog.product-not-found`.
+- **Early confirmation is allowed on purpose.** The owner may confirm before the year is up; the
+  date only says when someone last stood behind the facts, so a fresh confirmation is true. Each
+  publish of changed facts also restarts the year. A buyer display of the date must tell `publish`
+  from `confirm` (see the FE item); the admin confirm carries no buyer badge, so it has no step-up
+  (to revisit with that display).
+- **Not yet.** The yearly reminder to the seller (next PR: the only writer of `reminded_at`);
+  showing the date to buyers (FE-20261220-food-last-verified-buyer-display).
 
 ## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)
 

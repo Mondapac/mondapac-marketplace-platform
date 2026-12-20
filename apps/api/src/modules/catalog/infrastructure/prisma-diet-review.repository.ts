@@ -6,6 +6,7 @@ import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
 import { instantRangeWhere } from '../../../platform/list-query';
 import { likeLiteral } from './like-literal';
 import type {
+  FoodVerificationRepository,
   DietReviewFilter,
   DietReviewPage,
   DietReviewProductFacts,
@@ -20,6 +21,7 @@ import {
   type DietReviewRejectReason,
   type DietReviewStatus,
 } from '../domain/diet-review';
+import type { FoodVerificationSource, FoodVerificationState } from '../domain/food-verification';
 
 type Row = Prisma.CatalogProductDietReviewGetPayload<object>;
 
@@ -353,5 +355,64 @@ export class PrismaDietReviewSourceReader implements DietReviewSourceReader {
       });
     }
     return result;
+  }
+}
+
+/**
+ * {@link FoodVerificationRepository} over Prisma, in the caller's unit. Every `where` leads with the
+ * caller's Market; a write is an insert (version 1) or one conditional update on the version.
+ */
+export class PrismaFoodVerificationRepository implements FoodVerificationRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async find(
+    market: MarketContext,
+    productId: Id<'Product'>,
+  ): Promise<FoodVerificationState | null> {
+    const row = await this.prisma.tx(market).catalogProductFoodVerification.findFirst({
+      where: { marketId: market.marketId, productId },
+    });
+    if (row === null) return null;
+    return {
+      marketId: row.marketId as MarketId,
+      productId: row.productId as Id<'Product'>,
+      factsHash: row.factsHash,
+      verifiedAt: toInstant(row.verifiedAt),
+      source: row.source as FoodVerificationSource,
+      accountId: row.accountId as Id<'Account'> | null,
+      remindedAt: row.remindedAt === null ? null : toInstant(row.remindedAt),
+      version: row.version,
+    };
+  }
+
+  async save(market: MarketContext, next: FoodVerificationState): Promise<boolean> {
+    if (next.marketId !== market.marketId) throw new Error('save: the row is of another Market');
+    const data = {
+      factsHash: next.factsHash,
+      verifiedAt: toDate(next.verifiedAt),
+      source: next.source,
+      accountId: next.accountId,
+      remindedAt: next.remindedAt === null ? null : toDate(next.remindedAt),
+      version: next.version,
+    };
+    if (next.version === 1) {
+      const inserted = await this.prisma.tx(market).catalogProductFoodVerification.createMany({
+        data: [
+          {
+            marketId: market.marketId,
+            tenantId: market.tenantId,
+            productId: next.productId,
+            ...data,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      return inserted.count === 1;
+    }
+    const { count } = await this.prisma.tx(market).catalogProductFoodVerification.updateMany({
+      where: { marketId: market.marketId, productId: next.productId, version: next.version - 1 },
+      data,
+    });
+    return count === 1;
   }
 }

@@ -342,6 +342,9 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText:
       'numbers and the ingredients attribute value read back from a published revision for the buyer; the text is checked where the revision is saved (product.attribute-text-value)',
   },
+  FoodVerificationState: {
+    noCustomerText: 'ids, a fingerprint, instants, a source code and a version; no food value',
+  },
   VocabularyOption: {
     noCustomerText:
       'a copy of an AttributeOption read back for the buyer; the labels are checked where the option is saved',
@@ -745,6 +748,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText: 'a category id, a locale tag, brand addresses and country codes',
   },
   SearchFilterUnavailable: { noCustomerText: 'one error code' },
+  FoodVocabularyUnavailable: { noCustomerText: 'one error code' },
   CatalogFiltersFacade: { noCustomerText: 'a facade interface: no text of its own' },
   OfferReviewQueueSnapshot: {
     noCustomerText: 'a count and a timestamp of the review queue: no text',

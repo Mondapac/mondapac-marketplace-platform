@@ -37,6 +37,7 @@ import {
 } from './activity-form.ts';
 import { ActivityHistory } from './activity-history.tsx';
 import { ActivityRetireDialog, type RetireAction } from './activity-retire-dialog.tsx';
+import { ReviewChecklistCard } from './review-checklist-card.tsx';
 import { sellerView, unknownLinks } from './activity-tree.ts';
 import {
   ACTIVITIES_PATH,
@@ -87,7 +88,15 @@ function sameForm(a: ActivityFormState, b: ActivityFormState): boolean {
     a.description.trim() === b.description.trim() &&
     a.code.trim() === b.code.trim() &&
     a.active === b.active &&
-    JSON.stringify([...a.categoryIds].sort()) === JSON.stringify([...b.categoryIds].sort())
+    JSON.stringify([...a.categoryIds].sort()) === JSON.stringify([...b.categoryIds].sort()) &&
+    checklistOf(a) === checklistOf(b)
+  );
+}
+
+/** The checklist as it would be saved: blank rows dropped, ends trimmed, order kept. */
+function checklistOf(form: ActivityFormState): string {
+  return JSON.stringify(
+    form.checklist.filter((row) => row.text.trim() !== '').map((row) => [row.id, row.text.trim()]),
   );
 }
 
@@ -97,7 +106,8 @@ function sameForm(a: ActivityFormState, b: ActivityFormState): boolean {
  * and beside them a live Reach preview, the sellers that carry it and its History. Changes are
  * saved with the save bar. When a change takes categories away, the bar says what it costs and
  * Save asks first; turning Active off saves the rest and then opens the deactivate dialog, which
- * moves the sellers (a replacement for the ones whose main activity it is).
+ * moves the sellers (a replacement for the ones whose main activity it is). The Review checklist card
+ * (phase 5) holds what a reviewer ticks when approving a seller, or a seller's first product.
  */
 export function ActivityPage({
   activityId,
@@ -305,7 +315,7 @@ export function ActivityPage({
     if (activity === null) {
       const answer = await call.run<ActivityWrap>('POST', API_ACTIVITIES, bodyOf(form, true));
       if (!answer.ok) {
-        if (answer.problem !== null) setErrors(fieldsOf(answer.problem.fields));
+        if (answer.problem !== null) setErrors(fieldsOf(answer.problem.fields, form.checklist));
         return;
       }
       toast.success(
@@ -325,7 +335,7 @@ export function ActivityPage({
     );
     if (!answer.ok) {
       if (answer.problem?.reload === true) setStale(true);
-      else if (answer.problem !== null) setErrors(fieldsOf(answer.problem.fields));
+      else if (answer.problem !== null) setErrors(fieldsOf(answer.problem.fields, form.checklist));
       return;
     }
     const next = answer.body.activity;
@@ -549,6 +559,15 @@ export function ActivityPage({
               </Button>
             </div>
           </Card>
+          <ReviewChecklistCard
+            rows={form.checklist}
+            readOnly={readOnly}
+            errors={errors.checklist}
+            onChange={(rows) => {
+              setForm((current) => (current === null ? current : { ...current, checklist: rows }));
+              setErrors((current) => ({ ...current, checklist: undefined }));
+            }}
+          />
           {/* On a phone the preview follows the tree; from lg it sits in the side column. */}
           <div className="lg:hidden">
             <ReachCard reach={reach} />
