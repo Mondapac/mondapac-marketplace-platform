@@ -6,7 +6,11 @@ kept only once the seller confirms it, and said «ساخت» (build) on 18 Dec 2
 brief that lists "label reading as capability `catalog.label-read` on the existing gateway file
 input (ADR-0059)" with "a new data category, a rate counter and a daily spend cap". Drafted from
 that brief; reviewed on the pull request that carries this text (Hassan, security-tester, is
-mandatory: an AI surface, ADR-0019 R15).
+mandatory: an AI surface, ADR-0019 R15). The owner approved the `product-label` data category
+directly on 20 Dec 2026 10:25Z, on the merge card of PR 2006 ("ادغام PR 2006 (خواندن برچسب غذا با
+هوش مصنوعی، خاموش) را تأیید میکنید؟", option "تأیید ادغام head 1431e1ca", whose text named "ردهٔ
+دادهٔ جدید product-label (عکس برچسب غذا، ADR-0061)"); the head changed only to move the migration
+after main's newest.
 **Amends:** ADR-0019 decision 3 (adds one data category to the approved list); ADR-0059 decision 1
 (the file input serves a second category).
 **Relates to:** ADR-0019 R1, R2, R3, R4, R8, R9, R13, R14; ADR-0052; ADR-0053; ADR-0059;

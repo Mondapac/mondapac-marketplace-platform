@@ -1,4 +1,4 @@
--- Reverses 20261220070000_catalog_label_read_rate_counters. The label reading's counters are lost
+-- Reverses 20261220100000_catalog_label_read_rate_counters. The label reading's counters are lost
 -- (they only bound the next day).
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
