@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -21,6 +22,8 @@ import type { PublicStore } from './ports/store-directory';
 import { StoreRowConflictError } from './ports/store-document.repository';
 import { sellUnitRefKey, type SellUnitRef, type SellUnitState } from './ports/sell-unit-states';
 import type { SearchDependencies } from './search-dependencies';
+
+const syncLogger = new Logger('SyncOffers');
 
 /** Offers per catalog read (its facade takes at most 200). */
 export const SYNC_BATCH = 200;
@@ -219,7 +222,16 @@ async function syncBatch(
     documented.length === 0
       ? new Map<Id<'Offer'>, OfferDietIndexFacts | null>()
       : await deps.diets.dietFacts(context, documented);
-  if (diets === null || documented.some((offerId) => !diets.has(offerId))) {
+  if (diets === null) throw new Error('search: diet facts unavailable');
+  const unanswered = documented.filter((offerId) => !diets.has(offerId)).length;
+  if (unanswered > 0) {
+    // A count only, so an Offer that stays unanswered (and holds its batch back) can be seen.
+    syncLogger.warn({
+      msg: 'search.diet-facts-missing',
+      offers: unanswered,
+      marketId: market.marketId,
+      correlationId: context.correlationId,
+    });
     throw new Error('search: diet facts unavailable');
   }
   const documents: OfferDocument[] = [];
