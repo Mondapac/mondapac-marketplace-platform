@@ -1476,6 +1476,15 @@
     }
   },
   {
+    "type": "catalog.diet-review-decided.v1",
+    "aggregateType": "diet-review",
+    "fields": {
+      "dietReviewId": "id",
+      "productId": "id",
+      "outcome": "enumOf(approved|rejected)"
+    }
+  },
+  {
     "type": "storefront.footer-published.v1",
     "aggregateType": "footer",
     "fields": {

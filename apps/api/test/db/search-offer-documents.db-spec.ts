@@ -435,6 +435,7 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
       cultures: {
         visibleCodes: () => Promise.resolve(new Map()),
       },
+      diets: { dietFacts: () => Promise.resolve(new Map()) },
       storeDirectory: { publicStores: () => Promise.resolve(new Map()) },
       filterSource: { filters: () => Promise.resolve([]) },
       policy,
@@ -1357,6 +1358,7 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
               new Map(offerIds.flatMap((o) => (visible.has(o) ? [[o, visible.get(o)!]] : []))),
             ),
         },
+        diets: { dietFacts: () => Promise.resolve(new Map()) },
         storeDirectory: { publicStores: () => Promise.resolve(new Map()) },
         filterSource: { filters: () => Promise.resolve([]) },
         policy,

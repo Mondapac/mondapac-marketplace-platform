@@ -547,6 +547,25 @@ export const BrandProposalDecided = defineEvent({
   },
 });
 
+/** The outcomes of a Diet review decision as an event enum (diet and allergen plan, DA2). */
+export const DIET_REVIEW_OUTCOMES = ['approved', 'rejected'] as const;
+
+/**
+ * An admin approved or rejected a Diet review row (diet and allergen plan, DA2 part 3): whether the
+ * product's permissive diet facts ("free from", the complete statement, diet labels) show may have
+ * changed, so search re-indexes the product's Offers. The aggregate version is the row's version
+ * after the decision. Ids and the outcome only: a consumer reads the facts through catalog.
+ */
+export const DietReviewDecided = defineEvent({
+  type: 'catalog.diet-review-decided.v1',
+  aggregateType: 'diet-review',
+  payload: {
+    dietReviewId: eventField.id(),
+    productId: eventField.id(),
+    outcome: eventField.enumOf(DIET_REVIEW_OUTCOMES),
+  },
+});
+
 export const CATALOG_EVENTS: readonly EventDefinition[] = [
   VariantAdded,
   VariantRemoved,
@@ -590,4 +609,5 @@ export const CATALOG_EVENTS: readonly EventDefinition[] = [
   CultureCategoryMarkChanged,
   CultureApprovalsInvalidated,
   BrandProposalDecided,
+  DietReviewDecided,
 ];

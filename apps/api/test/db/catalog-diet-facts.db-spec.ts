@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { err, ok, Temporal, uuidV7 } from '@mondapac/shared-kernel';
-import type { AuditEntry, Clock, Id, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
+import type {
+  AuditEntry,
+  Clock,
+  Id,
+  IdGenerator,
+  MarketContext,
+  PendingEvent,
+} from '@mondapac/shared-kernel';
 import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { AdminDietReviewApprove } from '../../src/modules/catalog/application/use-cases/admin-diet-review-approve.use-case';
@@ -16,6 +23,7 @@ import {
   PrismaDietReviewSourceReader,
 } from '../../src/modules/catalog/infrastructure/prisma-diet-review.repository';
 import type { AuditWriter } from '../../src/platform/audit/audit-writer';
+import type { OutboxWriter } from '../../src/platform/events/outbox-writer';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
@@ -59,6 +67,13 @@ describe.each(TEST_MARKETS)('catalog dietFacts in market %s (database integratio
   const audit: AuditWriter = {
     record: (_context, entry) => {
       audits.push(entry);
+      return Promise.resolve();
+    },
+  };
+  const events: PendingEvent[] = [];
+  const outbox: OutboxWriter = {
+    append: (_context, appended) => {
+      events.push(...appended);
       return Promise.resolve();
     },
   };
@@ -207,6 +222,7 @@ describe.each(TEST_MARKETS)('catalog dietFacts in market %s (database integratio
     dietReviews: reviews(),
     dietSources: sources(),
     audit,
+    outbox,
     clock,
   });
   const admin = (target: MarketContext = market, accountId = uuid7() as Id<'Account'>) =>

@@ -761,6 +761,9 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   Market's thresholds (`SettingsFacade.foodDataSettings`); a failed read means no label.
 - **Not here.** The buyer display switch `food-buyer-display` (PR 1967) is applied where the facts
   are shown (storefront, search filters), not in this facade.
+- **Decided event.** `decideDietReview` appends `catalog.diet-review-decided.v1` (ids and the
+  outcome, aggregate `diet-review` at the row's new version) in the decision's unit, so search
+  re-indexes the product's Offers (DA2 part 3; docs/modules/search/search.md).
 
 
 ## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)

@@ -59,6 +59,9 @@ export {
   // Brands v2 phase 4: notifications' seller notice of a decided brand proposal.
   BrandProposalDecided,
   BRAND_PROPOSAL_OUTCOMES,
+  // Diet and allergen DA2 part 3: search re-indexes a product's Offers when its review is decided.
+  DietReviewDecided,
+  DIET_REVIEW_OUTCOMES,
 } from '../domain/events';
 export { buildOfferMovedMapping } from '../domain/events/offer-moved-payload';
 export type { OfferMovedPayloadRefused } from '../domain/events/offer-moved-payload';
