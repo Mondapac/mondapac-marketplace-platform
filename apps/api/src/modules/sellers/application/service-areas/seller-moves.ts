@@ -22,7 +22,7 @@ export interface SellerMove {
 
 /**
  * A seller of the changed area whose postcode is not known yet (not saved since phase 4, address
- * unreadable): it keeps its code, and the admin sees it listed.
+ * unreadable) or not one an area could hold: it keeps its code, and the admin sees it listed.
  */
 export interface UnplacedSeller {
   readonly sellerId: Id<'Seller'>;
@@ -101,15 +101,17 @@ export function planSellerMoves(
   const changes: AreaCodeChange[] = [];
   for (const stamp of stamps) {
     const current = stamp.serviceAreaCode;
-    if (stamp.operatingPostcode === null) {
+    // No postcode yet, or one no entry can hold (so no area could place it): the file keeps its
+    // code and is listed, never moved to no area on a guess.
+    const postcode =
+      stamp.operatingPostcode === null ? null : postcodeEntryOf(stamp.operatingPostcode);
+    if (postcode === null) {
       if (changed.dropsPostcodes && current === changed.code) {
         unplaced.push({ sellerId: stamp.sellerId, storeName: stamp.storeName });
       }
       continue;
     }
-    const postcode = postcodeEntryOf(stamp.operatingPostcode);
-    const target =
-      postcode === null ? null : (areas.find((area) => holds(area.parsed, postcode))?.code ?? null);
+    const target = areas.find((area) => holds(area.parsed, postcode))?.code ?? null;
     if (target === current) continue;
     const into = target !== null && target === changed.code;
     const outOf = current !== null && current === changed.code;

@@ -78,6 +78,12 @@ export class ReviewRevisionBody {
     description: 'English display name of the area; null when the code names no area.',
   })
   serviceAreaName!: string | null;
+  @ApiProperty({
+    description:
+      'True when the postcode now falls in no area (ADR-0060 decision 7): approve answers ' +
+      'address.outside-service-area. serviceAreaCode is the area the postcode falls in now.',
+  })
+  serviceAreaOutside!: boolean;
   @ApiProperty({ description: 'IANA zone the seller chose.' }) operatingTimezone!: string;
   @ApiProperty({ type: ReviewRegisterAtSubmissionBody })
   registerAtSubmission!: ReviewRegisterAtSubmissionBody;

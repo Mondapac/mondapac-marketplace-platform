@@ -113,6 +113,8 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
   const index = identifierIndexKeyOf(new Uint8Array(32).fill(7));
 
   let editedNames: ReadonlyMap<string, Readonly<Record<string, string>>>;
+  // The areas now (ADR-0060 decision 7): the area each postcode falls in, or a failing read.
+  let areaNow: { code: string } | null | 'unreadable' = { code: 'area-1' };
   const useCase = (authorisation: AuthorisationCheck = admitAll) =>
     new ReviewRead(createUseCaseGate(markets, authorisation), {
       unitOfWork: new TransactionalUnitOfWork([files, revisions, checks]),
@@ -131,6 +133,17 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
         namesOf: () => Promise.resolve(new Map([['area-1', 'Area One']])),
         all: () => Promise.resolve([]),
         configured: () => Promise.resolve([]),
+      },
+      areas: {
+        areaFor: () => Promise.reject(new Error('the review reads every postcode at once')),
+        lookup: () =>
+          areaNow === 'unreadable'
+            ? Promise.reject(new Error('areas unreadable'))
+            : Promise.resolve(() =>
+                areaNow === null || areaNow === 'unreadable'
+                  ? null
+                  : { code: areaNow.code, sellerOnboardingEnabled: true },
+              ),
       },
       areaNames: { edited: () => Promise.resolve(editedNames), forget: () => undefined },
       audit,
@@ -264,6 +277,36 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
     expect(edited.ok && edited.value.current.serviceAreaCode).toBe('area-1');
   });
 
+  it('shows the area the postcode falls in now, and marks a postcode an area change left outside', async () => {
+    editedNames = new Map([['area-2', { en: 'Area Two' }]]);
+    await addRevision('onboarding', 1, CONTENT);
+    access.set(sellerId, 'pending');
+
+    areaNow = { code: 'area-2' };
+    const moved = await useCase().execute(admin(), { sellerId });
+    expect(moved.ok && moved.value.current).toMatchObject({
+      serviceAreaCode: 'area-2',
+      serviceAreaName: 'Area Two',
+      serviceAreaOutside: false,
+    });
+
+    areaNow = null;
+    const outside = await useCase().execute(admin(), { sellerId });
+    expect(outside.ok && outside.value.current).toMatchObject({
+      serviceAreaCode: 'area-1',
+      serviceAreaOutside: true,
+    });
+
+    // Areas that cannot be read place nothing: the code stored at submission, not outside.
+    areaNow = 'unreadable';
+    const unknown = await useCase().execute(admin(), { sellerId });
+    expect(unknown.ok && unknown.value.current).toMatchObject({
+      serviceAreaCode: 'area-1',
+      serviceAreaOutside: false,
+    });
+    areaNow = { code: 'area-1' };
+  });
+
   it('shows the approved revision beside a pending identity change, and nothing older', async () => {
     const first = await addRevision('onboarding', 1, CONTENT, {
       status: 'approved',
@@ -310,6 +353,7 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
         'createdAt',
         'serviceAreaCode',
         'serviceAreaName',
+        'serviceAreaOutside',
         'operatingTimezone',
         'registerAtSubmission',
         'storeNameClaimWords',

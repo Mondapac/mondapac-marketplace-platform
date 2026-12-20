@@ -1717,7 +1717,16 @@ written, each code is replaced in seller id order only where the file still hold
 code (`restamp`; the version is not raised, part 1 explains why), each moved seller gets one audit
 row `sellers.seller.service-area-moved` (on the seller: direction and the area's version), the
 area's audit row counts `sellersMoved`, and an edit's history row records `sellersMoved`. Revision
-snapshots are never rewritten.
+snapshots are never rewritten: a revision's `service_area_code` stays the area at submission. A
+pending revision therefore follows the file through its postcode instead: the review read answers
+the area the revision's postcode falls in now (`serviceAreaCode`, the stored code when there is no
+postcode or the areas cannot be read) and `serviceAreaOutside` when it falls in none, and
+`review.approve` takes the shared area-set lock first in its first unit and refuses
+`address.outside-service-area` when the postcode now falls in no area (the reviewer rejects, the
+seller fixes the address); a postcode in another area is approved, the file already carries it. A
+stored postcode that no area entry can hold is listed as unplaced too, never moved to no area.
+Reading every stamp of the Market and writing moves one by one is fine at launch size; the scale
+trigger is FE-20261220-service-area-seller-moves-scale.
 
 ## 25. Seller health tables: retention and revisit triggers (2026-11-03; Mojtaba review)
 Tables `seller_health_days` (migration `20261101070000_sellers_health_store`) and `seller_health_snapshots`. Rows are written by the hourly job `sellers.seller-health` (last 3 local days per seller, in the seller's zone) and deleted by `sellers.purge-seller-health` (every 6 hours; migration `20261103150000_sellers_health_retention` grants DELETE to the application role and nothing else may delete). Rows older than 400 days go: the longest window a Market may set is 366 days plus the 3-day recount, and the cut is made on the UTC date, so no score reads a deleted day.

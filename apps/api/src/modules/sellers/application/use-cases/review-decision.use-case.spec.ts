@@ -148,6 +148,9 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
   let activities: FakeActivities;
   let checklists: FakeChecklists;
   let deps: ReviewDecisionDependencies;
+  // The area the revision's postcode falls in now (ADR-0060 decision 7), and the lock modes taken.
+  let areaNow: { code: string } | null;
+  let areaLocks: string[];
   let sellerId: Id<'Seller'>;
   let revisionId: Id<'BusinessFileRevision'>;
   const index = identifierIndexKeyOf(new Uint8Array(32).fill(9));
@@ -274,6 +277,8 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
     activities = new FakeActivities();
     checklists = new FakeChecklists();
     policy = new FixedRegisterLookupPolicy({ [code]: CONFIGURED });
+    areaNow = { code: 'area-1' };
+    areaLocks = [];
     deps = {
       unitOfWork: new TransactionalUnitOfWork([
         files,
@@ -290,6 +295,19 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       reviewChecks,
       businessActivities: activities as unknown as SellerBusinessActivityRepository,
       activityChecklists: checklists,
+      areas: {
+        areaFor: () =>
+          Promise.resolve(
+            areaNow === null ? null : { code: areaNow.code, sellerOnboardingEnabled: true },
+          ),
+        lookup: () => Promise.reject(new Error('a decision reads one postcode')),
+      },
+      serviceAreaLock: {
+        lock: (_market, mode) => {
+          areaLocks.push(mode);
+          return Promise.resolve();
+        },
+      },
       files,
       revisions,
       claims,
@@ -448,6 +466,36 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
           },
         });
       });
+    });
+
+    it('refuses when an area change left the postcode in no area, and approves it in another area', async () => {
+      activeCheck(sellerId);
+      areaNow = null;
+
+      const refused = await approve().execute(admin(), { sellerId, revisionId });
+
+      expect(refused).toEqual({ ok: false, error: { code: 'address.outside-service-area' } });
+      expect(areaLocks).toEqual(['shared']);
+      expect(decider.calls).toHaveLength(0);
+      expect(await statusOf(sellerId, revisionId)).toBe('pending');
+      expect(stateOf(sellerId).decisionIntent).toBeNull();
+      expect(claims.rows.size).toBe(0);
+
+      // Sellers follow their postcode: in another area the file already carries that area.
+      areaNow = { code: 'area-2' };
+      const approved = await approve().execute(admin(), { sellerId, revisionId });
+      expect(approved.ok && approved.value.decision).toBe('approved');
+    });
+
+    it('rejects whatever area the postcode falls in now, without the area-set lock', async () => {
+      areaNow = null;
+      const rejected = await reject().execute(admin(), {
+        sellerId,
+        revisionId,
+        reason: 'Your address is outside our service areas.',
+      });
+      expect(rejected.ok && rejected.value.decision).toBe('rejected');
+      expect(areaLocks).toEqual([]);
     });
 
     it('approves revision N: the pointer, the public name, the claim and the public slug, in one settlement', async () => {
