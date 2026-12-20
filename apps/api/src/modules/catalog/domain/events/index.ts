@@ -315,6 +315,17 @@ export const OfferTagBasisSwitched = defineEvent({
   payload: tagPayload,
 });
 
+/**
+ * A published Offer's handling changed, by the seller or through an approved held change (diet
+ * and allergen plan, DA2 part 3): the seller's shop-level "may contain" applies only to Offers
+ * handled on site, so search re-indexes the Offer. Ids only.
+ */
+export const OfferHandlingChanged = defineEvent({
+  type: 'catalog.offer-handling-changed.v1',
+  aggregateType: 'offer',
+  payload: { offerId: eventField.id() },
+});
+
 /** A published Offer went off sale or back on sale through its stored causes (design 4.4). */
 export const OfferListingChanged = defineEvent({
   type: 'catalog.offer-listing-changed.v1',
@@ -592,6 +603,7 @@ export const CATALOG_EVENTS: readonly EventDefinition[] = [
   OfferTagRestored,
   OfferTagBasisSwitched,
   OfferListingChanged,
+  OfferHandlingChanged,
   OfferSellUnitChanged,
   ProductPaused,
   ProductResumed,

@@ -163,6 +163,13 @@
     }
   },
   {
+    "type": "catalog.offer-handling-changed.v1",
+    "aggregateType": "offer",
+    "fields": {
+      "offerId": "id"
+    }
+  },
+  {
     "type": "catalog.offer-listing-changed.v1",
     "aggregateType": "offer",
     "fields": {

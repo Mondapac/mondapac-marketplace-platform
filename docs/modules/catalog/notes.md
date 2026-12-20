@@ -780,6 +780,10 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
 - **Decided event.** `decideDietReview` appends `catalog.diet-review-decided.v1` (ids and the
   outcome, aggregate `diet-review` at the row's new version) in the decision's unit, so search
   re-indexes the product's Offers (DA2 part 3; docs/modules/search/search.md).
+- **Handling event.** A published Offer whose handling changes (`setHandling`, or
+  `applyApprovedChange` of a held change) raises `catalog.offer-handling-changed.v1` (offer id only)
+  at the Offer's next version, so search re-indexes it: the shop-level "may contain" follows the
+  handling. A draft, or a save with the same handling, raises nothing.
 
 
 ## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)
