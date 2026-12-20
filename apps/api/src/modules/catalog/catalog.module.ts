@@ -386,8 +386,18 @@ import { AdminDietReviewReject } from './application/use-cases/admin-diet-review
 import { AdminDietReviewsExport } from './application/use-cases/admin-diet-reviews-export.use-case';
 import { AdminDietReviewsBulkApprove } from './application/use-cases/admin-diet-reviews-bulk-approve.use-case';
 import { DietReviewIntake } from './application/use-cases/diet-review-intake.use-case';
+import { FoodVerificationIntake } from './application/use-cases/food-verification-intake.use-case';
+import { OwnFoodVerification } from './application/use-cases/own-food-verification.use-case';
+import { OwnFoodFactsConfirm } from './application/use-cases/own-food-facts-confirm.use-case';
+import { PlatformFoodVerification } from './application/use-cases/platform-food-verification.use-case';
+import { PlatformFoodFactsConfirm } from './application/use-cases/platform-food-facts-confirm.use-case';
+import {
+  OwnFoodVerificationController,
+  PlatformFoodVerificationController,
+} from './presentation/food-verification.controller';
 import { dietReviewSubscriptions } from './presentation/subscribers/diet-review.subscriptions';
 import {
+  FOOD_VERIFICATION_REPOSITORY,
   DIET_REVIEW_REPOSITORY,
   DIET_REVIEW_SAMPLER,
   DIET_REVIEW_SOURCE_READER,
@@ -894,6 +904,7 @@ const PORT = {
   postReviews: OFFER_POST_REVIEW_REPOSITORY,
   sampler: OFFER_POST_REVIEW_SAMPLER,
   dietReviews: DIET_REVIEW_REPOSITORY,
+  foodVerifications: FOOD_VERIFICATION_REPOSITORY,
   dietSources: DIET_REVIEW_SOURCE_READER,
   dietSampler: DIET_REVIEW_SAMPLER,
   dietFactsReader: DIET_FACTS_READER,
@@ -1379,6 +1390,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     OfferReviewController,
     OfferPostReviewController,
     DietReviewController,
+    OwnFoodVerificationController,
+    PlatformFoodVerificationController,
     CatalogOfferReviewController,
     PhotoCutoutController,
     PhotoStudioSettingsController,
@@ -3162,6 +3175,37 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       ids: true,
       clock: true,
     }),
+    // DA2 part 4: the "last verified" date of food facts and its confirmation.
+    useCaseProvider(FoodVerificationIntake, {
+      unitOfWork: true,
+      dietSources: true,
+      foodVerifications: true,
+      clock: true,
+    }),
+    useCaseProvider(OwnFoodVerification, {
+      unitOfWork: true,
+      dietSources: true,
+      foodVerifications: true,
+      clock: true,
+    }),
+    useCaseProvider(OwnFoodFactsConfirm, {
+      unitOfWork: true,
+      dietSources: true,
+      foodVerifications: true,
+      clock: true,
+    }),
+    useCaseProvider(PlatformFoodVerification, {
+      unitOfWork: true,
+      dietSources: true,
+      foodVerifications: true,
+      clock: true,
+    }),
+    useCaseProvider(PlatformFoodFactsConfirm, {
+      unitOfWork: true,
+      dietSources: true,
+      foodVerifications: true,
+      clock: true,
+    }),
     useCaseProvider(AdminDietReviewsList, {
       unitOfWork: true,
       dietReviews: true,
@@ -4286,8 +4330,11 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       (cancel: CancelPendingProposals) => sellerCategoryProposalSubscriptions(cancel),
     ),
     // Diet and allergen DA2: a published revision's food facts meet the Diet review queue.
-    registerSubscriptionsFrom('catalog', [DietReviewIntake], (intake: DietReviewIntake) =>
-      dietReviewSubscriptions(intake),
+    registerSubscriptionsFrom(
+      'catalog',
+      [DietReviewIntake, FoodVerificationIntake],
+      (intake: DietReviewIntake, verification: FoodVerificationIntake) =>
+        dietReviewSubscriptions(intake, verification),
     ),
     // Certification events consumed (design 5.5, 9.5; slice 12).
     registerSubscriptionsFrom(
