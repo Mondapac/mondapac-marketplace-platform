@@ -19,6 +19,7 @@ import {
   type ProductFoodRead,
 } from './food-facts.ts';
 import { useSelected } from './selected-offer.tsx';
+import type { FoodTexts } from './food-texts.ts';
 
 // The product page's Food and nutrition section (diet and allergen plan section 9, DA4; storefront
 // mock v33): the allergen box, the diet chips, four key nutrition tiles and the "Nutrition facts"
@@ -32,6 +33,8 @@ export interface FoodNames {
   readonly diets: Readonly<Record<string, string>>;
   /** Allergen groups the buyer may avoid as a whole (`tree-nuts`) and their members. */
   readonly groups?: Readonly<Record<string, readonly string[]>>;
+  /** The admin's English warning texts, only for the Market's default language (food-texts.ts). */
+  readonly texts?: FoodTexts;
 }
 
 const COMPUTED = new Set(['low-sugar', 'low-salt', 'low-carb']);

@@ -9,6 +9,7 @@ import { useStore } from '../shell/store-context.tsx';
 import { foodOfOffer, type ProductFoodRead } from './food-facts.ts';
 import { foodMatchOf, type FoodClash, type OwnFoodPreferences } from './food-match.ts';
 import type { FoodNames } from './food-section.tsx';
+import { sayFood, type PlainFoodTextKey } from './food-texts.ts';
 
 // The personal match line of the buy box (diet and allergen plan section 9, DA4): only for a
 // signed-in buyer who saved food preferences, only while the Market shows food data. It follows
@@ -95,13 +96,12 @@ export function FoodMatchLine({
       ...match.allergens.map((code) => t('match-no', { name: words.allergenName(code) })),
       ...match.diets.map(words.dietName),
     ];
+    const listed = new Intl.ListFormat(locale, { style: 'short', type: 'unit' }).format(items);
     return (
       <div className="fd-match ok">
         <Icon name="check" />
         <p>
-          {t('match', {
-            names: new Intl.ListFormat(locale, { style: 'short', type: 'unit' }).format(items),
-          })}{' '}
+          {sayFood(names.texts, 'match', () => t('match', { names: listed }), listed)}{' '}
           <SeeDetails />
         </p>
       </div>
@@ -112,7 +112,7 @@ export function FoodMatchLine({
     <div className="fd-match unk">
       <Icon name="info" />
       <p>
-        {t(`match-${match.kind}`)}
+        {words.say(match.kind, () => t(`match-${match.kind}`))}
         {match.kind === 'unknown' ? null : (
           <>
             {' '}
@@ -143,20 +143,25 @@ export function useFoodWords(names: FoodNames) {
   const clashSentences = (clashes: readonly FoodClash[]): string[] =>
     (
       [
-        ['allergy', 'contains'],
-        ['allergy', 'may-contain'],
-        ['preference', 'contains'],
+        ['allergy', 'contains', 'clash-allergy-contains'],
+        ['allergy', 'may-contain', 'clash-allergy-may-contain'],
+        ['preference', 'contains', 'clash-preference-contains'],
       ] as const
     )
-      .map(([level, how]) => ({
-        key: `clash-${level}-${how}` as const,
+      .map(([level, how, key]) => ({
+        key,
         names: clashes
           .filter((c) => c.level === level && c.how === how)
           .map((c) => allergenName(c.code)),
       }))
       .filter((s) => s.names.length > 0)
-      .map((s) => t(s.key, { names: list(s.names) }));
-  return { allergenName, dietName, clashSentences };
+      .map((s) => {
+        const joined = list(s.names);
+        return sayFood(names.texts, s.key, () => t(s.key, { names: joined }), joined);
+      });
+  /** A line the admin may reword (Food data › Buyer warning texts), else the site's text. */
+  const say = (key: PlainFoodTextKey, site: () => string) => sayFood(names.texts, key, site);
+  return { allergenName, dietName, clashSentences, say };
 }
 
 const isGroup = (code: string): code is (typeof FOOD_GROUP_CODES)[number] =>

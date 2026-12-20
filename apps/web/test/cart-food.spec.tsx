@@ -50,7 +50,7 @@ describe('the pure parts', () => {
   });
 
   it('checks the names and the facts, and fails closed on anything else', () => {
-    expect(foodNamesOf(NAMES)).toEqual(NAMES);
+    expect(foodNamesOf(NAMES)).toEqual({ ...NAMES, texts: {} });
     expect(foodNamesOf({ ...NAMES, allergens: { milk: 1 } })).toBeNull();
     expect(foodNamesOf({ ...NAMES, groups: { 'tree-nuts': 'almond' } })).toBeNull();
     const body = {
@@ -172,6 +172,73 @@ describe('the cart warning', () => {
     expect(screen.getByTestId(line(O3)).textContent).toBe(
       'Allergen information not recorded. Check the label.',
     );
+  });
+
+  it("uses the admin's cart texts, with the count filled in", async () => {
+    answers[factsKey] = {
+      status: 200,
+      body: {
+        facts: {
+          shown: true,
+          offers: [
+            { offerId: O1, facts: facts({ contains: ['milk'] }) },
+            { offerId: O2, facts: facts({ mayContain: ['sesame'] }) },
+          ],
+          products: [],
+        },
+        names: {
+          ...NAMES,
+          texts: {
+            'cart-count': 'Items that may not suit you: {count}.',
+            'cart-footer': 'Read every label.',
+            // Doubtful texts are dropped: the site's own shows instead.
+            'cart-line-unknown': 'Cannot check <b>this</b>.',
+            'not-recorded': 'No list {names}.',
+          },
+        },
+      },
+    };
+    draw();
+    await screen.findByText('Items that may not suit you: 2.');
+    expect(screen.getByText('Read every label.')).toBeTruthy();
+    expect(screen.getByTestId(line(O3)).textContent).toBe(
+      'Allergen information not recorded. Check the label.',
+    );
+  });
+
+  it("says the admin's cannot-check text when the preferences fail, the site's when the facts do", async () => {
+    answers[factsKey] = {
+      status: 200,
+      body: {
+        facts: { shown: true, offers: [], products: [] },
+        names: { ...NAMES, texts: { 'cart-unknown': 'Cart check is down.' } },
+      },
+    };
+    answers['GET customers/me/food-preferences'] = { status: 500, body: {} };
+    draw();
+    await screen.findByText('Cart check is down.');
+    cleanup();
+    // No facts, no texts: the site's own words.
+    answers[factsKey] = { status: 503, body: { code: 'catalog.unavailable' } };
+    draw();
+    await screen.findByText(/can't check your cart against your food preferences right now/);
+  });
+
+  it('fills in a count of one in the admin text (one form for every number)', async () => {
+    answers['GET customers/me/food-preferences'] = saved([{ code: 'milk', level: 'preference' }]);
+    answers[factsKey] = {
+      status: 200,
+      body: {
+        facts: {
+          shown: true,
+          offers: [{ offerId: O1, facts: facts({ contains: ['milk'] }) }],
+          products: [],
+        },
+        names: { ...NAMES, texts: { 'cart-count': 'Items to check: {count}.' } },
+      },
+    };
+    draw();
+    await screen.findByText('Items to check: 1.');
   });
 
   it('shows no count when nothing clashes', async () => {

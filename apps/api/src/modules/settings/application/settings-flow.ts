@@ -51,6 +51,7 @@ import {
   MONTHLY_REVENUE_TARGET_CODE,
   SOCIAL_NONE,
   TEXT_VALUE_CODES,
+  FOOD_TEXT_CODES,
   ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE,
   ORDER_ACCEPTANCE_CLOSES_CODE,
   ORDER_ACCEPTANCE_OPENS_CODE,
@@ -167,8 +168,8 @@ export function changeEntry(
       after: { target: targetOf(next), version },
     });
   }
-  if (TEXT_VALUE_CODES.includes(definition.code)) {
-    // A footer link or a business detail: audited as set or not set, never as the text.
+  if (TEXT_VALUE_CODES.includes(definition.code) || FOOD_TEXT_CODES.includes(definition.code)) {
+    // A footer link, a business detail or a buyer food text: audited as set or not set, never as the text.
     const set = (value: string): boolean => value !== SOCIAL_NONE;
     return MarketTextSettingChanged.entry(
       definition.code as (typeof TEXT_SETTING_TARGET_IDS)[number],

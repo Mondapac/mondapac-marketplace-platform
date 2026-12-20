@@ -1,5 +1,6 @@
 import 'server-only';
 import { apiGet } from '../storefront/api.ts';
+import { foodTextsOf, type FoodTexts } from '../product/food-texts.ts';
 
 /**
  * Whether the Market shows buyers diet and allergen data and the Food preferences page
@@ -20,4 +21,15 @@ export function foodDisplayOf(body: unknown): boolean {
     body !== null &&
     (body as { readonly enabled?: unknown }).enabled === true
   );
+}
+
+/**
+ * The admin's buyer warning texts (`texts` of the same answer, sent only while the switch is on;
+ * Food data › Buyer warning texts). None in the sample store or when the read fails: the site's
+ * own texts show.
+ */
+export async function readFoodTexts(): Promise<FoodTexts> {
+  const read = await apiGet<unknown>('settings/public/food-display');
+  if (read.kind !== 'ok' || typeof read.body !== 'object' || read.body === null) return {};
+  return foodTextsOf((read.body as { readonly texts?: unknown }).texts);
 }

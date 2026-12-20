@@ -9,6 +9,10 @@ import {
   FOOD_ENTRY_BARCODE_CODE,
   FOOD_ENTRY_LABEL_PHOTO_CODE,
   FOOD_FREE_FROM_COVERAGE_CODE,
+  FOOD_TEXT_KEYS,
+  SOCIAL_NONE,
+  foodTextCode,
+  type FoodTextKey,
   FOOD_LOW_CARB_MAX_CODE,
   FOOD_LOW_SALT_MAX_CODE,
   FOOD_LOW_SUGAR_MAX_CODE,
@@ -43,6 +47,11 @@ export interface FoodDataSettings {
   };
   /** Percent of a category's products with a complete statement before "free from" shows. */
   readonly freeFromCoveragePercent: number;
+  /**
+   * The buyer site's food warning texts an admin replaced (owner decision of 20 Dec 2026), by key;
+   * a key left out shows the site's own text. Empty on an unreadable store.
+   */
+  readonly buyerTexts: Readonly<Partial<Record<FoodTextKey, string>>>;
 }
 
 function valuesOf(
@@ -62,6 +71,13 @@ function valuesOf(
       lowCarbMax: number(FOOD_LOW_CARB_MAX_CODE),
     }),
     freeFromCoveragePercent: number(FOOD_FREE_FROM_COVERAGE_CODE),
+    buyerTexts: Object.freeze(
+      Object.fromEntries(
+        FOOD_TEXT_KEYS.map((key) => [key, pick(foodTextCode(key))] as const).filter(
+          ([, text]) => text !== SOCIAL_NONE,
+        ),
+      ),
+    ),
   });
 }
 

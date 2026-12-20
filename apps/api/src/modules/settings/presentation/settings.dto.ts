@@ -857,6 +857,18 @@ export class FoodDisplayBody {
       'store cannot be read.',
   })
   enabled!: boolean;
+
+  @ApiProperty({
+    description:
+      'The food warning texts an admin replaced, by key (match, clash-allergy-contains, ' +
+      'clash-allergy-may-contain, clash-preference-contains, not-recorded, checking, unconfirmed, ' +
+      'unknown, cart-count, cart-footer, cart-unknown, cart-line-unknown); a key left out shows ' +
+      "the site's own text. Plain text; {names} and {count} are the only placeholders. Empty " +
+      'while disabled.',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+  })
+  texts!: Record<string, string>;
 }
 
 export class StorefrontListingBody {

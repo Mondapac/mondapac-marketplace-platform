@@ -471,7 +471,7 @@ export const OrderAcceptanceHoursChanged = defineAuditAction({
 });
 
 /**
- * The footer links and the business details, the audit row's target id (a test checks it against
+ * The footer links, the business details and the buyer food texts, the audit row's target id (a test checks it against
  * the definitions).
  */
 export const TEXT_SETTING_TARGET_IDS = [
@@ -492,6 +492,18 @@ export const TEXT_SETTING_TARGET_IDS = [
   'business-address-state',
   'business-address-postcode',
   'business-address-country',
+  'food-text-match',
+  'food-text-clash-allergy-contains',
+  'food-text-clash-allergy-may-contain',
+  'food-text-clash-preference-contains',
+  'food-text-not-recorded',
+  'food-text-checking',
+  'food-text-unconfirmed',
+  'food-text-unknown',
+  'food-text-cart-count',
+  'food-text-cart-footer',
+  'food-text-cart-unknown',
+  'food-text-cart-line-unknown',
 ] as const;
 
 /**

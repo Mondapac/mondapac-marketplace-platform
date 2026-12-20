@@ -47,6 +47,7 @@ import {
   BUSINESS_CODES,
   STOREFRONT_LISTING_CODES,
   FOOD_DATA_CODES,
+  FOOD_TEXT_CODES,
 } from '../domain/definitions';
 import { readSettingValue, SETTING_SUBJECT_KIND } from './settings-flow';
 import type { ContentWordsDependencies } from './content-blocked-words';
@@ -4116,6 +4117,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ['food-low-salt-max-mg', '120', 0],
         ['food-low-carb-max-g', '5', 0],
         ['food-free-from-coverage-percent', '50', 0],
+        ...FOOD_TEXT_CODES.map((code) => [code, 'none', 0]),
       ]);
       expect(view.ok && view.value.labelRead).toEqual({ ready: false, reason: 'method-off' });
       expect(view.ok && view.value.barcodeAvailable).toBe(false);
@@ -4126,6 +4128,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         barcode: false,
         thresholds: { lowSugarMax: 5, lowSaltMax: 120, lowCarbMax: 5 },
         freeFromCoveragePercent: 50,
+        buyerTexts: {},
       });
     });
 
@@ -4136,6 +4139,11 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
           { code: 'food-entry-label-photo', value: 'on', expectedVersion: 0 },
           { code: 'food-low-sugar-max-g', value: '4', expectedVersion: 0 },
           { code: 'food-free-from-coverage-percent', value: 60, expectedVersion: 0 },
+          {
+            code: 'food-text-clash-allergy-contains',
+            value: 'Contains {names}, which you are allergic to.',
+            expectedVersion: 0,
+          },
         ],
       });
       expect(saved.ok).toBe(true);
@@ -4145,7 +4153,14 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ['settings.market-setting.changed', 'food-entry-label-photo'],
         ['settings.market-setting.number-changed', 'food-low-sugar-max-g'],
         ['settings.market-setting.number-changed', 'food-free-from-coverage-percent'],
+        ['settings.market-text-setting.changed', 'food-text-clash-allergy-contains'],
       ]);
+      // The audit row says only that a text is set, never the text (ADR-0009).
+      expect(audit.entries[4]).toMatchObject({
+        before: { set: false },
+        after: { set: true, version: 1 },
+      });
+      expect(JSON.stringify(audit.entries[4])).not.toContain('allergic');
       for (const context of [sellerCtx(), anonymous, system()]) {
         expect(await facade().foodDataSettings(context)).toEqual({
           buyerDisplay: true,
@@ -4155,13 +4170,27 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
           barcode: false,
           thresholds: { lowSugarMax: 4, lowSaltMax: 120, lowCarbMax: 5 },
           freeFromCoveragePercent: 60,
+          buyerTexts: {
+            'clash-allergy-contains': 'Contains {names}, which you are allergic to.',
+          },
         });
       }
+      // Emptied back to the site's text: audited as not set, gone from the facade's texts.
+      await saveFood({
+        changes: [{ code: 'food-text-clash-allergy-contains', value: 'none', expectedVersion: 1 }],
+      });
+      expect(audit.entries[5]).toMatchObject({
+        targetId: 'food-text-clash-allergy-contains',
+        before: { set: true },
+        after: { set: false, version: 2 },
+      });
+      expect(JSON.stringify(audit.entries[5])).not.toContain('allergic');
+      expect((await facade().foodDataSettings(sellerCtx())).buyerTexts).toEqual({});
       // Switching a method off spends a code too.
       await saveFood({
         changes: [{ code: 'food-entry-label-photo', value: 'off', expectedVersion: 1 }],
       });
-      expect(spentProofs).toHaveLength(2);
+      expect(spentProofs).toHaveLength(3);
     });
 
     it('saves nothing without a fresh two-step code', async () => {
@@ -4200,6 +4229,22 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       ['a coverage of 0', 'food-free-from-coverage-percent', '0'],
       ['a coverage above 100', 'food-free-from-coverage-percent', '101'],
       ['an unknown method value', 'food-entry-label-photo', 'yes'],
+      ['a names text without its placeholder', 'food-text-match', 'Suits you.'],
+      ['a names text with it twice', 'food-text-match', '{names} and {names}'],
+      ['a count text with the names placeholder', 'food-text-cart-count', '{names} items'],
+      ['another placeholder', 'food-text-cart-count', '{count} items for {name}'],
+      ['a brace in a text without placeholder', 'food-text-unknown', 'We {cannot} check'],
+      ['markup', 'food-text-checking', 'Being <b>checked</b>'],
+      ['a text over 200 characters', 'food-text-cart-footer', 'a'.repeat(201)],
+      ['a text that starts with a space', 'food-text-cart-footer', ' Check the label.'],
+      ['a text that ends with a space', 'food-text-cart-footer', 'Check the label. '],
+      ['a double inner space', 'food-text-cart-footer', 'Check  the label.'],
+      ['only spaces', 'food-text-cart-footer', '   '],
+      ['the word None', 'food-text-cart-footer', 'None'],
+      ['a word mixing Latin and Cyrillic letters', 'food-text-cart-footer', 'Ch\u0435ck it.'],
+      ['a zero-width space', 'food-text-cart-footer', 'Check\u200Bthe label.'],
+      ['a bidi override', 'food-text-cart-footer', 'Check \u202Ethe label.'],
+      ['201 characters counted as code points', 'food-text-cart-footer', '\u{1F95C}'.repeat(201)],
     ])('refuses %s', async (_name, code, value) => {
       const result = await saveFood({ changes: [{ code, value, expectedVersion: 0 }] });
       expect(result).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
@@ -4228,6 +4273,14 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(await saveFood({ changes }, sellerCtx())).toMatchObject({ ok: false });
     });
 
+    it('takes a text of exactly 200 characters, an emoji counting as one', async () => {
+      const value = `${'\u{1F95C}'.repeat(100)}${'a'.repeat(100)}`;
+      const result = await saveFood({
+        changes: [{ code: 'food-text-cart-footer', value, expectedVersion: 0 }],
+      });
+      expect(result.ok).toBe(true);
+    });
+
     it('is ready once the method is on, its capability switch being on by default (DA2)', async () => {
       await saveFood({
         changes: [{ code: 'food-entry-label-photo', value: 'on', expectedVersion: 0 }],
@@ -4251,6 +4304,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         barcode: false,
         thresholds: { lowSugarMax: 0, lowSaltMax: 0, lowCarbMax: 0 },
         freeFromCoveragePercent: 100,
+        buyerTexts: {},
       });
     });
 
@@ -5270,7 +5324,7 @@ describe('social media and business details audit targets', () => {
     expect(
       switches.filter((code) => !(SETTING_TARGET_IDS as readonly string[]).includes(code)),
     ).toEqual([]);
-    expect([...texts].sort()).toEqual([...TEXT_SETTING_TARGET_IDS].sort());
+    expect([...texts, ...FOOD_TEXT_CODES].sort()).toEqual([...TEXT_SETTING_TARGET_IDS].sort());
   });
 });
 
@@ -5312,9 +5366,16 @@ describe('storefront listing settings audit targets', () => {
 describe('food data settings', () => {
   it('lists the switches among the choice targets and every number among the number targets', () => {
     const rows = SETTING_DEFINITIONS.filter((d) => FOOD_DATA_CODES.includes(d.code));
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(19);
     const numbers = rows.filter((d) => d.integer !== undefined).map((d) => d.code);
-    const choices = rows.filter((d) => d.integer === undefined).map((d) => d.code);
+    const texts = rows.filter((d) => FOOD_TEXT_CODES.includes(d.code)).map((d) => d.code);
+    expect(texts).toHaveLength(12);
+    expect(
+      texts.filter((code) => !(TEXT_SETTING_TARGET_IDS as readonly string[]).includes(code)),
+    ).toEqual([]);
+    const choices = rows
+      .filter((d) => d.integer === undefined && !FOOD_TEXT_CODES.includes(d.code))
+      .map((d) => d.code);
     expect(
       numbers.filter((code) => !(NUMBER_SETTING_TARGET_IDS as readonly string[]).includes(code)),
     ).toEqual([]);

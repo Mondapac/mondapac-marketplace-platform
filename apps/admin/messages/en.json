@@ -23645,7 +23645,9 @@
       "buyers": "Buyer site",
       "entry": "How sellers enter the data",
       "labels": "Computed labels",
-      "filter": "Free from filter"
+      "filter": "Free from filter",
+      "texts": "Buyer texts: product page",
+      "cart-texts": "Buyer texts: cart"
     },
     "buyers-intro": "Keep this off until the Market's allergen data is ready to show.",
     "entry-intro": "Sellers can always type the data by hand.",
@@ -23694,7 +23696,35 @@
       "throttled": "Too many attempts. Wait a moment and try again.",
       "unavailable": "The service isn't available right now. Try again.",
       "unknown": "Something went wrong. Try again."
-    }
+    },
+    "texts-intro": "The English texts buyers see under the product's buy button when they have saved food preferences. Leave a box empty to show the site's own text. Keep the advice to check the label. Buyers who read another language get the Translations page's text.",
+    "text-site": "Site's own text (empty)",
+    "text-help": "Site's text: \"{site}\".",
+    "text-help-placeholder": "Site's text: \"{site}\". Keep {placeholder} exactly once: the site puts the allergens in its place.",
+    "text-counter": "{count} of {max} characters",
+    "text-problem": {
+      "too-long": "Use {max} characters or fewer.",
+      "characters": "Use plain text: remove < and >, and any invisible characters.",
+      "placeholder": "Keep {placeholder} exactly once.",
+      "braces": "Curly brackets are only allowed in {placeholder}.",
+      "none": "The text can't be just \"none\". Leave the box empty to show the site's text."
+    },
+    "text": {
+      "match": "Matches food preferences",
+      "clash-allergy-contains": "Contains an allergy",
+      "clash-allergy-may-contain": "May contain an allergy",
+      "clash-preference-contains": "Contains an avoided allergen",
+      "not-recorded": "Allergens not recorded",
+      "checking": "Details being checked",
+      "unconfirmed": "Can't confirm",
+      "unknown": "Can't check now",
+      "cart-count": "Items that don't suit",
+      "cart-footer": "Warning footer",
+      "cart-unknown": "Can't check the cart",
+      "cart-line-unknown": "Can't check one item"
+    },
+    "text-help-count": "Site's text: \"{site}\". Keep {placeholder} exactly once: the site puts the number of items in its place. The same words show for one item and for several.",
+    "cart-texts-intro": "The English texts of the cart's food warnings. Leave a box empty to show the site's own text. Keep the advice to check the label."
   },
   "order-acceptance-settings": {
     "title": "Order acceptance",

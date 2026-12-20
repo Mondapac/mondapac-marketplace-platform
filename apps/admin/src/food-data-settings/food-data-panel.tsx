@@ -6,6 +6,7 @@ import {
   SettingInput,
   SettingRow,
   SettingSwitch,
+  SettingTextArea,
   SettingsErrorSummary,
   SettingsPage,
   SettingsSection,
@@ -25,6 +26,7 @@ import { foodDataProblemOf } from './errors.ts';
 import {
   BARCODE_CODE,
   BUYER_DISPLAY_CODE,
+  BUYER_TEXTS,
   COVERAGE_CODE,
   FOOD_DATA_PATH,
   foodDataAnswerOf,
@@ -37,19 +39,38 @@ import {
   numberValueOf,
   settingOf,
   SWITCH_CODES,
+  TEXT_CODES,
+  TEXT_MAX,
+  textCodeOf,
+  textShownOf,
+  textValueOf,
+  type BuyerText,
   type FoodDataAnswer,
   type FoodDataSetting,
   type NumberCode,
   type SwitchCode,
+  type TextCode,
 } from './types.ts';
 
 const P = 'food-data-settings';
-const CODES = [...SWITCH_CODES, ...NUMBER_CODES] as const;
+const CODES = [...SWITCH_CODES, ...NUMBER_CODES, ...TEXT_CODES] as const;
 type Code = (typeof CODES)[number];
 type Draft = Readonly<Record<Code, string>>;
+type CheckedCode = NumberCode | TextCode;
+
+const isTextCode = (code: Code): code is TextCode =>
+  (TEXT_CODES as readonly string[]).includes(code);
+const textOf = (code: TextCode): BuyerText =>
+  BUYER_TEXTS.find((text) => textCodeOf(text) === code)!;
+
+/** What the page holds for a stored value: a text's `none` is an empty box. */
+const draftOf = (code: Code, stored: string): string =>
+  isTextCode(code) ? textShownOf(stored) : stored;
 
 const toDraft = (answer: FoodDataAnswer): Draft =>
-  Object.fromEntries(CODES.map((code) => [code, settingOf(answer, code).value])) as Draft;
+  Object.fromEntries(
+    CODES.map((code) => [code, draftOf(code, settingOf(answer, code).value)]),
+  ) as Draft;
 /** Changes with each setting's own version; the sum only tells the form that one moved. */
 const versionOf = (answer: FoodDataAnswer) =>
   CODES.reduce((sum, code) => sum + settingOf(answer, code).version, 0);
@@ -62,15 +83,26 @@ async function reload(): Promise<FoodDataAnswer | null> {
 const isNumberCode = (code: Code): code is NumberCode =>
   (NUMBER_CODES as readonly string[]).includes(code);
 
-/** The draft's value as the API takes it (a number trimmed), or null when it is not allowed. */
-const sentValue = (code: Code, typed: string): string | null =>
-  isNumberCode(code) ? numberValueOf(code, typed) : typed;
+/** The draft's value as the API takes it (a number or text tidied), or null when not allowed. */
+function sentValue(code: Code, typed: string): string | null {
+  if (isNumberCode(code)) return numberValueOf(code, typed);
+  if (isTextCode(code)) {
+    const checked = textValueOf(textOf(code), typed);
+    return 'value' in checked ? checked.value : null;
+  }
+  return typed;
+}
+
+/** The draft differs from the stored value (a text compared as the API would store it). */
+const differs = (code: Code, typed: string, stored: string): boolean =>
+  (sentValue(code, typed) ?? typed.trim()) !== stored;
 
 /**
  * Settings › Food & diet › Food data (diet and allergen plan): whether the buyer site
  * shows diet and allergen data and the Food preferences page, how sellers may fill the data
  * (manual entry is always on), the thresholds of the computed labels and when a category offers
- * a "free from" filter. One save writes every changed setting with the version the admin saw, all
+ * a "free from" filter, and the English texts the buyer site's food warnings show in place of its
+ * own (empty: the site's text). One save writes every changed setting with the version the admin saw, all
  * or nothing, and asks for a fresh two-step code first (`settings.food-data.change`).
  */
 export function FoodDataPanel({
@@ -91,8 +123,14 @@ export function FoodDataPanel({
     barcodeAvailable: initial.barcodeAvailable,
   });
 
-  const shown = (code: Code, value: string) =>
-    isNumberCode(code) ? value : t(`${P}.state.${value === 'on' ? 'on' : 'off'}`);
+  const shown = (code: Code, value: string) => {
+    if (isNumberCode(code)) return value;
+    if (isTextCode(code)) return value === 'none' || value === '' ? t(`${P}.text-site`) : value;
+    return t(`${P}.state.${value === 'on' ? 'on' : 'off'}`);
+  };
+
+  const labelOf = (code: Code) =>
+    isTextCode(code) ? t(`${P}.text.${textOf(code).key}`) : t(`${P}.${code}.label`);
 
   const form = useSettingsForm<FoodDataAnswer, Draft>({
     initial,
@@ -100,20 +138,22 @@ export function FoodDataPanel({
     versionOf,
     reload,
     changes: (saved, draft): readonly FieldChange[] =>
-      CODES.filter((code) => draft[code].trim() !== settingOf(saved, code).value).map((code) => ({
-        key: code,
-        label: t(`${P}.${code}.label`),
-        saved: shown(code, settingOf(saved, code).value),
-        yours: shown(code, draft[code].trim()),
-      })),
+      CODES.filter((code) => differs(code, draft[code], settingOf(saved, code).value)).map(
+        (code) => ({
+          key: code,
+          label: labelOf(code),
+          saved: shown(code, settingOf(saved, code).value),
+          yours: shown(code, sentValue(code, draft[code]) ?? draft[code].trim()),
+        }),
+      ),
   });
   const baseline = form.theirs ?? form.saved;
-  const failing = NUMBER_CODES.filter(
+  const failing = ([...NUMBER_CODES, ...TEXT_CODES] as const).filter(
     (code) =>
-      form.draft[code].trim() !== settingOf(baseline, code).value &&
-      numberValueOf(code, form.draft[code]) === null,
+      differs(code, form.draft[code], settingOf(baseline, code).value) &&
+      sentValue(code, form.draft[code]) === null,
   );
-  const live = useLiveErrors<NumberCode>(failing);
+  const live = useLiveErrors<CheckedCode>(failing);
   const count = canManage ? form.count : 0;
 
   const setValue = (code: Code, value: string) =>
@@ -172,8 +212,17 @@ export function FoodDataPanel({
     } else if (result.status === 'conflict' && result.reloaded === false) setProblem('conflict');
   }
 
-  const errorOf = (code: NumberCode) =>
-    live.has(code) ? t(`${P}.invalid-number`, NUMBER_BOUNDS[code]) : undefined;
+  function errorOf(code: CheckedCode): string | undefined {
+    if (!live.has(code)) return undefined;
+    if (!isTextCode(code)) return t(`${P}.invalid-number`, NUMBER_BOUNDS[code]);
+    const text = textOf(code);
+    const checked = textValueOf(text, form.draft[code]);
+    const problem = 'problem' in checked ? checked.problem : 'characters';
+    return t(`${P}.text-problem.${problem}`, {
+      max: TEXT_MAX,
+      placeholder: text.placeholder ?? '',
+    });
+  }
 
   const banners = [
     canManage ? null : (
@@ -187,7 +236,7 @@ export function FoodDataPanel({
         title={t('settings.errors.title', { count: live.shown.length })}
         items={live.shown.map((code) => ({
           id: `setting-${code}`,
-          label: t(`${P}.${code}.label`),
+          label: labelOf(code),
           reason: errorOf(code),
         }))}
         focusSignal={live.attempts}
@@ -243,6 +292,51 @@ export function FoodDataPanel({
     </SettingRow>
   );
 
+  const textRow = (text: BuyerText) => {
+    const code = textCodeOf(text);
+    const typed = form.draft[code];
+    return (
+      <SettingRow
+        key={code}
+        id={`setting-${code}`}
+        settingId={code}
+        label={labelOf(code)}
+        help={
+          text.placeholder === null
+            ? t(`${P}.text-help`, { site: text.site })
+            : t(
+                text.placeholder === '{count}'
+                  ? `${P}.text-help-count`
+                  : `${P}.text-help-placeholder`,
+                {
+                  site: text.site,
+                  placeholder: text.placeholder,
+                },
+              )
+        }
+        error={errorOf(code)}
+        changed={differs(code, typed, settingOf(form.saved, code).value)}
+        disabled={!canManage}
+      >
+        <SettingTextArea
+          name={code}
+          rows={3}
+          dir="ltr"
+          lang="en"
+          autoComplete="off"
+          placeholder={text.site}
+          value={typed}
+          onChange={(event) => setValue(code, event.target.value)}
+          onBlur={() => live.touch(code)}
+          counter={t(`${P}.text-counter`, {
+            count: Array.from(typed.trim()).length,
+            max: TEXT_MAX,
+          })}
+        />
+      </SettingRow>
+    );
+  };
+
   // Off is its own reason: the help then needs no second sentence.
   const labelHelp =
     status.labelRead.ready || status.labelRead.reason === 'method-off'
@@ -296,6 +390,15 @@ export function FoodDataPanel({
       </SettingsSection>
       <SettingsSection title={t(`${P}.section.filter`)} description={t(`${P}.filter-intro`)}>
         {numberRow(COVERAGE_CODE)}
+      </SettingsSection>
+      <SettingsSection title={t(`${P}.section.texts`)} description={t(`${P}.texts-intro`)}>
+        {BUYER_TEXTS.filter((text) => !text.key.startsWith('cart-')).map(textRow)}
+      </SettingsSection>
+      <SettingsSection
+        title={t(`${P}.section.cart-texts`)}
+        description={t(`${P}.cart-texts-intro`)}
+      >
+        {BUYER_TEXTS.filter((text) => text.key.startsWith('cart-')).map(textRow)}
       </SettingsSection>
     </SettingsPage>
   );

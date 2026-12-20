@@ -437,3 +437,23 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - Facade: `SettingsFacade.foodDataSettings(context)` for any caller (anonymous use case plus a system twin);
   never an error, every safe value on an unreadable store. It also answers `labelReadReady` (the same rule as
   the page's `labelRead.ready`), so the seller form shows the photo button only when the reading can work.
+
+### Buyer warning texts (diet and allergen plan, DA4, owner decision of 20 Dec 2026)
+
+- Twelve `food-text-<key>` settings on the same Food data page (card "Buyer warning texts"): the English
+  text of each line of the product page's food preferences line and the cart's allergy warning (`match`,
+  the three `clash-*`, `not-recorded`, `checking`, `unconfirmed`, `unknown`, `cart-count`, `cart-footer`,
+  `cart-unknown`, `cart-line-unknown`). Each is `none` (default and safe: the site's own text) or plain text
+  of up to 200 characters (`isPlainBusinessText` rules). A text that names allergens keeps `{names}` exactly
+  once, `cart-count` keeps `{count}`; no other brace is allowed, so nothing else is read as a template.
+- Saved with the rest of the page (same step-up); audited as `market-text-setting.changed` (set or not set,
+  never the text).
+- `FoodDataSettings.buyerTexts` holds the set ones. `GET settings/public/food-display` answers
+  `{ enabled, texts }`; `texts` is empty while the switch is off.
+- The buyer site uses them only for the Market's default language (English); other languages come from
+  the Translations page as before. The site checks them again and drops a doubtful one (its own text shows).
+  A cart whose facts could not be read shows the site's own "cannot check" text (the texts come with the
+  facts). `cart-count` has one form for every number (no plural rules in an admin text).
+- Only the text's form is checked, not its meaning (Hassan, PR 2005): a second admin's review or a preview
+  before the switch goes on in production is register item FE-20261220-food-texts-second-review. "English"
+  means the site's default language (`DEFAULT_LOCALE`), the same for every Market today.

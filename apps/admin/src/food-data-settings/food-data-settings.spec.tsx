@@ -18,7 +18,14 @@ vi.mock('../step-up/step-up.tsx', async () => {
 import { callApi } from '../api/client.ts';
 import { expectToast } from '../../test/toast-spy.ts';
 import { FoodDataPanel } from './food-data-panel.tsx';
-import { foodDataAnswerOf, numberValueOf, settingOf, type FoodDataAnswer } from './types.ts';
+import {
+  BUYER_TEXTS,
+  foodDataAnswerOf,
+  numberValueOf,
+  settingOf,
+  textValueOf,
+  type FoodDataAnswer,
+} from './types.ts';
 
 // Settings › Food data: the buyer site switch (owner request, 19 Dec 2026), the entry
 // methods with their status, the label thresholds and the "free from" coverage.
@@ -69,6 +76,29 @@ describe('food data answers', () => {
     for (const typed of ['0', '101', '1.5', 'ten']) {
       expect(numberValueOf('food-free-from-coverage-percent', typed), typed).toBeNull();
     }
+  });
+
+  it('reads a buyer text missing from the answer as the site text (none)', () => {
+    expect(settingOf({ settings: [] }, 'food-text-match')).toMatchObject({ value: 'none' });
+  });
+
+  it('tidies a buyer text and checks its placeholder, braces, characters and length', () => {
+    const match = BUYER_TEXTS[0];
+    const count = BUYER_TEXTS.find((text) => text.key === 'cart-count')!;
+    const footer = BUYER_TEXTS.find((text) => text.key === 'cart-footer')!;
+    expect(textValueOf(match, '  Suits   you: {names}. ')).toEqual({
+      value: 'Suits you: {names}.',
+    });
+    expect(textValueOf(match, '   ')).toEqual({ value: 'none' });
+    expect(textValueOf(match, 'Suits you.')).toEqual({ problem: 'placeholder' });
+    expect(textValueOf(match, '{names} and {names}')).toEqual({ problem: 'placeholder' });
+    expect(textValueOf(count, '{names} items')).toEqual({ problem: 'placeholder' });
+    expect(textValueOf(count, '{count} items for {name}')).toEqual({ problem: 'braces' });
+    expect(textValueOf(footer, 'Read {it}')).toEqual({ problem: 'braces' });
+    expect(textValueOf(footer, 'Read <b>it</b>')).toEqual({ problem: 'characters' });
+    expect(textValueOf(footer, 'None')).toEqual({ problem: 'none' });
+    expect(textValueOf(footer, 'a'.repeat(201))).toEqual({ problem: 'too-long' });
+    expect(textValueOf(footer, 'a'.repeat(200))).toEqual({ value: 'a'.repeat(200) });
   });
 
   it('refuses an answer that is not a list of rows, and reads a missing status as not ready', () => {
@@ -201,5 +231,58 @@ describe('FoodDataPanel', () => {
     save();
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
     expect(call.mock.calls[1]).toEqual(['GET', 'settings/admin/food-data']);
+  });
+
+  it('shows each buyer text box empty with the site text, and saves a typed one', async () => {
+    call
+      .mockResolvedValueOnce({ ok: true, status: 200, body: { settings: [] } })
+      .mockResolvedValueOnce({ ok: true, status: 200, body: defaults() });
+    mount();
+    const box = field('Warning footer');
+    expect(box.value).toBe('');
+    expect(box.getAttribute('placeholder')).toBe(
+      "Based on the seller's information. Always check the label before eating.",
+    );
+    fireEvent.change(box, { target: { value: ' Always read the label. ' } });
+    save();
+    await expectToast('Food data settings saved.', 'success');
+    expect(call.mock.calls[0]?.[2]).toEqual({
+      changes: [
+        { code: 'food-text-cart-footer', value: 'Always read the label.', expectedVersion: 0 },
+      ],
+    });
+  });
+
+  it('sends none when a saved buyer text is emptied, so the site text comes back', async () => {
+    call
+      .mockResolvedValueOnce({ ok: true, status: 200, body: { settings: [] } })
+      .mockResolvedValueOnce({ ok: true, status: 200, body: defaults() });
+    const initial = defaults();
+    mount({ ...initial, settings: [...initial.settings, row('food-text-unknown', 'Not now.', 2)] });
+    const box = field("Can't check now");
+    expect(box.value).toBe('Not now.');
+    fireEvent.change(box, { target: { value: '' } });
+    save();
+    await expectToast('Food data settings saved.', 'success');
+    expect(call.mock.calls[0]?.[2]).toEqual({
+      changes: [{ code: 'food-text-unknown', value: 'none', expectedVersion: 2 }],
+    });
+  });
+
+  it('keeps a buyer text without its placeholder on the page', async () => {
+    mount();
+    fireEvent.change(field('Matches food preferences'), {
+      target: { value: 'This suits you.' },
+    });
+    save();
+    expect(await screen.findAllByText('Keep {names} exactly once.')).not.toHaveLength(0);
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('counts no change when a text differs from the saved one only by spaces', () => {
+    const initial = defaults();
+    mount({ ...initial, settings: [...initial.settings, row('food-text-unknown', 'Not now.', 1)] });
+    fireEvent.change(field("Can't check now"), { target: { value: ' Not  now. ' } });
+    expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
   });
 });

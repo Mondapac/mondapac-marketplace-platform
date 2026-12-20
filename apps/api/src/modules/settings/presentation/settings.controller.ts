@@ -2217,7 +2217,8 @@ export class PublicSettingsController {
     description:
       'No session needed. Settings › Allergen data entry › Buyer site switch of the Market ' +
       '(food-buyer-display): when false the buyer site shows no diet or allergen data and no ' +
-      'Food preferences page. An unreadable store answers false.',
+      'Food preferences page. An unreadable store answers false. texts: the food warning texts ' +
+      'an admin replaced (Settings › Food data › Buyer warning texts).',
   })
   @ApiOkResponse({ type: FoodDisplayBody })
   async foodDisplay(
@@ -2227,8 +2228,10 @@ export class PublicSettingsController {
     response.setHeader('Cache-Control', 'no-store');
     const result = await this.foodData.execute(context, {});
     // The use case never fails (its error type is never); the safe value is off.
+    const settings = result.ok ? result.value : FOOD_DATA_SAFE_SETTINGS;
     return {
-      enabled: result.ok ? result.value.buyerDisplay : FOOD_DATA_SAFE_SETTINGS.buyerDisplay,
+      enabled: settings.buyerDisplay,
+      texts: settings.buyerDisplay ? { ...settings.buyerTexts } : {},
     };
   }
 
