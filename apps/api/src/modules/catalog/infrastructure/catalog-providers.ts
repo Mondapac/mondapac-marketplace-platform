@@ -453,10 +453,15 @@ import { PrismaBrandRepository } from './prisma-brand.repository';
 import { PrismaBrandReader } from './prisma-brand.reader';
 import { PrismaAdminCategoryReader } from './prisma-admin-category.reader';
 import { PrismaCategoryHistoryReader } from './prisma-category-history.reader';
+import { PrismaProductRevisionHistoryReader } from './prisma-product-revision-history.reader';
 import {
   CATEGORY_HISTORY_READER,
   type CategoryHistoryReader,
 } from '../application/ports/category-history.reader';
+import {
+  PRODUCT_REVISION_HISTORY_READER,
+  type ProductRevisionHistoryReader,
+} from '../application/ports/product-revision-history.reader';
 import { PrismaCategoryEditStore } from './prisma-category-edit.store';
 import { PrismaBrandImageStore } from './prisma-brand-image.store';
 import { PrismaCategoryImageStore } from './prisma-category-image.store';
@@ -485,6 +490,8 @@ import {
 } from '../application/ports/admin-category.reader';
 import { PrismaBrandAssigner } from './prisma-brand.assigner';
 import { PrismaUnlinkedBrandNamesStore } from './prisma-unlinked-brand-names.store';
+import { PrismaBrandPicker } from './prisma-brand-picker';
+import { BRAND_PICKER, type BrandPicker } from '../application/ports/brand-picker';
 
 const CATALOG_SECRET = Symbol('CATALOG_SECRET');
 
@@ -876,6 +883,12 @@ export const catalogProviders: readonly Provider[] = [
       new PrismaAdminCategoryReader(prisma),
   },
   {
+    provide: PRODUCT_REVISION_HISTORY_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ProductRevisionHistoryReader =>
+      new PrismaProductRevisionHistoryReader(prisma),
+  },
+  {
     provide: CATEGORY_HISTORY_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CategoryHistoryReader =>
@@ -976,6 +989,11 @@ export const catalogProviders: readonly Provider[] = [
     provide: BRAND_ASSIGNER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): BrandAssigner => new PrismaBrandAssigner(prisma),
+  },
+  {
+    provide: BRAND_PICKER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): BrandPicker => new PrismaBrandPicker(prisma),
   },
   {
     provide: UNLINKED_BRAND_NAMES_STORE,

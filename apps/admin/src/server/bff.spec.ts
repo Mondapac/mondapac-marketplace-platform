@@ -712,6 +712,27 @@ describe('relay allowlist for seller decisions', () => {
     expect((await relay(config, extra, [...path.split('/'), 'extra'], fetchImpl)).status).toBe(404);
   });
 
+  it('relays the brand picker read with its search and limit only (brands v2 phase 4)', async () => {
+    const path = 'catalog/admin/brand-picker';
+    const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}')));
+    const upstream = () => {
+      const target = fetchImpl.mock.calls.at(-1)?.[0];
+      return target instanceof Request ? target.url : String(target);
+    };
+    const ask = (query: string) =>
+      relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/${path}${query}`, { headers: sameOrigin }),
+        path.split('/'),
+        fetchImpl,
+      );
+    expect((await ask('?search=Acme+Tea&limit=20&status=draft')).status).toBe(200);
+    expect(upstream()).toBe('http://api.test/catalog/admin/brand-picker?search=Acme+Tea&limit=20');
+    expect((await ask('?limit=abc')).status).toBe(200);
+    expect(upstream()).toBe('http://api.test/catalog/admin/brand-picker');
+    expect((await call('POST', path)).status).toBe(404);
+  });
+
   it('relays the AI Gateway history with its code and limit, and drops anything else', async () => {
     const path = 'settings/admin/ai-gateway/history';
     const modelsPath = 'settings/admin/ai-models/history';
@@ -6400,5 +6421,35 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
     const turnOff = 'languages/admin/languages/fa/turn-off';
     expect((await relay(config, send(turnOff, large), path(turnOff), upstream)).status).toBe(413);
     expect(upstream).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('relay of the Missing details Food data view (diet and allergen DA3)', () => {
+  const get = (target: string, query: string) =>
+    new Request(`http://admin.localhost:3002/api/${target}${query}`, {
+      method: 'GET',
+      headers: sameOrigin,
+    });
+  const forwarded = async (path: string[], query: string) => {
+    const upstream = upstreamOk();
+    await relay(config, get(path.join('/'), query), path, upstream);
+    return Object.fromEntries(new URL(upstream.mock.calls[0]?.[0] as string).searchParams);
+  };
+  const LIST = ['catalog', 'admin', 'reports', 'products-missing-details'];
+  const EXPORT = [...LIST, 'export'];
+
+  it('forwards details=food and details=required to the list and the export', async () => {
+    for (const path of [LIST, EXPORT]) {
+      for (const details of ['food', 'required']) {
+        expect((await forwarded(path, `?details=${details}`))['details']).toBe(details);
+      }
+    }
+  });
+
+  it('drops another kind of details', async () => {
+    for (const path of [LIST, EXPORT]) {
+      expect(await forwarded(path, '?details=all')).toEqual({});
+      expect(await forwarded(path, '?details=FOOD')).toEqual({});
+    }
   });
 });

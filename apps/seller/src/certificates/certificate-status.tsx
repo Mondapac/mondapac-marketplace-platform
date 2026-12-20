@@ -1,12 +1,14 @@
 'use client';
 
 import {
+  absoluteTime,
   Banner,
   Button,
   DataList,
   Dialog,
   Icon,
   LinkButton,
+  relativeTime,
   SettingsPage,
   SettingsSection,
   SettingsViewOnlyBanner,
@@ -478,18 +480,25 @@ function HistoryLine({
   readonly zone: string | null;
 }) {
   const t = useTranslations();
-  const format = useFormatter();
-  const date = new Date(entry.at);
-  const when = Number.isNaN(date.getTime())
-    ? entry.at
-    : format.dateTime(date, { dateStyle: 'medium', timeZone: zone ?? 'UTC' });
+  const locale = useLocale();
+  // Day and time on the seller's clock, as every history in the panels shows them; labelled UTC
+  // when the seller's zone is not known.
+  const at = absoluteTime(entry.at, locale, zone ?? 'UTC') || entry.at;
+  const when = zone === null ? `${at} UTC` : at;
   return (
     <li className="flex flex-wrap items-baseline gap-x-2">
       <span className="text-fg-muted" aria-hidden>
         <Icon name="clock" />
       </span>
       <span className="font-medium text-fg">{t(`certification.history.${entry.event}`)}</span>
-      <time dateTime={entry.at} className="text-fg-muted">
+      <time
+        // Rendered on the server and again in the browser: the text uses a fixed clock so both agree;
+        // "how long ago" depends on the moment it is worked out, so the hint may differ.
+        suppressHydrationWarning
+        dateTime={entry.at}
+        title={relativeTime(entry.at, locale)}
+        className="whitespace-nowrap text-fg-muted"
+      >
         {when}
       </time>
       {entry.reasonLabel === null ? null : (

@@ -5,6 +5,8 @@ import { useRef } from 'react';
 export interface SegmentedOption {
   readonly value: string;
   readonly label: string;
+  /** `critical`: the segment is filled red when chosen (a value that must stand out, like "Contains"). */
+  readonly tone?: 'critical';
 }
 
 export interface SegmentedControlProps {
@@ -83,7 +85,9 @@ export function SegmentedControl({
             }}
             className={`${touch ? 'min-h-11' : 'min-h-10'} flex-1 rounded px-3 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
               on
-                ? 'bg-accent text-on-accent'
+                ? option.tone === 'critical'
+                  ? 'bg-critical-solid text-on-accent'
+                  : 'bg-accent text-on-accent'
                 : disabled
                   ? 'text-fg-muted'
                   : 'text-fg hover:bg-muted'

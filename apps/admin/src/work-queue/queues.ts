@@ -158,11 +158,10 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
   },
   // Review.
   {
-    // Business activities v2 phase 3: sellers asking to change their business activities. The
-    // Requests page comes with the admin PR of the phase; until then the activities list.
+    // Business activities v2 phase 3: sellers asking to change their business activities.
     key: 'sellers.activity-requests',
     requires: 'sellers.business-activity.manage',
-    href: '/catalog/business-activities',
+    href: '/catalog/business-activities/requests',
     signal: 'age',
   },
   {

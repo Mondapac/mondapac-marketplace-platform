@@ -89,6 +89,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'catalog/seller/imports/current',
     // The tags a product may carry (catalog topics; query: `search`, `afterId`, `limit`).
     'catalog/seller/topics',
+    // The Brand field of the product form (brands v2 phase 4; query: `search`, `limit`): active
+    // brands only, and the brand the typed text would be linked to. The API checks the edit key.
+    'catalog/seller/brand-picker',
+    // The seller's own brand proposals and where each stands (brands v2 phase 4; no query).
+    'catalog/seller/brands',
     // The Products list (list mode; query: view, q, status, categoryId, paused, typeCode, sort,
     // direction, page, pageSize). The keyset parameters (`afterId`, `limit`) are read by the
     // panel's server pages only and do not cross.
@@ -150,9 +155,14 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'reporting/seller/monthly-goal',
     // The minimum order of the store (sellers UX 3.1a): its own key, a two-step code when guarded.
     'sellers/store-settings/minimum-order',
+    // The allergens handled on site (diet and allergen plan, decision P2): the whole list.
+    'sellers/store-settings/handled-allergens',
   ]),
   DELETE: new Set(['sellers/store-profile/logo', 'sellers/store-profile/banner']),
   POST: new Set([
+    // Propose the seller's own brand (catalog brand package; brands v2 phase 4 shows it): name,
+    // optional summary and origin country. The API checks the key, the own-brand product and the limit.
+    'catalog/seller/brands',
     // Save a reply text (reviews v2 phase 7).
     'reviews/seller/reply-templates',
     // A draft Offer on a platform product ("Sell this"): product, SKU, condition and description.
@@ -247,6 +257,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // A saved view of the order list: its name (ordering).
     'ordering/seller/saved-filters/:id',
     'inventory/seller/sources/:id',
+    // "This is my own brand" on one product (brands v2 phase 4): `{ ownBrand }`, saves at once.
+    'catalog/seller/products/:id/own-brand',
     'catalog/seller/products/:id/draft',
     // Which version of a photo the shop shows: the studio version or the Original (photo studio 1d).
     'catalog/seller/products/:id/images/:id/studio-choice',
@@ -487,6 +499,7 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
   },
   'identity/seller/team': { after: UUID },
   'catalog/seller/topics': { search: null, afterId: UUID, limit: /^[0-9]{1,3}$/ },
+  'catalog/seller/brand-picker': { search: null, limit: /^[0-9]{1,2}$/ },
   'catalog/seller/products/platform-search': {
     q: null,
     barcodes: /^[0-9A-Za-z ,;-]{1,4000}$/,

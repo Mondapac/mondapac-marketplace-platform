@@ -1,4 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { QueueSellerDto } from './offer-review.dto';
+import {
+  BulkDecideCountsBody,
+  BulkDecideItemRequest,
+  BulkDecideResultBody,
+} from './queue-bulk.dto';
 import {
   DIET_REVIEW_REASONS,
   DIET_REVIEW_REJECT_REASONS,
@@ -41,6 +47,16 @@ export class DietReviewsListDto {
   total!: number | null;
   @ApiProperty({ description: 'Every open row of the Market (the tab count).' })
   totalOpen!: number;
+  @ApiProperty({
+    description: 'The store-name part of `q` matched more stores than can be searched.',
+  })
+  searchCapped!: boolean;
+  @ApiProperty({
+    type: [QueueSellerDto],
+    description: 'The stores with a row in the status view (the seller filter), at most 100.',
+  })
+  sellers!: QueueSellerDto[];
+  @ApiProperty() sellersCapped!: boolean;
 }
 
 class DietReviewFactsDto {
@@ -89,4 +105,19 @@ export class DietReviewDecidedDto {
   @ApiProperty({ format: 'uuid' }) productId!: string;
   @ApiProperty({ enum: ['approved', 'rejected'] }) status!: string;
   @ApiProperty() version!: number;
+}
+
+export class DietReviewsBulkApproveRequest {
+  @ApiProperty({ type: [BulkDecideItemRequest], description: '1 to 50 rows, no id twice.' })
+  items!: BulkDecideItemRequest[];
+}
+
+export class DietReviewsBulkApproveDto {
+  @ApiProperty({ type: BulkDecideCountsBody, description: '`done` is the approved rows.' })
+  counts!: BulkDecideCountsBody;
+  @ApiProperty({
+    type: [BulkDecideResultBody],
+    description: 'Every row, in the order given; `name` is the product name.',
+  })
+  results!: BulkDecideResultBody[];
 }

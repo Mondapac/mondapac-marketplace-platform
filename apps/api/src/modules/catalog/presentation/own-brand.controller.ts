@@ -1,4 +1,16 @@
-import { Body, Controller, HttpCode, HttpException, Logger, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  HttpException,
+  Logger,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -6,6 +18,7 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
+  ApiOkResponse,
   ApiOperation,
   ApiServiceUnavailableResponse,
   ApiTags,
@@ -22,7 +35,8 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { OwnBrandPropose } from '../application/use-cases/own-brand-propose.use-case';
-import { BrandProposeRequest, BrandProposedBody } from './brand.dto';
+import { OwnBrandProposals } from '../application/use-cases/own-brand-proposals.use-case';
+import { BrandProposeRequest, BrandProposedBody, OwnBrandProposalsBody } from './brand.dto';
 import { closedBody, refusalWith } from './http-answers';
 import { ApiErrorBody } from './platform-product.dto';
 
@@ -57,7 +71,53 @@ const UNAUTHORIZED = 'session.invalid (the cookie is cleared) or access.unauthen
 export class OwnBrandController {
   readonly #logger = new Logger('OwnBrandController');
 
-  constructor(private readonly propose: OwnBrandPropose) {}
+  constructor(
+    private readonly propose: OwnBrandPropose,
+    private readonly proposals: OwnBrandProposals,
+  ) {}
+
+  @Get()
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: "List the seller's own brand proposals",
+    description:
+      'Needs catalog.own-product.edit (brands v2 phase 4). The newest 20 brands this seller ' +
+      'proposed, each `waiting`, `approved`, `turned-down` (with the admin note as `reason`), ' +
+      '`merged` or `archived`; `openCount` of `maxOpen` waiting; `hasOwnBrandProduct` (proposing ' +
+      'needs a product marked as the seller own brand). Takes no query. Read-only, no CSRF token.',
+  })
+  @ApiOkResponse({ type: OwnBrandProposalsBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async list(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Query() query: Record<string, unknown>,
+  ): Promise<OwnBrandProposalsBody> {
+    const result = await this.proposals.execute(context, { ...query });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as OwnBrandProposalsBody)
+      : refusalWith(
+          OWN_BRAND_STATUS,
+          result.error,
+          response,
+          context,
+          'catalog.own-brand-unmapped-refusal',
+        );
+    const failed = outcome instanceof HttpException && outcome.getStatus() >= 500;
+    this.#logger[failed ? 'warn' : 'log']({
+      msg: 'catalog.own-brand-proposals',
+      outcome:
+        outcome instanceof HttpException ? (outcome.getResponse() as { code: string }).code : 'ok',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (outcome instanceof HttpException) throw outcome;
+    return outcome;
+  }
 
   @Post()
   @HttpCode(201)

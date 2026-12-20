@@ -85,6 +85,12 @@
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "catalog.own-brand-pick", "rule": "permissions", "whenSellerNotApproved": "allow" },
+  {
+    "name": "catalog.own-brand-proposals",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
   {
     "name": "catalog.own-business-activities",
     "rule": "permissions",
@@ -141,6 +147,11 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "catalog.own-product-read", "rule": "permissions", "whenSellerNotApproved": "allow" },
+  {
+    "name": "catalog.own-product-revision-history",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
   {
     "name": "catalog.own-products-export",
     "rule": "permissions",

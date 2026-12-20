@@ -382,6 +382,8 @@ import { AdminDietReviewsList } from './application/use-cases/admin-diet-reviews
 import { AdminDietReviewView } from './application/use-cases/admin-diet-review-view.use-case';
 import { AdminDietReviewApprove } from './application/use-cases/admin-diet-review-approve.use-case';
 import { AdminDietReviewReject } from './application/use-cases/admin-diet-review-reject.use-case';
+import { AdminDietReviewsExport } from './application/use-cases/admin-diet-reviews-export.use-case';
+import { AdminDietReviewsBulkApprove } from './application/use-cases/admin-diet-reviews-bulk-approve.use-case';
 import { DietReviewIntake } from './application/use-cases/diet-review-intake.use-case';
 import { dietReviewSubscriptions } from './presentation/subscribers/diet-review.subscriptions';
 import {
@@ -595,6 +597,14 @@ import { PublicPhotoTileQuery } from './application/use-cases/public-photo-tile.
 import { PublicPhotoTileController } from './presentation/public-photo-tile.controller';
 import { BrandAdminController } from './presentation/brand-admin.controller';
 import { UnlinkedBrandNamesController } from './presentation/unlinked-brand-names.controller';
+import {
+  AdminBrandPickerController,
+  OwnBrandPickerController,
+} from './presentation/brand-picker.controller';
+import { AdminBrandPick } from './application/use-cases/admin-brand-pick.use-case';
+import { OwnBrandPick } from './application/use-cases/own-brand-pick.use-case';
+import { OwnBrandProposals } from './application/use-cases/own-brand-proposals.use-case';
+import { BRAND_PICKER } from './application/ports/brand-picker';
 import { AttributeAdminController } from './presentation/attribute-admin.controller';
 import { AttributeRelaxationController } from './presentation/attribute-relaxation.controller';
 import { OwnAttributeSuggestionsList } from './application/use-cases/own-attribute-suggestions-list.use-case';
@@ -705,6 +715,9 @@ import { ProductsMissingDetailsList } from './application/use-cases/products-mis
 import { ProductsMissingDetailsExport } from './application/use-cases/products-missing-details-export.use-case';
 import { ADMIN_CATEGORY_READER } from './application/ports/admin-category.reader';
 import { CATEGORY_HISTORY_READER } from './application/ports/category-history.reader';
+import { PRODUCT_REVISION_HISTORY_READER } from './application/ports/product-revision-history.reader';
+import { OwnProductRevisionHistory } from './application/use-cases/own-product-revision-history.use-case';
+import { ProductRevisionHistoryAdmin } from './application/use-cases/product-revision-history.use-case';
 import { CategoryChangeExport } from './application/use-cases/category-change-export.use-case';
 import { CategoryChangeList } from './application/use-cases/category-change-list.use-case';
 import { CategoryRevisionList } from './application/use-cases/category-revision-list.use-case';
@@ -875,6 +888,8 @@ const PORT = {
   dietFactsReader: DIET_FACTS_READER,
   handledAllergens: HANDLED_ALLERGENS_READER,
   foodThresholds: FOOD_THRESHOLDS_READER,
+  dietReviewsList: AdminDietReviewsList,
+  dietReviewApprove: AdminDietReviewApprove,
   postReviewsList: AdminOfferPostReviewsList,
   postReviewApprove: AdminOfferPostReviewApprove,
   stepUp: STEP_UP_CONSUMER,
@@ -1005,10 +1020,12 @@ const PORT = {
   brandReader: BRAND_READER,
   adminCategoryReader: ADMIN_CATEGORY_READER,
   categoryHistoryReader: CATEGORY_HISTORY_READER,
+  revisionHistory: PRODUCT_REVISION_HISTORY_READER,
   store: CATEGORY_EDIT_STORE,
   categoryImages: CATEGORY_IMAGE_STORE,
   brandImages: BRAND_IMAGE_STORE,
   unlinkedNames: UNLINKED_BRAND_NAMES_STORE,
+  brandPicker: BRAND_PICKER,
   brandImageProcessor: BRAND_IMAGE_PROCESSOR,
   ageRules: CATEGORY_AGE_RULE_STORE,
   ageRuleRegions: AGE_RULE_REGIONS,
@@ -1185,6 +1202,13 @@ const ATTRIBUTE_EDIT_PORTS = {
 const ATTRIBUTE_HISTORY_PORTS = {
   unitOfWork: true,
   attributeAdminReader: true,
+  actors: true,
+} as const;
+
+const PRODUCT_REVISION_HISTORY_PORTS = {
+  unitOfWork: true,
+  products: true,
+  revisionHistory: true,
   actors: true,
 } as const;
 
@@ -1367,6 +1391,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     PublicProductImageController,
     BrandAdminController,
     UnlinkedBrandNamesController,
+    OwnBrandPickerController,
+    AdminBrandPickerController,
     AttributeAdminController,
     AttributeRelaxationController,
     AttributeRestructureController,
@@ -2632,6 +2658,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
       audit: true,
     }),
+    useCaseProvider(OwnBrandPick, { unitOfWork: true, brandPicker: true }),
+    useCaseProvider(OwnBrandProposals, { unitOfWork: true, brandReader: true, brands: true }),
+    useCaseProvider(AdminBrandPick, { unitOfWork: true, brandPicker: true }),
     useCaseProvider(UnlinkedBrandNamesList, {
       unitOfWork: true,
       unlinkedNames: true,
@@ -3050,6 +3079,19 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       dietSources: true,
       policy: true,
       sellerNames: true,
+      storeSearch: true,
+    }),
+    useCaseProvider(AdminDietReviewsExport, {
+      dietReviewsList: true,
+      sheetWriter: true,
+      clock: true,
+    }),
+    useCaseProvider(AdminDietReviewsBulkApprove, {
+      dietReviewApprove: true,
+      unitOfWork: true,
+      dietReviews: true,
+      dietSources: true,
+      policy: true,
     }),
     useCaseProvider(AdminDietReviewView, {
       unitOfWork: true,
@@ -3705,6 +3747,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       outbox: true,
       clock: true,
     }),
+    useCaseProvider(ProductRevisionHistoryAdmin, PRODUCT_REVISION_HISTORY_PORTS),
+    useCaseProvider(OwnProductRevisionHistory, PRODUCT_REVISION_HISTORY_PORTS),
     useCaseProvider(ProductRevisionAdminRead, {
       unitOfWork: true,
       products: true,

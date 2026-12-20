@@ -3,10 +3,12 @@ import { redirect } from 'next/navigation';
 import { SETUP_ROOT } from '../setup/steps.ts';
 import { STORE_PROFILE_VIEW_PERMISSION, type StoreProfileView } from '../store-profile/types.ts';
 import {
+  FOOD_VOCABULARY_PATH,
   STORE_SETTINGS_EDIT_PERMISSION,
   STORE_SETTINGS_PATH,
   type StoreSettingsView,
 } from '../store-profile/minimum-order.ts';
+import type { AllergenGroup, AllergenName } from '../store-profile/use-handled-allergens.tsx';
 import {
   ACTIVITY_CHOICES_PATH,
   ACTIVITY_CHOICES_PERMISSION,
@@ -28,6 +30,9 @@ export type StoreProfilePage =
       readonly claimTerms: readonly string[];
       /** The store settings (minimum order); null when the member may not read them or they failed. */
       readonly settings: StoreSettingsView | null;
+      /** The Market's allergen list for "Allergens handled on site"; null hides that card. */
+      readonly allergens: readonly AllergenName[] | null;
+      readonly allergenGroups: readonly AllergenGroup[];
       /**
        * The Business activities card: `hidden` when the member may not ask for a change,
        * `unavailable` when a read failed (the card says so; the rest of the page still works).
@@ -57,16 +62,29 @@ export async function loadStoreProfilePage(): Promise<StoreProfilePage> {
   );
   // The minimum order is its own resource under its own key; a failed read only hides its card.
   let settings: StoreSettingsView | null = null;
+  let allergens: readonly AllergenName[] | null = null;
+  let allergenGroups: readonly AllergenGroup[] = [];
   if (session.permissionKeys.includes(STORE_SETTINGS_EDIT_PERMISSION)) {
     const read = await serverGet<StoreSettingsView>(STORE_SETTINGS_PATH);
     if (read.kind === 'signed-out') redirect('/session-ended');
     if (read.kind === 'ok') settings = read.body;
+    // The panel is English: the names in English, else the Market's default language.
+    const vocabulary = await serverGet<{
+      readonly allergens?: readonly AllergenName[];
+      readonly groups?: readonly AllergenGroup[];
+    }>(`${FOOD_VOCABULARY_PATH}?locale=en`, { anonymous: true });
+    if (vocabulary.kind === 'ok' && Array.isArray(vocabulary.body.allergens)) {
+      allergens = vocabulary.body.allergens;
+      if (Array.isArray(vocabulary.body.groups)) allergenGroups = vocabulary.body.groups;
+    }
   }
   return {
     kind: 'ok',
     session,
     view: profile.body,
     settings,
+    allergens,
+    allergenGroups,
     activities: await loadActivities(session),
     claimTerms: terms.kind === 'ok' && Array.isArray(terms.body.terms) ? terms.body.terms : [],
   };
