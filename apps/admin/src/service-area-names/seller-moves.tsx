@@ -14,16 +14,20 @@ import type { AreaSellerMove, AreaSellerMoves } from './types.ts';
 export function SellerMovesList({
   sellers,
   action = 'save',
+  areaNames = {},
 }: {
   readonly sellers: AreaSellerMoves;
   /** What moves them: the form's save, or the archive. */
   readonly action?: 'save' | 'archive';
+  /** English names of the other areas by code; a code without one is shown as it is. */
+  readonly areaNames?: Readonly<Record<string, string>>;
 }) {
   const t = useTranslations('serviceAreas.moves');
   const store = (name: string | null) =>
     name === null || name.trim() === '' ? t('unnamed') : name;
   const line = (move: AreaSellerMove) => {
-    const values = { store: store(move.storeName), area: move.otherArea ?? '' };
+    const other = move.otherArea ?? '';
+    const values = { store: store(move.storeName), area: areaNames[other] ?? other };
     if (move.direction === 'in') return t(move.otherArea === null ? 'in-none' : 'in', values);
     return t(move.otherArea === null ? 'out-none' : 'out', values);
   };
@@ -46,14 +50,18 @@ export function SellerMovesList({
                 </li>
               ))}
             </ul>
-            {moreMoves > 0 ? <span>{t('more', { count: moreMoves })}</span> : null}
+            {moreMoves > 0 ? <span>{t('more-moves', { count: moreMoves })}</span> : null}
           </div>
         </Banner>
       )}
       {sellers.unplacedCount === 0 ? null : (
         <Banner tone="info">
           <div className="flex flex-col gap-1">
-            <span>{t('unplaced', { count: sellers.unplacedCount })}</span>
+            <span>
+              {t(action === 'archive' ? 'unplaced-archive' : 'unplaced', {
+                count: sellers.unplacedCount,
+              })}
+            </span>
             <ul className="m-0 list-disc ps-5" aria-label={t('unplaced-label')}>
               {sellers.unplaced.map((seller) => (
                 <li key={seller.sellerId} dir="auto">

@@ -41,6 +41,7 @@ export function ArchiveDialog({
   onClose,
   onArchived,
   onStale,
+  areaNames = {},
 }: {
   readonly area: AreaSwitchRow;
   readonly name: string;
@@ -48,6 +49,8 @@ export function ArchiveDialog({
   readonly onClose: () => void;
   readonly onArchived: (code: string) => void;
   readonly onStale: () => void;
+  /** English names of the Market's areas by code, for where the sellers go. */
+  readonly areaNames?: Readonly<Record<string, string>>;
 }) {
   const t = useTranslations('serviceAreas.archive');
   const guarded = useGuardedCall();
@@ -202,7 +205,7 @@ export function ArchiveDialog({
           ) : plan.kind === 'failed' ? (
             <Banner tone="critical">{t(`error.${plan.key}`, { count: 0 })}</Banner>
           ) : (
-            <SellerMovesList sellers={plan.sellers} action="archive" />
+            <SellerMovesList sellers={plan.sellers} action="archive" areaNames={areaNames} />
           )}
         </div>
         {moves === 0 ? null : (

@@ -114,8 +114,16 @@ const formOf = (market: keyof typeof MARKETS, patch: Partial<AreaForm> = {}): Ar
 const blank = (market: keyof typeof MARKETS): AreaForm =>
   formOf(market, { code: '', name: '', region: null, postcodes: [], version: 0, sellerCount: 0 });
 
-const mountEditor = (initial: AreaForm) =>
-  render(wrap(<AreaEditor initial={initial} csrfToken="csrf" />));
+const mountEditor = (initial: AreaForm, areaNames?: Readonly<Record<string, string>>) =>
+  render(
+    wrap(
+      <AreaEditor
+        initial={initial}
+        csrfToken="csrf"
+        {...(areaNames === undefined ? {} : { areaNames })}
+      />,
+    ),
+  );
 
 vi.setConfig({ testTimeout: 30_000 });
 beforeEach(() => {
@@ -313,7 +321,7 @@ describe.each(['AU', 'ZZ'] as const)('AreaEditor in Market %s', (market) => {
   });
 
   it('lists the sellers a Check moves and asks for a reason before saving (phase 4)', async () => {
-    mountEditor(formOf(market));
+    mountEditor(formOf(market), { harbour: 'Harbour City' });
     fireEvent.change(screen.getByLabelText('Postcodes and ranges'), {
       target: { value: m.added },
     });
@@ -345,10 +353,10 @@ describe.each(['AU', 'ZZ'] as const)('AreaEditor in Market %s', (market) => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      'Al Noor Grocer moves to harbour.',
+      'Al Noor Grocer moves to Harbour City.',
       'Unnamed store leaves every area: no area holds their postcode.',
     ]);
-    expect(screen.getByText('And 1 more.')).toBeTruthy();
+    expect(screen.getByText(/^And 1 more\. Each moved seller/)).toBeTruthy();
     const unplaced = screen.getByRole('list', { name: 'Sellers whose postcode is not known yet' });
     expect(within(unplaced).getByText('Corner Store')).toBeTruthy();
     expect(screen.getByText(/No outline/)).toBeTruthy();
@@ -389,11 +397,11 @@ describe.each(['AU', 'ZZ'] as const)('AreaEditor in Market %s', (market) => {
       },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save area' }));
-    await waitFor(() =>
-      expect(screen.getByText(/This change moves 2 sellers to another area/)).toBeTruthy(),
-    );
+    // The Reason row shows with its message and takes the focus; no red banner over the page.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Reason')));
+    expect(screen.getByText('Give a reason: this change moves sellers.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(call.mock.calls[0]?.[2]).toMatchObject({ note: null });
-    expect(screen.getByLabelText('Reason')).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -557,7 +565,7 @@ describe('Service areas list with the manage key', () => {
       expect(within(dialog).getByText(/Archiving moves 12 sellers/)).toBeTruthy(),
     );
     expect(within(dialog).getByText(/Al Noor Grocer leaves every area/)).toBeTruthy();
-    expect(within(dialog).getByText('And 11 more.')).toBeTruthy();
+    expect(within(dialog).getByText(/^And 11 more\./)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Archive area' }));
     expect(within(dialog).getByText('Give a reason: archiving moves sellers.')).toBeTruthy();
     expect(call).toHaveBeenCalledTimes(1);

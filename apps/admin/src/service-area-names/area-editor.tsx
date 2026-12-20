@@ -74,10 +74,13 @@ interface Checked {
 export function AreaEditor({
   initial,
   csrfToken,
+  areaNames = {},
 }: {
   /** The area as read; for a new area the code is '' and the version 0. */
   readonly initial: AreaForm;
   readonly csrfToken: string;
+  /** English names of the Market's areas by code, for the sellers a Check moves. */
+  readonly areaNames?: Readonly<Record<string, string>>;
 }) {
   const t = useTranslations('serviceAreas.editor');
   const chrome = useSettingsChrome();
@@ -105,6 +108,7 @@ export function AreaEditor({
   /** Moves the last refused save named (`service-area.reason-required`); 0 for none. */
   const [refusedMoves, setRefusedMoves] = useState(0);
   const inFlight = useRef(false);
+  const reasonRow = useRef<HTMLDivElement>(null);
 
   const entries = entriesOf(text);
   const trimmedName = name.trim();
@@ -312,6 +316,9 @@ export function AreaEditor({
         const moves = (failure.details as Record<string, unknown> | undefined)?.['moveCount'];
         setRefusedMoves(typeof moves === 'number' && moves > 0 ? moves : 1);
         touch('reason');
+        // The Reason row says what is missing; the focus goes to it once it shows.
+        setTimeout(() => reasonRow.current?.querySelector('input')?.focus(), 0);
+        return;
       }
       if (failure.code === 'service-area.code-taken') {
         setCodeTaken(true);
@@ -495,24 +502,31 @@ export function AreaEditor({
                 result={shownCheck}
                 region={region}
                 problemLine={problemLine}
-                name={trimmedName === '' ? code : trimmedName}
+                areaNames={areaNames}
               />
             )}
           </div>
           {needsReason ? (
-            <SettingRow label={t('reason')} help={t('reason-help')} error={errorOf('reason')}>
-              <SettingInput
-                value={reason}
-                maxLength={AREA_NOTE_MAX + 20}
-                autoComplete="off"
-                onChange={(event) => {
-                  setReason(event.target.value);
-                  edit();
-                }}
-                onBlur={() => touch('reason')}
-              />
-            </SettingRow>
+            <div ref={reasonRow}>
+              <SettingRow label={t('reason')} help={t('reason-help')} error={errorOf('reason')}>
+                <SettingInput
+                  value={reason}
+                  maxLength={AREA_NOTE_MAX + 20}
+                  autoComplete="off"
+                  onChange={(event) => {
+                    setReason(event.target.value);
+                    edit();
+                  }}
+                  onBlur={() => touch('reason')}
+                />
+              </SettingRow>
+            </div>
           ) : null}
+          {shownCheck === null || shownCheck.problems.length > 0 ? null : (
+            <div className="px-5 py-4">
+              <CheckOutline result={shownCheck} name={trimmedName === '' ? code : trimmedName} />
+            </div>
+          )}
         </SettingsSection>
         {fleetOptions.length === 0 ? null : (
           <SettingsSection title={t('section-fleets')} description={t('fleets-intro')}>
@@ -574,19 +588,19 @@ const emptyCheck: AreaCheck = {
   outline: null,
 };
 
+/** The Check's count, refused entries and the sellers it moves (the outline follows the Reason). */
 function CheckResult({
   result,
   region,
-  name,
   problemLine,
+  areaNames,
 }: {
   readonly result: AreaCheck;
   readonly region: string;
-  readonly name: string;
   readonly problemLine: (entry: AreaEntryProblem) => string;
+  readonly areaNames: Readonly<Record<string, string>>;
 }) {
   const t = useTranslations('serviceAreas.editor');
-  const { outline } = result;
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
       {result.problems.length === 0 ? (
@@ -609,8 +623,21 @@ function CheckResult({
           </div>
         </Banner>
       )}
-      {result.problems.length > 0 ? null : <SellerMovesList sellers={result.sellers} />}
-      {result.problems.length > 0 ? null : outline === null ? (
+      {result.problems.length > 0 ? null : (
+        <SellerMovesList sellers={result.sellers} areaNames={areaNames} />
+      )}
+    </div>
+  );
+}
+
+/** The outline a clean Check draws, with its source, or why there is none. */
+function CheckOutline({ result, name }: { readonly result: AreaCheck; readonly name: string }) {
+  const t = useTranslations('serviceAreas.editor');
+  const { outline } = result;
+  if (result.problems.length > 0) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      {outline === null ? (
         <p className="m-0 text-sm text-fg-muted">{t('result.no-outline')}</p>
       ) : (
         <>

@@ -18104,7 +18104,9 @@
       "out-none": "{store} leaves every area: no area holds their postcode.",
       "unnamed": "Unnamed store",
       "more": "And {count, plural, one {# more} other {# more}}.",
+      "more-moves": "And {count, plural, one {# more} other {# more}}. Each moved seller's Activity tab records the move.",
       "unplaced": "{count, plural, one {# seller of this area has} other {# sellers of this area have}} no known postcode yet, so {count, plural, one {it keeps} other {they keep}} this area until the next postcode check:",
+      "unplaced-archive": "{count, plural, one {# seller of this area has} other {# sellers of this area have}} no known postcode yet, so {count, plural, one {it keeps} other {they keep}} the archived area's code until the postcode is known, and {count, plural, one {is} other {are}} shown under sellers outside open areas:",
       "unplaced-label": "Sellers whose postcode is not known yet"
     }
   },

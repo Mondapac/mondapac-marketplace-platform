@@ -327,6 +327,7 @@ export function ServiceAreaNamesPanel({
           key={archivingRow.code}
           area={archivingRow}
           name={nameOfArea(archivingArea)}
+          areaNames={Object.fromEntries(areas.map((area) => [area.code, nameOfArea(area)]))}
           csrfToken={csrfToken}
           onClose={() => setArchiving(null)}
           onArchived={archived}

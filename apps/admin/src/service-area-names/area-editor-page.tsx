@@ -6,13 +6,31 @@ import { requireSession } from '../server/session.ts';
 import { SettingsShell } from '../server/settings-shell.tsx';
 import { AreaEditor } from './area-editor.tsx';
 import {
+  AREA_NAMES_PATH,
   AREA_SWITCHES_PATH,
   AREAS_HREF,
   AREAS_MANAGE_PERMISSION,
   areaFormPath,
   type AreaForm,
+  type AreaNames,
   type AreaSwitches,
 } from './types.ts';
+
+/**
+ * The English names of the Market's areas by code, for the sellers a Check moves. A failed read
+ * shows codes instead: it never blocks the form.
+ */
+async function areaNamesOf(): Promise<Readonly<Record<string, string>>> {
+  const read = await serverGet<AreaNames>(AREA_NAMES_PATH).catch(() => null);
+  if (read?.kind !== 'ok' || !Array.isArray(read.body.areas)) return {};
+  const language = read.body.defaultLanguage;
+  return Object.fromEntries(
+    read.body.areas.flatMap((area) => {
+      const name = area.names[language]?.name;
+      return typeof name === 'string' && name !== '' ? [[area.code, name]] : [];
+    }),
+  );
+}
 
 /**
  * The server part of Add area (no code) and Edit area (one code): the session, the manage key,
@@ -73,10 +91,19 @@ export async function AreaEditorPage({ code }: { readonly code: string | null })
       fleets: [],
       fleetOptions: read.body.fleets ?? [],
     };
-    return shell(<AreaEditor initial={blank} csrfToken={csrfToken} />);
+    return shell(
+      <AreaEditor initial={blank} csrfToken={csrfToken} areaNames={await areaNamesOf()} />,
+    );
   }
   const read = await serverGet<AreaForm>(areaFormPath(code));
   if (read.kind === 'signed-out') redirect('/session-ended');
   if (read.kind !== 'ok') return failed();
-  return shell(<AreaEditor key={read.body.version} initial={read.body} csrfToken={csrfToken} />);
+  return shell(
+    <AreaEditor
+      key={read.body.version}
+      initial={read.body}
+      csrfToken={csrfToken}
+      areaNames={await areaNamesOf()}
+    />,
+  );
 }
