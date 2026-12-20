@@ -266,6 +266,33 @@ describe('the catalog phase 2 saved-filter lists', () => {
         fieldsOf(list, { v: 1, filters: { familyCode: 'Food' }, sort: 'code', direction: 'asc' }),
       ).toEqual([{ path: 'payload.filters.familyCode', code: 'format' }]);
     });
+    it('keeps the Food data tab, drops the default required kind, refuses another kind', () => {
+      const food = list.parsePayload({
+        v: 1,
+        filters: { details: 'food' },
+        sort: 'missing',
+        direction: 'desc',
+      });
+      expect(food).toEqual({
+        ok: true,
+        value: { v: 1, filters: { details: 'food' }, sort: 'missing', direction: 'desc' },
+      });
+      if (food.ok) expect(list.parsePayload(food.value)).toEqual(food);
+      expect(
+        list.parsePayload({
+          v: 1,
+          filters: { details: 'required' },
+          sort: 'missing',
+          direction: 'desc',
+        }),
+      ).toEqual({
+        ok: true,
+        value: { v: 1, filters: {}, sort: 'missing', direction: 'desc' },
+      });
+      expect(
+        fieldsOf(list, { v: 1, filters: { details: 'all' }, sort: 'code', direction: 'asc' }),
+      ).toEqual([{ path: 'payload.filters.details', code: 'unknown' }]);
+    });
   });
 
   describe('admin.catalog.brands', () => {

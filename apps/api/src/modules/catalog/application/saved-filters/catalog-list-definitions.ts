@@ -37,7 +37,7 @@ import { ATTRIBUTE_SORTS } from '../use-cases/attribute-admin-list.use-case';
 import { CHANGE_SORTS, HISTORY_GROUPS } from '../history/revision-history-views';
 import { SUGGESTION_SORTS } from '../use-cases/attribute-suggestion-list.use-case';
 import { PROPOSAL_SORTS } from '../use-cases/category-proposal-list.use-case';
-import { GAP_SORTS } from '../use-cases/products-missing-details-list.use-case';
+import { GAP_SORTS, readGapDetails } from '../use-cases/products-missing-details-list.use-case';
 import {
   parseQueueSearch,
   REVIEW_QUEUE_KINDS,
@@ -260,9 +260,12 @@ const MISSING_DETAILS: ListDefinition = {
   shareKey: CATALOG_SAVED_FILTER_SHARE.key,
   parsePayload: savedListPayloadParser({
     views: null,
-    filterKeys: ['sellerId', 'familyCode'],
+    // `details=food` is the Food data tab (diet and allergen DA3); `required` is the default.
+    filterKeys: ['sellerId', 'familyCode', 'details'],
     sorts: GAP_SORTS,
     read(query) {
+      const details = readGapDetails(query['details']);
+      if (details === undefined) return refused('details', 'unknown');
       const sellerId = query['sellerId'];
       if (sellerId !== undefined && !UUID.test(sellerId)) return refused('sellerId', 'format');
       const familyCode = query['familyCode'];
@@ -277,6 +280,7 @@ const MISSING_DETAILS: ListDefinition = {
             q: text,
             sellerId: sellerId === undefined ? null : sellerId.toLowerCase(),
             familyCode: familyCode ?? null,
+            details: details === 'food' ? 'food' : null,
           }),
         }
       );
