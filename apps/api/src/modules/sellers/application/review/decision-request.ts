@@ -20,6 +20,8 @@ import type { RegisterLookupPolicy } from '../ports/register-lookup-policy';
 import type { SellerBusinessActivityRepository } from '../ports/seller-business-activity.repository';
 import type { ReviewCheckRepository } from '../ports/review-check.repository';
 import type { AccessDecisionAnswer, SellerAccessDecider } from '../ports/seller-access-decider';
+import type { ServiceAreas } from '../ports/seller-market-formats';
+import type { ServiceAreaSetLock } from '../ports/service-area-set-lock';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import { identityReadFailure } from '../ports/seller-account-directory';
 import {
@@ -86,6 +88,11 @@ export type ReviewDecisionFailure =
     }
   /** The ticked items are not the seller's checklist now (an item or an activity changed). */
   | { readonly code: 'review.checklist-changed' }
+  /**
+   * An area change since the submission left the revision's postcode in no area (ADR-0060
+   * decision 7): not approved; the reviewer rejects and the seller fixes the address.
+   */
+  | { readonly code: 'address.outside-service-area' }
   | RegisterGuardRefused
   | { readonly code: IdentityRefusal }
   /** The reason's length or characters (identity's HF13), or a missing or malformed field. */
@@ -105,6 +112,8 @@ export interface ReviewDecisionDependencies extends SettlementDependencies {
   readonly businessActivities: SellerBusinessActivityRepository;
   /** The review checklists of the seller's activities, from catalog (phase 5). */
   readonly activityChecklists: BusinessActivityChecklists;
+  readonly areas: ServiceAreas;
+  readonly serviceAreaLock: ServiceAreaSetLock;
 }
 
 /** The most checklist item ids an approval may name (10 activities of 10 items, with room). */
@@ -173,8 +182,10 @@ function parsed(
  *    be decided (`seller-access.wrong-state`), so no claim is taken for nothing;
  * 2. unit 1 locks the file (its version compare-and-set) and sets the intent, then checks, under
  *    that lock: revision N is the pending onboarding revision (`review.not-current-revision`), no
- *    other decision is in flight, and for an approval the register guard of revision N (3.4,
- *    `registerGuard`) and the identifier claim (AC 21). Any refusal rolls the unit back;
+ *    other decision is in flight, and for an approval (which first takes the Market's area-set
+ *    lock shared) that the revision's postcode still falls in an area (ADR-0060 decision 7,
+ *    `address.outside-service-area`), the register guard of revision N (3.4, `registerGuard`) and
+ *    the identifier claim (AC 21). Any refusal rolls the unit back;
  * 3. `identity` decides, outside any unit, under the reviewer's own context (double gate) and
  *    with `basisId` = N, within 30 seconds;
  * 4. unit 2 settles: the decision is recorded (`settleDecision`), or after a refusal the claim and
@@ -301,6 +312,10 @@ async function beginDecision(
 ): Promise<Result<void, ReviewDecisionFailure>> {
   const { market } = context;
   const { files, revisions, clock } = deps;
+  // An approval reads the area of the revision's postcode below: the Market's area-set lock is
+  // taken shared first, before any row, as every seller write does (ADR-0060 decision 7), so an
+  // area change waits for this unit and this unit sees a committed change whole.
+  if (intentKind === 'approve-requested') await deps.serviceAreaLock.lock(market, 'shared');
   const file = await files.findById(market, sellerId);
   if (file === null) return err({ code: 'file.not-found' });
   const now = clock.now();
@@ -319,6 +334,16 @@ async function beginDecision(
     return err({ code: 'review.not-current-revision' });
   }
   if (intentKind !== 'approve-requested') return ok(undefined);
+
+  // ADR-0060 decision 7, sellers follow their postcode: the code stored on the revision is the
+  // area at submission, and an area change since then moved the file (never the revision). A
+  // postcode that now falls in no area (its area archived, or the postcode dropped from it) is not
+  // approved into an area that no longer holds it; a postcode in another area is approved, the
+  // file already carries that area. A revision written before the postcode existed is unchanged.
+  if (revision.operatingPostcode !== null) {
+    const area = await deps.areas.areaFor(market, revision.operatingPostcode);
+    if (area === null) return err({ code: 'address.outside-service-area' });
+  }
 
   // ADR-0040 decision 4: a seller is approved with a main business activity, or its category
   // picker stays empty. The reviewer sets it first (PUT sellers/admin/:sellerId/business-activities).

@@ -51,9 +51,15 @@ const refuse = (status: number, code: string, details?: object): ApiResult<unkno
   failure: { status, code, ...(details === undefined ? {} : { details }) },
 });
 
+/** The History card's read (brands v2 phase 5): an empty history unless a test serves one. */
+const isHistory = (method: string, path: string) => method === 'GET' && path.includes('/history?');
+
 function serve(routes: Record<string, ApiResult<unknown>>) {
   call.mockImplementation((method, path) => {
     const key = `${method} ${path}`;
+    if (isHistory(method, path) && !Object.keys(routes).some((route) => key.startsWith(route))) {
+      return Promise.resolve(ok({ items: [], next: null }) as never);
+    }
     const hit = Object.keys(routes)
       .filter((route) => key.startsWith(route))
       .sort((a, b) => b.length - a.length)[0];
@@ -76,6 +82,9 @@ function mount(brand: BrandDetail | null, canEdit = true) {
   );
 }
 
+/** The calls other than the History card's read. */
+const pageCalls = () => call.mock.calls.filter(([method, path]) => !isHistory(method, path));
+
 const calls = (method: string, prefix: string) =>
   call.mock.calls.filter(([m, path]) => m === method && path.startsWith(prefix));
 
@@ -88,6 +97,7 @@ function pickFile(button: string, file: File) {
 describe('the brand page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    serve({});
     HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
       this.setAttribute('open', '');
     };
@@ -196,7 +206,7 @@ describe('the brand page', () => {
     fireEvent.change(screen.getByLabelText('Add a spelling'), { target: { value: 'ACME' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByText("This is the brand's own name.")).toBeTruthy();
-    expect(call).not.toHaveBeenCalled();
+    expect(pageCalls()).toHaveLength(0);
   });
 
   it('edits the content with the version seen; the address of a live brand is locked', async () => {
@@ -245,7 +255,7 @@ describe('the brand page', () => {
     expect(screen.getByText('No other spellings yet.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await expectToast('Nestlé was saved.');
-    expect(call).toHaveBeenCalledTimes(1);
+    expect(pageCalls()).toHaveLength(1);
     expect(call).toHaveBeenCalledWith(
       'PUT',
       `catalog/admin/brands/${id(1)}/aliases`,
@@ -309,7 +319,7 @@ describe('the brand page', () => {
     mount(detail());
     pickFile('Upload logo…', new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }));
     expect(await screen.findByText('Use a PNG, JPG or WebP picture.')).toBeTruthy();
-    expect(call).not.toHaveBeenCalled();
+    expect(pageCalls()).toHaveLength(0);
     pickFile('Upload logo…', new File([new Uint8Array([1])], 'wide.png', { type: 'image/png' }));
     expect(await screen.findByText(/too wide or too tall/)).toBeTruthy();
   });

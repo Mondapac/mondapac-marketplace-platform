@@ -10,6 +10,8 @@ import { AppModule } from '../../src/app.module';
 import { APP_OPTIONS, configureApp } from '../../src/configure-app';
 import { MODEL_PROVIDER, type ModelProvider } from '../../src/platform/ai/model-provider';
 import { ServiceAreaDirectory } from '../../src/platform/market-config/service-area-directory';
+import { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import { configuredFleetsByArea } from '../../src/platform/market-config/service-area-fleets';
 import {
   FixedServiceAreaReader,
   SERVICE_AREA_READER,
@@ -123,8 +125,12 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     options.serviceAreas === 'store'
       ? builder
       : builder.overrideProvider(SERVICE_AREA_READER).useFactory({
-          factory: (directory: ServiceAreaDirectory) => new FixedServiceAreaReader(directory),
-          inject: [ServiceAreaDirectory],
+          // The fleets' areas as configuration lists them (what the store's seed would hold).
+          factory: (directory: ServiceAreaDirectory, markets: MarketRegistry) =>
+            new FixedServiceAreaReader(directory, (market) =>
+              configuredFleetsByArea(markets.get(market.marketId)),
+            ),
+          inject: [ServiceAreaDirectory, MarketRegistry],
         });
   const moduleRef = await (options.override ? options.override(areas) : areas).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>(APP_OPTIONS);

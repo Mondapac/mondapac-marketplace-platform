@@ -233,7 +233,7 @@ export function loadServiceAreaConfig(
     }
   }
   const boundaries = loadServiceAreaBoundaries(boundaryDirectories, postcodesByMarket);
-  const seeds = new Map<string, MarketServiceAreaSeed>();
+  const seeds = new Map<string, Omit<MarketServiceAreaSeed, 'fleets'>>();
   for (const [marketId, areas] of byMarket) {
     const configured = postcodesByMarket.get(marketId) ?? [];
     const postcodesOf = (code: string): readonly string[] =>

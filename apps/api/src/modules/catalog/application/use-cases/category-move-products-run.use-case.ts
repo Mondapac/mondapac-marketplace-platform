@@ -16,6 +16,10 @@ import {
   type ProductCategoryNode,
 } from '../../domain/product-category-rules';
 import { buildCategoryOverrideContent } from '../../domain/revision-freeze';
+import type {
+  AllowedCategoryIds,
+  SellerCategoryScope,
+} from '../business-activities/allowed-category-ids';
 import type { StoredRevision } from '../../domain/stored-revision';
 import type {
   FamilyResolutionSession,
@@ -84,6 +88,8 @@ export interface CategoryMoveProductsRunDependencies {
   readonly ownerContacts: OfferOwnerContact;
   readonly mailSettings: OfferOwnerMailSettings;
   readonly mailTransport: MailTransport;
+  /** The business-activity scope of a seller's product (FE-168): the target must be inside it. */
+  readonly sellerCategories: Pick<SellerCategoryScope, 'allowedCategoryIdsForSeller'>;
 }
 
 /**
@@ -94,6 +100,8 @@ interface MoveEnvironment {
   readonly nodes: Awaited<ReturnType<AdminCategoryReader['categories']>>;
   readonly maxLevel: number;
   readonly family: FamilyResolutionSession;
+  /** Each owning seller's scope, read once per batch (only a read that succeeded is kept). */
+  readonly scopes: Map<Id<'Seller'>, AllowedCategoryIds>;
 }
 
 type ItemOutcome = 'moved' | 'skipped' | 'failed' | 'handled';
@@ -254,7 +262,7 @@ export class CategoryMoveProductsRun extends UseCase<
       if (nodes.length > MAX_TREE_NODES) return null;
       const maxLevel = deps.policy.maxCategoryDepth(market);
       const family = await deps.familyResolver.open(market);
-      return { nodes, maxLevel, family };
+      return { nodes, maxLevel, family, scopes: new Map() };
     });
   }
 
@@ -266,6 +274,8 @@ export class CategoryMoveProductsRun extends UseCase<
   ): Promise<ItemOutcome> {
     const { deps } = this;
     const { market } = context;
+    const scoped = await this.#outsideActivityScope(context, job, productId, environment);
+    if (scoped !== null) return scoped;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         const done = await deps.unitOfWork.run<ItemOutcome, never>(
@@ -430,6 +440,50 @@ export class CategoryMoveProductsRun extends UseCase<
       }
     }
     return 'failed';
+  }
+
+  /**
+   * FE-168: a seller's product is moved only into a category inside the seller's business
+   * activities, as the seller could pick it. The target outside the scope skips the product (it
+   * stays where it is, and the seller gets no email); a scope that cannot be read fails it (fail
+   * closed). A PLATFORM product has no owner and no scope. The scope helper opens its own units,
+   * so this runs before the product unit; the owner of a product never changes, so reading it
+   * here first is safe. Null when the product goes on to the move.
+   */
+  async #outsideActivityScope(
+    context: CallContext,
+    job: MoveJobRecord,
+    productId: Id<'Product'>,
+    environment: MoveEnvironment,
+  ): Promise<ItemOutcome | null> {
+    const { deps } = this;
+    const { market } = context;
+    const sellerId = await this.#read(
+      context,
+      async () => (await deps.products.findById(market, productId))?.state.ownerSellerId ?? null,
+    );
+    if (sellerId === null) return null;
+    let scope = environment.scopes.get(sellerId) ?? null;
+    if (scope === null) {
+      // A failed read is not kept: the next product of the seller asks again.
+      const read = await deps.sellerCategories.allowedCategoryIdsForSeller(context, sellerId);
+      scope = read.ok ? read.value : null;
+      if (scope !== null) environment.scopes.set(sellerId, scope);
+    }
+    if (scope !== null && scope.has(job.targetCategoryId)) return null;
+    const state = scope === null ? 'failed' : 'skipped';
+    this.#logger.warn({
+      msg: 'catalog.run-category-product-moves.outside-activity-scope',
+      code: scope === null ? 'scope-unavailable' : 'target-outside-scope',
+      jobId: job.id,
+      productId,
+      marketId: market.marketId,
+      correlationId: context.correlationId,
+    });
+    const recorded = await this.#write(context, () =>
+      deps.moveStore.recordItem(market, job.id, productId, { state }, deps.clock.now()),
+    );
+    return recorded ? state : 'handled';
   }
 
   /**

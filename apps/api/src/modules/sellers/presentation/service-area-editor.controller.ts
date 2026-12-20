@@ -1,3 +1,5 @@
+import { ServiceAreaArchiveCheck } from '../application/use-cases/service-area-archive-check.use-case';
+import type { SellerMoveSummary } from '../application/use-cases/service-area-archive-check.use-case';
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -37,6 +39,7 @@ import { errorOf, fail } from './my-file.answer';
 import { SellersErrorBody } from './my-file.dto';
 import {
   ServiceAreaArchiveRequest,
+  ServiceAreaArchiveCheckBody,
   ServiceAreaCheckBody,
   ServiceAreaCheckRequest,
   ServiceAreaCreateRequest,
@@ -50,8 +53,18 @@ const STEP_UP_FORBIDDEN =
   'second-factor.enrolment-required (details.actionKey)';
 const SAVE_CONFLICT =
   'service-area.code-taken, conflict.stale, service-area.postcodes-refused (details.problems), ' +
-  'service-area.sellers-would-move (details.sellerCount) or service-area.outline-too-large ' +
-  '(details.points, details.postalAreas)';
+  'service-area.reason-required (details.moveCount: the save moves sellers and has no note) or ' +
+  'service-area.outline-too-large (details.points, details.postalAreas)';
+
+/** The moves of a check, copied into plain arrays for the response. */
+function movesView(sellers: SellerMoveSummary): ServiceAreaArchiveCheckBody['sellers'] {
+  return {
+    moveCount: sellers.moveCount,
+    moves: sellers.moves.map((move) => ({ ...move })),
+    unplacedCount: sellers.unplacedCount,
+    unplaced: sellers.unplaced.map((seller) => ({ ...seller })),
+  };
+}
 
 /** The HTTP answer of a refused check or save: codes, entries and counts, never a name. */
 function failureOf(
@@ -66,8 +79,8 @@ function failureOf(
       return fail(409, error.code);
     case 'service-area.postcodes-refused':
       return fail(409, error.code, { problems: error.problems });
-    case 'service-area.sellers-would-move':
-      return fail(409, error.code, { sellerCount: error.sellerCount });
+    case 'service-area.reason-required':
+      return fail(409, error.code, { moveCount: error.moveCount });
     case 'service-area.outline-too-large':
       return fail(409, error.code, { points: error.points, postalAreas: error.postalAreas });
     default:
@@ -99,6 +112,7 @@ export class ServiceAreaEditorController {
     private readonly create: ServiceAreaCreateUseCase,
     private readonly edit: ServiceAreaEditUseCase,
     private readonly archive: ServiceAreaArchiveUseCase,
+    private readonly archiveCheck: ServiceAreaArchiveCheck,
   ) {}
 
   @Get(':code/form')
@@ -106,7 +120,8 @@ export class ServiceAreaEditorController {
     summary: 'One service area as the edit form loads it (admin)',
     description:
       'An area that is not archived: English name, region, postcode entries, version, seller ' +
-      "count, and the Market's regions. Needs sellers.seller.view.",
+      "count, the Market's regions, the fleets that serve it and the city fleets it may list. " +
+      'Needs sellers.seller.view.',
   })
   @ApiParam({ name: 'code', description: 'The area code.' })
   @ApiOkResponse({ type: ServiceAreaFormBody })
@@ -126,6 +141,8 @@ export class ServiceAreaEditorController {
       ...result.value,
       postcodes: [...result.value.postcodes],
       regions: [...result.value.regions],
+      fleets: [...result.value.fleets],
+      fleetOptions: result.value.fleetOptions.map((fleet) => ({ ...fleet })),
     };
   }
 
@@ -135,7 +152,8 @@ export class ServiceAreaEditorController {
     summary: "Check an area form's postcodes and preview its outline (admin)",
     description:
       "Writes nothing. Checks each entry against the Market's postcode pattern, the region's " +
-      'ranges and every other area; for an edit (`code`) counts the sellers a shrink would move; ' +
+      'ranges and every other area; lists the sellers the save would move in or out (their ' +
+      'stored area follows their postcode, ADR-0060 decision 7; the save then needs a note); ' +
       'builds the outline from the bundled postal-area file. Needs the protected ' +
       'sellers.service-area.manage; refused in an acting-as session.',
   })
@@ -163,6 +181,7 @@ export class ServiceAreaEditorController {
       ...result.value,
       entries: [...result.value.entries],
       problems: result.value.problems.map((problem) => ({ ...problem })),
+      sellers: movesView(result.value.sellers),
       outline:
         outline === null
           ? null
@@ -243,6 +262,31 @@ export class ServiceAreaEditorController {
     return { ...result.value };
   }
 
+  @Get(':code/archive-check')
+  @ApiOperation({
+    summary: 'The sellers archiving a service area would move (admin)',
+    description:
+      'Writes nothing. The sellers of the area move to no area when it is archived; those whose ' +
+      'postcode is not known yet keep it (listed apart). Needs the protected ' +
+      'sellers.service-area.manage; refused in an acting-as session.',
+  })
+  @ApiParam({ name: 'code', description: 'The area code.' })
+  @ApiOkResponse({ type: ServiceAreaArchiveCheckBody })
+  @ApiUnauthorizedResponse({ type: SellersErrorBody, description: 'session.invalid' })
+  @ApiForbiddenResponse({ type: SellersErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: SellersErrorBody, description: 'service-area.not-found' })
+  @ApiServiceUnavailableResponse({ type: SellersErrorBody, description: 'access.unavailable' })
+  async getArchiveCheck(
+    @Call() context: CallContext,
+    @Param('code') code: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ServiceAreaArchiveCheckBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.archiveCheck.execute(context, { code });
+    if (!result.ok) throw failureOf(result.error, response);
+    return { ...result.value, sellers: movesView(result.value.sellers) };
+  }
+
   @Post(':code/archive')
   @HttpCode(200)
   @RequiresStepUp('sellers.service-area.save')
@@ -250,8 +294,8 @@ export class ServiceAreaEditorController {
     summary: 'Archive a service area (admin)',
     description:
       'Same rule and two-step proof as adding. Both switches go off, the postcodes are freed, the ' +
-      'code stays reserved. An area that holds sellers is refused until sellers follow their ' +
-      'postcode (ADR-0060 phase 4).',
+      "code stays reserved. The area's sellers move to no area (ADR-0060 decision 7); when it " +
+      'moves sellers the body needs a note (the reason).',
   })
   @ApiParam({ name: 'code', description: 'The area code.' })
   @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
@@ -263,7 +307,7 @@ export class ServiceAreaEditorController {
   @ApiNotFoundResponse({ type: SellersErrorBody, description: 'service-area.not-found' })
   @ApiConflictResponse({
     type: SellersErrorBody,
-    description: 'conflict.stale or service-area.sellers-would-move (details.sellerCount)',
+    description: 'conflict.stale or service-area.reason-required (details.moveCount)',
   })
   @ApiServiceUnavailableResponse({ type: SellersErrorBody, description: 'access.unavailable' })
   @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })

@@ -31,7 +31,27 @@ export interface ServiceAreaSwitchesPage {
   readonly areas: readonly ServiceAreaSwitchRow[];
   /** The regions an area may name in this Market (the area form's Region list). */
   readonly regions: readonly string[];
+  /** The city fleets an area may list (the area form's Fleets choices, phase 5). */
+  readonly fleets: readonly ServiceAreaFleetOption[];
 }
+
+/** A city fleet as the area form offers it (ADR-0060 phase 5). */
+export interface ServiceAreaFleetOption {
+  readonly code: string;
+  readonly name: string;
+  /** False when configuration switches the fleet off: shown greyed, not booked while off. */
+  readonly enabled: boolean;
+}
+
+/** The Market's city fleets as the area form offers them. */
+export const fleetOptionsOf = (
+  fleets: readonly {
+    readonly code: string;
+    readonly displayName: string;
+    readonly enabled: boolean;
+  }[],
+): ServiceAreaFleetOption[] =>
+  fleets.map((fleet) => ({ code: fleet.code, name: fleet.displayName, enabled: fleet.enabled }));
 
 export type ServiceAreaSwitchesFailure =
   { readonly code: 'access.denied' } | { readonly code: 'access.unavailable' };
@@ -105,6 +125,7 @@ export class ServiceAreaSwitchesView extends UseCase<
     return ok({
       canManage: held.has(SELLERS_SERVICE_AREA_MANAGE.key),
       regions: [...this.deps.serviceAreaRules.rulesOf(market).regions.keys()],
+      fleets: fleetOptionsOf(this.deps.serviceAreaRules.rulesOf(market).fleets),
       areas: areas
         .filter((area) => !area.archived)
         .map((area) => ({

@@ -56,6 +56,7 @@ import {
   EXPORT_FORMATS,
 } from '../application/use-cases/brand-export.use-case';
 import { BrandGet } from '../application/use-cases/brand-get.use-case';
+import { BrandHistory } from '../application/use-cases/brand-history.use-case';
 import { BrandImageView } from '../application/use-cases/brand-image-view.use-case';
 import {
   BrandImageUpload,
@@ -84,6 +85,7 @@ import {
   MergeQueueDismissedBody,
   MergeQueueDismissRequest,
 } from './brand.dto';
+import { BrandHistoryBody } from './brand-history.dto';
 import {
   closedBody,
   fail,
@@ -229,6 +231,7 @@ export class BrandAdminController {
     private readonly uploadImage: BrandImageUpload,
     private readonly setAliases: BrandAliasesSet,
     private readonly viewImage: BrandImageView,
+    private readonly brandHistory: BrandHistory,
   ) {}
 
   @Get()
@@ -535,6 +538,44 @@ export class BrandAdminController {
       ? new StreamableFile(result.value.bytes, { type: result.value.contentType })
       : refusal(result.error, response, context);
     return this.settle('catalog.brand-image-read', context, outcome);
+  }
+
+  @Get(':brandId/history')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: "Read a brand's history",
+    description:
+      "Needs catalog.brand.read. The brand page's History card (brands v2 phase 5): the brand's " +
+      "changes in the request's Market, newest first, from its audit rows: codes, flags and " +
+      'counts, never a name or a spelling. Keyset paged: send `next` of the previous page as ' +
+      '`after`; `limit` 1 to 50, default 20.',
+  })
+  @ApiParam(BRAND_PARAM)
+  @ApiQuery({ name: 'after', required: false })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiOkResponse({ type: BrandHistoryBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async history(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('brandId') brandId: string,
+    @Query('after') after?: string,
+    @Query('limit') limit?: string,
+  ): Promise<BrandHistoryBody> {
+    const result = await this.brandHistory.execute(context, {
+      brandId,
+      ...(after === undefined ? {} : { after }),
+      ...(limit === undefined ? {} : { limit: /^\d{1,3}$/.test(limit) ? Number(limit) : -1 }),
+    });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BrandHistoryBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.brand-history', context, outcome);
   }
 
   @Get(':brandId')

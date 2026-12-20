@@ -1,0 +1,20 @@
+# Keeps the build context small and the production Dockerfiles' install step offline-safe
+# (docs/deploy/production-dockerfiles.md). node_modules and build output are rebuilt inside
+# the image; nothing here is needed to resolve the workspace or run the build.
+.git
+node_modules
+**/node_modules
+dist
+**/dist
+.next
+**/.next
+coverage
+**/coverage
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.object-store
+.local
+apps/api/src/generated
+docs/future-enhancements/_generated

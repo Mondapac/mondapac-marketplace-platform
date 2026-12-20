@@ -120,6 +120,19 @@ describe('admin seller review page', () => {
     expect(screen.getByText('Old Area')).toBeTruthy();
   });
 
+  it('marks a postcode that an area change left outside every area (ADR-0060 phase 4)', async () => {
+    const { unmount } = render(await ReviewView({ review: review() }));
+    expect(screen.queryByText('Outside every area now')).toBeNull();
+    unmount();
+    render(
+      await ReviewView({
+        review: review({ current: revision({ serviceAreaOutside: true }) }),
+      }),
+    );
+    expect(screen.getByText('Greater Brisbane')).toBeTruthy();
+    expect(screen.getByText('Outside every area now')).toBeTruthy();
+  });
+
   it('marks the fields a change request alters against the approved revision', async () => {
     render(
       await ReviewView({

@@ -71,6 +71,16 @@ export interface AreaSwitches {
   readonly areas: readonly AreaSwitchRow[];
   /** The regions an area may name in this Market (phase 3), for the Add area form. */
   readonly regions?: readonly string[];
+  /** The city fleets an area may list (phase 5), for the Add area form. */
+  readonly fleets?: readonly AreaFleetOption[];
+}
+
+/** A city fleet the area form offers (ADR-0060 phase 5). Australia Post is never one. */
+export interface AreaFleetOption {
+  readonly code: string;
+  readonly name: string;
+  /** False when the platform settings switch the fleet off: shown greyed, books nothing. */
+  readonly enabled: boolean;
 }
 
 export interface AreaSwitched {
@@ -146,6 +156,11 @@ export const areaPath = (code: string) => `sellers/admin/service-areas/${encodeU
 /** One area archived (POST). */
 export const areaArchivePath = (code: string) =>
   `sellers/admin/service-areas/${encodeURIComponent(code)}/archive`;
+/** The sellers an archive would move, read before confirming (GET, writes nothing). */
+export const areaArchiveCheckPath = (code: string) =>
+  `sellers/admin/service-areas/${encodeURIComponent(code)}/archive-check`;
+/** The longest reason the form sends with a save that moves sellers. */
+export const AREA_NOTE_MAX = 500;
 
 /** The page of the Add area form, and of one area's Edit area form. */
 export const NEW_AREA_HREF = '/settings/service-areas/new';
@@ -170,6 +185,10 @@ export interface AreaForm {
   readonly sellerCount: number;
   /** The regions an area may name in this Market, in configuration order. */
   readonly regions: readonly string[];
+  /** The city fleets that serve the area, by code (phase 5). */
+  readonly fleets?: readonly string[];
+  /** The city fleets the area may list, in order; none: the form shows no Fleets section. */
+  readonly fleetOptions?: readonly AreaFleetOption[];
 }
 
 /** Why one postcode entry was refused: its form, the Market's pattern, the region, another area. */
@@ -209,9 +228,78 @@ export interface AreaCheck {
   readonly sellerCount: number;
   /** The new list drops a postcode the area holds now. */
   readonly shrinks: boolean;
-  /** The save would move sellers: refused until sellers are moved automatically. */
+  /** The save would move sellers (ADR-0060 phase 4): it then needs a reason. */
   readonly movesSellers: boolean;
+  /** The sellers the save moves, and those of the area whose postcode is not known yet. */
+  readonly sellers: AreaSellerMoves;
   readonly outline: AreaOutlinePreview | null;
+}
+
+/** One seller a change moves (ADR-0060 decision 7: sellers follow their postcode). */
+export interface AreaSellerMove {
+  readonly sellerId: string;
+  readonly storeName: string | null;
+  /** `in`: joins this area; `out`: leaves it. */
+  readonly direction: 'in' | 'out';
+  /** The area the seller leaves (`in`) or joins (`out`), by code; null for none. */
+  readonly otherArea: string | null;
+}
+
+export interface AreaUnplacedSeller {
+  readonly sellerId: string;
+  readonly storeName: string | null;
+}
+
+/** Counts, and the first sellers of each list (the API names at most 100 of each). */
+export interface AreaSellerMoves {
+  readonly moveCount: number;
+  readonly moves: readonly AreaSellerMove[];
+  readonly unplacedCount: number;
+  readonly unplaced: readonly AreaUnplacedSeller[];
+}
+
+export const NO_SELLER_MOVES: AreaSellerMoves = {
+  moveCount: 0,
+  moves: [],
+  unplacedCount: 0,
+  unplaced: [],
+};
+
+/** The sellers part of a Check or an archive check, checked; no moves when it is malformed. */
+export function sellerMovesOf(value: unknown): AreaSellerMoves {
+  if (typeof value !== 'object' || value === null) return NO_SELLER_MOVES;
+  const raw = value as Record<string, unknown>;
+  const text = (row: Record<string, unknown>, key: string) =>
+    typeof row[key] === 'string' ? row[key] : null;
+  const rows = (key: string) =>
+    Array.isArray(raw[key])
+      ? (raw[key] as unknown[]).filter(
+          (row): row is Record<string, unknown> =>
+            typeof row === 'object' &&
+            row !== null &&
+            typeof (row as Record<string, unknown>)['sellerId'] === 'string',
+        )
+      : [];
+  const moves = rows('moves')
+    .filter((row) => row['direction'] === 'in' || row['direction'] === 'out')
+    .map((row): AreaSellerMove => ({
+      sellerId: row['sellerId'] as string,
+      storeName: text(row, 'storeName'),
+      direction: row['direction'] as 'in' | 'out',
+      otherArea: text(row, 'otherArea'),
+    }));
+  const unplaced = rows('unplaced').map((row): AreaUnplacedSeller => ({
+    sellerId: row['sellerId'] as string,
+    storeName: text(row, 'storeName'),
+  }));
+  const count = (key: string, listed: number) =>
+    typeof raw[key] === 'number' && raw[key] >= listed ? raw[key] : listed;
+  return {
+    moveCount: count('moveCount', moves.length),
+    moves,
+    unplacedCount: count('unplacedCount', unplaced.length),
+    unplaced,
+  };
 }
 
 export interface AreaSaved {

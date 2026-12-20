@@ -83,6 +83,7 @@ describe.each(FIXTURES)(
           address: sealed('address'),
           registeredAddress: null,
           serviceAreaCode: area,
+          operatingPostcode: '4000',
           zones,
           zone: { chosen, hint: undefined },
         },

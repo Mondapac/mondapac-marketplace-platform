@@ -4,6 +4,7 @@ import {
 } from '../../../../platform/events/event-subscriptions';
 import {
   BrandProposalDecided,
+  FoodFactsConfirmationDue,
   OfferChangesRequested,
   OfferPublished,
   OfferTagRemoved,
@@ -53,6 +54,7 @@ import {
   SELLER_CERTIFICATE_DECIDED,
   SELLER_CERTIFICATE_ENDED,
   SELLER_CERTIFICATE_EXPIRING,
+  SELLER_FOOD_FACTS_CONFIRMATION_DUE,
   SELLER_IMAGE_TAKEN_DOWN,
   SELLER_ISSUER_REQUEST_ANSWERED,
   SELLER_LOW_STOCK,
@@ -125,6 +127,7 @@ export const SELLER_NOTICE_SUBSCRIBERS = {
   accessReinstated: 'notifications.seller-access-reinstated-notice',
   importFinished: 'notifications.seller-import-finished-notice',
   activityRequestDecided: 'notifications.seller-activity-request-notice',
+  foodFactsConfirmationDue: 'notifications.seller-food-facts-confirmation-notice',
 } as const;
 
 /**
@@ -442,6 +445,20 @@ export function inAppNoticeSubscriptions(
             kind: SELLER_BRAND_PROPOSAL_DECIDED,
             owner: bySeller(event.payload.sellerId),
             params: { brandId: event.payload.brandId, outcome: event.payload.outcome },
+          },
+          delivery,
+          context,
+        ),
+    }),
+    subscription({
+      name: names.foodFactsConfirmationDue,
+      event: FoodFactsConfirmationDue,
+      handle: (event, delivery, context) =>
+        seller(names.foodFactsConfirmationDue)(
+          {
+            kind: SELLER_FOOD_FACTS_CONFIRMATION_DUE,
+            owner: bySeller(event.payload.sellerId),
+            params: { productId: event.payload.productId },
           },
           delivery,
           context,

@@ -3,14 +3,21 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_SERVICE_AREA_MANAGE } from '../../contracts/permissions';
 import { ServiceAreaCreated } from '../../domain/audit';
-import { AREA_CODE, parseAreaForm } from '../service-areas/area-draft';
+import { AREA_CODE, parseAreaForm, parseFleets } from '../service-areas/area-draft';
 import { areaTargetId } from '../service-areas/area-target-id';
 import type {
   ServiceAreaSaved,
   ServiceAreaEditFailure,
   ServiceAreaEditorDependencies,
 } from '../service-areas/area-editor';
-import { outlineWrite, sameList, checkInUnit, AreaSaveSteps } from '../service-areas/area-editor';
+import {
+  outlineWrite,
+  sameList,
+  checkInUnit,
+  AreaSaveSteps,
+  moveSellers,
+  reasonMissing,
+} from '../service-areas/area-editor';
 
 /**
  * `sellers.service-area-create` (ADR-0060 decisions 4 and 5, phase 3): an admin adds an area.
@@ -55,11 +62,9 @@ export class ServiceAreaCreateUseCase extends UseCase<
     input: { readonly body?: unknown },
   ): Promise<Result<ServiceAreaSaved, ServiceAreaEditFailure>> {
     const { market } = context;
-    const parsed = parseAreaForm(
-      input?.body,
-      ['code'],
-      this.deps.serviceAreaRules.rulesOf(market).regions,
-    );
+    const rules = this.deps.serviceAreaRules.rulesOf(market);
+    const parsed = parseAreaForm(input?.body, ['code', 'fleets'], rules.regions);
+    const fleets = parseFleets(parsed.raw, rules.fleets, parsed.fields) ?? [];
     const code = parsed.raw['code'];
     if (typeof code !== 'string') {
       parsed.fields.push({ path: 'code', code: code === undefined ? 'required' : 'type' });
@@ -75,10 +80,12 @@ export class ServiceAreaCreateUseCase extends UseCase<
       if ((await serviceAreaStore.findArea(market, code)) !== null) {
         return err({ code: 'service-area.code-taken' });
       }
-      const check = await checkInUnit(this.deps, context, form, null);
+      const check = await checkInUnit(this.deps, context, form, null, code);
       if (check.problems.length > 0) {
         return err({ code: 'service-area.postcodes-refused', problems: check.problems });
       }
+      const missing = reasonMissing(check.plan, form.note);
+      if (missing !== null) return err(missing);
       return ok(check.entries);
     });
     if (!pre.ok) return pre;
@@ -89,10 +96,12 @@ export class ServiceAreaCreateUseCase extends UseCase<
       if ((await serviceAreaStore.findArea(market, code)) !== null) {
         return err({ code: 'service-area.code-taken' });
       }
-      const check = await checkInUnit(this.deps, context, form, null);
+      const check = await checkInUnit(this.deps, context, form, null, code);
       if (check.problems.length > 0) {
         return err({ code: 'service-area.postcodes-refused', problems: check.problems });
       }
+      const missing = reasonMissing(check.plan, form.note);
+      if (missing !== null) return err(missing);
       const spent = await this.#steps.spend(context);
       if (!spent.ok) return spent;
       const created = await serviceAreaStore.insertCreated(
@@ -105,12 +114,14 @@ export class ServiceAreaCreateUseCase extends UseCase<
           outline: sameList(check.entries, outline.value.entries)
             ? outlineWrite(outline.value.preview, check.entries)
             : null,
+          fleets,
           by,
           note: form.note,
         },
         { ids, clock },
       );
       if (!created) return err({ code: 'service-area.code-taken' });
+      const sellersMoved = await moveSellers(this.deps, context, check.plan, 1);
       await audit.record(
         context,
         ServiceAreaCreated.entry(areaTargetId(market, code), {
@@ -119,6 +130,8 @@ export class ServiceAreaCreateUseCase extends UseCase<
             postcodeEntries: check.entries.length,
             postcodeCount: check.postcodeCount,
             outline: outline.value.preview !== null,
+            fleetCount: fleets.length,
+            sellersMoved,
             stepUpVerifiedAt: spent.value.verifiedAt,
           },
         }),

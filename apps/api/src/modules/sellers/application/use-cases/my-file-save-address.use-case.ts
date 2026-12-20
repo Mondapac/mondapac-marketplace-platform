@@ -38,6 +38,7 @@ import type { RateCounterRepository } from '../ports/rate-counter.repository';
 import type { SellerFileCipher } from '../ports/seller-file-cipher';
 import type { SellerFileRepository } from '../ports/seller-file.repository';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
+import type { ServiceAreaSetLock } from '../ports/service-area-set-lock';
 import type {
   AddressFormats,
   DraftServiceArea,
@@ -94,6 +95,7 @@ export interface MyFileSaveAddressDependencies {
   readonly addressFormats: AddressFormats;
   readonly zones: TimezoneResolver;
   readonly areas: ServiceAreas;
+  readonly serviceAreaLock: ServiceAreaSetLock;
   readonly locationZones: LocationTimezoneResolver;
   readonly clock: Clock;
 }
@@ -105,7 +107,9 @@ export interface MyFileSaveAddressDependencies {
  *
  * The Market's `AddressFormat` validates both addresses (fields, postcode pattern, region). The
  * operating postcode is looked up in the platform `ServiceAreaDirectory`; an address outside
- * every open area is still saved and the answer says so (AC 6). The zone follows the domain rule
+ * every open area is still saved and the answer says so (AC 6). The lookup runs in the write unit
+ * after the Market's area-set lock is taken shared (ADR-0060 decision 7), and the clear postcode is
+ * stored with the code, so an area change (exclusive lock) never leaves a stale code behind. The zone follows the domain rule
  * `zoneAfterAddressSave`: the region default, then a hint (a resolver's suggestion for the
  * device position, else the browser's zone) only for a draft whose zone nobody set, or the seller's choice from the region's list (`timezone.not-selectable`
  * otherwise). The chosen zone stays a draft value: it reaches no approved revision and no
@@ -169,14 +173,6 @@ export class MyFileSaveAddress extends UseCase<
       return err({ code: 'validation.failed', fields: problems });
     }
 
-    // The code is stored with the address, so unreadable areas abort the save (ADR-0060
-    // decision 2): never a null code for a read error.
-    let area: Awaited<ReturnType<typeof areas.areaFor>>;
-    try {
-      area = await areas.areaFor(market, operating.value.postcode);
-    } catch {
-      return err({ code: 'sellers.unavailable' });
-    }
     const regionZones = zones.zonesOf(market, operating.value.region);
     if (!(await fileExists(this.deps, context, owner.sellerId))) {
       return err({ code: 'file.not-found' });
@@ -192,6 +188,16 @@ export class MyFileSaveAddress extends UseCase<
     if (!sealed.ok) return sealed;
 
     return unitOfWork.run<AddressSaved, MyFileSaveAddressFailure>(market, async () => {
+      // The shared area-set lock before any row (ADR-0060 decision 7): an area change waits for
+      // this save, or this save reads the areas that change committed. The code is stored with the
+      // address, so unreadable areas abort the save (decision 2): never a null code for an error.
+      await this.deps.serviceAreaLock.lock(market, 'shared');
+      let area: Awaited<ReturnType<typeof areas.areaFor>>;
+      try {
+        area = await areas.areaFor(market, operating.value.postcode);
+      } catch {
+        return err({ code: 'sellers.unavailable' });
+      }
       const file = await files.findById(market, owner.sellerId);
       if (file === null) return err({ code: 'file.not-found' });
       const applied = file.saveAddress(
@@ -199,6 +205,7 @@ export class MyFileSaveAddress extends UseCase<
           address: sealed.value.address,
           registeredAddress: sealed.value.registeredAddress,
           serviceAreaCode: area?.code ?? null,
+          operatingPostcode: operating.value.postcode,
           zones: regionZones,
           zone: {
             chosen: input.timezone === null ? undefined : input.timezone,

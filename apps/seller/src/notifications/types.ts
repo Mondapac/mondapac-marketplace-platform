@@ -26,6 +26,8 @@ export const REVIEW_POSTED = 'seller.review-posted';
 export const REVIEW_HIDDEN = 'seller.review-hidden';
 export const REVIEW_RESTORED = 'seller.review-restored';
 export const DELIVERY_PROBLEM = 'seller.delivery-problem';
+/** The food facts of a product were last verified a year ago: "Still correct?". The product id. */
+export const FOOD_FACTS_CONFIRMATION_DUE = 'seller.food-facts-confirmation-due';
 
 /**
  * A new order still waiting for the seller's answer, close to its acceptance deadline (seller accept

@@ -312,6 +312,10 @@ describe('decisionProblemOf', () => {
       key: 'sellers.decision.error.activity-required',
       reload: false,
     });
+    expect(decisionProblemOf({ status: 409, code: 'address.outside-service-area' })).toMatchObject({
+      key: 'sellers.decision.error.outside-area',
+      reload: false,
+    });
     expect(
       decisionProblemOf({
         status: 400,

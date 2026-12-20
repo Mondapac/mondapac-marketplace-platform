@@ -94,6 +94,11 @@ export const SELLER_REVIEW_RESTORED = 'seller.review-restored';
  * the buyer; the star answers stay in the ratings.
  */
 export const SELLER_DELIVERY_PROBLEM = 'seller.delivery-problem';
+/**
+ * The food facts of the seller's product were last verified a year ago: "Still correct?" (diet and
+ * allergen DA2 part 4, catalog's `food-facts-confirmation-due.v1`). The product id only.
+ */
+export const SELLER_FOOD_FACTS_CONFIRMATION_DUE = 'seller.food-facts-confirmation-due';
 
 export const IMPORT_FINISH_OUTCOMES = ['completed', 'stopped'] as const;
 export const CERTIFICATE_OUTCOMES = ['approved', 'changes-requested', 'declined'] as const;
@@ -158,7 +163,8 @@ export type SellerNoticeKind =
   | typeof SELLER_REVIEW_RESTORED
   | typeof SELLER_DELIVERY_PROBLEM
   | typeof SELLER_IMPORT_FINISHED
-  | typeof SELLER_ACTIVITY_REQUEST_DECIDED;
+  | typeof SELLER_ACTIVITY_REQUEST_DECIDED
+  | typeof SELLER_FOOD_FACTS_CONFIRMATION_DUE;
 export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_ORDER_PAID,
   SELLER_LOW_STOCK,
@@ -184,6 +190,7 @@ export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_DELIVERY_PROBLEM,
   SELLER_IMPORT_FINISHED,
   SELLER_ACTIVITY_REQUEST_DECIDED,
+  SELLER_FOOD_FACTS_CONFIRMATION_DUE,
 ];
 
 /**
@@ -537,6 +544,7 @@ const PARAM_SHAPES: Readonly<
     ids: ['requestId'],
     enums: { outcome: ACTIVITY_REQUEST_OUTCOMES },
   },
+  [SELLER_FOOD_FACTS_CONFIRMATION_DUE]: { ids: ['productId'], enums: {} },
   [SELLER_IMPORT_FINISHED]: {
     ids: ['importId', 'sellerId'],
     enums: { outcome: IMPORT_FINISH_OUTCOMES },
