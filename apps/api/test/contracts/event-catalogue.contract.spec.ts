@@ -278,6 +278,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'search.index-deleted-offer',
       // Diet and allergen DA2 part 3: a decided Diet review re-indexes the product's Offers.
       'search.index-diet-review-decided',
+      'search.index-handled-allergens-changed',
       'search.index-issuer-deactivated',
       'search.index-listing-changed-offer',
       'search.index-moved-category',
@@ -425,6 +426,10 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     // A decided Diet review changes what diet facets a product's Offers carry (DA2 part 3).
     expect(subscriptions.subscribersOf('catalog.diet-review-decided.v1')).toEqual([
       'search.index-diet-review-decided',
+    ]);
+    // ... and so does a seller's shop-level "may contain" (decision P2).
+    expect(subscriptions.subscribersOf('sellers.handled-allergens-changed.v1')).toEqual([
+      'search.index-handled-allergens-changed',
     ]);
     expect(subscriptions.subscribersOf('catalog.offer-listing-changed.v1')).toEqual([
       'search.index-listing-changed-offer',

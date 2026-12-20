@@ -441,15 +441,25 @@ to 35 days here but reaches the dashboard only when ten distinct customers searc
 - **Facets.** `food-contains=<allergen>`, `food-may-contain=<allergen>`, `food-free-from=<allergen>`,
   `food-diet=<diet>` (declared and computed) and `food-statement=complete`. An Offer whose product
   holds no food facts carries none (never read as "free from anything").
-- **Never raw.** A facet of a Food facts attribute that the attribute builder made (an admin could
-  mark one as a filter) is dropped, as is any facet named like the diet facets: a diet claim under
-  review is never findable.
+- **Never raw.** catalog's `buildSearchAttributes` adds nothing for a Food facts attribute (no
+  facet, no word, no number), whatever its display flags, and the sync drops any facet named like a
+  Food facts attribute or a diet facet: a diet claim under review is never findable, by filter or
+  by text (Hassan on PR 1991). A filter an admin had made on a raw Food facts attribute (for one,
+  a `food-allergen-statement-complete` toggle) no longer matches: the food filters are the ones
+  built on these facets (part 3b).
 - **Limit.** The diet facets come first in `facet_codes`, so the limit of 100 never cuts an
   allergen (at most 23 allergen codes over three disjoint lists, 7 diets, 1 statement).
 - **Fail closed.** A failed read (`catalog.unavailable`, for one when the sellers' shop-level list
-  cannot be read) throws, so the delivery is retried and no Offer is indexed without its allergens.
+  cannot be read), or an answer that leaves out an Offer that gets a document (catalog no longer
+  read it as published: a race), throws, so the delivery is retried and no Offer is indexed
+  without its allergens. "Not recorded" is an explicit `null` in the answer.
 - **Freshness.** `catalog.diet-review-decided.v1` (published by `decideDietReview`, approve or reject,
   in the decision's unit) re-syncs every Offer of the product (`search.index-diet-review-decided`).
-  A revision publish already re-syncs them; the nightly rebuild repairs a lost delivery.
+  A seller's change of the allergens handled on site (`sellers.handled-allergens-changed.v1`)
+  re-syncs the seller's indexed Offers (`search.index-handled-allergens-changed`). A revision
+  publish already re-syncs them; the nightly rebuild repairs a lost delivery.
+- **Known gap, closed before the filters ship (part 3b).** An Offer's handling change (sealed
+  original to handled on site, which adds the shop level) raises no event search follows today, so
+  its "may contain" waits for the next sync or the nightly rebuild.
 - **Next (DA2 part 3b).** The filters on these facets, the "free from" coverage per category
   (`freeFromCoveragePercent`) and the buyer display switch `food-buyer-display`.

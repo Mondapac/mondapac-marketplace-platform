@@ -1,4 +1,4 @@
-import type { AttributeDataType } from '@mondapac/shared-kernel';
+import { isFoodFactsAttribute, type AttributeDataType } from '@mondapac/shared-kernel';
 import { countryCodeOf, countryName, ORIGIN_ATTRIBUTE } from './iso-countries';
 import { mergedValue } from './published-specifications';
 
@@ -113,7 +113,9 @@ function plain(stored: unknown, definition: SearchDefinition, locale: string): u
  * Builds the index facts of one product (pure). A draft definition contributes nothing; a value
  * the definition cannot read (an option it no longer lists, a wrong type) is left out, never
  * indexed raw. The brand and the country of origin are always searchable and always facets: they
- * are the platform's global filters.
+ * are the platform's global filters. A Food facts attribute adds nothing, whatever its display
+ * flags (diet and allergen plan, DA2 part 3; Hassan on PR 1991): a raw diet claim may still be under
+ * review, so search builds the food facets from `dietFacts` and its words never join the text.
  */
 export function buildSearchAttributes(input: {
   readonly values: Readonly<Record<string, unknown>>;
@@ -150,6 +152,7 @@ export function buildSearchAttributes(input: {
     } else if (own.status !== 'active') {
       continue;
     }
+    if (isFoodFactsAttribute(at) || isFoodFactsAttribute(code)) continue;
     const raw = plain(value, definition, input.locale);
     if (raw === null || raw === undefined) continue;
     if (at === ORIGIN_ATTRIBUTE) {

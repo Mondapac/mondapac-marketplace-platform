@@ -19,11 +19,15 @@ export interface OfferDietIndexFacts {
  * rather than indexing an Offer without its allergens (an allergen filter would then miss it).
  */
 export interface OfferDietSource {
-  /** Per published Offer with food facts, its facts; an Offer absent: no food facts recorded. */
+  /**
+   * Per published Offer, its facts, or `null` when its product holds no food facts ("not
+   * recorded"). An Offer absent from the answer was not read as published (a race with a change):
+   * the caller retries rather than index it without allergens (Hassan on PR 1991).
+   */
   dietFacts(
     context: CallContext,
     offerIds: readonly Id<'Offer'>[],
-  ): Promise<ReadonlyMap<Id<'Offer'>, OfferDietIndexFacts> | null>;
+  ): Promise<ReadonlyMap<Id<'Offer'>, OfferDietIndexFacts | null> | null>;
 }
 
 export const OFFER_DIET_SOURCE = Symbol('SEARCH_OFFER_DIET_SOURCE');

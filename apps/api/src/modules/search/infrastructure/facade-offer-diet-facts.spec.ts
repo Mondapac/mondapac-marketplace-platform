@@ -23,7 +23,7 @@ describe('FacadeOfferDietFacts', () => {
     diets: ['vegetarian'],
   };
 
-  it('answers the recorded facts in calls of at most 200 Offers and leaves "not recorded" out', async () => {
+  it('answers the facts in calls of at most 200 Offers, "not recorded" as null', async () => {
     const calls: number[] = [];
     const catalog = {
       dietFacts: (_c: CallContext, ids: readonly Id<'Offer'>[]) => {
@@ -40,7 +40,7 @@ describe('FacadeOfferDietFacts', () => {
     const ids = Array.from({ length: 250 }, (_, n) => offer(n + 1));
     const answer = await new FacadeOfferDietFacts(catalog).dietFacts(context, [...ids, ids[0]!]);
     expect(calls).toEqual([200, 50]);
-    expect(answer?.size).toBe(125);
+    expect(answer?.size).toBe(250);
     expect(answer?.get(offer(1))).toEqual({
       contains: ['milk'],
       mayContain: ['peanut'],
@@ -48,7 +48,7 @@ describe('FacadeOfferDietFacts', () => {
       freeFrom: ['egg'],
       diets: ['vegetarian'],
     });
-    expect(answer?.has(offer(2))).toBe(false);
+    expect(answer?.get(offer(2))).toBeNull();
   });
 
   it('is null on a refusal or a fault (catalog.unavailable: the shop level could not be read)', async () => {

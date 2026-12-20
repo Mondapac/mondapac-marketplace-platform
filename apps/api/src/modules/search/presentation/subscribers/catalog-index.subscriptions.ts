@@ -44,9 +44,10 @@ export const INDEX_ON_DIET_REVIEW_DECIDED_SUBSCRIBER = 'search.index-diet-review
  * Variants V8: a document holds its sell units' stock state and buyer price, so inventory's
  * availability change and pricing's effective price change re-read that Offer too (the payload
  * names the Offer only; stock and price are re-read from the facades). A seller switching one sell
- * unit off or on (V5, `OfferSellUnitChanged`) re-reads that Offer as well. A new or retired variant comes
- * with a revision publish. A decided Diet review (`DietReviewDecided`, DA2 part 3) re-reads all
- * Offers of the product, so its "free from", complete statement and diet labels follow the decision. The nightly rebuild repairs anything a lost delivery left behind.
+ * unit off or on (V5, `OfferSellUnitChanged`) re-reads that Offer as well. A new or retired
+ * variant comes with a revision publish. A decided Diet review (`DietReviewDecided`, DA2 part 3)
+ * re-reads all Offers of the product, so its "free from", complete statement and diet labels
+ * follow the decision. The nightly rebuild repairs anything a lost delivery left behind.
  */
 export function catalogIndexSubscriptions(sync: SyncOfferDocuments): RegisteredSubscription[] {
   const run = async (

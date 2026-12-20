@@ -512,15 +512,21 @@ describe.each([
   };
 
   // The diet facts catalog's `dietFacts` answers per Offer (DA2 part 3); `down` fails it.
+  // An Offer not in `facts` is "not recorded" (null); one in `missing` is left out of the answer.
   const dietSource = {
     facts: new Map<Id<'Offer'>, OfferDietIndexFacts>(),
+    missing: new Set<Id<'Offer'>>(),
     down: false,
     asked: [] as Id<'Offer'>[][],
     dietFacts(_c: CallContext, offerIds: readonly Id<'Offer'>[]) {
       this.asked.push([...offerIds]);
       if (this.down) return Promise.resolve(null);
       return Promise.resolve(
-        new Map(offerIds.flatMap((id) => (this.facts.has(id) ? [[id, this.facts.get(id)!]] : []))),
+        new Map<Id<'Offer'>, OfferDietIndexFacts | null>(
+          offerIds
+            .filter((id) => !this.missing.has(id))
+            .map((id) => [id, this.facts.get(id) ?? null]),
+        ),
       );
     },
   };
@@ -549,6 +555,7 @@ describe.each([
     cultureSource.down = false;
     cultureSource.asked = [];
     dietSource.facts.clear();
+    dietSource.missing.clear();
     dietSource.down = false;
     dietSource.asked = [];
     cards = new StubCardFacts();
@@ -781,6 +788,17 @@ describe.each([
 
         await expect(sync({ offerIds: [offer(1)] })).rejects.toThrow('diet facts unavailable');
         expect(stored(offer(1))?.facetCodes).toContain('food-contains=milk');
+      });
+
+      it('throws when the answer leaves out an Offer that gets a document (never indexed without allergens)', async () => {
+        feed.facts_.set(offer(1), sellable());
+        feed.facts_.set(offer(2), sellable());
+        dietSource.missing.add(offer(2));
+
+        await expect(sync({ offerIds: [offer(1), offer(2)] })).rejects.toThrow(
+          'diet facts unavailable',
+        );
+        expect(stored(offer(1))).toBeUndefined();
       });
 
       it('a decided review re-reads every Offer of the product', async () => {

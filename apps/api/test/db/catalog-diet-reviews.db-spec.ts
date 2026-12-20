@@ -378,6 +378,7 @@ describe.each(TEST_MARKETS)(
           reason: 'other',
         }),
       ).toEqual({ ok: false, error: { code: 'diet-review.not-open' } });
+      expect(events).toHaveLength(1);
       expect(await intake().execute(system, { productId })).toMatchObject({
         ok: true,
         value: { code: 'diet-review.already-decided' },
@@ -423,6 +424,23 @@ describe.each(TEST_MARKETS)(
       ]);
       expect(await rows(productId)).toEqual([
         { status: 'rejected', reasons: ['legal-claim'], version: 2 },
+      ]);
+    });
+
+    it('a decision whose event cannot be written is rolled back with it (one unit)', async () => {
+      const { productId } = await product(glutenFree);
+      await intake().execute(testCallContext(market, 'system'), { productId });
+      const open = await persistence.unitOfWork.run(market, async () => ({
+        ok: true as const,
+        value: await reviews().findOpenByProduct(market, productId),
+      }));
+      const id = open.ok ? open.value!.state.id : ('' as Id<'DietReview'>);
+      const failing: OutboxWriter = { append: () => Promise.reject(new Error('outbox down')) };
+      const approve = new AdminDietReviewApprove(gate, { ...decisionDeps(), outbox: failing });
+
+      await expect(approve.execute(admin(), { id, version: 1 })).rejects.toThrow('outbox down');
+      expect(await rows(productId)).toEqual([
+        { status: 'open', reasons: ['legal-claim'], version: 1 },
       ]);
     });
 

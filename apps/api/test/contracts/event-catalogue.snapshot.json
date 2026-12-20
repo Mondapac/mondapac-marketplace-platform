@@ -1314,6 +1314,13 @@
     }
   },
   {
+    "type": "sellers.handled-allergens-changed.v1",
+    "aggregateType": "handled-allergens",
+    "fields": {
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "sellers.activity-change-request-decided.v1",
     "aggregateType": "seller-activity-change-request",
     "fields": {

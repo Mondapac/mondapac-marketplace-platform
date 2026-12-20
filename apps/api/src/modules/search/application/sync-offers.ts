@@ -212,13 +212,16 @@ async function syncBatch(
       : await deps.cultures.visibleCodes(context, documented);
   if (cultures === null) throw new Error('search: culture visibility unavailable');
   // The buyer-facing diet and allergen facts (DA2 part 3), catalog's rule with the shop-level "may
-  // contain". A failed read throws, so the delivery is retried rather than indexing an Offer
-  // without its allergens.
+  // contain". A failed read, or an Offer the answer does not name (catalog no longer read it as
+  // published: a race with a change), throws, so the delivery is retried rather than indexing an
+  // Offer without its allergens.
   const diets =
     documented.length === 0
-      ? new Map<Id<'Offer'>, OfferDietIndexFacts>()
+      ? new Map<Id<'Offer'>, OfferDietIndexFacts | null>()
       : await deps.diets.dietFacts(context, documented);
-  if (diets === null) throw new Error('search: diet facts unavailable');
+  if (diets === null || documented.some((offerId) => !diets.has(offerId))) {
+    throw new Error('search: diet facts unavailable');
+  }
   const documents: OfferDocument[] = [];
   const removals: Id<'Offer'>[] = [];
   for (const offerId of batch) {
@@ -230,7 +233,7 @@ async function syncBatch(
       states,
       labels,
       cultures.get(offerId) ?? [],
-      diets.get(offerId),
+      diets.get(offerId) ?? undefined,
     );
     if (document === null) removals.push(offerId);
     else documents.push(document);

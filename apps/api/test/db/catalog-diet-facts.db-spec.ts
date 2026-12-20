@@ -1,13 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { err, ok, Temporal, uuidV7 } from '@mondapac/shared-kernel';
-import type {
-  AuditEntry,
-  Clock,
-  Id,
-  IdGenerator,
-  MarketContext,
-  PendingEvent,
-} from '@mondapac/shared-kernel';
+import type { AuditEntry, Clock, Id, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
 import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { AdminDietReviewApprove } from '../../src/modules/catalog/application/use-cases/admin-diet-review-approve.use-case';
@@ -70,13 +63,8 @@ describe.each(TEST_MARKETS)('catalog dietFacts in market %s (database integratio
       return Promise.resolve();
     },
   };
-  const events: PendingEvent[] = [];
-  const outbox: OutboxWriter = {
-    append: (_context, appended) => {
-      events.push(...appended);
-      return Promise.resolve();
-    },
-  };
+  // The decided event is checked in catalog-diet-reviews.db-spec.ts.
+  const outbox: OutboxWriter = { append: () => Promise.resolve() };
 
   beforeAll(async () => {
     owner = new Client({ connectionString: ownerTestDatabaseUrl() });
