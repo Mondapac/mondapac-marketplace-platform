@@ -444,6 +444,9 @@ export class PrismaFoodVerificationRepository implements FoodVerificationReposit
   }
 }
 
+/** Account ids per query of the frequent-reporter count. */
+const ACCOUNT_CHUNK = 1_000;
+
 /** The unique of a report (one per account and facts of a product). */
 const REPORT_KEY = 'product_diet_reports_market_id_product_id_facts_hash_accoun_key';
 
@@ -543,20 +546,23 @@ export class PrismaDietReportRepository implements DietReportRepository {
       select: { reviewId: true, accountId: true },
     });
     const accountIds = [...new Set(reporters.map((row) => row.accountId as string))];
-    if (accountIds.length === 0) return result;
-    const busy = await tx.catalogProductDietReport.groupBy({
-      by: ['accountId'],
-      where: {
-        marketId: market.marketId,
-        accountId: { in: accountIds },
-        reportedAt: { gte: toDate(frequent.since) },
-      },
-      _count: { _all: true },
-      orderBy: { accountId: 'asc' },
-    });
-    const frequentIds = new Set(
-      busy.filter((row) => row._count._all >= frequent.reports).map((row) => row.accountId),
-    );
+    const frequentIds = new Set<string | null>();
+    // In chunks, so a row many accounts reported never passes the bind-parameter limit.
+    for (let start = 0; start < accountIds.length; start += ACCOUNT_CHUNK) {
+      const busy = await tx.catalogProductDietReport.groupBy({
+        by: ['accountId'],
+        where: {
+          marketId: market.marketId,
+          accountId: { in: accountIds.slice(start, start + ACCOUNT_CHUNK) },
+          reportedAt: { gte: toDate(frequent.since) },
+        },
+        _count: { _all: true },
+        orderBy: { accountId: 'asc' },
+      });
+      for (const row of busy) {
+        if (row._count._all >= frequent.reports) frequentIds.add(row.accountId);
+      }
+    }
     for (const row of reporters) {
       if (!frequentIds.has(row.accountId)) continue;
       const id = row.reviewId as Id<'DietReview'>;
@@ -584,7 +590,7 @@ export class PrismaDietReportRepository implements DietReportRepository {
     const rows = await tx.catalogProductDietReport.findMany({
       where: { marketId: market.marketId, reportedAt: { lt: toDate(before) } },
       select: { id: true },
-      orderBy: [{ reportedAt: 'asc' }, { id: 'asc' }],
+      orderBy: { reportedAt: 'asc' },
       take: limit,
     });
     if (rows.length === 0) return 0;

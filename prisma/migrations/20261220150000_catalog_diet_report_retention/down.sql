@@ -1,5 +1,5 @@
--- Reverses 20261220150000_catalog_diet_report_retention. Development and CI only: reports whose
--- account was erased are deleted (the column becomes NOT NULL again), and the abuse signal is lost.
+-- Reverses 20261220150000_catalog_diet_report_retention. Development and CI only, never run in
+-- production: reports whose account was erased are deleted (the column becomes NOT NULL again), and the abuse signal is lost.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 

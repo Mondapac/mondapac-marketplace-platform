@@ -26530,7 +26530,7 @@
     "buyer-reports": {
       "title": "{count, plural, one {# buyer report} other {# buyer reports}}",
       "reopened": "A buyer report put these facts back in review after an admin approved them. Check that the report is fair before you approve again.",
-      "frequent": "{count, plural, one {# report comes from an account that reports a lot (10 or more in 7 days).} other {# reports come from accounts that report a lot (10 or more in 7 days).}}",
+      "frequent": "{count, plural, one {# report comes from an account that reports a lot ({reports} or more in {days} days).} other {# reports come from accounts that report a lot ({reports} or more in {days} days).}}",
       "reason": {
         "allergen-not-listed": "An allergen is not listed",
         "allergen-listed-wrongly": "An allergen is listed wrongly",

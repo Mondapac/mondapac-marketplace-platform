@@ -37,6 +37,8 @@ export const DIET_REPORT_WINDOW_HOURS = 24;
  * removes the account id from the account's reports at once and keeps the reason codes, so the
  * product's history stays without the buyer.
  */
+// The table's guard holds the same period (migration 20261220150000): change both in a new
+// migration (catalog-diet-reports.db-spec.ts pins them together).
 export const DIET_REPORT_RETENTION_YEARS = 2;
 
 /**

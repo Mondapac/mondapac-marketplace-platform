@@ -223,6 +223,37 @@ describe('Diet review page', () => {
     ).toBeTruthy();
   });
 
+  it('names one frequent report in the singular, and reads an older answer as no reports', async () => {
+    serve(
+      [row(1, { reasons: ['buyer-report'] })],
+      {},
+      {
+        buyerReports: {
+          count: 2,
+          reasons: { other: 2 },
+          reopenedApproval: false,
+          frequentReporters: 1,
+        },
+      },
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Rice crackers 1' }));
+    const drawer = await openDrawer();
+    expect(
+      await within(drawer).findByText(
+        '1 report comes from an account that reports a lot (10 or more in 7 days).',
+      ),
+    ).toBeTruthy();
+    expect(within(drawer).queryByText(/put these facts back in review/)).toBeNull();
+    cleanup();
+    serve([row(1)]);
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Rice crackers 1' }));
+    const second = await openDrawer();
+    expect(await within(second).findByText('Gluten free')).toBeTruthy();
+    expect(within(second).queryByText(/buyer report/)).toBeNull();
+  });
+
   it('shows no buyer reports section when no buyer reported', async () => {
     serve(
       [row(1)],

@@ -13,23 +13,31 @@ SET statement_timeout = '60s';
 ALTER TABLE "catalog"."product_diet_reports" ALTER COLUMN "account_id" DROP NOT NULL,
 ADD COLUMN     "reopened_approval" BOOLEAN NOT NULL DEFAULT false;
 
--- CreateIndex
+-- CreateIndex (a plain build: the table is one day old and small; a large table needs
+-- CONCURRENTLY in a migration of its own)
 CREATE INDEX "product_diet_reports_market_id_reported_at_idx" ON "catalog"."product_diet_reports"("market_id", "reported_at");
 
--- Hand-written (database-designer): the guard replaces the insert-only row trigger.
+-- Hand-written (database-designer): the guard replaces the insert-only row trigger. The retention
+-- below ('2 years') mirrors DIET_REPORT_RETENTION_YEARS in apps/api/src/modules/catalog/domain/
+-- diet-report.ts; changing one needs a new migration that changes the other (a db-spec pins both).
 DROP TRIGGER "product_diet_reports_no_update_delete" ON "catalog"."product_diet_reports";
 
 CREATE FUNCTION "catalog"."product_diet_reports_guard"() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
+  IF TG_OP = 'INSERT' THEN
+    -- Only erasure makes an account id NULL: a new report always names its buyer.
+    IF NEW."account_id" IS NULL THEN
+      RAISE EXCEPTION 'catalog.product_diet_reports: a new report names its account'
+        USING ERRCODE = 'not_null_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
   IF TG_OP = 'UPDATE' THEN
-    -- Account erasure only: the account id goes, every other column stays as it was.
+    -- Account erasure only: the account id goes, every other column (also one added later)
+    -- stays as it was.
     IF OLD."account_id" IS NOT NULL AND NEW."account_id" IS NULL
-       AND (NEW."id", NEW."market_id", NEW."tenant_id", NEW."product_id", NEW."facts_hash",
-            NEW."reason", NEW."review_id", NEW."reopened_approval", NEW."reported_at")
-           IS NOT DISTINCT FROM
-           (OLD."id", OLD."market_id", OLD."tenant_id", OLD."product_id", OLD."facts_hash",
-            OLD."reason", OLD."review_id", OLD."reopened_approval", OLD."reported_at") THEN
+       AND (to_jsonb(NEW) - 'account_id') = (to_jsonb(OLD) - 'account_id') THEN
       RETURN NEW;
     END IF;
     RAISE EXCEPTION 'catalog.product_diet_reports: only the erasure of account_id may change a report'
@@ -44,7 +52,7 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER "product_diet_reports_guard" BEFORE UPDATE OR DELETE
+CREATE TRIGGER "product_diet_reports_guard" BEFORE INSERT OR UPDATE OR DELETE
   ON "catalog"."product_diet_reports"
   FOR EACH ROW EXECUTE FUNCTION "catalog"."product_diet_reports_guard"();
 

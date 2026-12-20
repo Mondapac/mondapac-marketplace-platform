@@ -81,6 +81,10 @@ export const DIET_REPORT_REASONS = [
   'other',
 ] as const;
 
+/** The API's frequent-reporter rule (catalog FREQUENT_REPORTER_*), named in the page's text. */
+export const FREQUENT_REPORTER_REPORTS = 10;
+export const FREQUENT_REPORTER_WINDOW_DAYS = 7;
+
 /** The buyers' reports of a mistake on a row: counts only, never a buyer. */
 export interface DietBuyerReports {
   readonly count: number;

@@ -13,6 +13,8 @@ import {
   API_DIET_REVIEWS,
   DIET_NOTE_MAX,
   DIET_REPORT_REASONS,
+  FREQUENT_REPORTER_REPORTS,
+  FREQUENT_REPORTER_WINDOW_DAYS,
   DIET_REVIEW_REJECT_REASONS,
   NUTRIENTS,
   dietReviewName,
@@ -62,7 +64,13 @@ function BuyerReports({
       </h4>
       {reports.reopenedApproval ? <Banner tone="attention">{t('reopened')}</Banner> : null}
       {reports.frequentReporters > 0 ? (
-        <Banner tone="attention">{t('frequent', { count: reports.frequentReporters })}</Banner>
+        <Banner tone="attention">
+          {t('frequent', {
+            count: reports.frequentReporters,
+            reports: FREQUENT_REPORTER_REPORTS,
+            days: FREQUENT_REPORTER_WINDOW_DAYS,
+          })}
+        </Banner>
       ) : null}
       <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
         {reasons.map((code) => (
