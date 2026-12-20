@@ -382,6 +382,8 @@ import { AdminDietReviewsList } from './application/use-cases/admin-diet-reviews
 import { AdminDietReviewView } from './application/use-cases/admin-diet-review-view.use-case';
 import { AdminDietReviewApprove } from './application/use-cases/admin-diet-review-approve.use-case';
 import { AdminDietReviewReject } from './application/use-cases/admin-diet-review-reject.use-case';
+import { AdminDietReviewsExport } from './application/use-cases/admin-diet-reviews-export.use-case';
+import { AdminDietReviewsBulkApprove } from './application/use-cases/admin-diet-reviews-bulk-approve.use-case';
 import { DietReviewIntake } from './application/use-cases/diet-review-intake.use-case';
 import { dietReviewSubscriptions } from './presentation/subscribers/diet-review.subscriptions';
 import {
@@ -875,6 +877,8 @@ const PORT = {
   dietReviews: DIET_REVIEW_REPOSITORY,
   dietSources: DIET_REVIEW_SOURCE_READER,
   dietSampler: DIET_REVIEW_SAMPLER,
+  dietReviewsList: AdminDietReviewsList,
+  dietReviewApprove: AdminDietReviewApprove,
   postReviewsList: AdminOfferPostReviewsList,
   postReviewApprove: AdminOfferPostReviewApprove,
   stepUp: STEP_UP_CONSUMER,
@@ -3063,6 +3067,19 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       dietSources: true,
       policy: true,
       sellerNames: true,
+      storeSearch: true,
+    }),
+    useCaseProvider(AdminDietReviewsExport, {
+      dietReviewsList: true,
+      sheetWriter: true,
+      clock: true,
+    }),
+    useCaseProvider(AdminDietReviewsBulkApprove, {
+      dietReviewApprove: true,
+      unitOfWork: true,
+      dietReviews: true,
+      dietSources: true,
+      policy: true,
     }),
     useCaseProvider(AdminDietReviewView, {
       unitOfWork: true,
