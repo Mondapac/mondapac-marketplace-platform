@@ -84,6 +84,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.names()).toEqual([
       // Blog package 1: a seller's blog access turned off with its live posts to come down.
       'blog.pause-seller-posts',
+      // Brands v2 phase 4: the result mail of a seller's brand proposal.
+      'catalog.brand-proposal-mail',
       // Categories C9a: SEL-26 switched off cancels the seller's pending category proposals.
       'catalog.cancel-pending-proposals-on-revoked',
       // Diet and allergen DA2: a published revision's food facts meet the Diet review queue.
@@ -206,6 +208,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.seller-access-approved-notice',
       'notifications.seller-access-reinstated-notice',
       'notifications.seller-activity-request-notice',
+      'notifications.seller-brand-proposal-notice',
       'notifications.seller-certificate-approved-notice',
       'notifications.seller-certificate-changes-notice',
       'notifications.seller-certificate-declined-notice',

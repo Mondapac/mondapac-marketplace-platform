@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
+import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -18,6 +19,7 @@ import {
   type BrandView,
   type ValidationFailure,
 } from '../brands/brand-views';
+import { publishProposalDecided } from '../brands/brand-proposal-decision';
 import type { BrandRepository } from '../ports/brand.repository';
 
 export interface BrandArchiveInput {
@@ -45,6 +47,7 @@ export interface BrandArchiveDependencies {
   readonly brands: BrandRepository;
   readonly clock: Clock;
   readonly audit: AuditWriter;
+  readonly outbox: OutboxWriter;
 }
 
 /**
@@ -112,6 +115,14 @@ export class BrandArchive extends UseCase<
           const next = found.archive({ now: this.deps.clock.now(), reason: reason.value });
           if (!next.ok) return err(next.error);
           await this.deps.brands.save(market, next.value);
+          // A seller's draft archived is a turned-down proposal (brands v2 phase 4).
+          await publishProposalDecided(
+            this.deps.outbox,
+            context,
+            found.state,
+            next.value.state,
+            'turned-down',
+          );
           await this.deps.audit.record(
             context,
             BrandArchivedAudit.entry(found.state.id, {

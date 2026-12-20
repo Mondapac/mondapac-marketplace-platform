@@ -471,6 +471,13 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText:
       "a seller's value suggestion: ids, status codes, times and the seller's own text, shown to admins only; an approval writes the value's labels through the attribute editor, which claim-checks them",
   },
+  BrandProposalMailFacts: {
+    noCustomerText:
+      'facts of the one mail to a seller about their brand proposal; never shown to buyers',
+  },
+  BrandProposalMail: {
+    noCustomerText: 'the plain-text mail to a seller; never shown to buyers',
+  },
   SuggestionNoticeFacts: {
     noCustomerText: 'facts of the one mail to a seller about a suggestion; never shown to buyers',
   },
