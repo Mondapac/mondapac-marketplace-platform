@@ -423,6 +423,12 @@ const envSchema = z.object({
   GOOGLE_SIGN_IN_CLIENT_SECRET: z
     .string()
     .regex(/^[\x21-\x7e]{10,200}$/, 'must be 10 to 200 printable ASCII characters')
+    .optional(), // The barcode lookup of the Food facts card (DA2 part 5): the User-Agent this stack sends to the
+  // open product database (Open Food Facts), which asks every client to name itself and a contact,
+  // as `AppName/Version (contact)`. Unset: the lookup is not configured (off) whatever the setting.
+  FOOD_BARCODE_USER_AGENT: z
+    .string()
+    .regex(/^[\x20-\x7e]{10,200}$/, 'must be 10 to 200 printable ASCII characters')
     .optional(),
 });
 
@@ -702,6 +708,11 @@ export interface AppConfig {
    * then Google sign-in is off. Holds a secret: read by identity's sign-in providers alone.
    */
   readonly googleSignIn: Readonly<{ clientId: string; clientSecret: string }> | null;
+  /**
+   * The User-Agent sent to the open product database by the barcode lookup
+   * (`FOOD_BARCODE_USER_AGENT`), or null: then the lookup is not configured and stays off.
+   */
+  readonly foodBarcodeUserAgent: string | null;
   /**
    * The Mondapac Drive merchant API key and webhook secret of each hosted Market
    * (`MONDAPAC_DRIVE_API_KEY`, `MONDAPAC_DRIVE_WEBHOOK_SECRET`). Holds secrets: read by shipping's
@@ -1369,6 +1380,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
             clientId: parsed.data.GOOGLE_SIGN_IN_CLIENT_ID,
             clientSecret: parsed.data.GOOGLE_SIGN_IN_CLIENT_SECRET,
           }),
+    foodBarcodeUserAgent: parsed.data.FOOD_BARCODE_USER_AGENT ?? null,
     mondapacDrive: Object.freeze({
       apiKeys: driveKeys.values,
       webhookSecrets: driveSecrets.values,

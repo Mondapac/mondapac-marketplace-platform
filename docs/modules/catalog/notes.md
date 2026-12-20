@@ -950,6 +950,30 @@ marked "Read from label" and it is kept only when the seller saves the form.
 - Deferred: FE-20261220-label-read-evaluation-set, FE-20261220-label-read-admin,
   FE-20261220-label-read-mismatch.
 
+## Food barcode lookup (diet and allergen plan 8b, DA2 part 5, 2026-12-20)
+
+A seller types or scans the GTIN of a food pack; the server asks Open Food Facts (data under the
+Open Database Licence) and turns the record into a draft of the Food facts card. No AI. Nothing is
+stored; the seller panel puts each value into the form marked as from the barcode database, shows
+the source (name, licence, link to the record) and keeps a value only when the seller saves the
+form. Off until the licence is cleared (`FOOD_ENTRY_BARCODE_CLEARED`, FE-20261219-food-entry-barcode-licence)
+and while the stack has no `FOOD_BARCODE_USER_AGENT`.
+
+- `GET catalog/seller/food-facts/barcode`: `{available, resetZone}`.
+- `POST catalog/seller/food-facts/barcode` `{gtin}` (8, 12, 13 or 14 digits, GS1 check digit):
+  the label read's draft fields plus `unmatchedAllergens` (tags such as "nuts" that name no single
+  allergen of the Market; the seller chooses those by hand) and `source: {name, licence, url}`.
+- Refusals: `food-barcode.off` 409, `food-barcode.not-found` 404, `food-barcode.limit-reached` 429
+  (`details.resetZone`), `request.throttled` 429, `food-barcode.failed` 503, `validation.failed` 400.
+  Rule `catalog.own-product.edit`; acting-as refused.
+- Only the GTIN and the stack's User-Agent leave the platform: fixed host
+  `https://world.openfoodfacts.org`, API v3, `product_type=food`, the seven read fields only,
+  5 s timeout, answer at most 256 KiB, no redirect followed. Allergen tags map to platform codes by a
+  fixed table; labels (vegan, halal, gluten-free) are never read.
+- Counters `barcode.account.minute` (6), `barcode.seller.day` (100), `barcode.market.minute` (10:
+  the database allows 15 product reads a minute from one address).
+- Deferred: FE-20261220-barcode-lookup-cache.
+
 ## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)
 
 - **Read.** `GET /catalog/food-vocabulary?locale=` (use case `catalog.public-food-vocabulary`, rule

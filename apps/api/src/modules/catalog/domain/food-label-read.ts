@@ -134,7 +134,8 @@ function unsafe(code: number): boolean {
   );
 }
 
-function plainText(raw: unknown, max: number): string | null {
+/** Plain text of a value read from outside: no control or direction marks, spaces collapsed, cut. */
+export function plainText(raw: unknown, max: number): string | null {
   if (typeof raw !== 'string') return null;
   const text = Array.from(raw)
     .filter((char) => !unsafe(char.codePointAt(0) ?? 0))
@@ -149,7 +150,7 @@ function plainText(raw: unknown, max: number): string | null {
  * are removed, since an ingredients list holds none of them and a photo can print anything (R9).
  * A lone `<` or `>` ("salt <1%") stays: it is a fact of the label and inert as plain text.
  */
-function ingredientsOf(raw: unknown): string | null {
+export function ingredientsOf(raw: unknown): string | null {
   const text = plainText(raw, LABEL_INGREDIENTS_MAX_CHARS * 2);
   if (text === null) return null;
   const cleaned = text
@@ -161,8 +162,8 @@ function ingredientsOf(raw: unknown): string | null {
   return plainText(cleaned, LABEL_INGREDIENTS_MAX_CHARS);
 }
 
-/** A number as the model gave it: a finite number, or a plain decimal string; else null. */
-function numberOf(raw: unknown, max: number): number | null {
+/** A number as read from outside: a finite number, or a plain decimal string; else null. */
+export function numberOf(raw: unknown, max: number): number | null {
   let value: number;
   if (typeof raw === 'number') value = raw;
   else if (typeof raw === 'string' && /^\s*\d{1,6}(?:[.,]\d{1,3})?\s*$/.test(raw)) {

@@ -544,6 +544,14 @@ import {
   type LabelReadModel,
   type LabelReadSwitch,
 } from '../application/ports/label-read';
+import {
+  FOOD_BARCODE_SOURCE,
+  FOOD_BARCODE_SWITCH,
+  type FoodBarcodeSource,
+  type FoodBarcodeSwitch,
+} from '../application/ports/food-barcode';
+import { OpenFoodFactsBarcodeSource } from './open-food-facts-barcode-source';
+import { SettingsBarcodeSwitch } from './settings-barcode-switch';
 import { GatewayLabelReadModel } from './gateway-label-read-model';
 import { SettingsLabelReadSwitch } from './settings-label-read-switch';
 import { SharpLabelPhotoPreparer } from './sharp-label-photo-preparer';
@@ -662,6 +670,18 @@ export const catalogProviders: readonly Provider[] = [
     inject: [SETTINGS_FACADE],
     useFactory: (settings: SettingsFacade): LabelReadSwitch =>
       new SettingsLabelReadSwitch(settings),
+  },
+  {
+    provide: FOOD_BARCODE_SOURCE,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): FoodBarcodeSource =>
+      new OpenFoodFactsBarcodeSource(config.foodBarcodeUserAgent),
+  },
+  {
+    provide: FOOD_BARCODE_SWITCH,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): FoodBarcodeSwitch =>
+      new SettingsBarcodeSwitch(settings),
   },
   {
     provide: LABEL_PHOTO_PREPARER,

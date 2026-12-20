@@ -11,6 +11,9 @@ export const RATE_COUNTER_KINDS = [
   'ai-suggest.account.minute',
   'ai-suggest.market.day',
   'ai-suggest.seller.day',
+  'barcode.account.minute',
+  'barcode.market.minute',
+  'barcode.seller.day',
   'category-propose.seller.day',
   'claim-text-check.account.day',
   'claim-text-check.account.minute',
@@ -178,6 +181,22 @@ export const SELLER_LABEL_READ_LIMITS: readonly RateLimit[] = Object.freeze([
 ]);
 export const MARKET_LABEL_READ_LIMITS: readonly RateLimit[] = Object.freeze([
   { kind: 'label-read.market.day', limit: MARKET_LABEL_READS_PER_DAY, windowMinutes: MARKET_DAY },
+]);
+
+/**
+ * Barcode lookups in the open product database (diet and allergen plan 8b, DA2 part 5): 6 a minute
+ * per account and 100 a day per seller, then a Market ceiling of
+ * {@link MARKET_BARCODE_LOOKUPS_PER_MINUTE} for every seller together, counted only once the
+ * seller's own counters allowed the lookup. The database allows 15 product reads a minute from one
+ * address, so the ceiling stays under it and the platform is never banned.
+ */
+export const MARKET_BARCODE_LOOKUPS_PER_MINUTE = 10;
+export const SELLER_BARCODE_LIMITS: readonly RateLimit[] = Object.freeze([
+  { kind: 'barcode.account.minute', limit: 6, windowMinutes: 1 },
+  { kind: 'barcode.seller.day', limit: 100, windowMinutes: MARKET_DAY },
+]);
+export const MARKET_BARCODE_LIMITS: readonly RateLimit[] = Object.freeze([
+  { kind: 'barcode.market.minute', limit: MARKET_BARCODE_LOOKUPS_PER_MINUTE, windowMinutes: 1 },
 ]);
 
 /** Category proposals per seller (categories C9a), on top of the pending cap: 20 a day. */

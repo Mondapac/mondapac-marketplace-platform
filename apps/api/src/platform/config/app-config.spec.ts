@@ -71,6 +71,7 @@ describe('loadAppConfig', () => {
         testRoutes: [],
       },
       googleSignIn: null,
+      foodBarcodeUserAgent: null,
       mondapacDrive: { apiKeys: {}, webhookSecrets: {} },
       uberDirect: { customerIds: {}, clientIds: {}, clientSecrets: {}, webhookSecrets: {} },
       zoom2u: { apiKeys: {} },
@@ -709,6 +710,25 @@ describe('loadAppConfig', () => {
         loadAppConfig({ HOSTED_MARKETS: 'AU', ...CLIENT, GOOGLE_SIGN_IN_CLIENT_SECRET: secret });
       } catch (error) {
         expect(String((error as Error).message)).not.toContain(secret);
+      }
+    });
+  });
+
+  describe('the barcode lookup User-Agent', () => {
+    it('reads it, and is null when unset', () => {
+      const userAgent = 'Mondapac/1.0 (ops contact)';
+      expect(
+        loadAppConfig({ HOSTED_MARKETS: 'AU', FOOD_BARCODE_USER_AGENT: userAgent })
+          .foodBarcodeUserAgent,
+      ).toBe(userAgent);
+      expect(loadAppConfig({ HOSTED_MARKETS: 'AU' }).foodBarcodeUserAgent).toBeNull();
+    });
+
+    it('refuses a line break or a value too short', () => {
+      for (const value of ['Mondapac/1.0\r\nX-Evil: 1', 'short']) {
+        expect(() =>
+          loadAppConfig({ HOSTED_MARKETS: 'AU', FOOD_BARCODE_USER_AGENT: value }),
+        ).toThrow(/FOOD_BARCODE_USER_AGENT/);
       }
     });
   });

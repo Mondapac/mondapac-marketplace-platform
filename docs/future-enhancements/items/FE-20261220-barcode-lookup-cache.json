@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-barcode-lookup-cache",
+  "area": "catalog",
+  "title": "Food barcode lookup: shared cache of records",
+  "desc": "The barcode lookup asks Open Food Facts every time, and the database allows 15 product reads a minute from one address, so the Market ceiling is 10 a minute. A short shared cache of records (keyed by GTIN, kept per the ODbL terms) would let more sellers look up the same packs.",
+  "src": "docs/modules/catalog/notes.md (Food barcode lookup)",
+  "date": "2026-12-20",
+  "trig": "Sellers hit the Market minute ceiling of the barcode lookup",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -358,6 +358,11 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText:
       'a draft read from a label photo for the seller to check; nothing is stored, and the form saves its values through the usual claim-checked product save',
   },
+  BarcodeDraft: {
+    noCustomerText:
+      'a draft from the open product database for the seller to check; nothing is stored, and the form saves its values through the usual claim-checked product save',
+  },
+  BarcodeSourceAttribution: { noCustomerText: 'fixed database name, licence and a code-built URL' },
   SellUnitOutcome: { noCustomerText: 'lists of SellUnitState' },
   ImportColumn: { noCustomerText: 'fixed header names of the import template' },
   IgnoredColumn: { noCustomerText: 'a header of the file, shown to the admin only' },
