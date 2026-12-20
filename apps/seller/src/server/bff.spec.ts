@@ -2946,3 +2946,34 @@ describe('relay of the product revision history', () => {
     expect(upstream.mock.calls[1]?.[0]).toBe(base);
   });
 });
+
+describe('relay of one own product read (Copy food facts, diet and allergen DA3)', () => {
+  const ID = '0190a000-0000-7000-8000-0000000000d1';
+  const run = async (method: string, path: string) => {
+    const upstream = upstreamOk();
+    const request = new Request(`http://seller.localhost:3001/api/${path}`, {
+      method,
+      headers: sameOrigin,
+      ...(method === 'GET' ? {} : { body: '{}' }),
+    });
+    const response = await relay(config, request, path.split('/'), upstream);
+    return { response, upstream };
+  };
+
+  it('relays GET of one product by its id', async () => {
+    const { response, upstream } = await run('GET', `catalog/seller/products/${ID}`);
+    expect(response.status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['GET', 'catalog/seller/products/not-a-uuid'],
+    ['PUT', `catalog/seller/products/${ID}`],
+    ['DELETE', `catalog/seller/products/${ID}`],
+    ['GET', `catalog/admin/products/${ID}`],
+  ])('refuses %s %s', async (method, path) => {
+    const { response, upstream } = await run(method, path);
+    expect(response.status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+});

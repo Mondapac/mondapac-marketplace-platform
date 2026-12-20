@@ -2305,6 +2305,25 @@
         "moved": "Moved here from the old Description detail, which products no longer have. Check it before you submit.",
         "differs-title": "This product also had a separate Description detail",
         "differs-body": "That detail is being retired and is removed when you submit. Copy anything you want to keep into the description above. Its text:"
+      },
+      "food-copy": {
+        "open": "Copy from another product…",
+        "title": "Copy food facts from another product",
+        "intro": "Pick one of your products with the same recipe. Its diet labels, allergens, ingredients and nutrition panel replace the ones on this form. Nothing is saved until you save.",
+        "search": "Search your products",
+        "search-placeholder": "Product name or code",
+        "results": "Your products",
+        "loading": "Loading your products",
+        "none-found": "No product matches.",
+        "reading": "Reading its food facts…",
+        "failed": "Your products could not be read. Try again.",
+        "nothing": "{name} has no food facts to copy. Pick another product.",
+        "confirm-body": "Replace the food facts on this form with those of {name}? Fields that product leaves empty are cleared here.",
+        "check-label": "Check every value against this product’s own pack label before you submit. A different recipe needs its own facts.",
+        "back": "Back",
+        "cancel": "Cancel",
+        "confirm": "Copy food facts",
+        "done": "Food facts copied from {name}. Check them against the pack label."
       }
     },
     "offer-edit": {
@@ -7401,7 +7420,9 @@
     "handled-allergens": {
       "title": "Allergens handled on site",
       "label": "Allergens handled",
-      "group": { "tree-nuts": "Tree nuts" },
+      "group": {
+        "tree-nuts": "Tree nuts"
+      },
       "help": "Tick the allergens handled where you make or pack your own fresh products. Buyers see them as \"May contain\" on those products, unless a product already says \"Contains\". Packaged products keep their own label.",
       "none-line": "None ticked. Your fresh products show only their own allergen details.",
       "current": "Saved now: {list}"

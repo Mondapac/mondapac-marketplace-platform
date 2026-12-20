@@ -1,7 +1,15 @@
 'use client';
 
-import { FoodFactsSection, type FoodChange, type NetQuantityInput } from '@mondapac/ui';
+import {
+  Button,
+  FoodFactsSection,
+  toast,
+  type FoodChange,
+  type NetQuantityInput,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { CopyFoodFactsDialog } from './copy-food-facts-dialog.tsx';
 import { attributeProblem, type AttributeInputs } from './draft-content.ts';
 import type { DraftSaved, FormField } from './types.ts';
 
@@ -11,6 +19,7 @@ import type { DraftSaved, FormField } from './types.ts';
  * field has. Shown only when the feature set holds the Food facts group.
  */
 export function FoodFactsCard({
+  productId,
   fields,
   inputs,
   defaultLocale,
@@ -19,6 +28,8 @@ export function FoodFactsCard({
   netQuantity,
   onChange,
 }: {
+  /** This product (left out of "Copy from another product…"); none on a product not yet saved. */
+  readonly productId?: string;
   readonly fields: readonly FormField[];
   readonly inputs: AttributeInputs;
   readonly defaultLocale: string;
@@ -28,6 +39,7 @@ export function FoodFactsCard({
   readonly onChange: (changes: readonly FoodChange[]) => void;
 }) {
   const t = useTranslations();
+  const [copying, setCopying] = useState(false);
   function errorOf(code: string): string | undefined {
     if (refused.some((item) => item.ref === code)) return t('catalog.edit.refused-field');
     const field = fields.find((item) => item.code === code);
@@ -39,14 +51,33 @@ export function FoodFactsCard({
       : t(`catalog.edit.attribute.problem.${problem}`, { length: field.bounds.maxLength ?? 0 });
   }
   return (
-    <FoodFactsSection
-      fields={fields}
-      values={inputs}
-      defaultLocale={defaultLocale}
-      issues={issues}
-      netQuantity={netQuantity}
-      errorOf={errorOf}
-      onChange={onChange}
-    />
+    <>
+      <FoodFactsSection
+        fields={fields}
+        values={inputs}
+        defaultLocale={defaultLocale}
+        issues={issues}
+        netQuantity={netQuantity}
+        errorOf={errorOf}
+        onChange={onChange}
+        tools={
+          <Button variant="secondary" onClick={() => setCopying(true)}>
+            {t('catalog.edit.food-copy.open')}
+          </Button>
+        }
+      />
+      {copying ? (
+        <CopyFoodFactsDialog
+          productId={productId ?? ''}
+          foodFields={fields}
+          onClose={() => setCopying(false)}
+          onApply={(changes, from) => {
+            setCopying(false);
+            onChange(changes);
+            toast.success(t('catalog.edit.food-copy.done', { name: from }));
+          }}
+        />
+      ) : null}
+    </>
   );
 }

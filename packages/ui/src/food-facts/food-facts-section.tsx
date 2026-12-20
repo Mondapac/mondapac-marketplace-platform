@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Banner } from '../form/banner.tsx';
 import { Button } from '../form/button.tsx';
 import { Card } from '../form/card.tsx';
@@ -53,6 +53,8 @@ export interface FoodFactsSectionProps {
   /** The single variant's net quantity, for the servings-per-package line; null when unknown. */
   readonly netQuantity?: NetQuantityInput | null;
   readonly disabled?: boolean;
+  /** Tools of the form at the top of the card, such as "Copy from another product…". */
+  readonly tools?: ReactNode;
 }
 
 const labelOf = (map: Readonly<Record<string, string>>, locale: string, fallback: string) =>
@@ -76,6 +78,7 @@ export function FoodFactsSection({
   issues = [],
   netQuantity = null,
   disabled = false,
+  tools,
 }: FoodFactsSectionProps) {
   const [noneMarks, setNoneMarks] = useState<ReadonlySet<string>>(() => new Set());
   const noneHelpId = useId();
@@ -166,7 +169,10 @@ export function FoodFactsSection({
 
   return (
     <Card title={COPY.title}>
-      <p className="text-sm text-fg-secondary">{COPY.intro}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="m-0 text-sm text-fg-secondary">{COPY.intro}</p>
+        {tools ?? null}
+      </div>
 
       {diet === undefined ? null : (
         <fieldset className="flex flex-col gap-2" disabled={disabled}>

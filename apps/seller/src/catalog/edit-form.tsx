@@ -897,6 +897,7 @@ export function EditForm({
                 />
                 {foodFields.length === 0 ? null : (
                   <FoodFactsCard
+                    productId={product.productId}
                     fields={foodFields}
                     inputs={inputs}
                     defaultLocale={defaultLocale}
