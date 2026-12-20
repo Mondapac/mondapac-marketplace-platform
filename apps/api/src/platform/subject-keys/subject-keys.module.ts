@@ -5,6 +5,7 @@ import type { AppConfig } from '../config/app-config';
 import { APP_CONFIG } from '../config/config.module';
 import { PersistenceModule } from '../persistence/persistence.module';
 import { KEY_WRAPPER, type KeyWrapper } from './key-wrapper';
+import type { KMSClient } from '@aws-sdk/client-kms';
 import { KmsKeyWrapper } from './kms-key-wrapper';
 import { LocalKeyWrapper } from './local-key-wrapper';
 import { NodeSubjectKeyService } from './node-subject-key-service';
@@ -15,10 +16,10 @@ import { SUBJECT_KEY_STORE, type SubjectKeyStore } from './subject-key-store';
  * Chooses the wrapping key from the configuration (`SUBJECT_KEY_WRAPPER`). The KMS key is checked
  * before the application starts: a missing, disabled or unreachable key stops the process.
  */
-export async function keyWrapperFor(config: AppConfig): Promise<KeyWrapper> {
+export async function keyWrapperFor(config: AppConfig, client?: KMSClient): Promise<KeyWrapper> {
   const settings = config.keyWrapper;
   if (settings.driver === 'local') return new LocalKeyWrapper(config);
-  const wrapper = new KmsKeyWrapper({ keyArn: settings.keyArn, region: settings.region });
+  const wrapper = new KmsKeyWrapper({ keyArn: settings.keyArn, region: settings.region }, client);
   await wrapper.verify();
   return wrapper;
 }
@@ -38,7 +39,7 @@ export async function keyWrapperFor(config: AppConfig): Promise<KeyWrapper> {
     {
       provide: KEY_WRAPPER,
       inject: [APP_CONFIG],
-      useFactory: keyWrapperFor,
+      useFactory: (config: AppConfig) => keyWrapperFor(config),
     },
     {
       provide: SUBJECT_KEY_SERVICE,

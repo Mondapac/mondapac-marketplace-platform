@@ -59,7 +59,8 @@ export class KmsKeyWrapper implements KeyWrapper {
 
   constructor(options: KmsKeyWrapperOptions, client?: KMSClient) {
     this.#keyArn = options.keyArn;
-    // AWS default credential chain only (an instance role): no key pair is configured here.
+    // AWS default credential chain, which in a deployed stack resolves to the instance role: the
+    // configuration refuses AWS key, profile and endpoint variables with `kms`.
     this.#client =
       client ??
       new KMSClient({
@@ -107,7 +108,9 @@ export class KmsKeyWrapper implements KeyWrapper {
     const dataKey = randomBytes(DATA_KEY_BYTES);
     try {
       const back = await this.unwrap(probe, await this.wrap(probe, dataKey));
-      if (!Buffer.from(back).equals(dataKey)) throw new Error('round trip differs');
+      const same = Buffer.from(back).equals(dataKey);
+      back.fill(0);
+      if (!same) throw new Error('round trip differs');
     } catch (error) {
       throw new KeyWrapperMisconfiguredError(
         `subject-key KMS key failed the wrap/unwrap check (${describe(error)})`,

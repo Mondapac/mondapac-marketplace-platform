@@ -67,7 +67,17 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
          "Sid": "OnlyTheStackRoleUses",
          "Effect": "Allow",
          "Principal": { "AWS": "arn:aws:iam::<account>:role/<instance role>" },
-         "Action": ["kms:Encrypt", "kms:Decrypt", "kms:DescribeKey"],
+         "Action": ["kms:Encrypt", "kms:Decrypt"],
+         "Resource": "*",
+         "Condition": {
+           "StringEquals": { "kms:EncryptionContext:mondapac:purpose": "subject-key-wrap.v1" }
+         }
+       },
+       {
+         "Sid": "StackRoleChecksKey",
+         "Effect": "Allow",
+         "Principal": { "AWS": "arn:aws:iam::<account>:role/<instance role>" },
+         "Action": "kms:DescribeKey",
          "Resource": "*"
        }
      ]
@@ -76,7 +86,9 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
 
    The account principal keeps `kms:PutKeyPolicy`, so the key can never become unmanageable,
    but an administrator who wants to decrypt must first change the policy, which CloudTrail
-   records (alarm on `PutKeyPolicy`, step 6). Then add this inline policy to the instance role
+   records (alarm on `PutKeyPolicy`, step 6). The key policy alone already lets the role use the
+   key (same account), so its purpose condition is the one that counts. Optionally also add this
+   inline policy to the instance role, which documents the use on the role side
    (staging: `mondapac-staging-ec2-ssm`):
 
    ```json
@@ -106,7 +118,12 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
    instance role is the only credential. On EC2 set the instance metadata hop limit to 2 so
    containers can reach the role (IMDSv2 required). This gives the role to every container on the
    host and to any SSRF in any of them: keep only the API, the worker and their own sidecars on
-   the host with the role, and rely on the alarms of step 6.
+   the host with the role, and rely on the alarms of step 6. Anyone who can open an SSM session
+   on that host (`ssm:StartSession`) can use the role, and so decrypt every person's key: treat
+   SSM session access to the host as key use, and grant it to the key administrators only.
+   The application also refuses to start with `kms` while `AWS_ACCESS_KEY_ID`, `AWS_PROFILE`,
+   `AWS_WEB_IDENTITY_TOKEN_FILE` or `AWS_ENDPOINT_URL(_KMS)` is set, so a stray variable cannot
+   send data keys to another identity or endpoint.
 5. Start the API: the log must not show `subject-keys.local-stand-in`; a misconfiguration stops
    start-up with `KeyWrapperMisconfiguredError` naming the problem. Deployed stacks run with
    `NODE_ENV=production`: with any other value the default `local` could start silently.

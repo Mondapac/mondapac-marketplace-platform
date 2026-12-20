@@ -1263,6 +1263,18 @@ describe('loadAppConfig', () => {
       ],
       [{ SUBJECT_KEY_WRAPPER: 'kms', SUBJECT_KEY_KMS_KEY_ARN: '1234abcd' }, 'not an alias'],
       [{ SUBJECT_KEY_WRAPPER: 'vault' }, 'SUBJECT_KEY_WRAPPER'],
+      [
+        {
+          SUBJECT_KEY_WRAPPER: 'kms',
+          SUBJECT_KEY_KMS_KEY_ARN: arn,
+          AWS_ENDPOINT_URL_KMS: 'http://x',
+        },
+        'AWS_ENDPOINT_URL_KMS: must be unset',
+      ],
+      [
+        { SUBJECT_KEY_WRAPPER: 'kms', SUBJECT_KEY_KMS_KEY_ARN: arn, AWS_ACCESS_KEY_ID: 'AKIA' },
+        'AWS_ACCESS_KEY_ID: must be unset',
+      ],
     ])('refuses to start with %p', (env, message) => {
       expect(() => loadAppConfig({ HOSTED_MARKETS: 'AU', ...env })).toThrow(message);
     });

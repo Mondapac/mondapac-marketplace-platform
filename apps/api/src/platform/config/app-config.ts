@@ -864,10 +864,27 @@ export type KeyWrapperConfig =
   | { readonly driver: 'local' }
   | { readonly driver: 'kms'; readonly keyArn: string; readonly region: string };
 
-function keyWrapperSettings(data: {
-  SUBJECT_KEY_WRAPPER: 'local' | 'kms';
-  SUBJECT_KEY_KMS_KEY_ARN?: string | undefined;
-}): { config: KeyWrapperConfig; issues: string[] } {
+/**
+ * Variables that would make the KMS client use another identity than the instance role, or send
+ * data keys to another endpoint (security review of PR 2011, S2). Refused with `kms`.
+ */
+const KMS_REFUSED_AWS_VARIABLES = [
+  'AWS_ENDPOINT_URL',
+  'AWS_ENDPOINT_URL_KMS',
+  'AWS_ACCESS_KEY_ID',
+  'AWS_SECRET_ACCESS_KEY',
+  'AWS_SESSION_TOKEN',
+  'AWS_PROFILE',
+  'AWS_WEB_IDENTITY_TOKEN_FILE',
+] as const;
+
+function keyWrapperSettings(
+  data: {
+    SUBJECT_KEY_WRAPPER: 'local' | 'kms';
+    SUBJECT_KEY_KMS_KEY_ARN?: string | undefined;
+  },
+  env: Record<string, string | undefined>,
+): { config: KeyWrapperConfig; issues: string[] } {
   const arn = data.SUBJECT_KEY_KMS_KEY_ARN;
   if (data.SUBJECT_KEY_WRAPPER === 'local') {
     return {
@@ -882,6 +899,16 @@ function keyWrapperSettings(data: {
     return {
       config: { driver: 'local' },
       issues: ['SUBJECT_KEY_KMS_KEY_ARN: required when SUBJECT_KEY_WRAPPER is kms'],
+    };
+  }
+  const refused = KMS_REFUSED_AWS_VARIABLES.filter((name) => env[name] !== undefined);
+  if (refused.length > 0) {
+    return {
+      config: { driver: 'local' },
+      issues: refused.map(
+        (name) =>
+          `${name}: must be unset when SUBJECT_KEY_WRAPPER is kms (the key service uses the instance role and the regional AWS endpoint only)`,
+      ),
     };
   }
   // The ARN's fourth field is the key's region; the client is pinned to it.
@@ -1286,7 +1313,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     : { config: null, issues: [] };
   issues.push(...objectStore.issues);
   const keyWrapper = parsed.success
-    ? keyWrapperSettings(parsed.data)
+    ? keyWrapperSettings(parsed.data, env)
     : { config: { driver: 'local' } as const, issues: [] };
   issues.push(...keyWrapper.issues);
   if (
