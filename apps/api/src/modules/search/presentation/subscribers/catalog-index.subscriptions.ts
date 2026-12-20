@@ -1,6 +1,7 @@
 import type { Id } from '@mondapac/shared-kernel';
 import {
   DietReviewDecided,
+  DietReviewReported,
   OfferDeleted,
   OfferHandlingChanged,
   OfferListingChanged,
@@ -31,6 +32,7 @@ export const INDEX_ON_AVAILABILITY_CHANGED_SUBSCRIBER = 'search.index-availabili
 export const INDEX_ON_PRICE_CHANGED_SUBSCRIBER = 'search.index-price-changed';
 export const INDEX_ON_SELL_UNIT_CHANGED_SUBSCRIBER = 'search.index-sell-unit-changed';
 export const INDEX_ON_DIET_REVIEW_DECIDED_SUBSCRIBER = 'search.index-diet-review-decided';
+export const INDEX_ON_DIET_REVIEW_REPORTED_SUBSCRIBER = 'search.index-diet-review-reported';
 export const INDEX_ON_HANDLING_CHANGED_SUBSCRIBER = 'search.index-handling-changed-offer';
 
 /**
@@ -49,7 +51,8 @@ export const INDEX_ON_HANDLING_CHANGED_SUBSCRIBER = 'search.index-handling-chang
  * unit off or on (V5, `OfferSellUnitChanged`) re-reads that Offer as well. A new or retired
  * variant comes with a revision publish. A decided Diet review (`DietReviewDecided`, DA2 part 3)
  * re-reads all Offers of the product, so its "free from", complete statement and diet labels
- * follow the decision. A live Offer's handling change (`OfferHandlingChanged`) re-reads that
+ * follow the decision; a buyer's report that opened a review (`DietReviewReported`, DA2 part 4)
+ * does the same, so they hide until the admin decides. A live Offer's handling change (`OfferHandlingChanged`) re-reads that
  * Offer, since the shop-level "may contain" follows the handling. The nightly rebuild repairs
  * anything a lost delivery left behind.
  */
@@ -159,6 +162,15 @@ export function catalogIndexSubscriptions(sync: SyncOfferDocuments): RegisteredS
       inbox: 'none',
       handle: (event, _delivery, context) =>
         run(INDEX_ON_DIET_REVIEW_DECIDED_SUBSCRIBER, context, {
+          productId: event.payload.productId as Id<'Product'>,
+        }),
+    }),
+    subscription({
+      name: INDEX_ON_DIET_REVIEW_REPORTED_SUBSCRIBER,
+      event: DietReviewReported,
+      inbox: 'none',
+      handle: (event, _delivery, context) =>
+        run(INDEX_ON_DIET_REVIEW_REPORTED_SUBSCRIBER, context, {
           productId: event.payload.productId as Id<'Product'>,
         }),
     }),

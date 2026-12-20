@@ -401,6 +401,7 @@ import {
 import { dietReviewSubscriptions } from './presentation/subscribers/diet-review.subscriptions';
 import {
   FOOD_VERIFICATION_REPOSITORY,
+  DIET_REPORT_REPOSITORY,
   DIET_REVIEW_REPOSITORY,
   DIET_REVIEW_SAMPLER,
   DIET_REVIEW_SOURCE_READER,
@@ -524,6 +525,8 @@ import {
 } from './application/ports/diet-facts';
 import { PublicFoodFactsQuery } from './application/use-cases/public-food-facts.use-case';
 import { PublicFoodFactsController } from './presentation/public-food-facts.controller';
+import { ReportDietMistake } from './application/use-cases/report-diet-mistake.use-case';
+import { DietReportController } from './presentation/diet-report.controller';
 import { OfferListingsQuery } from './application/use-cases/offer-listings.use-case';
 import { OfferListingsSystemQuery } from './application/use-cases/offer-listings-system.use-case';
 import { OFFER_LISTINGS_READER } from './application/ports/offer-listings.reader';
@@ -912,6 +915,7 @@ const PORT = {
   sampler: OFFER_POST_REVIEW_SAMPLER,
   dietReviews: DIET_REVIEW_REPOSITORY,
   foodVerifications: FOOD_VERIFICATION_REPOSITORY,
+  dietReports: DIET_REPORT_REPOSITORY,
   dietSources: DIET_REVIEW_SOURCE_READER,
   dietSampler: DIET_REVIEW_SAMPLER,
   dietFactsReader: DIET_FACTS_READER,
@@ -1453,6 +1457,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     PublicBrandController,
     PublicFoodVocabularyController,
     PublicFoodFactsController,
+    DietReportController,
     PublicBrandImageController,
     OwnCategoryProposalController,
     CategoryProposalAdminController,
@@ -3255,6 +3260,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       dietReviews: true,
       dietSources: true,
+      dietReports: true,
       policy: true,
       sellerNames: true,
       productApproveProbe: true,
@@ -4510,6 +4516,18 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       dietSampler: true,
       handledAllergens: true,
       foodThresholds: true,
+    }),
+    // DA2 part 4: a buyer's report of a mistake in food facts.
+    useCaseProvider(ReportDietMistake, {
+      unitOfWork: true,
+      dietReviews: true,
+      dietReports: true,
+      dietSources: true,
+      dietSampler: true,
+      foodBuyerDisplay: true,
+      outbox: true,
+      ids: true,
+      clock: true,
     }),
     useCaseProvider(PublicFoodFactsQuery, {
       unitOfWork: true,

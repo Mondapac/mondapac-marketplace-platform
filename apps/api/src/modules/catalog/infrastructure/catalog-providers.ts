@@ -556,6 +556,7 @@ import { PrismaOfferPostReviewRepository } from './prisma-offer-post-review.repo
 import { HmacOfferPostReviewSampler } from './hmac-offer-post-review-sampler';
 import { HmacDietReviewSampler } from './hmac-diet-review-sampler';
 import {
+  PrismaDietReportRepository,
   PrismaDietReviewRepository,
   PrismaDietReviewSourceReader,
   PrismaFoodVerificationRepository,
@@ -575,11 +576,13 @@ import {
   type HandledAllergensReader,
 } from '../application/ports/diet-facts';
 import {
+  DIET_REPORT_REPOSITORY,
   DIET_REVIEW_REPOSITORY,
   DIET_REVIEW_SAMPLER,
   DIET_REVIEW_SOURCE_READER,
   FOOD_VERIFICATION_REPOSITORY,
   type FoodVerificationRepository,
+  type DietReportRepository,
   type DietReviewRepository,
   type DietReviewSampler,
   type DietReviewSourceReader,
@@ -719,6 +722,13 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): FoodVerificationRepository =>
       new PrismaFoodVerificationRepository(prisma),
+  },
+  // DA2 part 4: buyer reports of a mistake in food facts.
+  {
+    provide: DIET_REPORT_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DietReportRepository =>
+      new PrismaDietReportRepository(prisma),
   },
   {
     provide: DIET_REVIEW_SOURCE_READER,

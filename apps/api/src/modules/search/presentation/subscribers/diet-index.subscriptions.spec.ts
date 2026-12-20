@@ -4,6 +4,7 @@ import type { SubscriberContext } from '../../../../platform/events/event-subscr
 import type { SyncOfferDocuments } from '../../application/use-cases/sync-offer-documents.use-case';
 import {
   INDEX_ON_DIET_REVIEW_DECIDED_SUBSCRIBER,
+  INDEX_ON_DIET_REVIEW_REPORTED_SUBSCRIBER,
   INDEX_ON_HANDLING_CHANGED_SUBSCRIBER,
   catalogIndexSubscriptions,
 } from './catalog-index.subscriptions';
@@ -41,6 +42,16 @@ describe.each(['AU', 'ZZ'])('search diet facet subscriptions in %s', (marketId) 
     const { seen, named } = subscriptions();
     await named(INDEX_ON_DIET_REVIEW_DECIDED_SUBSCRIBER).handle(
       { payload: { dietReviewId: REVIEW, productId: PRODUCT, outcome: 'approved' } } as never,
+      delivery,
+      context,
+    );
+    expect(seen).toEqual([{ productId: PRODUCT }]);
+  });
+
+  it("re-syncs the product's Offers when a buyer's report opens a Diet review", async () => {
+    const { seen, named } = subscriptions();
+    await named(INDEX_ON_DIET_REVIEW_REPORTED_SUBSCRIBER).handle(
+      { payload: { dietReviewId: REVIEW, productId: PRODUCT } } as never,
       delivery,
       context,
     );

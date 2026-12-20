@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-diet-report-threshold-after-approval",
+  "area": "catalog",
+  "title": "Ask more than one buyer report to reopen approved diet facts",
+  "desc": "DA2 part 4: one buyer report hides a product's permissive diet facts (free from, complete statement, diet labels) until an admin decides, also for facts an admin approved before. Hiding is the safe side for an allergic buyer, but a determined account set could keep hiding a competitor's labels. If that is seen, require a Market-set number of distinct buyers before an approved set of facts reopens (first report still reaches the queue).",
+  "src": "Diet and allergen plan DA2 part 4 (buyer report-a-mistake, 20 Dec 2026)",
+  "date": "2026-12-20",
+  "trig": "when admins see repeated reports of approved facts from few accounts",
+  "prio": "پایین",
+  "status": "موکول"
+}

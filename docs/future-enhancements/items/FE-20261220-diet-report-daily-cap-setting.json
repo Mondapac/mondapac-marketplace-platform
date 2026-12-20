@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-diet-report-daily-cap-setting",
+  "area": "catalog",
+  "title": "Make the buyer diet report daily limit a Market setting",
+  "desc": "DA2 part 4 lets one buyer account report at most 20 diet and allergen mistakes in 24 hours (constant DIET_REPORTS_PER_DAY in catalog/domain/diet-report.ts). Move it into the Food data settings with a history, so admins tune it per Market.",
+  "src": "Diet and allergen plan DA2 part 4 (buyer report-a-mistake, 20 Dec 2026)",
+  "date": "2026-12-20",
+  "trig": "when real report volumes show 20 a day is too high or too low",
+  "prio": "پایین",
+  "status": "موکول"
+}

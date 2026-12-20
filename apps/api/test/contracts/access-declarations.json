@@ -219,6 +219,11 @@
   { "name": "catalog.reconcile-tags", "rule": "system" },
   { "name": "catalog.reevaluate-from-certification", "rule": "system" },
   { "name": "catalog.reevaluate-tags", "rule": "system" },
+  {
+    "name": "catalog.report-diet-mistake",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "catalog.report-retired-categories", "rule": "system" },
   { "name": "catalog.reprocess-image-formats", "rule": "system" },
   { "name": "catalog.reprocess-photo-studio", "rule": "system" },

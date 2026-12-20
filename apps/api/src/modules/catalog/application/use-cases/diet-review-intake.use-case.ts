@@ -61,7 +61,8 @@ const ATTEMPTS = 3;
  * the product's current food facts meet the Diet review queue. Rule `system` (catalog's own
  * subscriber of `catalog.product-revision-published.v1`); the Market is the delivery's. It reads
  * the CURRENT published revision, so a late or repeated delivery does the right thing. In one unit:
- * - an open row of other facts is superseded (newer facts replace it);
+ * - an open row of other facts is superseded (newer facts replace it); when a buyer had reported
+ *   it, the new facts open a row with `buyer-report` too (a seller's edit does not clear a report);
  * - facts that need no review (no legal claim, no complete statement, the energy reads, not drawn
  *   by the keyed 5% sample) open nothing: their permissive facts show at once;
  * - facts an admin already decided (approved or rejected, same fingerprint) open nothing;
@@ -139,6 +140,8 @@ export class DietReviewIntake extends UseCase<
         return ok({ code: 'diet-review.unchanged', superseded: false } as const);
       }
       let superseded = false;
+      // A buyer's report stays with the product (DA2 part 4): changed facts do not clear it.
+      const reported = open !== null && open.state.reasons.includes('buyer-report');
       if (open !== null) {
         const closed = open.supersede(now);
         if (!closed.ok || !(await deps.dietReviews.save(market, open))) {
@@ -152,11 +155,14 @@ export class DietReviewIntake extends UseCase<
       }
       // The warnings do not depend on the Market's allergen list: the whole list is passed.
       const { warnings } = checkFoodFacts(facts, ALLERGEN_CODES);
-      const reasons = dietReviewReasonsOf({
+      const ruled = dietReviewReasonsOf({
         facts,
         warnings,
         sampleBucket: deps.dietSampler.bucketOf(market, productId, hash),
       });
+      const reasons = reported
+        ? (['buyer-report', ...ruled.filter((one) => one !== 'sample')] as const)
+        : ruled;
       if (reasons.length === 0) return ok({ code: 'diet-review.not-needed', superseded } as const);
       if ((await deps.dietReviews.latestDecision(market, productId, hash)) !== null) {
         return ok({ code: 'diet-review.already-decided', superseded } as const);

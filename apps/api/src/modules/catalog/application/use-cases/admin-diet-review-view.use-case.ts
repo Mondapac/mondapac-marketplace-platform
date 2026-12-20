@@ -11,12 +11,19 @@ import {
   type AdminDietReviewRow,
 } from '../diet-review/diet-review-rows';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
-import type { DietReviewRepository, DietReviewSourceReader } from '../ports/diet-review';
+import type { DietReportSummary } from '../../domain/diet-report';
+import type {
+  DietReportRepository,
+  DietReviewRepository,
+  DietReviewSourceReader,
+} from '../ports/diet-review';
 import type { SellerNamesReader } from '../ports/seller-names.reader';
 
 export interface AdminDietReviewViewOutput extends AdminDietReviewRow {
   /** The food facts of the row's revision; null when they could not be read. */
   readonly facts: AdminDietReviewFacts | null;
+  /** The buyers' reports of a mistake on this row (DA2 part 4): how many, per reason code. */
+  readonly buyerReports: DietReportSummary;
   /** The admin's note, for a caller holding `catalog.product.approve`; else absent. */
   readonly note?: string | null;
 }
@@ -30,6 +37,7 @@ export interface AdminDietReviewViewDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly dietReviews: DietReviewRepository;
   readonly dietSources: DietReviewSourceReader;
+  readonly dietReports: DietReportRepository;
   readonly policy: CatalogMarketPolicy;
   readonly sellerNames: SellerNamesReader;
   readonly productApproveProbe: PermissionProbe;
@@ -38,7 +46,7 @@ export interface AdminDietReviewViewDependencies {
 /**
  * `catalog.admin-diet-review-view` (diet and allergen DA2): one row of the Diet review queue in
  * any status, with the food facts of the revision it is about (what the admin checks against the
- * label photo). The note only for a caller who may decide. Rule: `catalog.product.view` and the
+ * label photo) and the buyers' reports of a mistake per reason code. The note only for a caller who may decide. Rule: `catalog.product.view` and the
  * admin population. Another Market's id and an unknown one are the same `diet-review.not-found`.
  */
 export class AdminDietReviewView extends UseCase<
@@ -85,13 +93,14 @@ export class AdminDietReviewView extends UseCase<
           [{ productId: review.state.productId, revisionId: review.state.revisionId }],
           locale,
         );
-        return ok({ review, facts });
+        const reports = await deps.dietReports.summaries(market, [review.state.id]);
+        return ok({ review, facts, reports });
       },
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
     if (read.value === null) return err({ code: 'diet-review.not-found' });
-    const { review, facts } = read.value;
+    const { review, facts, reports } = read.value;
     const [row] = await dietReviewRows(deps, context, [review], facts);
     if (row === undefined) return err({ code: 'access.unavailable' });
     const mayDecide = (await heldKeys(context, { approve: deps.productApproveProbe })).has(
@@ -100,6 +109,7 @@ export class AdminDietReviewView extends UseCase<
     return ok({
       ...row,
       facts: adminDietReviewFactsOf(facts.get(review.state.revisionId)),
+      buyerReports: reports.get(review.state.id) ?? { count: 0, reasons: {} },
       ...(mayDecide ? { note: review.state.note } : {}),
     });
   }
