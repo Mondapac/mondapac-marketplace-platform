@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
+import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -24,6 +25,7 @@ import {
   type BrandView,
   type ValidationFailure,
 } from '../brands/brand-views';
+import { publishProposalDecided } from '../brands/brand-proposal-decision';
 import type { BrandRepository } from '../ports/brand.repository';
 import { similarOf, SIMILAR_LIMIT, type SimilarBrand } from './brand-create.use-case';
 
@@ -57,6 +59,7 @@ export interface BrandMergeDependencies {
   readonly brands: BrandRepository;
   readonly clock: Clock;
   readonly audit: AuditWriter;
+  readonly outbox: OutboxWriter;
 }
 
 const MERGE_KEYS = ['brandId', 'sourceBrandIds', 'aliases'] as const;
@@ -145,7 +148,17 @@ export class BrandMerge extends UseCase<BrandMergeInput, BrandMergeOutput, Brand
             if (source === null) return err({ code: 'brand.not-found' } as const);
             const next = source.mergeInto({ target: target.state, now });
             if (!next.ok) return err(next.error);
-            if (next.value.hasChanges) await brands.save(market, next.value);
+            if (next.value.hasChanges) {
+              await brands.save(market, next.value);
+              // A seller's draft joined with a listed brand (brands v2 phase 4).
+              await publishProposalDecided(
+                this.deps.outbox,
+                context,
+                source.state,
+                next.value.state,
+                'merged',
+              );
+            }
             await brands.moveAliases(market, sourceId, targetId.value);
             const alias = aliasForMergedName(source.state.name, target.state.name);
             if (alias !== null) names.push(alias);

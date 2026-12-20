@@ -14,6 +14,8 @@ export {
   SellerFileCreated,
   // Consumed by search: a membership change re-indexes the seller's Offers (multi-culture 3a).
   SellerCultureStatusChanged,
+  // Consumed by search: the shop-level "may contain" changed, re-index the seller's Offers (DA2).
+  HandledAllergensChangedEvent,
 } from '../domain/events';
 export type { AdminSellerName, ApprovedSellerZone, SellerSummary } from '../domain/seller-summary';
 export { readAdminStoreNames } from './admin-store-names';

@@ -29,6 +29,7 @@ import {
   type ReviewDecision,
   type RevisionHistoryEntry,
 } from '../src/modules/catalog/application/ports/product-revision.repository';
+import { PRODUCT_REVISION_HISTORY_READER } from '../src/modules/catalog/application/ports/product-revision-history.reader';
 import { SELLER_ELIGIBILITY_READER } from '../src/modules/catalog/application/ports/seller-eligibility.reader';
 import { SELLER_NAMES_READER } from '../src/modules/catalog/application/ports/seller-names.reader';
 import { Offer } from '../src/modules/catalog/domain/offer';
@@ -189,6 +190,26 @@ describe('admin product revision review over HTTP (integration)', () => {
             },
             latestChangeRequest: () => Promise.resolve(null),
             history: () => Promise.resolve(history),
+          })
+          // The revision history list (phase 4) reads the same entries, with account ids.
+          .overrideProvider(PRODUCT_REVISION_HISTORY_READER)
+          .useValue({
+            page: (_m: MarketContext, _p: Id<'Product'>, below: number | null, limit: number) => {
+              const kept = history.filter((entry) => below === null || entry.revisionNo < below);
+              return Promise.resolve({
+                total: history.length,
+                records: kept.slice(0, limit).map((entry) => ({
+                  ...entry,
+                  authorAccountId: id(0xe0e0),
+                  actingAdminAccountId: null,
+                  sensitiveReasons: revisions.get(entry.revisionId)?.sensitiveReasons ?? [],
+                  decision:
+                    entry.decision === null
+                      ? null
+                      : { ...entry.decision, decidedByAccountId: null },
+                })),
+              });
+            },
           })
           .overrideProvider(OFFER_REPOSITORY)
           .useValue({
@@ -547,6 +568,11 @@ describe('admin product revision review over HTTP (integration)', () => {
       document.paths['/catalog/admin/products/{productId}/revisions/{revisionId}']?.get?.responses;
     for (const status of ['200', '400', '401', '403', '404', '503']) {
       expect(read).toHaveProperty(status);
+    }
+    const list =
+      document.paths['/catalog/admin/products/{productId}/revision-history']?.get?.responses;
+    for (const status of ['200', '400', '401', '403', '404', '503']) {
+      expect(list).toHaveProperty(status);
     }
     for (const route of ['approve', 'request-changes']) {
       const responses =
@@ -1017,6 +1043,43 @@ describe('admin product revision review over HTTP (integration)', () => {
         published: { revisionId: PUBLISHED },
       });
 
+      // The History card's list (revision history phase 4): newest first, the shop as seller,
+      // the reviewer unnamed (a decision row with no account), paged with a total.
+      const list = await get(code, `/products/${PRODUCT}/revision-history?limit=1`, session);
+      expect(list.status).toBe(200);
+      expect(list.headers['cache-control']).toBe('no-store');
+      expect(list.body).toEqual({
+        items: [
+          {
+            revisionId: REVISION,
+            no: 2,
+            kind: 'submission',
+            at: START.add({ minutes: 1 }).toString(),
+            by: { kind: 'seller', displayName: null },
+            actingAs: false,
+            reasons: ['tax-category'],
+            current: 'pending',
+            decision: null,
+          },
+        ],
+        next: 2,
+        total: 2,
+      });
+      const older = await get(code, `/products/${PRODUCT}/revision-history?before=2`, session);
+      expect(older.body).toMatchObject({
+        items: [
+          {
+            no: 1,
+            current: 'published',
+            decision: { outcome: 'published', by: { kind: 'member', displayName: null } },
+          },
+        ],
+        next: null,
+      });
+      expect(JSON.stringify(older.body)).not.toContain(id(0xe0e0));
+      const bad = await get(code, `/products/${PRODUCT}/revision-history?limit=99`, session);
+      expect(bad.status).toBe(400);
+
       products.set(PRODUCT, { ...products.get(PRODUCT)!, pendingRevisionId: null });
       const closedRead = await get(code, `/products/${PRODUCT}/revisions/${REVISION}`, session);
       expect(closedRead.body).toMatchObject({ state: 'closed', requiredChecks: [] });
@@ -1045,6 +1108,12 @@ describe('admin product revision review over HTTP (integration)', () => {
       expect(otherRevision.status).toBe(404);
       expect(otherRevision.body).toMatchObject({ code: 'revision.not-found' });
       expect((await read(`/products/nope/revisions/${REVISION}`)).status).toBe(400);
+      // The revision history list follows the same rule (revision history phase 4).
+      expect((await read(`/products/${PRODUCT}/revision-history`, NO_KEY)).status).toBe(403);
+      expect((await get(code, `/products/${PRODUCT}/revision-history`, null)).status).toBe(401);
+      const platformList = await read(`/products/${platform.productId}/revision-history`);
+      expect(platformList.body).toMatchObject({ code: 'product.not-found' });
+      expect((await read(`/products/${id(0xc1ff)}/revision-history`)).status).toBe(404);
     });
 
     it.each(['photos', 'category', 'tax-category', 'duplicate'])(

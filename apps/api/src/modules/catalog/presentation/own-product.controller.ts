@@ -54,6 +54,8 @@ import { OwnProductSaveDraft } from '../application/use-cases/own-product-save-d
 import { OwnProductSetOwnBrand } from '../application/use-cases/own-product-set-own-brand.use-case';
 import { OwnProductSubmit } from '../application/use-cases/own-product-submit.use-case';
 import { OwnProductRead } from '../application/use-cases/own-product-read.use-case';
+import { OwnProductRevisionHistory } from '../application/use-cases/own-product-revision-history.use-case';
+import { ProductRevisionHistoryBody } from './product-review.dto';
 import {
   EXPORT_FORMATS,
   OWN_EXPORT_COLUMNS,
@@ -204,6 +206,7 @@ export class OwnProductController {
     private readonly setOwnBrand: OwnProductSetOwnBrand,
     private readonly addSizes: OwnProductAddSizes,
     private readonly searchPlatform: OwnPlatformProductSearch,
+    private readonly revisionHistory: OwnProductRevisionHistory,
   ) {}
 
   @Get()
@@ -465,6 +468,46 @@ export class OwnProductController {
           context,
         );
     return this.settle('catalog.own-category-picker', context, outcome);
+  }
+
+  @Get(':productId/revision-history')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'List the revisions of one product of the seller, newest first',
+    description:
+      'Needs catalog.own-product.view. Each revision with who sent it (a member of the team by ' +
+      'display name, Mondapac staff as `platform` with no name), when, its sensitive-change ' +
+      'codes, whether it is the published or pending one, and its decision with who made it. ' +
+      'Keyset paged: `before` is the `next` of the last page, `limit` 1 to 50 (default 20); ' +
+      '`total` counts all. Another seller’s product, a PLATFORM product and an unknown id are ' +
+      'one byte-identical product.not-found.',
+  })
+  @ApiParam(PRODUCT_PARAM)
+  @ApiQuery({ name: 'before', required: false })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiOkResponse({ type: ProductRevisionHistoryBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'product.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async history(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('productId') rawProductId: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<ProductRevisionHistoryBody> {
+    const productId = productIdOf(rawProductId, response);
+    let outcome: ProductRevisionHistoryBody | HttpException;
+    if (productId instanceof HttpException) outcome = productId;
+    else {
+      const result = await this.revisionHistory.execute(context, { ...query, productId });
+      outcome = result.ok
+        ? (JSON.parse(JSON.stringify(result.value)) as ProductRevisionHistoryBody)
+        : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.own-product-revision-history', context, outcome);
   }
 
   @Get(':productId')

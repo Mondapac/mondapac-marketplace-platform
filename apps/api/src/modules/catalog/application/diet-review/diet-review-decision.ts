@@ -2,8 +2,10 @@ import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
+import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { DietReviewApprovedAudit, DietReviewRejectedAudit } from '../../domain/audit';
+import { DietReviewDecided as DietReviewDecidedEvent } from '../../domain/events';
 import {
   DIET_REVIEW_REJECT_REASONS,
   MAX_DIET_REVIEW_NOTE_CHARS,
@@ -46,6 +48,8 @@ export interface DietReviewDecisionDependencies {
   readonly dietReviews: DietReviewRepository;
   readonly dietSources: DietReviewSourceReader;
   readonly audit: AuditWriter;
+  /** `catalog.diet-review-decided.v1`, in the decision's unit: search re-indexes the product. */
+  readonly outbox: OutboxWriter;
   readonly clock: Clock;
 }
 
@@ -101,8 +105,8 @@ const logger = new Logger('DietReviewDecide');
  * Login-as-Seller session. The row must be open (`diet-review.not-open`) at the version the admin
  * saw (`conflict.stale`); the admin behind the revision under review (its author, or the admin
  * acting as its seller) is `diet-review.own-submission` (two people check a claim). One unit: the
- * conditional update on the version, then the audit row (codes only; the note is never audited or
- * logged).
+ * conditional update on the version, the audit row (codes only; the note is never audited or
+ * logged) and `catalog.diet-review-decided.v1` (search re-indexes the product's Offers).
  */
 export async function decideDietReview(
   deps: DietReviewDecisionDependencies,
@@ -173,10 +177,23 @@ async function decide(
             after: { dietReviewId: review.state.id, rejectReason: reason },
           }),
     );
+    const status = reason === null ? ('approved' as const) : ('rejected' as const);
+    await deps.outbox.append(context, [
+      DietReviewDecidedEvent.record({
+        aggregateId: review.state.id,
+        aggregateVersion: review.state.version,
+        occurredAt: now,
+        payload: {
+          dietReviewId: review.state.id,
+          productId: review.state.productId,
+          outcome: status,
+        },
+      }),
+    ]);
     return ok({
       id: review.state.id,
       productId: review.state.productId,
-      status: reason === null ? ('approved' as const) : ('rejected' as const),
+      status,
       version: review.state.version,
     });
   });

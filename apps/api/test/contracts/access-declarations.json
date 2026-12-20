@@ -63,6 +63,8 @@
   { "name": "catalog.category-tree-system", "rule": "system" },
   { "name": "catalog.cultures-by-ids", "rule": "anonymous" },
   { "name": "catalog.cultures-by-ids-system", "rule": "system" },
+  { "name": "catalog.diet-facts", "rule": "anonymous" },
+  { "name": "catalog.diet-facts-system", "rule": "system" },
   { "name": "catalog.diet-review-intake", "rule": "system" },
   { "name": "catalog.expire-relaxation-requests", "rule": "system" },
   { "name": "catalog.offer-badges", "rule": "anonymous" },
@@ -80,6 +82,12 @@
   { "name": "catalog.offer-tax-categories", "rule": "anonymous" },
   {
     "name": "catalog.own-attribute-suggestions-list",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  { "name": "catalog.own-brand-pick", "rule": "permissions", "whenSellerNotApproved": "allow" },
+  {
+    "name": "catalog.own-brand-proposals",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
@@ -139,6 +147,11 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "catalog.own-product-read", "rule": "permissions", "whenSellerNotApproved": "allow" },
+  {
+    "name": "catalog.own-product-revision-history",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
   {
     "name": "catalog.own-products-export",
     "rule": "permissions",
@@ -215,6 +228,7 @@
   { "name": "catalog.sell-unit-labels", "rule": "anonymous" },
   { "name": "catalog.seller-product-owners", "rule": "system" },
   { "name": "catalog.send-attribute-suggestion-notices", "rule": "system" },
+  { "name": "catalog.send-brand-proposal-mail", "rule": "system" },
   { "name": "catalog.send-missing-details-emails", "rule": "system" },
   { "name": "catalog.send-offer-owner-notices", "rule": "system" },
   { "name": "catalog.send-topic-suggestion-notices", "rule": "system" },

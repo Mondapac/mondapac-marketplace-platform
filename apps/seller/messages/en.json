@@ -2109,6 +2109,59 @@
         "topics": "tags",
         "images": "images"
       },
+      "own-brand": {
+        "switch": "This is my own brand",
+        "switch-help": "Turn on when your business makes or owns this brand. You can then propose it for the brand list.",
+        "saves-at-once": "Saves at once",
+        "yes": "Yes",
+        "no": "No",
+        "propose": "Propose this brand…",
+        "propose-help": "Our team reviews it before it joins the brand list.",
+        "propose-needs-name": "Type the brand name above first.",
+        "limit": "You have {max} proposals waiting. Propose another once one is decided.",
+        "others": "Your other brand proposals:",
+        "sent": "Proposal sent.",
+        "load-failed": "Your brand proposals could not be loaded. Reload the page to see them.",
+        "status": {
+          "waiting": "Your proposal {name} is waiting for review.",
+          "approved": "{name} was approved and is in the brand list.",
+          "turned-down": "Your proposal {name} was turned down.",
+          "turned-down-reason": "Your proposal {name} was turned down. Reason: {reason}",
+          "merged": "Your proposal {name} was joined with a brand already in the list.",
+          "archived": "{name} is no longer in the brand list."
+        },
+        "dialog": {
+          "title": "Propose a brand",
+          "intro": "Tell us about the brand your business makes or owns. Our team checks it; once approved, it joins the brand list.",
+          "name": "Brand name",
+          "origin": "Origin country",
+          "origin-none": "Not set",
+          "summary": "About the brand",
+          "optional": "optional",
+          "cancel": "Cancel",
+          "send": "Send proposal",
+          "sending": "Sending…"
+        },
+        "error": {
+          "invalid": "Check the brand name and the text, then try again.",
+          "near-duplicate": "A brand with a similar name is already in the list: {names}. Pick it in the Brand field instead.",
+          "limit": "You already have 5 proposals waiting. Propose another once one is decided.",
+          "own-brand-required": "Turn on This is my own brand first.",
+          "not-eligible": "Your shop cannot do this yet. Finish your seller setup first.",
+          "not-editable": "This product cannot be changed now.",
+          "stale": "This product changed in another tab. Reload the page and try again.",
+          "other": "That did not work. Try again in a moment."
+        }
+      },
+      "brand": {
+        "help": "Pick your brand from the list. If it is not there, type it as it is written on the pack.",
+        "list": "Brands in the list",
+        "loading": "Finding brands…",
+        "alias": "Also written as {alias}",
+        "linked": "Linked to the brand {name}.",
+        "will-link": "Will be linked to the brand {name}.",
+        "unlinked": "Not in the brand list yet. Your text is kept, and our team links it to a brand."
+      },
       "attribute": {
         "unset": "Not set",
         "matched": "Matched from “{from}”. Check it before you submit.",
@@ -3526,6 +3579,86 @@
       "restarted": "A shorter review applies to your next offers",
       "progress": "{count} of {target} offers reviewed",
       "help": "Until these are reviewed, new offers may wait for our review before they go on sale."
+    },
+    "history": {
+      "title": "History",
+      "entry": "Version {number}",
+      "none": "No versions yet. A version is made each time the product is submitted.",
+      "loading": "Loading the history",
+      "failed": "The history could not be loaded.",
+      "retry": "Try again",
+      "load-more": "Show older",
+      "more-failed": "Older versions could not be loaded. Try again.",
+      "showing": "Showing {shown} of {total, plural, one {# version} other {# versions}}",
+      "live": "Live",
+      "waiting": "Waiting for review",
+      "summary": {
+        "created": "Created",
+        "details": "Details changed",
+        "changed": "Changed: {fields}"
+      },
+      "field": {
+        "platform-categories": "category",
+        "tax-category": "tax category",
+        "name": "name",
+        "primary-image": "main photo",
+        "image-added-or-replaced": "new photos",
+        "variant-removed": "removed variants",
+        "gtin-changed": "variant barcodes (GTIN)",
+        "topics-changed": "tags",
+        "axis-added": "new variant options"
+      },
+      "fact": {
+        "decision": "Decision",
+        "reason": "Reason"
+      },
+      "who": {
+        "platform": "Mondapac team",
+        "system": "Mondapac",
+        "team": "Your team",
+        "former": "Former team member"
+      },
+      "kind": {
+        "submission": "Submitted",
+        "revert": "Reverted to an earlier version",
+        "tax-override": "Tax category set",
+        "category-override": "Category set"
+      },
+      "outcome": {
+        "published": "Published",
+        "changes-requested": "Sent back",
+        "superseded": "Replaced"
+      },
+      "reason": {
+        "content-unclear": "The content is unclear",
+        "description-claim": "The description makes a claim we can't accept",
+        "sku-or-condition": "The SKU or condition doesn't match the product",
+        "handling-unclear": "The handling is unclear",
+        "photos": "The photos need changes",
+        "category": "The category doesn't fit",
+        "tax-category": "The tax category doesn't fit",
+        "duplicate": "The product is already on Mondapac",
+        "other": "A problem we explained in the email we sent you"
+      },
+      "list": "Versions of this product",
+      "decision": {
+        "by": "{outcome} by {who}",
+        "auto": "Published automatically",
+        "superseded": {
+          "resubmitted": "Replaced by a newer version",
+          "withdrawn": "Withdrawn by {who}",
+          "promoted": "Replaced when the product moved to the Mondapac catalogue",
+          "matched": "Replaced when the product was matched to a Mondapac product"
+        }
+      },
+      "who-in": {
+        "platform": "the Mondapac team",
+        "system": "Mondapac",
+        "team": "your team",
+        "former": "a former team member"
+      },
+      "no-decision": "Not reviewed",
+      "pending": "Not decided yet"
     }
   },
   "stock": {
@@ -4983,6 +5116,7 @@
       "offer-tag-changed": "{change, select, suspended {A <strong>certification tag</strong> was suspended and the offer is off sale} removed {A <strong>certification tag</strong> was removed from an offer} restored {A <strong>certification tag</strong> is active again} other {A <strong>certification tag</strong> changed}}",
       "image-taken-down": "A <strong>product image</strong> was taken down {reason, select, certification_mark {because it shows a certification mark} misleading {because it is misleading} rights {after a rights claim} unsafe_or_illegal {because it is unsafe or illegal} other {by the platform}}",
       "price-hold-decided": "{outcome, select, approved {Your <strong>{priceKind, select, special {special price} other {price}}</strong> change was approved} rejected {Your <strong>{priceKind, select, special {special price} other {price}}</strong> change was rejected} other {Your <strong>price</strong> change was reviewed}}",
+      "brand-proposal-decided": "{outcome, select, approved {Your <strong>brand proposal</strong> was approved and is in the brand list} turned_down {Your <strong>brand proposal</strong> was not accepted} merged {Your <strong>brand proposal</strong> was joined with a brand already in the list} other {Your <strong>brand proposal</strong> was reviewed}}",
       "access-changed": "{change, select, approved {Your <strong>store</strong> is approved: you can start selling} reinstated {Your <strong>store</strong> is reinstated: you can sell again} other {Your <strong>store</strong> access changed}}",
       "review-posted": "A <strong>customer review</strong> of one of your products is published: {rating, plural, one {# star} other {# stars}}",
       "review-hidden": "A <strong>customer review</strong> of one of your products was hidden by the platform",
@@ -7258,7 +7392,19 @@
       "denied": "You do not have access to change this setting.",
       "csrf": "Your session needs refreshing. Reload the page and try again.",
       "unavailable": "The setting is unavailable right now. Try again later.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "handled-allergens": {
+        "conflict": "This setting was changed somewhere else. {current} Check the list and save again.",
+        "invalid": "One of these allergens is not on the list any more. Reload the page and try again."
+      }
+    },
+    "handled-allergens": {
+      "title": "Allergens handled on site",
+      "label": "Allergens handled",
+      "group": { "tree-nuts": "Tree nuts" },
+      "help": "Tick the allergens handled where you make or pack your own fresh products. Buyers see them as \"May contain\" on those products, unless a product already says \"Contains\". Packaged products keep their own label.",
+      "none-line": "None ticked. Your fresh products show only their own allergen details.",
+      "current": "Saved now: {list}"
     }
   },
   "assistant": {

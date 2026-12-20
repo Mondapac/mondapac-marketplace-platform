@@ -1,12 +1,26 @@
 import { randomUUID } from 'node:crypto';
 import { Temporal, uuidV7 } from '@mondapac/shared-kernel';
-import type { AuditEntry, Clock, Id, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
+import type {
+  AuditEntry,
+  CallContext,
+  Clock,
+  Id,
+  IdGenerator,
+  MarketContext,
+  PendingEvent,
+} from '@mondapac/shared-kernel';
 import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { AdminDietReviewApprove } from '../../src/modules/catalog/application/use-cases/admin-diet-review-approve.use-case';
 import { AdminDietReviewReject } from '../../src/modules/catalog/application/use-cases/admin-diet-review-reject.use-case';
 import { AdminDietReviewView } from '../../src/modules/catalog/application/use-cases/admin-diet-review-view.use-case';
 import { AdminDietReviewsList } from '../../src/modules/catalog/application/use-cases/admin-diet-reviews-list.use-case';
+import { AdminDietReviewsBulkApprove } from '../../src/modules/catalog/application/use-cases/admin-diet-reviews-bulk-approve.use-case';
+import {
+  AdminDietReviewsExport,
+  DIET_REVIEWS_EXPORT_HEAD,
+} from '../../src/modules/catalog/application/use-cases/admin-diet-reviews-export.use-case';
+import { ExceljsSheetWriter } from '../../src/platform/list-export/exceljs-sheet-writer';
 import { DietReviewIntake } from '../../src/modules/catalog/application/use-cases/diet-review-intake.use-case';
 import type { DietReviewSampler } from '../../src/modules/catalog/application/ports/diet-review';
 import { ConfigCatalogMarketPolicy } from '../../src/modules/catalog/infrastructure/config-catalog-market-policy';
@@ -15,6 +29,7 @@ import {
   PrismaDietReviewSourceReader,
 } from '../../src/modules/catalog/infrastructure/prisma-diet-review.repository';
 import type { AuditWriter } from '../../src/platform/audit/audit-writer';
+import type { OutboxWriter } from '../../src/platform/events/outbox-writer';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
@@ -46,6 +61,7 @@ const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed
 const neverSampled: DietReviewSampler = { bucketOf: () => 9_999 };
 const noNames = { storeNames: () => Promise.resolve(new Map()) };
 const approveProbe = { execute: () => Promise.resolve({ ok: true }) };
+const noStores = { sellersMatching: () => Promise.resolve({ sellerIds: [], capped: false }) };
 
 describe.each(TEST_MARKETS)(
   'catalog Diet review queue in market %s (database integration)',
@@ -61,6 +77,13 @@ describe.each(TEST_MARKETS)(
         return Promise.resolve();
       },
     };
+    let events: PendingEvent[] = [];
+    const outbox: OutboxWriter = {
+      append: (_context, appended) => {
+        events.push(...appended);
+        return Promise.resolve();
+      },
+    };
 
     beforeAll(async () => {
       owner = new Client({ connectionString: ownerTestDatabaseUrl() });
@@ -73,6 +96,7 @@ describe.each(TEST_MARKETS)(
     });
     beforeEach(() => {
       audits = [];
+      events = [];
     });
 
     const baseOf = (target: MarketContext) => ({
@@ -206,6 +230,7 @@ describe.each(TEST_MARKETS)(
       dietReviews: reviews(),
       dietSources: sources(),
       audit,
+      outbox,
       clock,
     });
     const admin = (target: MarketContext = market, accountId = uuid7() as Id<'Account'>) =>
@@ -294,6 +319,7 @@ describe.each(TEST_MARKETS)(
         dietSources: sources(),
         policy,
         sellerNames: noNames,
+        storeSearch: noStores,
       }).execute(admin(), { reasons: 'high-risk-allergen', paging: 'pages' });
       if (!listed.ok) throw new Error(listed.error.code);
       const row = listed.value.items.find((item) => item.productId === productId);
@@ -335,6 +361,15 @@ describe.each(TEST_MARKETS)(
         value: { status: 'approved', version: 2 },
       });
       expect(audits.map((entry) => entry.action)).toEqual(['catalog.product.diet-review-approved']);
+      // Search re-indexes the product's Offers (DA2 part 3): ids and the outcome only.
+      expect(events).toEqual([
+        expect.objectContaining({
+          type: 'catalog.diet-review-decided.v1',
+          aggregateId: row!.id,
+          aggregateVersion: 2,
+          payload: { dietReviewId: row!.id, productId, outcome: 'approved' },
+        }),
+      ]);
       // Decided once: a second decision is refused, and the same facts never reopen.
       expect(
         await new AdminDietReviewReject(gate, decisionDeps()).execute(admin(), {
@@ -343,6 +378,7 @@ describe.each(TEST_MARKETS)(
           reason: 'other',
         }),
       ).toEqual({ ok: false, error: { code: 'diet-review.not-open' } });
+      expect(events).toHaveLength(1);
       expect(await intake().execute(system, { productId })).toMatchObject({
         ok: true,
         value: { code: 'diet-review.already-decided' },
@@ -383,9 +419,223 @@ describe.each(TEST_MARKETS)(
       expect(
         await reject.execute(admin(), { id, version: 1, reason: 'label-photo-missing' }),
       ).toMatchObject({ ok: true, value: { status: 'rejected' } });
+      expect(events.map((event) => [event.type, event.payload])).toEqual([
+        ['catalog.diet-review-decided.v1', { dietReviewId: id, productId, outcome: 'rejected' }],
+      ]);
       expect(await rows(productId)).toEqual([
         { status: 'rejected', reasons: ['legal-claim'], version: 2 },
       ]);
+    });
+
+    it('a decision whose event cannot be written is rolled back with it (one unit)', async () => {
+      const { productId } = await product(glutenFree);
+      await intake().execute(testCallContext(market, 'system'), { productId });
+      const open = await persistence.unitOfWork.run(market, async () => ({
+        ok: true as const,
+        value: await reviews().findOpenByProduct(market, productId),
+      }));
+      const id = open.ok ? open.value!.state.id : ('' as Id<'DietReview'>);
+      const failing: OutboxWriter = { append: () => Promise.reject(new Error('outbox down')) };
+      const approve = new AdminDietReviewApprove(gate, { ...decisionDeps(), outbox: failing });
+
+      await expect(approve.execute(admin(), { id, version: 1 })).rejects.toThrow('outbox down');
+      expect(await rows(productId)).toEqual([
+        { status: 'open', reasons: ['legal-claim'], version: 1 },
+      ]);
+    });
+
+    it('searches by code, name and store, filters by opened time, and lists the stores', async () => {
+      const first = await product(glutenFree);
+      const second = await product(glutenFree);
+      const system = testCallContext(market, 'system');
+      await intake().execute(system, { productId: first.productId });
+      await intake().execute(system, { productId: second.productId });
+      const code1 = (
+        await owner.query<{ product_code: string }>(
+          `SELECT product_code FROM catalog.products WHERE id = $1`,
+          [first.productId],
+        )
+      ).rows[0]!.product_code;
+      const list = (sellerIds: readonly string[] = []) =>
+        new AdminDietReviewsList(gate, {
+          unitOfWork: persistence.unitOfWork,
+          dietReviews: reviews(),
+          dietSources: sources(),
+          policy,
+          sellerNames: noNames,
+          storeSearch: {
+            sellersMatching: () =>
+              Promise.resolve({ sellerIds: sellerIds as Id<'Seller'>[], capped: false }),
+          },
+        });
+      const ids = async (query: Record<string, unknown>, stores: readonly string[] = []) => {
+        const read = await list(stores).execute(admin(), { ...query, pageSize: 50 });
+        if (!read.ok) throw new Error(read.error.code);
+        return read.value;
+      };
+      // The product code, any case; `%` is a literal.
+      expect((await ids({ q: code1.toLowerCase() })).items.map((row) => row.productId)).toEqual([
+        first.productId,
+      ]);
+      expect((await ids({ q: '%%' })).items).toEqual([]);
+      // The published name matches both; a matched store keeps its own product.
+      const named = (await ids({ q: 'rice CRACK' })).items.map((row) => row.productId);
+      expect(named).toEqual(expect.arrayContaining([first.productId, second.productId]));
+      expect(
+        (await ids({ q: 'Store B', status: 'all' }, [second.sellerId])).items.map(
+          (row) => row.productId,
+        ),
+      ).toEqual([second.productId]);
+      // `openedFrom` keeps the row opened at that instant, `openedTo` leaves it out.
+      const opened = (await ids({ q: code1 })).items[0]!.openedAt;
+      expect((await ids({ q: code1, openedFrom: opened })).items).toHaveLength(1);
+      expect((await ids({ q: code1, openedTo: opened })).items).toEqual([]);
+      expect(await list().execute(admin(), { openedFrom: 'yesterday' })).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'openedFrom' }] },
+      });
+      // A text match of another seller's product is not that seller's row.
+      expect((await ids({ q: code1, sellerId: second.sellerId })).items).toEqual([]);
+      const answer = await ids({});
+      expect(answer.searchCapped).toBe(false);
+      expect(answer.sellers.map((seller) => seller.sellerId)).toEqual(
+        expect.arrayContaining([first.sellerId, second.sellerId]),
+      );
+      expect(await list().execute(admin(), { q: 'a' })).toEqual({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'q', code: 'length' }] },
+      });
+      // A store search that fails closes the list (never a list without the store matches).
+      const failing = new AdminDietReviewsList(gate, {
+        unitOfWork: persistence.unitOfWork,
+        dietReviews: reviews(),
+        dietSources: sources(),
+        policy,
+        sellerNames: noNames,
+        storeSearch: { sellersMatching: () => Promise.reject(new Error('down')) },
+      });
+      expect(await failing.execute(admin(), { q: 'rice' })).toEqual({
+        ok: false,
+        error: { code: 'access.unavailable' },
+      });
+    });
+
+    it('approves in bulk row by row, skipping the own revision and a stale version', async () => {
+      const mine = await product(glutenFree);
+      const theirs = await product(glutenFree);
+      const stale = await product(glutenFree);
+      const system = testCallContext(market, 'system');
+      for (const each of [mine, theirs, stale]) {
+        await intake().execute(system, { productId: each.productId });
+      }
+      const open = async (productId: Id<'Product'>) => {
+        const read = await persistence.unitOfWork.run(market, async () => ({
+          ok: true as const,
+          value: await reviews().findOpenByProduct(market, productId),
+        }));
+        return read.ok ? read.value!.state.id : ('' as Id<'DietReview'>);
+      };
+      const bulk = new AdminDietReviewsBulkApprove(gate, {
+        dietReviewApprove: new AdminDietReviewApprove(gate, decisionDeps()),
+        unitOfWork: persistence.unitOfWork,
+        dietReviews: reviews(),
+        dietSources: sources(),
+        policy,
+      });
+      const items = [
+        { id: await open(mine.productId), version: 1 },
+        { id: await open(theirs.productId), version: 1 },
+        { id: await open(stale.productId), version: 7 },
+      ];
+      const answer = await bulk.execute(admin(market, mine.author), { items });
+      expect(answer).toEqual({
+        ok: true,
+        value: {
+          counts: { done: 1, skipped: 2, failed: 0 },
+          results: [
+            {
+              id: items[0]!.id,
+              outcome: 'skipped',
+              reason: 'diet-review.own-submission',
+              name: 'Rice crackers',
+            },
+            { id: items[1]!.id, outcome: 'done', name: 'Rice crackers' },
+            {
+              id: items[2]!.id,
+              outcome: 'skipped',
+              reason: 'conflict.stale',
+              name: 'Rice crackers',
+            },
+          ],
+        },
+      });
+      expect(audits.map((entry) => entry.action)).toEqual(['catalog.product.diet-review-approved']);
+      expect(await rows(theirs.productId)).toEqual([
+        { status: 'approved', reasons: ['legal-claim'], version: 2 },
+      ]);
+      // A Login-as-Seller session is refused whole, before any row.
+      const actingAs = admin();
+      const acting = {
+        ...actingAs,
+        actor: {
+          ...actingAs.actor,
+          actingAs: { adminAccountId: uuid7(), sellerId: mine.sellerId },
+        },
+      } as unknown as CallContext;
+      expect(await bulk.execute(acting, { items: [items[0]!] })).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      expect(audits).toHaveLength(1);
+      // Another Market's admin finds none of the rows.
+      const elsewhere = await bulk.execute(admin(other), { items: [items[0]!] });
+      expect(elsewhere).toMatchObject({
+        ok: true,
+        value: { results: [{ outcome: 'skipped', reason: 'diet-review.not-found' }] },
+      });
+    });
+
+    it('exports the rows the list shows, with ids, codes and names only', async () => {
+      const { productId } = await product(glutenFree);
+      await intake().execute(testCallContext(market, 'system'), { productId });
+      const code1 = (
+        await owner.query<{ product_code: string }>(
+          `SELECT product_code FROM catalog.products WHERE id = $1`,
+          [productId],
+        )
+      ).rows[0]!.product_code;
+      const exporter = new AdminDietReviewsExport(gate, {
+        dietReviewsList: new AdminDietReviewsList(gate, {
+          unitOfWork: persistence.unitOfWork,
+          dietReviews: reviews(),
+          dietSources: sources(),
+          policy,
+          sellerNames: noNames,
+          storeSearch: noStores,
+        }),
+        sheetWriter: new ExceljsSheetWriter(),
+        clock,
+      });
+      const file = await exporter.execute(admin(), { q: code1 });
+      if (!file.ok) throw new Error(file.error.code);
+      let text = '';
+      for await (const chunk of file.value.chunks) text += String(chunk);
+      const lines = text
+        .replace(/^\uFEFF/, '')
+        .trim()
+        .split('\r\n');
+      expect(lines[0]).toBe(DIET_REVIEWS_EXPORT_HEAD.join(','));
+      expect(lines).toHaveLength(2);
+      expect(lines[1]).toContain(productId);
+      expect(lines[1]).toContain('legal-claim');
+      expect(text).not.toContain('Rice, salt');
+      expect(file.value.filename).toMatch(/^diet-reviews-\d{4}-\d{2}-\d{2}\.csv$/);
+      const xlsx = await exporter.execute(admin(), { q: code1, format: 'xlsx' });
+      expect(xlsx.ok && xlsx.value.filename.endsWith('.xlsx')).toBe(true);
+      expect(await exporter.execute(admin(), { format: 'pdf' })).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed' },
+      });
     });
 
     it('keeps the guard: a decided row never changes and no row is deleted', async () => {

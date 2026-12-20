@@ -14,3 +14,11 @@ export {
   type RevisionTimelineProps,
 } from './revision-timeline.tsx';
 export { REVISION_GROUPS, type RevisionChangeView, type RevisionGroup } from './types.ts';
+export {
+  RevisionFactsList,
+  useKeysetPages,
+  type KeysetPage,
+  type RevisionFactsItem,
+  type RevisionFactsListLabels,
+  type RevisionFactsListProps,
+} from './revision-facts-list.tsx';

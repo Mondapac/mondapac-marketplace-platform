@@ -15,6 +15,8 @@ export const WORK_QUEUE_BADGE_PATH = 'dashboard/admin/work-queue';
 export const OFFER_REVIEWS_PATH = 'catalog/admin/offer-post-reviews?pageSize=1';
 export const OFFER_FIRST_PATH =
   'catalog/admin/review-queue?kind=offer-first-publication&pageSize=1';
+/** The Diet review list asked for one row: its answer carries `totalOpen` (diet and allergen DA3). */
+export const DIET_REVIEWS_BADGE_PATH = 'catalog/admin/diet-reviews?pageSize=1';
 export const OFFER_EDITS_PATH = 'catalog/admin/offer-changes?paging=pages&pageSize=1';
 /**
  * The Orders item's badge: the orders in the Needs action group (one row of the list is enough:
@@ -52,6 +54,7 @@ export const INBOX_BADGE_SOURCES = [
   'inbox-review-queue',
   'inbox-price-holds',
   'inbox-offer-reviews',
+  'inbox-diet-reviews',
   'shipments',
   'orders',
 ] as const;

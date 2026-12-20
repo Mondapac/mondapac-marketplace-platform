@@ -2194,21 +2194,24 @@ model CatalogBrandMergeCandidate {
 /// default locale is required by the use cases). The CHECKs, the name index and the grants are
 /// hand-written in the migration.
 model CatalogBusinessActivity {
-  id          String                            @id @db.Uuid
-  marketId    String                            @map("market_id") @db.VarChar(8)
-  tenantId    String                            @map("tenant_id")
+  id              String                            @id @db.Uuid
+  marketId        String                            @map("market_id") @db.VarChar(8)
+  tenantId        String                            @map("tenant_id")
   /// Lowercase ASCII words joined by hyphens; unique per Market; never updated.
-  code        String
-  description String?
+  code            String
+  description     String?
   /// active | inactive. An inactive activity gives a seller no scope but keeps its links.
-  status      String
-  createdBy   String                            @map("created_by") @db.Uuid
-  createdAt   DateTime                          @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime                          @map("updated_at") @db.Timestamptz(6)
+  status          String
+  createdBy       String                            @map("created_by") @db.Uuid
+  createdAt       DateTime                          @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime                          @map("updated_at") @db.Timestamptz(6)
   /// Optimistic version (P 10); 1 at insert.
-  version     Int
-  names       CatalogBusinessActivityName[]
-  categories  CatalogBusinessActivityCategory[]
+  version         Int
+  /// The review checklist (business activities v2, phase 5): an array of `{ id, text }` in display
+  /// order, at most 10 items of 1 to 120 characters; `[]` when the activity has none.
+  reviewChecklist Json                              @default("[]") @map("review_checklist") @db.JsonB
+  names           CatalogBusinessActivityName[]
+  categories      CatalogBusinessActivityCategory[]
 
   @@unique([marketId, id])
   @@unique([marketId, code])
@@ -2289,6 +2292,9 @@ model CatalogBusinessActivityRevision {
   names           Json     @db.JsonB
   /// The linked category branches after the change, in id order.
   categoryIds     String[] @map("category_ids") @db.Uuid
+  /// The review checklist after the change (`[{ id, text }]`, phase 5); null on revisions written
+  /// before checklists existed (read as none).
+  reviewChecklist Json?    @map("review_checklist") @db.JsonB
   /// The admin's reason (a deactivation); null otherwise.
   reason          String?
   /// The admin who saved; null for the baseline written by the migration.

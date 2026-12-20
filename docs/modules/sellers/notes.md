@@ -34,7 +34,9 @@ to every fresh product of that seller's own (`effectiveMayContain` in catalog's
   read (`conflict.stale` otherwise). `PUT /sellers/store-settings/handled-allergens`, rule
   `sellers.store-settings.edit`, approved sellers only; the read answer carries the list.
 - Audit `sellers.handled-allergens.changed` (before and after lists); a save that changes
-  nothing writes and audits nothing. No event: catalog reads the list live through
+  nothing writes, audits and publishes nothing. A change appends
+  `sellers.handled-allergens-changed.v1` (seller id only, its own aggregate id at version 1) so
+  search re-indexes the seller's Offers (DA2 part 3); catalog itself reads the list live through
   `SellersFacade.handledAllergensOf(context, sellerIds)` (approved sellers only, up to 100 ids
   per call; an unknown or unapproved seller is absent, so catalog adds nothing for it).
 - Not built here: the seller panel page (DA3) and the buyer wording (DA4). A code that the

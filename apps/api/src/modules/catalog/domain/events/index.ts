@@ -526,6 +526,46 @@ export const SellerCategoryMerged = defineEvent({
   },
 });
 
+/** What became of a seller's brand proposal (brands v2 phase 4). */
+export const BRAND_PROPOSAL_OUTCOMES = ['approved', 'turned-down', 'merged'] as const;
+export type BrandProposalOutcome = (typeof BRAND_PROPOSAL_OUTCOMES)[number];
+
+/**
+ * An admin decided a seller's brand proposal (brands v2 phase 4): approved (the brand is active),
+ * turned down (the draft was archived) or merged (the draft was joined with a brand already in the
+ * list). Published only for a draft that a seller proposed; an admin's own draft has no one to
+ * tell. The aggregate version is the brand's after the decision. Ids and the outcome only: the
+ * seller panel notice and the result mail read the brand's name and the reason through catalog.
+ */
+export const BrandProposalDecided = defineEvent({
+  type: 'catalog.brand-proposal-decided.v1',
+  aggregateType: 'brand',
+  payload: {
+    brandId: eventField.id(),
+    sellerId: eventField.id(),
+    outcome: eventField.enumOf(BRAND_PROPOSAL_OUTCOMES),
+  },
+});
+
+/** The outcomes of a Diet review decision as an event enum (diet and allergen plan, DA2). */
+export const DIET_REVIEW_OUTCOMES = ['approved', 'rejected'] as const;
+
+/**
+ * An admin approved or rejected a Diet review row (diet and allergen plan, DA2 part 3): whether the
+ * product's permissive diet facts ("free from", the complete statement, diet labels) show may have
+ * changed, so search re-indexes the product's Offers. The aggregate version is the row's version
+ * after the decision. Ids and the outcome only: a consumer reads the facts through catalog.
+ */
+export const DietReviewDecided = defineEvent({
+  type: 'catalog.diet-review-decided.v1',
+  aggregateType: 'diet-review',
+  payload: {
+    dietReviewId: eventField.id(),
+    productId: eventField.id(),
+    outcome: eventField.enumOf(DIET_REVIEW_OUTCOMES),
+  },
+});
+
 export const CATALOG_EVENTS: readonly EventDefinition[] = [
   VariantAdded,
   VariantRemoved,
@@ -568,4 +608,6 @@ export const CATALOG_EVENTS: readonly EventDefinition[] = [
   CultureStatusChanged,
   CultureCategoryMarkChanged,
   CultureApprovalsInvalidated,
+  BrandProposalDecided,
+  DietReviewDecided,
 ];

@@ -74,6 +74,8 @@ export const SELLER_OFFER_TAG_CHANGED = 'seller.offer-tag-changed';
 export const SELLER_IMAGE_TAKEN_DOWN = 'seller.image-taken-down';
 /** A held price was approved or rejected. */
 export const SELLER_PRICE_HOLD_DECIDED = 'seller.price-hold-decided';
+/** A brand the seller proposed was approved, turned down or joined with a listed brand. */
+export const SELLER_BRAND_PROPOSAL_DECIDED = 'seller.brand-proposal-decided';
 /** The seller's access was approved or reinstated. */
 export const SELLER_ACCESS_CHANGED = 'seller.access-changed';
 /** A payment of the seller's order was disputed; its money is on hold (package 8b). Ids only. */
@@ -128,6 +130,8 @@ export const HOLD_OUTCOMES = ['approved', 'rejected'] as const;
 export const PRICE_KINDS = ['regular', 'special'] as const;
 export const ACCESS_CHANGES = ['approved', 'reinstated'] as const;
 export const ACTIVITY_REQUEST_OUTCOMES = ['approved', 'turned-down'] as const;
+/** What became of a brand proposal (catalog's `brand-proposal-decided.v1`, brands v2 phase 4). */
+export const BRAND_PROPOSAL_DECISIONS = ['approved', 'turned-down', 'merged'] as const;
 
 /** Every kind a seller may see. */
 export type SellerNoticeKind =
@@ -144,6 +148,7 @@ export type SellerNoticeKind =
   | typeof SELLER_OFFER_TAG_CHANGED
   | typeof SELLER_IMAGE_TAKEN_DOWN
   | typeof SELLER_PRICE_HOLD_DECIDED
+  | typeof SELLER_BRAND_PROPOSAL_DECIDED
   | typeof SELLER_ACCESS_CHANGED
   | typeof SELLER_ORDER_ANSWER_SOON
   | typeof SELLER_ORDER_DISPUTED
@@ -168,6 +173,7 @@ export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_OFFER_TAG_CHANGED,
   SELLER_IMAGE_TAKEN_DOWN,
   SELLER_PRICE_HOLD_DECIDED,
+  SELLER_BRAND_PROPOSAL_DECIDED,
   SELLER_ACCESS_CHANGED,
   SELLER_ORDER_ANSWER_SOON,
   SELLER_ORDER_DISPUTED,
@@ -514,6 +520,10 @@ const PARAM_SHAPES: Readonly<
   [SELLER_PRICE_HOLD_DECIDED]: {
     ids: ['offerId', 'variantId', 'recordId'],
     enums: { outcome: HOLD_OUTCOMES, priceKind: PRICE_KINDS },
+  },
+  [SELLER_BRAND_PROPOSAL_DECIDED]: {
+    ids: ['brandId'],
+    enums: { outcome: BRAND_PROPOSAL_DECISIONS },
   },
   [SELLER_ACCESS_CHANGED]: { ids: [], enums: { change: ACCESS_CHANGES } },
   [SELLER_ORDER_ANSWER_SOON]: { ids: ['sellerOrderId'], enums: {} },

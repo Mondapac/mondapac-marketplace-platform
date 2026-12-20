@@ -35,6 +35,8 @@ import {
 import { OFFER_FEED, type OfferFeed } from '../application/ports/offer-feed';
 import { OFFER_CULTURE_SOURCE, type OfferCultureSource } from '../application/ports/offer-cultures';
 import { FacadeOfferCultures } from './facade-offer-cultures';
+import { OFFER_DIET_SOURCE, type OfferDietSource } from '../application/ports/offer-diet-facts';
+import { FacadeOfferDietFacts } from './facade-offer-diet-facts';
 import { SELL_UNIT_STATES, type SellUnitStates } from '../application/ports/sell-unit-states';
 import {
   OFFER_VARIANT_READER,
@@ -197,6 +199,11 @@ export const searchProviders: readonly FactoryProvider[] = [
     inject: [CATALOG_CULTURES_FACADE],
     useFactory: (cultures: CatalogCulturesFacade): OfferCultureSource =>
       new FacadeOfferCultures(cultures),
+  },
+  {
+    provide: OFFER_DIET_SOURCE,
+    inject: [CATALOG_FACADE],
+    useFactory: (catalog: CatalogFacade): OfferDietSource => new FacadeOfferDietFacts(catalog),
   },
   {
     provide: OFFER_FEED,

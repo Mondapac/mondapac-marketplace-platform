@@ -15,6 +15,7 @@ import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import {
   ACCESS_CHANGED,
+  BRAND_PROPOSAL_DECIDED,
   DELIVERY_PROBLEM,
   CERTIFICATE_DECIDED,
   CERTIFICATE_ENDED,
@@ -95,6 +96,12 @@ function lookOf(notice: ListedNotice): Look {
       return { icon: 'store', tone: 'attention', category: 'catalogue' };
     case OFFER_TAG_CHANGED:
       return { icon: 'shield-check', tone: bad ? 'attention' : 'info', category: 'catalogue' };
+    case BRAND_PROPOSAL_DECIDED:
+      return {
+        icon: 'store',
+        tone: outcome === 'turned-down' ? 'attention' : 'success',
+        category: 'catalogue',
+      };
     case PRICE_HOLD_DECIDED:
       return { icon: 'tag', tone: bad ? 'attention' : 'success', category: 'prices' };
     case ACCESS_CHANGED:
@@ -142,6 +149,9 @@ function hrefOf(notice: ListedNotice): string | null {
     case PRODUCT_CHANGES_REQUESTED:
     case IMAGE_TAKEN_DOWN:
       return productId ? `/products/${productId}` : null;
+    case BRAND_PROPOSAL_DECIDED:
+      // No brand page for sellers: their products, where the Brand field shows the proposal.
+      return '/products';
     case ACCESS_CHANGED:
       return '/';
     case REVIEW_POSTED:
@@ -239,6 +249,8 @@ export function SellerNotifications({ csrfToken }: { readonly csrfToken: string 
           outcome: key(p.outcome),
           priceKind: key(p.priceKind),
         });
+      case BRAND_PROPOSAL_DECIDED:
+        return t.rich('kind.brand-proposal-decided', { strong, outcome: key(p.outcome) });
       case ACCESS_CHANGED:
         return t.rich('kind.access-changed', { strong, change: key(p.change) });
       case REVIEW_POSTED:

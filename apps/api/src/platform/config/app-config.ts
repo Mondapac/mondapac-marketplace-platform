@@ -14,6 +14,7 @@ const DEFAULT_SERVICE_AREA_BOUNDARY_DIR = path.resolve(
   __dirname,
   '../../../../../config/service-area-boundaries',
 );
+const DEFAULT_POSTAL_AREA_DIR = path.resolve(__dirname, '../../../../../config/postal-areas');
 const DEFAULT_LOCALE_CONFIG_DIR = path.resolve(__dirname, '../../../../../config/locales');
 
 /** A Market code as used in `market_id` columns (ADR-0004), by the kernel's single rule. */
@@ -125,6 +126,7 @@ const envSchema = z.object({
   MARKET_CONFIG_DIR: z.string().min(1).default(DEFAULT_MARKET_CONFIG_DIR),
   SERVICE_AREA_CONFIG_DIR: z.string().min(1).default(DEFAULT_SERVICE_AREA_CONFIG_DIR),
   SERVICE_AREA_BOUNDARY_DIR: z.string().min(1).default(DEFAULT_SERVICE_AREA_BOUNDARY_DIR),
+  POSTAL_AREA_DIR: z.string().min(1).default(DEFAULT_POSTAL_AREA_DIR),
   LOCALE_CONFIG_DIR: z.string().min(1).default(DEFAULT_LOCALE_CONFIG_DIR),
   DATABASE_URL: z
     .string({ error: 'DATABASE_URL is required' })
@@ -588,6 +590,12 @@ export interface AppConfig {
    * `config/service-area-boundaries`.
    */
   readonly serviceAreaBoundaryDirs: readonly string[];
+  /**
+   * Directories holding each Market's bundled postal-area file,
+   * `<MARKET>/postal-areas.geojson` (ADR-0060 decision 6), from which an area's outline is built
+   * when an admin saves it. `POSTAL_AREA_DIR`, default `config/postal-areas`.
+   */
+  readonly postalAreaDirs: readonly string[];
   /**
    * Directories holding translation catalogues, `<locale>/<module>.json` (INTL-11; identity
    * design 9). `LOCALE_CONFIG_DIR`, default `config/locales`.
@@ -1327,6 +1335,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     marketConfigDirs: Object.freeze([path.resolve(parsed.data.MARKET_CONFIG_DIR)]),
     serviceAreaConfigDirs: Object.freeze([path.resolve(parsed.data.SERVICE_AREA_CONFIG_DIR)]),
     serviceAreaBoundaryDirs: Object.freeze([path.resolve(parsed.data.SERVICE_AREA_BOUNDARY_DIR)]),
+    postalAreaDirs: Object.freeze([path.resolve(parsed.data.POSTAL_AREA_DIR)]),
     localeConfigDirs: Object.freeze([path.resolve(parsed.data.LOCALE_CONFIG_DIR)]),
     databaseUrl: parsed.data.DATABASE_URL,
     databasePoolMax: parsed.data.DATABASE_POOL_MAX,

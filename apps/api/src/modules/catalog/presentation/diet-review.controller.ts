@@ -22,6 +22,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiPayloadTooLargeResponse,
   ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
@@ -39,6 +40,8 @@ import {
 import { AdminDietReviewApprove } from '../application/use-cases/admin-diet-review-approve.use-case';
 import { AdminDietReviewReject } from '../application/use-cases/admin-diet-review-reject.use-case';
 import { AdminDietReviewView } from '../application/use-cases/admin-diet-review-view.use-case';
+import { AdminDietReviewsBulkApprove } from '../application/use-cases/admin-diet-reviews-bulk-approve.use-case';
+import { AdminDietReviewsExport } from '../application/use-cases/admin-diet-reviews-export.use-case';
 import { AdminDietReviewsList } from '../application/use-cases/admin-diet-reviews-list.use-case';
 import {
   DIET_REVIEW_REASONS,
@@ -49,11 +52,14 @@ import {
   DietReviewApproveRequest,
   DietReviewDecidedDto,
   DietReviewRejectRequest,
+  DietReviewsBulkApproveDto,
+  DietReviewsBulkApproveRequest,
   DietReviewsListDto,
   DietReviewViewDto,
 } from './diet-review.dto';
 import { closedBody, numericQuery, refusalWith } from './http-answers';
 import { ApiErrorBody } from './platform-product.dto';
+import { writeChunks } from './write-chunks';
 
 /**
  * The HTTP status of each refusal of the Diet review routes: a malformed request is 400; an
@@ -66,15 +72,42 @@ export const DIET_REVIEW_STATUS: Readonly<Record<string, number>> = Object.freez
   'diet-review.not-open': 409,
   'conflict.stale': 409,
   'diet-review.own-submission': 403,
+  'batch.too-large': 413,
   'access.unavailable': 503,
 });
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
 const UNAUTHORIZED = 'session.invalid (the cookie is cleared) or access.unauthenticated';
 
+const LIST_QUERIES = [
+  { name: 'status', enum: [...DIET_REVIEW_STATUSES, 'all'], description: '`open` by default.' },
+  {
+    name: 'reasons',
+    description: `Comma-separated, any of: ${DIET_REVIEW_REASONS.join(', ')}.`,
+  },
+  { name: 'sellerId', description: "One seller's products (uuid)." },
+  { name: 'scope', enum: ['platform', 'seller'] },
+  { name: 'openedFrom', description: 'ISO 8601 instant; opened at or after it (inclusive).' },
+  { name: 'openedTo', description: 'ISO 8601 instant; opened before it (exclusive).' },
+  {
+    name: 'q',
+    description:
+      'Search text, 2 to 100 characters after trimming: product code, product name (published, ' +
+      'Market default locale) or seller public store name; % and _ are matched as typed.',
+  },
+] as const;
+
+function ListQueries(): MethodDecorator {
+  return (target, key, descriptor) => {
+    for (const query of LIST_QUERIES) {
+      ApiQuery({ required: false, ...query })(target, key, descriptor);
+    }
+  };
+}
+
 /**
- * The Diet review queue over HTTP (diet and allergen DA2): list and read the rows, approve or
- * reject one. Admin routes read the admin session (`@ReadsSession`), so decisions need the CSRF
+ * The Diet review queue over HTTP (diet and allergen DA2, export and bulk approve DA3): list,
+ * export and read the rows, approve or reject one, approve up to 50. Admin routes read the admin session (`@ReadsSession`), so decisions need the CSRF
  * token and the admin panel's origin; JSON only, closed bodies. A thin adapter: one use case does
  * the work through its gate. Each route logs its outcome code, the Market and the correlation id
  * only (never a food value or the note).
@@ -90,6 +123,8 @@ export class DietReviewController {
     private readonly viewReview: AdminDietReviewView,
     private readonly approveReview: AdminDietReviewApprove,
     private readonly rejectReview: AdminDietReviewReject,
+    private readonly exportReviews: AdminDietReviewsExport,
+    private readonly bulkApproveReviews: AdminDietReviewsBulkApprove,
   ) {}
 
   @Get()
@@ -100,17 +135,10 @@ export class DietReviewController {
     description:
       'Needs catalog.product.view. `sort` (opened | decided), `direction` (asc default), `page` ' +
       '(1 to 20), `pageSize` (1 to 50) and `paging` (the Market "List paging" setting; `pages` ' +
-      'gives `total`). Filters compose. `totalOpen` is the tab count. Codes and names only: no ' +
-      'food value, never the note.',
+      'gives `total`). Filters compose. `totalOpen` is the tab count, `sellers` the seller ' +
+      'filter options. Codes and names only: no food value, never the note.',
   })
-  @ApiQuery({ name: 'status', required: false, enum: [...DIET_REVIEW_STATUSES, 'all'] })
-  @ApiQuery({
-    name: 'reasons',
-    required: false,
-    description: `Comma-separated, any of: ${DIET_REVIEW_REASONS.join(', ')}.`,
-  })
-  @ApiQuery({ name: 'sellerId', required: false, description: "One seller's products (uuid)." })
-  @ApiQuery({ name: 'scope', required: false, enum: ['platform', 'seller'] })
+  @ListQueries()
   @ApiQuery({ name: 'sort', required: false, enum: ['opened', 'decided'] })
   @ApiQuery({ name: 'direction', required: false, enum: ['asc', 'desc'] })
   @ApiQuery({ name: 'page', required: false, description: 'Page number, 1 to 20.' })
@@ -131,6 +159,107 @@ export class DietReviewController {
       ? (JSON.parse(JSON.stringify(result.value)) as DietReviewsListDto)
       : refusalWith(DIET_REVIEW_STATUS, result.error, response, context);
     return this.settle('catalog.admin-diet-reviews-list', context, outcome);
+  }
+
+  @Get('export')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Export the Diet review list as a file',
+    description:
+      'Needs catalog.product.view. The rows of the list for the same filters and sort, as csv ' +
+      '(default) or xlsx: diet_review_id, status, reasons, product_id, product_code, ' +
+      'product_name, scope, seller_id, store_name, opened_at, decided_at, reject_reason. Ids, ' +
+      'codes and names only: never a food value or the note. At most 1,000 rows (more is ' +
+      'batch.too-large). CSV: a text cell that starts with = + - @ gets a leading quote; XLSX ' +
+      'cells are strings.',
+  })
+  @ApiQuery({ name: 'format', required: false, enum: ['csv', 'xlsx'] })
+  @ApiQuery({ name: 'sort', required: false, enum: ['opened', 'decided'] })
+  @ApiQuery({ name: 'direction', required: false, enum: ['asc', 'desc'] })
+  @ListQueries()
+  @ApiOkResponse({
+    description:
+      'text/csv; charset=utf-8 (diet-reviews-<date>.csv) or ' +
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet (.xlsx), as an attachment',
+  })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiPayloadTooLargeResponse({ type: ApiErrorBody, description: 'batch.too-large' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async download(
+    @Call() context: CallContext,
+    @Res() response: Response,
+    @Query() query: Record<string, unknown>,
+  ): Promise<void> {
+    const result = await this.exportReviews.execute(context, query);
+    const log = (outcome: string): void =>
+      this.#logger.log({
+        msg: 'catalog.admin-diet-reviews-export',
+        outcome,
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+    if (!result.ok) {
+      const error = refusalWith(DIET_REVIEW_STATUS, result.error, response, context);
+      log((error.getResponse() as { code: string }).code);
+      response
+        .status(error.getStatus())
+        .setHeader('Cache-Control', 'no-store')
+        .json(error.getResponse());
+      return;
+    }
+    const { filename, contentType, chunks } = result.value;
+    response.status(200);
+    response.setHeader('Content-Type', contentType);
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      await writeChunks(response, chunks);
+      log('ok');
+    } catch {
+      log('stream-failed');
+      response.destroy();
+    }
+  }
+
+  @Post('bulk-approve')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Approve up to 50 rows of the Diet review list',
+    description:
+      'Needs catalog.product.approve; refused whole in a Login-as-Seller session. Each row runs ' +
+      'the single approve in its own unit; a row that is not decidable now ' +
+      '(diet-review.not-open, diet-review.not-found, conflict.stale, ' +
+      'diet-review.own-submission) is skipped with its code. No note; no bulk reject.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: DietReviewsBulkApproveRequest })
+  @ApiOkResponse({ type: DietReviewsBulkApproveDto })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiPayloadTooLargeResponse({ type: ApiErrorBody, description: 'batch.too-large (details.max)' })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async bulkApprove(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<DietReviewsBulkApproveDto> {
+    const input = closedBody(request, body, ['items']);
+    let outcome: DietReviewsBulkApproveDto | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.bulkApproveReviews.execute(context, { items: input.items });
+      outcome = result.ok
+        ? (JSON.parse(JSON.stringify(result.value)) as DietReviewsBulkApproveDto)
+        : refusalWith(DIET_REVIEW_STATUS, result.error, response, context);
+    }
+    return this.settle('catalog.admin-diet-reviews-bulk-approve', context, outcome);
   }
 
   @Get(':id')

@@ -84,6 +84,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     expect(subscriptions.names()).toEqual([
       // Blog package 1: a seller's blog access turned off with its live posts to come down.
       'blog.pause-seller-posts',
+      // Brands v2 phase 4: the result mail of a seller's brand proposal.
+      'catalog.brand-proposal-mail',
       // Categories C9a: SEL-26 switched off cancels the seller's pending category proposals.
       'catalog.cancel-pending-proposals-on-revoked',
       // Diet and allergen DA2: a published revision's food facts meet the Diet review queue.
@@ -206,6 +208,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.seller-access-approved-notice',
       'notifications.seller-access-reinstated-notice',
       'notifications.seller-activity-request-notice',
+      'notifications.seller-brand-proposal-notice',
       'notifications.seller-certificate-approved-notice',
       'notifications.seller-certificate-changes-notice',
       'notifications.seller-certificate-declined-notice',
@@ -273,6 +276,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'search.index-culture-mark-changed',
       'search.index-culture-status-changed',
       'search.index-deleted-offer',
+      // Diet and allergen DA2 part 3: a decided Diet review re-indexes the product's Offers.
+      'search.index-diet-review-decided',
+      'search.index-handled-allergens-changed',
       'search.index-issuer-deactivated',
       'search.index-listing-changed-offer',
       'search.index-moved-category',
@@ -416,6 +422,14 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     ]);
     expect(subscriptions.subscribersOf('catalog.product-resumed.v1')).toEqual([
       'search.index-resumed-product',
+    ]);
+    // A decided Diet review changes what diet facets a product's Offers carry (DA2 part 3).
+    expect(subscriptions.subscribersOf('catalog.diet-review-decided.v1')).toEqual([
+      'search.index-diet-review-decided',
+    ]);
+    // ... and so does a seller's shop-level "may contain" (decision P2).
+    expect(subscriptions.subscribersOf('sellers.handled-allergens-changed.v1')).toEqual([
+      'search.index-handled-allergens-changed',
     ]);
     expect(subscriptions.subscribersOf('catalog.offer-listing-changed.v1')).toEqual([
       'search.index-listing-changed-offer',

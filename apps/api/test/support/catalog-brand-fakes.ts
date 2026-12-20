@@ -18,6 +18,10 @@ import type {
   StoredBrandRendition,
 } from '../../src/modules/catalog/application/ports/brand-image.store';
 import type { BrandRepository } from '../../src/modules/catalog/application/ports/brand.repository';
+import type {
+  BrandPickCandidate,
+  BrandPicker,
+} from '../../src/modules/catalog/application/ports/brand-picker';
 import type { UnlinkedBrandNamesStore } from '../../src/modules/catalog/application/ports/unlinked-brand-names.store';
 import type {
   IgnoredNameRecord,
@@ -41,7 +45,7 @@ import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
  * facts the reader needs. It keeps the rules the database enforces: a unique slug, a unique alias
  * whatever its case, the version check on save.
  */
-export class MemoryBrands implements BrandRepository, BrandReader {
+export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
   readonly brands = new Map<string, BrandState>();
   readonly aliases = new Map<string, string>(); // lower(alias) -> brand id (original spelling kept below)
   readonly spellings = new Map<string, string>(); // lower(alias) -> alias
@@ -440,6 +444,56 @@ export class MemoryBrands implements BrandRepository, BrandReader {
 
   sellerHasOwnBrandProduct(market: MarketContext, sellerId: Id<'Seller'>): Promise<boolean> {
     return Promise.resolve(this.ownBrandSellers.has(`${market.marketId}:${sellerId}`));
+  }
+
+  proposalsBy(
+    _market: MarketContext,
+    sellerId: Id<'Seller'>,
+    limit: number,
+  ): Promise<readonly BrandState[]> {
+    return Promise.resolve(
+      [...this.brands.values()]
+        .filter((row) => row.proposedBySellerId === sellerId)
+        .sort(
+          (a, b) => Temporal.Instant.compare(b.createdAt, a.createdAt) || (a.id < b.id ? 1 : -1),
+        )
+        .slice(0, limit),
+    );
+  }
+
+  // BrandPicker (brands v2 phase 4): active brands only, the database's contains and order.
+  findActive(
+    _market: MarketContext,
+    search: string | null,
+    limit: number,
+  ): Promise<readonly BrandPickCandidate[]> {
+    const typed = search?.toLowerCase() ?? null;
+    const rows = [...this.brands.values()]
+      .filter((row) => row.status === 'active')
+      .filter(
+        (row) =>
+          typed === null ||
+          row.name.toLowerCase().includes(typed) ||
+          row.slug.includes(typed) ||
+          this.#aliasesOf(row.id).some((alias) => alias.toLowerCase().includes(typed)),
+      )
+      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : 1))
+      .slice(0, limit);
+    return Promise.resolve(rows.map((brand) => ({ brand, aliases: this.#aliasesOf(brand.id) })));
+  }
+
+  resolve(_market: MarketContext, value: string): Promise<BrandState | null> {
+    const name = value.replace(/\s+/gu, ' ').trim();
+    const active = [...this.brands.values()].filter((row) => row.status === 'active');
+    const exact = active.find((row) => row.name === name);
+    if (exact !== undefined) return Promise.resolve(exact);
+    const bySlug = active.find((row) => row.slug === name);
+    if (bySlug !== undefined) return Promise.resolve(bySlug);
+    const insensitive = active.filter((row) => row.name.toLowerCase() === name.toLowerCase());
+    if (insensitive.length === 1) return Promise.resolve(insensitive[0]!);
+    if (insensitive.length > 1) return Promise.resolve(null);
+    const owner = this.aliases.get(name.toLowerCase());
+    return Promise.resolve(active.find((row) => row.id === owner) ?? null);
   }
 
   #aliasesOf(brandId: string): string[] {

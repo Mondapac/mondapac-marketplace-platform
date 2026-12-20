@@ -126,6 +126,9 @@ function setUp() {
           Promise.resolve(counts.get(market.marketId) ?? new Map()),
       },
       manageProbe: new ServiceAreaManageProbe(gate),
+      serviceAreaRules: {
+        rulesOf: () => ({ postcodePattern: null, regions: new Map([['R1', []]]) }),
+      },
     }),
     history: new ServiceAreaHistory(gate, { unitOfWork, serviceAreaStore: store, actors }),
   };
@@ -360,6 +363,7 @@ describe.each(TEST_MARKET_IDS)('service area switches (%s)', (code) => {
     expect(result).toEqual(
       ok({
         canManage: true,
+        regions: ['R1'],
         areas: [
           {
             code: 'harbour',

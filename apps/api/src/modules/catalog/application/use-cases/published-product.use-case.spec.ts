@@ -86,6 +86,8 @@ describe.each(TEST_MARKETS)('publishedProduct in market %s', (code) => {
     offerListings: undefined as never,
     offerListingsSystem: undefined as never,
     offerBadges: undefined as never,
+    dietFacts: undefined as never,
+    dietFactsSystem: undefined as never,
     brandProductIds: undefined as never,
     publishedProduct: new PublishedProductQuery(gate, {
       unitOfWork,

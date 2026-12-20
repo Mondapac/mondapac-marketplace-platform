@@ -1,5 +1,6 @@
 import type { Id } from '@mondapac/shared-kernel';
 import { SellerAccessReinstated, SellerAccessSuspended } from '../../../identity';
+import { HandledAllergensChangedEvent } from '../../../sellers';
 import {
   subscription,
   type RegisteredSubscription,
@@ -9,6 +10,7 @@ import type { SyncOfferDocuments } from '../../application/use-cases/sync-offer-
 /** The subscriber names: also the `subscriber` of each delivery. */
 export const UNINDEX_ON_SELLER_SUSPENDED_SUBSCRIBER = 'search.unindex-suspended-seller';
 export const INDEX_ON_SELLER_REINSTATED_SUBSCRIBER = 'search.index-reinstated-seller';
+export const INDEX_ON_HANDLED_ALLERGENS_SUBSCRIBER = 'search.index-handled-allergens-changed';
 
 /**
  * Search's subscriptions to identity's seller access (seller operations P-D): a suspended
@@ -16,7 +18,9 @@ export const INDEX_ON_SELLER_REINSTATED_SUBSCRIBER = 'search.index-reinstated-se
  * name the seller; `SyncOfferDocuments` re-reads catalog and the may-sell contract, so a repeated
  * or out-of-order delivery converges on the seller's current state. A refusal throws, so the
  * delivery is retried. The public reads check the may-sell contract on every request too; this
- * keeps a suspended seller's matches from crowding search pages and shelves.
+ * keeps a suspended seller's matches from crowding search pages and shelves. A change of the
+ * allergens the seller handles on site (sellers' `handled-allergens-changed`, DA2 part 3) re-syncs
+ * the seller's indexed Offers too, so their "may contain" and "free from" facets follow.
  */
 export function sellerAccessIndexSubscriptions(sync: SyncOfferDocuments): RegisteredSubscription[] {
   const run = async (
@@ -45,6 +49,13 @@ export function sellerAccessIndexSubscriptions(sync: SyncOfferDocuments): Regist
       inbox: 'none',
       handle: (event, _delivery, context) =>
         run(INDEX_ON_SELLER_REINSTATED_SUBSCRIBER, context, event.payload.sellerId as Id<'Seller'>),
+    }),
+    subscription({
+      name: INDEX_ON_HANDLED_ALLERGENS_SUBSCRIBER,
+      event: HandledAllergensChangedEvent,
+      inbox: 'none',
+      handle: (event, _delivery, context) =>
+        run(INDEX_ON_HANDLED_ALLERGENS_SUBSCRIBER, context, event.payload.sellerId as Id<'Seller'>),
     }),
   ];
 }

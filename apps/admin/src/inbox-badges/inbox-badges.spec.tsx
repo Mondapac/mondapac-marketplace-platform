@@ -10,6 +10,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../api/client.ts';
 import { adminNav } from '../nav.ts';
 import {
+  DIET_REVIEWS_BADGE_PATH,
   INBOX_BADGE_SOURCES,
   inboxBadgesFromQueues,
   workQueueBadge,
@@ -190,7 +191,7 @@ describe('InboxNavBadges', () => {
     mount(true, true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'work-queue=-/-;inbox-seller-requests=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info;shipments=-/-;orders=-/-',
+        'work-queue=-/-;inbox-seller-requests=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info;inbox-diet-reviews=-/-;shipments=-/-;orders=-/-',
       ),
     );
   });
@@ -258,9 +259,10 @@ describe('InboxNavBadges', () => {
     mount(true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'work-queue=2/critical;inbox-seller-requests=4/critical;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info;shipments=-/-;orders=-/-',
+        'work-queue=2/critical;inbox-seller-requests=4/critical;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info;inbox-diet-reviews=6/info;shipments=-/-;orders=-/-',
       ),
     );
+    expect(call).toHaveBeenCalledWith('GET', DIET_REVIEWS_BADGE_PATH);
   });
 
   it('shows nothing when a read fails', async () => {
@@ -269,7 +271,7 @@ describe('InboxNavBadges', () => {
       failure: { status: 500, code: 'x' },
     });
     mount(true, true);
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(6));
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(7));
     expect(screen.getByRole('status').textContent).not.toMatch(/=\d/);
   });
 });

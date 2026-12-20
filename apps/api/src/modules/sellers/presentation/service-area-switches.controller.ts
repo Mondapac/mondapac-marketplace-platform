@@ -78,6 +78,7 @@ export class ServiceAreaSwitchesController {
     if (!result.ok) throw errorOf(result.error, response);
     return {
       canManage: result.value.canManage,
+      regions: [...result.value.regions],
       areas: result.value.areas.map((area) => ({ ...area, postcodes: [...area.postcodes] })),
     };
   }

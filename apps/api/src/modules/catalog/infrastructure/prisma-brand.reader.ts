@@ -340,4 +340,17 @@ export class PrismaBrandReader implements BrandReader {
     });
     return row !== null;
   }
+
+  async proposalsBy(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    limit: number,
+  ): Promise<readonly BrandState[]> {
+    const rows = await this.prisma.tx(market).catalogBrand.findMany({
+      where: { proposedBySellerId: sellerId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return rows.map(brandStateOf);
+  }
 }
