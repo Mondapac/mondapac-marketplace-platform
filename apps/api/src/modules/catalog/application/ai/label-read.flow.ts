@@ -119,6 +119,12 @@ async function availabilityOf(
     const answer = await deps.labelModel.availability(context, caller.sellerId);
     return answer === 'on' ? 'on' : answer === 'over-budget' ? 'paused' : 'off';
   } catch {
+    // Off on any error (R8); the warning carries no message of the error, codes only.
+    logger.warn({
+      msg: 'catalog.food-label-read-availability-failed',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
     return 'off';
   }
 }
@@ -238,7 +244,9 @@ function photoOf(body: unknown): Result<Buffer, LabelReadFailure> {
 /**
  * One reading. Order: who (a seller user, not acting-as), the body, the Market's method switch and
  * the gateway (off: by hand), the Market's allergen list, the limits, the photo decoded and written
- * again from its pixels, the model call outside any unit of work, then the strict parse.
+ * again from its pixels, the model call outside any unit of work, then the strict parse. The limits
+ * are counted before the decode on purpose: decoding is the costly step, so a burst of bad photos
+ * spends the caller's own counters, not the server's CPU.
  */
 export async function readFoodLabel(
   deps: LabelReadDependencies,

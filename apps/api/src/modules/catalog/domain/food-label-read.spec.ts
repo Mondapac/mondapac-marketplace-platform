@@ -103,6 +103,14 @@ describe('food label read answer', () => {
     ).toEqual({ ok: false, error: 'food-label.nothing-read' });
   });
 
+  it('drops soft hyphens and invisible tag characters', () => {
+    const hidden = 'Su\u00adgar' + String.fromCodePoint(0xe0041, 0xe0042) + ', milk';
+    expect(labelDraftOf(answer({ ingredients: hidden }), ALLOWED)).toMatchObject({
+      ok: true,
+      value: { ingredients: 'Sugar, milk' },
+    });
+  });
+
   it('reads a fenced answer', () => {
     expect(labelDraftOf('```json\n{"contains":["gluten"]}\n```', ALLOWED)).toMatchObject({
       ok: true,

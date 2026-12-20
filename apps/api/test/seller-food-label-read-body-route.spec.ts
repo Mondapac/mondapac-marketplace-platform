@@ -1,4 +1,5 @@
 import { isSellerFoodLabelReadRequest } from '../src/configure-app';
+import { LABEL_PHOTO_MAX_BYTES } from '../src/modules/catalog/domain/food-label-read';
 import { FOOD_LABEL_READ_STATUS } from '../src/modules/catalog/presentation/food-label-read.controller';
 
 // Which requests get the photo body parser of the label photo reading (DA2 part 5): that one route,
@@ -31,6 +32,11 @@ describe('seller food label read body route', () => {
     ['POST', '/catalog/seller/food-facts'],
   ])('does not give it to %s %s', (method, url) => {
     expect(isSellerFoodLabelReadRequest(method, url, SELLER)).toBe(false);
+  });
+
+  it('takes the largest photo the flow accepts within the photo body limit (5800 KiB)', () => {
+    const largest = Math.ceil(LABEL_PHOTO_MAX_BYTES / 3) * 4 + '{"data":""}'.length;
+    expect(largest).toBeLessThanOrEqual(5800 * 1024);
   });
 
   it('maps every refusal of the label read routes to its status', () => {

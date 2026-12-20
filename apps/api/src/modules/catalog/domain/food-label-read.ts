@@ -115,12 +115,15 @@ export type LabelReadAnswerFailure =
   | 'food-label.nothing-read';
 
 /**
- * Whether a character must not reach a value: a control character, a bidi override or isolate, or
- * a zero-width mark (they can reorder or hide text in the seller's form).
+ * Whether a character must not reach a value: a control character, a bidi override or isolate, a
+ * zero-width mark, a soft hyphen or a tag character (they can reorder or hide text in the seller's
+ * form).
  */
 function unsafe(code: number): boolean {
   return (
     code <= 0x08 ||
+    code === 0x00ad ||
+    (code >= 0xe0000 && code <= 0xe007f) ||
     (code >= 0x0b && code <= 0x1f) ||
     (code >= 0x7f && code <= 0x9f) ||
     code === 0x061c ||
