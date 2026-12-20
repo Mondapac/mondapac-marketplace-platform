@@ -1,5 +1,5 @@
 import { ServiceAreaArchiveCheck } from '../application/use-cases/service-area-archive-check.use-case';
-import type { SellerMoveSummary } from '../application/service-areas/seller-moves';
+import type { SellerMoveSummary } from '../application/use-cases/service-area-archive-check.use-case';
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,

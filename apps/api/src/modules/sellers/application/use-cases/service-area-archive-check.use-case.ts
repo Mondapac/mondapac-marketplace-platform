@@ -11,6 +11,9 @@ import {
 } from '../service-areas/area-editor';
 import { summaryOf, type SellerMoveSummary } from '../service-areas/seller-moves';
 
+/** The sellers a change moves, as the controllers answer them (they import use cases only). */
+export type { SellerMoveSummary };
+
 /** What archiving an area would do to its sellers; nothing is written. */
 export interface ServiceAreaArchiveCheckResult {
   readonly code: string;
