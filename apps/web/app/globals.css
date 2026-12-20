@@ -13653,6 +13653,75 @@ button.login {
   background: var(--sf-mist);
   color: var(--sf-teal);
 }
+/* Report a mistake: a quiet line under the facts; its form opens in place (DA4). */
+.fd-report {
+  margin: 12px 0 0;
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+}
+.fd-report a,
+.fd-report-open {
+  color: var(--sf-teal);
+  font-weight: 700;
+}
+.fd-report-open {
+  min-block-size: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.fd-reported {
+  color: var(--sf-ok-ink);
+}
+.fd-report-form {
+  margin-top: 12px;
+}
+.fd-report-form fieldset {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+}
+.fd-report-form legend {
+  padding-inline: 4px;
+  font-weight: 700;
+}
+.fd-report-form label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  cursor: pointer;
+}
+.fd-report-form input[type='radio'] {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  accent-color: var(--sf-teal);
+}
+.fd-report-note {
+  margin: 4px 0;
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.fd-report-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fd-report-err {
+  margin: 8px 0 0;
+  color: var(--sf-error-ink);
+}
+.fd-report-err a {
+  color: var(--sf-teal);
+  font-weight: 700;
+}
 .fd-prefs {
   margin-top: 12px;
 }

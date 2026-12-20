@@ -18,6 +18,7 @@ import {
   type OfferFood,
   type ProductFoodRead,
 } from './food-facts.ts';
+import { FoodReport } from './food-report.tsx';
 import { useSelected } from './selected-offer.tsx';
 import type { FoodTexts } from './food-texts.ts';
 
@@ -110,6 +111,8 @@ export function FoodSection({
             {panel === null ? null : (
               <NutritionPart panel={panel} facts={facts} names={names} productName={product.name} />
             )}
+            {/* A product without any fact has nothing to report (the API answers not found). */}
+            {facts.recorded || panel !== null ? <FoodReport productId={product.id} /> : null}
           </>
         )}
         {prefs}
