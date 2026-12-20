@@ -78,12 +78,12 @@ describe('FacadeFoodFilters', () => {
     const asked: string[] = [];
     const source = new FacadeFoodFilters(
       settingsOf(true),
-      catalogOf(((_c: CallContext, locale: string) => {
+      catalogOf((_c: CallContext, locale: string) => {
         asked.push(locale);
         return Promise.resolve(
           ok({ ...vocabulary, locale: 'ja', allergens: [{ code: 'milk', name: '乳' }] }),
         );
-      })),
+      }),
     );
     const answer = await source.foodFilters(context, 'ja');
     expect(asked).toEqual(['ja']);
