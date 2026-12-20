@@ -63,6 +63,8 @@
   { "name": "catalog.category-tree-system", "rule": "system" },
   { "name": "catalog.cultures-by-ids", "rule": "anonymous" },
   { "name": "catalog.cultures-by-ids-system", "rule": "system" },
+  { "name": "catalog.diet-facts", "rule": "anonymous" },
+  { "name": "catalog.diet-facts-system", "rule": "system" },
   { "name": "catalog.diet-review-intake", "rule": "system" },
   { "name": "catalog.expire-relaxation-requests", "rule": "system" },
   { "name": "catalog.offer-badges", "rule": "anonymous" },

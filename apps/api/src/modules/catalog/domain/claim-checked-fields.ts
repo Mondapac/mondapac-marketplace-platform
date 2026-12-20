@@ -337,6 +337,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
       'ids, codes, a fingerprint and the admin note (never shown to a buyer or the seller)',
   },
   DietReview: { noCustomerText: 'aggregate class around DietReviewState' },
+  DietFactsReviewState: { noCustomerText: 'a flag and a decision code of the queue' },
   VocabularyOption: {
     noCustomerText:
       'a copy of an AttributeOption read back for the buyer; the labels are checked where the option is saved',
@@ -644,6 +645,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
       "a locale, a kind and the product's own stored description detail, read back to its form",
   },
   CatalogBatchTooLarge: { noCustomerText: 'refusal code' },
+  CatalogUnavailable: { noCustomerText: 'refusal code' },
   CategoryAttributeLinkState: { noCustomerText: 'ids, attribute codes and counts; no text' },
   EffectiveAttributes: { noCustomerText: 'ids and attribute codes of a resolution; no text' },
   EffectiveFilter: { noCustomerText: 'an attribute code and a category id; no text' },

@@ -735,6 +735,34 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   the 5% sample, so a few rows per food product a year; decided rows stay as history. Not yet:
   the event that reindexes search after a decision (DA2).
 
+## Diet facts for buyers (diet and allergen plan, DA2 part 2, 2026-12-19)
+
+- **`CatalogFacade.dietFacts(context, offerIds)`** (at most 200 ids; rule `anonymous` for request
+  actors, `system` for jobs, `catalog.diet-facts[-system]`): per published Offer, the facts of its
+  product's PUBLISHED revision. `recorded: false` when the product holds no food facts (never read
+  as "free from anything"). In-process only; search (part 3) and the assistant use it.
+- **What shows.** "Contains" and "may contain" at once (every known allergen code, in the shared
+  list's order, even one the Market no longer offers: hiding a declared allergen is never safe).
+  The complete statement, "free from" and the diet labels only when the facts need no review or the
+  latest decision on these very facts approved them, and no row with them is open
+  (`permissiveFactsShown`). Whether they need review is worked out at read time with the intake's
+  rules (Hassan on PR 1962): a product the intake has not reached yet hides them too; a sampler
+  error counts as drawn; a review state the read did not answer counts as open.
+- **"Free from"** = the Market's allergen list (the active options of the published `food-contains`
+  definition) minus "contains" and the effective "may contain"; only with a complete statement.
+- **Shop level** (decision P2): the seller's `handledAllergensOf` is added to "may contain" on every
+  Offer whose goods are handled on site: any handling but `SEALED_ORIGINAL`, and an Offer with no
+  handling yet (fail closed). If the sellers' read fails, the whole call is `catalog.unavailable`.
+- **Diet labels and the shop level.** An approved "vegan" can show beside a shop-level "may contain
+  milk": a precautionary "may contain" does not cancel a diet declaration (the usual label practice),
+  and "free from" already leaves the shop level out. The buyer's own allergy check (DA4) reads
+  "may contain" separately.
+- **Computed labels** (low-sugar, low-salt, low-carb) come from the nutrition panel and the
+  Market's thresholds (`SettingsFacade.foodDataSettings`); a failed read means no label.
+- **Not here.** The buyer display switch `food-buyer-display` (PR 1967) is applied where the facts
+  are shown (storefront, search filters), not in this facade.
+
+
 ## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)
 
 - **Read.** `GET /catalog/food-vocabulary?locale=` (use case `catalog.public-food-vocabulary`, rule
