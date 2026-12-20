@@ -1,4 +1,4 @@
--- Reverts 20261219230000_service_area_fleets. A history row of kind `fleets` blocks the old
+-- Reverts 20261220010000_service_area_fleets. A history row of kind `fleets` blocks the old
 -- check: the down migration then fails, as it should (history is never deleted).
 SET lock_timeout = '5s';
 

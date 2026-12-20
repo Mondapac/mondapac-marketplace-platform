@@ -198,7 +198,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // is read and seeded; phase 2 (20261219050000_service_area_switch_grant) adds the switches'
     // column UPDATE grant; phase 3 (20261219220000_service_area_edit_grant) the names, region and
     // archive columns, the postcode-entry DELETE and the outline rebuild; phase 5
-    // (20261219230000_service_area_fleets) the fleets per area (an edit replaces them) and the
+    // (20261220010000_service_area_fleets) the fleets per area (an edit replaces them) and the
     // once-per-Market fleet seed marker. History is insert-only (trigger), code never in a grant.
     'platform.service_areas': {
       table: ['INSERT', 'SELECT'],

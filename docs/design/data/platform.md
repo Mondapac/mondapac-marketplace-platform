@@ -1372,7 +1372,7 @@ Migration `20261219020000_platform_service_areas`; models `ServiceArea*` in
   seller sign-up, the map, promotions' zone) catch it and answer "outside every area"; the
   seller's address save and file submit abort. Cross-area lanes stay in `config/service-areas/`.
   `GET shipping/delivery-area-map` is counted per origin in the `default` class.
-- Fleets per area (phase 5, `20261219230000_service_area_fleets`): only each city fleet's list of
+- Fleets per area (phase 5, `20261220010000_service_area_fleets`): only each city fleet's list of
   areas lives here; whether a fleet is on, its contract, limits, modes and credentials stay in
   `config/markets/<MARKET>.json`. `fleet_code` is a `shipping` fleet code (CHECK
   `^[a-z][a-z0-9_]{0,31}$`; the area form accepts only the city fleets the Market configures, never
