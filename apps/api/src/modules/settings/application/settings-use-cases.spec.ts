@@ -1397,6 +1397,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       'assistant.seller-chat': true,
       'assistant.seller-extract': true,
       'assistant.seller-read-file': true,
+      'catalog.label-read': true,
     };
 
     it('shows the stop off and every cap none by default (the evaluation budget 0, G4c; the buyer chat its own defaults, G4d2); the gateway reads no other cap and no stop', async () => {
@@ -1419,6 +1420,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ['ai-capability-assistant-seller-chat', 'on', 0],
         ['ai-capability-assistant-seller-extract', 'on', 0],
         ['ai-capability-assistant-seller-read-file', 'on', 0],
+        ['ai-capability-catalog-label-read', 'on', 0],
       ]);
       expect(await controls()).toEqual({
         stopped: false,
@@ -2139,6 +2141,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         'assistant.seller-chat': true,
         'assistant.seller-extract': true,
         'assistant.seller-read-file': true,
+        'catalog.label-read': true,
       });
     });
 
@@ -4147,8 +4150,8 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         expect(await facade().foodDataSettings(context)).toEqual({
           buyerDisplay: true,
           labelPhoto: true,
-          // AI capability not registered yet (DA2): the form keeps manual entry.
-          labelReadReady: false,
+          // The capability's switch (DA2) is on by default; the gateway still checks its gates.
+          labelReadReady: true,
           barcode: false,
           thresholds: { lowSugarMax: 4, lowSaltMax: 120, lowCarbMax: 5 },
           freeFromCoveragePercent: 60,
@@ -4225,15 +4228,12 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(await saveFood({ changes }, sellerCtx())).toMatchObject({ ok: false });
     });
 
-    it('fails closed: the label reading is not ready until its capability switch exists', async () => {
+    it('is ready once the method is on, its capability switch being on by default (DA2)', async () => {
       await saveFood({
         changes: [{ code: 'food-entry-label-photo', value: 'on', expectedVersion: 0 }],
       });
       const view = await viewFood();
-      expect(view.ok && view.value.labelRead).toEqual({
-        ready: false,
-        reason: 'capability-missing',
-      });
+      expect(view.ok && view.value.labelRead).toEqual({ ready: true, reason: null });
     });
 
     it('answers every safe value when the store cannot be read', async () => {
@@ -5330,8 +5330,12 @@ describe('food data settings', () => {
       ready: false,
       reason: 'ai-stopped',
     });
-    // No switch for catalog.label-read is registered yet (DA2 adds it).
-    expect(labelReadStatus({}, true)).toEqual({ ready: false, reason: 'capability-missing' });
+    // The switch of catalog.label-read (DA2) is on by default; any other stored value is off.
+    expect(labelReadStatus({}, true)).toEqual({ ready: true, reason: null });
+    expect(labelReadStatus({ 'ai-capability-catalog-label-read': 'off' }, true)).toEqual({
+      ready: false,
+      reason: 'capability-off',
+    });
   });
 
   it('allows the barcode lookup on only once its licence is cleared', () => {

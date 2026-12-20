@@ -19,6 +19,9 @@ export const RATE_COUNTER_KINDS = [
   'import-photo.seller.day',
   'import-photo.seller.minute',
   'import-start.seller.day',
+  'label-read.account.minute',
+  'label-read.market.day',
+  'label-read.seller.day',
   'photo-upload.seller.day',
   'platform-import-check.account.day',
   'platform-import-check.account.hour',
@@ -159,6 +162,22 @@ export const ADMIN_AI_DRAFT_LIMITS: readonly RateLimit[] = Object.freeze([
  */
 export const MARKET_AI_DRAFT_LIMITS: readonly RateLimit[] = Object.freeze([
   { kind: 'ai-suggest.market.day', limit: MARKET_AI_DRAFTS_PER_DAY, windowMinutes: MARKET_DAY },
+]);
+
+/**
+ * Readings of a label photo (diet and allergen plan 8b, DA2 part 5): a burst cap of 6 a minute per
+ * account and 40 a day per seller (all its accounts together), then a Market ceiling of
+ * {@link MARKET_LABEL_READS_PER_DAY} for every seller together, counted only once the seller's own
+ * counters allowed the reading (as the writer's, Hassan M3). The day counters are keyed with the
+ * Market's date. The gateway's spend caps (Market, seller, capability) apply on top (R8).
+ */
+export const MARKET_LABEL_READS_PER_DAY = 1000;
+export const SELLER_LABEL_READ_LIMITS: readonly RateLimit[] = Object.freeze([
+  { kind: 'label-read.account.minute', limit: 6, windowMinutes: 1 },
+  { kind: 'label-read.seller.day', limit: 40, windowMinutes: MARKET_DAY },
+]);
+export const MARKET_LABEL_READ_LIMITS: readonly RateLimit[] = Object.freeze([
+  { kind: 'label-read.market.day', limit: MARKET_LABEL_READS_PER_DAY, windowMinutes: MARKET_DAY },
 ]);
 
 /** Category proposals per seller (categories C9a), on top of the pending cap: 20 a day. */

@@ -43,7 +43,7 @@ export function isCarrierWebhookPath(url: string | undefined): boolean {
 }
 
 /** A base64 photo of 4 MiB is 5.6 million characters; the rest is the JSON around it. */
-const PRODUCT_IMAGE_BODY_LIMIT = '5800kb';
+export const PRODUCT_IMAGE_BODY_LIMIT = '5800kb';
 /** One site logo picture of at most 2 MiB as base64 (about 2.8 MB), plus the closed body. */
 const SITE_LOGO_BODY_LIMIT = '3000kb';
 const PRODUCT_IMAGE_PATH = /^\/catalog\/seller\/products\/[0-9a-fA-F-]{36}\/images\/?(?:\?.*)?$/;
@@ -513,6 +513,24 @@ export function isSellerPriceListRequest(
   );
 }
 
+// The label photo reading of the seller's Food facts card (diet and allergen plan 8b, DA2 part 5):
+// one base64 photo of at most 4 MiB in a JSON body, read as bytes (the controller parses the JSON
+// itself). Only this route, only as POST, only with a seller session cookie and the CSRF header.
+const SELLER_FOOD_LABEL_READ_PATH = /^\/catalog\/seller\/food-facts\/label-read\/?(?:\?.*)?$/;
+
+export function isSellerFoodLabelReadRequest(
+  method: string | undefined,
+  url: string | undefined,
+  headers: IncomingHttpHeaders = {},
+): boolean {
+  return (
+    method === 'POST' &&
+    url !== undefined &&
+    SELLER_FOOD_LABEL_READ_PATH.test(url) &&
+    carriesSellerSessionAndCsrf(headers)
+  );
+}
+
 export function isSellerImportUploadRequest(
   method: string | undefined,
   url: string | undefined,
@@ -726,6 +744,12 @@ export function configureApp(app: NestExpressApplication): void {
   });
   app.useBodyParser('raw', {
     type: (request) => isSellerImportPhotoRequest(request.method, request.url, request.headers),
+    limit: PRODUCT_IMAGE_BODY_LIMIT,
+    inflate: false,
+  });
+  // A label photo of the Food facts card takes the photo body, under the same pre-filter (DA2).
+  app.useBodyParser('raw', {
+    type: (request) => isSellerFoodLabelReadRequest(request.method, request.url, request.headers),
     limit: PRODUCT_IMAGE_BODY_LIMIT,
     inflate: false,
   });

@@ -3,7 +3,9 @@ import {
   ADD_SIZES_LIMITS,
   CLAIM_TEXT_CHECK_LIMITS,
   DRAFT_SAVE_LIMITS,
+  MARKET_LABEL_READ_LIMITS,
   RATE_COUNTER_KINDS,
+  SELLER_LABEL_READ_LIMITS,
   SUBMIT_LIMITS,
   rateVerdict,
   windowRestartBefore,
@@ -41,6 +43,8 @@ describe('catalog rate limits', () => {
       ...SUBMIT_LIMITS,
       ...CLAIM_TEXT_CHECK_LIMITS,
       ...ADD_SIZES_LIMITS,
+      ...SELLER_LABEL_READ_LIMITS,
+      ...MARKET_LABEL_READ_LIMITS,
     ]) {
       expect(RATE_COUNTER_KINDS).toContain(limit.kind);
     }

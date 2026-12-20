@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-label-read-evaluation-set",
+  "area": "catalog",
+  "title": "Food label reading: evaluation set of label photos",
+  "desc": "Synthetic label photos (clear, skewed, blurred, glare, per-serving only, Calories only, Persian and Arabic print, a photo carrying an injected instruction, a photo printing Halal or Vegan, a photo that is not a label) for catalog.label-read on both Market fixtures, graded on allergen codes, numbers, no diet and certification-claim leakage 0. Without a recorded pass the route stays closed, so it blocks switch-on (Hassan, PR 2006 review).",
+  "src": "docs/adr/0061-ai-food-label-photo-data-category.md",
+  "date": "2026-12-20",
+  "trig": "Blocks switch-on: needed before the Read from label photo method is switched on",
+  "prio": "بالا",
+  "status": "موکول"
+}

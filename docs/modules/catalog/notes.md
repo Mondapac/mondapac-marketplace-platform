@@ -924,6 +924,32 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   unique (market, product, facts_hash, account), the account id of identity without a key.
 - **Storefront.** The button and the relay allow-list entry come with DA4.
 
+## Food label photo reading (diet and allergen plan 8b, DA2 part 5, 2026-12-20)
+
+ADR-0061. A seller gives a photo of a food pack's label; the AI capability `catalog.label-read`
+(vision, seller-scoped, no tools, data category `product-label`) copies what is printed into a
+draft of the Food facts card. Nothing is stored; the seller panel puts each value into the form
+marked "Read from label" and it is kept only when the seller saves the form.
+
+- `GET catalog/seller/food-facts/label-read`: `{available, reason: off|paused|null, resetZone}`.
+  Available only while the Market's `food-entry-label-photo` method is on, the AI emergency stop is
+  off, `ai-capability-catalog-label-read` is on, and the gateway answers on for the seller.
+- `POST catalog/seller/food-facts/label-read` `{data}` (base64 JPEG, PNG or WebP, at most 4 MiB,
+  at least 400 px; photo body parser, seller cookie and CSRF only): `{contains, mayContain,
+  ingredients, basis, nutrition: {energy, protein, fatTotal, fatSaturated, carbohydrate, sugars,
+  sodium}, servingSize, promptVersion}`. Codes are the Market's `food-contains` options in their
+  order; an allergen is never in both lists; every nutrient is null without a basis. No diet and
+  no "statement complete" is ever read.
+- Refusals: `food-label.read-off` 409 (enter by hand), `food-label.paused` 409 (spend cap),
+  `food-label.limit-reached` 429 (`details.resetZone`), `request.throttled` 429, `file.*`
+  413/415/422 (`file.busy` 503), `food-label.unreadable` / `food-label.nothing-read` 422,
+  `food-label.failed` 503. Rule `catalog.own-product.edit`; acting-as refused.
+- The photo is decoded and written again as a JPEG of at most 2048 px (no metadata reaches the
+  model). Counters `label-read.account.minute` (6), `label-read.seller.day` (40),
+  `label-read.market.day` (1,000).
+- Deferred: FE-20261220-label-read-evaluation-set, FE-20261220-label-read-admin,
+  FE-20261220-label-read-mismatch.
+
 ## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)
 
 - **Read.** `GET /catalog/food-vocabulary?locale=` (use case `catalog.public-food-vocabulary`, rule

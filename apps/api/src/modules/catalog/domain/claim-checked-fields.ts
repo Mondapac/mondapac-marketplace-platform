@@ -354,6 +354,10 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   FoodVocabularyEntry: { noCustomerText: 'a kernel code and the label of its AttributeOption' },
   FoodVocabularyGroup: { noCustomerText: 'kernel codes' },
   FoodVocabulary: { noCustomerText: 'lists of FoodVocabularyEntry and FoodVocabularyGroup, codes' },
+  LabelReadDraft: {
+    noCustomerText:
+      'a draft read from a label photo for the seller to check; nothing is stored, and the form saves its values through the usual claim-checked product save',
+  },
   SellUnitOutcome: { noCustomerText: 'lists of SellUnitState' },
   ImportColumn: { noCustomerText: 'fixed header names of the import template' },
   IgnoredColumn: { noCustomerText: 'a header of the file, shown to the admin only' },

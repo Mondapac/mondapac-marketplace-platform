@@ -818,6 +818,14 @@ import { AdminAiModelSetup } from './application/use-cases/admin-ai-model-setup.
 import { AdminDescriptionDraft } from './application/use-cases/admin-description-draft.use-case';
 import { AdminDescriptionWriterStatus } from './application/use-cases/admin-description-writer-status.use-case';
 import { OwnDescriptionDraft } from './application/use-cases/own-description-draft.use-case';
+import { OwnFoodLabelRead } from './application/use-cases/own-food-label-read.use-case';
+import { OwnFoodLabelReadStatus } from './application/use-cases/own-food-label-read-status.use-case';
+import {
+  LABEL_PHOTO_PREPARER,
+  LABEL_READ_MODEL,
+  LABEL_READ_SWITCH,
+} from './application/ports/label-read';
+import { FoodLabelReadController } from './presentation/food-label-read.controller';
 import { OwnDescriptionWriterStatus } from './application/use-cases/own-description-writer-status.use-case';
 import {
   AdminDescriptionWriterController,
@@ -887,6 +895,9 @@ const PORT = {
   aiSuggestions: AI_LISTING_SUGGESTION_REPOSITORY,
   model: DESCRIPTION_WRITER_MODEL,
   switches: DESCRIPTION_WRITER_SWITCHES,
+  labelModel: LABEL_READ_MODEL,
+  labelSwitch: LABEL_READ_SWITCH,
+  labelPhotos: LABEL_PHOTO_PREPARER,
   calendar: MARKET_DAY_CALENDAR,
   categories: PLATFORM_CATEGORY_REPOSITORY,
   seed: CATEGORY_SEED,
@@ -1462,6 +1473,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     OwnCategoryProposalController,
     CategoryProposalAdminController,
     OwnDescriptionWriterController,
+    FoodLabelReadController,
     AdminDescriptionWriterController,
     OwnBusinessActivitiesController,
   ],
@@ -1675,6 +1687,28 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       products: true,
       aiSuggestions: true,
       ids: true,
+    }),
+    useCaseProvider(OwnFoodLabelReadStatus, {
+      unitOfWork: true,
+      counters: true,
+      counterKeys: true,
+      clock: true,
+      calendar: true,
+      labelModel: true,
+      labelSwitch: true,
+      labelPhotos: true,
+      foodVocabulary: true,
+    }),
+    useCaseProvider(OwnFoodLabelRead, {
+      unitOfWork: true,
+      counters: true,
+      counterKeys: true,
+      clock: true,
+      calendar: true,
+      labelModel: true,
+      labelSwitch: true,
+      labelPhotos: true,
+      foodVocabulary: true,
     }),
     useCaseProvider(AdminDescriptionWriterStatus, {
       unitOfWork: true,
