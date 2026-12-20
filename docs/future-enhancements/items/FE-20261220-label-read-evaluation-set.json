@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-label-read-evaluation-set",
+  "area": "catalog",
+  "title": "Food label reading: evaluation set of label photos",
+  "desc": "Synthetic label photos (clear, skewed, blurred, glare, per-serving only, Calories only, Persian and Arabic print, a photo carrying an injected instruction, a photo that is not a label) for catalog.label-read, graded on allergen codes, numbers and no diet. Without a recorded pass the route stays closed, so it is needed before switch-on.",
+  "src": "docs/adr/0061-ai-food-label-photo-data-category.md",
+  "date": "2026-12-20",
+  "trig": "Before the Read from label photo method is switched on",
+  "prio": "بالا",
+  "status": "موکول"
+}

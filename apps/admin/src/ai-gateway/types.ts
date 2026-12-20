@@ -35,6 +35,7 @@ export const CAPABILITY_CODES = [
   'ai-capability-assistant-seller-chat',
   'ai-capability-assistant-seller-extract',
   'ai-capability-assistant-seller-read-file',
+  'ai-capability-catalog-label-read',
 ] as const;
 
 /** The settings whose history the page can show and restore. */
