@@ -2,10 +2,10 @@
   "id": "FE-20261220-diet-report-race-tests",
   "area": "catalog",
   "title": "Buyer diet reports: tests of the untested paths",
-  "desc": "Tests still missing for catalog.report-diet-mistake: the 24-hour window edge of the daily cap, the supersede branch for an open row of older facts, the same buyer twice at once and two buyers opening a row at once (the StaleAggregateError retry), and a test pinning that an edit back to facts an admin decided opens nothing (Sajad, PR 2008).",
+  "desc": "تست‌های لبهٔ پنجرهٔ ۲۴ ساعته، جایگزینی ردیف بازِ واقعیت‌های قدیمی‌تر، گزارش هم‌زمان یک خریدار، گزارش هم‌زمان دو خریدار (مسیر تلاش دوباره) و بازگشت ویرایش به واقعیت‌های تصمیم‌گرفته در catalog-diet-reports.db-spec.ts اضافه شد. ساخته‌شده در PR ۲۰۱۴ (۲۰ دسامبر ۲۰۲۶).",
   "src": "docs/modules/catalog/notes.md (Buyer report of a mistake in food facts)",
   "date": "2026-12-20",
   "trig": "Before the storefront report button ships (DA4)",
   "prio": "بالا",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }
