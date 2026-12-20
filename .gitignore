@@ -14,9 +14,10 @@ dist/
 coverage/
 *.tsbuildinfo
 
-# Local environment (see .env.example)
+# Local environment (see .env.example, .env.production.example)
 .env.*
 !.env.example
+!.env.production.example
 
 # Generated Prisma client (pnpm db:generate)
 apps/api/src/generated/
