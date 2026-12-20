@@ -15,6 +15,8 @@ export interface DecisionProblem {
     | 'throttled'
     | 'csrf'
     | 'unavailable'
+    | 'checklist-incomplete'
+    | 'checklist-changed'
     | 'unknown';
   /** The row changed or was decided: the list reads again and the reviewer reloads it. */
   readonly reload: boolean;
@@ -42,6 +44,9 @@ const BY_CODE: Readonly<Record<string, DecisionProblem['key']>> = {
   'type.not-allowed': 'seller',
   'request.throttled': 'throttled',
   'request.csrf': 'csrf',
+  // The review checklist of a seller's first Offer (business activities v2, phase 5).
+  'offer.checklist-incomplete': 'checklist-incomplete',
+  'offer.checklist-changed': 'checklist-changed',
 };
 
 export function decisionProblemOf(failure: ApiFailure): DecisionProblem {

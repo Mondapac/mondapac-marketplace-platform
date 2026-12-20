@@ -6,6 +6,7 @@ import type { SellerBusinessActivities } from '../application/use-cases/seller-b
 import type { SellerActivityMove } from '../application/use-cases/seller-activity-move.use-case';
 import type { SellerActivityUsage } from '../application/use-cases/seller-activity-usage.use-case';
 import type { SellerBusinessActivitiesSystem } from '../application/use-cases/seller-business-activities-system.use-case';
+import type { SellerBusinessActivitiesReview } from '../application/use-cases/seller-business-activities-review.use-case';
 import type { BlogAccessSystem } from '../application/use-cases/blog-access-system.use-case';
 import type { BlogAccess } from '../application/use-cases/blog-access.use-case';
 import type { AiAccessSystem } from '../application/use-cases/ai-access-system.use-case';
@@ -72,6 +73,7 @@ export interface SellersFacadeUseCases {
   readonly allowedProductTypesSystem: AllowedProductTypesSystem;
   readonly sellerBusinessActivities: SellerBusinessActivities;
   readonly sellerBusinessActivitiesSystem: SellerBusinessActivitiesSystem;
+  readonly sellerBusinessActivitiesReview: SellerBusinessActivitiesReview;
   readonly sellerActivityUsage: SellerActivityUsage;
   readonly sellerActivityMove: SellerActivityMove;
   readonly blogAccess: BlogAccess;
@@ -185,6 +187,15 @@ export class SellersFacadeImplementation implements SellersFacade {
         ? this.useCases.sellerBusinessActivitiesSystem
         : this.useCases.sellerBusinessActivities;
     return useCase.execute(context, { sellerIds });
+  }
+
+  sellerBusinessActivitiesForReview(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<
+    Result<SellerBusinessActivitiesMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  > {
+    return this.useCases.sellerBusinessActivitiesReview.execute(context, { sellerId });
   }
 
   activityUsage(

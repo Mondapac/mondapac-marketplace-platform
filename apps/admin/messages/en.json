@@ -1582,7 +1582,15 @@
         "invalid": "Check the values and try again.",
         "unavailable": "The decision could not be sent. Try again later.",
         "csrf": "Your session could not be checked. Reload the page and try again.",
-        "unknown": "Something went wrong. Try again."
+        "unknown": "Something went wrong. Try again.",
+        "checklist-incomplete": "Tick every item of the review checklist, then approve.",
+        "checklist-changed": "The review checklist changed meanwhile. It was read again: tick its items, then approve."
+      },
+      "checklist": {
+        "loading": "Loading the review checklist…",
+        "failed": "The review checklist could not be loaded, so the application cannot be approved yet.",
+        "retry": "Try again",
+        "gone": "Deleted activity"
       }
     },
     "access": {
@@ -2003,6 +2011,58 @@
       "confirm-same": "{label}: {value} (unchanged)",
       "confirm-reason": "Reason: {reason}",
       "confirm-none": "none"
+    },
+    "extra-categories": {
+      "title": "Extra categories",
+      "intro": "Categories added for this seller only, outside its business activities. The seller may sell in each one and in the categories below it. Use them for exceptions; when several sellers need the same categories, change the activity instead.",
+      "none": "No extra categories.",
+      "category-gone": "Category no longer in the tree",
+      "ended": "Ended",
+      "no-end": "No end date",
+      "ends": "Until the end of {when}",
+      "ended-at": "Ended after {when}",
+      "added-by": "Added {when} by {who}",
+      "someone": "an admin",
+      "platform": "the platform",
+      "count": "{count} of {max} used. Ended ones count until you remove them.",
+      "full": "This seller has the most extra categories allowed ({max}). Remove one first.",
+      "tree-unavailable": "The category tree could not be loaded. Reload the page to add a category.",
+      "add": "Add categories",
+      "remove": "Remove",
+      "added": "{count, plural, one {# category added.} other {# categories added.}}",
+      "removed": "{name} removed. The seller can no longer pick it.",
+      "dialog": {
+        "title": "Add extra categories",
+        "intro": "Pick top-level categories or categories on the second level. Products and Offers the seller already has are not changed.",
+        "categories": "Categories",
+        "categories-help": "Up to {max} at a time.",
+        "reason": "Reason",
+        "reason-help": "Kept with the exception. One line, up to {max} characters. No personal data.",
+        "ends": "End date",
+        "ends-help": "The seller keeps the categories until the end of this day. Leave empty to keep them until you remove them.",
+        "optional": "Optional",
+        "cancel": "Cancel",
+        "save": "Add"
+      },
+      "remove-dialog": {
+        "title": "Remove this extra category?",
+        "body": "The seller can no longer pick {name} or the categories below it for new products. What the seller already sells there stays as it is.",
+        "cancel": "Keep it",
+        "confirm": "Remove"
+      },
+      "error": {
+        "categories-required": "Pick at least one category.",
+        "reason-required": "Give a reason.",
+        "invalid": "A category is not on level 1 or 2 any more, or the end date is not allowed. Check the form and try again.",
+        "seller-gone": "Only an approved seller with a store can get extra categories.",
+        "gone": "That extra category was already removed.",
+        "limit": "A seller may have at most {max} extra categories. Remove one first.",
+        "exists": "One of the categories is already open for this seller. Reload the page and try again.",
+        "denied": "You don't have permission to change extra categories.",
+        "csrf": "Your session changed. Reload the page and try again.",
+        "unavailable": "The service is not available. Try again in a moment.",
+        "unknown": "The change could not be saved."
+      }
     },
     "health-queue": {
       "title": "Sellers that need a look",
@@ -11616,6 +11676,9 @@
         "photo-studio": {
           "change": "change the photo studio settings",
           "reprocess": "re-process all product photos"
+        },
+        "seller-category-exception": {
+          "change": "open or remove a category for one seller"
         }
       },
       "storefront": {
@@ -14773,7 +14836,11 @@
         "claim-word": "Names cannot claim a certification such as halal.",
         "code-taken": "This code is already used.",
         "refused": "This value was not accepted.",
-        "blocked-term": "This text has a word that is not allowed. Change the wording."
+        "blocked-term": "This text has a word that is not allowed. Change the wording.",
+        "checklist-many": "A checklist holds at most 10 items.",
+        "checklist-long": "Keep an item to 120 characters or fewer.",
+        "checklist-duplicate": "This item is already on the checklist.",
+        "checklist-claim-word": "A checklist item cannot claim a certification such as halal."
       }
     },
     "retire": {
@@ -14978,7 +15045,10 @@
           "category": "Category",
           "name": "Name",
           "status": "Status",
-          "description": "Description"
+          "description": "Description",
+          "checklist-added": "Checklist item added",
+          "checklist-removed": "Checklist item removed",
+          "checklist-changed": "Checklist item changed"
         },
         "status": {
           "active": "Active",
@@ -14993,7 +15063,8 @@
           "settings": "{count, plural, one {# setting} other {# settings}}",
           "added": "{count, plural, one {# category added} other {# categories added}}",
           "removed": "{count, plural, one {# category removed} other {# categories removed}}",
-          "translations": "{count, plural, one {# name} other {# names}}"
+          "translations": "{count, plural, one {# name} other {# names}}",
+          "changed": "{count, plural, one {# checklist item} other {# checklist items}}"
         },
         "baseline": "State when history started",
         "action": {
@@ -15010,7 +15081,8 @@
           "settings": "Settings",
           "added": "Categories added",
           "removed": "Categories removed",
-          "translations": "Names"
+          "translations": "Names",
+          "changed": "Review checklist"
         },
         "col": {
           "field": "Field",
@@ -15077,6 +15149,21 @@
         "counts": "{categoryCount, plural, one {{categories} category} other {{categories} categories}} · {productCount, plural, one {{products} published product} other {{products} published products}}",
         "inherited": "{name} (included with its department)",
         "help": "Ticking a department includes all its categories and everything below them. Tick a category alone to reach only that branch."
+      },
+      "checklist": {
+        "title": "Review checklist",
+        "help": "What a reviewer ticks before approving a seller, or a seller's first product, in this activity. Keep each item a simple check, such as “Food business registration seen”. Items are not certificates, so certification words are refused. Edit an item only to fix its wording; for a different check, remove it and add a new one.",
+        "empty": "No items yet. Approvals in this activity need no ticks.",
+        "empty-read": "No items. Approvals in this activity need no ticks.",
+        "item": "Item {number}",
+        "up": "Move item {number} up",
+        "up-short": "Up",
+        "down": "Move item {number} down",
+        "down-short": "Down",
+        "remove": "Remove item {number}",
+        "remove-short": "Remove",
+        "add": "Add item",
+        "count": "{count} of {max} items"
       }
     },
     "requests-button": "Requests ({count, number})",
@@ -15264,6 +15351,14 @@
           "unavailable": "The file could not be made. Try again in a moment."
         }
       }
+    },
+    "ticks": {
+      "title": "Review checklist",
+      "count": "{done} of {total} ticked",
+      "help": "Tick each item you have checked for this seller. Approve opens once every item is ticked.",
+      "main": "Main",
+      "inactive": "Inactive",
+      "missing": "Not ticked yet."
     }
   },
   "blog": {
@@ -23974,7 +24069,14 @@
         "csrf": "Your session could not be checked. Reload the page and try again.",
         "unavailable": "The decision could not be sent. Nothing changed. Try again.",
         "unknown": "Something went wrong. Try again.",
-        "not-live": "This offer is no longer on sale."
+        "not-live": "This offer is no longer on sale.",
+        "checklist-incomplete": "Tick every item of the review checklist, then approve.",
+        "checklist-changed": "The seller's review checklist changed meanwhile. It was read again: tick its items, then approve."
+      },
+      "checklist": {
+        "loading": "Loading the review checklist…",
+        "failed": "The review checklist of this seller's first product could not be loaded, so it cannot be approved yet.",
+        "retry": "Try again"
       }
     },
     "drawer": {

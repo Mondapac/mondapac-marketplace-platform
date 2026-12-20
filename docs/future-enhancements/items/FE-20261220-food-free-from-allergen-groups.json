@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-food-free-from-allergen-groups",
+  "area": "storefront",
+  "title": "Free from filter by allergen group (tree nuts)",
+  "desc": "The search Free from filter offers each allergen of the Market list on its own. A group value such as tree nuts would need every member free from (an AND inside one filter), which the choice filters do not do today (values of one filter are OR-ed).",
+  "src": "DA2 part 3b build (search food filters), 2026-12-20",
+  "date": "2026-12-20",
+  "trig": "When the storefront food filters (DA4) ask for a group value",
+  "prio": "پایین",
+  "status": "موکول"
+}

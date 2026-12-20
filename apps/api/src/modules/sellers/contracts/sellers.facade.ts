@@ -214,6 +214,19 @@ export interface SellersFacade {
   >;
 
   /**
+   * `sellerBusinessActivitiesForReview` (business activities v2, phase 5): the same answer as
+   * `sellerBusinessActivities` for one seller, to any caller (rule `anonymous`), for catalog's Offer
+   * review, which checks `catalog.product.approve` first and needs the activities whose review
+   * checklist the admin ticks on a seller's first Offer. Activity ids only. Not exposed over HTTP.
+   */
+  sellerBusinessActivitiesForReview(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<
+    Result<SellerBusinessActivitiesMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  >;
+
+  /**
    * `activityUsage` (business activities v2, phase 1): per distinct requested activity (at most
    * 200, refused whole above), how many sellers carry it and how many have it as their main one.
    * Answered to an admin holding `sellers.business-activity.view`; any other caller is

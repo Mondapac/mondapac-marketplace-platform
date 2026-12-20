@@ -1,6 +1,13 @@
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { FoodVocabulary } from '../domain/food-vocabulary';
 import type { SearchFilterDefinition } from '../domain/search-filters';
+
+export type {
+  FoodVocabulary,
+  FoodVocabularyEntry,
+  FoodVocabularyGroup,
+} from '../domain/food-vocabulary';
 
 export type {
   SearchFilterDefinition,
@@ -27,11 +34,25 @@ export interface SearchFilterUnavailable {
  * the caller's `CallContext` unchanged). `search` asks for the definitions, then counts values in
  * its own index. In-process only.
  */
+export interface FoodVocabularyUnavailable {
+  readonly code: 'catalog.food-vocabulary-unavailable';
+}
+
 export interface CatalogFiltersFacade {
   filters(
     context: CallContext,
     request: SearchFiltersRequest,
   ): Promise<Result<readonly SearchFilterDefinition[], AccessDenied | SearchFilterUnavailable>>;
+
+  /**
+   * The Market's allergen list and diets, named in `locale` (else the Market's default), as the
+   * public food vocabulary answers them (DA5; rule `anonymous`): the options of search's food
+   * filters (diet and allergen plan, DA2 part 3b).
+   */
+  foodVocabulary(
+    context: CallContext,
+    locale: string,
+  ): Promise<Result<FoodVocabulary, AccessDenied | FoodVocabularyUnavailable>>;
 }
 
 export const CATALOG_FILTERS_FACADE = Symbol('CATALOG_FILTERS_FACADE');
