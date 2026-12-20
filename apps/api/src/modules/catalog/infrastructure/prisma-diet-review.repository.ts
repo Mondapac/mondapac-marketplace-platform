@@ -415,4 +415,23 @@ export class PrismaFoodVerificationRepository implements FoodVerificationReposit
     });
     return count === 1;
   }
+
+  async listDue(
+    market: MarketContext,
+    verifiedBefore: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly Id<'Product'>[]> {
+    const rows = await this.prisma.tx(market).catalogProductFoodVerification.findMany({
+      where: {
+        marketId: market.marketId,
+        remindedAt: null,
+        verifiedAt: { lte: toDate(verifiedBefore) },
+        product: { scope: 'SELLER', status: 'published' },
+      },
+      select: { productId: true },
+      orderBy: [{ verifiedAt: 'asc' }, { productId: 'asc' }],
+      take: limit,
+    });
+    return rows.map((row) => row.productId as Id<'Product'>);
+  }
 }

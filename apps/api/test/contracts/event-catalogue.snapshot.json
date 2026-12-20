@@ -1499,6 +1499,14 @@
     }
   },
   {
+    "type": "catalog.food-facts-confirmation-due.v1",
+    "aggregateType": "food-verification",
+    "fields": {
+      "productId": "id",
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "storefront.footer-published.v1",
     "aggregateType": "footer",
     "fields": {

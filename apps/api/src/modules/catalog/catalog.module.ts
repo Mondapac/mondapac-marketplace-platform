@@ -387,6 +387,8 @@ import { AdminDietReviewsExport } from './application/use-cases/admin-diet-revie
 import { AdminDietReviewsBulkApprove } from './application/use-cases/admin-diet-reviews-bulk-approve.use-case';
 import { DietReviewIntake } from './application/use-cases/diet-review-intake.use-case';
 import { FoodVerificationIntake } from './application/use-cases/food-verification-intake.use-case';
+import { SendFoodFactsReminders } from './application/use-cases/send-food-facts-reminders.use-case';
+import { sendFoodFactsRemindersJob } from './presentation/jobs/send-food-facts-reminders.job';
 import { OwnFoodVerification } from './application/use-cases/own-food-verification.use-case';
 import { OwnFoodFactsConfirm } from './application/use-cases/own-food-facts-confirm.use-case';
 import { PlatformFoodVerification } from './application/use-cases/platform-food-verification.use-case';
@@ -3182,6 +3184,13 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       foodVerifications: true,
       clock: true,
     }),
+    useCaseProvider(SendFoodFactsReminders, {
+      unitOfWork: true,
+      dietSources: true,
+      foodVerifications: true,
+      outbox: true,
+      clock: true,
+    }),
     useCaseProvider(OwnFoodVerification, {
       unitOfWork: true,
       dietSources: true,
@@ -4275,6 +4284,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         SendVariantRequestNotices,
         SendMissingDetailsEmails,
         SendTopicSuggestionNotices,
+        SendFoodFactsReminders,
       ],
       (
         categories: SeedCategoryTree,
@@ -4297,6 +4307,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         variantRequestNotices: SendVariantRequestNotices,
         missingDetailsEmails: SendMissingDetailsEmails,
         topicSuggestionNotices: SendTopicSuggestionNotices,
+        foodFactsReminders: SendFoodFactsReminders,
       ) => [
         seedCategoryTreeJob(categories),
         seedAttributesJob(attributes, coreUpgrade),
@@ -4318,6 +4329,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         sendVariantRequestNoticesJob(variantRequestNotices),
         sendMissingDetailsEmailsJob(missingDetailsEmails),
         sendTopicSuggestionNoticesJob(topicSuggestionNotices),
+        sendFoodFactsRemindersJob(foodFactsReminders),
       ],
     ),
     // Brands v2 phase 4: the result mail of a seller's brand proposal.

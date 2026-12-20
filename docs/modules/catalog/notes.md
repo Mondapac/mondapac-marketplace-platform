@@ -879,7 +879,17 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   publish of changed facts also restarts the year. A buyer display of the date must tell `publish`
   from `confirm` (see the FE item); the admin confirm carries no buyer badge, so it has no step-up
   (to revisit with that display).
-- **Not yet.** The yearly reminder to the seller (next PR: the only writer of `reminded_at`);
+- **Yearly reminder.** Job `catalog.send-food-facts-reminders` (every 6 hours per Market, use case
+  of the same name, rule `system`) takes SELLER products, published, whose facts were verified 365
+  days ago or more and not reminded since (at most 200 a run, oldest first). Each, in its own unit
+  conditional on the row's version, gets `reminded_at` and one
+  `catalog.food-facts-confirmation-due.v1` `{productId, sellerId}`, only when the product still
+  shows the facts the row verified; otherwise the row is marked without an event, so it never
+  heads the next scan (changed facts get a new row from the intake). Notifications turns it into the seller's in-app notice
+  `seller.food-facts-confirmation-due` (product id only, `catalog.own-product.view`), which opens
+  the product. A publish of changed facts or a confirmation clears `reminded_at`, so the next year
+  reminds again. No email (seller mail text needs the owner). PLATFORM products are not reminded.
+- **Not yet.** The seller panel's "Still correct?" button on the Food facts card (DA3 follow-up);
   showing the date to buyers (FE-20261220-food-last-verified-buyer-display).
 
 ## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)

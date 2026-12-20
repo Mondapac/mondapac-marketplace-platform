@@ -92,6 +92,22 @@ describe('seller notice subscriptions', () => {
     ]);
   });
 
+  it('asks the seller once a year whether the food facts of its product are still correct', async () => {
+    const { inputs, named } = subscriptions();
+    await named(SELLER_NOTICE_SUBSCRIBERS.foodFactsConfirmationDue).handle(
+      { payload: { productId: PRODUCT, sellerId: 's' } } as never,
+      delivery,
+      context,
+    );
+    expect(inputs.map((input) => input.item)).toEqual([
+      {
+        kind: 'seller.food-facts-confirmation-due',
+        owner: { by: 'seller', sellerId: 's' },
+        params: { productId: PRODUCT },
+      },
+    ]);
+  });
+
   it("tells a seller about its own product's revision, never about a PLATFORM one", async () => {
     const { inputs, named } = subscriptions();
     const handle = named(SELLER_NOTICE_SUBSCRIBERS.productChangesRequested).handle;
