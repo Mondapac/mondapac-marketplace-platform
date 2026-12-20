@@ -13824,9 +13824,9 @@ button.login {
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  border-radius: 10px;
+  border-radius: var(--sf-radius-tile);
   padding: 10px 12px;
-  font-size: 14px;
+  font-size: calc(14px * var(--fs));
   line-height: 1.45;
   border: 1px solid var(--sf-line);
   background: var(--sf-surface);
@@ -13839,7 +13839,7 @@ button.login {
   flex: none;
   width: 18px;
   height: 18px;
-  margin-top: 2px;
+  margin-block-start: 2px;
 }
 .fd-match a {
   color: inherit;

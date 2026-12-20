@@ -3,7 +3,6 @@
 // product page, the cart and the tests share it. It only compares what the seller recorded with
 // what the buyer said: no advice, no guess. Anything it cannot tell is said as "can't tell".
 
-import { FOOD_GROUP_CODES } from '../account/food-vocabulary.ts';
 import type { OfferFood } from './food-facts.ts';
 
 /** The buyer's saved preferences, as the account API answers them. */
@@ -46,30 +45,53 @@ export type FoodMatch =
       readonly diets: readonly string[];
     };
 
+/** The Market's words the comparison needs (`GET catalog/food-vocabulary`). */
+export interface FoodMarketList {
+  /** The Market's allergen codes. */
+  readonly allergens: ReadonlySet<string>;
+  /** Group code (`tree-nuts`) to its members in the Market's list. */
+  readonly groups: ReadonlyMap<string, readonly string[]>;
+}
+
 /**
  * The Offer's facts (null: not readable or not asked) against the buyer's preferences (null: none
- * saved). `groups` maps a group code (`tree-nuts`) to its members in the Market's list.
+ * saved). A preference the Market's list does not name (an unknown group, or the list could not be
+ * read) cannot be compared, so nothing is claimed.
  */
 export function foodMatchOf(
   facts: OfferFood | null,
   preferences: OwnFoodPreferences | null,
-  groups: Readonly<Record<string, readonly string[]>>,
+  market: FoodMarketList,
 ): FoodMatch {
   if (preferences === null) return { kind: 'none' };
   if (preferences.allergens.length === 0 && preferences.diets.length === 0) return { kind: 'none' };
   if (facts === null) return { kind: 'unknown' };
   if (!facts.recorded) return { kind: 'not-recorded' };
-  // A group without its members (the Market's list could not be read) cannot be compared.
-  const isGroup = (code: string) => (FOOD_GROUP_CODES as readonly string[]).includes(code);
-  if (preferences.allergens.some((entry) => isGroup(entry.code) && !groups[entry.code]?.length)) {
-    return { kind: 'unknown' };
-  }
 
+  // One entry per code, at the stronger level.
+  const levels = new Map<string, OwnFoodPreferences['allergens'][number]['level']>();
+  for (const { code, level } of preferences.allergens) {
+    if (levels.get(code) !== 'allergy') levels.set(code, level);
+  }
   // Each avoided code with the codes it covers: a group covers its members and its own code.
-  const avoided = preferences.allergens.map((entry) => ({
-    ...entry,
-    covers: [entry.code, ...(groups[entry.code] ?? [])],
-  }));
+  // `free`: the codes "free from" must hold (a group: every member).
+  const avoided: {
+    code: string;
+    level: 'allergy' | 'preference';
+    covers: readonly string[];
+    free: readonly string[];
+  }[] = [];
+  for (const [code, level] of levels) {
+    const members = market.groups.get(code);
+    if (members !== undefined && members.length > 0) {
+      avoided.push({ code, level, covers: [code, ...members], free: members });
+    } else if (market.allergens.has(code)) {
+      avoided.push({ code, level, covers: [code], free: [code] });
+    } else {
+      return { kind: 'unknown' };
+    }
+  }
+  const diets = [...new Set(preferences.diets)];
 
   const clashes: FoodClash[] = [];
   const add = (clash: FoodClash) => {
@@ -104,15 +126,12 @@ export function foodMatchOf(
   const allergensFree =
     avoided.length === 0 ||
     (facts.statementComplete &&
-      avoided.every((entry) =>
-        // A group is free when every listed member is; an unlisted code is never "free".
-        (groups[entry.code] ?? [entry.code]).every((code) => facts.freeFrom.includes(code)),
-      ));
-  const dietsKept = preferences.diets.every((diet) => facts.diets.includes(diet));
+      avoided.every((entry) => entry.free.every((code) => facts.freeFrom.includes(code))));
+  const dietsKept = diets.every((diet) => facts.diets.includes(diet));
   if (!allergensFree || !dietsKept) return { kind: 'unconfirmed' };
   return {
     kind: 'match',
-    allergens: preferences.allergens.map((entry) => entry.code),
-    diets: [...preferences.diets],
+    allergens: avoided.map((entry) => entry.code),
+    diets,
   };
 }

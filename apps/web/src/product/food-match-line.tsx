@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { readMyFoodPreferences } from '../account/food-preferences-api.ts';
+import { COMPUTED_DIETS, FOOD_GROUP_CODES } from '../account/food-vocabulary.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { foodOfOffer, type ProductFoodRead } from './food-facts.ts';
@@ -66,20 +67,22 @@ export function FoodMatchLine({
   const match =
     preferences === 'failed'
       ? ({ kind: 'unknown' } as const)
-      : foodMatchOf(facts, preferences, names.groups ?? {});
+      : foodMatchOf(facts, preferences, {
+          // Own keys only: a code such as `constructor` never reaches the object's prototype.
+          allergens: new Set(Object.keys(names.allergens)),
+          groups: new Map(Object.entries(names.groups ?? {})),
+        });
   if (match.kind === 'none') return null;
 
   const list = (items: readonly string[]) =>
     new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(items);
   const lower = (text: string) => text.toLocaleLowerCase(locale);
+  const own = (words: Readonly<Record<string, string>>, code: string) =>
+    Object.hasOwn(words, code) ? words[code]! : code.replace(/-/g, ' ');
   const allergenName = (code: string) =>
-    code === 'tree-nuts'
-      ? t('match-group-tree-nuts')
-      : lower(names.allergens[code] ?? code.replace(/-/g, ' '));
+    isGroup(code) ? t(`match-group-${code}`) : lower(own(names.allergens, code));
   const dietName = (code: string) =>
-    code === 'low-sugar' || code === 'low-salt' || code === 'low-carb'
-      ? lower(t(`diet-${code}`))
-      : lower(names.diets[code] ?? code.replace(/-/g, ' '));
+    isComputed(code) ? lower(t(`diet-${code}`)) : lower(own(names.diets, code));
 
   if (match.kind === 'clash') {
     const group = (level: FoodClash['level'], how: FoodClash['how']) =>
@@ -103,7 +106,7 @@ export function FoodMatchLine({
           {sentences.map((s) => (
             <span key={s.key}>{t(s.key, { names: list(s.names) })} </span>
           ))}
-          <a href="#food">{t('match-see')}</a>
+          <SeeDetails />
         </p>
       </div>
     );
@@ -118,7 +121,10 @@ export function FoodMatchLine({
       <div className="fd-match ok">
         <Icon name="check" />
         <p>
-          {t('match', { names: items.join(', ') })} <a href="#food">{t('match-see')}</a>
+          {t('match', {
+            names: new Intl.ListFormat(locale, { style: 'short', type: 'unit' }).format(items),
+          })}{' '}
+          <SeeDetails />
         </p>
       </div>
     );
@@ -129,5 +135,26 @@ export function FoodMatchLine({
       <Icon name="info" />
       <p>{t(`match-${match.kind}`)}</p>
     </div>
+  );
+}
+
+const isGroup = (code: string): code is (typeof FOOD_GROUP_CODES)[number] =>
+  (FOOD_GROUP_CODES as readonly string[]).includes(code);
+const isComputed = (code: string): code is (typeof COMPUTED_DIETS)[number] =>
+  (COMPUTED_DIETS as readonly string[]).includes(code);
+
+/** To the Food section, opening it first where it is a closed disclosure (a phone). */
+function SeeDetails() {
+  const t = useTranslations('product.food');
+  return (
+    <a
+      href="#food"
+      onClick={() => {
+        const section = document.querySelector<HTMLDetailsElement>('#food details.acc');
+        if (section) section.open = true;
+      }}
+    >
+      {t('match-see')}
+    </a>
   );
 }

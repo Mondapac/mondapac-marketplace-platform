@@ -1354,7 +1354,7 @@
       "facts-hint-100ml": "Full panel per 100 mL, ingredients and source",
       "facts-hint-text": "Allergen statement, ingredients and source",
       "avg-quantity": "Avg. quantity",
-      "match": "Matches your food preferences: {names}.",
+      "match": "Matches your food preferences: {names}. Check the label.",
       "match-no": "no {name}",
       "match-group-tree-nuts": "tree nuts",
       "clash-allergy-contains": "Contains {names}, which you marked as an allergy.",
