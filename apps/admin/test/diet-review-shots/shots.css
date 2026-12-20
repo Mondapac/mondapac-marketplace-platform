@@ -1,0 +1,5 @@
+@import '../../app/globals.css';
+/* The harness root is this folder: scan the page's own files too, as the app does. */
+@source '../../src/diet-review';
+@source '../../src/offer-review';
+@source '../../src/shared';
