@@ -1582,7 +1582,15 @@
         "invalid": "Check the values and try again.",
         "unavailable": "The decision could not be sent. Try again later.",
         "csrf": "Your session could not be checked. Reload the page and try again.",
-        "unknown": "Something went wrong. Try again."
+        "unknown": "Something went wrong. Try again.",
+        "checklist-incomplete": "Tick every item of the review checklist, then approve.",
+        "checklist-changed": "The review checklist changed meanwhile. It was read again: tick its items, then approve."
+      },
+      "checklist": {
+        "loading": "Loading the review checklist…",
+        "failed": "The review checklist could not be loaded, so the application cannot be approved yet.",
+        "retry": "Try again",
+        "gone": "Deleted activity"
       }
     },
     "access": {
@@ -15343,6 +15351,14 @@
           "unavailable": "The file could not be made. Try again in a moment."
         }
       }
+    },
+    "ticks": {
+      "title": "Review checklist",
+      "count": "{done} of {total} ticked",
+      "help": "Tick each item you have checked for this seller. Approve opens once every item is ticked.",
+      "main": "Main",
+      "inactive": "Inactive",
+      "missing": "Not ticked yet."
     }
   },
   "blog": {
@@ -24053,7 +24069,14 @@
         "csrf": "Your session could not be checked. Reload the page and try again.",
         "unavailable": "The decision could not be sent. Nothing changed. Try again.",
         "unknown": "Something went wrong. Try again.",
-        "not-live": "This offer is no longer on sale."
+        "not-live": "This offer is no longer on sale.",
+        "checklist-incomplete": "Tick every item of the review checklist, then approve.",
+        "checklist-changed": "The seller's review checklist changed meanwhile. It was read again: tick its items, then approve."
+      },
+      "checklist": {
+        "loading": "Loading the review checklist…",
+        "failed": "The review checklist of this seller's first product could not be loaded, so it cannot be approved yet.",
+        "retry": "Try again"
       }
     },
     "drawer": {
