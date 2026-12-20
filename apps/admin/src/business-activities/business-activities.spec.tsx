@@ -586,11 +586,13 @@ describe('admin business activities', () => {
       names: { en: 'Grocery' },
       description: null,
       categoryIds: [],
+      reviewChecklist: [],
     });
     expect(bodyOf({ ...filled, active: false }, false)).toEqual({
       names: { en: 'Grocery' },
       description: null,
       categoryIds: [],
+      reviewChecklist: [],
       status: 'inactive',
     });
     expect(bodyOf({ ...filled, code: 'g-1' }, true)).toHaveProperty('code', 'g-1');

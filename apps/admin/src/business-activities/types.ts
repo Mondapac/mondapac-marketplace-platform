@@ -11,6 +11,9 @@ export const NAME_MAX = 80;
 export const DESCRIPTION_MAX = 300;
 export const CODE_MAX = 40;
 export const CATEGORIES_MAX = 100;
+/** The review checklist (phase 5): at most 10 items of 1 to 120 characters. */
+export const CHECKLIST_MAX = 10;
+export const CHECKLIST_ITEM_MAX = 120;
 /** Activities reach level 1 and level 2 of the category tree (depth 0 and 1). */
 export const CATEGORY_MAX_DEPTH = 1;
 
@@ -26,9 +29,17 @@ export interface ActivityRow {
   readonly names: Readonly<Record<string, string>>;
   readonly description: string | null;
   readonly categoryIds: readonly string[];
+  /** What a reviewer ticks when approving a seller, or a seller's first Offer (phase 5). */
+  readonly reviewChecklist?: readonly ChecklistItem[];
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly version: number;
+}
+
+/** One review checklist item: its id stays while the text changes. */
+export interface ChecklistItem {
+  readonly id: string;
+  readonly text: string;
 }
 
 /** What the list adds to a row: category names and the sellers' and products' counts. */
@@ -145,6 +156,14 @@ export type ActivityChange =
       readonly categoryId: string;
       /** Null when the category is no longer live. */
       readonly categoryName: string | null;
+    }
+  | {
+      readonly group: 'added' | 'removed' | 'changed';
+      readonly field: 'checklist-item';
+      readonly itemId: string;
+      /** Null when added (before) or removed (after). */
+      readonly before: string | null;
+      readonly after: string | null;
     }
   | {
       readonly group: 'translations';

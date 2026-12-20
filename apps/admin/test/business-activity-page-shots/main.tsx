@@ -38,6 +38,11 @@ const activity = {
   names: { en: 'Butcher', ar: 'جزار' },
   description: 'Fresh meat and poultry, cut to order.',
   categoryIds: [id(102), id(103), id(106)],
+  reviewChecklist: [
+    { id: id(301), text: 'Food business registration seen' },
+    { id: id(302), text: 'Cold room or fridge photo seen' },
+    { id: id(303), text: 'Business address matches the registration' },
+  ],
   createdAt: '2026-10-01T01:00:00.000Z',
   updatedAt: '2026-12-18T01:00:00.000Z',
   version: 3,
@@ -85,6 +90,13 @@ window.fetch = ((input: string) => {
               categoryName: 'Spices and herbs',
             },
             { group: 'translations', field: 'name', locale: 'ar', before: null, after: 'جزار' },
+            {
+              group: 'added',
+              field: 'checklist-item',
+              itemId: id(303),
+              before: null,
+              after: 'Business address matches the registration',
+            },
           ],
         },
         {

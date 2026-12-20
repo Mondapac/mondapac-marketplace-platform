@@ -14776,7 +14776,11 @@
         "claim-word": "Names cannot claim a certification such as halal.",
         "code-taken": "This code is already used.",
         "refused": "This value was not accepted.",
-        "blocked-term": "This text has a word that is not allowed. Change the wording."
+        "blocked-term": "This text has a word that is not allowed. Change the wording.",
+        "checklist-many": "A checklist holds at most 10 items.",
+        "checklist-long": "Keep an item to 120 characters or fewer.",
+        "checklist-duplicate": "This item is already on the checklist.",
+        "checklist-claim-word": "A checklist item cannot claim a certification such as halal."
       }
     },
     "retire": {
@@ -14981,7 +14985,10 @@
           "category": "Category",
           "name": "Name",
           "status": "Status",
-          "description": "Description"
+          "description": "Description",
+          "checklist-added": "Checklist item added",
+          "checklist-removed": "Checklist item removed",
+          "checklist-changed": "Checklist item changed"
         },
         "status": {
           "active": "Active",
@@ -14996,7 +15003,8 @@
           "settings": "{count, plural, one {# setting} other {# settings}}",
           "added": "{count, plural, one {# category added} other {# categories added}}",
           "removed": "{count, plural, one {# category removed} other {# categories removed}}",
-          "translations": "{count, plural, one {# name} other {# names}}"
+          "translations": "{count, plural, one {# name} other {# names}}",
+          "changed": "{count, plural, one {# checklist item} other {# checklist items}}"
         },
         "baseline": "State when history started",
         "action": {
@@ -15013,7 +15021,8 @@
           "settings": "Settings",
           "added": "Categories added",
           "removed": "Categories removed",
-          "translations": "Names"
+          "translations": "Names",
+          "changed": "Review checklist"
         },
         "col": {
           "field": "Field",
@@ -15080,6 +15089,21 @@
         "counts": "{categoryCount, plural, one {{categories} category} other {{categories} categories}} · {productCount, plural, one {{products} published product} other {{products} published products}}",
         "inherited": "{name} (included with its department)",
         "help": "Ticking a department includes all its categories and everything below them. Tick a category alone to reach only that branch."
+      },
+      "checklist": {
+        "title": "Review checklist",
+        "help": "What a reviewer ticks before approving a seller, or a seller's first product, in this activity. Keep each item a simple check, such as “Food business registration seen”. Items are not certificates, so certification words are refused. Edit an item only to fix its wording; for a different check, remove it and add a new one.",
+        "empty": "No items yet. Approvals in this activity need no ticks.",
+        "empty-read": "No items. Approvals in this activity need no ticks.",
+        "item": "Item {number}",
+        "up": "Move item {number} up",
+        "up-short": "Up",
+        "down": "Move item {number} down",
+        "down-short": "Down",
+        "remove": "Remove item {number}",
+        "remove-short": "Remove",
+        "add": "Add item",
+        "count": "{count} of {max} items"
       }
     },
     "requests-button": "Requests ({count, number})",
