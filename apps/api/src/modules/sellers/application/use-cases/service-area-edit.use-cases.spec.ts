@@ -1,3 +1,4 @@
+import { InMemorySellerAreaStamps } from '../../../../../test/support/in-memory-seller-area-stamps';
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, MarketId, Result } from '@mondapac/shared-kernel';
@@ -33,6 +34,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { MarketConfigServiceAreaRules } from '../../infrastructure/market-config-service-area-rules';
 import { areaTargetId } from '../service-areas/area-target-id';
 import { ServiceAreaArchiveUseCase } from './service-area-archive.use-case';
+import { ServiceAreaArchiveCheck } from './service-area-archive-check.use-case';
 import { ServiceAreaCheck } from './service-area-check.use-case';
 import { ServiceAreaCreateUseCase } from './service-area-create.use-case';
 import { ServiceAreaEditUseCase } from './service-area-edit.use-case';
@@ -117,6 +119,7 @@ function setUp() {
     },
   };
   const counts = new Map<string, number>();
+  const stamps = new InMemorySellerAreaStamps();
   const built: string[][] = [];
   let outline: BuiltAreaOutline | null = {
     boundary: {
@@ -146,6 +149,7 @@ function setUp() {
       },
     },
     sellerCounts: { countsOf: () => Promise.resolve(new Map(counts)) },
+    areaStamps: stamps,
     serviceAreaRules: new MarketConfigServiceAreaRules(markets),
     serviceAreaOutlines: {
       build: (_market: MarketId, entries: readonly string[]) => {
@@ -166,6 +170,7 @@ function setUp() {
     locks,
     spent,
     counts,
+    stamps,
     built,
     setOutline: (value: BuiltAreaOutline | null) => void (outline = value),
     refuse: (value: StepUpRefusal) => void (refusal = value),
@@ -175,6 +180,7 @@ function setUp() {
     create: new ServiceAreaCreateUseCase(gate, deps),
     edit: new ServiceAreaEditUseCase(gate, deps),
     archive: new ServiceAreaArchiveUseCase(gate, deps),
+    archiveCheck: new ServiceAreaArchiveCheck(gate, deps),
   };
 }
 type Setup = ReturnType<typeof setUp>;
@@ -261,6 +267,7 @@ describe.each(TEST_MARKET_IDS)('service area editor (%s)', (code) => {
             postcodeCount: d.freeCount,
             outline: true,
             fleetCount: 0,
+            sellersMoved: 0,
             stepUpVerifiedAt: VERIFIED,
           },
         }),
@@ -413,6 +420,7 @@ describe.each(TEST_MARKET_IDS)('service area editor (%s)', (code) => {
             outline: true,
             fleets: false,
             fleetCount: 0,
+            sellersMoved: 0,
             stepUpVerifiedAt: VERIFIED,
           },
         }) as unknown,
@@ -449,23 +457,108 @@ describe.each(TEST_MARKET_IDS)('service area editor (%s)', (code) => {
       expect(t.store.history).toEqual([]);
     });
 
-    it('refuses to drop postcodes of an area that holds sellers until sellers follow (phase 4)', async () => {
+    it('moves the sellers a shrink drops out, with a reason, one audit row each (ADR-0060 decision 7)', async () => {
       const t = setUp();
       withHarbour(t);
-      t.store.put(marketOf(code), { code: 'other', postcodes: [...d.free] });
-      t.counts.set('harbour', 2);
-      const shrink = await t.edit.execute(contextOf(t, code), {
-        code: 'harbour',
-        body: { expectedVersion: 3, name: 'Harbour', region: d.region, postcodes: [d.taken] },
+      const market = marketOf(code);
+      const [kept] = d.held[0].split('-');
+      const dropped = d.taken === kept ? d.held[0].split('-')[1]! : kept!;
+      t.stamps.put(market, {
+        sellerId: 's-1',
+        operatingPostcode: d.taken,
+        serviceAreaCode: 'harbour',
+        storeName: 'Stays',
       });
-      expect(shrink).toEqual(err({ code: 'service-area.sellers-would-move', sellerCount: 2 }));
+      t.stamps.put(market, {
+        sellerId: 's-2',
+        operatingPostcode: dropped,
+        serviceAreaCode: 'harbour',
+        storeName: 'Leaves',
+      });
+      t.stamps.put(market, {
+        sellerId: 's-3',
+        operatingPostcode: null,
+        serviceAreaCode: 'harbour',
+        storeName: 'Unknown',
+      });
+      const body = { expectedVersion: 3, name: 'Harbour', region: d.region, postcodes: [d.taken] };
+
+      const check = await t.check.execute(contextOf(t, code), {
+        body: { code: 'harbour', name: body.name, region: body.region, postcodes: body.postcodes },
+      });
+      expect(check.ok && check.value.sellers).toEqual({
+        moveCount: 1,
+        moves: [{ sellerId: 's-2', storeName: 'Leaves', direction: 'out', otherArea: null }],
+        unplacedCount: 1,
+        unplaced: [{ sellerId: 's-3', storeName: 'Unknown' }],
+      });
+      expect(check.ok && check.value.movesSellers).toBe(true);
+
+      const noReason = await t.edit.execute(contextOf(t, code), { code: 'harbour', body });
+      expect(noReason).toEqual(err({ code: 'service-area.reason-required', moveCount: 1 }));
       expect(t.spent).toEqual([]);
-      t.counts.delete('harbour');
-      const empty = await t.edit.execute(contextOf(t, code), {
+      expect(t.stamps.restamped).toEqual([]);
+
+      const saved = await t.edit.execute(contextOf(t, code), {
         code: 'harbour',
-        body: { expectedVersion: 3, name: 'Harbour', region: d.region, postcodes: [d.taken] },
+        body: { ...body, note: 'Suburb handed to the new hub' },
       });
-      expect(empty).toEqual(ok({ code: 'harbour', version: 4, changed: true }));
+      expect(saved).toEqual(ok({ code: 'harbour', version: 4, changed: true }));
+      expect(t.stamps.restamped).toEqual([[{ sellerId: 's-2', from: 'harbour', to: null }]]);
+      expect(t.stamps.codeOf(market, 's-1')).toBe('harbour');
+      expect(t.stamps.codeOf(market, 's-2')).toBeNull();
+      expect(t.stamps.codeOf(market, 's-3')).toBe('harbour');
+      expect(t.store.history.at(-1)).toEqual(
+        expect.objectContaining({ after: expect.objectContaining({ sellersMoved: 1 }) as unknown }),
+      );
+      expect(t.audits.map((entry) => [entry.action, entry.targetId, entry.after])).toEqual([
+        ['sellers.seller.service-area-moved', 's-2', { direction: 'out', areaVersion: 4 }],
+        [
+          'sellers.service-area.edited',
+          expect.any(String),
+          expect.objectContaining({ sellersMoved: 1 }),
+        ],
+      ]);
+    });
+
+    it('moves sellers into a grown area, and never moves sellers for a region change alone', async () => {
+      const t = setUp();
+      withHarbour(t);
+      const market = marketOf(code);
+      const [first] = d.free[0].split('-');
+      t.stamps.put(market, {
+        sellerId: 's-in',
+        operatingPostcode: first!,
+        serviceAreaCode: null,
+        storeName: null,
+      });
+      t.stamps.put(market, {
+        sellerId: 's-elsewhere',
+        operatingPostcode: d.outside,
+        serviceAreaCode: null,
+        storeName: null,
+      });
+
+      const regionOnly = await t.edit.execute(contextOf(t, code), {
+        code: 'harbour',
+        body: { expectedVersion: 3, name: 'Harbour', region: null, postcodes: [...d.held] },
+      });
+      expect(regionOnly).toEqual(ok({ code: 'harbour', version: 4, changed: true }));
+      expect(t.stamps.restamped).toEqual([]);
+
+      const grown = await t.edit.execute(contextOf(t, code), {
+        code: 'harbour',
+        body: {
+          expectedVersion: 4,
+          name: 'Harbour',
+          region: null,
+          postcodes: [...d.held, ...d.free],
+          note: 'New suburbs',
+        },
+      });
+      expect(grown).toEqual(ok({ code: 'harbour', version: 5, changed: true }));
+      expect(t.stamps.restamped).toEqual([[{ sellerId: 's-in', from: null, to: 'harbour' }]]);
+      expect(t.stamps.codeOf(market, 's-elsewhere')).toBeNull();
     });
 
     it('may not take a postcode of another area, but may keep its own', async () => {
@@ -529,7 +622,7 @@ describe.each(TEST_MARKET_IDS)('service area editor (%s)', (code) => {
         expect.objectContaining({
           action: 'sellers.service-area.archived',
           before: { version: 2, sellerOnboarding: false, delivery: true, postcodeEntries: 1 },
-          after: { version: 3, stepUpVerifiedAt: VERIFIED },
+          after: { version: 3, sellersMoved: 0, stepUpVerifiedAt: VERIFIED },
         }) as unknown,
       ]);
       // The freed postcodes may now be used by a new area; the code may not.
@@ -545,16 +638,44 @@ describe.each(TEST_MARKET_IDS)('service area editor (%s)', (code) => {
       ).toEqual(err({ code: 'service-area.code-taken' }));
     });
 
-    it('refuses an area that holds sellers and a body with other keys', async () => {
+    it('lists, then moves the sellers of an archived area to no area, with a reason; refuses other keys', async () => {
       const t = setUp();
       withHarbour(t);
-      t.counts.set('harbour', 1);
+      const market = marketOf(code);
+      t.stamps.put(market, {
+        sellerId: 's-1',
+        operatingPostcode: d.taken,
+        serviceAreaCode: 'harbour',
+        storeName: 'One',
+      });
+      t.stamps.put(market, {
+        sellerId: 's-2',
+        operatingPostcode: null,
+        serviceAreaCode: 'harbour',
+        storeName: null,
+      });
+
+      expect(await t.archiveCheck.execute(contextOf(t, code), { code: 'harbour' })).toEqual(
+        ok({
+          code: 'harbour',
+          version: 3,
+          sellers: {
+            moveCount: 1,
+            moves: [{ sellerId: 's-1', storeName: 'One', direction: 'out', otherArea: null }],
+            unplacedCount: 1,
+            unplaced: [{ sellerId: 's-2', storeName: null }],
+          },
+        }),
+      );
+      expect(await t.archiveCheck.execute(contextOf(t, code), { code: 'nowhere' })).toEqual(
+        err({ code: 'service-area.not-found' }),
+      );
       expect(
         await t.archive.execute(contextOf(t, code), {
           code: 'harbour',
           body: { expectedVersion: 3 },
         }),
-      ).toEqual(err({ code: 'service-area.sellers-would-move', sellerCount: 1 }));
+      ).toEqual(err({ code: 'service-area.reason-required', moveCount: 1 }));
       expect(
         await t.archive.execute(contextOf(t, code), {
           code: 'harbour',
@@ -563,6 +684,18 @@ describe.each(TEST_MARKET_IDS)('service area editor (%s)', (code) => {
       ).toEqual(
         err({ code: 'validation.failed', fields: [{ path: 'on', code: 'unknown-field' }] }),
       );
+      expect(
+        await t.archive.execute(contextOf(t, code), {
+          code: 'harbour',
+          body: { expectedVersion: 3, note: 'Closing the harbour hub' },
+        }),
+      ).toEqual(ok({ code: 'harbour', version: 4, changed: true }));
+      expect(t.stamps.codeOf(market, 's-1')).toBeNull();
+      expect(t.stamps.codeOf(market, 's-2')).toBe('harbour');
+      expect(t.audits.map((entry) => entry.action)).toEqual([
+        'sellers.seller.service-area-moved',
+        'sellers.service-area.archived',
+      ]);
     });
   });
 
@@ -581,7 +714,8 @@ describe.each(TEST_MARKET_IDS)('service area editor (%s)', (code) => {
           problems: [{ entry: d.outside, code: 'region' }],
           sellerCount: 5,
           shrinks: true,
-          movesSellers: true,
+          movesSellers: false,
+          sellers: { moveCount: 0, moves: [], unplacedCount: 0, unplaced: [] },
           outline: expect.objectContaining({ postalAreas: 3, tooLarge: false }) as unknown,
         }),
       );
@@ -636,6 +770,7 @@ describe('the bundled AU file', () => {
         },
         serviceAreaStore: t.store,
         sellerCounts: { countsOf: () => Promise.resolve(new Map()) },
+        areaStamps: new InMemorySellerAreaStamps(),
         serviceAreaRules: new MarketConfigServiceAreaRules(markets),
         serviceAreaOutlines: new PostalAreaOutlines(TEST_POSTAL_AREA_DIRS),
       },

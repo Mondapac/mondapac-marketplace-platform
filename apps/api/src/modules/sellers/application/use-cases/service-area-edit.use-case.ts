@@ -11,7 +11,14 @@ import type {
   ServiceAreaEditFailure,
   ServiceAreaEditorDependencies,
 } from '../service-areas/area-editor';
-import { outlineWrite, sameList, checkInUnit, AreaSaveSteps } from '../service-areas/area-editor';
+import {
+  outlineWrite,
+  sameList,
+  checkInUnit,
+  AreaSaveSteps,
+  moveSellers,
+  reasonMissing,
+} from '../service-areas/area-editor';
 
 /** The failures every route of the area editor answers (the controller maps them). */
 export type { ServiceAreaEditFailure } from '../service-areas/area-editor';
@@ -22,7 +29,9 @@ export type { ServiceAreaEditFailure } from '../service-areas/area-editor';
  * `region`, `postcodes`, optional `fleets` (phase 5: the city fleets that serve the area; absent
  * keeps them) and optional `note`. An unknown or archived area is `service-area.not-found`,
  * another version `conflict.stale`, nothing different `changed: false`. A list that drops a postcode
- * of an area that holds sellers is `service-area.sellers-would-move` until phase 4 moves them. The
+ * moves the sellers whose postcode now falls in or out of the area (ADR-0060 decision 7, phase 4):
+ * their stored area code follows, each gets an audit row, the area's history row counts them, and
+ * such a save needs a reason in `note` (`service-area.reason-required`). The
  * code never changes; translations of the name are kept; the outline is rebuilt when the postcodes
  * change; one history row (kind `postcodes`, else `region`, else `fleets`, else `names`, with the
  * changed fields before and after) and one audit row are written.
@@ -83,14 +92,13 @@ export class ServiceAreaEditUseCase extends UseCase<
       const area = await serviceAreaStore.findArea(market, code);
       if (area === null || area.archived) return err({ code: 'service-area.not-found' });
       if (area.version !== expectedVersion) return err({ code: 'conflict.stale' });
-      const check = await checkInUnit(this.deps, context, form, area);
+      const check = await checkInUnit(this.deps, context, form, area, code);
       if (check.problems.length > 0) {
         return err({ code: 'service-area.postcodes-refused', problems: check.problems });
       }
       const postcodesChanged = !sameList(area.postcodes, check.entries);
-      if (postcodesChanged && check.movesSellers) {
-        return err({ code: 'service-area.sellers-would-move', sellerCount: check.sellerCount });
-      }
+      const missing = postcodesChanged ? reasonMissing(check.plan, form.note) : null;
+      if (missing !== null) return err(missing);
       const same =
         !postcodesChanged &&
         area.names['en'] === form.name &&
@@ -110,7 +118,7 @@ export class ServiceAreaEditUseCase extends UseCase<
       const area = await serviceAreaStore.findArea(market, code);
       if (area === null || area.archived) return err({ code: 'service-area.not-found' });
       if (area.version !== expectedVersion) return err({ code: 'conflict.stale' });
-      const check = await checkInUnit(this.deps, context, form, area);
+      const check = await checkInUnit(this.deps, context, form, area, code);
       if (check.problems.length > 0) {
         return err({ code: 'service-area.postcodes-refused', problems: check.problems });
       }
@@ -121,9 +129,10 @@ export class ServiceAreaEditUseCase extends UseCase<
       if (!namesChanged && !regionChanged && !postcodesChanged && !fleetsChanged) {
         return ok({ code, version: area.version, changed: false });
       }
-      if (postcodesChanged && check.movesSellers) {
-        return err({ code: 'service-area.sellers-would-move', sellerCount: check.sellerCount });
-      }
+      // Only a change of postcodes places sellers again (a region only bounds the postcodes).
+      const plan = postcodesChanged ? check.plan : { moves: [], unplaced: [], changes: [] };
+      const missing = reasonMissing(plan, form.note);
+      if (missing !== null) return err(missing);
       const spent = await this.#steps.spend(context);
       if (!spent.ok) return spent;
       const before: Record<string, unknown> = {};
@@ -149,6 +158,7 @@ export class ServiceAreaEditUseCase extends UseCase<
           ? outlineWrite(outline.value.preview, check.entries)
           : null;
       if (postcodesChanged) after['outline'] = rebuilt !== null;
+      if (plan.moves.length > 0) after['sellersMoved'] = plan.moves.length;
       const version = await serviceAreaStore.updateArea(
         market,
         {
@@ -174,6 +184,7 @@ export class ServiceAreaEditUseCase extends UseCase<
         { ids, clock },
       );
       if (version === null) return err({ code: 'conflict.stale' });
+      const sellersMoved = await moveSellers(this.deps, context, plan, version);
       await audit.record(
         context,
         ServiceAreaEdited.entry(areaTargetId(market, code), {
@@ -187,6 +198,7 @@ export class ServiceAreaEditUseCase extends UseCase<
             outline: rebuilt !== null,
             fleets: fleetsChanged,
             fleetCount: (fleets ?? area.fleets).length,
+            sellersMoved,
             stepUpVerifiedAt: spent.value.verifiedAt,
           },
         }),

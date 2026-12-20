@@ -5365,6 +5365,7 @@
       "outline": "boolean",
       "postcodeCount": "integer",
       "postcodeEntries": "integer",
+      "sellersMoved": "integer",
       "stepUpVerifiedAt": "instant",
       "version": "integer"
     }
@@ -5385,6 +5386,7 @@
       "postcodeEntries": "integer",
       "postcodes": "boolean",
       "region": "boolean",
+      "sellersMoved": "integer",
       "stepUpVerifiedAt": "instant",
       "version": "integer"
     }
@@ -5401,8 +5403,20 @@
       "version": "integer"
     },
     "after": {
+      "sellersMoved": "integer",
       "stepUpVerifiedAt": "instant",
       "version": "integer"
+    }
+  },
+  {
+    "action": "sellers.seller.service-area-moved",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "areaVersion": "integer",
+      "direction": "enumOf(in|out)"
     }
   },
   {

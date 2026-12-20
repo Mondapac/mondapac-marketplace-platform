@@ -128,6 +128,64 @@ export class ServiceAreaOutlineView {
   tooLarge!: boolean;
 }
 
+/** A seller a save moves (ADR-0060 decision 7). */
+export class ServiceAreaSellerMoveView {
+  @ApiProperty()
+  sellerId!: string;
+
+  @ApiProperty({ type: String, nullable: true, description: 'The store name the seller entered.' })
+  storeName!: string | null;
+
+  @ApiProperty({
+    enum: ['in', 'out'],
+    description: '`in`: joins this area; `out`: leaves it.',
+  })
+  direction!: 'in' | 'out';
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'For `in` the area the seller leaves, for `out` the one it joins; null for none.',
+  })
+  otherArea!: string | null;
+}
+
+/** A seller of the area whose postcode is not known yet: it keeps its area. */
+export class ServiceAreaUnplacedSellerView {
+  @ApiProperty()
+  sellerId!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  storeName!: string | null;
+}
+
+/** The sellers a save moves, with the first 100 of each list. */
+export class ServiceAreaSellerMovesView {
+  @ApiProperty()
+  moveCount!: number;
+
+  @ApiProperty({ type: [ServiceAreaSellerMoveView], description: 'The first 100, by seller id.' })
+  moves!: ServiceAreaSellerMoveView[];
+
+  @ApiProperty({ description: 'Sellers of the area whose postcode is not known: they stay.' })
+  unplacedCount!: number;
+
+  @ApiProperty({ type: [ServiceAreaUnplacedSellerView], description: 'The first 100.' })
+  unplaced!: ServiceAreaUnplacedSellerView[];
+}
+
+/** What archiving an area would do to its sellers. */
+export class ServiceAreaArchiveCheckBody {
+  @ApiProperty()
+  code!: string;
+
+  @ApiProperty()
+  version!: number;
+
+  @ApiProperty({ type: ServiceAreaSellerMovesView })
+  sellers!: ServiceAreaSellerMovesView;
+}
+
 export class ServiceAreaCheckBody {
   @ApiProperty({ type: [String], description: 'The valid entries as they will be stored.' })
   entries!: string[];
@@ -144,8 +202,13 @@ export class ServiceAreaCheckBody {
   @ApiProperty({ description: 'For an edit: the list drops a postcode the area holds now.' })
   shrinks!: boolean;
 
-  @ApiProperty({ description: 'The save would move sellers out (refused until phase 4).' })
+  @ApiProperty({
+    description: 'The save moves sellers in or out of the area: a reason (note) is required.',
+  })
   movesSellers!: boolean;
+
+  @ApiProperty({ type: ServiceAreaSellerMovesView })
+  sellers!: ServiceAreaSellerMovesView;
 
   @ApiProperty({ type: ServiceAreaOutlineView, nullable: true })
   outline!: ServiceAreaOutlineView | null;

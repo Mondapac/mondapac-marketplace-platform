@@ -19,7 +19,11 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { addressToJson, parseAddress } from '../../domain/address';
 import type { Sealed } from '../../domain/sealed';
 import { MarketConfigSellerFormats } from '../../infrastructure/market-config-seller-formats';
-import type { SellerAreaStamps, UnfilledPostcode } from '../ports/seller-area-stamps';
+import type {
+  SellerAreaStamp,
+  SellerAreaStamps,
+  UnfilledPostcode,
+} from '../ports/seller-area-stamps';
 import type { SellerFileCipher } from '../ports/seller-file-cipher';
 import type { ServiceAreas } from '../ports/seller-market-formats';
 import { FILL_PAGE_SIZE, FillOperatingPostcodes } from './fill-operating-postcodes.use-case';
@@ -68,6 +72,14 @@ class MemoryStamps implements SellerAreaStamps {
       .slice(0, limit)
       .map(([id, file]) => ({ sellerId: id as Id<'Seller'>, address: file.address! }));
     return Promise.resolve(rows);
+  }
+
+  stampsOf(): Promise<readonly SellerAreaStamp[]> {
+    return Promise.reject(new Error('the fill never lists stamps'));
+  }
+
+  restamp(): Promise<number> {
+    return Promise.reject(new Error('the fill never moves sellers'));
   }
 
   fill(

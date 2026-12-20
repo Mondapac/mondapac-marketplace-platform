@@ -1674,12 +1674,8 @@ save that passes a read-only preflight and changes the postcodes; over 20 000 po
 The parsed file is kept a minute after its last use and the last 16 outlines are kept, so Check
 and Save of one list read it once; a list covering more than 500 postal areas is answered as too
 large from a count, without dissolving.
-Saves run under the exclusive area-set lock and check the version again. Until phase 4 moves sellers
-with their postcode, a save that drops a postcode of an area holding sellers, and an archive of such
-an area, is refused (`service-area.sellers-would-move`, with the count from `AreaSellerCounts`).
-The count is read under the exclusive lock, but submitting a seller file does not take the shared
-lock yet, so a submit racing a shrinking save can still stamp the old area; phase 4 takes the shared
-lock on address save and submit and its re-stamp job corrects any such stamp. A region change does
+Saves run under the exclusive area-set lock and check the version again. Phase 4 (below) moves the
+sellers with their postcode; the interim refusal `service-area.sellers-would-move` is gone. A region change does
 not move sellers (the region only bounds the postcodes) and is allowed. Archive turns both switches
 off in the same unit (the confirm dialog says so; history keeps the earlier switch state).
 Audit rows `sellers.service-area.created`, `.edited`, `.archived` carry counts and flags, never a
@@ -1705,7 +1701,32 @@ are read to the end (no page cap, so unreadable files never hide the ones after 
 postcode kept, then one unit per page takes the shared lock and writes postcode and code where the
 file still holds the same address and no postcode. Nothing is written while the Market's store has
 no area (not seeded yet). A file whose address cannot be read (key destroyed) keeps NULL and its
-code; the run logs counts only. Part 2 (re-stamp on an area change) follows in its own PR.
+code; the run logs counts only.
+
+Sellers follow their postcode, part 2 (ADR-0060 decision 7, 2026-12-20): every check and save of
+an area (create, edit, archive) reads the Market's seller files that have a clear postcode or a
+code (`stampsOf`, one read by `(market_id)` in seller id order) and places each postcode in the
+areas as they will stand. A file moves when the place differs from its stored code and either side
+is the changed area; a file of the changed area with no clear postcode is listed as "unplaced" when
+the change drops postcodes, and keeps its code. The Check answer and the new
+`GET /sellers/admin/service-areas/:code/archive-check` (protected `sellers.service-area.manage`,
+read-only) list the first 100 of each (seller id, store name, `in` or `out`, the other area) with
+counts. A save that moves sellers needs a reason in `note` (`service-area.reason-required`,
+details `moveCount`); a region change alone moves nobody. In the save's unit, after the area is
+written, each code is replaced in seller id order only where the file still holds the planned old
+code (`restamp`; the version is not raised, part 1 explains why), each moved seller gets one audit
+row `sellers.seller.service-area-moved` (on the seller: direction and the area's version), the
+area's audit row counts `sellersMoved`, and an edit's history row records `sellersMoved`. Revision
+snapshots are never rewritten: a revision's `service_area_code` stays the area at submission. A
+pending revision therefore follows the file through its postcode instead: the review read answers
+the area the revision's postcode falls in now (`serviceAreaCode`, the stored code when there is no
+postcode or the areas cannot be read) and `serviceAreaOutside` when it falls in none, and
+`review.approve` takes the shared area-set lock first in its first unit and refuses
+`address.outside-service-area` when the postcode now falls in no area (the reviewer rejects, the
+seller fixes the address); a postcode in another area is approved, the file already carries it. A
+stored postcode that no area entry can hold is listed as unplaced too, never moved to no area.
+Reading every stamp of the Market and writing moves one by one is fine at launch size; the scale
+trigger is FE-20261220-service-area-seller-moves-scale.
 
 ## 25. Seller health tables: retention and revisit triggers (2026-11-03; Mojtaba review)
 Tables `seller_health_days` (migration `20261101070000_sellers_health_store`) and `seller_health_snapshots`. Rows are written by the hourly job `sellers.seller-health` (last 3 local days per seller, in the seller's zone) and deleted by `sellers.purge-seller-health` (every 6 hours; migration `20261103150000_sellers_health_retention` grants DELETE to the application role and nothing else may delete). Rows older than 400 days go: the longest window a Market may set is 366 days plus the 3-day recount, and the cut is made on the UTC date, so no score reads a deleted day.

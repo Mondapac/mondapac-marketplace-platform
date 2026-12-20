@@ -256,6 +256,7 @@ import { ServiceAreaSwitchesController } from './presentation/service-area-switc
 import { ServiceAreaEditorController } from './presentation/service-area-editor.controller';
 import { ServiceAreaArchiveUseCase } from './application/use-cases/service-area-archive.use-case';
 import { ServiceAreaCheck } from './application/use-cases/service-area-check.use-case';
+import { ServiceAreaArchiveCheck } from './application/use-cases/service-area-archive-check.use-case';
 import { ServiceAreaCreateUseCase } from './application/use-cases/service-area-create.use-case';
 import { ServiceAreaEditUseCase } from './application/use-cases/service-area-edit.use-case';
 import { ServiceAreaRead } from './application/use-cases/service-area-read.use-case';
@@ -474,6 +475,7 @@ const SERVICE_AREA_EDITOR_PORTS = {
   serviceAreaStore: true,
   serviceAreaLock: true,
   sellerCounts: true,
+  areaStamps: true,
   serviceAreaRules: true,
   serviceAreaOutlines: true,
   audit: true,
@@ -560,6 +562,8 @@ const REVIEW_DECISION_PORTS = {
   reviewChecks: true,
   businessActivities: true,
   activityChecklists: true,
+  areas: true,
+  serviceAreaLock: true,
   files: true,
   revisions: true,
   claims: true,
@@ -973,6 +977,7 @@ const REVIEW_DECISION_PORTS = {
       accessReader: true,
       identifierSchemes: true,
       onboardingAreas: true,
+      areas: true,
       policy: true,
       areaNames: true,
       audit: true,
@@ -1167,10 +1172,16 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(ServiceAreaCreateUseCase, SERVICE_AREA_EDITOR_PORTS),
     useCaseProvider(ServiceAreaEditUseCase, SERVICE_AREA_EDITOR_PORTS),
     useCaseProvider(ServiceAreaArchiveUseCase, SERVICE_AREA_EDITOR_PORTS),
+    useCaseProvider(ServiceAreaArchiveCheck, {
+      unitOfWork: true,
+      serviceAreaStore: true,
+      areaStamps: true,
+    }),
     useCaseProvider(ServiceAreaCheck, {
       unitOfWork: true,
       serviceAreaStore: true,
       sellerCounts: true,
+      areaStamps: true,
       serviceAreaRules: true,
       serviceAreaOutlines: true,
     }),

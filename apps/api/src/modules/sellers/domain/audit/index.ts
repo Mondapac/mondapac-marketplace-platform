@@ -295,6 +295,7 @@ export const ServiceAreaCreated = defineAuditAction({
     postcodeCount: auditField.integer(),
     outline: auditField.boolean(),
     fleetCount: auditField.integer(),
+    sellersMoved: auditField.integer(),
     stepUpVerifiedAt: auditField.instant(),
   },
 });
@@ -319,6 +320,7 @@ export const ServiceAreaEdited = defineAuditAction({
     outline: auditField.boolean(),
     fleets: auditField.boolean(),
     fleetCount: auditField.integer(),
+    sellersMoved: auditField.integer(),
     stepUpVerifiedAt: auditField.instant(),
   },
 });
@@ -338,7 +340,30 @@ export const ServiceAreaArchived = defineAuditAction({
     delivery: auditField.boolean(),
     postcodeEntries: auditField.integer(),
   },
-  after: { version: auditField.integer(), stepUpVerifiedAt: auditField.instant() },
+  after: {
+    version: auditField.integer(),
+    sellersMoved: auditField.integer(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
+/** Which way a seller moved, seen from the area the admin changed. */
+export const SERVICE_AREA_MOVE_DIRECTIONS = ['in', 'out'] as const;
+
+/**
+ * A seller's stored service area changed because an admin changed an area (ADR-0060 decision 7):
+ * one row per moved seller, on the seller (its Activity tab shows it), in the unit of the area
+ * change, whose own audit row has the count. Which way it moved and the area's version after;
+ * never a postcode or an area name (the area's history row names the codes).
+ */
+export const ServiceAreaSellerMoved = defineAuditAction({
+  action: 'sellers.seller.service-area-moved',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: {
+    direction: auditField.enumOf(SERVICE_AREA_MOVE_DIRECTIONS),
+    areaVersion: auditField.integer(),
+  },
 });
 
 /**
@@ -427,4 +452,5 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   ServiceAreaCreated,
   ServiceAreaEdited,
   ServiceAreaArchived,
+  ServiceAreaSellerMoved,
 ]);

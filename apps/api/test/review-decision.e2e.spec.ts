@@ -41,6 +41,8 @@ import {
   InMemoryRevisions,
   InMemorySlugs,
 } from './support/sellers-submit-fakes';
+import { SERVICE_AREAS } from '../src/modules/sellers/application/ports/seller-market-formats';
+import { SERVICE_AREA_SET_LOCK } from '../src/modules/sellers/application/ports/service-area-set-lock';
 import { createTestApp, type LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
@@ -148,7 +150,17 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
           .overrideProvider(ADMIN_FLAG_REPOSITORY)
           .useValue(new InMemoryFlags())
           .overrideProvider(SHOP_SLUG_REPOSITORY)
-          .useValue(new InMemorySlugs()),
+          .useValue(new InMemorySlugs())
+          // ADR-0060 decision 7: an approval takes the area-set lock and places the revision's
+          // postcode; here every postcode falls in one open area.
+          .overrideProvider(SERVICE_AREA_SET_LOCK)
+          .useValue({ lock: () => Promise.resolve() })
+          .overrideProvider(SERVICE_AREAS)
+          .useValue({
+            areaFor: () => Promise.resolve({ code: 'area-1', sellerOnboardingEnabled: true }),
+            lookup: () =>
+              Promise.resolve(() => ({ code: 'area-1', sellerOnboardingEnabled: true })),
+          }),
     }));
   }
 
