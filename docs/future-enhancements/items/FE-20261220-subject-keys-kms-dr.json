@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-subject-keys-kms-dr",
+  "area": "infra",
+  "title": "بازیابی فاجعه برای کلید KMS کلید کاربران",
+  "desc": "کلید single-Region است؛ از دست رفتنش یعنی از دست رفتن همهٔ دادهٔ شخصی بازار. تصمیم کاظم: کلید multi-Region با نسخه در region دوم یا پشتیبان دیگر.",
+  "src": "docs/security/runbooks/subject-keys-kms.md",
+  "date": "2026-12-20",
+  "trig": "پیش از راه‌اندازی production",
+  "prio": "بالا",
+  "status": "موکول"
+}

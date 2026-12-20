@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-subject-keys-unwrap-cache",
+  "area": "infra",
+  "title": "کش کوتاه کلید بازشده در یک درخواست",
+  "desc": "امروز هر عملیات یک Decrypt به KMS می‌زند (PF 4 تضمین ۹)؛ فهرست ۵۰ نفره ۵۰ فراخوان است. بازبینی طرح PF 4 برای کش در محدودهٔ یک درخواست، با اندازه‌گیری.",
+  "src": "docs/security/runbooks/subject-keys-kms.md",
+  "date": "2026-12-20",
+  "trig": "وقتی تأخیر یا سقف نرخ KMS در staging دیده شد",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -41,6 +41,9 @@ const enabledKey = {
     KeyState: 'Enabled' as const,
     KeyUsage: 'ENCRYPT_DECRYPT' as const,
     KeySpec: 'SYMMETRIC_DEFAULT' as const,
+    KeyManager: 'CUSTOMER' as const,
+    Origin: 'AWS_KMS' as const,
+    MultiRegion: false,
   },
 };
 
@@ -149,6 +152,12 @@ describe('KmsKeyWrapper (platform-foundations design 4 row 10)', () => {
 
     kms.on(DecryptCommand).rejects(new IncorrectKeyException({ message: 'x', $metadata: {} }));
     await expect(wrapper.unwrap(AU, wrapped)).rejects.toThrow(SubjectKeyIntegrityError);
+
+    // An error of another SDK copy (no shared class) is still matched by its name.
+    kms
+      .on(DecryptCommand)
+      .rejects(Object.assign(new Error('x'), { name: 'InvalidCiphertextException' }));
+    await expect(wrapper.unwrap(AU, wrapped)).rejects.toThrow(SubjectKeyIntegrityError);
   });
 
   it('refuses a decrypt answer of the wrong size or another key', async () => {
@@ -215,6 +224,9 @@ describe('KmsKeyWrapper (platform-foundations design 4 row 10)', () => {
       ['a signing key', { KeyUsage: 'SIGN_VERIFY' as const }, 'ENCRYPT_DECRYPT'],
       ['an asymmetric key', { KeySpec: 'RSA_2048' as const }, 'SYMMETRIC_DEFAULT'],
       ['another key', { Arn: OTHER_ARN }, 'ARN does not match'],
+      ['an AWS managed key', { KeyManager: 'AWS' as const }, 'manager is not CUSTOMER'],
+      ['imported key material', { Origin: 'EXTERNAL' as const }, 'origin is not AWS_KMS'],
+      ['a multi-Region key', { MultiRegion: true }, 'single-Region'],
     ])('refuses %s', async (_label, change, message) => {
       kms
         .on(DescribeKeyCommand)

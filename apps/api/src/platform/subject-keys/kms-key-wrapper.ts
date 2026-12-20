@@ -1,10 +1,4 @@
-import {
-  DecryptCommand,
-  DescribeKeyCommand,
-  EncryptCommand,
-  KMSClient,
-  KMSServiceException,
-} from '@aws-sdk/client-kms';
+import { DecryptCommand, DescribeKeyCommand, EncryptCommand, KMSClient } from '@aws-sdk/client-kms';
 import { randomBytes } from 'node:crypto';
 import type { KeyBinding, KeyWrapper, WrappedKey } from './key-wrapper';
 import { SubjectKeyIntegrityError } from './subject-key-service';
@@ -70,14 +64,15 @@ export class KmsKeyWrapper implements KeyWrapper {
       client ??
       new KMSClient({
         region: options.region,
-        maxAttempts: 3,
-        requestHandler: { connectionTimeout: 2_000, requestTimeout: 5_000 },
+        // Worst case about 6 s before a data operation fails (2 attempts of 1 s connect + 2 s request).
+        maxAttempts: 2,
+        requestHandler: { connectionTimeout: 1_000, requestTimeout: 2_000 },
       });
   }
 
   /**
    * Start-up check: the key exists, is enabled, is a symmetric encrypt/decrypt key in the
-   * configured region, and a fresh random key wraps and unwraps (proves kms:Encrypt and
+   * configured region, customer managed, single-Region, with key material made by KMS, and a fresh random key wraps and unwraps (proves kms:Encrypt and
    * kms:Decrypt with the encryption context). Throws `KeyWrapperMisconfiguredError`.
    */
   async verify(): Promise<void> {
@@ -95,6 +90,9 @@ export class KmsKeyWrapper implements KeyWrapper {
       ...(metadata?.KeyState === 'Enabled' ? [] : [`state is ${metadata?.KeyState ?? 'unknown'}`]),
       ...(metadata?.KeyUsage === 'ENCRYPT_DECRYPT' ? [] : ['usage is not ENCRYPT_DECRYPT']),
       ...(metadata?.KeySpec === 'SYMMETRIC_DEFAULT' ? [] : ['spec is not SYMMETRIC_DEFAULT']),
+      ...(metadata?.KeyManager === 'CUSTOMER' ? [] : ['manager is not CUSTOMER']),
+      ...(metadata?.Origin === 'AWS_KMS' ? [] : ['origin is not AWS_KMS']),
+      ...(metadata?.MultiRegion === false ? [] : ['key is not single-Region']),
     ];
     if (problems.length > 0) {
       throw new KeyWrapperMisconfiguredError(
@@ -170,7 +168,8 @@ export class KmsKeyWrapper implements KeyWrapper {
       keyId = out.KeyId;
     } catch (error) {
       // The cause is dropped from integrity failures: it may echo input.
-      if (error instanceof KMSServiceException && INTEGRITY_FAILURES.has(error.name)) {
+      // By name as well: a second copy of the SDK would fail `instanceof`.
+      if (error instanceof Error && INTEGRITY_FAILURES.has(error.name)) {
         throw new SubjectKeyIntegrityError('unwrap');
       }
       throw new KeyWrapperUnavailableError('unwrap', describe(error));

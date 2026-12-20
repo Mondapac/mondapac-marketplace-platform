@@ -18,15 +18,25 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
 - `unwrap`: `kms:Decrypt` naming the same key ARN and the same context. A row moved to another
   subject, Market or key version does not decrypt. A row of another key (the local stand-in
   included) is refused without calling KMS.
-- Start-up: `kms:DescribeKey` (enabled, `SYMMETRIC_DEFAULT`, `ENCRYPT_DECRYPT`, same ARN), then
-  one wrap and unwrap of a random key. Any failure stops the process.
+- Start-up: `kms:DescribeKey` (enabled, `SYMMETRIC_DEFAULT`, `ENCRYPT_DECRYPT`, customer managed,
+  origin `AWS_KMS`, single-Region, same ARN), then one wrap and unwrap of a random key under the
+  Market `start-up-probe` (two CloudTrail events per start). Any failure stops the process.
 - Errors: a bad blob or binding is `SubjectKeyIntegrityError('unwrap')`; KMS unreachable, throttled,
   access denied or a disabled key is `KeyWrapperUnavailableError`. Neither is ever an erasure,
   and neither carries the key or an AWS message (the error name only).
-- No unwrapped-key cache (PF 4 guarantee 9): one Decrypt per data operation. 3 attempts,
-  2 s connect and 5 s request timeouts.
+- No unwrapped-key cache (PF 4 guarantee 9): one Decrypt per data operation, so a list of 50
+  people is 50 KMS calls. 2 attempts, 1 s connect and 2 s request timeouts (about 6 s at worst).
+  A per-request cache is FE-20261220-subject-keys-unwrap-cache.
+- Only one key ARN is accepted. A row wrapped by another key, including rows the local stand-in
+  wrapped, fails as `SubjectKeyIntegrityError`. A re-wrap command is
+  FE-20261220-subject-keys-kms-rewrap; until it exists, a stack that switches from `local` to
+  `kms` starts from an empty database (staging: drop and re-create it, then load ops data).
 - The encryption context is written to CloudTrail in clear: ids only (Market code, subject
-  UUID, key version), never personal data.
+  UUID, key version), never personal data. The UUID is pseudonymous, not anonymous (orders map
+  it to a person while they exist). Destroying a person's key (erasure) does not remove their
+  UUID from CloudTrail; CloudTrail Event history keeps 90 days and is readable by the account's
+  administrators only. A trail to S3, if one is added, must get a retention of its own and the
+  same reader limit.
 
 ## Set up (once per Region Stack)
 
@@ -34,8 +44,40 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
    key material origin KMS. Alias `alias/mondapac-<stack>-subject-keys` (for people; the app uses
    the ARN, never the alias). Key administrators: the admin group only. Key users: none here
    (granted by the role policy in step 2).
-2. Key policy stays the default (account root principal), so IAM policies decide. Add this
-   inline policy to the instance role of the stack (staging: `mondapac-staging-ec2-ssm`):
+2. Key policy: replace the default (which lets every IAM principal with `kms:Decrypt` in the
+   account use the key) with one that separates duties. Administrators manage the key but never
+   use it; only the stack's instance role uses it:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Sid": "AccountManagesNotUses",
+         "Effect": "Allow",
+         "Principal": { "AWS": "arn:aws:iam::<account>:root" },
+         "Action": [
+           "kms:Describe*", "kms:Get*", "kms:List*", "kms:CreateAlias", "kms:Put*", "kms:Update*",
+           "kms:Enable*", "kms:Disable*", "kms:Revoke*", "kms:TagResource", "kms:UntagResource",
+           "kms:ScheduleKeyDeletion", "kms:CancelKeyDeletion", "kms:RotateKeyOnDemand"
+         ],
+         "Resource": "*"
+       },
+       {
+         "Sid": "OnlyTheStackRoleUses",
+         "Effect": "Allow",
+         "Principal": { "AWS": "arn:aws:iam::<account>:role/<instance role>" },
+         "Action": ["kms:Encrypt", "kms:Decrypt", "kms:DescribeKey"],
+         "Resource": "*"
+       }
+     ]
+   }
+   ```
+
+   The account principal keeps `kms:PutKeyPolicy`, so the key can never become unmanageable,
+   but an administrator who wants to decrypt must first change the policy, which CloudTrail
+   records (alarm on `PutKeyPolicy`, step 6). Then add this inline policy to the instance role
+   (staging: `mondapac-staging-ec2-ssm`):
 
    ```json
    {
@@ -55,17 +97,34 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
    }
    ```
 
-   No `kms:*`, no `kms:CreateGrant`, no `kms:ScheduleKeyDeletion` for the role.
+   No `kms:*`, no `kms:CreateGrant`, no `kms:ScheduleKeyDeletion` for the role. The purpose
+   condition guards against mistakes (another feature reusing the key), not against an attacker
+   holding the role, who can send any context.
 3. Turn on automatic key rotation (yearly). The ARN does not change and old blobs still decrypt.
 4. Set on the API and worker containers (both read subject keys):
    `SUBJECT_KEY_WRAPPER=kms` and `SUBJECT_KEY_KMS_KEY_ARN=<key ARN>`. No AWS key pair: the
    instance role is the only credential. On EC2 set the instance metadata hop limit to 2 so
-   containers can reach the role (IMDSv2 required).
+   containers can reach the role (IMDSv2 required). This gives the role to every container on the
+   host and to any SSRF in any of them: keep only the API, the worker and their own sidecars on
+   the host with the role, and rely on the alarms of step 6.
 5. Start the API: the log must not show `subject-keys.local-stand-in`; a misconfiguration stops
-   start-up with `KeyWrapperMisconfiguredError` naming the problem.
+   start-up with `KeyWrapperMisconfiguredError` naming the problem. Deployed stacks run with
+   `NODE_ENV=production`: with any other value the default `local` could start silently.
+6. Alarms (CloudTrail to CloudWatch, or EventBridge rules): any `PutKeyPolicy`, `DisableKey`,
+   `ScheduleKeyDeletion` or `CreateGrant` on the key; any `Decrypt` by a principal other than
+   the instance role; `Decrypt` volume far above the daily normal; and in the application logs,
+   a rate of `KeyWrapperUnavailableError` above zero for five minutes.
 
 Cost (AWS pricing page, read 20 Dec 2026): 1 USD a month per key, plus about 1 USD a month for
 each of the first two rotations; requests beyond the 20,000 free a month cost 0.03 USD per 10,000.
+
+## Disaster recovery
+
+The key is single-Region and its material cannot be exported: losing it (deletion, a lost
+account) loses every person's personal data in the Market. Disabling is reversible; deletion is
+not. A second-region copy or another recovery path is an open decision for Kazem before
+production (FE-20261220-subject-keys-kms-dr). Until then: deletion protection is the 30-day
+waiting period plus the `ScheduleKeyDeletion` alarm.
 
 ## Never do
 
