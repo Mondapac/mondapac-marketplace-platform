@@ -468,17 +468,20 @@ to 35 days here but reaches the dashboard only when ten distinct customers searc
 
 - **Switch.** The filters show only while the Market's `food-buyer-display` is on
   (`SettingsFacade.foodDataSettings().buyerDisplay`, read through the port `FoodFilterSource`).
-  When it is off, none is offered and an asked food filter is dropped like any filter the listing
-  does not offer. When it is on but the words cannot be read, a request that asks a food filter is
-  `search.unavailable` (fail closed), and a plain listing goes on without them.
+  A request that asks a food filter while it is off (or while the settings store answered its safe
+  "off"), or while the words cannot be read, is `search.unavailable` (503): a food filter is never
+  dropped quietly, so "free from milk" never widens to products with milk (Hassan on PR 1994). A
+  plain listing goes on without the food filters.
 - **Filters.** `food-diet` (Diet: the declared diets named by catalog's public food vocabulary,
   then the computed ones with their code as label) and `food-free-from` (Free from: the Market's
   allergen list in its order). Both are `choice` filters on the diet facets, so they match only
-  facts catalog shows a buyer (reviewed, or needing no review). The filter names are English; the
-  storefront shows its own words by code.
+  facts catalog shows a buyer (reviewed, or needing no review). The filter names are English and
+  the computed diets carry their code as label; the API docs tell a client to name them by code.
 - **Free from coverage (decision P4).** "Free from" is offered only when at least
   `freeFromCoveragePercent` of the scope's products (counted once per product) have
-  `food-statement=complete`. A scope whose facet read was cut cannot tell, so it is not offered. A
+  `food-statement=complete`. The scope is the text and category one: a picked range or price does
+  not count (a second facet read without them, only then). A scope whose facet read was cut, or an
+  empty one, cannot tell, so it is not offered. A
   picked value keeps it shown. Applying an asked value is always safe, so the filter narrows
   whatever the coverage.
 - **Never raw.** A catalog filter on a raw Food facts attribute is left out of the listing's filters.

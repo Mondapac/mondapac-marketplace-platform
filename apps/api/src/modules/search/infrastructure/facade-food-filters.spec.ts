@@ -22,7 +22,7 @@ const vocabulary: FoodVocabulary = {
   diets: [{ code: 'vegetarian', name: 'Vegetarian' }],
   computedDiets: ['low-sugar'],
 };
-const catalogOf = (answer: () => Promise<unknown>): CatalogFiltersFacade =>
+const catalogOf = (answer: (...args: never[]) => Promise<unknown>): CatalogFiltersFacade =>
   ({ foodVocabulary: answer }) as unknown as CatalogFiltersFacade;
 
 describe('FacadeFoodFilters', () => {
@@ -71,6 +71,25 @@ describe('FacadeFoodFilters', () => {
           },
         ],
       },
+    });
+  });
+
+  it('asks the vocabulary in the listing locale (ZZ: ja) and keeps the localized option labels', async () => {
+    const asked: string[] = [];
+    const source = new FacadeFoodFilters(
+      settingsOf(true),
+      catalogOf(((_c: CallContext, locale: string) => {
+        asked.push(locale);
+        return Promise.resolve(
+          ok({ ...vocabulary, locale: 'ja', allergens: [{ code: 'milk', name: '乳' }] }),
+        );
+      }) as never),
+    );
+    const answer = await source.foodFilters(context, 'ja');
+    expect(asked).toEqual(['ja']);
+    expect(answer).toMatchObject({
+      state: 'on',
+      set: { definitions: [{ code: 'food-diet' }, { options: [{ code: 'milk', label: '乳' }] }] },
     });
   });
 

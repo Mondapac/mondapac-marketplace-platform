@@ -62,11 +62,12 @@ export const FOOD_FILTER_CODES: readonly string[] = [DIET_FACETS.diet, DIET_FACE
 /**
  * The share, in percent, of a scope's products whose allergen statement shows as complete (decision
  * P4: "Free from" is offered only at or above the Market's percent). A product counts once, however
- * many Offers it has. `null` for an empty scope. Pure.
+ * many Offers it has. `null` for an empty scope or a read that was cut (`rows` null). Pure.
  */
 export function statementCoverage(
-  rows: readonly { readonly productId: string; readonly facets: readonly string[] }[],
+  rows: readonly { readonly productId: string; readonly facets: readonly string[] }[] | null,
 ): number | null {
+  if (rows === null) return null;
   const complete = new Map<string, boolean>();
   for (const row of rows) {
     const has = row.facets.includes(STATEMENT_COMPLETE_FACET);

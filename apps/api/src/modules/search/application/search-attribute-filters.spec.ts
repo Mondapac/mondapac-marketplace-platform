@@ -99,6 +99,7 @@ describe('SearchProducts with attribute filters', () => {
   let named: readonly FilterDefinition[] | null;
   // The food filters (DA2 part 3b): off unless a test switches them on.
   let foodAnswer: Awaited<ReturnType<FoodFilterSource['foodFilters']>>;
+  let coverageRows: readonly FacetRow[] | null;
 
   const reader: OfferSearchReader = {
     search: (_market, request) => {
@@ -113,7 +114,9 @@ describe('SearchProducts with attribute filters', () => {
     },
     facetRows: (_market, scope) => {
       scopes.push(scope);
-      return Promise.resolve(rows);
+      // The second read of a food listing with a range or price: the scope without them.
+      const plainScope = scope.ranges.length === 0 && scope.price === null;
+      return Promise.resolve(plainScope && coverageRows !== null ? coverageRows : rows);
     },
     numberRows: (_market, scope, attrs) => {
       numberScopes.push({ scope, attrs });
@@ -182,6 +185,7 @@ describe('SearchProducts with attribute filters', () => {
     offered = [diet, weight];
     named = [];
     foodAnswer = { state: 'off' };
+    coverageRows = null;
   });
 
   it('lists a category with its filters and their counts, and reads the plain index when nothing is picked', async () => {
@@ -438,12 +442,35 @@ describe('SearchProducts with attribute filters', () => {
       expect(codes(await value({ category: CATEGORY }))).not.toContain('food-free-from');
     });
 
-    it('offers and applies nothing while the buyer display switch is off', async () => {
+    it('offers nothing while the switch is off, and refuses an asked food filter (never widened)', async () => {
       rows = [row(1, 'food-statement=complete', 'food-free-from=milk')];
-      const page = await value({ category: CATEGORY, filter: 'food-free-from:milk' });
-      expect(codes(page)).toEqual([]);
-      expect(page.filtered).toBe(false);
+      expect(codes(await value({ category: CATEGORY }))).toEqual([]);
+      expect(await search({ category: CATEGORY, filter: 'food-free-from:milk' })).toEqual({
+        ok: false,
+        error: { code: 'search.unavailable' },
+      });
       expect(narrowed).toEqual([]);
+    });
+
+    it('hides Free from just below the percent and for an empty scope', async () => {
+      on(50);
+      // 49 of 100 products complete.
+      rows = Array.from({ length: 100 }, (_, n) =>
+        n < 49 ? row(n + 1, 'food-statement=complete', 'food-free-from=milk') : row(n + 1),
+      );
+      expect(codes(await value({ category: CATEGORY }))).not.toContain('food-free-from');
+      rows = [];
+      expect(codes(await value({ category: CATEGORY }))).not.toContain('food-free-from');
+    });
+
+    it('counts the coverage over the text and category scope, not the picked range or price', async () => {
+      on(50);
+      // The range narrows to one complete product (100 %); the scope is 1 of 3 (33 %).
+      rows = [row(1, 'food-statement=complete', 'food-free-from=milk')];
+      coverageRows = [row(1, 'food-statement=complete', 'food-free-from=milk'), row(2), row(3)];
+      const page = await value({ category: CATEGORY, range: 'weight:100..500' });
+      expect(codes(page)).not.toContain('food-free-from');
+      expect(scopes.at(-1)).toMatchObject({ ranges: [], price: null });
     });
 
     it('never offers a catalog filter on a raw Food facts attribute', async () => {
@@ -474,9 +501,16 @@ describe('SearchProducts with attribute filters', () => {
       on(0);
       offered = [brandFilter, originFilter];
       named = [brandFilter, originFilter];
-      rows = [row(1, 'food-diet=vegetarian', 'food-statement=complete')];
+      rows = [row(1, 'food-diet=vegetarian', 'food-statement=complete', 'food-free-from=milk')];
       const page = await value({ q: 'tea' });
-      expect(codes(page)).toEqual(['food-diet']);
+      // One product, complete: Free from is offered on the global list too, after Diet.
+      expect(codes(page)).toEqual(['food-diet', 'food-free-from']);
+      on(100);
+      rows = [
+        row(1, 'food-diet=vegetarian', 'food-statement=complete', 'food-free-from=milk'),
+        row(2),
+      ];
+      expect(codes(await value({ q: 'tea' }))).toEqual(['food-diet']);
     });
   });
 });

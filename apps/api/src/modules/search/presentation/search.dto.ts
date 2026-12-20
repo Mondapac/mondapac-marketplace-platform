@@ -154,7 +154,13 @@ export class SearchFilterPickedBody {
 
 export class SearchFilterBody {
   @ApiProperty({ description: 'The attribute code, the `filter` or `range` name.' }) code!: string;
-  @ApiProperty({ description: 'The attribute name in the Market default locale.' }) name!: string;
+  @ApiProperty({
+    description:
+      'The attribute name in the Market default locale. The food filters `food-diet` and ' +
+      '`food-free-from` carry an English name and the computed diets (low-sugar, low-salt, ' +
+      'low-carb) their code as option label: a client names them by code.',
+  })
+  name!: string;
   @ApiProperty({
     enum: ['choice', 'range', 'toggle'],
     description:
@@ -269,7 +275,10 @@ export class SearchQueryParams {
   brand?: string;
   @ApiPropertyOptional({
     type: [String],
-    description: 'Attribute filters, `<attribute>:<code>[,<code>...]`; see the route.',
+    description:
+      'Attribute filters, `<attribute>:<code>[,<code>...]`; see the route. The food filters ' +
+      '`food-diet` and `food-free-from` work only while the buyer site shows food data; asked ' +
+      'otherwise, the request is refused (503), never widened.',
   })
   filter?: string[];
   @ApiPropertyOptional({
