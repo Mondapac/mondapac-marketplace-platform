@@ -4157,6 +4157,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         before: { set: false },
         after: { set: true, version: 1 },
       });
+      expect(JSON.stringify(audit.entries[4])).not.toContain('allergic');
       for (const context of [sellerCtx(), anonymous, system()]) {
         expect(await facade().foodDataSettings(context)).toEqual({
           buyerDisplay: true,
@@ -4171,11 +4172,22 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
           },
         });
       }
+      // Emptied back to the site's text: audited as not set, gone from the facade's texts.
+      await saveFood({
+        changes: [{ code: 'food-text-clash-allergy-contains', value: 'none', expectedVersion: 1 }],
+      });
+      expect(audit.entries[5]).toMatchObject({
+        targetId: 'food-text-clash-allergy-contains',
+        before: { set: true },
+        after: { set: false, version: 2 },
+      });
+      expect(JSON.stringify(audit.entries[5])).not.toContain('allergic');
+      expect((await facade().foodDataSettings(sellerCtx())).buyerTexts).toEqual({});
       // Switching a method off spends a code too.
       await saveFood({
         changes: [{ code: 'food-entry-label-photo', value: 'off', expectedVersion: 1 }],
       });
-      expect(spentProofs).toHaveLength(2);
+      expect(spentProofs).toHaveLength(3);
     });
 
     it('saves nothing without a fresh two-step code', async () => {
@@ -4222,6 +4234,14 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       ['markup', 'food-text-checking', 'Being <b>checked</b>'],
       ['a text over 200 characters', 'food-text-cart-footer', 'a'.repeat(201)],
       ['a text that starts with a space', 'food-text-cart-footer', ' Check the label.'],
+      ['a text that ends with a space', 'food-text-cart-footer', 'Check the label. '],
+      ['a double inner space', 'food-text-cart-footer', 'Check  the label.'],
+      ['only spaces', 'food-text-cart-footer', '   '],
+      ['the word None', 'food-text-cart-footer', 'None'],
+      ['a word mixing Latin and Cyrillic letters', 'food-text-cart-footer', 'Ch\u0435ck it.'],
+      ['a zero-width space', 'food-text-cart-footer', 'Check\u200Bthe label.'],
+      ['a bidi override', 'food-text-cart-footer', 'Check \u202Ethe label.'],
+      ['201 characters counted as code points', 'food-text-cart-footer', '\u{1F95C}'.repeat(201)],
     ])('refuses %s', async (_name, code, value) => {
       const result = await saveFood({ changes: [{ code, value, expectedVersion: 0 }] });
       expect(result).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
@@ -4248,6 +4268,14 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         error: { code: 'access.denied' },
       });
       expect(await saveFood({ changes }, sellerCtx())).toMatchObject({ ok: false });
+    });
+
+    it('takes a text of exactly 200 characters, an emoji counting as one', async () => {
+      const value = `${'\u{1F95C}'.repeat(100)}${'a'.repeat(100)}`;
+      const result = await saveFood({
+        changes: [{ code: 'food-text-cart-footer', value, expectedVersion: 0 }],
+      });
+      expect(result.ok).toBe(true);
     });
 
     it('fails closed: the label reading is not ready until its capability switch exists', async () => {

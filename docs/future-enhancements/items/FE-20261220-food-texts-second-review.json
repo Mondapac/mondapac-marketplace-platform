@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-food-texts-second-review",
+  "area": "admin",
+  "title": "Second admin review for buyer food warning texts",
+  "desc": "DA4 lets an admin reword the buyer's food warning texts (Food data, Buyer warning texts) with the page's step-up only. The checks cover form (plain text, placeholder), not meaning: a clash text could be reworded to sound reassuring. Options: send food-text changes to a second admin, show a preview with sample allergen names before saving, or keep the clash texts fixed.",
+  "src": "DA4 PR 5 (#2005), review by Hassan and Reza",
+  "date": "2026-12-20",
+  "trig": "Before the buyer display switch is turned on in production, or when the owner decides",
+  "prio": "بالا",
+  "status": "موکول"
+}

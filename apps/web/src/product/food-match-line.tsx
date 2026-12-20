@@ -9,7 +9,7 @@ import { useStore } from '../shell/store-context.tsx';
 import { foodOfOffer, type ProductFoodRead } from './food-facts.ts';
 import { foodMatchOf, type FoodClash, type OwnFoodPreferences } from './food-match.ts';
 import type { FoodNames } from './food-section.tsx';
-import { sayFood, type FoodTextKey } from './food-texts.ts';
+import { sayFood, type PlainFoodTextKey } from './food-texts.ts';
 
 // The personal match line of the buy box (diet and allergen plan section 9, DA4): only for a
 // signed-in buyer who saved food preferences, only while the Market shows food data. It follows
@@ -101,7 +101,8 @@ export function FoodMatchLine({
       <div className="fd-match ok">
         <Icon name="check" />
         <p>
-          {words.say('match', () => t('match', { names: listed }), listed)} <SeeDetails />
+          {sayFood(names.texts, 'match', () => t('match', { names: listed }), listed)}{' '}
+          <SeeDetails />
         </p>
       </div>
     );
@@ -159,8 +160,7 @@ export function useFoodWords(names: FoodNames) {
         return sayFood(names.texts, s.key, () => t(s.key, { names: joined }), joined);
       });
   /** A line the admin may reword (Food data › Buyer warning texts), else the site's text. */
-  const say = (key: FoodTextKey, site: () => string, value?: string) =>
-    sayFood(names.texts, key, site, value);
+  const say = (key: PlainFoodTextKey, site: () => string) => sayFood(names.texts, key, site);
   return { allergenName, dietName, clashSentences, say };
 }
 

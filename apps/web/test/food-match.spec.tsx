@@ -385,6 +385,32 @@ describe('FoodMatchLine', () => {
     await screen.findByText('No allergen list yet.');
   });
 
+  it("uses the admin's match, checking, can't-confirm and can't-check texts", async () => {
+    const texts = {
+      match: 'Fine for you ({names}).',
+      checking: 'Being checked.',
+      unconfirmed: 'Not sure.',
+      unknown: 'Cannot tell now.',
+      'clash-allergy-contains': 'Has {names}!',
+    };
+    answers['GET customers/me/food-preferences'] = saved([{ code: 'peanut', level: 'allergy' }]);
+    draw(shown(facts()), true, { ...NAMES, texts });
+    await screen.findByText(/Fine for you \(no peanut\)\./);
+    cleanup();
+    draw(shown(facts({ reviewed: false })), true, { ...NAMES, texts });
+    await screen.findByText(/Being checked\./);
+    cleanup();
+    draw(shown(facts({ statementComplete: false })), true, { ...NAMES, texts });
+    await screen.findByText(/Not sure\./);
+    cleanup();
+    draw({ kind: 'unavailable' }, true, { ...NAMES, texts });
+    await screen.findByText('Cannot tell now.');
+    cleanup();
+    answers['GET customers/me/food-preferences'] = saved([{ code: 'milk', level: 'allergy' }]);
+    draw(shown(facts({ contains: ['milk'] })), true, { ...NAMES, texts });
+    await screen.findByText('Has milk!');
+  });
+
   it('shows nothing without saved preferences', async () => {
     answers['GET customers/me/food-preferences'] = {
       status: 200,

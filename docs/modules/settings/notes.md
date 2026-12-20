@@ -454,3 +454,6 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   the Translations page as before. The site checks them again and drops a doubtful one (its own text shows).
   A cart whose facts could not be read shows the site's own "cannot check" text (the texts come with the
   facts). `cart-count` has one form for every number (no plural rules in an admin text).
+- Only the text's form is checked, not its meaning (Hassan, PR 2005): a second admin's review or a preview
+  before the switch goes on in production is register item FE-20261220-food-texts-second-review. "English"
+  means the site's default language (`DEFAULT_LOCALE`), the same for every Market today.

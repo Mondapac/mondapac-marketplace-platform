@@ -211,7 +211,7 @@ const LATIN = /\p{Script=Latin}/u;
 const CYRILLIC_OR_GREEK = /[\p{Script=Cyrillic}\p{Script=Greek}]/u;
 
 /** Why a typed buyer text cannot be saved, or null when it can. */
-export type TextProblem = 'too-long' | 'characters' | 'placeholder' | 'braces';
+export type TextProblem = 'too-long' | 'characters' | 'none' | 'placeholder' | 'braces';
 
 /**
  * A buyer text typed in a box as the API stores it: empty is `none`; in NFC, inner runs of spaces
@@ -228,11 +228,11 @@ export function textValueOf(
   if (
     FORBIDDEN_TEXT.test(value) ||
     STACKED_MARKS.test(value) ||
-    value.toLowerCase() === TEXT_NONE ||
     value.split(' ').some((word) => LATIN.test(word) && CYRILLIC_OR_GREEK.test(word))
   ) {
     return { problem: 'characters' };
   }
+  if (value.toLowerCase() === TEXT_NONE) return { problem: 'none' };
   const parts = text.placeholder === null ? [value] : value.split(text.placeholder);
   if (text.placeholder !== null && parts.length !== 2) return { problem: 'placeholder' };
   if (parts.some((part) => /[{}]/u.test(part))) return { problem: 'braces' };

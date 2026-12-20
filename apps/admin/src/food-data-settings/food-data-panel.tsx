@@ -392,7 +392,13 @@ export function FoodDataPanel({
         {numberRow(COVERAGE_CODE)}
       </SettingsSection>
       <SettingsSection title={t(`${P}.section.texts`)} description={t(`${P}.texts-intro`)}>
-        {BUYER_TEXTS.map(textRow)}
+        {BUYER_TEXTS.filter((text) => !text.key.startsWith('cart-')).map(textRow)}
+      </SettingsSection>
+      <SettingsSection
+        title={t(`${P}.section.cart-texts`)}
+        description={t(`${P}.cart-texts-intro`)}
+      >
+        {BUYER_TEXTS.filter((text) => text.key.startsWith('cart-')).map(textRow)}
       </SettingsSection>
     </SettingsPage>
   );

@@ -96,7 +96,7 @@ describe('food data answers', () => {
     expect(textValueOf(count, '{count} items for {name}')).toEqual({ problem: 'braces' });
     expect(textValueOf(footer, 'Read {it}')).toEqual({ problem: 'braces' });
     expect(textValueOf(footer, 'Read <b>it</b>')).toEqual({ problem: 'characters' });
-    expect(textValueOf(footer, 'None')).toEqual({ problem: 'characters' });
+    expect(textValueOf(footer, 'None')).toEqual({ problem: 'none' });
     expect(textValueOf(footer, 'a'.repeat(201))).toEqual({ problem: 'too-long' });
     expect(textValueOf(footer, 'a'.repeat(200))).toEqual({ value: 'a'.repeat(200) });
   });
@@ -238,7 +238,7 @@ describe('FoodDataPanel', () => {
       .mockResolvedValueOnce({ ok: true, status: 200, body: { settings: [] } })
       .mockResolvedValueOnce({ ok: true, status: 200, body: defaults() });
     mount();
-    const box = field('Cart: warning footer');
+    const box = field('Warning footer');
     expect(box.value).toBe('');
     expect(box.getAttribute('placeholder')).toBe(
       "Based on the seller's information. Always check the label before eating.",
@@ -259,7 +259,7 @@ describe('FoodDataPanel', () => {
       .mockResolvedValueOnce({ ok: true, status: 200, body: defaults() });
     const initial = defaults();
     mount({ ...initial, settings: [...initial.settings, row('food-text-unknown', 'Not now.', 2)] });
-    const box = field('Product page: cannot check now');
+    const box = field("Can't check now");
     expect(box.value).toBe('Not now.');
     fireEvent.change(box, { target: { value: '' } });
     save();
@@ -271,7 +271,7 @@ describe('FoodDataPanel', () => {
 
   it('keeps a buyer text without its placeholder on the page', async () => {
     mount();
-    fireEvent.change(field('Product page: matches food preferences'), {
+    fireEvent.change(field('Matches food preferences'), {
       target: { value: 'This suits you.' },
     });
     save();
@@ -282,7 +282,7 @@ describe('FoodDataPanel', () => {
   it('counts no change when a text differs from the saved one only by spaces', () => {
     const initial = defaults();
     mount({ ...initial, settings: [...initial.settings, row('food-text-unknown', 'Not now.', 1)] });
-    fireEvent.change(field('Product page: cannot check now'), { target: { value: ' Not  now. ' } });
+    fireEvent.change(field("Can't check now"), { target: { value: ' Not  now. ' } });
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
   });
 });
