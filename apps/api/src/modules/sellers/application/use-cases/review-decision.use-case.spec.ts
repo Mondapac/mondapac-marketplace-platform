@@ -481,7 +481,9 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       expect(stateOf(sellerId).decisionIntent).toBeNull();
       expect(claims.rows.size).toBe(0);
 
-      // Sellers follow their postcode: in another area the file already carries that area.
+      // Sellers follow their postcode: in another area the file already carries that area (the
+      // re-stamp wrote it), and the published store reads the area of the revision's postcode
+      // live (read-published-stores), so the approved store shows area-2, never the stored code.
       areaNow = { code: 'area-2' };
       const approved = await approve().execute(admin(), { sellerId, revisionId });
       expect(approved.ok && approved.value.decision).toBe('approved');
