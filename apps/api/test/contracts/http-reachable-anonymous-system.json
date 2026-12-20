@@ -90,6 +90,11 @@
     "reason": "The buyer site's menus, category pages and sitemap for a visitor with no session (categories C6a): the live platform category tree (ids, slugs, names, order, short descriptions, English SEO fields, menu flags, whether live products exist); no seller category, no count, nothing unpublished."
   },
   {
+    "name": "catalog.public-food-facts",
+    "rule": "anonymous",
+    "reason": "The buyer site's Food and nutrition section and cart allergy warning (diet and allergen plan section 9, DA4): per published Offer of at most 50 asked, its dietFacts (restrictive facts always, permissive ones only after Diet review, fail closed) and per product its label nutrition rows and ingredients; nothing at all while the Market's buyer display switch is off; nothing about a buyer; no-store."
+  },
+  {
     "name": "catalog.public-food-vocabulary",
     "rule": "anonymous",
     "reason": "The words of a buyer's food preferences and the buyer site's allergen filters (diet and allergen plan, DA5): the Market's legal allergen codes and declared diets from the published options of the Food facts attributes, named in the asked locale, the tree-nuts group and the computed diet codes; nothing about a product, seller or buyer; no-store."

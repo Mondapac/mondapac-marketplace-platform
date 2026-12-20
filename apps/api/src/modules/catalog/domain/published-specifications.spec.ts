@@ -333,4 +333,52 @@ describe('buildPublishedSpecifications', () => {
       expect(shown({ value: '5', unit: 'l' })).toBeUndefined();
     });
   });
+
+  it('never lists the Food facts attributes: the Food and nutrition section shows them (DA4)', () => {
+    const out = build(
+      {
+        'food-contains': ['milk'],
+        'food-diet': ['gluten-free'],
+        'food-allergen-statement-complete': true,
+        'food-energy': '790',
+        weight: '1',
+      },
+      {
+        'food-contains': def({
+          dataType: 'multi-select',
+          options: new Map([['milk', { labels: { 'en-AU': 'Milk' }, mergedInto: null }]]),
+        }),
+        'food-diet': def({
+          dataType: 'multi-select',
+          options: new Map([
+            ['gluten-free', { labels: { 'en-AU': 'Gluten free' }, mergedInto: null }],
+          ]),
+        }),
+        'food-allergen-statement-complete': def({ dataType: 'boolean' }),
+        'food-energy': def({ dataType: 'decimal' }),
+        weight: def({ names: { 'en-AU': 'Weight' } }),
+      },
+    );
+    expect(out).toEqual([
+      {
+        groupCode: 'details',
+        specifications: [{ code: 'weight', name: 'Weight', value: { kind: 'text', text: '1' } }],
+      },
+    ]);
+  });
+
+  it('leaves out an attribute merged into a Food facts attribute', () => {
+    const out = build(
+      { 'old-energy': '790' },
+      {
+        'old-energy': def({
+          dataType: 'decimal',
+          mergedInto: { code: 'food-energy', options: new Map() },
+        }),
+        'food-energy': def({ dataType: 'decimal' }),
+      },
+      [{ groupCode: 'details', attributes: [entry('old-energy')] }],
+    );
+    expect(out).toEqual([]);
+  });
 });

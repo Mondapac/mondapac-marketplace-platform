@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-food-shop-level-may-contain-note",
+  "area": "catalog",
+  "title": "Tell buyers which may-contain comes from the seller's kitchen",
+  "desc": "dietFacts merges the product's own may-contain with the shop level (allergens handled on site). The mock shows a note such as 'prepared in a shop that handles sesame'; the facade would need to mark the shop-level codes.",
+  "src": "DA4 PR 1 (storefront mock v33)",
+  "date": "2026-12-20",
+  "trig": "When Reza or Hadi ask for the kitchen note on the product page",
+  "prio": "پایین",
+  "status": "موکول"
+}

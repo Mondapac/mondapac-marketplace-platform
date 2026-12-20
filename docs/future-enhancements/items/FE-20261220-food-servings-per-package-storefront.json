@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-food-servings-per-package-storefront",
+  "area": "catalog",
+  "title": "Servings per package on the buyer Nutrition facts panel",
+  "desc": "The buyer panel (GET catalog/food-facts, DA4) shows serving size and per-serving column but not servings per package. Answer it per Offer from the variant net quantity (servingsPerPackage in domain/food-facts.ts; none for each or a unit the basis does not use).",
+  "src": "DA4 PR 1 (diet and allergen plan section 9, build brief Core group alignment)",
+  "date": "2026-12-20",
+  "trig": "When buyers or Hadi ask for the servings row, or with the reviewed label photo",
+  "prio": "پایین",
+  "status": "موکول"
+}

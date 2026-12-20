@@ -518,9 +518,12 @@ import { DietFactsQuery } from './application/use-cases/diet-facts.use-case';
 import { DietFactsSystemQuery } from './application/use-cases/diet-facts-system.use-case';
 import {
   DIET_FACTS_READER,
+  FOOD_BUYER_DISPLAY_READER,
   FOOD_THRESHOLDS_READER,
   HANDLED_ALLERGENS_READER,
 } from './application/ports/diet-facts';
+import { PublicFoodFactsQuery } from './application/use-cases/public-food-facts.use-case';
+import { PublicFoodFactsController } from './presentation/public-food-facts.controller';
 import { OfferListingsQuery } from './application/use-cases/offer-listings.use-case';
 import { OfferListingsSystemQuery } from './application/use-cases/offer-listings-system.use-case';
 import { OFFER_LISTINGS_READER } from './application/ports/offer-listings.reader';
@@ -914,6 +917,7 @@ const PORT = {
   dietFactsReader: DIET_FACTS_READER,
   handledAllergens: HANDLED_ALLERGENS_READER,
   foodThresholds: FOOD_THRESHOLDS_READER,
+  foodBuyerDisplay: FOOD_BUYER_DISPLAY_READER,
   dietReviewsList: AdminDietReviewsList,
   dietReviewApprove: AdminDietReviewApprove,
   postReviewsList: AdminOfferPostReviewsList,
@@ -1448,6 +1452,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     OwnBrandController,
     PublicBrandController,
     PublicFoodVocabularyController,
+    PublicFoodFactsController,
     PublicBrandImageController,
     OwnCategoryProposalController,
     CategoryProposalAdminController,
@@ -4505,6 +4510,14 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       dietSampler: true,
       handledAllergens: true,
       foodThresholds: true,
+    }),
+    useCaseProvider(PublicFoodFactsQuery, {
+      unitOfWork: true,
+      dietFactsReader: true,
+      dietSampler: true,
+      handledAllergens: true,
+      foodThresholds: true,
+      foodBuyerDisplay: true,
     }),
     useCaseProvider(OfferBadgesQuery, {
       unitOfWork: true,

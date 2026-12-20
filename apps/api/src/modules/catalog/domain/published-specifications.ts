@@ -1,6 +1,7 @@
 import { isMeasureValue, measureFromBase } from '@mondapac/shared-kernel';
 import type { AttributeDataType } from '@mondapac/shared-kernel';
 import type { FamilyGroup } from './attribute-family';
+import { isFoodFactsAttribute } from './food-facts';
 import { countryListValueOf, ORIGIN_ATTRIBUTE } from './iso-countries';
 
 /** The most specification rows a product page lists, and the most values one list row carries. */
@@ -183,7 +184,9 @@ export function mergedValue(options: ReadonlyMap<string, string>, stored: unknow
  * draft and is shown on the product page, that are not variant options, and that have a value the
  * page can show. A value that cannot be turned into text (an option code the definition no longer
  * lists, a wrong type) is left out, never shown raw. At most {@link MAX_PUBLISHED_SPECIFICATIONS}
- * rows. A group with no row is left out.
+ * rows. A group with no row is left out. The Food facts attributes are never rows here: the page's
+ * Food and nutrition section shows them (DA4), behind the Market's buyer display switch and the
+ * Diet review, which a plain row would skip.
  */
 export function buildPublishedSpecifications(input: {
   readonly groups: readonly FamilyGroup[];
@@ -200,6 +203,7 @@ export function buildPublishedSpecifications(input: {
     for (const entry of group.attributes) {
       if (rows >= MAX_PUBLISHED_SPECIFICATIONS) break;
       if (entry.isVariantOption || SHOWN_ELSEWHERE.has(entry.code)) continue;
+      if (isFoodFactsAttribute(entry.code)) continue;
       const own = input.definitions.get(entry.code);
       if (own === undefined || own.status === 'draft') continue;
       let definition = own;
@@ -220,6 +224,8 @@ export function buildPublishedSpecifications(input: {
         stored = mapped;
       }
       if (!definition.showOnProductPage || definition.dataType === 'long-text') continue;
+      // Also when an attribute was merged into one of them.
+      if (isFoodFactsAttribute(code)) continue;
       // A country of origin written as free text before it became the country list (core group
       // plan, phase 3) reads as the list's value when the text names one; else it is left out.
       if (
