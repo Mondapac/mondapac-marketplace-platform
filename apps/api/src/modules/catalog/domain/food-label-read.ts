@@ -144,6 +144,22 @@ function plainText(raw: unknown, max: number): string | null {
   return text === '' ? null : Array.from(text).slice(0, max).join('');
 }
 
+/**
+ * The ingredients as inert text: markup, links (web, `javascript:`, `data:`) and e-mail addresses
+ * are removed, since an ingredients list holds none of them and a photo can print anything (R9).
+ */
+function ingredientsOf(raw: unknown): string | null {
+  const text = plainText(raw, LABEL_INGREDIENTS_MAX_CHARS * 2);
+  if (text === null) return null;
+  const cleaned = text
+    .replace(/<[^>]*>?/g, ' ')
+    .replace(/[<>]/g, ' ')
+    .replace(/\b(?:https?|ftp|javascript|data|vbscript|file):\S*/gi, ' ')
+    .replace(/\bwww\.\S+/gi, ' ')
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, ' ');
+  return plainText(cleaned, LABEL_INGREDIENTS_MAX_CHARS);
+}
+
 /** A number as the model gave it: a finite number, or a plain decimal string; else null. */
 function numberOf(raw: unknown, max: number): number | null {
   let value: number;
@@ -212,7 +228,7 @@ export function labelDraftOf(
     ]),
   ) as Record<NutrientKey, number | null>;
   const servingSize = basis === null ? null : numberOf(answer.servingSize, LABEL_SERVING_SIZE_MAX);
-  const ingredients = plainText(answer.ingredients, LABEL_INGREDIENTS_MAX_CHARS);
+  const ingredients = ingredientsOf(answer.ingredients);
 
   const nothing =
     contains.length === 0 &&

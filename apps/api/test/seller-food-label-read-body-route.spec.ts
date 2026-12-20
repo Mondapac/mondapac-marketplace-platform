@@ -1,4 +1,4 @@
-import { isSellerFoodLabelReadRequest } from '../src/configure-app';
+import { isSellerFoodLabelReadRequest, PRODUCT_IMAGE_BODY_LIMIT } from '../src/configure-app';
 import { LABEL_PHOTO_MAX_BYTES } from '../src/modules/catalog/domain/food-label-read';
 import { FOOD_LABEL_READ_STATUS } from '../src/modules/catalog/presentation/food-label-read.controller';
 
@@ -34,9 +34,11 @@ describe('seller food label read body route', () => {
     expect(isSellerFoodLabelReadRequest(method, url, SELLER)).toBe(false);
   });
 
-  it('takes the largest photo the flow accepts within the photo body limit (5800 KiB)', () => {
+  it('takes the largest photo the flow accepts within the photo body limit', () => {
     const largest = Math.ceil(LABEL_PHOTO_MAX_BYTES / 3) * 4 + '{"data":""}'.length;
-    expect(largest).toBeLessThanOrEqual(5800 * 1024);
+    const limit = /^(\d+)kb$/.exec(PRODUCT_IMAGE_BODY_LIMIT);
+    expect(limit).not.toBeNull();
+    expect(largest).toBeLessThanOrEqual(Number(limit?.[1]) * 1024);
   });
 
   it('maps every refusal of the label read routes to its status', () => {

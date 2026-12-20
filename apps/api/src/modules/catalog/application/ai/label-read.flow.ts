@@ -280,12 +280,12 @@ async function read(
   const caller = sellerCallerOf(context);
   if (caller === null) return err({ code: 'access.denied' });
   if (isActingAsSession(context.actor)) return err({ code: 'access.acting-as-refused' });
-  const photo = photoOf(body);
-  if (!photo.ok) return photo;
-
+  // Availability first: while reading is off, a body is never decoded (Hassan NIT-1).
   const state = await availabilityOf(deps, context, caller);
   if (state === 'paused') return err({ code: 'food-label.paused' });
   if (state !== 'on') return err({ code: 'food-label.read-off' });
+  const photo = photoOf(body);
+  if (!photo.ok) return photo;
   const allergens = await marketAllergens(deps, context);
   if (!allergens.ok) return err({ code: 'access.unavailable' });
   if (allergens.value.length === 0) return err({ code: 'food-label.read-off' });

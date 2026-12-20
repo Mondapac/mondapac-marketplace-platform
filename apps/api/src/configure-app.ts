@@ -43,7 +43,7 @@ export function isCarrierWebhookPath(url: string | undefined): boolean {
 }
 
 /** A base64 photo of 4 MiB is 5.6 million characters; the rest is the JSON around it. */
-const PRODUCT_IMAGE_BODY_LIMIT = '5800kb';
+export const PRODUCT_IMAGE_BODY_LIMIT = '5800kb';
 /** One site logo picture of at most 2 MiB as base64 (about 2.8 MB), plus the closed body. */
 const SITE_LOGO_BODY_LIMIT = '3000kb';
 const PRODUCT_IMAGE_PATH = /^\/catalog\/seller\/products\/[0-9a-fA-F-]{36}\/images\/?(?:\?.*)?$/;

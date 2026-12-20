@@ -111,6 +111,30 @@ describe('food label read answer', () => {
     });
   });
 
+  it.each([
+    ['markup', '<b>Sugar</b>, <img src=x onerror=alert(1)>milk', 'Sugar , milk'],
+    [
+      'a web link',
+      'Sugar, milk. Order at https://evil.example/x?a=1 or www.evil.example',
+      'Sugar, milk. Order at or',
+    ],
+    ['a script link', 'Sugar, javascript:alert(1) milk', 'Sugar, milk'],
+    ['an e-mail address', 'Sugar, milk. Write to sales@evil.example', 'Sugar, milk. Write to'],
+  ])('drops %s from the ingredients', (_label, ingredients, expected) => {
+    expect(labelDraftOf(answer({ ingredients }), ALLOWED)).toMatchObject({
+      ok: true,
+      value: { ingredients: expected },
+    });
+  });
+
+  it('keeps ordinary ingredients with numbers, brackets and percentages', () => {
+    const text = 'Wheat flour (45.5%), sugar, emulsifier (322, 471), salt 1.2%.';
+    expect(labelDraftOf(answer({ ingredients: text }), ALLOWED)).toMatchObject({
+      ok: true,
+      value: { ingredients: text },
+    });
+  });
+
   it('reads a fenced answer', () => {
     expect(labelDraftOf('```json\n{"contains":["gluten"]}\n```', ALLOWED)).toMatchObject({
       ok: true,
