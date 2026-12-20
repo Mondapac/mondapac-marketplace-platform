@@ -435,6 +435,7 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
       cultures: {
         visibleCodes: () => Promise.resolve(new Map()),
       },
+      foodFilters: { foodFilters: () => Promise.resolve({ state: 'off' as const }) },
       // No food facts on any Offer ("not recorded" answers null).
       diets: {
         dietFacts: (_context, offerIds) =>
@@ -1362,6 +1363,7 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
               new Map(offerIds.flatMap((o) => (visible.has(o) ? [[o, visible.get(o)!]] : []))),
             ),
         },
+        foodFilters: { foodFilters: () => Promise.resolve({ state: 'off' as const }) },
         // The first Offer's buyer-facing diet facts (DA2 part 3); the second has none.
         diets: {
           dietFacts: (_context, offerIds) =>

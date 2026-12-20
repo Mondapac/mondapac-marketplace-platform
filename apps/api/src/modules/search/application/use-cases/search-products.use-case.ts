@@ -27,6 +27,13 @@ import {
 } from '../search-facets';
 import { MAX_FACET_ROWS, type FacetRow, type NumberRow } from '../ports/offer-facet.reader';
 import type { FilterDefinition } from '../ports/search-filters';
+import type { FoodFilterSet } from '../ports/food-filters';
+import {
+  DIET_FACETS,
+  FOOD_FILTER_CODES,
+  isFoodFacet,
+  statementCoverage,
+} from '../../domain/diet-facets';
 import { countScope, type CategoryCount } from '../../domain/scope-counts';
 import type { SearchDependencies } from '../search-dependencies';
 import { RecentNotes } from '../recent-notes';
@@ -271,17 +278,30 @@ export class SearchProducts extends UseCase<
     // attributes are the listing's filters; a request that names filters it cannot check fails closed.
     const filterable = storeSellerId === null && brandProductIds === null;
     let definitions: readonly FilterDefinition[] = [];
+    // The food filters (DA2 part 3b): only while the buyer site shows food data. They read the
+    // diet facets catalog's reviewed facts made, never a raw Food facts attribute, so a catalog
+    // filter on one (an admin could mark it) is left out.
+    let food: FoodFilterSet | null = null;
     if (filterable) {
+      const locale = this.deps.policy.settings(market).locale;
       const offered = await this.deps.filterSource.filters(context, {
         categoryId,
-        locale: this.deps.policy.settings(market).locale,
+        locale,
         brandSlugs: [],
         countryCodes: [],
       });
       if (offered === null) {
         if (asked) return err({ code: 'search.unavailable' });
       } else {
-        definitions = offered;
+        definitions = offered.filter((d) => !isFoodFacet(`${d.code}=`));
+      }
+      const foodAnswer = await this.deps.foodFilters.foodFilters(context, locale);
+      if (foodAnswer === null) {
+        const asksFood = filters.choices.some((c) => FOOD_FILTER_CODES.includes(c.attr));
+        if (asksFood) return err({ code: 'search.unavailable' });
+      } else if (foodAnswer.state === 'on') {
+        food = foodAnswer.set;
+        definitions = [...definitions, ...food.definitions];
       }
     }
     const selection = filterable
@@ -397,7 +417,14 @@ export class SearchProducts extends UseCase<
       }
     }
     const views = counted
-      ? await this.filterViews(context, definitions, selection, hits.value.rows, hits.value.numbers)
+      ? await this.filterViews(
+          context,
+          definitions,
+          selection,
+          hits.value.rows,
+          hits.value.numbers,
+          food,
+        )
       : null;
     if (
       input.noteZeroResult === true &&
@@ -543,6 +570,7 @@ export class SearchProducts extends UseCase<
     selection: ReturnType<typeof effectiveSelection>,
     allRows: readonly FacetRow[],
     numbers: readonly NumberRow[],
+    food: FoodFilterSet | null,
   ): Promise<{ filters: FacetFilterView[]; complete: boolean }> {
     // A read cut at the cap (facets or numbers) cannot give true counts or true slider bounds.
     // The facet read is capped in documents, each of which may come once per sell unit (V8).
@@ -579,7 +607,21 @@ export class SearchProducts extends UseCase<
         countryCodes: found('country-of-origin'),
       });
       if (named === null) return { filters: [], complete };
-      definitions = named;
+      // The global list is named again; the food filters are not catalog's and come back after it.
+      definitions = [
+        ...named.filter((d) => !isFoodFacet(`${d.code}=`)),
+        ...(food?.definitions ?? []),
+      ];
+    }
+    // "Free from" only where enough of the scope's products have a complete statement (decision
+    // P4), counted over the whole scope: a cut read cannot tell, so it is not offered. A picked
+    // value keeps it shown, so the visitor can unpick it.
+    if (food !== null) {
+      const coverage = complete ? statementCoverage(rows) : null;
+      const pickedFreeFrom = selection.choices.some((c) => c.attr === DIET_FACETS.freeFrom);
+      if (!pickedFreeFrom && (coverage === null || coverage < food.freeFromCoveragePercent)) {
+        definitions = definitions.filter((d) => d.code !== DIET_FACETS.freeFrom);
+      }
     }
     return {
       filters: buildFilterViews({

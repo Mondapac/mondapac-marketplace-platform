@@ -568,6 +568,7 @@ describe.each([
       categoryTree: { tree: () => Promise.resolve(treeOf.nodes) },
       cultures: cultureSource,
       diets: dietSource,
+      foodFilters: { foodFilters: () => Promise.resolve({ state: 'off' as const }) },
       storeDirectory: { publicStores: () => Promise.resolve(new Map(storeNames.entries())) },
       filterSource: { filters: () => Promise.resolve([]) },
       policy: new ConfigSearchPolicy(markets),

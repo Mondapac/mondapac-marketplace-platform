@@ -463,3 +463,25 @@ to 35 days here but reaches the dashboard only when ten distinct customers searc
   Offer: the shop level applies only to Offers handled on site.
 - **Next (DA2 part 3b).** The filters on these facets, the "free from" coverage per category
   (`freeFromCoveragePercent`) and the buyer display switch `food-buyer-display`.
+
+## Food filters (diet and allergen plan, DA2 part 3b, 20 Dec 2026)
+
+- **Switch.** The filters show only while the Market's `food-buyer-display` is on
+  (`SettingsFacade.foodDataSettings().buyerDisplay`, read through the port `FoodFilterSource`).
+  When it is off, none is offered and an asked food filter is dropped like any filter the listing
+  does not offer. When it is on but the words cannot be read, a request that asks a food filter is
+  `search.unavailable` (fail closed), and a plain listing goes on without them.
+- **Filters.** `food-diet` (Diet: the declared diets named by catalog's public food vocabulary,
+  then the computed ones with their code as label) and `food-free-from` (Free from: the Market's
+  allergen list in its order). Both are `choice` filters on the diet facets, so they match only
+  facts catalog shows a buyer (reviewed, or needing no review). The filter names are English; the
+  storefront shows its own words by code.
+- **Free from coverage (decision P4).** "Free from" is offered only when at least
+  `freeFromCoveragePercent` of the scope's products (counted once per product) have
+  `food-statement=complete`. A scope whose facet read was cut cannot tell, so it is not offered. A
+  picked value keeps it shown. Applying an asked value is always safe, so the filter narrows
+  whatever the coverage.
+- **Never raw.** A catalog filter on a raw Food facts attribute is left out of the listing's filters.
+- **Not here.** Allergen groups such as tree nuts as one Free from value (register
+  `FE-20261220-food-free-from-allergen-groups`); the buyer's allergy check and the storefront
+  wording (DA4).
