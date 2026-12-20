@@ -468,6 +468,29 @@ describe.each(TEST_MARKETS)(
       expect(
         await run(testCallContext(market, 'anonymous'), { productId, reason: 'other' }),
       ).toEqual({ ok: false, error: { code: 'access.unauthenticated' } });
+      // A seller user, and a customer session an admin acts in (acting-as), never report.
+      const sellerUser = testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'seller',
+          accountId: uuid7() as Id<'Account'>,
+          sessionId: uuid7() as Id<'Session'>,
+          sellerId: uuid7() as Id<'Seller'>,
+        }),
+      );
+      expect(await run(sellerUser, { productId, reason: 'other' })).toMatchObject({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      const asBuyer = buyer();
+      const actingAs = {
+        ...asBuyer,
+        actor: { ...asBuyer.actor, actingAs: { adminAccountId: uuid7() } },
+      } as unknown as CallContext;
+      expect(await run(actingAs, { productId, reason: 'other' })).toMatchObject({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
       expect(await run(buyer(), { productId, reason: 'gluten' })).toEqual({
         ok: false,
         error: { code: 'validation.failed', fields: [{ path: 'reason', code: 'value' }] },

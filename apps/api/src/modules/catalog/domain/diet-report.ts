@@ -25,7 +25,8 @@ export type DietReportReason = (typeof DIET_REPORT_REASONS)[number];
 
 /**
  * Reports one account may make in 24 hours (as reviews' buyer reports). A constant until a Market
- * needs another number (FE-20261220-diet-report-daily-cap-setting).
+ * needs another number (FE-20261220-diet-report-daily-cap-setting). Best-effort: the count and
+ * the insert are two steps, so parallel requests can pass it by a few (Hassan, PR 2008).
  */
 export const DIET_REPORTS_PER_DAY = 20;
 export const DIET_REPORT_WINDOW_HOURS = 24;

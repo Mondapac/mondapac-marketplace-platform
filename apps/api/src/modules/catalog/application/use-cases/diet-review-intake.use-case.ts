@@ -62,7 +62,8 @@ const ATTEMPTS = 3;
  * subscriber of `catalog.product-revision-published.v1`); the Market is the delivery's. It reads
  * the CURRENT published revision, so a late or repeated delivery does the right thing. In one unit:
  * - an open row of other facts is superseded (newer facts replace it); when a buyer had reported
- *   it, the new facts open a row with `buyer-report` too (a seller's edit does not clear a report);
+ *   it, the new facts open a row with `buyer-report` too (a seller's edit does not clear a report),
+ *   except when an admin already decided the new facts: that decision stands (as below);
  * - facts that need no review (no legal claim, no complete statement, the energy reads, not drawn
  *   by the keyed 5% sample) open nothing: their permissive facts show at once;
  * - facts an admin already decided (approved or rejected, same fingerprint) open nothing;

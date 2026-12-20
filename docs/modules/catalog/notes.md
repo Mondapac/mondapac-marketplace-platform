@@ -909,11 +909,16 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   the rules' reasons (also for facts an admin approved before; an open row of older facts is
   superseded) and `catalog.diet-review-reported.v1` makes search re-index the product, so its
   permissive facts hide until an admin decides. One report is enough: hiding a permissive fact is
-  the safe side (FE-20261220-diet-report-threshold-after-approval).
+  the safe side (FE-20261220-diet-report-threshold-after-approval; abuse signal
+  FE-20261220-diet-report-abuse-signal; retention and erasure
+  FE-20261220-diet-report-retention-erasure).
 - **Rejected facts stay hidden.** `permissiveFactsShown` now hides facts whose latest decision on
   the same fingerprint is `rejected`, also facts the rules alone send to no review.
 - **Seller edits.** When newer facts supersede an open row that holds `buyer-report`, the intake
-  opens a row of the new facts with `buyer-report` too: an edit does not clear a report.
+  opens a row of the new facts with `buyer-report` too: an edit does not clear a report. Exception:
+  an edit back to facts an admin already decided opens nothing; that decision stands.
+- **Daily cap.** Best-effort: the count and the insert are two steps, so parallel requests of one
+  account can pass 20 by a few. Each still needs its own facts and product.
 - **Admin view.** `GET catalog/admin/diet-reviews/:id` answers `buyerReports: { count, reasons }`.
 - **Storage.** `catalog.product_diet_reports` (migration 20261220090000), insert-only (triggers),
   unique (market, product, facts_hash, account), the account id of identity without a key.
