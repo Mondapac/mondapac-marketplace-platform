@@ -81,8 +81,17 @@ export interface ReviewsPeer {
   detachAuthor(context: CallContext, accountId: Id<'Account'>): Promise<Result<unknown, Failure>>;
 }
 
+/** catalog: the buyer reports of a mistake in food facts lose the account id (reasons stay). */
+export interface CatalogPeer {
+  forgetDietReporter(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<unknown, Failure>>;
+}
+
 export interface AccountDeletionPeers {
   readonly reviews: ReviewsPeer;
+  readonly catalog: CatalogPeer;
   readonly ordering: OrderingPeer;
   readonly wallet: WalletPeer;
   readonly identity: IdentityPeer;

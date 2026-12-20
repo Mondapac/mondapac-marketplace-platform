@@ -15,6 +15,11 @@ import { AdminDietReviewReject } from '../../src/modules/catalog/application/use
 import { AdminDietReviewView } from '../../src/modules/catalog/application/use-cases/admin-diet-review-view.use-case';
 import { DietReviewIntake } from '../../src/modules/catalog/application/use-cases/diet-review-intake.use-case';
 import { ReportDietMistake } from '../../src/modules/catalog/application/use-cases/report-diet-mistake.use-case';
+import { ForgetDietReporter } from '../../src/modules/catalog/application/use-cases/forget-diet-reporter.use-case';
+import {
+  PurgeDietReports,
+  dietReportPurgeEdge,
+} from '../../src/modules/catalog/application/use-cases/purge-diet-reports.use-case';
 import type { DietReviewSampler } from '../../src/modules/catalog/application/ports/diet-review';
 import { ConfigCatalogMarketPolicy } from '../../src/modules/catalog/infrastructure/config-catalog-market-policy';
 import {
@@ -40,7 +45,8 @@ import { ownerTestDatabaseUrl } from './test-database';
 // allergen DA2 part 4; migration 20261220090000_catalog_product_diet_reports): a report opens a row
 // (also for facts that needed no review and facts an admin approved) or joins the open one, is
 // idempotent per buyer and facts, counts against the daily cap, follows the display switch, hides
-// the permissive facts until a decision, survives a seller's edit, and stays in its Market.
+// the permissive facts until a decision, survives a seller's edit, and stays in its Market. Since
+// migration 20261220150000: the abuse signal, account erasure, the two-year purge and the races.
 
 const T0 = '2026-12-19T00:00:00Z';
 const HASH = `sha256:${'c'.repeat(64)}`;
@@ -307,6 +313,7 @@ describe.each(TEST_MARKETS)(
         policy,
         sellerNames: noNames,
         productApproveProbe: approveProbe,
+        clock,
       }).execute(actor('admin'), { id });
 
     // Facts the rules send to no review: their permissive facts show until a buyer reports them.
@@ -353,6 +360,8 @@ describe.each(TEST_MARKETS)(
           buyerReports: {
             count: 2,
             reasons: { 'diet-label-wrong': 1, 'allergen-not-listed': 1 },
+            reopenedApproval: false,
+            frequentReporters: 0,
           },
         },
       });
@@ -382,6 +391,15 @@ describe.each(TEST_MARKETS)(
       ]);
       expect(events.map((event) => event.type)).toEqual(['catalog.diet-review-reported.v1']);
       expect(await reviewState(productId)).toEqual({ openRow: true, latestDecision: 'approved' });
+      // The abuse signal: the admin sees that this report reopened an approval.
+      expect(await view((await openId(productId))!)).toMatchObject({
+        ok: true,
+        value: { buyerReports: { count: 1, reopenedApproval: true, frequentReporters: 0 } },
+      });
+      expect(await view(id)).toMatchObject({
+        ok: true,
+        value: { buyerReports: { count: 1, reopenedApproval: false } },
+      });
     });
 
     it('keeps the facts hidden when the admin rejects a reported row', async () => {
@@ -437,6 +455,7 @@ describe.each(TEST_MARKETS)(
             accountId,
             reason: 'other',
             reviewId,
+            reopenedApproval: false,
             reportedAt: clock.now(),
           });
         }
@@ -536,7 +555,271 @@ describe.each(TEST_MARKETS)(
       expect(await reportCount(productId)).toBe(0);
     });
 
-    it('never changes or deletes a stored report', async () => {
+    /** Stores reports of `accountId` as the use case would, `ago` before now each. */
+    async function storeReports(
+      productId: Id<'Product'>,
+      reviewId: Id<'DietReview'>,
+      accountId: Id<'Account'>,
+      count: number,
+      ago: Temporal.Duration,
+    ) {
+      await persistence.unitOfWork.run(market, async () => {
+        for (let n = 0; n < count; n += 1) {
+          await reports().insert(market, {
+            id: uuid7() as Id<'DietReport'>,
+            marketId: market.marketId,
+            productId,
+            factsHash: `sha256:${randomUUID().replaceAll('-', '').padEnd(64, '0')}`,
+            accountId,
+            reason: 'other',
+            reviewId,
+            reopenedApproval: false,
+            reportedAt: clock.now().subtract(ago),
+          });
+        }
+        return { ok: true as const, value: undefined };
+      });
+    }
+
+    it('counts the daily cap over exactly the last 24 hours', async () => {
+      const { productId } = await product(vegetarian);
+      const accountId = uuid7() as Id<'Account'>;
+      await report().execute(buyer(market, accountId), { productId, reason: 'other' });
+      const reviewId = (await openId(productId))!;
+      // 19 inside the window and many just outside it: the 20th inside is still allowed.
+      await storeReports(
+        productId,
+        reviewId,
+        accountId,
+        30,
+        Temporal.Duration.from({ hours: 24, minutes: 1 }),
+      );
+      await storeReports(
+        productId,
+        reviewId,
+        accountId,
+        18,
+        Temporal.Duration.from({ hours: 23, minutes: 59 }),
+      );
+      const second = await product(vegetarian);
+      expect(
+        await report().execute(buyer(market, accountId), {
+          productId: second.productId,
+          reason: 'other',
+        }),
+      ).toEqual({ ok: true, value: { reported: true } });
+      // That was the 20th in 24 hours: the next is refused.
+      const third = await product(vegetarian);
+      expect(
+        await report().execute(buyer(market, accountId), {
+          productId: third.productId,
+          reason: 'other',
+        }),
+      ).toEqual({ ok: false, error: { code: 'catalog.diet-report-limit' } });
+    });
+
+    it('supersedes an open row of older facts the intake has not caught up with', async () => {
+      const { productId, familyRevisionId, author } = await product(glutenFree);
+      await intake().execute(testCallContext(market, 'system'), { productId });
+      const older = await hashOf(productId);
+      // The seller publishes new facts; the intake has not run yet.
+      const next = await revision(
+        productId,
+        familyRevisionId,
+        2,
+        { ...glutenFree, 'food-ingredients': 'Rice, sea salt' },
+        author,
+      );
+      await owner.query(`UPDATE catalog.products SET published_revision_id = $2 WHERE id = $1`, [
+        productId,
+        next,
+      ]);
+      await report().execute(buyer(), { productId, reason: 'ingredients-wrong' });
+      expect(await rows(productId)).toEqual([
+        { status: 'superseded', reasons: ['legal-claim'], version: 2 },
+        { status: 'open', reasons: ['buyer-report', 'legal-claim'], version: 1 },
+      ]);
+      expect(await hashOf(productId)).not.toBe(older);
+      expect(events.map((event) => event.type)).toEqual(['catalog.diet-review-reported.v1']);
+    });
+
+    it('stores one report when the same buyer reports twice at once', async () => {
+      const { productId } = await product(vegetarian);
+      const accountId = uuid7() as Id<'Account'>;
+      const answers = await Promise.all([
+        report().execute(buyer(market, accountId), { productId, reason: 'other' }),
+        report().execute(buyer(market, accountId), { productId, reason: 'diet-label-wrong' }),
+      ]);
+      expect(answers).toEqual([
+        { ok: true, value: { reported: true } },
+        { ok: true, value: { reported: true } },
+      ]);
+      expect(await reportCount(productId)).toBe(1);
+      expect(await rows(productId)).toEqual([
+        { status: 'open', reasons: ['buyer-report'], version: 1 },
+      ]);
+      expect(events).toHaveLength(1);
+    });
+
+    it('opens one row when two buyers report at once (the loser joins it)', async () => {
+      const { productId } = await product(vegetarian);
+      const answers = await Promise.all([
+        report().execute(buyer(), { productId, reason: 'other' }),
+        report().execute(buyer(), { productId, reason: 'nutrition-wrong' }),
+      ]);
+      expect(answers).toEqual([
+        { ok: true, value: { reported: true } },
+        { ok: true, value: { reported: true } },
+      ]);
+      expect(await reportCount(productId)).toBe(2);
+      expect(await rows(productId)).toEqual([
+        { status: 'open', reasons: ['buyer-report'], version: 1 },
+      ]);
+      expect(events).toHaveLength(1);
+    });
+
+    it("opens nothing when the seller's edit goes back to facts an admin decided", async () => {
+      const { productId, familyRevisionId, author } = await product(vegetarian);
+      await report().execute(buyer(), { productId, reason: 'diet-label-wrong' });
+      expect(
+        await new AdminDietReviewApprove(gate, decisionDeps()).execute(actor('admin'), {
+          id: (await openId(productId))!,
+          version: 1,
+        }),
+      ).toMatchObject({ ok: true });
+      const publish = async (revisionNo: number, values: Record<string, unknown>) => {
+        const next = await revision(productId, familyRevisionId, revisionNo, values, author);
+        await owner.query(`UPDATE catalog.products SET published_revision_id = $2 WHERE id = $1`, [
+          productId,
+          next,
+        ]);
+        return intake().execute(testCallContext(market, 'system'), { productId });
+      };
+      // Other facts, reported: a row of them opens.
+      await publish(2, { ...vegetarian, 'food-ingredients': 'Rice, sea salt' });
+      await report().execute(buyer(), { productId, reason: 'ingredients-wrong' });
+      // Back to the approved facts: the report's row is superseded and nothing opens.
+      expect(await publish(3, vegetarian)).toMatchObject({ ok: true });
+      expect((await rows(productId)).map((row) => row.status)).toEqual(['approved', 'superseded']);
+      expect(await reviewState(productId)).toMatchObject({ openRow: false });
+    });
+
+    it('flags the reports of accounts that report a lot, without naming them', async () => {
+      const { productId } = await product(vegetarian);
+      const busy = uuid7() as Id<'Account'>;
+      const quiet = uuid7() as Id<'Account'>;
+      await report().execute(buyer(market, busy), { productId, reason: 'other' });
+      await report().execute(buyer(market, quiet), { productId, reason: 'other' });
+      const reviewId = (await openId(productId))!;
+      // 9 more in the last 7 days (10 in all), and older ones that no longer count.
+      await storeReports(productId, reviewId, busy, 9, Temporal.Duration.from({ hours: 1 }));
+      await storeReports(productId, reviewId, quiet, 12, Temporal.Duration.from({ hours: 24 * 8 }));
+      const answer = await view(reviewId);
+      expect(answer).toMatchObject({
+        ok: true,
+        value: { buyerReports: { count: 23, frequentReporters: 10, reopenedApproval: false } },
+      });
+      expect(JSON.stringify(answer)).not.toContain(busy);
+    });
+
+    it('erases the account of its reports, and keeps the reasons', async () => {
+      const { productId } = await product(vegetarian);
+      const accountId = uuid7() as Id<'Account'>;
+      const keep = uuid7() as Id<'Account'>;
+      await report().execute(buyer(market, accountId), {
+        productId,
+        reason: 'allergen-not-listed',
+      });
+      await report().execute(buyer(market, keep), { productId, reason: 'other' });
+      // The same account in the other Market keeps its report there.
+      const elsewhere = await product(vegetarian, other);
+      await report().execute(buyer(other, accountId), {
+        productId: elsewhere.productId,
+        reason: 'other',
+      });
+      const forget = () =>
+        new ForgetDietReporter(gate, {
+          unitOfWork: persistence.unitOfWork,
+          dietReports: reports(),
+        });
+      expect(await forget().execute(buyer(market, accountId), { accountId })).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      const system = testCallContext(market, 'system');
+      expect(await forget().execute(system, { accountId })).toEqual({
+        ok: true,
+        value: { reports: 1 },
+      });
+      expect(await forget().execute(system, { accountId })).toEqual({
+        ok: true,
+        value: { reports: 0 },
+      });
+      const stored = await owner.query<{
+        account_id: string | null;
+        reason: string;
+        market_id: string;
+      }>(
+        `SELECT account_id, reason, market_id FROM catalog.product_diet_reports
+        WHERE product_id = ANY($1) ORDER BY market_id, reason`,
+        [[productId, elsewhere.productId]],
+      );
+      expect(stored.rows).toEqual(
+        expect.arrayContaining([
+          { account_id: null, reason: 'allergen-not-listed', market_id: market.marketId },
+          { account_id: keep, reason: 'other', market_id: market.marketId },
+          { account_id: accountId, reason: 'other', market_id: other.marketId },
+        ]),
+      );
+      expect(await view((await openId(productId))!)).toMatchObject({
+        ok: true,
+        value: { buyerReports: { count: 2 } },
+      });
+    });
+
+    it('deletes reports after two years, and only those', async () => {
+      const { productId } = await product(vegetarian);
+      await report().execute(buyer(), { productId, reason: 'other' });
+      const reviewId = (await openId(productId))!;
+      const account = uuid7() as Id<'Account'>;
+      await storeReports(
+        productId,
+        reviewId,
+        account,
+        3,
+        Temporal.Duration.from({ hours: 24 * 800 }),
+      );
+      await storeReports(
+        productId,
+        reviewId,
+        account,
+        2,
+        Temporal.Duration.from({ hours: 24 * 700 }),
+      );
+      expect(dietReportPurgeEdge(Temporal.Instant.from('2026-12-20T10:00:00Z')).toString()).toBe(
+        '2024-12-19T10:00:00Z',
+      );
+      const purge = new PurgeDietReports(gate, {
+        unitOfWork: persistence.unitOfWork,
+        dietReports: reports(),
+        clock,
+      });
+      expect(await purge.execute(buyer(), {})).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      const system = testCallContext(market, 'system');
+      const first = await purge.execute(system, {});
+      expect(first.ok && first.value.deleted).toBeGreaterThanOrEqual(3);
+      expect(await reportCount(productId)).toBe(3);
+      expect(await purge.execute(system, {})).toEqual({ ok: true, value: { deleted: 0 } });
+      // The Diet review row stays.
+      expect(await rows(productId)).toEqual([
+        { status: 'open', reasons: ['buyer-report'], version: 1 },
+      ]);
+    });
+
+    it('the table refuses any other change: only erasure and the purge pass its guard', async () => {
       const { productId } = await product(vegetarian);
       await report().execute(buyer(), { productId, reason: 'other' });
       await expect(
@@ -545,10 +828,31 @@ describe.each(TEST_MARKETS)(
           WHERE product_id = $1`,
           [productId],
         ),
-      ).rejects.toThrow();
+      ).rejects.toThrow(/only the erasure of account_id/);
+      // Erasing and changing another column at once is refused too.
+      await expect(
+        owner.query(
+          `UPDATE catalog.product_diet_reports SET account_id = NULL, reopened_approval = true
+          WHERE product_id = $1`,
+          [productId],
+        ),
+      ).rejects.toThrow(/only the erasure of account_id/);
+      // A report younger than two years is never deleted.
       await expect(
         owner.query(`DELETE FROM catalog.product_diet_reports WHERE product_id = $1`, [productId]),
-      ).rejects.toThrow();
+      ).rejects.toThrow(/kept for two years/);
+      await expect(owner.query(`TRUNCATE catalog.product_diet_reports`)).rejects.toThrow();
+      // An erased account id never comes back.
+      await owner.query(
+        `UPDATE catalog.product_diet_reports SET account_id = NULL WHERE product_id = $1`,
+        [productId],
+      );
+      await expect(
+        owner.query(
+          `UPDATE catalog.product_diet_reports SET account_id = $2 WHERE product_id = $1`,
+          [productId, uuid7()],
+        ),
+      ).rejects.toThrow(/only the erasure of account_id/);
       await expect(
         owner.query(
           `INSERT INTO catalog.product_diet_reports (id, market_id, tenant_id, product_id,

@@ -1,4 +1,5 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
+import { CATALOG_PRIVACY_FACADE, CatalogModule, type CatalogPrivacyFacade } from '../catalog';
 import { ENGAGEMENT_FACADE, EngagementModule, type EngagementFacade } from '../engagement';
 import { IDENTITY_FACADE, IdentityModule, type IdentityFacade } from '../identity';
 import { ORDERING_FACADE, OrderingModule, type OrderingFacade } from '../ordering';
@@ -17,8 +18,8 @@ import { emailChangeOnDeletionSubscriptions } from './presentation/subscribers/e
  * Binds the buyer deletion flow (customers package 5b) to the modules it asks. It is a module of
  * its own because `ordering` imports `customers`: `CustomersModule` provides the use cases, the
  * routes and the job with peers that refuse (fail closed) until this module binds the real
- * `ordering`, `wallet`, `identity`, `engagement` and `reviews` facades at start, and this module (which
- * imports all five) is registered beside them in `modules/index.ts`. It is not exported from the
+ * `ordering`, `wallet`, `identity`, `engagement`, `reviews` and catalog's privacy facades at start,
+ * and this module (which imports all six) is registered beside them in `modules/index.ts`. It is not exported from the
  * customers entry point, so no file cycle forms.
  */
 @Module({
@@ -29,6 +30,7 @@ import { emailChangeOnDeletionSubscriptions } from './presentation/subscribers/e
     OrderingModule,
     EngagementModule,
     ReviewsModule,
+    CatalogModule,
   ],
   providers: [
     // A requested deletion cancels a pending sign-in email change in identity (Hassan R6, L2).
@@ -48,6 +50,7 @@ export class CustomersAccountDeletionModule implements OnModuleInit {
     @Inject(ORDERING_FACADE) private readonly ordering: OrderingFacade,
     @Inject(ENGAGEMENT_FACADE) private readonly engagement: EngagementFacade,
     @Inject(REVIEWS_FACADE) private readonly reviews: ReviewsFacade,
+    @Inject(CATALOG_PRIVACY_FACADE) private readonly catalog: CatalogPrivacyFacade,
   ) {}
 
   onModuleInit(): void {
@@ -59,6 +62,7 @@ export class CustomersAccountDeletionModule implements OnModuleInit {
       ordering: this.ordering,
       engagement: this.engagement,
       reviews: this.reviews,
+      catalog: this.catalog,
     });
   }
 }

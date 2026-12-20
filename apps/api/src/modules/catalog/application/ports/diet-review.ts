@@ -186,10 +186,27 @@ export interface DietReportRepository {
     since: Temporal.Instant,
   ): Promise<number>;
 
-  /** How many reports each row holds, per reason (rows without a report are left out). */
+  /**
+   * How many reports each row holds, per reason, whether one reopened an approval, and how many
+   * came from accounts with at least `frequent.reports` reports at or after `frequent.since`
+   * (rows without a report are left out).
+   */
   summaries(
     market: MarketContext,
     reviewIds: readonly Id<'DietReview'>[],
+    frequent: { readonly reports: number; readonly since: Temporal.Instant },
   ): Promise<ReadonlyMap<Id<'DietReview'>, DietReportSummary>>;
+
+  /**
+   * Account erasure: removes the account id from every report of the account in this Market (the
+   * reason codes stay); answers how many reports it changed. Safe to run twice.
+   */
+  forgetAccount(market: MarketContext, accountId: Id<'Account'>): Promise<number>;
+
+  /**
+   * The retention purge: deletes at most `limit` reports made before `before`, oldest first;
+   * answers how many it deleted.
+   */
+  purgeBefore(market: MarketContext, before: Temporal.Instant, limit: number): Promise<number>;
 }
 export const DIET_REPORT_REPOSITORY = Symbol('CATALOG_DIET_REPORT_REPOSITORY');

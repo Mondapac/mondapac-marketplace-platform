@@ -31,11 +31,31 @@ export type DietReportReason = (typeof DIET_REPORT_REASONS)[number];
 export const DIET_REPORTS_PER_DAY = 20;
 export const DIET_REPORT_WINDOW_HOURS = 24;
 
+/**
+ * How long a report is kept (owner decision 2026-12-20, FE-20261220-diet-report-retention-erasure):
+ * the purge job deletes a report two years after it was made. Account erasure does not wait: it
+ * removes the account id from the account's reports at once and keeps the reason codes, so the
+ * product's history stays without the buyer.
+ */
+export const DIET_REPORT_RETENTION_YEARS = 2;
+
+/**
+ * The abuse signal (FE-20261220-diet-report-abuse-signal): an account that made at least this many
+ * reports in the last {@link FREQUENT_REPORTER_WINDOW_DAYS} days counts as a frequent reporter in
+ * the admin's view of a row. The admin sees how many of a row's reports came from such accounts,
+ * never which accounts.
+ */
+export const FREQUENT_REPORTER_REPORTS = 10;
+export const FREQUENT_REPORTER_WINDOW_DAYS = 7;
+
 export function isDietReportReason(value: unknown): value is DietReportReason {
   return (DIET_REPORT_REASONS as readonly unknown[]).includes(value);
 }
 
-/** One stored report; rows are never changed or deleted. */
+/**
+ * One stored report. The row never changes, with two exceptions the table's guard allows: account
+ * erasure removes its account id, and the purge deletes it after {@link DIET_REPORT_RETENTION_YEARS}.
+ */
 export interface DietReport {
   readonly id: Id<'DietReport'>;
   readonly marketId: MarketId;
@@ -46,6 +66,11 @@ export interface DietReport {
   readonly reason: DietReportReason;
   /** The Diet review row the report joined or opened. */
   readonly reviewId: Id<'DietReview'>;
+  /**
+   * True when the report opened a row of facts an admin had approved (the abuse signal: an approved
+   * set of facts hides again because of this report).
+   */
+  readonly reopenedApproval: boolean;
   readonly reportedAt: Temporal.Instant;
 }
 
@@ -58,4 +83,20 @@ export function validDietReport(report: DietReport): boolean {
 export interface DietReportSummary {
   readonly count: number;
   readonly reasons: Readonly<Partial<Record<DietReportReason, number>>>;
+  /** A report of this row reopened facts an admin had approved. */
+  readonly reopenedApproval: boolean;
+  /**
+   * How many of the row's reports came from accounts that report a lot now (at least
+   * {@link FREQUENT_REPORTER_REPORTS} reports in the last {@link FREQUENT_REPORTER_WINDOW_DAYS}
+   * days). Erased accounts never count.
+   */
+  readonly frequentReporters: number;
 }
+
+/** The summary of a row without reports. */
+export const NO_DIET_REPORTS: DietReportSummary = {
+  count: 0,
+  reasons: {},
+  reopenedApproval: false,
+  frequentReporters: 0,
+};
