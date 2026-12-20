@@ -156,6 +156,15 @@ import {
   SELLER_ACTIVITY_READER,
   type SellerActivityReader,
 } from '../application/ports/seller-activity.reader';
+import {
+  SELLER_REVIEW_ACTIVITIES_READER,
+  type SellerReviewActivitiesReader,
+} from '../application/ports/seller-review-activities.reader';
+import {
+  OFFER_REVIEW_CHECKLIST_STORE,
+  type OfferReviewChecklistStore,
+} from '../application/ports/offer-review-checklist.store';
+import { PrismaOfferReviewChecklistStore } from './prisma-offer-review-checklist.store';
 import { PrismaOfferRepository } from './prisma-offer.repository';
 import { PrismaOwnCatalogReader } from './prisma-own-catalog.reader';
 import { PrismaAdminProductsReader } from './prisma-admin-products.reader';
@@ -445,6 +454,11 @@ import { PrismaCultureRepository } from './prisma-culture.repository';
 import { PrismaCultureReader } from './prisma-culture.reader';
 import { PrismaBusinessActivityRepository } from './prisma-business-activity.repository';
 import { PrismaBusinessActivityReader } from './prisma-business-activity.reader';
+import { PrismaSellerCategoryExceptionRepository } from './prisma-seller-category-exception.repository';
+import {
+  SELLER_CATEGORY_EXCEPTION_REPOSITORY,
+  type SellerCategoryExceptionRepository,
+} from '../application/ports/seller-category-exception.repository';
 import { TOPIC_REPOSITORY, type TopicRepository } from '../application/ports/topic.repository';
 import { TOPIC_READER, type TopicReader } from '../application/ports/topic.reader';
 import { PrismaTopicRepository } from './prisma-topic.repository';
@@ -544,6 +558,7 @@ import { HmacDietReviewSampler } from './hmac-diet-review-sampler';
 import {
   PrismaDietReviewRepository,
   PrismaDietReviewSourceReader,
+  PrismaFoodVerificationRepository,
 } from './prisma-diet-review.repository';
 import { PrismaDietFactsReader } from './prisma-diet-facts.reader';
 import { SellersHandledAllergensReader } from './sellers-handled-allergens.reader';
@@ -563,6 +578,8 @@ import {
   DIET_REVIEW_REPOSITORY,
   DIET_REVIEW_SAMPLER,
   DIET_REVIEW_SOURCE_READER,
+  FOOD_VERIFICATION_REPOSITORY,
+  type FoodVerificationRepository,
   type DietReviewRepository,
   type DietReviewSampler,
   type DietReviewSourceReader,
@@ -695,6 +712,13 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): DietReviewRepository =>
       new PrismaDietReviewRepository(prisma),
+  },
+  // DA2 part 4: the "last verified" date of food facts.
+  {
+    provide: FOOD_VERIFICATION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): FoodVerificationRepository =>
+      new PrismaFoodVerificationRepository(prisma),
   },
   {
     provide: DIET_REVIEW_SOURCE_READER,
@@ -969,6 +993,12 @@ export const catalogProviders: readonly Provider[] = [
       new PrismaBusinessActivityRepository(prisma),
   },
   {
+    provide: SELLER_CATEGORY_EXCEPTION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerCategoryExceptionRepository =>
+      new PrismaSellerCategoryExceptionRepository(prisma),
+  },
+  {
     provide: BUSINESS_ACTIVITY_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): BusinessActivityReader =>
@@ -1154,6 +1184,18 @@ export const catalogProviders: readonly Provider[] = [
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): SellerActivityReader =>
       new SellersSellerActivityReader(sellers),
+  },
+  {
+    provide: SELLER_REVIEW_ACTIVITIES_READER,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): SellerReviewActivitiesReader =>
+      new SellersSellerActivityReader(sellers),
+  },
+  {
+    provide: OFFER_REVIEW_CHECKLIST_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OfferReviewChecklistStore =>
+      new PrismaOfferReviewChecklistStore(prisma),
   },
   {
     provide: SELLER_NAMES_READER,

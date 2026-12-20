@@ -18,6 +18,12 @@ import { SELLER_OFFER_REVIEW_FLAGS_READER } from '../src/modules/catalog/applica
 import { OFFER_REVIEW_QUEUE_FACTS } from '../src/modules/catalog/application/ports/offer-review';
 import { CATEGORY_OFFER_REVIEW_FLAGS_STORE } from '../src/modules/catalog/application/ports/category-offer-review-flags.store';
 import { OFFER_REVIEW_STOPS_READER } from '../src/modules/catalog/application/ports/offer-review-stops.reader';
+import { BUSINESS_ACTIVITY_READER } from '../src/modules/catalog/application/ports/business-activity.reader';
+import {
+  OFFER_REVIEW_CHECKLIST_STORE,
+  type OfferReviewChecklistStore,
+} from '../src/modules/catalog/application/ports/offer-review-checklist.store';
+import { SELLER_REVIEW_ACTIVITIES_READER } from '../src/modules/catalog/application/ports/seller-review-activities.reader';
 import type { OfferReviewReason } from '../src/modules/catalog/domain/offer-review-policy';
 import { SELLER_REVIEW_STANDING_REPOSITORY } from '../src/modules/catalog/application/ports/seller-review-standing.repository';
 import { ClaimQueryBuilder } from '../src/modules/catalog/application/tags/claim-query-builder';
@@ -72,12 +78,18 @@ const NO_KEY = id<'Account'>(0xa003);
 const NO_KEY_ROLE = id<'Role'>(0xc0f2);
 const SELLER = id<'Seller'>(0xb020);
 const PRODUCT = id<'Product'>(0xc001);
+// Business activities v2, phase 5: the seller's activity and its review checklist.
+const ACTIVITY = id<'BusinessActivity'>(0xd001);
+const ITEM_A = id<'ActivityChecklistItem'>(0xd101);
+const ITEM_B = id<'ActivityChecklistItem'>(0xd102);
 
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
 
 it('maps every refusal code of the review use cases to its exact status', () => {
   expect(OFFER_REVIEW_STATUS).toEqual({
+    'offer.checklist-incomplete': 409,
+    'offer.checklist-changed': 409,
     'validation.failed': 400,
     'offer.not-found': 404,
     'offer.not-pending-review': 409,
@@ -119,6 +131,9 @@ describe('admin Offer review over HTTP (integration)', () => {
   let tagTypes: Map<string, readonly string[]>;
   /** The Market's emergency stop as the settings facade answers it. */
   let marketStop: boolean;
+  /** Phase 5: whether the seller already has a published Offer, and the ticks stored. */
+  let hasPublished: boolean;
+  let ticks: Parameters<OfferReviewChecklistStore['recordTicks']>[1][];
   const http = () => request(app.getHttpServer());
 
   async function boot() {
@@ -244,6 +259,46 @@ describe('admin Offer review over HTTP (integration)', () => {
           .useValue({
             marketStop: () => Promise.resolve(marketStop),
             stoppedSellerCount: () => Promise.resolve(2),
+          })
+          .overrideProvider(OFFER_REVIEW_CHECKLIST_STORE)
+          .useValue({
+            sellerHasPublishedOffer: () => Promise.resolve(hasPublished),
+            recordTicks: (_m: MarketContext, input: (typeof ticks)[number]) => {
+              if (input.ticks.length > 0) ticks.push(input);
+              return Promise.resolve();
+            },
+            ticksOf: () =>
+              Promise.resolve(
+                ticks.flatMap((row) =>
+                  row.ticks.map((tick) => ({ ...tick, tickedBy: row.by, tickedAt: row.at })),
+                ),
+              ),
+          } satisfies OfferReviewChecklistStore)
+          .overrideProvider(SELLER_REVIEW_ACTIVITIES_READER)
+          .useValue({
+            reviewActivityIdsOf: () => Promise.resolve({ ok: true, value: [ACTIVITY] }),
+          })
+          .overrideProvider(BUSINESS_ACTIVITY_READER)
+          .useValue({
+            byIds: () =>
+              Promise.resolve([
+                {
+                  id: ACTIVITY,
+                  code: 'butcher',
+                  status: 'active',
+                  description: null,
+                  names: [{ locale: 'en-AU', name: 'Butcher' }],
+                  categoryIds: [],
+                  reviewChecklist: [
+                    { id: ITEM_A, text: 'Food business registration seen' },
+                    { id: ITEM_B, text: 'Cold room photo seen' },
+                  ],
+                  createdBy: MODERATOR,
+                  createdAt: START,
+                  updatedAt: START,
+                  version: 1,
+                },
+              ]),
           })
           .overrideProvider(AUDIT_WRITER)
           .useValue({
@@ -437,6 +492,8 @@ describe('admin Offer review over HTTP (integration)', () => {
     firstReasons = new Map();
     tagTypes = new Map();
     marketStop = false;
+    hasPublished = true;
+    ticks = [];
   });
   afterEach(async () => {
     await app.close();
@@ -629,6 +686,93 @@ describe('admin Offer review over HTTP (integration)', () => {
           marketId: code,
         }),
       ]);
+    });
+
+    it("asks for the review checklist on the seller's first Offer, then stores the ticks (phase 5)", async () => {
+      await boot();
+      await seeded(code);
+      hasPublished = false;
+      const offer = waiting(code, 1);
+      const session = sessionOf(code, MODERATOR, 1);
+
+      const page = await get(code, `/offers/${offer.state.id}/review-checklist`, session);
+      expect(page.status).toBe(200);
+      expect(page.headers['cache-control']).toBe('no-store');
+      expect(page.body).toEqual({
+        required: true,
+        activities: [
+          {
+            id: ACTIVITY,
+            code: 'butcher',
+            active: true,
+            names: [{ locale: 'en-AU', name: 'Butcher' }],
+            items: [
+              { id: ITEM_A, text: 'Food business registration seen' },
+              { id: ITEM_B, text: 'Cold room photo seen' },
+            ],
+          },
+        ],
+        ticks: [],
+      });
+
+      const path = `/offers/${offer.state.id}/approve`;
+      const none = await post(code, path, session, { version: 4 });
+      expect(none.status).toBe(409);
+      expect(none.body).toMatchObject({
+        code: 'offer.checklist-incomplete',
+        details: { missing: [ITEM_A, ITEM_B] },
+      });
+      const stale = await post(code, path, session, {
+        version: 4,
+        checklistItemIds: [ITEM_A, ITEM_B, id<'ActivityChecklistItem'>(0xd1ff)],
+      });
+      expect(stale.status).toBe(409);
+      expect(stale.body).toMatchObject({ code: 'offer.checklist-changed' });
+      const malformed = await post(code, path, session, { version: 4, checklistItemIds: 'x' });
+      expect(malformed.status).toBe(400);
+      expect(saved).toHaveLength(0);
+
+      const done = await post(code, path, session, {
+        version: 4,
+        checklistItemIds: [ITEM_B, ITEM_A],
+      });
+      expect(done.status).toBe(200);
+      expect(saved).toHaveLength(1);
+      expect(ticks).toEqual([
+        {
+          offerId: offer.state.id,
+          sellerId: SELLER,
+          ticks: [
+            { itemId: ITEM_A, activityId: ACTIVITY },
+            { itemId: ITEM_B, activityId: ACTIVITY },
+          ],
+          by: MODERATOR,
+          at: START,
+        },
+      ]);
+      const after = await get(code, `/offers/${offer.state.id}/review-checklist`, session);
+      expect((after.body as { ticks: unknown }).ticks).toEqual([
+        { itemId: ITEM_A, activityId: ACTIVITY, tickedBy: MODERATOR, tickedAt: START.toString() },
+        { itemId: ITEM_B, activityId: ACTIVITY, tickedBy: MODERATOR, tickedAt: START.toString() },
+      ]);
+      // A reviewer without the approve key cannot read the checklist page.
+      expect(
+        (await get(code, `/offers/${offer.state.id}/review-checklist`, sessionOf(code, VIEWER, 1)))
+          .status,
+      ).toBe(403);
+    });
+
+    it('needs no tick once the seller has a published Offer (phase 5)', async () => {
+      await boot();
+      await seeded(code);
+      const offer = waiting(code, 1);
+      const session = sessionOf(code, MODERATOR, 1);
+      const page = await get(code, `/offers/${offer.state.id}/review-checklist`, session);
+      expect(page.body).toEqual({ required: false, activities: [], ticks: [] });
+      expect(
+        (await post(code, `/offers/${offer.state.id}/approve`, session, { version: 4 })).status,
+      ).toBe(200);
+      expect(ticks).toEqual([]);
     });
 
     it('refuses a decision from a Viewer or a holder of no key, storing nothing', async () => {

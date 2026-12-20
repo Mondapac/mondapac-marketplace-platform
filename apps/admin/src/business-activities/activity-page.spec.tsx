@@ -177,6 +177,7 @@ describe('the business activity page', () => {
       names: { en: 'Fishmonger', ar: 'سماك' },
       description: null,
       categoryIds: [id(101)],
+      reviewChecklist: [],
     });
     expect(replace).toHaveBeenCalledWith(`/catalog/business-activities/${id(9)}`);
   });
@@ -332,6 +333,107 @@ describe('the business activity page', () => {
     expect(
       await screen.findByText('Names cannot claim a certification such as halal.'),
     ).toBeTruthy();
+  });
+
+  it('edits the review checklist: keeps item ids, sends new items, drops blank rows (phase 5)', async () => {
+    const saved = activity({
+      reviewChecklist: [
+        { id: id(201), text: 'Food business registration seen' },
+        { id: id(202), text: 'Cold room photo seen' },
+      ],
+    });
+    serve({
+      ...base(saved),
+      [`PUT ${API}/${id(1)}`]: (body) =>
+        ok({
+          activity: activity({
+            version: 4,
+            reviewChecklist: (
+              body as { reviewChecklist: { id?: string; text: string }[] }
+            ).reviewChecklist.map((item, n) => ({ id: item.id ?? id(299 - n), text: item.text })),
+          }),
+        }),
+    });
+    mount();
+    const card = (await screen.findByRole('heading', { name: 'Review checklist' })).closest(
+      'section, div',
+    ) as HTMLElement;
+    expect(screen.getByLabelText<HTMLInputElement>('Item 1').value).toBe(
+      'Food business registration seen',
+    );
+    expect(within(card.parentElement ?? card).getByText('2 of 10 items')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Move item 2 up' }));
+    fireEvent.change(screen.getByLabelText('Item 1'), { target: { value: 'Cold room checked' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    fireEvent.change(screen.getByLabelText('Item 3'), { target: { value: 'ABN matches' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await expectToast('Butcher was saved.');
+    expect(calls('PUT', `${API}/${id(1)}`)[0]?.[2]).toMatchObject({
+      version: 3,
+      reviewChecklist: [
+        { id: id(202), text: 'Cold room checked' },
+        { id: id(201), text: 'Food business registration seen' },
+        { text: 'ABN matches' },
+      ],
+    });
+  });
+
+  it('refuses a duplicate checklist item before sending, and shows a claim word at its row', async () => {
+    serve({
+      ...base(),
+      [`PUT ${API}/${id(1)}`]: refuse(422, 'business-activity.claim-word', {
+        fields: [{ path: 'reviewChecklist.1.text', code: 'claim-word' }],
+      }),
+    });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add item' }));
+    fireEvent.change(screen.getByLabelText('Item 1'), { target: { value: 'Licence seen' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    fireEvent.change(screen.getByLabelText('Item 2'), { target: { value: 'licence SEEN' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('This item is already on the checklist.')).toBeTruthy();
+    expect(calls('PUT', `${API}/${id(1)}`)).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText('Item 2'), { target: { value: 'Halal seen' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(
+      await screen.findByText('A checklist item cannot claim a certification such as halal.'),
+    ).toBeTruthy();
+    expect(screen.getByLabelText('Item 2').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('words checklist changes in the history under Review checklist', async () => {
+    serve({
+      ...base(),
+      [`GET ${API}/${id(1)}/revisions`]: ok({
+        items: [
+          {
+            ...REVISION,
+            changes: [
+              {
+                group: 'added',
+                field: 'checklist-item',
+                itemId: id(201),
+                before: null,
+                after: 'Licence seen',
+              },
+              {
+                group: 'changed',
+                field: 'checklist-item',
+                itemId: id(202),
+                before: 'Old',
+                after: 'New',
+              },
+            ],
+          },
+        ],
+        next: null,
+      }),
+    });
+    mount();
+    expect(await screen.findByText('Checklist item added')).toBeTruthy();
+    expect(screen.getByText('Checklist item changed')).toBeTruthy();
+    expect(screen.getByText('New')).toBeTruthy();
   });
 
   it('gives a reader the page with no way to change it', async () => {

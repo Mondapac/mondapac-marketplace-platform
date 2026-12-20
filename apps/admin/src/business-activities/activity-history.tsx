@@ -101,6 +101,17 @@ export function ActivityHistory({
           after: change.group === 'added' ? name : empty,
         };
       }
+      if (change.field === 'checklist-item') {
+        // Checklist items share one group, "Review checklist": added, removed or reworded.
+        return {
+          group: 'changed',
+          label: t(`field.checklist-${change.group}`),
+          item: null,
+          locale: null,
+          before: change.before ?? empty,
+          after: change.after ?? empty,
+        };
+      }
       if (change.field === 'name') {
         return {
           group: 'translations',

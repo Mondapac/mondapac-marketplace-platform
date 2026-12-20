@@ -1,6 +1,6 @@
 import { memoryProbation } from '../../../../../test/support/catalog-seller-review-fakes';
 import { Logger } from '@nestjs/common';
-import { Temporal } from '@mondapac/shared-kernel';
+import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, MarketId, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -40,6 +40,7 @@ import {
   type TagReevaluationRequestRepository,
 } from '../ports/tag-reevaluation-requests';
 import { OfferApprove } from './offer-approve.use-case';
+import type { BusinessActivityReader } from '../ports/business-activity.reader';
 import { OfferListingsQuery } from './offer-listings.use-case';
 import { OfferListingsSystemQuery } from './offer-listings-system.use-case';
 import { ReevaluateTags } from './reevaluate-tags.use-case';
@@ -217,6 +218,14 @@ describe.each([
         claims,
         evaluator,
         probation: memoryProbation().probation,
+        // Not the seller's first Offer: no review checklist (business activities v2, phase 5).
+        offerChecklist: {
+          sellerHasPublishedOffer: () => Promise.resolve(true),
+          recordTicks: () => Promise.resolve(),
+          ticksOf: () => Promise.resolve([]),
+        },
+        reviewActivities: { reviewActivityIdsOf: () => Promise.resolve(ok([])) },
+        activityReader: {} as BusinessActivityReader,
       });
       const run = () => approve.execute(admin(), { offerId: state.id, version: state.version });
       return { run, evaluator, claims, saved, rows, outbox, state };
