@@ -14,6 +14,7 @@ import { PricingModule } from '../pricing';
 import { PromotionsModule } from '../promotions';
 import { ReviewsModule } from '../reviews';
 import { SellersModule } from '../sellers';
+import { SettingsModule } from '../settings';
 import { CATEGORY_SUBTREE_SOURCE } from './application/ports/category-subtree';
 import { OFFER_DOCUMENT_REPOSITORY } from './application/ports/offer-document.repository';
 import { OFFER_FEED } from './application/ports/offer-feed';
@@ -23,6 +24,7 @@ import { STORE_DIRECTORY } from './application/ports/store-directory';
 import { STORE_DOCUMENT_REPOSITORY } from './application/ports/store-document.repository';
 import { OFFER_CULTURE_SOURCE } from './application/ports/offer-cultures';
 import { OFFER_DIET_SOURCE } from './application/ports/offer-diet-facts';
+import { FOOD_FILTER_SOURCE } from './application/ports/food-filters';
 import { OFFER_SEARCH_READER } from './application/ports/offer-search.reader';
 import { SEARCH_FILTER_SOURCE } from './application/ports/search-filters';
 import { PRODUCT_IMAGES } from './application/ports/product-images';
@@ -133,6 +135,7 @@ const PORTS: readonly [keyof SearchDependencies, InjectionToken][] = [
   ['storeDocuments', STORE_DOCUMENT_REPOSITORY],
   ['cultures', OFFER_CULTURE_SOURCE],
   ['diets', OFFER_DIET_SOURCE],
+  ['foodFilters', FOOD_FILTER_SOURCE],
   ['zeroResults', ZERO_RESULT_LOG],
   ['cards', PRODUCT_DETAIL_SOURCES],
 ];
@@ -337,6 +340,7 @@ function productDetailProvider<U>(
 @Module({
   imports: [
     CatalogModule,
+    SettingsModule,
     SellersModule,
     OrderingModule,
     PricingModule,

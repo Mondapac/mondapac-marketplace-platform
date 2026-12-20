@@ -55,3 +55,25 @@ export function dietFacetsOf(
   if (facts.statementComplete) facets.push(STATEMENT_COMPLETE_FACET);
   return [...new Set(facets)];
 }
+
+/** The codes of the food filters a listing may offer (DA2 part 3b). */
+export const FOOD_FILTER_CODES: readonly string[] = [DIET_FACETS.diet, DIET_FACETS.freeFrom];
+
+/**
+ * The share, in percent, of a scope's products whose allergen statement shows as complete (decision
+ * P4: "Free from" is offered only at or above the Market's percent). A product counts once, however
+ * many Offers it has. `null` for an empty scope or a read that was cut (`rows` null). Pure.
+ */
+export function statementCoverage(
+  rows: readonly { readonly productId: string; readonly facets: readonly string[] }[] | null,
+): number | null {
+  if (rows === null) return null;
+  const complete = new Map<string, boolean>();
+  for (const row of rows) {
+    const has = row.facets.includes(STATEMENT_COMPLETE_FACET);
+    complete.set(row.productId, (complete.get(row.productId) ?? false) || has);
+  }
+  if (complete.size === 0) return null;
+  const covered = [...complete.values()].filter(Boolean).length;
+  return (covered * 100) / complete.size;
+}

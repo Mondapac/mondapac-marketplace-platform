@@ -863,6 +863,31 @@ export const BrandNameIgnoredAudit = defineAuditAction({
   after: { productCount: auditField.integer() },
 });
 
+/** The audit target type of a per-seller category exception (business activities v2 phase 4). */
+export const CATALOG_SELLER_CATEGORY_EXCEPTION_TARGET = 'catalog.seller-category-exception';
+
+const exceptionFields = {
+  sellerId: auditField.id(),
+  categoryId: auditField.id(),
+  endsAt: auditField.optional(auditField.instant()),
+};
+
+/** An admin opened a category branch for one seller outside the seller's business activities. */
+export const SellerCategoryExceptionAddedAudit = defineAuditAction({
+  action: 'catalog.seller-category-exception.added',
+  targetType: CATALOG_SELLER_CATEGORY_EXCEPTION_TARGET,
+  actors: ['authenticated'],
+  after: exceptionFields,
+});
+
+/** An admin removed a per-seller category exception. */
+export const SellerCategoryExceptionRemovedAudit = defineAuditAction({
+  action: 'catalog.seller-category-exception.removed',
+  targetType: CATALOG_SELLER_CATEGORY_EXCEPTION_TARGET,
+  actors: ['authenticated'],
+  before: exceptionFields,
+});
+
 /** An admin brought a set-aside brand text back to the Open view ("Stop ignoring"). */
 export const BrandNameUnignoredAudit = defineAuditAction({
   action: 'catalog.brand-name.unignored',
@@ -1511,6 +1536,8 @@ export const CATALOG_AUDIT_ACTIONS = [
   BrandAliasesChangedAudit,
   BrandNameIgnoredAudit,
   BrandNameUnignoredAudit,
+  SellerCategoryExceptionAddedAudit,
+  SellerCategoryExceptionRemovedAudit,
   AttributeFamilyCreatedAudit,
   AttributeFamilyRevisedAudit,
   AttributeImportRanAudit,

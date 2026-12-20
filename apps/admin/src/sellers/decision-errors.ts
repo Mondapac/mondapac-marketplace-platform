@@ -14,6 +14,9 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'file.not-found': 'not-found',
   'access.denied': 'denied',
   'request.throttled': 'throttled',
+  // Business activities v2, phase 5: the review checklist of the seller's activities.
+  'review.checklist-incomplete': 'checklist-incomplete',
+  'review.checklist-changed': 'checklist-changed',
 };
 
 export interface DecisionProblem {

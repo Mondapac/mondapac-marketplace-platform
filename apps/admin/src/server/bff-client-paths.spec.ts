@@ -135,6 +135,8 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
     expect(new Set(keys)).toEqual(
       new Set([
         'GET wallet/admin/settings',
+        // Business activities v2, phase 5: the review checklist of a seller's first Offer.
+        'GET catalog/admin/offers/:id/review-checklist',
         // Fulfilment phase 5: the Fleet board of the Shipments page.
         'GET shipping/admin/fleet-board',
         'PUT wallet/admin/settings',

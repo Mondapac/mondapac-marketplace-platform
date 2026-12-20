@@ -191,7 +191,9 @@ describe('first publications tab', () => {
           ? { ok: true, status: 200, body: {} }
           : path.startsWith('catalog/admin/review-queue')
             ? firstPage([row(1), row(2)])
-            : { ok: false, failure: { status: 404, code: 'x' } },
+            : path.endsWith('/review-checklist')
+              ? { ok: true, status: 200, body: { required: false, activities: [], ticks: [] } }
+              : { ok: false, failure: { status: 404, code: 'x' } },
       ),
     );
     mount('first');

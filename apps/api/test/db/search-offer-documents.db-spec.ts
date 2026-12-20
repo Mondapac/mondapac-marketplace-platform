@@ -414,52 +414,58 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
     await expect(insert({})).resolves.toBeDefined();
   });
 
+  /** The search dependencies on the real index; a test passes what it changes. */
+  const searchDeps = (
+    hidden: Id<'Offer'> | null,
+    over: Partial<SearchDependencies> = {},
+  ): SearchDependencies => ({
+    cards: new StubCardFacts(),
+    unitOfWork: db.unitOfWork,
+    documents,
+    index: new PostgresOfferSearchIndex(
+      reader,
+      facetReader,
+      new RawOfferScopeReader(new PrismaRawReadPort(db.root).forModule('search')),
+      new RawStoreSearchReader(new PrismaRawReadPort(db.root).forModule('search')),
+      new RawSuggestReader(new PrismaRawReadPort(db.root).forModule('search')),
+    ),
+    storeDocuments: new PrismaStoreDocumentRepository(db.service),
+    zeroResults: new PrismaZeroResultLog(db.service),
+    categoryTree: { tree: () => Promise.resolve([]) },
+    cultures: {
+      visibleCodes: () => Promise.resolve(new Map()),
+    },
+    foodFilters: { foodFilters: () => Promise.resolve({ state: 'off' as const }) },
+    // No food facts on any Offer ("not recorded" answers null).
+    diets: {
+      dietFacts: (_context, offerIds) =>
+        Promise.resolve(new Map(offerIds.map((offerId) => [offerId, null]))),
+    },
+    storeDirectory: { publicStores: () => Promise.resolve(new Map()) },
+    filterSource: { filters: () => Promise.resolve([]) },
+    policy,
+    feed: { facts: () => Promise.resolve(null), publishedIds: () => Promise.resolve(null) },
+    visibility: {
+      visible: (_context: CallContext, offers) =>
+        Promise.resolve(new Set(offers.map((o) => o.offerId).filter((o) => o !== hidden))),
+    },
+    sellers: { eligible: () => Promise.resolve(null) },
+    clock: new FixedClock(T0),
+    shelves,
+    stores: { sellerIdOf: () => Promise.resolve({ sellerId: null }) },
+    brands: { productIdsOf: () => Promise.resolve({ productIds: [], truncated: false }) },
+    images: { of: () => Promise.resolve(new Map()) },
+    categories: { subtreeOf: (_context, categoryId) => Promise.resolve([categoryId]) },
+    sellUnits: { states: () => Promise.resolve(null) },
+    variants: new PrismaOfferVariantReader(db.service),
+    ...over,
+  });
+
   it('answers a visitor through SearchProducts on the real index, hiding what catalog hides', async () => {
     const shown = doc({ name: 'Visible mug' });
     const hidden = doc({ name: 'Hidden mug' });
     await seed(market, shown, hidden);
-    const deps: SearchDependencies = {
-      cards: new StubCardFacts(),
-      unitOfWork: db.unitOfWork,
-      documents,
-      index: new PostgresOfferSearchIndex(
-        reader,
-        facetReader,
-        new RawOfferScopeReader(new PrismaRawReadPort(db.root).forModule('search')),
-        new RawStoreSearchReader(new PrismaRawReadPort(db.root).forModule('search')),
-        new RawSuggestReader(new PrismaRawReadPort(db.root).forModule('search')),
-      ),
-      storeDocuments: new PrismaStoreDocumentRepository(db.service),
-      zeroResults: new PrismaZeroResultLog(db.service),
-      categoryTree: { tree: () => Promise.resolve([]) },
-      cultures: {
-        visibleCodes: () => Promise.resolve(new Map()),
-      },
-      // No food facts on any Offer ("not recorded" answers null).
-      diets: {
-        dietFacts: (_context, offerIds) =>
-          Promise.resolve(new Map(offerIds.map((offerId) => [offerId, null]))),
-      },
-      storeDirectory: { publicStores: () => Promise.resolve(new Map()) },
-      filterSource: { filters: () => Promise.resolve([]) },
-      policy,
-      feed: { facts: () => Promise.resolve(null), publishedIds: () => Promise.resolve(null) },
-      visibility: {
-        visible: (_context: CallContext, offers) =>
-          Promise.resolve(
-            new Set(offers.map((o) => o.offerId).filter((o) => o !== hidden.offerId)),
-          ),
-      },
-      sellers: { eligible: () => Promise.resolve(null) },
-      clock: new FixedClock(T0),
-      shelves,
-      stores: { sellerIdOf: () => Promise.resolve({ sellerId: null }) },
-      brands: { productIdsOf: () => Promise.resolve({ productIds: [], truncated: false }) },
-      images: { of: () => Promise.resolve(new Map()) },
-      categories: { subtreeOf: (_context, categoryId) => Promise.resolve([categoryId]) },
-      sellUnits: { states: () => Promise.resolve(null) },
-      variants: new PrismaOfferVariantReader(db.service),
-    };
+    const deps = searchDeps(hidden.offerId);
     const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
     const visitor = testCallContext(market, 'anonymous', 'search-db-visitor-1');
 
@@ -467,6 +473,70 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
 
     expect(result.ok && result.value.items.map((item) => item.name)).toEqual(['Visible mug']);
     expect(result.ok && result.value.hasMore).toBe(false);
+  });
+
+  it('narrows a category by the food filters while they are on, and refuses the others', async () => {
+    // Sajad on PR 1994: the food filters end to end on the real index, both Markets.
+    const category = id<'Category'>();
+    const milkFree = doc({
+      name: 'Rice crackers',
+      categoryIds: [category],
+      facetCodes: ['food-statement=complete', 'food-free-from=milk', 'food-diet=vegetarian'],
+    });
+    const withMilk = doc({
+      name: 'Butter crackers',
+      categoryIds: [category],
+      facetCodes: ['food-statement=complete', 'food-contains=milk', 'food-diet=vegetarian'],
+    });
+    const unknown = doc({ name: 'Oat crackers', categoryIds: [category] });
+    await seed(market, milkFree, withMilk, unknown);
+    // The same Offer ids in the other Market must never answer here.
+    await seed(other, { ...withMilk, facetCodes: ['food-free-from=milk'] });
+    const choice = (code: string, name: string, options: readonly string[]) => ({
+      code,
+      name,
+      kind: 'choice' as const,
+      options: options.map((option) => ({ code: option, label: option })),
+      redirects: {},
+    });
+    const deps = searchDeps(null, {
+      foodFilters: {
+        foodFilters: () =>
+          Promise.resolve({
+            state: 'on' as const,
+            set: {
+              definitions: [
+                choice('food-diet', 'Diet', ['vegetarian']),
+                choice('food-free-from', 'Free from', ['milk']),
+              ],
+              freeFromCoveragePercent: 50,
+            },
+          }),
+      },
+    });
+    const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+    const visitor = testCallContext(market, 'anonymous', 'search-db-food-1');
+    const ask = (input: Parameters<SearchProducts['execute']>[1]) =>
+      new SearchProducts(gate, deps).execute(visitor, { category, pageSize: 10, ...input });
+    const names = (result: Awaited<ReturnType<typeof ask>>) =>
+      result.ok ? result.value.items.map((item) => item.name).sort() : result.error.code;
+
+    expect(names(await ask({ filter: 'food-free-from:milk' }))).toEqual(['Rice crackers']);
+    expect(names(await ask({ filter: 'food-diet:vegetarian' }))).toEqual([
+      'Butter crackers',
+      'Rice crackers',
+    ]);
+    // Two of three products state their allergens: Free from is offered (67 % >= 50 %).
+    const all = await ask({});
+    expect(all.ok && all.value.filters.map((f) => f.code)).toEqual(
+      expect.arrayContaining(['food-diet', 'food-free-from']),
+    );
+    for (const filter of ['food-contains:milk', 'food-statement:complete']) {
+      expect(await ask({ filter })).toEqual({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'filter', code: 'unsupported' }] },
+      });
+    }
   });
 
   describe('browsing the Offers of one store', () => {
@@ -1362,6 +1432,7 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
               new Map(offerIds.flatMap((o) => (visible.has(o) ? [[o, visible.get(o)!]] : []))),
             ),
         },
+        foodFilters: { foodFilters: () => Promise.resolve({ state: 'off' as const }) },
         // The first Offer's buyer-facing diet facts (DA2 part 3); the second has none.
         diets: {
           dietFacts: (_context, offerIds) =>

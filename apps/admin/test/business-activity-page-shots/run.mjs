@@ -30,7 +30,7 @@ const server = createServer((req, res) => {
 const port = server.address().port;
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
-const views = ['page', 'remove', 'new'];
+const views = (process.env.VIEWS ?? 'page,remove,new').split(',');
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
     for (const name of views) {
@@ -60,6 +60,14 @@ for (const scheme of ['light', 'dark']) {
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`), fullPage: true });
+      if (name === 'page') {
+        // The Review checklist card on its own (phase 5).
+        const card = page
+          .getByRole('heading', { name: 'Review checklist' })
+          .locator('xpath=ancestor::section[1]');
+        if ((await card.count()) > 0)
+          await card.screenshot({ path: join(out, `checklist-${width}-${scheme}.png`) });
+      }
       await ctx.close();
     }
   }

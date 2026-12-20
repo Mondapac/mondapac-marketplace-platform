@@ -11,6 +11,52 @@ export class OfferApproveRequest {
     description: 'The Offer version the reviewer saw (a row of the queue).',
   })
   version!: number;
+
+  @ApiProperty({
+    required: false,
+    type: [String],
+    format: 'uuid',
+    maxItems: 200,
+    description:
+      "Business activities v2, phase 5: the review checklist items ticked. Needed on the seller's " +
+      'first Offer only: every item of GET offers/:offerId/review-checklist.',
+  })
+  checklistItemIds?: string[];
+}
+
+class OfferChecklistActivityName {
+  @ApiProperty() locale!: string;
+  @ApiProperty() name!: string;
+}
+
+class OfferChecklistItemDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ maxLength: 120 }) text!: string;
+}
+
+class OfferChecklistActivityDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() code!: string;
+  @ApiProperty({ description: 'False for an inactive activity the seller still carries.' })
+  active!: boolean;
+  @ApiProperty({ type: [OfferChecklistActivityName] }) names!: OfferChecklistActivityName[];
+  @ApiProperty({ type: [OfferChecklistItemDto] }) items!: OfferChecklistItemDto[];
+}
+
+class OfferChecklistTickDto {
+  @ApiProperty({ format: 'uuid' }) itemId!: string;
+  @ApiProperty({ format: 'uuid' }) activityId!: string;
+  @ApiProperty({ format: 'uuid' }) tickedBy!: string;
+  @ApiProperty({ format: 'date-time' }) tickedAt!: string;
+}
+
+export class OfferReviewChecklistDto {
+  @ApiProperty({ description: 'False when the seller already has a published Offer: no tick.' })
+  required!: boolean;
+  @ApiProperty({ type: [OfferChecklistActivityDto], description: 'Main activity first.' })
+  activities!: OfferChecklistActivityDto[];
+  @ApiProperty({ type: [OfferChecklistTickDto], description: 'Stored at the approval.' })
+  ticks!: OfferChecklistTickDto[];
 }
 
 export class OfferRequestChangesRequest {

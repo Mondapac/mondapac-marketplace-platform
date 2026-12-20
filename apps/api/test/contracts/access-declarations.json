@@ -68,6 +68,7 @@
   { "name": "catalog.diet-facts-system", "rule": "system" },
   { "name": "catalog.diet-review-intake", "rule": "system" },
   { "name": "catalog.expire-relaxation-requests", "rule": "system" },
+  { "name": "catalog.food-verification-intake", "rule": "system" },
   { "name": "catalog.offer-badges", "rule": "anonymous" },
   { "name": "catalog.offer-culture-visibility", "rule": "anonymous" },
   { "name": "catalog.offer-culture-visibility-system", "rule": "system" },
@@ -1222,6 +1223,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "sellers.seller-business-activities-review", "rule": "anonymous" },
   { "name": "sellers.seller-business-activities-system", "rule": "system" },
   {
     "name": "sellers.seller-cultures-own",

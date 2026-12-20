@@ -4,6 +4,11 @@ import { Badge, Banner, Button, Select, TextAreaField, toast } from '@mondapac/u
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import {
+  CHECKLIST_HELP_ID,
+  ChecklistTicks,
+  type TickGroup,
+} from '../business-activities/checklist-ticks.tsx';
 import { formatInstantInZone } from '../shared/format.ts';
 import { CHANGE_REASONS } from '../catalog/types.ts';
 import { ChangeDiff } from './diff-view.tsx';
@@ -33,6 +38,36 @@ export const subjectName = (subject: Subject): string =>
   subject.kind === 'first' ? firstName(subject.row) : changeName(subject.row);
 
 const noteLength = (text: string): number => [...text.trim()].length;
+
+/** GET `catalog/admin/offers/:offerId/review-checklist` (business activities v2, phase 5). */
+interface ChecklistBody {
+  readonly required: boolean;
+  readonly activities: readonly {
+    readonly id: string;
+    readonly code: string;
+    readonly active: boolean;
+    readonly names: readonly { readonly locale: string; readonly name: string }[];
+    readonly items: readonly { readonly id: string; readonly text: string }[];
+  }[];
+}
+
+/** The checklist of a seller's first Offer: none needed, being read, unreadable, or its groups. */
+type OfferChecklist =
+  | { readonly state: 'none' }
+  | { readonly state: 'loading' }
+  | { readonly state: 'failed' }
+  | { readonly state: 'ready'; readonly groups: readonly TickGroup[] };
+
+/** The activity's name in the panel language when it has one, else the first, else its code. */
+function activityTitle(activity: ChecklistBody['activities'][number], locale: string): string {
+  const language = locale.split('-')[0];
+  return (
+    activity.names.find((entry) => entry.locale === locale)?.name ??
+    activity.names.find((entry) => entry.locale.split('-')[0] === language)?.name ??
+    activity.names[0]?.name ??
+    activity.code
+  );
+}
 
 /**
  * What one held Offer is and the decision on it: the product and seller, why it waits, what the
@@ -87,6 +122,11 @@ export function ReviewDetail({
   const [pending, setPending] = useState<Decision | null>(null);
   const [problem, setProblem] = useState<DecisionProblem | null>(null);
   const [standing, setStanding] = useState<Standing | null>(null);
+  // Phase 5: the review checklist a seller's first Offer needs ticked before Approve.
+  const [checklist, setChecklist] = useState<OfferChecklist>({ state: 'none' });
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
+  const [checklistRead, setChecklistRead] = useState(0);
   const sellerId = subject.row.sellerId;
   const canSeeStanding = STANDING_VIEW_PERMISSIONS.every((key) => viewerKeys.includes(key));
 
@@ -114,6 +154,55 @@ export function ReviewDetail({
     };
   }, [sellerId, canSeeStanding]);
 
+  const readChecklist = canDecide && subject.kind === 'first';
+  useEffect(() => {
+    setTicked(new Set());
+    setMissing(new Set());
+    if (!readChecklist) {
+      setChecklist({ state: 'none' });
+      return;
+    }
+    let live = true;
+    setChecklist({ state: 'loading' });
+    void callApi<ChecklistBody>(
+      'GET',
+      `catalog/admin/offers/${encodeURIComponent(id)}/review-checklist`,
+    ).then((result) => {
+      if (!live) return;
+      if (!result.ok) {
+        if (result.failure.status === 401) window.location.assign('/session-ended');
+        else setChecklist({ state: 'failed' });
+        return;
+      }
+      // The API answers `required` false for any Offer but a seller's first: nothing to tick.
+      const body = result.body as Partial<ChecklistBody>;
+      if (body.required !== true || body.activities === undefined) {
+        setChecklist({ state: 'none' });
+        return;
+      }
+      // The API lists the seller's main activity first: mark it by its place in the whole list,
+      // before activities without items are left out, so an extra never takes the Main badge.
+      const groups = body.activities
+        .map((activity, index) => ({
+          key: activity.id,
+          title: activityTitle(activity, locale),
+          main: index === 0,
+          active: activity.active,
+          items: activity.items,
+        }))
+        .filter((group) => group.items.length > 0);
+      setChecklist(groups.length > 0 ? { state: 'ready', groups } : { state: 'none' });
+    });
+    return () => {
+      live = false;
+    };
+  }, [readChecklist, id, locale, checklistRead]);
+  const checklistItems =
+    checklist.state === 'ready' ? checklist.groups.flatMap((group) => group.items) : [];
+  const checklistDone =
+    checklist.state === 'none' ||
+    (checklist.state === 'ready' && checklistItems.every((item) => ticked.has(item.id)));
+
   const row = subject.row;
   const status = edit ? (row as ChangeRow).status : 'pending';
   const decided = status !== 'pending';
@@ -124,7 +213,11 @@ export function ReviewDetail({
   const sellerFirst = subject.kind === 'first';
   const ready = (action: Decision): boolean =>
     pending === null &&
-    (action === 'approve' ? !noteTooLong : sellerFirst ? reasonCode !== '' : noteOk);
+    (action === 'approve'
+      ? !noteTooLong && checklistDone
+      : sellerFirst
+        ? reasonCode !== ''
+        : noteOk);
 
   async function decide(action: Decision) {
     if (busy.current || !ready(action)) return;
@@ -143,7 +236,12 @@ export function ReviewDetail({
           'POST',
           `catalog/admin/offers/${id}/${action}`,
           action === 'approve'
-            ? { version: (row as FirstRow).version }
+            ? {
+                version: (row as FirstRow).version,
+                ...(checklistItems.length === 0
+                  ? {}
+                  : { checklistItemIds: checklistItems.map((item) => item.id) }),
+              }
             : { version: (row as FirstRow).version, reasonCode },
           csrfToken,
         );
@@ -160,6 +258,11 @@ export function ReviewDetail({
     }
     setProblem(decisionProblemOf(result.failure));
     setTouched(true);
+    if (result.failure.code === 'offer.checklist-incomplete') {
+      setMissing(new Set(result.failure.details?.missing ?? []));
+    } else if (result.failure.code === 'offer.checklist-changed') {
+      setChecklistRead((value) => value + 1);
+    }
   }
 
   const supersededCause = edit ? (row as ChangeRow).supersededCause : null;
@@ -331,11 +434,40 @@ export function ReviewDetail({
               onBlur={() => setTouched(true)}
             />
           )}
+          {allowed('approve') && !sendingBack ? (
+            checklist.state === 'loading' ? (
+              <p className="m-0 text-sm text-fg-muted" role="status">
+                {td('checklist.loading')}
+              </p>
+            ) : checklist.state === 'failed' ? (
+              <Banner tone="critical">
+                {td('checklist.failed')}{' '}
+                <button
+                  type="button"
+                  className="font-semibold underline focus-visible:outline-2 focus-visible:outline-focus"
+                  onClick={() => setChecklistRead((value) => value + 1)}
+                >
+                  {td('checklist.retry')}
+                </button>
+              </Banner>
+            ) : checklist.state === 'ready' ? (
+              <ChecklistTicks
+                groups={checklist.groups}
+                ticked={ticked}
+                missing={missing}
+                disabled={pending !== null}
+                onChange={setTicked}
+              />
+            ) : null
+          ) : null}
           <div className="flex flex-wrap items-center gap-2">
             {allowed('approve') && !sendingBack ? (
               <Button
                 loading={pending === 'approve'}
                 disabled={!ready('approve') || (pending !== null && pending !== 'approve')}
+                {...(checklist.state === 'ready' && !checklistDone
+                  ? { 'aria-describedby': CHECKLIST_HELP_ID }
+                  : {})}
                 onClick={() => void decide('approve')}
               >
                 {td('approve')}
