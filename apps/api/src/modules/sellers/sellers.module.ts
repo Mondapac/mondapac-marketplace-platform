@@ -39,6 +39,9 @@ import {
   SELLER_MAIL_POLICY,
   SELLER_OWNER_CONTACT,
 } from './application/ports/ai-access-notice.ports';
+import { CountActivityChangeRequests } from './application/use-cases/count-activity-change-requests.use-case';
+import { SendActivityRequestResultMail } from './application/use-cases/send-activity-request-result-mail.use-case';
+import { activityRequestMailSubscriptions } from './presentation/subscribers/activity-request-mail.subscriptions';
 import { SendAiAccessNotice } from './application/use-cases/send-ai-access-notice.use-case';
 import { aiAccessNoticeSubscriptions } from './presentation/subscribers/ai-access-notice.subscriptions';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
@@ -153,7 +156,10 @@ import { ServiceAreaEditProbe } from './application/use-cases/service-area-edit-
 import { SellerSummariesSystem } from './application/use-cases/seller-summaries-system.use-case';
 import { SearchStoreNames } from './application/use-cases/search-store-names.use-case';
 import { AdminSellerNames } from './application/use-cases/admin-seller-names.use-case';
-import { ADMIN_STORE_NAMES_READER } from './application/ports/admin-store-names.reader';
+import {
+  ADMIN_STORE_NAMES_READER,
+  type AdminStoreNamesReader,
+} from './application/ports/admin-store-names.reader';
 import { SellerSummaries } from './application/use-cases/seller-summaries.use-case';
 import { ActiveSinceSystem } from './application/use-cases/active-since-system.use-case';
 import { HandledAllergens } from './application/use-cases/handled-allergens.use-case';
@@ -186,9 +192,33 @@ import { MayProposeCategoriesSystem } from './application/use-cases/may-propose-
 import { MayProposeCategories } from './application/use-cases/may-propose-categories.use-case';
 import { ChangeCategoryProposalsUseCase } from './application/use-cases/change-category-proposals.use-case';
 import { CategoryProposalsSettingController } from './presentation/category-proposals-setting.controller';
-import { BUSINESS_ACTIVITY_DIRECTORY } from './application/ports/business-activity-directory';
+import {
+  BUSINESS_ACTIVITY_DIRECTORY,
+  BUSINESS_ACTIVITY_LABELS,
+  type BusinessActivityLabels,
+} from './application/ports/business-activity-directory';
+import {
+  SELLER_ACTIVITY_CHANGE_REQUEST_REPOSITORY,
+  type SellerActivityChangeRequestRepository,
+} from './application/ports/seller-activity-change-request.repository';
+import { ActivityRequestApprove } from './application/use-cases/activity-request-approve.use-case';
+import { ActivityRequestTurnDown } from './application/use-cases/activity-request-turn-down.use-case';
+import { ActivityRequestsBulkDecide } from './application/use-cases/activity-requests-bulk-decide.use-case';
+import { ActivityRequestsCount } from './application/use-cases/activity-requests-count.use-case';
+import { ActivityRequestsExport } from './application/use-cases/activity-requests-export.use-case';
+import { ActivityRequestsList } from './application/use-cases/activity-requests-list.use-case';
+import { OwnActivityRequestCreate } from './application/use-cases/own-activity-request-create.use-case';
+import { OwnActivityRequestWithdraw } from './application/use-cases/own-activity-request-withdraw.use-case';
+import { OwnActivityRequestsRead } from './application/use-cases/own-activity-requests-read.use-case';
+import {
+  ActivityRequestsAdminController,
+  OwnActivityRequestsController,
+} from './presentation/activity-change-requests.controller';
 import { SELLER_ACTIVITY_REQUEST_REPOSITORY } from './application/ports/seller-activity-request.repository';
-import { SELLER_BUSINESS_ACTIVITY_REPOSITORY } from './application/ports/seller-business-activity.repository';
+import {
+  SELLER_BUSINESS_ACTIVITY_REPOSITORY,
+  type SellerBusinessActivityRepository,
+} from './application/ports/seller-business-activity.repository';
 import { SellerActivitiesGetUseCase } from './application/use-cases/seller-activities-get.use-case';
 import { SellerActivitiesSetUseCase } from './application/use-cases/seller-activities-set.use-case';
 import { SellerBusinessActivities } from './application/use-cases/seller-business-activities.use-case';
@@ -362,6 +392,8 @@ const PORT = {
   stepUp: STEP_UP_CONSUMER,
   businessActivities: SELLER_BUSINESS_ACTIVITY_REPOSITORY,
   activityRequests: SELLER_ACTIVITY_REQUEST_REPOSITORY,
+  activityChangeRequests: SELLER_ACTIVITY_CHANGE_REQUEST_REPOSITORY,
+  activityLabels: BUSINESS_ACTIVITY_LABELS,
   activityDirectory: BUSINESS_ACTIVITY_DIRECTORY,
   sellerCultures: SELLER_CULTURE_REPOSITORY,
   applySignup: ApplySignupCultures,
@@ -423,6 +455,32 @@ const OFFER_REVIEW_FLAG_CHANGE_PORTS = {
   stepUp: true,
   clock: true,
   ids: true,
+} as const;
+
+/** The ports of a seller's own change request and its withdrawal (business activities v2 phase 3). */
+const ACTIVITY_REQUEST_SELLER_PORTS = {
+  unitOfWork: true,
+  activityChangeRequests: true,
+  businessActivities: true,
+  activityDirectory: true,
+  audit: true,
+  outbox: true,
+  ids: true,
+  clock: true,
+  counters: true,
+  counterKeys: true,
+} as const;
+
+/** The ports of an admin's decision on a change request (business activities v2 phase 3). */
+const ACTIVITY_REQUEST_DECIDE_PORTS = {
+  unitOfWork: true,
+  activityChangeRequests: true,
+  businessActivities: true,
+  activityDirectory: true,
+  audit: true,
+  outbox: true,
+  ids: true,
+  clock: true,
 } as const;
 
 /** The ports of the may-sell contract (slice 9). */
@@ -500,6 +558,8 @@ const REVIEW_DECISION_PORTS = {
     SellerOfferReviewFlagsController,
     SellerActivitiesController,
     SellerActivityController,
+    OwnActivityRequestsController,
+    ActivityRequestsAdminController,
     SellerOwnCulturesController,
     SellerCulturesAdminController,
     SellerListController,
@@ -514,22 +574,30 @@ const REVIEW_DECISION_PORTS = {
     StoreProfileController,
   ],
   providers: [
-    ...[CountSellerApplications, CountUnhealthySellers].map((type) => ({
-      provide: type,
-      inject: [USE_CASE_GATE, UNIT_OF_WORK, SELLERS_WORK_QUEUE_COUNT_READER],
-      useFactory: (
-        gate: UseCaseGate,
-        unitOfWork: UnitOfWork,
-        counts: SellersWorkQueueCountReader,
-      ) => new type(gate, { unitOfWork, counts }),
-    })),
+    ...[CountSellerApplications, CountUnhealthySellers, CountActivityChangeRequests].map(
+      (type) => ({
+        provide: type,
+        inject: [USE_CASE_GATE, UNIT_OF_WORK, SELLERS_WORK_QUEUE_COUNT_READER],
+        useFactory: (
+          gate: UseCaseGate,
+          unitOfWork: UnitOfWork,
+          counts: SellersWorkQueueCountReader,
+        ) => new type(gate, { unitOfWork, counts }),
+      }),
+    ),
     {
       provide: SELLERS_WORK_QUEUE_FACADE,
-      inject: [CountSellerApplications, CountUnhealthySellers],
+      inject: [CountSellerApplications, CountUnhealthySellers, CountActivityChangeRequests],
       useFactory: (
         applications: CountSellerApplications,
         unhealthySellers: CountUnhealthySellers,
-      ) => new SellersWorkQueueFacadeImplementation(applications, unhealthySellers),
+        activityChangeRequests: CountActivityChangeRequests,
+      ) =>
+        new SellersWorkQueueFacadeImplementation(
+          applications,
+          unhealthySellers,
+          activityChangeRequests,
+        ),
     },
     PersistenceModule.outboxWriterFor('sellers'),
     PersistenceModule.auditWriterFor('sellers'),
@@ -1116,6 +1184,15 @@ const REVIEW_DECISION_PORTS = {
       transport: true,
       mailPolicy: true,
     }),
+    useCaseProvider(SendActivityRequestResultMail, {
+      unitOfWork: true,
+      activityChangeRequests: true,
+      businessActivities: true,
+      activityLabels: true,
+      contacts: true,
+      transport: true,
+      mailPolicy: true,
+    }),
     useCaseProvider(ViewAiAccessUseCase, { unitOfWork: true, aiAccessSetting: true }),
     // SEL-25, the Offer review flags (risk-based Offer approval slice 4): the read pair behind
     // `offerReviewFlagsOf`, the admin's read and the three changes.
@@ -1143,6 +1220,55 @@ const REVIEW_DECISION_PORTS = {
       ids: true,
       clock: true,
     }),
+    // Seller activity change requests (business activities v2 phase 3): the seller's read, ask and
+    // withdraw, and the admin queue with its decisions, count and file.
+    useCaseProvider(OwnActivityRequestsRead, {
+      unitOfWork: true,
+      activityChangeRequests: true,
+      businessActivities: true,
+    }),
+    useCaseProvider(OwnActivityRequestCreate, ACTIVITY_REQUEST_SELLER_PORTS),
+    useCaseProvider(OwnActivityRequestWithdraw, ACTIVITY_REQUEST_SELLER_PORTS),
+    useCaseProvider(ActivityRequestApprove, ACTIVITY_REQUEST_DECIDE_PORTS),
+    useCaseProvider(ActivityRequestTurnDown, ACTIVITY_REQUEST_DECIDE_PORTS),
+    useCaseProvider(ActivityRequestsBulkDecide, ACTIVITY_REQUEST_DECIDE_PORTS),
+    useCaseProvider(ActivityRequestsCount, { unitOfWork: true, activityChangeRequests: true }),
+    ...[ActivityRequestsList, ActivityRequestsExport].map((type) => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        SELLER_ACTIVITY_CHANGE_REQUEST_REPOSITORY,
+        SELLER_BUSINESS_ACTIVITY_REPOSITORY,
+        ADMIN_STORE_NAMES_READER,
+        IDENTITY_FACADE,
+        BUSINESS_ACTIVITY_LABELS,
+        AUDIT_WRITER,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        activityChangeRequests: SellerActivityChangeRequestRepository,
+        businessActivities: SellerBusinessActivityRepository,
+        adminStoreNames: AdminStoreNamesReader,
+        identity: IdentityFacade,
+        activityLabels: BusinessActivityLabels,
+        audit: AuditWriter,
+        clock: Clock,
+      ) =>
+        new type(gate, {
+          unitOfWork,
+          activityChangeRequests,
+          businessActivities,
+          adminStoreNames,
+          actors: changeActorSourceOf(identity),
+          activityLabels,
+          audit,
+          sheetWriter: new ExceljsSheetWriter(),
+          clock,
+        }),
+    })),
     // A seller's culture memberships (multi-culture package 2; ADR-0047 decision 3).
     useCaseProvider(ApplySignupCultures, {
       unitOfWork: true,
@@ -1567,17 +1693,26 @@ const REVIEW_DECISION_PORTS = {
     ),
     registerSubscriptionsFrom(
       'sellers',
-      [CreateSellerFile, AfterSubmission, CloseDecision, ApplySignupCultures, SendAiAccessNotice],
+      [
+        CreateSellerFile,
+        AfterSubmission,
+        CloseDecision,
+        ApplySignupCultures,
+        SendAiAccessNotice,
+        SendActivityRequestResultMail,
+      ],
       (
         createFile: CreateSellerFile,
         afterSubmission: AfterSubmission,
         closeDecision: CloseDecision,
         applySignupCultures: ApplySignupCultures,
         aiAccessNotice: SendAiAccessNotice,
+        activityRequestMail: SendActivityRequestResultMail,
       ) => [
         ...sellerFileSubscriptions(createFile, afterSubmission, applySignupCultures),
         ...decisionSubscriptions(closeDecision),
         ...aiAccessNoticeSubscriptions(aiAccessNotice),
+        ...activityRequestMailSubscriptions(activityRequestMail),
       ],
     ),
   ],

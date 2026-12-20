@@ -4,6 +4,7 @@ import type { ReadCustomerLastOrder } from '../application/use-cases/read-custom
 import type { ReadCustomerGroupMembership } from '../application/use-cases/read-customer-group-membership.use-case';
 import type { ReadOwnCustomerGroupMembership } from '../application/use-cases/read-own-customer-group-membership.use-case';
 import type { ReadExclusiveSeller } from '../application/use-cases/read-exclusive-seller.use-case';
+import type { ReadOwnFoodPreferences } from '../application/use-cases/read-own-food-preferences.use-case';
 import type { ReadOwnLastOrder } from '../application/use-cases/read-own-last-order.use-case';
 import type { SellerOrderCustomers } from '../application/use-cases/seller-order-customers.use-case';
 import type { CustomersReadFacade } from '../contracts';
@@ -17,7 +18,18 @@ export class CustomersReadFacadeImplementation implements CustomersReadFacade {
     private readonly exclusive: ReadExclusiveSeller,
     private readonly orderCustomers: SellerOrderCustomers,
     private readonly ownMembership?: ReadOwnCustomerGroupMembership,
+    private readonly ownFood?: ReadOwnFoodPreferences,
   ) {}
+
+  async ownFoodPreferences(context: CallContext) {
+    if (this.ownFood === undefined) return err({ code: 'access.unavailable' } as const);
+    try {
+      return await this.ownFood.execute(context, {});
+    } catch {
+      // Never a rejected promise a caller could miss: it cannot check, and says so.
+      return err({ code: 'customers.unavailable' } as const);
+    }
+  }
 
   async isOwnGroupMember(context: CallContext, groupId: string) {
     if (this.ownMembership === undefined) return err({ code: 'access.unavailable' } as const);

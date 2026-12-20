@@ -131,6 +131,7 @@ export {
   type SegmentedControlProps,
   type SegmentedOption,
 } from './form/segmented-control.tsx';
+export { ChoiceChips, type ChoiceChipOption, type ChoiceChipsProps } from './form/choice-chips.tsx';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './form/radio-group.tsx';
 export { ActionRow, type ActionRowProps } from './form/action-row.tsx';
 export { FieldAction, type FieldActionProps } from './form/field-action.tsx';
@@ -201,6 +202,7 @@ export {
 export { NoAccess, type NoAccessProps } from './settings/no-access.tsx';
 export { SettingsTitle } from './settings/settings-title.tsx';
 export {
+  absoluteTime,
   relativeTime,
   whoKind,
   type ChangeByKind,
@@ -208,10 +210,22 @@ export {
   type WhoKind,
 } from './settings/change-time.ts';
 export {
+  formatChangeValue,
+  humanCode,
+  humanField,
+  isFieldChange,
+  settingsChangeRows,
+  type ChangeValueData,
+  type ChangeWords,
+  type FieldChangeData,
+} from './settings/change-values.ts';
+export {
   SettingsHistoryDrawer,
+  SettingsHistoryList,
   useSettingsHistory,
   type HistoryPageData,
   type SettingsHistoryDrawerProps,
+  type SettingsChangeRow,
   type SettingsHistoryItem,
   type SettingsHistoryState,
 } from './settings/settings-history.tsx';
@@ -684,3 +698,21 @@ export {
 export { OrderStepDots, type OrderStepDotsProps } from './order/order-step-dots.tsx';
 export { PhotoZoom, QuantityBadge, type PhotoZoomProps } from './order/photo-zoom.tsx';
 export * from './revision-history/index.ts';
+export {
+  FoodFactsSection,
+  type FoodFactsField,
+  type FoodFactsSectionProps,
+} from './food-facts/food-facts-section.tsx';
+export {
+  FOOD_FIELDS,
+  FOOD_FACTS_ATTRIBUTES,
+  NUTRIENT_CODES,
+  isFoodFactsField,
+} from './food-facts/food-facts-codes.ts';
+export { FOOD_FACTS_COPY } from './food-facts/food-facts-copy.ts';
+export {
+  type FoodChange,
+  type FoodValue,
+  type FoodValues,
+  type NetQuantityInput,
+} from './food-facts/food-facts-logic.ts';

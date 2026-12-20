@@ -1,14 +1,28 @@
 'use client';
 
-import { SaveBar, SettingsPage, SettingsViewOnlyBanner, type LastChangedValue } from '@mondapac/ui';
+import {
+  Banner,
+  Card,
+  SaveBar,
+  SettingsPage,
+  SettingsViewOnlyBanner,
+  type LastChangedValue,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useChangeHistory } from '../settings/last-changed.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
+import { BusinessActivitiesCard } from './business-activities-card.tsx';
+import type { BusinessActivitiesCardData } from './business-activities.ts';
 import type { StoreProfileView } from './types.ts';
 import type { StoreSettingsView } from './minimum-order.ts';
 import { useMinimumOrder } from './use-minimum-order.tsx';
+import {
+  useHandledAllergens,
+  type AllergenGroup,
+  type AllergenName,
+} from './use-handled-allergens.tsx';
 import { useStoreProfile } from './use-store-profile.tsx';
 
 /** The later of two changes; a missing one loses. */
@@ -31,6 +45,11 @@ export function StoreProfile({
   canEdit,
   claimTerms = [],
   settings = null,
+  allergens = null,
+  allergenGroups = [],
+  activities = 'hidden',
+  locale = 'en',
+  requestChange = false,
 }: {
   readonly initial: StoreProfileView;
   readonly csrfToken: string;
@@ -39,21 +58,42 @@ export function StoreProfile({
   readonly claimTerms?: readonly string[];
   /** The store settings for the minimum order card; null hides the card. */
   readonly settings?: StoreSettingsView | null;
+  /** The Market's allergen list for "Allergens handled on site"; null hides that card. */
+  readonly allergens?: readonly AllergenName[] | null;
+  readonly allergenGroups?: readonly AllergenGroup[];
+  /** The Business activities card; `hidden` leaves it out. It is not part of the save bar. */
+  readonly activities?: BusinessActivitiesCardData | 'hidden' | 'unavailable';
+  readonly locale?: string;
+  /** Opens "Request a change…" at once (reached from a "no activity" message). */
+  readonly requestChange?: boolean;
 }) {
   const t = useTranslations();
   const chrome = useSettingsChrome();
   const profile = useStoreProfile({ initial, csrfToken, claimTerms });
-  const minimum = useMinimumOrder({ initial: settings, csrfToken });
-  // The page's one save bar counts and saves both resources: the profile and the minimum order.
-  const count = profile.count + (minimum.dirty ? 1 : 0);
-  const saving = profile.saving || minimum.saving;
+  // The minimum order and the allergens handled on site are one resource with one version.
+  const settingsVersion = useRef(settings?.version ?? 0);
+  const minimum = useMinimumOrder({ initial: settings, csrfToken, version: settingsVersion });
+  const handled = useHandledAllergens({
+    initial: settings,
+    allergens,
+    groups: allergenGroups,
+    version: settingsVersion,
+    csrfToken,
+  });
+  // The page's one save bar counts and saves every resource: the profile, the minimum order and
+  // the allergens handled on site.
+  const count = profile.count + (minimum.dirty ? 1 : 0) + (handled.dirty ? 1 : 0);
+  const saving = profile.saving || minimum.saving || handled.saving;
   // The newest change after a minimum order save (BUG-052): that save answers no `lastChanged`, so
   // the profile is read again for it. The profile's own saves keep theirs in `profile`.
   const [afterMinimum, setAfterMinimum] = useState<LastChangedValue | null>(null);
   async function submit() {
     // A refused profile save leaves the page as it is: the minimum order waits for the next try.
     if (!(await profile.save())) return;
-    if (minimum.dirty && (await minimum.save()) === 'saved') {
+    const settingsChanged = minimum.dirty || handled.dirty;
+    if (minimum.dirty && (await minimum.save()) !== 'saved') return;
+    if (handled.dirty && (await handled.save()) !== 'saved') return;
+    if (settingsChanged) {
       const fresh = await callApi<StoreProfileView>('GET', 'sellers/store-profile');
       if (fresh.ok && fresh.body.lastChanged) setAfterMinimum(fresh.body.lastChanged);
     }
@@ -61,6 +101,7 @@ export function StoreProfile({
   function discard() {
     profile.discard();
     minimum.discard();
+    handled.discard();
   }
   // The page's history holds the text, the pictures and the minimum order (BUG-052).
   const changeHistory = useChangeHistory(
@@ -76,6 +117,7 @@ export function StoreProfile({
     ),
     ...profile.banners,
     minimum.banner,
+    handled.banner,
   ].filter((node) => node !== null);
 
   return (
@@ -106,6 +148,19 @@ export function StoreProfile({
       {profile.about(canEdit)}
       {profile.pictures(canEdit)}
       {minimum.section(canEdit)}
+      {handled.section(canEdit)}
+      {activities === 'hidden' ? null : activities === 'unavailable' ? (
+        <Card title={t('store-profile.activities.title')}>
+          <Banner tone="critical">{t('store-profile.activities.unavailable')}</Banner>
+        </Card>
+      ) : (
+        <BusinessActivitiesCard
+          data={activities}
+          locale={locale}
+          csrfToken={csrfToken}
+          openOnLoad={requestChange}
+        />
+      )}
     </SettingsPage>
   );
 }

@@ -174,6 +174,24 @@ describe('seller notice subscriptions', () => {
     ]);
   });
 
+  it('tells a seller its business activity request was decided, by ids and outcome only', async () => {
+    const { inputs, named } = subscriptions();
+    await named(SELLER_NOTICE_SUBSCRIBERS.activityRequestDecided).handle(
+      {
+        payload: { requestId: 'req-1', sellerId: 'seller-a', outcome: 'turned-down' },
+      } as never,
+      delivery,
+      context,
+    );
+    expect(inputs.map((input) => input.item)).toEqual([
+      {
+        kind: 'seller.activity-request-decided',
+        owner: { by: 'seller', sellerId: 'seller-a' },
+        params: { requestId: 'req-1', outcome: 'turned-down' },
+      },
+    ]);
+  });
+
   it('throws when the use case refuses', async () => {
     const all = inAppNoticeSubscriptions(
       {} as never,

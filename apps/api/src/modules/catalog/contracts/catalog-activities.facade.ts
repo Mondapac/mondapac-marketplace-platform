@@ -5,6 +5,16 @@ import type { CatalogValidationFailed } from './catalog.facade';
 /** At most this many distinct activity ids per call (a seller carries at most ten). */
 export const MAX_ACTIVITY_IDS = 20;
 
+/** At most this many distinct activity ids per labels call (a page of the Requests file). */
+export const MAX_ACTIVITY_LABEL_IDS = 200;
+
+/** The code and the default-locale name of an activity, and whether it is active. */
+export interface BusinessActivityLabel {
+  readonly code: string;
+  readonly name: string;
+  readonly active: boolean;
+}
+
 /**
  * The business-activity read `sellers` needs (ADR-0040 decision 4: `catalog` owns the activities,
  * `sellers` owns the assignment). Every method takes the caller's `CallContext` first, unchanged,
@@ -22,6 +32,22 @@ export interface CatalogActivitiesFacade {
     context: CallContext,
     activityIds: readonly Id<'BusinessActivity'>[],
   ): Promise<Result<ReadonlySet<Id<'BusinessActivity'>>, AccessDenied | CatalogValidationFailed>>;
+
+  /**
+   * The code, the name in the Market's default locale and the status of the requested activities
+   * (business activities v2 phase 3: the Requests file and the request mails). An unknown id is
+   * absent. Rule `anonymous`. More than {@link MAX_ACTIVITY_LABEL_IDS} distinct ids, or a
+   * malformed one, is `validation.failed`. In-process only; not exposed over HTTP.
+   */
+  businessActivityLabels(
+    context: CallContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'BusinessActivity'>, BusinessActivityLabel>,
+      AccessDenied | CatalogValidationFailed
+    >
+  >;
 }
 
 /** Nest token of the {@link CatalogActivitiesFacade}, provided and exported by `CatalogModule`. */

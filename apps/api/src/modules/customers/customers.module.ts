@@ -46,6 +46,16 @@ import { ADDRESS_CIPHER } from './application/ports/address-cipher';
 import { ADDRESS_POLICY } from './application/ports/address-policy';
 import { ADMIN_ACTION_LIMITS } from './application/ports/admin-action-limits';
 import { ADDRESS_REPOSITORY } from './application/ports/address.repository';
+import {
+  FOOD_PREFERENCES_CIPHER,
+  FOOD_PREFERENCES_REPOSITORY,
+} from './application/ports/food-preferences.repository';
+import type { FoodPreferencesDependencies } from './application/food-preferences-flow';
+import { ReadOwnFoodPreferences } from './application/use-cases/read-own-food-preferences.use-case';
+import { RemoveFoodPreferences } from './application/use-cases/remove-food-preferences.use-case';
+import { SaveFoodPreferences } from './application/use-cases/save-food-preferences.use-case';
+import { ViewFoodPreferences } from './application/use-cases/view-food-preferences.use-case';
+import { FoodPreferencesController } from './presentation/food-preferences.controller';
 import { SetAccountDeletionSettings } from './application/use-cases/set-account-deletion-settings.use-case';
 import { ViewAccountDeletionAvailability } from './application/use-cases/view-account-deletion-availability.use-case';
 import { ViewAccountDeletionSettings } from './application/use-cases/view-account-deletion-settings.use-case';
@@ -243,6 +253,7 @@ const DELETION_PORTS: readonly [keyof AccountDeletionDependencies, InjectionToke
   ['requests', ACCOUNT_DELETION_REQUEST_REPOSITORY],
   ['addresses', ADDRESS_REPOSITORY],
   ['readModels', CUSTOMER_READ_MODEL_REPOSITORY],
+  ['foodPreferences', FOOD_PREFERENCES_REPOSITORY],
   ['accountDeletionSettings', ACCOUNT_DELETION_SETTINGS_REPOSITORY],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
@@ -261,6 +272,36 @@ function deletionUseCaseProvider<U>(type: DeletionUseCaseClass<U>): FactoryProvi
         ...Object.fromEntries(DELETION_PORTS.map(([name], index) => [name, values[index]])),
         ...peers,
       } as unknown as AccountDeletionDependencies),
+  };
+}
+
+type FoodPreferencesUseCaseClass<U> = new (
+  gate: UseCaseGate,
+  deps: FoodPreferencesDependencies,
+) => U;
+
+/** The buyer's food preferences (DA5): their own ports. */
+function foodPreferencesUseCaseProvider<U>(
+  type: FoodPreferencesUseCaseClass<U>,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [
+      USE_CASE_GATE,
+      UNIT_OF_WORK,
+      FOOD_PREFERENCES_REPOSITORY,
+      FOOD_PREFERENCES_CIPHER,
+      CLOCK,
+      AUDIT_WRITER,
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      unitOfWork: FoodPreferencesDependencies['unitOfWork'],
+      foodPreferences: FoodPreferencesDependencies['foodPreferences'],
+      foodCipher: FoodPreferencesDependencies['foodCipher'],
+      clock: FoodPreferencesDependencies['clock'],
+      audit: FoodPreferencesDependencies['audit'],
+    ) => new type(gate, { unitOfWork, foodPreferences, foodCipher, clock, audit }),
   };
 }
 
@@ -608,6 +649,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   imports: [ListsModule],
   controllers: [
     AddressBookController,
+    FoodPreferencesController,
     AccountDeletionController,
     AccountDeletionRequestController,
     AdminAccountDeletionSettingsController,
@@ -651,6 +693,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       SetAccountDeletionSettings,
       ViewAccountDeletionAvailability,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    ...[
+      ViewFoodPreferences,
+      SaveFoodPreferences,
+      RemoveFoodPreferences,
+      ReadOwnFoodPreferences,
+    ].map((type) => foodPreferencesUseCaseProvider(type as FoodPreferencesUseCaseClass<unknown>)),
     ...[
       RequestAccountDeletion,
       ViewAccountDeletionRequest,
@@ -890,6 +938,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadExclusiveSeller,
         SellerOrderCustomers,
         ReadOwnCustomerGroupMembership,
+        ReadOwnFoodPreferences,
       ],
       useFactory: (
         read: ReadCustomerLastOrder,
@@ -898,6 +947,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         exclusive: ReadExclusiveSeller,
         orderCustomers: SellerOrderCustomers,
         ownMembership: ReadOwnCustomerGroupMembership,
+        ownFood: ReadOwnFoodPreferences,
       ) =>
         new CustomersReadFacadeImplementation(
           read,
@@ -906,6 +956,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           exclusive,
           orderCustomers,
           ownMembership,
+          ownFood,
         ),
     },
     {

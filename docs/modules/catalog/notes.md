@@ -685,3 +685,66 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
 - **Not here.** The shop-level "may contain" (`SellersFacade.handledAllergensOf`) is read where
   the facts are shown (DA2 `dietFacts`, DA4), fail closed; the import pre-check of the food rules
   waits for the import columns (register `FE-20261219-food-facts-import-precheck`).
+
+## Diet review queue (diet and allergen plan, DA2 part 1, 2026-12-19)
+
+- **What waits.** After a product revision is published, catalog's own subscriber of
+  `catalog.product-revision-published.v1` (`catalog.diet-review-intake`, system actor) reads the
+  product's CURRENT published revision and decides from its food facts alone
+  (`domain/diet-review.ts`): a legal content claim (gluten-free, lactose-free:
+  `legal-claim`), any complete allergen statement (it claims the absence of every mandatory
+  allergen it leaves out: `high-risk-allergen`; the high-risk ones, peanut, each tree nut,
+  sesame, fish, crustacean, mollusc, milk and egg, are what the admin checks first), the
+  `no-animal-ingredients` diet (reads as free from milk and egg: `animal-free-claim`), an energy
+  that does not read against the macros (`energy-mismatch`, the DA1 warning), or, for facts with
+  none of these, the keyed 5% sample (`sample`; HMAC under its own HKDF label of the catalog
+  secret, over Market, product and facts fingerprint, so the same facts always draw the same
+  way). `buyer-report` and `label-mismatch` are in the code list for DA2 parts 3 and 5.
+- **Fingerprint.** A row is bound to one set of facts by `facts_hash` (sha256 of the canonical
+  facts: sorted codes, the statement flag, the basis, the nutrition rows and the ingredients
+  text). Same facts again (a redelivery, a revision that changed something else) change nothing;
+  changed facts supersede the open row (`superseded`, no decider) and open a new one if they need
+  it; facts an admin already decided never reopen (a rejected seller changes the facts to be
+  reviewed again; asking for a new review of the same facts is FE-20261219-diet-review-ask-again).
+  `owner_seller_id` is the owner at intake time, never updated (a later ownership change shows
+  the old owner on the row; the product read shows the current one).
+- **Decisions.** `GET/POST catalog/admin/diet-reviews[/:id[/approve|/reject]]`, admin only:
+  list (`catalog.product.view`; status, reasons, seller, scope; opened/decided sort; pages with
+  total), read with the facts (note only for a decider), approve or reject with a reason code
+  (`catalog.product.approve`; never in a Login-as-Seller session; the author of the revision
+  under review is `diet-review.own-submission`; stale version is `conflict.stale`). Audit
+  `catalog.product.diet-review-approved|rejected` (ids and the reason code; the note never).
+- **Super list routes (DA3).** The list also takes `q` (product code, published name in the
+  Market default locale, or a public store name through `sellers.searchStoreNames`), `openedFrom`
+  / `openedTo`, and answers `sellers` (the seller filter options, at most 100) and
+  `searchCapped` (and `sellersCapped`). The search matches the current published name, the
+  name the row shows. `GET .../export` (csv or xlsx, through the list use case, at most 1,000 rows;
+  ids, codes and names only, never a food value or the note). `POST .../bulk-approve`
+  (`{ items: [{ id, version }] }`, 1 to 50): each row runs the single approve use case, so the
+  shared `decideDietReview` keeps the own-revision refusal, the version check and one audit row
+  per row; a row not decidable now is `skipped` with its code; refused whole in Login as Seller.
+  No bulk reject (a rejection names its reason per row). Saved filters: list key
+  `admin.catalog.diet-reviews` (status, reasons, scope, age preset, seller, `q`).
+- **What it means for buyers (DA2 part 2).** Restrictive facts ("contains", "may contain") show at
+  once; permissive ones ("free from", diet labels) show only when no row with the current
+  fingerprint is open and either the facts need no review or the latest decision on them
+  approved (`permissiveFactsShown`, fail closed). `dietFacts` and the search document read it.
+- **Table.** `catalog.product_diet_reviews` (migration 20261219210000): one open row per product
+  (partial unique), guard trigger (born open at version 1, only gains reasons while open, decided
+  once, never deleted), column grants. Growth: one row per fact change that needs review plus
+  the 5% sample, so a few rows per food product a year; decided rows stay as history. Not yet:
+  the event that reindexes search after a decision (DA2).
+
+## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)
+
+- **Read.** `GET /catalog/food-vocabulary?locale=` (use case `catalog.public-food-vocabulary`, rule
+  `anonymous`, `no-store`) answers the Market's legal allergen list and declared diets from the
+  published options of `food-contains` and `food-diet`, in the Market's order, each named in the
+  asked locale (else the default locale, else English, else the code); the `tree-nuts` group cut
+  to the members the Market lists; and the computed diet codes, which the buyer site names itself.
+- **Fail safe.** Only codes in shared-kernel `food-facts.ts` and only active, not merged options
+  are answered, so an option added by hand never reaches a buyer's profile. A Market without
+  published food attributes answers empty lists; a failed unit is 503
+  `catalog.food-vocabulary-unavailable`.
+- **Users.** The storefront "Food preferences" page (customers, DA5 PR 2) and the buyer
+  allergen filter and cart warning (DA4).

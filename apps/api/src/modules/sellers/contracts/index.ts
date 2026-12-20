@@ -7,6 +7,8 @@ export {
   BusinessFileSubmitted,
   SELLERS_EVENTS,
   SellerBlogAccessChanged,
+  // Consumed by notifications: the seller's notice of a decided business activity request.
+  SellerActivityChangeRequestDecided,
   SellerCategoryProposalsGranted,
   SellerCategoryProposalsRevoked,
   SellerFileCreated,

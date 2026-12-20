@@ -1145,7 +1145,11 @@ const STOREFRONT_LISTING_DEFINITIONS: readonly SettingDefinition[] = [
  *   food code before release; a safe value of 0 lets no product read "low" on a guess.
  * - `food-free-from-coverage-percent`: the share of a category's products with a complete allergen
  *   statement before the category offers a "free from" filter (decision P4: 50 %).
+ * - `food-buyer-display` (owner request of 19 Dec 2026): whether the buyer site shows diet and
+ *   allergen data at all (product page, filters, cart warning) and offers the Food preferences page.
+ *   Off by default and on an unreadable store, so nothing shows before the Market is ready.
  */
+export const FOOD_BUYER_DISPLAY_CODE = 'food-buyer-display';
 export const FOOD_ENTRY_LABEL_PHOTO_CODE = 'food-entry-label-photo';
 export const FOOD_ENTRY_BARCODE_CODE = 'food-entry-barcode';
 export const FOOD_LOW_SUGAR_MAX_CODE = 'food-low-sugar-max-g';
@@ -1168,6 +1172,7 @@ export const FOOD_ENTRY_METHOD_CODES: readonly string[] = Object.freeze([
 
 /** Every code of the Allergen data entry page, in page order. */
 export const FOOD_DATA_CODES: readonly string[] = Object.freeze([
+  FOOD_BUYER_DISPLAY_CODE,
   ...FOOD_ENTRY_METHOD_CODES,
   FOOD_LOW_SUGAR_MAX_CODE,
   FOOD_LOW_SALT_MAX_CODE,
@@ -1176,6 +1181,13 @@ export const FOOD_DATA_CODES: readonly string[] = Object.freeze([
 ]);
 
 const FOOD_DATA_DEFINITIONS: readonly SettingDefinition[] = [
+  {
+    code: FOOD_BUYER_DISPLAY_CODE,
+    label: 'Buyer site: show diet and allergen data and Food preferences',
+    values: FOOD_ENTRY_ON_OFF_VALUES,
+    defaultValue: 'off',
+    safeValue: 'off',
+  },
   {
     code: FOOD_ENTRY_LABEL_PHOTO_CODE,
     label: 'Allergen data entry: read from label photo, seller confirms',

@@ -6,8 +6,11 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
+  changeHistoryBody,
   changeHistoryInputOf,
   changedFields,
+  changeValueOf,
+  sideChanges,
   ChangeTrail,
   conflictDetails,
   lastChangedBody,
@@ -57,6 +60,37 @@ describe('changedFields', () => {
   it('treats a missing side as empty and skips ignored keys and non-field names', () => {
     expect(changedFields(null, { reason: 'x', proof: 'y', 'bad key': 1 }, ['proof'])).toEqual([
       'reason',
+    ]);
+  });
+});
+
+describe('change values', () => {
+  it('shows plain values, short lists and empties, and nothing else', () => {
+    expect(changeValueOf(3)).toBe(3);
+    expect(changeValueOf(true)).toBe(true);
+    expect(changeValueOf('on')).toBe('on');
+    expect(changeValueOf(undefined)).toBeNull();
+    expect(changeValueOf(['a', 1])).toEqual(['a', 1]);
+    expect(changeValueOf({ a: 1 })).toBeUndefined();
+    expect(changeValueOf([{ a: 1 }])).toBeUndefined();
+    expect(changeValueOf('x'.repeat(301))).toBeUndefined();
+    expect(changeValueOf(Array.from({ length: 51 }, () => 'a'))).toBeUndefined();
+    expect(changeValueOf(Number.NaN)).toBeUndefined();
+  });
+
+  it('gives the before and after of the named fields whose values can be shown', () => {
+    expect(
+      sideChanges(
+        { percent: 20, show: false, address: { line: 'x' } },
+        { percent: 30, show: true, address: { line: 'y' }, extra: 1 },
+        ['percent', 'show', 'address', 'missing'],
+      ),
+    ).toEqual([
+      { field: 'percent', before: 20, after: 30 },
+      { field: 'show', before: false, after: true },
+    ]);
+    expect(sideChanges(null, { reason: 'x' }, ['reason'])).toEqual([
+      { field: 'reason', before: null, after: 'x' },
     ]);
   });
 });
@@ -193,6 +227,67 @@ describe.each(MARKETS)('ChangeTrail in %s', (code) => {
     expect(second.ok && second.value.next).toBeNull();
     expect(JSON.stringify([first, second])).not.toContain('secret');
     expect(JSON.stringify([first, second])).not.toContain(ADMIN);
+  });
+
+  it('gives no values on a scope that does not opt in, and the sides on one that does', async () => {
+    const t = setUp();
+    await t.save(
+      { percent: 30, show: true, proof: 'p-2' },
+      { percent: 20, show: true, proof: 'p-1' },
+    );
+
+    const names = await t.trail.history(t.context, { ...SCOPE, ignoreKeys: ['proof'] }, {});
+    expect(names.ok && names.value.items[0]).not.toHaveProperty('changes');
+    expect(names.ok && changeHistoryBody(names.value).items[0]).not.toHaveProperty('changes');
+
+    const values = await t.trail.history(
+      t.context,
+      { ...SCOPE, ignoreKeys: ['proof'], values: { sides: ['percent', 'show'] } },
+      {},
+    );
+    expect(values.ok && values.value.items[0]?.changes).toEqual([
+      { field: 'percent', before: 20, after: 30 },
+    ]);
+    expect(values.ok && changeHistoryBody(values.value).items[0]?.changes).toEqual([
+      { field: 'percent', before: 20, after: 30 },
+    ]);
+    expect(JSON.stringify(values)).not.toContain('p-2');
+  });
+
+  it('shows only the side keys on the allow-list, never a key added to a side later', async () => {
+    const t = setUp();
+    await t.save({ percent: 30, note: 'new secret' }, { percent: 20, note: 'old secret' });
+    const result = await t.trail.history(
+      t.context,
+      { ...SCOPE, values: { sides: ['percent'] } },
+      {},
+    );
+    expect(result.ok && result.value.items[0]?.fields).toEqual(['note', 'percent']);
+    expect(result.ok && result.value.items[0]?.changes).toEqual([
+      { field: 'percent', before: 20, after: 30 },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('secret');
+  });
+
+  it("words the values with the scope's own function, dropping a bad name or a value that is not plain", async () => {
+    const t = setUp();
+    await t.save({ score: 9 }, { score: 7 });
+    const result = await t.trail.history(
+      t.context,
+      {
+        ...SCOPE,
+        fixedFields: { 'x.settings.changed': ['reliability'] },
+        values: () => [
+          { field: 'reliability', before: 7, after: 9 },
+          { field: 'bad key', before: 1, after: 2 },
+          { field: 'shape', before: { a: 1 } as never, after: 2 },
+        ],
+      },
+      {},
+    );
+    expect(result.ok && result.value.items[0]?.changes).toEqual([
+      { field: 'reliability', before: 7, after: 9 },
+    ]);
   });
 
   it.each([

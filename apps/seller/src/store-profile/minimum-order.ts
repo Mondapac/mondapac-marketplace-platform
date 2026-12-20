@@ -4,6 +4,9 @@
 export const STORE_SETTINGS_EDIT_PERMISSION = 'sellers.store-settings.edit';
 export const STORE_SETTINGS_PATH = 'sellers/store-settings';
 export const MINIMUM_ORDER_PATH = 'sellers/store-settings/minimum-order';
+export const HANDLED_ALLERGENS_PATH = 'sellers/store-settings/handled-allergens';
+/** The Market's allergen names, read without the session (a public catalog route). */
+export const FOOD_VOCABULARY_PATH = 'catalog/food-vocabulary';
 
 /** `GET sellers/store-settings` and the answer of a save. */
 export interface StoreSettingsView {
@@ -13,6 +16,8 @@ export interface StoreSettingsView {
   readonly currency: string;
   /** The largest amount, in minor units. */
   readonly maximumAmount: number;
+  /** The allergens handled on site (diet and allergen plan, decision P2); absent on an old API. */
+  readonly handledAllergens?: readonly string[];
 }
 
 /** How many decimals the currency has (AUD 2, JPY 0). */

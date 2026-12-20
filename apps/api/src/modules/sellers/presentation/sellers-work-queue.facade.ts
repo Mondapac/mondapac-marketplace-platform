@@ -1,6 +1,7 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { WorkQueueCountQuery } from '../../../platform/work-queue/work-queue-count';
 import type { CountSellerApplications } from '../application/use-cases/count-seller-applications.use-case';
+import type { CountActivityChangeRequests } from '../application/use-cases/count-activity-change-requests.use-case';
 import type { CountUnhealthySellers } from '../application/use-cases/count-unhealthy-sellers.use-case';
 import type { SellersWorkQueueFacade } from '../contracts';
 
@@ -9,6 +10,7 @@ export class SellersWorkQueueFacadeImplementation implements SellersWorkQueueFac
   constructor(
     private readonly applicationsUseCase: CountSellerApplications,
     private readonly unhealthySellersUseCase: CountUnhealthySellers,
+    private readonly activityChangeRequestsUseCase: CountActivityChangeRequests,
   ) {}
 
   applications(context: CallContext, query: WorkQueueCountQuery) {
@@ -17,5 +19,9 @@ export class SellersWorkQueueFacadeImplementation implements SellersWorkQueueFac
 
   unhealthySellers(context: CallContext, query: WorkQueueCountQuery) {
     return this.unhealthySellersUseCase.execute(context, query);
+  }
+
+  activityChangeRequests(context: CallContext, query: WorkQueueCountQuery) {
+    return this.activityChangeRequestsUseCase.execute(context, query);
   }
 }

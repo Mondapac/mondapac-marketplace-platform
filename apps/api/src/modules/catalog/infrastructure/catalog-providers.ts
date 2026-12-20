@@ -286,6 +286,11 @@ import {
 } from '../application/ports/public-category.reader';
 import { PrismaPublicCategoryReader } from './prisma-public-category.reader';
 import {
+  FOOD_VOCABULARY_READER,
+  type FoodVocabularyReader,
+} from '../application/ports/food-vocabulary.reader';
+import { PrismaFoodVocabularyReader } from './prisma-food-vocabulary.reader';
+import {
   PRODUCT_SELL_UNIT_FACTS_READER,
   type ProductSellUnitFactsReader,
 } from '../application/ports/product-sell-unit-facts.reader';
@@ -448,10 +453,15 @@ import { PrismaBrandRepository } from './prisma-brand.repository';
 import { PrismaBrandReader } from './prisma-brand.reader';
 import { PrismaAdminCategoryReader } from './prisma-admin-category.reader';
 import { PrismaCategoryHistoryReader } from './prisma-category-history.reader';
+import { PrismaProductRevisionHistoryReader } from './prisma-product-revision-history.reader';
 import {
   CATEGORY_HISTORY_READER,
   type CategoryHistoryReader,
 } from '../application/ports/category-history.reader';
+import {
+  PRODUCT_REVISION_HISTORY_READER,
+  type ProductRevisionHistoryReader,
+} from '../application/ports/product-revision-history.reader';
 import { PrismaCategoryEditStore } from './prisma-category-edit.store';
 import { PrismaBrandImageStore } from './prisma-brand-image.store';
 import { PrismaCategoryImageStore } from './prisma-category-image.store';
@@ -530,6 +540,19 @@ import {
 } from '../application/ports/offer-post-review';
 import { PrismaOfferPostReviewRepository } from './prisma-offer-post-review.repository';
 import { HmacOfferPostReviewSampler } from './hmac-offer-post-review-sampler';
+import { HmacDietReviewSampler } from './hmac-diet-review-sampler';
+import {
+  PrismaDietReviewRepository,
+  PrismaDietReviewSourceReader,
+} from './prisma-diet-review.repository';
+import {
+  DIET_REVIEW_REPOSITORY,
+  DIET_REVIEW_SAMPLER,
+  DIET_REVIEW_SOURCE_READER,
+  type DietReviewRepository,
+  type DietReviewSampler,
+  type DietReviewSourceReader,
+} from '../application/ports/diet-review';
 import {
   PrismaOfferReviewQueueFacts,
   PrismaOfferReviewReferralStore,
@@ -650,6 +673,25 @@ export const catalogProviders: readonly Provider[] = [
     inject: [CATALOG_SECRET],
     useFactory: (secret: Uint8Array): OfferPostReviewSampler =>
       new HmacOfferPostReviewSampler(secret),
+  },
+  // Diet and allergen DA2: the Diet review queue, its product reads and its keyed sample (its own
+  // HKDF label from the catalog stack secret; the key is never logged).
+  {
+    provide: DIET_REVIEW_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DietReviewRepository =>
+      new PrismaDietReviewRepository(prisma),
+  },
+  {
+    provide: DIET_REVIEW_SOURCE_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DietReviewSourceReader =>
+      new PrismaDietReviewSourceReader(prisma),
+  },
+  {
+    provide: DIET_REVIEW_SAMPLER,
+    inject: [CATALOG_SECRET],
+    useFactory: (secret: Uint8Array): DietReviewSampler => new HmacDietReviewSampler(secret),
   },
   {
     provide: SellerReviewProbation,
@@ -809,6 +851,12 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AdminCategoryReader =>
       new PrismaAdminCategoryReader(prisma),
+  },
+  {
+    provide: PRODUCT_REVISION_HISTORY_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ProductRevisionHistoryReader =>
+      new PrismaProductRevisionHistoryReader(prisma),
   },
   {
     provide: CATEGORY_HISTORY_READER,
@@ -1136,6 +1184,12 @@ export const catalogProviders: readonly Provider[] = [
     provide: CATEGORY_TREE_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CategoryTreeReader => new PrismaCategoryTreeReader(prisma),
+  },
+  {
+    provide: FOOD_VOCABULARY_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): FoodVocabularyReader =>
+      new PrismaFoodVocabularyReader(prisma),
   },
   {
     provide: PUBLIC_CATEGORY_READER,

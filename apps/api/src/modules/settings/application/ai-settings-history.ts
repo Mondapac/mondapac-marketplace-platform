@@ -17,9 +17,9 @@ import {
 } from './settings-flow';
 
 /**
- * The most history rows one read answers: the latest changes of one setting. The panel shows them
- * as a plain list with this limit stated; older changes stay in the history table and the audit
- * log. A list this short is not a super list (CLAUDE.md rule 14 applies above 50 rows).
+ * The most history rows one read answers: one page of the changes of one setting. The panel reads
+ * a page at a time with `before` (revision history phase 3), so no change is out of reach. One
+ * setting's history in a card list is not a super list: the page asks one setting at a time.
  */
 export const HISTORY_LIMIT = 50;
 
@@ -45,6 +45,8 @@ export interface HistoryInput {
   readonly code?: unknown;
   /** 1 to 50; 50 when absent. */
   readonly limit?: unknown;
+  /** Only versions below this one (the last version of the previous page); absent: the newest. */
+  readonly before?: unknown;
 }
 
 export interface SettingHistoryDependencies {
@@ -55,7 +57,7 @@ export interface SettingHistoryDependencies {
 /**
  * The latest changes of one setting of the caller's Market (one of `allowedCodes`, the codes of
  * the page the caller's view key covers), newest first, at most `limit` (1 to
- * {@link HISTORY_LIMIT}, default {@link HISTORY_LIMIT}). Read in a read-only unit; the Market is
+ * {@link HISTORY_LIMIT}, default {@link HISTORY_LIMIT}), below version `before` when given. Read in a read-only unit; the Market is
  * the caller's, so no admin reads another Market's history.
  */
 export async function viewSettingHistory(
@@ -73,12 +75,21 @@ export async function viewSettingHistory(
   if (!Number.isSafeInteger(limit) || (limit as number) < 1 || (limit as number) > HISTORY_LIMIT) {
     fields.push({ path: 'limit', code: 'range' });
   }
+  const before = input?.before;
+  if (before !== undefined && (!Number.isSafeInteger(before) || (before as number) < 1)) {
+    fields.push({ path: 'before', code: 'type' });
+  }
   if (code === null || fields.length > 0) return err({ code: 'validation.failed', fields });
   const read = await deps.settings.unitOfWork.run(
     context.market,
     async () => {
       const [rows, current] = await Promise.all([
-        deps.settings.settings.history(context.market, code, limit as number),
+        deps.settings.settings.history(
+          context.market,
+          code,
+          limit as number,
+          before as number | undefined,
+        ),
         deps.settings.settings.find(context.market, code),
       ]);
       return ok({ rows, current });

@@ -186,6 +186,10 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX platform_import_jobs_market_id_file_purge_idx ON catalog.platform_import_jobs USING btree (market_id, checked_at, id) WHERE (file_deleted_at IS NULL)',
   'catalog.platform_import_jobs_market_id_queue_idx':
     "CREATE INDEX platform_import_jobs_market_id_queue_idx ON catalog.platform_import_jobs USING btree (market_id, created_at, id) WHERE (state = ANY (ARRAY['queued'::text, 'running'::text]))",
+  'catalog.product_diet_reviews_decided_idx':
+    "CREATE INDEX product_diet_reviews_decided_idx ON catalog.product_diet_reviews USING btree (market_id, status, decided_at, opened_at, id) WHERE (status <> 'open'::text)",
+  'catalog.product_diet_reviews_open_product_key':
+    "CREATE UNIQUE INDEX product_diet_reviews_open_product_key ON catalog.product_diet_reviews USING btree (market_id, product_id) WHERE (status = 'open'::text)",
   'catalog.platform_import_jobs_market_id_account_running_key':
     "CREATE UNIQUE INDEX platform_import_jobs_market_id_account_running_key ON catalog.platform_import_jobs USING btree (market_id, started_by_account_id) WHERE (state = ANY (ARRAY['queued'::text, 'running'::text]))",
   // docs/design/data/catalog.md 3.31: the seller import. One queued or running import per seller,
@@ -511,6 +515,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON sellers.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'sellers.seller_business_activities_one_main_key':
     'CREATE UNIQUE INDEX seller_business_activities_one_main_key ON sellers.seller_business_activities USING btree (market_id, seller_id) WHERE is_main',
+  // Business activities v2 phase 3: at most one open change request per seller.
+  'sellers.seller_activity_change_requests_one_open_key':
+    "CREATE UNIQUE INDEX seller_activity_change_requests_one_open_key ON sellers.seller_activity_change_requests USING btree (market_id, seller_id) WHERE (status = 'open'::text)",
   // Multi-culture package 1: at most one default culture per Market.
   'catalog.cultures_one_default_key':
     'CREATE UNIQUE INDEX cultures_one_default_key ON catalog.cultures USING btree (market_id) WHERE is_default',

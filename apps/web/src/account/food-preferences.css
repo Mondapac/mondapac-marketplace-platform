@@ -1,0 +1,70 @@
+/* Food preferences (diet and allergen plan, DA5): one row per allergen with its three choices. */
+.fp-hint {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(19px * var(--fs));
+}
+.fp-list,
+.fp-diets {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--sf-line);
+}
+.fp-row:first-child {
+  border-top: 0;
+}
+.fp-group .fp-name {
+  font-weight: 700;
+}
+.fp-name {
+  min-width: 0;
+  font-size: calc(15px * var(--fs));
+}
+.fp-seg {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.fp-seg button {
+  padding: 0 14px;
+}
+.fp-covered {
+  display: block;
+  margin-top: 2px;
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+  font-weight: 400;
+}
+/* "No" is the resting choice: shown as chosen, but quietly, so the chosen allergens stand out. */
+.fp-seg button:first-child[aria-pressed='true'] {
+  border-color: var(--sf-ink);
+  background: var(--sf-mist-soft);
+  color: var(--sf-ink);
+}
+.fp-diets {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0 16px;
+}
+@media (max-width: 479.98px) {
+  .fp-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fp-seg {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+  }
+  .fp-seg button {
+    padding: 0 8px;
+  }
+}

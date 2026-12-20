@@ -1,6 +1,11 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
-import type { ChangeScope, LastChanged } from '../../../platform/audit/change-trail';
+import {
+  changedFields,
+  sideChanges,
+  type ChangeScope,
+  type LastChanged,
+} from '../../../platform/audit/change-trail';
 import { CARRIER_METHODS, type CarrierMethod } from '../domain/booking-service';
 import {
   auditCode,
@@ -117,6 +122,27 @@ export const FLEET_SELECTION_CHANGES: ChangeScope = {
     [FleetReliabilityReverted.action]: ['reliability'],
   },
   ignoreKeys: ['requestId'],
+  values: (row) => {
+    // An edit's sides are `shapeOf` (rule kind, weights, fleet order); a score's are `score`. A
+    // created model and an activation name a model only by id: shown by name only.
+    if (row.action === FleetModelEdited.action || row.action === FleetModelReverted.action) {
+      return sideChanges(
+        row.before,
+        row.after,
+        changedFields(row.before, row.after, ['requestId']),
+      );
+    }
+    if (
+      row.action === FleetReliabilitySet.action ||
+      row.action === FleetReliabilityReverted.action
+    ) {
+      const score = (side: unknown) => (side as { score?: unknown } | null)?.score;
+      return sideChanges({ reliability: score(row.before) }, { reliability: score(row.after) }, [
+        'reliability',
+      ]);
+    }
+    return [];
+  },
 };
 
 /** The conflict codes of the fleets page and its models. */

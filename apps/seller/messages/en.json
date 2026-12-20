@@ -1168,6 +1168,7 @@
       "empty": "There are no products to offer in your categories yet.",
       "no-match": "No product matches that search. Try a name, a brand or a barcode.",
       "no-activity": "Your shop has no business activity yet, so there are no products to offer. Ask us to add one.",
+      "request-activity": "Request a change…",
       "error": "We couldn't search the catalogue. Try again.",
       "create-error": "These offers could not be created:",
       "create-reason": {
@@ -1851,6 +1852,7 @@
       "categories-loading": "Loading categories…",
       "categories-load-error": "We couldn't load the categories.",
       "categories-no-activity": "Ask the team to set your business activity before choosing categories.",
+      "request-activity": "Request a change…",
       "categories-retry": "Try again",
       "categories-search": "Search categories",
       "categories-no-results": "No category matches.",
@@ -5026,6 +5028,7 @@
       "certificate-expiring": "Your <strong>certificate</strong> expires in {days, plural, one {# day} other {# days}}",
       "certificate-ended": "{cause, select, expired {Your <strong>certificate</strong> has expired} revoked {Your <strong>certificate</strong> was revoked} other {Your <strong>certificate</strong> is no longer valid}}",
       "issuer-request-answered": "{outcome, select, issuer_added {The <strong>issuer</strong> you asked for was added} not_accepted {Your <strong>issuer request</strong> was not accepted} other {Your <strong>issuer request</strong> was answered}}",
+      "activity-request-decided": "{outcome, select, approved {Your <strong>business activity change</strong> was approved} turned_down {Your <strong>business activity change</strong> was not approved} other {Your <strong>business activity change</strong> was decided}}",
       "offer-published": "Your <strong>offer</strong> is published",
       "offer-changes-requested": "Your <strong>offer</strong> needs changes: {reason, select, content_unclear {the content is unclear} description_claim {the description makes a claim} sku_or_condition {check the SKU or condition} handling_unclear {the handling is unclear} other {see the offer}}",
       "product-published": "Your <strong>product</strong> changes are published",
@@ -5135,6 +5138,65 @@
   },
   "store-profile": {
     "title": "Store profile",
+    "activities": {
+      "title": "Business activities",
+      "help": "What your shop sells. Each activity opens some departments, and you can offer products in those departments only.",
+      "none": "Your shop has no business activity yet. Request one to start offering products.",
+      "main": "Main",
+      "unknown": "An activity that is no longer offered",
+      "departments": "Departments: {names}",
+      "departments-none": "No departments yet",
+      "departments-unknown": "Departments could not be loaded",
+      "unavailable": "Your business activities could not be loaded. Reload the page to try again.",
+      "request-change": "Request a change…",
+      "withdraw": "Withdraw request",
+      "withdrawing": "Withdrawing",
+      "sent": "Request sent. We will email you when our team decides.",
+      "withdrawn": "Request withdrawn. Nothing was changed.",
+      "open": {
+        "title": "Change requested on {date}",
+        "note": "Your note: {note}",
+        "next": "Our team reviews it and emails you the result. Until then your activities stay as they are."
+      },
+      "change": {
+        "added": "Add {names}",
+        "removed": "Remove {names}",
+        "main": "Make {name} the main activity"
+      },
+      "approved": "Your request was approved on {date}.",
+      "turned-down": "Your request was turned down on {date}.",
+      "reason": "Reason: {reason}",
+      "request": {
+        "title": "Request a change",
+        "help": "Choose the activities you want. Our team checks the request and emails you the result. Nothing changes until it is approved.",
+        "note": {
+          "label": "Note for our team",
+          "optional": "optional",
+          "help": "For example, what you plan to sell.",
+          "counter": "{count} of {max} characters"
+        },
+        "cancel": "Cancel",
+        "send": "Send request",
+        "sending": "Sending",
+        "error": {
+          "main-required": "Choose a main activity.",
+          "not-active": "This activity is no longer offered. Choose another.",
+          "too-many-extras": "Choose at most {max} more activities.",
+          "duplicate": "Choose each activity once.",
+          "note": "Use at most 500 characters.",
+          "invalid": "Check the activities and try again.",
+          "unchanged": "This is what your shop has now. Change something first.",
+          "open-exists": "You already have a request waiting. Withdraw it first to send a new one.",
+          "too-many": "You can send up to 10 requests in 24 hours. Try again later.",
+          "stale": "This request was decided or changed meanwhile. The card now shows it as it is.",
+          "throttled": "Too many tries. Wait {seconds, plural, one {# second} other {# seconds}} and try again.",
+          "denied": "You do not have access to change the business activities.",
+          "csrf": "Your session needs refreshing. Reload the page and try again.",
+          "network": "We couldn't reach the server. Check your connection and try again.",
+          "unavailable": "Requests are unavailable right now. Try again later."
+        }
+      }
+    },
     "loading": "Loading the store profile",
     "view-only": "You can see the store profile but not change it. The store owner can give you access.",
     "error": {
@@ -5575,10 +5637,17 @@
       "retry": "Try again",
       "load-more": "Show older changes",
       "more-failed": "Older changes could not be loaded.",
-      "who-platform": "Mondapac",
-      "who-unnamed": "Someone",
-      "changed": "Changed: {fields}",
-      "saved": "Saved"
+      "who-platform": "Mondapac team",
+      "who-unnamed": "Former team member",
+      "saved": "Saved",
+      "summary": "{count, plural, one {# setting changed} other {# settings changed}}",
+      "setting": "Setting",
+      "before": "Before",
+      "after": "After",
+      "on": "On",
+      "off": "Off",
+      "empty-value": "—",
+      "changed-value": "Changed"
     },
     "drawer": {
       "close": "Close",
@@ -7243,7 +7312,19 @@
       "denied": "You do not have access to change this setting.",
       "csrf": "Your session needs refreshing. Reload the page and try again.",
       "unavailable": "The setting is unavailable right now. Try again later.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "handled-allergens": {
+        "conflict": "This setting was changed somewhere else. {current} Check the list and save again.",
+        "invalid": "One of these allergens is not on the list any more. Reload the page and try again."
+      }
+    },
+    "handled-allergens": {
+      "title": "Allergens handled on site",
+      "label": "Allergens handled",
+      "group": { "tree-nuts": "Tree nuts" },
+      "help": "Tick the allergens handled where you make or pack your own fresh products. Buyers see them as \"May contain\" on those products, unless a product already says \"Contains\". Packaged products keep their own label.",
+      "none-line": "None ticked. Your fresh products show only their own allergen details.",
+      "current": "Saved now: {list}"
     }
   },
   "assistant": {

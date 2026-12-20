@@ -60,6 +60,7 @@
     "setting": {
       "support-email": "Support email address",
       "support-email-words": "contact, help, customer support, email address",
+      "food-buyer-display": "Diet and allergen data shown to buyers",
       "assistant-enabled": "Assistant switched on",
       "assistant-audience": "Show to",
       "assistant-welcome": "Welcome message",
@@ -70,6 +71,7 @@
       "wallet-state": "Wallet state",
       "wallet-state-words": "store credit, pause, freeze, turn off",
       "two-step": "Two-step sign-in",
+      "food-buyer-display-words": "allergens, allergy, diet, food preferences, buyer site, on, off",
       "assistant-enabled-words": "smart assistant, on, off, chat",
       "assistant-audience-words": "smart assistant, who sees, visitors, rollout",
       "assistant-welcome-words": "smart assistant, greeting",
@@ -662,7 +664,8 @@
       },
       "sellers": {
         "applications": "Seller applications",
-        "health-queue": "Sellers needing a look"
+        "health-queue": "Sellers needing a look",
+        "activity-requests": "Business activity change requests"
       },
       "reviews": {
         "held": "Reviews held for a moderator",
@@ -3497,7 +3500,7 @@
         "hidden": "Sellers and customers don't see this type yet.",
         "proposed-by-you": "Proposed by you",
         "proposed-by-other": "Proposed by another admin",
-        "on": "on {date} (UTC)",
+        "on": "on",
         "reason": "Reason",
         "no-issuer": "No issuer of this type is active. Certificates of this type can't be approved until one is.",
         "add-issuer": "Add an issuer",
@@ -3525,7 +3528,8 @@
             "button": "Withdraw proposal",
             "body": "The proposal is closed and the code can't be used again."
           }
-        }
+        },
+        "utc": "{time} UTC"
       }
     }
   },
@@ -5341,6 +5345,7 @@
         "orders": "Orders",
         "delivery": "Delivery",
         "catalogue": "Catalogue",
+        "food": "Food & diet",
         "storefront": "Storefront",
         "money": "Money & tax",
         "marketing": "Marketing",
@@ -5371,6 +5376,7 @@
         "promotions": "Promotion rules",
         "review-policy": "Approval rules",
         "offer-review": "Offer review",
+        "food-data": "Food data",
         "order-acceptance": "Order acceptance",
         "emergency-stop": "Emergency stop",
         "reviews": "Buyer reviews",
@@ -5395,6 +5401,7 @@
         "promotions": "Promotions,discounts,free delivery,first order",
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
+        "food-data": "Allergens,allergy,diet,food,nutrition,Food preferences,label photo,barcode,low sugar,low salt,low carb,free from",
         "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready",
         "emergency-stop": "Emergency,stop,freeze,incident,fraud,offers,review,R0",
         "reviews": "Reviews,ratings,stars,buyer reviews,moderation,publish,seller reply,emergency stop",
@@ -5428,6 +5435,7 @@
         "roles": "Sets of permissions to give admins",
         "review-policy": "Which changes a second admin must review",
         "offer-review": "Which new offers wait for an admin, and the numbers the checks use",
+        "food-data": "Whether buyers see diet and allergen data, and how sellers fill it",
         "order-acceptance": "Whether sellers accept each order by hand, and how long they have",
         "emergency-stop": "Send every new offer to review at once, for a fraud wave or an incident",
         "reviews": "Whether buyers review products and rate sellers, how reviews are checked, and what sellers may do",
@@ -5675,9 +5683,16 @@
       "load-more": "Show older changes",
       "more-failed": "Older changes could not be loaded.",
       "who-platform": "Mondapac",
-      "who-unnamed": "Someone",
-      "changed": "Changed: {fields}",
-      "saved": "Saved"
+      "who-unnamed": "Former team member",
+      "saved": "Saved",
+      "summary": "{count, plural, one {# setting changed} other {# settings changed}}",
+      "setting": "Setting",
+      "before": "Before",
+      "after": "After",
+      "on": "On",
+      "off": "Off",
+      "empty-value": "—",
+      "changed-value": "Changed"
     },
     "drawer": {
       "close": "Close",
@@ -11449,7 +11464,7 @@
           "change": "change the blocked words list"
         },
         "food-data": {
-          "change": "change the Allergen data entry settings"
+          "change": "change the Food data settings"
         },
         "business-details": {
           "change": "change the business details"
@@ -15011,6 +15026,192 @@
         "inherited": "{name} (included with its department)",
         "help": "Ticking a department includes all its categories and everything below them. Tick a category alone to reach only that branch."
       }
+    },
+    "requests-button": "Requests ({count, number})",
+    "requests-button-plain": "Requests",
+    "requests": {
+      "title": "Activity change requests",
+      "back": "All activities",
+      "no-access": "You do not have access to activity change requests.",
+      "none": "None",
+      "unknown-activity": "Unknown activity",
+      "unnamed-store": "A store",
+      "current": "{main} (main){count, plural, =0 {} other {, {others}}}",
+      "change": {
+        "main": "Main activity: {from} to {to}",
+        "added": "Adds: {names}",
+        "removed": "Removes: {names}",
+        "none": "No change"
+      },
+      "status": {
+        "open": "Open",
+        "approved": "Approved",
+        "turned-down": "Turned down",
+        "withdrawn": "Withdrawn"
+      },
+      "decider": {
+        "staff": "Staff",
+        "seller": "The seller",
+        "person": "A person"
+      },
+      "cancel": "Cancel",
+      "reason": "Reason for the seller",
+      "reason-help": "The seller reads this in an email and in the seller panel. Do not include personal details.",
+      "reason-optional": "Note (optional)",
+      "reason-approve-help": "Kept in the store's change log. The seller does not see it.",
+      "actions": {
+        "approve": "Approve…",
+        "turn-down": "Turn down…"
+      },
+      "dialog": {
+        "note": "Seller's note:",
+        "approve": {
+          "title": "Approve activity change",
+          "confirm": "Approve change",
+          "body": "Approve the change for {store}? The store then carries the requested activities, and what it can sell changes with them. The seller gets an email. You will be asked for a two-step code."
+        },
+        "turn-down": {
+          "title": "Turn down activity change",
+          "confirm": "Turn down request",
+          "body": "Turn down the change for {store}? The store keeps its activities. The seller reads your reason."
+        }
+      },
+      "decided": {
+        "approved": "Change approved. The seller will get an email.",
+        "approved-unchanged": "Request approved. The store already had these activities. The seller will get an email.",
+        "turned-down": "Request turned down. The seller will get an email."
+      },
+      "error": {
+        "invalid": "Check the details and try again.",
+        "not-active": "One of the requested activities is no longer active. Turn the request down, or make the activity active again first.",
+        "stale": "This request was decided, withdrawn or changed meanwhile. The list is read again.",
+        "denied": "You cannot decide activity change requests.",
+        "throttled": "Too many requests. Try again in a moment.",
+        "csrf": "Your session needs a refresh. Reload the page.",
+        "unavailable": "The service is not reachable. Try again.",
+        "unknown": "The decision could not be saved."
+      },
+      "bulk": {
+        "approve": "Approve ticked…",
+        "turn-down": "Turn down ticked…",
+        "reason": {
+          "activity-request_not-open": "{count, plural, one {# request was decided or withdrawn meanwhile.} other {# requests were decided or withdrawn meanwhile.}}",
+          "conflict_stale": "{count, plural, one {# request changed meanwhile.} other {# requests changed meanwhile.}}",
+          "validation_failed": "{count, plural, one {# request asks for an activity that is no longer active.} other {# requests ask for an activity that is no longer active.}}"
+        },
+        "dialog": {
+          "approve": {
+            "title": "Approve {count, plural, one {# activity change} other {# activity changes}}?",
+            "body": "Each ticked store then carries the activities it asked for. A request decided meanwhile is skipped. Sellers get an email. You will be asked for a two-step code.",
+            "confirm": "Approve {count, plural, one {# request} other {# requests}}"
+          },
+          "turn-down": {
+            "title": "Turn down {count, plural, one {# activity change} other {# activity changes}}?",
+            "body": "Every ticked request is closed with the reason you write, and the sellers read it. The stores keep their activities.",
+            "confirm": "Turn down {count, plural, one {# request} other {# requests}}"
+          }
+        }
+      },
+      "list": {
+        "title": "Activity change requests",
+        "search": {
+          "label": "Search change requests",
+          "placeholder": "Store name"
+        },
+        "chip-search": "Store name starts with {text}",
+        "tabs": "Change request views",
+        "tab": {
+          "open": "Open",
+          "approved": "Approved",
+          "turned-down": "Turned down",
+          "withdrawn": "Withdrawn",
+          "all": "All"
+        },
+        "filter": {
+          "title": "Filter change requests",
+          "name": {
+            "activityId": "Activity",
+            "when": "Requested"
+          }
+        },
+        "sort": {
+          "by": "Sort by",
+          "order": "Order",
+          "field": {
+            "requested": "Date requested",
+            "decided": "Date decided"
+          },
+          "date": {
+            "first": "Oldest first",
+            "second": "Newest first"
+          }
+        },
+        "sorted": "Sorted by {field}, {order}",
+        "col": {
+          "store": "Store",
+          "change": "Change",
+          "note": "Seller's note",
+          "current": "Activities now",
+          "requested": "Requested",
+          "decided": "Decided",
+          "reason": "Reason",
+          "decided-by": "Decided by",
+          "status": "Status"
+        },
+        "loading": "Loading change requests",
+        "match": "{count, plural, one {# request matches} other {# requests match}}",
+        "range": "{from}–{to} of {total}",
+        "too-many": "More than {limit} requests match. Add a filter to see the rest.",
+        "no-access": "You do not have access to activity change requests.",
+        "error": {
+          "unavailable": "The change requests could not be loaded.",
+          "refused": "The search or filter cannot be used. Change it and try again."
+        },
+        "empty": {
+          "title": "No change requests here.",
+          "body": "When a seller asks to change their business activities, the request shows here.",
+          "no-match": "No requests match.",
+          "no-match-help": "Change the search or the filters, or clear them."
+        },
+        "select": {
+          "page": "Select all requests on this page",
+          "page-short": "Select all on this page",
+          "row": "Select {name}"
+        },
+        "selection": {
+          "selected": "{count, plural, one {# request selected} other {# requests selected}}",
+          "all": "{count, plural, one {The # matching request is selected} other {All # matching requests are selected}}",
+          "all-open": "All matching requests are selected",
+          "select-all": "Select all {count, number} matching",
+          "select-all-open": "Select all matching",
+          "clear": "Clear selection"
+        },
+        "actions": {
+          "header": "Actions",
+          "for": "Actions for {name}"
+        },
+        "bulk": {
+          "button": "Bulk action",
+          "selected": "{count, plural, one {# request selected} other {# requests selected}}",
+          "all-open": "All matching requests selected",
+          "export": "Export…"
+        },
+        "export": {
+          "title": "Export change requests",
+          "body": "The file holds every request the current view and filters match.",
+          "legend": "File format",
+          "csv": "CSV",
+          "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+          "xlsx": "XLSX",
+          "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+          "confirm": "Export",
+          "cancel": "Cancel",
+          "pending": "Preparing the file",
+          "done": "File downloaded",
+          "too-large": "More than {max} requests match. Narrow the filter and export again.",
+          "unavailable": "The file could not be made. Try again in a moment."
+        }
+      }
     }
   },
   "blog": {
@@ -15948,13 +16149,13 @@
       "body": "You can view attributes. Ask a Platform Administrator to change them."
     },
     "missing-details": {
-      "label": "Products missing required details",
+      "label": "Products missing details",
       "storage-temperature": "Storage temperature",
       "loading": "Loading products",
       "load-error": "We could not load the report.",
       "info": {
         "title": "These products stay on sale",
-        "body": "These products lack a detail that is now asked for, such as a required attribute or the storage temperature. The seller is refused at the next submit until it is filled."
+        "body": "These products lack a detail that is now asked for. Required details, such as a required attribute or the storage temperature, must be filled before the seller’s next submit is accepted. Food data gaps, such as an incomplete allergen list or a missing nutrition panel, never block a submit."
       },
       "unreadable": {
         "title": "Some attribute sets could not be read",
@@ -16020,11 +16221,12 @@
         "preview-lead": "We have added new required details for some product categories. The products below are still on sale, and nothing changes for buyers right now. The next time you update one of them, you will need to fill in these details:"
       },
       "list": {
-        "title": "Products missing required details",
-        "intro": "Published products that lack a detail now asked for, such as a required attribute or the storage temperature. They stay on sale; the seller is refused at the next submit until it is filled.",
+        "title": "Products missing details",
+        "intro": "These products lack a detail that is now asked for. Required details, such as a required attribute or the storage temperature, must be filled before the seller’s next submit is accepted. Food data gaps, such as an incomplete allergen list or a missing nutrition panel, never block a submit.",
         "tabs": "Report views",
         "tab": {
-          "all": "All"
+          "required": "Required details",
+          "food": "Food data"
         },
         "search": {
           "label": "Search products",
@@ -16070,8 +16272,8 @@
           "refused": "The search cannot be used. Change it and try again."
         },
         "empty": {
-          "title": "No products are missing required details",
-          "body": "Every published product has a value for each required detail of its attribute set.",
+          "title": "Nothing is missing in this view",
+          "body": "Every published product in this view has the details it asks for.",
           "no-match": "No products match",
           "no-match-help": "Change the search or clear it."
         },
@@ -16101,7 +16303,8 @@
           "email": "Email sellers…",
           "email-none": "The selected products have no seller to email.",
           "export-selected": "Export selected as CSV",
-          "export": "Export…"
+          "export": "Export…",
+          "email-food": "Food data gaps are not emailed to sellers. Open the product, or ask the seller another way."
         },
         "partial": {
           "title": "Only part of the Market was read",
@@ -16122,7 +16325,12 @@
           "too-large": "More than {max} products match, so the file can't be made. Narrow the search or filters and export again.",
           "unavailable": "The file could not be made. Try again in a moment."
         }
-      }
+      },
+      "food-gap": {
+        "allergens": "Allergen list incomplete",
+        "nutrition": "Nutrition panel missing"
+      },
+      "not-emailed-food": "Not emailed for food data"
     },
     "waiting": {
       "label": "Requests waiting for a second administrator",
@@ -17864,21 +18072,11 @@
     },
     "history": {
       "section": "History",
-      "intro": "The latest 50 changes of one setting. Restoring makes a new change and always asks for your two-step code.",
-      "setting": "Setting",
-      "show": "Show history",
-      "list": "Changes",
-      "empty": "No changes yet. The default is in force.",
-      "failed": "Couldn't load the history.",
+      "intro": "The changes of one setting, newest first. Restoring makes a new change and always asks for your two-step code.",
       "default": "default",
-      "current": "In force",
-      "unknown": "an admin",
-      "change": "Version {version}: {before} to {after}",
-      "by-at": "{name}, {when}",
       "restore": "Restore version {version}",
       "restore-value": "Restore version {version}: {value}",
-      "restore-default": "Restore the default",
-      "capped": "Older changes are in the audit log."
+      "restore-default": "Restore the default"
     },
     "error": {
       "invalid": "This value isn't allowed.",
@@ -18329,21 +18527,11 @@
     },
     "history": {
       "section": "History",
-      "intro": "The latest 50 changes of one setting. Restoring makes a new change and always asks for your two-step code.",
-      "setting": "Setting",
-      "show": "Show history",
-      "list": "Changes",
-      "empty": "No changes yet. The default is in force.",
-      "failed": "Couldn't load the history.",
+      "intro": "The changes of one setting, newest first. Restoring makes a new change and always asks for your two-step code.",
       "default": "default",
-      "current": "In force",
-      "unknown": "an admin",
-      "change": "Version {version}: {before} to {after}",
-      "by-at": "{name}, {when}",
       "restore": "Restore version {version}",
       "restore-value": "Restore version {version}: {value}",
-      "restore-default": "Restore the default",
-      "capped": "Older changes are in the audit log."
+      "restore-default": "Restore the default"
     },
     "error": {
       "invalid": "A choice isn't allowed. Check the models and the threshold.",
@@ -21559,6 +21747,25 @@
           }
         ]
       },
+      "catalog-business-activities-requests": {
+        "title": "Activity change requests",
+        "about": "Approved sellers ask here to change their business activities. Approving one changes what the store can sell; turning one down keeps its activities.",
+        "good": [
+          "Approving asks for a two-step code.",
+          "The seller reads the reason you give when you turn a request down.",
+          "A store has at most one open request."
+        ],
+        "related": [
+          {
+            "label": "Business activities",
+            "href": "/catalog/business-activities"
+          },
+          {
+            "label": "Sellers",
+            "href": "/sellers"
+          }
+        ]
+      },
       "customers": {
         "title": "Customers",
         "about": "Every buyer account in this Market. Open a customer to see orders, wallet, sign-ins and consent.",
@@ -22056,6 +22263,16 @@
         "about": "Which new offers on catalogue products wait for an admin, and the numbers the automatic checks use.",
         "good": [
           "Saving asks for a fresh two-step code.",
+          "Each change is kept in the history and the audit log."
+        ],
+        "related": []
+      },
+      "settings-food-data": {
+        "title": "Food data",
+        "about": "Whether buyers see diet and allergen data and the Food preferences page, how sellers enter food facts, and the numbers behind the low sugar, low salt and low carb labels.",
+        "good": [
+          "Saving asks for a fresh two-step code.",
+          "Buyer display stays off until you switch it on.",
           "Each change is kept in the history and the audit log."
         ],
         "related": []
@@ -23011,6 +23228,75 @@
       "unknown": "Something went wrong. Try again."
     },
     "categories-link": "Flagged categories"
+  },
+  "food-data-settings": {
+    "title": "Food data",
+    "permission-view": "View the Food data settings",
+    "load-failed": "The Food data settings could not be loaded.",
+    "read-only": "You can see these settings but not change them.",
+    "version-defaults": "Starting values, never changed",
+    "changed-before": "Changed before",
+    "saved": "Food data settings saved.",
+    "invalid-number": "Enter a whole number from {min} to {max}.",
+    "state": {
+      "on": "On",
+      "off": "Off"
+    },
+    "filter-intro": "Buyers can filter a category by \"free from\" only when enough of its products have a complete allergen statement.",
+    "section": {
+      "buyers": "Buyer site",
+      "entry": "How sellers enter the data",
+      "labels": "Computed labels",
+      "filter": "Free from filter"
+    },
+    "buyers-intro": "Keep this off until the Market's allergen data is ready to show.",
+    "entry-intro": "Sellers can always type the data by hand.",
+    "labels-intro": "A product reads \"low\" only at or under these values. Check them against the Market's food code before switching the buyer site on.",
+    "food-buyer-display": {
+      "label": "Show diet and allergen data to buyers",
+      "help": "On: product pages show allergens and diets, buyers can filter by them, and the Food preferences page is in their account. Off: buyers see none of it."
+    },
+    "food-entry-label-photo": {
+      "label": "Read from label photo, seller confirms",
+      "help": "AI reads the pack label and fills the form; the seller checks every value."
+    },
+    "food-entry-barcode": {
+      "label": "Barcode lookup, seller confirms",
+      "help": "Fill the form from an open product database by barcode; the seller checks every value.",
+      "help-pending": "Not available yet: the database's licence is still being checked."
+    },
+    "label-read": {
+      "ai-stopped": "Label reading works only when the AI emergency stop is off.",
+      "capability-missing": "Label reading works once the label reading AI capability is set up.",
+      "capability-off": "Label reading works once the label reading AI capability is switched on.",
+      "unreadable": "The label reading status could not be read."
+    },
+    "food-low-sugar-max-g": {
+      "label": "Low sugar: maximum sugars (g per 100 g or 100 mL)",
+      "help": "From {min} to {max}."
+    },
+    "food-low-salt-max-mg": {
+      "label": "Low salt: maximum sodium (mg per 100 g or 100 mL)",
+      "help": "From {min} to {max}."
+    },
+    "food-low-carb-max-g": {
+      "label": "Low carb: maximum carbohydrate (g per 100 g or 100 mL)",
+      "help": "From {min} to {max}."
+    },
+    "food-free-from-coverage-percent": {
+      "label": "Coverage needed to offer a Free from filter (%)",
+      "help": "A category offers a \"free from\" filter once this share of its products, from {min} to {max} %, has a complete statement."
+    },
+    "error": {
+      "invalid": "One of these values isn't allowed.",
+      "conflict": "Someone changed these settings. Reload the page and try again.",
+      "denied": "You don't have permission to change these settings.",
+      "acting-as": "You can't change settings while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    }
   },
   "order-acceptance-settings": {
     "title": "Order acceptance",
@@ -24261,18 +24547,8 @@
     },
     "history": {
       "section": "History",
-      "intro": "The latest changes of one setting, newest first. Older changes stay in the audit log.",
-      "setting": "Setting",
-      "loading": "Loading…",
-      "failed": "Couldn't load the history. Try again.",
-      "empty": "Not changed yet.",
-      "list": "Changes",
-      "change": "Version {version}: {before} → {after}",
-      "current": "In force",
-      "by-at": "{name}, {when}",
-      "unknown": "An admin",
-      "initial": "Initial value",
-      "capped": "Showing the latest 50 changes."
+      "intro": "The changes of one setting, newest first. Choose the setting above the list.",
+      "initial": "Initial value"
     },
     "error": {
       "invalid": "One of these values isn't allowed.",
@@ -25510,7 +25786,6 @@
       "load-failed": "Couldn't load the history.",
       "row-title": "Version {version}",
       "current": "Current",
-      "row-who": "{who} · {when}",
       "restore": "Restore",
       "restore-version": "Restore version {version}",
       "restore-blocked": "Save or discard your changes first.",
@@ -25581,5 +25856,21 @@
     },
     "manage-only": "Only admins who manage SEO can change these.",
     "read-only-edit": "You can change the indexing switch, contact details and codes, but not the other settings."
+  },
+  "setting-history": {
+    "setting": "Setting",
+    "before": "Before",
+    "after": "After",
+    "version": "Version {version}",
+    "current": "Current",
+    "unknown": "Former team member",
+    "summary": "{setting} changed",
+    "summary-note": "{setting} changed · Note: {note}",
+    "loading": "Loading history",
+    "empty": "No changes yet.",
+    "failed": "Couldn't load the history.",
+    "retry": "Try again",
+    "load-more": "Show older changes",
+    "more-failed": "Older changes could not be loaded."
   }
 }

@@ -170,7 +170,92 @@ const simple: ProductView = {
     baseRevisionId: id(30),
   },
 };
+
+// A food product (diet and allergen plan, DA3): the locked Food facts group has its own card.
+const words = (en: string) => ({ en });
+const opt = (code: string, en: string) => ({ code, labels: words(en) });
+const ALLERGENS = [
+  ['peanut', 'Peanut'],
+  ['almond', 'Almond'],
+  ['cashew', 'Cashew'],
+  ['milk', 'Milk'],
+  ['egg', 'Egg'],
+  ['sesame', 'Sesame'],
+  ['soy', 'Soy'],
+  ['fish', 'Fish'],
+  ['crustacean', 'Crustacean'],
+  ['wheat', 'Wheat'],
+  ['gluten', 'Gluten'],
+  ['lupin', 'Lupin'],
+].map(([code, en]) => opt(code!, en!));
+const foodField = (
+  code: string,
+  dataType: string,
+  en: string,
+  options = [] as ReturnType<typeof opt>[],
+) => ({
+  code,
+  dataType,
+  localizable: false,
+  required: false,
+  isVariantOption: false,
+  bounds: dataType === 'decimal' ? { min: 0, max: 4000 } : {},
+  names: words(en),
+  options,
+});
+const per = 'per 100 g or 100 mL';
+const foodFields = [
+  foodField('food-diet', 'multi-select', 'Diet (declared by the seller)', [
+    opt('vegetarian', 'Vegetarian'),
+    opt('no-animal-ingredients', 'No animal ingredients'),
+    opt('gluten-free', 'Gluten-free'),
+    opt('lactose-free', 'Lactose-free'),
+  ]),
+  foodField('food-contains', 'multi-select', 'Contains', ALLERGENS),
+  foodField('food-may-contain', 'multi-select', 'May contain', ALLERGENS),
+  foodField('food-allergen-statement-complete', 'boolean', 'Allergen statement complete'),
+  foodField('food-ingredients', 'long-text', 'Ingredients (as printed on the pack)'),
+  foodField('food-nutrition-basis', 'select', 'Nutrition basis', [
+    opt('per-100g', 'Per 100 g'),
+    opt('per-100ml', 'Per 100 mL'),
+  ]),
+  foodField('food-energy', 'decimal', `Energy (kJ ${per})`),
+  foodField('food-protein', 'decimal', `Protein (g ${per})`),
+  foodField('food-fat-total', 'decimal', `Fat, total (g ${per})`),
+  foodField('food-fat-saturated', 'decimal', `Fat, saturated (g ${per})`),
+  foodField('food-carbohydrate', 'decimal', `Carbohydrate (g ${per})`),
+  foodField('food-sugars', 'decimal', `Sugars (g ${per})`),
+  foodField('food-sodium', 'decimal', `Sodium (mg ${per})`),
+  foodField('food-serving-size', 'decimal', 'Serving size (g or mL, as the basis)'),
+  foodField(
+    'food-shelf-life-days',
+    'integer',
+    'Shelf life (days, as stored at the temperature on the pack)',
+  ),
+];
+const food: ProductView = {
+  ...simple,
+  form: { ...simple.form, fields: [...simple.form.fields, ...foodFields] },
+  workingCopy: {
+    ...simple.workingCopy!,
+    content: {
+      ...simple.workingCopy!.content,
+      attributeValues: {
+        ...((simple.workingCopy!.content as { attributeValues?: object }).attributeValues ?? {}),
+        'food-diet': ['vegetarian'],
+        'food-contains': ['milk', 'wheat', 'gluten'],
+        'food-may-contain': ['peanut', 'sesame'],
+        'food-ingredients': 'Wheat flour, butter (milk), sugar, eggs, salt.',
+        'food-nutrition-basis': 'per-100g',
+        'food-energy': '1950',
+        'food-sugars': '22.5',
+        'food-serving-size': '30',
+      },
+    },
+  },
+};
 const scenarios: Record<string, ProductView> = {
+  food,
   variants: withFields,
   simple,
   add: base,

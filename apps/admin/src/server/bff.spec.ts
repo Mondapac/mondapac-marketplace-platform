@@ -6423,3 +6423,33 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
     expect(upstream).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('relay of the Missing details Food data view (diet and allergen DA3)', () => {
+  const get = (target: string, query: string) =>
+    new Request(`http://admin.localhost:3002/api/${target}${query}`, {
+      method: 'GET',
+      headers: sameOrigin,
+    });
+  const forwarded = async (path: string[], query: string) => {
+    const upstream = upstreamOk();
+    await relay(config, get(path.join('/'), query), path, upstream);
+    return Object.fromEntries(new URL(upstream.mock.calls[0]?.[0] as string).searchParams);
+  };
+  const LIST = ['catalog', 'admin', 'reports', 'products-missing-details'];
+  const EXPORT = [...LIST, 'export'];
+
+  it('forwards details=food and details=required to the list and the export', async () => {
+    for (const path of [LIST, EXPORT]) {
+      for (const details of ['food', 'required']) {
+        expect((await forwarded(path, `?details=${details}`))['details']).toBe(details);
+      }
+    }
+  });
+
+  it('drops another kind of details', async () => {
+    for (const path of [LIST, EXPORT]) {
+      expect(await forwarded(path, '?details=all')).toEqual({});
+      expect(await forwarded(path, '?details=FOOD')).toEqual({});
+    }
+  });
+});

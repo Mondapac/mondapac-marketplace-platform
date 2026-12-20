@@ -22,6 +22,7 @@ import {
   revokedMail,
 } from '../src/modules/certification/domain/decision-mail';
 import { aiAccessEnabledMail } from '../src/modules/sellers/domain/ai-access-mail';
+import { activityRequestMail } from '../src/modules/sellers/domain/activity-request-mail';
 import { supportMessageMail } from '../src/modules/notifications/domain/support-message';
 import { suggestionNoticeMail } from '../src/modules/catalog/domain/attribute-suggestion-notice';
 import { brandProposalMail } from '../src/modules/catalog/domain/brand-proposal-mail';
@@ -247,6 +248,24 @@ function sellerNoticeSamples(): Sample[] {
       }),
     ),
     account('sellers-ai-access-enabled', aiAccessEnabledMail()),
+    account(
+      'sellers-activity-request-approved',
+      activityRequestMail({
+        outcome: 'approved',
+        main: 'Grocery',
+        others: ['Butcher'],
+        reason: null,
+      }),
+    ),
+    account(
+      'sellers-activity-request-turned-down',
+      activityRequestMail({
+        outcome: 'turned-down',
+        main: 'Butcher',
+        others: [],
+        reason: 'Please add your food business licence to your documents first.',
+      }),
+    ),
     account(
       'notifications-support-message',
       supportMessageMail({
