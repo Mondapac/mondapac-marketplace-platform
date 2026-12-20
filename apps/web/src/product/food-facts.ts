@@ -46,6 +46,11 @@ export interface FoodPanel {
 export interface ProductFood {
   readonly offers: Readonly<Record<string, OfferFood>>;
   readonly panel: FoodPanel | null;
+  /**
+   * The Offer ids (lower case) the read asked about. An Offer outside it was never asked (over the
+   * read's limit): its facts are unknown, never "not recorded".
+   */
+  readonly asked: readonly string[];
 }
 
 /**
@@ -117,10 +122,9 @@ function panelOf(value: unknown): FoodPanel | null {
   if (serving !== null && servingSize === null) return null;
   const ingredients =
     typeof value.ingredients === 'string'
-      ? value.ingredients
-          .replace(/[\p{Cc}\p{Cf}]/gu, ' ')
-          .trim()
-          .slice(0, 2000) || null
+      ? Array.from(value.ingredients.replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim())
+          .slice(0, 2000)
+          .join('') || null
       : null;
   if (value.ingredients !== null && typeof value.ingredients !== 'string') return null;
   // Rows need a basis: without one the column cannot be told.
@@ -134,7 +138,11 @@ function panelOf(value: unknown): FoodPanel | null {
  * `unavailable` when the answer is malformed (fail closed), else the facts of the asked Offers
  * (keyed in lower case) and the product's panel (the first one the API gives for `productId`).
  */
-export function productFoodOf(body: unknown, productId: string): ProductFoodRead {
+export function productFoodOf(
+  body: unknown,
+  productId: string,
+  asked: readonly string[],
+): ProductFoodRead {
   if (!isRecord(body)) return { kind: 'unavailable' };
   if (body.shown === false) return { kind: 'hidden' };
   if (body.shown !== true || !Array.isArray(body.offers) || !Array.isArray(body.products)) {
@@ -144,8 +152,10 @@ export function productFoodOf(body: unknown, productId: string): ProductFoodRead
   for (const entry of body.offers) {
     if (!isRecord(entry) || typeof entry.offerId !== 'string') return { kind: 'unavailable' };
     const facts = offerFoodOf(entry.facts);
-    if (facts === null) return { kind: 'unavailable' };
-    offers[entry.offerId.toLowerCase()] = facts;
+    const key = entry.offerId.toLowerCase();
+    // A repeated Offer is not a well-formed answer.
+    if (facts === null || key in offers) return { kind: 'unavailable' };
+    offers[key] = facts;
   }
   let panel: FoodPanel | null = null;
   for (const entry of body.products) {
@@ -155,12 +165,20 @@ export function productFoodOf(body: unknown, productId: string): ProductFoodRead
     if (panel === null) return { kind: 'unavailable' };
     break;
   }
-  return { kind: 'shown', food: { offers, panel } };
+  return {
+    kind: 'shown',
+    food: { offers, panel, asked: asked.map((id) => id.toLowerCase()) },
+  };
 }
 
-/** The facts of an Offer; an Offer the answer left out is "not recorded". */
-export function foodOfOffer(food: ProductFood, offerId: string): OfferFood {
-  return food.offers[offerId.toLowerCase()] ?? { recorded: false };
+/**
+ * The facts of an Offer: an Offer asked and left out of the answer is "not recorded" (not
+ * published, or no facts); one never asked is null (unknown: the page says so, fail closed).
+ */
+export function foodOfOffer(food: ProductFood, offerId: string): OfferFood | null {
+  const key = offerId.toLowerCase();
+  if (!food.asked.includes(key)) return null;
+  return food.offers[key] ?? { recorded: false };
 }
 
 /** The four tiles of the page, in order: energy, protein, fat, sodium (the mock, v33). */
@@ -180,7 +198,8 @@ const SAMPLE_PRODUCT = 'whole-chicken';
 
 /** The preview store's food data: only for the sample chicken, like the design mock. */
 export function sampleProductFood(productId: string, offerIds: readonly string[]): ProductFoodRead {
-  if (productId !== SAMPLE_PRODUCT) return { kind: 'shown', food: { offers: {}, panel: null } };
+  // The other sample products are not food data samples: no section.
+  if (productId !== SAMPLE_PRODUCT) return { kind: 'hidden' };
   const offers: Record<string, OfferFood> = {};
   for (const id of offerIds) {
     offers[id.toLowerCase()] = {
@@ -198,6 +217,7 @@ export function sampleProductFood(productId: string, offerIds: readonly string[]
     kind: 'shown',
     food: {
       offers,
+      asked: offerIds.map((id) => id.toLowerCase()),
       panel: {
         basis: 'per-100g',
         servingSize: 150,

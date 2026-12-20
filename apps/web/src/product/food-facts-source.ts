@@ -20,10 +20,11 @@ export function pageOfferIds(product: ProductDetail): readonly string[] {
  */
 export async function loadProductFood(product: ProductDetail): Promise<ProductFoodRead> {
   const offerIds = pageOfferIds(product);
+  if (offerIds.length === 0) return { kind: 'hidden' };
   const read = await apiGet<unknown>(
     `catalog/food-facts?offerIds=${offerIds.map(encodeURIComponent).join(',')}`,
   );
   if (read.kind === 'off') return sampleProductFood(product.id, offerIds);
   if (read.kind === 'failed') return { kind: 'unavailable' };
-  return productFoodOf(read.body, product.id);
+  return productFoodOf(read.body, product.id, offerIds);
 }

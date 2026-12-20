@@ -56,7 +56,7 @@ afterEach(cleanup);
 
 describe('productFoodOf', () => {
   it('is hidden while the switch is off', () => {
-    expect(productFoodOf({ shown: false }, 'p')).toEqual({ kind: 'hidden' });
+    expect(productFoodOf({ shown: false }, 'p', ['a'])).toEqual({ kind: 'hidden' });
   });
 
   it('reads the Offers (lower case keys) and the panel of this product only', () => {
@@ -70,11 +70,14 @@ describe('productFoodOf', () => {
         ],
       },
       'p',
+      ['AB', 'missing'],
     );
     expect(read.kind).toBe('shown');
     if (read.kind !== 'shown') return;
     expect(foodOfOffer(read.food, 'ab')).toEqual(facts());
     expect(foodOfOffer(read.food, 'missing')).toEqual({ recorded: false });
+    // Never asked (over the read's limit): unknown, not "not recorded".
+    expect(foodOfOffer(read.food, 'never-asked')).toBe(null);
     expect(read.food.panel?.ingredients).toBe('Chicken, milk powder.');
   });
 
@@ -98,6 +101,27 @@ describe('productFoodOf', () => {
       },
     ],
     [
+      'repeated Offer',
+      {
+        shown: true,
+        offers: [
+          { offerId: 'a', facts: facts() },
+          { offerId: 'A', facts: facts() },
+        ],
+        products: [],
+      },
+    ],
+    [
+      'missing serving size',
+      {
+        shown: true,
+        offers: [],
+        products: [
+          { productId: 'p', panel: { basis: 'per-100g', nutrition: {}, ingredients: null } },
+        ],
+      },
+    ],
+    [
       'bad basis',
       {
         shown: true,
@@ -106,7 +130,7 @@ describe('productFoodOf', () => {
       },
     ],
   ])('is unavailable (fail closed) for %s', (_name, body) => {
-    expect(productFoodOf(body, 'p')).toEqual({ kind: 'unavailable' });
+    expect(productFoodOf(body, 'p', ['a'])).toEqual({ kind: 'unavailable' });
   });
 
   it('never keeps permissive facts that are not reviewed, whatever the answer holds', () => {
@@ -119,6 +143,28 @@ describe('productFoodOf', () => {
       freeFrom: [],
       diets: [],
     });
+  });
+
+  it('cleans the ingredients: control characters out, cut at 2,000 characters whole', () => {
+    const long = `Oats\u0007\u200b ${'😀'.repeat(2100)}`;
+    const read = productFoodOf(
+      {
+        shown: true,
+        offers: [],
+        products: [{ productId: 'p', panel: { ...PANEL, ingredients: long } }],
+      },
+      'p',
+      [],
+    );
+    const text = read.kind === 'shown' ? read.food.panel!.ingredients! : '';
+    expect(text.startsWith('Oats')).toBe(true);
+    expect(text.includes('\u0007') || text.includes('\u200b')).toBe(false);
+    expect(Array.from(text)).toHaveLength(2000);
+    expect(text.endsWith('😀')).toBe(true);
+  });
+
+  it('reads a recorded: false Offer', () => {
+    expect(offerFoodOf({ recorded: false })).toEqual({ recorded: false });
   });
 
   it('works out calories and per serving values', () => {
@@ -145,7 +191,12 @@ async function renderPage(food: ProductFoodRead, initialSellerId?: string) {
   );
 }
 
-const shown = (offers: Record<string, unknown>, panel: unknown = PANEL): ProductFoodRead =>
+const ALL_OFFERS = ['whole-chicken', 'whole-chicken:mt-gravatt', 'whole-chicken:logan-road'];
+const shown = (
+  offers: Record<string, unknown>,
+  panel: unknown = PANEL,
+  asked: readonly string[] = ALL_OFFERS,
+): ProductFoodRead =>
   productFoodOf(
     {
       shown: true,
@@ -157,6 +208,7 @@ const shown = (offers: Record<string, unknown>, panel: unknown = PANEL): Product
       products: panel === null ? [] : [{ productId: 'whole-chicken', panel }],
     },
     'whole-chicken',
+    asked,
   );
 
 describe('Food and nutrition section', () => {
@@ -214,6 +266,18 @@ describe('Food and nutrition section', () => {
     expect(screen.queryByRole('button', { name: /Nutrition facts/ })).toBeNull();
   });
 
+  it('says the facts are unknown, not "not recorded", for an Offer the read never asked', async () => {
+    await renderPage(shown({}, PANEL, ['whole-chicken:mt-gravatt']));
+    expect(screen.getByRole('status').textContent).toMatch(/can't be shown right now/);
+    expect(screen.queryByText(/has not recorded allergen information/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Edit food preferences' })).toBeTruthy();
+  });
+
+  it('matches an Offer id in any case', async () => {
+    await renderPage(shown({ 'WHOLE-CHICKEN': facts() }));
+    expect(screen.getByText('Milk')).toBeTruthy();
+  });
+
   it('asks the buyer to check the label when the facts cannot be read', async () => {
     await renderPage({ kind: 'unavailable' });
     expect(screen.getByRole('status').textContent).toMatch(/can't be shown right now/);
@@ -229,16 +293,30 @@ describe('Food and nutrition section', () => {
     // Protein 19.5 g per 100 g is 29.3 g per 150 g serving.
     expect(inside.getByText('29.3 g')).toBeTruthy();
     expect(inside.getByText('19.5 g')).toBeTruthy();
+    // Grams show one decimal place, as labels print them.
+    expect(inside.getByText('12.0 g')).toBeTruthy();
     expect(inside.getByText('Chicken, milk powder.')).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe('Nutrition facts');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Nutrition facts/ }));
   });
 });
 
 describe('sample store', () => {
   it('shows food data on the sample chicken only', () => {
     expect(sampleProductFood('whole-chicken', ['whole-chicken']).kind).toBe('shown');
-    const other = sampleProductFood('lamb', ['lamb']);
-    expect(other.kind === 'shown' && other.food.panel).toBe(null);
+    expect(sampleProductFood('lamb', ['lamb'])).toEqual({ kind: 'hidden' });
+  });
+});
+
+describe('pageOfferIds', () => {
+  it('asks each Offer of every Variant once, at most 50', async () => {
+    const { pageOfferIds } = await import('../src/product/food-facts-source.ts');
+    const product = (await loadProduct('whole-chicken'))!;
+    expect(pageOfferIds(product)).toEqual(ALL_OFFERS);
+    const many = Array.from({ length: 60 }, (_, i) => ({ ...product.offers[0], id: `o${i}` }));
+    const big = { ...product, offers: [many[0]!, ...many.slice(1)] as typeof product.offers };
+    expect(pageOfferIds(big)).toHaveLength(50);
   });
 });

@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
@@ -38,10 +38,14 @@ const COMPUTED = new Set(['low-sugar', 'low-salt', 'low-carb']);
 const unitOf = (nutrient: Nutrient): 'kj' | 'mg' | 'g' =>
   nutrient === 'energy' ? 'kj' : nutrient === 'sodium' ? 'mg' : 'g';
 
+/** Grams show one decimal place as Australian labels do; kJ, mg and Calories none. */
 function useNumber() {
   const locale = useLocale();
-  return (value: number, digits = 1) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
+  return (value: number, unit: 'kj' | 'mg' | 'g' | 'cal' | 'size') =>
+    new Intl.NumberFormat(locale, {
+      minimumFractionDigits: unit === 'g' ? 1 : 0,
+      maximumFractionDigits: unit === 'g' || unit === 'size' ? 1 : 0,
+    }).format(value);
 }
 
 /** A code as words ("tree-nut" → "Tree nut"), when the vocabulary has no name for it. */
@@ -68,36 +72,38 @@ export function FoodSection({
   const t = useTranslations('product.food');
   const { product, offer } = useSelected();
   if (read.kind === 'hidden') return null;
-  if (read.kind === 'unavailable') {
-    return (
-      <section className="sec food" id="food" aria-labelledby="food-title">
-        <h2 id="food-title">{t('title')}</h2>
-        <p className="fd-note warn" role="status">
-          <Icon name="info" />
-          <span>{t('unavailable')}</span>
-        </p>
-      </section>
-    );
-  }
-  const facts = foodOfOffer(read.food, offer.id);
-  const panel = read.food.panel;
+  // Facts that could not be read (a failed read, or an Offer the read never asked): say so and
+  // send the buyer to the label, never "not recorded" (fail closed).
+  const facts = read.kind === 'shown' ? foodOfOffer(read.food, offer.id) : null;
+  const panel = read.kind === 'shown' && facts !== null ? read.food.panel : null;
   const peek =
-    facts.recorded && facts.contains.length > 0
+    facts !== null && facts.recorded && facts.contains.length > 0
       ? t('peek-contains', { names: namesOf(facts.contains, names.allergens).join(', ') })
       : undefined;
+  const prefs =
+    preferencesHref === undefined ? null : (
+      <p className="fd-prefs">
+        <Link href={preferencesHref}>{t('preferences')}</Link>
+      </p>
+    );
   return (
     <section className="sec food" id="food">
       <Collapsible title={t('title')} level="h2" peek={peek}>
-        <AllergenBox facts={facts} names={names} />
-        <DietChips facts={facts} names={names} />
-        {panel === null ? null : (
-          <NutritionPart panel={panel} facts={facts} names={names} productName={product.name} />
-        )}
-        {preferencesHref === undefined ? null : (
-          <p className="fd-prefs">
-            <Link href={preferencesHref}>{t('preferences')}</Link>
+        {facts === null ? (
+          <p className="fd-note" role="status">
+            <Icon name="info" />
+            <span>{t('unavailable')}</span>
           </p>
+        ) : (
+          <>
+            <AllergenBox facts={facts} names={names} />
+            <DietChips facts={facts} names={names} />
+            {panel === null ? null : (
+              <NutritionPart panel={panel} facts={facts} names={names} productName={product.name} />
+            )}
+          </>
         )}
+        {prefs}
       </Collapsible>
     </section>
   );
@@ -169,7 +175,10 @@ function Chips({
   return (
     <ul className={`fd-chips ${tone}`}>
       {namesOf(codes, names.allergens).map((name, index) => (
-        <li key={codes[index]}>{name}</li>
+        <li key={codes[index]}>
+          {tone === 'contains' ? <Icon name="warn" /> : null}
+          {name}
+        </li>
       ))}
     </ul>
   );
@@ -214,14 +223,29 @@ function NutritionPart({
   const number = useNumber();
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+  // One function for the dialog's life, so its effect (focus, inert page) runs once.
+  const close = useRef(() => {
+    setOpen(false);
+    opener.current?.focus({ preventScroll: true });
+  }).current;
   const tiles = KEY_NUTRIENTS.filter((key) => panel.nutrition[key] !== undefined);
-  const per = panel.basis === 'per-100ml' ? t('per-100ml') : t('per-100g');
+  const ml = panel.basis === 'per-100ml';
+  const hasRows = NUTRIENTS.some((key) => panel.nutrition[key] !== undefined);
+  const hint = !hasRows
+    ? t('facts-hint-text')
+    : panel.servingSize === null
+      ? ml
+        ? t('facts-hint-100ml')
+        : t('facts-hint-100g')
+      : ml
+        ? t('facts-hint-serving-100ml')
+        : t('facts-hint-serving-100g');
   return (
     <div className="fd-nut">
       {tiles.length === 0 ? null : (
         <>
           <h3>
-            {t('nutrition')} <small>· {per}</small>
+            {t('nutrition')} <small>· {ml ? t('per-100ml') : t('per-100g')}</small>
           </h3>
           <ul className="fd-tiles">
             {tiles.map((key) => {
@@ -229,10 +253,12 @@ function NutritionPart({
               return (
                 <li key={key}>
                   <span>{t(`row-${key}`)}</span>
-                  <b className="num">{t(`unit-${unitOf(key)}`, { value: number(value) })}</b>
+                  <b className="num">
+                    {t(`unit-${unitOf(key)}`, { value: number(value, unitOf(key)) })}
+                  </b>
                   {key === 'energy' ? (
                     <small className="num">
-                      {t('cal', { value: number(caloriesOf(value), 0) })}
+                      {t('cal', { value: number(caloriesOf(value), 'cal') })}
                     </small>
                   ) : null}
                 </li>
@@ -253,7 +279,7 @@ function NutritionPart({
         </span>
         <span>
           <b>{t('facts')}</b>
-          <small>{t('facts-hint')}</small>
+          <small>{hint}</small>
         </span>
         <Icon name="chevr" />
       </button>
@@ -263,13 +289,22 @@ function NutritionPart({
           facts={facts}
           names={names}
           productName={productName}
-          onClose={() => {
-            setOpen(false);
-            opener.current?.focus({ preventScroll: true });
-          }}
+          onClose={close}
         />
       ) : null}
     </div>
+  );
+}
+
+/** Two lines of a column heading ("Avg. quantity" / "per serving"), as the label prints it. */
+function ColumnHead({ second }: { readonly second: ReactNode }) {
+  const t = useTranslations('product.food');
+  return (
+    <th scope="col">
+      {t('avg-quantity')}
+      <br />
+      {second}
+    </th>
   );
 }
 
@@ -284,6 +319,7 @@ function FactsDialog({
   readonly facts: OfferFood;
   readonly names: FoodNames;
   readonly productName: string;
+  /** Stable for the dialog's life. */
   readonly onClose: () => void;
 }) {
   const t = useTranslations('product.food');
@@ -307,65 +343,62 @@ function FactsDialog({
     };
   }, [onClose, setDialogOpen]);
 
+  // Swipe down closes the phone sheet, only from the handle and the head: a drag in the body
+  // scrolls the facts.
+  const swipe = {
+    onTouchStart: (event: React.TouchEvent) => {
+      start.current = event.touches[0]?.clientY ?? null;
+    },
+    onTouchEnd: (event: React.TouchEvent) => {
+      const from = start.current;
+      const to = event.changedTouches[0]?.clientY;
+      start.current = null;
+      if (from !== null && to !== undefined && to - from > 80) onClose();
+    },
+  };
+
   const rows = NUTRIENTS.filter((key) => panel.nutrition[key] !== undefined);
   const serving = panel.servingSize;
-  const unit = panel.basis === 'per-100ml' ? 'ml' : 'g';
+  const ml = panel.basis === 'per-100ml';
   const cell = (key: Nutrient, value: number | null) =>
-    value === null ? '' : t(`unit-${unitOf(key)}`, { value: number(value) });
+    value === null ? '' : t(`unit-${unitOf(key)}`, { value: number(value, unitOf(key)) });
   return createPortal(
     <div className="smodal fd-modal">
       <div className="sscrim" onClick={onClose} />
-      <div
-        className="fd-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        // Swipe down on the grab handle closes the phone sheet.
-        onTouchStart={(event) => {
-          start.current = event.touches[0]?.clientY ?? null;
-        }}
-        onTouchEnd={(event) => {
-          const from = start.current;
-          const to = event.changedTouches[0]?.clientY;
-          start.current = null;
-          if (from !== null && to !== undefined && to - from > 80) onClose();
-        }}
-      >
-        <span className="fd-grab" aria-hidden="true" />
-        <div className="fd-head">
-          <div>
-            <h2 id={titleId} ref={title} tabIndex={-1}>
-              {t('facts')}
-            </h2>
-            <p>
-              <bdi>{productName}</bdi>
-            </p>
+      <div className="fd-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <div className="fd-top" {...swipe}>
+          <span className="fd-grab" aria-hidden="true" />
+          <div className="fd-head">
+            <div>
+              <h2 id={titleId} ref={title} tabIndex={-1}>
+                {t('facts')}
+              </h2>
+              <p>
+                <bdi>{productName}</bdi>
+              </p>
+            </div>
+            <button className="smx" type="button" aria-label={t('close')} onClick={onClose}>
+              <Icon name="close" />
+            </button>
           </div>
-          <button className="smx" type="button" aria-label={t('close')} onClick={onClose}>
-            <Icon name="close" />
-          </button>
         </div>
         <div className="fd-body">
           {rows.length === 0 ? null : (
             <div className="fd-label">
               <h3>{t('panel-title')}</h3>
+              {serving === null ? null : (
+                <dl className="fd-serv">
+                  <dt>{t('serving-size')}</dt>
+                  <dd>{t(ml ? 'unit-ml' : 'unit-g', { value: number(serving, 'size') })}</dd>
+                </dl>
+              )}
               <table>
                 <caption className="sr-only">{t('panel-title')}</caption>
-                {serving === null ? null : (
-                  <tbody className="fd-serv">
-                    <tr>
-                      <th scope="row">{t('serving-size')}</th>
-                      <td colSpan={2}>{t(`unit-${unit}`, { value: number(serving) })}</td>
-                    </tr>
-                  </tbody>
-                )}
                 <thead>
                   <tr>
                     <td />
-                    {serving === null ? null : <th scope="col">{t('per-serving')}</th>}
-                    <th scope="col">
-                      {panel.basis === 'per-100ml' ? t('col-100ml') : t('col-100g')}
-                    </th>
+                    {serving === null ? null : <ColumnHead second={t('per-serving')} />}
+                    <ColumnHead second={ml ? t('per-100ml') : t('per-100g')} />
                   </tr>
                 </thead>
                 <tbody>
@@ -398,9 +431,12 @@ function FactsDialog({
                     ? t('contains-none')
                     : t('none-listed')}
               </p>
-              {facts.mayContain.length > 0 ? (
+              {facts.mayContain.length > 0 || facts.statementComplete ? (
                 <p>
-                  <b>{t('may-contain')}:</b> {namesOf(facts.mayContain, names.allergens).join(', ')}
+                  <b>{t('may-contain')}:</b>{' '}
+                  {facts.mayContain.length > 0
+                    ? namesOf(facts.mayContain, names.allergens).join(', ')
+                    : t('may-contain-none')}
                 </p>
               ) : null}
             </>

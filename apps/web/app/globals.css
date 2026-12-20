@@ -13697,6 +13697,9 @@ button.login {
 }
 .fd-head .smx {
   position: static;
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
 }
 .fd-body {
   overflow: auto;
@@ -13738,16 +13741,37 @@ button.login {
 }
 .fd-label thead th {
   font-size: calc(12px * var(--fs));
+  line-height: calc(16px * var(--fs));
   font-weight: 700;
-  border-bottom: 6px solid var(--sf-ink);
   padding-inline-start: 8px;
 }
-.fd-serv th,
-.fd-serv td {
+/* The label's thick rules: under the headings (the whole row) and after the last row. */
+.fd-label thead tr {
   border-bottom: 6px solid var(--sf-ink);
 }
-.fd-serv td {
+.fd-label thead th,
+.fd-label thead td {
+  border-bottom: 0;
+}
+.fd-label tbody tr:last-child th,
+.fd-label tbody tr:last-child td {
+  border-bottom: 6px solid var(--sf-ink);
+}
+.fd-serv {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 6px 0;
+  border-bottom: 6px solid var(--sf-ink);
+  font-size: calc(14px * var(--fs));
+}
+.fd-serv dd {
+  margin: 0;
   font-weight: 700;
+}
+.fd-chips.contains li .ico {
+  inline-size: 16px;
+  block-size: 16px;
 }
 .fd-small {
   color: var(--sf-slate);
@@ -13767,7 +13791,7 @@ button.login {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .fd-rows > div {
-    grid-template-columns: 1fr;
+    grid-template-columns: max-content 1fr;
   }
   /* The phone sheet: from the bottom, a grab handle, swipe down to close. */
   .fd-dialog {
@@ -13789,4 +13813,8 @@ button.login {
     border-radius: 2px;
     background: var(--sf-line);
   }
+}
+.fd-top {
+  display: flex;
+  flex-direction: column;
 }

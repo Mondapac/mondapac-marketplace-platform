@@ -119,7 +119,8 @@ async function ProductContent({
     // `hidden` while the Market's diet and allergen display switch is off (DA4).
     loadProductFood(product),
   ]);
-  const foodNames = food.kind === 'shown' ? await foodNamesOf(await getLocale()) : undefined;
+  // Asked only when the section shows (the switch is on), so a Market without it pays nothing.
+  const foodNames = food.kind === 'hidden' ? undefined : await foodNamesOf(await getLocale());
   // The live tree's path of the product's category (top level first); the sample data has none,
   // so its category code names a top-level category of the menu.
   const sampleCategory = content.categories.find((c) => c.code === product.category);

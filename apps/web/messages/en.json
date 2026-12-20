@@ -1337,19 +1337,22 @@
       "unit-ml": "{value} mL",
       "cal": "{value} Cal",
       "facts": "Nutrition facts",
-      "facts-hint": "Full panel per serving and per 100 g, ingredients and source",
       "close": "Close",
       "panel-title": "Nutrition information",
       "serving-size": "Serving size",
-      "per-serving": "Avg. quantity per serving",
-      "col-100g": "Avg. quantity per 100 g",
-      "col-100ml": "Avg. quantity per 100 mL",
+      "per-serving": "per serving",
       "panel-note": "Values as entered by the seller from the product label. Diet labels such as “Low sugar” are worked out from the per 100 g column.",
       "statement": "Allergen statement",
       "ingredients": "Ingredients",
       "source": "Source",
       "source-text": "Entered by the seller from the pack label.",
-      "preferences": "Edit food preferences"
+      "preferences": "Edit food preferences",
+      "facts-hint-serving-100g": "Full panel per serving and per 100 g, ingredients and source",
+      "facts-hint-serving-100ml": "Full panel per serving and per 100 mL, ingredients and source",
+      "facts-hint-100g": "Full panel per 100 g, ingredients and source",
+      "facts-hint-100ml": "Full panel per 100 mL, ingredients and source",
+      "facts-hint-text": "Allergen statement, ingredients and source",
+      "avg-quantity": "Avg. quantity"
     }
   },
   "cart": {
