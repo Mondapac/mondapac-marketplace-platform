@@ -24,7 +24,9 @@ export interface FoodVocabulary {
 }
 
 const CODE = /^[a-z][a-z0-9-]{0,39}$/;
-const KNOWN_GROUPS: ReadonlySet<string> = new Set(['tree-nuts']);
+/** The allergen groups this site has words for; a buyer may avoid a whole group. */
+export const FOOD_GROUP_CODES = ['tree-nuts'] as const;
+const KNOWN_GROUPS: ReadonlySet<string> = new Set(FOOD_GROUP_CODES);
 const MAX_WORDS = 60;
 /** The computed diets this site has words for; an unknown one is left out. */
 export const COMPUTED_DIETS = ['low-sugar', 'low-salt', 'low-carb'] as const;

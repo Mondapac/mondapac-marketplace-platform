@@ -115,7 +115,7 @@ export function ProductPage({
             <SelectedGallery />
           </div>
           <aside className="pr1" aria-label={t('buy-options')}>
-            <SelectedBuyBox />
+            <SelectedBuyBox food={food} foodNames={foodNames} />
           </aside>
           <div className="pl2">
             <SelectedCertificates />

@@ -16,6 +16,9 @@ import type {
   ProductVariant,
 } from '../storefront/types.ts';
 import { BuyControl } from './buy-control.tsx';
+import type { ProductFoodRead } from './food-facts.ts';
+import { FoodMatchLine } from './food-match-line.tsx';
+import type { FoodNames } from './food-section.tsx';
 import { Gallery } from './gallery.tsx';
 import { SellerBlock } from './seller-card.tsx';
 import { VariantPicker } from './variant-picker.tsx';
@@ -165,9 +168,23 @@ export function SelectedGallery() {
   );
 }
 
-export function SelectedBuyBox() {
+export function SelectedBuyBox({
+  food = { kind: 'hidden' },
+  foodNames,
+}: {
+  /** The page's food read; the personal match line shows only while it is not hidden. */
+  readonly food?: ProductFoodRead;
+  readonly foodNames?: FoodNames;
+} = {}) {
   const { offer, others, fromStore } = useSelected();
-  return <BuyBoxOf offer={offer} others={others} fromStore={fromStore} />;
+  return (
+    <BuyBoxOf
+      offer={offer}
+      others={others}
+      fromStore={fromStore}
+      match={<FoodMatchLine read={food} names={foodNames} offerId={offer.id} />}
+    />
+  );
 }
 
 export function SelectedCertificates() {
@@ -236,10 +253,13 @@ function BuyBoxOf({
   offer,
   others,
   fromStore,
+  match,
 }: {
   readonly offer: ProductOffer;
   readonly others: readonly ProductOffer[];
   readonly fromStore: boolean;
+  /** The buyer's food match line, between the price and the buy button. */
+  readonly match?: ReactNode;
 }) {
   const t = useTranslations('product');
   const locale = useLocale();
@@ -267,6 +287,7 @@ function BuyBoxOf({
       {offer.lowStock !== undefined && offer.lowStock > 0 ? (
         <div className="low">{t('only-left', { count: offer.lowStock })}</div>
       ) : null}
+      {match}
       <div className="bctl">
         <BuyControl offer={offer} variant="wide" />
       </div>
