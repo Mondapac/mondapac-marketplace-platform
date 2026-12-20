@@ -262,6 +262,14 @@ describe('the cart warning', () => {
     draw(true, view);
     await screen.findByText("51 items in your cart don't suit your food preferences.");
     expect(calls('food-facts')).toHaveLength(2);
+    // The cookies go along: they carry the buyer's language.
+    expect(calls('food-facts')[0]![1]?.credentials).toBe('same-origin');
+    cleanup();
+    // One part failing: the whole cart says it cannot check.
+    answers[`GET food-facts?offerIds=${offers[50]}`] = { status: 503, body: {} };
+    draw(true, view);
+    await screen.findByText(/can't check your cart against your food preferences right now/);
+    expect(screen.queryByText(/in your cart don't suit/)).toBeNull();
   });
 
   it('warns under review (restrictive facts show at once)', async () => {

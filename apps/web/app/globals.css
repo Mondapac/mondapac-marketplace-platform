@@ -13902,7 +13902,7 @@ button.login {
   height: 14px;
   margin-block-start: 2px;
 }
-/* The live region stays in the page but takes no row of the cart's grid while empty. */
-.cfood-live:empty {
+/* The live region stays in the page and never takes a row of the cart's grid of its own. */
+.cfood-live {
   display: contents;
 }

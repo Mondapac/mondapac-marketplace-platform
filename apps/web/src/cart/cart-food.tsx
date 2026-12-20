@@ -71,8 +71,8 @@ export function cartFoodOf(body: unknown, asked: readonly string[]): CartFoodRea
 async function readPart(offerIds: readonly string[]): Promise<CartFoodRead> {
   try {
     const response = await fetch(`/api/food-facts?offerIds=${offerIds.join(',')}`, {
-      // Public facts: no session needed, so none is sent.
-      credentials: 'omit',
+      // Public facts, but the cookies carry the buyer's language (the words come in it).
+      credentials: 'same-origin',
       headers: { accept: 'application/json' },
       cache: 'no-store',
     });
