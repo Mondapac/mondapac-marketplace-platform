@@ -859,8 +859,13 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   `source`, `dueAt` (365 days later), `due`. The confirmation names the `factsHash` read; changed
   facts are `catalog.food-facts-changed` (409). Never in an acting-as session. Another owner's,
   another Market's, an unpublished product or one without food facts is `catalog.product-not-found`.
-- **Not yet.** The yearly reminder to the seller (next PR); showing the date to buyers
-  (FE-20261220-food-last-verified-buyer-display).
+- **Early confirmation is allowed on purpose.** The owner may confirm before the year is up; the
+  date only says when someone last stood behind the facts, so a fresh confirmation is true. Each
+  publish of changed facts also restarts the year. A buyer display of the date must tell `publish`
+  from `confirm` (see the FE item); the admin confirm carries no buyer badge, so it has no step-up
+  (to revisit with that display).
+- **Not yet.** The yearly reminder to the seller (next PR: the only writer of `reminded_at`);
+  showing the date to buyers (FE-20261220-food-last-verified-buyer-display).
 
 ## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)
 
