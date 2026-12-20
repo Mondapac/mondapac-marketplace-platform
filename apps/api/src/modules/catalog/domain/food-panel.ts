@@ -10,7 +10,7 @@ import { FOOD_FACTS_FIELDS, type NutrientKey, type NutritionBasis } from './food
  */
 export interface FoodPanel {
   readonly basis: NutritionBasis | null;
-  /** Grams or millilitres, as the basis; null when not given. */
+  /** Grams or millilitres, as the basis; null when not given or when the panel has no row. */
   readonly servingSize: number | null;
   /** The rows the product holds; a missing row is absent. */
   readonly nutrition: Readonly<Partial<Record<NutrientKey, number>>>;

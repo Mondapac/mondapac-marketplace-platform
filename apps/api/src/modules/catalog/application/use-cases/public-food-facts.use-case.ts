@@ -3,6 +3,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { OfferDietFacts } from '../../contracts/catalog.facade';
 import { foodPanelOf, type FoodPanel } from '../../domain/food-panel';
+import { parseOfferIds } from '../offers/offer-sell-units-request';
 import {
   readDietFactsWithSources,
   type DietFactsDependencies,
@@ -36,7 +37,7 @@ export type PublicFoodFactsAnswer =
   | { readonly shown: false }
   | {
       readonly shown: true;
-      /** One per published Offer asked; unknown or unpublished ones are absent. */
+      /** One per published Offer asked, in no set order; unknown or unpublished ones are absent. */
       readonly offers: readonly PublicOfferFoodFacts[];
       /** One per product of those Offers that holds a panel (rows or ingredients). */
       readonly products: readonly PublicProductFoodPanel[];
@@ -77,7 +78,10 @@ export class PublicFoodFactsQuery extends UseCase<
     if (Array.isArray(input.offerIds) && input.offerIds.length > MAX_PUBLIC_FOOD_FACTS_OFFERS) {
       return err({ code: 'batch.too-large' });
     }
-    if (!(await this.deps.foodBuyerDisplay.shown(context))) return ok({ shown: false });
+    // The request is checked whole first, whatever the switch says.
+    const ids = parseOfferIds(input.offerIds);
+    if (!ids.ok) return ids;
+    if (!(await this.shown(context))) return ok({ shown: false });
     const read = await readDietFactsWithSources(this.deps, context, input);
     if (!read.ok) return read;
     const offers: PublicOfferFoodFacts[] = [];
@@ -91,5 +95,14 @@ export class PublicFoodFactsQuery extends UseCase<
       if (panel !== null) products.set(source.productId, { productId: source.productId, panel });
     }
     return ok({ shown: true, offers, products: [...products.values()] });
+  }
+
+  /** The switch; a throw is off (fail closed), whatever the adapter does. */
+  private async shown(context: CallContext): Promise<boolean> {
+    try {
+      return (await this.deps.foodBuyerDisplay.shown(context)) === true;
+    } catch {
+      return false;
+    }
   }
 }

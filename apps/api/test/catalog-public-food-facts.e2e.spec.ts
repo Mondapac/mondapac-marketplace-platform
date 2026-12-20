@@ -110,6 +110,14 @@ describe.each(TEST_MARKETS)('food facts over HTTP in market %s', (code) => {
     expect(calls).toEqual([]);
   });
 
+  it.each([`offerIds[]=${A}`, `offerIds[a]=${A}`])('refuses the bracket form %s', async (query) => {
+    const response = await get(`/catalog/food-facts?${query}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ code: 'validation.failed' });
+    expect(calls).toEqual([]);
+  });
+
   it('refuses an unknown query field', async () => {
     const response = await get(`/catalog/food-facts?offerIds=${A}&seller=1`);
 

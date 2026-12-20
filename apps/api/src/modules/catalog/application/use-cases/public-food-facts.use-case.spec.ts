@@ -64,6 +64,7 @@ describe.each(TEST_MARKETS)('catalog.public-food-facts in market %s', (code) => 
   const dietFactsReader: DietFactsReader = {
     sources: (_m, ids) => {
       sourcesAsked += 1;
+      if (sourcesThrow) return Promise.reject(new Error('db'));
       return Promise.resolve(sources.filter((one) => ids.includes(one.offerId)));
     },
     reviewStates: (_m, asked) =>
@@ -77,7 +78,11 @@ describe.each(TEST_MARKETS)('catalog.public-food-facts in market %s', (code) => 
   const foodThresholds: FoodThresholdsReader = {
     thresholds: () => Promise.resolve({ lowSugarMax: 5, lowSaltMax: 120, lowCarbMax: 5 }),
   };
-  const foodBuyerDisplay: FoodBuyerDisplayReader = { shown: () => Promise.resolve(shown) };
+  let displayThrows: boolean;
+  let sourcesThrow: boolean;
+  const foodBuyerDisplay: FoodBuyerDisplayReader = {
+    shown: () => (displayThrows ? Promise.reject(new Error('down')) : Promise.resolve(shown)),
+  };
   const query = new PublicFoodFactsQuery(gate, {
     unitOfWork,
     dietFactsReader,
@@ -90,6 +95,8 @@ describe.each(TEST_MARKETS)('catalog.public-food-facts in market %s', (code) => 
 
   beforeEach(() => {
     shown = true;
+    displayThrows = false;
+    sourcesThrow = false;
     handled = new Map([[SELLER_2, ['sesame']]]);
     decision = 'approved';
     sourcesAsked = 0;
@@ -199,5 +206,45 @@ describe.each(TEST_MARKETS)('catalog.public-food-facts in market %s', (code) => 
       err({ code: 'validation.failed', fields: [{ path: 'offerIds', code: 'format' }] }),
     );
     expect(sourcesAsked).toBe(0);
+  });
+
+  it('answers shown false when the switch read throws', async () => {
+    displayThrows = true;
+    expect(await run([OFFER_A])).toEqual(ok({ shown: false }));
+    expect(sourcesAsked).toBe(0);
+  });
+
+  it('fails closed when the catalogue read throws', async () => {
+    sourcesThrow = true;
+    expect(await run([OFFER_A])).toEqual(err({ code: 'catalog.unavailable' }));
+  });
+
+  it('leaves out an unknown or unpublished Offer, and gives an allergens-only product no panel', async () => {
+    const UNKNOWN = '01940000-0000-7000-8000-0000000000ff';
+    sources = [
+      {
+        offerId: OFFER_C,
+        productId: PLAIN,
+        sellerId: SELLER_1,
+        handling: null,
+        attributeValues: { 'food-contains': ['milk'] },
+      },
+    ];
+    const result = await run([OFFER_C, UNKNOWN]);
+    expect(
+      result.ok && result.value.shown && result.value.offers.map((one) => one.offerId),
+    ).toEqual([OFFER_C]);
+    expect(result.ok && result.value.shown && result.value.offers[0]?.facts).toMatchObject({
+      recorded: true,
+      contains: ['milk'],
+    });
+    expect(result.ok && result.value.shown && result.value.products).toEqual([]);
+  });
+
+  it('refuses a malformed id even while the switch is off', async () => {
+    shown = false;
+    expect(await run(['nope'])).toEqual(
+      err({ code: 'validation.failed', fields: [{ path: 'offerIds', code: 'format' }] }),
+    );
   });
 });

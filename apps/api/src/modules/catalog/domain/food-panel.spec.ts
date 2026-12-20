@@ -48,4 +48,21 @@ describe('foodPanelOf', () => {
       ).toBe(null);
     }
   });
+
+  it('reads a decimal serving size and drops a row that is not plain decimal text', () => {
+    expect(
+      foodPanelOf({
+        'food-nutrition-basis': 'per-100g',
+        'food-energy': '1e3',
+        'food-protein': '.5',
+        'food-sugars': '2.25',
+        'food-serving-size': '150.5',
+      }),
+    ).toEqual({
+      basis: 'per-100g',
+      servingSize: 150.5,
+      nutrition: { sugars: 2.25 },
+      ingredients: null,
+    });
+  });
 });
