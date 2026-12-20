@@ -147,14 +147,15 @@ function plainText(raw: unknown, max: number): string | null {
 /**
  * The ingredients as inert text: markup, links (web, `javascript:`, `data:`) and e-mail addresses
  * are removed, since an ingredients list holds none of them and a photo can print anything (R9).
+ * A lone `<` or `>` ("salt <1%") stays: it is a fact of the label and inert as plain text.
  */
 function ingredientsOf(raw: unknown): string | null {
   const text = plainText(raw, LABEL_INGREDIENTS_MAX_CHARS * 2);
   if (text === null) return null;
   const cleaned = text
-    .replace(/<[^>]*>?/g, ' ')
-    .replace(/[<>]/g, ' ')
-    .replace(/\b(?:https?|ftp|javascript|data|vbscript|file):\S*/gi, ' ')
+    .replace(/<[^<>]*>/g, ' ')
+    .replace(/\b(?:https?|ftp|javascript|vbscript|file):\S*/gi, ' ')
+    .replace(/\bdata:\S+/gi, ' ')
     .replace(/\bwww\.\S+/gi, ' ')
     .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, ' ');
   return plainText(cleaned, LABEL_INGREDIENTS_MAX_CHARS);

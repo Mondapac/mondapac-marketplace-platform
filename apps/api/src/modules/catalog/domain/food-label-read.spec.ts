@@ -127,8 +127,8 @@ describe('food label read answer', () => {
     });
   });
 
-  it('keeps ordinary ingredients with numbers, brackets and percentages', () => {
-    const text = 'Wheat flour (45.5%), sugar, emulsifier (322, 471), salt 1.2%.';
+  it('keeps ordinary ingredients with numbers, brackets, percentages and a lone <', () => {
+    const text = 'Wheat flour (45.5%), sugar, emulsifier (322, 471), salt <1%, milk powder.';
     expect(labelDraftOf(answer({ ingredients: text }), ALLOWED)).toMatchObject({
       ok: true,
       value: { ingredients: text },
