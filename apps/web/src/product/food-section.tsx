@@ -111,8 +111,10 @@ export function FoodSection({
             {panel === null ? null : (
               <NutritionPart panel={panel} facts={facts} names={names} productName={product.name} />
             )}
-            {/* A product without any fact has nothing to report (the API answers not found). */}
-            {facts.recorded || panel !== null ? <FoodReport productId={product.id} /> : null}
+            {/* A product without any fact has nothing to report (the API answers not found). The
+                Offer's facts come from the product's own (plus the shop's kitchen, which needs a
+                recorded product), so "recorded or a panel" is the product holding a fact. */}
+            <FoodReport productId={product.id} available={facts.recorded || panel !== null} />
           </>
         )}
         {prefs}

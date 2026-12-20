@@ -13660,9 +13660,23 @@ button.login {
   font-size: calc(14px * var(--fs));
 }
 .fd-report a,
-.fd-report-open {
+.fd-report-open,
+.fd-report-err a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
   color: var(--sf-teal);
   font-weight: 700;
+}
+.fd-report-wrap {
+  margin-top: 12px;
+}
+.fd-report-wrap .fd-report {
+  margin: 0;
+}
+.fd-report-form legend:focus,
+.fd-reported:focus {
+  outline: none;
 }
 .fd-report-open {
   min-block-size: 44px;
@@ -13675,9 +13689,6 @@ button.login {
 }
 .fd-reported {
   color: var(--sf-ok-ink);
-}
-.fd-report-form {
-  margin-top: 12px;
 }
 .fd-report-form fieldset {
   display: grid;
@@ -13715,12 +13726,13 @@ button.login {
   gap: 8px;
 }
 .fd-report-err {
-  margin: 8px 0 0;
+  margin: 0;
   color: var(--sf-error-ink);
+  font-size: calc(14px * var(--fs));
 }
-.fd-report-err a {
-  color: var(--sf-teal);
-  font-weight: 700;
+.fd-report-buttons .btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: progress;
 }
 .fd-prefs {
   margin-top: 12px;

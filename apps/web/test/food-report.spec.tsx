@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
@@ -41,7 +43,7 @@ const shown = (facts: unknown, panel: unknown = null): ProductFoodRead =>
 
 type Answer = { status: number; body?: unknown; headers?: Record<string, string> };
 let answers: Record<string, Answer>;
-const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+const fetchDefault = (url: string, init?: RequestInit) => {
   const path = String(url).replace(/^\/api\//, '');
   const answer = answers[`${init?.method ?? 'GET'} ${path}`] ?? { status: 404, body: {} };
   return Promise.resolve(
@@ -50,7 +52,8 @@ const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       headers: { 'content-type': 'application/json', ...answer.headers },
     }),
   );
-});
+};
+const fetchMock = vi.fn(fetchDefault);
 
 const SESSION = {
   status: 200,
@@ -68,6 +71,7 @@ beforeEach(() => {
     'GET customers/me/addresses': { status: 200, body: { addresses: [], limit: 10 } },
   };
   forgetCsrfToken();
+  fetchMock.mockImplementation(fetchDefault);
   vi.stubGlobal('fetch', fetchMock);
 });
 afterEach(() => {
@@ -103,10 +107,28 @@ async function sendReason(label: string) {
 }
 
 describe('Report a mistake', () => {
-  it('lets the relay pass the POST only', () => {
+  it('lets the relay pass the POST of that exact path only', () => {
+    const ID = '0b6c3f0e-3c1f-4a4e-9a51-6e0f3a1d2b7c';
     expect(isSessionPathAllowed('POST', ['catalog', 'food-facts', 'reports'])).toBe(true);
-    expect(isSessionPathAllowed('GET', ['catalog', 'food-facts', 'reports'])).toBe(false);
-    expect(isSessionPathAllowed('PUT', ['catalog', 'food-facts', 'reports'])).toBe(false);
+    for (const method of ['GET', 'PUT', 'PATCH', 'DELETE']) {
+      expect(isSessionPathAllowed(method, ['catalog', 'food-facts', 'reports'])).toBe(false);
+    }
+    expect(isSessionPathAllowed('POST', ['catalog', 'food-facts', 'reports', ID])).toBe(false);
+    expect(isSessionPathAllowed('POST', ['catalog', 'food-facts'])).toBe(false);
+    expect(isSessionPathAllowed('POST', ['catalog', 'food-facts', 'reports', ''])).toBe(false);
+  });
+
+  it('offers exactly the reasons of the API, in its order, each with words', () => {
+    const api = readFileSync(
+      path.join(__dirname, '../../api/src/modules/catalog/domain/diet-report.ts'),
+      'utf8',
+    );
+    const list = /DIET_REPORT_REASONS = \[([^\]]*)\]/.exec(api)?.[1] ?? '';
+    const codes = [...list.matchAll(/'([a-z-]+)'/g)].map((match) => match[1]);
+    expect(codes.length).toBeGreaterThan(0);
+    expect([...FOOD_REPORT_REASONS]).toEqual(codes);
+    const words = messages.product.food['report-reason'] as Record<string, string>;
+    expect(Object.keys(words).sort()).toEqual([...codes].sort());
   });
 
   it('offers a guest a sign-in link, never the form', async () => {
@@ -151,7 +173,7 @@ describe('Report a mistake', () => {
   it.each([
     [
       { status: 429, body: { code: 'catalog.diet-report-limit' } },
-      'You have sent many reports today. Try again tomorrow.',
+      'You have sent many reports today. Try again later.',
     ],
     [
       { status: 404, body: { code: 'catalog.food-data-off' } },
@@ -189,12 +211,84 @@ describe('Report a mistake', () => {
     expect(within(alert).getByRole('link', { name: 'Sign in to report it' })).toBeTruthy();
   });
 
-  it('closes the form on Cancel without sending', async () => {
+  it('closes the form on Cancel without sending, focus back on the opener', async () => {
     await renderPage(shown(FACTS));
     const form = await openForm();
+    // Opening moves focus into the form (the opener has gone).
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('What is wrong?'));
     fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
-    expect(within(section()).getByRole('button', { name: 'Report a mistake' })).toBeTruthy();
+    const opener = within(section()).getByRole('button', { name: 'Report a mistake' });
+    await waitFor(() => expect(document.activeElement).toBe(opener));
     expect(reports()).toHaveLength(0);
+  });
+
+  it('sends once, however often Send is pressed, and focuses the thanks', async () => {
+    let finish: (response: Response) => void = () => undefined;
+    fetchMock.mockImplementationOnce(() => Promise.resolve(new Response('{}')));
+    await renderPage(shown(FACTS));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (String(url) === '/api/catalog/food-facts/reports') {
+        return new Promise<Response>((resolve) => {
+          finish = resolve;
+        });
+      }
+      const path = String(url).replace(/^\/api\//, '');
+      const answer = answers[`${init?.method ?? 'GET'} ${path}`] ?? { status: 404, body: {} };
+      return Promise.resolve(new Response(JSON.stringify(answer.body ?? {}), answer));
+    });
+    const form = await openForm();
+    fireEvent.click(within(form).getByLabelText('Something else'));
+    const send = within(form).getByRole('button', { name: 'Send report' });
+    fireEvent.click(send);
+    await within(form).findByRole('button', { name: 'Sending…' });
+    fireEvent.click(within(form).getByRole('button', { name: 'Sending…' }));
+    fireEvent.submit(form.closest('form')!);
+    expect(reports()).toHaveLength(1);
+    await act(async () => {
+      finish(Response.json({ reported: true }));
+      await Promise.resolve();
+    });
+    const thanks = await within(section()).findByText('Thanks. Our team will check these details.');
+    await waitFor(() => expect(document.activeElement).toBe(thanks));
+    expect(reports()).toHaveLength(1);
+  });
+
+  it('words a refused body as a failure', async () => {
+    answers['POST catalog/food-facts/reports'] = {
+      status: 400,
+      body: { code: 'validation.failed', details: { fields: [{ path: 'reason', code: 'value' }] } },
+    };
+    await renderPage(shown(FACTS));
+    await sendReason('Something else');
+    expect((await within(section()).findByRole('alert')).textContent).toBe(
+      'We could not send that. Try again in a moment.',
+    );
+  });
+
+  it('reads a new CSRF token once when the old one was refused, then sends again', async () => {
+    let first = true;
+    answers['POST catalog/food-facts/reports'] = { status: 200, body: { reported: true } };
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (String(url) === '/api/catalog/food-facts/reports' && first) {
+        first = false;
+        return Promise.resolve(Response.json({ code: 'request.csrf' }, { status: 403 }));
+      }
+      return fetchDefault(url, init);
+    });
+    await renderPage(shown(FACTS));
+    await sendReason('Something else');
+    await within(section()).findByText('Thanks. Our team will check these details.');
+    expect(reports()).toHaveLength(2);
+  });
+
+  it('words a CSRF refusal that repeats as a failure', async () => {
+    answers['POST catalog/food-facts/reports'] = { status: 403, body: { code: 'request.csrf' } };
+    await renderPage(shown(FACTS));
+    await sendReason('Something else');
+    expect((await within(section()).findByRole('alert')).textContent).toBe(
+      'We could not send that. Try again in a moment.',
+    );
   });
 
   it('shows no report while nothing is recorded and there is no panel', async () => {
