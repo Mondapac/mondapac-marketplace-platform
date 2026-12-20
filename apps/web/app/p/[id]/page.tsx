@@ -1,5 +1,8 @@
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
+import { loadFoodVocabulary } from '../../../src/account/food-vocabulary-source.ts';
+import { loadProductFood } from '../../../src/product/food-facts-source.ts';
+import type { FoodNames } from '../../../src/product/food-section.tsx';
 import { ProductLoading, ProductPage } from '../../../src/product/product-page.tsx';
 import { loadProductReviews } from '../../../src/reviews/reviews-source.ts';
 import { JsonLd } from '../../../src/seo/json-ld.tsx';
@@ -106,14 +109,18 @@ async function ProductContent({
   readonly initialSellerId: string | undefined;
   readonly fromStoreLink: boolean;
 }) {
-  const [content, origin, t, reviews] = await Promise.all([
+  const [content, origin, t, reviews, food] = await Promise.all([
     loadStorefrontContent(),
     requestOrigin(),
     getTranslations('catalog'),
     // Null while the Market's reviews switch is off (or `internal`) and on a fault; a count of zero
     // for a product with none, where the page only invites a buyer who may write the first one.
     loadProductReviews(product.id),
+    // `hidden` while the Market's diet and allergen display switch is off (DA4).
+    loadProductFood(product),
   ]);
+  // Asked only when the section shows (the switch is on), so a Market without it pays nothing.
+  const foodNames = food.kind === 'hidden' ? undefined : await foodNamesOf(await getLocale());
   // The live tree's path of the product's category (top level first); the sample data has none,
   // so its category code names a top-level category of the menu.
   const sampleCategory = content.categories.find((c) => c.code === product.category);
@@ -148,7 +155,19 @@ async function ProductContent({
         initialVariantId={initialVariantId}
         initialSellerId={initialSellerId}
         fromStoreLink={fromStoreLink}
+        food={food}
+        {...(foodNames === undefined ? {} : { foodNames })}
       />
     </>
   );
+}
+
+/** Allergen and diet names in the buyer's language; empty when the list cannot be read. */
+async function foodNamesOf(locale: string): Promise<FoodNames> {
+  const vocabulary = await loadFoodVocabulary(locale);
+  if (vocabulary === null) return { allergens: {}, diets: {} };
+  return {
+    allergens: Object.fromEntries(vocabulary.allergens.map((word) => [word.code, word.name])),
+    diets: Object.fromEntries(vocabulary.diets.map((word) => [word.code, word.name])),
+  };
 }

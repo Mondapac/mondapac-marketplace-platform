@@ -13470,3 +13470,351 @@ button.login {
   background: var(--sf-info-soft);
   color: var(--sf-info-ink);
 }
+
+/* Product page: Food and nutrition (diet and allergen plan section 9, DA4; storefront mock v33). */
+.acc-head {
+  display: grid;
+  gap: 2px;
+}
+.acc-peek {
+  display: none;
+  color: var(--sf-warn-ink);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(18px * var(--fs));
+  font-weight: 600;
+}
+.food h3 {
+  font-size: calc(16px * var(--fs));
+  line-height: calc(22px * var(--fs));
+  font-weight: 800;
+  margin: 0 0 8px;
+}
+.food h3 small {
+  font-weight: 400;
+  color: var(--sf-slate);
+}
+.fd-box {
+  border: 1px solid var(--sf-warn-line);
+  border-radius: 10px;
+  background: var(--sf-warn-soft);
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+}
+.fd-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.fd-rows > div {
+  display: grid;
+  grid-template-columns: minmax(96px, max-content) 1fr;
+  gap: 4px 16px;
+  align-items: baseline;
+}
+.fd-rows dt {
+  font-weight: 700;
+}
+.fd-rows dd {
+  margin: 0;
+}
+.fd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fd-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 12px;
+  border-radius: var(--sf-radius-pill);
+  font-weight: 600;
+}
+.fd-chips.contains li {
+  background: var(--sf-error-soft);
+  color: var(--sf-error-ink);
+  border: 1px solid var(--sf-error-line);
+}
+.fd-chips.may li {
+  background: var(--sf-white);
+  color: var(--sf-warn-ink-strong);
+  border: 1px dashed var(--sf-warn-line);
+}
+.fd-chips.diet li {
+  background: var(--sf-ok-soft);
+  color: var(--sf-ok-ink);
+}
+.fd-chips.diet li .ico {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.fd-chips.diet small {
+  font-weight: 400;
+  color: var(--sf-slate);
+}
+.fd-review {
+  color: var(--sf-info-ink);
+}
+.fd-check,
+.fd-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--sf-warn-ink);
+  font-size: calc(14px * var(--fs));
+  line-height: calc(20px * var(--fs));
+  border-top: 1px solid var(--sf-warn-line);
+  padding-top: 8px;
+}
+.fd-note {
+  border: 1px solid var(--sf-warn-line);
+  border-radius: 10px;
+  background: var(--sf-warn-soft);
+  padding: 12px 16px;
+}
+.fd-check .ico,
+.fd-note .ico {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  margin-top: 1px;
+}
+.fd-diet,
+.fd-nut {
+  margin-top: 16px;
+}
+.fd-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.fd-tiles li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 12px 8px;
+  border: 1px solid var(--sf-line);
+  border-radius: 10px;
+  background: var(--sf-mist-soft);
+  text-align: center;
+}
+.fd-tiles span {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.fd-tiles b {
+  font: 800 calc(18px * var(--fs)) / calc(24px * var(--fs)) var(--sf-font-head);
+}
+.fd-tiles small {
+  color: var(--sf-slate);
+  font-size: calc(12px * var(--fs));
+}
+.fd-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  border: 1px solid var(--sf-line);
+  border-radius: 10px;
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  text-align: start;
+  cursor: pointer;
+}
+.fd-open:hover {
+  border-color: var(--sf-teal);
+}
+.fd-open > span:nth-child(2) {
+  flex: 1;
+  display: grid;
+}
+.fd-open small {
+  color: var(--sf-slate);
+}
+.fd-open > .ico {
+  color: var(--sf-teal);
+}
+.fd-oi {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 8px;
+  background: var(--sf-mist);
+  color: var(--sf-teal);
+}
+.fd-prefs {
+  margin-top: 12px;
+}
+.fd-prefs a {
+  color: var(--sf-teal);
+  font-weight: 700;
+}
+.fd-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  inline-size: min(560px, calc(100% - 32px));
+  max-block-size: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  background: var(--sf-white);
+  border-radius: var(--sf-radius-card);
+  box-shadow: 0 20px 48px var(--sf-shadow-modal);
+  overflow: hidden;
+}
+.fd-grab {
+  display: none;
+}
+.fd-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--sf-line);
+}
+.fd-head h2 {
+  font-size: calc(22px * var(--fs));
+  line-height: calc(28px * var(--fs));
+  font-weight: 800;
+  margin: 0;
+  outline: none;
+}
+.fd-head p {
+  color: var(--sf-slate);
+}
+.fd-head .smx {
+  position: static;
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+}
+.fd-body {
+  overflow: auto;
+  padding: 16px 20px 24px;
+  display: grid;
+  gap: 8px;
+}
+.fd-body h3 {
+  margin-top: 8px;
+}
+.fd-label {
+  border: 2px solid var(--sf-ink);
+  border-radius: 4px;
+  padding: 12px;
+}
+.fd-label h3 {
+  margin: 0 0 4px;
+  font-size: calc(18px * var(--fs));
+}
+.fd-label table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: calc(14px * var(--fs));
+}
+.fd-label th,
+.fd-label td {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--sf-line);
+  text-align: end;
+  font-weight: 400;
+}
+.fd-label tbody th {
+  text-align: start;
+  font-weight: 700;
+}
+.fd-label tr.sub th {
+  font-weight: 400;
+  padding-inline-start: 16px;
+}
+.fd-label thead th {
+  font-size: calc(12px * var(--fs));
+  line-height: calc(16px * var(--fs));
+  font-weight: 700;
+  padding-inline-start: 8px;
+}
+/* The label's thick rules: under the headings (the whole row) and after the last row. */
+.fd-label thead tr {
+  border-bottom: 6px solid var(--sf-ink);
+}
+.fd-label thead th,
+.fd-label thead td {
+  border-bottom: 0;
+}
+.fd-label tbody tr:last-child th,
+.fd-label tbody tr:last-child td {
+  border-bottom: 6px solid var(--sf-ink);
+}
+.fd-serv {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 6px 0;
+  border-bottom: 6px solid var(--sf-ink);
+  font-size: calc(14px * var(--fs));
+}
+.fd-serv dd {
+  margin: 0;
+  font-weight: 700;
+}
+.fd-chips.contains li .ico {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.fd-small {
+  color: var(--sf-slate);
+  font-size: calc(12px * var(--fs));
+  line-height: calc(18px * var(--fs));
+  margin-top: 6px;
+}
+.fd-ingr {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+@media (max-width: 699.98px) {
+  .acc:not([open]) .acc-peek {
+    display: block;
+  }
+  .fd-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fd-rows > div {
+    grid-template-columns: max-content 1fr;
+  }
+  /* The phone sheet: from the bottom, a grab handle, swipe down to close. */
+  .fd-dialog {
+    top: auto;
+    bottom: 0;
+    inset-inline-start: 0;
+    transform: none;
+    inline-size: 100%;
+    max-block-size: 92dvh;
+    border-radius: var(--sf-radius-card) var(--sf-radius-card) 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .fd-grab {
+    display: block;
+    align-self: center;
+    inline-size: 40px;
+    block-size: 4px;
+    margin-top: 8px;
+    border-radius: 2px;
+    background: var(--sf-line);
+  }
+}
+.fd-top {
+  display: flex;
+  flex-direction: column;
+}
