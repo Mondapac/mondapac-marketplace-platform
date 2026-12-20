@@ -854,6 +854,8 @@ describe.each([
         handling: 'REPACKED',
         attestationRecordedAt: null,
       });
+      // Search re-indexes the Offer: the shop-level "may contain" follows the handling (DA2).
+      expect(r.outbox.types).toContain('catalog.offer-handling-changed.v1');
       const tag = await r.addTag.execute(sellerContext(), { offerId: r.offerId, typeCode });
       if (!tag.ok || tag.value.pendingChangeId === undefined) throw new Error('not held');
       const asked = r.evaluator.calls.length;

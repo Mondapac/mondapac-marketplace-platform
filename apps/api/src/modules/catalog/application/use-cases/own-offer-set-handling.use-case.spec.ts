@@ -256,6 +256,13 @@ describe.each(['AU', 'ZZ'] as const)('own-offer.set-handling in market %s', (cod
       'catalog.offer-tag-suspended.v1',
       'catalog.offer-listing-changed.v1',
     ]);
+    // One version each, in order after the stored one: the outbox key never repeats.
+    const base = offer.version;
+    expect(r.outbox.appended.map((event) => event.aggregateVersion)).toEqual([
+      base + 1,
+      base + 2,
+      base + 3,
+    ]);
   });
 
   it('refuses the change, storing nothing, when the check is unavailable', async () => {

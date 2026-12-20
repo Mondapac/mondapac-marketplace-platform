@@ -49,8 +49,9 @@ export const INDEX_ON_HANDLING_CHANGED_SUBSCRIBER = 'search.index-handling-chang
  * unit off or on (V5, `OfferSellUnitChanged`) re-reads that Offer as well. A new or retired
  * variant comes with a revision publish. A decided Diet review (`DietReviewDecided`, DA2 part 3)
  * re-reads all Offers of the product, so its "free from", complete statement and diet labels
- * follow the decision. A live Offer's handling change (`OfferHandlingChanged`) re-reads that Offer,
- * since the shop-level "may contain" follows the handling. The nightly rebuild repairs anything a lost delivery left behind.
+ * follow the decision. A live Offer's handling change (`OfferHandlingChanged`) re-reads that
+ * Offer, since the shop-level "may contain" follows the handling. The nightly rebuild repairs
+ * anything a lost delivery left behind.
  */
 export function catalogIndexSubscriptions(sync: SyncOfferDocuments): RegisteredSubscription[] {
   const run = async (

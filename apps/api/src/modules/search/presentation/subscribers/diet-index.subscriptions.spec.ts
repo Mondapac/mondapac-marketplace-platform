@@ -17,7 +17,6 @@ import {
 // seller's, and a refusal throws so the delivery is retried.
 
 const delivery = {} as EventDelivery;
-const context = { market: { marketId: 'ZZ' } } as unknown as SubscriberContext;
 const PRODUCT = '01990000-0000-7000-8000-0000000000b1';
 const SELLER = '01990000-0000-7000-8000-000000000051';
 const REVIEW = '01990000-0000-7000-8000-0000000000d1';
@@ -35,7 +34,9 @@ function subscriptions(refuse = false) {
   return { seen, named: (name: string) => all.find((item) => item.name === name)! };
 }
 
-describe('search diet facet subscriptions', () => {
+describe.each(['AU', 'ZZ'])('search diet facet subscriptions in %s', (marketId) => {
+  const context = { market: { marketId } } as unknown as SubscriberContext;
+
   it("re-syncs the product's Offers when its Diet review is decided", async () => {
     const { seen, named } = subscriptions();
     await named(INDEX_ON_DIET_REVIEW_DECIDED_SUBSCRIBER).handle(
