@@ -3,7 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_SERVICE_AREA_MANAGE } from '../../contracts/permissions';
 import { ServiceAreaCreated } from '../../domain/audit';
-import { AREA_CODE, parseAreaForm } from '../service-areas/area-draft';
+import { AREA_CODE, parseAreaForm, parseFleets } from '../service-areas/area-draft';
 import { areaTargetId } from '../service-areas/area-target-id';
 import type {
   ServiceAreaSaved,
@@ -55,11 +55,9 @@ export class ServiceAreaCreateUseCase extends UseCase<
     input: { readonly body?: unknown },
   ): Promise<Result<ServiceAreaSaved, ServiceAreaEditFailure>> {
     const { market } = context;
-    const parsed = parseAreaForm(
-      input?.body,
-      ['code'],
-      this.deps.serviceAreaRules.rulesOf(market).regions,
-    );
+    const rules = this.deps.serviceAreaRules.rulesOf(market);
+    const parsed = parseAreaForm(input?.body, ['code', 'fleets'], rules.regions);
+    const fleets = parseFleets(parsed.raw, rules.fleets, parsed.fields) ?? [];
     const code = parsed.raw['code'];
     if (typeof code !== 'string') {
       parsed.fields.push({ path: 'code', code: code === undefined ? 'required' : 'type' });
@@ -105,6 +103,7 @@ export class ServiceAreaCreateUseCase extends UseCase<
           outline: sameList(check.entries, outline.value.entries)
             ? outlineWrite(outline.value.preview, check.entries)
             : null,
+          fleets,
           by,
           note: form.note,
         },
@@ -119,6 +118,7 @@ export class ServiceAreaCreateUseCase extends UseCase<
             postcodeEntries: check.entries.length,
             postcodeCount: check.postcodeCount,
             outline: outline.value.preview !== null,
+            fleetCount: fleets.length,
             stepUpVerifiedAt: spent.value.verifiedAt,
           },
         }),

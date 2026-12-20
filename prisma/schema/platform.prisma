@@ -603,6 +603,7 @@ model ServiceArea {
   postcodes ServiceAreaPostcode[]
   outline   ServiceAreaOutline?
   history   ServiceAreaHistory[]
+  fleets    ServiceAreaFleet[]
 
   @@id([marketId, code], map: "service_areas_pkey")
   @@map("service_areas")
@@ -673,7 +674,7 @@ model ServiceAreaHistory {
   areaCode           String   @map("area_code") @db.VarChar(64)
   /// The area's version after this change.
   version            Int
-  /// seeded | created | switched | postcodes | names | region | archived (CHECK).
+  /// seeded | created | switched | postcodes | names | region | fleets | archived (CHECK).
   change             String   @db.VarChar(16)
   /// The area as it was; null for `seeded` and `created`.
   before             Json?    @db.JsonB
@@ -691,5 +692,36 @@ model ServiceAreaHistory {
   @@unique([marketId, areaCode, version], map: "service_area_history_market_id_area_code_version_key")
   @@index([marketId, areaCode, changedAt(sort: Desc)], map: "service_area_history_market_id_area_code_changed_at_idx")
   @@map("service_area_history")
+  @@schema("platform")
+}
+
+/// A fleet that serves an area (ADR-0060 phase 5): only the fleets' area lists live here; every
+/// other fleet setting stays in config/markets. An edit replaces an area's rows; never updated.
+model ServiceAreaFleet {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  areaCode           String   @map("area_code") @db.VarChar(64)
+  /// A fleet code of `shipping` (^[a-z][a-z0-9_]{0,31}$, CHECK), e.g. `uber_direct`.
+  fleetCode          String   @map("fleet_code") @db.VarChar(32)
+  createdAt          DateTime @map("created_at") @db.Timestamptz(6)
+  /// Null for a row the platform seeded from configuration.
+  createdByAccountId String?  @map("created_by_account_id") @db.Uuid
+
+  area ServiceArea @relation(fields: [marketId, areaCode], references: [marketId, code], onDelete: Restrict, onUpdate: Restrict, map: "service_area_fleets_area_fkey")
+
+  @@id([marketId, areaCode, fleetCode], map: "service_area_fleets_pkey")
+  @@map("service_area_fleets")
+  @@schema("platform")
+}
+
+/// One row per Market whose fleet area lists were seeded from configuration (ADR-0060 phase 5),
+/// so the seed runs once. Insert-only (trigger).
+model ServiceAreaFleetSeed {
+  marketId String   @map("market_id") @db.VarChar(8)
+  tenantId String   @map("tenant_id")
+  seededAt DateTime @map("seeded_at") @db.Timestamptz(6)
+
+  @@id([marketId, tenantId], map: "service_area_fleet_seeds_pkey")
+  @@map("service_area_fleet_seeds")
   @@schema("platform")
 }

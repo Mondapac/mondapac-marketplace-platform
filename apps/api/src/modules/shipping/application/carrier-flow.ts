@@ -288,7 +288,9 @@ export async function bookCarrierDelivery(
     pickupArea,
     dropoffArea,
   };
-  if (capableFleets(deps, context, need).length === 0) {
+  const capable = await capableFleets(deps, context, need);
+  if (capable === UNREADABLE) return err(UNAVAILABLE);
+  if (capable.length === 0) {
     log(context, 'shipping.carrier-booking', { outcome: 'no-carrier', sellerOrderId });
     return ok('no-carrier');
   }

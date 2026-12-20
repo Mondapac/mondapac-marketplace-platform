@@ -240,11 +240,28 @@ describe('admin service area editor over HTTP (ADR-0060 phase 3)', () => {
         }) as unknown,
       });
 
+      // A fleet the Market does not offer for city areas is refused (Australia Post serves
+      // outside them; phase 5).
+      const badFleet = await send(code, 'post', '', sessionHeaders(code, ROOT, 2), {
+        code: 'gold-coast',
+        name: 'Gold Coast',
+        region: d.region,
+        postcodes: [...d.free],
+        fleets: ['auspost'],
+      });
+      expect(badFleet.status).toBe(400);
+      expect(badFleet.body).toMatchObject({
+        code: 'validation.failed',
+        details: { fields: [{ path: 'fleets', code: 'value' }] },
+      });
+      expect(store.area(marketOf(code), 'gold-coast')).toBeUndefined();
+
       const created = await send(code, 'post', '', sessionHeaders(code, ROOT, 2), {
         code: 'gold-coast',
         name: 'Gold Coast',
         region: d.region,
         postcodes: [...d.free],
+        fleets: ['mondapac_drive'],
       });
       expect(created.status).toBe(201);
       expect(created.body).toEqual({ code: 'gold-coast', version: 1, changed: true });
@@ -260,16 +277,30 @@ describe('admin service area editor over HTTP (ADR-0060 phase 3)', () => {
         version: 1,
         sellerCount: 0,
         regions: expect.arrayContaining([d.region]) as unknown[],
+        fleets: ['mondapac_drive'],
+        fleetOptions: expect.arrayContaining([
+          { code: 'mondapac_drive', name: expect.any(String) as string, enabled: true },
+        ]) as unknown[],
       });
+      expect(
+        (form.body as { fleetOptions: { code: string }[] }).fleetOptions.map((f) => f.code),
+      ).not.toContain('auspost');
 
       const edited = await send(code, 'put', '/gold-coast', sessionHeaders(code, ROOT, 4), {
         expectedVersion: 1,
         name: 'Gold Coast City',
         region: d.region,
         postcodes: [...d.free],
+        fleets: [],
       });
       expect(edited.status).toBe(200);
       expect(edited.body).toEqual({ code: 'gold-coast', version: 2, changed: true });
+      expect(store.area(marketOf(code), 'gold-coast')?.fleets).toEqual([]);
+      expect(store.history.at(-1)).toMatchObject({
+        change: 'fleets',
+        before: { name: 'Gold Coast', fleets: ['mondapac_drive'] },
+        after: { name: 'Gold Coast City', fleets: [] },
+      });
 
       const archived = await send(
         code,

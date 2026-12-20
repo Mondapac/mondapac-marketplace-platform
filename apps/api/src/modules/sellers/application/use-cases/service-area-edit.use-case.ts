@@ -3,7 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_SERVICE_AREA_MANAGE } from '../../contracts/permissions';
 import { ServiceAreaEdited } from '../../domain/audit';
-import { AREA_CODE, isVersion, parseAreaForm } from '../service-areas/area-draft';
+import { AREA_CODE, isVersion, parseAreaForm, parseFleets } from '../service-areas/area-draft';
 import { areaTargetId } from '../service-areas/area-target-id';
 import type {
   ServiceAreaEditInput,
@@ -19,12 +19,13 @@ export type { ServiceAreaEditFailure } from '../service-areas/area-editor';
 /**
  * `sellers.service-area-edit` (ADR-0060 phase 3): an admin changes an area's English name, region
  * and postcodes. Same rule, step-up and lock as the create. Body: `expectedVersion`, `name`,
- * `region`, `postcodes`, optional `note`. An unknown or archived area is `service-area.not-found`,
+ * `region`, `postcodes`, optional `fleets` (phase 5: the city fleets that serve the area; absent
+ * keeps them) and optional `note`. An unknown or archived area is `service-area.not-found`,
  * another version `conflict.stale`, nothing different `changed: false`. A list that drops a postcode
  * of an area that holds sellers is `service-area.sellers-would-move` until phase 4 moves them. The
  * code never changes; translations of the name are kept; the outline is rebuilt when the postcodes
- * change; one history row (kind `postcodes`, else `region`, else `names`, with the changed fields
- * before and after) and one audit row are written.
+ * change; one history row (kind `postcodes`, else `region`, else `fleets`, else `names`, with the
+ * changed fields before and after) and one audit row are written.
  */
 export class ServiceAreaEditUseCase extends UseCase<
   ServiceAreaEditInput,
@@ -63,11 +64,9 @@ export class ServiceAreaEditUseCase extends UseCase<
       return err({ code: 'service-area.not-found' });
     }
     const code = input.code;
-    const parsed = parseAreaForm(
-      input.body,
-      ['expectedVersion'],
-      this.deps.serviceAreaRules.rulesOf(market).regions,
-    );
+    const rules = this.deps.serviceAreaRules.rulesOf(market);
+    const parsed = parseAreaForm(input.body, ['expectedVersion', 'fleets'], rules.regions);
+    const fleets = parseFleets(parsed.raw, rules.fleets, parsed.fields);
     const expectedVersion = parsed.raw['expectedVersion'];
     if (!isVersion(expectedVersion)) {
       parsed.fields.push({
@@ -93,7 +92,10 @@ export class ServiceAreaEditUseCase extends UseCase<
         return err({ code: 'service-area.sellers-would-move', sellerCount: check.sellerCount });
       }
       const same =
-        !postcodesChanged && area.names['en'] === form.name && area.region === form.region;
+        !postcodesChanged &&
+        area.names['en'] === form.name &&
+        area.region === form.region &&
+        (fleets === null || sameList(area.fleets, fleets));
       return ok({ postcodesChanged, same, version: area.version });
     });
     if (!pre.ok) return pre;
@@ -115,7 +117,8 @@ export class ServiceAreaEditUseCase extends UseCase<
       const namesChanged = area.names['en'] !== form.name;
       const regionChanged = area.region !== form.region;
       const postcodesChanged = !sameList(area.postcodes, check.entries);
-      if (!namesChanged && !regionChanged && !postcodesChanged) {
+      const fleetsChanged = fleets !== null && !sameList(area.fleets, fleets);
+      if (!namesChanged && !regionChanged && !postcodesChanged && !fleetsChanged) {
         return ok({ code, version: area.version, changed: false });
       }
       if (postcodesChanged && check.movesSellers) {
@@ -137,6 +140,10 @@ export class ServiceAreaEditUseCase extends UseCase<
         before['postcodes'] = [...area.postcodes];
         after['postcodes'] = [...check.entries];
       }
+      if (fleetsChanged) {
+        before['fleets'] = [...area.fleets];
+        after['fleets'] = [...fleets];
+      }
       const rebuilt =
         postcodesChanged && sameList(check.entries, outline.value.entries)
           ? outlineWrite(outline.value.preview, check.entries)
@@ -151,7 +158,14 @@ export class ServiceAreaEditUseCase extends UseCase<
           region: form.region,
           postcodes: check.entries,
           outline: rebuilt,
-          change: postcodesChanged ? 'postcodes' : regionChanged ? 'region' : 'names',
+          fleets: fleets ?? area.fleets,
+          change: postcodesChanged
+            ? 'postcodes'
+            : regionChanged
+              ? 'region'
+              : fleetsChanged
+                ? 'fleets'
+                : 'names',
           before,
           after,
           by,
@@ -171,6 +185,8 @@ export class ServiceAreaEditUseCase extends UseCase<
             postcodes: postcodesChanged,
             postcodeEntries: check.entries.length,
             outline: rebuilt !== null,
+            fleets: fleetsChanged,
+            fleetCount: (fleets ?? area.fleets).length,
             stepUpVerifiedAt: spent.value.verifiedAt,
           },
         }),

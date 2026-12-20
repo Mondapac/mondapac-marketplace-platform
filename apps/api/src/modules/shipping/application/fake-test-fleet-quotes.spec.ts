@@ -43,6 +43,7 @@ import { QuoteDeliveries } from './use-cases/quote-deliveries.use-case';
 import { FakeTestCarrier } from '../infrastructure/fake-test-carrier';
 import { capabilitiesOf } from '../infrastructure/fleet-config';
 import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
+import { declaredFleetAreas } from '../../../../test/support/fleet-areas';
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const areas = loadServiceAreas(TEST_SERVICE_AREA_CONFIG_DIRS, TEST_MARKET_IDS);
 const NO_KEYS = { isKnownPermissionKey: () => false };
@@ -89,10 +90,17 @@ describe('checkout delivery quotes from the fake_test fleet in market ZZ', () =>
     clock = new FixedClock(
       Temporal.PlainDateTime.from('2026-10-24T10:00:00').toZonedDateTime(zone).toInstant(),
     );
-    const carrierPolicy = new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
-      apiKeys: {},
-      webhookSecrets: {},
-    });
+    const carrierPolicy = new ConfigCarrierPolicy(
+      markets,
+      new FixedServiceAreaReader(
+        areas,
+        declaredFleetAreas(() => deps.fleets),
+      ),
+      {
+        apiKeys: {},
+        webhookSecrets: {},
+      },
+    );
     fleet = new FakeTestCarrier((m) => {
       const entry = carrierPolicy.fleetEntry(m.marketId, 'fake_test');
       return entry === undefined

@@ -45,7 +45,7 @@ export class ServiceAreaCheck extends UseCase<
     const { market } = context;
     const parsed = parseAreaForm(
       input?.body,
-      ['code'],
+      ['code', 'fleets'],
       this.deps.serviceAreaRules.rulesOf(market).regions,
     );
     const code = parsed.raw['code'];

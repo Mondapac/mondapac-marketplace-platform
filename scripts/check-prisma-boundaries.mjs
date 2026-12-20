@@ -103,6 +103,8 @@ const SERVICE_AREA_TABLES = [
   'service_area_postcodes',
   'service_area_outlines',
   'service_area_history',
+  'service_area_fleets',
+  'service_area_fleet_seeds',
 ];
 const SERVICE_AREA_FOLDER = 'platform/persistence/service-areas/';
 /**

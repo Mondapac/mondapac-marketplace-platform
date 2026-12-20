@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ServiceAreaFleetOptionView } from './service-area-switches.dto';
 
 export class ServiceAreaFormBody {
   @ApiProperty({ description: 'The code of the area (never changes).' })
@@ -21,6 +22,15 @@ export class ServiceAreaFormBody {
 
   @ApiProperty({ type: [String], description: 'The regions an area may name in this Market.' })
   regions!: string[];
+
+  @ApiProperty({ type: [String], description: 'The city fleets that serve the area, by code.' })
+  fleets!: string[];
+
+  @ApiProperty({
+    type: [ServiceAreaFleetOptionView],
+    description: 'The city fleets the area may list, in order.',
+  })
+  fleetOptions!: ServiceAreaFleetOptionView[];
 }
 
 export class ServiceAreaFormRequest {
@@ -35,6 +45,15 @@ export class ServiceAreaFormRequest {
     description: 'Postcodes and ranges ("4000-4179", "4205"), 1 to 200 entries.',
   })
   postcodes!: string[];
+
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description:
+      'The city fleets that serve the area, by code, each once (the form lists them). Absent: an ' +
+      'edit keeps the current fleets, a new area has none.',
+  })
+  fleets?: string[];
 
   @ApiProperty({ required: false, nullable: true, description: 'A reason, 1 to 500 characters.' })
   note?: string | null;

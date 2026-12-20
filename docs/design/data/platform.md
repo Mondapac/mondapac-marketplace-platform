@@ -1316,6 +1316,8 @@ Migration `20261219020000_platform_service_areas`; models `ServiceArea*` in
 | `service_area_postcodes` | (market_id, id) | one entry per row: an interval (length 1-10, low, high as BIGINT) or an exact postcode with at least one letter; `position` keeps the list order |
 | `service_area_outlines` | (market_id, area_code) | the MultiPolygon, the postcode list it was built from, the source credit |
 | `service_area_history` | (market_id, id) | one row per change: kind, before, after, who (null only for `seeded`), note |
+| `service_area_fleets` | (market_id, area_code, fleet_code) | phase 5: one row per city fleet that serves the area; who added it (null for the seed) |
+| `service_area_fleet_seeds` | (market_id, tenant_id) | phase 5: the Market's fleet lists were seeded once (`seeded_at`) |
 
 - No postcode in two areas: `service_area_postcodes_no_overlap_excl` is
   `EXCLUDE USING gist (market_id WITH =, tenant_id WITH =, length WITH =, int8range(low, high, '[]') WITH &&) WHERE exact IS NULL`
@@ -1370,5 +1372,25 @@ Migration `20261219020000_platform_service_areas`; models `ServiceArea*` in
   seller sign-up, the map, promotions' zone) catch it and answer "outside every area"; the
   seller's address save and file submit abort. Cross-area lanes stay in `config/service-areas/`.
   `GET shipping/delivery-area-map` is counted per origin in the `default` class.
+- Fleets per area (phase 5, `20261220010000_service_area_fleets`): only each city fleet's list of
+  areas lives here; whether a fleet is on, its contract, limits, modes and credentials stay in
+  `config/markets/<MARKET>.json`. `fleet_code` is a `shipping` fleet code (CHECK
+  `^[a-z][a-z0-9_]{0,31}$`; the area form accepts only the city fleets the Market configures, never
+  one limited to trips outside the city areas). `mondapac_app` has SELECT, INSERT and DELETE on
+  `service_area_fleets` (no UPDATE, no TRUNCATE: triggers) and SELECT, INSERT on
+  `service_area_fleet_seeds` (insert-only). `insertCreated` writes the new area's fleets;
+  `updateArea` replaces them (DELETE then INSERT) when the edit names `fleets`, with a history row
+  of kind `fleets` when nothing larger changed (postcodes, then region, then fleets, then names);
+  `archiveArea` deletes them and keeps the list before in its history row. The seed job seeds them
+  once per Market (`seedFleets`: the seed row first, `ON CONFLICT DO NOTHING`; then one row per
+  configured fleet of each area the store holds and that is not archived), so an admin's later
+  choice, even "no fleet", is never overwritten. `ServiceAreaReader.fleetCoverageOf` answers the
+  lists of the open areas from the fleet rows alone (`listFleets`, no postcodes); until the
+  Market's seed row exists (migration deployed, worker not yet started) it answers the lists of
+  configuration, so no city delivery goes without a fleet in between. `shipping`'s router replaces
+  each city fleet's configured areas with them (a read error: the booking or quote is unavailable,
+  retried). Archiving is final (there is no unarchive), so the fleets an archive deletes are never
+  needed back; the history keeps them. The migration widens the history `change` CHECK as
+  `NOT VALID`, then validates it (no write is held during the scan).
 - Size: fewer than 50 areas and a few hundred entries per Market; outlines up to the 20 000-point
   cap (CHECK at 2 MB per row, measured as stored size with `pg_column_size`).

@@ -37,6 +37,7 @@ export class InMemoryServiceAreaStore implements ServiceAreaStore {
         version: 1,
         archived: false,
         postcodes: [],
+        fleets: [],
         ...area,
       },
     });
@@ -125,6 +126,7 @@ export class InMemoryServiceAreaStore implements ServiceAreaStore {
       names: area.names,
       region: area.region,
       postcodes: area.postcodes,
+      fleets: [...area.fleets].sort(),
     });
     if (area.outline !== null) {
       this.outlines.set(`${market.marketId}:${area.code}`, { code: area.code, ...area.outline });
@@ -158,6 +160,7 @@ export class InMemoryServiceAreaStore implements ServiceAreaStore {
       names: edit.names,
       region: edit.region,
       postcodes: edit.postcodes,
+      ...(Object.hasOwn(edit.after, 'fleets') ? { fleets: [...edit.fleets].sort() } : {}),
       version,
     };
     if (edit.outline !== null) {
@@ -194,6 +197,7 @@ export class InMemoryServiceAreaStore implements ServiceAreaStore {
       deliveryEnabled: false,
       archived: true,
       postcodes: [],
+      fleets: [],
       version,
     };
     this.history.push({
@@ -205,13 +209,43 @@ export class InMemoryServiceAreaStore implements ServiceAreaStore {
         sellerOnboardingEnabled: before.sellerOnboardingEnabled,
         deliveryEnabled: before.deliveryEnabled,
         postcodes: [...before.postcodes],
+        fleets: [...before.fleets],
       },
-      after: { archived: true, postcodes: [] },
+      after: { archived: true, postcodes: [], fleets: [] },
       changedAt: services.clock.now(),
       changedBy: archive.by,
       note: archive.note,
     });
     return Promise.resolve(version);
+  }
+
+  /** Markets whose fleet lists were seeded (phase 5). */
+  readonly fleetSeeded = new Set<string>();
+
+  seedFleets(
+    market: MarketContext,
+    fleetsByArea: ReadonlyMap<string, readonly string[]>,
+  ): Promise<boolean> {
+    if (this.fleetSeeded.has(market.marketId)) return Promise.resolve(false);
+    this.fleetSeeded.add(market.marketId);
+    for (const held of this.#areas.get(market.marketId) ?? []) {
+      const fleets = fleetsByArea.get(held.area.code);
+      if (held.area.archived || fleets === undefined) continue;
+      held.area = { ...held.area, fleets: [...new Set(fleets)].sort() };
+    }
+    return Promise.resolve(true);
+  }
+
+  listFleets(market: MarketContext): Promise<ReadonlyMap<string, readonly string[]> | null> {
+    if (this.failReads) return Promise.reject(new Error('database down'));
+    if (!this.fleetSeeded.has(market.marketId)) return Promise.resolve(null);
+    const byArea = new Map<string, readonly string[]>();
+    for (const held of this.#areas.get(market.marketId) ?? []) {
+      if (!held.area.archived && held.area.fleets.length > 0) {
+        byArea.set(held.area.code, [...held.area.fleets]);
+      }
+    }
+    return Promise.resolve(byArea);
   }
 
   listHistory(

@@ -1,5 +1,6 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { cityFleetsOf } from '../../../platform/market-config/service-area-fleets';
 import type {
   ServiceAreaRuleSource,
   ServiceAreaRules,
@@ -32,6 +33,7 @@ export class MarketConfigServiceAreaRules implements ServiceAreaRuleSource {
     const rules: ServiceAreaRules = Object.freeze({
       postcodePattern: address === undefined ? null : new RegExp(address.postcodePattern, 'u'),
       regions,
+      fleets: cityFleetsOf(config),
     });
     this.#rules.set(market.marketId, rules);
     return rules;

@@ -276,6 +276,39 @@ export function parseAreaForm(
   };
 }
 
+/** The most fleets one area may list (a Market configures a handful). */
+const MAX_AREA_FLEETS = 20;
+
+/**
+ * The optional `fleets` field of the area form (ADR-0060 phase 5): the codes of the city fleets
+ * that serve the area, each one of `offered` and listed once. Answers the codes sorted (as the
+ * store lists them), or null when the field is absent (an edit then keeps the area's fleets, a new
+ * area gets none). A refused field adds its problem to `fields` and answers null.
+ */
+export function parseFleets(
+  raw: Record<string, unknown>,
+  offered: readonly { readonly code: string }[],
+  fields: FieldProblem[],
+): readonly string[] | null {
+  const value = raw['fleets'];
+  if (value === undefined) return null;
+  if (!Array.isArray(value) || value.some((entry) => typeof entry !== 'string')) {
+    fields.push({ path: 'fleets', code: 'type' });
+    return null;
+  }
+  if (value.length > MAX_AREA_FLEETS) {
+    fields.push({ path: 'fleets', code: 'too-many' });
+    return null;
+  }
+  const codes = value as string[];
+  const known = new Set(offered.map((fleet) => fleet.code));
+  if (new Set(codes).size !== codes.length || codes.some((code) => !known.has(code))) {
+    fields.push({ path: 'fleets', code: 'value' });
+    return null;
+  }
+  return [...codes].sort();
+}
+
 /** A positive safe integer, as `expectedVersion` must be. */
 export const isVersion = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;

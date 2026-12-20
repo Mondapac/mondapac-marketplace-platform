@@ -1592,7 +1592,8 @@ const catalogSchema = z
  * The `shipping` section (SHP-02/03, the `real_time_delivery` FulfillmentStrategy).
  * `realTimeCarrier`: the Market's real-time carrier; only `mondapac-drive` exists. `displayName`
  * is what the customer and the seller see as the carrier; `baseUrl` the carrier API (https, http
- * only for a loopback host); `serviceAreas` the ServiceArea codes (config/service-areas) it serves: a seller order goes to
+ * only for a loopback host); `serviceAreas` the ServiceArea codes it serves, the seed of the ServiceArea store only
+ * (ADR-0060 phase 5; the store's list is read): a seller order goes to
  * the carrier only when both its pickup and its drop-off fall in one of them. `parcel` and `mode`
  * describe every booking until offers carry their own sizes and cold-chain needs. `timeoutMs`,
  * `maxAttempts`, `backoffMs` and `circuitBreaker` shape the HTTP client. The API key and the
@@ -1617,7 +1618,9 @@ export const carrierCallBudgetMs = (carrier: {
 /**
  * One fleet of the `shipping.fleets` section (delivery models, package 3): what the fleet
  * declares it can carry in this Market. Absent, or `enabled: false`: the fleet is OFF there.
- * `serviceAreas` are the city ServiceArea codes where BOTH ends of a trip must fall;
+ * `serviceAreas` are the city ServiceArea codes where BOTH ends of a trip must fall, as the seed of
+ * the ServiceArea store only (ADR-0060 decision 8, phase 5: once seeded, the admin area page
+ * chooses each area's fleets and `shipping` reads them from the store);
  * `outsideCityAreasOnly` instead serves drop-offs in no city area (Australia Post). `settings`
  * holds the adapter's own non-secret values (endpoint, timeouts); the adapter validates them.
  * Secrets are never here. `fake_test` is for tests and development and is not listed by a
@@ -1920,9 +1923,9 @@ const shippingSchema = z.strictObject({
    * service areas. `enabled` is the Market switch: an absent section or `false` leaves it off
    * (nothing is sent), and so does a missing API key, password or account number (server
    * secrets, never here). The API hosts are fixed in the adapter; `environment` picks the
-   * production or the testbed host. `outsideCityAreasOnly` true means `serviceAreas` names the
-   * city areas the fleet does NOT serve (the city fleets do); the router offers it every address
-   * outside them. `productId` is the Australia Post product (service) code the Market ships with.
+   * production or the testbed host. `outsideCityAreasOnly` true: the router offers it every
+   * address outside the city areas, and `serviceAreas` is not read (absent; ADR-0060 decision 8).
+   * False: it is a city fleet like the others, and `serviceAreas` only seeds its areas. `productId` is the Australia Post product (service) code the Market ships with.
    * `limits` are the fleet's caps (the order value is in the Market's default currency, in minor
    * units) and `prohibitedClasses` the kinds of goods it refuses (perishable, chilled and frozen
    * goods among them: the adapter also refuses any parcel that is not ambient). The rest shapes
@@ -1937,7 +1940,8 @@ const shippingSchema = z.strictObject({
       serviceAreas: z
         .array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/u))
         .max(50)
-        .refine((codes) => new Set(codes).size === codes.length, 'an area must not repeat'),
+        .refine((codes) => new Set(codes).size === codes.length, 'an area must not repeat')
+        .default([]),
       modes: z
         .array(z.enum(['scheduled']))
         .min(1)

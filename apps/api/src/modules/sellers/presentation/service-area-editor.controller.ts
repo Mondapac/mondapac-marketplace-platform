@@ -106,7 +106,8 @@ export class ServiceAreaEditorController {
     summary: 'One service area as the edit form loads it (admin)',
     description:
       'An area that is not archived: English name, region, postcode entries, version, seller ' +
-      "count, and the Market's regions. Needs sellers.seller.view.",
+      "count, the Market's regions, the fleets that serve it and the city fleets it may list. " +
+      'Needs sellers.seller.view.',
   })
   @ApiParam({ name: 'code', description: 'The area code.' })
   @ApiOkResponse({ type: ServiceAreaFormBody })
@@ -126,6 +127,8 @@ export class ServiceAreaEditorController {
       ...result.value,
       postcodes: [...result.value.postcodes],
       regions: [...result.value.regions],
+      fleets: [...result.value.fleets],
+      fleetOptions: result.value.fleetOptions.map((fleet) => ({ ...fleet })),
     };
   }
 
