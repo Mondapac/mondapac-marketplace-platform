@@ -7267,7 +7267,19 @@
       "denied": "You do not have access to change this setting.",
       "csrf": "Your session needs refreshing. Reload the page and try again.",
       "unavailable": "The setting is unavailable right now. Try again later.",
-      "unknown": "Something went wrong. Try again."
+      "unknown": "Something went wrong. Try again.",
+      "handled-allergens": {
+        "conflict": "This setting was changed somewhere else. {current} Check the list and save again.",
+        "invalid": "One of these allergens is not on the list any more. Reload the page and try again."
+      }
+    },
+    "handled-allergens": {
+      "title": "Allergens handled on site",
+      "label": "Allergens handled",
+      "group": { "tree-nuts": "Tree nuts" },
+      "help": "Tick the allergens handled where you make or pack your own fresh products. Buyers see them as \"May contain\" on those products, unless a product already says \"Contains\". Packaged products keep their own label.",
+      "none-line": "None ticked. Your fresh products show only their own allergen details.",
+      "current": "Saved now: {list}"
     }
   },
   "assistant": {
