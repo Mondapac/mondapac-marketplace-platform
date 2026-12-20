@@ -1,3 +1,5 @@
+import { SAMPLE_FOOD_VOCABULARY } from '../account/food-vocabulary.ts';
+
 // The diet and allergen facts the product page and the cart show (diet and allergen plan section 9,
 // DA4): what `GET catalog/food-facts?offerIds=` answers, checked here, and the sample the preview
 // store shows. Pure, so the server reads, the client parts and the tests share it.
@@ -197,6 +199,9 @@ export function perServing(value: number, servingSize: number | null): number | 
 const SAMPLE_PRODUCT = 'whole-chicken';
 
 /** The preview store's food data: only for the sample chicken, like the design mock. */
+const mayContainOf = (offerId: string): string[] =>
+  offerId.endsWith(':logan-road') ? ['sesame'] : [];
+
 export function sampleProductFood(productId: string, offerIds: readonly string[]): ProductFoodRead {
   // The other sample products are not food data samples: no section.
   if (productId !== SAMPLE_PRODUCT) return { kind: 'hidden' };
@@ -207,9 +212,12 @@ export function sampleProductFood(productId: string, offerIds: readonly string[]
       reviewed: true,
       contains: [],
       // The last seller's kitchen handles sesame (the shop-level "may contain").
-      mayContain: id.endsWith(':logan-road') ? ['sesame'] : [],
+      mayContain: mayContainOf(id),
       statementComplete: true,
-      freeFrom: [],
+      // As the API answers it: the Market's allergens neither contained nor maybe contained.
+      freeFrom: SAMPLE_FOOD_VOCABULARY.allergens
+        .map((word) => word.code)
+        .filter((code) => !mayContainOf(id).includes(code)),
       diets: ['low-sugar', 'low-salt'],
     };
   }

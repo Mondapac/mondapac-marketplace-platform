@@ -30,6 +30,8 @@ import { useSelected } from './selected-offer.tsx';
 export interface FoodNames {
   readonly allergens: Readonly<Record<string, string>>;
   readonly diets: Readonly<Record<string, string>>;
+  /** Allergen groups the buyer may avoid as a whole (`tree-nuts`) and their members. */
+  readonly groups?: Readonly<Record<string, readonly string[]>>;
 }
 
 const COMPUTED = new Set(['low-sugar', 'low-salt', 'low-carb']);

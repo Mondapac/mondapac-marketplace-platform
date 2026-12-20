@@ -169,5 +169,6 @@ async function foodNamesOf(locale: string): Promise<FoodNames> {
   return {
     allergens: Object.fromEntries(vocabulary.allergens.map((word) => [word.code, word.name])),
     diets: Object.fromEntries(vocabulary.diets.map((word) => [word.code, word.name])),
+    groups: Object.fromEntries(vocabulary.groups.map((group) => [group.code, group.members])),
   };
 }

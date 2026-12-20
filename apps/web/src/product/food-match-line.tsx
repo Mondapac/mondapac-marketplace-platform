@@ -1,0 +1,133 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { readMyFoodPreferences } from '../account/food-preferences-api.ts';
+import { Icon } from '../icons/icon.tsx';
+import { useStore } from '../shell/store-context.tsx';
+import { foodOfOffer, type ProductFoodRead } from './food-facts.ts';
+import { foodMatchOf, type FoodClash, type OwnFoodPreferences } from './food-match.ts';
+import type { FoodNames } from './food-section.tsx';
+
+// The personal match line of the buy box (diet and allergen plan section 9, DA4): only for a
+// signed-in buyer who saved food preferences, only while the Market shows food data. It follows
+// the Offer on show. The words say what the seller recorded; they never promise the product is safe.
+
+/** The buyer's saved preferences: null when none, `failed` when they could not be read. */
+type Preferences = OwnFoodPreferences | null | 'failed';
+
+/** Reads the signed-in buyer's own preferences once; nothing in the sample store or signed out. */
+export function useOwnFoodPreferences(active: boolean): Preferences | 'loading' {
+  const { live, sessionReady, customer } = useStore();
+  const signedIn = live && sessionReady && customer !== null;
+  const [state, setState] = useState<Preferences | 'loading'>(null);
+  useEffect(() => {
+    if (!active || !signedIn) {
+      setState(null);
+      return;
+    }
+    let current = true;
+    setState('loading');
+    void readMyFoodPreferences().then((result) => {
+      if (!current) return;
+      if (result.kind === 'ok') {
+        const kept = result.value;
+        setState(kept.saved ? { allergens: kept.allergens, diets: kept.diets } : null);
+      } else if (result.kind === 'signed-out') {
+        setState(null);
+      } else {
+        setState('failed');
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [active, signedIn]);
+  return state;
+}
+
+export function FoodMatchLine({
+  read,
+  names,
+  offerId,
+}: {
+  readonly read: ProductFoodRead;
+  /** Undefined only while the Market hides food data. */
+  readonly names: FoodNames | undefined;
+  readonly offerId: string;
+}) {
+  const t = useTranslations('product.food');
+  const locale = useLocale();
+  const shown = read.kind !== 'hidden' && names !== undefined;
+  const preferences = useOwnFoodPreferences(shown);
+  if (!shown || preferences === null || preferences === 'loading') return null;
+
+  const facts = read.kind === 'shown' ? foodOfOffer(read.food, offerId) : null;
+  const match =
+    preferences === 'failed'
+      ? ({ kind: 'unknown' } as const)
+      : foodMatchOf(facts, preferences, names.groups ?? {});
+  if (match.kind === 'none') return null;
+
+  const list = (items: readonly string[]) =>
+    new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(items);
+  const lower = (text: string) => text.toLocaleLowerCase(locale);
+  const allergenName = (code: string) =>
+    code === 'tree-nuts'
+      ? t('match-group-tree-nuts')
+      : lower(names.allergens[code] ?? code.replace(/-/g, ' '));
+  const dietName = (code: string) =>
+    code === 'low-sugar' || code === 'low-salt' || code === 'low-carb'
+      ? lower(t(`diet-${code}`))
+      : lower(names.diets[code] ?? code.replace(/-/g, ' '));
+
+  if (match.kind === 'clash') {
+    const group = (level: FoodClash['level'], how: FoodClash['how']) =>
+      match.clashes
+        .filter((c) => c.level === level && c.how === how)
+        .map((c) => allergenName(c.code));
+    const sentences = [
+      ['allergy', 'contains'],
+      ['allergy', 'may-contain'],
+      ['preference', 'contains'],
+    ]
+      .map(([level, how]) => ({
+        key: `clash-${level}-${how}` as const,
+        names: group(level as FoodClash['level'], how as FoodClash['how']),
+      }))
+      .filter((s) => s.names.length > 0);
+    return (
+      <div className="fd-match bad">
+        <Icon name="warn" />
+        <p>
+          {sentences.map((s) => (
+            <span key={s.key}>{t(s.key, { names: list(s.names) })} </span>
+          ))}
+          <a href="#food">{t('match-see')}</a>
+        </p>
+      </div>
+    );
+  }
+
+  if (match.kind === 'match') {
+    const items = [
+      ...match.allergens.map((code) => t('match-no', { name: allergenName(code) })),
+      ...match.diets.map(dietName),
+    ];
+    return (
+      <div className="fd-match ok">
+        <Icon name="check" />
+        <p>
+          {t('match', { names: items.join(', ') })} <a href="#food">{t('match-see')}</a>
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fd-match unk">
+      <Icon name="info" />
+      <p>{t(`match-${match.kind}`)}</p>
+    </div>
+  );
+}

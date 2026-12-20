@@ -13818,3 +13818,41 @@ button.login {
   display: flex;
   flex-direction: column;
 }
+
+/* The buyer's food match line in the buy box (diet and allergen plan, DA4). */
+.fd-match {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  border: 1px solid var(--sf-line);
+  background: var(--sf-surface);
+  color: var(--sf-slate);
+}
+.fd-match p {
+  margin: 0;
+}
+.fd-match .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+.fd-match a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.fd-match.ok {
+  background: var(--sf-ok-soft);
+  border-color: transparent;
+  color: var(--sf-ok-ink);
+}
+.fd-match.bad {
+  background: var(--sf-error-soft);
+  border-color: var(--sf-error-line);
+  color: var(--sf-error-ink);
+}

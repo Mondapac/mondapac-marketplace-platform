@@ -1353,7 +1353,18 @@
       "facts-hint-100g": "Full panel per 100 g, ingredients and source",
       "facts-hint-100ml": "Full panel per 100 mL, ingredients and source",
       "facts-hint-text": "Allergen statement, ingredients and source",
-      "avg-quantity": "Avg. quantity"
+      "avg-quantity": "Avg. quantity",
+      "match": "Matches your food preferences: {names}.",
+      "match-no": "no {name}",
+      "match-group-tree-nuts": "tree nuts",
+      "clash-allergy-contains": "Contains {names}, which you marked as an allergy.",
+      "clash-allergy-may-contain": "May contain {names}, which you marked as an allergy.",
+      "clash-preference-contains": "Contains {names}, which you avoid.",
+      "match-not-recorded": "Allergen information not recorded. Check the label.",
+      "match-checking": "These details are being checked, so we can't say yet if this suits your food preferences.",
+      "match-unconfirmed": "We can't confirm this suits your food preferences. Check the label.",
+      "match-unknown": "We can't check this against your food preferences right now. Check the label.",
+      "match-see": "See details"
     }
   },
   "cart": {
