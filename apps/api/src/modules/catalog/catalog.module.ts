@@ -70,6 +70,7 @@ import {
   type UseCaseGate,
 } from '../../platform/authz';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
+import { AUDIT_TRAIL_READER } from '../../platform/audit/audit-trail-reader';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
   OFFER_REVIEW_INPUTS,
@@ -598,6 +599,7 @@ import { BrandCreate } from './application/use-cases/brand-create.use-case';
 import { BrandEdit } from './application/use-cases/brand-edit.use-case';
 import { BrandAliasesSet } from './application/use-cases/brand-aliases-set.use-case';
 import { BrandGet } from './application/use-cases/brand-get.use-case';
+import { BrandHistory } from './application/use-cases/brand-history.use-case';
 import { BrandImageUpload } from './application/use-cases/brand-image-upload.use-case';
 import { BrandImageView } from './application/use-cases/brand-image-view.use-case';
 import { BrandList } from './application/use-cases/brand-list.use-case';
@@ -982,6 +984,8 @@ const PORT = {
   mailSettings: OFFER_OWNER_MAIL_SETTINGS,
   notices: OFFER_OWNER_NOTICES,
   audit: AUDIT_WRITER,
+  // The brand page's History card reads catalog's own audit rows (brands v2 phase 5).
+  auditTrail: AUDIT_TRAIL_READER,
   pause: AdminProductPause,
   pauseProbe: ProductPauseProbe,
   deleteProbe: ProductDeleteProbe,
@@ -1510,6 +1514,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     },
     PersistenceModule.outboxWriterFor('catalog'),
     PersistenceModule.auditWriterFor('catalog'),
+    PersistenceModule.auditTrailReaderFor('catalog'),
     registerAuditActions('catalog', CATALOG_AUDIT_ACTIONS),
     registerLists('catalog', CATALOG_LISTS),
     registerEvents('catalog', CATALOG_EVENTS),
@@ -2686,6 +2691,12 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       brandReader: true,
       brandImages: true,
       sellerNames: true,
+    }),
+    useCaseProvider(BrandHistory, {
+      unitOfWork: true,
+      brandReader: true,
+      auditTrail: true,
+      actors: true,
     }),
     useCaseProvider(BrandImageUpload, {
       unitOfWork: true,
