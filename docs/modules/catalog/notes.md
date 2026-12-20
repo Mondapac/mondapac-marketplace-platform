@@ -271,6 +271,53 @@ delivery rules, activity icons).
   sellers' (FE-20261219-business-activities-seller-products-out-of-reach).
 - `GET .../category-tree`: live level 1 and 2 branches with the live categories below and the
   published products each reaches, for the activity page's tree.
+
+## Business activity review checklist (business activities v2, phase 5, 19 Dec 2026)
+
+- `catalog.business_activities.review_checklist` (JSONB, `[]` by default): at most 10 items
+  `{ id, text }` in display order, text 1 to 120 characters, unique in the list (any case). It is
+  what a reviewer ticks when approving a seller, or a seller's first product, in the activity
+  (ADR-0040 decision 4). Panel text in the Market's default locale: the claim-term matcher and the
+  content filter refuse it like a name (`business-activity.claim-word`, `blocked-term`); a checklist
+  item is never a certification.
+- Create and edit take `reviewChecklist`; left out or null on an edit keeps the stored list, `[]`
+  clears it. Text length is counted in UTF-16 units, as for names. An item keeps
+  its id while the request names it, so ticks recorded against an id stay meaningful; any other
+  item gets a new id. Revisions keep the checklist (null on revisions written before phase 5, read
+  as none); the history shows items `added`, `removed` and `changed` (field `checklist-item`).
+- Seller approval (phase 5 PR 2): `POST sellers/admin/:sellerId/review/approve` takes
+  `checklistItemIds`; every item of every activity the seller carries must be named
+  (`review.checklist-incomplete`, `details.missing`), and an id outside those checklists is
+  `review.checklist-changed` (stale page). The checklists come from catalog's in-process
+  `businessActivityReviewChecklists` (rule anonymous, never over HTTP) before unit 1; unit 1
+  checks the seller's activities did not change meanwhile. Ticks are `sellers.review_checks`
+  rows with code `checklist-<itemId>` (who and when; the text at the time is in the activity's
+  revisions). `GET sellers/admin/:sellerId/review/checklist?revisionId=` shows the page.
+  Catalog unavailable refuses the approval (fail closed). An activity without items needs no
+  tick, so existing activities (all `[]`) change nothing.
+  Known limits (PR 1979 review): the checklists are read before unit 1, and unit 1 re-checks only
+  the seller's activity set, so an item added to an activity in that moment is not required for
+  that approval. Ticks are written in unit 1, before identity decides; when identity refuses they
+  stay as the record of what the reviewer stated, and the next approval rewrites them. An inactive
+  activity still carried by the seller keeps its items; an activity catalog does not know (deleted)
+  needs no tick. Ticks need a signed-in reviewer (otherwise `access.unavailable`). No activity has
+  items until an admin adds them, and the admin panel that ticks them ships in this phase.
+- First Offer approval (phase 5 PR 3): `POST catalog/admin/offers/:offerId/approve` takes
+  `checklistItemIds`. When the seller has no other Offer ever published (not deleted), every item of
+  every activity the seller carries must be named (`offer.checklist-incomplete`, 409,
+  `details.missing`); an id off those checklists is `offer.checklist-changed` (409). The activities
+  come from `sellers.sellerBusinessActivitiesForReview` (rule anonymous, in-process only, called
+  after `catalog.product.approve` is checked) and their checklists from catalog, read after the
+  eligibility checks outside any unit; unreadable is `access.unavailable` (fail closed). Ticks are
+  `catalog.offer_review_checklist_ticks` rows (insert-only, Offer and seller foreign key), stored in
+  the publishing unit. `GET catalog/admin/offers/:offerId/review-checklist` shows `required`, the
+  activities with their items, and the stored ticks. A bulk approval names no item, so a seller's
+  first Offer with a checklist is skipped there (`offer.checklist-incomplete`). An Offer the
+  risk-based policy publishes at once (no review step) is never ticked. Ticks are stored only at
+  the first publication approval, never on later edits. As for sellers, the checklist is read before
+  the publishing unit, so an item added in that moment is not required for that approval; an
+  inactive activity the seller still carries keeps its items; a seller with no activity needs no
+  tick.
 - `PUT .../:id` (edit) may turn an activity off only while no seller carries it
   (`business-activity.in-use`, 409; unread usage is 503): otherwise the deactivate route moves the
   sellers first (ADR-0040 obligation 2).
@@ -747,6 +794,17 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   (`catalog.product.approve`; never in a Login-as-Seller session; the author of the revision
   under review is `diet-review.own-submission`; stale version is `conflict.stale`). Audit
   `catalog.product.diet-review-approved|rejected` (ids and the reason code; the note never).
+- **Super list routes (DA3).** The list also takes `q` (product code, published name in the
+  Market default locale, or a public store name through `sellers.searchStoreNames`), `openedFrom`
+  / `openedTo`, and answers `sellers` (the seller filter options, at most 100) and
+  `searchCapped` (and `sellersCapped`). The search matches the current published name, the
+  name the row shows. `GET .../export` (csv or xlsx, through the list use case, at most 1,000 rows;
+  ids, codes and names only, never a food value or the note). `POST .../bulk-approve`
+  (`{ items: [{ id, version }] }`, 1 to 50): each row runs the single approve use case, so the
+  shared `decideDietReview` keeps the own-revision refusal, the version check and one audit row
+  per row; a row not decidable now is `skipped` with its code; refused whole in Login as Seller.
+  No bulk reject (a rejection names its reason per row). Saved filters: list key
+  `admin.catalog.diet-reviews` (status, reasons, scope, age preset, seller, `q`).
 - **What it means for buyers (DA2 part 2).** Restrictive facts ("contains", "may contain") show at
   once; permissive ones ("free from", diet labels) show only when no row with the current
   fingerprint is open and either the facts need no review or the latest decision on them
@@ -754,8 +812,43 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
 - **Table.** `catalog.product_diet_reviews` (migration 20261219210000): one open row per product
   (partial unique), guard trigger (born open at version 1, only gains reasons while open, decided
   once, never deleted), column grants. Growth: one row per fact change that needs review plus
-  the 5% sample, so a few rows per food product a year; decided rows stay as history. Not yet: export and bulk approve of the super list (with
-  the DA3 queue page), the event that reindexes search after a decision (part 2).
+  the 5% sample, so a few rows per food product a year; decided rows stay as history. Not yet:
+  the event that reindexes search after a decision (DA2).
+
+## Diet facts for buyers (diet and allergen plan, DA2 part 2, 2026-12-19)
+
+- **`CatalogFacade.dietFacts(context, offerIds)`** (at most 200 ids; rule `anonymous` for request
+  actors, `system` for jobs, `catalog.diet-facts[-system]`): per published Offer, the facts of its
+  product's PUBLISHED revision. `recorded: false` when the product holds no food facts (never read
+  as "free from anything"). In-process only; search (part 3) and the assistant use it.
+- **What shows.** "Contains" and "may contain" at once (every known allergen code, in the shared
+  list's order, even one the Market no longer offers: hiding a declared allergen is never safe).
+  The complete statement, "free from" and the diet labels only when the facts need no review or the
+  latest decision on these very facts approved them, and no row with them is open
+  (`permissiveFactsShown`). Whether they need review is worked out at read time with the intake's
+  rules (Hassan on PR 1962): a product the intake has not reached yet hides them too; a sampler
+  error counts as drawn; a review state the read did not answer counts as open.
+- **"Free from"** = the Market's allergen list (the active options of the published `food-contains`
+  definition) minus "contains" and the effective "may contain"; only with a complete statement.
+- **Shop level** (decision P2): the seller's `handledAllergensOf` is added to "may contain" on every
+  Offer whose goods are handled on site: any handling but `SEALED_ORIGINAL`, and an Offer with no
+  handling yet (fail closed). If the sellers' read fails, the whole call is `catalog.unavailable`.
+- **Diet labels and the shop level.** An approved "vegan" can show beside a shop-level "may contain
+  milk": a precautionary "may contain" does not cancel a diet declaration (the usual label practice),
+  and "free from" already leaves the shop level out. The buyer's own allergy check (DA4) reads
+  "may contain" separately.
+- **Computed labels** (low-sugar, low-salt, low-carb) come from the nutrition panel and the
+  Market's thresholds (`SettingsFacade.foodDataSettings`); a failed read means no label.
+- **Not here.** The buyer display switch `food-buyer-display` (PR 1967) is applied where the facts
+  are shown (storefront, search filters), not in this facade.
+- **Decided event.** `decideDietReview` appends `catalog.diet-review-decided.v1` (ids and the
+  outcome, aggregate `diet-review` at the row's new version) in the decision's unit, so search
+  re-indexes the product's Offers (DA2 part 3; docs/modules/search/search.md).
+- **Handling event.** A published Offer whose handling changes (`setHandling`, or
+  `applyApprovedChange` of a held change) raises `catalog.offer-handling-changed.v1` (offer id only)
+  at the Offer's next version, so search re-indexes it: the shop-level "may contain" follows the
+  handling. A draft, or a save with the same handling, raises nothing.
+
 
 ## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)
 

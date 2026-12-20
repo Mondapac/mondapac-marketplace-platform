@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { ok, Temporal } from '@mondapac/shared-kernel';
+import { ok, Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -27,6 +27,7 @@ import { MyFileSubmit } from '../../src/modules/sellers/application/use-cases/my
 import { MyFileWithdraw } from '../../src/modules/sellers/application/use-cases/my-file-withdraw.use-case';
 import { ReconcileDecisions } from '../../src/modules/sellers/application/use-cases/reconcile-decisions.use-case';
 import { ReviewApprove } from '../../src/modules/sellers/application/use-cases/review-approve.use-case';
+import { ReviewChecklistRead } from '../../src/modules/sellers/application/use-cases/review-checklist-read.use-case';
 import { ReviewRecordManualCheck } from '../../src/modules/sellers/application/use-cases/review-record-manual-check.use-case';
 import { ReviewReject } from '../../src/modules/sellers/application/use-cases/review-reject.use-case';
 import {
@@ -62,6 +63,9 @@ import { createTestApp } from '../support/test-app';
 import { panelHeaders, TEST_MARKETS } from '../support/test-config';
 import { marketOf } from './persistence-support';
 import { sellerSubmitOwnerTestDatabaseUrl, sellerSubmitTestDatabaseUrl } from './test-database';
+
+/** A version 7 UUID: catalog reads activity ids only in that form. */
+const v7 = (): string => uuidV7(Date.now(), randomBytes(10));
 
 // Sellers slice 5b on PostgreSQL (sellers design 3.1, 6.2, 7.3 to 7.5; data design 3.2, 3.11, 22),
 // for both Market fixtures: the real use cases through the real unit of work. What the in-memory
@@ -757,13 +761,17 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
       return { ...ready, revisionId: revision!.id as string };
     };
     /** ADR-0040 decision 4: an approval needs the seller's main activity (a plain id, no foreign key). */
-    const giveMainActivity = async (sellerId: string) => {
+    const giveMainActivity = async (sellerId: string, activityId: string = v7()) => {
+      await owner.query(
+        `DELETE FROM sellers.seller_business_activities WHERE market_id = $1 AND seller_id = $2`,
+        [code, sellerId],
+      );
       await owner.query(
         `INSERT INTO sellers.seller_business_activities
            (market_id, tenant_id, seller_id, activity_id, is_main, assigned_by, assigned_at)
          SELECT market_id, tenant_id, seller_id, $3::uuid, true, $4::uuid, now()
            FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2`,
-        [code, sellerId, randomUUID(), randomUUID()],
+        [code, sellerId, activityId, randomUUID()],
       );
     };
     const fileRow = async (sellerId: string) =>
@@ -824,6 +832,52 @@ describe.each(TEST_MARKETS)('sellers submission in market %s (database integrati
         [code],
       );
       expect(dead).toEqual([]);
+    });
+
+    it("asks catalog for the review checklist of the seller's activity and records the ticks (phase 5)", async () => {
+      // Its own number: an earlier test's approval holds the shared fixture identifier.
+      const { sellerId, revisionId } = await submitted(
+        code === 'AU'
+          ? validIdentifiers(abnScheme, 11, 1, ['8'], 6)[0]!
+          : validIdentifiers(zzCorpNoScheme, 9, 1, ['8'], 6)[0]!,
+      );
+      const activityId = v7();
+      const item = v7();
+      await owner.query(
+        `INSERT INTO catalog.business_activities
+           (id, market_id, tenant_id, code, status, created_by, created_at, updated_at, version,
+            review_checklist)
+         VALUES ($1, $2, 'default', $3, 'active', $4, now(), now(), 1, $5::jsonb)`,
+        [
+          activityId,
+          code,
+          `chk-${activityId.slice(-12)}`,
+          randomUUID(),
+          JSON.stringify([{ id: item, text: 'Food business registration seen' }]),
+        ],
+      );
+      await giveMainActivity(sellerId, activityId);
+      expect((await manualActive(sellerId, revisionId)).ok).toBe(true);
+
+      expect(await app.get(ReviewApprove).execute(admin(), { sellerId, revisionId })).toEqual({
+        ok: false,
+        error: { code: 'review.checklist-incomplete', missing: [item] },
+      });
+      expect(
+        await app
+          .get(ReviewApprove)
+          .execute(admin(), { sellerId, revisionId, checklistItemIds: [item] }),
+      ).toEqual({ ok: true, value: { decision: 'approved', revisionId } });
+      await settle();
+
+      const { rows } = await sql.query<{ check_code: string; recorded_by_account_id: string }>(
+        `SELECT check_code, recorded_by_account_id FROM sellers.review_checks
+          WHERE market_id = $1 AND seller_id = $2 AND check_code LIKE 'checklist-%'`,
+        [code, sellerId],
+      );
+      expect(rows).toEqual([{ check_code: `checklist-${item}`, recorded_by_account_id: reviewer }]);
+      const read = await app.get(ReviewChecklistRead).execute(admin(), { sellerId, revisionId });
+      expect(read.ok && read.value.activities[0]!.items[0]!.ticked?.byAccountId).toBe(reviewer);
     });
 
     it('makes an approved seller eligible to sell, and narrows it on an open claim conflict (slice 9)', async () => {

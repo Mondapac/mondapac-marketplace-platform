@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
 
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
+// The History card reads its own route (product-revisions.spec.tsx).
+vi.mock('./product-revisions.tsx', () => ({ ProductRevisions: () => null }));
 
 import { TOPIC, published, read, revision } from './fixtures.ts';
 import type { RevisionRead } from './types.ts';

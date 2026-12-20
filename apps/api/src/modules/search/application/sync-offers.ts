@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -11,14 +12,18 @@ import {
   MAX_VARIANT_FACETS,
   type OfferDocument,
 } from '../domain/offer-document';
+import { dietFacetsOf, withoutRawFoodFacets } from '../domain/diet-facets';
 import { categoryNamesOf, composeSearchText } from '../domain/index-names';
 import type { NamedCategory } from '../domain/scope-counts';
 import type { StoreDocument } from '../domain/store-document';
+import type { OfferDietIndexFacts } from './ports/offer-diet-facts';
 import type { FeedFacts } from './ports/offer-feed';
 import type { PublicStore } from './ports/store-directory';
 import { StoreRowConflictError } from './ports/store-document.repository';
 import { sellUnitRefKey, type SellUnitRef, type SellUnitState } from './ports/sell-unit-states';
 import type { SearchDependencies } from './search-dependencies';
+
+const syncLogger = new Logger('SyncOffers');
 
 /** Offers per catalog read (its facade takes at most 200). */
 export const SYNC_BATCH = 200;
@@ -58,7 +63,10 @@ const indexable = (
  * Market's is stored as no price: the price filter compares minor units of one currency. The
  * seller's public store name and the names of the product's categories (all levels, from the live
  * tree) join the searchable text at weight C (search 1a). `cultureCodes` are the cultures the
- * Offer is visible in, as catalog's visibility facade answered (multi-culture package 3a). Pure.
+ * Offer is visible in, as catalog's visibility facade answered (multi-culture package 3a). `diet`
+ * is the Offer's buyer-facing diet and allergen facts from catalog's `dietFacts` (absent: no food
+ * facts): its facets come first, so the facet limit never cuts an allergen, and no facet of a raw
+ * Food facts attribute is kept (DA2 part 3). Pure.
  */
 export function documentOf(
   offerId: Id<'Offer'>,
@@ -72,6 +80,7 @@ export function documentOf(
   states: ReadonlyMap<string, SellUnitState> = new Map(),
   labels: IndexLabels = NO_LABELS,
   cultureCodes: readonly string[] = [],
+  diet?: OfferDietIndexFacts,
 ): OfferDocument | null {
   if (!indexable(facts, eligibleSellers) || facts.name === null) return null;
   const name = clip(facts.name, MAX_NAME);
@@ -91,7 +100,9 @@ export function documentOf(
       labels.storeNames.get(facts.sellerId) ?? null,
       categoryNamesOf(facts.categoryIds, labels.tree),
     ),
-    facetCodes: [...new Set(facts.attributes.facets)].slice(0, MAX_FACET_CODES),
+    facetCodes: [
+      ...new Set([...dietFacetsOf(diet), ...withoutRawFoodFacets(facts.attributes.facets)]),
+    ].slice(0, MAX_FACET_CODES),
     numbers: facts.attributes.numbers,
     variants: facts.variants.slice(0, MAX_DOCUMENT_VARIANTS).map((variant) => {
       const state =
@@ -203,6 +214,26 @@ async function syncBatch(
       ? new Map<Id<'Offer'>, readonly string[]>()
       : await deps.cultures.visibleCodes(context, documented);
   if (cultures === null) throw new Error('search: culture visibility unavailable');
+  // The buyer-facing diet and allergen facts (DA2 part 3), catalog's rule with the shop-level "may
+  // contain". A failed read, or an Offer the answer does not name (catalog no longer read it as
+  // published: a race with a change), throws, so the delivery is retried rather than indexing an
+  // Offer without its allergens.
+  const diets =
+    documented.length === 0
+      ? new Map<Id<'Offer'>, OfferDietIndexFacts | null>()
+      : await deps.diets.dietFacts(context, documented);
+  if (diets === null) throw new Error('search: diet facts unavailable');
+  const unanswered = documented.filter((offerId) => !diets.has(offerId)).length;
+  if (unanswered > 0) {
+    // A count only, so an Offer that stays unanswered (and holds its batch back) can be seen.
+    syncLogger.warn({
+      msg: 'search.diet-facts-missing',
+      offers: unanswered,
+      marketId: market.marketId,
+      correlationId: context.correlationId,
+    });
+    throw new Error('search: diet facts unavailable');
+  }
   const documents: OfferDocument[] = [];
   const removals: Id<'Offer'>[] = [];
   for (const offerId of batch) {
@@ -214,6 +245,7 @@ async function syncBatch(
       states,
       labels,
       cultures.get(offerId) ?? [],
+      diets.get(offerId) ?? undefined,
     );
     if (document === null) removals.push(offerId);
     else documents.push(document);

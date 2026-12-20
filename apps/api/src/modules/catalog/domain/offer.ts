@@ -4,6 +4,7 @@ import {
   OfferChangesRequested,
   OfferCreated,
   OfferDeleted,
+  OfferHandlingChanged,
   OfferListingChanged,
   OfferPublished,
   OfferTagAdded,
@@ -416,6 +417,7 @@ export class Offer {
       version: state.version + 1,
     });
     this.#pendingHistory = { changeKind: 'edited', changedFields: fields, occurredAt: input.now };
+    if (changed && published) this.#raiseHandlingChanged(input.now);
     return ok(fields);
   }
 
@@ -467,7 +469,24 @@ export class Offer {
     this.#assertNoChange('applyApprovedChange');
     this.#state = Object.freeze({ ...next, version: state.version + 1 });
     this.#pendingHistory = { changeKind: 'edited', changedFields: changed, occurredAt: input.now };
+    if (changed.includes('handling')) this.#raiseHandlingChanged(input.now);
     return ok(changed);
+  }
+
+  /**
+   * A live Offer's handling changed (diet and allergen plan, DA2 part 3): whether the seller's
+   * shop-level "may contain" applies to it changed, so search re-indexes it. Ids only.
+   */
+  #raiseHandlingChanged(now: Temporal.Instant): void {
+    const state = this.#state;
+    this.#events.push(
+      OfferHandlingChanged.record({
+        aggregateId: state.id,
+        aggregateVersion: this.#nextEventVersion(),
+        occurredAt: now,
+        payload: { offerId: state.id },
+      }),
+    );
   }
 
   /**

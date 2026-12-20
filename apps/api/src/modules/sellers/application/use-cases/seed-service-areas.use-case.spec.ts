@@ -101,6 +101,18 @@ class MemoryStore implements ServiceAreaStore {
     return Promise.reject(new Error('the seed never switches'));
   }
 
+  insertCreated(): Promise<boolean> {
+    return Promise.reject(new Error('the seed never adds as an admin'));
+  }
+
+  updateArea(): Promise<number | null> {
+    return Promise.reject(new Error('the seed never edits'));
+  }
+
+  archiveArea(): Promise<number | null> {
+    return Promise.reject(new Error('the seed never archives'));
+  }
+
   listHistory(): Promise<readonly ServiceAreaHistoryRow[]> {
     return Promise.resolve([]);
   }

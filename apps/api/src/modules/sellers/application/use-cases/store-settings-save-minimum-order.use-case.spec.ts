@@ -1,6 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { money, Temporal } from '@mondapac/shared-kernel';
-import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type {
+  AuditEntry,
+  CallContext,
+  Id,
+  MarketContext,
+  PendingEvent,
+} from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -70,6 +76,17 @@ function setUp() {
     counterKeys: new HmacRateCounterKeys(new Uint8Array(32).fill(7)),
     clock,
   };
+  const events: PendingEvent[] = [];
+  const allergenDeps = {
+    ...saveDeps,
+    ids,
+    outbox: {
+      append: (_context: CallContext, appended: readonly PendingEvent[]) => {
+        events.push(...appended);
+        return Promise.resolve();
+      },
+    },
+  };
   return {
     clock,
     ids,
@@ -79,7 +96,8 @@ function setUp() {
     deny: () => void (allowed = false),
     read: new StoreSettingsRead(gate, deps),
     save: new StoreSettingsSaveMinimumOrder(gate, saveDeps),
-    saveAllergens: new StoreSettingsSaveHandledAllergens(gate, saveDeps),
+    events,
+    saveAllergens: new StoreSettingsSaveHandledAllergens(gate, allergenDeps),
   };
 }
 type Setup = ReturnType<typeof setUp>;
@@ -397,6 +415,10 @@ describe.each(MARKETS)('sellers handled allergens in $code (DA1)', ({ code }) =>
         after: { allergens: ['milk', 'sesame'] },
       }),
     ]);
+    // Search re-indexes the seller's Offers (DA2 part 3): the seller id only.
+    expect(t.events.map((event) => [event.type, event.aggregateVersion, event.payload])).toEqual([
+      ['sellers.handled-allergens-changed.v1', 1, { sellerId }],
+    ]);
     const read = await t.read.execute(context, {});
     expect(read).toMatchObject({ ok: true, value: { handledAllergens: ['milk', 'sesame'] } });
   });
@@ -413,6 +435,7 @@ describe.each(MARKETS)('sellers handled allergens in $code (DA1)', ({ code }) =>
 
     expect(result).toMatchObject({ ok: true, value: { version: 1 } });
     expect(t.audits).toEqual([]);
+    expect(t.events).toEqual([]);
   });
 
   it.each([

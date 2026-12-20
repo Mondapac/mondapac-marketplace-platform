@@ -19,6 +19,49 @@ export const MANUAL_REGISTER_CHECK = 'manual-register-check';
  */
 export const MANUAL_CHECK_MAX_AGE_DAYS = 30;
 
+/**
+ * The check code of a ticked item of a business activity's review checklist (business activities
+ * v2, phase 5; ADR-0040 decision 4): `checklist-` and the item's id, inside the code pattern of
+ * `review_checks`. The item's text at the time is in the activity's revision history.
+ */
+export const CHECKLIST_CHECK_PREFIX = 'checklist-';
+
+export const checklistCheckCode = (itemId: Id<'ActivityChecklistItem'>): string =>
+  `${CHECKLIST_CHECK_PREFIX}${itemId.toLowerCase()}`;
+
+/** A ticked checklist item of one revision: who ticked it and when. */
+export interface ChecklistTick {
+  readonly itemId: Id<'ActivityChecklistItem'>;
+  readonly recordedByAccountId: Id<'Account'>;
+  readonly recordedAt: Temporal.Instant;
+}
+
+/**
+ * The review checklist rule of an approval (business activities v2, phase 5): every item of every
+ * activity the seller carries must be ticked, and the reviewer names exactly the items they saw.
+ * Pure: `required` is the item ids of the seller's activities now, `given` what the request names.
+ * - an id the seller's checklists do not hold (the page is stale: an item was removed or the
+ *   seller's activities changed) is `review.checklist-changed`;
+ * - a required item not given is `review.checklist-incomplete`, with the missing ids.
+ */
+export function checklistGuard(
+  required: readonly Id<'ActivityChecklistItem'>[],
+  given: readonly Id<'ActivityChecklistItem'>[],
+): Result<
+  void,
+  | { readonly code: 'review.checklist-changed' }
+  | {
+      readonly code: 'review.checklist-incomplete';
+      readonly missing: readonly Id<'ActivityChecklistItem'>[];
+    }
+> {
+  const known = new Set<string>(required.map((id) => id.toLowerCase()));
+  const named = new Set<string>(given.map((id) => id.toLowerCase()));
+  for (const id of named) if (!known.has(id)) return err({ code: 'review.checklist-changed' });
+  const missing = required.filter((id) => !named.has(id.toLowerCase()));
+  return missing.length > 0 ? err({ code: 'review.checklist-incomplete', missing }) : ok(undefined);
+}
+
 /** What the reviewer read in the register by hand (data design 3.3). */
 export const OBSERVED_REGISTER_OUTCOMES = ['active', 'not-found', 'cancelled'] as const;
 export type ObservedRegisterOutcome = (typeof OBSERVED_REGISTER_OUTCOMES)[number];

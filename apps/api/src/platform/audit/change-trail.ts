@@ -80,6 +80,14 @@ export interface ChangeActorSource {
   ): Promise<ReadonlyMap<string, ChangeActorLabel>>;
 }
 
+/** What {@link ChangeActorSource.labelsOf} throws when identity refuses the asker, with its code. */
+export class ChangeActorsRefused extends Error {
+  constructor(readonly code: string) {
+    super(`identity.changeActors refused: ${code}`);
+    this.name = 'ChangeActorsRefused';
+  }
+}
+
 /** Which audit rows are one settings page's changes. */
 export interface ChangeScope {
   /** Actions of the module's own catalogue. */

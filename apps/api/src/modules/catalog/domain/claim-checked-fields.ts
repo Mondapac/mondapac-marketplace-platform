@@ -337,6 +337,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
       'ids, codes, a fingerprint and the admin note (never shown to a buyer or the seller)',
   },
   DietReview: { noCustomerText: 'aggregate class around DietReviewState' },
+  DietFactsReviewState: { noCustomerText: 'a flag and a decision code of the queue' },
   VocabularyOption: {
     noCustomerText:
       'a copy of an AttributeOption read back for the buyer; the labels are checked where the option is saved',
@@ -471,6 +472,13 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText:
       "a seller's value suggestion: ids, status codes, times and the seller's own text, shown to admins only; an approval writes the value's labels through the attribute editor, which claim-checks them",
   },
+  BrandProposalMailFacts: {
+    noCustomerText:
+      'facts of the one mail to a seller about their brand proposal; never shown to buyers',
+  },
+  BrandProposalMail: {
+    noCustomerText: 'the plain-text mail to a seller; never shown to buyers',
+  },
   SuggestionNoticeFacts: {
     noCustomerText: 'facts of the one mail to a seller about a suggestion; never shown to buyers',
   },
@@ -584,6 +592,10 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   TopicLocales: { noCustomerText: 'locale codes' },
   TopicState: { table: 'TOPIC_FIELDS' },
   TopicTerm: { table: 'TOPIC_TERM_FIELDS' },
+  ReviewChecklistItem: {
+    noCustomerText:
+      'an id and the text of a reviewer check of a business activity (admin panel only); refused when it asserts a certification, as the activity names',
+  },
   BusinessActivityState: {
     noCustomerText: 'a business activity as stored; panel-only text, see BusinessActivityContent',
   },
@@ -600,6 +612,10 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   BusinessActivityLabel: {
     noCustomerText:
       'the code, default-locale name and status of a business activity, read from BusinessActivityState; admin panel only',
+  },
+  BusinessActivityReviewChecklist: {
+    noCustomerText:
+      'the label and the review checklist items of a business activity, read from BusinessActivityState (claim-checked when saved); admin panel only',
   },
   RateVerdict: { noCustomerText: 'numbers' },
   SavedFilter: {
@@ -637,6 +653,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
       "a locale, a kind and the product's own stored description detail, read back to its form",
   },
   CatalogBatchTooLarge: { noCustomerText: 'refusal code' },
+  CatalogUnavailable: { noCustomerText: 'refusal code' },
   CategoryAttributeLinkState: { noCustomerText: 'ids, attribute codes and counts; no text' },
   EffectiveAttributes: { noCustomerText: 'ids and attribute codes of a resolution; no text' },
   EffectiveFilter: { noCustomerText: 'an attribute code and a category id; no text' },

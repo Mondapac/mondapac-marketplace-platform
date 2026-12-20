@@ -355,3 +355,57 @@ export class PublicBrandAzBody {
   @ApiProperty({ description: 'True when there are more brands than one answer lists.' })
   truncated!: boolean;
 }
+
+/** One active brand the Brand field of a product form offers (brands v2 phase 4). */
+export class BrandPickItemBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() slug!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The other spelling the text was found in, when the name does not hold it.',
+  })
+  matchedAlias!: string | null;
+}
+
+/** The brand a typed text would be linked to when the product is published. */
+export class BrandPickMatchBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+}
+
+export class BrandPickBody {
+  @ApiProperty({ type: [BrandPickItemBody] }) items!: BrandPickItemBody[];
+  @ApiProperty({
+    type: BrandPickMatchBody,
+    nullable: true,
+    description:
+      'The active brand the text names by the publish rule (exact name, slug, name apart from ' +
+      'case, alias); null when it names none, and with no text.',
+  })
+  match!: BrandPickMatchBody | null;
+}
+
+/** One brand the seller proposed (brands v2 phase 4). */
+export class OwnBrandProposalBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: ['waiting', 'approved', 'turned-down', 'merged', 'archived'] })
+  status!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The admin note, only for a proposal turned down.',
+  })
+  reason!: string | null;
+  @ApiProperty({ format: 'date-time' }) proposedAt!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+
+export class OwnBrandProposalsBody {
+  @ApiProperty({ type: [OwnBrandProposalBody] }) items!: OwnBrandProposalBody[];
+  @ApiProperty() openCount!: number;
+  @ApiProperty() maxOpen!: number;
+  @ApiProperty() hasOwnBrandProduct!: boolean;
+}

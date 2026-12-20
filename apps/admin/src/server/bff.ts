@@ -273,6 +273,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The product tags (catalog topics; query: `status`, `group`, `q`, `search`, `afterId`, `limit`,
     // `page`, `pageSize`, `paging`, `sort`, `direction`).
     'catalog/admin/topics',
+    // The Brand field of the platform product form (brands v2 phase 4; query: `search`, `limit`):
+    // active brands and the brand the typed text would be linked to.
+    'catalog/admin/brand-picker',
     // The attributes (catalog; query: `search`, `type`, `status`, `usedIn`, `missing`, `afterId`,
     // `limit`) and the feature sets (attribute families), read only (attributes package A1).
     'catalog/admin/attributes',
@@ -304,6 +307,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // risk-based Offer approval slice 6; codes and labels only, never the note).
     'catalog/admin/offer-post-reviews',
     'catalog/admin/offer-post-reviews/export',
+    // The Diet review queue of food facts as a super list and as a file (catalog, diet and
+    // allergen DA3; ids, codes and names only, never a food value or the note).
+    'catalog/admin/diet-reviews',
+    'catalog/admin/diet-reviews/export',
     // Requests to turn off Material waiting for a second administrator (attributes A2 part 3).
     'catalog/admin/attribute-relaxations',
     // Requests to archive a Material attribute waiting for a second administrator (attributes A8).
@@ -580,6 +587,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'sellers/admin/sellers/export',
     // The names of one service area, set or restored (sellers, ADR-0041).
     'sellers/admin/service-areas/names',
+    // A new service area (step-up), and the Add/Edit area form's Check, which writes nothing
+    // (sellers, ADR-0060 phase 3).
+    'sellers/admin/service-areas',
+    'sellers/admin/service-areas/check',
     // Add a buyer language to the Market as a Draft (languages, ADR-0057). Publishing is not
     // relayed yet (build phase 10); remove and history are by code (PAGE_ROUTES).
     'languages/admin/languages',
@@ -826,6 +837,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/offer-post-reviews/:id/approve',
     'catalog/admin/offer-post-reviews/:id/take-down',
     'catalog/admin/offer-post-reviews/bulk-approve',
+    // Approve or reject the food facts of a Diet review row, or approve up to 50 (DA3).
+    'catalog/admin/diet-reviews/:id/approve',
+    'catalog/admin/diet-reviews/:id/reject',
+    'catalog/admin/diet-reviews/bulk-approve',
     // Approve or send back a pending product version, naming the version seen (catalog, product
     // version review); take a photo down with a reason (cannot be undone).
     'catalog/admin/products/:id/revisions/:id/approve',
@@ -1140,6 +1155,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/offer-changes/:id',
     // One post-publication review row, with its note for an admin holding the approve key (slice 6).
     'catalog/admin/offer-post-reviews/:id',
+    // One Diet review row with the food facts it is about (the note for a decider only).
+    'catalog/admin/diet-reviews/:id',
     'catalog/admin/sellers/:id/review-standing',
     'sellers/admin/:id/offer-review',
     // One system request with its values and its history (system-requests).
@@ -1222,6 +1239,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/categories/:id/revisions',
     'catalog/admin/categories/:id/changes',
     'catalog/admin/categories/:id/changes/export',
+    // The revisions of a seller product, for the version review's History card (phase 4).
+    'catalog/admin/products/:id/revision-history',
     'catalog/admin/feature-sets/:id',
     // The feature set and filters of one category, with what it ends up with (attributes A4).
     'catalog/admin/categories/:id/attribute-links',
@@ -2132,6 +2151,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
+  'catalog/admin/brand-picker': ['search', 'limit'],
   'catalog/admin/topics': [
     'status',
     'group',
@@ -2199,6 +2219,32 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'openedFrom',
     'openedTo',
     'q',
+  ],
+  'catalog/admin/diet-reviews': [
+    'status',
+    'reasons',
+    'sellerId',
+    'scope',
+    'openedFrom',
+    'openedTo',
+    'q',
+    'page',
+    'pageSize',
+    'paging',
+    'sort',
+    'direction',
+  ],
+  'catalog/admin/diet-reviews/export': [
+    'format',
+    'status',
+    'reasons',
+    'sellerId',
+    'scope',
+    'openedFrom',
+    'openedTo',
+    'q',
+    'sort',
+    'direction',
   ],
   'catalog/admin/offer-changes/export': [
     'format',
@@ -2315,6 +2361,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   'catalog/admin/reports/products-missing-details/export': [
     'format',
+    'details',
     'sellerId',
     'familyCode',
     'q',
@@ -2322,6 +2369,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'direction',
   ],
   'catalog/admin/reports/products-missing-details': [
+    'details',
     'sellerId',
     'familyCode',
     'afterId',
@@ -2361,6 +2409,10 @@ const OFFER_REVIEW_REASONS_LIST =
 /** The reasons of a post-publication review row (`reasons` of its list), comma-separated. */
 const POST_REVIEW_REASONS_LIST =
   /^(sample|price-no-reference|price-reference-unavailable|price-recheck-outside|preview-contact-text)(,(sample|price-no-reference|price-reference-unavailable|price-recheck-outside|preview-contact-text)){0,4}$/;
+const DIET_REVIEW_REASON =
+  '(legal-claim|high-risk-allergen|animal-free-claim|energy-mismatch|sample|buyer-report|label-mismatch)';
+/** The Diet review `reasons` filter: one to seven known codes, comma-separated. */
+const DIET_REVIEW_REASONS_LIST = new RegExp(`^${DIET_REVIEW_REASON}(,${DIET_REVIEW_REASON}){0,6}$`);
 /** An instant as the API takes it: ISO 8601 date and time with a zone (`Z` or an offset). */
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/;
 /** At most 200 ids, the cap of a selection. */
@@ -3213,6 +3265,33 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(opened|decided)$/,
     direction: /^(asc|desc)$/,
   },
+  'catalog/admin/diet-reviews': {
+    status: /^(open|approved|rejected|superseded|all)$/,
+    reasons: DIET_REVIEW_REASONS_LIST,
+    sellerId: UUID,
+    scope: /^(platform|seller)$/,
+    openedFrom: ISO_INSTANT,
+    openedTo: ISO_INSTANT,
+    q: QUEUE_SEARCH_TEXT,
+    // The API takes pages 1 to 20 of 1 to 50 rows.
+    page: /^([1-9]|1[0-9]|20)$/,
+    pageSize: /^([1-9]|[1-4][0-9]|50)$/,
+    paging: /^(pages|prev-next)$/,
+    sort: /^(opened|decided)$/,
+    direction: /^(asc|desc)$/,
+  },
+  'catalog/admin/diet-reviews/export': {
+    format: /^(csv|xlsx)$/,
+    status: /^(open|approved|rejected|superseded|all)$/,
+    reasons: DIET_REVIEW_REASONS_LIST,
+    sellerId: UUID,
+    scope: /^(platform|seller)$/,
+    openedFrom: ISO_INSTANT,
+    openedTo: ISO_INSTANT,
+    q: QUEUE_SEARCH_TEXT,
+    sort: /^(opened|decided)$/,
+    direction: /^(asc|desc)$/,
+  },
   'catalog/admin/offer-post-reviews/export': {
     format: /^(csv|xlsx)$/,
     status: /^(open|approved|taken-down|all)$/,
@@ -3413,6 +3492,10 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     // The API's own cursor: epoch milliseconds of the record, a dot and the entry id.
     cursor: /^[0-9]{1,15}\.[0-9a-f-]{36}$/,
   },
+  'catalog/admin/products/:id/revision-history': {
+    before: /^([2-9]|[1-9][0-9]{1,8})$/,
+    limit: /^([1-9]|[1-4][0-9]|50)$/,
+  },
   'catalog/admin/attributes/:id/revisions': {
     after: /^[0-9]{1,9}$/,
     limit: /^([1-9]|[1-4][0-9]|50)$/,
@@ -3577,6 +3660,9 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(code|status|created|updated|sellers)$/,
     direction: /^(asc|desc)$/,
   },
+  'catalog/admin/brand-picker': {
+    limit: /^[0-9]{1,2}$/,
+  },
   'catalog/admin/topics': {
     status: /^(active|archived)$/,
     group: /^(occasion|cuisine|use)$/,
@@ -3592,6 +3678,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   'catalog/admin/reports/products-missing-details/export': {
     format: /^(csv|xlsx)$/,
+    details: /^(required|food)$/,
     sellerId: UUID,
     familyCode: /^[a-z][a-z0-9_-]{0,63}$/,
     q: SEARCH_TEXT,
@@ -3599,6 +3686,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     direction: /^(asc|desc)$/,
   },
   'catalog/admin/reports/products-missing-details': {
+    details: /^(required|food)$/,
     sellerId: UUID,
     familyCode: /^[a-z][a-z0-9_-]{0,63}$/,
     limit: /^[0-9]{1,3}$/,
@@ -3700,6 +3788,7 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'limit',
     'cursor',
   ],
+  'catalog/admin/products/:id/revision-history': ['before', 'limit'],
   'catalog/admin/attributes/:id/revisions': ['after', 'limit', 'bulkOnly'],
   'catalog/admin/attributes/:id/changes': [
     'group',
@@ -4036,6 +4125,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // How many buyers keep the language: the Turn off impact line (manage key; a count only).
     'languages/admin/languages/:language/turn-off-impact',
     'languages/admin/languages/:language/legal-sign-offs/:signOff/file',
+    // One service area as the Edit area form loads it (sellers, ADR-0060 phase 3).
+    'sellers/admin/service-areas/:area/form',
   ],
   // The page's settings, replaced as a whole (a draft change; publishing is another route).
   PUT: [
@@ -4045,6 +4136,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/pages/:page/slots/:slot/order',
     // A Seller sign-up or Delivery switch of one service area (sellers, ADR-0060 phase 2; step-up).
     'sellers/admin/service-areas/:area/switch',
+    // One service area saved: name, region and postcodes (ADR-0060 phase 3; step-up).
+    'sellers/admin/service-areas/:area',
   ],
   POST: [
     // A module added to a slot.
@@ -4063,6 +4156,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'languages/admin/languages/:language/turn-off',
     'languages/admin/languages/:language/legal-sign-offs',
     'languages/admin/languages/:language/native-review',
+    // One service area archived (sellers, ADR-0060 phase 3; step-up).
+    'sellers/admin/service-areas/:area/archive',
   ],
   // A module removed from a slot.
   DELETE: ['storefront/admin/pages/:page/slots/:slot/modules/:placement'],

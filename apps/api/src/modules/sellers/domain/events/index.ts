@@ -157,6 +157,19 @@ export const SellerActivityChangeRequestDecided = defineEvent({
 });
 
 /**
+ * A seller changed the allergens handled on site (diet and allergen plan, decision P2), which
+ * catalog applies as "may contain" to the seller's Offers handled on site. The seller id only: a
+ * consumer reads the list through the facade. Its own aggregate id at version 1 (the store
+ * profile's version belongs to its published texts). Consumer: search, to re-index the seller's
+ * Offers so their allergen facets follow (DA2 part 3).
+ */
+export const HandledAllergensChangedEvent = defineEvent({
+  type: 'sellers.handled-allergens-changed.v1',
+  aggregateType: 'handled-allergens',
+  payload: { sellerId: eventField.id() },
+});
+
+/**
  * Every event sellers publishes, declared with `defineEvent` and registered with the event
  * catalogue by `SellersModule`. Each new type changes the catalogue snapshot
  * (`apps/api/test/contracts/event-catalogue.snapshot.json`).
@@ -173,4 +186,5 @@ export const SELLERS_EVENTS: readonly EventDefinition[] = [
   SellerCategoryProposalsGranted,
   SellerCategoryProposalsRevoked,
   SellerCultureStatusChanged,
+  HandledAllergensChangedEvent,
 ];

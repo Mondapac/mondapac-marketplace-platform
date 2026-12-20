@@ -42,3 +42,32 @@ export interface BusinessActivityLabels {
 }
 
 export const BUSINESS_ACTIVITY_LABELS = Symbol('BUSINESS_ACTIVITY_LABELS');
+
+/** The review checklist of one activity (business activities v2, phase 5). */
+export interface ActivityReviewChecklist {
+  readonly code: string;
+  readonly name: string;
+  readonly active: boolean;
+  /** In display order; empty when the activity has none. */
+  readonly items: readonly { readonly id: Id<'ActivityChecklistItem'>; readonly text: string }[];
+}
+
+/**
+ * The review checklist of activities in any status (ADR-0040 decision 4: what a reviewer ticks
+ * when approving a seller in the activity), over catalog's `businessActivityReviewChecklists`.
+ * The same late-bound object as {@link BusinessActivityDirectory}. Unavailable answers no partial
+ * map (the approval is refused: fail closed); an unknown id is absent.
+ */
+export interface BusinessActivityChecklists {
+  checklistsOf(
+    context: CallContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'BusinessActivity'>, ActivityReviewChecklist>,
+      BusinessActivityDirectoryUnavailable
+    >
+  >;
+}
+
+export const BUSINESS_ACTIVITY_CHECKLISTS = Symbol('BUSINESS_ACTIVITY_CHECKLISTS');

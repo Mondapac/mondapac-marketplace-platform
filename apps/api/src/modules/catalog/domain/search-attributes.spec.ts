@@ -44,6 +44,39 @@ describe('buildSearchAttributes', () => {
     expect(facts.searchText).toBe('Al Safa Alsafa 1 kg');
   });
 
+  it('never indexes a Food facts attribute, even marked searchable and a filter (DA2 part 3)', () => {
+    const diet = definition({
+      dataType: 'multi-select',
+      options: options([['gluten-free', 'Gluten free', null]]),
+    });
+    const facts = buildSearchAttributes({
+      values: {
+        'food-diet': ['gluten-free'],
+        'food-allergen-statement-complete': true,
+        'food-ingredients': 'Rice, salt',
+        'food-sugars': '3',
+        'old-diet': 'gluten-free',
+      },
+      definitions: new Map<string, SearchDefinition>([
+        ['food-diet', diet],
+        ['food-allergen-statement-complete', definition({ dataType: 'boolean' })],
+        ['food-ingredients', definition({ dataType: 'text' })],
+        ['food-sugars', definition({ dataType: 'decimal' })],
+        // A merge into a Food facts attribute adds nothing either.
+        [
+          'old-diet',
+          definition({
+            dataType: 'select',
+            mergedInto: { code: 'food-diet', options: new Map([['gluten-free', 'gluten-free']]) },
+          }),
+        ],
+      ]),
+      brand: null,
+      locale: 'en-AU',
+    });
+    expect(facts).toEqual({ searchText: '', facets: [], numbers: {} });
+  });
+
   it('follows a merged option to its target', () => {
     const facts = buildSearchAttributes({
       values: { 'pack-size': 'kg2' },

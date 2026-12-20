@@ -74,7 +74,9 @@ export class ReviewDecisionController {
     description:
       'Approves pending revision N. Refused while the register blocks it (a definite negative, ' +
       'or no current active result and no manual check recorded) and when another seller of the ' +
-      'Market holds the business number. Needs identity.seller-access.approve.',
+      'Market holds the business number, and until every review checklist item of the ' +
+      "seller's business activities is named in checklistItemIds. Needs " +
+      'identity.seller-access.approve.',
   })
   @ApiParam({ name: 'sellerId', description: 'The seller id (UUID).' })
   @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
@@ -92,7 +94,9 @@ export class ReviewDecisionController {
     type: SellersErrorBody,
     description:
       `${CONFLICTS}, review.register-negative, review.manual-register-check-required, ` +
-      'review.identifier-claimed, review.activity-required, seller-access.owner-unverified',
+      'review.identifier-claimed, review.activity-required, review.checklist-incomplete ' +
+      '(details.missing: the item ids left), review.checklist-changed, ' +
+      'seller-access.owner-unverified',
   })
   @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })
   @ApiServiceUnavailableResponse({

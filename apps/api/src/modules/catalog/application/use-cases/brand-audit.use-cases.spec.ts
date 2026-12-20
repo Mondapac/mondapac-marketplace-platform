@@ -14,6 +14,7 @@ import {
   MemoryBrandImages,
   MemoryBrands,
 } from '../../../../../test/support/catalog-brand-fakes';
+import { RecordingOutbox } from '../../../../../test/support/catalog-tag-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { AuthorisationCheck } from '../../../../platform/authz';
@@ -77,6 +78,7 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
     },
   };
   const clock = new FixedClock(T0);
+  let outbox = new RecordingOutbox();
   const ids = new SequenceIdGenerator(clock);
 
   const build = () => {
@@ -87,6 +89,7 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
       brandImages: new MemoryBrandImages(),
       clock,
       audit,
+      outbox,
       contentFilter: new ContentFilter(markets),
     };
     return {
@@ -107,6 +110,7 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
 
   beforeEach(() => {
     brands = new MemoryBrands();
+    outbox = new RecordingOutbox();
     audits = [];
   });
 
@@ -265,6 +269,66 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
       targetId: id(4),
       after: { sourceCount: 1, aliasesAdded: answer.value.aliasesAdded.length },
     });
+  });
+
+  it('publishes the decision of a seller proposal: approved, turned down or merged', async () => {
+    brands.seed(brandState(id(10), 'Kiri Tea', { status: 'draft', proposedBySellerId: SELLER }));
+    brands.seed(brandState(id(11), 'Kiri Leaf', { status: 'draft', proposedBySellerId: SELLER }));
+    brands.seed(brandState(id(12), 'Kiri Co', { status: 'draft', proposedBySellerId: SELLER }));
+    brands.seed(brandState(id(13), 'Kiri'));
+    const use = build();
+
+    expect((await use.approve.execute(context(), { brandId: id(10), version: 1 })).ok).toBe(true);
+    expect((await use.archive.execute(context(), { brandId: id(11), version: 1 })).ok).toBe(true);
+    const merged = await use.merge.execute(context(), {
+      brandId: id(13),
+      sourceBrandIds: [id(12)],
+    });
+    expect(merged.ok).toBe(true);
+
+    expect(outbox.appended.map((event) => [event.type, event.payload])).toEqual([
+      [
+        'catalog.brand-proposal-decided.v1',
+        { brandId: id(10), sellerId: SELLER, outcome: 'approved' },
+      ],
+      [
+        'catalog.brand-proposal-decided.v1',
+        { brandId: id(11), sellerId: SELLER, outcome: 'turned-down' },
+      ],
+      [
+        'catalog.brand-proposal-decided.v1',
+        { brandId: id(12), sellerId: SELLER, outcome: 'merged' },
+      ],
+    ]);
+    expect(outbox.appended.map((event) => event.aggregateVersion)).toEqual([2, 2, 2]);
+  });
+
+  it('publishes nothing for a brand no seller proposed, or one already live', async () => {
+    brands.seed(brandState(id(14), 'Admin Draft', { status: 'draft' }));
+    brands.seed(brandState(id(15), 'Live Co', { proposedBySellerId: SELLER }));
+    brands.seed(brandState(id(16), 'Target'));
+    const use = build();
+
+    expect((await use.approve.execute(context(), { brandId: id(14), version: 1 })).ok).toBe(true);
+    expect((await use.archive.execute(context(), { brandId: id(15), version: 1 })).ok).toBe(true);
+    brands.seed(brandState(id(17), 'Live Two', { proposedBySellerId: SELLER }));
+    const merged = await use.merge.execute(context(), {
+      brandId: id(16),
+      sourceBrandIds: [id(17)],
+    });
+    expect(merged.ok).toBe(true);
+
+    expect(outbox.appended).toHaveLength(0);
+  });
+
+  it('links the unbranded published products that name an approved brand', async () => {
+    brands.seed(brandState(id(18), 'Kiri Tea', { status: 'draft', proposedBySellerId: SELLER }));
+    brands.unbranded.set(`${code}:kiri tea`, 2);
+
+    const answer = await build().approve.execute(context(), { brandId: id(18), version: 1 });
+    expect(answer.ok).toBe(true);
+
+    expect(brands.unbranded.get(`${code}:kiri tea`) ?? 0).toBe(0);
   });
 
   it('records one row per brand of a group kept apart', async () => {

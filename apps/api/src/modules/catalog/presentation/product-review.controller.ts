@@ -8,6 +8,7 @@ import {
   Logger,
   Param,
   Post,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
@@ -21,6 +22,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -36,6 +38,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { ProductRevisionAdminRead } from '../application/use-cases/revision-review-read.use-case';
+import { ProductRevisionHistoryAdmin } from '../application/use-cases/product-revision-history.use-case';
 import { ProductRevisionApprove } from '../application/use-cases/product-revision-approve.use-case';
 import { ProductRevisionRequestChanges } from '../application/use-cases/product-revision-request-changes.use-case';
 import { closedBody, refusalWith } from './http-answers';
@@ -43,6 +46,7 @@ import {
   ProductRevisionAdminReadDto,
   ProductRevisionApproveRequest,
   ProductRevisionDecided,
+  ProductRevisionHistoryBody,
   ProductRevisionRequestChangesRequest,
 } from './product-review.dto';
 import { ApiErrorBody } from './platform-product.dto';
@@ -93,7 +97,48 @@ export class ProductReviewController {
     private readonly readRevision: ProductRevisionAdminRead,
     private readonly approveRevision: ProductRevisionApprove,
     private readonly requestChanges: ProductRevisionRequestChanges,
+    private readonly history: ProductRevisionHistoryAdmin,
   ) {}
+
+  @Get('products/:productId/revision-history')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'List the revisions of a seller product, newest first',
+    description:
+      'Needs catalog.product.view. Each revision with who sent it (an admin by display name, the ' +
+      'shop as `seller`, an admin acting as the seller named and flagged), when, its ' +
+      'sensitive-change codes, whether it is the published or pending one, and its decision with ' +
+      'who made it. Keyset paged: `before` is the `next` of the last page, `limit` 1 to 50 ' +
+      "(default 20); `total` counts all. No account id and no reviewer's words.",
+  })
+  @ApiParam({ name: 'productId', format: 'uuid' })
+  @ApiQuery({ name: 'before', required: false })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiOkResponse({ type: ProductRevisionHistoryBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({
+    type: ApiErrorBody,
+    description: 'product.not-found (also a PLATFORM product)',
+  })
+  @ApiServiceUnavailableResponse({
+    type: ApiErrorBody,
+    description: 'access.unavailable (also when the names of the people cannot be read)',
+  })
+  async revisionHistory(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('productId') productId: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<ProductRevisionHistoryBody> {
+    const result = await this.history.execute(context, { ...query, productId });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as ProductRevisionHistoryBody)
+      : refusalWith(PRODUCT_REVIEW_STATUS, result.error, response, context);
+    return this.settle('catalog.product-revision-history', context, outcome);
+  }
 
   @Get('products/:productId/revisions/:revisionId')
   @Header('Cache-Control', 'no-store')

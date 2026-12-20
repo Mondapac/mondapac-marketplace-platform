@@ -2,7 +2,9 @@
 
 import { Badge, Banner, Button, Menu, SettingsPage, SettingsSection, Switch } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { ArchiveDialog } from './archive-dialog.tsx';
 import { EditNamesDialog } from './edit-names-dialog.tsx';
 import { languageLabel } from './errors.ts';
 import { HistoryDialog } from './history-dialog.tsx';
@@ -11,7 +13,9 @@ import { callApi } from '../api/client.ts';
 import {
   AREA_SWITCHES_PATH,
   AREAS_PATH,
+  editAreaHref,
   entryLabel,
+  NEW_AREA_HREF,
   ROW_ACTIONS,
   type AreaNames,
   type AreaRow,
@@ -28,7 +32,8 @@ const SHOWN_ENTRIES = 4;
  * Settings › Service areas: every area with its names, postcodes, sellers and its two switches
  * (ADR-0060 phase 2). An admin who may edit names changes them; one who holds the manage key
  * switches seller sign-up and delivery, each after a confirm dialog and a two-step code. The
- * History button shows the newest changes. Without the switches (their read failed) the names
+ * History button shows the newest changes. With the manage key the admin also adds an area, opens
+ * one area's Edit area page and archives an area (phase 3). Without the switches (their read failed) the names
  * still show, with a notice.
  */
 export function ServiceAreaNamesPanel({
@@ -47,6 +52,8 @@ export function ServiceAreaNamesPanel({
   const [editing, setEditing] = useState<string | null>(null);
   const [asked, setAsked] = useState<AskedSwitch | null>(null);
   const [history, setHistory] = useState(false);
+  const [archiving, setArchiving] = useState<string | null>(null);
+  const router = useRouter();
   const editingArea = areas.find((area) => area.code === editing) ?? null;
   // A names save answers the names row only: the switches keep what the switches read said.
   const replace = (next: AreaRow) =>
@@ -91,9 +98,19 @@ export function ServiceAreaNamesPanel({
     if (result.ok) setAreas(result.body.areas);
   };
   const known = (area: AreaRow) => ROW_ACTIONS.some((id) => area.actions.includes(id));
-  const hasActions = areas.some(known);
+  // The manage key adds Edit area and Archive to every row the switches read returned.
+  const managed = (area: AreaRow) => canManage && switchOf(area.code) !== null;
+  const hasActions = areas.some((area) => known(area) || managed(area));
+  const archivingRow = archiving === null ? null : switchOf(archiving);
+  const archivingArea = areas.find((area) => area.code === archiving) ?? null;
+  const archived = (code: string) => {
+    setAreas((all) => all.filter((area) => area.code !== code));
+    setSwitches((all) =>
+      all === null ? all : { ...all, areas: all.areas.filter((row) => row.code !== code) },
+    );
+  };
   // With no rows nothing says what the caller may do, so the neutral intro is shown.
-  const readOnly = areas.length > 0 && !hasActions;
+  const readOnly = areas.length > 0 && !areas.some(known) && !canManage;
 
   const ask = (area: AreaRow, row: AreaSwitchRow, which: AreaSwitchName, on: boolean) =>
     setAsked({ area: row, name: nameOfArea(area), which, on });
@@ -128,9 +145,16 @@ export function ServiceAreaNamesPanel({
     <SettingsPage
       title={t('title')}
       actions={
-        <Button variant="secondary" onClick={() => setHistory(true)}>
-          {t('history.open')}
-        </Button>
+        <>
+          <Button variant="secondary" onClick={() => setHistory(true)}>
+            {t('history.open')}
+          </Button>
+          {canManage ? (
+            <Button variant="primary" onClick={() => router.push(NEW_AREA_HREF)}>
+              {t('add')}
+            </Button>
+          ) : null}
+        </>
       }
     >
       <SettingsSection title={t('section')} description={description}>
@@ -231,15 +255,38 @@ export function ServiceAreaNamesPanel({
                         </td>
                         {hasActions ? (
                           <td className="px-3 py-3 align-top max-sm:absolute max-sm:end-2 max-sm:top-2 max-sm:p-0">
-                            {known(area) ? (
+                            {known(area) || managed(area) ? (
                               <Menu
                                 label={t('actions-for', { name: label })}
                                 items={[
-                                  {
-                                    id: 'edit-names',
-                                    label: t('edit'),
-                                    onSelect: () => setEditing(area.code),
-                                  },
+                                  ...(managed(area)
+                                    ? [
+                                        {
+                                          id: 'edit-area',
+                                          label: t('edit-area'),
+                                          onSelect: () => router.push(editAreaHref(area.code)),
+                                        },
+                                      ]
+                                    : []),
+                                  ...(known(area)
+                                    ? [
+                                        {
+                                          id: 'edit-names',
+                                          label: t('edit'),
+                                          onSelect: () => setEditing(area.code),
+                                        },
+                                      ]
+                                    : []),
+                                  ...(managed(area)
+                                    ? [
+                                        {
+                                          id: 'archive',
+                                          label: t('archive.open'),
+                                          tone: 'critical' as const,
+                                          onSelect: () => setArchiving(area.code),
+                                        },
+                                      ]
+                                    : []),
                                 ]}
                               />
                             ) : null}
@@ -272,6 +319,17 @@ export function ServiceAreaNamesPanel({
           csrfToken={csrfToken}
           onClose={() => setAsked(null)}
           onSwitched={switched}
+          onStale={() => void reloadSwitches()}
+        />
+      )}
+      {archivingRow === null || archivingArea === null ? null : (
+        <ArchiveDialog
+          key={archivingRow.code}
+          area={archivingRow}
+          name={nameOfArea(archivingArea)}
+          csrfToken={csrfToken}
+          onClose={() => setArchiving(null)}
+          onArchived={archived}
           onStale={() => void reloadSwitches()}
         />
       )}

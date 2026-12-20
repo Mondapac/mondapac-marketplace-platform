@@ -157,3 +157,31 @@ export class ReviewReadBody {
   })
   decisionInProgress!: boolean;
 }
+
+export class ReviewChecklistTickBody {
+  @ApiProperty({ format: 'uuid' }) byAccountId!: string;
+  @ApiProperty({ format: 'date-time' }) at!: string;
+}
+
+export class ReviewChecklistItemBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() text!: string;
+  @ApiProperty({ type: ReviewChecklistTickBody, nullable: true })
+  ticked!: ReviewChecklistTickBody | null;
+}
+
+export class ReviewChecklistActivityBody {
+  @ApiProperty({ format: 'uuid' }) activityId!: string;
+  @ApiProperty({ type: String, nullable: true }) code!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Null when catalog no longer has it.' })
+  name!: string | null;
+  @ApiProperty() active!: boolean;
+  @ApiProperty({ description: "The seller's main activity." }) main!: boolean;
+  @ApiProperty({ type: [ReviewChecklistItemBody] }) items!: ReviewChecklistItemBody[];
+}
+
+export class ReviewChecklistBody {
+  @ApiProperty({ type: [ReviewChecklistActivityBody], description: 'Main activity first.' })
+  activities!: ReviewChecklistActivityBody[];
+  @ApiProperty({ description: 'How many items an approval must name.' }) required!: number;
+}

@@ -161,7 +161,8 @@
     "deletion-requests": "Deletion requests",
     "customer-attributions": "Suspicious attributions",
     "offer-reviews": "Offer reviews",
-    "translations": "Translations"
+    "translations": "Translations",
+    "diet-reviews": "Diet reviews"
   },
   "home": {
     "title": "Dashboard",
@@ -3552,7 +3553,7 @@
         "hidden": "Sellers and customers don't see this type yet.",
         "proposed-by-you": "Proposed by you",
         "proposed-by-other": "Proposed by another admin",
-        "on": "on {date} (UTC)",
+        "on": "on",
         "reason": "Reason",
         "no-issuer": "No issuer of this type is active. Certificates of this type can't be approved until one is.",
         "add-issuer": "Add an issuer",
@@ -3580,7 +3581,8 @@
             "button": "Withdraw proposal",
             "body": "The proposal is closed and the code can't be used again."
           }
-        }
+        },
+        "utc": "{time} UTC"
       }
     }
   },
@@ -6771,6 +6773,15 @@
       }
     },
     "productForm": {
+      "brand": {
+        "help": "Pick the brand from the list. If it is not there, type it as it is written on the pack.",
+        "list": "Brands in the list",
+        "loading": "Finding brands…",
+        "alias": "Also written as {alias}",
+        "linked": "Linked to the brand {name}.",
+        "will-link": "Will be linked to the brand {name}.",
+        "unlinked": "Not in the brand list. The text is kept and shows on Unlinked names."
+      },
       "back": "Back to products",
       "loading": "Loading the product",
       "load-failed": "The product could not be loaded.",
@@ -8010,16 +8021,12 @@
         "title": "History",
         "none": "No history yet.",
         "entry": "Revision {number}",
-        "this": "this version",
-        "sent": "{kind} by {author}, {at}",
+        "this": "This version",
         "kind": {
           "submission": "Submitted",
-          "revert": "Reverted",
-          "tax-override": "Tax change"
-        },
-        "author": {
-          "seller": "the seller",
-          "admin": "an admin"
+          "revert": "Reverted to an earlier version",
+          "tax-override": "Tax category set",
+          "category-override": "Category set"
         },
         "waiting": "Waiting for review",
         "outcome": {
@@ -8027,7 +8034,61 @@
           "changes-requested": "Sent back",
           "superseded": "Replaced"
         },
-        "reason": "reason: {reason}"
+        "live": "Live",
+        "loading": "Loading the history",
+        "failed": "The history could not be loaded.",
+        "retry": "Try again",
+        "load-more": "Show older",
+        "more-failed": "Older revisions could not be loaded. Try again.",
+        "showing": "Showing {shown} of {total, plural, one {# revision} other {# revisions}}",
+        "compare": "Compare with published",
+        "summary": {
+          "created": "Created",
+          "created-with": "Created · {fields}",
+          "details": "Details changed",
+          "changed": "Changed: {fields}"
+        },
+        "fact": {
+          "decision": "Decision",
+          "reason": "Reason"
+        },
+        "who": {
+          "seller": "The seller",
+          "system": "Platform",
+          "platform": "Mondapac team",
+          "former": "Former admin",
+          "acting": "{name} for the seller"
+        },
+        "list": "Revisions of this product",
+        "decision": {
+          "by": "{outcome} by {who}",
+          "auto": "Published automatically",
+          "superseded": {
+            "resubmitted": "Replaced by a newer revision",
+            "withdrawn": "Withdrawn by {who}",
+            "promoted": "Replaced when the product moved to the platform catalogue",
+            "matched": "Replaced when the product was matched to a platform product"
+          }
+        },
+        "field": {
+          "platform-categories": "category",
+          "tax-category": "tax category",
+          "name": "name",
+          "primary-image": "main photo",
+          "image-added-or-replaced": "new photos",
+          "variant-removed": "removed variants",
+          "gtin-changed": "variant barcodes (GTIN)",
+          "topics-changed": "tags",
+          "axis-added": "new variant options"
+        },
+        "who-in": {
+          "seller": "the seller",
+          "system": "the platform",
+          "platform": "the Mondapac team",
+          "former": "a former admin"
+        },
+        "no-decision": "Not reviewed",
+        "pending": "Not decided yet"
       },
       "topic-archived": "{name} (archived)"
     },
@@ -11631,6 +11692,7 @@
           "change": "change a seller's Offer review stop"
         },
         "service-area": {
+          "save": "add, edit or archive a service area",
           "switch": "switch seller sign-up or delivery of a service area"
         }
       },
@@ -16194,13 +16256,13 @@
       "body": "You can view attributes. Ask a Platform Administrator to change them."
     },
     "missing-details": {
-      "label": "Products missing required details",
+      "label": "Products missing details",
       "storage-temperature": "Storage temperature",
       "loading": "Loading products",
       "load-error": "We could not load the report.",
       "info": {
         "title": "These products stay on sale",
-        "body": "These products lack a detail that is now asked for, such as a required attribute or the storage temperature. The seller is refused at the next submit until it is filled."
+        "body": "These products lack a detail that is now asked for. Required details, such as a required attribute or the storage temperature, must be filled before the seller’s next submit is accepted. Food data gaps, such as an incomplete allergen list or a missing nutrition panel, never block a submit."
       },
       "unreadable": {
         "title": "Some attribute sets could not be read",
@@ -16266,11 +16328,12 @@
         "preview-lead": "We have added new required details for some product categories. The products below are still on sale, and nothing changes for buyers right now. The next time you update one of them, you will need to fill in these details:"
       },
       "list": {
-        "title": "Products missing required details",
-        "intro": "Published products that lack a detail now asked for, such as a required attribute or the storage temperature. They stay on sale; the seller is refused at the next submit until it is filled.",
+        "title": "Products missing details",
+        "intro": "These products lack a detail that is now asked for. Required details, such as a required attribute or the storage temperature, must be filled before the seller’s next submit is accepted. Food data gaps, such as an incomplete allergen list or a missing nutrition panel, never block a submit.",
         "tabs": "Report views",
         "tab": {
-          "all": "All"
+          "required": "Required details",
+          "food": "Food data"
         },
         "search": {
           "label": "Search products",
@@ -16316,8 +16379,8 @@
           "refused": "The search cannot be used. Change it and try again."
         },
         "empty": {
-          "title": "No products are missing required details",
-          "body": "Every published product has a value for each required detail of its attribute set.",
+          "title": "Nothing is missing in this view",
+          "body": "Every published product in this view has the details it asks for.",
           "no-match": "No products match",
           "no-match-help": "Change the search or clear it."
         },
@@ -16347,7 +16410,8 @@
           "email": "Email sellers…",
           "email-none": "The selected products have no seller to email.",
           "export-selected": "Export selected as CSV",
-          "export": "Export…"
+          "export": "Export…",
+          "email-food": "Food data gaps are not emailed to sellers. Open the product, or ask the seller another way."
         },
         "partial": {
           "title": "Only part of the Market was read",
@@ -16368,7 +16432,12 @@
           "too-large": "More than {max} products match, so the file can't be made. Narrow the search or filters and export again.",
           "unavailable": "The file could not be made. Try again in a moment."
         }
-      }
+      },
+      "food-gap": {
+        "allergens": "Allergen list incomplete",
+        "nutrition": "Nutrition panel missing"
+      },
+      "not-emailed-food": "Not emailed for food data"
     },
     "waiting": {
       "label": "Requests waiting for a second administrator",
@@ -17749,7 +17818,7 @@
     "title": "Service areas",
     "section": "Areas",
     "permission-view": "Sellers: view",
-    "intro": "The service areas of this Market: their names, and whether sellers can sign up and buyers get delivery in each. The code and postcodes do not change here.",
+    "intro": "The service areas of this Market: their names, postcodes, and whether sellers can sign up and buyers get delivery in each. An area's code never changes.",
     "read-only": "You can see the names but not change them. Changing a name needs the service area edit permission.",
     "no-access": "You don't have access to service areas.",
     "unavailable": "The service areas could not be loaded. Try again later.",
@@ -17856,7 +17925,115 @@
       "by-at": "{name}, {when}",
       "system": "System",
       "unknown": "Unknown person",
-      "capped": "Only the latest 50 changes are shown."
+      "capped": "Only the latest 50 changes are shown.",
+      "created": "Area added",
+      "postcodes": "Postcodes changed",
+      "region": "Region changed",
+      "names": "Name changed",
+      "archived": "Area archived"
+    },
+    "permission-manage": "Sellers: manage service areas",
+    "add": "Add area",
+    "edit-area": "Edit area",
+    "archive": {
+      "open": "Archive…",
+      "title": "Archive {name}?",
+      "body": "Seller sign-up and delivery turn off, and the area's postcodes become free for another area. The area leaves this list; its code stays reserved and its history is kept.",
+      "counts": "This area has {postcodes, plural, one {# postcode} other {# postcodes}} and no sellers.",
+      "blocked": "This area has {count, plural, one {# seller} other {# sellers}}. An area with sellers can't be archived yet, because sellers can't be moved to another area yet.",
+      "code-asked": "You will be asked for your authenticator code.",
+      "cancel": "Cancel",
+      "close": "Close",
+      "confirm": "Archive area",
+      "archiving": "Archiving…",
+      "done": "{name} archived.",
+      "error": {
+        "stale": "Someone else changed this area. The list was read again; try again.",
+        "not-found": "This area no longer exists. Reload the page.",
+        "sellers": "This area now has {count, plural, one {# seller} other {# sellers}}, so it can't be archived yet.",
+        "enrol": "Set up your authenticator app first, then try again.",
+        "csrf": "Your session needs a refresh. Reload the page and try again.",
+        "denied": "Your role cannot archive service areas.",
+        "unavailable": "Service areas are not available right now. Try again shortly.",
+        "unknown": "Something went wrong. Try again."
+      }
+    },
+    "editor": {
+      "back": "Service areas",
+      "title-create": "Add area",
+      "title-edit": "Edit {name}",
+      "load-error": "This area could not be loaded. Try again later.",
+      "section-area": "Area",
+      "name": "Name",
+      "name-help": "The English name. Names in other languages are changed with Edit names.",
+      "code": "Code",
+      "code-help-create": "Lower-case letters, digits and hyphens, for example greater-brisbane. It can't be changed once the area is saved.",
+      "code-help-fixed": "The code can't be changed.",
+      "region": "Region",
+      "region-help": "Every postcode of the area must belong to this region.",
+      "region-pick": "Choose a region",
+      "section-postcodes": "Postcodes",
+      "postcodes-intro": "Single postcodes and ranges, separated by commas or new lines, for example 4000-4179, 4205. A postcode can belong to only one area.",
+      "postcodes": "Postcodes and ranges",
+      "postcodes-help": "Up to {max} entries.",
+      "check": "Check postcodes",
+      "checking": "Checking…",
+      "check-outdated": "The postcodes or region changed since the last check.",
+      "starts-off": "A new area starts with seller sign-up and delivery off. Turn them on from the list when the area is ready.",
+      "code-asked": "Saving asks for your authenticator code.",
+      "create": "Create area",
+      "save": "Save area",
+      "new-empty": "New area · nothing entered yet",
+      "stale": "Someone else changed this area while you were editing. Reload to see the latest version; your changes here are not saved.",
+      "reload": "Reload",
+      "saved": {
+        "created": "{name} added. Seller sign-up and delivery are off.",
+        "changed": "{name} saved.",
+        "unchanged": "Nothing changed."
+      },
+      "field": {
+        "code-required": "Enter a code.",
+        "code-invalid": "Use lower-case letters, digits and hyphens, starting with a letter or digit (up to 64).",
+        "code-taken": "Another area, or an archived one, already uses this code.",
+        "name-required": "Enter a name.",
+        "name-invalid": "A name has 1 to {max} characters and no control characters.",
+        "region-required": "Choose a region.",
+        "postcodes-required": "Enter at least one postcode or range.",
+        "postcodes-too-many": "Enter at most {max} entries; use ranges for long runs of postcodes.",
+        "postcodes-too-long": "An entry is too long. Write a range as 4000-4179."
+      },
+      "problem": {
+        "invalid": "{entry}: not a postcode or a range.",
+        "pattern": "{entry}: not a postcode of this Market.",
+        "region": "{entry}: outside {region}.",
+        "taken": "{entry}: already in {area}."
+      },
+      "result": {
+        "ok": "✓ {count, plural, one {# postcode} other {# postcodes}}, no overlap with other areas.",
+        "ok-region": "✓ {count, plural, one {# postcode} other {# postcodes}} in {region}, no overlap with other areas.",
+        "problems": "{count, plural, one {# entry needs} other {# entries need}} fixing:",
+        "sellers-stay": "Sellers whose area changes: none ({count, plural, one {# seller stays} other {# sellers stay}} in this area).",
+        "sellers-move": "Sellers whose area changes: up to {count, plural, one {# seller} other {# sellers}}, because postcodes are removed.",
+        "moves-refused": "Postcodes can't be removed from an area that has sellers yet, because sellers can't be moved to another area yet. Add postcodes only, or keep the current ones.",
+        "no-outline": "No outline: the postal-area file of this Market has none of these postcodes.",
+        "outline": "Outline from {areas, plural, one {# postal area} other {# postal areas}} ({points} points).",
+        "outline-label": "Outline of {name}",
+        "source": "Source: {name} ({licence})."
+      },
+      "error": {
+        "stale": "Someone else changed this area. Reload to see the latest version.",
+        "not-found": "This area no longer exists or was archived.",
+        "postcodes-refused": "Some postcodes can't be used. Fix the entries listed under Postcodes.",
+        "too-large": "These postcodes cover {areas, plural, one {# postal area} other {# postal areas}} ({points} points), too many to draw on the map. Split the area into smaller ones.",
+        "sellers-would-move": "This change removes postcodes from an area with {sellers, plural, one {# seller} other {# sellers}}. That isn't possible yet, because sellers can't be moved to another area yet.",
+        "enrol": "Set up your authenticator app first, then try again.",
+        "csrf": "Your session needs a refresh. Reload the page and try again.",
+        "throttled": "Too many attempts. Wait a moment and try again.",
+        "denied": "Your role cannot add or change service areas.",
+        "invalid": "Some fields were refused. Check them and try again.",
+        "unavailable": "Service areas are not available right now. Try again shortly.",
+        "unknown": "Something went wrong. Try again."
+      }
     }
   },
   "languages": {
@@ -22272,11 +22449,40 @@
       },
       "settings-service-areas": {
         "title": "Service areas",
-        "about": "The names buyers and sellers see for each service area.",
+        "about": "The service areas of this Market: names, postcodes, seller sign-up and delivery.",
         "good": [
-          "The code, postcodes and switches come from configuration and do not change here."
+          "An area's code never changes. Archiving turns its switches off, frees its postcodes and keeps its history.",
+          "Adding, editing, archiving and the switches ask for your authenticator code."
         ],
         "related": []
+      },
+      "settings-service-areas-new": {
+        "title": "Add area",
+        "about": "Add a service area: its name, code, region and postcodes.",
+        "good": [
+          "Check postcodes shows refused entries, overlaps with other areas and the outline before you save.",
+          "A new area starts with seller sign-up and delivery off."
+        ],
+        "related": [
+          {
+            "label": "Service areas",
+            "href": "/settings/service-areas"
+          }
+        ]
+      },
+      "settings-service-areas-area-edit": {
+        "title": "Edit area",
+        "about": "Change the name, region and postcodes of one service area.",
+        "good": [
+          "Check postcodes shows how many sellers a change would move.",
+          "Postcodes can't yet be removed from an area that has sellers."
+        ],
+        "related": [
+          {
+            "label": "Service areas",
+            "href": "/settings/service-areas"
+          }
+        ]
       },
       "settings-lists": {
         "title": "List paging",
@@ -22718,6 +22924,25 @@
           {
             "label": "Duplicate brands",
             "href": "/catalog/brands/duplicates"
+          }
+        ]
+      },
+      "diet-reviews": {
+        "title": "Diet reviews",
+        "about": "Products whose food facts need a check against the pack label before free-from facts and diet labels show to buyers.",
+        "good": [
+          "Open a row to compare the facts with the label, then approve or reject. A reject needs a reason, which the seller sees.",
+          "Until a row is approved, buyers see what the product contains but no free-from facts or diet labels.",
+          "You cannot decide food facts your own account entered."
+        ],
+        "related": [
+          {
+            "label": "Food data settings",
+            "href": "/settings/food-data"
+          },
+          {
+            "label": "Missing details",
+            "href": "/catalog/attributes?tab=missing-details"
           }
         ]
       }
@@ -25910,5 +26135,247 @@
     "retry": "Try again",
     "load-more": "Show older changes",
     "more-failed": "Older changes could not be loaded."
+  },
+  "diet-review": {
+    "title": "Diet reviews",
+    "no-access": "Your role cannot see the diet review. It needs the {permission} permission.",
+    "list": {
+      "title": "Diet reviews",
+      "search": {
+        "label": "Search diet reviews",
+        "placeholder": "Product name, code or store",
+        "invalid": "Enter at least 2 characters."
+      },
+      "tabs": "Diet review views",
+      "tab": {
+        "open": "Open",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "superseded": "Replaced",
+        "all": "All"
+      },
+      "filter": {
+        "title": "Filter diet reviews",
+        "name": {
+          "reasons": "Reason",
+          "scope": "Product type",
+          "age": "Open longer than",
+          "sellerId": "Store"
+        },
+        "scope": {
+          "seller": "Seller products",
+          "platform": "Platform products"
+        },
+        "age": {
+          "older-24h": "24 hours",
+          "older-48h": "48 hours",
+          "older-7d": "7 days"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "opened": "Opened",
+          "decided": "Decided"
+        },
+        "opened": {
+          "first": "Oldest first",
+          "second": "Newest first"
+        },
+        "decided": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "product": "Product",
+        "seller": "Seller",
+        "reasons": "Why it is checked",
+        "status": "Status",
+        "opened": "Opened",
+        "decided": "Decided"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading diet reviews",
+      "match": "{count, plural, one {# product matches} other {# products match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} products match. Add a filter to see the rest.",
+      "no-access": "Your role cannot see the diet review.",
+      "error": {
+        "unavailable": "The diet reviews could not be loaded. Check your connection and try again.",
+        "refused": "The filters cannot be used. Change them and try again."
+      },
+      "empty": {
+        "title": "No food facts to check",
+        "body": "Products show here when their food facts need a check against the pack label, for example a legal claim or a high-risk allergen.",
+        "no-match": "No rows match",
+        "no-match-help": "Change the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all products on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# product selected} other {# products selected}}",
+        "all": "{count, plural, one {The # matching product is selected} other {All # matching products are selected}}",
+        "all-open": "All matching products are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}",
+        "open": "Open review…",
+        "product": "Open the product",
+        "seller": "Open the seller"
+      },
+      "bulk": {
+        "button": "Actions",
+        "selected": "{count, plural, one {# product selected} other {# products selected}}",
+        "all-open": "All matching products selected",
+        "export": "Export…",
+        "approve-menu": "Approve ticked…",
+        "title": "Approve {count, plural, one {# product} other {# products}}?",
+        "body": "{count, plural, one {The food facts of the ticked product are approved as matching the pack label.} other {The food facts of the # ticked products are approved as matching the pack label.}} Their free-from facts and diet labels show to buyers. Approve only products whose facts you have compared with the pack label.",
+        "confirm": "Approve {count, plural, one {# product} other {# products}}",
+        "skipped": {
+          "stale": "{name}: changed since the list was read. Open it to decide.",
+          "not-open": "{name}: already decided.",
+          "not-found": "{name}: no longer in the list.",
+          "own": "{name}: your own account entered these facts. Another admin must decide them.",
+          "other": "{name}: could not be approved. Open it to decide."
+        },
+        "done-title": "{done} approved, {skipped} skipped"
+      },
+      "export": {
+        "title": "Export diet reviews",
+        "body": "The file holds every row the current view and filters match. It lists ids, codes and names only, never a food value or a note. Ticked rows don’t change what is exported.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} rows match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      },
+      "open-named": "Review {name}",
+      "seller-unnamed": "Unnamed store",
+      "platform": "Platform product",
+      "status": {
+        "open": "Open",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "superseded": "Replaced"
+      }
+    },
+    "reason": {
+      "label": "Why it is checked",
+      "legal-claim": "Legal claim",
+      "high-risk-allergen": "High-risk allergen",
+      "animal-free-claim": "Vegan claim",
+      "energy-mismatch": "Energy does not add up",
+      "sample": "Random check",
+      "buyer-report": "Buyer report",
+      "label-mismatch": "Label differs"
+    },
+    "reject-reason": {
+      "label-photo-missing": "No label photo",
+      "label-photo-unreadable": "Label photo unreadable",
+      "differs-from-label": "Differs from the label",
+      "claim-not-supported": "Claim not supported",
+      "other": "Other"
+    },
+    "nutrient": {
+      "energy": "Energy",
+      "protein": "Protein",
+      "fatTotal": "Fat, total",
+      "fatSaturated": "Fat, saturated",
+      "carbohydrate": "Carbohydrate",
+      "sugars": "Sugars",
+      "sodium": "Sodium",
+      "value": {
+        "kj": "{value, number} kJ",
+        "g": "{value, number} g",
+        "mg": "{value, number} mg"
+      }
+    },
+    "drawer": {
+      "title": "Diet review",
+      "close": "Close",
+      "loading": "Loading the food facts",
+      "unavailable": "The food facts could not be loaded. Try again.",
+      "retry": "Try again",
+      "count-live": "{count, plural, one {# product waits for review} other {# products wait for review}}",
+      "discard": "Discard your note?",
+      "discard-body": "The note you typed is not saved.",
+      "discard-keep": "Keep editing",
+      "discard-confirm": "Discard"
+    },
+    "detail": {
+      "product": "Product",
+      "product-link": "Open the product",
+      "seller": "Seller",
+      "platform": "Platform product",
+      "seller-unnamed": "Unnamed store",
+      "why": "Why it is checked",
+      "opened": "Opened",
+      "open-help": "Compare these facts with the pack label. Until they are approved, buyers see what the product contains but no free-from facts or diet labels.",
+      "decided-approved": "Approved {at}. Free-from facts and diet labels show to buyers.",
+      "decided-rejected": "Rejected {at}: {reason}. Free-from facts and diet labels stay hidden until the seller changes the facts.",
+      "decided-superseded": "Replaced {at} by newer facts.",
+      "note-saved": "Note:",
+      "facts": "Food facts under review",
+      "facts-unavailable": "The facts of this revision could not be read. Open the product to check them.",
+      "energy-mismatch": "The energy does not add up from protein, fat and carbohydrate. It may be a typo, or kcal entered as kJ.",
+      "diet": "Diet labels",
+      "contains": "Contains",
+      "may-contain": "May contain",
+      "statement": "Allergen list",
+      "statement-complete": "Complete: every other allergen is absent",
+      "statement-partial": "Not complete: unlisted allergens are not recorded",
+      "per-100g": "Per 100 g",
+      "per-100ml": "Per 100 mL",
+      "no-nutrition": "No nutrition panel.",
+      "ingredients": "Ingredients",
+      "none": "None",
+      "note": "Note (optional)",
+      "note-help": "Kept for admins. The seller never sees it.",
+      "note-too-long": "Use {max} characters or fewer.",
+      "note-counter": "{count} of {max}",
+      "approve": "Approve",
+      "reject": "Reject…",
+      "done-approve": "Food facts approved",
+      "view-only": "Your role can read this review but not decide it."
+    },
+    "reject": {
+      "title": "Reject these food facts?",
+      "body": "Free-from facts and diet labels stay hidden. The seller is told the reason you pick and can correct the facts.",
+      "reason": "Reason",
+      "reason-choose": "Choose a reason",
+      "reason-required": "Choose a reason.",
+      "note-kept": "Your note is saved with the decision. The seller never sees it.",
+      "cancel": "Cancel",
+      "confirm": "Reject",
+      "done": "Food facts rejected"
+    },
+    "decide-error": {
+      "stale": "Someone changed this review since you opened it.",
+      "gone": "This review was already decided or replaced.",
+      "own": "Your own account entered these facts. Another admin must decide them.",
+      "denied": "Your role cannot decide this review.",
+      "invalid": "The decision could not be read. Check the reason and the note.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "unavailable": "The decision could not be saved. Try again in a moment.",
+      "unknown": "The decision could not be saved.",
+      "reload": "Reload the review"
+    }
   }
 }

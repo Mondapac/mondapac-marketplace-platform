@@ -201,6 +201,7 @@ describe('admin service area switches over HTTP (ADR-0060 phase 2)', () => {
       expect(listed.headers['cache-control']).toBe('no-store');
       expect(listed.body).toEqual({
         canManage: true,
+        regions: expect.any(Array) as unknown[],
         areas: [
           {
             code: 'harbour',

@@ -22,6 +22,7 @@ import { CATEGORY_TREE_SOURCE } from './application/ports/category-tree';
 import { STORE_DIRECTORY } from './application/ports/store-directory';
 import { STORE_DOCUMENT_REPOSITORY } from './application/ports/store-document.repository';
 import { OFFER_CULTURE_SOURCE } from './application/ports/offer-cultures';
+import { OFFER_DIET_SOURCE } from './application/ports/offer-diet-facts';
 import { OFFER_SEARCH_READER } from './application/ports/offer-search.reader';
 import { SEARCH_FILTER_SOURCE } from './application/ports/search-filters';
 import { PRODUCT_IMAGES } from './application/ports/product-images';
@@ -131,6 +132,7 @@ const PORTS: readonly [keyof SearchDependencies, InjectionToken][] = [
   ['storeDirectory', STORE_DIRECTORY],
   ['storeDocuments', STORE_DOCUMENT_REPOSITORY],
   ['cultures', OFFER_CULTURE_SOURCE],
+  ['diets', OFFER_DIET_SOURCE],
   ['zeroResults', ZERO_RESULT_LOG],
   ['cards', PRODUCT_DETAIL_SOURCES],
 ];
