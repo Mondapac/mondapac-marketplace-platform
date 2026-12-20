@@ -304,7 +304,15 @@ export function FoodDataPanel({
         help={
           text.placeholder === null
             ? t(`${P}.text-help`, { site: text.site })
-            : t(`${P}.text-help-placeholder`, { site: text.site, placeholder: text.placeholder })
+            : t(
+                text.placeholder === '{count}'
+                  ? `${P}.text-help-count`
+                  : `${P}.text-help-placeholder`,
+                {
+                  site: text.site,
+                  placeholder: text.placeholder,
+                },
+              )
         }
         error={errorOf(code)}
         changed={differs(code, typed, settingOf(form.saved, code).value)}
@@ -312,7 +320,7 @@ export function FoodDataPanel({
       >
         <SettingTextArea
           name={code}
-          rows={2}
+          rows={3}
           dir="ltr"
           lang="en"
           autoComplete="off"
