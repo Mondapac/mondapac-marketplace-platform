@@ -250,7 +250,9 @@ describe.each(['AU', 'ZZ'] as const)('own-offer.set-handling in market %s', (cod
       lastChangeCause: 'handling-change',
     });
     expect(r.saved[0]!.state.listed).toBe(false);
+    // The handling change first: search re-indexes the Offer (DA2 part 3).
     expect(r.outbox.types).toEqual([
+      'catalog.offer-handling-changed.v1',
       'catalog.offer-tag-suspended.v1',
       'catalog.offer-listing-changed.v1',
     ]);
