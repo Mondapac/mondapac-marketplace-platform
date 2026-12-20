@@ -1288,19 +1288,17 @@ const FOOD_DATA_DEFINITIONS: readonly SettingDefinition[] = [
     // An unreadable store shows the filter only where every product has a complete statement.
     safeValue: '100',
   },
-  ...FOOD_TEXT_KEYS.map(
-    (key): SettingDefinition => ({
-      code: foodTextCode(key),
-      label: FOOD_TEXT_LABELS[key],
-      values: [SOCIAL_NONE],
-      // A first, cheap bound; `valid` checks the characters, the length and the placeholder.
-      pattern: new RegExp(`^[^\\s][\\s\\S]{0,${FOOD_TEXT_MAX * 2 - 1}}$`, 'u'),
-      valid: (value) => isFoodText(value, FOOD_TEXTS[key]),
-      defaultValue: SOCIAL_NONE,
-      // An unreadable store shows the site's own texts.
-      safeValue: SOCIAL_NONE,
-    }),
-  ),
+  ...FOOD_TEXT_KEYS.map((key): SettingDefinition => ({
+    code: foodTextCode(key),
+    label: FOOD_TEXT_LABELS[key],
+    values: [SOCIAL_NONE],
+    // A first, cheap bound; `valid` checks the characters, the length and the placeholder.
+    pattern: new RegExp(`^[^\\s][\\s\\S]{0,${FOOD_TEXT_MAX * 2 - 1}}$`, 'u'),
+    valid: (value) => isFoodText(value, FOOD_TEXTS[key]),
+    defaultValue: SOCIAL_NONE,
+    // An unreadable store shows the site's own texts.
+    safeValue: SOCIAL_NONE,
+  })),
 ];
 
 export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
