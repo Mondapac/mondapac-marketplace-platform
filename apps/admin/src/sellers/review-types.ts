@@ -31,6 +31,11 @@ export interface ReviewRevision {
   readonly serviceAreaCode: string;
   /** The English display name of the area; null when the code names no area. */
   readonly serviceAreaName: string | null;
+  /**
+   * The postcode now falls in no area (ADR-0060 phase 4: an area was archived or dropped it since
+   * the submission): approve is refused. The area named is then the one at submission.
+   */
+  readonly serviceAreaOutside?: boolean;
   readonly operatingTimezone: string;
   readonly registerAtSubmission: {
     readonly outcome: string;

@@ -112,7 +112,17 @@ function Revision({
           }),
           {
             label: t('sellers.review.field.service-area'),
-            value: areaName(revision.serviceAreaCode, revision.serviceAreaName),
+            value:
+              revision.serviceAreaOutside === true ? (
+                <>
+                  {areaName(revision.serviceAreaCode, revision.serviceAreaName)}
+                  <span className="ms-2">
+                    <Badge tone="critical">{t('sellers.review.outside-area')}</Badge>
+                  </span>
+                </>
+              ) : (
+                areaName(revision.serviceAreaCode, revision.serviceAreaName)
+              ),
           },
           { label: t('sellers.review.field.timezone'), value: revision.operatingTimezone },
         ]}

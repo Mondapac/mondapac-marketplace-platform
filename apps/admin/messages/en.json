@@ -1530,7 +1530,8 @@
         "title": "We couldn't load this application",
         "body": "Try again in a moment."
       },
-      "not-given": "Not given"
+      "not-given": "Not given",
+      "outside-area": "Outside every area now"
     },
     "decision": {
       "title": "Decision",
@@ -1570,6 +1571,7 @@
         "not-current": "The seller changed the application after this page was opened.",
         "identifier-claimed": "Another seller already holds this business identifier.",
         "activity-required": "Set the seller's main business activity in the Business activities card, then approve.",
+        "outside-area": "The seller's postcode is no longer in any service area, so the application can't be approved. Reject it so the seller can change the address.",
         "register-negative": "The register shows this business as not found or cancelled, so it can't be approved.",
         "check-required": "Record a manual register check before approving.",
         "owner-unverified": "The seller owner has not verified their email yet.",
@@ -17980,9 +17982,11 @@
       "open": "Archive…",
       "title": "Archive {name}?",
       "body": "Seller sign-up and delivery turn off, and the area's postcodes become free for another area. The area leaves this list; its code stays reserved and its history is kept.",
-      "counts": "This area has {postcodes, plural, one {# postcode} other {# postcodes}} and no sellers.",
-      "blocked": "This area has {count, plural, one {# seller} other {# sellers}}. An area with sellers can't be archived yet, because sellers can't be moved to another area yet.",
+      "counts": "This area has {postcodes, plural, one {# postcode} other {# postcodes}}.",
       "code-asked": "You will be asked for your authenticator code.",
+      "reading": "Checking which sellers would change area…",
+      "reason": "Reason",
+      "reason-help": "Why the area is archived. Kept in the area's history with the sellers moved.",
       "cancel": "Cancel",
       "close": "Close",
       "confirm": "Archive area",
@@ -17991,12 +17995,16 @@
       "error": {
         "stale": "Someone else changed this area. The list was read again; try again.",
         "not-found": "This area no longer exists. Reload the page.",
-        "sellers": "This area now has {count, plural, one {# seller} other {# sellers}}, so it can't be archived yet.",
+        "moved": "Sellers moved since this dialog opened: {count, plural, one {# seller} other {# sellers}} would now change area. Open Archive again to see them.",
         "enrol": "Set up your authenticator app first, then try again.",
         "csrf": "Your session needs a refresh. Reload the page and try again.",
         "denied": "Your role cannot archive service areas.",
         "unavailable": "Service areas are not available right now. Try again shortly.",
         "unknown": "Something went wrong. Try again."
+      },
+      "field": {
+        "reason-required": "Give a reason: archiving moves sellers.",
+        "reason-invalid": "Use up to {max} characters on one line."
       }
     },
     "editor": {
@@ -18020,6 +18028,8 @@
       "check": "Check postcodes",
       "checking": "Checking…",
       "check-outdated": "The postcodes or region changed since the last check.",
+      "reason": "Reason",
+      "reason-help": "Why sellers change area. Kept in the area's history with the sellers moved.",
       "section-fleets": "Fleets serving this area",
       "fleets-intro": "Choose the delivery fleets that may carry an order when both the shop and the buyer are in this area. Whether a fleet is on, its contract and its limits stay in the fleet settings.",
       "fleets-label": "Fleets",
@@ -18049,7 +18059,9 @@
         "region-required": "Choose a region.",
         "postcodes-required": "Enter at least one postcode or range.",
         "postcodes-too-many": "Enter at most {max} entries; use ranges for long runs of postcodes.",
-        "postcodes-too-long": "An entry is too long. Write a range as 4000-4179."
+        "postcodes-too-long": "An entry is too long. Write a range as 4000-4179.",
+        "reason-required": "Give a reason: this change moves sellers.",
+        "reason-invalid": "Use up to {max} characters on one line."
       },
       "problem": {
         "invalid": "{entry}: not a postcode or a range.",
@@ -18061,9 +18073,6 @@
         "ok": "✓ {count, plural, one {# postcode} other {# postcodes}}, no overlap with other areas.",
         "ok-region": "✓ {count, plural, one {# postcode} other {# postcodes}} in {region}, no overlap with other areas.",
         "problems": "{count, plural, one {# entry needs} other {# entries need}} fixing:",
-        "sellers-stay": "Sellers whose area changes: none ({count, plural, one {# seller stays} other {# sellers stay}} in this area).",
-        "sellers-move": "Sellers whose area changes: up to {count, plural, one {# seller} other {# sellers}}, because postcodes are removed.",
-        "moves-refused": "Postcodes can't be removed from an area that has sellers yet, because sellers can't be moved to another area yet. Add postcodes only, or keep the current ones.",
         "no-outline": "No outline: the postal-area file of this Market has none of these postcodes.",
         "outline": "Outline from {areas, plural, one {# postal area} other {# postal areas}} ({points} points).",
         "outline-label": "Outline of {name}",
@@ -18074,7 +18083,7 @@
         "not-found": "This area no longer exists or was archived.",
         "postcodes-refused": "Some postcodes can't be used. Fix the entries listed under Postcodes.",
         "too-large": "These postcodes cover {areas, plural, one {# postal area} other {# postal areas}} ({points} points), too many to draw on the map. Split the area into smaller ones.",
-        "sellers-would-move": "This change removes postcodes from an area with {sellers, plural, one {# seller} other {# sellers}}. That isn't possible yet, because sellers can't be moved to another area yet.",
+        "reason-required": "This change moves {moves, plural, one {# seller} other {# sellers}} to another area. Give a reason under Reason, then save.",
         "enrol": "Set up your authenticator app first, then try again.",
         "csrf": "Your session needs a refresh. Reload the page and try again.",
         "throttled": "Too many attempts. Wait a moment and try again.",
@@ -18083,6 +18092,20 @@
         "unavailable": "Service areas are not available right now. Try again shortly.",
         "unknown": "Something went wrong. Try again."
       }
+    },
+    "moves": {
+      "none": "No seller changes area.",
+      "count": "Saving moves {count, plural, one {# seller} other {# sellers}}. Sellers follow their postcode: each one moves to the area that holds it.",
+      "count-archive": "Archiving moves {count, plural, one {# seller} other {# sellers}}. Sellers follow their postcode: each one moves to the area that holds it.",
+      "list-label": "Sellers who change area",
+      "in": "{store} joins this area from {area}.",
+      "in-none": "{store} joins this area.",
+      "out": "{store} moves to {area}.",
+      "out-none": "{store} leaves every area: no area holds their postcode.",
+      "unnamed": "Unnamed store",
+      "more": "And {count, plural, one {# more} other {# more}}.",
+      "unplaced": "{count, plural, one {# seller of this area has} other {# sellers of this area have}} no known postcode yet, so {count, plural, one {it keeps} other {they keep}} this area until the next postcode check:",
+      "unplaced-label": "Sellers whose postcode is not known yet"
     }
   },
   "languages": {
