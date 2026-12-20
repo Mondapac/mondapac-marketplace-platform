@@ -367,6 +367,24 @@ describe('FoodMatchLine', () => {
     await screen.findByText(/can't check this against your food preferences right now/);
   });
 
+  it("uses the admin's warning texts in place of the site's, filling in the names", async () => {
+    answers['GET customers/me/food-preferences'] = saved([
+      { code: 'milk', level: 'preference' },
+      { code: 'sesame', level: 'allergy' },
+    ]);
+    const texts = {
+      'clash-allergy-may-contain': 'Warning: may have {names}.',
+      'not-recorded': 'No allergen list yet.',
+    };
+    draw(shown(facts()), true, { ...NAMES, texts });
+    await screen.findByText('Warning: may have sesame.');
+    // A text the admin left empty keeps the site's own.
+    expect(screen.getByText('Contains milk, which you avoid.')).toBeTruthy();
+    cleanup();
+    draw(shown({ recorded: false }), true, { ...NAMES, texts });
+    await screen.findByText('No allergen list yet.');
+  });
+
   it('shows nothing without saved preferences', async () => {
     answers['GET customers/me/food-preferences'] = {
       status: 200,

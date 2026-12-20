@@ -7,6 +7,7 @@ import { useStore } from '../shell/store-context.tsx';
 import { foodOfOffer, productFoodOf, type ProductFood } from '../product/food-facts.ts';
 import { foodMatchOf, type FoodMatch } from '../product/food-match.ts';
 import { useFoodWords, useOwnFoodPreferences } from '../product/food-match-line.tsx';
+import { foodTextsOf, sayFood, type FoodTexts } from '../product/food-texts.ts';
 import type { FoodNames } from '../product/food-section.tsx';
 import { unitOf } from './live-cart.ts';
 import type { CartView } from './cart.ts';
@@ -51,7 +52,7 @@ export function foodNamesOf(value: unknown): FoodNames | null {
     if (!Array.isArray(members) || !members.every((m) => typeof m === 'string')) return null;
     groups[code] = members;
   }
-  return { allergens, diets, groups };
+  return { allergens, diets, groups, texts: foodTextsOf(value.texts) };
 }
 
 export type CartFoodRead =
@@ -107,7 +108,8 @@ async function readCartFood(offerIds: readonly string[]): Promise<CartFoodRead> 
 /** What the cart shows: each line's match by line id, or one cart-wide state. */
 export type CartFoodCheck =
   | { readonly kind: 'none' }
-  | { readonly kind: 'unknown' }
+  /** The texts come with the facts: a failed read has none, so the site's own text shows. */
+  | { readonly kind: 'unknown'; readonly texts?: FoodTexts }
   | {
       readonly kind: 'checked';
       readonly lines: ReadonlyMap<string, FoodMatch>;
@@ -151,7 +153,8 @@ export function useCartFoodCheck(view: CartView | null): CartFoodCheck {
   const preferences = useOwnFoodPreferences(read !== 'loading' && read.kind !== 'hidden');
   if (read === 'loading' || read.kind === 'hidden') return { kind: 'none' };
   if (preferences === null || preferences === 'loading') return { kind: 'none' };
-  if (preferences === 'failed' || read.kind === 'unavailable') return { kind: 'unknown' };
+  if (read.kind === 'unavailable') return { kind: 'unknown' };
+  if (preferences === 'failed') return { kind: 'unknown', texts: read.names.texts };
 
   const market = {
     allergens: new Set(Object.keys(read.names.allergens)),
@@ -188,7 +191,7 @@ function CartFoodNoticeBody({ check }: { readonly check: CartFoodCheck }) {
     return (
       <div className="cfood unk">
         <Icon name="info" />
-        <p>{t('unknown')}</p>
+        <p>{sayFood(check.texts, 'cart-unknown', () => t('unknown'))}</p>
       </div>
     );
   }
@@ -198,7 +201,15 @@ function CartFoodNoticeBody({ check }: { readonly check: CartFoodCheck }) {
     <div className="cfood bad">
       <Icon name="warn" />
       <p>
-        <b>{t('clash-count', { count })}</b> {t('footer')}
+        <b>
+          {sayFood(
+            check.names.texts,
+            'cart-count',
+            () => t('clash-count', { count }),
+            String(count),
+          )}
+        </b>{' '}
+        {sayFood(check.names.texts, 'cart-footer', () => t('footer'))}
       </p>
     </div>
   );
@@ -231,7 +242,11 @@ export function LineFoodNote({
     return (
       <span className="lfood unk">
         <Icon name="info" />
-        <span>{match.kind === 'unknown' ? tc('line-unknown') : t('match-not-recorded')}</span>
+        <span>
+          {match.kind === 'unknown'
+            ? words.say('cart-line-unknown', () => tc('line-unknown'))
+            : words.say('not-recorded', () => t('match-not-recorded'))}
+        </span>
       </span>
     );
   }

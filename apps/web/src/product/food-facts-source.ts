@@ -2,6 +2,8 @@ import 'server-only';
 import { apiGet } from '../storefront/api.ts';
 import type { ProductDetail } from '../storefront/types.ts';
 import { loadFoodVocabulary } from '../account/food-vocabulary-source.ts';
+import { readFoodTexts } from '../account/food-display-source.ts';
+import { DEFAULT_LOCALE, languageTag } from '../i18n/locale.ts';
 import { productFoodOf, sampleProductFood, type ProductFoodRead } from './food-facts.ts';
 import type { FoodNames } from './food-section.tsx';
 
@@ -31,14 +33,22 @@ export async function loadProductFood(product: ProductDetail): Promise<ProductFo
   return productFoodOf(read.body, product.id, offerIds);
 }
 
-/** Allergen and diet names in the buyer's language; empty when the list cannot be read. */
+/**
+ * Allergen and diet names in the buyer's language, empty when the list cannot be read, and the
+ * admin's warning texts when the buyer reads the Market's default language (English; the
+ * Translations page gives the others).
+ */
 export async function loadFoodNames(locale: string): Promise<FoodNames> {
-  const vocabulary = await loadFoodVocabulary(locale);
-  if (vocabulary === null) return { allergens: {}, diets: {} };
+  const [vocabulary, texts] = await Promise.all([
+    loadFoodVocabulary(locale),
+    languageTag(locale).split('-')[0] === DEFAULT_LOCALE ? readFoodTexts() : Promise.resolve({}),
+  ]);
+  if (vocabulary === null) return { allergens: {}, diets: {}, texts };
   return {
     allergens: Object.fromEntries(vocabulary.allergens.map((word) => [word.code, word.name])),
     diets: Object.fromEntries(vocabulary.diets.map((word) => [word.code, word.name])),
     groups: Object.fromEntries(vocabulary.groups.map((group) => [group.code, group.members])),
+    texts,
   };
 }
 

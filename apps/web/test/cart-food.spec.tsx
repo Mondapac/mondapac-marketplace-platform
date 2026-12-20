@@ -50,7 +50,7 @@ describe('the pure parts', () => {
   });
 
   it('checks the names and the facts, and fails closed on anything else', () => {
-    expect(foodNamesOf(NAMES)).toEqual(NAMES);
+    expect(foodNamesOf(NAMES)).toEqual({ ...NAMES, texts: {} });
     expect(foodNamesOf({ ...NAMES, allergens: { milk: 1 } })).toBeNull();
     expect(foodNamesOf({ ...NAMES, groups: { 'tree-nuts': 'almond' } })).toBeNull();
     const body = {
@@ -169,6 +169,38 @@ describe('the cart warning', () => {
       'May contain sesame, which you marked as an allergy.',
     );
     // Asked and not in the answer: not recorded.
+    expect(screen.getByTestId(line(O3)).textContent).toBe(
+      'Allergen information not recorded. Check the label.',
+    );
+  });
+
+  it("uses the admin's cart texts, with the count filled in", async () => {
+    answers[factsKey] = {
+      status: 200,
+      body: {
+        facts: {
+          shown: true,
+          offers: [
+            { offerId: O1, facts: facts({ contains: ['milk'] }) },
+            { offerId: O2, facts: facts({ mayContain: ['sesame'] }) },
+          ],
+          products: [],
+        },
+        names: {
+          ...NAMES,
+          texts: {
+            'cart-count': 'Items that may not suit you: {count}.',
+            'cart-footer': 'Read every label.',
+            // Doubtful texts are dropped: the site's own shows instead.
+            'cart-line-unknown': 'Cannot check <b>this</b>.',
+            'not-recorded': 'No list {names}.',
+          },
+        },
+      },
+    };
+    draw();
+    await screen.findByText('Items that may not suit you: 2.');
+    expect(screen.getByText('Read every label.')).toBeTruthy();
     expect(screen.getByTestId(line(O3)).textContent).toBe(
       'Allergen information not recorded. Check the label.',
     );
