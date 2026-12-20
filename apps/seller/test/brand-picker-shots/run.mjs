@@ -42,12 +42,14 @@ const views = [
   ['brand-unlinked', 'unlinked', null],
   ['brand-list-open', 'empty', 'a'],
   ['brand-list-alias', 'empty', 'akm'],
+  ['brand-own', 'own', null],
+  ['brand-propose-dialog', 'dialog', null],
 ];
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
     for (const [name, scenario, typed] of views) {
       const ctx = await browser.newContext({
-        viewport: { width, height: 560 },
+        viewport: { width, height: 720 },
         colorScheme: scheme,
       });
       const page = await ctx.newPage();
@@ -62,6 +64,10 @@ for (const scheme of ['light', 'dark']) {
         await field.click();
         await field.fill(typed);
         await page.getByRole('option').first().waitFor();
+      }
+      if (scenario === 'dialog') {
+        await page.getByRole('button', { name: 'Propose this brand…' }).click();
+        await page.getByRole('dialog').waitFor();
       }
       await page.waitForTimeout(600);
       await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`) });

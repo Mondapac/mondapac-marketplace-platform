@@ -386,3 +386,26 @@ export class BrandPickBody {
   })
   match!: BrandPickMatchBody | null;
 }
+
+/** One brand the seller proposed (brands v2 phase 4). */
+export class OwnBrandProposalBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: ['waiting', 'approved', 'turned-down', 'merged', 'archived'] })
+  status!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The admin note, only for a proposal turned down.',
+  })
+  reason!: string | null;
+  @ApiProperty({ format: 'date-time' }) proposedAt!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+
+export class OwnBrandProposalsBody {
+  @ApiProperty({ type: [OwnBrandProposalBody] }) items!: OwnBrandProposalBody[];
+  @ApiProperty() openCount!: number;
+  @ApiProperty() maxOpen!: number;
+  @ApiProperty() hasOwnBrandProduct!: boolean;
+}

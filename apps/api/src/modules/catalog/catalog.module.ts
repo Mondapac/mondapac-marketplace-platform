@@ -596,6 +596,7 @@ import {
 } from './presentation/brand-picker.controller';
 import { AdminBrandPick } from './application/use-cases/admin-brand-pick.use-case';
 import { OwnBrandPick } from './application/use-cases/own-brand-pick.use-case';
+import { OwnBrandProposals } from './application/use-cases/own-brand-proposals.use-case';
 import { BRAND_PICKER } from './application/ports/brand-picker';
 import { AttributeAdminController } from './presentation/attribute-admin.controller';
 import { AttributeRelaxationController } from './presentation/attribute-relaxation.controller';
@@ -2648,6 +2649,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       audit: true,
     }),
     useCaseProvider(OwnBrandPick, { unitOfWork: true, brandPicker: true }),
+    useCaseProvider(OwnBrandProposals, { unitOfWork: true, brandReader: true, brands: true }),
     useCaseProvider(AdminBrandPick, { unitOfWork: true, brandPicker: true }),
     useCaseProvider(UnlinkedBrandNamesList, {
       unitOfWork: true,

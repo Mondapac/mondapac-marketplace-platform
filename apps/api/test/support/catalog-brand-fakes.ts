@@ -446,6 +446,21 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     return Promise.resolve(this.ownBrandSellers.has(`${market.marketId}:${sellerId}`));
   }
 
+  proposalsBy(
+    _market: MarketContext,
+    sellerId: Id<'Seller'>,
+    limit: number,
+  ): Promise<readonly BrandState[]> {
+    return Promise.resolve(
+      [...this.brands.values()]
+        .filter((row) => row.proposedBySellerId === sellerId)
+        .sort(
+          (a, b) => Temporal.Instant.compare(b.createdAt, a.createdAt) || (a.id < b.id ? 1 : -1),
+        )
+        .slice(0, limit),
+    );
+  }
+
   // BrandPicker (brands v2 phase 4): active brands only, the database's contains and order.
   findActive(
     _market: MarketContext,

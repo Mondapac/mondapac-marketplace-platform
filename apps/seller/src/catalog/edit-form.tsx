@@ -887,6 +887,7 @@ export function EditForm({
                   csrfToken={csrfToken}
                   suggestions={product.suggestions ?? []}
                   matched={product.valueSuggestions ?? []}
+                  ownBrand={product.ownBrand ?? null}
                   onSuggested={() => router.refresh()}
                   onChange={(code: string, value: AttributeInput | undefined) => {
                     setInputs({ ...inputs, [code]: value });
