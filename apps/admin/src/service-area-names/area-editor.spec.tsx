@@ -25,7 +25,9 @@ import { ServiceAreaNamesPanel } from './service-area-names-panel.tsx';
 import {
   entriesOf,
   outlineOf,
+  NO_SELLER_MOVES,
   problemsOf,
+  sellerMovesOf,
   type AreaCheck,
   type AreaForm,
   type AreaNames,
@@ -85,6 +87,7 @@ const checkBody = (patch: Partial<AreaCheck> = {}) => ({
   sellerCount: 0,
   shrinks: false,
   movesSellers: false,
+  sellers: NO_SELLER_MOVES,
   outline: {
     boundary: SQUARE,
     source: { name: 'ABS POA 2021', licence: 'CC BY 4.0', attribution: 'ABS' },
@@ -111,8 +114,16 @@ const formOf = (market: keyof typeof MARKETS, patch: Partial<AreaForm> = {}): Ar
 const blank = (market: keyof typeof MARKETS): AreaForm =>
   formOf(market, { code: '', name: '', region: null, postcodes: [], version: 0, sellerCount: 0 });
 
-const mountEditor = (initial: AreaForm) =>
-  render(wrap(<AreaEditor initial={initial} csrfToken="csrf" />));
+const mountEditor = (initial: AreaForm, areaNames?: Readonly<Record<string, string>>) =>
+  render(
+    wrap(
+      <AreaEditor
+        initial={initial}
+        csrfToken="csrf"
+        {...(areaNames === undefined ? {} : { areaNames })}
+      />,
+    ),
+  );
 
 vi.setConfig({ testTimeout: 30_000 });
 beforeEach(() => {
@@ -158,9 +169,9 @@ describe.each(['AU', 'ZZ'] as const)('AreaEditor in Market %s', (market) => {
       { name: m.name, region: m.region, postcodes: m.addedEntries, note: null },
       'csrf',
     );
-    // With refused entries no outline is drawn; nothing about sellers for a new area.
+    // With refused entries no outline is drawn and no seller list is shown.
     expect(screen.queryByRole('img', { name: `Outline of ${m.name}` })).toBeNull();
-    expect(screen.queryByText(/Sellers whose area changes/)).toBeNull();
+    expect(screen.queryByText(/changes area/)).toBeNull();
     // A clean answer draws the outline with its source.
     call.mockResolvedValueOnce({ ok: true, status: 200, body: checkBody() });
     fireEvent.change(screen.getByLabelText('Postcodes and ranges'), {
@@ -309,26 +320,71 @@ describe.each(['AU', 'ZZ'] as const)('AreaEditor in Market %s', (market) => {
     );
   });
 
-  it('says sellers would move after a Check that drops postcodes, and on a refused save', async () => {
-    mountEditor(formOf(market));
+  it('lists the sellers a Check moves and asks for a reason before saving (phase 4)', async () => {
+    mountEditor(formOf(market), { harbour: 'Harbour City' });
     fireEvent.change(screen.getByLabelText('Postcodes and ranges'), {
       target: { value: m.added },
+    });
+    expect(screen.queryByLabelText('Reason')).toBeNull();
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: checkBody({
+        sellerCount: 3,
+        shrinks: true,
+        movesSellers: true,
+        sellers: {
+          moveCount: 3,
+          moves: [
+            { sellerId: 's1', storeName: 'Al Noor Grocer', direction: 'out', otherArea: 'harbour' },
+            { sellerId: 's2', storeName: null, direction: 'out', otherArea: null },
+          ],
+          unplacedCount: 1,
+          unplaced: [{ sellerId: 's3', storeName: 'Corner Store' }],
+        },
+        outline: null,
+      }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check postcodes' }));
+    await waitFor(() => expect(screen.getByText(/Saving moves 3 sellers/)).toBeTruthy());
+    const moved = screen.getByRole('list', { name: 'Sellers who change area' });
+    expect(
+      within(moved)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Al Noor Grocer moves to Harbour City.',
+      'Unnamed store leaves every area: no area holds their postcode.',
+    ]);
+    expect(screen.getByText(/^And 1 more\. Each moved seller/)).toBeTruthy();
+    const unplaced = screen.getByRole('list', { name: 'Sellers whose postcode is not known yet' });
+    expect(within(unplaced).getByText('Corner Store')).toBeTruthy();
+    expect(screen.getByText(/No outline/)).toBeTruthy();
+    expect(call.mock.calls[0]?.[2]).toMatchObject({ code: m.code });
+
+    // Moves do not block Save; a missing reason does, with a message on the field.
+    fireEvent.click(screen.getByRole('button', { name: 'Save area' }));
+    expect(screen.getByText('Give a reason: this change moves sellers.')).toBeTruthy();
+    expect(call).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText('Reason'), {
+      target: { value: '  Harbour takes the inner suburbs.  ' },
     });
     call.mockResolvedValueOnce({
       ok: true,
       status: 200,
-      body: checkBody({ sellerCount: 2, shrinks: true, movesSellers: true, outline: null }),
+      body: { code: m.code, version: 5, changed: true },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Check postcodes' }));
-    await waitFor(() => expect(screen.getByText(/up to 2 sellers/)).toBeTruthy());
-    expect(screen.getByText(/can't be removed from an area that has sellers yet/)).toBeTruthy();
-    // While that answer stands, Save is off.
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save area' }).disabled).toBe(
-      true,
-    );
-    expect(screen.getByText(/No outline/)).toBeTruthy();
-    expect(call.mock.calls[0]?.[2]).toMatchObject({ code: m.code });
+    fireEvent.click(screen.getByRole('button', { name: 'Save area' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/settings/service-areas'));
+    expect(call.mock.calls[1]?.[2]).toMatchObject({
+      postcodes: m.addedEntries,
+      note: 'Harbour takes the inner suburbs.',
+      expectedVersion: 4,
+    });
+  });
 
+  it('asks for a reason when a save without a Check is refused for moving sellers', async () => {
+    mountEditor(formOf(market));
     fireEvent.change(screen.getByLabelText('Postcodes and ranges'), {
       target: { value: m.addedEntries[1] },
     });
@@ -336,15 +392,28 @@ describe.each(['AU', 'ZZ'] as const)('AreaEditor in Market %s', (market) => {
       ok: false,
       failure: {
         status: 409,
-        code: 'service-area.sellers-would-move',
-        details: { sellerCount: 2 } as never,
+        code: 'service-area.reason-required',
+        details: { moveCount: 2 } as never,
       },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save area' }));
-    await waitFor(() =>
-      expect(screen.getByText(/removes postcodes from an area with 2 sellers/)).toBeTruthy(),
-    );
+    // The Reason row shows with its message and takes the focus; no red banner over the page.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Reason')));
+    expect(screen.getByText('Give a reason: this change moves sellers.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(call.mock.calls[0]?.[2]).toMatchObject({ note: null });
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('says no seller changes area after a clean Check', async () => {
+    mountEditor(formOf(market));
+    fireEvent.change(screen.getByLabelText('Postcodes and ranges'), {
+      target: { value: m.added },
+    });
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: checkBody() });
+    fireEvent.click(screen.getByRole('button', { name: 'Check postcodes' }));
+    await waitFor(() => expect(screen.getByText('No seller changes area.')).toBeTruthy());
+    expect(screen.queryByLabelText('Reason')).toBeNull();
   });
 
   it('lists the entries a save refused under the postcodes', async () => {
@@ -448,12 +517,22 @@ describe('Service areas list with the manage key', () => {
     ]);
   });
 
-  it('archives an area without sellers with the version read and drops its row', async () => {
+  const archiveCheck = (sellers: unknown, version = 3) => ({
+    ok: true as const,
+    status: 200,
+    body: { code: 'brisbane', version, sellers },
+  });
+
+  it('archives an area that moves no seller with the version read and drops its row', async () => {
     mountList(0);
+    call.mockResolvedValueOnce(archiveCheck(NO_SELLER_MOVES));
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Greater Brisbane' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Archive…' }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(/180 postcodes and no sellers/)).toBeTruthy();
+    await waitFor(() => expect(within(dialog).getByText('No seller changes area.')).toBeTruthy());
+    expect(call).toHaveBeenCalledWith('GET', 'sellers/admin/service-areas/brisbane/archive-check');
+    expect(within(dialog).getByText(/180 postcodes/)).toBeTruthy();
+    expect(within(dialog).queryByLabelText('Reason')).toBeNull();
     call.mockResolvedValueOnce({
       ok: true,
       status: 200,
@@ -469,14 +548,73 @@ describe('Service areas list with the manage key', () => {
     );
   });
 
-  it('says an area with sellers cannot be archived yet and offers no confirm', () => {
+  it('lists the sellers an archive moves and needs a reason (phase 4)', async () => {
     mountList(12);
+    call.mockResolvedValueOnce(
+      archiveCheck({
+        moveCount: 12,
+        moves: [{ sellerId: 's1', storeName: 'Al Noor Grocer', direction: 'out', otherArea: null }],
+        unplacedCount: 0,
+        unplaced: [],
+      }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Greater Brisbane' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Archive…' }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(/This area has 12 sellers/)).toBeTruthy();
+    await waitFor(() =>
+      expect(within(dialog).getByText(/Archiving moves 12 sellers/)).toBeTruthy(),
+    );
+    expect(within(dialog).getByText(/Al Noor Grocer leaves every area/)).toBeTruthy();
+    expect(within(dialog).getByText(/^And 11 more\./)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Archive area' }));
+    expect(within(dialog).getByText('Give a reason: archiving moves sellers.')).toBeTruthy();
+    expect(call).toHaveBeenCalledTimes(1);
+    fireEvent.change(within(dialog).getByLabelText('Reason'), {
+      target: { value: 'Brisbane split into north and south.' },
+    });
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { code: 'brisbane', version: 4, changed: true },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Archive area' }));
+    await waitFor(() => expect(screen.queryByText('Greater Brisbane')).toBeNull());
+    expect(call).toHaveBeenLastCalledWith(
+      'POST',
+      'sellers/admin/service-areas/brisbane/archive',
+      { expectedVersion: 3, note: 'Brisbane split into north and south.' },
+      'csrf',
+    );
+  });
+
+  it('offers no confirm when the archive check fails or the area changed', async () => {
+    mountList(0);
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 503, code: 'sellers.unavailable' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Greater Brisbane' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive…' }));
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByText(/not available right now/)).toBeTruthy());
     expect(within(dialog).queryByRole('button', { name: 'Archive area' })).toBeNull();
-    expect(call).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+
+    call.mockResolvedValueOnce(archiveCheck(NO_SELLER_MOVES, 9));
+    // The changed area makes the list read again.
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { canManage: true, areas: [{ ...sw(0), version: 9 }], regions: ['QLD'] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Greater Brisbane' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive…' }));
+    await waitFor(() =>
+      expect(within(screen.getByRole('dialog')).getByText(/Someone else changed/)).toBeTruthy(),
+    );
+    expect(
+      within(screen.getByRole('dialog')).queryByRole('button', { name: 'Archive area' }),
+    ).toBeNull();
   });
 });
 
@@ -489,6 +627,28 @@ describe('area form helpers', () => {
       '4300',
     ]);
     expect(entriesOf(' , \n')).toEqual([]);
+  });
+
+  it('reads the sellers of a Check, keeping only well-formed rows', () => {
+    expect(sellerMovesOf(null)).toEqual(NO_SELLER_MOVES);
+    expect(
+      sellerMovesOf({
+        moveCount: 5,
+        moves: [
+          { sellerId: 'a', storeName: 'A', direction: 'in', otherArea: 'north' },
+          { sellerId: 'b', storeName: 'B', direction: 'sideways', otherArea: null },
+          { storeName: 'no id', direction: 'out' },
+        ],
+        unplacedCount: 0,
+        unplaced: [{ sellerId: 'c', storeName: 7 }],
+      }),
+    ).toEqual({
+      moveCount: 5,
+      moves: [{ sellerId: 'a', storeName: 'A', direction: 'in', otherArea: 'north' }],
+      // A count below the rows listed is raised to them.
+      unplacedCount: 1,
+      unplaced: [{ sellerId: 'c', storeName: null }],
+    });
   });
 
   it('keeps only well-formed problems and outlines', () => {

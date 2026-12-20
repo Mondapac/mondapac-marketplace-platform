@@ -21,19 +21,23 @@ import { callApi, type ApiFailure } from '../api/client.ts';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { AreaOutlinePreview } from './area-outline-preview.tsx';
+import { SellerMovesList } from './seller-moves.tsx';
 import {
   AREA_CHECK_PATH,
   AREA_CODE_PATTERN,
   AREA_ENTRIES_MAX,
   AREA_ENTRY_MAX,
   AREA_FORM_NAME_MAX,
+  AREA_NOTE_MAX,
   AREAS_HREF,
   AREAS_PATH,
   areaPath,
   entriesOf,
   entryLabel,
+  NO_SELLER_MOVES,
   outlineOf,
   problemsOf,
+  sellerMovesOf,
   type AreaCheck,
   type AreaEntryProblem,
   type AreaForm,
@@ -43,7 +47,7 @@ import {
 /** Control, format and private characters and line separators: the API refuses them in a name. */
 const CONTROL = /[\p{C}\p{Zl}\p{Zp}]/u;
 
-type Field = 'code' | 'name' | 'region' | 'postcodes';
+type Field = 'code' | 'name' | 'region' | 'postcodes' | 'reason';
 
 /** What the last Check (or a refused save) said about the postcodes shown. */
 interface Checked {
@@ -62,16 +66,21 @@ interface Checked {
  * Fleets (phase 5; design 4.2 and card Q4): which city fleets serve the area, a multi-choice list
  * (checkboxes); a fleet the fleet settings switch off is marked "(off)" but can be chosen, and Australia
  * Post (outside the city areas) is never listed. They are saved with the area, under one code.
- * Saving asks for the admin's two-step code. Until sellers are moved automatically, an edit that
- * takes postcodes away from an area with sellers is refused, and the page says so.
+ * Saving asks for the admin's two-step code. Sellers follow their postcode (phase 4, ADR-0060
+ * decision 7): the Check lists the sellers the save moves in or out of the area, and the sellers of
+ * the area whose postcode is not known yet (they keep it). A save that moves sellers needs a
+ * Reason, asked for once the Check (or a refused save) shows moves; it goes to the area's history.
  */
 export function AreaEditor({
   initial,
   csrfToken,
+  areaNames = {},
 }: {
   /** The area as read; for a new area the code is '' and the version 0. */
   readonly initial: AreaForm;
   readonly csrfToken: string;
+  /** English names of the Market's areas by code, for the sellers a Check moves. */
+  readonly areaNames?: Readonly<Record<string, string>>;
 }) {
   const t = useTranslations('serviceAreas.editor');
   const chrome = useSettingsChrome();
@@ -95,10 +104,19 @@ export function AreaEditor({
   const [problem, setProblem] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [done, setDone] = useState(false);
+  const [reason, setReason] = useState('');
+  /** Moves the last refused save named (`service-area.reason-required`); 0 for none. */
+  const [refusedMoves, setRefusedMoves] = useState(0);
   const inFlight = useRef(false);
+  const reasonRow = useRef<HTMLDivElement>(null);
 
   const entries = entriesOf(text);
   const trimmedName = name.trim();
+  const trimmedReason = reason.trim();
+  const current = checked !== null && checked.text === text && checked.region === region;
+  const shownCheck = current ? checked.result : null;
+  // A reason is asked for once a current Check, or a refused save, shows that sellers move.
+  const needsReason = (shownCheck?.sellers.moveCount ?? 0) > 0 || refusedMoves > 0;
   const rules: Record<Field, string | null> = {
     code: !creating
       ? null
@@ -124,11 +142,25 @@ export function AreaEditor({
           : entries.some((entry) => entry.length > AREA_ENTRY_MAX)
             ? 'postcodes-too-long'
             : null,
+    reason: !needsReason
+      ? null
+      : trimmedReason === ''
+        ? 'reason-required'
+        : [...trimmedReason].length > AREA_NOTE_MAX || CONTROL.test(trimmedReason)
+          ? 'reason-invalid'
+          : null,
   };
   const errorOf = (field: Field) => {
     const rule = rules[field];
     if (rule === null || !touched.has(field)) return undefined;
-    return t(`field.${rule}`, { max: field === 'name' ? AREA_FORM_NAME_MAX : AREA_ENTRIES_MAX });
+    return t(`field.${rule}`, {
+      max:
+        field === 'name'
+          ? AREA_FORM_NAME_MAX
+          : field === 'reason'
+            ? AREA_NOTE_MAX
+            : AREA_ENTRIES_MAX,
+    });
   };
   const fieldErrors = (Object.keys(rules) as Field[]).filter((field) => rules[field] !== null);
   const changed = {
@@ -139,8 +171,6 @@ export function AreaEditor({
     fleets: fleets.join(',') !== initialFleets.join(','),
   };
   const count = Object.values(changed).filter(Boolean).length;
-  const current = checked !== null && checked.text === text && checked.region === region;
-  const shownCheck = current ? checked.result : null;
   const touch = (...fields: Field[]) => setTouched((all) => new Set([...all, ...fields]));
   const edit = () => {
     setDone(false);
@@ -158,6 +188,8 @@ export function AreaEditor({
     setChecked(null);
     setProblem(null);
     setStale(false);
+    setReason('');
+    setRefusedMoves(0);
   }
 
   const form = () => ({
@@ -166,7 +198,8 @@ export function AreaEditor({
     postcodes: entries,
     // Sent only when the Market offers city fleets (phase 5); absent keeps the area's fleets.
     ...(fleetOptions.length > 0 ? { fleets: [...fleets] } : {}),
-    note: null,
+    // The reason goes with a save that moves sellers (and is kept in the area's history).
+    note: needsReason && trimmedReason !== '' ? trimmedReason : null,
   });
   const toggleFleet = (fleet: string, on: boolean) => {
     setFleets((all) => sortedFleets(on ? [...all, fleet] : all.filter((one) => one !== fleet)));
@@ -184,7 +217,7 @@ export function AreaEditor({
       'service-area.not-found': 'not-found',
       'service-area.postcodes-refused': 'postcodes-refused',
       'service-area.outline-too-large': 'too-large',
-      'service-area.sellers-would-move': 'sellers-would-move',
+      'service-area.reason-required': 'reason-required',
       'second-factor.enrolment-required': 'enrol',
       'request.csrf': 'csrf',
       'request.throttled': 'throttled',
@@ -200,7 +233,7 @@ export function AreaEditor({
           : 'unknown');
     const details = (failure.details ?? {}) as Record<string, unknown>;
     return t(`error.${key}`, {
-      sellers: typeof details['sellerCount'] === 'number' ? details['sellerCount'] : 0,
+      moves: typeof details['moveCount'] === 'number' ? details['moveCount'] : 0,
       points: typeof details['points'] === 'number' ? details['points'] : 0,
       areas: typeof details['postalAreas'] === 'number' ? details['postalAreas'] : 0,
     });
@@ -238,6 +271,7 @@ export function AreaEditor({
           sellerCount: typeof body['sellerCount'] === 'number' ? body['sellerCount'] : 0,
           shrinks: body['shrinks'] === true,
           movesSellers: body['movesSellers'] === true,
+          sellers: sellerMovesOf(body['sellers']),
           outline: outlineOf(body['outline']),
         },
       });
@@ -248,7 +282,7 @@ export function AreaEditor({
   }
 
   async function save() {
-    touch('code', 'name', 'region', 'postcodes');
+    touch('code', 'name', 'region', 'postcodes', 'reason');
     if (fieldErrors.length > 0 || inFlight.current) return;
     inFlight.current = true;
     setSaving(true);
@@ -277,6 +311,15 @@ export function AreaEditor({
       }
       if (isStepUpCancelled(answer)) return;
       const { failure } = answer;
+      if (failure.code === 'service-area.reason-required') {
+        // The sellers moved since the last Check (or none was run): the Reason row shows.
+        const moves = (failure.details as Record<string, unknown> | undefined)?.['moveCount'];
+        setRefusedMoves(typeof moves === 'number' && moves > 0 ? moves : 1);
+        touch('reason');
+        // The Reason row says what is missing; the focus goes to it once it shows.
+        setTimeout(() => reasonRow.current?.querySelector('input')?.focus(), 0);
+        return;
+      }
       if (failure.code === 'service-area.code-taken') {
         setCodeTaken(true);
         touch('code');
@@ -457,13 +500,33 @@ export function AreaEditor({
             {shownCheck === null ? null : (
               <CheckResult
                 result={shownCheck}
-                creating={creating}
                 region={region}
                 problemLine={problemLine}
-                name={trimmedName === '' ? code : trimmedName}
+                areaNames={areaNames}
               />
             )}
           </div>
+          {needsReason ? (
+            <div ref={reasonRow}>
+              <SettingRow label={t('reason')} help={t('reason-help')} error={errorOf('reason')}>
+                <SettingInput
+                  value={reason}
+                  maxLength={AREA_NOTE_MAX + 20}
+                  autoComplete="off"
+                  onChange={(event) => {
+                    setReason(event.target.value);
+                    edit();
+                  }}
+                  onBlur={() => touch('reason')}
+                />
+              </SettingRow>
+            </div>
+          ) : null}
+          {shownCheck === null || shownCheck.problems.length > 0 ? null : (
+            <div className="px-5 py-4">
+              <CheckOutline result={shownCheck} name={trimmedName === '' ? code : trimmedName} />
+            </div>
+          )}
         </SettingsSection>
         {fleetOptions.length === 0 ? null : (
           <SettingsSection title={t('section-fleets')} description={t('fleets-intro')}>
@@ -510,9 +573,9 @@ export function AreaEditor({
 const sortedFleets = (codes: readonly string[]): readonly string[] =>
   [...new Set(codes)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
-/** A Check answer the server would refuse to save: refused entries, moved sellers, too large. */
+/** A Check answer the server would refuse to save: refused entries, too large. */
 const checkBlocks = (check: AreaCheck) =>
-  check.problems.length > 0 || check.movesSellers || check.outline?.tooLarge === true;
+  check.problems.length > 0 || check.outline?.tooLarge === true;
 
 const emptyCheck: AreaCheck = {
   entries: [],
@@ -521,24 +584,23 @@ const emptyCheck: AreaCheck = {
   sellerCount: 0,
   shrinks: false,
   movesSellers: false,
+  sellers: NO_SELLER_MOVES,
   outline: null,
 };
 
+/** The Check's count, refused entries and the sellers it moves (the outline follows the Reason). */
 function CheckResult({
   result,
-  creating,
   region,
-  name,
   problemLine,
+  areaNames,
 }: {
   readonly result: AreaCheck;
-  readonly creating: boolean;
   readonly region: string;
-  readonly name: string;
   readonly problemLine: (entry: AreaEntryProblem) => string;
+  readonly areaNames: Readonly<Record<string, string>>;
 }) {
   const t = useTranslations('serviceAreas.editor');
-  const { outline } = result;
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
       {result.problems.length === 0 ? (
@@ -561,17 +623,21 @@ function CheckResult({
           </div>
         </Banner>
       )}
-      {creating ? null : (
-        <p className="m-0 text-sm">
-          {result.shrinks
-            ? t('result.sellers-move', { count: result.sellerCount })
-            : t('result.sellers-stay', { count: result.sellerCount })}
-        </p>
+      {result.problems.length > 0 ? null : (
+        <SellerMovesList sellers={result.sellers} areaNames={areaNames} />
       )}
-      {result.movesSellers ? (
-        <Banner tone="attention">{t('result.moves-refused', { count: result.sellerCount })}</Banner>
-      ) : null}
-      {result.problems.length > 0 ? null : outline === null ? (
+    </div>
+  );
+}
+
+/** The outline a clean Check draws, with its source, or why there is none. */
+function CheckOutline({ result, name }: { readonly result: AreaCheck; readonly name: string }) {
+  const t = useTranslations('serviceAreas.editor');
+  const { outline } = result;
+  if (result.problems.length > 0) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      {outline === null ? (
         <p className="m-0 text-sm text-fg-muted">{t('result.no-outline')}</p>
       ) : (
         <>
