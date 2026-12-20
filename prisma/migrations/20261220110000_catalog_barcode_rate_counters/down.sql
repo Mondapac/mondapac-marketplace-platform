@@ -1,4 +1,4 @@
--- Reverses 20261220080000_catalog_barcode_rate_counters. The barcode lookup's counters are lost
+-- Reverses 20261220110000_catalog_barcode_rate_counters. The barcode lookup's counters are lost
 -- (they only bound the next minute or day).
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
