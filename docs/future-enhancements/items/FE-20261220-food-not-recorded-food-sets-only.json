@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-food-not-recorded-food-sets-only",
+  "area": "catalog",
+  "title": "Show 'allergens not recorded' only on food products",
+  "desc": "The storefront Food and nutrition section (DA4) says 'not recorded' for every product the food facts read leaves without facts while the buyer display switch is on, non-food products too. Answer from catalog whether the product's feature set is a food set (Food facts group) so the section is drawn only there.",
+  "src": "DA4 PR 2 (storefront Food and nutrition section)",
+  "date": "2026-12-20",
+  "trig": "When non-food products are sold, or Reza asks",
+  "prio": "متوسط",
+  "status": "موکول"
+}

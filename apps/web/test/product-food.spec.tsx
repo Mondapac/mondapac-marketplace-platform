@@ -1,0 +1,244 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import messages from '../messages/en.json';
+import {
+  caloriesOf,
+  foodOfOffer,
+  offerFoodOf,
+  perServing,
+  productFoodOf,
+  sampleProductFood,
+  type ProductFoodRead,
+} from '../src/product/food-facts.ts';
+import type { FoodNames } from '../src/product/food-section.tsx';
+import { ProductPage } from '../src/product/product-page.tsx';
+import { StoreProvider } from '../src/shell/store-context.tsx';
+import { loadProduct } from '../src/storefront/source.ts';
+
+// The product page's Food and nutrition section (diet and allergen plan section 9, DA4): the
+// checked answer of GET catalog/food-facts, the switch (nothing drawn while off), restrictive facts
+// under review, permissive ones only after, the seller's kitchen per Offer, the fail-closed notice
+// and the Nutrition facts dialog.
+
+const NAMES: FoodNames = {
+  allergens: { milk: 'Milk', egg: 'Egg', sesame: 'Sesame', peanut: 'Peanut' },
+  diets: { vegetarian: 'Vegetarian', 'gluten-free': 'Gluten free' },
+};
+
+const facts = (over: Record<string, unknown> = {}) => ({
+  recorded: true,
+  reviewed: true,
+  contains: ['milk'],
+  mayContain: ['egg'],
+  statementComplete: true,
+  freeFrom: ['peanut', 'sesame'],
+  diets: ['vegetarian', 'low-sugar'],
+  ...over,
+});
+
+const PANEL = {
+  basis: 'per-100g',
+  servingSize: 150,
+  nutrition: { energy: 790, protein: 19.5, fatTotal: 12, sodium: 70, sugars: 0.4 },
+  ingredients: 'Chicken, milk powder.',
+};
+
+beforeEach(() => {
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('min-width: 1000px'),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
+});
+afterEach(cleanup);
+
+describe('productFoodOf', () => {
+  it('is hidden while the switch is off', () => {
+    expect(productFoodOf({ shown: false }, 'p')).toEqual({ kind: 'hidden' });
+  });
+
+  it('reads the Offers (lower case keys) and the panel of this product only', () => {
+    const read = productFoodOf(
+      {
+        shown: true,
+        offers: [{ offerId: 'AB', productId: 'P', facts: facts() }],
+        products: [
+          { productId: 'other', panel: { ...PANEL, ingredients: 'Other' } },
+          { productId: 'P', panel: PANEL },
+        ],
+      },
+      'p',
+    );
+    expect(read.kind).toBe('shown');
+    if (read.kind !== 'shown') return;
+    expect(foodOfOffer(read.food, 'ab')).toEqual(facts());
+    expect(foodOfOffer(read.food, 'missing')).toEqual({ recorded: false });
+    expect(read.food.panel?.ingredients).toBe('Chicken, milk powder.');
+  });
+
+  it.each([
+    ['not an object', null],
+    ['no shown', {}],
+    [
+      'bad code',
+      {
+        shown: true,
+        offers: [{ offerId: 'a', facts: facts({ contains: ['MILK!'] }) }],
+        products: [],
+      },
+    ],
+    [
+      'bad number',
+      {
+        shown: true,
+        offers: [],
+        products: [{ productId: 'p', panel: { ...PANEL, nutrition: { energy: 'x' } } }],
+      },
+    ],
+    [
+      'bad basis',
+      {
+        shown: true,
+        offers: [],
+        products: [{ productId: 'p', panel: { ...PANEL, basis: 'per-kg' } }],
+      },
+    ],
+  ])('is unavailable (fail closed) for %s', (_name, body) => {
+    expect(productFoodOf(body, 'p')).toEqual({ kind: 'unavailable' });
+  });
+
+  it('never keeps permissive facts that are not reviewed, whatever the answer holds', () => {
+    expect(offerFoodOf(facts({ reviewed: false }))).toEqual({
+      recorded: true,
+      reviewed: false,
+      contains: ['milk'],
+      mayContain: ['egg'],
+      statementComplete: false,
+      freeFrom: [],
+      diets: [],
+    });
+  });
+
+  it('works out calories and per serving values', () => {
+    expect(caloriesOf(790)).toBe(189);
+    expect(perServing(19.5, 150)).toBeCloseTo(29.25);
+    expect(perServing(19.5, null)).toBe(null);
+  });
+});
+
+async function renderPage(food: ProductFoodRead, initialSellerId?: string) {
+  const product = (await loadProduct('whole-chicken'))!;
+  return render(
+    <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+      <StoreProvider>
+        <ProductPage
+          product={product}
+          category={undefined}
+          food={food}
+          foodNames={NAMES}
+          initialSellerId={initialSellerId}
+        />
+      </StoreProvider>
+    </NextIntlClientProvider>,
+  );
+}
+
+const shown = (offers: Record<string, unknown>, panel: unknown = PANEL): ProductFoodRead =>
+  productFoodOf(
+    {
+      shown: true,
+      offers: Object.entries(offers).map(([offerId, f]) => ({
+        offerId,
+        productId: 'whole-chicken',
+        facts: f,
+      })),
+      products: panel === null ? [] : [{ productId: 'whole-chicken', panel }],
+    },
+    'whole-chicken',
+  );
+
+describe('Food and nutrition section', () => {
+  it('draws nothing while the switch is off', async () => {
+    await renderPage({ kind: 'hidden' });
+    expect(screen.queryByRole('heading', { name: 'Food and nutrition' })).toBeNull();
+  });
+
+  it('shows allergens, diet labels and the key nutrition of the Offer on show', async () => {
+    await renderPage(shown({ 'whole-chicken': facts() }));
+    const section = screen.getByRole('heading', { name: 'Food and nutrition' }).closest('section')!;
+    const box = within(section);
+    expect(box.getByText('Milk')).toBeTruthy();
+    expect(box.getByText('Egg')).toBeTruthy();
+    expect(box.getByText('No other major allergens, as declared by the seller.')).toBeTruthy();
+    expect(box.getByText('Vegetarian')).toBeTruthy();
+    expect(box.getByText('Low sugar')).toBeTruthy();
+    expect(box.getByText('790 kJ')).toBeTruthy();
+    expect(box.getByText('189 Cal')).toBeTruthy();
+    expect(box.getByText(/Always check the label/)).toBeTruthy();
+    expect(box.getByRole('link', { name: 'Edit food preferences' }).getAttribute('href')).toBe(
+      '/account/food-preferences',
+    );
+  });
+
+  it('under review shows "contains" and "may contain" but no diet label or complete statement', async () => {
+    await renderPage(shown({ 'whole-chicken': facts({ reviewed: false }) }));
+    const section = screen.getByRole('heading', { name: 'Food and nutrition' }).closest('section')!;
+    const box = within(section);
+    expect(box.getByText('Milk')).toBeTruthy();
+    expect(box.getByText('Egg')).toBeTruthy();
+    expect(box.queryByText('Vegetarian')).toBeNull();
+    expect(box.queryByText(/as declared by the seller/)).toBeNull();
+    expect(box.getByText(/Mondapac is checking these details/)).toBeTruthy();
+  });
+
+  it("follows the Offer on show: another seller's kitchen adds its may contain", async () => {
+    const offers = {
+      'whole-chicken': facts({ mayContain: [] }),
+      'whole-chicken:logan-road': facts({ mayContain: ['sesame'] }),
+    };
+    await renderPage(shown(offers));
+    const first = screen.getByRole('heading', { name: 'Food and nutrition' }).closest('section')!;
+    expect(within(first).queryByText('Sesame')).toBeNull();
+    cleanup();
+    // The buyer came from Logan Road's store: its offer is on show, with its kitchen's sesame.
+    await renderPage(shown(offers), 'logan-road');
+    const second = screen.getByRole('heading', { name: 'Food and nutrition' }).closest('section')!;
+    expect(within(second).getByText('Sesame')).toBeTruthy();
+  });
+
+  it('says "not recorded" for an Offer the answer leaves out', async () => {
+    await renderPage(shown({}, null));
+    expect(screen.getByText(/has not recorded allergen information/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Nutrition facts/ })).toBeNull();
+  });
+
+  it('asks the buyer to check the label when the facts cannot be read', async () => {
+    await renderPage({ kind: 'unavailable' });
+    expect(screen.getByRole('status').textContent).toMatch(/can't be shown right now/);
+  });
+
+  it('opens the Nutrition facts dialog with per serving and per 100 g, and closes with Escape', async () => {
+    await renderPage(shown({ 'whole-chicken': facts() }));
+    fireEvent.click(screen.getByRole('button', { name: /Nutrition facts/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Nutrition facts' });
+    const inside = within(dialog);
+    expect(inside.getByText('Serving size')).toBeTruthy();
+    expect(inside.getByText('150 g')).toBeTruthy();
+    // Protein 19.5 g per 100 g is 29.3 g per 150 g serving.
+    expect(inside.getByText('29.3 g')).toBeTruthy();
+    expect(inside.getByText('19.5 g')).toBeTruthy();
+    expect(inside.getByText('Chicken, milk powder.')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('sample store', () => {
+  it('shows food data on the sample chicken only', () => {
+    expect(sampleProductFood('whole-chicken', ['whole-chicken']).kind).toBe('shown');
+    const other = sampleProductFood('lamb', ['lamb']);
+    expect(other.kind === 'shown' && other.food.panel).toBe(null);
+  });
+});

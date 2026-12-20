@@ -11,6 +11,8 @@ import type { ProductReviews as ProductReviewsData } from '../reviews/reviews-so
 import { TabBarAutoHide } from '../shell/tabbar-autohide.tsx';
 import { Collapsible } from './collapsible.tsx';
 import { Description } from './description.tsx';
+import type { ProductFoodRead } from './food-facts.ts';
+import { FoodSection, type FoodNames } from './food-section.tsx';
 import { SellerCards } from './seller-card.tsx';
 import {
   SelectedBuyBar,
@@ -55,6 +57,8 @@ export function ProductPage({
   initialVariantId,
   initialSellerId,
   fromStoreLink = true,
+  food = { kind: 'hidden' },
+  foodNames = { allergens: {}, diets: {} },
 }: {
   readonly product: ProductDetail;
   /** The category "Show all" of similar products opens: the product's own (deepest) one. */
@@ -72,6 +76,9 @@ export function ProductPage({
   readonly initialSellerId?: string | undefined;
   /** False when the seller came from a product card (`?o=`), not a store page (`?s=`). */
   readonly fromStoreLink?: boolean;
+  /** The diet and allergen facts (DA4); `hidden` while the Market's switch is off. */
+  readonly food?: ProductFoodRead;
+  readonly foodNames?: FoodNames;
 }) {
   const t = useTranslations('product');
   const tc = useTranslations('catalog');
@@ -112,6 +119,11 @@ export function ProductPage({
           </aside>
           <div className="pl2">
             <SelectedCertificates />
+            <FoodSection
+              read={food}
+              names={foodNames}
+              preferencesHref="/account/food-preferences"
+            />
             {product.description || product.specifications.length > 0 ? (
               <section className="sec">
                 {product.description ? (

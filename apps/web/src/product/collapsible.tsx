@@ -13,10 +13,13 @@ import { under } from '../shell/breakpoints.ts';
 export function Collapsible({
   title,
   level,
+  peek,
   children,
 }: {
   readonly title: string;
   readonly level: 'h2' | 'h3';
+  /** A short line under the title while it is closed on a phone (the Food section's "Contains: …"). */
+  readonly peek?: string | undefined;
   readonly children: ReactNode;
 }) {
   const box = useRef<HTMLDetailsElement>(null);
@@ -48,7 +51,14 @@ export function Collapsible({
       }}
     >
       <summary className="acc-sum">
-        <Heading>{title}</Heading>
+        {peek === undefined ? (
+          <Heading>{title}</Heading>
+        ) : (
+          <span className="acc-head">
+            <Heading>{title}</Heading>
+            <span className="acc-peek">{peek}</span>
+          </span>
+        )}
         <Icon name="chevr" />
       </summary>
       <div className="acc-panel">{children}</div>
