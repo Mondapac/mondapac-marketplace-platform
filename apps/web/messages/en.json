@@ -1451,7 +1451,8 @@
     "food": {
       "clash-count": "{count, plural, one {# item in your cart doesn't} other {# items in your cart don't}} suit your food preferences.",
       "footer": "Based on the seller's information. Always check the label before eating.",
-      "unknown": "We can't check your cart against your food preferences right now. Check the labels before eating."
+      "unknown": "We can't check your cart against your food preferences right now. Check the labels before eating.",
+      "line-unknown": "Can't check this against your food preferences. Check the label."
     }
   },
   "checkout": {

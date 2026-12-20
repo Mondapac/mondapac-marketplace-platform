@@ -18,6 +18,7 @@ import type { CartView } from './cart.ts';
 // guests, the sample store, a buyer without preferences, or while the Market hides food data.
 // The words only report what the seller recorded and always send the buyer to the label.
 
+/** The most Offers one read asks (the route's and the API's limit). */
 const MAX_OFFERS = 50;
 
 /** The Offer id of a cart line: a live key is `offerId:variantId`, a sample key is the Offer. */
@@ -67,10 +68,11 @@ export function cartFoodOf(body: unknown, asked: readonly string[]): CartFoodRea
   return names === null ? { kind: 'unavailable' } : { kind: 'shown', food: read.food, names };
 }
 
-async function readCartFood(offerIds: readonly string[]): Promise<CartFoodRead> {
+async function readPart(offerIds: readonly string[]): Promise<CartFoodRead> {
   try {
     const response = await fetch(`/api/food-facts?offerIds=${offerIds.join(',')}`, {
-      credentials: 'same-origin',
+      // Public facts: no session needed, so none is sent.
+      credentials: 'omit',
       headers: { accept: 'application/json' },
       cache: 'no-store',
     });
@@ -79,6 +81,27 @@ async function readCartFood(offerIds: readonly string[]): Promise<CartFoodRead> 
   } catch {
     return { kind: 'unavailable' };
   }
+}
+
+/** Reads every Offer, 50 at a time; any part hidden or failing decides for the whole cart. */
+async function readCartFood(offerIds: readonly string[]): Promise<CartFoodRead> {
+  const parts: string[][] = [];
+  for (let start = 0; start < offerIds.length; start += MAX_OFFERS) {
+    parts.push(offerIds.slice(start, start + MAX_OFFERS));
+  }
+  const reads = await Promise.all(parts.map(readPart));
+  if (reads.some((read) => read.kind === 'hidden')) return { kind: 'hidden' };
+  const shown = reads.filter((read) => read.kind === 'shown');
+  if (shown.length !== reads.length || shown[0] === undefined) return { kind: 'unavailable' };
+  return {
+    kind: 'shown',
+    food: {
+      offers: Object.assign({}, ...shown.map((read) => read.food.offers)) as ProductFood['offers'],
+      panel: null,
+      asked: shown.flatMap((read) => read.food.asked),
+    },
+    names: shown[0].names,
+  };
 }
 
 /** What the cart shows: each line's match by line id, or one cart-wide state. */
@@ -102,19 +125,23 @@ export function useCartFoodCheck(view: CartView | null): CartFoodCheck {
     const ids = lineIds
       .map((id) => offerIdOfLine(id, live))
       .filter((id): id is string => id !== null);
-    return [...new Set(ids)].slice(0, MAX_OFFERS);
+    return [...new Set(ids)];
   }, [lineIds, live]);
   const key = offerIds.join(',');
 
-  const [read, setRead] = useState<CartFoodRead | 'loading'>('loading');
+  // The answer with the Offers it was for: while a changed cart is read again, the lines of the
+  // last answer keep their notes and a new line waits (no note rather than "can't check").
+  const [answer, setAnswer] = useState<{ key: string; read: CartFoodRead } | null>(null);
+  const read = answer?.read ?? 'loading';
+  const settled = answer?.key === key;
   useEffect(() => {
     if (key === '') {
-      setRead({ kind: 'hidden' });
+      setAnswer({ key, read: { kind: 'hidden' } });
       return;
     }
     let current = true;
-    void readCartFood(key.split(',')).then((answer) => {
-      if (current) setRead(answer);
+    void readCartFood(key.split(',')).then((next) => {
+      if (current) setAnswer({ key, read: next });
     });
     return () => {
       current = false;
@@ -133,6 +160,7 @@ export function useCartFoodCheck(view: CartView | null): CartFoodCheck {
   const lines = new Map<string, FoodMatch>();
   for (const id of lineIds) {
     const offerId = offerIdOfLine(id, live);
+    if (!settled && offerId !== null && !read.food.asked.includes(offerId.toLowerCase())) continue;
     const facts = offerId === null ? null : foodOfOffer(read.food, offerId);
     lines.set(id, foodMatchOf(facts, preferences, market));
   }
@@ -141,13 +169,24 @@ export function useCartFoodCheck(view: CartView | null): CartFoodCheck {
 
 const NO_NAMES: FoodNames = { allergens: {}, diets: {} };
 
-/** The top of the cart: how many lines clash, or that the cart cannot be checked. */
+/**
+ * The top of the cart: how many lines clash, or that the cart cannot be checked. The live region
+ * stays mounted (empty) so its words are announced when the check answers.
+ */
 export function CartFoodNotice({ check }: { readonly check: CartFoodCheck }) {
+  return (
+    <div role="status" className="cfood-live">
+      <CartFoodNoticeBody check={check} />
+    </div>
+  );
+}
+
+function CartFoodNoticeBody({ check }: { readonly check: CartFoodCheck }) {
   const t = useTranslations('cart.food');
   if (check.kind === 'none') return null;
   if (check.kind === 'unknown') {
     return (
-      <div className="cfood unk" role="status">
+      <div className="cfood unk">
         <Icon name="info" />
         <p>{t('unknown')}</p>
       </div>
@@ -156,7 +195,7 @@ export function CartFoodNotice({ check }: { readonly check: CartFoodCheck }) {
   const count = [...check.lines.values()].filter((match) => match.kind === 'clash').length;
   if (count === 0) return null;
   return (
-    <div className="cfood bad" role="status">
+    <div className="cfood bad">
       <Icon name="warn" />
       <p>
         <b>{t('clash-count', { count })}</b> {t('footer')}
@@ -174,6 +213,7 @@ export function LineFoodNote({
   readonly lineId: string;
 }) {
   const t = useTranslations('product.food');
+  const tc = useTranslations('cart.food');
   const words = useFoodWords(check.kind === 'checked' ? check.names : NO_NAMES);
   if (check.kind !== 'checked') return null;
   const match = check.lines.get(lineId);
@@ -186,11 +226,12 @@ export function LineFoodNote({
       </span>
     );
   }
-  if (match.kind === 'not-recorded') {
+  if (match.kind === 'not-recorded' || match.kind === 'unknown') {
+    // A line that cannot be checked says so: silence would read as "fine".
     return (
       <span className="lfood unk">
         <Icon name="info" />
-        <span>{t('match-not-recorded')}</span>
+        <span>{match.kind === 'unknown' ? tc('line-unknown') : t('match-not-recorded')}</span>
       </span>
     );
   }

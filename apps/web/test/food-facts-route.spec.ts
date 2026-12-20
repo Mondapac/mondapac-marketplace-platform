@@ -39,6 +39,13 @@ describe('GET /api/food-facts', () => {
     expect(facts).not.toHaveBeenCalled();
   });
 
+  it('takes upper case ids and sample keys with a seller', async () => {
+    facts.mockResolvedValueOnce({ shown: true, offers: [], products: [] });
+    const response = await call(`${O1.toUpperCase()},whole-chicken:logan-road`);
+    expect(response.status).toBe(200);
+    expect(facts).toHaveBeenCalledWith([O1.toUpperCase(), 'whole-chicken:logan-road']);
+  });
+
   it('answers the facts and the words, each Offer asked once', async () => {
     facts.mockResolvedValueOnce({ shown: true, offers: [], products: [] });
     const response = await call(`${O1},${O1},whole-chicken:logan-road`);

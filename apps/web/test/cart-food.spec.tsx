@@ -235,4 +235,131 @@ describe('the cart warning', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(calls('food-facts')).toHaveLength(0);
   });
+
+  it('reads a cart of more than 50 Offers in parts of 50 and checks every line', async () => {
+    const offers = Array.from(
+      { length: 51 },
+      (_, i) => `01890000-0000-7000-8000-${String(100 + i).padStart(12, '0')}`,
+    );
+    const view = {
+      groups: [{ lines: offers.map((o) => ({ id: line(o) })) }],
+    } as unknown as CartView;
+    const byPart = (ids: string[]) => ({
+      status: 200,
+      body: {
+        facts: {
+          shown: true,
+          offers: ids.map((o) => ({ offerId: o, facts: facts({ contains: ['milk'] }) })),
+          products: [],
+        },
+        names: NAMES,
+      },
+    });
+    answers[`GET food-facts?offerIds=${offers.slice(0, 50).join(',')}`] = byPart(
+      offers.slice(0, 50),
+    );
+    answers[`GET food-facts?offerIds=${offers[50]}`] = byPart([offers[50]!]);
+    draw(true, view);
+    await screen.findByText("51 items in your cart don't suit your food preferences.");
+    expect(calls('food-facts')).toHaveLength(2);
+  });
+
+  it('warns under review (restrictive facts show at once)', async () => {
+    answers[factsKey] = {
+      status: 200,
+      body: {
+        facts: {
+          shown: true,
+          offers: [{ offerId: O1, facts: facts({ reviewed: false, contains: ['milk'] }) }],
+          products: [],
+        },
+        names: NAMES,
+      },
+    };
+    draw();
+    await screen.findByText("1 item in your cart doesn't suit your food preferences.");
+    expect(screen.getByTestId(line(O1)).textContent).toBe('Contains milk, which you avoid.');
+  });
+
+  it('says a line cannot be checked when a preference is not in the Market list', async () => {
+    answers['GET customers/me/food-preferences'] = saved([{ code: 'tree-nuts', level: 'allergy' }]);
+    answers[factsKey] = {
+      status: 200,
+      body: {
+        facts: {
+          shown: true,
+          offers: [
+            { offerId: O1, facts: facts() },
+            { offerId: O2, facts: facts() },
+          ],
+          products: [],
+        },
+        // The words came back without the group: its members are unknown.
+        names: { ...NAMES, groups: {} },
+      },
+    };
+    draw();
+    await waitFor(() =>
+      expect(screen.getByTestId(line(O1)).textContent).toBe(
+        "Can't check this against your food preferences. Check the label.",
+      ),
+    );
+    expect(screen.queryByText(/in your cart don't suit/)).toBeNull();
+  });
+
+  it('keeps the notes of the last answer while a changed cart is read again', async () => {
+    const one = { groups: [{ lines: [{ id: line(O1) }] }] } as unknown as CartView;
+    const two = {
+      groups: [{ lines: [{ id: line(O1) }, { id: line(O2) }] }],
+    } as unknown as CartView;
+    answers[`GET food-facts?offerIds=${O1}`] = {
+      status: 200,
+      body: {
+        facts: {
+          shown: true,
+          offers: [{ offerId: O1, facts: facts({ contains: ['milk'] }) }],
+          products: [],
+        },
+        names: NAMES,
+      },
+    };
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const plain = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (String(url).includes(`${O1},${O2}`)) await gate;
+      return plain(url, init);
+    });
+    answers[`GET food-facts?offerIds=${O1},${O2}`] = {
+      status: 200,
+      body: {
+        facts: {
+          shown: true,
+          offers: [
+            { offerId: O1, facts: facts({ contains: ['milk'] }) },
+            { offerId: O2, facts: facts({ mayContain: ['sesame'] }) },
+          ],
+          products: [],
+        },
+        names: NAMES,
+      },
+    };
+    const tree = (view: CartView) => (
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider live initialLiveCart={null}>
+          <Harness view={view} />
+        </StoreProvider>
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(tree(one));
+    await screen.findByText("1 item in your cart doesn't suit your food preferences.");
+    rerender(tree(two));
+    await waitFor(() => expect(calls(`${O1},${O2}`)).toHaveLength(1));
+    // The new line waits silently; the old one keeps its note.
+    expect(screen.getByTestId(line(O2)).textContent).toBe('');
+    expect(screen.getByTestId(line(O1)).textContent).toBe('Contains milk, which you avoid.');
+    release();
+    await screen.findByText("2 items in your cart don't suit your food preferences.");
+    fetchMock.mockImplementation(plain);
+  });
 });

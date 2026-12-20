@@ -53,7 +53,8 @@ export async function loadOffersFood(offerIds: readonly string[]): Promise<unkno
   );
   if (read.kind === 'ok') return read.body;
   if (read.kind === 'failed') return null;
-  // The sample: an Offer id is the product id, or `<product>:<seller>`.
+  // The sample: an Offer id is the product id, or `<product>:<seller>`. (The sample store has no
+  // saved preferences, so the cart shows nothing from it; kept for the route's own answer.)
   const offers: { offerId: string; facts: unknown }[] = [];
   for (const id of offerIds) {
     const sample = sampleProductFood(id.split(':')[0] ?? id, [id]);
