@@ -108,6 +108,7 @@ import { ReconcileDecisions } from './application/use-cases/reconcile-decisions.
 import { ReviewApprove } from './application/use-cases/review-approve.use-case';
 import { ReviewReject } from './application/use-cases/review-reject.use-case';
 import { ReviewRecordManualCheck } from './application/use-cases/review-record-manual-check.use-case';
+import { ReviewChecklistRead } from './application/use-cases/review-checklist-read.use-case';
 import { AfterSubmission } from './application/use-cases/after-submission.use-case';
 import { MyFileSubmit } from './application/use-cases/my-file-submit.use-case';
 import { MyFileWithdraw } from './application/use-cases/my-file-withdraw.use-case';
@@ -195,6 +196,7 @@ import { CategoryProposalsSettingController } from './presentation/category-prop
 import {
   BUSINESS_ACTIVITY_DIRECTORY,
   BUSINESS_ACTIVITY_LABELS,
+  BUSINESS_ACTIVITY_CHECKLISTS,
   type BusinessActivityLabels,
 } from './application/ports/business-activity-directory';
 import {
@@ -405,6 +407,7 @@ const PORT = {
   activityRequests: SELLER_ACTIVITY_REQUEST_REPOSITORY,
   activityChangeRequests: SELLER_ACTIVITY_CHANGE_REQUEST_REPOSITORY,
   activityLabels: BUSINESS_ACTIVITY_LABELS,
+  activityChecklists: BUSINESS_ACTIVITY_CHECKLISTS,
   activityDirectory: BUSINESS_ACTIVITY_DIRECTORY,
   sellerCultures: SELLER_CULTURE_REPOSITORY,
   applySignup: ApplySignupCultures,
@@ -551,6 +554,7 @@ const REVIEW_DECISION_PORTS = {
   registerPolicy: true,
   reviewChecks: true,
   businessActivities: true,
+  activityChecklists: true,
   files: true,
   revisions: true,
   claims: true,
@@ -990,6 +994,14 @@ const REVIEW_DECISION_PORTS = {
     // decision events and the reconciliation job.
     useCaseProvider(ReviewApprove, REVIEW_DECISION_PORTS),
     useCaseProvider(ReviewReject, REVIEW_DECISION_PORTS),
+    useCaseProvider(ReviewChecklistRead, {
+      unitOfWork: true,
+      files: true,
+      revisions: true,
+      reviewChecks: true,
+      businessActivities: true,
+      activityChecklists: true,
+    }),
     useCaseProvider(ReviewRecordManualCheck, {
       unitOfWork: true,
       files: true,

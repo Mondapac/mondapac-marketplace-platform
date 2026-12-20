@@ -4,6 +4,7 @@ import type { SubscriberContext } from '../../../../platform/events/event-subscr
 import type { SyncOfferDocuments } from '../../application/use-cases/sync-offer-documents.use-case';
 import {
   INDEX_ON_DIET_REVIEW_DECIDED_SUBSCRIBER,
+  INDEX_ON_HANDLING_CHANGED_SUBSCRIBER,
   catalogIndexSubscriptions,
 } from './catalog-index.subscriptions';
 import {
@@ -16,10 +17,10 @@ import {
 // seller's, and a refusal throws so the delivery is retried.
 
 const delivery = {} as EventDelivery;
-const context = { market: { marketId: 'ZZ' } } as unknown as SubscriberContext;
 const PRODUCT = '01990000-0000-7000-8000-0000000000b1';
 const SELLER = '01990000-0000-7000-8000-000000000051';
 const REVIEW = '01990000-0000-7000-8000-0000000000d1';
+const OFFER = '01990000-0000-7000-8000-0000000000e1';
 
 function subscriptions(refuse = false) {
   const seen: unknown[] = [];
@@ -33,7 +34,9 @@ function subscriptions(refuse = false) {
   return { seen, named: (name: string) => all.find((item) => item.name === name)! };
 }
 
-describe('search diet facet subscriptions', () => {
+describe.each(['AU', 'ZZ'])('search diet facet subscriptions in %s', (marketId) => {
+  const context = { market: { marketId } } as unknown as SubscriberContext;
+
   it("re-syncs the product's Offers when its Diet review is decided", async () => {
     const { seen, named } = subscriptions();
     await named(INDEX_ON_DIET_REVIEW_DECIDED_SUBSCRIBER).handle(
@@ -52,6 +55,16 @@ describe('search diet facet subscriptions', () => {
       context,
     );
     expect(seen).toEqual([{ sellerId: SELLER }]);
+  });
+
+  it('re-syncs an Offer whose handling changed (the shop level follows the handling)', async () => {
+    const { seen, named } = subscriptions();
+    await named(INDEX_ON_HANDLING_CHANGED_SUBSCRIBER).handle(
+      { payload: { offerId: OFFER } } as never,
+      delivery,
+      context,
+    );
+    expect(seen).toEqual([{ offerIds: [OFFER] }]);
   });
 
   it('throws on a refusal, so the delivery is retried', async () => {

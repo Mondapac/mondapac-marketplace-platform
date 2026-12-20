@@ -38,6 +38,8 @@ export const MY_FILE_STATUS = {
   'review.not-current-revision': 409,
   'review.identifier-claimed': 409,
   'review.activity-required': 409,
+  'review.checklist-incomplete': 409,
+  'review.checklist-changed': 409,
   'review.register-negative': 409,
   'review.manual-register-check-required': 409,
   'seller-access.owner-unverified': 409,
@@ -64,6 +66,7 @@ export type MyFileError =
   | AccessDenied
   | { readonly code: 'validation.failed'; readonly fields: readonly FieldProblem[] }
   | { readonly code: 'file.incomplete'; readonly missing: readonly string[] }
+  | { readonly code: 'review.checklist-incomplete'; readonly missing: readonly string[] }
   | {
       readonly code: 'request.throttled' | 'lookup.limit';
       readonly retryAfterSeconds: number;
@@ -71,7 +74,11 @@ export type MyFileError =
   | {
       readonly code: Exclude<
         keyof typeof MY_FILE_STATUS,
-        'validation.failed' | 'file.incomplete' | 'request.throttled' | 'lookup.limit'
+        | 'validation.failed'
+        | 'file.incomplete'
+        | 'review.checklist-incomplete'
+        | 'request.throttled'
+        | 'lookup.limit'
       >;
       /** Set by an unavailable answer that is worth retrying shortly (a busy picture pipeline). */
       readonly retryAfterSeconds?: number;
@@ -86,6 +93,9 @@ export function errorOf(error: MyFileError, response: Response): HttpException {
       return fail(MY_FILE_STATUS[error.code], error.code, {
         fields: error.missing.map((path) => ({ path, code: 'required' })),
       });
+    case 'review.checklist-incomplete':
+      // The ids of the items left, so the page can point at them.
+      return fail(MY_FILE_STATUS[error.code], error.code, { missing: error.missing });
     case 'request.throttled':
     case 'lookup.limit':
       response.setHeader('Retry-After', String(error.retryAfterSeconds));

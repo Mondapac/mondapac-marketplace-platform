@@ -4,14 +4,26 @@ import { isRecord, unknownFields, type FieldProblem } from './my-file.body';
 // fields and their JSON types only. The ids are parsed and the reason's length is bounded by the
 // use case; a value is never echoed.
 
-/** The body of `POST …/review/approve`: revision N only. */
+/**
+ * The body of `POST …/review/approve`: revision N and, from business activities v2 phase 5, the
+ * ticked review checklist items (an array; its ids are judged by the use case).
+ */
 export function parseApproveBody(
   body: unknown,
-): { readonly revisionId: string } | readonly FieldProblem[] {
+):
+  | { readonly revisionId: string; readonly checklistItemIds?: readonly unknown[] }
+  | readonly FieldProblem[] {
   if (!isRecord(body)) return [{ path: '', code: 'type' }];
-  const problems = unknownFields(body, ['revisionId']);
+  const problems = unknownFields(body, ['revisionId', 'checklistItemIds']);
   const revisionId = requiredString(body, 'revisionId', problems);
-  return problems.length > 0 ? problems : { revisionId: revisionId! };
+  const ticked = Object.hasOwn(body, 'checklistItemIds') ? body['checklistItemIds'] : undefined;
+  if (ticked !== undefined && !Array.isArray(ticked)) {
+    problems.push({ path: 'checklistItemIds', code: 'type' });
+  }
+  if (problems.length > 0) return problems;
+  return Array.isArray(ticked)
+    ? { revisionId: revisionId!, checklistItemIds: ticked as readonly unknown[] }
+    : { revisionId: revisionId! };
 }
 
 /** The body of `POST …/review/reject`: revision N and the reason. */

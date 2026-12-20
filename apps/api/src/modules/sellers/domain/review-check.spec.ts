@@ -2,7 +2,13 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import type { RegisterSnapshot } from './business-file-revision';
 import { registerCheckAfter, type RegisterCheck } from './register-check';
-import { MANUAL_CHECK_MAX_AGE_DAYS, registerGuard, type ManualRegisterCheck } from './review-check';
+import {
+  checklistCheckCode,
+  checklistGuard,
+  MANUAL_CHECK_MAX_AGE_DAYS,
+  registerGuard,
+  type ManualRegisterCheck,
+} from './review-check';
 
 // The register guard of an approval (sellers design 3.4; AC 31, 32; slice 7a-decide).
 
@@ -84,5 +90,36 @@ describe.each([
     expect(
       guard({ lookupMaxResultAgeDays: null, manual: manual('active', withoutLookup) }),
     ).toEqual(required);
+  });
+});
+
+describe('checklistGuard (business activities v2, phase 5)', () => {
+  const item = (n: number) =>
+    `01990000-0000-7000-8000-00000000c00${n}` as Id<'ActivityChecklistItem'>;
+
+  it('passes when every required item is named (any case, any order) and with none required', () => {
+    expect(checklistGuard([item(1), item(2)], [item(2), item(1)])).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(
+      checklistGuard([item(1)], [item(1).toUpperCase() as Id<'ActivityChecklistItem'>]).ok,
+    ).toBe(true);
+    expect(checklistGuard([], []).ok).toBe(true);
+  });
+
+  it('names the missing items, and refuses an item that is not required as stale', () => {
+    expect(checklistGuard([item(1), item(2)], [item(2)])).toEqual({
+      ok: false,
+      error: { code: 'review.checklist-incomplete', missing: [item(1)] },
+    });
+    expect(checklistGuard([item(1)], [item(1), item(3)])).toEqual({
+      ok: false,
+      error: { code: 'review.checklist-changed' },
+    });
+  });
+
+  it('fits the check code pattern of review_checks', () => {
+    expect(checklistCheckCode(item(1))).toMatch(/^[a-z0-9][a-z0-9-]{0,63}$/);
   });
 });

@@ -364,6 +364,7 @@ import {
 import { CatalogActivitiesFacadeImplementation } from './presentation/catalog-activities.facade';
 import { BusinessActivitiesActiveQuery } from './application/use-cases/business-activities-active.use-case';
 import { BusinessActivityLabelsQuery } from './application/use-cases/business-activity-labels.use-case';
+import { BusinessActivityReviewChecklistsQuery } from './application/use-cases/business-activity-review-checklists.use-case';
 import { CatalogAssistantFacadeImplementation } from './presentation/catalog-assistant.facade';
 import { CatalogSellerAssistantFacadeImplementation } from './presentation/catalog-seller-assistant.facade';
 import { CATALOG_INDEX_FACADE } from './contracts/catalog-index.facade';
@@ -1696,11 +1697,23 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       activityReader: true,
       policy: true,
     }),
+    useCaseProvider(BusinessActivityReviewChecklistsQuery, {
+      unitOfWork: true,
+      activityReader: true,
+      policy: true,
+    }),
     {
       provide: CATALOG_ACTIVITIES_FACADE,
-      inject: [BusinessActivitiesActiveQuery, BusinessActivityLabelsQuery],
-      useFactory: (active: BusinessActivitiesActiveQuery, labels: BusinessActivityLabelsQuery) =>
-        new CatalogActivitiesFacadeImplementation(active, labels),
+      inject: [
+        BusinessActivitiesActiveQuery,
+        BusinessActivityLabelsQuery,
+        BusinessActivityReviewChecklistsQuery,
+      ],
+      useFactory: (
+        active: BusinessActivitiesActiveQuery,
+        labels: BusinessActivityLabelsQuery,
+        checklists: BusinessActivityReviewChecklistsQuery,
+      ) => new CatalogActivitiesFacadeImplementation(active, labels, checklists),
     },
     useCaseProvider(BusinessActivityGet, { unitOfWork: true, activities: true }),
     useCaseProvider(BusinessActivityImpact, {

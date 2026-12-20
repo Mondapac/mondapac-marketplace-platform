@@ -56,6 +56,7 @@
   { "name": "catalog.brand-product-ids", "rule": "anonymous" },
   { "name": "catalog.business-activities-active", "rule": "anonymous" },
   { "name": "catalog.business-activity-labels", "rule": "anonymous" },
+  { "name": "catalog.business-activity-review-checklists", "rule": "anonymous" },
   { "name": "catalog.cancel-pending-proposals", "rule": "system" },
   { "name": "catalog.category-move-products-run", "rule": "system" },
   { "name": "catalog.category-slug-resolve", "rule": "anonymous" },

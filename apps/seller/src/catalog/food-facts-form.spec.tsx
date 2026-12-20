@@ -178,4 +178,202 @@ describe('EditForm Food facts card', () => {
     expect(screen.queryByRole('heading', { name: 'Food facts' })).toBeNull();
     expect(screen.getByLabelText(/^Sugars/)).toBeTruthy();
   });
+
+  it('copies the food facts of another own product after a confirmation, then saves them', async () => {
+    const other = product({
+      productId: 'p2',
+      productCode: 'P00000002',
+      workingCopy: null,
+      published: {
+        revisionId: 'r2',
+        content: {
+          attributeValues: {
+            'food-diet': ['vegetarian'],
+            'food-may-contain': ['milk'],
+            'food-allergen-statement-complete': true,
+            'food-sugars': 4.5,
+          },
+        },
+      } as unknown as ProductView['published'],
+    });
+    call.mockImplementation((method: string, path: string) => {
+      if (method === 'GET' && path.startsWith('catalog/seller/products?')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          body: {
+            items: [
+              { productId: 'p1', productCode: 'P00000001', name: 'Olive oil', draftName: null },
+              { productId: 'p2', productCode: 'P00000002', name: 'Rice crackers', draftName: null },
+            ],
+            total: 2,
+            page: 1,
+            pageSize: 25,
+            counts: { all: 2, drafts: 0, live: 2, inactive: 0, inReview: 0 },
+          },
+        }) as never;
+      }
+      if (method === 'GET' && path === 'catalog/seller/products/p2') {
+        return Promise.resolve({ ok: true, status: 200, body: other }) as never;
+      }
+      return Promise.resolve(saved);
+    });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy from another product…' }));
+    const dialog = (
+      await screen.findByRole('heading', {
+        name: 'Copy food facts from another product',
+      })
+    ).closest('dialog') as HTMLElement;
+    // This product is never its own source.
+    expect(await within(dialog).findByText('Rice crackers')).toBeTruthy();
+    expect(within(dialog).queryByText('Olive oil')).toBeNull();
+    fireEvent.click(within(dialog).getByText('Rice crackers'));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Copy food facts' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(
+        call.mock.calls.some(([m, path]) => m === 'PUT' && String(path).endsWith('/draft')),
+      ).toBe(true),
+    );
+    const put = call.mock.calls.find(([m]) => m === 'PUT')!;
+    const body = put[2] as { content: { attributeValues: Record<string, unknown> } };
+    // The peanut of this product is gone: the copy replaces, it never mixes.
+    expect(body.content.attributeValues).toEqual({
+      'food-diet': ['vegetarian'],
+      'food-may-contain': ['milk'],
+      'food-allergen-statement-complete': true,
+      // A decimal is sent as the form sends any decimal it holds.
+      'food-sugars': '4.5',
+    });
+  });
+
+  it('says when the picked product has no food facts, and copies nothing', async () => {
+    call.mockImplementation((method: string, path: string) => {
+      if (path.startsWith('catalog/seller/products?')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          body: {
+            items: [{ productId: 'p3', productCode: 'P3', name: 'Soap', draftName: null }],
+            total: 1,
+            page: 1,
+            pageSize: 25,
+            counts: { all: 1, drafts: 0, live: 1, inactive: 0, inReview: 0 },
+          },
+        }) as never;
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        body: product({
+          productId: 'p3',
+          workingCopy: {
+            content: { attributeValues: { size: 'L' } },
+            lastSavedAt: '',
+            baseRevisionId: null,
+          },
+        }),
+      }) as never;
+    });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy from another product…' }));
+    fireEvent.click(await screen.findByText('Soap'));
+    expect(
+      await screen.findByText('Soap has no food facts to copy. Pick another product.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Copy food facts' })).toBeNull();
+  });
+
+  it('drops a screen-only None mark when facts are copied, so it never outlives them', async () => {
+    const other = product({
+      productId: 'p2',
+      workingCopy: {
+        content: { attributeValues: { 'food-contains': ['peanut'] } },
+        lastSavedAt: '',
+        baseRevisionId: null,
+      },
+    });
+    call.mockImplementation((method: string, path: string) => {
+      if (path.startsWith('catalog/seller/products?')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          body: {
+            items: [{ productId: 'p2', productCode: 'P2', name: 'Peanut bar', draftName: null }],
+            total: 1,
+            page: 1,
+            pageSize: 25,
+            counts: { all: 1, drafts: 0, live: 1, inactive: 0, inReview: 0 },
+          },
+        }) as never;
+      }
+      return Promise.resolve({ ok: true, status: 200, body: other }) as never;
+    });
+    mount();
+    const milk = () => screen.getByRole('radiogroup', { name: 'Allergen: Milk' });
+    fireEvent.click(within(milk()).getByRole('radio', { name: 'None' }));
+    expect(
+      within(milk()).getByRole('radio', { name: 'None' }).getAttribute('aria-checked') === 'true',
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy from another product…' }));
+    fireEvent.click(await screen.findByText('Peanut bar'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy food facts' }));
+    await waitFor(() =>
+      expect(
+        within(milk()).getByRole('radio', { name: 'None' }).getAttribute('aria-checked') === 'true',
+      ).toBe(false),
+    );
+    expect(screen.getByText(/Copied from Peanut bar\. Check every value/)).toBeTruthy();
+  });
+
+  it('tells a failed read of the picked product, applies nothing, and Back applies nothing', async () => {
+    let fail = true;
+    call.mockImplementation((method: string, path: string) => {
+      if (path.startsWith('catalog/seller/products?')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          body: {
+            items: [{ productId: 'p2', productCode: 'P2', name: 'Rice crackers', draftName: null }],
+            total: 1,
+            page: 1,
+            pageSize: 25,
+            counts: { all: 1, drafts: 0, live: 1, inactive: 0, inReview: 0 },
+          },
+        }) as never;
+      }
+      if (fail) return Promise.resolve({ ok: false, failure: { status: 503, code: 'x' } }) as never;
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        body: product({
+          productId: 'p2',
+          workingCopy: {
+            content: { attributeValues: { 'food-may-contain': ['milk'] } },
+            lastSavedAt: '',
+            baseRevisionId: null,
+          },
+        }),
+      }) as never;
+    });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy from another product…' }));
+    fireEvent.click(await screen.findByText('Rice crackers'));
+    expect(
+      await screen.findByText('The food facts of Rice crackers could not be read. Pick it again.'),
+    ).toBeTruthy();
+    fail = false;
+    fireEvent.click(screen.getByText('Rice crackers'));
+    const back = await screen.findByRole('button', { name: 'Back' });
+    await waitFor(() => expect(document.activeElement).toBe(back));
+    fireEvent.click(back);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(
+      within(screen.getByRole('radiogroup', { name: 'Allergen: Peanut' }))
+        .getByRole('radio', { name: 'Contains' })
+        .getAttribute('aria-checked') === 'true',
+    ).toBe(true);
+  });
 });

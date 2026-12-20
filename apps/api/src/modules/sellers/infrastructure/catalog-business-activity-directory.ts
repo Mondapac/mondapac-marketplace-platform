@@ -3,6 +3,8 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { CatalogActivitiesFacade } from '../../catalog';
 import type {
   ActivityLabel,
+  ActivityReviewChecklist,
+  BusinessActivityChecklists,
   BusinessActivityDirectory,
   BusinessActivityDirectoryUnavailable,
   BusinessActivityLabels,
@@ -16,7 +18,7 @@ const UNAVAILABLE = err({ code: 'business-activity-directory.unavailable' } as c
  * accept. Bound by `SellerStoreProfileModule`; the facade opens a read-only unit of its own.
  */
 export class CatalogBusinessActivityDirectory
-  implements BusinessActivityDirectory, BusinessActivityLabels
+  implements BusinessActivityDirectory, BusinessActivityLabels, BusinessActivityChecklists
 {
   constructor(private readonly catalog: CatalogActivitiesFacade) {}
 
@@ -40,6 +42,23 @@ export class CatalogBusinessActivityDirectory
   > {
     try {
       const answer = await this.catalog.businessActivityLabels(context, activityIds);
+      return answer.ok ? ok(answer.value) : UNAVAILABLE;
+    } catch {
+      return UNAVAILABLE;
+    }
+  }
+
+  async checklistsOf(
+    context: CallContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'BusinessActivity'>, ActivityReviewChecklist>,
+      BusinessActivityDirectoryUnavailable
+    >
+  > {
+    try {
+      const answer = await this.catalog.businessActivityReviewChecklists(context, activityIds);
       return answer.ok ? ok(answer.value) : UNAVAILABLE;
     } catch {
       return UNAVAILABLE;

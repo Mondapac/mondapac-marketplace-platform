@@ -365,6 +365,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   GET: [
     // A change set of the seller assistant (30 minutes): the rows as suggestions (PR 6).
     'assistant/own/seller-assistant/change-sets/:id',
+    // One own product, read by "Copy from another product…" of the Food facts card (DA3): the
+    // API answers only the seller's own products.
+    'catalog/seller/products/:id',
     'catalog/seller/products/:id/images/:id/:size',
     // The revisions of an own product, for its History (revision history phase 4; query:
     // `before`, `limit`).

@@ -458,8 +458,8 @@ to 35 days here but reaches the dashboard only when ten distinct customers searc
   A seller's change of the allergens handled on site (`sellers.handled-allergens-changed.v1`)
   re-syncs the seller's indexed Offers (`search.index-handled-allergens-changed`). A revision
   publish already re-syncs them; the nightly rebuild repairs a lost delivery.
-- **Known gap, closed before the filters ship (part 3b).** An Offer's handling change (sealed
-  original to handled on site, which adds the shop level) raises no event search follows today, so
-  its "may contain" waits for the next sync or the nightly rebuild.
+- **Handling.** A live Offer's handling change (by the seller, or an approved held change)
+  raises `catalog.offer-handling-changed.v1`, and `search.index-handling-changed-offer` re-syncs that
+  Offer: the shop level applies only to Offers handled on site.
 - **Next (DA2 part 3b).** The filters on these facets, the "free from" coverage per category
   (`freeFromCoveragePercent`) and the buyer display switch `food-buyer-display`.

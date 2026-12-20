@@ -425,6 +425,33 @@ describe.each(MARKETS)('Offer in market %s', (code) => {
         changedFields: ['description', 'handling', 'attestation'],
         occurredAt: later,
       });
+      // Search re-indexes the Offer: the shop-level "may contain" follows the handling (DA2).
+      expect(offer.pendingEvents.map((e) => [e.type, e.aggregateVersion, e.payload])).toEqual([
+        ['catalog.offer-handling-changed.v1', 6, { offerId: offer.state.id }],
+      ]);
+    });
+
+    it('raises the handling event only for a live Offer whose handling changed', () => {
+      const draft = { status: 'draft', listed: false, firstPublishedAt: null } as const;
+      const fromDraft = live(draft);
+      fromDraft.setHandling({ handling: 'FRESH', now: later });
+      expect(fromDraft.pendingEvents).toEqual([]);
+      const same = live();
+      same.setHandling({ handling: 'SEALED_ORIGINAL', now: later });
+      expect(same.pendingEvents).toEqual([]);
+      const sealed = live({ handling: 'FRESH' });
+      sealed.setHandling({ handling: 'SEALED_ORIGINAL', now: later });
+      expect(sealed.pendingEvents.map((e) => e.type)).toEqual([
+        'catalog.offer-handling-changed.v1',
+      ]);
+      const described = live();
+      described.applyApprovedChange({
+        description: { 'en-AU': 'Approved' },
+        handling: null,
+        review: APPROVAL,
+        now: later,
+      });
+      expect(described.pendingEvents).toEqual([]);
     });
 
     it('applies nothing for an approved change equal to the live values', () => {
