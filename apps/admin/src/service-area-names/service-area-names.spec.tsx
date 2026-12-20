@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
 
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
 vi.mock('../step-up/step-up.tsx', async () => {
   const api = await import('../api/client.ts');
   return {
@@ -101,7 +103,7 @@ describe('ServiceAreaNamesPanel', () => {
   });
 
   it('offers Edit names… in the Actions menu only, never as an in-row button', () => {
-    mount(data());
+    mount(data(), switchData(undefined, false));
     expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Greater Brisbane' }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
@@ -120,13 +122,13 @@ describe('ServiceAreaNamesPanel', () => {
   });
 
   it('shows no menu to a viewer and says the names are read-only', () => {
-    mount(data([row({ actions: [] })]));
+    mount(data([row({ actions: [] })]), switchData(undefined, false));
     expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull();
     expect(screen.getByText(/can see the names but not change/)).toBeTruthy();
   });
 
   it('drops the Actions column when no row has a known action, and keeps it otherwise', () => {
-    const { unmount } = mount(data([row({ actions: [] })]));
+    const { unmount } = mount(data([row({ actions: [] })]), switchData(undefined, false));
     expect(screen.queryByRole('columnheader', { name: 'Actions' })).toBeNull();
     unmount();
     mount(data());
@@ -143,7 +145,7 @@ describe('ServiceAreaNamesPanel', () => {
   });
 
   it('ignores unknown action ids: a row with none known shows no menu', () => {
-    mount(data([row({ actions: ['delete-area', 'rename'] })]));
+    mount(data([row({ actions: ['delete-area', 'rename'] })]), switchData(undefined, false));
     expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull();
   });
 
@@ -249,7 +251,7 @@ describe('ServiceAreaNamesPanel', () => {
       status: 200,
       body: data([row({ actions: [] })]),
     });
-    mount(data());
+    mount(data(), switchData(undefined, false));
     openEditor();
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Brisbane' } });
