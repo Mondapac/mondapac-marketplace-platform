@@ -29,6 +29,7 @@ import { SellerActivitiesSetUseCase } from './seller-activities-set.use-case';
 import { SellerBusinessActivities } from './seller-business-activities.use-case';
 import { SellerActivityMove } from './seller-activity-move.use-case';
 import { SellerBusinessActivitiesSystem } from './seller-business-activities-system.use-case';
+import { SellerBusinessActivitiesReview } from './seller-business-activities-review.use-case';
 
 // A seller's business activities (ADR-0040 decision 4; package 4a) in memory, on both Market
 // fixtures. The PostgreSQL table, its CHECKs and grants are covered by
@@ -185,6 +186,7 @@ function setUp() {
     facade: new SellersFacadeImplementation({
       sellerBusinessActivities: request,
       sellerBusinessActivitiesSystem: system,
+      sellerBusinessActivitiesReview: new SellerBusinessActivitiesReview(gate, readDeps),
     } as unknown as ConstructorParameters<typeof SellersFacadeImplementation>[0]),
   };
 }
@@ -580,6 +582,26 @@ describe.each([['AU'], ['ZZ']])('seller business activities in %s', (code) => {
         (await t.facade.sellerBusinessActivities(testCallContext(market, 'anonymous'), [sellerId]))
           .ok,
       ).toBe(false);
+    });
+
+    it('answers an admin through the review method, one seller only (phase 5)', async () => {
+      const { t, sellerId, a, b } = await assigned();
+      expect(await t.facade.sellerBusinessActivitiesForReview(adminOf(t, code), sellerId)).toEqual(
+        ok(new Map([[sellerId, { mainActivityId: a, activityIds: [a, b] }]])),
+      );
+      const unknown = t.ids.next<'Seller'>();
+      expect(await t.facade.sellerBusinessActivitiesForReview(adminOf(t, code), unknown)).toEqual(
+        ok(new Map([[unknown, { mainActivityId: null, activityIds: [] }]])),
+      );
+      expect(
+        await t.facade.sellerBusinessActivitiesForReview(
+          adminOf(t, code),
+          'nope' as unknown as Id<'Seller'>,
+        ),
+      ).toEqual({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'sellerIds', code: 'format' }] },
+      });
     });
 
     it('refuses more than 100 ids and a malformed id whole, before any read', async () => {

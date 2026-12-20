@@ -12,6 +12,15 @@ import type { OfferRepository } from '../ports/offer.repository';
 import type { ProductRepository } from '../ports/product.repository';
 import type { SellerEligibilityReader } from '../ports/seller-eligibility.reader';
 import { refusalOf, type RefusedField } from '../working-copy/save-draft.service';
+import { checklistGuard, type ChecklistGuardFailure } from '../../domain/review-checklist-guard';
+import {
+  offerChecklistBasis,
+  parseChecklistItemIds,
+  type OfferChecklistBasis,
+} from '../offer-review-checklist';
+import type { BusinessActivityReader } from '../ports/business-activity.reader';
+import type { OfferReviewChecklistStore } from '../ports/offer-review-checklist.store';
+import type { SellerReviewActivitiesReader } from '../ports/seller-review-activities.reader';
 import { parseDecision, type ReviewValidationFailure } from '../offer-review-input';
 import type { ClaimEvaluator } from '../ports/claim-evaluator';
 import type { ClaimQueryBuilder } from '../tags/claim-query-builder';
@@ -31,6 +40,11 @@ export interface OfferApproveInput {
   readonly offerId: string;
   /** The Offer version the reviewer saw. */
   readonly version: number;
+  /**
+   * Business activities v2, phase 5: the review checklist items the reviewer ticked. Needed only on
+   * the seller's first Offer (every item of the seller's activities); otherwise left out or empty.
+   */
+  readonly checklistItemIds?: unknown;
 }
 
 export type OfferApproveFailure =
@@ -45,6 +59,7 @@ export type OfferApproveFailure =
   | { readonly code: 'claim-text.refused'; readonly fields: readonly RefusedField[] }
   | { readonly code: 'claim.check-unavailable' }
   | { readonly code: 'conflict.retry' }
+  | ChecklistGuardFailure
   | ReviewValidationFailure;
 
 export interface OfferApproveDependencies {
@@ -61,6 +76,12 @@ export interface OfferApproveDependencies {
   readonly evaluator: ClaimEvaluator;
   /** The seller's probation counter (slice 4), moved in the approval's unit. */
   readonly probation: SellerReviewProbation;
+  /** The first-Offer question and the ticks (business activities v2, phase 5). */
+  readonly offerChecklist: OfferReviewChecklistStore;
+  /** The seller's activities, from `sellers` (phase 5). */
+  readonly reviewActivities: SellerReviewActivitiesReader;
+  /** The activities' review checklists (phase 5). */
+  readonly activityReader: BusinessActivityReader;
 }
 
 /**
@@ -87,6 +108,13 @@ export interface OfferApproveDependencies {
  * approval is credited (once per product per epoch) while the seller is in probation, which makes
  * it Trusted at the target. Every admin approval of a first publication counts, whatever its
  * reasons; the bulk decision runs this same use case per Offer.
+ *
+ * Review checklist (business activities v2, phase 5; ADR-0040 decision 4): when the seller has no
+ * Offer published yet, the reviewer ticks every item of the review checklists of the seller's
+ * activities (`checklistItemIds`): a missing item is `offer.checklist-incomplete` (`missing`), an
+ * id off the checklist `offer.checklist-changed`. Read after the eligibility checks, outside any
+ * unit; the ticks are stored in the publishing unit. A bulk approval names no item, so a seller's
+ * first Offer with a checklist is skipped there. Unreadable activities refuse (fail closed).
  */
 export class OfferApprove extends UseCase<
   OfferApproveInput,
@@ -129,9 +157,11 @@ export class OfferApprove extends UseCase<
     if (actor.kind !== 'authenticated' || actor.population !== 'admin') {
       return err({ code: 'access.denied' });
     }
-    const parsed = parseDecision(input, []);
+    const parsed = parseDecision(input, ['checklistItemIds']);
     if (!parsed.ok) return parsed;
     const { offerId, version } = parsed.value;
+    const given = parseChecklistItemIds(parsed.value.raw['checklistItemIds']);
+    if (!given.ok) return err({ code: 'validation.failed', fields: [given.error] });
     const { deps } = this;
 
     const guard = await deps.unitOfWork.run(
@@ -169,6 +199,15 @@ export class OfferApprove extends UseCase<
       return err({ code: 'type.not-allowed' });
     }
 
+    // Phase 5: the seller's first Offer needs the review checklist of its activities ticked.
+    const basis = await offerChecklistBasis(deps, context, offerId, seen.sellerId);
+    if (!basis.ok) return err(basis.error);
+    const judged = checklistGuard(
+      basis.value.items.map((item) => item.itemId),
+      given.value,
+    );
+    if (!judged.ok) return err(judged.error);
+
     const texts = Object.entries(seen.description).filter(([, text]) => text !== '');
     if (texts.length > 0) {
       const checked = await deps.check.execute(
@@ -197,7 +236,7 @@ export class OfferApprove extends UseCase<
     const probation = await deps.probation.prepare(context, seen.sellerId);
     for (let attempt = 0; attempt < MAX_CLAIM_ATTEMPTS; attempt += 1) {
       const outcome = await claimsFailClosed(() =>
-        this.#publish(context, offerId, version, probation),
+        this.#publish(context, offerId, version, probation, basis.value),
       );
       if (outcome !== RETRY) return outcome;
     }
@@ -214,6 +253,7 @@ export class OfferApprove extends UseCase<
     offerId: Id<'Offer'>,
     version: number,
     probation: ProbationInputs,
+    checklist: OfferChecklistBasis,
   ): Promise<Result<Record<string, never>, OfferApproveFailure> | typeof RETRY> {
     const { actor, market } = context;
     if (actor.kind !== 'authenticated') return err({ code: 'access.denied' });
@@ -281,6 +321,14 @@ export class OfferApprove extends UseCase<
           productId: offer.state.productId,
           offerId,
           now,
+        });
+        // Phase 5: the ticks of the seller's first Offer, with the publication.
+        await deps.offerChecklist.recordTicks(market, {
+          offerId,
+          sellerId: offer.state.sellerId,
+          ticks: checklist.items,
+          by: actor.accountId,
+          at: now,
         });
         await deps.outbox.append(context, offer.pendingEvents);
         return ok({});

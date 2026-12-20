@@ -156,6 +156,15 @@ import {
   SELLER_ACTIVITY_READER,
   type SellerActivityReader,
 } from '../application/ports/seller-activity.reader';
+import {
+  SELLER_REVIEW_ACTIVITIES_READER,
+  type SellerReviewActivitiesReader,
+} from '../application/ports/seller-review-activities.reader';
+import {
+  OFFER_REVIEW_CHECKLIST_STORE,
+  type OfferReviewChecklistStore,
+} from '../application/ports/offer-review-checklist.store';
+import { PrismaOfferReviewChecklistStore } from './prisma-offer-review-checklist.store';
 import { PrismaOfferRepository } from './prisma-offer.repository';
 import { PrismaOwnCatalogReader } from './prisma-own-catalog.reader';
 import { PrismaAdminProductsReader } from './prisma-admin-products.reader';
@@ -1156,6 +1165,18 @@ export const catalogProviders: readonly Provider[] = [
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): SellerActivityReader =>
       new SellersSellerActivityReader(sellers),
+  },
+  {
+    provide: SELLER_REVIEW_ACTIVITIES_READER,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): SellerReviewActivitiesReader =>
+      new SellersSellerActivityReader(sellers),
+  },
+  {
+    provide: OFFER_REVIEW_CHECKLIST_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OfferReviewChecklistStore =>
+      new PrismaOfferReviewChecklistStore(prisma),
   },
   {
     provide: SELLER_NAMES_READER,

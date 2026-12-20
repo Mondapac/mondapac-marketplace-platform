@@ -293,7 +293,22 @@ delivery rules, activity icons).
   activity still carried by the seller keeps its items; an activity catalog does not know (deleted)
   needs no tick. Ticks need a signed-in reviewer (otherwise `access.unavailable`). No activity has
   items until an admin adds them, and the admin panel that ticks them ships in this phase.
-- First product approval (catalog) comes in the next PR of phase 5.
+- First Offer approval (phase 5 PR 3): `POST catalog/admin/offers/:offerId/approve` takes
+  `checklistItemIds`. When the seller has no other Offer ever published (not deleted), every item of
+  every activity the seller carries must be named (`offer.checklist-incomplete`, 409,
+  `details.missing`); an id off those checklists is `offer.checklist-changed` (409). The activities
+  come from `sellers.sellerBusinessActivitiesForReview` (rule anonymous, in-process only, called
+  after `catalog.product.approve` is checked) and their checklists from catalog, read after the
+  eligibility checks outside any unit; unreadable is `access.unavailable` (fail closed). Ticks are
+  `catalog.offer_review_checklist_ticks` rows (insert-only, Offer and seller foreign key), stored in
+  the publishing unit. `GET catalog/admin/offers/:offerId/review-checklist` shows `required`, the
+  activities with their items, and the stored ticks. A bulk approval names no item, so a seller's
+  first Offer with a checklist is skipped there (`offer.checklist-incomplete`). An Offer the
+  risk-based policy publishes at once (no review step) is never ticked. Ticks are stored only at
+  the first publication approval, never on later edits. As for sellers, the checklist is read before
+  the publishing unit, so an item added in that moment is not required for that approval; an
+  inactive activity the seller still carries keeps its items; a seller with no activity needs no
+  tick.
 - `PUT .../:id` (edit) may turn an activity off only while no seller carries it
   (`business-activity.in-use`, 409; unread usage is 503): otherwise the deactivate route moves the
   sellers first (ADR-0040 obligation 2).

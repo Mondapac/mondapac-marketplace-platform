@@ -199,6 +199,7 @@ describe.each([
       }),
       sellerBusinessActivities: undefined as never,
       sellerBusinessActivitiesSystem: undefined as never,
+      sellerBusinessActivitiesReview: undefined as never,
       blogAccess: undefined as never,
       blogAccessSystem: undefined as never,
       mayProposeCategories: undefined as never,
