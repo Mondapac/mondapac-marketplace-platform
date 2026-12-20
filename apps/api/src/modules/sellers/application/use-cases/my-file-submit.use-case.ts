@@ -49,6 +49,7 @@ import type { RevisionContentSealer, SealedRevision } from '../ports/revision-co
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import { identityReadFailure } from '../ports/seller-account-directory';
 import type { SellerFileCipher } from '../ports/seller-file-cipher';
+import type { ServiceAreaSetLock } from '../ports/service-area-set-lock';
 import type { SellerFileRepository } from '../ports/seller-file.repository';
 import type { AddressFormats, ServiceAreas } from '../ports/seller-market-formats';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
@@ -109,6 +110,7 @@ export interface MyFileSubmitDependencies extends RegisterLookupDependencies {
   readonly policy: SellerMarketPolicy;
   readonly identifierSchemes: BusinessIdentifierSchemes;
   readonly areas: ServiceAreas;
+  readonly serviceAreaLock: ServiceAreaSetLock;
   readonly addressFormats: AddressFormats;
   readonly cipher: SellerFileCipher;
   readonly sealer: RevisionContentSealer;
@@ -139,7 +141,9 @@ export interface MyFileSubmitDependencies extends RegisterLookupDependencies {
  *    asked of the register under the same quotas as a save (AC 32: an unavailable answer does
  *    not block);
  * 6. the content is assembled from the decrypted draft and sealed, outside any unit;
- * 7. one read-write unit writes the submission: the file row is first compare-and-set on the
+ * 7. one read-write unit writes the submission: it first takes the Market's area-set lock shared
+ *    and reads the area again (ADR-0060 decision 7: an area change committed since step 4 makes
+ *    the submit `conflict.stale`); then the file row is compare-and-set on the
  *    version this use case judged (and so locked until commit), so a save, a withdrawal or another
  *    submission that committed in between makes this one `conflict.stale`, and one that starts
  *    later waits for this commit and then withdraws the new revision itself. Only then are the
@@ -445,8 +449,21 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
     },
   ): Promise<Result<MyFileSubmitted, MyFileSubmitFailure>> {
     const { market } = context;
-    const { unitOfWork, files, revisions, slugs, outbox, ids, clock } = this.deps;
+    const { unitOfWork, files, revisions, slugs, outbox, ids, clock, areas } = this.deps;
     return unitOfWork.run<MyFileSubmitted, MyFileSubmitFailure>(market, async () => {
+      // The shared area-set lock before any row (ADR-0060 decision 7), then the area again: an
+      // area change that committed since the judgement (its exclusive lock waits for this unit
+      // otherwise) must not leave the revision with an area the postcode no longer falls in.
+      await this.deps.serviceAreaLock.lock(market, 'shared');
+      let area: Awaited<ReturnType<typeof areas.areaFor>>;
+      try {
+        area = await areas.areaFor(market, judged.postcode);
+      } catch (error) {
+        return this.unavailable(context, 'areas-unavailable', error);
+      }
+      if (area?.code !== judged.place.serviceAreaCode || area.sellerOnboardingEnabled !== true) {
+        return err({ code: 'conflict.stale' });
+      }
       const file = await files.findById(market, owner.sellerId);
       if (file === null) return err({ code: 'file.not-found' });
       // The version this use case judged is the only one it may submit; a save, a withdrawal or a

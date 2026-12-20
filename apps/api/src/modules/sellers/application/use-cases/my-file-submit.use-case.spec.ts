@@ -162,6 +162,17 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
     areaFor: () => Promise.resolve(placed()),
     lookup: () => Promise.resolve(placed),
   };
+  // The Market's area-set lock (ADR-0060 decision 7): records each mode; `onLock` stands for an
+  // area change that commits just before the lock is granted.
+  const areaLock = {
+    modes: [] as ('shared' | 'exclusive')[],
+    onLock: null as (() => void) | null,
+    lock(_market: unknown, mode: 'shared' | 'exclusive'): Promise<void> {
+      this.modes.push(mode);
+      this.onLock?.();
+      return Promise.resolve();
+    },
+  };
   const identifierSchemes = new MarketConfigIdentifierSchemes(markets);
   const identifierIndex = new HmacIdentifierIndex(new Uint8Array(32).fill(9));
   const counterKeys = new HmacRateCounterKeys(new Uint8Array(32).fill(7));
@@ -193,6 +204,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
     registerPolicy,
     extraReserved,
     areaState,
+    areaLock,
     unitOfWork,
     saveGeneral: new MyFileSaveGeneral(gate, { ...shared, contentFilter: { problems: () => [] } }),
     saveAddress: new MyFileSaveAddress(gate, {
@@ -200,6 +212,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
       addressFormats: formats,
       zones: formats,
       areas,
+      serviceAreaLock: areaLock,
       locationZones: { zoneFor: () => Promise.resolve(null) },
     }),
     saveSlug: new MyFileSaveSlug(gate, { ...shared, slugs }),
@@ -226,6 +239,7 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
       policy,
       identifierSchemes,
       areas,
+      serviceAreaLock: areaLock,
       addressFormats: formats,
       cipher,
       sealer,
@@ -413,6 +427,25 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       expect(closed).toEqual({ ok: false, error: { code: 'address.outside-service-area' } });
       expect(none).toEqual({ ok: false, error: { code: 'address.outside-service-area' } });
       expect(t.revisions.rows.size).toBe(0);
+    });
+
+    it('takes the shared area-set lock and refuses as stale when the area changed meanwhile', async () => {
+      const t = setUp(code);
+      const s = seller(t, code);
+      await complete(t, code, s);
+      t.areaLock.modes.length = 0;
+      t.areaLock.onLock = () => {
+        t.areaState.area = false;
+      };
+
+      const raced = await t.submit.execute(s.context, { origin: ORIGIN });
+
+      expect(raced).toEqual({ ok: false, error: { code: 'conflict.stale' } });
+      expect(t.areaLock.modes).toEqual(['shared']);
+      expect(t.revisions.rows.size).toBe(0);
+      t.areaLock.onLock = null;
+      t.areaState.area = true;
+      expect((await t.submit.execute(s.context, { origin: ORIGIN })).ok).toBe(true);
     });
 
     it('refuses a second submission while one is pending, and a submission after an approval', async () => {

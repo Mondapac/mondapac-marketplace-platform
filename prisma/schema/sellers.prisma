@@ -93,6 +93,9 @@ model SellersSellerFile {
   registeredAddressCiphertext    String?                               @map("registered_address_ciphertext")
   /// Slice 2. Clear ServiceArea code (Market configuration) the address fell in at the last save.
   serviceAreaCode                String?                               @map("service_area_code")
+  /// ADR-0060 phase 4. Clear postcode of the operating address, written with it, so an area
+  /// change recomputes service_area_code without opening the address. NULL until filled.
+  operatingPostcode              String?                               @map("operating_postcode")
   /// Slice 2. Clear IANA zone ID of the seller (ADR-0005 decision 1), never an offset: the
   /// address's zone, a hint, or a zone chosen from the region's list (spike 3 record).
   operatingTimezone              String?                               @map("operating_timezone")
@@ -160,6 +163,8 @@ model SellersSellerFile {
   @@index([marketId, storeNameKey])
   /// The seller count per service area on the admin Service areas page (ADR-0060 phase 2).
   @@index([marketId, serviceAreaCode])
+  /// Sellers by postcode when an area changes (ADR-0060 phase 4).
+  @@index([marketId, operatingPostcode])
   @@map("seller_files")
   @@schema("sellers")
 }

@@ -283,7 +283,15 @@ export class PrismaSellerFileRepository implements SellerFileRepository {
         contactEmailCiphertext: draft.contactEmail,
         addressCiphertext: draft.address,
         registeredAddressCiphertext: draft.registeredAddress,
-        serviceAreaCode: draft.serviceAreaCode,
+        // Only an address save writes the area code and the clear postcode (ADR-0060 decision 7):
+        // it alone holds the shared area-set lock, so another save never writes back a code an
+        // area change has replaced meanwhile.
+        ...(file.addressWrite === null
+          ? {}
+          : {
+              serviceAreaCode: file.addressWrite.serviceAreaCode,
+              operatingPostcode: file.addressWrite.operatingPostcode,
+            }),
         operatingTimezone: draft.zone?.operatingTimezone ?? null,
         timezoneSource: draft.zone?.timezoneSource ?? null,
         addressTimezone: draft.zone?.addressTimezone ?? null,
