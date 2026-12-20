@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { catalogStateFor } from '../../../../src/catalog/catalog-states.tsx';
 import { EditForm } from '../../../../src/catalog/edit-form.tsx';
 import { ProductDetail } from '../../../../src/catalog/product-detail.tsx';
+import { ProductRevisions } from '../../../../src/catalog/product-revisions.tsx';
 import {
   EDIT_PERMISSION,
   type PhotoList,
@@ -36,7 +37,10 @@ export default async function ProductPage({
   if (!page.session.permissionKeys.includes(EDIT_PERMISSION)) {
     return (
       <SellerShell session={page.session} activeId="s_products" title={title}>
-        <ProductDetail product={page.body} canEdit={false} />
+        <div className="flex flex-col gap-8">
+          <ProductDetail product={page.body} canEdit={false} />
+          <ProductRevisions productId={page.body.productId} />
+        </div>
       </SellerShell>
     );
   }
@@ -58,7 +62,7 @@ export default async function ProductPage({
   const storefront = panelConfig().storefrontOrigin;
   return (
     <SellerShell session={page.session} activeId="s_products" title={title}>
-      <div>
+      <div className="flex flex-col gap-8">
         <EditForm
           // Add sizes changes the product under the form: the form starts again from what is read.
           key={`${page.body.variantModel}-${page.body.version ?? 0}`}
@@ -71,6 +75,8 @@ export default async function ProductPage({
           marketName={panelConfig().marketName}
           csrfToken={page.session.csrfToken}
         />
+        {/* Every version sent for review, newest first (revision history phase 4). */}
+        <ProductRevisions productId={page.body.productId} />
       </div>
     </SellerShell>
   );

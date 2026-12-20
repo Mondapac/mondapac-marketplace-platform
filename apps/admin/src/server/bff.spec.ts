@@ -6463,6 +6463,27 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
   });
 });
 
+describe('relay of the product revision history', () => {
+  const PRODUCT = '0190a000-0000-7000-8000-0000000000b1';
+  const path = ['catalog', 'admin', 'products', PRODUCT, 'revision-history'];
+  const get = (query: string) =>
+    new Request(`http://admin.localhost:3002/api/${path.join('/')}${query}`, {
+      method: 'GET',
+      headers: { host: 'admin.localhost:3002' },
+    });
+  const base = `http://api.test/catalog/admin/products/${PRODUCT}/revision-history`;
+
+  it('forwards only a `before` from 2 and a `limit` from 1 to 50', async () => {
+    const upstream = upstreamOk();
+    expect((await relay(config, get('?limit=50&before=2&x=1'), path, upstream)).status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe(`${base}?before=2&limit=50`);
+    await relay(config, get('?limit=51&before=1'), path, upstream);
+    expect(upstream.mock.calls[1]?.[0]).toBe(base);
+    await relay(config, get('?limit=0&before=0'), path, upstream);
+    expect(upstream.mock.calls[2]?.[0]).toBe(base);
+  });
+});
+
 describe('relay of the Missing details Food data view (diet and allergen DA3)', () => {
   const get = (target: string, query: string) =>
     new Request(`http://admin.localhost:3002/api/${target}${query}`, {

@@ -5,6 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
 
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
+// The History card reads its own route (product-revisions.spec.tsx); here it only has to be placed.
+vi.mock('./product-revisions.tsx', () => ({
+  ProductRevisions: (props: { productId: string; thisRevisionId: string }) => (
+    <p>{`History of ${props.productId} at ${props.thisRevisionId}`}</p>
+  ),
+}));
 
 import { callApi } from '../../api/client.ts';
 import { CATEGORY, IMG, PRODUCT, REVISION, read } from './fixtures.ts';
@@ -82,9 +88,8 @@ describe('VersionReview content', () => {
     // The photo of this version that was not published is new; one published photo is removed.
     expect(screen.getByText('Photo 2').parentElement?.textContent).toContain('New');
     expect(screen.getByText('1 published photo is removed in this version.')).toBeTruthy();
-    // History, newest first, with this version marked.
-    expect(screen.getByText('Revision 2 · this version')).toBeTruthy();
-    expect(screen.getByText(/Published · /)).toBeTruthy();
+    // The History card is told which product and which version this page reviews.
+    expect(screen.getByText(`History of ${PRODUCT} at ${REVISION}`)).toBeTruthy();
   });
 
   it('has nothing to decide on a version that is no longer pending', () => {

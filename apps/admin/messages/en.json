@@ -7969,16 +7969,12 @@
         "title": "History",
         "none": "No history yet.",
         "entry": "Revision {number}",
-        "this": "this version",
-        "sent": "{kind} by {author}, {at}",
+        "this": "This version",
         "kind": {
           "submission": "Submitted",
-          "revert": "Reverted",
-          "tax-override": "Tax change"
-        },
-        "author": {
-          "seller": "the seller",
-          "admin": "an admin"
+          "revert": "Reverted to an earlier version",
+          "tax-override": "Tax category set",
+          "category-override": "Category set"
         },
         "waiting": "Waiting for review",
         "outcome": {
@@ -7986,7 +7982,61 @@
           "changes-requested": "Sent back",
           "superseded": "Replaced"
         },
-        "reason": "reason: {reason}"
+        "live": "Live",
+        "loading": "Loading the history",
+        "failed": "The history could not be loaded.",
+        "retry": "Try again",
+        "load-more": "Show older",
+        "more-failed": "Older revisions could not be loaded. Try again.",
+        "showing": "Showing {shown} of {total, plural, one {# revision} other {# revisions}}",
+        "compare": "Compare with published",
+        "summary": {
+          "created": "Created",
+          "created-with": "Created · {fields}",
+          "details": "Details changed",
+          "changed": "Changed: {fields}"
+        },
+        "fact": {
+          "decision": "Decision",
+          "reason": "Reason"
+        },
+        "who": {
+          "seller": "The seller",
+          "system": "Platform",
+          "platform": "Mondapac team",
+          "former": "Former admin",
+          "acting": "{name} for the seller"
+        },
+        "list": "Revisions of this product",
+        "decision": {
+          "by": "{outcome} by {who}",
+          "auto": "Published automatically",
+          "superseded": {
+            "resubmitted": "Replaced by a newer revision",
+            "withdrawn": "Withdrawn by {who}",
+            "promoted": "Replaced when the product moved to the platform catalogue",
+            "matched": "Replaced when the product was matched to a platform product"
+          }
+        },
+        "field": {
+          "platform-categories": "category",
+          "tax-category": "tax category",
+          "name": "name",
+          "primary-image": "main photo",
+          "image-added-or-replaced": "new photos",
+          "variant-removed": "removed variants",
+          "gtin-changed": "variant barcodes (GTIN)",
+          "topics-changed": "tags",
+          "axis-added": "new variant options"
+        },
+        "who-in": {
+          "seller": "the seller",
+          "system": "the platform",
+          "platform": "the Mondapac team",
+          "former": "a former admin"
+        },
+        "no-decision": "Not reviewed",
+        "pending": "Not decided yet"
       },
       "topic-archived": "{name} (archived)"
     },
