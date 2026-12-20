@@ -32,8 +32,8 @@ export interface SendFoodFactsRemindersDependencies {
  * and not reminded since, gets `reminded_at` and one `catalog.food-facts-confirmation-due.v1`, in
  * its own unit, conditional on the version read: a confirmation or a publish that won is never
  * overwritten (the product is skipped and the next verification starts its own year). The product
- * must still be the seller's, published, and show the facts the row verified; otherwise it is
- * skipped, and the intake records the new facts. PLATFORM products are not reminded (no seller to
+ * must still be the seller's, published, and show the facts the row verified; otherwise the row is
+ * marked without a reminder (so it never blocks the scan), and the intake records any new facts. PLATFORM products are not reminded (no seller to
  * ask; their admin sees the due date). Rule `system`. No email (seller mail text needs the owner).
  */
 export class SendFoodFactsReminders extends UseCase<
@@ -95,19 +95,27 @@ export class SendFoodFactsReminders extends UseCase<
         return ok(false);
       }
       const source = await deps.dietSources.published(market, productId);
-      if (source === null || source.ownerSellerId === null) return ok(false);
-      const facts = fingerprintFactsOf(source.attributeValues);
-      if (hasNoFoodFacts(facts) || foodFactsHashOf(facts) !== stored.factsHash) return ok(false);
+      const facts = source === null ? null : fingerprintFactsOf(source.attributeValues);
+      const sellerId = source?.ownerSellerId ?? null;
+      // Not the facts the row verified (removed, or changed and the intake has not run): no
+      // reminder, but the row is marked all the same so it never heads the next scan again and
+      // starves the others. Changed facts get a new row (reminded_at empty) from the intake.
+      const asks =
+        sellerId !== null &&
+        facts !== null &&
+        !hasNoFoodFacts(facts) &&
+        foodFactsHashOf(facts) === stored.factsHash;
       const next = remindedNow(stored, now);
       if (!(await deps.foodVerifications.save(market, next))) {
         throw new StaleAggregateError('food-verification', productId);
       }
+      if (!asks || sellerId === null) return ok(false);
       await deps.outbox.append(context, [
         FoodFactsConfirmationDue.record({
           aggregateId: productId,
           aggregateVersion: next.version,
           occurredAt: now,
-          payload: { productId, sellerId: source.ownerSellerId },
+          payload: { productId, sellerId },
         }),
       ]);
       return ok(true);

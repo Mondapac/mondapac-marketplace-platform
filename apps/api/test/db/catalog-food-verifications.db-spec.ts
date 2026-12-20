@@ -399,7 +399,9 @@ describe.each(TEST_MARKETS)(
           )
         ).rows[0]?.reminded_at ?? null;
       expect(await remindedOf(due.productId)).not.toBeNull();
-      expect(await remindedOf(changed.productId)).toBeNull();
+      // Marked without a reminder, so it never heads the next scan again.
+      expect(await remindedOf(changed.productId)).not.toBeNull();
+      expect(await remindedOf(fresh.productId)).toBeNull();
       // A second run does not remind again.
       events.length = 0;
       expect(await send.execute(system(), {})).toMatchObject({ ok: true });
