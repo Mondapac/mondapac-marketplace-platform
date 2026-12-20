@@ -891,6 +891,7 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   reminds again. No email (seller mail text needs the owner). PLATFORM products are not reminded.
 - **Not yet.** The seller panel's "Still correct?" button on the Food facts card (DA3 follow-up);
   showing the date to buyers (FE-20261220-food-last-verified-buyer-display).
+
 ## Buyer report of a mistake in food facts (diet and allergen plan, DA2 part 4, 2026-12-20)
 
 - **Route.** `POST /catalog/food-facts/reports` (use case `catalog.report-diet-mistake`, rule
@@ -914,7 +915,7 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
 - **Seller edits.** When newer facts supersede an open row that holds `buyer-report`, the intake
   opens a row of the new facts with `buyer-report` too: an edit does not clear a report.
 - **Admin view.** `GET catalog/admin/diet-reviews/:id` answers `buyerReports: { count, reasons }`.
-- **Storage.** `catalog.product_diet_reports` (migration 20261220050000), insert-only (triggers),
+- **Storage.** `catalog.product_diet_reports` (migration 20261220090000), insert-only (triggers),
   unique (market, product, facts_hash, account), the account id of identity without a key.
 - **Storefront.** The button and the relay allow-list entry come with DA4.
 

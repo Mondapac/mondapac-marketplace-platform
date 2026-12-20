@@ -162,6 +162,8 @@ export interface FoodVerificationRepository {
   ): Promise<readonly Id<'Product'>[]>;
 }
 export const FOOD_VERIFICATION_REPOSITORY = Symbol('CATALOG_FOOD_VERIFICATION_REPOSITORY');
+
+/**
  * The buyer reports of a mistake in food facts (`catalog.product_diet_reports`), in the caller's
  * unit. Insert-only: a report is never changed or deleted.
  */

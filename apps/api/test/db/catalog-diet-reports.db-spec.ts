@@ -37,7 +37,7 @@ import {
 import { ownerTestDatabaseUrl } from './test-database';
 
 // Buyer reports of a mistake in food facts on PostgreSQL, for both Market fixtures (diet and
-// allergen DA2 part 4; migration 20261220050000_catalog_product_diet_reports): a report opens a row
+// allergen DA2 part 4; migration 20261220090000_catalog_product_diet_reports): a report opens a row
 // (also for facts that needed no review and facts an admin approved) or joins the open one, is
 // idempotent per buyer and facts, counts against the daily cap, follows the display switch, hides
 // the permissive facts until a decision, survives a seller's edit, and stays in its Market.
