@@ -127,7 +127,7 @@ function setUp() {
       },
       manageProbe: new ServiceAreaManageProbe(gate),
       serviceAreaRules: {
-        rulesOf: () => ({ postcodePattern: null, regions: new Map([['R1', []]]) }),
+        rulesOf: () => ({ postcodePattern: null, regions: new Map([['R1', []]]), fleets: [] }),
       },
     }),
     history: new ServiceAreaHistory(gate, { unitOfWork, serviceAreaStore: store, actors }),
@@ -364,6 +364,7 @@ describe.each(TEST_MARKET_IDS)('service area switches (%s)', (code) => {
       ok({
         canManage: true,
         regions: ['R1'],
+        fleets: [],
         areas: [
           {
             code: 'harbour',

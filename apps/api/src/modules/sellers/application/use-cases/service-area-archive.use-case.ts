@@ -11,14 +11,21 @@ import type {
   ServiceAreaEditFailure,
   ServiceAreaEditorDependencies,
 } from '../service-areas/area-editor';
-import { AreaSaveSteps } from '../service-areas/area-editor';
+import {
+  AreaSaveSteps,
+  archivePlanInUnit,
+  moveSellers,
+  reasonMissing,
+} from '../service-areas/area-editor';
 
 /**
  * `sellers.service-area-archive` (ADR-0060 decision 5, phase 3): an admin archives an area. Same
  * rule, step-up and lock. Body: `expectedVersion`, optional `note`. Both switches go off, the
  * postcodes are freed for other areas and the code stays reserved for ever; the area leaves the
- * page and the map. An area that holds sellers is `service-area.sellers-would-move` until phase 4
- * moves them. One `archived` history row and one audit row.
+ * page and the map. Its sellers move to no area (ADR-0060 decision 7, phase 4): their stored code is
+ * cleared, each gets an audit row, and archiving an area with sellers needs a reason in `note`
+ * (`service-area.reason-required`); sellers whose postcode is not known keep the code. One
+ * `archived` history row and one audit row (with the count of moved sellers).
  */
 export class ServiceAreaArchiveUseCase extends UseCase<
   ServiceAreaEditInput,
@@ -83,15 +90,15 @@ export class ServiceAreaArchiveUseCase extends UseCase<
     if (fields.length > 0 || !isVersion(expectedVersion)) {
       return err({ code: 'validation.failed', fields });
     }
-    const { unitOfWork, serviceAreaStore, serviceAreaLock, sellerCounts, audit, ids, clock } =
-      this.deps;
+    const { unitOfWork, serviceAreaStore, serviceAreaLock, audit, ids, clock } = this.deps;
     return unitOfWork.run<ServiceAreaSaved, ServiceAreaEditFailure>(market, async () => {
       await serviceAreaLock.lock(market, 'exclusive');
       const area = await serviceAreaStore.findArea(market, code);
       if (area === null || area.archived) return err({ code: 'service-area.not-found' });
       if (area.version !== expectedVersion) return err({ code: 'conflict.stale' });
-      const sellerCount = (await sellerCounts.countsOf(market)).get(code) ?? 0;
-      if (sellerCount > 0) return err({ code: 'service-area.sellers-would-move', sellerCount });
+      const plan = await archivePlanInUnit(this.deps, context, code);
+      const missing = reasonMissing(plan, cleanNote);
+      if (missing !== null) return err(missing);
       const spent = await this.#steps.spend(context);
       if (!spent.ok) return spent;
       const version = await serviceAreaStore.archiveArea(
@@ -100,6 +107,7 @@ export class ServiceAreaArchiveUseCase extends UseCase<
         { ids, clock },
       );
       if (version === null) return err({ code: 'conflict.stale' });
+      const sellersMoved = await moveSellers(this.deps, context, plan, version);
       await audit.record(
         context,
         ServiceAreaArchived.entry(areaTargetId(market, code), {
@@ -109,7 +117,7 @@ export class ServiceAreaArchiveUseCase extends UseCase<
             delivery: area.deliveryEnabled,
             postcodeEntries: area.postcodes.length,
           },
-          after: { version, stepUpVerifiedAt: spent.value.verifiedAt },
+          after: { version, sellersMoved, stepUpVerifiedAt: spent.value.verifiedAt },
         }),
       );
       return ok({ code, version, changed: true });

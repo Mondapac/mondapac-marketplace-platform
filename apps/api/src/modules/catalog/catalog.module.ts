@@ -70,6 +70,7 @@ import {
   type UseCaseGate,
 } from '../../platform/authz';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
+import { AUDIT_TRAIL_READER } from '../../platform/audit/audit-trail-reader';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
   OFFER_REVIEW_INPUTS,
@@ -387,6 +388,8 @@ import { AdminDietReviewsExport } from './application/use-cases/admin-diet-revie
 import { AdminDietReviewsBulkApprove } from './application/use-cases/admin-diet-reviews-bulk-approve.use-case';
 import { DietReviewIntake } from './application/use-cases/diet-review-intake.use-case';
 import { FoodVerificationIntake } from './application/use-cases/food-verification-intake.use-case';
+import { SendFoodFactsReminders } from './application/use-cases/send-food-facts-reminders.use-case';
+import { sendFoodFactsRemindersJob } from './presentation/jobs/send-food-facts-reminders.job';
 import { OwnFoodVerification } from './application/use-cases/own-food-verification.use-case';
 import { OwnFoodFactsConfirm } from './application/use-cases/own-food-facts-confirm.use-case';
 import { PlatformFoodVerification } from './application/use-cases/platform-food-verification.use-case';
@@ -599,6 +602,7 @@ import { BrandCreate } from './application/use-cases/brand-create.use-case';
 import { BrandEdit } from './application/use-cases/brand-edit.use-case';
 import { BrandAliasesSet } from './application/use-cases/brand-aliases-set.use-case';
 import { BrandGet } from './application/use-cases/brand-get.use-case';
+import { BrandHistory } from './application/use-cases/brand-history.use-case';
 import { BrandImageUpload } from './application/use-cases/brand-image-upload.use-case';
 import { BrandImageView } from './application/use-cases/brand-image-view.use-case';
 import { BrandList } from './application/use-cases/brand-list.use-case';
@@ -984,6 +988,8 @@ const PORT = {
   mailSettings: OFFER_OWNER_MAIL_SETTINGS,
   notices: OFFER_OWNER_NOTICES,
   audit: AUDIT_WRITER,
+  // The brand page's History card reads catalog's own audit rows (brands v2 phase 5).
+  auditTrail: AUDIT_TRAIL_READER,
   pause: AdminProductPause,
   pauseProbe: ProductPauseProbe,
   deleteProbe: ProductDeleteProbe,
@@ -1513,6 +1519,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     },
     PersistenceModule.outboxWriterFor('catalog'),
     PersistenceModule.auditWriterFor('catalog'),
+    PersistenceModule.auditTrailReaderFor('catalog'),
     registerAuditActions('catalog', CATALOG_AUDIT_ACTIONS),
     registerLists('catalog', CATALOG_LISTS),
     registerEvents('catalog', CATALOG_EVENTS),
@@ -2690,6 +2697,12 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       brandImages: true,
       sellerNames: true,
     }),
+    useCaseProvider(BrandHistory, {
+      unitOfWork: true,
+      brandReader: true,
+      auditTrail: true,
+      actors: true,
+    }),
     useCaseProvider(BrandImageUpload, {
       unitOfWork: true,
       brandImages: true,
@@ -3187,6 +3200,13 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       foodVerifications: true,
       clock: true,
     }),
+    useCaseProvider(SendFoodFactsReminders, {
+      unitOfWork: true,
+      dietSources: true,
+      foodVerifications: true,
+      outbox: true,
+      clock: true,
+    }),
     useCaseProvider(OwnFoodVerification, {
       unitOfWork: true,
       dietSources: true,
@@ -3541,6 +3561,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       ownerContacts: true,
       mailSettings: true,
       mailTransport: true,
+      sellerCategories: true,
     }),
     useCaseProvider(PlatformImportRowSave, { saveDraft: true }),
     useCaseProvider(PlatformImportRowSubmit, { submit: true, authorisation: true }),
@@ -4279,6 +4300,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         SendVariantRequestNotices,
         SendMissingDetailsEmails,
         SendTopicSuggestionNotices,
+        SendFoodFactsReminders,
       ],
       (
         categories: SeedCategoryTree,
@@ -4301,6 +4323,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         variantRequestNotices: SendVariantRequestNotices,
         missingDetailsEmails: SendMissingDetailsEmails,
         topicSuggestionNotices: SendTopicSuggestionNotices,
+        foodFactsReminders: SendFoodFactsReminders,
       ) => [
         seedCategoryTreeJob(categories),
         seedAttributesJob(attributes, coreUpgrade),
@@ -4322,6 +4345,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         sendVariantRequestNoticesJob(variantRequestNotices),
         sendMissingDetailsEmailsJob(missingDetailsEmails),
         sendTopicSuggestionNoticesJob(topicSuggestionNotices),
+        sendFoodFactsRemindersJob(foodFactsReminders),
       ],
     ),
     // Brands v2 phase 4: the result mail of a seller's brand proposal.

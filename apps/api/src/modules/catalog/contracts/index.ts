@@ -64,6 +64,8 @@ export {
   DIET_REVIEW_OUTCOMES,
   // ... and re-indexes an Offer whose handling changed (the shop-level "may contain" follows it).
   OfferHandlingChanged,
+  // DA2 part 4: notifications' yearly "Still correct?" notice for a seller's food facts.
+  FoodFactsConfirmationDue,
 } from '../domain/events';
 export { buildOfferMovedMapping } from '../domain/events/offer-moved-payload';
 export type { OfferMovedPayloadRefused } from '../domain/events/offer-moved-payload';

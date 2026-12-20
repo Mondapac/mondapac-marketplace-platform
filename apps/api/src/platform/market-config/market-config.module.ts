@@ -1,3 +1,4 @@
+import type { MarketId } from '@mondapac/shared-kernel';
 import { Global, Module } from '@nestjs/common';
 import type { AppConfig } from '../config/app-config';
 import { APP_CONFIG } from '../config/config.module';
@@ -8,6 +9,7 @@ import { loadMarketConfigs } from './market-config';
 import { MarketRegistry } from './market-registry';
 import { loadServiceAreaConfig, type ServiceAreaConfig } from './service-area-config';
 import { ServiceAreaDirectory } from './service-area-directory';
+import { configuredFleetsByArea } from './service-area-fleets';
 import { ServiceAreaSeeds } from './service-area-store';
 import { PostalAreaOutlines } from './service-area-outline';
 import { SERVICE_AREA_READER } from './service-area-reader';
@@ -61,8 +63,11 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
     // The seed of the ServiceArea store (ADR-0060 decision 1), read by `sellers.seed-service-areas`.
     {
       provide: ServiceAreaSeeds,
-      inject: [SERVICE_AREA_CONFIG],
-      useFactory: (config: ServiceAreaConfig) => config.seeds,
+      inject: [SERVICE_AREA_CONFIG, MarketRegistry],
+      useFactory: (config: ServiceAreaConfig, markets: MarketRegistry) =>
+        config.seeds.withFleets((marketId) =>
+          configuredFleetsByArea(markets.get(marketId as MarketId)),
+        ),
     },
     // The outline builder of the admin area form (ADR-0060 decision 6): reads the bundled
     // postal-area file of a Market on each check or save, never at boot.

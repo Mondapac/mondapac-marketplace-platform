@@ -4,6 +4,7 @@ import type { MarketRegistry } from '../../../platform/market-config/market-regi
 import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import type {
   CarrierPolicy,
+  FleetAreaCoverage,
   ParcelDefaults,
   RealTimeCarrierSettings,
 } from '../application/ports/carrier-policy';
@@ -119,6 +120,10 @@ export class ConfigCarrierPolicy implements CarrierPolicy {
       );
     }
     return FLEET_NAMES[fleet];
+  }
+
+  async fleetCoverageOf(market: MarketContext): Promise<FleetAreaCoverage> {
+    return await this.areas.fleetCoverageOf(market);
   }
 
   async serviceAreaOf(market: MarketContext, postcode: string): Promise<string | null> {

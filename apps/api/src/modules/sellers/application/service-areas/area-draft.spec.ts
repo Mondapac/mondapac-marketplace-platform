@@ -1,4 +1,4 @@
-import { checkAreaDraft, holdsAll, parseAreaForm } from './area-draft';
+import { checkAreaDraft, holdsAll, parseAreaForm, parseFleets } from './area-draft';
 import type { ServiceAreaRules } from '../ports/service-area-rules';
 
 // The pure checks of the area form (ADR-0060 decision 5, phase 3).
@@ -22,6 +22,10 @@ const rules: ServiceAreaRules = {
     ],
     ['OPEN', []],
   ]),
+  fleets: [
+    { code: 'mondapac_drive', displayName: 'Mondapac Drive', enabled: true, configuredAreas: [] },
+    { code: 'uber_direct', displayName: 'Uber Direct', enabled: false, configuredAreas: [] },
+  ],
 };
 const area = (code: string, postcodes: string[], archived = false) => ({
   code,
@@ -32,6 +36,7 @@ const area = (code: string, postcodes: string[], archived = false) => ({
   version: 1,
   archived,
   postcodes,
+  fleets: [],
 });
 
 describe('checkAreaDraft', () => {
@@ -115,5 +120,32 @@ describe('parseAreaForm', () => {
   ])('refuses %s in the name and in the note', (_label, text) => {
     expect(form({ name: text }).fields).toEqual([{ path: 'name', code: 'format' }]);
     expect(form({ note: text }).fields).toEqual([{ path: 'note', code: 'format' }]);
+  });
+});
+
+describe('parseFleets', () => {
+  const parse = (fleets: unknown) => {
+    const fields: { path: string; code: string }[] = [];
+    const value = parseFleets(fleets === undefined ? {} : { fleets }, rules.fleets, fields);
+    return { value, fields };
+  };
+
+  it('keeps an absent field as "unchanged" and sorts the codes', () => {
+    expect(parse(undefined)).toEqual({ value: null, fields: [] });
+    expect(parse(['uber_direct', 'mondapac_drive'])).toEqual({
+      value: ['mondapac_drive', 'uber_direct'],
+      fields: [],
+    });
+    expect(parse([])).toEqual({ value: [], fields: [] });
+  });
+
+  it.each([
+    ['a fleet the Market does not offer', ['auspost'], 'value'],
+    ['a repeated fleet', ['uber_direct', 'uber_direct'], 'value'],
+    ['a value that is not a list', 'uber_direct', 'type'],
+    ['an entry that is not text', [1], 'type'],
+    ['too many entries', Array.from({ length: 21 }, (_, i) => `f${i}`), 'too-many'],
+  ])('refuses %s', (_label, fleets, code) => {
+    expect(parse(fleets)).toEqual({ value: null, fields: [{ path: 'fleets', code }] });
   });
 });

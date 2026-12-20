@@ -37,6 +37,11 @@ import type { ShippingDependencies } from './shipping-dependencies';
 import { BookCarrierDelivery } from './use-cases/book-carrier-delivery.use-case';
 import { CancelCarrierDelivery } from './use-cases/cancel-carrier-delivery.use-case';
 import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
+import { declaredFleetAreas } from '../../../../test/support/fleet-areas';
+import {
+  configuredFleetsByArea,
+  ServiceAreaFleetCoverage,
+} from '../../../platform/market-config/service-area-fleets';
 
 // The fleet router end to end in memory, on both Market fixtures (AU: greater-brisbane, AUD; ZZ:
 // zz-central, JPY): the capability filter, the ranking by the active model of the method, the
@@ -181,10 +186,17 @@ describe.each([
       fleets: registry,
       selection,
       deliverySettings: undefined as never,
-      carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
-        apiKeys: {},
-        webhookSecrets: {},
-      }),
+      carrierPolicy: new ConfigCarrierPolicy(
+        markets,
+        new FixedServiceAreaReader(
+          areas,
+          declaredFleetAreas(() => deps.fleets),
+        ),
+        {
+          apiKeys: {},
+          webhookSecrets: {},
+        },
+      ),
       quotes: undefined as never,
       ledger: undefined as never,
       pickups,
@@ -282,6 +294,36 @@ describe.each([
       drive.declared = capabilities('mondapac_drive', { serviceAreas: ['elsewhere'] });
       await book();
       expect(asked()).toEqual(['uber_direct']);
+    });
+
+    it("takes a fleet's areas from the ServiceArea store, never its configured list (ADR-0060 phase 5)", async () => {
+      // The admin took Mondapac Drive off the area; it still declares the area in config.
+      const policy = deps.carrierPolicy as ConfigCarrierPolicy;
+      deps = {
+        ...deps,
+        carrierPolicy: Object.assign(Object.create(policy) as ConfigCarrierPolicy, {
+          fleetCoverageOf: () =>
+            Promise.resolve(
+              new ServiceAreaFleetCoverage(new Map([[area, ['uber_direct', 'zoom2u']]])),
+            ),
+        }),
+      };
+      await book();
+      expect(asked()).toEqual(['uber_direct']);
+    });
+
+    it('books nothing and answers unavailable when the fleet areas cannot be read', async () => {
+      const policy = deps.carrierPolicy as ConfigCarrierPolicy;
+      deps = {
+        ...deps,
+        carrierPolicy: Object.assign(Object.create(policy) as ConfigCarrierPolicy, {
+          fleetCoverageOf: () => Promise.reject(new Error('database down')),
+        }),
+      };
+      const result = await book();
+      expect(result.ok).toBe(false);
+      expect(asked()).toEqual([]);
+      expect(bookings.rows.size).toBe(0);
     });
 
     it('sends a drop-off outside every city area to the fleet that serves those, and only it', async () => {
@@ -616,10 +658,14 @@ describe.each([['ZZ', 'JPY', '1000001', '1000002']] as const)(
     const market = testMarketContext(code, 'default');
     const system = testCallContext(market, 'system', 'router-0002-abcd');
     const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
-    const policy = new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(areas), {
-      apiKeys: {},
-      webhookSecrets: {},
-    });
+    const policy = new ConfigCarrierPolicy(
+      markets,
+      new FixedServiceAreaReader(areas, (m) => configuredFleetsByArea(markets.get(m.marketId))),
+      {
+        apiKeys: {},
+        webhookSecrets: {},
+      },
+    );
 
     it('is on only where the Market lists it, books deterministically and once per reference', async () => {
       const fake = new FakeTestCarrier((m) => {

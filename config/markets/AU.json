@@ -687,7 +687,6 @@
       "enabled": false,
       "environment": "testbed",
       "outsideCityAreasOnly": true,
-      "serviceAreas": ["greater-brisbane"],
       "modes": ["scheduled"],
       "productId": "7E55",
       "limits": {

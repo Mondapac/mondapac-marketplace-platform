@@ -179,6 +179,37 @@ describe.each([
     expect(JSON.stringify(plan)).not.toMatch(/halal|12\.5|price|stock|certification/i);
   });
 
+  it('refuses a product row naming a category outside the business activities (FE-168)', () => {
+    const lamb = [
+      row(2, {
+        'Seller SKU': 'LAMB-1',
+        Title: 'Lamb',
+        'Main category': 'Meat',
+        'Product type': 'simple',
+      }),
+    ];
+    const inside = checkSellerFile(
+      lamb,
+      map,
+      { ...env, allowedCategoryIds: new Set(['cat_meat']) },
+      EMPTY_FACTS,
+    );
+    expect(inside[0]!.plan?.kind).toBe('create');
+    const outside = checkSellerFile(
+      lamb,
+      map,
+      { ...env, allowedCategoryIds: new Set(['cat_fish']) },
+      EMPTY_FACTS,
+    );
+    expect(outside[0]!.plan).toBeNull();
+    expect(outside[0]!.rows[0]!.issues.map((i) => `${i.column}:${i.code}`)).toContain(
+      'category:category.not-in-activity',
+    );
+    // No scope given: not checked here (the submit checks it).
+    const unchecked = checkSellerFile(lamb, map, env, EMPTY_FACTS);
+    expect(unchecked[0]!.plan?.kind).toBe('create');
+  });
+
   it('groups the rows of one Seller SKU into one Configurable product with two axes', () => {
     const groups = checkSellerFile(
       [

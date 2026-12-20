@@ -79,6 +79,7 @@ export class ServiceAreaSwitchesController {
     return {
       canManage: result.value.canManage,
       regions: [...result.value.regions],
+      fleets: result.value.fleets.map((fleet) => ({ ...fleet })),
       areas: result.value.areas.map((area) => ({ ...area, postcodes: [...area.postcodes] })),
     };
   }

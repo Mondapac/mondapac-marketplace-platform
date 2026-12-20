@@ -86,3 +86,19 @@ export function verifiedByConfirm(
     version: current === null ? 1 : current.version + 1,
   };
 }
+
+/**
+ * The verification once its yearly reminder went out (`reminded_at` set; once per verification:
+ * a publish of changed facts or a confirmation clears it). Throws when it is not due yet or was
+ * reminded already: the caller's scan only lists due, unreminded rows.
+ */
+export function remindedNow(
+  current: FoodVerificationState,
+  now: Temporal.Instant,
+): FoodVerificationState {
+  if (current.remindedAt !== null) throw new Error('remindedNow: reminded already');
+  if (foodVerificationDueAt(current.verifiedAt).epochMilliseconds > now.epochMilliseconds) {
+    throw new Error('remindedNow: not due yet');
+  }
+  return { ...current, remindedAt: now, version: current.version + 1 };
+}

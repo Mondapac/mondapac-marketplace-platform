@@ -120,6 +120,25 @@ const items = empty
         brand(4, 'Dar Al Sham Sweets', 'active', null),
         brand(5, 'Eastern Harvest', 'active', 'MY'),
       ];
+function historyRow(
+  n: number,
+  action: string,
+  name: string | null,
+  over: Record<string, unknown> = {},
+) {
+  return {
+    id: id(9000 + n),
+    action,
+    at: `2026-12-${String(10 + n).padStart(2, '0')}T01:30:00Z`,
+    by: { kind: 'member', displayName: name },
+    status: null,
+    changed: [],
+    counts: {},
+    reasonGiven: null,
+    proposedBySeller: null,
+    ...over,
+  };
+}
 window.fetch = ((input: string, init?: RequestInit) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
   const method = init?.method ?? 'GET';
@@ -155,7 +174,26 @@ window.fetch = ((input: string, init?: RequestInit) => {
       openCount: 4,
       capped: false,
     };
-  } else if (path === 'lists/admin/saved-filters') body = { items: [], canShare: false };
+  } else if (path.endsWith('/history'))
+    // The brand page's History card (brands v2 phase 5).
+    body = {
+      items: [
+        historyRow(6, 'edited', 'Sara Ahmadi', { changed: ['name', 'pictures'] }),
+        historyRow(5, 'aliases-changed', 'Sara Ahmadi', {
+          counts: { added: 2, removed: 1, productsLinked: 7 },
+        }),
+        historyRow(4, 'merged', null, {
+          counts: { sourceCount: 2, productsMoved: 14, aliasesAdded: 2 },
+        }),
+        historyRow(3, 'approved', 'Omid Karimi', {
+          status: { before: 'draft', after: 'active' },
+          proposedBySeller: true,
+        }),
+        historyRow(2, 'proposed', null, { by: { kind: 'seller', displayName: null } }),
+      ],
+      next: id(9001),
+    };
+  else if (path === 'lists/admin/saved-filters') body = { items: [], canShare: false };
   else if (path === 'catalog/admin/brands' && input.includes('limit='))
     body = { items, nextAfterId: null };
   else if (path === 'catalog/admin/brands')

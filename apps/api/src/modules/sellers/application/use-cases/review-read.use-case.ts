@@ -41,6 +41,7 @@ import type {
 import type { FileNotFound } from '../draft/draft-view';
 import type { BusinessIdentifierSchemes } from '../ports/business-identifier-scheme';
 import type { OnboardingAreas } from '../ports/seller-market-formats';
+import type { ServiceAreas } from '../ports/seller-market-formats';
 import type { AreaNameSource } from '../ports/service-area-names.repository';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { RegisterCheckRepository } from '../ports/register-check.repository';
@@ -72,9 +73,19 @@ export interface ReviewRevisionView {
   readonly revisionNo: number;
   readonly status: RevisionStatus;
   readonly createdAt: Temporal.Instant;
+  /**
+   * The area the revision's postcode falls in now (ADR-0060 decision 7: sellers follow their
+   * postcode), else the code stored at submission (no postcode, none falls in an area, or the
+   * areas cannot be read).
+   */
   readonly serviceAreaCode: string;
   /** The English display name of the area (edited, else configured); null for an unknown code. */
   readonly serviceAreaName: string | null;
+  /**
+   * True when the revision's postcode now falls in no area (its area archived, or the postcode
+   * dropped since the submission): an approval is refused `address.outside-service-area`.
+   */
+  readonly serviceAreaOutside: boolean;
   readonly operatingTimezone: string;
   /** The register answer the submission recorded (design 3.4), never a register value. */
   readonly registerAtSubmission: {
@@ -150,6 +161,9 @@ export type ReviewReadFailure =
   | SellersUnavailable
   | { readonly code: 'review.no-revision' };
 
+/** The area a postcode falls in now: undefined when the areas cannot be read. */
+type AreaNow = (postcode: string) => { readonly code: string } | null | undefined;
+
 export interface ReviewReadDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly files: SellerFileRepository;
@@ -161,6 +175,7 @@ export interface ReviewReadDependencies {
   readonly accessReader: SellerAccessReader;
   readonly identifierSchemes: BusinessIdentifierSchemes;
   readonly onboardingAreas: OnboardingAreas;
+  readonly areas: ServiceAreas;
   readonly policy: Pick<SellerMarketPolicy, 'reservedWords'>;
   readonly areaNames: AreaNameSource;
   readonly audit: AuditWriter;
@@ -254,17 +269,28 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
       const configuredNames = await this.deps.onboardingAreas.namesOf(market);
       const areaNameOf = (code: string): string | null =>
         edited.get(code)?.['en'] ?? configuredNames.get(code) ?? null;
+      // The areas as they stand now; unreadable areas place no postcode (the stored code shows).
+      const lookup = await this.deps.areas.lookup(market).catch(() => null);
+      const areaNow: AreaNow = (postcode) => (lookup === null ? undefined : lookup(postcode));
       const current = await this.open(
         market,
         sellerId,
         data.current,
         data.currentSealed,
         areaNameOf,
+        areaNow,
       );
       const previous =
         data.previous === null || data.previousSealed === null
           ? null
-          : await this.open(market, sellerId, data.previous, data.previousSealed, areaNameOf);
+          : await this.open(
+              market,
+              sellerId,
+              data.previous,
+              data.previousSealed,
+              areaNameOf,
+              areaNow,
+            );
       if (current === null || (data.previous !== null && previous === null)) {
         return err({ code: 'sellers.unavailable' });
       }
@@ -362,6 +388,7 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
     revision: BusinessFileRevision,
     sealed: SealedRevisionContent,
     areaNameOf: (code: string) => string | null,
+    areaNow: AreaNow,
   ): Promise<ReviewRevisionView | null> {
     const { sealer, identifierSchemes } = this.deps;
     // A fixed, personal-data-free reason: a hash mismatch may mean the stored content was tampered
@@ -380,14 +407,18 @@ export class ReviewRead extends UseCase<ReviewReadInput, ReviewView, ReviewReadF
     const hashed = await sealer.hash(market, sellerId, opened.value);
     if (!hashed.ok || hashed.value !== revision.contentHash) return refuse('content-hash-mismatch');
     const scheme = identifierSchemes.schemeOf(market);
+    // undefined: not known (no postcode, or areas unreadable); null: the postcode is in no area.
+    const placed =
+      revision.operatingPostcode === null ? undefined : areaNow(revision.operatingPostcode);
     return {
       id: revision.id,
       kind: revision.kind,
       revisionNo: revision.revisionNo,
       status: revision.status,
       createdAt: revision.createdAt,
-      serviceAreaCode: revision.serviceAreaCode,
-      serviceAreaName: areaNameOf(revision.serviceAreaCode),
+      serviceAreaCode: placed?.code ?? revision.serviceAreaCode,
+      serviceAreaName: areaNameOf(placed?.code ?? revision.serviceAreaCode),
+      serviceAreaOutside: placed === null,
       operatingTimezone: revision.operatingTimezone,
       registerAtSubmission: {
         outcome: revision.register.outcome,
@@ -507,6 +538,7 @@ export function maskRevision(revision: ReviewRevisionView): ReviewRevisionView {
     createdAt: revision.createdAt,
     serviceAreaCode: revision.serviceAreaCode,
     serviceAreaName: revision.serviceAreaName,
+    serviceAreaOutside: revision.serviceAreaOutside,
     operatingTimezone: revision.operatingTimezone,
     registerAtSubmission: revision.registerAtSubmission,
     storeNameClaimWords: revision.storeNameClaimWords,

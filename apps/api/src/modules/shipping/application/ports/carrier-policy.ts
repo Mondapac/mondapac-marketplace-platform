@@ -20,6 +20,16 @@ export interface RealTimeCarrierSettings {
   readonly quoteBounds: { readonly minMinor: number; readonly maxMinor: number };
 }
 
+/**
+ * Which city fleets serve which ServiceAreas of a Market (ADR-0060 phase 5): kept in the
+ * ServiceArea store and chosen on the admin area page; config/markets keeps every other fleet
+ * setting.
+ */
+export interface FleetAreaCoverage {
+  /** The areas a fleet serves; empty when none. */
+  areasOf(fleet: string): readonly string[];
+}
+
 /** The Market settings the carrier flows read. */
 export interface CarrierPolicy {
   /**
@@ -40,6 +50,12 @@ export interface CarrierPolicy {
    * areas takes null as "outside"); the caller answers that it is unavailable, to be retried.
    */
   serviceAreaOf(market: MarketContext, postcode: string): Promise<string | null>;
+
+  /**
+   * The city areas each fleet serves, from the ServiceArea store (never config/markets). Throws
+   * when the store cannot be read; the caller answers that it is unavailable, to be retried.
+   */
+  fleetCoverageOf(market: MarketContext): Promise<FleetAreaCoverage>;
 }
 
 export const CARRIER_POLICY = Symbol('CARRIER_POLICY');

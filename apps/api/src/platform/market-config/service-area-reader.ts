@@ -1,5 +1,6 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { DeliveryAreaMap, ServiceAreaDirectory } from './service-area-directory';
+import { ServiceAreaFleetCoverage } from './service-area-fleets';
 
 /**
  * The ServiceAreas of a Market as every module reads them (ADR-0060 decision 2): from the store,
@@ -20,6 +21,12 @@ export interface ServiceAreaReader {
 
   /** The outlines of the Market's areas open for delivery, for the storefront map. */
   deliveryMap(market: MarketContext): Promise<DeliveryAreaMap>;
+
+  /**
+   * Which city fleets serve which areas of the Market that are not archived (ADR-0060 phase 5).
+   * `shipping` takes a fleet's areas from here, never from config/markets.
+   */
+  fleetCoverageOf(market: MarketContext): Promise<ServiceAreaFleetCoverage>;
 }
 
 export const SERVICE_AREA_READER = Symbol('SERVICE_AREA_READER');
@@ -29,7 +36,12 @@ export const SERVICE_AREA_READER = Symbol('SERVICE_AREA_READER');
  * without the store. Never bound in the application.
  */
 export class FixedServiceAreaReader implements ServiceAreaReader {
-  constructor(private readonly directory: ServiceAreaDirectory) {}
+  constructor(
+    private readonly directory: ServiceAreaDirectory,
+    private readonly fleets: (
+      market: MarketContext,
+    ) => ReadonlyMap<string, readonly string[]> = () => new Map(),
+  ) {}
 
   directoryOf(): Promise<ServiceAreaDirectory> {
     return Promise.resolve(this.directory);
@@ -37,5 +49,9 @@ export class FixedServiceAreaReader implements ServiceAreaReader {
 
   deliveryMap(market: MarketContext): Promise<DeliveryAreaMap> {
     return Promise.resolve(this.directory.deliveryMap(market.marketId));
+  }
+
+  fleetCoverageOf(market: MarketContext): Promise<ServiceAreaFleetCoverage> {
+    return Promise.resolve(new ServiceAreaFleetCoverage(this.fleets(market)));
   }
 }

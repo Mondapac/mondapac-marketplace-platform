@@ -5319,6 +5319,16 @@
     }
   },
   {
+    "action": "sellers.service-area.fleets-seeded",
+    "targetType": "sellers.service-area",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "fleetCount": "integer"
+    }
+  },
+  {
     "action": "sellers.service-area.seeded",
     "targetType": "sellers.service-area",
     "targetId": "id",
@@ -5351,9 +5361,11 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "fleetCount": "integer",
       "outline": "boolean",
       "postcodeCount": "integer",
       "postcodeEntries": "integer",
+      "sellersMoved": "integer",
       "stepUpVerifiedAt": "instant",
       "version": "integer"
     }
@@ -5367,11 +5379,14 @@
       "version": "integer"
     },
     "after": {
+      "fleetCount": "integer",
+      "fleets": "boolean",
       "name": "boolean",
       "outline": "boolean",
       "postcodeEntries": "integer",
       "postcodes": "boolean",
       "region": "boolean",
+      "sellersMoved": "integer",
       "stepUpVerifiedAt": "instant",
       "version": "integer"
     }
@@ -5388,8 +5403,20 @@
       "version": "integer"
     },
     "after": {
+      "sellersMoved": "integer",
       "stepUpVerifiedAt": "instant",
       "version": "integer"
+    }
+  },
+  {
+    "action": "sellers.seller.service-area-moved",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "areaVersion": "integer",
+      "direction": "enumOf(in|out)"
     }
   },
   {
