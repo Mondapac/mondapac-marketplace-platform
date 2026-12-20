@@ -5,6 +5,7 @@ import type {
   DietReviewReason,
   DietReviewStatus,
 } from '../../domain/diet-review';
+import type { FoodVerificationState } from '../../domain/food-verification';
 import type { QueueTextSearch } from './own-catalog.reader';
 
 /** The filters of the Diet review list; absent means no filter. */
@@ -135,3 +136,18 @@ export interface DietReviewSampler {
   bucketOf(market: MarketContext, productId: Id<'Product'>, factsHash: string): number;
 }
 export const DIET_REVIEW_SAMPLER = Symbol('CATALOG_DIET_REVIEW_SAMPLER');
+
+/**
+ * The "last verified" dates of products' food facts (`catalog.product_food_verifications`), in the
+ * caller's unit. One row per product; never deleted.
+ */
+export interface FoodVerificationRepository {
+  find(market: MarketContext, productId: Id<'Product'>): Promise<FoodVerificationState | null>;
+
+  /**
+   * Writes `next`: an insert at version 1, else one `UPDATE ... WHERE version = next.version - 1`.
+   * False when another unit wrote first (the caller asks again).
+   */
+  save(market: MarketContext, next: FoodVerificationState): Promise<boolean>;
+}
+export const FOOD_VERIFICATION_REPOSITORY = Symbol('CATALOG_FOOD_VERIFICATION_REPOSITORY');

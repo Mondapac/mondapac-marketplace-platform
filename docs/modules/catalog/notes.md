@@ -850,6 +850,32 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   handling. A draft, or a save with the same handling, raises nothing.
 
 
+## Last verified date of food facts (diet and allergen plan, DA2 part 4, 2026-12-20)
+
+- **Record.** `catalog.product_food_verifications` (migration 20261220060000), one row per product:
+  the facts fingerprint, `verified_at`, `source` (`publish` | `confirm`), the confirming account,
+  `reminded_at` (for the yearly reminder) and a version. Never deleted (triggers). No backfill: a
+  row comes with the next publish of the facts or a confirmation.
+- **Publish.** `catalog.food-verification-intake` (system, catalog's second subscriber of
+  `catalog.product-revision-published.v1`) reads the current published revision: changed facts
+  are verified by the publish (the seller signed the label statement on submit) and the year
+  starts again; the same facts keep their date. A row of older facts never verifies newer ones.
+- **Read and confirm.** Seller (own SELLER products): `GET` and `POST .../confirm` on
+  `catalog/seller/products/:productId/food-verification` (`catalog.own-food-verification`,
+  `catalog.own-product.view`; `catalog.own-food-facts-confirm`, `catalog.own-product.edit`).
+  Admin (PLATFORM products): `catalog/admin/platform-products/:productId/food-verification`
+  (`catalog.product.view`; `catalog.platform-product.edit`). Answer: `factsHash`, `verifiedAt`,
+  `source`, `dueAt` (365 days later), `due`. The confirmation names the `factsHash` read; changed
+  facts are `catalog.food-facts-changed` (409). Never in an acting-as session. Another owner's,
+  another Market's, an unpublished product or one without food facts is `catalog.product-not-found`.
+- **Early confirmation is allowed on purpose.** The owner may confirm before the year is up; the
+  date only says when someone last stood behind the facts, so a fresh confirmation is true. Each
+  publish of changed facts also restarts the year. A buyer display of the date must tell `publish`
+  from `confirm` (see the FE item); the admin confirm carries no buyer badge, so it has no step-up
+  (to revisit with that display).
+- **Not yet.** The yearly reminder to the seller (next PR: the only writer of `reminded_at`);
+  showing the date to buyers (FE-20261220-food-last-verified-buyer-display).
+
 ## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)
 
 - **Read.** `GET /catalog/food-vocabulary?locale=` (use case `catalog.public-food-vocabulary`, rule

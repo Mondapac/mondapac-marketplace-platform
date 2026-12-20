@@ -278,7 +278,9 @@ export class SearchQueryParams {
     description:
       'Attribute filters, `<attribute>:<code>[,<code>...]`; see the route. The food filters ' +
       '`food-diet` and `food-free-from` work only while the buyer site shows food data; asked ' +
-      'otherwise, the request is refused (503), never widened.',
+      'otherwise, the request is refused (503), never widened. Any other food code ' +
+      '(`food-contains`, `food-may-contain`, `food-statement` or a raw Food facts attribute) ' +
+      'is refused (400, `filter` `unsupported`).',
   })
   filter?: string[];
   @ApiPropertyOptional({

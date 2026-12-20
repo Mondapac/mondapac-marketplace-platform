@@ -130,6 +130,7 @@ model CatalogProduct {
   reviewCredits        CatalogSellerReviewCredit[]
   postReviews          CatalogOfferPostReview[]
   dietReviews          CatalogProductDietReview[]
+  foodVerification     CatalogProductFoodVerification?
 
   /// The target of composite foreign keys (C3).
   @@unique([marketId, id])
@@ -1208,6 +1209,32 @@ model CatalogProductDietReview {
   /// Also, in SQL only: the partial unique `product_diet_reviews_open_product_key` (one open row
   /// per product) and `product_diet_reviews_decided_idx` for the decided tabs.
   @@map("product_diet_reviews")
+  @@schema("catalog")
+}
+
+/// The "last verified" date of a product's food facts (diet and allergen DA2 part 4): set by a
+/// publish of changed facts or by a confirmation; the yearly reminder reads it. One row per
+/// product; never deleted (triggers).
+model CatalogProductFoodVerification {
+  marketId   String         @map("market_id") @db.VarChar(8)
+  tenantId   String         @map("tenant_id")
+  productId  String         @map("product_id") @db.Uuid
+  /// `sha256:` and 64 hex digits: the fingerprint of the facts verified.
+  factsHash  String         @map("facts_hash")
+  verifiedAt DateTime       @map("verified_at") @db.Timestamptz(6)
+  /// publish | confirm.
+  source     String
+  /// The confirming account (identity owns it; no cross-schema key); null for a publish.
+  accountId  String?        @map("account_id") @db.Uuid
+  /// When the yearly reminder of this verification went out.
+  remindedAt DateTime?      @map("reminded_at") @db.Timestamptz(6)
+  version    Int
+  product    CatalogProduct @relation(fields: [marketId, productId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, productId])
+  /// The yearly reminder's scan.
+  @@index([marketId, verifiedAt])
+  @@map("product_food_verifications")
   @@schema("catalog")
 }
 

@@ -459,6 +459,28 @@ describe('SearchProducts with attribute filters', () => {
       expect(narrowed).toEqual([]);
     });
 
+    it.each([
+      'food-contains:milk',
+      'food-may-contain:peanut',
+      'food-statement:complete',
+      'food-allergen-statement-complete:yes',
+    ])(
+      'refuses the food filter %s the buyer site does not offer, never ignores it',
+      async (filter) => {
+        on(0);
+        rows = [row(1, 'food-statement=complete', 'food-contains=milk')];
+        expect(await search({ category: CATEGORY, filter })).toEqual({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path: 'filter', code: 'unsupported' }] },
+        });
+        expect(await search({ q: 'rice', range: 'food-energy:1..100' })).toMatchObject({
+          ok: false,
+          error: { code: 'validation.failed' },
+        });
+        expect(narrowed).toEqual([]);
+      },
+    );
+
     it('hides Free from just below the percent and for an empty scope', async () => {
       on(50);
       // 49 of 100 products complete.

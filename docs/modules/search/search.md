@@ -485,6 +485,9 @@ to 35 days here but reaches the dashboard only when ten distinct customers searc
   picked value keeps it shown. Applying an asked value is always safe, so the filter narrows
   whatever the coverage.
 - **Never raw.** A catalog filter on a raw Food facts attribute is left out of the listing's filters.
+  A request that names any other food code as a filter or range (`food-contains`,
+  `food-may-contain`, `food-statement` or a raw Food facts attribute) is refused with
+  `validation.failed` (`filter`, `unsupported`), never ignored (Hassan on PR 1994).
 - **Not here.** Allergen groups such as tree nuts as one Free from value (register
   `FE-20261220-food-free-from-allergen-groups`); the buyer's allergy check and the storefront
   wording (DA4).

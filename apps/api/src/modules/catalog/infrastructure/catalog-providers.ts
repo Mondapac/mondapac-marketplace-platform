@@ -558,6 +558,7 @@ import { HmacDietReviewSampler } from './hmac-diet-review-sampler';
 import {
   PrismaDietReviewRepository,
   PrismaDietReviewSourceReader,
+  PrismaFoodVerificationRepository,
 } from './prisma-diet-review.repository';
 import { PrismaDietFactsReader } from './prisma-diet-facts.reader';
 import { SellersHandledAllergensReader } from './sellers-handled-allergens.reader';
@@ -574,6 +575,8 @@ import {
   DIET_REVIEW_REPOSITORY,
   DIET_REVIEW_SAMPLER,
   DIET_REVIEW_SOURCE_READER,
+  FOOD_VERIFICATION_REPOSITORY,
+  type FoodVerificationRepository,
   type DietReviewRepository,
   type DietReviewSampler,
   type DietReviewSourceReader,
@@ -706,6 +709,13 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): DietReviewRepository =>
       new PrismaDietReviewRepository(prisma),
+  },
+  // DA2 part 4: the "last verified" date of food facts.
+  {
+    provide: FOOD_VERIFICATION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): FoodVerificationRepository =>
+      new PrismaFoodVerificationRepository(prisma),
   },
   {
     provide: DIET_REVIEW_SOURCE_READER,
