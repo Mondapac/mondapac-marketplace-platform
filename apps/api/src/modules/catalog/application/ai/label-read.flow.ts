@@ -96,12 +96,13 @@ const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 /** The photo as base64 text, with its padding. */
 const MAX_BASE64_LENGTH = Math.ceil(LABEL_PHOTO_MAX_BYTES / 3) * 4;
 
-interface SellerCaller {
+export interface SellerCaller {
   readonly accountId: Id<'Account'>;
   readonly sellerId: Id<'Seller'>;
 }
 
-function sellerCallerOf(context: CallContext): SellerCaller | null {
+/** The seller user calling, or null for any other caller. */
+export function sellerCallerOf(context: CallContext): SellerCaller | null {
   const { actor } = context;
   if (actor.kind !== 'authenticated' || actor.population !== 'seller') return null;
   if (actor.sellerId === null) return null;
@@ -146,8 +147,8 @@ export async function labelReadStatus(
  * The Market's allergen codes and English names, from the published options of `food-contains`:
  * only active, not merged options whose code the platform knows. Empty when none (no food Market).
  */
-async function marketAllergens(
-  deps: LabelReadDependencies,
+export async function marketAllergens(
+  deps: Pick<LabelReadDependencies, 'unitOfWork' | 'foodVocabulary'>,
   context: CallContext,
 ): Promise<Result<readonly { readonly code: string; readonly name: string }[], null>> {
   const read = await deps.unitOfWork.run(
@@ -242,8 +243,8 @@ function photoOf(body: unknown): Result<Buffer, LabelReadFailure> {
 }
 
 /**
- * One reading. Order: who (a seller user, not acting-as), the body, the Market's method switch and
- * the gateway (off: by hand), the Market's allergen list, the limits, the photo decoded and written
+ * One reading. Order: who (a seller user, not acting-as), the Market's method switch and the
+ * gateway (off: by hand, and the body is never decoded), the body, the Market's allergen list, the limits, the photo decoded and written
  * again from its pixels, the model call outside any unit of work, then the strict parse. The limits
  * are counted before the decode on purpose: decoding is the costly step, so a burst of bad photos
  * spends the caller's own counters, not the server's CPU.

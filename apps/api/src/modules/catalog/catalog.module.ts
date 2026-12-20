@@ -818,6 +818,9 @@ import { AdminAiModelSetup } from './application/use-cases/admin-ai-model-setup.
 import { AdminDescriptionDraft } from './application/use-cases/admin-description-draft.use-case';
 import { AdminDescriptionWriterStatus } from './application/use-cases/admin-description-writer-status.use-case';
 import { OwnDescriptionDraft } from './application/use-cases/own-description-draft.use-case';
+import { OwnFoodBarcodeLookup } from './application/use-cases/own-food-barcode-lookup.use-case';
+import { OwnFoodBarcodeStatus } from './application/use-cases/own-food-barcode-status.use-case';
+import { FOOD_BARCODE_SOURCE, FOOD_BARCODE_SWITCH } from './application/ports/food-barcode';
 import { OwnFoodLabelRead } from './application/use-cases/own-food-label-read.use-case';
 import { OwnFoodLabelReadStatus } from './application/use-cases/own-food-label-read-status.use-case';
 import {
@@ -825,6 +828,7 @@ import {
   LABEL_READ_MODEL,
   LABEL_READ_SWITCH,
 } from './application/ports/label-read';
+import { FoodBarcodeController } from './presentation/food-barcode.controller';
 import { FoodLabelReadController } from './presentation/food-label-read.controller';
 import { OwnDescriptionWriterStatus } from './application/use-cases/own-description-writer-status.use-case';
 import {
@@ -898,6 +902,8 @@ const PORT = {
   labelModel: LABEL_READ_MODEL,
   labelSwitch: LABEL_READ_SWITCH,
   labelPhotos: LABEL_PHOTO_PREPARER,
+  barcodeSource: FOOD_BARCODE_SOURCE,
+  barcodeSwitch: FOOD_BARCODE_SWITCH,
   calendar: MARKET_DAY_CALENDAR,
   categories: PLATFORM_CATEGORY_REPOSITORY,
   seed: CATEGORY_SEED,
@@ -1474,6 +1480,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     CategoryProposalAdminController,
     OwnDescriptionWriterController,
     FoodLabelReadController,
+    FoodBarcodeController,
     AdminDescriptionWriterController,
     OwnBusinessActivitiesController,
   ],
@@ -1708,6 +1715,26 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       labelModel: true,
       labelSwitch: true,
       labelPhotos: true,
+      foodVocabulary: true,
+    }),
+    useCaseProvider(OwnFoodBarcodeStatus, {
+      unitOfWork: true,
+      counters: true,
+      counterKeys: true,
+      clock: true,
+      calendar: true,
+      barcodeSource: true,
+      barcodeSwitch: true,
+      foodVocabulary: true,
+    }),
+    useCaseProvider(OwnFoodBarcodeLookup, {
+      unitOfWork: true,
+      counters: true,
+      counterKeys: true,
+      clock: true,
+      calendar: true,
+      barcodeSource: true,
+      barcodeSwitch: true,
       foodVocabulary: true,
     }),
     useCaseProvider(AdminDescriptionWriterStatus, {
