@@ -14,3 +14,6 @@ next-env.d.ts
 apps/web/public/vendor/
 config/service-area-boundaries/
 config/postal-areas/*/
+Dockerfile
+**/Dockerfile
+.dockerignore
