@@ -19,7 +19,7 @@ PostgreSQL full-text search only (ADR-0004 decision 1); Elasticsearch needs a ne
   not touch. Run it after changing `textSearchConfig`.
 - **Suspended sellers (seller operations P-D):** a sync also asks the may-sell contract, so an Offer
   whose seller may not sell gets no document (a rebuild keeps it out too). `identity.seller-access-
-suspended` and `-reinstated` sync every Offer of that seller (its documents plus catalog's
+  suspended` and `-reinstated` sync every Offer of that seller (its documents plus catalog's
   `publishedOfferIds` with `sellerId`). A failed may-sell read is `sellers.unavailable` for the
   system actor, so the sync throws and is retried rather than dropping sellers who may sell. Reads
   still check may-sell on every request.
@@ -64,11 +64,11 @@ suspended` and `-reinstated` sync every Offer of that seller (its documents plus
   any follow) and answers `hasMore`; a page can hold fewer than `limit` when some are not shown.
   Without `page` the shelf is the first 24 as before (no `hasMore`).
 - **Personal shelves (personalization 1d-1):** `GET /search/for-you?limit=` and `GET
-/engagement/recommendations/recently-viewed?limit=` (limit 1 to 24, default 12; no other query
+  /engagement/recommendations/recently-viewed?limit=` (limit 1 to 24, default 12; no other query
   field; `no-store`; customer route population, session read; never set a cookie). The shopper is the
   signed-in customer or the engagement guest cookie, read through `ENGAGEMENT_FACADE.recentViews`
   (empty under `Sec-GPC: 1`, with the switch off, or for a guest without `Engagement-Consent:
-granted`). "For you": the Market's best sellers in the categories the shopper viewed (and of the
+  granted`). "For you": the Market's best sellers in the categories the shopper viewed (and of the
   products they viewed), without any category certification marks (`certifiedCategoryIds`), then the
   rest of the best sellers, then the browse fill, each Offer once; with no views it is the plain best
   sellers. "Recently viewed": the viewed products sellable now, newest view first, one Offer each,
@@ -155,6 +155,7 @@ granted`). "For you": the Market's best sellers in the categories the shopper vi
   `productRatingTotals` (rule system, paged by product id). Search never reads reviews' tables. A
   source that fails keeps the old copy.
 - **Not built:** a rating shown in the result cards (storefront follow-up); no personalization.
+
 
 ## Attribute filters (attributes A7, 4 Nov 2026)
 
@@ -245,7 +246,7 @@ index, the answer carries counts, and the use cases talk to a port.
   directory or the tree throws, so the delivery is retried.
 - **Store search.** `GET /search/stores?q=&page=&pageSize=` (anonymous, `no-store`, same `q` rules,
   `pageSize` 1 to 48 (24), `page` 1 to 100, unknown parameters 400). Answer `{ items: [{ slug, name,
-productCount }], page, pageSize, hasMore }`. Read model `search.store_documents` (migration
+  productCount }], page, pageSize, hasMore }`. Read model `search.store_documents` (migration
   `20261111030000_search_store_documents`): one row per public store that has an indexed Offer, name
   vector (weight A) built by a trigger, address unique per Market. It is written in the same unit as the
   Offers of the sync (a seller with a public store is upserted; a seller met in the batch with none is
@@ -271,7 +272,7 @@ productCount }], page, pageSize, hasMore }`. Read model `search.store_documents`
   `{ products, stores, total, totalIsCapped }`: `products` (at most 5, one per product) hold
   `{ productId, name, sellerName, categoryName, image }` (`image` is the search's photo shape or null;
   never a price or any certification text), `stores` (at most 3) hold `{ storeSlug, name,
-productCount }`. `total` is the number of products in the scope from the index without the
+  productCount }`. `total` is the number of products in the scope from the index without the
   query-time check (`search.offer-suggest-scope-rows`, one row per product), capped at 1000
   (`totalIsCapped` true: `total` is then 1000, a floor); the search's own count has the 20,000-Offer cap.
   Matching: every word must match the Offer text (name, store name, category names, attribute words),
@@ -300,7 +301,7 @@ productCount }`. `total` is the number of products in the scope from the index w
   variants share an entry), until a Redis client exists. It holds only what the index said (at most 15
   Offer candidates, the total, at most 6 store candidates with their Offer counts); a failed read is never
   cached. Statement timeout: read-only units open no transaction (ADR-0025), so a `SET LOCAL
-statement_timeout` is not possible without a wider platform change; the login role's own
+  statement_timeout` is not possible without a wider platform change; the login role's own
   `statement_timeout` (30 s at most) applies. The caps above bound the output, not the rows the
   statement ranks: a broad two-letter prefix still ranks and sorts every match (a follow-up with the own
   rate-limit class: a matched-row ceiling or a 3-character prefix, measured on production-size data). The route is in the
@@ -366,7 +367,7 @@ statement_timeout` is not possible without a wider platform change; the login ro
 - **Re-index.** By seller: a seller culture status change and a seller certificate approved,
   expired or revoked. By Offer: a tag added, removed, suspended, restored or switched to another
   basis. By category subtree (keyset paged by Offer id, `offerIdsInCategories(market, ids, limit,
-after)`): a culture's mark change, a merge (source and target) and an archive; past 5 pages
+  after)`): a culture's mark change, a merge (source and target) and an archive; past 5 pages
   (1000 Offers) the subtree is handed to the full reindex instead of being read on. The full
   resumable reindex is asked for (`search.request-offer-reindex`, one write that clears the done
   and target stamps of `search.reindex_state`; the five-minute job then re-reads every Offer, and a
