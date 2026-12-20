@@ -53,6 +53,7 @@ describe.each(['AU', 'ZZ'] as const)('retiring business activities in market %s'
     code: `activity-${n}`,
     status,
     description: null,
+    reviewChecklist: [],
     names: [{ locale: 'en', name: `Activity ${n}` }],
     categoryIds: [],
     createdBy: '01990000-0000-7000-8000-000000000001' as Id<'Account'>,

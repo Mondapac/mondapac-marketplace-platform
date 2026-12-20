@@ -12,6 +12,7 @@ import {
   MemoryBrandImages,
   MemoryBrands,
 } from '../../../../../test/support/catalog-brand-fakes';
+import { RecordingOutbox } from '../../../../../test/support/catalog-tag-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { AuthorisationCheck } from '../../../../platform/authz';
@@ -70,6 +71,7 @@ describe.each(['AU', 'ZZ'] as const)('brand bulk in market %s', (code) => {
     },
   };
   const clock = new FixedClock(T0);
+  let outbox = new RecordingOutbox();
 
   const build = () => {
     const gate = createUseCaseGate(markets, check);
@@ -79,6 +81,7 @@ describe.each(['AU', 'ZZ'] as const)('brand bulk in market %s', (code) => {
       brandImages: new MemoryBrandImages(),
       clock,
       audit,
+      outbox,
       contentFilter: new ContentFilter(markets),
     };
     return new BrandBulk(gate, {
@@ -93,6 +96,7 @@ describe.each(['AU', 'ZZ'] as const)('brand bulk in market %s', (code) => {
 
   beforeEach(() => {
     brands = new MemoryBrands();
+    outbox = new RecordingOutbox();
     audits = [];
     brands.seed(brandState(id(1), 'Alpha Tea'));
     brands.seed(brandState(id(2), 'Beta Tea', { status: 'draft', proposedBySellerId: SELLER }));

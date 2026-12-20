@@ -16,7 +16,8 @@ import { categoryIdsAtOrBelow, SellerCategoryScope } from './allowed-category-id
 
 // The seller category scope (owner decision 2026-10-31) in memory, on both Market fixtures: the
 // categories at or below the level 1-2 categories linked to the seller's ACTIVE activities, the
-// children inheriting; no activity is the empty set; and every fault fails closed with
+// children inheriting, plus the admin's per-seller category exceptions that have not ended (phase 4);
+// no activity and no exception is the empty set; and every fault fails closed with
 // `access.unavailable`, never "every category". Each Market has its own tree and activities.
 
 const T0 = Temporal.Instant.from('2026-11-23T00:00:00Z');
@@ -78,6 +79,7 @@ describe.each(FIXTURES)('allowedCategoryIdsForSeller in market $code', ({ code, 
     code: id,
     status,
     description: null,
+    reviewChecklist: [],
     names: [{ locale, name: id }],
     categoryIds,
     createdBy: gen.next<'Account'>(),
@@ -90,7 +92,12 @@ describe.each(FIXTURES)('allowedCategoryIdsForSeller in market $code', ({ code, 
   let rows: Map<string, BusinessActivityState>;
   let nodes: readonly StoredCategoryNode[];
   let treeFault: boolean;
+  let treeReads: number;
   let units: number;
+  /** The seller's category exceptions: the category and its end (null = until removed). */
+  let exceptions: { categoryId: Id<'Category'>; endsAt: Temporal.Instant | null }[];
+  let exceptionFault: boolean;
+  const NOW = T0.add({ hours: 1 });
   const sellerActivities: SellerActivityReader = {
     activityIdsOf: () => Promise.resolve(assigned),
     usageOf: () => Promise.resolve({ ok: false, error: { code: 'access.unavailable' } }),
@@ -115,11 +122,25 @@ describe.each(FIXTURES)('allowedCategoryIdsForSeller in market $code', ({ code, 
     },
     treeReader: {
       nodes: (_m, limit) => {
+        treeReads += 1;
         if (treeFault) return Promise.reject(new Error('down'));
         expect(limit).toBe(MAX_TREE_NODES + 1);
         return Promise.resolve(nodes);
       },
     },
+    categoryExceptions: {
+      liveCategoryIds: (m, sellerId, now) => {
+        expect(m.marketId).toBe(market.marketId);
+        expect(sellerId).toBe(SELLER);
+        if (exceptionFault) return Promise.reject(new Error('down'));
+        return Promise.resolve(
+          exceptions
+            .filter((row) => row.endsAt === null || Temporal.Instant.compare(row.endsAt, now) > 0)
+            .map((row) => row.categoryId),
+        );
+      },
+    },
+    clock: new FixedClock(NOW),
   });
   const context: CallContext = testCallContext(
     market,
@@ -144,7 +165,10 @@ describe.each(FIXTURES)('allowedCategoryIdsForSeller in market $code', ({ code, 
     ]);
     nodes = tree;
     treeFault = false;
+    treeReads = 0;
     units = 0;
+    exceptions = [];
+    exceptionFault = false;
   });
 
   it('allows the linked category and everything below it (children inherit)', async () => {
@@ -214,10 +238,45 @@ describe.each(FIXTURES)('allowedCategoryIdsForSeller in market $code', ({ code, 
     expect(await allowed()).not.toContain(c('hand'));
   });
 
-  it('gives a seller with no activity the empty set, without reading the tree', async () => {
+  it('gives a seller with no activity and no exception the empty set, without reading the tree', async () => {
     assigned = ok([]);
     expect(await allowed()).toEqual([]);
-    expect(units).toBe(0);
+    expect(treeReads).toBe(0);
+    expect(units).toBe(1);
+  });
+
+  it("adds an admin's category exception and everything below it (phase 4)", async () => {
+    exceptions = [{ categoryId: c('hand'), endsAt: null }];
+    expect(await allowed()).toContain(c('hand'));
+    expect(await allowed()).toContain(c('saws'));
+    expect(await allowed()).toContain(c('pantry'));
+    expect(await allowed()).not.toContain(c('tools'));
+  });
+
+  it('gives a seller with no activity the scope of their exceptions only', async () => {
+    assigned = ok([]);
+    exceptions = [{ categoryId: c('tools'), endsAt: NOW.add({ hours: 24 }) }];
+    expect(await allowed()).toEqual([c('tools'), c('hand'), c('saws')].sort());
+  });
+
+  it('leaves out an exception whose end has passed (the end is exclusive)', async () => {
+    exceptions = [
+      { categoryId: c('hand'), endsAt: NOW },
+      { categoryId: c('tools'), endsAt: NOW.subtract({ hours: 1 }) },
+    ];
+    expect(await allowed()).not.toContain(c('hand'));
+    expect(await allowed()).not.toContain(c('saws'));
+  });
+
+  it('adds nothing for an exception on a category that is no longer live', async () => {
+    assigned = ok([]);
+    exceptions = [{ categoryId: c('drinks'), endsAt: null }];
+    expect(await allowed()).toEqual([]);
+  });
+
+  it('fails closed when the exceptions cannot be read', async () => {
+    exceptionFault = true;
+    expect(await allowed()).toBe('access.unavailable');
   });
 
   it('adds nothing for a linked category that is no longer live', async () => {

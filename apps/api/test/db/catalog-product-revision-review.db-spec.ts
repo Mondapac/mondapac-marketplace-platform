@@ -30,6 +30,7 @@ import { HmacRateCounterKeys } from '../../src/modules/catalog/infrastructure/hm
 import { PrismaOwnCatalogReader } from '../../src/modules/catalog/infrastructure/prisma-own-catalog.reader';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
 import { PrismaProductRevisionRepository } from '../../src/modules/catalog/infrastructure/prisma-product-revision.repository';
+import { PrismaProductRevisionHistoryReader } from '../../src/modules/catalog/infrastructure/prisma-product-revision-history.reader';
 import { PrismaWorkingCopyRepository } from '../../src/modules/catalog/infrastructure/prisma-working-copy.repository';
 import type { CertificationFacade } from '../../src/modules/certification';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
@@ -858,6 +859,92 @@ describe.each(TEST_MARKETS)(
           revisionId,
         }),
       ).toEqual({ ok: false, error: { code: 'product.not-found' } });
+    });
+
+    it('pages the revision history newest first with account ids, the decision and a total', async () => {
+      const { productId, revisionId, version } = await submitted();
+      await requestChanges.execute(adminContext(), {
+        productId,
+        revisionId,
+        version,
+        reasonCode: 'photos',
+      });
+      await saveCopy(productId, 'Dates, new box', null);
+      const again = await submit.execute(sellerContext(), { productId, replacePending: false });
+      if (!again.ok) throw new Error(again.error.code);
+      const history = new PrismaProductRevisionHistoryReader(persistence.service);
+      const read = (below: number | null, limit: number) =>
+        persistence.unitOfWork.run(
+          market,
+          async () => ok(await history.page(market, productId, below, limit)),
+          {
+            readOnly: true,
+          },
+        );
+
+      const first = await read(null, 1);
+      if (!first.ok) throw new Error('read failed');
+      expect(first.value.total).toBe(2);
+      expect(first.value.records).toEqual([
+        expect.objectContaining({
+          revisionId: again.value.revisionId,
+          revisionNo: 2,
+          authorKind: 'seller',
+          actingAdminAccountId: null,
+          decision: null,
+        }),
+      ]);
+      expect(first.value.records[0]!.authorAccountId).toMatch(/^[0-9a-f-]{36}$/);
+      const older = await read(2, 5);
+      if (!older.ok) throw new Error('read failed');
+      expect(older.value.records).toHaveLength(1);
+      expect(older.value.records[0]).toMatchObject({
+        revisionId,
+        revisionNo: 1,
+        decision: { outcome: 'changes-requested', reasonCode: 'photos', decidedByKind: 'admin' },
+      });
+      expect(older.value.records[0]!.decision!.decidedAt.toString()).toBe(T1.toString());
+      expect(older.value.records[0]!.decision!.decidedByAccountId).toMatch(/^[0-9a-f-]{36}$/);
+      // Another product's id reads nothing.
+      const none = await persistence.unitOfWork.run(
+        market,
+        async () => ok(await history.page(market, uuid7() as Id<'Product'>, null, 20)),
+        { readOnly: true },
+      );
+      expect(none.ok && none.value).toEqual({ records: [], total: 0 });
+    });
+
+    it('reads a published revision with its publish kind, and a replaced one with no decision', async () => {
+      const first = await submitted();
+      await approve.execute(adminContext(), { ...first, checksConfirmed: ALL_CHECKS });
+      const { productId } = first;
+      await saveCopy(productId, 'Dates, new box', first.revisionId);
+      const second = await submit.execute(sellerContext(), { productId, replacePending: false });
+      if (!second.ok) throw new Error(second.error.code);
+      await saveCopy(productId, 'Dates, newer box', first.revisionId);
+      const third = await submit.execute(sellerContext(), { productId, replacePending: true });
+      if (!third.ok) throw new Error(third.error.code);
+      const history = new PrismaProductRevisionHistoryReader(persistence.service);
+      const read = await persistence.unitOfWork.run(
+        market,
+        async () => ok(await history.page(market, productId, null, 20)),
+        { readOnly: true },
+      );
+      if (!read.ok) throw new Error('read failed');
+      expect(read.value.total).toBe(3);
+      const [newest, replaced, published] = read.value.records;
+      expect(newest).toMatchObject({ revisionNo: 3, decision: null });
+      // Replacing a waiting revision records no decision on it today: the history shows it plain.
+      expect(replaced).toMatchObject({ revisionNo: 2, decision: null });
+      expect(published).toMatchObject({
+        revisionNo: 1,
+        decision: {
+          outcome: 'published',
+          publishKind: 'reviewed',
+          supersededCause: null,
+          decidedByKind: 'admin',
+        },
+      });
     });
 
     it('filters an update with a photo against PostgreSQL: firstPublication false, hasImages true', async () => {

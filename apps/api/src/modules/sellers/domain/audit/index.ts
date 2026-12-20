@@ -269,6 +269,63 @@ export const ServiceAreaSwitched = defineAuditAction({
 });
 
 /**
+ * An admin added a service area (ADR-0060 phase 3) with a fresh two-step code: its first version,
+ * how many postcode entries and postcodes it holds and whether an outline was built; never a
+ * postcode, a name, the code or the admin's note (the area's history row keeps the values).
+ */
+export const ServiceAreaCreated = defineAuditAction({
+  action: 'sellers.service-area.created',
+  targetType: 'sellers.service-area',
+  actors: ['authenticated'],
+  after: {
+    version: auditField.integer(),
+    postcodeEntries: auditField.integer(),
+    postcodeCount: auditField.integer(),
+    outline: auditField.boolean(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
+/**
+ * An admin edited a service area (ADR-0060 phase 3) with a fresh two-step code: the version before
+ * and after, which of name, region and postcodes changed, how many entries it holds now and whether
+ * the outline was rebuilt; never a value.
+ */
+export const ServiceAreaEdited = defineAuditAction({
+  action: 'sellers.service-area.edited',
+  targetType: 'sellers.service-area',
+  actors: ['authenticated'],
+  before: { version: auditField.integer() },
+  after: {
+    version: auditField.integer(),
+    name: auditField.boolean(),
+    region: auditField.boolean(),
+    postcodes: auditField.boolean(),
+    postcodeEntries: auditField.integer(),
+    outline: auditField.boolean(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
+/**
+ * An admin archived a service area (ADR-0060 phase 3) with a fresh two-step code: both switches
+ * went off and its postcodes were freed; the code stays reserved. The switches and entry count
+ * before, the version after.
+ */
+export const ServiceAreaArchived = defineAuditAction({
+  action: 'sellers.service-area.archived',
+  targetType: 'sellers.service-area',
+  actors: ['authenticated'],
+  before: {
+    version: auditField.integer(),
+    sellerOnboarding: auditField.boolean(),
+    delivery: auditField.boolean(),
+    postcodeEntries: auditField.integer(),
+  },
+  after: { version: auditField.integer(), stepUpVerifiedAt: auditField.instant() },
+});
+
+/**
  * An admin downloaded a seller's Activity as a file (seller page v2, phase 9): the format, how the
  * rows were chosen and how many. The file holds no value, so this row is the record of who took it.
  */
@@ -350,4 +407,7 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   ServiceAreaNamesChanged,
   ServiceAreaSeeded,
   ServiceAreaSwitched,
+  ServiceAreaCreated,
+  ServiceAreaEdited,
+  ServiceAreaArchived,
 ]);

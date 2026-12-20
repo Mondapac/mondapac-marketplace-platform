@@ -17,6 +17,8 @@ import type {
   DietReviewSourceReader,
 } from '../ports/diet-review';
 import type { SellerNamesReader } from '../ports/seller-names.reader';
+import { parseNamedInstantRange } from '../../../../platform/list-query';
+import { parseQueueSearch } from '../use-cases/review-queue-list.use-case';
 
 /** One row of the Diet review list as an admin sees it: codes, ids and the product's name. */
 export interface AdminDietReviewRow {
@@ -48,7 +50,20 @@ export interface AdminDietReviewFacts {
   readonly energyMismatch: boolean;
 }
 
-export const DIET_REVIEW_FILTER_KEYS = ['status', 'reasons', 'sellerId', 'scope'] as const;
+export const DIET_REVIEW_FILTER_KEYS = [
+  'status',
+  'reasons',
+  'sellerId',
+  'scope',
+  'openedFrom',
+  'openedTo',
+  'q',
+] as const;
+
+/** The parsed filters; `text` is the `q` search before the store names are resolved. */
+export interface ParsedDietReviewFilter extends Omit<DietReviewFilter, 'search'> {
+  readonly text: string | null;
+}
 
 export type DietReviewValidationFailure = {
   readonly code: 'validation.failed';
@@ -59,12 +74,14 @@ const invalid = (path: string, code: string) =>
   err({ code: 'validation.failed', fields: [{ path, code }] } as const);
 
 /**
- * The filters of the list from a query: `status` (`open` default, any status, or `all`), `reasons`
- * (comma-separated, any of), `sellerId`, `scope` (`platform` | `seller`).
+ * The filters of the list and its export from a query: `status` (`open` default, any status, or
+ * `all`), `reasons` (comma-separated, any of), `sellerId`, `scope` (`platform` | `seller`),
+ * `openedFrom` / `openedTo` (ISO 8601 instants, from inclusive, to exclusive) and `q` (2 to 100
+ * characters: product code, published name or public store name).
  */
 export function parseDietReviewFilter(
   input: Readonly<Record<string, unknown>>,
-): Result<DietReviewFilter, DietReviewValidationFailure> {
+): Result<ParsedDietReviewFilter, DietReviewValidationFailure> {
   const status = input['status'] ?? 'open';
   if (status !== 'all' && !(DIET_REVIEW_STATUSES as readonly unknown[]).includes(status)) {
     return invalid('status', 'value');
@@ -91,11 +108,18 @@ export function parseDietReviewFilter(
   if (scope !== undefined && scope !== 'platform' && scope !== 'seller') {
     return invalid('scope', 'value');
   }
+  const opened = parseNamedInstantRange(input, 'openedFrom', 'openedTo');
+  if (!opened.ok) return opened;
+  const text = parseQueueSearch(input['q']);
+  if (!text.ok) return text;
   return ok({
     ...(status === 'all' ? {} : { status: status as DietReviewStatus }),
     ...(reasons === undefined ? {} : { reasons }),
     ...(sellerId === undefined ? {} : { sellerId }),
     ...(scope === undefined ? {} : { scope }),
+    openedFrom: opened.value.from,
+    openedTo: opened.value.to,
+    text: text.value,
   });
 }
 

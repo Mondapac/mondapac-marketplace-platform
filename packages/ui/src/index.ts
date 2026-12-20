@@ -101,6 +101,7 @@ export {
   type LinkButtonProps,
 } from './form/button.tsx';
 export { TextField, type TextFieldProps } from './form/text-field.tsx';
+export { SuggestField, type SuggestFieldProps, type SuggestOption } from './form/suggest-field.tsx';
 export { IconButton, type IconButtonProps } from './form/icon-button.tsx';
 export { SearchField, type SearchFieldProps } from './form/search-field.tsx';
 export { TextAreaField, type TextAreaFieldProps } from './form/text-area-field.tsx';
@@ -697,3 +698,21 @@ export {
 export { OrderStepDots, type OrderStepDotsProps } from './order/order-step-dots.tsx';
 export { PhotoZoom, QuantityBadge, type PhotoZoomProps } from './order/photo-zoom.tsx';
 export * from './revision-history/index.ts';
+export {
+  FoodFactsSection,
+  type FoodFactsField,
+  type FoodFactsSectionProps,
+} from './food-facts/food-facts-section.tsx';
+export {
+  FOOD_FIELDS,
+  FOOD_FACTS_ATTRIBUTES,
+  NUTRIENT_CODES,
+  isFoodFactsField,
+} from './food-facts/food-facts-codes.ts';
+export { FOOD_FACTS_COPY } from './food-facts/food-facts-copy.ts';
+export {
+  type FoodChange,
+  type FoodValue,
+  type FoodValues,
+  type NetQuantityInput,
+} from './food-facts/food-facts-logic.ts';

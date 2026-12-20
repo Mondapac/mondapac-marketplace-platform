@@ -363,6 +363,7 @@ import {
 import { CatalogActivitiesFacadeImplementation } from './presentation/catalog-activities.facade';
 import { BusinessActivitiesActiveQuery } from './application/use-cases/business-activities-active.use-case';
 import { BusinessActivityLabelsQuery } from './application/use-cases/business-activity-labels.use-case';
+import { BusinessActivityReviewChecklistsQuery } from './application/use-cases/business-activity-review-checklists.use-case';
 import { CatalogAssistantFacadeImplementation } from './presentation/catalog-assistant.facade';
 import { CatalogSellerAssistantFacadeImplementation } from './presentation/catalog-seller-assistant.facade';
 import { CATALOG_INDEX_FACADE } from './contracts/catalog-index.facade';
@@ -382,6 +383,8 @@ import { AdminDietReviewsList } from './application/use-cases/admin-diet-reviews
 import { AdminDietReviewView } from './application/use-cases/admin-diet-review-view.use-case';
 import { AdminDietReviewApprove } from './application/use-cases/admin-diet-review-approve.use-case';
 import { AdminDietReviewReject } from './application/use-cases/admin-diet-review-reject.use-case';
+import { AdminDietReviewsExport } from './application/use-cases/admin-diet-reviews-export.use-case';
+import { AdminDietReviewsBulkApprove } from './application/use-cases/admin-diet-reviews-bulk-approve.use-case';
 import { DietReviewIntake } from './application/use-cases/diet-review-intake.use-case';
 import { dietReviewSubscriptions } from './presentation/subscribers/diet-review.subscriptions';
 import {
@@ -498,6 +501,13 @@ import { sweepOrphanImageFilesJob } from './presentation/jobs/sweep-orphan-image
 import { sweepOrphanImagesJob } from './presentation/jobs/sweep-orphan-images.job';
 import { ReevaluateTags } from './application/use-cases/reevaluate-tags.use-case';
 import { OfferBadgesQuery } from './application/use-cases/offer-badges.use-case';
+import { DietFactsQuery } from './application/use-cases/diet-facts.use-case';
+import { DietFactsSystemQuery } from './application/use-cases/diet-facts-system.use-case';
+import {
+  DIET_FACTS_READER,
+  FOOD_THRESHOLDS_READER,
+  HANDLED_ALLERGENS_READER,
+} from './application/ports/diet-facts';
 import { OfferListingsQuery } from './application/use-cases/offer-listings.use-case';
 import { OfferListingsSystemQuery } from './application/use-cases/offer-listings-system.use-case';
 import { OFFER_LISTINGS_READER } from './application/ports/offer-listings.reader';
@@ -519,6 +529,9 @@ import { OwnPlatformProductSearch } from './application/use-cases/own-platform-p
 import { PLATFORM_PRODUCT_SEARCH_READER } from './application/ports/platform-product-search.reader';
 import { SellerCategoryScope } from './application/business-activities/allowed-category-ids';
 import { SELLER_ACTIVITY_READER } from './application/ports/seller-activity.reader';
+import { SELLER_REVIEW_ACTIVITIES_READER } from './application/ports/seller-review-activities.reader';
+import { OFFER_REVIEW_CHECKLIST_STORE } from './application/ports/offer-review-checklist.store';
+import { OfferReviewChecklistRead } from './application/use-cases/offer-review-checklist-read.use-case';
 import { PlatformCategoryPicker } from './application/use-cases/platform-category-picker.use-case';
 import { OwnProductOptions } from './application/use-cases/own-product-options.use-case';
 import { OwnProductSaveDraft } from './application/use-cases/own-product-save-draft.use-case';
@@ -531,6 +544,7 @@ import { BrandApprove } from './application/use-cases/brand-approve.use-case';
 import { BrandArchive } from './application/use-cases/brand-archive.use-case';
 import { BUSINESS_ACTIVITY_READER } from './application/ports/business-activity.reader';
 import { BUSINESS_ACTIVITY_REPOSITORY } from './application/ports/business-activity.repository';
+import { SELLER_CATEGORY_EXCEPTION_REPOSITORY } from './application/ports/seller-category-exception.repository';
 import { BusinessActivityCreate } from './application/use-cases/business-activity-create.use-case';
 import { BusinessActivityEdit } from './application/use-cases/business-activity-edit.use-case';
 import { BusinessActivityBulk } from './application/use-cases/business-activity-bulk.use-case';
@@ -538,6 +552,9 @@ import { BusinessActivityImpact } from './application/use-cases/business-activit
 import { BusinessActivityReach } from './application/use-cases/business-activity-reach.use-case';
 import { BusinessActivityCategoryTree } from './application/use-cases/business-activity-category-tree.use-case';
 import { BusinessActivityRevisionList } from './application/use-cases/business-activity-revision-list.use-case';
+import { SellerCategoryExceptionAdd } from './application/use-cases/seller-category-exception-add.use-case';
+import { SellerCategoryExceptionList } from './application/use-cases/seller-category-exception-list.use-case';
+import { SellerCategoryExceptionRemove } from './application/use-cases/seller-category-exception-remove.use-case';
 import { BusinessActivityActivate } from './application/use-cases/business-activity-activate.use-case';
 import { BusinessActivityDeactivate } from './application/use-cases/business-activity-deactivate.use-case';
 import { BusinessActivityDelete } from './application/use-cases/business-activity-delete.use-case';
@@ -557,6 +574,7 @@ import { SeedCultures } from './application/use-cases/seed-cultures.use-case';
 import { CultureAdminController } from './presentation/culture-admin.controller';
 import { seedCulturesJob } from './presentation/jobs/seed-cultures.job';
 import { BusinessActivityAdminController } from './presentation/business-activity-admin.controller';
+import { SellerCategoryExceptionAdminController } from './presentation/seller-category-exception-admin.controller';
 import { TOPIC_READER, type TopicReader } from './application/ports/topic.reader';
 import { TOPIC_REPOSITORY } from './application/ports/topic.repository';
 import { TopicCreate } from './application/use-cases/topic-create.use-case';
@@ -588,6 +606,14 @@ import { PublicPhotoTileQuery } from './application/use-cases/public-photo-tile.
 import { PublicPhotoTileController } from './presentation/public-photo-tile.controller';
 import { BrandAdminController } from './presentation/brand-admin.controller';
 import { UnlinkedBrandNamesController } from './presentation/unlinked-brand-names.controller';
+import {
+  AdminBrandPickerController,
+  OwnBrandPickerController,
+} from './presentation/brand-picker.controller';
+import { AdminBrandPick } from './application/use-cases/admin-brand-pick.use-case';
+import { OwnBrandPick } from './application/use-cases/own-brand-pick.use-case';
+import { OwnBrandProposals } from './application/use-cases/own-brand-proposals.use-case';
+import { BRAND_PICKER } from './application/ports/brand-picker';
 import { AttributeAdminController } from './presentation/attribute-admin.controller';
 import { AttributeRelaxationController } from './presentation/attribute-relaxation.controller';
 import { OwnAttributeSuggestionsList } from './application/use-cases/own-attribute-suggestions-list.use-case';
@@ -611,6 +637,8 @@ import {
 } from './presentation/own-topic-suggestion.controller';
 import { TOPIC_SUGGESTION_STORE } from './application/ports/topic-suggestion.store';
 import { SendAttributeSuggestionNotices } from './application/use-cases/send-attribute-suggestion-notices.use-case';
+import { SendBrandProposalMail } from './application/use-cases/send-brand-proposal-mail.use-case';
+import { brandProposalMailSubscriptions } from './presentation/subscribers/brand-proposal-mail.subscriptions';
 import { sendAttributeSuggestionNoticesJob } from './presentation/jobs/send-attribute-suggestion-notices.job';
 import { AttributeSuggestionController } from './presentation/attribute-suggestion.controller';
 import { VARIANT_REQUEST_STORE } from './application/ports/variant-request.store';
@@ -698,6 +726,9 @@ import { ProductsMissingDetailsList } from './application/use-cases/products-mis
 import { ProductsMissingDetailsExport } from './application/use-cases/products-missing-details-export.use-case';
 import { ADMIN_CATEGORY_READER } from './application/ports/admin-category.reader';
 import { CATEGORY_HISTORY_READER } from './application/ports/category-history.reader';
+import { PRODUCT_REVISION_HISTORY_READER } from './application/ports/product-revision-history.reader';
+import { OwnProductRevisionHistory } from './application/use-cases/own-product-revision-history.use-case';
+import { ProductRevisionHistoryAdmin } from './application/use-cases/product-revision-history.use-case';
 import { CategoryChangeExport } from './application/use-cases/category-change-export.use-case';
 import { CategoryChangeList } from './application/use-cases/category-change-list.use-case';
 import { CategoryRevisionList } from './application/use-cases/category-revision-list.use-case';
@@ -865,6 +896,11 @@ const PORT = {
   dietReviews: DIET_REVIEW_REPOSITORY,
   dietSources: DIET_REVIEW_SOURCE_READER,
   dietSampler: DIET_REVIEW_SAMPLER,
+  dietFactsReader: DIET_FACTS_READER,
+  handledAllergens: HANDLED_ALLERGENS_READER,
+  foodThresholds: FOOD_THRESHOLDS_READER,
+  dietReviewsList: AdminDietReviewsList,
+  dietReviewApprove: AdminDietReviewApprove,
   postReviewsList: AdminOfferPostReviewsList,
   postReviewApprove: AdminOfferPostReviewApprove,
   stepUp: STEP_UP_CONSUMER,
@@ -995,10 +1031,12 @@ const PORT = {
   brandReader: BRAND_READER,
   adminCategoryReader: ADMIN_CATEGORY_READER,
   categoryHistoryReader: CATEGORY_HISTORY_READER,
+  revisionHistory: PRODUCT_REVISION_HISTORY_READER,
   store: CATEGORY_EDIT_STORE,
   categoryImages: CATEGORY_IMAGE_STORE,
   brandImages: BRAND_IMAGE_STORE,
   unlinkedNames: UNLINKED_BRAND_NAMES_STORE,
+  brandPicker: BRAND_PICKER,
   brandImageProcessor: BRAND_IMAGE_PROCESSOR,
   ageRules: CATEGORY_AGE_RULE_STORE,
   ageRuleRegions: AGE_RULE_REGIONS,
@@ -1029,6 +1067,7 @@ const PORT = {
   certificateTypes: SELLER_CERTIFICATE_TYPES,
   brandAssigner: BRAND_ASSIGNER,
   activities: BUSINESS_ACTIVITY_REPOSITORY,
+  categoryExceptions: SELLER_CATEGORY_EXCEPTION_REPOSITORY,
   activityReader: BUSINESS_ACTIVITY_READER,
   cultures: CULTURE_REPOSITORY,
   cultureReader: CULTURE_READER,
@@ -1042,6 +1081,8 @@ const PORT = {
   capability: CATEGORY_PROPOSAL_CAPABILITY,
   proposalPolicy: CATEGORY_PROPOSAL_POLICY,
   sellerActivities: SELLER_ACTIVITY_READER,
+  reviewActivities: SELLER_REVIEW_ACTIVITIES_READER,
+  offerChecklist: OFFER_REVIEW_CHECKLIST_STORE,
   sellerCategories: SellerCategoryScope,
 } as const satisfies Record<string, InjectionToken>;
 
@@ -1175,6 +1216,13 @@ const ATTRIBUTE_EDIT_PORTS = {
 const ATTRIBUTE_HISTORY_PORTS = {
   unitOfWork: true,
   attributeAdminReader: true,
+  actors: true,
+} as const;
+
+const PRODUCT_REVISION_HISTORY_PORTS = {
+  unitOfWork: true,
+  products: true,
+  revisionHistory: true,
   actors: true,
 } as const;
 
@@ -1357,6 +1405,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     PublicProductImageController,
     BrandAdminController,
     UnlinkedBrandNamesController,
+    OwnBrandPickerController,
+    AdminBrandPickerController,
     AttributeAdminController,
     AttributeRelaxationController,
     AttributeRestructureController,
@@ -1373,6 +1423,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     CategoryAdminController,
     CategoryImportController,
     BusinessActivityAdminController,
+    SellerCategoryExceptionAdminController,
     CultureAdminController,
     TopicAdminController,
     OwnBrandController,
@@ -1548,6 +1599,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       sellerActivities: true,
       activities: true,
       treeReader: true,
+      categoryExceptions: true,
+      clock: true,
     }),
     serviceProvider(SubmitProduct, {
       unitOfWork: true,
@@ -1653,11 +1706,23 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       activityReader: true,
       policy: true,
     }),
+    useCaseProvider(BusinessActivityReviewChecklistsQuery, {
+      unitOfWork: true,
+      activityReader: true,
+      policy: true,
+    }),
     {
       provide: CATALOG_ACTIVITIES_FACADE,
-      inject: [BusinessActivitiesActiveQuery, BusinessActivityLabelsQuery],
-      useFactory: (active: BusinessActivitiesActiveQuery, labels: BusinessActivityLabelsQuery) =>
-        new CatalogActivitiesFacadeImplementation(active, labels),
+      inject: [
+        BusinessActivitiesActiveQuery,
+        BusinessActivityLabelsQuery,
+        BusinessActivityReviewChecklistsQuery,
+      ],
+      useFactory: (
+        active: BusinessActivitiesActiveQuery,
+        labels: BusinessActivityLabelsQuery,
+        checklists: BusinessActivityReviewChecklistsQuery,
+      ) => new CatalogActivitiesFacadeImplementation(active, labels, checklists),
     },
     useCaseProvider(BusinessActivityGet, { unitOfWork: true, activities: true }),
     useCaseProvider(BusinessActivityImpact, {
@@ -1680,6 +1745,30 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       activityReader: true,
       treeReader: true,
       policy: true,
+    }),
+    // Business activities v2 phase 4: per-seller category exceptions (FE-167).
+    useCaseProvider(SellerCategoryExceptionList, {
+      unitOfWork: true,
+      categoryExceptions: true,
+      treeReader: true,
+      policy: true,
+      actors: true,
+      clock: true,
+    }),
+    useCaseProvider(SellerCategoryExceptionAdd, {
+      unitOfWork: true,
+      categoryExceptions: true,
+      treeReader: true,
+      policy: true,
+      sellerNames: true,
+      audit: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(SellerCategoryExceptionRemove, {
+      unitOfWork: true,
+      categoryExceptions: true,
+      audit: true,
     }),
     useCaseProvider(BusinessActivityRevisionList, {
       unitOfWork: true,
@@ -2091,6 +2180,13 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       suggestions: true,
       audit: true,
       clock: true,
+    }),
+    useCaseProvider(SendBrandProposalMail, {
+      unitOfWork: true,
+      brands: true,
+      ownerContacts: true,
+      mailTransport: true,
+      mailSettings: true,
     }),
     useCaseProvider(SendAttributeSuggestionNotices, {
       unitOfWork: true,
@@ -2604,9 +2700,27 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       audit: true,
       contentFilter: true,
     }),
-    useCaseProvider(BrandArchive, { unitOfWork: true, brands: true, clock: true, audit: true }),
-    useCaseProvider(BrandApprove, { unitOfWork: true, brands: true, clock: true, audit: true }),
-    useCaseProvider(BrandMerge, { unitOfWork: true, brands: true, clock: true, audit: true }),
+    useCaseProvider(BrandArchive, {
+      unitOfWork: true,
+      brands: true,
+      clock: true,
+      audit: true,
+      outbox: true,
+    }),
+    useCaseProvider(BrandApprove, {
+      unitOfWork: true,
+      brands: true,
+      clock: true,
+      audit: true,
+      outbox: true,
+    }),
+    useCaseProvider(BrandMerge, {
+      unitOfWork: true,
+      brands: true,
+      clock: true,
+      audit: true,
+      outbox: true,
+    }),
     useCaseProvider(BrandMergeQueueList, { unitOfWork: true, brandReader: true }),
     useCaseProvider(BrandBulk, {
       unitOfWork: true,
@@ -2622,6 +2736,9 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
       audit: true,
     }),
+    useCaseProvider(OwnBrandPick, { unitOfWork: true, brandPicker: true }),
+    useCaseProvider(OwnBrandProposals, { unitOfWork: true, brandReader: true, brands: true }),
+    useCaseProvider(AdminBrandPick, { unitOfWork: true, brandPicker: true }),
     useCaseProvider(UnlinkedBrandNamesList, {
       unitOfWork: true,
       unlinkedNames: true,
@@ -2898,6 +3015,17 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       claims: true,
       evaluator: true,
       probation: true,
+      offerChecklist: true,
+      reviewActivities: true,
+      activityReader: true,
+    }),
+    // Business activities v2, phase 5: the review checklist of a seller's first Offer.
+    useCaseProvider(OfferReviewChecklistRead, {
+      unitOfWork: true,
+      offers: true,
+      offerChecklist: true,
+      reviewActivities: true,
+      activityReader: true,
     }),
     useCaseProvider(OfferRequestChanges, {
       unitOfWork: true,
@@ -3040,6 +3168,19 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       dietSources: true,
       policy: true,
       sellerNames: true,
+      storeSearch: true,
+    }),
+    useCaseProvider(AdminDietReviewsExport, {
+      dietReviewsList: true,
+      sheetWriter: true,
+      clock: true,
+    }),
+    useCaseProvider(AdminDietReviewsBulkApprove, {
+      dietReviewApprove: true,
+      unitOfWork: true,
+      dietReviews: true,
+      dietSources: true,
+      policy: true,
     }),
     useCaseProvider(AdminDietReviewView, {
       unitOfWork: true,
@@ -3054,6 +3195,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       dietReviews: true,
       dietSources: true,
       audit: true,
+      outbox: true,
       clock: true,
     }),
     useCaseProvider(AdminDietReviewReject, {
@@ -3061,6 +3203,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       dietReviews: true,
       dietSources: true,
       audit: true,
+      outbox: true,
       clock: true,
     }),
     useCaseProvider(AdminOfferPostReviewTakeDown, {
@@ -3696,6 +3839,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       outbox: true,
       clock: true,
     }),
+    useCaseProvider(ProductRevisionHistoryAdmin, PRODUCT_REVISION_HISTORY_PORTS),
+    useCaseProvider(OwnProductRevisionHistory, PRODUCT_REVISION_HISTORY_PORTS),
     useCaseProvider(ProductRevisionAdminRead, {
       unitOfWork: true,
       products: true,
@@ -4131,6 +4276,10 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         sendTopicSuggestionNoticesJob(topicSuggestionNotices),
       ],
     ),
+    // Brands v2 phase 4: the result mail of a seller's brand proposal.
+    registerSubscriptionsFrom('catalog', [SendBrandProposalMail], (mail: SendBrandProposalMail) =>
+      brandProposalMailSubscriptions(mail),
+    ),
     // Seller category proposals: SEL-26 switched off cancels the pending ones (categories C9a).
     registerSubscriptionsFrom(
       'catalog',
@@ -4273,6 +4422,20 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       policy: true,
       clock: true,
     }),
+    useCaseProvider(DietFactsQuery, {
+      unitOfWork: true,
+      dietFactsReader: true,
+      dietSampler: true,
+      handledAllergens: true,
+      foodThresholds: true,
+    }),
+    useCaseProvider(DietFactsSystemQuery, {
+      unitOfWork: true,
+      dietFactsReader: true,
+      dietSampler: true,
+      handledAllergens: true,
+      foodThresholds: true,
+    }),
     useCaseProvider(OfferBadgesQuery, {
       unitOfWork: true,
       offers: true,
@@ -4307,6 +4470,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         OfferListingsQuery,
         OfferListingsSystemQuery,
         OfferBadgesQuery,
+        DietFactsQuery,
+        DietFactsSystemQuery,
         PublishedProductQuery,
         BrandProductIdsQuery,
         PublishedProductImagesQuery,
@@ -4326,6 +4491,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         offerListings: OfferListingsQuery,
         offerListingsSystem: OfferListingsSystemQuery,
         offerBadges: OfferBadgesQuery,
+        dietFacts: DietFactsQuery,
+        dietFactsSystem: DietFactsSystemQuery,
         publishedProduct: PublishedProductQuery,
         brandProductIds: BrandProductIdsQuery,
         publishedProductImages: PublishedProductImagesQuery,
@@ -4345,6 +4512,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
           offerListings,
           offerListingsSystem,
           offerBadges,
+          dietFacts,
+          dietFactsSystem,
           publishedProduct,
           brandProductIds,
           publishedProductImages,

@@ -431,3 +431,35 @@ recently used dropped first) and skips the database for a text it already noted 
 hour; a failed note is not cached. A text naming a person with four digits or fewer can be kept up
 to 35 days here but reaches the dashboard only when ten distinct customers searched it on one day
 (Hassan L1). See `docs/modules/reporting/notes.md`.
+
+## Diet and allergen facets in the index (diet and allergen plan, DA2 part 3, 20 Dec 2026)
+
+- **Source.** The sync reads catalog's `CatalogFacade.dietFacts` (system pair) for the Offers that
+  get a document, through the port `OfferDietSource` (`FacadeOfferDietFacts`, calls of at most 200).
+  What a buyer may see is catalog's rule: the restrictive facts at once, the permissive ones only
+  when reviewed or needing no review, the shop-level "may contain" on Offers handled on site.
+- **Facets.** `food-contains=<allergen>`, `food-may-contain=<allergen>`, `food-free-from=<allergen>`,
+  `food-diet=<diet>` (declared and computed) and `food-statement=complete`. An Offer whose product
+  holds no food facts carries none (never read as "free from anything").
+- **Never raw.** catalog's `buildSearchAttributes` adds nothing for a Food facts attribute (no
+  facet, no word, no number), whatever its display flags, and the sync drops any facet named like a
+  Food facts attribute or a diet facet: a diet claim under review is never findable, by filter or
+  by text (Hassan on PR 1991). A filter an admin had made on a raw Food facts attribute (for one,
+  a `food-allergen-statement-complete` toggle) no longer matches: the food filters are the ones
+  built on these facets (part 3b).
+- **Limit.** The diet facets come first in `facet_codes`, so the limit of 100 never cuts an
+  allergen (at most 23 allergen codes over three disjoint lists, 7 diets, 1 statement).
+- **Fail closed.** A failed read (`catalog.unavailable`, for one when the sellers' shop-level list
+  cannot be read), or an answer that leaves out an Offer that gets a document (catalog no longer
+  read it as published: a race), throws, so the delivery is retried and no Offer is indexed
+  without its allergens. "Not recorded" is an explicit `null` in the answer.
+- **Freshness.** `catalog.diet-review-decided.v1` (published by `decideDietReview`, approve or reject,
+  in the decision's unit) re-syncs every Offer of the product (`search.index-diet-review-decided`).
+  A seller's change of the allergens handled on site (`sellers.handled-allergens-changed.v1`)
+  re-syncs the seller's indexed Offers (`search.index-handled-allergens-changed`). A revision
+  publish already re-syncs them; the nightly rebuild repairs a lost delivery.
+- **Handling.** A live Offer's handling change (by the seller, or an approved held change)
+  raises `catalog.offer-handling-changed.v1`, and `search.index-handling-changed-offer` re-syncs that
+  Offer: the shop level applies only to Offers handled on site.
+- **Next (DA2 part 3b).** The filters on these facets, the "free from" coverage per category
+  (`freeFromCoveragePercent`) and the buyer display switch `food-buyer-display`.

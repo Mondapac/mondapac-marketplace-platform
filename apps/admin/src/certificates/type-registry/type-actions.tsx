@@ -1,9 +1,8 @@
 'use client';
 
-import { Banner, Button, Dialog, TextAreaField } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { absoluteTime, Banner, Button, Dialog, relativeTime, TextAreaField } from '@mondapac/ui';
+import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { When } from '../../shared/when.tsx';
 import {
   API_POLICIES,
   API_TYPES,
@@ -314,6 +313,7 @@ export function TypeProposalCard({
 }) {
   const t = useTranslations('certificates.types.proposal');
   const tr = useTranslations();
+  const locale = useLocale();
   const call = useTypeCall(csrfToken);
   const titleId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
@@ -360,7 +360,17 @@ export function TypeProposalCard({
       </h3>
       <p>
         <span className="text-fg-muted">{t('sent')}: </span>
-        <When iso={proposal.proposedAt} missing="-" />
+        {/* UTC, as every other time on the type pages. */}
+        <time
+          // Rendered on the server and again in the browser: the text uses a fixed clock so both agree;
+          // "how long ago" depends on the moment it is worked out, so the hint may differ.
+          suppressHydrationWarning
+          dateTime={proposal.proposedAt}
+          title={relativeTime(proposal.proposedAt, locale)}
+          className="whitespace-nowrap"
+        >
+          {`${absoluteTime(proposal.proposedAt, locale, 'UTC') || '-'} UTC`}
+        </time>
       </p>
       {proposal.reason?.state === 'given' && proposal.reason.text !== undefined ? (
         <p className="wrap-anywhere">

@@ -6,7 +6,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BUSINESS_ACTIVITY_EDIT } from '../../contracts/permissions';
-import { parseActivityContent } from '../../domain/business-activity';
+import { parseActivityContent, settleChecklist } from '../../domain/business-activity';
 import { checkLinkedCategories } from '../business-activities/activity-categories';
 import {
   activityIdOf,
@@ -36,6 +36,8 @@ export interface BusinessActivityEditInput {
   readonly names?: unknown;
   readonly description?: unknown;
   readonly categoryIds?: unknown;
+  /** The review checklist; left out keeps the stored one. */
+  readonly reviewChecklist?: unknown;
 }
 
 export type BusinessActivityEditFailure =
@@ -69,13 +71,14 @@ const EDIT_KEYS = [
   'names',
   'description',
   'categoryIds',
+  'reviewChecklist',
 ] as const;
 
 /**
  * `business-activity.edit` (catalog business-activity package): an admin replaces the content of an
  * activity (names, description, linked category branches) and sets it active or inactive. Rule:
  * the key `catalog.business-activity.edit` and the admin population. The request is the whole
- * content (a field left out is cleared; `status` left out keeps it) and the version the admin saw;
+ * content (a field left out is cleared; `status` and `reviewChecklist` left out keep theirs) and the version the admin saw;
  * a later version is `conflict.stale`. The code never changes. Claim words and category levels are
  * checked as in `business-activity.create`. Turning an activity off here is allowed only while no
  * seller carries it (`business-activity.in-use`): otherwise `business-activity.deactivate` moves
@@ -177,6 +180,12 @@ export class BusinessActivityEdit extends UseCase<
           description: content.value.description,
           names: content.value.names,
           categoryIds: content.value.categoryIds,
+          reviewChecklist:
+            content.value.reviewChecklist === null
+              ? found.reviewChecklist
+              : settleChecklist(content.value.reviewChecklist, found.reviewChecklist, () =>
+                  this.deps.ids.next<'ActivityChecklistItem'>(),
+                ),
           updatedAt: this.deps.clock.now(),
           version: found.version + 1,
         };

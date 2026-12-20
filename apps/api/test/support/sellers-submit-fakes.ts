@@ -54,7 +54,10 @@ import type {
   AdminFlagRepository,
 } from '../../src/modules/sellers/application/ports/admin-flag.repository';
 import type { IdentifierIndexKey } from '../../src/modules/sellers/domain/business-identifier';
-import type { ManualRegisterCheck } from '../../src/modules/sellers/domain/review-check';
+import type {
+  ChecklistTick,
+  ManualRegisterCheck,
+} from '../../src/modules/sellers/domain/review-check';
 import type { SellerFileRepository } from '../../src/modules/sellers/application/ports/seller-file.repository';
 import type {
   ShopSlugHolder,
@@ -763,9 +766,47 @@ export class ReadableCipher implements SellerFileCipher {
 /** Manual register checks by `(Market, seller, revision)`: recording again replaces (an upsert). */
 export class InMemoryReviewChecks implements ReviewCheckRepository, Snapshottable {
   readonly rows = new Map<string, ManualRegisterCheck>();
+  /** Checklist ticks by `(Market, seller, revision, item)`. */
+  readonly ticks = new Map<string, ChecklistTick>();
 
   snapshot() {
-    return copyMap(this.rows);
+    const rows = copyMap(this.rows);
+    const ticks = copyMap(this.ticks);
+    return () => {
+      rows();
+      ticks();
+    };
+  }
+
+  findChecklistTicks(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    revisionId: Id<'BusinessFileRevision'>,
+  ): Promise<readonly ChecklistTick[]> {
+    const prefix = `${market.marketId}|${sellerId}|${revisionId}|`;
+    return Promise.resolve(
+      [...this.ticks.entries()].filter(([key]) => key.startsWith(prefix)).map(([, tick]) => tick),
+    );
+  }
+
+  recordChecklistTicks(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    revisionId: Id<'BusinessFileRevision'>,
+    ticks: {
+      readonly itemIds: readonly Id<'ActivityChecklistItem'>[];
+      readonly by: Id<'Account'>;
+      readonly at: Temporal.Instant;
+    },
+  ): Promise<void> {
+    for (const itemId of ticks.itemIds) {
+      this.ticks.set(`${market.marketId}|${sellerId}|${revisionId}|${itemId}`, {
+        itemId,
+        recordedByAccountId: ticks.by,
+        recordedAt: ticks.at,
+      });
+    }
+    return Promise.resolve();
   }
 
   findManualRegisterCheck(

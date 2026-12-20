@@ -45,15 +45,42 @@ const fillAdd = async (page) => {
   await page.getByRole('option', { name: /Rice/ }).click();
   await page.getByLabel('Tax category').selectOption('gst-free-food');
 };
+const openCopy = async (page) => {
+  await page.getByRole('button', { name: 'Copy from another product…' }).click();
+  await page.getByText('Sella basmati rice 5 kg').waitFor();
+};
 const views = [
   ['seller-edit', 'edit', 'Sella basmati rice'],
   ['seller-edit-paused', 'paused', 'Mondapac paused this product.'],
   ['seller-add-empty', 'add', 'Your offer'],
   ['seller-add-filled', 'add', 'Your offer', fillAdd],
+  ['seller-food-copy-pick', 'food', 'Food facts', openCopy],
+  [
+    'seller-food-copy-confirm',
+    'food',
+    'Food facts',
+    async (page) => {
+      await openCopy(page);
+      await page.getByText('Sella basmati rice 5 kg').click();
+      await page.getByRole('button', { name: 'Copy food facts' }).waitFor();
+    },
+  ],
+  [
+    'seller-food-copied',
+    'food',
+    'Food facts',
+    async (page) => {
+      await openCopy(page);
+      await page.getByText('Sella basmati rice 5 kg').click();
+      await page.getByRole('button', { name: 'Copy food facts' }).click();
+      await page.getByRole('heading', { name: 'Food facts' }).scrollIntoViewIfNeeded();
+    },
+  ],
 ];
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 768, 375]) {
     for (const [name, scenario, waitFor, steps] of views) {
+      if (process.env.ONLY && !name.startsWith(process.env.ONLY)) continue;
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
@@ -73,7 +100,7 @@ for (const scheme of ['light', 'dark']) {
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
       const file = join(out, `${name}-${width}-${scheme}.png`);
-      await page.screenshot({ path: file, fullPage: true });
+      await page.screenshot({ path: file, fullPage: !name.startsWith('seller-food-copy') });
       await ctx.close();
     }
   }

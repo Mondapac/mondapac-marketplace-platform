@@ -156,6 +156,15 @@ import {
   SELLER_ACTIVITY_READER,
   type SellerActivityReader,
 } from '../application/ports/seller-activity.reader';
+import {
+  SELLER_REVIEW_ACTIVITIES_READER,
+  type SellerReviewActivitiesReader,
+} from '../application/ports/seller-review-activities.reader';
+import {
+  OFFER_REVIEW_CHECKLIST_STORE,
+  type OfferReviewChecklistStore,
+} from '../application/ports/offer-review-checklist.store';
+import { PrismaOfferReviewChecklistStore } from './prisma-offer-review-checklist.store';
 import { PrismaOfferRepository } from './prisma-offer.repository';
 import { PrismaOwnCatalogReader } from './prisma-own-catalog.reader';
 import { PrismaAdminProductsReader } from './prisma-admin-products.reader';
@@ -445,6 +454,11 @@ import { PrismaCultureRepository } from './prisma-culture.repository';
 import { PrismaCultureReader } from './prisma-culture.reader';
 import { PrismaBusinessActivityRepository } from './prisma-business-activity.repository';
 import { PrismaBusinessActivityReader } from './prisma-business-activity.reader';
+import { PrismaSellerCategoryExceptionRepository } from './prisma-seller-category-exception.repository';
+import {
+  SELLER_CATEGORY_EXCEPTION_REPOSITORY,
+  type SellerCategoryExceptionRepository,
+} from '../application/ports/seller-category-exception.repository';
 import { TOPIC_REPOSITORY, type TopicRepository } from '../application/ports/topic.repository';
 import { TOPIC_READER, type TopicReader } from '../application/ports/topic.reader';
 import { PrismaTopicRepository } from './prisma-topic.repository';
@@ -453,10 +467,15 @@ import { PrismaBrandRepository } from './prisma-brand.repository';
 import { PrismaBrandReader } from './prisma-brand.reader';
 import { PrismaAdminCategoryReader } from './prisma-admin-category.reader';
 import { PrismaCategoryHistoryReader } from './prisma-category-history.reader';
+import { PrismaProductRevisionHistoryReader } from './prisma-product-revision-history.reader';
 import {
   CATEGORY_HISTORY_READER,
   type CategoryHistoryReader,
 } from '../application/ports/category-history.reader';
+import {
+  PRODUCT_REVISION_HISTORY_READER,
+  type ProductRevisionHistoryReader,
+} from '../application/ports/product-revision-history.reader';
 import { PrismaCategoryEditStore } from './prisma-category-edit.store';
 import { PrismaBrandImageStore } from './prisma-brand-image.store';
 import { PrismaCategoryImageStore } from './prisma-category-image.store';
@@ -485,6 +504,8 @@ import {
 } from '../application/ports/admin-category.reader';
 import { PrismaBrandAssigner } from './prisma-brand.assigner';
 import { PrismaUnlinkedBrandNamesStore } from './prisma-unlinked-brand-names.store';
+import { PrismaBrandPicker } from './prisma-brand-picker';
+import { BRAND_PICKER, type BrandPicker } from '../application/ports/brand-picker';
 
 const CATALOG_SECRET = Symbol('CATALOG_SECRET');
 
@@ -538,6 +559,17 @@ import {
   PrismaDietReviewRepository,
   PrismaDietReviewSourceReader,
 } from './prisma-diet-review.repository';
+import { PrismaDietFactsReader } from './prisma-diet-facts.reader';
+import { SellersHandledAllergensReader } from './sellers-handled-allergens.reader';
+import { SettingsFoodThresholdsReader } from './settings-food-thresholds.reader';
+import {
+  DIET_FACTS_READER,
+  FOOD_THRESHOLDS_READER,
+  HANDLED_ALLERGENS_READER,
+  type DietFactsReader,
+  type FoodThresholdsReader,
+  type HandledAllergensReader,
+} from '../application/ports/diet-facts';
 import {
   DIET_REVIEW_REPOSITORY,
   DIET_REVIEW_SAMPLER,
@@ -685,6 +717,25 @@ export const catalogProviders: readonly Provider[] = [
     provide: DIET_REVIEW_SAMPLER,
     inject: [CATALOG_SECRET],
     useFactory: (secret: Uint8Array): DietReviewSampler => new HmacDietReviewSampler(secret),
+  },
+  // Diet and allergen DA2: the reads of `dietFacts`, the sellers' shop level (fail closed) and the
+  // computed-label thresholds (safe values on any failure).
+  {
+    provide: DIET_FACTS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DietFactsReader => new PrismaDietFactsReader(prisma),
+  },
+  {
+    provide: HANDLED_ALLERGENS_READER,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): HandledAllergensReader =>
+      new SellersHandledAllergensReader(sellers),
+  },
+  {
+    provide: FOOD_THRESHOLDS_READER,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): FoodThresholdsReader =>
+      new SettingsFoodThresholdsReader(settings),
   },
   {
     provide: SellerReviewProbation,
@@ -846,6 +897,12 @@ export const catalogProviders: readonly Provider[] = [
       new PrismaAdminCategoryReader(prisma),
   },
   {
+    provide: PRODUCT_REVISION_HISTORY_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ProductRevisionHistoryReader =>
+      new PrismaProductRevisionHistoryReader(prisma),
+  },
+  {
     provide: CATEGORY_HISTORY_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CategoryHistoryReader =>
@@ -917,6 +974,12 @@ export const catalogProviders: readonly Provider[] = [
       new PrismaBusinessActivityRepository(prisma),
   },
   {
+    provide: SELLER_CATEGORY_EXCEPTION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): SellerCategoryExceptionRepository =>
+      new PrismaSellerCategoryExceptionRepository(prisma),
+  },
+  {
     provide: BUSINESS_ACTIVITY_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): BusinessActivityReader =>
@@ -946,6 +1009,11 @@ export const catalogProviders: readonly Provider[] = [
     provide: BRAND_ASSIGNER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): BrandAssigner => new PrismaBrandAssigner(prisma),
+  },
+  {
+    provide: BRAND_PICKER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): BrandPicker => new PrismaBrandPicker(prisma),
   },
   {
     provide: UNLINKED_BRAND_NAMES_STORE,
@@ -1097,6 +1165,18 @@ export const catalogProviders: readonly Provider[] = [
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): SellerActivityReader =>
       new SellersSellerActivityReader(sellers),
+  },
+  {
+    provide: SELLER_REVIEW_ACTIVITIES_READER,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): SellerReviewActivitiesReader =>
+      new SellersSellerActivityReader(sellers),
+  },
+  {
+    provide: OFFER_REVIEW_CHECKLIST_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OfferReviewChecklistStore =>
+      new PrismaOfferReviewChecklistStore(prisma),
   },
   {
     provide: SELLER_NAMES_READER,

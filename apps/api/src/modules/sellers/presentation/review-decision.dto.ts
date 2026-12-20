@@ -7,6 +7,14 @@ export class ApproveRequest {
     description: 'Revision N: the pending revision the reviewer read.',
   })
   revisionId!: string;
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description:
+      "The review checklist items the reviewer ticked: every item of the seller's business " +
+      'activities (GET …/review/checklist). Left out is none.',
+  })
+  checklistItemIds?: string[];
 }
 
 export class RejectRequest {

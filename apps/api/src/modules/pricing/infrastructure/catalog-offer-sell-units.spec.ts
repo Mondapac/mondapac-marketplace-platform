@@ -35,6 +35,7 @@ describe.each(['AU', 'ZZ'])('CatalogOfferSellUnits in market %s', (code) => {
       offerPrimaryCategories: () => Promise.resolve(ok(new Map())),
       offerListings: () => Promise.resolve(ok(new Map())),
       offerBadges: () => Promise.resolve(ok(new Map())),
+      dietFacts: () => Promise.resolve(ok(new Map())),
       publishedProduct: () => Promise.resolve(ok(null)),
       brandProductIds: () => Promise.resolve(ok({ productIds: [], truncated: false })),
       publishedProductImages: () => Promise.resolve(ok(new Map())),

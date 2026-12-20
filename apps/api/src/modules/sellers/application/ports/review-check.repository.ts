@@ -1,5 +1,6 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import type { ManualRegisterCheck } from '../../domain/review-check';
+import type { Temporal } from '@mondapac/shared-kernel';
+import type { ChecklistTick, ManualRegisterCheck } from '../../domain/review-check';
 
 /**
  * The store of review checks (sellers data design 3.3; slice 7a-decide records the manual register
@@ -23,6 +24,31 @@ export interface ReviewCheckRepository {
     market: MarketContext,
     sellerId: Id<'Seller'>,
     check: ManualRegisterCheck,
+  ): Promise<void>;
+
+  /**
+   * The review checklist items ticked on this revision of this seller (business activities v2,
+   * phase 5), each with who ticked it and when.
+   */
+  findChecklistTicks(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    revisionId: Id<'BusinessFileRevision'>,
+  ): Promise<readonly ChecklistTick[]>;
+
+  /**
+   * Records the ticked items of an approval (an upsert per item: ticking again replaces who and
+   * when). The caller holds the file's lock with the decision's intent.
+   */
+  recordChecklistTicks(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    revisionId: Id<'BusinessFileRevision'>,
+    ticks: {
+      readonly itemIds: readonly Id<'ActivityChecklistItem'>[];
+      readonly by: Id<'Account'>;
+      readonly at: Temporal.Instant;
+    },
   ): Promise<void>;
 }
 

@@ -34,6 +34,8 @@ const DETAIL_KEYS = [
   'leftOut',
   'resetZone',
   'pendingNumber',
+  // The review checklist items an approval left unticked (business activities v2, phase 5).
+  'missing',
 ] as const;
 
 /**

@@ -37,7 +37,7 @@ import { ATTRIBUTE_SORTS } from '../use-cases/attribute-admin-list.use-case';
 import { CHANGE_SORTS, HISTORY_GROUPS } from '../history/revision-history-views';
 import { SUGGESTION_SORTS } from '../use-cases/attribute-suggestion-list.use-case';
 import { PROPOSAL_SORTS } from '../use-cases/category-proposal-list.use-case';
-import { GAP_SORTS } from '../use-cases/products-missing-details-list.use-case';
+import { GAP_SORTS, readGapDetails } from '../use-cases/products-missing-details-list.use-case';
 import {
   parseQueueSearch,
   REVIEW_QUEUE_KINDS,
@@ -53,6 +53,8 @@ import {
   parsePostReviewReasons,
 } from '../offer-post-review/post-review-rows';
 import { OFFER_POST_REVIEWS_SORTS } from '../use-cases/admin-offer-post-reviews-list.use-case';
+import { DIET_REVIEWS_SORTS } from '../use-cases/admin-diet-reviews-list.use-case';
+import { DIET_REVIEW_REASONS, DIET_REVIEW_STATUSES } from '../../domain/diet-review';
 
 // The catalog lists of super list phase 2 register with `lists` so they have saved filters through
 // the generic routes (B0-1b): the admin lists 3 to 13 (the Product review queue and the Revision
@@ -258,9 +260,12 @@ const MISSING_DETAILS: ListDefinition = {
   shareKey: CATALOG_SAVED_FILTER_SHARE.key,
   parsePayload: savedListPayloadParser({
     views: null,
-    filterKeys: ['sellerId', 'familyCode'],
+    // `details=food` is the Food data tab (diet and allergen DA3); `required` is the default.
+    filterKeys: ['sellerId', 'familyCode', 'details'],
     sorts: GAP_SORTS,
     read(query) {
+      const details = readGapDetails(query['details']);
+      if (details === undefined) return refused('details', 'unknown');
       const sellerId = query['sellerId'];
       if (sellerId !== undefined && !UUID.test(sellerId)) return refused('sellerId', 'format');
       const familyCode = query['familyCode'];
@@ -275,6 +280,7 @@ const MISSING_DETAILS: ListDefinition = {
             q: text,
             sellerId: sellerId === undefined ? null : sellerId.toLowerCase(),
             familyCode: familyCode ?? null,
+            details: details === 'food' ? 'food' : null,
           }),
         }
       );
@@ -629,6 +635,66 @@ const OFFER_POST_REVIEWS: ListDefinition = {
   }),
 };
 
+/**
+ * The Diet review list (diet and allergen DA3): the status (`open` by default, `all` for every
+ * row), reasons, scope, the age preset, seller and the search text. The age is kept as its preset
+ * id only (the panel resolves it into `openedFrom` / `openedTo` on each load), as the post-publication list.
+ */
+const DIET_REVIEWS: ListDefinition = {
+  listKey: 'admin.catalog.diet-reviews',
+  population: 'admin',
+  viewKey: CATALOG_PRODUCT_VIEW.key,
+  shareKey: CATALOG_SAVED_FILTER_SHARE.key,
+  parsePayload: savedListPayloadParser({
+    views: null,
+    filterKeys: ['status', 'reasons', 'scope', 'age', 'sellerId'],
+    sorts: DIET_REVIEWS_SORTS,
+    read(query) {
+      const status = query['status'];
+      if (
+        status !== undefined &&
+        status !== 'all' &&
+        !(DIET_REVIEW_STATUSES as readonly string[]).includes(status)
+      ) {
+        return refused('status', 'enum');
+      }
+      const reasons = query['reasons'];
+      let reasonList: string[] | null = null;
+      if (reasons !== undefined) {
+        const parts = reasons.split(',');
+        if (
+          parts.length === 0 ||
+          !parts.every((part) => (DIET_REVIEW_REASONS as readonly string[]).includes(part))
+        ) {
+          return refused('reasons', 'enum');
+        }
+        reasonList = [...new Set(parts)];
+      }
+      const scope = query['scope'];
+      if (scope !== undefined && scope !== 'platform' && scope !== 'seller') {
+        return refused('scope', 'enum');
+      }
+      const age = query['age'];
+      if (age !== undefined && !OFFER_CHANGE_AGES.includes(age)) return refused('age', 'enum');
+      const sellerId = query['sellerId'];
+      if (sellerId !== undefined && !UUID.test(sellerId)) return refused('sellerId', 'format');
+      const text = parseQueueSearch(query['q']);
+      if (!text.ok) return { fields: fieldsOf(text.error), canonical: {} };
+      return {
+        fields: [],
+        canonical: canonicalQuery({
+          q: text.value,
+          status: status ?? null,
+          reasons: reasonList === null ? null : reasonList.join(','),
+          scope: scope ?? null,
+          age: age ?? null,
+          sellerId: sellerId?.toLowerCase() ?? null,
+        }),
+      };
+    },
+  }),
+};
+
 const OWN_SUGGESTION_STATUSES = ['open', 'approved', 'mapped', 'rejected'];
 
 /** The seller's own suggestion lists: the status and the label search, one set per store. */
@@ -677,6 +743,7 @@ export const CATALOG_PHASE2_LISTS: readonly ListDefinition[] = [
   REVIEW_QUEUE,
   OFFER_CHANGES,
   OFFER_POST_REVIEWS,
+  DIET_REVIEWS,
   ownSuggestionList('seller.catalog.attribute-suggestions'),
   ownSuggestionList('seller.catalog.topic-suggestions'),
 ];

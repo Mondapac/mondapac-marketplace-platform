@@ -31,6 +31,9 @@ vi.mock('../../../../src/catalog/edit-form.tsx', () => ({
 vi.mock('../../../../src/catalog/product-detail.tsx', () => ({
   ProductDetail: ({ canEdit }: { canEdit: boolean }) => <div>detail canEdit={String(canEdit)}</div>,
 }));
+vi.mock('../../../../src/catalog/product-revisions.tsx', () => ({
+  ProductRevisions: ({ productId }: { productId: string }) => <div>history {productId}</div>,
+}));
 vi.mock('../../../../src/catalog/catalog-states.tsx', () => ({
   catalogStateFor: (page: { kind: string }) =>
     Promise.resolve(page.kind === 'ok' ? null : <div>state {page.kind}</div>),
@@ -69,6 +72,8 @@ describe('the product page (server)', () => {
     render(await ProductPage({ params }));
     expect(screen.getByText(`edit-form ${ID} photos=0`)).toBeTruthy();
     expect(screen.queryByText(/^detail/)).toBeNull();
+    // The product's versions, under the form (revision history phase 4).
+    expect(screen.getByText(`history ${ID}`)).toBeTruthy();
   });
 
   it('renders the read-only detail without edit for a view-only seller', async () => {
@@ -76,6 +81,7 @@ describe('the product page (server)', () => {
     render(await ProductPage({ params }));
     expect(screen.getByText('detail canEdit=false')).toBeTruthy();
     expect(screen.queryByText(/edit-form/)).toBeNull();
+    expect(screen.getByText(`history ${ID}`)).toBeTruthy();
     expect(loadCatalogPage).toHaveBeenCalledTimes(1);
   });
 

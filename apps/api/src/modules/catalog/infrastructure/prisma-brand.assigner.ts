@@ -30,43 +30,8 @@ export class PrismaBrandAssigner implements BrandAssigner {
   }
 
   /** The id of the active brand a value names, or null. See {@link BrandAssigner}. */
-  async #resolve(market: MarketContext, value: string): Promise<string | null> {
-    const name = tidyBrandName(value);
-    if (name === '' || name.length > BRAND_NAME_MAX) return null;
-    const tx = this.prisma.tx(market);
-
-    const exact = await tx.catalogBrand.findFirst({
-      where: { status: 'active', name },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: { id: true },
-    });
-    if (exact !== null) return exact.id;
-
-    if (isBrandSlug(name)) {
-      const bySlug = await tx.catalogBrand.findFirst({
-        where: { status: 'active', slug: name },
-        select: { id: true },
-      });
-      if (bySlug !== null) return bySlug.id;
-    }
-
-    // Without regard to case: only when one brand has the spelling. Two (the migration keeps
-    // "Acme" and "ACME" apart until an admin merges them) cannot be told apart from a lower-case
-    // value, so the value stays unresolved.
-    const insensitive = await tx.catalogBrand.findMany({
-      where: { status: 'active', name: { equals: name, mode: 'insensitive' } },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take: 2,
-      select: { id: true },
-    });
-    if (insensitive.length === 1) return insensitive[0]!.id;
-    if (insensitive.length > 1) return null;
-
-    const alias = await tx.catalogBrandAlias.findFirst({
-      where: { alias: { equals: name, mode: 'insensitive' }, brand: { status: 'active' } },
-      select: { brandId: true },
-    });
-    return alias === null ? null : alias.brandId;
+  #resolve(market: MarketContext, value: string): Promise<string | null> {
+    return resolveActiveBrandId(this.prisma, market, value);
   }
 }
 
@@ -83,4 +48,52 @@ export function brandTextOf(
   if (text === '' || text.length > BRAND_NAME_MAX) return null;
   const key = brandNameKey(text);
   return key === '' ? null : { text, key };
+}
+
+/**
+ * The id of the active brand a value names by the publish rule of {@link BrandAssigner}, or null:
+ * exact name, slug, name apart from case when exactly one brand has it, then alias apart from case.
+ * The Brand field of the product form (brands v2 phase 4) shows the same answer before publishing.
+ */
+export async function resolveActiveBrandId(
+  prisma: PrismaService,
+  market: MarketContext,
+  value: string,
+): Promise<string | null> {
+  const name = tidyBrandName(value);
+  if (name === '' || name.length > BRAND_NAME_MAX) return null;
+  const tx = prisma.tx(market);
+
+  const exact = await tx.catalogBrand.findFirst({
+    where: { status: 'active', name },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { id: true },
+  });
+  if (exact !== null) return exact.id;
+
+  if (isBrandSlug(name)) {
+    const bySlug = await tx.catalogBrand.findFirst({
+      where: { status: 'active', slug: name },
+      select: { id: true },
+    });
+    if (bySlug !== null) return bySlug.id;
+  }
+
+  // Without regard to case: only when one brand has the spelling. Two (the migration keeps
+  // "Acme" and "ACME" apart until an admin merges them) cannot be told apart from a lower-case
+  // value, so the value stays unresolved.
+  const insensitive = await tx.catalogBrand.findMany({
+    where: { status: 'active', name: { equals: name, mode: 'insensitive' } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    take: 2,
+    select: { id: true },
+  });
+  if (insensitive.length === 1) return insensitive[0]!.id;
+  if (insensitive.length > 1) return null;
+
+  const alias = await tx.catalogBrandAlias.findFirst({
+    where: { alias: { equals: name, mode: 'insensitive' }, brand: { status: 'active' } },
+    select: { brandId: true },
+  });
+  return alias === null ? null : alias.brandId;
 }

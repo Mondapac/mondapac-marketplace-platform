@@ -124,6 +124,16 @@ export interface BrandReader {
 
   /** Whether the seller owns at least one product marked as their own brand. */
   sellerHasOwnBrandProduct(market: MarketContext, sellerId: Id<'Seller'>): Promise<boolean>;
+
+  /**
+   * The brands this seller proposed, any status, newest first, at most `limit` (brands v2 phase 4:
+   * the seller's own proposals beside the Brand field). Never another seller's.
+   */
+  proposalsBy(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    limit: number,
+  ): Promise<readonly BrandState[]>;
 }
 
 export const BRAND_READER = Symbol('BRAND_READER');

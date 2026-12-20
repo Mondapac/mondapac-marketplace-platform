@@ -7,7 +7,11 @@ import type {
   BusinessActivityConflict,
   BusinessActivityRepository,
 } from '../application/ports/business-activity.repository';
-import type { BusinessActivityState, BusinessActivityStatus } from '../domain/business-activity';
+import type {
+  BusinessActivityState,
+  BusinessActivityStatus,
+  ReviewChecklistItem,
+} from '../domain/business-activity';
 import type { ActivityRevisionMeta } from '../domain/business-activity-revision';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -27,6 +31,26 @@ export const ACTIVITY_INCLUDE = {
   categories: { orderBy: { categoryId: 'asc' } },
 } as const satisfies Prisma.CatalogBusinessActivityInclude;
 
+/**
+ * A stored review checklist (`[{ id, text }]`) as items; anything else reads as none. Null (a
+ * revision written before checklists existed) reads as none too.
+ */
+export function checklistOf(raw: unknown): readonly ReviewChecklistItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry: unknown) => {
+    if (typeof entry !== 'object' || entry === null) return [];
+    const { id, text } = entry as { id?: unknown; text?: unknown };
+    return typeof id === 'string' && typeof text === 'string'
+      ? [{ id: id as Id<'ActivityChecklistItem'>, text }]
+      : [];
+  });
+}
+
+/** Items as stored: an array of `{ id, text }` in display order. */
+export const checklistJson = (
+  items: readonly ReviewChecklistItem[],
+): { id: string; text: string }[] => items.map((item) => ({ id: item.id, text: item.text }));
+
 /** A stored activity row, with its names and links, as the state of the activity. */
 export function activityStateOf(row: ActivityRow): BusinessActivityState {
   return {
@@ -36,6 +60,7 @@ export function activityStateOf(row: ActivityRow): BusinessActivityState {
     description: row.description,
     names: row.names.map((entry) => ({ locale: entry.locale, name: entry.name })),
     categoryIds: row.categories.map((link) => link.categoryId as Id<'Category'>),
+    reviewChecklist: checklistOf(row.reviewChecklist),
     createdBy: row.createdBy as Id<'Account'>,
     createdAt: toInstant(row.createdAt),
     updatedAt: toInstant(row.updatedAt),
@@ -66,6 +91,7 @@ export class PrismaBusinessActivityRepository implements BusinessActivityReposit
           code: state.code,
           description: state.description,
           status: state.status,
+          reviewChecklist: checklistJson(state.reviewChecklist),
           createdBy: state.createdBy,
           createdAt: toDate(state.createdAt),
           updatedAt: toDate(state.updatedAt),
@@ -139,6 +165,7 @@ export class PrismaBusinessActivityRepository implements BusinessActivityReposit
         data: {
           description: state.description,
           status: state.status,
+          reviewChecklist: checklistJson(state.reviewChecklist),
           updatedAt: toDate(state.updatedAt),
           version: state.version,
         },
@@ -195,6 +222,7 @@ export class PrismaBusinessActivityRepository implements BusinessActivityReposit
         description: state.description,
         names: Object.fromEntries(state.names.map((entry) => [entry.locale, entry.name])),
         categoryIds: [...state.categoryIds].sort(),
+        reviewChecklist: checklistJson(state.reviewChecklist),
         reason: revision.reason,
         authorAccountId: revision.authorAccountId,
         createdAt: toDate(revision.at),

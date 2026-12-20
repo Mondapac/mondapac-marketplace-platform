@@ -91,13 +91,75 @@ const pickerChoices = [
     status: 'active',
   },
 ];
+const FOOD_ALLERGENS: [string, string][] = [
+  ['peanut', 'Peanut'],
+  ['milk', 'Milk'],
+  ['sesame', 'Sesame'],
+  ['soy', 'Soy'],
+];
+const foodFields = [
+  field('food-diet', 'Diet', 'multi-select', false, [
+    ['vegetarian', 'Vegetarian'],
+    ['vegan', 'Vegan'],
+    ['gluten-free', 'Gluten free'],
+  ]),
+  field('food-contains', 'Contains', 'multi-select', false, FOOD_ALLERGENS),
+  field('food-may-contain', 'May contain', 'multi-select', false, FOOD_ALLERGENS),
+  field('food-allergen-statement-complete', 'Allergen statement complete', 'boolean', false),
+  field('food-ingredients', 'Ingredients', 'long-text', false),
+];
+// "Copy from another product…" (diet and allergen DA3): the seller's list and one product's read.
+const ownProducts = {
+  items: [
+    { productId: id(1), productCode: 'MP-004127', name: 'Sella basmati rice', draftName: null },
+    {
+      productId: id(2),
+      productCode: 'MP-004131',
+      name: 'Sella basmati rice 5 kg',
+      draftName: null,
+    },
+    {
+      productId: id(3),
+      productCode: 'MP-004140',
+      name: 'Sella basmati rice 10 kg',
+      draftName: null,
+    },
+  ],
+  total: 3,
+  page: 1,
+  pageSize: 25,
+  counts: { all: 3, drafts: 0, live: 3, inactive: 0, inReview: 0 },
+};
+const crackers = {
+  workingCopy: null,
+  pending: null,
+  published: {
+    content: {
+      attributeValues: {
+        'food-diet': ['vegetarian', 'vegan', 'gluten-free'],
+
+        'food-may-contain': ['sesame'],
+        'food-allergen-statement-complete': true,
+        'food-ingredients':
+          'Parboiled basmati rice (100%). Packed in a facility that also handles sesame.',
+      },
+    },
+  },
+};
+const foodAnswer = (url: string): unknown =>
+  url.includes('catalog/seller/products?')
+    ? ownProducts
+    : url.includes(`catalog/seller/products/${id(2)}`)
+      ? crackers
+      : null;
 window.fetch = (input) =>
   Promise.resolve(
     new Response(
       JSON.stringify(
-        String(input instanceof Request ? input.url : input).includes('category-picker')
-          ? { locale: 'en-AU', choices: pickerChoices }
-          : { images: [] },
+        foodAnswer(String(input instanceof Request ? input.url : input)) ??
+          (String(input instanceof Request ? input.url : input).includes('category-picker')
+            ? { locale: 'en-AU', choices: pickerChoices }
+            : { images: [] }),
       ),
       { status: 200 },
     ),
@@ -119,7 +181,20 @@ const shown: ProductView =
           content: product.workingCopy?.content ?? {},
         },
       }
-    : product;
+    : scenario === 'food'
+      ? {
+          ...product,
+          familyCode: 'food',
+          form: { ...product.form, fields: [...product.form.fields, ...foodFields] },
+          workingCopy: {
+            ...product.workingCopy!,
+            content: {
+              ...product.workingCopy!.content,
+              attributeValues: { origin: 'in', 'food-contains': ['peanut'] },
+            },
+          },
+        }
+      : product;
 const addOptions: ProductOptions = {
   productTypes: ['grocery', 'dry-goods', 'frozen'],
   conditions: ['new', 'used'],

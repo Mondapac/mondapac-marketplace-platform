@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -46,6 +46,10 @@ import { DECISION_CALL_DEADLINE_MS, RECONCILE_AFTER } from '../../domain/decisio
 import type { SellerBusinessActivityRepository } from '../ports/seller-business-activity.repository';
 import type { StoredActivityAssignment } from '../../domain/seller-business-activities';
 import type { ReviewDecisionDependencies } from '../review/decision-request';
+import type {
+  ActivityReviewChecklist,
+  BusinessActivityChecklists,
+} from '../ports/business-activity-directory';
 import { CloseDecision } from './close-decision.use-case';
 import { ReconcileDecisions } from './reconcile-decisions.use-case';
 import { ReviewApprove } from './review-approve.use-case';
@@ -59,14 +63,34 @@ import { ReviewReject } from './review-reject.use-case';
 // PostgreSQL (the row lock, the partial indexes, the CHECKs) is covered by the db specs.
 
 /** Which sellers carry a main business activity; the rest of the port is not used by a decision. */
+/** Review checklists by activity id (business activities v2, phase 5); `down` answers unavailable. */
+class FakeChecklists implements BusinessActivityChecklists {
+  readonly lists = new Map<string, ActivityReviewChecklist>();
+  down = false;
+  checklistsOf(_context: CallContext, activityIds: readonly Id<'BusinessActivity'>[]) {
+    if (this.down) {
+      return Promise.resolve(err({ code: 'business-activity-directory.unavailable' } as const));
+    }
+    const found = new Map<Id<'BusinessActivity'>, ActivityReviewChecklist>();
+    for (const id of activityIds) {
+      const list = this.lists.get(id);
+      if (list !== undefined) found.set(id, list);
+    }
+    return Promise.resolve(ok(found));
+  }
+}
+
 class FakeActivities {
   readonly held = new Map<string, StoredActivityAssignment>();
+  /** Called after each read: lets a test change the assignment between two reads. */
+  afterFind: (() => void) | null = null;
   find(_market: unknown, sellerIds: readonly Id<'Seller'>[]) {
     const found = new Map<Id<'Seller'>, StoredActivityAssignment>();
     for (const id of sellerIds) {
       const row = this.held.get(id);
       if (row !== undefined) found.set(id, row);
     }
+    this.afterFind?.();
     return Promise.resolve(found);
   }
 }
@@ -122,6 +146,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
   let audit: RecordingAudit;
   let policy: FixedRegisterLookupPolicy;
   let activities: FakeActivities;
+  let checklists: FakeChecklists;
   let deps: ReviewDecisionDependencies;
   let sellerId: Id<'Seller'>;
   let revisionId: Id<'BusinessFileRevision'>;
@@ -247,6 +272,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
     decider = new FakeDecider();
     audit = new RecordingAudit();
     activities = new FakeActivities();
+    checklists = new FakeChecklists();
     policy = new FixedRegisterLookupPolicy({ [code]: CONFIGURED });
     deps = {
       unitOfWork: new TransactionalUnitOfWork([
@@ -263,6 +289,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       registerPolicy: policy,
       reviewChecks,
       businessActivities: activities as unknown as SellerBusinessActivityRepository,
+      activityChecklists: checklists,
       files,
       revisions,
       claims,
@@ -292,6 +319,135 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       });
       const again = await approve().execute(admin(), { sellerId, revisionId });
       expect(again.ok && again.value.decision).toBe('approved');
+    });
+
+    describe('review checklist (business activities v2, phase 5)', () => {
+      const ITEM_A = '01990000-0000-7000-8000-00000000c00a' as Id<'ActivityChecklistItem'>;
+      const ITEM_B = '01990000-0000-7000-8000-00000000c00b' as Id<'ActivityChecklistItem'>;
+      const ITEM_X = '01990000-0000-7000-8000-00000000c00f' as Id<'ActivityChecklistItem'>;
+      const list = (items: Id<'ActivityChecklistItem'>[]): ActivityReviewChecklist => ({
+        code: 'c',
+        name: 'Name',
+        active: true,
+        items: items.map((id) => ({ id, text: `Check ${id.slice(-1)}` })),
+      });
+
+      beforeEach(() => {
+        activeCheck(sellerId);
+        activities.held.set(sellerId, {
+          mainActivityId: 'activity-main' as StoredActivityAssignment['mainActivityId'],
+          extraActivityIds: ['activity-extra' as Id<'BusinessActivity'>],
+        });
+        checklists.lists.set('activity-main', list([ITEM_A]));
+        checklists.lists.set('activity-extra', list([ITEM_B]));
+      });
+
+      it('refuses until every item of every activity is ticked, and decides nothing', async () => {
+        const none = await approve().execute(admin(), { sellerId, revisionId });
+        const some = await approve().execute(admin(), {
+          sellerId,
+          revisionId,
+          checklistItemIds: [ITEM_A],
+        });
+
+        expect(none).toEqual({
+          ok: false,
+          error: { code: 'review.checklist-incomplete', missing: [ITEM_A, ITEM_B] },
+        });
+        expect(some).toEqual({
+          ok: false,
+          error: { code: 'review.checklist-incomplete', missing: [ITEM_B] },
+        });
+        expect(decider.calls).toHaveLength(0);
+        expect(await statusOf(sellerId, revisionId)).toBe('pending');
+      });
+
+      it('approves with every item ticked and records who ticked them', async () => {
+        const reviewer = admin();
+        const result = await approve().execute(reviewer, {
+          sellerId,
+          revisionId,
+          checklistItemIds: [ITEM_B.toUpperCase(), ITEM_A],
+        });
+
+        expect(result.ok && result.value.decision).toBe('approved');
+        const ticks = await reviewChecks.findChecklistTicks(market, sellerId, revisionId);
+        expect(ticks.map((tick) => tick.itemId).sort()).toEqual([ITEM_A, ITEM_B]);
+        const accountId = (reviewer.actor as { readonly accountId: Id<'Account'> }).accountId;
+        expect(ticks.every((tick) => tick.recordedByAccountId === accountId)).toBe(true);
+      });
+
+      it('refuses an item the checklist does not hold (a stale page)', async () => {
+        const result = await approve().execute(admin(), {
+          sellerId,
+          revisionId,
+          checklistItemIds: [ITEM_A, ITEM_B, ITEM_X],
+        });
+
+        expect(result).toEqual({ ok: false, error: { code: 'review.checklist-changed' } });
+      });
+
+      it("refuses when the seller's activities change between the checklist read and the decision", async () => {
+        activities.afterFind = () => {
+          activities.afterFind = null;
+          activities.held.set(sellerId, {
+            mainActivityId: 'activity-main' as StoredActivityAssignment['mainActivityId'],
+            extraActivityIds: [],
+          });
+        };
+
+        const result = await approve().execute(admin(), {
+          sellerId,
+          revisionId,
+          checklistItemIds: [ITEM_A, ITEM_B],
+        });
+
+        expect(result).toEqual({ ok: false, error: { code: 'review.checklist-changed' } });
+        expect(decider.calls).toHaveLength(0);
+        expect(await reviewChecks.findChecklistTicks(market, sellerId, revisionId)).toEqual([]);
+      });
+
+      it('fails closed when catalog cannot answer, and needs no tick for activities without items', async () => {
+        checklists.down = true;
+        expect(
+          await approve().execute(admin(), {
+            sellerId,
+            revisionId,
+            checklistItemIds: [ITEM_A, ITEM_B],
+          }),
+        ).toEqual({ ok: false, error: { code: 'access.unavailable' } });
+
+        checklists.down = false;
+        checklists.lists.clear();
+        const result = await approve().execute(admin(), { sellerId, revisionId });
+        expect(result.ok && result.value.decision).toBe('approved');
+      });
+
+      it('refuses malformed ticks, and ticks on a reject', async () => {
+        expect(
+          await approve().execute(admin(), { sellerId, revisionId, checklistItemIds: ['x'] }),
+        ).toEqual({
+          ok: false,
+          error: {
+            code: 'validation.failed',
+            fields: [{ path: 'checklistItemIds', code: 'format' }],
+          },
+        });
+        expect(
+          await reject().execute(admin(), {
+            sellerId,
+            revisionId,
+            reason: REASON,
+            checklistItemIds: [ITEM_A],
+          }),
+        ).toEqual({
+          ok: false,
+          error: {
+            code: 'validation.failed',
+            fields: [{ path: 'checklistItemIds', code: 'type' }],
+          },
+        });
+      });
     });
 
     it('approves revision N: the pointer, the public name, the claim and the public slug, in one settlement', async () => {

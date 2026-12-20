@@ -17,6 +17,7 @@ import { OwnAttributeSuggestionsList } from '../use-cases/own-attribute-suggesti
 import { OwnTopicSuggestionsList } from '../use-cases/own-topic-suggestions-list.use-case';
 import { ProductsMissingDetailsList } from '../use-cases/products-missing-details-list.use-case';
 import { AdminOfferChangesList } from '../use-cases/admin-offer-changes-list.use-case';
+import { AdminDietReviewsList } from '../use-cases/admin-diet-reviews-list.use-case';
 import { AdminOfferPostReviewsList } from '../use-cases/admin-offer-post-reviews-list.use-case';
 import { ReviewQueueList } from '../use-cases/review-queue-list.use-case';
 import { TopicList } from '../use-cases/topic-list.use-case';
@@ -39,7 +40,7 @@ const fieldsOf = (list: ListDefinition, payload: unknown) => {
 const UUID = '0199aaaa-0000-7000-8000-000000000001';
 
 describe('the catalog phase 2 saved-filter lists', () => {
-  it('registers the sixteen admin lists and the two seller lists, each in the audit vocabulary', () => {
+  it('registers the seventeen admin lists and the two seller lists, each in the audit vocabulary', () => {
     expect(CATALOG_PHASE2_LISTS.map((list) => list.listKey)).toEqual([
       'admin.catalog.variants',
       'admin.catalog.variant-requests',
@@ -57,6 +58,7 @@ describe('the catalog phase 2 saved-filter lists', () => {
       'admin.catalog.review-queue',
       'admin.catalog.offer-changes',
       'admin.catalog.offer-post-reviews',
+      'admin.catalog.diet-reviews',
       'seller.catalog.attribute-suggestions',
       'seller.catalog.topic-suggestions',
     ]);
@@ -87,6 +89,7 @@ describe('the catalog phase 2 saved-filter lists', () => {
       ['admin.catalog.review-queue', ReviewQueueList],
       ['admin.catalog.offer-changes', AdminOfferChangesList],
       ['admin.catalog.offer-post-reviews', AdminOfferPostReviewsList],
+      ['admin.catalog.diet-reviews', AdminDietReviewsList],
       ['seller.catalog.attribute-suggestions', OwnAttributeSuggestionsList],
       ['seller.catalog.topic-suggestions', OwnTopicSuggestionsList],
     ];
@@ -262,6 +265,33 @@ describe('the catalog phase 2 saved-filter lists', () => {
       expect(
         fieldsOf(list, { v: 1, filters: { familyCode: 'Food' }, sort: 'code', direction: 'asc' }),
       ).toEqual([{ path: 'payload.filters.familyCode', code: 'format' }]);
+    });
+    it('keeps the Food data tab, drops the default required kind, refuses another kind', () => {
+      const food = list.parsePayload({
+        v: 1,
+        filters: { details: 'food' },
+        sort: 'missing',
+        direction: 'desc',
+      });
+      expect(food).toEqual({
+        ok: true,
+        value: { v: 1, filters: { details: 'food' }, sort: 'missing', direction: 'desc' },
+      });
+      if (food.ok) expect(list.parsePayload(food.value)).toEqual(food);
+      expect(
+        list.parsePayload({
+          v: 1,
+          filters: { details: 'required' },
+          sort: 'missing',
+          direction: 'desc',
+        }),
+      ).toEqual({
+        ok: true,
+        value: { v: 1, filters: {}, sort: 'missing', direction: 'desc' },
+      });
+      expect(
+        fieldsOf(list, { v: 1, filters: { details: 'all' }, sort: 'code', direction: 'asc' }),
+      ).toEqual([{ path: 'payload.filters.details', code: 'unknown' }]);
     });
   });
 
@@ -630,6 +660,53 @@ describe('the catalog phase 2 saved-filter lists', () => {
         { path: 'payload.filters.categoryId', code: 'format' },
       ]);
       expect(fieldsOf(list, { v: 1, filters: { openedFrom: 'x' }, ...base })).not.toBeNull();
+      expect(fieldsOf(list, { v: 1, sort: 'submitted', direction: 'asc' })).toEqual([
+        { path: 'payload.sort', code: 'value' },
+      ]);
+    });
+  });
+
+  describe('admin.catalog.diet-reviews', () => {
+    const list = byKey('admin.catalog.diet-reviews');
+    const base = { sort: 'opened', direction: 'asc' };
+    it('keeps the status, the reasons, the scope, the age preset, the seller and the text', () => {
+      const payload = {
+        v: 1,
+        q: 'Rice crackers',
+        filters: {
+          status: 'all',
+          reasons: 'legal-claim,sample',
+          scope: 'seller',
+          age: 'older-48h',
+          sellerId: UUID,
+        },
+        ...base,
+      };
+      expect(list.parsePayload(payload)).toEqual({ ok: true, value: payload });
+      expect(list.viewKey).toBe('catalog.product.view');
+      expect(list.shareKey).toBe(CATALOG_SAVED_FILTER_SHARE.key);
+      const decided = { v: 1, filters: { status: 'rejected' }, sort: 'decided', direction: 'desc' };
+      expect(list.parsePayload(decided)).toEqual({ ok: true, value: decided });
+    });
+    it('refuses what the list refuses', () => {
+      expect(fieldsOf(list, { v: 1, filters: { status: 'closed' }, ...base })).toEqual([
+        { path: 'payload.filters.status', code: 'enum' },
+      ]);
+      expect(fieldsOf(list, { v: 1, filters: { reasons: 'sample,x' }, ...base })).toEqual([
+        { path: 'payload.filters.reasons', code: 'enum' },
+      ]);
+      expect(fieldsOf(list, { v: 1, filters: { scope: 'all' }, ...base })).toEqual([
+        { path: 'payload.filters.scope', code: 'enum' },
+      ]);
+      expect(fieldsOf(list, { v: 1, filters: { age: 'older-1y' }, ...base })).toEqual([
+        { path: 'payload.filters.age', code: 'enum' },
+      ]);
+      expect(fieldsOf(list, { v: 1, filters: { sellerId: 'abc' }, ...base })).toEqual([
+        { path: 'payload.filters.sellerId', code: 'format' },
+      ]);
+      expect(fieldsOf(list, { v: 1, filters: { openedFrom: 'x' }, ...base })).toEqual([
+        { path: 'payload.filters.openedFrom', code: 'unknown' },
+      ]);
       expect(fieldsOf(list, { v: 1, sort: 'submitted', direction: 'asc' })).toEqual([
         { path: 'payload.sort', code: 'value' },
       ]);

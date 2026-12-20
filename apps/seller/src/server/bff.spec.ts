@@ -1700,6 +1700,41 @@ describe('relay allowlist for the seller tag list', () => {
   });
 });
 
+describe('relay allowlist for the seller brand picker', () => {
+  const send = (method: string, path: string) =>
+    new Request(`http://seller.localhost:3001/api/${path}`, {
+      method,
+      headers: sameOrigin,
+      ...(method === 'GET' ? {} : { body: '{}' }),
+    });
+
+  it('relays the read with search and limit, and drops other query keys', async () => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      send('GET', 'catalog/seller/brand-picker?search=Acme%20Tea&limit=20&status=draft'),
+      ['catalog', 'seller', 'brand-picker'],
+      upstream,
+    );
+    expect(response.status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe(
+      'http://api.test/catalog/seller/brand-picker?search=Acme+Tea&limit=20',
+    );
+  });
+
+  it('relays no write', async () => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      send('POST', 'catalog/seller/brand-picker'),
+      ['catalog', 'seller', 'brand-picker'],
+      upstream,
+    );
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+});
+
 describe('relay allowlist for the seller reviews', () => {
   const ID = '0190a000-0000-7000-8000-0000000000a1';
   const send = (method: string, path: string) =>
@@ -2890,5 +2925,55 @@ describe('relay of the own certificate routes (seller certificates PR 2)', () =>
     // The certificate read itself is no attachment.
     const read = await send('GET', `${base}/certificates/${CERT}`);
     expect(read.headers.get('content-disposition')).toBeNull();
+  });
+});
+
+describe('relay of the product revision history', () => {
+  const PRODUCT = '0190a000-0000-7000-8000-0000000000b1';
+  const path = ['catalog', 'seller', 'products', PRODUCT, 'revision-history'];
+  const get = (query: string) =>
+    new Request(`http://seller.localhost:3001/api/${path.join('/')}${query}`, {
+      method: 'GET',
+      headers: { host: 'seller.localhost:3001' },
+    });
+  const base = `http://api.test/catalog/seller/products/${PRODUCT}/revision-history`;
+
+  it('forwards only a `before` from 2 and a `limit` from 1 to 50', async () => {
+    const upstream = upstreamOk();
+    expect((await relay(config, get('?limit=50&before=2&x=1'), path, upstream)).status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe(`${base}?before=2&limit=50`);
+    await relay(config, get('?limit=51&before=1'), path, upstream);
+    expect(upstream.mock.calls[1]?.[0]).toBe(base);
+  });
+});
+
+describe('relay of one own product read (Copy food facts, diet and allergen DA3)', () => {
+  const ID = '0190a000-0000-7000-8000-0000000000d1';
+  const run = async (method: string, path: string) => {
+    const upstream = upstreamOk();
+    const request = new Request(`http://seller.localhost:3001/api/${path}`, {
+      method,
+      headers: sameOrigin,
+      ...(method === 'GET' ? {} : { body: '{}' }),
+    });
+    const response = await relay(config, request, path.split('/'), upstream);
+    return { response, upstream };
+  };
+
+  it('relays GET of one product by its id', async () => {
+    const { response, upstream } = await run('GET', `catalog/seller/products/${ID}`);
+    expect(response.status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['GET', 'catalog/seller/products/not-a-uuid'],
+    ['PUT', `catalog/seller/products/${ID}`],
+    ['DELETE', `catalog/seller/products/${ID}`],
+    ['GET', `catalog/admin/products/${ID}`],
+  ])('refuses %s %s', async (method, path) => {
+    const { response, upstream } = await run(method, path);
+    expect(response.status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
   });
 });

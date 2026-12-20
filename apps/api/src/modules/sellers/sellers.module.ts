@@ -108,6 +108,7 @@ import { ReconcileDecisions } from './application/use-cases/reconcile-decisions.
 import { ReviewApprove } from './application/use-cases/review-approve.use-case';
 import { ReviewReject } from './application/use-cases/review-reject.use-case';
 import { ReviewRecordManualCheck } from './application/use-cases/review-record-manual-check.use-case';
+import { ReviewChecklistRead } from './application/use-cases/review-checklist-read.use-case';
 import { AfterSubmission } from './application/use-cases/after-submission.use-case';
 import { MyFileSubmit } from './application/use-cases/my-file-submit.use-case';
 import { MyFileWithdraw } from './application/use-cases/my-file-withdraw.use-case';
@@ -195,6 +196,7 @@ import { CategoryProposalsSettingController } from './presentation/category-prop
 import {
   BUSINESS_ACTIVITY_DIRECTORY,
   BUSINESS_ACTIVITY_LABELS,
+  BUSINESS_ACTIVITY_CHECKLISTS,
   type BusinessActivityLabels,
 } from './application/ports/business-activity-directory';
 import {
@@ -225,6 +227,7 @@ import { SellerBusinessActivities } from './application/use-cases/seller-busines
 import { SellerActivityMove } from './application/use-cases/seller-activity-move.use-case';
 import { SellerActivityUsage } from './application/use-cases/seller-activity-usage.use-case';
 import { SellerBusinessActivitiesSystem } from './application/use-cases/seller-business-activities-system.use-case';
+import { SellerBusinessActivitiesReview } from './application/use-cases/seller-business-activities-review.use-case';
 import { CultureApprovedMembers } from './application/use-cases/culture-approved-members.use-case';
 import { CultureDemoteApprovals } from './application/use-cases/culture-demote-approvals.use-case';
 import { CultureDemoteApprovalsSystem } from './application/use-cases/culture-demote-approvals-system.use-case';
@@ -247,6 +250,17 @@ import { ServiceAreaSwitchesView } from './application/use-cases/service-area-sw
 import { ServiceAreaSwitchUseCase } from './application/use-cases/service-area-switch.use-case';
 import { ServiceAreaHistory } from './application/use-cases/service-area-history.use-case';
 import { ServiceAreaSwitchesController } from './presentation/service-area-switches.controller';
+import { ServiceAreaEditorController } from './presentation/service-area-editor.controller';
+import { ServiceAreaArchiveUseCase } from './application/use-cases/service-area-archive.use-case';
+import { ServiceAreaCheck } from './application/use-cases/service-area-check.use-case';
+import { ServiceAreaCreateUseCase } from './application/use-cases/service-area-create.use-case';
+import { ServiceAreaEditUseCase } from './application/use-cases/service-area-edit.use-case';
+import { ServiceAreaRead } from './application/use-cases/service-area-read.use-case';
+import {
+  SERVICE_AREA_OUTLINE_BUILDER,
+  SERVICE_AREA_RULES,
+  type ServiceAreaRuleSource,
+} from './application/ports/service-area-rules';
 import {
   SERVICE_AREA_STORE,
   ServiceAreaSeeds,
@@ -394,6 +408,7 @@ const PORT = {
   activityRequests: SELLER_ACTIVITY_REQUEST_REPOSITORY,
   activityChangeRequests: SELLER_ACTIVITY_CHANGE_REQUEST_REPOSITORY,
   activityLabels: BUSINESS_ACTIVITY_LABELS,
+  activityChecklists: BUSINESS_ACTIVITY_CHECKLISTS,
   activityDirectory: BUSINESS_ACTIVITY_DIRECTORY,
   sellerCultures: SELLER_CULTURE_REPOSITORY,
   applySignup: ApplySignupCultures,
@@ -425,6 +440,8 @@ const PORT = {
   serviceAreaSeeds: ServiceAreaSeeds,
   serviceAreaLock: SERVICE_AREA_SET_LOCK,
   sellerCounts: AREA_SELLER_COUNTS,
+  serviceAreaRules: SERVICE_AREA_RULES,
+  serviceAreaOutlines: SERVICE_AREA_OUTLINE_BUILDER,
 } as const satisfies Record<string, InjectionToken>;
 
 type PortName = keyof typeof PORT;
@@ -446,6 +463,20 @@ function useCaseProvider<D, U>(
       new type(gate, Object.fromEntries(names.map((name, index) => [name, values[index]])) as D),
   };
 }
+
+/** The ports of the three area saves (ADR-0060 phase 3). */
+const SERVICE_AREA_EDITOR_PORTS = {
+  unitOfWork: true,
+  serviceAreaStore: true,
+  serviceAreaLock: true,
+  sellerCounts: true,
+  serviceAreaRules: true,
+  serviceAreaOutlines: true,
+  audit: true,
+  stepUp: true,
+  ids: true,
+  clock: true,
+} as const;
 
 /** The ports of the three Offer review flag changes (SEL-25, risk-based Offer approval slice 4). */
 const OFFER_REVIEW_FLAG_CHANGE_PORTS = {
@@ -524,6 +555,7 @@ const REVIEW_DECISION_PORTS = {
   registerPolicy: true,
   reviewChecks: true,
   businessActivities: true,
+  activityChecklists: true,
   files: true,
   revisions: true,
   claims: true,
@@ -565,6 +597,7 @@ const REVIEW_DECISION_PORTS = {
     SellerListController,
     ServiceAreaNamesController,
     ServiceAreaSwitchesController,
+    ServiceAreaEditorController,
     SellerHealthController,
     OwnSellerHealthController,
     StoreSettingsController,
@@ -766,6 +799,8 @@ const REVIEW_DECISION_PORTS = {
       counters: true,
       counterKeys: true,
       clock: true,
+      outbox: true,
+      ids: true,
     }),
     // Slice 2, the seller's draft (design 6.2), over HTTP through MyFileController, under
     // `sellers.business-identity.edit`: since identity slice 8a-1 the registry declares it and
@@ -960,6 +995,14 @@ const REVIEW_DECISION_PORTS = {
     // decision events and the reconciliation job.
     useCaseProvider(ReviewApprove, REVIEW_DECISION_PORTS),
     useCaseProvider(ReviewReject, REVIEW_DECISION_PORTS),
+    useCaseProvider(ReviewChecklistRead, {
+      unitOfWork: true,
+      files: true,
+      revisions: true,
+      reviewChecks: true,
+      businessActivities: true,
+      activityChecklists: true,
+    }),
     useCaseProvider(ReviewRecordManualCheck, {
       unitOfWork: true,
       files: true,
@@ -1094,6 +1137,7 @@ const REVIEW_DECISION_PORTS = {
         PORT.serviceAreaStore,
         PORT.sellerCounts,
         ServiceAreaManageProbe,
+        PORT.serviceAreaRules,
       ],
       useFactory: (
         gate: UseCaseGate,
@@ -1101,14 +1145,35 @@ const REVIEW_DECISION_PORTS = {
         serviceAreaStore: ServiceAreaStore,
         sellerCounts: AreaSellerCounts,
         manageProbe: ServiceAreaManageProbe,
+        serviceAreaRules: ServiceAreaRuleSource,
       ) =>
         new ServiceAreaSwitchesView(gate, {
           unitOfWork,
           serviceAreaStore,
           sellerCounts,
           manageProbe,
+          serviceAreaRules,
         }),
     },
+    // Add, edit and archive an area (ADR-0060 phase 3), over HTTP through
+    // ServiceAreaEditorController: the protected `sellers.service-area.manage` with a fresh
+    // two-step code (`sellers.service-area.save`); the form read under `sellers.seller.view`.
+    useCaseProvider(ServiceAreaCreateUseCase, SERVICE_AREA_EDITOR_PORTS),
+    useCaseProvider(ServiceAreaEditUseCase, SERVICE_AREA_EDITOR_PORTS),
+    useCaseProvider(ServiceAreaArchiveUseCase, SERVICE_AREA_EDITOR_PORTS),
+    useCaseProvider(ServiceAreaCheck, {
+      unitOfWork: true,
+      serviceAreaStore: true,
+      sellerCounts: true,
+      serviceAreaRules: true,
+      serviceAreaOutlines: true,
+    }),
+    useCaseProvider(ServiceAreaRead, {
+      unitOfWork: true,
+      serviceAreaStore: true,
+      sellerCounts: true,
+      serviceAreaRules: true,
+    }),
     useCaseProvider(ServiceAreaSwitchUseCase, {
       unitOfWork: true,
       serviceAreaStore: true,
@@ -1360,6 +1425,10 @@ const REVIEW_DECISION_PORTS = {
       unitOfWork: true,
       businessActivities: true,
     }),
+    useCaseProvider(SellerBusinessActivitiesReview, {
+      unitOfWork: true,
+      businessActivities: true,
+    }),
     useCaseProvider(SellerActivityUsage, { unitOfWork: true, businessActivities: true }),
     useCaseProvider(SellerActivityMove, {
       unitOfWork: true,
@@ -1431,6 +1500,7 @@ const REVIEW_DECISION_PORTS = {
         AllowedProductTypesSystem,
         SellerBusinessActivities,
         SellerBusinessActivitiesSystem,
+        SellerBusinessActivitiesReview,
         SellerActivityUsage,
         SellerActivityMove,
         BlogAccess,
@@ -1474,6 +1544,7 @@ const REVIEW_DECISION_PORTS = {
         allowedProductTypesSystem: AllowedProductTypesSystem,
         sellerBusinessActivities: SellerBusinessActivities,
         sellerBusinessActivitiesSystem: SellerBusinessActivitiesSystem,
+        sellerBusinessActivitiesReview: SellerBusinessActivitiesReview,
         sellerActivityUsage: SellerActivityUsage,
         sellerActivityMove: SellerActivityMove,
         blogAccess: BlogAccess,
@@ -1517,6 +1588,7 @@ const REVIEW_DECISION_PORTS = {
           allowedProductTypesSystem,
           sellerBusinessActivities,
           sellerBusinessActivitiesSystem,
+          sellerBusinessActivitiesReview,
           sellerActivityUsage,
           sellerActivityMove,
           blogAccess,

@@ -56,6 +56,14 @@ export {
   // paths, so the culture marks a category's Offers resolve; search re-indexes both subtrees.
   PlatformCategoryMerged,
   PlatformCategoryArchived,
+  // Brands v2 phase 4: notifications' seller notice of a decided brand proposal.
+  BrandProposalDecided,
+  BRAND_PROPOSAL_OUTCOMES,
+  // Diet and allergen DA2 part 3: search re-indexes a product's Offers when its review is decided.
+  DietReviewDecided,
+  DIET_REVIEW_OUTCOMES,
+  // ... and re-indexes an Offer whose handling changed (the shop-level "may contain" follows it).
+  OfferHandlingChanged,
 } from '../domain/events';
 export { buildOfferMovedMapping } from '../domain/events/offer-moved-payload';
 export type { OfferMovedPayloadRefused } from '../domain/events/offer-moved-payload';

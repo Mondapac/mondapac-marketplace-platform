@@ -6,6 +6,14 @@ import {
 import { PrismaServiceAreaSetLock } from './prisma-service-area-set-lock';
 import { AREA_SELLER_COUNTS, type AreaSellerCounts } from '../application/ports/area-seller-counts';
 import { PrismaAreaSellerCounts } from './prisma-area-seller-counts';
+import {
+  SERVICE_AREA_OUTLINE_BUILDER,
+  SERVICE_AREA_RULES,
+  type ServiceAreaOutlineBuilder,
+  type ServiceAreaRuleSource,
+} from '../application/ports/service-area-rules';
+import { MarketConfigServiceAreaRules } from './market-config-service-area-rules';
+import { PostalAreaOutlines } from '../../../platform/market-config/service-area-outline';
 import { PrismaSellersWorkQueueCountReader } from './prisma-work-queue-count.reader';
 import {
   SELLERS_WORK_QUEUE_COUNT_READER,
@@ -134,6 +142,7 @@ import {
 import {
   BUSINESS_ACTIVITY_DIRECTORY,
   BUSINESS_ACTIVITY_LABELS,
+  BUSINESS_ACTIVITY_CHECKLISTS,
 } from '../application/ports/business-activity-directory';
 import { SELLER_ACTIVITY_CHANGE_REQUEST_REPOSITORY } from '../application/ports/seller-activity-change-request.repository';
 import type { SellerActivityChangeRequestRepository } from '../application/ports/seller-activity-change-request.repository';
@@ -546,6 +555,14 @@ export const sellerProviders: readonly FactoryProvider[] = [
       directory: LateBoundBusinessActivityDirectory,
     ): LateBoundBusinessActivityDirectory => directory,
   },
+  // ... and the review checklists (business activities v2 phase 5).
+  {
+    provide: BUSINESS_ACTIVITY_CHECKLISTS,
+    inject: [BUSINESS_ACTIVITY_DIRECTORY],
+    useFactory: (
+      directory: LateBoundBusinessActivityDirectory,
+    ): LateBoundBusinessActivityDirectory => directory,
+  },
   {
     provide: SELLER_ACTIVITY_CHANGE_REQUEST_REPOSITORY,
     inject: [PrismaService],
@@ -556,6 +573,17 @@ export const sellerProviders: readonly FactoryProvider[] = [
     provide: SERVICE_AREA_SET_LOCK,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ServiceAreaSetLock => new PrismaServiceAreaSetLock(prisma),
+  },
+  {
+    provide: SERVICE_AREA_RULES,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): ServiceAreaRuleSource =>
+      new MarketConfigServiceAreaRules(markets),
+  },
+  {
+    provide: SERVICE_AREA_OUTLINE_BUILDER,
+    inject: [PostalAreaOutlines],
+    useFactory: (outlines: PostalAreaOutlines): ServiceAreaOutlineBuilder => outlines,
   },
   {
     provide: AREA_SELLER_COUNTS,

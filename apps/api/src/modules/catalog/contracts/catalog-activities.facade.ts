@@ -16,6 +16,18 @@ export interface BusinessActivityLabel {
 }
 
 /**
+ * The review checklist of an activity (business activities v2, phase 5): what a reviewer ticks
+ * when approving a seller in the activity. Admin-panel text; never shown to sellers or buyers.
+ */
+export interface BusinessActivityReviewChecklist {
+  readonly code: string;
+  readonly name: string;
+  readonly active: boolean;
+  /** In display order; empty when the activity has none. */
+  readonly items: readonly { readonly id: Id<'ActivityChecklistItem'>; readonly text: string }[];
+}
+
+/**
  * The business-activity read `sellers` needs (ADR-0040 decision 4: `catalog` owns the activities,
  * `sellers` owns the assignment). Every method takes the caller's `CallContext` first, unchanged,
  * and is a thin call of one use case, so the gate runs.
@@ -45,6 +57,22 @@ export interface CatalogActivitiesFacade {
   ): Promise<
     Result<
       ReadonlyMap<Id<'BusinessActivity'>, BusinessActivityLabel>,
+      AccessDenied | CatalogValidationFailed
+    >
+  >;
+
+  /**
+   * The review checklist of each requested activity, in any status (business activities v2,
+   * phase 5: the seller review page and the approve rule). An unknown id is absent. Rule
+   * `anonymous`. More than {@link MAX_ACTIVITY_IDS} distinct ids, or a malformed one, is
+   * `validation.failed`. In-process only; not exposed over HTTP.
+   */
+  businessActivityReviewChecklists(
+    context: CallContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'BusinessActivity'>, BusinessActivityReviewChecklist>,
       AccessDenied | CatalogValidationFailed
     >
   >;
