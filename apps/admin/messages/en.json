@@ -2004,6 +2004,58 @@
       "confirm-reason": "Reason: {reason}",
       "confirm-none": "none"
     },
+    "extra-categories": {
+      "title": "Extra categories",
+      "intro": "Categories added for this seller only, outside its business activities. The seller may sell in each one and in the categories below it. Use them for exceptions; when several sellers need the same categories, change the activity instead.",
+      "none": "No extra categories.",
+      "category-gone": "Category no longer in the tree",
+      "ended": "Ended",
+      "no-end": "No end date",
+      "ends": "Until the end of {when}",
+      "ended-at": "Ended after {when}",
+      "added-by": "Added {when} by {who}",
+      "someone": "an admin",
+      "platform": "the platform",
+      "count": "{count} of {max} used. Ended ones count until you remove them.",
+      "full": "This seller has the most extra categories allowed ({max}). Remove one first.",
+      "tree-unavailable": "The category tree could not be loaded. Reload the page to add a category.",
+      "add": "Add categories",
+      "remove": "Remove",
+      "added": "{count, plural, one {# category added.} other {# categories added.}}",
+      "removed": "{name} removed. The seller can no longer pick it.",
+      "dialog": {
+        "title": "Add extra categories",
+        "intro": "Pick top-level categories or categories on the second level. Products and Offers the seller already has are not changed.",
+        "categories": "Categories",
+        "categories-help": "Up to {max} at a time.",
+        "reason": "Reason",
+        "reason-help": "Kept with the exception. One line, up to {max} characters. No personal data.",
+        "ends": "End date",
+        "ends-help": "The seller keeps the categories until the end of this day. Leave empty to keep them until you remove them.",
+        "optional": "Optional",
+        "cancel": "Cancel",
+        "save": "Add"
+      },
+      "remove-dialog": {
+        "title": "Remove this extra category?",
+        "body": "The seller can no longer pick {name} or the categories below it for new products. What the seller already sells there stays as it is.",
+        "cancel": "Keep it",
+        "confirm": "Remove"
+      },
+      "error": {
+        "categories-required": "Pick at least one category.",
+        "reason-required": "Give a reason.",
+        "invalid": "A category is not on level 1 or 2 any more, or the end date is not allowed. Check the form and try again.",
+        "seller-gone": "Only an approved seller with a store can get extra categories.",
+        "gone": "That extra category was already removed.",
+        "limit": "A seller may have at most {max} extra categories. Remove one first.",
+        "exists": "One of the categories is already open for this seller. Reload the page and try again.",
+        "denied": "You don't have permission to change extra categories.",
+        "csrf": "Your session changed. Reload the page and try again.",
+        "unavailable": "The service is not available. Try again in a moment.",
+        "unknown": "The change could not be saved."
+      }
+    },
     "health-queue": {
       "title": "Sellers that need a look",
       "col": {

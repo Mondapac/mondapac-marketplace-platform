@@ -700,6 +700,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   POST: [
+    // Categories opened for one seller outside its business activities, with a reason and an
+    // optional end date (catalog, business activities v2 phase 4; two-step code).
+    'catalog/admin/sellers/:id/category-exceptions',
     // A seller's business activity change request approved (two-step code) or turned down with a
     // reason, with the version seen (sellers, business activities v2 phase 3).
     'sellers/admin/activity-requests/:id/approve',
@@ -1105,6 +1108,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   // The details of one platform category (catalog, categories C3), with the version seen.
   PATCH: ['catalog/admin/categories/:id'],
   DELETE: [
+    // One seller's extra category removed (catalog, business activities v2 phase 4; two-step code).
+    'catalog/admin/sellers/:id/category-exceptions/:id',
     // A business activity no seller carries (catalog; two-step code).
     'catalog/admin/business-activities/:id',
     // One seller's own cap on its refunds (ordering); the version seen is in the query.
@@ -1137,6 +1142,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // The seller's commission rate and ledger, read from the seller review page.
   GET: [
+    // One seller's extra categories, read again by the seller page card after a change (catalog,
+    // business activities v2 phase 4).
+    'catalog/admin/sellers/:id/category-exceptions',
     // One seller's membership: plan, what it gets now and its open overrides (memberships, M1),
     // read again by the seller page card after a change.
     'memberships/admin/sellers/:id',
