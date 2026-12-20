@@ -501,6 +501,8 @@ export const AI_CAPABILITY_SWITCHES: Readonly<Record<string, string>> = Object.f
   'ai-capability-assistant-seller-extract': 'assistant.seller-extract',
   // Reading a picture or PDF of a price list (seller assistant phase 4).
   'ai-capability-assistant-seller-read-file': 'assistant.seller-read-file',
+  // Reading a food label photo into the Food facts card (diet and allergen plan, DA2 part 5).
+  'ai-capability-catalog-label-read': 'catalog.label-read',
 });
 /** Every capability switch code, as the AI Gateway page shows and saves them. */
 export const AI_CAPABILITY_SWITCH_CODES: readonly string[] = Object.freeze(
@@ -1522,6 +1524,14 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
   {
     code: 'ai-capability-assistant-seller-read-file',
     label: 'AI capability switch: seller assistant picture and PDF reading',
+    values: AI_CAPABILITY_SWITCH_VALUES,
+    defaultValue: 'on',
+    // An invalid stored value switches the capability off (ADR-0019 R8).
+    safeValue: 'off',
+  },
+  {
+    code: 'ai-capability-catalog-label-read',
+    label: 'AI capability switch: food label photo reading',
     values: AI_CAPABILITY_SWITCH_VALUES,
     defaultValue: 'on',
     // An invalid stored value switches the capability off (ADR-0019 R8).

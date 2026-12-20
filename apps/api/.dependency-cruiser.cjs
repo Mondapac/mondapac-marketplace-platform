@@ -53,6 +53,8 @@ const MODEL_ENTRY_ALLOW_LIST = [
   '^src/modules/assistant/infrastructure/assistant-providers\\.ts$',
   // The AI description writer (AIS-03; catalog design 13.3): its model adapter and the providers file.
   '^src/modules/catalog/infrastructure/gateway-description-writer-model\\.ts$',
+  // The label photo reading (diet and allergen plan 8b, DA2 part 5; ADR-0061): its model adapter.
+  '^src/modules/catalog/infrastructure/gateway-label-read-model\\.ts$',
   '^src/modules/catalog/infrastructure/catalog-providers\\.ts$',
 ];
 

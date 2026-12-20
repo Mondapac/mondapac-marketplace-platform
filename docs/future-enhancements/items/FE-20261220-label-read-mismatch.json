@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-label-read-mismatch",
+  "area": "catalog",
+  "title": "Diet review reason label-mismatch from the label photo",
+  "desc": "The plan compares saved food facts with the label photo and queues mismatches for the Diet review. Model output may not feed the review intake on its own (ADR-0019 R2), so this needs a design (for example the panel sending which read values the seller changed, as a deterministic flag).",
+  "src": "docs/adr/0061-ai-food-label-photo-data-category.md",
+  "date": "2026-12-20",
+  "trig": "After the label reading is switched on",
+  "prio": "پایین",
+  "status": "موکول"
+}

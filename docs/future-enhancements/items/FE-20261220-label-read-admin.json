@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-label-read-admin",
+  "area": "catalog",
+  "title": "Food label reading in the admin platform product form",
+  "desc": "catalog.label-read is seller-only; an admin filling a platform product's Food facts enters by hand. Add an admin capability (no seller switch) and the admin form button.",
+  "src": "docs/adr/0061-ai-food-label-photo-data-category.md",
+  "date": "2026-12-20",
+  "trig": "When admins fill platform food products in bulk",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -536,6 +536,17 @@ import {
 } from '../application/ports/description-writer';
 import { FacadeDescriptionWriterSwitches } from './description-writer-switches';
 import { GatewayDescriptionWriterModel } from './gateway-description-writer-model';
+import {
+  LABEL_PHOTO_PREPARER,
+  LABEL_READ_MODEL,
+  LABEL_READ_SWITCH,
+  type LabelPhotoPreparer,
+  type LabelReadModel,
+  type LabelReadSwitch,
+} from '../application/ports/label-read';
+import { GatewayLabelReadModel } from './gateway-label-read-model';
+import { SettingsLabelReadSwitch } from './settings-label-read-switch';
+import { SharpLabelPhotoPreparer } from './sharp-label-photo-preparer';
 import { RegistryMarketDayCalendar } from './registry-market-day-calendar';
 import {
   OFFER_REVIEW_INPUTS,
@@ -640,6 +651,21 @@ export const catalogProviders: readonly Provider[] = [
     inject: [AiGateway],
     useFactory: (gateway: AiGateway): DescriptionWriterModel =>
       new GatewayDescriptionWriterModel(gateway),
+  },
+  {
+    provide: LABEL_READ_MODEL,
+    inject: [AiGateway],
+    useFactory: (gateway: AiGateway): LabelReadModel => new GatewayLabelReadModel(gateway),
+  },
+  {
+    provide: LABEL_READ_SWITCH,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): LabelReadSwitch =>
+      new SettingsLabelReadSwitch(settings),
+  },
+  {
+    provide: LABEL_PHOTO_PREPARER,
+    useFactory: (): LabelPhotoPreparer => new SharpLabelPhotoPreparer(),
   },
   {
     provide: DESCRIPTION_WRITER_SWITCHES,

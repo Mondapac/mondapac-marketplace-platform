@@ -41,6 +41,7 @@ describe('AI Gateway wiring (platform-ai.md section 4; ADR-0019 decision 7)', ()
       'assistant.seller-read-file',
       'catalog.description-writer.admin',
       'catalog.description-writer.seller',
+      'catalog.label-read',
     ]);
     expect(registry.sealed).toBe(true);
     expect(() => registry.register('catalog', [])).toThrow('sealed');
