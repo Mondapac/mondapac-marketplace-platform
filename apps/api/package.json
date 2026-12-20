@@ -17,6 +17,7 @@
     "storage:migrate": "node dist/platform/storage/migrate-object-store.cli.js"
   },
   "dependencies": {
+    "@aws-sdk/client-kms": "~3.1161.0",
     "@aws-sdk/client-s3": "^3.1161.0",
     "@mondapac/platform-import": "workspace:*",
     "@mondapac/shared-kernel": "workspace:*",

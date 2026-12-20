@@ -48,6 +48,7 @@ describe('loadAppConfig', () => {
       rateLimitStore: { store: 'postgres' },
       mailCatcherUrl: null,
       objectStore: null,
+      keyWrapper: { driver: 'local' },
       malwareScanner: null,
       stripeSecretKey: null,
       stripePaymentMethodConfiguration: null,
@@ -1231,6 +1232,40 @@ describe('loadAppConfig', () => {
       expect(issue).toContain('reads the local .env itself');
       expect((error as Error).message).not.toContain('secret');
     }
+  });
+
+  describe('subject-key wrapping key settings', () => {
+    const arn = 'arn:aws:kms:ap-southeast-2:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab';
+
+    it('defaults to the local stand-in', () => {
+      expect(loadAppConfig({ HOSTED_MARKETS: 'AU' }).keyWrapper).toEqual({ driver: 'local' });
+    });
+
+    it('accepts kms with a key ARN and takes the region from it', () => {
+      expect(
+        loadAppConfig({
+          HOSTED_MARKETS: 'AU',
+          SUBJECT_KEY_WRAPPER: 'kms',
+          SUBJECT_KEY_KMS_KEY_ARN: arn,
+        }).keyWrapper,
+      ).toEqual({ driver: 'kms', keyArn: arn, region: 'ap-southeast-2' });
+    });
+
+    it.each([
+      [{ SUBJECT_KEY_WRAPPER: 'kms' }, 'SUBJECT_KEY_KMS_KEY_ARN: required'],
+      [{ SUBJECT_KEY_KMS_KEY_ARN: arn }, 'only valid when SUBJECT_KEY_WRAPPER is kms'],
+      [
+        {
+          SUBJECT_KEY_WRAPPER: 'kms',
+          SUBJECT_KEY_KMS_KEY_ARN: 'arn:aws:kms:ap-southeast-2:111122223333:alias/subject-keys',
+        },
+        'not an alias',
+      ],
+      [{ SUBJECT_KEY_WRAPPER: 'kms', SUBJECT_KEY_KMS_KEY_ARN: '1234abcd' }, 'not an alias'],
+      [{ SUBJECT_KEY_WRAPPER: 'vault' }, 'SUBJECT_KEY_WRAPPER'],
+    ])('refuses to start with %p', (env, message) => {
+      expect(() => loadAppConfig({ HOSTED_MARKETS: 'AU', ...env })).toThrow(message);
+    });
   });
 
   describe('object store settings', () => {

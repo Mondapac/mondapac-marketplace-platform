@@ -18,9 +18,9 @@ export interface WrappedKey {
 
 /**
  * The regional wrapping key (platform-foundations design 4 row 10). One wrapping key per Region
- * Stack, not one per subject. The deployed adapter (a key service) is designed by Kazem with the
- * first deployed environment; until then the local stand-in serves development and CI and
- * refuses to start in production.
+ * Stack, not one per subject. Deployed stacks use AWS KMS (`kms-key-wrapper.ts`,
+ * `SUBJECT_KEY_WRAPPER=kms`, runbook docs/security/runbooks/subject-keys-kms.md); the local
+ * stand-in serves development and CI and refuses to start in production.
  *
  * Both methods throw on any failure; an unwrap failure is never an erasure (PF 4 row 7).
  */
