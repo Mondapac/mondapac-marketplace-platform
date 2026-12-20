@@ -25,6 +25,7 @@ import { DietReviewIntake } from '../../src/modules/catalog/application/use-case
 import type { DietReviewSampler } from '../../src/modules/catalog/application/ports/diet-review';
 import { ConfigCatalogMarketPolicy } from '../../src/modules/catalog/infrastructure/config-catalog-market-policy';
 import {
+  PrismaDietReportRepository,
   PrismaDietReviewRepository,
   PrismaDietReviewSourceReader,
 } from '../../src/modules/catalog/infrastructure/prisma-diet-review.repository';
@@ -334,6 +335,7 @@ describe.each(TEST_MARKETS)(
         unitOfWork: persistence.unitOfWork,
         dietReviews: reviews(),
         dietSources: sources(),
+        dietReports: new PrismaDietReportRepository(persistence.service),
         policy,
         sellerNames: noNames,
         productApproveProbe: approveProbe,
@@ -343,6 +345,7 @@ describe.each(TEST_MARKETS)(
         value: {
           facts: { diet: ['gluten-free'], contains: ['soy'], statementComplete: true },
           note: null,
+          buyerReports: { count: 0, reasons: {} },
         },
       });
       const approve = new AdminDietReviewApprove(gate, decisionDeps());
@@ -736,7 +739,8 @@ describe.each(TEST_MARKETS)(
           [uuid7()],
         ),
       ).rejects.toThrow(/product_diet_reviews_decided_check/);
-      await expect(owner.query(`TRUNCATE catalog.product_diet_reviews`)).rejects.toThrow(
+      // CASCADE: the buyer reports (DA2 part 4) reference the rows; both tables refuse it.
+      await expect(owner.query(`TRUNCATE catalog.product_diet_reviews CASCADE`)).rejects.toThrow(
         /append-only, TRUNCATE is not allowed/,
       );
       expect(await rows(productId)).toEqual([

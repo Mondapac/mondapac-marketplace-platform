@@ -131,6 +131,7 @@ model CatalogProduct {
   postReviews          CatalogOfferPostReview[]
   dietReviews          CatalogProductDietReview[]
   foodVerification     CatalogProductFoodVerification?
+  dietReports          CatalogProductDietReport[]
 
   /// The target of composite foreign keys (C3).
   @@unique([marketId, id])
@@ -1197,6 +1198,7 @@ model CatalogProductDietReview {
   version            Int
   product            CatalogProduct         @relation(fields: [marketId, productId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   revision           CatalogProductRevision @relation(fields: [marketId, productId, revisionId], references: [marketId, productId, id], onDelete: Restrict, onUpdate: Restrict)
+  buyerReports       CatalogProductDietReport[]
 
   /// The admin list (status tab, opened order).
   @@index([marketId, status, openedAt, id])
@@ -1206,6 +1208,8 @@ model CatalogProductDietReview {
   @@index([marketId, ownerSellerId, openedAt, id])
   /// A product's rows and the decision on its current facts.
   @@index([marketId, productId, factsHash])
+  /// The target of the buyer reports' composite key (DA2 part 4).
+  @@unique([marketId, id])
   /// Also, in SQL only: the partial unique `product_diet_reviews_open_product_key` (one open row
   /// per product) and `product_diet_reviews_decided_idx` for the decided tabs.
   @@map("product_diet_reviews")
@@ -1235,6 +1239,36 @@ model CatalogProductFoodVerification {
   /// The yearly reminder's scan.
   @@index([marketId, verifiedAt])
   @@map("product_food_verifications")
+  @@schema("catalog")
+}
+
+/// A buyer's report of a mistake in a product's diet and allergen facts (diet and allergen DA2 part
+/// 4). Insert-only (triggers refuse UPDATE, DELETE and TRUNCATE). One report per account and per
+/// set of facts; the daily cap counts an account's reports of the last 24 hours.
+model CatalogProductDietReport {
+  id         String                   @id @db.Uuid
+  marketId   String                   @map("market_id") @db.VarChar(8)
+  tenantId   String                   @map("tenant_id")
+  productId  String                   @map("product_id") @db.Uuid
+  /// `sha256:` and 64 hex digits: the fingerprint of the facts the buyer reported.
+  factsHash  String                   @map("facts_hash")
+  /// The reporting buyer's account (identity owns it; no cross-schema key).
+  accountId  String                   @map("account_id") @db.Uuid
+  /// allergen-not-listed | allergen-listed-wrongly | diet-label-wrong | nutrition-wrong | ingredients-wrong | other.
+  reason     String
+  /// The Diet review row the report joined or opened.
+  reviewId   String                   @map("review_id") @db.Uuid
+  reportedAt DateTime                 @map("reported_at") @db.Timestamptz(6)
+  product    CatalogProduct           @relation(fields: [marketId, productId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  review     CatalogProductDietReview @relation(fields: [marketId, reviewId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// One report per account and facts (idempotent).
+  @@unique([marketId, productId, factsHash, accountId])
+  /// The daily cap.
+  @@index([marketId, accountId, reportedAt])
+  /// The admin view's summary of a row.
+  @@index([marketId, reviewId])
+  @@map("product_diet_reports")
   @@schema("catalog")
 }
 

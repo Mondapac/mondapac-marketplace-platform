@@ -10,6 +10,7 @@ import {
   DIET_REVIEW_REJECT_REASONS,
   DIET_REVIEW_STATUSES,
 } from '../domain/diet-review';
+import { DIET_REPORT_REASONS } from '../domain/diet-report';
 
 // Bodies and answers of the Diet review queue (diet and allergen DA2). Ids, codes and the
 // product's name in lists; the food facts and (for a decider) the note only in the single read.
@@ -77,8 +78,19 @@ class DietReviewFactsDto {
   @ApiProperty() energyMismatch!: boolean;
 }
 
+export class DietReportSummaryDto {
+  @ApiProperty({ description: 'How many buyers reported a mistake on this row.' }) count!: number;
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'number' },
+    description: `Reports per reason code (${DIET_REPORT_REASONS.join(', ')}); absent codes are 0.`,
+  })
+  reasons!: Record<string, number>;
+}
+
 export class DietReviewViewDto extends DietReviewRowDto {
   @ApiProperty({ type: DietReviewFactsDto, nullable: true }) facts!: DietReviewFactsDto | null;
+  @ApiProperty({ type: DietReportSummaryDto }) buyerReports!: DietReportSummaryDto;
   @ApiPropertyOptional({
     nullable: true,
     type: String,
@@ -120,4 +132,14 @@ export class DietReviewsBulkApproveDto {
     description: 'Every row, in the order given; `name` is the product name.',
   })
   results!: BulkDecideResultBody[];
+}
+
+export class DietReportRequest {
+  @ApiProperty({ format: 'uuid', description: 'The product id the food facts read answered.' })
+  productId!: string;
+  @ApiProperty({ enum: DIET_REPORT_REASONS }) reason!: string;
+}
+
+export class DietReportedDto {
+  @ApiProperty({ enum: [true] }) reported!: true;
 }

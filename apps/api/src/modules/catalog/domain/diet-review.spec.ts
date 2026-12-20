@@ -222,4 +222,14 @@ describe('permissiveFactsShown', () => {
       permissiveFactsShown({ needsReview: true, openRow: false, latestDecision: 'approved' }),
     ).toBe(true);
   });
+
+  it('keeps facts hidden that an admin rejected, also when the rules alone ask no review', () => {
+    // A buyer report opened the row (DA2 part 4): the rules found nothing, the admin found a mistake.
+    expect(
+      permissiveFactsShown({ needsReview: false, openRow: false, latestDecision: 'rejected' }),
+    ).toBe(false);
+    expect(
+      permissiveFactsShown({ needsReview: false, openRow: false, latestDecision: 'approved' }),
+    ).toBe(true);
+  });
 });

@@ -455,6 +455,8 @@ to 35 days here but reaches the dashboard only when ten distinct customers searc
   without its allergens. "Not recorded" is an explicit `null` in the answer.
 - **Freshness.** `catalog.diet-review-decided.v1` (published by `decideDietReview`, approve or reject,
   in the decision's unit) re-syncs every Offer of the product (`search.index-diet-review-decided`).
+  So does `catalog.diet-review-reported.v1` (a buyer's report opened a review, DA2 part 4;
+  `search.index-diet-review-reported`): the permissive facets leave until the admin decides.
   A seller's change of the allergens handled on site (`sellers.handled-allergens-changed.v1`)
   re-syncs the seller's indexed Offers (`search.index-handled-allergens-changed`). A revision
   publish already re-syncs them; the nightly rebuild repairs a lost delivery.

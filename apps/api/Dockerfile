@@ -31,13 +31,21 @@ RUN pnpm --filter @mondapac/api... run build
 RUN node scripts/check-built-kernel.mjs \
   && node scripts/check-built-parser.mjs \
   && node scripts/check-built-manifest.mjs
+
+# Kept with devDependencies (the `prisma` CLI included) so `docker build --target migrate` can run
+# `pnpm run db:migrate` as a one-off deploy step (docker-compose.prod.yml's `migrate` service);
+# `prisma migrate deploy` needs no further build, only the already-generated client and schema.
+FROM build AS migrate
+CMD ["pnpm", "run", "db:migrate"]
+
+FROM build AS prune
 # Prunes devDependencies from node_modules in place, offline from the store `fetch` populated.
 RUN CI=true pnpm install --prod --frozen-lockfile --offline --ignore-scripts
 
 FROM node:24-alpine AS runtime
 RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
 WORKDIR /repo
-COPY --from=build --chown=node:node /repo /repo
+COPY --from=prune --chown=node:node /repo /repo
 WORKDIR /repo/apps/api
 ENV NODE_ENV=production
 USER node

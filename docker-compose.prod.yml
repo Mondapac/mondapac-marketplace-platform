@@ -1,0 +1,244 @@
+# Staging pilot deployment (single EC2 instance + docker-compose, john's cost-minimal choice over
+# managed services): runs Postgres, Redis, ClamAV and the four app images (api, admin, seller,
+# web) on one host. NOT the Phase 7 production design (docs/design/data/platform.md 10.7 is still
+# open); treat this as a staging-only simplification until that lands:
+#   - RATE_LIMIT_STORE=postgres (an officially supported rollback switch, ADR-0054) so Redis stays
+#     plain redis:// with no TLS/ACL user, which NODE_ENV=production would otherwise require.
+#   - DB role passwords are read from POSTGRES_API_PASSWORD/POSTGRES_MIGRATOR_PASSWORD (see
+#     .env.production.example), not Phase 7's eventual secrets-store process.
+#   - No mail transport is configured yet (MAIL_CATCHER_URL is dev/test only); mail sends
+#     dead-letter until a real MAIL_TRANSPORT is wired up.
+#   - No `worker` role container: scheduled jobs, the outbox relay and the photo studio queue do
+#     not run. Add one (same api image, APP_ROLE=worker) before relying on anything that needs it.
+#   - No reverse proxy/TLS/domain yet: admin/seller/web/api are published on plain HTTP ports,
+#     which the EC2 security group must also open (it currently allows only 80/443).
+#
+# Deploy: copy .env.production.example to .env.production, fill in every value (see that file and
+# the comments below), build the images once on the host, then start everything:
+#   docker compose --env-file .env.production -f docker-compose.prod.yml build
+#   docker compose --env-file .env.production -f docker-compose.prod.yml run --rm migrate
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d
+# Re-run the `migrate` step (it is idempotent) after every deploy that adds a migration, before
+# restarting the app containers.
+name: mondapac-staging
+
+services:
+  postgres:
+    image: mirror.gcr.io/library/postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set in .env.production}
+      POSTGRES_DB: mondapac
+      POSTGRES_API_PASSWORD: ${POSTGRES_API_PASSWORD:?set in .env.production}
+      POSTGRES_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:?set in .env.production}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Staging-only bootstrap (scripts/db/bootstrap-staging.sh): same role model as
+      # bootstrap-dev.sql, passwords from the environment above instead of hardcoded. Runs once,
+      # on an empty data directory.
+      - type: bind
+        source: ./scripts/db/bootstrap-staging.sh
+        target: /docker-entrypoint-initdb.d/10-bootstrap-staging.sh
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d mondapac']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Rate-limit counters (ADR-0054). Plain redis://, no TLS/ACL: RATE_LIMIT_STORE=postgres on the
+  # api service means nothing reads this store yet; kept running so switching it on later (the
+  # rollback switch, in reverse) needs no compose change, only an env change and a restart.
+  redis:
+    image: mirror.gcr.io/valkey/valkey:8-alpine
+    restart: unless-stopped
+    command: ['valkey-server', '--save', '', '--appendonly', 'no']
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Virus scanner for certificate documents; CLAMD_HOST is required whenever NODE_ENV=production,
+  # whether or not CERTIFICATION_REVIEWER_DOCUMENTS_ENABLED is on. Needs about 1 GiB of memory and
+  # downloads its signature database on first start (healthcheck start_period allows for that).
+  clamav:
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    volumes:
+      - clamav-data:/var/lib/clamav
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 180s
+
+  # One-off: applies Prisma migrations, then exits. `docker compose run --rm migrate` before
+  # (re)starting api. Uses the Dockerfile's `migrate` target, which still has the `prisma` CLI
+  # (a devDependency pruned from the `runtime` target `api`/`admin`/`seller`/`web` build from).
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrate
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://mondapac_migrator:${POSTGRES_MIGRATOR_PASSWORD:?set in .env.production}@postgres:5432/mondapac
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles: ['migrate']
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '${API_PORT:-3000}:3000'
+    environment:
+      # List form below (not key: value) so an unset OBJECT_STORE_S3_* is left OUT of the
+      # container, not passed through as an empty string: app-config.ts's Zod schema treats ""
+      # as a set-but-invalid value, not as absent, for these optional fields.
+      - NODE_ENV=production
+      - PORT=3000
+      - APP_ROLE=api
+      - API_DOCS_ENABLED=false
+      - LOG_LEVEL=info
+      - HOSTED_MARKETS=${HOSTED_MARKETS:?set in .env.production}
+      - DATABASE_URL=postgresql://mondapac_api:${POSTGRES_API_PASSWORD:?set in .env.production}@postgres:5432/mondapac
+      - DATABASE_POOL_MAX=10
+      - REDIS_URL=redis://redis:6379
+      - RATE_LIMIT_STORE=postgres
+      - CLAMD_HOST=clamav
+      - CLAMD_PORT=3310
+      - OBJECT_STORE_DRIVER=${OBJECT_STORE_DRIVER:-s3}
+      - OBJECT_STORE_S3_REGION=${OBJECT_STORE_S3_REGION:-ap-southeast-2}
+      - OBJECT_STORE_S3_BUCKET
+      - OBJECT_STORE_S3_ACCESS_KEY_ID
+      - OBJECT_STORE_S3_SECRET_ACCESS_KEY
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://127.0.0.1:3000/health',r=>{process.exitCode=r.statusCode<500?0:1}).on('error',()=>{process.exitCode=1})",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '${ADMIN_PORT:-3002}:3002'
+    environment:
+      PORT: 3002
+      CLIENT_ADDRESS_SOURCE: socket
+      API_BASE_URL: http://api:3000
+      PANEL_HOSTS: ${ADMIN_PANEL_HOSTS:?set in .env.production}
+      PANEL_PASSWORD_LENGTH: ${PANEL_PASSWORD_LENGTH:?set in .env.production}
+      PANEL_MARKET_NAME: ${PANEL_MARKET_NAME:?set in .env.production}
+      PANEL_LOCALE: ${PANEL_LOCALE:?set in .env.production}
+      PANEL_SUPPORT_EMAIL: ${PANEL_SUPPORT_EMAIL:?set in .env.production}
+      PANEL_STOREFRONT_ORIGIN: ${WEB_ORIGIN:-}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://127.0.0.1:3002/',r=>{process.exitCode=r.statusCode<500?0:1}).on('error',()=>{process.exitCode=1})",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      api:
+        condition: service_healthy
+
+  seller:
+    build:
+      context: .
+      dockerfile: apps/seller/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '${SELLER_PORT:-3001}:3001'
+    environment:
+      PORT: 3001
+      CLIENT_ADDRESS_SOURCE: socket
+      API_BASE_URL: http://api:3000
+      PANEL_HOSTS: ${SELLER_PANEL_HOSTS:?set in .env.production}
+      PANEL_PASSWORD_LENGTH: ${PANEL_PASSWORD_LENGTH:?set in .env.production}
+      PANEL_MARKET_NAME: ${PANEL_MARKET_NAME:?set in .env.production}
+      PANEL_LOCALE: ${PANEL_LOCALE:?set in .env.production}
+      PANEL_SUPPORT_EMAIL: ${PANEL_SUPPORT_EMAIL:?set in .env.production}
+      PANEL_STOREFRONT_ORIGIN: ${WEB_ORIGIN:-}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://127.0.0.1:3001/',r=>{process.exitCode=r.statusCode<500?0:1}).on('error',()=>{process.exitCode=1})",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        GIT_SHA: ${GIT_SHA:-}
+    restart: unless-stopped
+    ports:
+      - '${WEB_PORT:-3003}:3003'
+    environment:
+      PORT: 3003
+      CLIENT_ADDRESS_SOURCE: socket
+      API_BASE_URL: http://api:3000
+      STOREFRONT_HOSTS: ${WEB_STOREFRONT_HOSTS:?set in .env.production}
+      # The browser loads photos directly, so this must be the API's PUBLICLY reachable origin,
+      # not the internal api:3000 hostname.
+      STOREFRONT_IMAGE_ORIGIN: ${API_PUBLIC_ORIGIN:-}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('http').get('http://127.0.0.1:3003/',r=>{process.exitCode=r.statusCode<500?0:1}).on('error',()=>{process.exitCode=1})",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  clamav-data:

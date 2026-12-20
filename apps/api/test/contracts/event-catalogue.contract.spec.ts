@@ -281,6 +281,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'search.index-deleted-offer',
       // Diet and allergen DA2 part 3: a decided Diet review re-indexes the product's Offers.
       'search.index-diet-review-decided',
+      // DA2 part 4: a buyer's report that opened a Diet review re-indexes them too.
+      'search.index-diet-review-reported',
       'search.index-handled-allergens-changed',
       'search.index-handling-changed-offer',
       'search.index-issuer-deactivated',
@@ -434,6 +436,10 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     // DA2 part 4: the yearly "Still correct?" reminder becomes the seller's in-app notice only.
     expect(subscriptions.subscribersOf('catalog.food-facts-confirmation-due.v1')).toEqual([
       'notifications.seller-food-facts-confirmation-notice',
+    ]);
+    // A buyer's report that opens a review hides the product's permissive facets (DA2 part 4).
+    expect(subscriptions.subscribersOf('catalog.diet-review-reported.v1')).toEqual([
+      'search.index-diet-review-reported',
     ]);
     // ... and so does an Offer's handling change, and a seller's shop-level "may contain" (P2).
     expect(subscriptions.subscribersOf('catalog.offer-handling-changed.v1')).toEqual([
