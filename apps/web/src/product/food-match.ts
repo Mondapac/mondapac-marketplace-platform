@@ -81,6 +81,7 @@ export function foodMatchOf(
     covers: readonly string[];
     free: readonly string[];
   }[] = [];
+  let unlisted = false;
   for (const [code, level] of levels) {
     const members = market.groups.get(code);
     if (members !== undefined && members.length > 0) {
@@ -88,7 +89,9 @@ export function foodMatchOf(
     } else if (market.allergens.has(code)) {
       avoided.push({ code, level, covers: [code], free: [code] });
     } else {
-      return { kind: 'unknown' };
+      // Not in the Market's list: still compared by its own code for a clash, but no other claim.
+      avoided.push({ code, level, covers: [code], free: [] });
+      unlisted = true;
     }
   }
   const diets = [...new Set(preferences.diets)];
@@ -122,11 +125,20 @@ export function foodMatchOf(
     return { kind: 'clash', clashes: [...clashes].sort((a, b) => rank(a) - rank(b)) };
   }
 
+  if (unlisted) return { kind: 'unknown' };
   if (!facts.reviewed) return { kind: 'checking' };
   const allergensFree =
     avoided.length === 0 ||
     (facts.statementComplete &&
-      avoided.every((entry) => entry.free.every((code) => facts.freeFrom.includes(code))));
+      avoided.every((entry) =>
+        entry.free.every(
+          // Never "free" while the answer also lists it as contained or maybe contained.
+          (code) =>
+            facts.freeFrom.includes(code) &&
+            !facts.contains.includes(code) &&
+            !facts.mayContain.includes(code),
+        ),
+      ));
   const dietsKept = diets.every((diet) => facts.diets.includes(diet));
   if (!allergensFree || !dietsKept) return { kind: 'unconfirmed' };
   return {

@@ -197,6 +197,32 @@ describe('foodMatchOf', () => {
       kind: 'checking',
     });
   });
+
+  it('still warns about a known clash when another preference is not in the Market list', () => {
+    const p = prefs([
+      { code: 'milk', level: 'allergy' },
+      { code: 'shellfish-group', level: 'allergy' },
+    ]);
+    expect(foodMatchOf(facts(), p, MARKET)).toEqual({
+      kind: 'clash',
+      clashes: [{ code: 'milk', how: 'contains', level: 'allergy' }],
+    });
+    expect(foodMatchOf(facts({ contains: [] }), p, MARKET)).toEqual({ kind: 'unknown' });
+  });
+
+  it('never calls a code free that the answer also lists as maybe contained', () => {
+    expect(
+      foodMatchOf(
+        {
+          ...(facts() as Extract<OfferFood, { recorded: true }>),
+          mayContain: ['peanut'],
+          freeFrom: ['peanut'],
+        },
+        prefs([{ code: 'peanut', level: 'preference' }]),
+        MARKET,
+      ),
+    ).toEqual({ kind: 'unconfirmed' });
+  });
 });
 
 const NAMES: FoodNames = {
@@ -426,6 +452,10 @@ describe('FoodMatchLine', () => {
       { code: 'constructor', level: 'allergy' },
     ]);
     draw(shown(facts({ contains: ['constructor'] })));
+    // Compared by its own code (a clash still warns), named by the code, never by Object.
+    await screen.findByText('Contains constructor, which you marked as an allergy.');
+    cleanup();
+    draw(shown(facts()));
     await screen.findByText(/can't check this against your food preferences right now/);
   });
 });

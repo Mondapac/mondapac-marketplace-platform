@@ -133,7 +133,15 @@ export function FoodMatchLine({
   return (
     <div className="fd-match unk">
       <Icon name="info" />
-      <p>{t(`match-${match.kind}`)}</p>
+      <p>
+        {t(`match-${match.kind}`)}
+        {match.kind === 'unknown' ? null : (
+          <>
+            {' '}
+            <SeeDetails />
+          </>
+        )}
+      </p>
     </div>
   );
 }

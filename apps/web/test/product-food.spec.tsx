@@ -357,4 +357,9 @@ describe('Food section details', () => {
       "Allergen information can't be shown right now",
     );
   });
+
+  it('is the closed disclosure the buy box "See details" link opens (#food details.acc)', async () => {
+    await renderPage({ kind: 'unavailable' });
+    expect(document.querySelector('#food details.acc')).not.toBeNull();
+  });
 });
