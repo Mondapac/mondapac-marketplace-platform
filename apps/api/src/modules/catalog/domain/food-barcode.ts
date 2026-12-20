@@ -126,7 +126,9 @@ export function barcodeDraftOf(
   const codes = (raw: unknown): string[] => {
     const named = new Set<string>();
     for (const tag of tagsOf(raw)) {
-      const code = BARCODE_ALLERGEN_TAGS[tag];
+      const code = Object.hasOwn(BARCODE_ALLERGEN_TAGS, tag)
+        ? BARCODE_ALLERGEN_TAGS[tag]
+        : undefined;
       if (code !== undefined && allowed.includes(code)) named.add(code);
       else unmatched += 1;
     }

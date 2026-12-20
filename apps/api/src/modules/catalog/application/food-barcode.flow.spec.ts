@@ -195,6 +195,7 @@ describe.each(['AU', 'ZZ'] as const)('barcode lookup in market %s', (code) => {
         `${market.marketId}|barcode.account.minute|${SELLER_ACCOUNT}`,
         `${market.marketId}|barcode.market.minute|market`,
         `${market.marketId}|barcode.seller.day|${SELLER}|2026-12-20`,
+        `${market.marketId}|barcode.seller.minute|${SELLER}`,
       ].sort(),
     );
     counts = new Map();
@@ -206,10 +207,13 @@ describe.each(['AU', 'ZZ'] as const)('barcode lookup in market %s', (code) => {
     expect(lookups).toHaveLength(1);
   });
 
-  it('stops at the Market minute ceiling and throttles a burst', async () => {
-    preset.set('barcode.market.minute', 10);
+  it('stops at the Market minute ceiling and throttles a burst of an account or a seller', async () => {
+    preset.set('barcode.market.minute', 6);
     expect(await look()).toEqual(err({ code: 'request.throttled', retryAfterSeconds: 60 }));
-    preset = new Map([['barcode.account.minute', 6]]);
+    preset = new Map([['barcode.account.minute', 4]]);
+    expect(await look()).toEqual(err({ code: 'request.throttled', retryAfterSeconds: 60 }));
+    // The seller's accounts together: a second account of the same seller is also stopped.
+    preset = new Map([['barcode.seller.minute', 4]]);
     expect(await look()).toEqual(err({ code: 'request.throttled', retryAfterSeconds: 60 }));
     expect(lookups).toHaveLength(0);
   });

@@ -122,9 +122,11 @@ async function reserveLookup(
   const subjectOf = (limit: RateLimit): string =>
     limit.kind === 'barcode.seller.day'
       ? `${caller.sellerId}|${day}`
-      : limit.kind === 'barcode.market.minute'
-        ? 'market'
-        : caller.accountId;
+      : limit.kind === 'barcode.seller.minute'
+        ? caller.sellerId
+        : limit.kind === 'barcode.market.minute'
+          ? 'market'
+          : caller.accountId;
   const reserve = async (limits: readonly RateLimit[]): Promise<FoodBarcodeFailure | null> => {
     const counters = limits.map((limit) => ({
       limit,

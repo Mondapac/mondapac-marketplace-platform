@@ -14,6 +14,7 @@ export const RATE_COUNTER_KINDS = [
   'barcode.account.minute',
   'barcode.market.minute',
   'barcode.seller.day',
+  'barcode.seller.minute',
   'category-propose.seller.day',
   'claim-text-check.account.day',
   'claim-text-check.account.minute',
@@ -184,15 +185,18 @@ export const MARKET_LABEL_READ_LIMITS: readonly RateLimit[] = Object.freeze([
 ]);
 
 /**
- * Barcode lookups in the open product database (diet and allergen plan 8b, DA2 part 5): 6 a minute
- * per account and 100 a day per seller, then a Market ceiling of
- * {@link MARKET_BARCODE_LOOKUPS_PER_MINUTE} for every seller together, counted only once the
- * seller's own counters allowed the lookup. The database allows 15 product reads a minute from one
- * address, so the ceiling stays under it and the platform is never banned.
+ * Barcode lookups in the open product database (diet and allergen plan 8b, DA2 part 5): 4 a minute
+ * per account, 4 a minute and 100 a day per seller (all its accounts together, so one seller cannot
+ * take the Market's minute), then a Market ceiling of {@link MARKET_BARCODE_LOOKUPS_PER_MINUTE} for
+ * every seller together, counted only once the seller's own counters allowed the lookup. The
+ * database allows 15 product reads a minute from one address; with fixed windows two minutes can
+ * meet, so the ceiling is 6 (at most 12 in any 60 s) for the one Market a stack hosts today. A stack
+ * that hosts more Markets needs a stack-wide counter first (FE-20261220-barcode-lookup-cache).
  */
-export const MARKET_BARCODE_LOOKUPS_PER_MINUTE = 10;
+export const MARKET_BARCODE_LOOKUPS_PER_MINUTE = 6;
 export const SELLER_BARCODE_LIMITS: readonly RateLimit[] = Object.freeze([
-  { kind: 'barcode.account.minute', limit: 6, windowMinutes: 1 },
+  { kind: 'barcode.account.minute', limit: 4, windowMinutes: 1 },
+  { kind: 'barcode.seller.minute', limit: 4, windowMinutes: 1 },
   { kind: 'barcode.seller.day', limit: 100, windowMinutes: MARKET_DAY },
 ]);
 export const MARKET_BARCODE_LIMITS: readonly RateLimit[] = Object.freeze([

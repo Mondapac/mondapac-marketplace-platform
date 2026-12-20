@@ -136,6 +136,14 @@ describe('barcode record draft', () => {
     });
   });
 
+  it('never takes an inherited property as a tag', () => {
+    const draft = barcodeDraftOf(
+      record({ allergens_tags: ['constructor', '__proto__', 'toString', 'en:milk'] }),
+      [...ALLOWED, 'constructor'],
+    );
+    expect(draft).toMatchObject({ ok: true, value: { contains: ['milk'] } });
+  });
+
   it('ignores tags that are not strings and stops at 100 tags', () => {
     const many = Array.from({ length: 150 }, () => 'en:unknown');
     const draft = barcodeDraftOf(

@@ -970,8 +970,9 @@ and while the stack has no `FOOD_BARCODE_USER_AGENT`.
   `https://world.openfoodfacts.org`, API v3, `product_type=food`, the seven read fields only,
   5 s timeout, answer at most 256 KiB, no redirect followed. Allergen tags map to platform codes by a
   fixed table; labels (vegan, halal, gluten-free) are never read.
-- Counters `barcode.account.minute` (6), `barcode.seller.day` (100), `barcode.market.minute` (10:
-  the database allows 15 product reads a minute from one address).
+- Counters `barcode.account.minute` (4), `barcode.seller.minute` (4), `barcode.seller.day` (100),
+  `barcode.market.minute` (6: the database allows 15 product reads a minute from one address, and
+  two fixed windows can meet). A stack hosting several Markets needs a stack-wide counter first.
 - Deferred: FE-20261220-barcode-lookup-cache.
 
 ## Public food vocabulary (diet and allergen plan, DA5, 2026-12-19)
