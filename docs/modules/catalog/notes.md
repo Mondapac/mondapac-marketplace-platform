@@ -980,5 +980,9 @@ marked "Read from label" and it is kept only when the seller saves the form.
   the switch is off and show diet labels before review.
 - **Users.** The product page's Food and nutrition section and Nutrition facts panel, the buy box
   match line and the cart allergy warning (storefront, DA4).
+  The storefront compares the facts with the buyer's own food preferences only in the browser
+  (the cart reads the facts through its public `/api/food-facts` route, 50 Offers a read); the
+  preferences never reach catalog. Not yet: the warning in the cart drawer, and a vocabulary cache
+  per locale (future enhancements register).
 - **Not yet.** Servings per package (variant net quantity ÷ serving size, `servingsPerPackage`)
   and the reviewed label photo are not answered yet (future enhancements register).

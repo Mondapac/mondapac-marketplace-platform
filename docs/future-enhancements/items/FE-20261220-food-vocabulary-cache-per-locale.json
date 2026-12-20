@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-food-vocabulary-cache-per-locale",
+  "area": "storefront",
+  "title": "Cache the food vocabulary per locale on the storefront",
+  "desc": "Each /api/food-facts call and each product page with food data reads GET catalog/food-vocabulary again. Keep it per locale for a few minutes on the storefront server to halve the API reads.",
+  "src": "DA4 PR 4 review by Hassan",
+  "date": "2026-12-20",
+  "trig": "When food-facts traffic shows in the API rate limits",
+  "prio": "پایین",
+  "status": "موکول"
+}

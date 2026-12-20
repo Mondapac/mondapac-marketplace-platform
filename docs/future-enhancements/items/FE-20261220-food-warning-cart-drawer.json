@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-food-warning-cart-drawer",
+  "area": "storefront",
+  "title": "Food preference warning in the cart drawer",
+  "desc": "DA4 shows the allergy warning (count on top, note per line) on the cart page only. The cart drawer shows none; add the same check there, sharing one read with the cart page.",
+  "src": "DA4 PR 4 (cart allergy warning), review by Reza",
+  "date": "2026-12-20",
+  "trig": "When buyers check out from the drawer often, or Reza asks",
+  "prio": "متوسط",
+  "status": "موکول"
+}
