@@ -548,11 +548,14 @@ import {
 import { PrismaDietFactsReader } from './prisma-diet-facts.reader';
 import { SellersHandledAllergensReader } from './sellers-handled-allergens.reader';
 import { SettingsFoodThresholdsReader } from './settings-food-thresholds.reader';
+import { SettingsFoodBuyerDisplayReader } from './settings-food-buyer-display.reader';
 import {
   DIET_FACTS_READER,
+  FOOD_BUYER_DISPLAY_READER,
   FOOD_THRESHOLDS_READER,
   HANDLED_ALLERGENS_READER,
   type DietFactsReader,
+  type FoodBuyerDisplayReader,
   type FoodThresholdsReader,
   type HandledAllergensReader,
 } from '../application/ports/diet-facts';
@@ -722,6 +725,12 @@ export const catalogProviders: readonly Provider[] = [
     inject: [SETTINGS_FACADE],
     useFactory: (settings: SettingsFacade): FoodThresholdsReader =>
       new SettingsFoodThresholdsReader(settings),
+  },
+  {
+    provide: FOOD_BUYER_DISPLAY_READER,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): FoodBuyerDisplayReader =>
+      new SettingsFoodBuyerDisplayReader(settings),
   },
   {
     provide: SellerReviewProbation,

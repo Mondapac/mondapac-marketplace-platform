@@ -815,3 +815,22 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   `catalog.food-vocabulary-unavailable`.
 - **Users.** The storefront "Food preferences" page (customers, DA5 PR 2) and the buyer
   allergen filter and cart warning (DA4).
+
+## Buyer food facts (diet and allergen plan section 9, DA4, 2026-12-20)
+
+- **Read.** `GET /catalog/food-facts?offerIds=a,b` (use case `catalog.public-food-facts`, rule
+  `anonymous`, `no-store`, 1 to 50 ids, each once) answers `{ shown: false }` while the Market's
+  "Show diet and allergen data to buyers" switch (`foodDataSettings.buyerDisplay`) is off or cannot
+  be read, and reads nothing else. On: `offers` holds each published Offer's `dietFacts` (same
+  query, same fail-closed rules: restrictive facts always, permissive ones after review, the shop
+  level only when handled on site) with its product id; `products` holds, once per product, the
+  label panel of its published revision (`domain/food-panel.ts`: basis, serving size, the rows per
+  100 g or 100 mL, the ingredients as printed), or nothing when it has no row and no ingredients.
+  A row without a basis is no panel row.
+- **Not in Specifications.** The Food facts attributes never become product page specification
+  rows (`buildPublishedSpecifications`), also through a merge: a plain row would show them while
+  the switch is off and show diet labels before review.
+- **Users.** The product page's Food and nutrition section and Nutrition facts panel, the buy box
+  match line and the cart allergy warning (storefront, DA4).
+- **Not yet.** Servings per package (variant net quantity ÷ serving size, `servingsPerPackage`)
+  and the reviewed label photo are not answered yet (future enhancements register).

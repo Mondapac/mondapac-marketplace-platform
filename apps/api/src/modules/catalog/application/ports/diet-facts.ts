@@ -63,3 +63,12 @@ export interface FoodThresholdsReader {
   thresholds(context: CallContext): Promise<ComputedDietThresholds>;
 }
 export const FOOD_THRESHOLDS_READER = Symbol('CATALOG_FOOD_THRESHOLDS_READER');
+
+/**
+ * Whether the Market shows buyers diet and allergen data (`SettingsFacade.foodDataSettings`,
+ * `buyerDisplay`, the admin's Food data switch). False on any doubt: the data stays hidden.
+ */
+export interface FoodBuyerDisplayReader {
+  shown(context: CallContext): Promise<boolean>;
+}
+export const FOOD_BUYER_DISPLAY_READER = Symbol('CATALOG_FOOD_BUYER_DISPLAY_READER');

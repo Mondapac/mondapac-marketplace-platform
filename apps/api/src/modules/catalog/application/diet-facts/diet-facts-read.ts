@@ -13,6 +13,7 @@ import { foodFactsHashOf } from '../diet-review/facts-hash';
 import { parseOfferIds, type OfferSellUnitsFailure } from '../offers/offer-sell-units-request';
 import type {
   DietFactsReader,
+  DietFactsSource,
   FoodThresholdsReader,
   HandledAllergensReader,
 } from '../ports/diet-facts';
@@ -45,9 +46,25 @@ export async function readDietFacts(
   context: CallContext,
   input: DietFactsInput,
 ): Promise<Result<OfferDietFactsMap, DietFactsFailure>> {
+  const read = await readDietFactsWithSources(deps, context, input);
+  return read.ok ? ok(read.value.facts) : read;
+}
+
+/** The diet facts and the published sources they were read from (the buyer's food panel, DA4). */
+export interface DietFactsWithSources {
+  readonly facts: OfferDietFactsMap;
+  readonly sources: readonly DietFactsSource[];
+}
+
+/** {@link readDietFacts}, also answering the sources its facts were read from (same unit). */
+export async function readDietFactsWithSources(
+  deps: DietFactsDependencies,
+  context: CallContext,
+  input: DietFactsInput,
+): Promise<Result<DietFactsWithSources, DietFactsFailure>> {
   const ids = parseOfferIds(input.offerIds);
   if (!ids.ok) return ids;
-  if (ids.value.size === 0) return ok(new Map());
+  if (ids.value.size === 0) return ok({ facts: new Map(), sources: [] });
   const { market } = context;
   try {
     const read = await deps.unitOfWork.run(
@@ -109,7 +126,7 @@ export async function readDietFacts(
         }),
       );
     }
-    return ok(answer);
+    return ok({ facts: answer, sources: facts.map(({ source }) => source) });
   } catch (error) {
     logger.warn({
       msg: 'catalog.diet-facts',

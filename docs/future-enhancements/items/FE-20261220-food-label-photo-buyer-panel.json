@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-food-label-photo-buyer-panel",
+  "area": "catalog",
+  "title": "Reviewed label photo in the buyer Nutrition facts panel",
+  "desc": "Plan section 15: after admin approval the pack label photo shows in the buyer Nutrition facts panel. Needs the label photo field (FE-20261218-food-facts-label-photo-field) and a public image read.",
+  "src": "DA4 PR 1 (diet and allergen plan section 15)",
+  "date": "2026-12-20",
+  "trig": "When the label photo field is built (DA2 label read / DA3 part 5b)",
+  "prio": "متوسط",
+  "status": "موکول"
+}
