@@ -9,7 +9,9 @@
 #   - No mail transport is configured yet (MAIL_CATCHER_URL is dev/test only); mail sends
 #     dead-letter until a real MAIL_TRANSPORT is wired up.
 #   - No `worker` role container: scheduled jobs, the outbox relay and the photo studio queue do
-#     not run. Add one (same api image, APP_ROLE=worker) before relying on anything that needs it.
+#     not run. Add one (same api image, APP_ROLE=worker) before relying on anything that needs it
+#     — give it the SAME SUBJECT_KEY_WRAPPER/SUBJECT_KEY_KMS_KEY_ARN vars as `api` below, since it
+#     reads/writes subject keys too (docs/security/runbooks/subject-keys-kms.md).
 #   - No reverse proxy/TLS/domain yet: admin/seller/web/api are published on plain HTTP ports,
 #     which the EC2 security group must also open (it currently allows only 80/443).
 #
@@ -117,6 +119,11 @@ services:
       - CLAMD_PORT=3310
       - OBJECT_STORE_DRIVER=${OBJECT_STORE_DRIVER:-s3}
       - OBJECT_STORE_S3_REGION=${OBJECT_STORE_S3_REGION:-ap-southeast-2}
+      # AWS KMS wraps subject keys (docs/security/runbooks/subject-keys-kms.md); credentials come
+      # ONLY from the EC2 instance role (IMDS hop limit 2) — never set an AWS_* env var here, the
+      # api refuses to start if one is present with SUBJECT_KEY_WRAPPER=kms.
+      - SUBJECT_KEY_WRAPPER=kms
+      - SUBJECT_KEY_KMS_KEY_ARN=${SUBJECT_KEY_KMS_KEY_ARN:?set in .env.production}
       - OBJECT_STORE_S3_BUCKET
       - OBJECT_STORE_S3_ACCESS_KEY_ID
       - OBJECT_STORE_S3_SECRET_ACCESS_KEY
