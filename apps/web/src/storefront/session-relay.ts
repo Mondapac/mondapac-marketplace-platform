@@ -94,6 +94,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'orders/summary',
     // The buyer writes a product review (reviews package 3).
     'reviews/products',
+    // The buyer reports a mistake in a product's diet and allergen facts (body `{ productId,
+    // reason }`; diet and allergen plan section 8).
+    'catalog/food-facts/reports',
   ]),
   PUT: new Set([
     // The customer's own display name and storefront look (buyer account backend).

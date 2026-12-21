@@ -922,7 +922,13 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
 - **Admin view.** `GET catalog/admin/diet-reviews/:id` answers `buyerReports: { count, reasons }`.
 - **Storage.** `catalog.product_diet_reports` (migration 20261220090000), insert-only (triggers),
   unique (market, product, facts_hash, account), the account id of identity without a key.
-- **Storefront.** The button and the relay allow-list entry come with DA4.
+- **Storefront (DA4).** "Report a mistake" under the product page's Food and nutrition details
+  (`apps/web` `src/product/food-report.tsx`): a signed-in buyer picks one of the six reasons (radio
+  choices, no free text) and the browser sends it through the session relay (POST allow-list entry
+  `catalog/food-facts/reports`) with the session's CSRF token. A guest sees a sign-in link instead.
+  Shown only while the section shows facts (an Offer's facts recorded, or a label panel), so the
+  switch off, a failed read or a product without facts draws nothing. Each refusal has its own
+  words (daily cap, food data off or product gone, session ended, any other failure).
 
 ## Food label photo reading (diet and allergen plan 8b, DA2 part 5, 2026-12-20)
 

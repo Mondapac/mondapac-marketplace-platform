@@ -1364,7 +1364,29 @@
       "match-checking": "These details are being checked, so we can't say yet if this suits your food preferences.",
       "match-unconfirmed": "We can't confirm this suits your food preferences. Check the label.",
       "match-unknown": "We can't check this against your food preferences right now. Check the label.",
-      "match-see": "See details"
+      "match-see": "See details",
+      "report-ask": "Something wrong in these details?",
+      "report": "Report a mistake",
+      "report-sign-in": "Sign in to report it",
+      "report-why": "What is wrong?",
+      "report-reason": {
+        "allergen-not-listed": "An allergen is missing",
+        "allergen-listed-wrongly": "An allergen is listed that it doesn't have",
+        "diet-label-wrong": "A diet label is wrong",
+        "nutrition-wrong": "The nutrition values are wrong",
+        "ingredients-wrong": "The ingredients are wrong",
+        "other": "Something else"
+      },
+      "report-note": "After you report, we hide diet labels and “free from” claims for this product until our team has checked these details with the seller.",
+      "report-send": "Send report",
+      "report-sending": "Sending…",
+      "report-cancel": "Cancel",
+      "report-done": "Thanks. Our team will check these details.",
+      "report-pick": "Choose what is wrong first.",
+      "report-signed-out": "Your session has ended.",
+      "report-limit": "You have sent many reports today. Try again later.",
+      "report-closed": "These details can't be reported right now.",
+      "report-failed": "We could not send that. Try again in a moment."
     }
   },
   "cart": {
