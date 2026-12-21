@@ -414,6 +414,9 @@ describe.each(TEST_MARKETS)(
         engagement: {
           forgetAccount: () => Promise.resolve(ok({ events: 0 })),
         },
+        catalog: {
+          forgetDietReporter: () => Promise.resolve(ok({ reports: 0 })),
+        },
         stepUp: new RecordingStepUp(clock.now()),
       };
     };

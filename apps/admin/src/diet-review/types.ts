@@ -71,8 +71,34 @@ export interface DietReviewFacts {
   readonly energyMismatch: boolean;
 }
 
+/** The buyer report reasons, in the order the storefront offers them. */
+export const DIET_REPORT_REASONS = [
+  'allergen-not-listed',
+  'allergen-listed-wrongly',
+  'diet-label-wrong',
+  'nutrition-wrong',
+  'ingredients-wrong',
+  'other',
+] as const;
+
+/** The API's frequent-reporter rule (catalog FREQUENT_REPORTER_*), named in the page's text. */
+export const FREQUENT_REPORTER_REPORTS = 10;
+export const FREQUENT_REPORTER_WINDOW_DAYS = 7;
+
+/** The buyers' reports of a mistake on a row: counts only, never a buyer. */
+export interface DietBuyerReports {
+  readonly count: number;
+  readonly reasons: Readonly<Record<string, number>>;
+  /** A report of this row reopened facts an admin had approved. */
+  readonly reopenedApproval: boolean;
+  /** Reports from accounts that report a lot now (10 or more in 7 days). */
+  readonly frequentReporters: number;
+}
+
 export interface DietReviewDetail extends DietReviewRow {
   readonly facts: DietReviewFacts | null;
+  /** Absent from an older API answer: read as no reports. */
+  readonly buyerReports?: DietBuyerReports;
   /** Present for an admin holding the approve key only. */
   readonly note?: string | null;
 }

@@ -369,7 +369,8 @@ export interface ExecuteAccountDeletionsOutput {
  * (5) identity erases the account (its subject key destroyed, the row, credential, sessions and
  * links deleted; `already-erased` on a re-run), recording the request id in its audit row; (6)
  * engagement forgets the account and reviews detaches the author of the account's reviews and
- * ratings (they stay as "Former customer", owner decisions ح6 and ن11); (7) one unit deletes the
+ * ratings (they stay as "Former customer", owner decisions ح6 and ن11), and catalog removes the
+ * account id from its reports of a mistake in food facts (the reason codes stay); (7) one unit deletes the
  * account's `customers.addresses` rows and food preferences, closes the request `completed` (only from `executing`, and only this run's claim),
  * and writes the audit row and the outbox event. A failure in a step leaves the request
  * `executing`; the next run after the claim is stale repeats the steps. Orders, tax invoices and
@@ -501,6 +502,11 @@ export async function executeAccountDeletions(
       }
       const detached = await deps.reviews.detachAuthor(context, request.accountId);
       if (!detached.ok) {
+        failed += 1;
+        continue;
+      }
+      const unreported = await deps.catalog.forgetDietReporter(context, request.accountId);
+      if (!unreported.ok) {
         failed += 1;
         continue;
       }

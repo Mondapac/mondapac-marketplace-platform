@@ -26527,6 +26527,19 @@
       "done-approve": "Food facts approved",
       "view-only": "Your role can read this review but not decide it."
     },
+    "buyer-reports": {
+      "title": "{count, plural, one {# buyer report} other {# buyer reports}}",
+      "reopened": "A buyer report put these facts back in review after an admin approved them. Check that the report is fair before you approve again.",
+      "frequent": "{count, plural, one {# report comes from an account that reports a lot ({reports} or more in {days} days).} other {# reports come from accounts that report a lot ({reports} or more in {days} days).}}",
+      "reason": {
+        "allergen-not-listed": "An allergen is not listed",
+        "allergen-listed-wrongly": "An allergen is listed wrongly",
+        "diet-label-wrong": "A diet label is wrong",
+        "nutrition-wrong": "The nutrition panel is wrong",
+        "ingredients-wrong": "The ingredients are wrong",
+        "other": "Something else"
+      }
+    },
     "reject": {
       "title": "Reject these food facts?",
       "body": "Free-from facts and diet labels stay hidden. The seller is told the reason you pick and can correct the facts.",

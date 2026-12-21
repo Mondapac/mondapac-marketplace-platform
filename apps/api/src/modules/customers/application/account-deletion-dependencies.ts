@@ -8,6 +8,7 @@ import type {
   IdentityPeer,
   OrderingPeer,
   ReviewsPeer,
+  CatalogPeer,
   WalletPeer,
 } from './ports/account-deletion-peers';
 import type { AccountDeletionRequestRepository } from './ports/account-deletion-request.repository';
@@ -45,6 +46,8 @@ export interface AccountDeletionDependencies {
   readonly engagement: EngagementPeer;
   /** Detaches the author from the account's reviews and ratings (they stay as "Former customer"). */
   readonly reviews: ReviewsPeer;
+  /** Removes the account id from the account's diet reports (FE-20261220-diet-report-retention-erasure). */
+  readonly catalog: CatalogPeer;
   /**
    * Spends the admin step-up proof of an admin request or cancel once, inside the unit that saves it
    * (package 5c; identity implements it, the same consumer the setting change uses).

@@ -97,7 +97,11 @@ const reads = () =>
   );
 const writes = () => call.mock.calls.filter(([m]) => m === 'POST');
 
-function serve(rows: DietReviewRow[], posts: Record<string, unknown> = {}) {
+function serve(
+  rows: DietReviewRow[],
+  posts: Record<string, unknown> = {},
+  over: Partial<DietReviewDetail> = {},
+) {
   call.mockImplementation((method: string, path: string) => {
     if (method === 'POST') {
       const suffix = Object.keys(posts).find((key) => path.endsWith(key));
@@ -111,7 +115,7 @@ function serve(rows: DietReviewRow[], posts: Record<string, unknown> = {}) {
       return Promise.resolve(
         found === undefined
           ? { ok: false, failure: { status: 404, code: 'diet-review.not-found' } }
-          : { ok: true, status: 200, body: detail(found) },
+          : { ok: true, status: 200, body: detail(found, over) },
       );
     }
     return Promise.resolve({ ok: false, failure: { status: 404, code: 'x' } });
@@ -187,6 +191,82 @@ describe('Diet review page', () => {
     expect(
       await within(await openDrawer()).findByText('Rice crackers 2', { selector: 'h3 *, h3' }),
     ).toBeTruthy();
+  });
+
+  it("shows the buyers' reports per reason and the abuse signal, never a buyer", async () => {
+    serve(
+      [row(1, { reasons: ['buyer-report'] })],
+      {},
+      {
+        buyerReports: {
+          count: 12,
+          reasons: { 'allergen-not-listed': 11, other: 1 },
+          reopenedApproval: true,
+          frequentReporters: 10,
+        },
+      },
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Rice crackers 1' }));
+    const drawer = await openDrawer();
+    expect(await within(drawer).findByRole('heading', { name: '12 buyer reports' })).toBeTruthy();
+    expect(within(drawer).getByText('An allergen is not listed').nextSibling?.textContent).toBe(
+      '11',
+    );
+    expect(within(drawer).getByText('Something else')).toBeTruthy();
+    expect(within(drawer).queryByText('A diet label is wrong')).toBeNull();
+    expect(
+      within(drawer).getByText(/put these facts back in review after an admin approved/),
+    ).toBeTruthy();
+    expect(
+      within(drawer).getByText(/10 reports come from accounts that report a lot/),
+    ).toBeTruthy();
+  });
+
+  it('names one frequent report in the singular, and reads an older answer as no reports', async () => {
+    serve(
+      [row(1, { reasons: ['buyer-report'] })],
+      {},
+      {
+        buyerReports: {
+          count: 2,
+          reasons: { other: 2 },
+          reopenedApproval: false,
+          frequentReporters: 1,
+        },
+      },
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Rice crackers 1' }));
+    const drawer = await openDrawer();
+    expect(
+      await within(drawer).findByText(
+        '1 report comes from an account that reports a lot (10 or more in 7 days).',
+      ),
+    ).toBeTruthy();
+    expect(within(drawer).queryByText(/put these facts back in review/)).toBeNull();
+    cleanup();
+    serve([row(1)]);
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Rice crackers 1' }));
+    const second = await openDrawer();
+    expect(await within(second).findByText('Gluten free')).toBeTruthy();
+    expect(within(second).queryByText(/buyer report/)).toBeNull();
+  });
+
+  it('shows no buyer reports section when no buyer reported', async () => {
+    serve(
+      [row(1)],
+      {},
+      {
+        buyerReports: { count: 0, reasons: {}, reopenedApproval: false, frequentReporters: 0 },
+      },
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Review Rice crackers 1' }));
+    const drawer = await openDrawer();
+    expect(await within(drawer).findByText('Gluten free')).toBeTruthy();
+    expect(within(drawer).queryByText(/buyer report/)).toBeNull();
   });
 
   it('rejects with a reason code chosen in its own dialog', async () => {

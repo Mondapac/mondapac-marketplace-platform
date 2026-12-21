@@ -188,6 +188,13 @@ class Facades {
       return Promise.resolve(ok({ reviews: 1, ratings: 1 }));
     },
   };
+  catalogOk = true;
+  readonly catalog = {
+    forgetDietReporter: (_context: CallContext, accountId: Id<'Account'>) => {
+      this.calls.push(`catalog.forget-reporter:${accountId}`);
+      return Promise.resolve(this.catalogOk ? ok({ reports: 2 }) : err({ code: 'access.denied' }));
+    },
+  };
   readonly engagement = {
     forgetAccount: (_context: CallContext, accountId: Id<'Account'>) => {
       this.calls.push(`engagement.forget:${accountId}`);
@@ -297,6 +304,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       ordering: facades.ordering,
       engagement: facades.engagement,
       reviews: facades.reviews,
+      catalog: facades.catalog,
       stepUp,
     };
   });
@@ -701,6 +709,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
         `identity.erase:${BUYER}`,
         `engagement.forget:${BUYER}`,
         `reviews.detach:${BUYER}`,
+        `catalog.forget-reporter:${BUYER}`,
       ]);
       expect(await addresses.list(market, BUYER)).toEqual([]);
       expect(addresses.locked).toEqual([BUYER]);
@@ -754,6 +763,20 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       staleClaim();
       expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
       expect(rowsOf()[0]?.status).toBe('completed');
+    });
+
+    it("a failed erasure of the buyer's diet reports leaves the request executing", async () => {
+      await due();
+      await seedFood(BUYER);
+      facades.catalogOk = false;
+      expect(await run()).toEqual(ok({ completed: 0, blocked: 0, failed: 1 }));
+      expect(rowsOf()[0]).toMatchObject({ status: 'executing' });
+      // The addresses and food preferences go only after every peer answered.
+      expect(await foodPreferences.find(market, BUYER)).not.toBeNull();
+      facades.catalogOk = true;
+      staleClaim();
+      expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
+      expect(facades.calls.at(-1)).toBe(`catalog.forget-reporter:${BUYER}`);
     });
 
     it('a failed lock-out of the sessions leaves the request executing and erases nothing', async () => {

@@ -2226,8 +2226,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['account_id', 'facts_hash', 'reminded_at', 'source', 'verified_at', 'version'],
     },
-    // Diet and allergen DA2 part 4: a buyer's report of a mistake is insert-only.
-    'catalog.product_diet_reports': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Diet and allergen DA2 part 4: a buyer's report of a mistake; account erasure clears its
+    // account id and the purge deletes it after two years (the table's guard allows only these).
+    'catalog.product_diet_reports': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['account_id'],
+    },
     // Slice 4: a standing moves its probation state and version, never its identity; credits and
     // the category flag change log are insert-only; a category's flags move with their at/by.
     'catalog.seller_review_standings': {

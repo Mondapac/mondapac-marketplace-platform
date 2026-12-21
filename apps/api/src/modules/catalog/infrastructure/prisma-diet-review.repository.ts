@@ -25,6 +25,7 @@ import {
 import type { FoodVerificationSource, FoodVerificationState } from '../domain/food-verification';
 import {
   isDietReportReason,
+  NO_DIET_REPORTS,
   validDietReport,
   type DietReport,
   type DietReportSummary,
@@ -443,12 +444,16 @@ export class PrismaFoodVerificationRepository implements FoodVerificationReposit
   }
 }
 
+/** Account ids per query of the frequent-reporter count. */
+const ACCOUNT_CHUNK = 1_000;
+
 /** The unique of a report (one per account and facts of a product). */
 const REPORT_KEY = 'product_diet_reports_market_id_product_id_facts_hash_accoun_key';
 
 /**
  * {@link DietReportRepository} over Prisma, in the caller's unit. Every `where` leads with the
- * caller's Market. Insert-only: the triggers refuse any UPDATE, DELETE or TRUNCATE.
+ * caller's Market. The table's guard refuses every UPDATE but the erasure of the account id and
+ * every DELETE of a report younger than the retention (migration 20261220150000).
  */
 export class PrismaDietReportRepository implements DietReportRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -471,6 +476,7 @@ export class PrismaDietReportRepository implements DietReportRepository {
             accountId: report.accountId,
             reason: report.reason,
             reviewId: report.reviewId,
+            reopenedApproval: report.reopenedApproval,
             reportedAt: toDate(report.reportedAt),
           },
         ],
@@ -509,25 +515,88 @@ export class PrismaDietReportRepository implements DietReportRepository {
   async summaries(
     market: MarketContext,
     reviewIds: readonly Id<'DietReview'>[],
+    frequent: { readonly reports: number; readonly since: Temporal.Instant },
   ): Promise<ReadonlyMap<Id<'DietReview'>, DietReportSummary>> {
     const result = new Map<Id<'DietReview'>, DietReportSummary>();
     if (reviewIds.length === 0) return result;
-    const groups = await this.prisma.tx(market).catalogProductDietReport.groupBy({
-      by: ['reviewId', 'reason'],
-      where: { marketId: market.marketId, reviewId: { in: [...new Set(reviewIds)] } },
+    const tx = this.prisma.tx(market);
+    const ids = [...new Set(reviewIds)];
+    const groups = await tx.catalogProductDietReport.groupBy({
+      by: ['reviewId', 'reason', 'reopenedApproval'],
+      where: { marketId: market.marketId, reviewId: { in: ids } },
       _count: { _all: true },
-      orderBy: [{ reviewId: 'asc' }, { reason: 'asc' }],
+      orderBy: [{ reviewId: 'asc' }, { reason: 'asc' }, { reopenedApproval: 'asc' }],
     });
     for (const group of groups) {
       if (!isDietReportReason(group.reason)) continue;
       const id = group.reviewId as Id<'DietReview'>;
-      const before = result.get(id) ?? { count: 0, reasons: {} };
+      const before = result.get(id) ?? NO_DIET_REPORTS;
       const count = group._count._all;
       result.set(id, {
+        ...before,
         count: before.count + count,
-        reasons: { ...before.reasons, [group.reason]: count },
+        reasons: { ...before.reasons, [group.reason]: (before.reasons[group.reason] ?? 0) + count },
+        reopenedApproval: before.reopenedApproval || group.reopenedApproval,
       });
     }
+    if (result.size === 0) return result;
+    // The abuse signal: which of the rows' reporters made many reports lately (ids stay here).
+    const reporters = await tx.catalogProductDietReport.findMany({
+      where: { marketId: market.marketId, reviewId: { in: ids }, accountId: { not: null } },
+      select: { reviewId: true, accountId: true },
+    });
+    const accountIds = [...new Set(reporters.map((row) => row.accountId as string))];
+    const frequentIds = new Set<string | null>();
+    // In chunks, so a row many accounts reported never passes the bind-parameter limit.
+    for (let start = 0; start < accountIds.length; start += ACCOUNT_CHUNK) {
+      const busy = await tx.catalogProductDietReport.groupBy({
+        by: ['accountId'],
+        where: {
+          marketId: market.marketId,
+          accountId: { in: accountIds.slice(start, start + ACCOUNT_CHUNK) },
+          reportedAt: { gte: toDate(frequent.since) },
+        },
+        _count: { _all: true },
+        orderBy: { accountId: 'asc' },
+      });
+      for (const row of busy) {
+        if (row._count._all >= frequent.reports) frequentIds.add(row.accountId);
+      }
+    }
+    for (const row of reporters) {
+      if (!frequentIds.has(row.accountId)) continue;
+      const id = row.reviewId as Id<'DietReview'>;
+      const before = result.get(id);
+      if (before === undefined) continue;
+      result.set(id, { ...before, frequentReporters: before.frequentReporters + 1 });
+    }
     return result;
+  }
+
+  async forgetAccount(market: MarketContext, accountId: Id<'Account'>): Promise<number> {
+    const changed = await this.prisma.tx(market).catalogProductDietReport.updateMany({
+      where: { marketId: market.marketId, accountId },
+      data: { accountId: null },
+    });
+    return changed.count;
+  }
+
+  async purgeBefore(
+    market: MarketContext,
+    before: Temporal.Instant,
+    limit: number,
+  ): Promise<number> {
+    const tx = this.prisma.tx(market);
+    const rows = await tx.catalogProductDietReport.findMany({
+      where: { marketId: market.marketId, reportedAt: { lt: toDate(before) } },
+      select: { id: true },
+      orderBy: { reportedAt: 'asc' },
+      take: limit,
+    });
+    if (rows.length === 0) return 0;
+    const deleted = await tx.catalogProductDietReport.deleteMany({
+      where: { marketId: market.marketId, id: { in: rows.map((row) => row.id) } },
+    });
+    return deleted.count;
   }
 }

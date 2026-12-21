@@ -66,7 +66,11 @@ export interface ReportDietMistakeDependencies {
 
 const ATTEMPTS = 3;
 
-type Outcome = 'joined' | 'opened' | 'repeated';
+/**
+ * What a report did, logged as `diet-report.<outcome>` (codes only). `reopened` is the abuse
+ * signal: the report opened a row of facts an admin had approved, so they hide again.
+ */
+type Outcome = 'joined' | 'opened' | 'reopened' | 'repeated';
 
 /**
  * `catalog.report-diet-mistake` (diet and allergen plan section 8, DA2 part 4): a signed-in buyer
@@ -84,7 +88,8 @@ type Outcome = 'joined' | 'opened' | 'repeated';
  *   until an admin decides;
  * - the report is stored with the row it joined or opened (the admin sees counts per reason).
  * The answer never says which of these happened. Codes only in the log: never the buyer, a value
- * or an ingredient.
+ * or an ingredient. A report that opens a row of facts an admin had approved logs
+ * `diet-report.reopened` and is stored with `reopenedApproval` (the abuse signal the admin sees).
  */
 export class ReportDietMistake extends UseCase<
   ReportDietMistakeInput,
@@ -193,6 +198,9 @@ export class ReportDietMistake extends UseCase<
             throw new StaleAggregateError('diet-review', open.state.id);
           }
         }
+        // The abuse signal: these very facts were approved before, and this report hides them again.
+        const reopenedApproval =
+          (await deps.dietReviews.latestDecision(market, productId, hash)) === 'approved';
         const { warnings } = checkFoodFacts(facts, ALLERGEN_CODES);
         const rules = dietReviewReasonsOf({
           facts,
@@ -213,7 +221,7 @@ export class ReportDietMistake extends UseCase<
         // The partial unique refuses a second open row: StaleAggregateError, asked again.
         await deps.dietReviews.insert(market, opened.value);
         review = opened.value;
-        outcome = 'opened';
+        outcome = reopenedApproval ? 'reopened' : 'opened';
       }
       const stored = await deps.dietReports.insert(market, {
         id: deps.ids.next<'DietReport'>(),
@@ -223,11 +231,12 @@ export class ReportDietMistake extends UseCase<
         accountId,
         reason,
         reviewId: review.state.id,
+        reopenedApproval: outcome === 'reopened',
         reportedAt: now,
       });
       // Another request of the same buyer won the unique meanwhile: undo this unit, ask again.
       if (!stored) throw new StaleAggregateError('diet-report', productId);
-      if (outcome === 'opened') {
+      if (outcome === 'opened' || outcome === 'reopened') {
         await deps.outbox.append(context, [
           DietReviewReported.record({
             aggregateId: review.state.id,

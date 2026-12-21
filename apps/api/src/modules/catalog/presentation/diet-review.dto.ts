@@ -86,6 +86,15 @@ export class DietReportSummaryDto {
     description: `Reports per reason code (${DIET_REPORT_REASONS.join(', ')}); absent codes are 0.`,
   })
   reasons!: Record<string, number>;
+  @ApiProperty({
+    description: 'A report of this row reopened food facts an admin had approved before.',
+  })
+  reopenedApproval!: boolean;
+  @ApiProperty({
+    description:
+      'How many of the reports came from accounts with at least 10 reports in the last 7 days (no account is named).',
+  })
+  frequentReporters!: number;
 }
 
 export class DietReviewViewDto extends DietReviewRowDto {

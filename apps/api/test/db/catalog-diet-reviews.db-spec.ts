@@ -339,13 +339,14 @@ describe.each(TEST_MARKETS)(
         policy,
         sellerNames: noNames,
         productApproveProbe: approveProbe,
+        clock,
       }).execute(admin(), { id: row!.id });
       expect(view).toMatchObject({
         ok: true,
         value: {
           facts: { diet: ['gluten-free'], contains: ['soy'], statementComplete: true },
           note: null,
-          buyerReports: { count: 0, reasons: {} },
+          buyerReports: { count: 0, reasons: {}, reopenedApproval: false, frequentReporters: 0 },
         },
       });
       const approve = new AdminDietReviewApprove(gate, decisionDeps());

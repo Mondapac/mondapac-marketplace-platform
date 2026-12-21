@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-diet-report-reporter-list",
+  "area": "catalog",
+  "title": "Buyer diet reports: admin list of accounts that report a lot",
+  "desc": "The Diet review drawer shows how many of a row's reports come from accounts with 10 or more reports in 7 days, never which accounts. A list of such accounts (with the customer page link and a way to stop their reports) is not built: it needs a permission and Hassan's review of showing buyer ids next to allergy-hinting reasons.",
+  "src": "docs/modules/catalog/notes.md (Buyer report of a mistake in food facts)",
+  "date": "2026-12-20",
+  "trig": "The first case of a buyer reporting many products in bad faith",
+  "prio": "متوسط",
+  "status": "موکول"
+}

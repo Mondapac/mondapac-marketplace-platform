@@ -1,5 +1,5 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { heldKeys, type PermissionProbe } from '../../../../platform/list-query';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -11,7 +11,12 @@ import {
   type AdminDietReviewRow,
 } from '../diet-review/diet-review-rows';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
-import type { DietReportSummary } from '../../domain/diet-report';
+import {
+  FREQUENT_REPORTER_REPORTS,
+  FREQUENT_REPORTER_WINDOW_DAYS,
+  NO_DIET_REPORTS,
+  type DietReportSummary,
+} from '../../domain/diet-report';
 import type {
   DietReportRepository,
   DietReviewRepository,
@@ -22,7 +27,10 @@ import type { SellerNamesReader } from '../ports/seller-names.reader';
 export interface AdminDietReviewViewOutput extends AdminDietReviewRow {
   /** The food facts of the row's revision; null when they could not be read. */
   readonly facts: AdminDietReviewFacts | null;
-  /** The buyers' reports of a mistake on this row (DA2 part 4): how many, per reason code. */
+  /**
+   * The buyers' reports of a mistake on this row (DA2 part 4): how many, per reason code, whether
+   * one reopened approved facts, and how many came from accounts that report a lot (no account id).
+   */
   readonly buyerReports: DietReportSummary;
   /** The admin's note, for a caller holding `catalog.product.approve`; else absent. */
   readonly note?: string | null;
@@ -41,6 +49,7 @@ export interface AdminDietReviewViewDependencies {
   readonly policy: CatalogMarketPolicy;
   readonly sellerNames: SellerNamesReader;
   readonly productApproveProbe: PermissionProbe;
+  readonly clock: Clock;
 }
 
 /**
@@ -93,7 +102,10 @@ export class AdminDietReviewView extends UseCase<
           [{ productId: review.state.productId, revisionId: review.state.revisionId }],
           locale,
         );
-        const reports = await deps.dietReports.summaries(market, [review.state.id]);
+        const reports = await deps.dietReports.summaries(market, [review.state.id], {
+          reports: FREQUENT_REPORTER_REPORTS,
+          since: deps.clock.now().subtract({ hours: FREQUENT_REPORTER_WINDOW_DAYS * 24 }),
+        });
         return ok({ review, facts, reports });
       },
       { readOnly: true },
@@ -109,7 +121,7 @@ export class AdminDietReviewView extends UseCase<
     return ok({
       ...row,
       facts: adminDietReviewFactsOf(facts.get(review.state.revisionId)),
-      buyerReports: reports.get(review.state.id) ?? { count: 0, reasons: {} },
+      buyerReports: reports.get(review.state.id) ?? NO_DIET_REPORTS,
       ...(mayDecide ? { note: review.state.note } : {}),
     });
   }

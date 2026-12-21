@@ -909,19 +909,44 @@ before and after can be shown (`FE-20261219-revision-history-category-settings-v
   the rules' reasons (also for facts an admin approved before; an open row of older facts is
   superseded) and `catalog.diet-review-reported.v1` makes search re-index the product, so its
   permissive facts hide until an admin decides. One report is enough: hiding a permissive fact is
-  the safe side (FE-20261220-diet-report-threshold-after-approval; abuse signal
-  FE-20261220-diet-report-abuse-signal; retention and erasure
-  FE-20261220-diet-report-retention-erasure).
+  the safe side (FE-20261220-diet-report-threshold-after-approval).
+- **Abuse signal** (FE-20261220-diet-report-abuse-signal, 2026-12-20). A report that opens a row of
+  facts whose latest decision on the same fingerprint is `approved` is stored with
+  `reopened_approval` and logs `diet-report.reopened` (codes only). The admin view's
+  `buyerReports` adds `reopenedApproval` (a report of the row did that) and `frequentReporters`:
+  how many of the row's reports came from accounts with at least 10 reports in the last 7 days
+  (`FREQUENT_REPORTER_*` in `domain/diet-report.ts`). No account id ever leaves the repository; a
+  list of such accounts is FE-20261220-diet-report-reporter-list. The admin Diet review drawer
+  shows a "Buyer reports" section (per reason, both signals) when a row has reports.
+- **Retention and erasure** (FE-20261220-diet-report-retention-erasure; owner decision 2026-12-20).
+  A report is kept two years (`DIET_REPORT_RETENTION_YEARS`): job `catalog.purge-diet-reports`
+  (every 6 hours per Market, use case of the same name, rule `system`) deletes older reports in
+  units of 500, at most 20 units a run, edge = now minus two calendar years (UTC) and one day. The
+  Diet review rows stay with `buyer-report`; only their counts shrink. Account erasure: the
+  customers deletion job calls `CatalogPrivacyFacade.forgetDietReporter` (use case
+  `catalog.forget-diet-reporter`, rule `system`) after reviews detach the author; it sets
+  `account_id` to NULL on every report of the account in the Market and keeps the reasons (a
+  failure leaves the deletion request `executing`, repeated later). The guard trusts the app for
+  `reported_at` (FE-20261220-diet-report-reported-at-guard).
 - **Rejected facts stay hidden.** `permissiveFactsShown` now hides facts whose latest decision on
   the same fingerprint is `rejected`, also facts the rules alone send to no review.
 - **Seller edits.** When newer facts supersede an open row that holds `buyer-report`, the intake
   opens a row of the new facts with `buyer-report` too: an edit does not clear a report. Exception:
   an edit back to facts an admin already decided opens nothing; that decision stands.
 - **Daily cap.** Best-effort: the count and the insert are two steps, so parallel requests of one
-  account can pass 20 by a few. Each still needs its own facts and product.
+  account can pass 20 by a few. Each still needs its own facts and product. The window is the last
+  24 hours inclusive of its start (`reported_at >= now - 24h`).
+- **Races** (FE-20261220-diet-report-race-tests, tested in `catalog-diet-reports.db-spec.ts`): the
+  same buyer twice at once stores one report and one row; two buyers at once open one row (the
+  loser's insert meets the partial unique, retries and joins it); an open row of older facts is
+  superseded by a report on the newer published facts; an edit back to facts an admin decided
+  supersedes the reported row and opens nothing.
 - **Admin view.** `GET catalog/admin/diet-reviews/:id` answers `buyerReports: { count, reasons }`.
-- **Storage.** `catalog.product_diet_reports` (migration 20261220090000), insert-only (triggers),
-  unique (market, product, facts_hash, account), the account id of identity without a key.
+- **Storage.** `catalog.product_diet_reports` (migration 20261220090000), unique (market, product,
+  facts_hash, account), the account id of identity without a key. Since migration 20261220150000
+  the row trigger `product_diet_reports_guard` refuses every UPDATE but `account_id` to NULL with
+  every other column unchanged, and every DELETE of a report younger than two years (the database's
+  clock); TRUNCATE stays refused. `mondapac_app` holds UPDATE (`account_id`) and DELETE.
 - **Storefront (DA4).** "Report a mistake" under the product page's Food and nutrition details
   (`apps/web` `src/product/food-report.tsx`): a signed-in buyer picks one of the six reasons (radio
   choices, no free text) and the browser sends it through the session relay (POST allow-list entry

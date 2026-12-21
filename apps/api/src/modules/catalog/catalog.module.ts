@@ -390,6 +390,13 @@ import { DietReviewIntake } from './application/use-cases/diet-review-intake.use
 import { FoodVerificationIntake } from './application/use-cases/food-verification-intake.use-case';
 import { SendFoodFactsReminders } from './application/use-cases/send-food-facts-reminders.use-case';
 import { sendFoodFactsRemindersJob } from './presentation/jobs/send-food-facts-reminders.job';
+import { PurgeDietReports } from './application/use-cases/purge-diet-reports.use-case';
+import { purgeDietReportsJob } from './presentation/jobs/purge-diet-reports.job';
+import { ForgetDietReporter } from './application/use-cases/forget-diet-reporter.use-case';
+import {
+  CATALOG_PRIVACY_FACADE,
+  type CatalogPrivacyFacade,
+} from './contracts/catalog-privacy.facade';
 import { OwnFoodVerification } from './application/use-cases/own-food-verification.use-case';
 import { OwnFoodFactsConfirm } from './application/use-cases/own-food-facts-confirm.use-case';
 import { PlatformFoodVerification } from './application/use-cases/platform-food-verification.use-case';
@@ -3273,6 +3280,16 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       outbox: true,
       clock: true,
     }),
+    // Retention and erasure of the buyers' diet reports (FE-20261220-diet-report-retention-erasure).
+    useCaseProvider(PurgeDietReports, { unitOfWork: true, dietReports: true, clock: true }),
+    useCaseProvider(ForgetDietReporter, { unitOfWork: true, dietReports: true }),
+    {
+      provide: CATALOG_PRIVACY_FACADE,
+      inject: [ForgetDietReporter],
+      useFactory: (forget: ForgetDietReporter): CatalogPrivacyFacade => ({
+        forgetDietReporter: (context, accountId) => forget.execute(context, { accountId }),
+      }),
+    },
     useCaseProvider(OwnFoodVerification, {
       unitOfWork: true,
       dietSources: true,
@@ -3325,6 +3342,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       policy: true,
       sellerNames: true,
       productApproveProbe: true,
+      clock: true,
     }),
     useCaseProvider(AdminDietReviewApprove, {
       unitOfWork: true,
@@ -4368,6 +4386,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         SendMissingDetailsEmails,
         SendTopicSuggestionNotices,
         SendFoodFactsReminders,
+        PurgeDietReports,
       ],
       (
         categories: SeedCategoryTree,
@@ -4391,6 +4410,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         missingDetailsEmails: SendMissingDetailsEmails,
         topicSuggestionNotices: SendTopicSuggestionNotices,
         foodFactsReminders: SendFoodFactsReminders,
+        dietReportPurge: PurgeDietReports,
       ) => [
         seedCategoryTreeJob(categories),
         seedAttributesJob(attributes, coreUpgrade),
@@ -4413,6 +4433,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         sendMissingDetailsEmailsJob(missingDetailsEmails),
         sendTopicSuggestionNoticesJob(topicSuggestionNotices),
         sendFoodFactsRemindersJob(foodFactsReminders),
+        purgeDietReportsJob(dietReportPurge),
       ],
     ),
     // Brands v2 phase 4: the result mail of a seller's brand proposal.
@@ -4735,6 +4756,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     },
   ],
   exports: [
+    CATALOG_PRIVACY_FACADE,
     CATALOG_WORK_QUEUE_FACADE,
     CATALOG_FACADE,
     CATALOG_INDEX_FACADE,

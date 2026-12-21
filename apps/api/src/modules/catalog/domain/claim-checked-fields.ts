@@ -766,6 +766,9 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   },
   OfferReviewQueueFailure: { noCustomerText: 'a failure code of the queue read: no text' },
   CatalogWorkQueueFacade: { noCustomerText: 'a facade interface of dashboard counts: no text' },
+  CatalogPrivacyFacade: {
+    noCustomerText: 'a facade interface of account erasure: an account id in, a count out',
+  },
   OfferSearchText: {
     noCustomerText:
       'read copy of the published revision text, already claim-checked when the revision was frozen',

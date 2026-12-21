@@ -1243,24 +1243,27 @@ model CatalogProductFoodVerification {
 }
 
 /// A buyer's report of a mistake in a product's diet and allergen facts (diet and allergen DA2 part
-/// 4). Insert-only (triggers refuse UPDATE, DELETE and TRUNCATE). One report per account and per
-/// set of facts; the daily cap counts an account's reports of the last 24 hours.
+/// 4). The guard trigger allows only the insert, account erasure (account_id to NULL) and the purge
+/// after two years; TRUNCATE is refused. One report per account and per set of facts; the daily cap counts an account's reports of the last 24 hours.
 model CatalogProductDietReport {
-  id         String                   @id @db.Uuid
-  marketId   String                   @map("market_id") @db.VarChar(8)
-  tenantId   String                   @map("tenant_id")
-  productId  String                   @map("product_id") @db.Uuid
+  id               String                   @id @db.Uuid
+  marketId         String                   @map("market_id") @db.VarChar(8)
+  tenantId         String                   @map("tenant_id")
+  productId        String                   @map("product_id") @db.Uuid
   /// `sha256:` and 64 hex digits: the fingerprint of the facts the buyer reported.
-  factsHash  String                   @map("facts_hash")
-  /// The reporting buyer's account (identity owns it; no cross-schema key).
-  accountId  String                   @map("account_id") @db.Uuid
+  factsHash        String                   @map("facts_hash")
+  /// The reporting buyer's account (identity owns it; no cross-schema key); null once the account
+  /// was erased (the reason stays).
+  accountId        String?                  @map("account_id") @db.Uuid
   /// allergen-not-listed | allergen-listed-wrongly | diet-label-wrong | nutrition-wrong | ingredients-wrong | other.
-  reason     String
+  reason           String
   /// The Diet review row the report joined or opened.
-  reviewId   String                   @map("review_id") @db.Uuid
-  reportedAt DateTime                 @map("reported_at") @db.Timestamptz(6)
-  product    CatalogProduct           @relation(fields: [marketId, productId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
-  review     CatalogProductDietReview @relation(fields: [marketId, reviewId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  reviewId         String                   @map("review_id") @db.Uuid
+  /// The report opened a row of facts an admin had approved (the abuse signal).
+  reopenedApproval Boolean                  @default(false) @map("reopened_approval")
+  reportedAt       DateTime                 @map("reported_at") @db.Timestamptz(6)
+  product          CatalogProduct           @relation(fields: [marketId, productId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  review           CatalogProductDietReview @relation(fields: [marketId, reviewId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
   /// One report per account and facts (idempotent).
   @@unique([marketId, productId, factsHash, accountId])
@@ -1268,6 +1271,8 @@ model CatalogProductDietReport {
   @@index([marketId, accountId, reportedAt])
   /// The admin view's summary of a row.
   @@index([marketId, reviewId])
+  /// The retention purge (oldest first).
+  @@index([marketId, reportedAt])
   @@map("product_diet_reports")
   @@schema("catalog")
 }

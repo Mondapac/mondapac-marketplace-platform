@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261220-diet-report-reported-at-guard",
+  "area": "catalog",
+  "title": "Buyer diet reports: database check of reported_at, and a purge that survives clock skew",
+  "desc": "The guard trusts the app for reported_at: a back-dated insert could be deleted at once and miss the daily cap. Add a BEFORE INSERT check (reported_at within a few minutes of now()), with test fixtures that insert old rows another way; and let the purge pick rows by the database clock or log diet-report.purge-refused when the guard refuses (Hassan, PR 2014).",
+  "src": "docs/modules/catalog/notes.md (Buyer report of a mistake in food facts)",
+  "date": "2026-12-20",
+  "trig": "Before the storefront report button is switched on in production",
+  "prio": "متوسط",
+  "status": "موکول"
+}

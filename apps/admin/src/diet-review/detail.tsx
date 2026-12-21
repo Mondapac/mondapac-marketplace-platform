@@ -12,9 +12,13 @@ import { DietReasonChips } from './reason-chips.tsx';
 import {
   API_DIET_REVIEWS,
   DIET_NOTE_MAX,
+  DIET_REPORT_REASONS,
+  FREQUENT_REPORTER_REPORTS,
+  FREQUENT_REPORTER_WINDOW_DAYS,
   DIET_REVIEW_REJECT_REASONS,
   NUTRIENTS,
   dietReviewName,
+  type DietBuyerReports,
   type DietReviewDetail,
   type DietReviewRejectReason,
   type FoodNames,
@@ -39,8 +43,50 @@ function Codes({
 }
 
 /**
+ * The buyers' reports of a mistake on the row: how many, per reason, and the abuse signal (a
+ * report reopened approved facts; reports from accounts that report a lot). Counts only: the page
+ * never learns which buyer reported. Nothing when no buyer reported.
+ */
+function BuyerReports({
+  id,
+  reports,
+}: {
+  readonly id: string;
+  readonly reports: DietBuyerReports;
+}) {
+  const t = useTranslations('diet-review.buyer-reports');
+  if (reports.count === 0) return null;
+  const reasons = DIET_REPORT_REASONS.filter((code) => (reports.reasons[code] ?? 0) > 0);
+  return (
+    <section aria-labelledby={`reports-${id}`} className="flex flex-col gap-2">
+      <h4 id={`reports-${id}`} className="m-0 text-sm font-semibold">
+        {t('title', { count: reports.count })}
+      </h4>
+      {reports.reopenedApproval ? <Banner tone="attention">{t('reopened')}</Banner> : null}
+      {reports.frequentReporters > 0 ? (
+        <Banner tone="attention">
+          {t('frequent', {
+            count: reports.frequentReporters,
+            reports: FREQUENT_REPORTER_REPORTS,
+            days: FREQUENT_REPORTER_WINDOW_DAYS,
+          })}
+        </Banner>
+      ) : null}
+      <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+        {reasons.map((code) => (
+          <div key={code} className="contents">
+            <dt className="text-fg-muted">{t(`reason.${code}`)}</dt>
+            <dd className="m-0 text-end tabular-nums">{reports.reasons[code]}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/**
  * One row of the Diet review queue in the drawer: the product, its store and why it is checked,
- * then the food facts of the revision under review as the admin compares them with the pack label
+ * the buyers' reports of a mistake (when there are any), then the food facts of the revision under review as the admin compares them with the pack label
  * (diet labels, Contains, May contain, the statement flag, the per-100 panel and the ingredients),
  * then Approve (an optional note, kept for admins) and Reject… (a reason code the seller is told,
  * in its own dialog). A decided row shows its decision and, for an admin holding the approve key,
@@ -180,6 +226,10 @@ export function DietReviewDetailView({
           <span className="font-medium">{t('note-saved')}</span> <SafeText text={row.note} />
         </p>
       ) : null}
+
+      {row.buyerReports === undefined ? null : (
+        <BuyerReports id={row.id} reports={row.buyerReports} />
+      )}
 
       <section aria-labelledby={`facts-${row.id}`} className="flex flex-col gap-3">
         <h4 id={`facts-${row.id}`} className="m-0 text-sm font-semibold">
