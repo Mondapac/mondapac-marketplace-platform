@@ -7,6 +7,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { RecordingOutbox } from '../../../../test/support/catalog-tag-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
@@ -42,6 +43,7 @@ import { LiveShowcasesToCheck } from './use-cases/live-showcases-to-check.use-ca
 import { RecordShowcaseHealth } from './use-cases/record-showcase-health.use-case';
 import { ViewLiveShowcasesSystem } from './use-cases/view-live-showcases-system.use-case';
 import { ViewLiveShowcases, type LiveShowcase } from './use-cases/view-live-showcases.use-case';
+import { SyncShowcaseTexts } from './use-cases/sync-showcase-texts.use-case';
 
 // The showcase use cases in memory on both Market fixtures, behind a gate that grants each actor
 // only its own keys (design v5, section 8): a reader sees the library; an editor creates, changes
@@ -135,7 +137,16 @@ describe.each([
   let claimTermsDown: boolean;
   let matchNothing: boolean;
   let claimCalls: number;
+  let outbox: RecordingOutbox;
+  /** The page syncs asked of languages, and its Reviewed texts by language (null: down). */
+  let synced: { prefix: string; texts: readonly { key: string; english: string }[] }[];
+  let translations: Record<string, Record<string, string>> | null;
+  let translationReads: (readonly string[])[];
   beforeEach(() => {
+    outbox = new RecordingOutbox();
+    synced = [];
+    translations = {};
+    translationReads = [];
     clock.set(T0);
     blockedTerms = [];
     claimTermsDown = false;
@@ -169,8 +180,25 @@ describe.each([
       objectStore: undefined as never,
       audit,
       stepUp: undefined as never,
-      outbox: undefined as never,
-      pageTranslations: undefined as never,
+      outbox,
+      pageTranslations: {
+        sync: (_context, prefix, texts) => {
+          synced.push({ prefix, texts });
+          return Promise.resolve({ ok: true });
+        },
+        texts: () => Promise.reject(new Error('not used by showcases')),
+        textsOf: (_context, language, prefixes) => {
+          translationReads.push(prefixes);
+          if (translations === null) return Promise.resolve(null);
+          const all = translations[language];
+          if (all === undefined) return Promise.resolve(null);
+          return Promise.resolve(
+            Object.fromEntries(
+              Object.entries(all).filter(([key]) => prefixes.some((p) => key.startsWith(p))),
+            ),
+          );
+        },
+      },
       pageSeeds: undefined,
       ids: new SequenceIdGenerator(clock),
       clock,
@@ -543,6 +571,117 @@ describe.each([
       unitOfWork.units.length = 0;
       await liveOf([showcase.id]);
       expect(unitOfWork.units).toEqual([{ market: code, options: { readOnly: true } }]);
+    });
+  });
+
+  describe('the translation of its own titles (phase 2, design v5 section 5)', () => {
+    const system = () => testCallContext(market, 'system', `sc-tx-${code.toLowerCase()}-abcd`);
+    const anonymous = () =>
+      testCallContext(market, 'anonymous', `sc-anon-${code.toLowerCase()}-abcd`);
+    const events = () =>
+      outbox.appended
+        .filter((event) => event.type === 'storefront.showcase-texts-changed.v1')
+        .map((event) => ({ id: event.aggregateId, version: event.aggregateVersion }));
+    const syncOf = (showcaseId: string, context = system()) =>
+      run(SyncShowcaseTexts, context, { showcaseId });
+    const titled = {
+      title: 'Weekend deals',
+      subtitle: 'Fresh every Saturday',
+      fallback: { source: { kind: 'new-arrivals' }, title: 'New arrivals' },
+    };
+    const liveIn = (ids: readonly string[], language?: string) =>
+      value<readonly LiveShowcase[]>(
+        run(ViewLiveShowcases, anonymous(), { ids, ...(language ? { language } : {}) }),
+      );
+
+    it('notes a change of the words of a never-published draft, a publish and an archive', async () => {
+      const showcase = await made();
+      // A new showcase has automatic titles: nothing to translate yet.
+      expect(events()).toEqual([]);
+      const first = await value<ShowcaseDetailView>(saved(showcase.id, { config: config(titled) }));
+      expect(events()).toEqual([{ id: showcase.id, version: 2 }]);
+      const live = await published(first);
+      expect(events()).toEqual([
+        { id: showcase.id, version: 2 },
+        { id: showcase.id, version: 3 },
+      ]);
+      // A live showcase's draft words wait for their publish.
+      await value(saved(live.id, { config: config({ ...titled, title: 'Weekend specials' }) }));
+      expect(events()).toHaveLength(2);
+      const copy = await value<ShowcaseDetailView>(
+        run(DuplicateStorefrontShowcase, editor, { showcase: live.id }),
+      );
+      expect(events()[2]).toEqual({ id: copy.id, version: 1 });
+    });
+
+    it('syncs the draft until the first publish, then only the live words, and none once archived', async () => {
+      const showcase = await made();
+      const prefix = `showcase.${showcase.id}.`;
+      expect(await value(syncOf(showcase.id))).toEqual({
+        code: 'storefront.showcase-texts-synced',
+        texts: 0,
+      });
+      const first = await value<ShowcaseDetailView>(saved(showcase.id, { config: config(titled) }));
+      await value(syncOf(showcase.id));
+      expect(synced.at(-1)).toEqual({
+        prefix,
+        texts: [
+          { key: `${prefix}title`, english: 'Weekend deals' },
+          { key: `${prefix}subtitle`, english: 'Fresh every Saturday' },
+          { key: `${prefix}fallback-title`, english: 'New arrivals' },
+        ],
+      });
+      const live = await published(first);
+      await value(
+        saved(live.id, {
+          config: config({ ...titled, title: 'Weekend specials', subtitle: null, fallback: null }),
+        }),
+      );
+      await value(syncOf(showcase.id));
+      // The new draft title has not reached translators: the live words stay.
+      expect(synced.at(-1)!.texts.map((text) => text.english)).toEqual([
+        'Weekend deals',
+        'Fresh every Saturday',
+        'New arrivals',
+      ]);
+      await value(run(ArchiveStorefrontShowcase, admin, { showcase: showcase.id }));
+      await value(syncOf(showcase.id));
+      expect(synced.at(-1)).toEqual({ prefix, texts: [] });
+    });
+
+    it('skips an unknown showcase, and is a job of the system alone', async () => {
+      expect(await value(syncOf(id(0x999)))).toEqual({
+        code: 'storefront.showcase-texts-skipped',
+      });
+      expect(await value(syncOf('not-an-id'))).toEqual({
+        code: 'storefront.showcase-texts-skipped',
+      });
+      expect(await errorOf(syncOf(id(0x999), admin))).toEqual(DENIED);
+      expect(synced).toEqual([]);
+    });
+
+    it('serves only Reviewed translations of its set texts, in one read for the page', async () => {
+      const own = await published(
+        await value<ShowcaseDetailView>(saved((await made()).id, { config: config(titled) })),
+      );
+      const auto = await published(await made('product', 'Automatic'));
+      const at = (key: string) => `showcase.${own.id}.${key}`;
+      translations = { fa: { [at('title')]: 'تخفیف‌های آخر هفته' } };
+      const [mine, automatic] = await liveIn([own.id, auto.id], 'fa');
+      expect(mine!.translated).toEqual({ language: 'fa', title: 'تخفیف‌های آخر هفته' });
+      // The settings stay the English: search chooses what to show.
+      expect(mine!.config.title).toBe('Weekend deals');
+      expect(automatic!.translated).toBeNull();
+      // One read, only for the showcases that have their own words.
+      expect(translationReads).toEqual([[`showcase.${own.id}.`]]);
+
+      // No language, a malformed one, or languages down: English, no read.
+      translationReads = [];
+      expect((await liveIn([own.id]))[0]!.translated).toBeNull();
+      expect((await liveIn([own.id], 'FA!'))[0]!.translated).toBeNull();
+      expect(translationReads).toEqual([]);
+      translations = null;
+      expect((await liveIn([own.id], 'fa'))[0]!.translated).toBeNull();
     });
   });
 

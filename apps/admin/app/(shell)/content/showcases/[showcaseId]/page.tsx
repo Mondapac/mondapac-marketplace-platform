@@ -6,6 +6,7 @@ import { PAGE_EDIT_PERMISSION } from '../../../../../src/content/pages/page-type
 import { ShowcaseEditor } from '../../../../../src/content/showcases/showcase-editor.tsx';
 import {
   SHOWCASE_READ_PERMISSION,
+  SHOWCASE_TRANSLATE_PERMISSION,
   detailPath,
   gatesOf,
   type ShowcaseDetail,
@@ -57,6 +58,7 @@ export default async function ShowcasePage({
         showcase={read.body}
         gates={gatesOf(permissionKeys)}
         canAddToPage={permissionKeys.includes(PAGE_EDIT_PERMISSION)}
+        canTranslate={permissionKeys.includes(SHOWCASE_TRANSLATE_PERMISSION)}
         csrfToken={csrfToken}
         zone={localZone(timezone, marketTimezone)}
       />

@@ -177,6 +177,54 @@ window.fetch = ((input: string) => {
       new Response(JSON.stringify({ filters: [], items: [] }), { status: 200 }),
     );
   }
+  if (path === 'languages/admin/translation-list/languages') {
+    const languages = [
+      {
+        code: 'fa',
+        englishName: 'Persian',
+        nativeName: 'فارسی',
+        direction: 'rtl',
+        state: 'published',
+        percent: 40,
+      },
+      {
+        code: 'ar',
+        englishName: 'Arabic',
+        nativeName: 'العربية',
+        direction: 'rtl',
+        state: 'draft',
+        percent: 0,
+      },
+    ];
+    return Promise.resolve(new Response(JSON.stringify({ languages }), { status: 200 }));
+  }
+  if (path === 'languages/admin/translations') {
+    const language = new URLSearchParams(input.split('?')[1]).get('language');
+    const key = `showcase.${editorDetail.id}.title`;
+    const rows =
+      language === 'fa'
+        ? [
+            {
+              key,
+              english: 'Weekend deals',
+              status: 'reviewed',
+              text: 'پیشنهادهای آخر هفته',
+              version: 2,
+              sensitive: false,
+            },
+          ]
+        : [
+            {
+              key,
+              english: 'Weekend deals',
+              status: 'missing',
+              text: null,
+              version: 0,
+              sensitive: false,
+            },
+          ];
+    return Promise.resolve(new Response(JSON.stringify({ rows }), { status: 200 }));
+  }
   if (path === 'search/admin/showcase-preview') {
     return Promise.resolve(
       new Response(
@@ -268,6 +316,7 @@ createRoot(document.getElementById('root')!).render(
           }
           gates={{ edit: true, pause: true, publish: true }}
           canAddToPage
+          canTranslate
           csrfToken="tok"
           zone="Australia/Brisbane"
         />

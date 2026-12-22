@@ -4820,7 +4820,42 @@
         "fallback-help": "Shows instead when the main source finds fewer than the fewest items. Without one, the showcase is hidden.",
         "fallback-none": "Nothing (hide the showcase)",
         "fallback-kept": "The fallback now set (kept)",
-        "fallback-title": "Fallback title"
+        "fallback-title": "Fallback title",
+        "translations": {
+          "label": "Translations:",
+          "open": "Translations",
+          "loading": "reading…",
+          "failed": "could not be read. Try again shortly.",
+          "no-languages": "the Market has no other language yet.",
+          "automatic": "automatic titles use the site's own translations.",
+          "after-save": "save the draft to translate your own title.",
+          "after-publish": "your own title is translated once it is published.",
+          "no-access": "Translations: your role cannot translate texts.",
+          "language-state": "{language} {status}",
+          "status": {
+            "missing": "missing",
+            "draft": "draft",
+            "reviewed": "reviewed",
+            "needs-approval": "needs approval",
+            "changed": "English changed",
+            "obsolete": "no longer used"
+          },
+          "title": "Title and subtitle in other languages",
+          "kind": {
+            "title": "Title",
+            "subtitle": "Subtitle",
+            "fallback-title": "Title when too few products"
+          },
+          "english": "English:",
+          "add": "Add a translation",
+          "second-person": "A second person approves it",
+          "buyers-note": "Buyers see English until a translation is reviewed. A missing translation does not stop Publish.",
+          "unsaved": "These are the saved texts. Save the draft to translate your changes.",
+          "unsaved-published": "These are the live texts. Your changes are translated after Publish.",
+          "all-translations": "All texts in Content › Translations",
+          "cancel": "Cancel",
+          "save": "Save translations"
+        }
       },
       "preview": {
         "title": "Preview",

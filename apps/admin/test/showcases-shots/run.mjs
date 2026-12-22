@@ -70,6 +70,18 @@ const shots = [
     },
   ],
   [
+    'editor-translations',
+    '#editor',
+    async (p) => {
+      await p.getByText(/Persian reviewed/).waitFor();
+      await p
+        .getByRole('button', { name: /translations/i })
+        .first()
+        .click();
+      await p.getByRole('dialog').waitFor();
+    },
+  ],
+  [
     'add-to-page',
     '#add-to-page',
     async (p) => {

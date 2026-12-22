@@ -4,13 +4,15 @@ import type { OfferHit } from '../../domain/offer-document';
 
 /**
  * The live showcases among the asked ids (storefront's facade, rule `anonymous`), in the order
- * asked; a showcase that is not live is simply absent. `null` when storefront refused or failed:
- * the caller fails closed (`search.unavailable`).
+ * asked; a showcase that is not live is simply absent. With the buyer's `language`, each carries
+ * the Reviewed translations of its own texts. `null` when storefront refused or failed: the caller
+ * fails closed (`search.unavailable`).
  */
 export interface ShowcaseDefinitions {
   live(
     context: CallContext,
     ids: readonly Id<'StorefrontShowcase'>[],
+    language?: string | null,
   ): Promise<readonly LiveShowcase[] | null>;
 
   /** Every live showcase of the Market (the health check; storefront's rule `system`). */

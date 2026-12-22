@@ -43,6 +43,19 @@ export class LanguagesFacadeImplementation implements LanguagesFacade, MarketLan
     }
   }
 
+  async pageTextsOf(
+    context: CallContext,
+    language: string,
+    prefixes: readonly string[],
+  ): Promise<Readonly<Record<string, string>> | null> {
+    try {
+      const result = await this.pages.read.execute(context, { language, prefixes });
+      return result.ok && result.value !== null ? result.value.texts : null;
+    } catch {
+      return null;
+    }
+  }
+
   publishedLanguages(context: CallContext): Promise<readonly string[]> {
     return this.languages(context, 'published');
   }
