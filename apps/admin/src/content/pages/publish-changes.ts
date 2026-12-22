@@ -1,3 +1,4 @@
+import type { Layout, Section } from './layout-types.ts';
 import type { PageDetail, Placement, Placements } from './page-types.ts';
 
 // What a publish changes for buyers (page editor design v5, section 7, sample 10): the draft
@@ -19,10 +20,41 @@ export interface ModuleChange {
 
 export type SettingField = 'title' | 'slug' | 'seo' | 'linked' | 'startsAt' | 'endsAt';
 
+export type SectionChangeKind = 'added' | 'removed' | 'moved' | 'changed' | 'shown' | 'hidden';
+
+/** The section settings a change names, plus `modules` when its columns hold other modules. */
+export type SectionField =
+  | 'preset'
+  | 'width'
+  | 'background'
+  | 'spacing'
+  | 'title'
+  | 'seeAll'
+  | 'showOn'
+  | 'onPhones'
+  | 'modules';
+
+export interface SectionChange {
+  readonly kind: SectionChangeKind;
+  readonly slot: string;
+  readonly section: Section;
+  /** Its place in the slot (from 1): in the draft, or in the published version when removed. */
+  readonly position: number;
+  /** `changed`: the settings that differ. */
+  readonly fields?: readonly SectionField[];
+}
+
 export interface PublishChanges {
   /** The page has never been published: buyers see it for the first time. */
   readonly firstPublish: boolean;
   readonly modules: readonly ModuleChange[];
+  /**
+   * Sections and columns (page editor 2.1). Only a stored draft layout is compared: an implied one
+   * (one section per module) changes nothing the module lines do not already say. A published
+   * version without a layout is read as one section per module, so arranging modules into
+   * sections reads as sections added.
+   */
+  readonly sections: readonly SectionChange[];
   readonly settings: readonly SettingField[];
 }
 
@@ -106,6 +138,87 @@ function slotChanges(
   return changes;
 }
 
+const SECTION_FIELDS: readonly Exclude<SectionField, 'modules'>[] = [
+  'preset',
+  'width',
+  'background',
+  'spacing',
+  'title',
+  'seeAll',
+  'showOn',
+  'onPhones',
+];
+
+function sectionChanges(
+  slot: string,
+  before: readonly Section[],
+  after: readonly Section[],
+): SectionChange[] {
+  const changes: SectionChange[] = [];
+  const oldIndex = new Map(before.map((section, index) => [section.id, index]));
+  const newIds = new Set(after.map((section) => section.id));
+  const common = after.filter((section) => oldIndex.has(section.id));
+  const kept = keptInOrder(common.map((section) => oldIndex.get(section.id)!));
+  const moved = new Set(common.filter((_, index) => !kept.has(index)).map((s) => s.id));
+  after.forEach((section, index) => {
+    const position = index + 1;
+    const old = oldIndex.has(section.id) ? before[oldIndex.get(section.id)!]! : null;
+    if (old === null) {
+      changes.push({ kind: 'added', slot, section, position });
+      return;
+    }
+    if (moved.has(section.id)) changes.push({ kind: 'moved', slot, section, position });
+    if (old.shown !== section.shown) {
+      changes.push({ kind: section.shown ? 'shown' : 'hidden', slot, section, position });
+    }
+    const fields: SectionField[] = SECTION_FIELDS.filter((key) => !same(old[key], section[key]));
+    if (!same(old.columns, section.columns)) fields.push('modules');
+    if (fields.length > 0) changes.push({ kind: 'changed', slot, section, position, fields });
+  });
+  before.forEach((section, index) => {
+    if (!newIds.has(section.id)) {
+      changes.push({ kind: 'removed', slot, section, position: index + 1 });
+    }
+  });
+  return changes;
+}
+
+/**
+ * As buyers saw a page without a layout: one module in one plain column (content width, or narrow
+ * on a legal page; either reads as plain here).
+ */
+const PLAIN: Omit<Section, 'id' | 'columns' | 'width'> = {
+  preset: 'one',
+  background: 'none',
+  spacing: 'normal',
+  title: null,
+  seeAll: null,
+  showOn: 'all',
+  onPhones: 'stack',
+  shown: true,
+};
+const isPlain = (section: Section): boolean =>
+  section.columns.length === 1 &&
+  section.columns[0]!.modules.length <= 1 &&
+  (section.width === 'content' || section.width === 'narrow') &&
+  (Object.keys(PLAIN) as (keyof typeof PLAIN)[]).every((key) => same(section[key], PLAIN[key]));
+
+function layoutChanges(page: PageDetail, order: readonly string[]): SectionChange[] {
+  const draft: Layout | null | undefined = page.draft.layout;
+  if (draft === null || draft === undefined || page.draft.layoutStored !== true) return [];
+  // A first publish already lists every module as added.
+  if (page.published === null) return [];
+  const published = page.published.layout ?? null;
+  return order.flatMap((slot): SectionChange[] => {
+    const after = draft[slot] ?? [];
+    if (published !== null) return sectionChanges(slot, published[slot] ?? [], after);
+    // Arranged for the first time: a section that is not the plain one-module look is new.
+    return after.flatMap((section, index) =>
+      isPlain(section) ? [] : [{ kind: 'added' as const, slot, section, position: index + 1 }],
+    );
+  });
+}
+
 /** The page settings the publish puts live (the draft's pending settings, when it has some). */
 function settingChanges(page: PageDetail): SettingField[] {
   const pending = page.draft.settings;
@@ -135,5 +248,10 @@ export function publishChangesOf(page: PageDetail): PublishChanges {
   const modules = order.flatMap((slot) =>
     slotChanges(slot, published[slot] ?? [], draft[slot] ?? []),
   );
-  return { firstPublish: page.published === null, modules, settings: settingChanges(page) };
+  return {
+    firstPublish: page.published === null,
+    modules,
+    sections: layoutChanges(page, order),
+    settings: settingChanges(page),
+  };
 }

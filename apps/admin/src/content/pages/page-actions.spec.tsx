@@ -12,7 +12,7 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../../api/client.ts';
 import { PageActions, canArchivePage, canPublishPage, redirectProblem } from './page-actions.tsx';
 import type { PageDetail } from './page-types.ts';
-import { ID, page } from './test-data.ts';
+import { ID, layoutPage, page } from './test-data.ts';
 
 const call = vi.mocked(callApi);
 const API = `storefront/admin/pages/${ID}`;
@@ -211,6 +211,33 @@ describe('publish: what changes for buyers', () => {
     expect(screen.getByText('Added')).toBeTruthy();
     // Without showcases on the page the section is not shown.
     expect(screen.queryByText('Showcases on this page')).toBeNull();
+  });
+
+  it('lists a section setting changed (2.1)', () => {
+    const laid = layoutPage();
+    const layout = laid.draft.layout!;
+    mount({
+      ...laid,
+      published: {
+        versionNo: 3,
+        placements: laid.draft.placements,
+        layout: { ...layout, hero: [{ ...layout.hero![0]!, background: 'tint' }] },
+      },
+    });
+    press('Publish');
+    expect(screen.getByText('Section 1 in Hero: background')).toBeTruthy();
+  });
+
+  it('lists a section new to a page published without a layout (2.1)', () => {
+    const laid = layoutPage();
+    mount({
+      ...laid,
+      published: { versionNo: 3, placements: laid.draft.placements, layout: null },
+    });
+    press('Publish');
+    expect(
+      screen.getByText('Section 1, Two columns, two thirds and one third, in Main'),
+    ).toBeTruthy();
   });
 
   it('says a page that was never published is new', () => {

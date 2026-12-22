@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { PageActions } from '../../src/content/pages/page-actions.tsx';
+import type { Section } from '../../src/content/pages/layout-types.ts';
 import type { PageDetail, Placement } from '../../src/content/pages/page-types.ts';
 
 const at = (id: string, module: string, config: Record<string, unknown>, enabled = true) =>
@@ -14,6 +15,19 @@ const hero = at('h1', 'banner', { title: 'Ramadan specials', image: { ref: 'r', 
 const dates = at('b2', 'banner', { title: 'Dates from Queensland', image: { ref: 'q', alt: 'Q' } });
 const shelf = at('s1', 'product-shelf', { title: 'Best sellers', source: { kind: 'bestsellers' } });
 const faq = at('f1', 'faq', { items: [{ question: 'Delivery?', answer: 'Yes' }] });
+const plain = (id: string): Section => ({
+  id,
+  preset: 'one',
+  width: 'content',
+  background: 'none',
+  spacing: 'normal',
+  title: null,
+  seeAll: null,
+  showOn: 'all',
+  onPhones: 'stack',
+  shown: true,
+  columns: [{ modules: [id] }],
+});
 const page: PageDetail = {
   id: 'p1',
   kind: 'dynamic',
@@ -59,6 +73,18 @@ const page: PageDetail = {
       ],
       bottom: [{ ...faq, enabled: false }],
     },
+    // Page editor 2.1: Iftar favourites and the dates banner side by side in one section.
+    layout: {
+      hero: [plain('h1')],
+      main: [
+        { ...plain('m1'), preset: 'halves', columns: [{ modules: ['c1'] }, { modules: ['b2'] }] },
+        plain('c2'),
+        plain('c3'),
+      ],
+      bottom: [plain('f1')],
+    },
+    layoutStored: true,
+    layoutRevision: 2,
   },
   published: {
     versionNo: 2,

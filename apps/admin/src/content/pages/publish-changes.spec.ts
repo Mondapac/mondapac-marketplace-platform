@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PageDetail, Placement } from './page-types.ts';
 import { publishChangesOf } from './publish-changes.ts';
-import { page, placement } from './test-data.ts';
+import { SEC_A, SEC_B, SEC_HERO, layoutPage, page, placement } from './test-data.ts';
 
 const at = (id: string, module = 'banner', config: Record<string, unknown> = {}, enabled = true) =>
   placement({ id, module, config, enabled });
@@ -83,5 +83,62 @@ describe('what a publish changes for buyers', () => {
     });
     expect(changes.modules).toEqual([]);
     expect(changes.settings).toEqual(['title', 'endsAt']);
+  });
+
+  describe('sections and columns (page editor 2.1)', () => {
+    const laid = layoutPage();
+    const draftLayout = laid.draft.layout!;
+    const withPublished = (layout: typeof draftLayout | null) =>
+      publishChangesOf({
+        ...laid,
+        published: { versionNo: 3, placements: laid.draft.placements, layout },
+      });
+    const sectionKinds = (changes: ReturnType<typeof publishChangesOf>) =>
+      changes.sections.map((change) => `${change.kind}:${change.section.id}`);
+
+    it('says nothing when the layout is the published one', () => {
+      const changes = withPublished(draftLayout);
+      expect(changes.sections).toEqual([]);
+      expect(changes.modules).toEqual([]);
+    });
+
+    it('names a section added, removed, moved, hidden and its changed settings', () => {
+      const [a, b] = draftLayout.main!;
+      const published = {
+        ...draftLayout,
+        main: [
+          { ...b!, shown: false },
+          { ...a!, background: 'tint' as const, columns: [{ modules: [] }, { modules: [] }] },
+          { ...a!, id: 'gone' },
+        ],
+      };
+      const changes = withPublished(published);
+      expect(sectionKinds(changes)).toEqual([
+        `moved:${SEC_A}`,
+        `changed:${SEC_A}`,
+        `shown:${SEC_B}`,
+        'removed:gone',
+      ]);
+      expect(changes.sections[1]!.fields).toEqual(['background', 'modules']);
+      expect(changes.sections[3]!.position).toBe(3);
+    });
+
+    it('reads a version without a layout as one plain section per module', () => {
+      const changes = withPublished(null);
+      // Hero and the second main section look as before; the two-column section is new.
+      expect(sectionKinds(changes)).toEqual([`added:${SEC_A}`]);
+      expect(changes.sections.some((change) => change.section.id === SEC_HERO)).toBe(false);
+    });
+
+    it('leaves an implied layout and a first publish to the module lines', () => {
+      expect(
+        publishChangesOf({
+          ...laid,
+          draft: { ...laid.draft, layoutStored: false },
+          published: { versionNo: 3, placements: {}, layout: null },
+        }).sections,
+      ).toEqual([]);
+      expect(publishChangesOf(laid).sections).toEqual([]);
+    });
   });
 });

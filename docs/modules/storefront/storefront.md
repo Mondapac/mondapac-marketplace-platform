@@ -845,4 +845,7 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   with the published version (`publish-changes.ts`: added, removed, moved, changed with the setting names,
   shown, hidden; page settings), and "Showcases on this page" reads each showcase's detail (read key): a
   publishable draft gets the checkbox, an ended or archived one says buyers see nothing there, one with a
-  blocking check stays a draft. Sections and columns join the change list when the layout lands (2.1).
+  blocking check stays a draft. Sections and columns (2.1) are in the change list too: with a stored
+  draft layout, sections are compared by id (added with their layout, removed, moved, shown, hidden,
+  changed with the setting names, "modules in its columns"); a published version without a layout
+  reads as one plain section per module, so only sections that look different are listed as added.

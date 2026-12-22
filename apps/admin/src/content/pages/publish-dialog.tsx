@@ -8,7 +8,7 @@ import { shortDateInZone } from '../../shared/format.ts';
 import { ShowcaseStatusBadge } from '../showcases/showcase-labels.tsx';
 import { summaryOf } from './module-summary.ts';
 import { detailRef, pageApiPath, publishPath, type PageDetail } from './page-types.ts';
-import { publishChangesOf, type ModuleChange } from './publish-changes.ts';
+import { publishChangesOf, type ModuleChange, type SectionChange } from './publish-changes.ts';
 import { usePublishShowcases, type PublishShowcaseRow } from './publish-showcases.ts';
 import {
   STALE_CODES,
@@ -201,7 +201,36 @@ function ChangesSection({
     }
     return p(`line-${change.kind}`, { what, where });
   };
-  const nothing = changes.modules.length === 0 && changes.settings.length === 0;
+  const layout = useTranslations('content.pages.editor.layout');
+  const describeSection = (change: SectionChange): string => {
+    const title = change.section.title?.trim() ?? '';
+    const what =
+      title === ''
+        ? p('section-numbered', { number: change.position })
+        : p('section-named', { title });
+    const where = slots.has(change.slot) ? slots(change.slot) : change.slot;
+    if (change.kind === 'changed') {
+      const list = (change.fields ?? []).map((key) =>
+        key === 'preset'
+          ? p('section-field-preset', { preset: layout(`preset.${change.section.preset}`) })
+          : p(`section-field-${key}`),
+      );
+      return p('line-section-changed', { what, where, fields: list.join(', ') });
+    }
+    if (change.kind === 'moved') {
+      return p('line-moved', { what, where, position: change.position });
+    }
+    if (change.kind === 'added') {
+      return p('line-section-added', {
+        what,
+        where,
+        preset: layout(`preset.${change.section.preset}`),
+      });
+    }
+    return p(`line-${change.kind}`, { what, where });
+  };
+  const nothing =
+    changes.modules.length === 0 && changes.sections.length === 0 && changes.settings.length === 0;
   return (
     <section aria-labelledby="publish-changes" className="flex flex-col gap-2">
       <h3 id="publish-changes" className="text-sm font-semibold text-fg">
@@ -221,6 +250,17 @@ function ChangesSection({
                 {p(`kind-${change.kind}`)}
               </span>
               <span className="min-w-0 break-words">{describe(change)}</span>
+            </li>
+          ))}
+          {changes.sections.map((change) => (
+            <li
+              key={`section:${change.kind}:${change.slot}:${change.section.id}`}
+              className="flex items-baseline gap-2 text-sm text-fg"
+            >
+              <span className="w-20 shrink-0 font-medium text-fg-muted">
+                {p(`kind-${change.kind}`)}
+              </span>
+              <span className="min-w-0 break-words">{describeSection(change)}</span>
             </li>
           ))}
           {changes.settings.length === 0 ? null : (
