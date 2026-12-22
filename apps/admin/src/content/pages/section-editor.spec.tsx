@@ -174,7 +174,7 @@ describe('the section editor', () => {
       within(section('Section 1')).getByRole('button', { name: /^Section actions for/u }),
     );
     fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }));
-    fireEvent.click(await screen.findByRole('button', { name: /^Undo: Changing/u }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Undo: Section change/u }));
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
     expect(call.mock.calls[1]![2]).toMatchObject({ layoutRevision: 5, layout: original });
   });
