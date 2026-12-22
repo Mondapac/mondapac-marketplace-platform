@@ -9,7 +9,7 @@ import { messageOf, useShowcaseCommand, type CommandProblem } from './showcase-c
 import {
   NAME_MAX,
   SHOWCASES_API_PATH,
-  SHOWCASE_CONTENTS,
+  CREATABLE_CONTENTS,
   detailPath,
   showcasePath,
   type ShowcaseCommand,
@@ -80,7 +80,7 @@ export function ShowcaseConfirmDialog({
               {t('cancel')}
             </Button>
             <Button
-              variant={kind === 'archive' || kind === 'pause' ? 'destructive-solid' : 'primary'}
+              variant={kind === 'archive' ? 'destructive-solid' : 'primary'}
               loading={command.pending}
               onClick={() => void confirm()}
             >
@@ -125,6 +125,7 @@ export function ShowcasePublishDialog({
   const [load, setLoad] = useState<Load>('loading');
   const [detail, setDetail] = useState<ShowcaseDetail | null>(null);
   const latest = useRef(0);
+  const cancelButton = useRef<HTMLButtonElement>(null);
 
   const read = useCallback(async () => {
     const ticket = ++latest.current;
@@ -173,13 +174,19 @@ export function ShowcasePublishDialog({
     <Dialog
       open
       title={t('title', { name: showcase.name })}
+      initialFocus={cancelButton}
       onClose={close}
       actions={
         stale ? (
           <Button onClick={close}>{td('close')}</Button>
         ) : (
           <>
-            <Button variant="secondary" onClick={close} disabled={command.pending}>
+            <Button
+              ref={cancelButton}
+              variant="secondary"
+              onClick={close}
+              disabled={command.pending}
+            >
               {td('cancel')}
             </Button>
             <Button
@@ -331,7 +338,7 @@ export function ShowcaseCreateDialog({
           legend={t('content')}
           name="showcase-content"
           value={content}
-          options={SHOWCASE_CONTENTS.map((value) => ({
+          options={CREATABLE_CONTENTS.map((value) => ({
             value,
             label: tc(value),
             help: t(`content-help.${value}`),

@@ -691,6 +691,13 @@ describe.each([
         query: { ids: '01990000-0000-7000-8000-0000000000aa' },
       });
       expect(missing).toMatchObject({ ok: false, error: NOT_FOUND });
+      expect(await exporter.execute(reader, { query: { ids: 'not-an-id' } })).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed' },
+      });
+      expect(await exporter.execute(reader, { query: { format: 'pdf' } })).toMatchObject({
+        ok: false,
+      });
       expect(await exporter.execute(reader, { query: { html: '1' } })).toMatchObject({
         ok: false,
       });

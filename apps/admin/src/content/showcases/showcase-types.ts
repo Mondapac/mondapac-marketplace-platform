@@ -26,6 +26,12 @@ export const detailPath = (showcaseId: string): string => `${SHOWCASES_API_PATH}
 
 export const SHOWCASE_CONTENTS = ['product', 'brand', 'category'] as const;
 export type ShowcaseContent = (typeof SHOWCASE_CONTENTS)[number];
+/**
+ * What a new showcase can show for now. Brand and category showcases open for choice once their
+ * preview and buyer read are built (phase 1 step 3 part 2), so no admin makes one that cannot be
+ * previewed or shown.
+ */
+export const CREATABLE_CONTENTS: readonly ShowcaseContent[] = ['product'];
 export const SHOWCASE_LAYOUTS = [
   'carousel',
   'grid',

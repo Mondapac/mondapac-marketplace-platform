@@ -4310,7 +4310,7 @@
           "brand": "Brand logos in a tile row.",
           "category": "Categories as tiles or in a grid."
         },
-        "content-note": "This cannot be changed after the showcase is created.",
+        "content-note": "Brand and category showcases come later. What a showcase shows cannot be changed after it is created.",
         "action": "Create showcase",
         "cancel": "Cancel",
         "invalid": "The name is not valid. Use up to 80 characters.",
@@ -4456,7 +4456,9 @@
         "stale": "That showcase changed while you were looking at it. The list shows it as it is now.",
         "pages": {
           "none": "Not on a page",
-          "some": "{live, plural, =0 {} other {# live}}{live, plural, =0 {} other {, }}{draft, plural, =0 {} other {# in draft}}"
+          "live": "{live} live",
+          "draft": "{draft} in draft",
+          "both": "{live} live, {draft} in draft"
         }
       },
       "bulk-dialog": {
@@ -4473,6 +4475,8 @@
           "none": "All the ticked showcases are archived already."
         },
         "more": "and {count} more",
+        "progress": "Working: {done} of {total} done.",
+        "failed-item": "{name}: {reason}",
         "result": "{done, plural, =0 {Nothing was changed.} one {# showcase was changed.} other {# showcases were changed.}} {failed, plural, =0 {} one {# could not be changed and stays as it was.} other {# could not be changed and stay as they were.}}",
         "cancel": "Cancel",
         "close": "Close"

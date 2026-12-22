@@ -188,7 +188,11 @@ export function ShowcasesList({
             cell: (row) =>
               row.publishedPages + row.draftPages === 0
                 ? tl('pages.none')
-                : tl('pages.some', { live: row.publishedPages, draft: row.draftPages }),
+                : row.draftPages === 0
+                  ? tl('pages.live', { live: row.publishedPages })
+                  : row.publishedPages === 0
+                    ? tl('pages.draft', { draft: row.draftPages })
+                    : tl('pages.both', { live: row.publishedPages, draft: row.draftPages }),
           };
         case 'window':
           return {
