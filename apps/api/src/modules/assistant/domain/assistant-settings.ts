@@ -54,6 +54,12 @@ export interface AssistantSettings {
    * a basket card (`plan_basket`). Off by default; it adds nothing to a cart by itself.
    */
   readonly basketProposals: boolean;
+  /**
+   * "Diet and allergy basket" (stage 5): a basket plan may leave out products by the buyer's
+   * allergens and diets, read only from catalog's recorded facts, and a signed-in buyer's saved
+   * food preferences (DA5) are applied to it. Off by default; works only with `basketProposals`.
+   */
+  readonly dietBasket: boolean;
   /** null: the storefront shows its own default welcome text. */
   readonly welcomeText: string | null;
 }
@@ -70,6 +76,7 @@ export const SETTING_FIELDS = [
   'replyLanguage',
   'supportHandoff',
   'basketProposals',
+  'dietBasket',
   'welcomeText',
 ] as const satisfies readonly (keyof AssistantSettings)[];
 
@@ -86,6 +93,7 @@ export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings = Object.freeze({
   replyLanguage: 'buyer',
   supportHandoff: 'email-link',
   basketProposals: false,
+  dietBasket: false,
   welcomeText: null,
 });
 
@@ -194,6 +202,9 @@ export function parseAssistantSettings(
   }
   const basketProposals = raw.basketProposals;
   if (typeof basketProposals !== 'boolean') errors.push({ path: 'basketProposals', code: 'type' });
+  // Absent reads as off: a panel that predates the switch still saves (Hassan, PR 2060).
+  const dietBasket = raw.dietBasket === undefined ? false : raw.dietBasket;
+  if (typeof dietBasket !== 'boolean') errors.push({ path: 'dietBasket', code: 'type' });
   const welcome = parseWelcomeText(raw.welcomeText);
   if (!welcome.ok) errors.push(welcome.error);
 
@@ -210,6 +221,7 @@ export function parseAssistantSettings(
     replyLanguage,
     supportHandoff,
     basketProposals: basketProposals as boolean,
+    dietBasket: dietBasket as boolean,
     welcomeText: welcome.ok ? welcome.value : null,
   });
 }

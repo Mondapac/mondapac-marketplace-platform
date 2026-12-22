@@ -371,6 +371,46 @@ not sent to the model and, if the model asks for it anyway, the call is refused 
   options for weight and volume lines; a line's options come from at most 6 search results;
   coverage in single-store mode is therefore judged on those results; a product whose name only contains the line's word inside a longer word is an option, not a pick. Stage 2 adds `cheapest`.
 
+## Diet and allergy basket (stage 5, S5-B)
+
+Source: stages 2-5 build brief (Stage 5 and its 18 Dec update), diet and allergen plan sections 7
+and 11. Off by default: the admin switch "Diet and allergy basket" (`dietBasket`, versioned like
+the other fields; migration `20261222150000`). It works only together with "Basket proposals from a
+list" and only while the Market shows food facts to buyers (`food-buyer-display`, DA5); otherwise
+nothing below runs and `plan_basket` plans as in stage 1.
+- **Tool** `plan_basket` gains `diet { avoid_allergens?, diets?, relax? }`, declared to the model
+  only while the switch is on (a call with `diet` is refused while it is off). Codes only, from fixed
+  lists: allergens are the platform's `ALLERGEN_CODES` plus the group `tree-nuts`; diets are
+  `DECLARED_DIETS` plus `COMPUTED_DIETS` (no keto: low-carb; halal is never a diet here, only the
+  certification badge). The switch reaches the tool from the Market's settings, never the model.
+- **Constraint** `domain/diet-constraint.ts` (pure): the signed-in buyer's saved food preferences
+  (customers `ownFoodPreferences`, DA5, kept with consent; read with the buyer's own context) plus
+  what the buyer asks in this conversation. A saved **allergy is never relaxed**; a saved
+  preference or diet is applied unless the buyer asks to relax it for this list (`relax`). What the
+  buyer asks now always counts as an allergy. With the switch on, a saved profile applies even when
+  the buyer asks for no diet. Guests have no profile: the constraint lives in the conversation.
+- **Filter**, before the planner: every search result of every line is checked against catalog's
+  `dietFacts` (fail closed). An Offer is kept only when no avoided allergen (each member of a group)
+  is in `contains` or `mayContain`, every avoided allergen is in the reviewed, complete statement's
+  `freeFrom`, and every wanted diet is on the reviewed facts. Facts missing, not recorded, not
+  reviewed or not complete mean "left out" (`not-recorded`), never "free from". The planner, its
+  alternatives and its options see only what is kept, so a left-out product is never picked,
+  offered or swapped in. The kept candidates are the same objects (stage 2 fields pass through).
+- **Failure**: an unreadable profile (signed in) or any unreadable `dietFacts` batch fails the plan
+  (`tool-failed`); a diet asked while the Market shows no food facts answers "not available"
+  without a card.
+- **Card**: `basket-proposal` gains `diet` (only when a filter applied): `allergens [{ code, level,
+  source }]`, `diets [{ code, source }]`, `relaxed`, `excludedNotRecorded`, `excludedNotMatching`
+  (distinct products), `filteredLines`, `profile` (`used`, `none`: signed in with nothing saved,
+  `guest`) and `checkLabel: true` (the widget's fixed "check the label on the pack" line). Labels
+  come from the storefront's food vocabulary.
+- **Model** reads counts only (left out for missing data, left out as not matching), never which
+  product fits what; the instructions forbid saying a product is free of anything, safe or fits a
+  diet, and the reply guard still removes diet and allergy claims. Prompt version `buyer-assistant-6`.
+- Not built here: the widget chips and the profile prompt (S5-F), the admin row, saving the
+  buyer's words as a profile from the chat (FE-20261219-food-preferences-assistant-consent), and a
+  certified-vegan badge on basket lines (FE-20261222-diet-basket-vegan-badge).
+
 ## Storefront wiring (stage 0, F1; `apps/web`)
 
 - **Path.** The widget talks to the API through the buyer relay (`app/api/[...path]`, same

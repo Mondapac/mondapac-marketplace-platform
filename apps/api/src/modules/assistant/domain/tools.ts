@@ -12,6 +12,12 @@ import type { Scope } from './assistant-settings';
 import { isClaimFree } from './reply-guard';
 import { BASKET_UNITS, type BasketUnit } from './pack-size';
 import { MAX_BASKET_ITEMS, type BasketItem } from './plan-basket';
+import {
+  AVOIDABLE_ALLERGENS,
+  BASKET_DIETS,
+  MAX_DIET_CODES,
+  type DietRequest,
+} from './diet-constraint';
 
 /** The storefront pages the assistant can send the buyer to; the path is built by code (R9). */
 export const SITE_PAGES = [
@@ -55,7 +61,17 @@ export type ToolRequest =
   | { readonly tool: 'suggest_cart_change'; readonly change: CartChange | null }
   | { readonly tool: 'get_cart' }
   | { readonly tool: 'open_support_form' }
-  | { readonly tool: 'plan_basket'; readonly items: readonly BasketItem[] };
+  | {
+      readonly tool: 'plan_basket';
+      readonly items: readonly BasketItem[];
+      /** The buyer's diet wishes in this conversation (stage 5); null when none were passed. */
+      readonly diet: DietRequest | null;
+      /**
+       * Whether the Market's "Diet and allergy basket" switch is on for this run. Never from the
+       * model: the parser sets false and the conversation sets the Market's setting.
+       */
+      readonly dietBasket: boolean;
+    };
 
 /** A cart change the model proposes; the server checks it and builds the card (never applies it). */
 export type CartChange =
@@ -306,6 +322,7 @@ const CART_DECLARATIONS: readonly ToolDeclaration[] = Object.freeze([
 export function toolDeclarationsFor(
   scope: Scope,
   basketProposals: boolean,
+  dietBasket = false,
 ): readonly ToolDeclaration[] {
   const scoped =
     scope !== 'cart-suggestions'
@@ -313,7 +330,81 @@ export function toolDeclarationsFor(
       : TOOL_DECLARATIONS.flatMap((tool) =>
           tool.name === 'suggest_cart_change' ? CART_DECLARATIONS : [tool],
         );
-  return basketProposals ? scoped : scoped.filter((tool) => tool.name !== 'plan_basket');
+  if (!basketProposals) return scoped.filter((tool) => tool.name !== 'plan_basket');
+  return dietBasket
+    ? scoped.map((tool) => (tool.name === 'plan_basket' ? withDiet(tool) : tool))
+    : scoped;
+}
+
+/**
+ * `plan_basket` with its `diet` field, only while the Market's "Diet and allergy basket" switch is
+ * on (stage 5). Codes only, from fixed lists: the server filters by catalog's recorded facts.
+ */
+function withDiet(tool: ToolDeclaration): ToolDeclaration {
+  const schema = tool.inputSchema as {
+    readonly properties: Readonly<Record<string, unknown>>;
+  } & Readonly<Record<string, unknown>>;
+  return {
+    ...tool,
+    description:
+      `${tool.description} If the buyer asks to avoid allergens or wants a diet, pass them in diet ` +
+      '(codes only). The server leaves out every product whose recorded facts do not show it fits, ' +
+      'and the card shows the filters; never say a product is free of anything or fits a diet.',
+    inputSchema: {
+      ...schema,
+      properties: {
+        ...schema.properties,
+        diet: {
+          type: 'object',
+          properties: {
+            avoid_allergens: {
+              type: 'array',
+              maxItems: MAX_DIET_CODES,
+              items: { type: 'string', enum: [...AVOIDABLE_ALLERGENS] },
+            },
+            diets: {
+              type: 'array',
+              maxItems: BASKET_DIETS.length,
+              items: { type: 'string', enum: [...BASKET_DIETS] },
+            },
+            relax: {
+              type: 'array',
+              description:
+                "Saved preferences the buyer asked to set aside for this list only, in the buyer's " +
+                'words. An allergy is never set aside.',
+              maxItems: MAX_DIET_CODES,
+              items: { type: 'string', enum: [...AVOIDABLE_ALLERGENS, ...BASKET_DIETS] },
+            },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+  };
+}
+
+/** A list of codes from one fixed list, without repeats; undefined when it does not fit. */
+function codesOf(value: unknown, allowed: readonly string[]): readonly string[] | undefined {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > MAX_DIET_CODES) return undefined;
+  if (!value.every((code) => typeof code === 'string' && allowed.includes(code))) return undefined;
+  return [...new Set(value as string[])];
+}
+
+/** The `diet` field of `plan_basket`, checked; undefined when it does not fit (the call is refused). */
+function parseDiet(value: unknown): DietRequest | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const fields = value as Record<string, unknown>;
+  if (Object.keys(fields).some((key) => !['avoid_allergens', 'diets', 'relax'].includes(key))) {
+    return undefined;
+  }
+  const avoidAllergens = codesOf(fields.avoid_allergens, AVOIDABLE_ALLERGENS);
+  const diets = codesOf(fields.diets, BASKET_DIETS);
+  const relax = codesOf(fields.relax, [...AVOIDABLE_ALLERGENS, ...BASKET_DIETS]);
+  if (avoidAllergens === undefined || diets === undefined || relax === undefined) return undefined;
+  if (avoidAllergens.length + diets.length + relax.length === 0) return null;
+  return { avoidAllergens, diets, relax };
 }
 
 const QUANTITY = /^[1-9][0-9]{0,2}$/;
@@ -412,8 +503,10 @@ export function parseToolCall(
       const raw = fields.items;
       if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_BASKET_ITEMS) return null;
       const items = raw.map(parsePlanItem);
+      const diet = parseDiet(fields.diet);
+      if (diet === undefined) return null;
       return items.every((item): item is BasketItem => item !== null)
-        ? { tool: name, items }
+        ? { tool: name, items, diet, dietBasket: false }
         : null;
     }
     case 'list_categories':

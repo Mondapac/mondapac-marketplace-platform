@@ -1,5 +1,5 @@
 import { money, ok, err, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
   testAuthenticatedActor,
   testCallContext,
@@ -11,7 +11,15 @@ import type { BasketSources } from '../application/ports/basket-sources';
 import type { SellUnit } from '../domain/basket-units';
 import type { BasketCandidate, CartMode } from '../domain/plan-basket';
 import type { ToolRequest } from '../domain/tools';
+import type { DietFacts, DietRequest, SavedFoodProfile } from '../domain/diet-constraint';
 import { BasketAssistantTools } from './basket-assistant-tools';
+
+/** Food reads of a plan without a diet: never called (a call is a test failure). */
+const NO_FOOD: Pick<BasketSources, 'dietFacts' | 'foodProfile' | 'foodDisplay'> = {
+  dietFacts: () => Promise.reject(new Error('dietFacts read without a diet')),
+  foodProfile: () => Promise.reject(new Error('profile read without a diet')),
+  foodDisplay: () => Promise.reject(new Error('display read without a diet')),
+};
 
 const cand = (
   offer: string,
@@ -64,12 +72,15 @@ describe.each(TEST_MARKET_IDS)('BasketAssistantTools in market %s', (marketCode)
       );
     },
     cartMode: () => Promise.resolve(mode),
+    ...NO_FOOD,
   };
   const tools = (timeoutMs?: number) => new BasketAssistantTools(inner, sources, timeoutMs);
   const plan = (
     items: { text: string; quantity: number; unit?: 'kg' | 'each' }[],
   ): ToolRequest => ({
     tool: 'plan_basket',
+    diet: null,
+    dietBasket: false,
     items: items.map((item) => ({ unit: null, ...item })),
   });
 
@@ -165,6 +176,7 @@ describe.each(TEST_MARKET_IDS)('BasketAssistantTools in market %s', (marketCode)
       candidates: () => new Promise(() => undefined),
       units: () => Promise.resolve(err({ code: 'unavailable' as const })),
       cartMode: () => Promise.resolve('multi-store'),
+      ...NO_FOOD,
     };
     const outcome = await new BasketAssistantTools(inner, slow, 5).run(
       context,
@@ -214,12 +226,15 @@ describe('BasketAssistantTools sell units', () => {
   };
   const one: ToolRequest = {
     tool: 'plan_basket',
+    diet: null,
+    dietBasket: false,
     items: [{ text: 'rice', quantity: 1, unit: null }],
   };
   const sources = (units: BasketSources['units']): BasketSources => ({
     candidates: () => Promise.resolve(ok([cand('o1', 'A', 'Rice', 500, 'AUD')])),
     units,
     cartMode: () => Promise.resolve('multi-store'),
+    ...NO_FOOD,
   });
 
   it('still returns the card, with no unit, when the unit read is too slow', async () => {
@@ -252,6 +267,8 @@ describe('BasketAssistantTools load limits', () => {
   };
   const one: ToolRequest = {
     tool: 'plan_basket',
+    diet: null,
+    dietBasket: false,
     items: [{ text: 'rice', quantity: 1, unit: null }],
   };
 
@@ -264,6 +281,7 @@ describe('BasketAssistantTools load limits', () => {
         }),
       units: () => Promise.resolve(err({ code: 'unavailable' as const })),
       cartMode: () => Promise.resolve('multi-store'),
+      ...NO_FOOD,
     };
     const tools = new BasketAssistantTools(inner, slow, 5_000);
     const market = testMarketContext('AU', 'default');
@@ -297,6 +315,7 @@ describe('BasketAssistantTools load limits', () => {
         }),
       units: () => Promise.resolve(err({ code: 'unavailable' as const })),
       cartMode: () => Promise.resolve('multi-store'),
+      ...NO_FOOD,
     };
     const tools = new BasketAssistantTools(inner, slow, 5_000);
     const market = testMarketContext('AU', 'default');
@@ -329,6 +348,7 @@ describe('BasketAssistantTools load limits', () => {
         }),
       units: () => Promise.resolve(err({ code: 'unavailable' as const })),
       cartMode: () => Promise.resolve('multi-store'),
+      ...NO_FOOD,
     };
     const tools = new BasketAssistantTools(inner, slow, 5_000);
     const running = Array.from({ length: 4 }, () => tools.run(context, one));
@@ -353,9 +373,12 @@ describe('BasketAssistantTools load limits', () => {
       },
       units: () => Promise.resolve(err({ code: 'unavailable' as const })),
       cartMode: () => Promise.resolve('multi-store'),
+      ...NO_FOOD,
     };
     const many: ToolRequest = {
       tool: 'plan_basket',
+      diet: null,
+      dietBasket: false,
       items: Array.from({ length: 40 }, (_, index) => ({
         text: `item ${index}x`,
         quantity: 1,
@@ -366,5 +389,149 @@ describe('BasketAssistantTools load limits', () => {
     expect(outcome.isError).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(searches).toBeLessThan(40);
+  });
+});
+
+describe.each(TEST_MARKET_IDS)('BasketAssistantTools diet basket in market %s', (marketCode) => {
+  const market = testMarketContext(marketCode, 'default');
+  const guest: CallContext = testCallContext(market, 'anonymous');
+  const buyer: CallContext = testCallContext(
+    market,
+    testAuthenticatedActor(market, {
+      population: 'customer',
+      accountId: idOf<'Account'>(7),
+      sessionId: idOf<'Session'>(7),
+      sellerId: null,
+    }),
+  );
+  const currency = marketCode === 'ZZ' ? 'JPY' : 'AUD';
+  const inner: AssistantTools = {
+    run: () => Promise.resolve({ forModel: '{}', isError: false, cards: [], notices: [] }),
+  };
+  const clean = {
+    recorded: true as const,
+    reviewed: true,
+    contains: [],
+    mayContain: [],
+    statementComplete: true,
+    freeFrom: ['peanut', 'milk', 'sesame'],
+    diets: ['vegetarian'],
+  };
+  let display = true;
+  let profile: Result<SavedFoodProfile | null, { code: 'unavailable' }> = ok(null);
+  let facts: Result<ReadonlyMap<string, DietFacts>, { code: 'unavailable' }> = ok(new Map());
+  const factReads: string[][] = [];
+  const profileReads: CallContext[] = [];
+  const sources: BasketSources = {
+    candidates: () =>
+      Promise.resolve(
+        ok([cand('o1', 'A', 'Bread', 300, currency), cand('o2', 'A', 'Bread', 400, currency)]),
+      ),
+    units: () => Promise.resolve(err({ code: 'unavailable' as const })),
+    cartMode: () => Promise.resolve('multi-store'),
+    dietFacts: (_context, offerIds) => {
+      factReads.push([...offerIds]);
+      return Promise.resolve(facts);
+    },
+    foodProfile: (context) => {
+      profileReads.push(context);
+      return Promise.resolve(profile);
+    },
+    foodDisplay: () => Promise.resolve(display),
+  };
+  const request = (diet: DietRequest | null, dietBasket = true): ToolRequest => ({
+    tool: 'plan_basket',
+    items: [{ text: 'bread', quantity: 1, unit: null }],
+    diet,
+    dietBasket,
+  });
+  const peanut = { avoidAllergens: ['peanut'], diets: [], relax: [] };
+
+  beforeEach(() => {
+    display = true;
+    profile = ok(null);
+    facts = ok(new Map([['o2', clean]]));
+    factReads.length = 0;
+    profileReads.length = 0;
+  });
+
+  it('leaves out what does not fit, puts the filter on the card and tells the model counts only', async () => {
+    facts = ok(
+      new Map([
+        ['o1', { ...clean, contains: ['peanut'] }],
+        ['o2', clean],
+      ]),
+    );
+    const outcome = await new BasketAssistantTools(inner, sources).run(guest, request(peanut));
+    expect(outcome.isError).toBe(false);
+    expect(factReads).toEqual([['o1', 'o2']]);
+    expect(profileReads).toHaveLength(0);
+    const [card] = outcome.cards;
+    expect(card).toMatchObject({
+      kind: 'basket-proposal',
+      proposal: { stores: [{ lines: [{ offerId: 'o2', alternatives: [] }] }] },
+      diet: {
+        allergens: [{ code: 'peanut', level: 'allergy', source: 'conversation' }],
+        excludedNotMatching: 1,
+        excludedNotRecorded: 0,
+        profile: 'guest',
+        checkLabel: true,
+      },
+    });
+    expect(outcome.forModel).not.toContain('peanut');
+    expect(outcome.forModel).not.toContain('o2');
+    expect(JSON.parse(outcome.forModel)).toMatchObject({ leftOutNotMatching: 1 });
+  });
+
+  it("applies a signed-in buyer's saved allergy when no diet is asked", async () => {
+    profile = ok({ allergens: [{ code: 'milk', level: 'allergy' }], diets: [] });
+    facts = ok(
+      new Map([
+        ['o1', { ...clean, mayContain: ['milk'] }],
+        ['o2', clean],
+      ]),
+    );
+    const outcome = await new BasketAssistantTools(inner, sources).run(buyer, request(null));
+    expect(profileReads).toEqual([buyer]);
+    // Nothing of the saved profile reaches the model, not even counts.
+    expect(outcome.forModel).not.toMatch(/leftOut|diet/i);
+    expect(outcome.cards[0]).toMatchObject({
+      proposal: { stores: [{ lines: [{ offerId: 'o2' }] }] },
+      diet: {
+        allergens: [{ code: 'milk', level: 'allergy', source: 'profile' }],
+        profile: 'used',
+      },
+    });
+  });
+
+  it('fails closed when the profile or the facts cannot be read', async () => {
+    profile = err({ code: 'unavailable' });
+    const noProfile = await new BasketAssistantTools(inner, sources).run(buyer, request(null));
+    expect(noProfile).toMatchObject({ isError: true, cards: [], notices: ['tool-failed'] });
+    profile = ok(null);
+    facts = err({ code: 'unavailable' });
+    const noFacts = await new BasketAssistantTools(inner, sources).run(guest, request(peanut));
+    expect(noFacts).toMatchObject({ isError: true, cards: [], notices: ['tool-failed'] });
+  });
+
+  it('plans no diet while the Market shows no food facts or the switch is off', async () => {
+    display = false;
+    const hidden = await new BasketAssistantTools(inner, sources).run(guest, request(peanut));
+    expect(hidden).toMatchObject({ isError: true, cards: [] });
+    expect(factReads).toHaveLength(0);
+    // Nothing asked: the plan runs as before, without the saved profile.
+    const plain = await new BasketAssistantTools(inner, sources).run(buyer, request(null));
+    expect(plain.cards[0]).not.toHaveProperty('diet');
+    expect(profileReads).toHaveLength(0);
+    display = true;
+    const off = await new BasketAssistantTools(inner, sources).run(guest, request(peanut, false));
+    expect(off).toMatchObject({ isError: true, cards: [] });
+    const offPlain = await new BasketAssistantTools(inner, sources).run(
+      buyer,
+      request(null, false),
+    );
+    expect(offPlain.cards[0]).not.toHaveProperty('diet');
+    expect(profileReads).toHaveLength(0);
+    expect(factReads).toHaveLength(0);
   });
 });

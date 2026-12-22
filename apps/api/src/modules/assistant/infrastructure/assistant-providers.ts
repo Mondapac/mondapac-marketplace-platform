@@ -1,9 +1,11 @@
-import { ok } from '@mondapac/shared-kernel';
+import { ok, type Id } from '@mondapac/shared-kernel';
 import type { FactoryProvider } from '@nestjs/common';
 import { CART_ASSISTANT_FACADE, type CartAssistantFacade } from '../../cart';
 import {
   CATALOG_ASSISTANT_FACADE,
+  CATALOG_FACADE,
   CATALOG_SELLER_ASSISTANT_FACADE,
+  type CatalogFacade,
   type CatalogAssistantFacade,
   type CatalogSellerAssistantFacade,
 } from '../../catalog';
@@ -11,6 +13,7 @@ import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { SUPPORT_CONTACT_FACADE, type SupportContactFacade } from '../../notifications';
 import { SEARCH_ASSISTANT_FACADE, type SearchAssistantFacade } from '../../search';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import { CUSTOMERS_READ_FACADE, type CustomersReadFacade } from '../../customers';
 import { AiGateway } from '../../../platform/ai/ai-gateway';
 import { AiUsageReport } from '../../../platform/ai/usage/ai-usage-report';
 import type { AppConfig } from '../../../platform/config/app-config';
@@ -227,6 +230,8 @@ export const assistantProviders: readonly FactoryProvider[] = [
       SERVICE_AREA_READER,
       CART_ASSISTANT_FACADE,
       SETTINGS_FACADE,
+      CATALOG_FACADE,
+      CUSTOMERS_READ_FACADE,
     ],
     useFactory: (
       search: SearchAssistantFacade,
@@ -236,6 +241,8 @@ export const assistantProviders: readonly FactoryProvider[] = [
       areas: ServiceAreaReader,
       cart: CartAssistantFacade,
       settings: SettingsFacade,
+      catalogFacts: CatalogFacade,
+      customers: CustomersReadFacade,
     ): AssistantTools =>
       // `plan_basket` wraps the read tools: the list is searched with the buyer's own context and
       // the Market's cart mode comes from settings (an unreadable store answers multi-store).
@@ -255,6 +262,22 @@ export const assistantProviders: readonly FactoryProvider[] = [
                   })),
                 )
               : read;
+          },
+          {
+            // Stage 5: the diet facts are catalog's (fail closed), the saved profile is the
+            // buyer's own (DA5, with consent), and the Market's buyer display switch gates both.
+            dietFacts: (context, offerIds) =>
+              catalogFacts.dietFacts(context, offerIds as Id<'Offer'>[]),
+            profile: async (context) => {
+              const read = await customers.ownFoodPreferences(context);
+              if (!read.ok) return read;
+              return ok(
+                read.value.status === 'saved'
+                  ? { allergens: read.value.allergens, diets: read.value.diets }
+                  : null,
+              );
+            },
+            display: async (context) => (await settings.foodDataSettings(context)).buyerDisplay,
           },
         ),
       ),
