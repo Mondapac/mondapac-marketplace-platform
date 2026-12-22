@@ -556,3 +556,12 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   off only from the regular price the API sent (rounded down), "Including GST" always. The old `product-shelf`
   and `category-circles` modules are unchanged. Register: `FE-20261222-showcase-home-*`, `FE-20261222-showcase-answer-server-clock-and-zone`. The timer counts on the server clock (`serverNow`) and writes the end date in the Market zone when the answer carries `now` and `timeZone`; the automatic title is written from the site texts (browse menu).
 
+- Admin Showcases list (phase 2 PR 1): `GET storefront/admin/showcases/export` (use case
+  `storefront.export-showcases`, key `STOREFRONT_SHOWCASE_READ`) gives the list as CSV or XLSX: the
+  chosen `ids` (at most 200; an unknown id refuses the file as not found) or the view, search,
+  filters and sort, at most 10,000. `columns` adds layout, pages, updated, draft. Saved filters
+  (personal; shared with `STOREFRONT_SHOWCASE_EDIT`) use list key `admin.storefront.showcases`
+  with the filters `content`, `layout`, `used`. The panel page `/content/showcases` (CMS ›
+  Showcases) is a super list; its row commands are Publish (a dialog that reads the draft's
+  checks and sends the version and `updatedAt` it read), Pause, Resume, Copy and Archive, and its
+  bulk actions are Pause and Archive. The "Needs attention" view comes with the health job.
