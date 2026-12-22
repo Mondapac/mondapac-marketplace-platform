@@ -198,17 +198,18 @@ CREATE INDEX "showcases_live_idx" ON "storefront"."showcases" ("market_id", "end
 
 -- Hand-written: a published version is final. The trigger fires for every role, the owner
 -- included; it is a trigger function, so it gets no grant (platform.md 10.2). The draft row is
--- changed in place until the publish stamps it; after that no UPDATE of it is allowed at all.
+-- changed in place until the publish stamps it; after that no UPDATE or DELETE of it is allowed at
+-- all (the app role holds no DELETE; this also stops the owner role).
 CREATE FUNCTION "storefront"."showcase_versions_reject_after_publish"() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF OLD."published_at" IS NOT NULL THEN
     RAISE EXCEPTION 'storefront.showcase_versions: a published version is final, % is not allowed', TG_OP
       USING ERRCODE = 'restrict_violation';
   END IF;
-  RETURN NEW;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
 END; $$;
 CREATE TRIGGER "showcase_versions_final_after_publish"
-  BEFORE UPDATE ON "storefront"."showcase_versions"
+  BEFORE UPDATE OR DELETE ON "storefront"."showcase_versions"
   FOR EACH ROW EXECUTE FUNCTION "storefront"."showcase_versions_reject_after_publish"();
 
 -- Hand-written: the items of a published version are final too. A draft's items are replaced on

@@ -308,6 +308,35 @@ async function withClaims(
   return ok({ ...result.value, checks: blockingFirst([...extra, ...result.value.checks]) });
 }
 
+/**
+ * Before a published showcase goes back in front of buyers (resume, or a new window), its live
+ * version's text is matched against today's certification claim terms again: the terms may have
+ * changed since the publish. Read in a read-only unit first (the facade opens a unit of its own);
+ * the live version is final, so the text checked is the text served. Null when nothing blocks or
+ * there is no live version (the change itself then answers).
+ */
+async function liveClaimRefusal(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  showcaseInput: unknown,
+): Promise<ShowcaseFailure | null> {
+  const id = showcaseIdOf(showcaseInput);
+  if (id === null) return null;
+  const read = await deps.unitOfWork.run<ShowcaseConfig | null, ShowcaseFailure>(
+    context.market,
+    async () => {
+      const showcase = await deps.showcases.findShowcase(context.market, id);
+      if (showcase === null || showcase.liveVersionId === null) return ok(null);
+      const live = await deps.showcases.findVersion(context.market, id, showcase.liveVersionId);
+      return ok(live === null ? null : readConfig(showcase.content, live.config));
+    },
+    { readOnly: true },
+  );
+  if (!read.ok || read.value === null) return null;
+  const checks = await certificationChecks(deps, context, read.value);
+  return checks.length === 0 ? null : { code: 'storefront.showcase-checks-failed', checks };
+}
+
 /** An editor creates a showcase of one content type; its first version is the default draft. */
 async function createShowcaseInUnit(
   deps: StorefrontDependencies,
@@ -871,6 +900,9 @@ export async function resumeShowcase(
   context: CallContext,
   input: { readonly showcase: unknown },
 ): Promise<Result<ShowcaseDetailView, ShowcaseFailure>> {
+  if (stampOf(deps, context) === null) return err({ code: 'access.denied' });
+  const refusal = await liveClaimRefusal(deps, context, input?.showcase);
+  if (refusal !== null) return err(refusal);
   return withClaims(deps, context, await resumeShowcaseInUnit(deps, context, input));
 }
 
@@ -879,6 +911,9 @@ export async function changeShowcaseWindow(
   context: CallContext,
   input: { readonly showcase: unknown; readonly body: unknown },
 ): Promise<Result<ShowcaseDetailView, ShowcaseFailure>> {
+  if (stampOf(deps, context) === null) return err({ code: 'access.denied' });
+  const refusal = await liveClaimRefusal(deps, context, input?.showcase);
+  if (refusal !== null) return err(refusal);
   return withClaims(deps, context, await changeShowcaseWindowInUnit(deps, context, input));
 }
 

@@ -519,7 +519,9 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
 - A publish is refused while a check blocks it: a title or subtitle that claims a percentage,
   "cheapest" or an end time, or names a certification (certification's own `matchClaimTerms` over
   the Market's claim terms; unavailable blocks the publish); a custom colour (only `#RRGGBB`) whose text is below 4.5:1;
-  fewer hand-picked items than the minimum. Site blocked words are a warning only.
+  fewer hand-picked items than the minimum. Site blocked words are a warning only. A resume or a
+  window change of a published showcase matches its live text against today's claim terms again
+  (the terms may have changed since the publish) and is refused the same way.
 - Settings are closed per content type: products take every layout but tile row, filters, card
   details, a per-seller limit and a fallback source; brands and categories take tile row (and
   categories grid). A ranked list needs a best-seller source and keeps the rank order (no pins).

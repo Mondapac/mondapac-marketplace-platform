@@ -18,7 +18,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
-import { testDatabaseUrl } from './test-database';
+import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // The showcase store as the application role, in both Market fixtures (design v5; Mojtaba's
 // review): a showcase with its versions and item rows, the draft changed in place and frozen once
@@ -244,6 +244,23 @@ describe.each(TEST_MARKETS)('storefront showcase store in market %s (database)',
         ),
       ),
     ).toBe(FINAL);
+    // The app role holds no DELETE; the trigger stops even the owner role (Mojtaba's review).
+    expect(
+      await codeOf(
+        sql.query(`DELETE FROM storefront.showcase_versions WHERE id = $1`, [versionId]),
+      ),
+    ).toBe(DENIED);
+    const owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    await owner.connect();
+    try {
+      expect(
+        await codeOf(
+          owner.query(`DELETE FROM storefront.showcase_versions WHERE id = $1`, [versionId]),
+        ),
+      ).toBe(FINAL);
+    } finally {
+      await owner.end();
+    }
   });
 
   it('keeps the CHECKs: the layout matches the stored settings, a live showcase has a version', async () => {

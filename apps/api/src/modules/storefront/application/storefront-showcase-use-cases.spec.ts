@@ -128,11 +128,13 @@ describe.each([
   let blockedTerms: readonly string[];
   /** The fake claim vocabulary of the Market (a synthetic type), or down. */
   let claimTermsDown: boolean;
+  let matchNothing: boolean;
   let claimCalls: number;
   beforeEach(() => {
     clock.set(T0);
     blockedTerms = [];
     claimTermsDown = false;
+    matchNothing = false;
     claimCalls = 0;
     showcases = new InMemoryShowcases();
     audit = new RecordingAudit();
@@ -145,7 +147,7 @@ describe.each([
           return Promise.resolve(
             claimTermsDown
               ? err({ code: 'claim-text.check-unavailable' as const })
-              : ok(texts.map((text) => /qorvane/iu.test(text))),
+              : ok(texts.map((text) => !matchNothing && /qorvane/iu.test(text))),
           );
         },
       },
@@ -408,6 +410,39 @@ describe.each([
       ).toEqual({ code: 'storefront.showcase-checks-failed', checks: [unavailable] });
       claimTermsDown = false;
       expect((await published(titled)).status).toBe('live');
+    });
+
+    it('checks the live text again before it returns to buyers (resume, a new window)', async () => {
+      const showcase = await made();
+      const titled = await value<ShowcaseDetailView>(
+        saved(showcase.id, { config: config({ title: 'Qorvane week' }) }),
+      );
+      matchNothing = true; // published while the terms did not yet hold the word
+      await published(titled);
+      await value(run(PauseStorefrontShowcase, pauser, { showcase: showcase.id }));
+      matchNothing = false; // the Market's claim terms now name it
+      const blocked = {
+        code: 'title-claims-certification',
+        severity: 'block',
+        path: 'config.title',
+      };
+      const refused = { code: 'storefront.showcase-checks-failed', checks: [blocked] };
+      expect(
+        await errorOf(run(ResumeStorefrontShowcase, admin, { showcase: showcase.id })),
+      ).toEqual(refused);
+      const window = { startsAt: null, endsAt: null };
+      expect(
+        await errorOf(
+          run(ChangeStorefrontShowcaseWindow, admin, { showcase: showcase.id, body: window }),
+        ),
+      ).toEqual(refused);
+      claimTermsDown = true;
+      expect(
+        await errorOf(run(ResumeStorefrontShowcase, admin, { showcase: showcase.id })),
+      ).toEqual({
+        code: 'storefront.showcase-checks-failed',
+        checks: [{ code: 'claim-check-unavailable', severity: 'block', path: 'config' }],
+      });
     });
 
     it('asks the claim matcher only when the draft has a text', async () => {
