@@ -49,6 +49,8 @@ const FOOD_FIELDS: FormField[] = [
 ];
 
 const call = vi.mocked(callApi);
+/** The card's own reads (label-read status, last verified) are not saves. */
+const writes = () => call.mock.calls.filter(([method]) => method !== 'GET');
 const reload = vi.fn();
 const product = (over: Partial<ProductView> = {}): ProductView => ({
   productId: 'p1',
@@ -98,6 +100,11 @@ const saved = { ok: true, status: 200, body: { variantIds: ['v1'], refusedFields
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // The card's own reads answer "not offered" unless a test says otherwise.
+  call.mockResolvedValue({
+    ok: false,
+    failure: { status: 404, code: 'catalog.product-not-found' },
+  });
   Object.defineProperty(window, 'location', {
     value: {
       assign: vi.fn(),
@@ -134,8 +141,8 @@ describe('EditForm Food facts card', () => {
     );
     fireEvent.click(screen.getByRole('switch', { name: 'Allergen statement complete' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
-    const body = call.mock.calls[0]![2] as {
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    const body = writes()[0]![2] as {
       content: { attributeValues: Record<string, unknown> };
     };
     expect(body.content.attributeValues).toEqual({

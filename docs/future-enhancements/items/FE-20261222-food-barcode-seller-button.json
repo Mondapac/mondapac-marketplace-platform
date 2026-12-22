@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-food-barcode-seller-button",
+  "area": "catalog",
+  "title": "Seller Food facts button: fill from a barcode",
+  "desc": "POST catalog/seller/food-facts/barcode (PR 2007) has no seller panel button yet. Add it beside Read from label photo, with the source and licence line and the same 'Read from' marks, once the Open Food Facts licence is cleared.",
+  "src": "docs/modules/catalog/notes.md",
+  "date": "2026-12-22",
+  "trig": "When FOOD_ENTRY_BARCODE_CLEARED is turned on",
+  "prio": "متوسط",
+  "status": "موکول"
+}

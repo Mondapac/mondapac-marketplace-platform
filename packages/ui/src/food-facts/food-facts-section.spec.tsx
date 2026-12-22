@@ -225,6 +225,23 @@ describe('FoodFactsSection', () => {
     expect(screen.getByLabelText(/Serving size/)).toBeTruthy();
   });
 
+  it('marks what a label photo filled in and nothing else', () => {
+    render(
+      <FoodFactsSection
+        fields={FIELDS}
+        values={{ [FOOD_FIELDS.contains]: ['milk'], [FOOD_FIELDS.ingredients]: 'Milk' }}
+        defaultLocale="en"
+        onChange={() => undefined}
+        fromLabel={{ allergens: ['milk'], fields: [FOOD_FIELDS.ingredients] }}
+      />,
+    );
+    const rows = screen.getAllByRole('listitem');
+    const marked = rows.filter((row) => within(row).queryByText('Read from label') !== null);
+    expect(marked).toHaveLength(1);
+    expect(within(marked[0]!).getByText('Milk')).toBeTruthy();
+    expect(screen.getAllByText(/Read from the label photo/)).toHaveLength(1);
+  });
+
   it('tells an allergen refusal on both lists once', () => {
     render(
       <Harness

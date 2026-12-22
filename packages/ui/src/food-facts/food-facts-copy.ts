@@ -42,6 +42,8 @@ export const FOOD_FACTS_COPY = {
     'food-facts.saturated-over-total-fat': 'Saturated fat cannot be more than total fat.',
     'food-facts.macros-over-100': 'Protein, fat and carbohydrate add up to more than 100 g.',
   } as Readonly<Record<string, string>>,
+  fromLabel: 'Read from label',
+  fromLabelNote: 'Read from the label photo. Check it against the pack.',
   refused: 'Check this value.',
   issueFallback: 'Check the food facts: one value does not fit the others.',
 } as const;

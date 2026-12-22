@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-admin-food-still-correct-button",
+  "area": "admin",
+  "title": "Still correct? on the admin platform product form",
+  "desc": "The API confirms PLATFORM product food facts (catalog/admin/platform-products/:id/food-verification) but the admin form has no button or last-verified line; the seller form has them since DA3 5b.",
+  "src": "docs/modules/catalog/notes.md",
+  "date": "2026-12-22",
+  "trig": "When admins maintain platform food products",
+  "prio": "متوسط",
+  "status": "موکول"
+}
