@@ -273,6 +273,29 @@ describe('showcase editor', () => {
       }),
     );
     expect(screen.getByText('Repeats weekly (Weekend): Sat, Sun, all day')).toBeTruthy();
+    cleanup();
+    mount(
+      { edit: true, pause: true, publish: true },
+      showcase({
+        status: 'live',
+        endsAt: '2027-01-31T00:00:00Z',
+        recurrence: { preset: 'ramadan', days: [1], from: '17:00', to: '02:00' },
+        live: {
+          id: 'v0',
+          versionNo: 1,
+          updatedAt: '2026-12-21T01:00:00Z',
+          publishedAt: '2026-12-21T01:00:00Z',
+          config,
+          items: { chosen: [], pinned: [], excluded: [] },
+        },
+      }),
+    );
+    // Hours in the same style as the window's dates.
+    expect(
+      screen.getByText(
+        /Repeats weekly \(Ramadan evenings\): Mon, 5:00\s?pm to 2:00\s?am the next day/iu,
+      ),
+    ).toBeTruthy();
   });
 
   it('shows a brand showcase with its own sources and none of the product settings', () => {
