@@ -50,6 +50,9 @@ describe('isSoldOutEverywhere', () => {
     expect(isSoldOutEverywhere(product([0, undefined]))).toBe(false);
     expect(isSoldOutEverywhere(product([5], [[0], [0, 0]]))).toBe(true);
     expect(isSoldOutEverywhere(product([5], [[0], [2]]))).toBe(false);
+    // Nothing to look at is not "sold out".
+    expect(isSoldOutEverywhere(product([]))).toBe(false);
+    expect(isSoldOutEverywhere(product([5], [[], []]))).toBe(false);
   });
 });
 
@@ -72,6 +75,13 @@ describe('relatedRows', () => {
     const out = relatedRows({ below: [hidden, own, view('other')] }, true);
     expect(out['after-details']).toEqual([own]);
     expect(out.below?.map((v) => v.id)).toEqual(['other']);
+  });
+
+  it('keeps one row in after-details: a row that was there goes to the top of below', () => {
+    const seller = view('seller', { sourceKind: 'same-seller', titleKey: 'same-seller' });
+    const out = relatedRows({ 'after-details': [seller], below: [similar] }, true);
+    expect(out['after-details']?.map((v) => v.id)).toEqual(['similar']);
+    expect(out.below?.map((v) => v.id)).toEqual(['seller']);
   });
 
   it('never moves a "similar" that is a fallback', () => {

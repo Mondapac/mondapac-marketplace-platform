@@ -13,6 +13,8 @@ import type { ShowcaseCard, ShowcaseView } from '../../src/storefront/types.ts';
 const q = new URLSearchParams(location.search);
 const s = q.get('s') ?? 'normal';
 document.documentElement.dir = q.get('dir') === 'rtl' ? 'rtl' : 'ltr';
+// The built CSS keys RTL icon flips on the page language, as the real pages' lang attribute does.
+document.documentElement.lang = q.get('dir') === 'rtl' ? 'fa' : 'en';
 const names = [
   'Lamb leg 1 kg',
   'Chicken thigh 1 kg',

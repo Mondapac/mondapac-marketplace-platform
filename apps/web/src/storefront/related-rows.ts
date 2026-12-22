@@ -11,12 +11,13 @@ export const PHONE_RELATED_ROWS = 3;
 
 /**
  * True when no seller has the product in stock: every offer of every Variant is at a limit of 0
- * (the API gives an out-of-stock offer a `lowStock` of 0). A product with one seller out of stock
+ * (the API gives an out-of-stock offer a `lowStock` of 0), and there is at least one. A product with one seller out of stock
  * and another in stock is not sold out: "Other sellers" does its own work.
  */
 export function isSoldOutEverywhere(product: ProductDetail): boolean {
   const offers = product.variants?.flatMap((variant) => variant.offers) ?? product.offers;
-  return offers.every((offer) => offer.lowStock === 0);
+  // A product with no offer to look at (unread or partial) is not "sold out": nothing is known.
+  return offers.length > 0 && offers.every((offer) => offer.lowStock === 0);
 }
 
 /**
@@ -39,9 +40,10 @@ export function relatedRows(bySlot: SlotShowcases, soldOut: boolean): SlotShowca
       view.sourceKind === 'similar' && view.fromFallback !== true;
     const own = after.find(isSimilar) ?? below.find(isSimilar);
     if (own !== undefined) {
-      after = after.filter((view) => view !== own);
       below = below.filter((view) => view !== own);
-      after.unshift(own.titleKey === 'similar' ? { ...own, titleKey: 'similar-in-stock' } : own);
+      // The slot holds one row: a row that was there goes to the top of `below`.
+      below.unshift(...after.filter((view) => view !== own));
+      after = [own.titleKey === 'similar' ? { ...own, titleKey: 'similar-in-stock' } : own];
     }
   }
   const out: Record<string, ShowcaseView[]> = {};
