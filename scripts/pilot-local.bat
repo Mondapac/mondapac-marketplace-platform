@@ -33,6 +33,8 @@ node scripts\ops-data\ops.mjs check --pilot || goto :fail
 set "OPS_LOADER_ARGS=skip"
 if /i "%MODE%"=="start" goto :run
 call :askemail
+rem The build's windows may still be open: a second API or worker beside them could not start.
+call :closewindows
 set "OPS_LOADER_ARGS=--profile pilot"
 goto :run
 
@@ -78,7 +80,10 @@ exit /b 0
 :closewindows
 echo Closing the windows of a running environment
 rem "MondaPac " with a space: the titles this environment's windows have, nothing else.
-taskkill /f /t /fi "WINDOWTITLE eq MondaPac *" >nul 2>nul
+rem A browser showing a MondaPac page can have such a title too: never close a browser.
+taskkill /f /t /fi "WINDOWTITLE eq MondaPac *" /fi "IMAGENAME ne chrome.exe" /fi "IMAGENAME ne msedge.exe" /fi "IMAGENAME ne firefox.exe" /fi "IMAGENAME ne brave.exe" /fi "IMAGENAME ne opera.exe" >nul 2>nul
+rem Give Windows a moment to free the ports.
+ping -n 4 127.0.0.1 >nul
 exit /b 0
 
 :nothing
