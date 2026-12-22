@@ -4735,6 +4735,18 @@
     }
   },
   {
+    "action": "storefront.page.preview",
+    "targetType": "storefront.page",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "lifetimeSeconds": "integer",
+      "version": "enumOf(draft|published)",
+      "versionNo": "integer"
+    }
+  },
+  {
     "action": "storefront.page.publish",
     "targetType": "storefront.page",
     "targetId": "id",
