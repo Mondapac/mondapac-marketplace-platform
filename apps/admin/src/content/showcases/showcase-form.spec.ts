@@ -78,6 +78,8 @@ describe('showcase form', () => {
     expect(form.rankWindow).toBe('7d');
     expect(form.pinned).toEqual(['p1']);
     const body = requestOf(form, detail(), ZONE);
+    // The version the form was read from goes along, so a save after someone else's is refused.
+    expect(body?.updatedAt).toBe('2026-12-22T01:00:00Z');
     expect(body?.config).toEqual(config);
     expect(body?.pinned).toEqual(['p1']);
     expect(body?.excluded).toEqual(['p2']);
