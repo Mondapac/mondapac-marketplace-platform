@@ -123,6 +123,7 @@ describe('parseAssistantSettings', () => {
       supportHandoff: 'email-link',
       basketProposals: false,
       dietBasket: false,
+      economicBasket: false,
       welcomeText: null,
     });
   });
@@ -141,6 +142,22 @@ describe('parseAssistantSettings', () => {
         ok: false,
         error: [{ path: 'dietBasket', code: 'type' }],
       });
+    }
+  });
+
+  it('keeps "Economic basket" off by default and checks it is a boolean', () => {
+    expect(DEFAULT_ASSISTANT_SETTINGS.economicBasket).toBe(false);
+    expect(parseAssistantSettings({ ...DEFAULT_ASSISTANT_SETTINGS, economicBasket: true })).toEqual(
+      ok({ ...DEFAULT_ASSISTANT_SETTINGS, economicBasket: true }),
+    );
+    // A panel that does not send it yet saves with the switch off.
+    const older: Record<string, unknown> = { ...DEFAULT_ASSISTANT_SETTINGS };
+    delete older.economicBasket;
+    expect(parseAssistantSettings(older)).toEqual(ok(DEFAULT_ASSISTANT_SETTINGS));
+    for (const bad of ['true', 1, null]) {
+      expect(
+        parseAssistantSettings({ ...DEFAULT_ASSISTANT_SETTINGS, economicBasket: bad }),
+      ).toEqual({ ok: false, error: [{ path: 'economicBasket', code: 'type' }] });
     }
   });
 

@@ -584,6 +584,73 @@ describe.each(TEST_MARKET_IDS)('assistant conversation use cases in market %s', 
         expect(tools.runs.map((run) => run.request.tool)).toEqual(['plan_basket']);
       });
 
+      describe('economic basket (stage 2)', () => {
+        const ECONOMIC = {
+          items: [
+            { text: 'rice', quantity: 2, unit: 'kg', priority: 1 },
+            { text: 'milk', quantity: 1, priority: 3 },
+          ],
+          goal: 'cheapest',
+          budget: 30,
+        };
+        const schemaOf = (request: (typeof runtime.requests)[number]) =>
+          JSON.stringify(request.tools.find((tool) => tool.name === 'plan_basket')!.inputSchema);
+
+        it('without its switch offers no goal or budget and plans a best match whatever is sent', async () => {
+          settings.current = on({ basketProposals: true });
+          runtime.script.push(
+            answer({ calls: [{ id: 'c1', name: 'plan_basket', input: ECONOMIC }] }),
+            answer({ text: 'See the card.' }),
+          );
+          await asCustomer('cheapest rice 2kg, milk under 30');
+          expect(schemaOf(runtime.requests[0]!)).not.toMatch(/budget|cheapest|priority/);
+          expect(tools.runs.map((run) => run.request)).toEqual([
+            {
+              tool: 'plan_basket',
+              items: [
+                { text: 'rice', quantity: 2, unit: 'kg', priority: 1 },
+                { text: 'milk', quantity: 1, unit: null, priority: 3 },
+              ],
+              diet: null,
+              dietBasket: false,
+            },
+          ]);
+        });
+
+        it('with its switch passes the goal and a budget the buyer wrote', async () => {
+          settings.current = on({ basketProposals: true, economicBasket: true });
+          runtime.script.push(
+            answer({ calls: [{ id: 'c1', name: 'plan_basket', input: ECONOMIC }] }),
+            answer({ text: 'See the card.' }),
+          );
+          await asCustomer('cheapest rice 2kg, milk under 30');
+          expect(schemaOf(runtime.requests[0]!)).toMatch(/budget/);
+          expect(tools.runs.map((run) => run.request)).toEqual([
+            {
+              tool: 'plan_basket',
+              items: [
+                { text: 'rice', quantity: 2, unit: 'kg', priority: 1 },
+                { text: 'milk', quantity: 1, unit: null, priority: 3 },
+              ],
+              goal: 'cheapest',
+              budget: 30,
+              diet: null,
+              dietBasket: false,
+            },
+          ]);
+        });
+
+        it('refuses a budget the buyer did not write', async () => {
+          settings.current = on({ basketProposals: true, economicBasket: true });
+          runtime.script.push(
+            answer({ calls: [{ id: 'c1', name: 'plan_basket', input: ECONOMIC }] }),
+            answer({ text: 'Sorry.' }),
+          );
+          await asCustomer('cheapest rice 2kg, milk');
+          expect(tools.runs).toEqual([]);
+        });
+      });
+
       it('refuses a list the schema does not accept without running anything', async () => {
         settings.current = on({ basketProposals: true });
         runtime.script.push(

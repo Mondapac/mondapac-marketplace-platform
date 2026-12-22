@@ -42,6 +42,7 @@ describe('FacadeBasketSources', () => {
           price: money(500n, 'AUD'),
           priceFrom: false,
           taxInclusive: true,
+          regularPrice: null,
         },
       ]),
     );

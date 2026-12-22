@@ -11,7 +11,7 @@ import type { Scope } from './assistant-settings';
 
 import { isClaimFree } from './reply-guard';
 import { BASKET_UNITS, type BasketUnit } from './pack-size';
-import { MAX_BASKET_ITEMS, type BasketItem } from './plan-basket';
+import { MAX_BASKET_ITEMS, type BasketGoal, type BasketItem } from './plan-basket';
 import {
   AVOIDABLE_ALLERGENS,
   BASKET_DIETS,
@@ -64,6 +64,10 @@ export type ToolRequest =
   | {
       readonly tool: 'plan_basket';
       readonly items: readonly BasketItem[];
+      /** `best-match` when absent (stage 2 adds `cheapest`). */
+      readonly goal?: BasketGoal;
+      /** The buyer's budget in the Market currency's major unit (`cheapest` only); null or absent: none. */
+      readonly budget?: number | null;
       /** The buyer's diet wishes in this conversation (stage 5); null when none were passed. */
       readonly diet: DietRequest | null;
       /**
@@ -72,6 +76,9 @@ export type ToolRequest =
        */
       readonly dietBasket: boolean;
     };
+
+/** The highest budget a plan takes, in major units. */
+export const MAX_BASKET_BUDGET = 100_000;
 
 /** A cart change the model proposes; the server checks it and builds the card (never applies it). */
 export type CartChange =
@@ -235,6 +242,42 @@ export const TOOL_DECLARATIONS: readonly ToolDeclaration[] = Object.freeze([
   },
 ]);
 
+/**
+ * `plan_basket` with the economic basket (stage 2): a goal, a budget and a priority per line. It
+ * replaces the plain declaration only while the admin switch "Economic basket" is on.
+ */
+const ECONOMIC_PLAN_DECLARATION: ToolDeclaration = (() => {
+  const plain = TOOL_DECLARATIONS.find((tool) => tool.name === 'plan_basket')!;
+  const schema = plain.inputSchema as {
+    properties: { items: { items: { properties: Record<string, unknown> } } };
+  };
+  return Object.freeze({
+    name: 'plan_basket',
+    description:
+      plain.description +
+      ' Set goal to cheapest when the buyer asks for the cheapest or an economical basket, or ' +
+      'names a budget; budget is that amount as a plain number, only when the buyer wrote it. ' +
+      'Give a line priority 1 when the buyer says it is a must, 3 when it is only if there is room.',
+    inputSchema: {
+      ...plain.inputSchema,
+      properties: {
+        items: {
+          ...schema.properties.items,
+          items: {
+            ...schema.properties.items.items,
+            properties: {
+              ...schema.properties.items.items.properties,
+              priority: { type: 'integer', enum: [1, 2, 3] },
+            },
+          },
+        },
+        goal: { type: 'string', enum: ['best-match', 'cheapest'] },
+        budget: { type: 'number', description: "The buyer's budget, more than 0." },
+      },
+    },
+  });
+})();
+
 const PLAN_ITEM_TEXT_MAX = 80;
 // A list line is letters, digits, spaces, the Persian zero-width non-joiner and a little
 // punctuation, nothing else: no combining marks, variation selectors or other invisible or
@@ -271,7 +314,14 @@ function parsePlanItem(value: unknown): BasketItem | null {
   // A count is a whole number of packs.
   if ((unit === null || unit === 'each') && !Number.isInteger(quantity)) return null;
   if ((unit === null || unit === 'each') && quantity > 99) return null;
-  return { text, quantity, unit: unit as BasketUnit | null };
+  const priority = fields.priority ?? null;
+  if (priority !== null && priority !== 1 && priority !== 2 && priority !== 3) return null;
+  return {
+    text,
+    quantity,
+    unit: unit as BasketUnit | null,
+    ...(priority === null ? {} : { priority }),
+  };
 }
 
 const quantityProperty = {
@@ -323,6 +373,7 @@ export function toolDeclarationsFor(
   scope: Scope,
   basketProposals: boolean,
   dietBasket = false,
+  economicBasket = false,
 ): readonly ToolDeclaration[] {
   const scoped =
     scope !== 'cart-suggestions'
@@ -331,9 +382,12 @@ export function toolDeclarationsFor(
           tool.name === 'suggest_cart_change' ? CART_DECLARATIONS : [tool],
         );
   if (!basketProposals) return scoped.filter((tool) => tool.name !== 'plan_basket');
-  return dietBasket
-    ? scoped.map((tool) => (tool.name === 'plan_basket' ? withDiet(tool) : tool))
-    : scoped;
+  if (!economicBasket && !dietBasket) return scoped;
+  return scoped.map((tool) => {
+    if (tool.name !== 'plan_basket') return tool;
+    const economic = economicBasket ? ECONOMIC_PLAN_DECLARATION : tool;
+    return dietBasket ? withDiet(economic) : economic;
+  });
 }
 
 /**
@@ -503,11 +557,29 @@ export function parseToolCall(
       const raw = fields.items;
       if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_BASKET_ITEMS) return null;
       const items = raw.map(parsePlanItem);
+      if (!items.every((item): item is BasketItem => item !== null)) return null;
+      const goal = fields.goal ?? 'best-match';
+      if (goal !== 'best-match' && goal !== 'cheapest') return null;
+      const budget = fields.budget ?? null;
+      if (
+        budget !== null &&
+        (typeof budget !== 'number' ||
+          !Number.isFinite(budget) ||
+          budget <= 0 ||
+          budget > MAX_BASKET_BUDGET)
+      ) {
+        return null;
+      }
       const diet = parseDiet(fields.diet);
       if (diet === undefined) return null;
-      return items.every((item): item is BasketItem => item !== null)
-        ? { tool: name, items, diet, dietBasket: false }
-        : null;
+      return {
+        tool: name,
+        items,
+        ...(fields.goal === undefined ? {} : { goal }),
+        ...(budget === null ? {} : { budget }),
+        diet,
+        dietBasket: false,
+      };
     }
     case 'list_categories':
     case 'support_contact':

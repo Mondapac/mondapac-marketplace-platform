@@ -38,6 +38,8 @@ export interface AssistantForm {
   readonly basketProposals: boolean;
   /** "Diet and allergy basket" switch; off by default. */
   readonly dietBasket: boolean;
+  /** "Economic basket" switch; off by default. */
+  readonly economicBasket: boolean;
   readonly welcomeText: string;
 }
 
@@ -73,6 +75,7 @@ export function formOf(settings: AssistantSettings): AssistantForm {
     supportHandoff: settings.supportHandoff,
     basketProposals: settings.basketProposals,
     dietBasket: settings.dietBasket,
+    economicBasket: settings.economicBasket,
     welcomeText: settings.welcomeText ?? '',
   };
 }
@@ -128,6 +131,7 @@ export function settingsOf(
       supportHandoff: form.supportHandoff,
       basketProposals: form.basketProposals,
       dietBasket: form.dietBasket,
+      economicBasket: form.economicBasket,
       welcomeText: text === '' ? null : text,
     },
   };

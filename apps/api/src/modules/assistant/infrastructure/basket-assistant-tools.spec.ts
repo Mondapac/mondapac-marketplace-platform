@@ -217,6 +217,57 @@ describe.each(TEST_MARKET_IDS)('BasketAssistantTools in market %s', (marketCode)
     expect(outcome.cards.map((card) => card.kind)).toEqual(['basket-proposal']);
     expect(passed).toEqual([]);
   });
+
+  it('plans the economic basket with the budget in the Market currency, and tells the model counts only', async () => {
+    results['rice'] = [
+      cand('o1', 'A', 'Rice 1 kg', 500, currency),
+      cand('o2', 'B', 'Rice 2 kg', 900, currency),
+    ];
+    results['tea'] = [cand('o3', 'A', 'Tea', 400, currency)];
+    // 5 in AUD is 500 cents; in JPY (no minor unit) it is 5 yen.
+    const budget = currency === 'JPY' ? 1000 : 10;
+    const outcome = await tools().run(context, {
+      tool: 'plan_basket',
+      items: [
+        { text: 'rice', quantity: 2, unit: 'kg', priority: 1 },
+        { text: 'tea', quantity: 1, unit: null, priority: 3 },
+      ],
+      goal: 'cheapest',
+      budget,
+      diet: null,
+      dietBasket: false,
+    });
+    const [card] = outcome.cards;
+    if (card?.kind !== 'basket-proposal') throw new Error('no card');
+    expect(card.proposal.goal).toBe('cheapest');
+    expect(card.proposal.total).toEqual(money(900n, currency));
+    expect(card.proposal.budget).toMatchObject({
+      limit: money(1000n, currency),
+      within: true,
+      left: [{ itemIndex: 1, text: 'tea' }],
+    });
+    expect(card.proposal.savings).toEqual(money(100n, currency));
+    // The usual pick is read too, so "keep my brand" can add it.
+    expect(unitReads).toContain('o1');
+    expect(JSON.parse(outcome.forModel)).toMatchObject({
+      goal: 'cheapest',
+      withinBudget: true,
+      leftOutForBudget: 1,
+    });
+    expect(outcome.forModel).not.toMatch(/Store A|Rice|900|1000|100|price|total|saving/i);
+  });
+
+  it('plans a best match when the request names no goal', async () => {
+    results['rice'] = [
+      cand('o1', 'A', 'Rice 1 kg', 500, currency),
+      cand('o2', 'B', 'Rice 2 kg', 900, currency),
+    ];
+    const outcome = await tools().run(context, plan([{ text: 'rice', quantity: 2, unit: 'kg' }]));
+    const [card] = outcome.cards;
+    if (card?.kind !== 'basket-proposal') throw new Error('no card');
+    expect(card.proposal).toMatchObject({ goal: 'best-match', savings: null, budget: null });
+    expect(card.proposal.stores[0]!.lines[0]!).toMatchObject({ offerId: 'o1', economy: null });
+  });
 });
 
 describe('BasketAssistantTools sell units', () => {

@@ -60,6 +60,11 @@ export interface AssistantSettings {
    * food preferences (DA5) are applied to it. Off by default; works only with `basketProposals`.
    */
   readonly dietBasket: boolean;
+  /**
+   * Economic basket (stage 2): a plan may take the `cheapest` goal and a budget. Works only with
+   * `basketProposals` on. Off by default; it adds nothing to a cart by itself.
+   */
+  readonly economicBasket: boolean;
   /** null: the storefront shows its own default welcome text. */
   readonly welcomeText: string | null;
 }
@@ -77,6 +82,7 @@ export const SETTING_FIELDS = [
   'supportHandoff',
   'basketProposals',
   'dietBasket',
+  'economicBasket',
   'welcomeText',
 ] as const satisfies readonly (keyof AssistantSettings)[];
 
@@ -94,6 +100,7 @@ export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings = Object.freeze({
   supportHandoff: 'email-link',
   basketProposals: false,
   dietBasket: false,
+  economicBasket: false,
   welcomeText: null,
 });
 
@@ -205,6 +212,8 @@ export function parseAssistantSettings(
   // Absent reads as off: a panel that predates the switch still saves (Hassan, PR 2060).
   const dietBasket = raw.dietBasket === undefined ? false : raw.dietBasket;
   if (typeof dietBasket !== 'boolean') errors.push({ path: 'dietBasket', code: 'type' });
+  const economicBasket = raw.economicBasket === undefined ? false : raw.economicBasket;
+  if (typeof economicBasket !== 'boolean') errors.push({ path: 'economicBasket', code: 'type' });
   const welcome = parseWelcomeText(raw.welcomeText);
   if (!welcome.ok) errors.push(welcome.error);
 
@@ -222,6 +231,7 @@ export function parseAssistantSettings(
     supportHandoff,
     basketProposals: basketProposals as boolean,
     dietBasket: dietBasket as boolean,
+    economicBasket: economicBasket as boolean,
     welcomeText: welcome.ok ? welcome.value : null,
   });
 }

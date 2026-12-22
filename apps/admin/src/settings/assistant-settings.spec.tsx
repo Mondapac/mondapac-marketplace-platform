@@ -36,6 +36,7 @@ const DEFAULTS: AssistantSettings = {
   supportHandoff: 'email-link',
   basketProposals: false,
   dietBasket: false,
+  economicBasket: false,
   welcomeText: null,
 };
 // Same as the API's UNAVAILABLE_OPTIONS: cart suggestions are selectable since S1-B1.
@@ -78,8 +79,8 @@ describe('AssistantSettingsPanel', () => {
     expect(screen.getByLabelText<HTMLSelectElement>('Show to').value).toBe('internal');
     expect(screen.getByLabelText<HTMLSelectElement>('What it can do').value).toBe('read-only');
     expect(screen.getByLabelText<HTMLInputElement>('Messages per guest').value).toBe('20');
-    // The status card and the three switch rows say Off.
-    expect(screen.getAllByText('Off')).toHaveLength(4);
+    // The status card and the four switch rows (basket, diet, economic and the assistant) say Off.
+    expect(screen.getAllByText('Off')).toHaveLength(5);
     // Nothing changed: no save bar.
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
   });
@@ -119,6 +120,26 @@ describe('AssistantSettingsPanel', () => {
       { expectedVersion: 0, settings: { ...DEFAULTS, dietBasket: true } },
       'csrf',
     );
+  });
+
+  it('saves the economic basket switch, off by default, with every other field unchanged', async () => {
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: answer({ economicBasket: true }, { version: 1 }),
+    });
+    mount(answer());
+    expect(isOn(screen.getByLabelText('Economic basket'))).toBe(false);
+    fireEvent.click(screen.getByLabelText('Economic basket'));
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(call).toHaveBeenCalledWith(
+      'PUT',
+      'assistant/admin/settings',
+      { expectedVersion: 0, settings: { ...DEFAULTS, economicBasket: true } },
+      'csrf',
+    );
+    await waitFor(() => expect(isOn(screen.getByLabelText('Economic basket'))).toBe(true));
   });
 
   it('saves the basket proposals switch with every other field unchanged', async () => {

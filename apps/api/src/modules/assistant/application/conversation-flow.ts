@@ -24,7 +24,7 @@ import { AssistantSpendCapReached } from '../domain/events';
 import { instructionsFor } from '../domain/instructions';
 import { maskPersonalData } from '../domain/personal-data';
 import { guardReply } from '../domain/reply-guard';
-import { linesAreBuyersOwn } from '../domain/plan-basket';
+import { budgetIsBuyersOwn, linesAreBuyersOwn } from '../domain/plan-basket';
 import { parseToolCall, toolDeclarationsFor } from '../domain/tools';
 import type { AssistantDependencies } from './assistant-dependencies';
 import type {
@@ -261,6 +261,7 @@ async function runModel(
           settings.scope,
           settings.basketProposals,
           settings.basketProposals && settings.dietBasket,
+          settings.economicBasket,
         ),
         maxOutputTokens: MAX_OUTPUT_TOKENS,
       },
@@ -293,16 +294,23 @@ async function runModel(
     // Run each requested tool; the model reads the results as data in its next call.
     const results: ModelBlock[] = [];
     for (const [index, call] of calls.entries()) {
-      const request =
+      const parsed =
         index < MAX_TOOL_CALLS_PER_ROUND
           ? parseToolCall(call.name, call.input, settings.scope)
           : null;
+      // Without the "Economic basket" switch a plan is always a best match, whatever the model
+      // sent (stage 2); with it, a budget counts only when the buyer wrote that number.
+      const request =
+        parsed?.tool === 'plan_basket' && !settings.economicBasket
+          ? { ...parsed, goal: undefined, budget: undefined }
+          : parsed;
       // A tool the Market's settings do not offer is refused even if the model asks for it.
       const refusedPlan =
         request?.tool === 'plan_basket' &&
         (!settings.basketProposals ||
           planned ||
           !linesAreBuyersOwn(request.items, buyerTexts) ||
+          (request.budget != null && !budgetIsBuyersOwn(request.budget, buyerTexts)) ||
           // A diet only while the Market's "Diet and allergy basket" switch is on (stage 5).
           (request.diet !== null && !settings.dietBasket));
       if (request?.tool === 'plan_basket' && !refusedPlan) planned = true;

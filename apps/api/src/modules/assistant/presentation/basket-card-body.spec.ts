@@ -48,6 +48,71 @@ describe('basketCardBody', () => {
   });
 });
 
+describe('basketCardBody, economic basket', () => {
+  it('carries the economy of each line, the usual total, the savings and the budget', () => {
+    const at = (cents: number) => money(BigInt(cents), 'AUD');
+    const cand = (offer: string, seller: string, name: string, cents: number) => ({
+      offerId: offer,
+      productId: `p-${offer}`,
+      sellerId: seller,
+      sellerName: `Store ${seller}`,
+      name,
+      price: at(cents),
+      priceFrom: false,
+      taxInclusive: true,
+      regularPrice: offer === 'o2' ? at(1200) : null,
+    });
+    const proposal = planBasket({
+      items: [
+        { text: 'rice', quantity: 2, unit: 'kg' },
+        { text: 'tea', quantity: 1, unit: null, priority: 3 },
+      ],
+      candidates: [
+        [cand('o1', 'A', 'Rice 1 kg', 500), cand('o2', 'B', 'Rice 2 kg', 900)],
+        [cand('o3', 'A', 'Tea', 400)],
+      ],
+      mode: 'multi-store',
+      goal: 'cheapest',
+      budget: at(1000),
+    });
+    const body = JSON.parse(JSON.stringify(basketCardBody(proposal))) as {
+      proposal: {
+        goal: string;
+        usualTotal: unknown;
+        savings: unknown;
+        budget: unknown;
+        stores: { lines: { economy: unknown }[] }[];
+      };
+    };
+    expect(body.proposal.goal).toBe('cheapest');
+    expect(body.proposal.usualTotal).toEqual({ amount: '1000', currency: 'AUD' });
+    expect(body.proposal.savings).toEqual({ amount: '100', currency: 'AUD' });
+    expect(body.proposal.budget).toEqual({
+      limit: { amount: '1000', currency: 'AUD' },
+      within: true,
+      left: [{ itemIndex: 1, text: 'tea', lineTotal: { amount: '400', currency: 'AUD' } }],
+    });
+    expect(body.proposal.stores[0]!.lines[0]!.economy).toEqual({
+      reasons: ['bigger-pack', 'special', 'substitute'],
+      unitPrice: { price: { amount: '450', currency: 'AUD' }, per: 'kg' },
+      usual: {
+        offerId: 'o1',
+        productId: 'p-o1',
+        sellerId: 'A',
+        sellerName: 'Store A',
+        name: 'Rice 1 kg',
+        price: { amount: '500', currency: 'AUD' },
+        priceFrom: false,
+        taxInclusive: true,
+        quantity: 2,
+        sizeNote: 'exact',
+        variantId: null,
+        maxQuantity: null,
+      },
+    });
+  });
+});
+
 describe.each(['AUD', 'NZD'])(
   'basketCardBody in %s, single-store with an unsure line',
   (currency) => {

@@ -33,6 +33,8 @@ model AssistantSettings {
   supportHandoff          String   @map("support_handoff") @db.VarChar(16)
   /// Basket proposals from a list (stage 1): may the assistant plan a typed list. Default false.
   basketProposals         Boolean  @default(false) @map("basket_proposals")
+  /// Economic basket (stage 2): may a plan take the cheapest goal and a budget. Default false.
+  economicBasket          Boolean  @default(false) @map("economic_basket")
   /// Diet and allergy basket (stage 5): may a basket plan filter by allergens and diets. Default false.
   dietBasket              Boolean  @default(false) @map("diet_basket")
   /// null: the storefront's default welcome text.

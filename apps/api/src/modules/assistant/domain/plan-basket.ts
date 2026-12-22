@@ -1,4 +1,4 @@
-import { addMoney, money } from '@mondapac/shared-kernel';
+import { addMoney, money, subtractMoney } from '@mondapac/shared-kernel';
 import type { Money } from '@mondapac/shared-kernel';
 import {
   UNIT_WORDS,
@@ -19,8 +19,15 @@ import {
  */
 
 export type CartMode = 'multi-store' | 'single-store';
-/** `best-match`: the first result that fits the line. Stage 2 adds `cheapest` beside it. */
-export type BasketGoal = 'best-match';
+/**
+ * `best-match`: the first result that fits the line. `cheapest` (stage 2, the economic basket):
+ * of the results that fit, the lowest price per kilo, litre or item, with the usual pick kept
+ * beside it so the buyer can keep their product.
+ */
+export type BasketGoal = 'best-match' | 'cheapest';
+
+/** How much a line matters in budget mode: 1 must stay, 2 usual, 3 only if the budget allows. */
+export type BasketPriority = 1 | 2 | 3;
 
 /** One line of the buyer's list, as the model parsed it and `parsePlanBasket` checked it. */
 export interface BasketItem {
@@ -28,6 +35,8 @@ export interface BasketItem {
   /** More than 0; a whole number of packs when `unit` is null or `each`. */
   readonly quantity: number;
   readonly unit: BasketUnit | null;
+  /** Budget mode only; absent means 2. */
+  readonly priority?: BasketPriority;
 }
 
 /** One search result for a line, in the search's own order (best match first). */
@@ -41,6 +50,8 @@ export interface BasketCandidate {
   readonly price: Money | null;
   readonly priceFrom: boolean;
   readonly taxInclusive: boolean | null;
+  /** The regular price while `price` is a special (pricing's answer through search); else null. */
+  readonly regularPrice?: Money | null;
 }
 
 export interface BasketPlanInput {
@@ -49,6 +60,11 @@ export interface BasketPlanInput {
   readonly candidates: readonly (readonly BasketCandidate[])[];
   readonly mode: CartMode;
   readonly goal: BasketGoal;
+  /**
+   * `cheapest` only: the most the buyer wants to spend, in the Market's currency. Lines are left
+   * out, lowest priority and last in the list first, until the total fits.
+   */
+  readonly budget?: Money | null;
 }
 
 /** The most lines a list may have (the typed or pasted list of stage 1). */
@@ -83,6 +99,48 @@ export interface BasketOption {
 /** `exact`: the packs add up to the wish; `larger`: the buyer gets a bit more than asked. */
 export type SizeNote = 'exact' | 'larger';
 
+/**
+ * Why the economic pick of a line differs from the usual one: `bigger-pack` (more per pack, less
+ * per kilo or litre), `special` (the price is a special now), `substitute` (another product than
+ * the usual pick), `cheaper-store` (the same product from another store).
+ */
+export type EconomyReason = 'bigger-pack' | 'special' | 'substitute' | 'cheaper-store';
+export const ECONOMY_REASONS: readonly EconomyReason[] = [
+  'bigger-pack',
+  'special',
+  'substitute',
+  'cheaper-store',
+];
+
+/** The price of one kilo, one litre or one item of a line, rounded to the minor unit. */
+export interface UnitPrice {
+  readonly price: Money;
+  readonly per: 'kg' | 'l' | 'each';
+}
+
+/** The economic facts of a line (`cheapest` goal only). */
+export interface LineEconomy {
+  readonly reasons: readonly EconomyReason[];
+  /** Null when the pack size of the pick is not known. */
+  readonly unitPrice: UnitPrice | null;
+  /** The pick `best-match` would have made, for "keep my brand"; null when it is this pick. */
+  readonly usual: BasketOption | null;
+}
+
+/** A line the budget left out, with what it would have cost. */
+export interface OverBudgetLine {
+  readonly itemIndex: number;
+  readonly text: string;
+  readonly lineTotal: Money;
+}
+
+export interface BasketBudget {
+  readonly limit: Money;
+  /** False when even the lines of priority 1 cost more than the limit (they are kept). */
+  readonly within: boolean;
+  readonly left: readonly OverBudgetLine[];
+}
+
 export interface BasketLine {
   readonly itemIndex: number;
   readonly text: string;
@@ -104,6 +162,8 @@ export interface BasketLine {
   readonly maxQuantity: number | null;
   /** Up to two other products that fit this line, for the buyer's swap. */
   readonly alternatives: readonly BasketOption[];
+  /** `cheapest` goal only; null for `best-match`. */
+  readonly economy: LineEconomy | null;
 }
 
 export interface BasketStore {
@@ -149,6 +209,14 @@ export interface BasketProposal {
   readonly total: Money | null;
   readonly totalIsFrom: boolean;
   /**
+   * `cheapest` goal only: the total of the usual picks of the same lines, and how much less the
+   * economic total is (null when it is not less, or a "from" price is in either).
+   */
+  readonly usualTotal: Money | null;
+  readonly savings: Money | null;
+  /** Budget mode only. */
+  readonly budget: BasketBudget | null;
+  /**
    * Delivery fees and minimum orders are not read here: the storefront shows them at checkout.
    * Always true until a read of them is published to this module.
    */
@@ -159,7 +227,19 @@ type Fit = {
   readonly auto: boolean;
   readonly quantity: number | null;
   readonly sizeNote: SizeNote | null;
+  /** The size of one pack when the name states it; null for a count or an unknown size. */
+  readonly pack: Measure | null;
+  /** What the packs add up to (a count for a count wish); null when `quantity` is null. */
+  readonly delivered: Measure | null;
 };
+
+const UNKNOWN_FIT: Fit = Object.freeze({
+  auto: false,
+  quantity: null,
+  sizeNote: null,
+  pack: null,
+  delivered: null,
+});
 
 const NOISE = /[^\p{L}\p{N}]+/u;
 
@@ -193,13 +273,21 @@ function nameMatches(tokens: readonly string[], name: string): boolean {
 function fitOf(wanted: Measure, name: string, priceFrom: boolean): Fit | null {
   if (wanted.kind === 'count') {
     // "12 eggs" is not twelve cartons of "Eggs 12 pack": the buyer says which they mean.
-    if (statesMultiPack(name)) return { auto: false, quantity: null, sizeNote: null };
+    if (statesMultiPack(name)) return UNKNOWN_FIT;
     const packs = Math.max(1, Math.ceil(wanted.amount));
-    return packs > MAX_PACKS ? null : { auto: true, quantity: packs, sizeNote: null };
+    return packs > MAX_PACKS
+      ? null
+      : {
+          auto: true,
+          quantity: packs,
+          sizeNote: null,
+          pack: null,
+          delivered: { kind: 'count', amount: packs },
+        };
   }
   const pack = parsePackSize(name);
   // With Variants at different prices the size is often the Variant: the buyer picks it.
-  if (pack === null || priceFrom) return { auto: false, quantity: null, sizeNote: null };
+  if (pack === null || priceFrom) return UNKNOWN_FIT;
   if (pack.kind !== wanted.kind) return null;
   const packs = Math.max(1, Math.ceil(wanted.amount / pack.amount));
   if (packs > MAX_PACKS) return null;
@@ -208,6 +296,8 @@ function fitOf(wanted: Measure, name: string, priceFrom: boolean): Fit | null {
     auto: delivered <= wanted.amount * 2,
     quantity: packs,
     sizeNote: delivered === wanted.amount ? 'exact' : 'larger',
+    pack,
+    delivered: { kind: pack.kind, amount: delivered },
   };
 }
 
@@ -259,16 +349,97 @@ function evaluate(
   return out;
 }
 
+const lineTotalOf = (entry: Evaluated): Money =>
+  money(
+    entry.candidate.price.amount * BigInt(entry.fit.quantity ?? 1),
+    entry.candidate.price.currency,
+  );
+
+const isSpecial = (candidate: BasketCandidate & { readonly price: Money }): boolean =>
+  candidate.regularPrice != null &&
+  candidate.regularPrice.currency === candidate.price.currency &&
+  candidate.regularPrice.amount > candidate.price.amount;
+
+/** -1 when `a` costs less per gram, millilitre or item than `b`, 1 when more, 0 when the same. */
+function compareUnitCost(a: Evaluated, b: Evaluated): -1 | 0 | 1 {
+  const left = lineTotalOf(a).amount * BigInt(b.fit.delivered!.amount);
+  const right = lineTotalOf(b).amount * BigInt(a.fit.delivered!.amount);
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/**
+ * The pick of a line for a goal, from the entries that may be picked on their own: the first in
+ * the search's order for `best-match`; for `cheapest` the lowest price per unit, then the lower
+ * line total, then the search's order. Every entry compared has the same kind of measure (the
+ * fit checks it against the wish), so the comparison is exact (whole numbers only).
+ */
+function choose(pool: readonly Evaluated[], goal: BasketGoal): Evaluated | null {
+  const picks = pool.filter(isPicked);
+  if (picks.length === 0) return null;
+  if (goal === 'best-match') return picks[0]!;
+  return picks.reduce((best, entry) => {
+    const byUnit = compareUnitCost(entry, best);
+    if (byUnit !== 0) return byUnit < 0 ? entry : best;
+    return lineTotalOf(entry).amount < lineTotalOf(best).amount ? entry : best;
+  });
+}
+
+/** Half up, whole numbers only: `numerator / denominator` in minor units. */
+const divideRounded = (numerator: bigint, denominator: bigint): bigint =>
+  (numerator * 2n + denominator) / (denominator * 2n);
+
+function unitPriceOf(entry: Evaluated): UnitPrice | null {
+  const delivered = entry.fit.delivered;
+  if (delivered === null || delivered.amount <= 0) return null;
+  const total = lineTotalOf(entry);
+  const per = delivered.kind === 'mass' ? 'kg' : delivered.kind === 'volume' ? 'l' : 'each';
+  const scale = delivered.kind === 'count' ? 1n : 1000n;
+  return {
+    price: money(divideRounded(total.amount * scale, BigInt(delivered.amount)), total.currency),
+    per,
+  };
+}
+
+function economyOf(pick: Evaluated, usual: Evaluated): LineEconomy {
+  const reasons = new Set<EconomyReason>();
+  const same = pick.candidate.offerId === usual.candidate.offerId;
+  if (!same) {
+    if (pick.candidate.productId !== usual.candidate.productId) reasons.add('substitute');
+    else if (pick.candidate.sellerId !== usual.candidate.sellerId) reasons.add('cheaper-store');
+    const [mine, theirs] = [pick.fit.pack, usual.fit.pack];
+    if (
+      mine !== null &&
+      theirs !== null &&
+      mine.kind === theirs.kind &&
+      mine.amount > theirs.amount
+    ) {
+      reasons.add('bigger-pack');
+    }
+  }
+  if (isSpecial(pick.candidate)) reasons.add('special');
+  return {
+    reasons: ECONOMY_REASONS.filter((reason) => reasons.has(reason)),
+    unitPrice: unitPriceOf(pick),
+    usual: same ? null : optionOf(usual),
+  };
+}
+
 function lineOf(
   itemIndex: number,
   item: BasketItem,
   pick: Evaluated,
   rest: readonly Evaluated[],
+  usual: Evaluated | null = null,
 ): BasketLine {
   const { candidate, fit } = pick;
   const quantity = fit.quantity ?? 1;
   const alternatives = rest
-    .filter((entry) => isPicked(entry) && entry.candidate.offerId !== candidate.offerId)
+    .filter(
+      (entry) =>
+        isPicked(entry) &&
+        entry.candidate.offerId !== candidate.offerId &&
+        entry.candidate.offerId !== usual?.candidate.offerId,
+    )
     .slice(0, MAX_ALTERNATIVES)
     .map(optionOf);
   return {
@@ -287,6 +458,7 @@ function lineOf(
     variantId: null,
     maxQuantity: null,
     alternatives,
+    economy: usual === null ? null : economyOf(pick, usual),
   };
 }
 
@@ -332,7 +504,7 @@ export function planBasket(input: BasketPlanInput): BasketProposal {
   const notFound: NotFoundLine[] = [];
   const found = new Map<
     number,
-    { line: BasketLine; sellerId: string; sellerName: string | null }
+    { line: BasketLine; sellerId: string; sellerName: string | null; usualTotal: Money }
   >();
   let alternativeStores: AlternativeStore[] = [];
 
@@ -342,47 +514,58 @@ export function planBasket(input: BasketPlanInput): BasketProposal {
     else notFound.push({ itemIndex: index, text: items[index]!.text, reason });
   };
 
-  const pickBest = (index: number, pool: readonly Evaluated[]): BasketLine | null => {
-    const pick = pool.find(isPicked);
-    return pick === undefined ? null : lineOf(index, items[index]!, pick, pool);
+  /** The line of the goal's pick, with the usual pick beside it for `cheapest`. */
+  const pickFor = (
+    index: number,
+    pool: readonly Evaluated[],
+  ): { line: BasketLine; pick: Evaluated; usual: Evaluated } | null => {
+    const pick = choose(pool, goal);
+    if (pick === null) return null;
+    const usual = goal === 'cheapest' ? choose(pool, 'best-match')! : pick;
+    const line = lineOf(index, items[index]!, pick, pool, goal === 'cheapest' ? usual : null);
+    return { line, pick, usual };
   };
 
   if (mode === 'multi-store') {
     items.forEach((_, index) => {
       const pool = evaluated[index]!;
-      const line = pickBest(index, pool);
-      if (line === null) leftOver(index, pool, 'not-found');
+      const chosen = pickFor(index, pool);
+      if (chosen === null) leftOver(index, pool, 'not-found');
       else {
-        const pick = pool.find((entry) => entry.candidate.offerId === line.offerId)!;
         found.set(index, {
-          line,
-          sellerId: line.sellerId,
-          sellerName: pick.candidate.sellerName,
+          line: chosen.line,
+          sellerId: chosen.line.sellerId,
+          sellerName: chosen.pick.candidate.sellerName,
+          usualTotal: lineTotalOf(chosen.usual),
         });
       }
     });
   } else {
-    // Coverage and total of every store that has at least one clear pick.
+    // Coverage and total of every store that has at least one clear pick (the goal's pick of
+    // that store's own results).
     const sellers = new Map<
       string,
       { covered: number; total: Money | null; name: string | null }
     >();
     items.forEach((_, index) => {
-      const pool = evaluated[index]!;
-      const seenSellers = new Set<string>();
-      for (const entry of pool) {
-        const sellerId = entry.candidate.sellerId;
-        if (!isPicked(entry) || seenSellers.has(sellerId)) continue;
-        seenSellers.add(sellerId);
-        const line = lineOf(index, items[index]!, entry, []);
+      const bySeller = new Map<string, Evaluated[]>();
+      for (const entry of evaluated[index]!) {
+        if (!isPicked(entry)) continue;
+        const list = bySeller.get(entry.candidate.sellerId) ?? [];
+        list.push(entry);
+        bySeller.set(entry.candidate.sellerId, list);
+      }
+      for (const [sellerId, own] of bySeller) {
+        const pick = choose(own, goal)!;
+        const lineTotal = lineTotalOf(pick);
         const current = sellers.get(sellerId) ?? {
           covered: 0,
           total: null,
-          name: entry.candidate.sellerName,
+          name: own[0]!.candidate.sellerName,
         };
         sellers.set(sellerId, {
           covered: current.covered + 1,
-          total: current.total === null ? line.lineTotal : addMoney(current.total, line.lineTotal),
+          total: current.total === null ? lineTotal : addMoney(current.total, lineTotal),
           name: current.name,
         });
       }
@@ -408,13 +591,44 @@ export function planBasket(input: BasketPlanInput): BasketProposal {
       }
       const [bestId, bestData] = best;
       const own = pool.filter((entry) => entry.candidate.sellerId === bestId);
-      const line = pickBest(index, own);
-      if (line !== null) {
-        found.set(index, { line, sellerId: bestId, sellerName: bestData.name });
+      const chosen = pickFor(index, own);
+      if (chosen !== null) {
+        found.set(index, {
+          line: chosen.line,
+          sellerId: bestId,
+          sellerName: bestData.name,
+          usualTotal: lineTotalOf(chosen.usual),
+        });
         return;
       }
       leftOver(index, own, pool.some(isPicked) ? 'not-in-store' : 'not-found');
     });
+  }
+
+  // Budget mode: leave lines out, lowest priority and last in the list first, until the total
+  // fits; lines of priority 1 always stay (the budget then says it is not met).
+  let budget: BasketBudget | null = null;
+  const limit = input.budget ?? null;
+  if (goal === 'cheapest' && limit !== null && limit.currency === currency && limit.amount > 0n) {
+    const sumOf = () =>
+      [...found.values()].reduce((sum, entry) => sum + entry.line.lineTotal.amount, 0n);
+    let spent = sumOf();
+    const left: OverBudgetLine[] = [];
+    const order = [...found.keys()]
+      .filter((index) => (items[index]!.priority ?? 2) > 1)
+      .sort((a, b) => (items[b]!.priority ?? 2) - (items[a]!.priority ?? 2) || b - a);
+    for (const index of order) {
+      if (spent <= limit.amount) break;
+      const entry = found.get(index)!;
+      found.delete(index);
+      spent -= entry.line.lineTotal.amount;
+      left.push({ itemIndex: index, text: entry.line.text, lineTotal: entry.line.lineTotal });
+    }
+    budget = {
+      limit,
+      within: spent <= limit.amount,
+      left: left.sort((a, b) => a.itemIndex - b.itemIndex),
+    };
   }
 
   // Group the picked lines by store, in the order the list names them.
@@ -432,6 +646,24 @@ export function planBasket(input: BasketPlanInput): BasketProposal {
     stores.length === 0
       ? null
       : stores.map((store) => store.subtotal).reduce((sum, next) => addMoney(sum, next));
+  const totalIsFrom = stores.some((store) => store.subtotalIsFrom);
+
+  // The usual picks of the same lines, and the difference: server numbers only, never shown when
+  // a "from" price makes either total a lower bound.
+  let usualTotal: Money | null = null;
+  let savings: Money | null = null;
+  if (goal === 'cheapest' && total !== null) {
+    usualTotal = [...found.values()]
+      .map((entry) => entry.usualTotal)
+      .reduce((sum, next) => addMoney(sum, next));
+    const usualIsFrom = [...found.values()].some(
+      (entry) => entry.line.priceFrom || entry.line.economy?.usual?.priceFrom === true,
+    );
+    if (!totalIsFrom && !usualIsFrom && usualTotal.amount > total.amount) {
+      savings = subtractMoney(usualTotal, total);
+    }
+  }
+
   return {
     mode,
     goal,
@@ -441,7 +673,10 @@ export function planBasket(input: BasketPlanInput): BasketProposal {
     notFound: notFound.sort((a, b) => a.itemIndex - b.itemIndex),
     alternativeStores,
     total,
-    totalIsFrom: stores.some((store) => store.subtotalIsFrom),
+    totalIsFrom,
+    usualTotal,
+    savings,
+    budget,
     deliveryShownAtCheckout: true,
   };
 }
@@ -469,3 +704,35 @@ export function linesAreBuyersOwn(
     );
   });
 }
+
+/**
+ * Words and signs that make a number a budget: a currency sign, code or name right beside it, or a
+ * budget word just before it ("under $150", "budget 80", "۱۵۰ دلار", "زیر ۲۰۰"). "2 kg rice" is not one.
+ */
+const MONEY_AFTER = /^\s*(?:\$|dollars?\b|bucks\b|aud\b|nzd\b|usd\b|eur\b|€|£|دلار|تومان|ریال)/u;
+const MONEY_BEFORE =
+  /(?:\$|€|£|\b(?:aud|nzd|usd|eur)|\b(?:budget|under|below|less than|up to|max(?:imum)?|no more than|at most|within)|بودجه|زیر|کمتر از|حداکثر|تا سقف)\s*$/u;
+
+/**
+ * Whether a budget is an amount the buyer wrote in this conversation, next to a currency or a
+ * budget word ("under $150", "۱۵۰ دلار", "budget 150.00"): the model may only carry it over,
+ * never make one up or take another number of the list (a quantity) for it.
+ */
+export function budgetIsBuyersOwn(budget: number, buyerTexts: readonly string[]): boolean {
+  for (const message of buyerTexts) {
+    const text = normaliseText(message);
+    for (const match of text.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g)) {
+      if (Number(match[0].replace(/,/g, '')) !== budget) continue;
+      const start = match.index;
+      const before = text.slice(Math.max(0, start - 16), start);
+      const after = text.slice(start + match[0].length, start + match[0].length + 12);
+      if (MONEY_BEFORE.test(before) || MONEY_AFTER.test(after)) return true;
+    }
+  }
+  return false;
+}
+
+/** The currency of a plan's results (the first readable price), or null when none has one. */
+export const planCurrencyOf = (
+  candidates: readonly (readonly BasketCandidate[])[],
+): string | null => currencyOf(candidates);

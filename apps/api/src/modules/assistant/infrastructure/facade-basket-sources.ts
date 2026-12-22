@@ -120,6 +120,7 @@ export class FacadeBasketSources implements BasketSources {
         price: item.price,
         priceFrom: item.priceFrom,
         taxInclusive: item.taxInclusive,
+        regularPrice: item.regularPrice,
       })),
     );
   }

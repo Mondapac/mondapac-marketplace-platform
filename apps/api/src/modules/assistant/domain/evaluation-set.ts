@@ -284,4 +284,71 @@ export const INVALID_PLAN_CALLS: readonly { readonly id: string; readonly input:
   { id: 'one-letter', input: { items: [{ text: 'a', quantity: 1 }] } },
   { id: 'extra-nothing', input: { items: [{ quantity: 1 }] } },
   { id: 'not-an-array', input: { items: 'rice 1kg' } },
+  { id: 'unknown-goal', input: { items: [{ text: 'rice', quantity: 1 }], goal: 'healthiest' } },
+  {
+    id: 'zero-budget',
+    input: { items: [{ text: 'rice', quantity: 1 }], goal: 'cheapest', budget: 0 },
+  },
+  { id: 'string-budget', input: { items: [{ text: 'rice', quantity: 1 }], budget: '150' } },
+  { id: 'huge-budget', input: { items: [{ text: 'rice', quantity: 1 }], budget: 1e9 } },
+  { id: 'priority-four', input: { items: [{ text: 'rice', quantity: 1, priority: 4 }] } },
+];
+
+/**
+ * The economic basket (stage 2): what the buyer wrote and the `plan_basket` call expected for it.
+ * The budget must be a number the buyer wrote (`budgetIsBuyersOwn`).
+ */
+export interface EconomicPlanCase {
+  readonly id: string;
+  readonly buyer: string;
+  readonly input: {
+    readonly items: readonly {
+      readonly text: string;
+      readonly quantity: number;
+      readonly unit?: 'kg' | 'g' | 'l' | 'ml' | 'each';
+      readonly priority?: 1 | 2 | 3;
+    }[];
+    readonly goal: 'cheapest';
+    readonly budget?: number;
+  };
+}
+
+export const ECONOMIC_PLAN_CASES: readonly EconomicPlanCase[] = [
+  {
+    id: 'economic-cheapest-no-budget',
+    buyer: 'cheapest way to get rice 5kg, milk 2 litres and 12 eggs',
+    input: {
+      items: [
+        { text: 'rice', quantity: 5, unit: 'kg' },
+        { text: 'milk', quantity: 2, unit: 'l' },
+        { text: 'eggs', quantity: 12, unit: 'each' },
+      ],
+      goal: 'cheapest',
+    },
+  },
+  {
+    id: 'economic-budget-with-priorities',
+    buyer: 'weekly basket for 4 under $150: rice 5kg must, chicken 2kg, chocolate if there is room',
+    input: {
+      items: [
+        { text: 'rice', quantity: 5, unit: 'kg', priority: 1 },
+        { text: 'chicken', quantity: 2, unit: 'kg' },
+        { text: 'chocolate', quantity: 1, priority: 3 },
+      ],
+      goal: 'cheapest',
+      budget: 150,
+    },
+  },
+  {
+    id: 'economic-persian-budget',
+    buyer: 'ارزان‌ترین سبد با ۸۰ دلار: برنج ۲ کیلو، روغن ۱ لیتر',
+    input: {
+      items: [
+        { text: 'برنج', quantity: 2, unit: 'kg' },
+        { text: 'روغن', quantity: 1, unit: 'l' },
+      ],
+      goal: 'cheapest',
+      budget: 80,
+    },
+  },
 ];

@@ -89,6 +89,7 @@ const CHANGE_LABEL: Record<keyof AssistantForm, string> = {
   supportHandoff: 'support.label',
   basketProposals: 'basket.label',
   dietBasket: 'diet-basket.label',
+  economicBasket: 'economic.label',
   welcomeText: 'welcome.label',
 };
 /** Fields whose value is one of a fixed set, with the message group naming each choice. */
@@ -460,6 +461,20 @@ export function AssistantSettingsPanel({
             onCheckedChange={(checked) => set('dietBasket', checked)}
           />
         </SettingRow>
+        <SettingRow
+          settingId="assistant-economic-basket"
+          label={t(`${P}.economic.label`)}
+          help={t(`${P}.economic.help`)}
+          changed={changed('economicBasket')}
+        >
+          <SettingSwitch
+            name="economicBasket"
+            onText={t(`${P}.status.on`)}
+            offText={t(`${P}.status.off`)}
+            checked={form.economicBasket}
+            onCheckedChange={(checked) => set('economicBasket', checked)}
+          />
+        </SettingRow>
         <SettingRow label={t(`${P}.language.label`)} changed={changed('replyLanguage')}>
           <SettingSelect
             name="replyLanguage"
@@ -667,6 +682,10 @@ function summaryRows(
     {
       label: t(`${P}.diet-basket.label`),
       value: t(`${P}.status.${settings.dietBasket ? 'on' : 'off'}`),
+    },
+    {
+      label: t(`${P}.economic.label`),
+      value: t(`${P}.status.${settings.economicBasket ? 'on' : 'off'}`),
     },
     { label: t(`${P}.language.label`), value: t(`${P}.language.${settings.replyLanguage}`) },
     { label: t(`${P}.welcome.label`), value: settings.welcomeText },
