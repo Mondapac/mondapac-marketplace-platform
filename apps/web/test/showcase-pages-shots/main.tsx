@@ -31,6 +31,8 @@ const card = (n: number): ShowcaseCard => ({
 });
 const view = (title: string, n: number): ShowcaseView => ({
   id: title,
+  content: 'product',
+  tiles: [],
   layout: 'carousel',
   title,
   href: '/offers',

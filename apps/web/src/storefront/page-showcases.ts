@@ -4,7 +4,8 @@ import { apiGet } from './api.ts';
 import { categoriesOf } from './home-source.ts';
 import { categoryIdOfSlug, inPageOrder, showcaseIdsInSlots } from './page-showcase-source.ts';
 import { keepInfoAnswer } from './info-page-source.ts';
-import { photoUrls } from './photo-source.ts';
+import { storefrontApiConfig } from './config.ts';
+import { brandImages, photoUrls } from './photo-source.ts';
 import { showcasesOf, showcasesPath } from './showcase-source.ts';
 import type { ShowcaseView } from './types.ts';
 
@@ -63,9 +64,16 @@ async function readPageShowcases(
     const path =
       showcasesPath(ids) +
       (category === undefined ? '' : `&category=${encodeURIComponent(category)}`);
-    const [answer, photo] = await Promise.all([apiGet<unknown>(path), photoUrls()]);
+    const [answer, photo, brands] = await Promise.all([
+      apiGet<unknown>(path),
+      photoUrls(),
+      brandImages(),
+    ]);
     if (answer.kind !== 'ok') return {};
-    const views = showcasesOf(answer.body, categoriesOf(treeBody), photo, Date.now());
+    const views = showcasesOf(answer.body, categoriesOf(treeBody), photo, Date.now(), {
+      brandImages: brands,
+      media: storefrontApiConfig()?.imageOrigin ?? null,
+    });
     let room = LIMIT[page];
     const bySlot: Record<string, ShowcaseView[]> = {};
     slots.forEach((slot, i) => {
