@@ -25,6 +25,7 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'storefront.layout-not-offered': 409,
   'storefront.slug-taken': 409,
   'storefront.nothing-to-publish': 409,
+  'storefront.nothing-to-discard': 409,
   'storefront.draft-changed': 409,
   'storefront.page-own-draft': 409,
   'storefront.conflict': 409,

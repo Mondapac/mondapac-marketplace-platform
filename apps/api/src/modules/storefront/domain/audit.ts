@@ -27,6 +27,8 @@ const OPERATION = auditField.enumOf([
   'restore',
   'replace',
   'layout',
+  'name',
+  'discard',
 ] as const);
 
 /** An admin created a dynamic page, or a system page's row was created by its first edit. */

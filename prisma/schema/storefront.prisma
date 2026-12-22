@@ -68,6 +68,8 @@ model StorefrontPageVersion {
   layout         Json?
   /// Raised by every add, removal and move of a module; a stale arrangement is refused (409).
   layoutRevision Int            @default(1) @map("layout_revision")
+  /// A name an admin gave the version ("Spring sale"); at most 80 characters (CHECK); null: none.
+  name           String?
   createdAt   DateTime       @map("created_at") @db.Timestamptz(6)
   createdBy   String         @map("created_by") @db.Uuid
   updatedAt   DateTime       @map("updated_at") @db.Timestamptz(6)

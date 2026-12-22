@@ -160,6 +160,42 @@ export interface PageDetail extends PageSummary {
 
 export const VERSION_STATES = ['draft', 'published', 'retired'] as const;
 
+export const CHANGE_KINDS = [
+  'section-added',
+  'section-removed',
+  'section-changed',
+  'module-added',
+  'module-removed',
+  'module-changed',
+  'module-switched',
+  'module-moved',
+  'settings-changed',
+] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
+
+/** One change a version made (storefront `version-changes.ts`): names only, never a value. */
+export interface VersionChangeLine {
+  readonly kind: string;
+  readonly slot: string | null;
+  readonly module: string | null;
+  /** A section's title, when it has one. */
+  readonly name: string | null;
+  /** The names of the settings that differ. */
+  readonly fields: readonly string[];
+}
+
+export interface VersionChangeCounts {
+  readonly sectionsAdded: number;
+  readonly sectionsRemoved: number;
+  readonly sectionsChanged: number;
+  readonly modulesAdded: number;
+  readonly modulesRemoved: number;
+  readonly modulesChanged: number;
+  readonly modulesSwitched: number;
+  readonly modulesMoved: number;
+  readonly settingsChanged: number;
+}
+
 export interface PageVersion {
   readonly id: string;
   readonly versionNo: number;
@@ -167,6 +203,20 @@ export interface PageVersion {
   readonly state: string;
   readonly createdAt: string;
   readonly publishedAt: string | null;
+  /** The name an admin gave it ("Spring sale"); null: none. */
+  readonly name?: string | null;
+  /** Who last changed a draft or published the version; `displayName` null: a former member. */
+  readonly by?: { readonly displayName: string | null } | null;
+  /** It holds page settings (title, address, window...) a restore can bring back. */
+  readonly hasSettings?: boolean;
+  /** Nothing older to compare with: the changes are everything it holds. */
+  readonly baseline?: boolean;
+  /** What it changed compared with the version before it (a draft: with the published one). */
+  readonly changes?: {
+    readonly counts: VersionChangeCounts;
+    readonly total: number;
+    readonly lines: readonly VersionChangeLine[];
+  };
 }
 
 /** The key the editor URL and the draft routes name the page by. */
@@ -188,6 +238,9 @@ export const isReadOnlyPage = (page: PageSummary, canEdit: boolean): boolean =>
   !canEdit || page.status === 'archived' || page.editLevel === 'locked';
 
 export const versionsPagePath = (page: string): string => `${pagePath(page)}/versions`;
+export const versionNamePath = (page: string, versionId: string): string =>
+  `${pageApiPath(page)}/versions/${encodeURIComponent(versionId)}/name`;
+export const discardDraftPath = (page: string): string => `${pageApiPath(page)}/discard-draft`;
 export const restorePath = (page: string): string => `${pageApiPath(page)}/restore`;
 export const publishPath = (page: string): string => `${pageApiPath(page)}/publish`;
 export const archivePath = (page: string): string => `${pageApiPath(page)}/archive`;

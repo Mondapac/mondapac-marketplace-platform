@@ -43,6 +43,8 @@ import { ReorderStorefrontModules } from './use-cases/reorder-modules.use-case';
 import { SetStorefrontPageLayout } from './use-cases/set-page-layout.use-case';
 import { ReplaceStorefrontNavigationDraft } from './use-cases/replace-navigation-draft.use-case';
 import { RestoreStorefrontPageVersion } from './use-cases/restore-page-version.use-case';
+import { NameStorefrontPageVersion } from './use-cases/name-page-version.use-case';
+import { DiscardStorefrontPageDraft } from './use-cases/discard-page-draft.use-case';
 import { UpdateStorefrontModule } from './use-cases/update-module.use-case';
 import { UpdateStorefrontPageSettings } from './use-cases/update-page-settings.use-case';
 import { ViewStorefrontCatalogue } from './use-cases/view-catalogue.use-case';
@@ -179,7 +181,7 @@ class MemoryPages implements PageRepository {
   versions(_m: MarketContext, pageId: Id<'StorefrontPage'>) {
     return Promise.resolve(
       [...this.versionRows.values()]
-        .filter((v) => v.pageId === pageId)
+        .filter((v) => v.pageId === pageId && v.state !== 'discarded')
         .sort((a, b) => b.versionNo - a.versionNo),
     );
   }
@@ -241,6 +243,8 @@ class MemoryPages implements PageRepository {
       updatedBy: stamp.by,
       editedBy: [stamp.by],
       publishedAt: null,
+      publishedBy: null,
+      name: null,
     });
   }
   updateDraft(
@@ -270,19 +274,33 @@ class MemoryPages implements PageRepository {
   updateDraftSettings(
     _m: MarketContext,
     versionId: Id<'StorefrontPageVersion'>,
-    settings: Record<string, unknown>,
+    settings: Record<string, unknown> | null,
     stamp: Stamp,
+    editor = true,
   ) {
     const row = this.versionRows.get(versionId)!;
     if (row.state === 'draft') {
       this.versionRows.set(versionId, {
         ...row,
-        settings: structuredClone(settings),
+        settings: settings === null ? null : structuredClone(settings),
         updatedAt: stamp.at,
         updatedBy: stamp.by,
-        editedBy: row.editedBy.includes(stamp.by) ? row.editedBy : [...row.editedBy, stamp.by],
+        editedBy:
+          !editor || row.editedBy.includes(stamp.by) ? row.editedBy : [...row.editedBy, stamp.by],
       });
     }
+    return Promise.resolve();
+  }
+  discardDraft(_m: MarketContext, id: Id<'StorefrontPageVersion'>, stamp: Stamp) {
+    const row = this.versionRows.get(id);
+    if (row?.state === 'draft') {
+      this.versionRows.set(id, { ...row, state: 'discarded', updatedAt: stamp.at });
+    }
+    return Promise.resolve();
+  }
+  setVersionName(_m: MarketContext, id: Id<'StorefrontPageVersion'>, name: string | null) {
+    const row = this.versionRows.get(id);
+    if (row !== undefined) this.versionRows.set(id, { ...row, name });
     return Promise.resolve();
   }
   publishDraft(
@@ -297,7 +315,12 @@ class MemoryPages implements PageRepository {
       }
     }
     const draft = this.versionRows.get(draftId)!;
-    this.versionRows.set(draftId, { ...draft, state: 'published', publishedAt: stamp.at });
+    this.versionRows.set(draftId, {
+      ...draft,
+      state: 'published',
+      publishedAt: stamp.at,
+      publishedBy: stamp.by,
+    });
     return Promise.resolve();
   }
   findRedirect(_m: MarketContext, slug: string) {
@@ -1252,6 +1275,105 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     expect(
       (await published('offers')).page.slots.find((s) => s.key === 'top')!.modules,
     ).toHaveLength(0);
+  });
+
+  it('names versions, lists what each changed, and restores the settings a version held', async () => {
+    const created = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+    const first = await value<PageDetailView>(publish(admin, created.id!));
+    const v1 = first.versions.find((v) => v.state === 'published')!;
+    expect(v1.baseline).toBe(true);
+    expect(v1.by).toBeNull();
+    expect(v1.byAccountId).toBe(ADMIN);
+
+    await value(
+      run(UpdateStorefrontPageSettings, editor, {
+        page: created.id,
+        body: { title: 'Eid', slug: 'eid-2026' },
+      }),
+    );
+    const second = await value<PageDetailView>(publish(admin, created.id!));
+    const v2 = second.versions.find((v) => v.state === 'published')!;
+    expect(v2.hasSettings).toBe(true);
+    expect(v2.baseline).toBe(false);
+    expect(v2.changes.lines).toEqual([
+      expect.objectContaining({ kind: 'settings-changed', fields: ['slug', 'title'] }),
+    ]);
+
+    // A name is trimmed, may be cleared, and is bounded.
+    const name = (versionId: string, value_: unknown) =>
+      run(NameStorefrontPageVersion, editor, { page: created.id, versionId, name: value_ });
+    const named = await value<PageDetailView>(name(v1.id, '  Spring   sale '));
+    expect(named.versions.find((v) => v.id === v1.id)!.name).toBe('Spring sale');
+    expect(await errorOf(name(v1.id, 'x'.repeat(81)))).toMatchObject({
+      code: 'validation.failed',
+      fields: [{ path: 'name', code: 'length' }],
+    });
+    expect(await errorOf(name(v1.id, 'a\u0007b'))).toMatchObject({ code: 'validation.failed' });
+    expect(await errorOf(name(v1.id, 5))).toMatchObject({ code: 'validation.failed' });
+    expect(await errorOf(name(id(0xbeef), 'x'))).toEqual({ code: 'storefront.version-not-found' });
+    const cleared = await value<PageDetailView>(name(v1.id, null));
+    expect(cleared.versions.find((v) => v.id === v1.id)!.name).toBeNull();
+
+    // Restoring the first version brings back its modules only, or its settings too.
+    const restore = (versionId: string, scope?: unknown) =>
+      run(RestoreStorefrontPageVersion, editor, { page: created.id, versionId, scope });
+    expect(await errorOf(restore(v1.id, 'everything'))).toMatchObject({
+      code: 'validation.failed',
+    });
+    // The first version held no page settings: restoring them is refused.
+    expect(await errorOf(restore(v1.id, 'content-and-settings'))).toMatchObject({
+      code: 'validation.failed',
+      fields: [{ path: 'scope', code: 'no-settings' }],
+    });
+    const content = await value<PageDetailView>(restore(v1.id, 'content'));
+    expect(content.draft.settings).toBeNull();
+    const both = await value<PageDetailView>(restore(v2.id, 'content-and-settings'));
+    expect(both.draft.settings).toMatchObject({ title: 'Eid', slug: 'eid-2026' });
+  });
+
+  it('discards a draft back to the published version, and refuses when there is nothing to go back to', async () => {
+    const created = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+    const discard = (layoutRevision?: unknown) =>
+      run(DiscardStorefrontPageDraft, editor, { page: created.id, layoutRevision });
+    // Never published: nothing to return to.
+    expect(await errorOf(discard())).toEqual({ code: 'storefront.nothing-to-discard' });
+    await value(publish(admin, created.id!));
+    // Published, no draft yet.
+    expect(await errorOf(discard())).toEqual({ code: 'storefront.nothing-to-discard' });
+
+    const edited = await value<PageDetailView>(
+      run(AddStorefrontModule, editor, {
+        page: created.id,
+        slot: 'main',
+        body: shelf,
+      }),
+    );
+    const before = edited.draft.placements.main!.length;
+    await value(
+      run(UpdateStorefrontPageSettings, editor, {
+        page: created.id,
+        body: { title: 'Eid', slug: 'eid-specials' },
+      }),
+    );
+    expect(await errorOf(discard(edited.draft.layoutRevision - 1))).toEqual({
+      code: 'storefront.layout-changed',
+    });
+    const back = await value<PageDetailView>(discard());
+    // The page is as published, with no draft; the dropped draft's numbers stay used.
+    expect(back.hasDraft).toBe(false);
+    expect(back.draft.versionNo).toBeNull();
+    expect(back.draft.placements.main!.length).toBe(before - 1);
+    expect(back.draft.settings).toBeNull();
+    expect(back.draft.layoutRevision).toBeGreaterThan(edited.draft.layoutRevision);
+    expect(back.versions.map((v) => v.state)).toEqual(['published']);
+    expect(await errorOf(discard())).toEqual({ code: 'storefront.nothing-to-discard' });
+    // What buyers see never moved, and the next change starts a new draft above the dropped one.
+    expect(back.title).toBe('Eid specials');
+    const next = await value<PageDetailView>(
+      run(AddStorefrontModule, editor, { page: created.id, slot: 'main', body: shelf }),
+    );
+    expect(next.draft.versionNo).toBe(edited.draft.versionNo! + 1);
+    expect(next.draft.layoutRevision).toBeGreaterThan(edited.draft.layoutRevision);
   });
 
   it('shows the navigation only after a platform admin approves it, with keys separate from pages', async () => {

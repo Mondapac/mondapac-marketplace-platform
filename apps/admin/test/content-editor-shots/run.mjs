@@ -260,18 +260,54 @@ const contentShots = [
     (p) => p.getByText(/view this page but not change/).waitFor(),
   ],
   [
+    'versions-open',
+    '#versions',
+    async (p) => {
+      await p.getByRole('button', { name: /Version 2 · Spring sale/ }).click();
+      await p.getByText('Section “Picks” added').waitFor();
+    },
+  ],
+  [
+    'versions-changes',
+    '#versions',
+    async (p) => {
+      await p.getByRole('radio', { name: 'Changes' }).click();
+      await p.getByRole('table', { name: /Changes in every version/ }).waitFor();
+    },
+  ],
+  [
     'versions-restore',
     '#versions',
     async (p) => {
-      await p.getByRole('button', { name: 'Restore version 1' }).click();
-      await p.getByRole('heading', { name: 'Restore version 1?' }).waitFor();
+      await p.getByRole('button', { name: /Version 2 · Spring sale/ }).click();
+      await p.getByRole('button', { name: 'Restore version 2 to draft…' }).click();
+      await p.getByRole('heading', { name: 'Restore version 2?' }).waitFor();
+      await p.getByRole('radio', { name: /Content, layout and page settings/ }).check();
+    },
+  ],
+  [
+    'versions-name',
+    '#versions',
+    async (p) => {
+      await p.getByRole('button', { name: /Version 2 · Spring sale/ }).click();
+      await p.getByRole('button', { name: 'Rename…' }).click();
+      await p.getByRole('heading', { name: 'Name version 2' }).waitFor();
+    },
+  ],
+  [
+    'versions-discard',
+    '#versions',
+    async (p) => {
+      await p.getByRole('button', { name: 'Discard draft' }).click();
+      await p.getByRole('heading', { name: 'Discard the draft?' }).waitFor();
     },
   ],
   [
     'versions-gone',
     '#versions-gone',
     async (p) => {
-      await p.getByRole('button', { name: 'Restore version 1' }).click();
+      await p.getByRole('button', { name: /Version 1/ }).click();
+      await p.getByRole('button', { name: 'Restore version 1 to draft…' }).click();
       await p.getByRole('button', { name: 'Restore to draft' }).click();
       await p.getByText(/no longer exists/).waitFor();
     },
@@ -341,7 +377,9 @@ const contentShots = [
     (p) => p.getByText(/view this page but not change/).waitFor(),
   ],
 ];
-const shots = process.env.NAV_ONLY ? navShots : process.env.SC_ONLY ? scShots : contentShots;
+const all = process.env.NAV_ONLY ? navShots : process.env.SC_ONLY ? scShots : contentShots;
+const only = process.env.SHOT_ONLY?.split(',');
+const shots = only === undefined ? all : all.filter(([name]) => only.includes(name));
 for (const scheme of process.env.SCHEMES?.split(',') ?? ['light', 'dark']) {
   for (const width of process.env.WIDTHS?.split(',').map(Number) ?? [1280, 768, 375]) {
     for (const [name, hash, ready] of shots) {
