@@ -8,7 +8,15 @@ check first, so names must not contain a certification claim word.
 Shape: `{ market, categories: SeededCategory[], attributes: { definitions, families } }`; the
 types are `SeededCategory` and `SeededDefinition`/`SeededFamily` in
 `apps/api/src/modules/catalog/application/ports/`. A file that does not parse stops the
-start-up. `AU.json` is a starter set until slice 21.
+start-up.
+
+`AU.json` holds the default category tree the owner approved on 2026-12-22 (10 departments, 46
+groups, 146 categories, 4 subcategories): an empty AU database gets the whole tree, active, at the
+first worker start. A category may carry a `shortDescription` (300 characters) and `keywords` (20
+of 40 characters) per locale, the limits of the tree editor. A run never changes, moves or removes a
+category that exists, so on a database seeded with an older tree the old categories stay beside the
+new ones until an admin archives them, and a slug an admin renames is created again by the next run:
+rename the category in this file too.
 
 `cultures` (optional, multi-culture package 1, ADR-0047): the first cultures of the Market, created
 by the `catalog.seed-cultures` job when missing and never overwritten. Each has a fixed `code`,

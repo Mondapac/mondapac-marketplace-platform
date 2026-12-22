@@ -43,7 +43,12 @@ const STATE_FILE = resolve(LOCAL, 'demo-state.json');
 const CREDENTIALS_FILE = resolve(LOCAL, 'demo-credentials.txt');
 const LOCALE = 'en';
 /** Demo categories whose goods are kept cold (storage temperature, core group phase 1). */
-const CHILLED_CATEGORIES = new Set(['meat-and-poultry', 'dairy-and-eggs']);
+const CHILLED_CATEGORIES = new Set([
+  'chicken-breast-and-fillets',
+  'diced-lamb',
+  'beef-mince-and-burgers',
+  'chicken-eggs',
+]);
 const log = (message) => console.log(message);
 const readState = () =>
   existsSync(STATE_FILE) ? JSON.parse(readFileSync(STATE_FILE, 'utf8')) : {};

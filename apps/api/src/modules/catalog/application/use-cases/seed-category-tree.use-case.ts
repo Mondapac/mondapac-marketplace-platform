@@ -43,7 +43,8 @@ export interface SeedCategoryTreeDependencies {
  * repeated run converges on the unique slug and the tree version guard: the loser's unit is
  * stale, fails, and the next run finds the work done. Before anything is written, every name and
  * slug of the seed passes the claim-text check as the system actor (design 7.2, ADR-0031 d3); a
- * match or an unavailable check refuses the whole run.
+ * match or an unavailable check refuses the whole run. The short descriptions and search keywords
+ * a seed may carry are checked and written with the names.
  */
 export class SeedCategoryTree extends UseCase<
   Record<string, never>,
@@ -88,12 +89,26 @@ export class SeedCategoryTree extends UseCase<
           locale: defaultLocale,
           text: seeded.slug,
         },
-        ...seeded.names.map(({ locale, name }) => ({
-          field: 'platform-category.name' as const,
-          ref: seeded.slug,
-          locale,
-          text: name,
-        })),
+        ...seeded.names.flatMap(({ locale, name, shortDescription, keywords }) => {
+          const place = { ref: seeded.slug, locale };
+          return [
+            { ...place, field: 'platform-category.name' as const, text: name },
+            ...(shortDescription
+              ? [
+                  {
+                    ...place,
+                    field: 'platform-category.short-description' as const,
+                    text: shortDescription,
+                  },
+                ]
+              : []),
+            ...(keywords ?? []).map((text) => ({
+              ...place,
+              field: 'platform-category.keyword' as const,
+              text,
+            })),
+          ];
+        }),
       ]),
     );
     if (!checked.ok) {

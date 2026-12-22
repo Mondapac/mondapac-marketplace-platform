@@ -22,7 +22,16 @@ const category = z.strictObject({
   slug: text,
   parentSlug: text.nullable(),
   verticalRootCode: text.nullable(),
-  names: z.array(z.strictObject({ locale: text, name: text })).min(1),
+  names: z
+    .array(
+      z.strictObject({
+        locale: text,
+        name: text,
+        shortDescription: text.optional(),
+        keywords: z.array(text).min(1).optional(),
+      }),
+    )
+    .min(1),
 });
 const culture = z.strictObject({
   code: text,

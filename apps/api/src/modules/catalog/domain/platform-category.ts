@@ -1,4 +1,10 @@
 import { err, ok, parsePlainText } from '@mondapac/shared-kernel';
+import {
+  CATEGORY_KEYWORD_MAX,
+  CATEGORY_KEYWORDS_MAX,
+  CATEGORY_SHORT_DESCRIPTION_MAX,
+  isCategoryPlainText,
+} from './category-edit';
 import type { Id, MarketId, PendingEvent, Result, Temporal } from '@mondapac/shared-kernel';
 import { PlatformCategoryCreated } from './events';
 
@@ -18,10 +24,12 @@ const LOCALE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2}|-[0-9]{3})?$/;
 const VERTICAL_ROOT_CODE = /^[a-z][a-z0-9_-]{0,63}$/;
 const NAME_MAX = 120;
 
-/** One name in one locale. */
+/** One name in one locale, with the short description and search keywords a seed may carry. */
 export interface CategoryName {
   readonly locale: string;
   readonly name: string;
+  readonly shortDescription?: string | null;
+  readonly keywords?: readonly string[];
 }
 
 export interface PlatformCategoryState {
@@ -46,6 +54,8 @@ export type CategoryRefusal =
   | { readonly code: 'category.slug-invalid' }
   | { readonly code: 'category.name-required' }
   | { readonly code: 'category.name-invalid'; readonly locale: string }
+  | { readonly code: 'category.short-description-invalid'; readonly locale: string }
+  | { readonly code: 'category.keywords-invalid'; readonly locale: string }
   | { readonly code: 'category.locale-invalid' }
   | { readonly code: 'category.locale-repeated' }
   | { readonly code: 'category.vertical-root-needs-root' }
@@ -96,6 +106,22 @@ export class PlatformCategory {
       const length = [...entry.name].length;
       if (!trimmed || length < 1 || length > NAME_MAX || !parsePlainText(entry.name).ok) {
         return err({ code: 'category.name-invalid', locale: entry.locale });
+      }
+      // The editor's own limits, so an admin can save a seeded category without touching these.
+      const { shortDescription = null, keywords = [] } = entry;
+      if (
+        shortDescription !== null &&
+        !isCategoryPlainText(shortDescription, CATEGORY_SHORT_DESCRIPTION_MAX)
+      ) {
+        return err({ code: 'category.short-description-invalid', locale: entry.locale });
+      }
+      const distinct = new Set(keywords.map((word) => word.normalize('NFKC').toLowerCase()));
+      if (
+        keywords.length > CATEGORY_KEYWORDS_MAX ||
+        distinct.size !== keywords.length ||
+        !keywords.every((word) => isCategoryPlainText(word, CATEGORY_KEYWORD_MAX))
+      ) {
+        return err({ code: 'category.keywords-invalid', locale: entry.locale });
       }
     }
     const state: PlatformCategoryState = {

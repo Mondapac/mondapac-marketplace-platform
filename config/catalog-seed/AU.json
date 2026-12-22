@@ -1,7 +1,1322 @@
 {
   "market": "AU",
-  "note": "Starter catalog seed for the launch Market (catalog design 7.2): plain grocery names, because every name is claim-checked. Extend at slice 21; a run only creates what is missing.",
+  "note": "Catalog seed for the launch Market (catalog design 7.2). The category tree is the default tree the owner approved on 2026-12-22 (workbook mondapac-default-categories-AU-v2: 10 departments, 46 groups, 146 categories, 4 subcategories); products sit on level 3 or 4. Plain grocery wording, because every name, short description and keyword is claim-checked. A run only creates what is missing.",
   "categories": [
+    {
+      "slug": "meat",
+      "parentSlug": null,
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Meat and poultry",
+          "shortDescription": "Fresh beef, lamb, goat and poultry from local butchers, by animal and cut."
+        }
+      ]
+    },
+    {
+      "slug": "beef",
+      "parentSlug": "meat",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Beef and veal"
+        }
+      ]
+    },
+    {
+      "slug": "beef-steaks",
+      "parentSlug": "beef",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Beef steaks",
+          "keywords": ["steak", "scotch fillet", "rump", "sirloin", "t-bone", "eye fillet"]
+        }
+      ]
+    },
+    {
+      "slug": "beef-roasts",
+      "parentSlug": "beef",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Beef roasts",
+          "keywords": ["roast", "topside", "silverside", "brisket", "blade"]
+        }
+      ]
+    },
+    {
+      "slug": "beef-mince-and-burgers",
+      "parentSlug": "beef",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Beef mince and burgers",
+          "keywords": ["mince", "ground beef", "burger patty", "hamburger", "gheymeh"]
+        }
+      ]
+    },
+    {
+      "slug": "beef-diced-and-stir-fry",
+      "parentSlug": "beef",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Diced beef and stir-fry",
+          "keywords": ["diced beef", "stew meat", "stir fry strips", "khoresh"]
+        }
+      ]
+    },
+    {
+      "slug": "beef-ribs-and-bones",
+      "parentSlug": "beef",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Beef ribs and bones",
+          "keywords": ["short ribs", "beef ribs", "soup bones", "marrow bones", "osso bucco"]
+        }
+      ]
+    },
+    {
+      "slug": "beef-sausages",
+      "parentSlug": "beef",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Beef sausages",
+          "keywords": ["beef sausages", "snags", "bbq sausages"]
+        }
+      ]
+    },
+    {
+      "slug": "lamb",
+      "parentSlug": "meat",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Lamb and mutton"
+        }
+      ]
+    },
+    {
+      "slug": "lamb-chops-and-cutlets",
+      "parentSlug": "lamb",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Lamb chops and cutlets",
+          "keywords": ["lamb chops", "cutlets", "rack of lamb", "shishlik", "loin chops"]
+        }
+      ]
+    },
+    {
+      "slug": "lamb-leg-and-shoulder",
+      "parentSlug": "lamb",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Lamb leg and shoulder",
+          "keywords": ["leg of lamb", "shoulder", "lamb roast", "mutton leg"]
+        }
+      ]
+    },
+    {
+      "slug": "minced-lamb",
+      "parentSlug": "lamb",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Minced lamb",
+          "keywords": ["lamb mince", "ground lamb", "kofta mince"]
+        }
+      ]
+    },
+    {
+      "slug": "diced-lamb",
+      "parentSlug": "lamb",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Diced lamb",
+          "keywords": ["diced lamb", "lamb stew", "khoresh", "curry lamb"]
+        }
+      ]
+    },
+    {
+      "slug": "lamb-shanks-and-neck",
+      "parentSlug": "lamb",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Lamb shanks and neck",
+          "keywords": ["lamb shanks", "mahiche", "neck chops", "slow cook"]
+        }
+      ]
+    },
+    {
+      "slug": "lamb-sausages",
+      "parentSlug": "lamb",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Lamb sausages",
+          "keywords": ["lamb sausages", "merguez"]
+        }
+      ]
+    },
+    {
+      "slug": "goat",
+      "parentSlug": "meat",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Goat"
+        }
+      ]
+    },
+    {
+      "slug": "goat-cuts",
+      "parentSlug": "goat",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Goat cuts",
+          "keywords": ["goat meat", "goat leg", "goat curry cut", "kid goat"]
+        }
+      ]
+    },
+    {
+      "slug": "goat-mince",
+      "parentSlug": "goat",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Goat mince",
+          "keywords": ["goat mince", "ground goat"]
+        }
+      ]
+    },
+    {
+      "slug": "chicken-and-poultry",
+      "parentSlug": "meat",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Chicken and poultry"
+        }
+      ]
+    },
+    {
+      "slug": "whole-chickens-and-birds",
+      "parentSlug": "chicken-and-poultry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Whole chickens and birds",
+          "keywords": ["whole chicken", "spatchcock", "poussin", "size 16"]
+        }
+      ]
+    },
+    {
+      "slug": "chicken-breast-and-fillets",
+      "parentSlug": "chicken-and-poultry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Chicken breast and fillets",
+          "keywords": ["chicken breast", "fillet", "tenderloin", "schnitzel"]
+        }
+      ]
+    },
+    {
+      "slug": "chicken-thighs",
+      "parentSlug": "chicken-and-poultry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Chicken thighs",
+          "keywords": ["thigh fillet", "boneless thigh", "chicken thigh"]
+        }
+      ]
+    },
+    {
+      "slug": "chicken-wings-and-drumsticks",
+      "parentSlug": "chicken-and-poultry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Chicken wings and drumsticks",
+          "keywords": ["wings", "drumsticks", "nibbles", "marylands"]
+        }
+      ]
+    },
+    {
+      "slug": "chicken-mince",
+      "parentSlug": "chicken-and-poultry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Chicken mince",
+          "keywords": ["chicken mince", "ground chicken"]
+        }
+      ]
+    },
+    {
+      "slug": "duck-quail-and-turkey",
+      "parentSlug": "chicken-and-poultry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Duck, quail and turkey",
+          "keywords": ["duck", "quail", "turkey", "poultry"]
+        }
+      ]
+    },
+    {
+      "slug": "offal",
+      "parentSlug": "meat",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Offal"
+        }
+      ]
+    },
+    {
+      "slug": "liver",
+      "parentSlug": "offal",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Liver",
+          "keywords": ["liver", "lamb liver", "chicken liver", "jigar"]
+        }
+      ]
+    },
+    {
+      "slug": "heart-and-kidney",
+      "parentSlug": "offal",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Heart and kidney",
+          "keywords": ["heart", "kidney", "del", "gholveh"]
+        }
+      ]
+    },
+    {
+      "slug": "tongue-tripe-and-trotters",
+      "parentSlug": "offal",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Tongue, tripe and trotters",
+          "keywords": ["tongue", "tripe", "trotters", "kalleh pacheh", "sirabi"]
+        }
+      ]
+    },
+    {
+      "slug": "brain-and-other-offal",
+      "parentSlug": "offal",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Brain and other offal",
+          "keywords": ["brain", "sweetbreads", "offal"]
+        }
+      ]
+    },
+    {
+      "slug": "bbq",
+      "parentSlug": "meat",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Kebab, BBQ and marinated"
+        }
+      ]
+    },
+    {
+      "slug": "kebab-mince",
+      "parentSlug": "bbq",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Kebab mince",
+          "keywords": ["koobideh", "kofta", "kebab mince", "adana", "seekh"]
+        }
+      ]
+    },
+    {
+      "slug": "skewers",
+      "parentSlug": "bbq",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Skewers",
+          "keywords": ["skewers", "shish kebab", "joojeh", "barg", "souvlaki"]
+        }
+      ]
+    },
+    {
+      "slug": "marinated-meats",
+      "parentSlug": "bbq",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Marinated meats",
+          "keywords": ["marinated", "bbq pack", "shawarma", "tikka"]
+        }
+      ]
+    },
+    {
+      "slug": "bbq-packs",
+      "parentSlug": "bbq",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "BBQ packs and meat boxes",
+          "keywords": ["meat box", "bundle", "family pack", "bbq pack", "bulk meat"]
+        }
+      ]
+    },
+    {
+      "slug": "seafood",
+      "parentSlug": null,
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Fish and seafood",
+          "shortDescription": "Fish, prawns and shellfish, fresh or frozen."
+        }
+      ]
+    },
+    {
+      "slug": "fish",
+      "parentSlug": "seafood",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Fish"
+        }
+      ]
+    },
+    {
+      "slug": "fish-fillets",
+      "parentSlug": "fish",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Fish fillets and portions",
+          "keywords": ["salmon fillet", "barramundi", "snapper", "basa", "fish portions"]
+        }
+      ]
+    },
+    {
+      "slug": "whole-fish",
+      "parentSlug": "fish",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Whole fish",
+          "keywords": ["whole fish", "whole snapper", "trout", "sardines"]
+        }
+      ]
+    },
+    {
+      "slug": "smoked-and-cured-fish",
+      "parentSlug": "fish",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Smoked and cured fish",
+          "keywords": ["smoked salmon", "smoked fish", "mahi doodi", "cured fish"]
+        }
+      ]
+    },
+    {
+      "slug": "prawns-and-shellfish",
+      "parentSlug": "seafood",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Prawns and shellfish"
+        }
+      ]
+    },
+    {
+      "slug": "prawns",
+      "parentSlug": "prawns-and-shellfish",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Prawns",
+          "keywords": ["prawns", "shrimp", "tiger prawns", "king prawns"]
+        }
+      ]
+    },
+    {
+      "slug": "crab-and-lobster",
+      "parentSlug": "prawns-and-shellfish",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Crab and lobster",
+          "keywords": ["crab", "lobster", "bugs"]
+        }
+      ]
+    },
+    {
+      "slug": "mussels-clams-and-oysters",
+      "parentSlug": "prawns-and-shellfish",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Mussels, clams and oysters",
+          "keywords": ["mussels", "clams", "oysters", "pipis", "scallops"]
+        }
+      ]
+    },
+    {
+      "slug": "squid-and-octopus",
+      "parentSlug": "prawns-and-shellfish",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Squid and octopus",
+          "keywords": ["squid", "calamari", "octopus", "cuttlefish"]
+        }
+      ]
+    },
+    {
+      "slug": "seafood-mixes-and-prepared",
+      "parentSlug": "seafood",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Seafood mixes and prepared"
+        }
+      ]
+    },
+    {
+      "slug": "marinara-mix",
+      "parentSlug": "seafood-mixes-and-prepared",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Marinara mix",
+          "keywords": ["marinara mix", "seafood mix"]
+        }
+      ]
+    },
+    {
+      "slug": "crumbed-and-prepared-seafood",
+      "parentSlug": "seafood-mixes-and-prepared",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Crumbed and prepared seafood",
+          "keywords": ["crumbed fish", "fish fingers", "battered", "fish cakes"]
+        }
+      ]
+    },
+    {
+      "slug": "dairy",
+      "parentSlug": null,
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Dairy, eggs and fridge",
+          "shortDescription": "Milk, yoghurt, cheese, eggs and chilled foods."
+        }
+      ]
+    },
+    {
+      "slug": "milk",
+      "parentSlug": "dairy",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Milk and cream"
+        }
+      ]
+    },
+    {
+      "slug": "fresh-milk",
+      "parentSlug": "milk",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Fresh milk",
+          "keywords": ["full cream milk", "skim milk", "lactose free", "goat milk"]
+        }
+      ]
+    },
+    {
+      "slug": "cream",
+      "parentSlug": "milk",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Cream",
+          "keywords": ["thickened cream", "sour cream", "kaymak", "qishta"]
+        }
+      ]
+    },
+    {
+      "slug": "dairy-drinks-and-doogh",
+      "parentSlug": "milk",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Dairy drinks and doogh",
+          "keywords": ["doogh", "ayran", "laban", "lassi", "kefir", "yoghurt drink"]
+        }
+      ]
+    },
+    {
+      "slug": "plant-based-milk",
+      "parentSlug": "milk",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Plant-based milk",
+          "keywords": ["almond milk", "oat milk", "soy milk"]
+        }
+      ]
+    },
+    {
+      "slug": "yoghurt",
+      "parentSlug": "dairy",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Yoghurt"
+        }
+      ]
+    },
+    {
+      "slug": "plain-yoghurt",
+      "parentSlug": "yoghurt",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Plain yoghurt",
+          "keywords": ["plain yoghurt", "natural yoghurt", "greek yoghurt", "mast"]
+        }
+      ]
+    },
+    {
+      "slug": "labneh",
+      "parentSlug": "yoghurt",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Labneh and strained yoghurt",
+          "keywords": ["labneh", "strained yoghurt", "mast chekideh", "kashk"]
+        }
+      ]
+    },
+    {
+      "slug": "flavoured-yoghurt",
+      "parentSlug": "yoghurt",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Flavoured yoghurt",
+          "keywords": ["flavoured yoghurt", "fruit yoghurt", "mast khiar", "mast musir"]
+        }
+      ]
+    },
+    {
+      "slug": "cheese",
+      "parentSlug": "dairy",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Cheese"
+        }
+      ]
+    },
+    {
+      "slug": "white-cheese",
+      "parentSlug": "cheese",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "White and brined cheese",
+          "keywords": ["feta", "lighvan", "white cheese", "haloumi", "akkawi"]
+        }
+      ]
+    },
+    {
+      "slug": "hard-cheese",
+      "parentSlug": "cheese",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Hard cheese",
+          "keywords": ["cheddar", "parmesan", "tasty", "kashkaval"]
+        }
+      ]
+    },
+    {
+      "slug": "soft-and-cream-cheese",
+      "parentSlug": "cheese",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Soft and cream cheese",
+          "keywords": ["cream cheese", "ricotta", "mozzarella", "spreadable"]
+        }
+      ]
+    },
+    {
+      "slug": "butter-ghee-and-spreads",
+      "parentSlug": "dairy",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Butter, ghee and spreads"
+        }
+      ]
+    },
+    {
+      "slug": "butter",
+      "parentSlug": "butter-ghee-and-spreads",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Butter",
+          "keywords": ["butter", "salted", "unsalted"]
+        }
+      ]
+    },
+    {
+      "slug": "ghee",
+      "parentSlug": "butter-ghee-and-spreads",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Ghee",
+          "keywords": ["ghee", "clarified butter", "roghan heivani", "samneh"]
+        }
+      ]
+    },
+    {
+      "slug": "margarine",
+      "parentSlug": "butter-ghee-and-spreads",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Margarine",
+          "keywords": ["margarine", "spread"]
+        }
+      ]
+    },
+    {
+      "slug": "eggs",
+      "parentSlug": "dairy",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Eggs"
+        }
+      ]
+    },
+    {
+      "slug": "chicken-eggs",
+      "parentSlug": "eggs",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Chicken eggs",
+          "keywords": ["eggs", "dozen eggs", "cage eggs", "barn eggs"]
+        }
+      ]
+    },
+    {
+      "slug": "other-eggs",
+      "parentSlug": "eggs",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Other eggs",
+          "keywords": ["quail eggs", "duck eggs"]
+        }
+      ]
+    },
+    {
+      "slug": "deli-and-chilled",
+      "parentSlug": "dairy",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Deli and chilled"
+        }
+      ]
+    },
+    {
+      "slug": "deli-meats-and-smallgoods",
+      "parentSlug": "deli-and-chilled",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Deli meats and smallgoods",
+          "keywords": ["cold cuts", "salami", "mortadella", "kalbas", "pastrami", "sujuk"]
+        }
+      ]
+    },
+    {
+      "slug": "dips-and-spreads",
+      "parentSlug": "deli-and-chilled",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Dips and spreads",
+          "keywords": ["hummus", "baba ghanoush", "tzatziki", "dip"]
+        }
+      ]
+    },
+    {
+      "slug": "chilled-ready-meals",
+      "parentSlug": "deli-and-chilled",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Chilled ready meals",
+          "keywords": ["ready meal", "heat and eat", "rice dishes", "khoresh", "tagine", "dolma"]
+        }
+      ]
+    },
+    {
+      "slug": "chilled-soups",
+      "parentSlug": "deli-and-chilled",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Chilled soups",
+          "keywords": ["soup", "ash", "ash reshteh", "lentil soup", "fresh soup"]
+        }
+      ]
+    },
+    {
+      "slug": "falafel-and-mezze",
+      "parentSlug": "deli-and-chilled",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Falafel and mezze",
+          "keywords": ["falafel", "kibbeh", "mezze", "sides", "borani"]
+        }
+      ]
+    },
+    {
+      "slug": "tofu-and-plant-protein",
+      "parentSlug": "deli-and-chilled",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Tofu and plant protein",
+          "keywords": ["tofu", "tempeh", "plant protein"]
+        }
+      ]
+    },
+    {
+      "slug": "produce",
+      "parentSlug": null,
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Fruit and vegetables",
+          "shortDescription": "Fresh fruit, vegetables and herbs, sold each, by the bunch or by weight."
+        }
+      ]
+    },
+    {
+      "slug": "fruit",
+      "parentSlug": "produce",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Fruit"
+        }
+      ]
+    },
+    {
+      "slug": "apples-and-pears",
+      "parentSlug": "fruit",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Apples and pears",
+          "keywords": ["apples", "pears", "quince"]
+        }
+      ]
+    },
+    {
+      "slug": "citrus",
+      "parentSlug": "fruit",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Citrus",
+          "keywords": ["oranges", "mandarins", "lemons", "limes", "sour orange"]
+        }
+      ]
+    },
+    {
+      "slug": "stone-fruit",
+      "parentSlug": "fruit",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Stone fruit",
+          "keywords": ["peaches", "plums", "apricots", "cherries", "mango"]
+        }
+      ]
+    },
+    {
+      "slug": "berries-and-grapes",
+      "parentSlug": "fruit",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Berries and grapes",
+          "keywords": ["strawberries", "blueberries", "grapes"]
+        }
+      ]
+    },
+    {
+      "slug": "tropical-fruit",
+      "parentSlug": "fruit",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Tropical fruit",
+          "keywords": ["bananas", "pineapple", "papaya", "fresh dates", "pomegranate"]
+        }
+      ]
+    },
+    {
+      "slug": "melons",
+      "parentSlug": "fruit",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Melons",
+          "keywords": ["watermelon", "rockmelon", "honeydew", "kharbozeh"]
+        }
+      ]
+    },
+    {
+      "slug": "vegetables",
+      "parentSlug": "produce",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Vegetables"
+        }
+      ]
+    },
+    {
+      "slug": "leafy-greens-and-salad",
+      "parentSlug": "vegetables",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Leafy greens and salad",
+          "keywords": ["lettuce", "spinach", "salad leaves", "cos", "kale"]
+        }
+      ]
+    },
+    {
+      "slug": "root-vegetables",
+      "parentSlug": "vegetables",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Root vegetables",
+          "keywords": ["potatoes", "carrots", "beetroot", "sweet potato", "turnip"]
+        }
+      ]
+    },
+    {
+      "slug": "onions-and-garlic",
+      "parentSlug": "vegetables",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Onions and garlic",
+          "keywords": ["onions", "garlic", "shallots", "spring onion"]
+        }
+      ]
+    },
+    {
+      "slug": "tomatoes-cucumbers-and-capsicum",
+      "parentSlug": "vegetables",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Tomatoes, cucumbers and capsicum",
+          "keywords": ["tomatoes", "cucumbers", "lebanese cucumber", "capsicum"]
+        }
+      ]
+    },
+    {
+      "slug": "mushrooms",
+      "parentSlug": "vegetables",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Mushrooms",
+          "keywords": ["mushrooms", "button", "portobello"]
+        }
+      ]
+    },
+    {
+      "slug": "other-vegetables",
+      "parentSlug": "vegetables",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Other vegetables",
+          "keywords": ["eggplant", "zucchini", "okra", "broccoli", "cauliflower", "beans"]
+        }
+      ]
+    },
+    {
+      "slug": "herbs",
+      "parentSlug": "produce",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Fresh herbs"
+        }
+      ]
+    },
+    {
+      "slug": "fresh-herbs",
+      "parentSlug": "herbs",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Herb bunches",
+          "keywords": ["parsley", "coriander", "mint", "dill", "basil", "tarragon"]
+        }
+      ]
+    },
+    {
+      "slug": "mixed-herbs-sabzi",
+      "parentSlug": "herbs",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Mixed herbs (sabzi)",
+          "keywords": [
+            "sabzi khordan",
+            "sabzi ghormeh",
+            "sabzi polo",
+            "mixed herbs",
+            "chopped herbs"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "prepared-produce",
+      "parentSlug": "produce",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Prepared produce"
+        }
+      ]
+    },
+    {
+      "slug": "pre-cut-and-salad-kits",
+      "parentSlug": "prepared-produce",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Pre-cut and salad kits",
+          "keywords": ["salad kit", "pre-cut", "coleslaw", "fruit salad", "prepared salad"]
+        }
+      ]
+    },
+    {
+      "slug": "bakery",
+      "parentSlug": null,
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Bakery",
+          "shortDescription": "Bread, flatbread, cakes and pastries."
+        }
+      ]
+    },
+    {
+      "slug": "bread",
+      "parentSlug": "bakery",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Bread"
+        }
+      ]
+    },
+    {
+      "slug": "loaves",
+      "parentSlug": "bread",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Loaves and sliced bread",
+          "keywords": ["sliced bread", "sourdough", "wholemeal", "toast"]
+        }
+      ]
+    },
+    {
+      "slug": "turkish-and-pide",
+      "parentSlug": "bread",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Turkish bread and pide",
+          "keywords": ["turkish bread", "pide", "simit"]
+        }
+      ]
+    },
+    {
+      "slug": "rolls-and-buns",
+      "parentSlug": "bread",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Rolls and buns",
+          "keywords": ["rolls", "buns", "baguette", "burger buns"]
+        }
+      ]
+    },
+    {
+      "slug": "wraps-and-flatbread",
+      "parentSlug": "bakery",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Wraps and flatbread"
+        }
+      ]
+    },
+    {
+      "slug": "flatbread",
+      "parentSlug": "wraps-and-flatbread",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Flatbread",
+          "keywords": ["lavash", "barbari", "sangak", "taftoon", "pita", "lebanese bread", "naan"]
+        }
+      ]
+    },
+    {
+      "slug": "wraps",
+      "parentSlug": "wraps-and-flatbread",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Wraps",
+          "keywords": ["wraps", "tortilla", "mountain bread"]
+        }
+      ]
+    },
+    {
+      "slug": "pastries",
+      "parentSlug": "bakery",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Pastries"
+        }
+      ]
+    },
+    {
+      "slug": "croissants",
+      "parentSlug": "pastries",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Croissants",
+          "keywords": ["croissant", "danish"]
+        }
+      ]
+    },
+    {
+      "slug": "savoury-pastries",
+      "parentSlug": "pastries",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Savoury pastries",
+          "keywords": ["borek", "sambusa", "fatayer", "pirashki", "gozleme"]
+        }
+      ]
+    },
+    {
+      "slug": "sweet-pastries",
+      "parentSlug": "pastries",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Sweet pastries",
+          "keywords": ["baklava", "zoolbia", "bamieh", "nan berenji", "knafeh"]
+        }
+      ]
+    },
+    {
+      "slug": "cakes-and-slices",
+      "parentSlug": "bakery",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Cakes and slices"
+        }
+      ]
+    },
+    {
+      "slug": "cakes",
+      "parentSlug": "cakes-and-slices",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Cakes",
+          "keywords": ["cake", "sponge", "cake yazdi", "birthday cake"]
+        }
+      ]
+    },
+    {
+      "slug": "cookies-and-slices",
+      "parentSlug": "cakes-and-slices",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Cookies and slices",
+          "keywords": ["cookies", "koloocheh", "maamoul", "slices", "biscotti"]
+        }
+      ]
+    },
     {
       "slug": "pantry",
       "parentSlug": null,
@@ -9,7 +1324,8 @@
       "names": [
         {
           "locale": "en",
-          "name": "Pantry"
+          "name": "Pantry",
+          "shortDescription": "Rice, grains, legumes, spices, sauces and other shelf-stable foods."
         }
       ]
     },
@@ -25,68 +1341,553 @@
       ]
     },
     {
+      "slug": "rice",
+      "parentSlug": "rice-and-grains",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Rice",
+          "keywords": ["rice", "basmati", "sella", "jasmine"]
+        }
+      ]
+    },
+    {
+      "slug": "basmati-rice",
+      "parentSlug": "rice",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Basmati rice",
+          "keywords": ["basmati", "long grain"]
+        }
+      ]
+    },
+    {
+      "slug": "sella-rice",
+      "parentSlug": "rice",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Sella rice",
+          "keywords": ["sella", "parboiled"]
+        }
+      ]
+    },
+    {
+      "slug": "jasmine-rice",
+      "parentSlug": "rice",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Jasmine rice",
+          "keywords": ["jasmine", "thai rice"]
+        }
+      ]
+    },
+    {
+      "slug": "other-rice",
+      "parentSlug": "rice",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Other rice",
+          "keywords": ["medium grain", "calrose", "brown rice", "persian rice"]
+        }
+      ]
+    },
+    {
+      "slug": "couscous-and-grains",
+      "parentSlug": "rice-and-grains",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Couscous and grains",
+          "keywords": ["bulgur", "freekeh", "couscous", "quinoa", "barley", "oats"]
+        }
+      ]
+    },
+    {
+      "slug": "legumes-and-pulses",
+      "parentSlug": "pantry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Legumes and pulses"
+        }
+      ]
+    },
+    {
+      "slug": "lentils",
+      "parentSlug": "legumes-and-pulses",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Lentils",
+          "keywords": ["red lentils", "green lentils", "adas"]
+        }
+      ]
+    },
+    {
+      "slug": "chickpeas",
+      "parentSlug": "legumes-and-pulses",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Chickpeas",
+          "keywords": ["chickpeas", "nokhod", "garbanzo"]
+        }
+      ]
+    },
+    {
+      "slug": "dried-beans",
+      "parentSlug": "legumes-and-pulses",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Dried beans",
+          "keywords": ["red kidney beans", "pinto", "lobia", "fava", "mung beans"]
+        }
+      ]
+    },
+    {
+      "slug": "split-peas",
+      "parentSlug": "legumes-and-pulses",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Split peas",
+          "keywords": ["split peas", "lappeh", "yellow split peas"]
+        }
+      ]
+    },
+    {
+      "slug": "pasta-and-noodles",
+      "parentSlug": "pantry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Pasta and noodles"
+        }
+      ]
+    },
+    {
+      "slug": "pasta",
+      "parentSlug": "pasta-and-noodles",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Pasta",
+          "keywords": ["spaghetti", "penne", "macaroni"]
+        }
+      ]
+    },
+    {
+      "slug": "noodles",
+      "parentSlug": "pasta-and-noodles",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Noodles",
+          "keywords": ["reshteh", "ash noodles", "rice noodles", "vermicelli"]
+        }
+      ]
+    },
+    {
+      "slug": "flour-and-baking",
+      "parentSlug": "pantry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Flour and baking"
+        }
+      ]
+    },
+    {
+      "slug": "flour-and-semolina",
+      "parentSlug": "flour-and-baking",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Flour and semolina",
+          "keywords": ["plain flour", "rice flour", "chickpea flour", "semolina"]
+        }
+      ]
+    },
+    {
+      "slug": "sugar-and-sweeteners",
+      "parentSlug": "flour-and-baking",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Sugar and sweeteners",
+          "keywords": ["sugar", "nabat", "rock candy", "brown sugar"]
+        }
+      ]
+    },
+    {
+      "slug": "baking-ingredients",
+      "parentSlug": "flour-and-baking",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Baking ingredients and flower waters",
+          "keywords": ["baking powder", "yeast", "rose water", "orange blossom water", "vanilla"]
+        }
+      ]
+    },
+    {
+      "slug": "oils-and-vinegars",
+      "parentSlug": "pantry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Oils and vinegars"
+        }
+      ]
+    },
+    {
+      "slug": "oils",
+      "parentSlug": "oils-and-vinegars",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Cooking oils",
+          "keywords": ["vegetable oil", "canola", "sunflower oil", "frying oil"]
+        }
+      ]
+    },
+    {
+      "slug": "olive-oil",
+      "parentSlug": "oils-and-vinegars",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Olive oil",
+          "keywords": ["olive oil", "extra virgin"]
+        }
+      ]
+    },
+    {
+      "slug": "vinegar",
+      "parentSlug": "oils-and-vinegars",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Vinegar",
+          "keywords": ["vinegar", "grape vinegar", "apple cider vinegar"]
+        }
+      ]
+    },
+    {
       "slug": "spices-and-seasonings",
       "parentSlug": "pantry",
       "verticalRootCode": null,
       "names": [
         {
           "locale": "en",
-          "name": "Spices and seasonings"
+          "name": "Herbs, spices and seasonings"
         }
       ]
     },
     {
-      "slug": "oils-and-sauces",
+      "slug": "single-spices",
+      "parentSlug": "spices-and-seasonings",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Spices",
+          "keywords": [
+            "turmeric",
+            "cumin",
+            "sumac",
+            "cinnamon",
+            "black pepper",
+            "whole spices",
+            "ground spices"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "dried-herbs",
+      "parentSlug": "spices-and-seasonings",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Dried herbs",
+          "keywords": ["dried mint", "dried dill", "fenugreek", "dried herbs"]
+        }
+      ]
+    },
+    {
+      "slug": "saffron-threads-and-powder",
+      "parentSlug": "spices-and-seasonings",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Saffron",
+          "keywords": ["saffron", "zafaran", "persian saffron", "saffron threads"]
+        }
+      ]
+    },
+    {
+      "slug": "spice-mixes",
+      "parentSlug": "spices-and-seasonings",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Spice blends",
+          "keywords": ["advieh", "baharat", "za'atar", "curry powder", "kebab spice"]
+        }
+      ]
+    },
+    {
+      "slug": "sauces-pastes-and-pickles",
       "parentSlug": "pantry",
       "verticalRootCode": null,
       "names": [
         {
           "locale": "en",
-          "name": "Oils and sauces"
+          "name": "Sauces, pastes and pickles"
         }
       ]
     },
     {
-      "slug": "meat-and-poultry",
-      "parentSlug": null,
+      "slug": "tomato-paste",
+      "parentSlug": "sauces-pastes-and-pickles",
       "verticalRootCode": null,
       "names": [
         {
           "locale": "en",
-          "name": "Meat and poultry"
+          "name": "Tomato paste",
+          "keywords": ["tomato paste", "rob", "capsicum paste"]
         }
       ]
     },
     {
-      "slug": "dairy-and-eggs",
-      "parentSlug": null,
+      "slug": "sauces-and-condiments",
+      "parentSlug": "sauces-pastes-and-pickles",
       "verticalRootCode": null,
       "names": [
         {
           "locale": "en",
-          "name": "Dairy and eggs"
+          "name": "Sauces, molasses and condiments",
+          "keywords": ["pomegranate molasses", "rob anar", "ketchup", "hot sauce", "verjuice"]
         }
       ]
     },
     {
-      "slug": "bakery",
-      "parentSlug": null,
+      "slug": "pickles-and-olives",
+      "parentSlug": "sauces-pastes-and-pickles",
       "verticalRootCode": null,
       "names": [
         {
           "locale": "en",
-          "name": "Bakery"
+          "name": "Pickles and olives",
+          "keywords": ["torshi", "pickles", "olives", "shoor", "makhloot"]
         }
       ]
     },
     {
-      "slug": "sweets-and-snacks",
-      "parentSlug": null,
+      "slug": "canned-goods",
+      "parentSlug": "pantry",
       "verticalRootCode": null,
       "names": [
         {
           "locale": "en",
-          "name": "Sweets and snacks"
+          "name": "Canned goods"
+        }
+      ]
+    },
+    {
+      "slug": "canned-beans",
+      "parentSlug": "canned-goods",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Canned beans",
+          "keywords": ["canned chickpeas", "canned beans", "foul"]
+        }
+      ]
+    },
+    {
+      "slug": "canned-tomatoes",
+      "parentSlug": "canned-goods",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Canned tomatoes",
+          "keywords": ["canned tomatoes", "passata", "diced tomatoes"]
+        }
+      ]
+    },
+    {
+      "slug": "coconut-milk",
+      "parentSlug": "canned-goods",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Coconut milk and cream",
+          "keywords": ["coconut milk", "coconut cream"]
+        }
+      ]
+    },
+    {
+      "slug": "canned-fish-and-meat",
+      "parentSlug": "canned-goods",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Canned fish and meat",
+          "keywords": ["canned tuna", "sardines", "canned meat"]
+        }
+      ]
+    },
+    {
+      "slug": "other-canned-food",
+      "parentSlug": "canned-goods",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Other canned food",
+          "keywords": ["canned vegetables", "canned fruit", "ready to eat"]
+        }
+      ]
+    },
+    {
+      "slug": "honey-and-spreads",
+      "parentSlug": "pantry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Honey and spreads"
+        }
+      ]
+    },
+    {
+      "slug": "honey",
+      "parentSlug": "honey-and-spreads",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Honey",
+          "keywords": ["honey", "raw honey", "sidr honey"]
+        }
+      ]
+    },
+    {
+      "slug": "jams-and-syrups",
+      "parentSlug": "honey-and-spreads",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Jams and syrups",
+          "keywords": ["jam", "date syrup", "shireh", "carrot jam", "grape molasses"]
+        }
+      ]
+    },
+    {
+      "slug": "tahini-and-halva",
+      "parentSlug": "honey-and-spreads",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Tahini and halva",
+          "keywords": ["tahini", "ardeh", "halva", "halawa"]
+        }
+      ]
+    },
+    {
+      "slug": "nuts-and-dried-fruit",
+      "parentSlug": "pantry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Nuts and dried fruit"
+        }
+      ]
+    },
+    {
+      "slug": "nuts",
+      "parentSlug": "nuts-and-dried-fruit",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Nuts",
+          "keywords": ["pistachios", "almonds", "walnuts", "ajil", "cashews"]
+        }
+      ]
+    },
+    {
+      "slug": "seeds",
+      "parentSlug": "nuts-and-dried-fruit",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Seeds",
+          "keywords": ["sunflower seeds", "pumpkin seeds", "tokhmeh", "watermelon seeds"]
+        }
+      ]
+    },
+    {
+      "slug": "dates",
+      "parentSlug": "nuts-and-dried-fruit",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Dates",
+          "keywords": ["dates", "medjool", "mazafati", "khorma"]
+        }
+      ]
+    },
+    {
+      "slug": "dried-fruit",
+      "parentSlug": "nuts-and-dried-fruit",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Dried fruit",
+          "keywords": ["dried figs", "raisins", "barberries", "zereshk", "dried apricot"]
         }
       ]
     },
@@ -97,7 +1898,547 @@
       "names": [
         {
           "locale": "en",
-          "name": "Drinks"
+          "name": "Drinks",
+          "shortDescription": "Tea, coffee, juice and soft drinks."
+        }
+      ]
+    },
+    {
+      "slug": "tea-and-coffee",
+      "parentSlug": "drinks",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Tea and coffee"
+        }
+      ]
+    },
+    {
+      "slug": "tea",
+      "parentSlug": "tea-and-coffee",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Tea",
+          "keywords": ["black tea", "loose leaf tea", "persian tea", "earl grey"]
+        }
+      ]
+    },
+    {
+      "slug": "herbal-tea",
+      "parentSlug": "tea-and-coffee",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Herbal tea",
+          "keywords": ["herbal tea", "dried flowers", "gol gav zaban", "chamomile"]
+        }
+      ]
+    },
+    {
+      "slug": "coffee",
+      "parentSlug": "tea-and-coffee",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Coffee",
+          "keywords": ["coffee", "turkish coffee", "ground coffee", "beans"]
+        }
+      ]
+    },
+    {
+      "slug": "juice",
+      "parentSlug": "drinks",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Juice"
+        }
+      ]
+    },
+    {
+      "slug": "fresh-juice",
+      "parentSlug": "juice",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Fresh juice",
+          "keywords": ["fresh juice", "pomegranate juice", "orange juice"]
+        }
+      ]
+    },
+    {
+      "slug": "nectars",
+      "parentSlug": "juice",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Nectars and long-life juice",
+          "keywords": ["nectar", "long life juice", "mango nectar"]
+        }
+      ]
+    },
+    {
+      "slug": "soft-drinks",
+      "parentSlug": "drinks",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Soft drinks and cordials"
+        }
+      ]
+    },
+    {
+      "slug": "sodas",
+      "parentSlug": "soft-drinks",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Sodas",
+          "keywords": ["soft drinks", "soda", "fizzy drinks", "cola"]
+        }
+      ]
+    },
+    {
+      "slug": "cordials-and-syrups",
+      "parentSlug": "soft-drinks",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Cordials and syrups",
+          "keywords": ["cordial", "sharbat", "rose syrup", "sekanjabin"]
+        }
+      ]
+    },
+    {
+      "slug": "water",
+      "parentSlug": "drinks",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Water"
+        }
+      ]
+    },
+    {
+      "slug": "still-water",
+      "parentSlug": "water",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Still water",
+          "keywords": ["water", "spring water", "mineral water"]
+        }
+      ]
+    },
+    {
+      "slug": "sparkling-water",
+      "parentSlug": "water",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Sparkling water",
+          "keywords": ["sparkling water", "soda water"]
+        }
+      ]
+    },
+    {
+      "slug": "freezer",
+      "parentSlug": null,
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Freezer",
+          "shortDescription": "Frozen meals, frozen vegetables, pastry and ice cream. Frozen meat and seafood stay in their own categories."
+        }
+      ]
+    },
+    {
+      "slug": "frozen-meals-and-pastry",
+      "parentSlug": "freezer",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Frozen meals and pastry"
+        }
+      ]
+    },
+    {
+      "slug": "frozen-ready-meals",
+      "parentSlug": "frozen-meals-and-pastry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Frozen meals",
+          "keywords": ["frozen meals", "frozen pizza", "samosa", "borek", "frozen bakes"]
+        }
+      ]
+    },
+    {
+      "slug": "frozen-pastry-and-bread",
+      "parentSlug": "frozen-meals-and-pastry",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Frozen pastry and bread",
+          "keywords": ["puff pastry", "filo", "frozen bread", "spring roll pastry"]
+        }
+      ]
+    },
+    {
+      "slug": "frozen-produce-and-desserts",
+      "parentSlug": "freezer",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Frozen produce and desserts"
+        }
+      ]
+    },
+    {
+      "slug": "frozen-vegetables",
+      "parentSlug": "frozen-produce-and-desserts",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Frozen vegetables",
+          "keywords": ["frozen peas", "frozen beans", "frozen herbs", "chips"]
+        }
+      ]
+    },
+    {
+      "slug": "frozen-fruit",
+      "parentSlug": "frozen-produce-and-desserts",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Frozen fruit",
+          "keywords": ["frozen berries", "frozen mango"]
+        }
+      ]
+    },
+    {
+      "slug": "ice-cream-and-desserts",
+      "parentSlug": "frozen-produce-and-desserts",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Ice cream and desserts",
+          "keywords": ["ice cream", "bastani", "faloodeh", "sorbet"]
+        }
+      ]
+    },
+    {
+      "slug": "sweets-and-snacks",
+      "parentSlug": null,
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Snacks and sweets",
+          "shortDescription": "Chips, crackers, biscuits, chocolate and traditional sweets."
+        }
+      ]
+    },
+    {
+      "slug": "traditional-sweets",
+      "parentSlug": "sweets-and-snacks",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Traditional sweets"
+        }
+      ]
+    },
+    {
+      "slug": "packaged-baklava-and-pastry-sweets",
+      "parentSlug": "traditional-sweets",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Baklava and pastry sweets",
+          "keywords": ["baklava", "maamoul", "ghotab", "packaged sweets"]
+        }
+      ]
+    },
+    {
+      "slug": "nougat-and-turkish-delight",
+      "parentSlug": "traditional-sweets",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Nougat and Turkish delight",
+          "keywords": ["gaz", "nougat", "turkish delight", "lokum", "sohan"]
+        }
+      ]
+    },
+    {
+      "slug": "chocolate",
+      "parentSlug": "sweets-and-snacks",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Chocolate and confectionery"
+        }
+      ]
+    },
+    {
+      "slug": "chocolate-blocks",
+      "parentSlug": "chocolate",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Chocolate blocks and bars",
+          "keywords": ["chocolate", "chocolate bar", "block"]
+        }
+      ]
+    },
+    {
+      "slug": "lollies-and-confectionery",
+      "parentSlug": "chocolate",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Lollies and confectionery",
+          "keywords": ["lollies", "candy", "gummies", "nabat"]
+        }
+      ]
+    },
+    {
+      "slug": "biscuits",
+      "parentSlug": "sweets-and-snacks",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Biscuits"
+        }
+      ]
+    },
+    {
+      "slug": "sweet-biscuits",
+      "parentSlug": "biscuits",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Sweet biscuits",
+          "keywords": ["biscuits", "cookies", "wafers"]
+        }
+      ]
+    },
+    {
+      "slug": "savoury-biscuits",
+      "parentSlug": "biscuits",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Savoury biscuits",
+          "keywords": ["savoury biscuits", "crispbread", "grissini"]
+        }
+      ]
+    },
+    {
+      "slug": "chips-and-crackers",
+      "parentSlug": "sweets-and-snacks",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Chips and crackers"
+        }
+      ]
+    },
+    {
+      "slug": "chips",
+      "parentSlug": "chips-and-crackers",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Chips",
+          "keywords": ["chips", "crisps", "pofak"]
+        }
+      ]
+    },
+    {
+      "slug": "crackers-and-puffs",
+      "parentSlug": "chips-and-crackers",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Crackers and puffs",
+          "keywords": ["crackers", "rice crackers", "puffs"]
+        }
+      ]
+    },
+    {
+      "slug": "household",
+      "parentSlug": null,
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Household",
+          "shortDescription": "Cleaning products, kitchenware and household essentials."
+        }
+      ]
+    },
+    {
+      "slug": "cleaning",
+      "parentSlug": "household",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Cleaning"
+        }
+      ]
+    },
+    {
+      "slug": "dishwashing",
+      "parentSlug": "cleaning",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Dishwashing",
+          "keywords": ["dishwashing liquid", "dishwasher tablets"]
+        }
+      ]
+    },
+    {
+      "slug": "laundry",
+      "parentSlug": "cleaning",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Laundry",
+          "keywords": ["laundry powder", "laundry liquid", "fabric softener"]
+        }
+      ]
+    },
+    {
+      "slug": "surface-cleaners",
+      "parentSlug": "cleaning",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Surface cleaners",
+          "keywords": ["surface spray", "floor cleaner", "bleach"]
+        }
+      ]
+    },
+    {
+      "slug": "kitchenware",
+      "parentSlug": "household",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Kitchenware"
+        }
+      ]
+    },
+    {
+      "slug": "glassware",
+      "parentSlug": "kitchenware",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Glassware and tea glasses",
+          "keywords": ["tea glasses", "estekan", "glassware"]
+        }
+      ]
+    },
+    {
+      "slug": "cookware",
+      "parentSlug": "kitchenware",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Cookware",
+          "keywords": ["pots", "rice cooker", "tahdig pan", "samovar", "teapot"]
+        }
+      ]
+    },
+    {
+      "slug": "food-storage-and-wraps",
+      "parentSlug": "kitchenware",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Food storage and wraps",
+          "keywords": ["containers", "foil", "cling wrap", "baking paper"]
+        }
+      ]
+    },
+    {
+      "slug": "paper-and-disposables",
+      "parentSlug": "household",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Paper and disposables"
+        }
+      ]
+    },
+    {
+      "slug": "paper-towels-and-tissues",
+      "parentSlug": "paper-and-disposables",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Paper towels and tissues",
+          "keywords": ["paper towel", "tissues", "napkins"]
+        }
+      ]
+    },
+    {
+      "slug": "disposable-tableware",
+      "parentSlug": "paper-and-disposables",
+      "verticalRootCode": null,
+      "names": [
+        {
+          "locale": "en",
+          "name": "Disposable tableware",
+          "keywords": ["disposable plates", "cups", "cutlery"]
         }
       ]
     }

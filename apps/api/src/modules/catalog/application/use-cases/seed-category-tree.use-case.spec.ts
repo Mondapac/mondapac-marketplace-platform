@@ -209,6 +209,47 @@ describe.each(TEST_MARKETS)('SeedCategoryTree in market %s', (code) => {
     ]);
   });
 
+  it('checks short descriptions and keywords too, and refuses a claim word in either', async () => {
+    const rich = (shortDescription: string, keywords: string[]): SeededCategory => ({
+      ...entry('meat'),
+      names: [{ locale: 'xx', name: 'Meat', shortDescription, keywords }],
+    });
+    const clean = build([rich('Fresh cuts.', ['steak', 'mince'])]);
+    expect((await clean.useCase.execute(system(), {})).ok).toBe(true);
+    expect(clean.seen[0]!.map(({ field, text }) => [field, text])).toEqual([
+      ['platform-category.slug', 'meat'],
+      ['platform-category.name', 'Meat'],
+      ['platform-category.short-description', 'Fresh cuts.'],
+      ['platform-category.keyword', 'steak'],
+      ['platform-category.keyword', 'mince'],
+    ]);
+    for (const [bad, field] of [
+      [rich('Halal cuts.', ['steak']), 'platform-category.short-description'],
+      [rich('Fresh cuts.', ['steak', 'halal mince']), 'platform-category.keyword'],
+    ] as const) {
+      const s = build([bad]);
+      expect(await s.useCase.execute(system(), {})).toEqual({
+        ok: false,
+        error: { code: 'seed.claim-text-refused', places: [{ field, ref: 'meat' }] },
+      });
+      expect(s.categories.bySlug.size).toBe(0);
+    }
+  });
+
+  it('checks a seed of more texts than one call takes in several calls, and still refuses one bad text', async () => {
+    const many = Array.from({ length: 300 }, (_, i) => entry(`shelf-${i}`, null, `Shelf ${i}`));
+    const s = build(many);
+    expect((await s.useCase.execute(system(), {})).ok).toBe(true);
+    expect(s.seen.map((call) => call.length)).toEqual([500, 100]);
+
+    const bad = build([...many, entry('last', null, 'Halal shelf')]);
+    expect(await bad.useCase.execute(system(), {})).toMatchObject({
+      ok: false,
+      error: { code: 'seed.claim-text-refused', places: [{ ref: 'last' }] },
+    });
+    expect(bad.categories.bySlug.size).toBe(0);
+  });
+
   it('refuses the whole run, creating nothing, when a name holds a claim word', async () => {
     const s = build([entry('garden'), entry('meat', null, 'Halal meat')]);
     const result = await s.useCase.execute(system(), {});

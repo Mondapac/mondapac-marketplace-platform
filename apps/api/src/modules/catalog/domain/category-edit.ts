@@ -90,7 +90,8 @@ export const SEARCH_TEXT_LOCALE = 'en';
 
 const lengthOf = (value: string): number => [...value].length;
 
-function plainText(value: unknown, max: number): value is string {
+/** One line of plain text of 1 to `max` characters, with no outer space and no hidden character. */
+export function isCategoryPlainText(value: unknown, max: number): value is string {
   return (
     typeof value === 'string' &&
     value === value.trim() &&
@@ -148,11 +149,12 @@ export function parseCategoryTexts(
       issues.push({ path: `${base}.name`, code: 'required' });
       continue;
     }
-    if (!plainText(name, CATEGORY_NAME_MAX)) issues.push({ path: `${base}.name`, code: 'format' });
+    if (!isCategoryPlainText(name, CATEGORY_NAME_MAX))
+      issues.push({ path: `${base}.name`, code: 'format' });
     if (
       shortDescription !== undefined &&
       shortDescription !== null &&
-      !plainText(shortDescription, CATEGORY_SHORT_DESCRIPTION_MAX)
+      !isCategoryPlainText(shortDescription, CATEGORY_SHORT_DESCRIPTION_MAX)
     ) {
       issues.push({ path: `${base}.shortDescription`, code: 'format' });
     }
@@ -163,7 +165,7 @@ export function parseCategoryTexts(
       } else {
         const seen = new Set<string>();
         keywords.forEach((keyword: unknown, index) => {
-          if (!plainText(keyword, CATEGORY_KEYWORD_MAX)) {
+          if (!isCategoryPlainText(keyword, CATEGORY_KEYWORD_MAX)) {
             issues.push({ path: `${base}.keywords.${index}`, code: 'format' });
             return;
           }
@@ -206,7 +208,7 @@ export function parseCategorySeo(raw: unknown): Result<CategorySeo, CategoryEdit
   const text = (key: 'title' | 'description', max: number): string | null => {
     const value = body[key];
     if (value === undefined || value === null) return null;
-    if (!plainText(value, max)) {
+    if (!isCategoryPlainText(value, max)) {
       issues.push({ path: `seo.${key}`, code: 'format' });
       return null;
     }
