@@ -285,3 +285,85 @@ describe('sellers page', () => {
     expect(screen.queryByRole('heading', { name: 'All stores' })).toBeNull();
   });
 });
+
+describe('sellers page with the directory read', () => {
+  const live = (): SellerResults => ({
+    items: [
+      {
+        id: 'afg',
+        name: 'AFG hypermarket',
+        city: 'Greater Brisbane',
+        sellingSince: 2026,
+        certifications: [{ type: 'halal', name: 'Halal' }],
+        categories: [{ code: 'grocery', name: 'Grocery' }],
+        sameDay: false,
+        delivery: ['pickup', 'scheduled'],
+        productCount: 1240,
+        thumbnails: [],
+      },
+    ],
+    total: 1,
+    all: 1,
+    location: 'unknown',
+    sorts: ['name', 'newest', 'top-rated', 'lowest-minimum'],
+    facets: {
+      newSellers: 0,
+      sameDay: 0,
+      certifications: [{ id: 'halal', name: 'Halal', count: 1 }],
+      categories: [
+        { id: 'grocery', name: 'Grocery', count: 1 },
+        { id: 'butcher', name: 'Butcher', count: 0 },
+      ],
+      minimums: [{ id: 'none', count: 1, bucket: { id: 'none' } }],
+      delivery: [
+        { id: 'pickup', count: 1 },
+        { id: 'instant', count: 0 },
+        { id: 'same-day', count: 0 },
+        { id: 'scheduled', count: 1 },
+      ],
+      topRated: 0,
+      distances: [],
+    },
+  });
+
+  it('shows every filter with one store, dimming the empty options with (0)', () => {
+    renderPage(live());
+    const drawer = document.getElementById('filters-panel') as HTMLElement;
+    for (const group of ['Store type', 'Labels', 'Delivery', 'Buyer rating', 'Minimum order'])
+      expect(within(drawer).getByText(group)).toBeDefined();
+    const butcher = within(drawer).getByLabelText<HTMLInputElement>(/^Butcher\s*\(0\)/);
+    expect(butcher.disabled).toBe(true);
+    expect(butcher.closest('label')?.className).toContain('zero');
+    expect(within(drawer).getByLabelText<HTMLInputElement>(/^Pickup\s*\(1\)/).disabled).toBe(false);
+  });
+
+  it('offers the sorts the API answered, in the drawer too, and the card shows delivery and products', () => {
+    renderPage(live());
+    const drawer = document.getElementById('filters-panel') as HTMLElement;
+    const radios = within(drawer).getAllByRole('radio');
+    expect(radios.map((r) => r.closest('label')?.textContent)).toEqual([
+      'Name (A to Z)',
+      'Newest',
+      'Top rated',
+      'Lowest minimum order',
+    ]);
+    const store = card('AFG hypermarket');
+    expect(within(store).getByText('Pickup')).toBeDefined();
+    expect(within(store).getByText('Scheduled delivery')).toBeDefined();
+    expect(within(store).getByText('1,240 products')).toBeDefined();
+  });
+
+  it('turns a delivery choice into the URL', () => {
+    renderPage(live());
+    const drawer = document.getElementById('filters-panel') as HTMLElement;
+    fireEvent.click(within(drawer).getByLabelText(/^Scheduled delivery\s*\(1\)/));
+    expect(replace).toHaveBeenCalledWith('/sellers?deliv=scheduled', { scroll: false });
+  });
+
+  it('hides the rating group when the read has no rating data', () => {
+    const { facets, ...rest } = live();
+    const noRating = { ...facets, topRated: undefined };
+    renderPage({ ...rest, facets: noRating });
+    expect(screen.queryByText('Buyer rating')).toBeNull();
+  });
+});

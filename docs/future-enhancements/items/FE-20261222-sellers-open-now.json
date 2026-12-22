@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-sellers-open-now",
+  "area": "storefront",
+  "title": "Open now filter on All stores",
+  "desc": "Needs opening hours per store in the public read.",
+  "src": "Sellers page filters phase 2 (All stores)",
+  "date": "2026-12-22",
+  "trig": "When sellers can publish opening hours",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -110,16 +110,18 @@ describe('seller page read', () => {
   });
 });
 
-describe('sellers page read', () => {
+const NO_DIRECTORY: ApiRead<unknown> = { kind: 'failed', status: 404 };
+
+describe('sellers page read from the plain store list (no directory route yet)', () => {
   const page = (from: number, count: number, total: number) => ({
     kind: 'ok' as const,
     body: { items: Array.from({ length: count }, (_, i) => store(`s-${from + i}`)), total },
   });
 
   it('reads pages of 48 until the limit, with the sort the API knows', async () => {
-    reads.answers = [page(0, 48, 60), page(48, 12, 60)];
+    reads.answers = [NO_DIRECTORY, page(0, 48, 60), page(48, 12, 60)];
     const results = await loadSellers({ filters: NO_SELLER_FILTERS, sort: 'popular', limit: 50 });
-    expect(reads.paths).toEqual([
+    expect(reads.paths.slice(1)).toEqual([
       'sellers/stores?sort=name&page=1&pageSize=48',
       'sellers/stores?sort=name&page=2&pageSize=48',
     ]);
@@ -129,26 +131,30 @@ describe('sellers page read', () => {
   });
 
   it('matches nothing for a filter it cannot answer, reading only the count', async () => {
-    reads.answers = [page(0, 1, 3)];
+    reads.answers = [NO_DIRECTORY, page(0, 1, 3)];
     const results = await loadSellers({
       filters: { ...NO_SELLER_FILTERS, sameDay: true },
       sort: 'newest',
       limit: 24,
     });
-    expect(reads.paths).toEqual(['sellers/stores?pageSize=1']);
+    expect(reads.paths.slice(1)).toEqual(['sellers/stores?pageSize=1']);
     expect(results.items).toEqual([]);
     expect(results.total).toBe(0);
     expect(results.all).toBe(3);
   });
 
   it('reads at most four pages for one view, however far Show more went', async () => {
-    reads.answers = [0, 1, 2, 3, 4].map((n) => page(n * 48, 48, 1000));
+    reads.answers = [NO_DIRECTORY, ...[0, 1, 2, 3, 4].map((n) => page(n * 48, 48, 1000))];
     const results = await loadSellers({ filters: NO_SELLER_FILTERS, sort: 'name', limit: 1200 });
-    expect(reads.paths).toHaveLength(4);
+    expect(reads.paths).toHaveLength(5);
     expect(results.items).toHaveLength(192);
   });
 
   it('throws on a failed read and keeps the sample while the API is off', async () => {
+    reads.answers = [NO_DIRECTORY, { kind: 'failed', status: 503 }];
+    await expect(
+      loadSellers({ filters: NO_SELLER_FILTERS, sort: 'name', limit: 24 }),
+    ).rejects.toThrow('the store read failed');
     reads.answers = [{ kind: 'failed', status: 503 }];
     await expect(
       loadSellers({ filters: NO_SELLER_FILTERS, sort: 'name', limit: 24 }),
@@ -156,6 +162,120 @@ describe('sellers page read', () => {
     reads.answers = [{ kind: 'off' }];
     const sample = await loadSellers({ filters: NO_SELLER_FILTERS, sort: 'name', limit: 24 });
     expect(sample.total).toBe(18);
+  });
+});
+
+describe('sellers page read from the directory', () => {
+  const entry = (slug: string, extra: object = {}) => ({
+    ...store(slug),
+    sellerId: '01990000-0000-7000-8000-000000000001',
+    serviceAreaName: 'Greater Brisbane',
+    newStore: false,
+    activities: [{ code: 'grocery', name: 'Grocery' }],
+    certifications: [{ code: 'halal', name: 'Halal' }],
+    delivery: ['pickup', 'same-day'],
+    rating: { averageTimes100: 460, satisfiedPercent: 96, count: 48 },
+    productCount: 120,
+    ...extra,
+  });
+  const directory = (count: number, total = count) => ({
+    kind: 'ok' as const,
+    body: {
+      items: Array.from({ length: count }, (_, i) => entry(`s-${i}`)),
+      total,
+      all: 20,
+      page: 1,
+      pageSize: 48,
+      sorts: ['name', 'newest', 'top-rated', 'lowest-minimum'],
+      facets: {
+        types: [{ code: 'grocery', name: 'Grocery', count: 12 }],
+        certifications: [{ code: 'halal', name: 'Halal', count: 9 }],
+        delivery: [
+          { method: 'pickup', count: 11 },
+          { method: 'instant', count: 0 },
+          { method: 'same-day', count: 4 },
+          { method: 'scheduled', count: 2 },
+        ],
+        minimums: [
+          { id: 'none', count: 6 },
+          { id: 'le-3000', max: { amount: '3000', currency: 'AUD' }, count: 10 },
+        ],
+        newStores: 5,
+        rating: { min: 4, count: 8 },
+      },
+    },
+  });
+
+  it('sends every filter and the sort in one read and shows what the API answered', async () => {
+    reads.answers = [directory(2, 2)];
+    const results = await loadSellers({
+      filters: {
+        ...NO_SELLER_FILTERS,
+        categories: ['grocery'],
+        certifications: ['halal'],
+        sameDay: true,
+        delivery: ['pickup'],
+        minimums: ['none'],
+        newSellers: true,
+        topRated: true,
+      },
+      sort: 'top-rated',
+      limit: 12,
+    });
+    expect(reads.paths).toEqual([
+      'search/stores/directory?type=grocery&cert=halal&delivery=same-day%2Cpickup&min=none&new=1&rating=4&sort=top-rated&page=1&pageSize=48',
+    ]);
+    expect(results.filtersOffered).toBeUndefined();
+    expect(results.total).toBe(2);
+    expect(results.all).toBe(20);
+    expect(results.sorts).toEqual(['name', 'newest', 'top-rated', 'lowest-minimum']);
+    expect(results.facets.categories).toEqual([{ id: 'grocery', name: 'Grocery', count: 12 }]);
+    expect(results.facets.delivery?.find((d) => d.id === 'instant')?.count).toBe(0);
+    expect(results.facets.sameDay).toBe(4);
+    expect(results.facets.topRated).toBe(8);
+    expect(results.facets.minimums[1]?.bucket.max).toEqual({ amount: 3000, currency: 'AUD' });
+    expect(results.items[0]).toMatchObject({
+      city: 'Greater Brisbane',
+      certifications: [{ type: 'halal', name: 'Halal' }],
+      categories: [{ code: 'grocery', name: 'Grocery' }],
+      delivery: ['pickup', 'same-day'],
+      sameDay: true,
+      ratings: { satisfaction: 96, count: 48 },
+      productCount: 120,
+    });
+  });
+
+  it('leaves out the rating group while ratings are off (facet null)', async () => {
+    const answer = directory(1);
+    reads.answers = [
+      { kind: 'ok', body: { ...answer.body, facets: { ...answer.body.facets, rating: null } } },
+    ];
+    const results = await loadSellers({ filters: NO_SELLER_FILTERS, sort: 'popular', limit: 12 });
+    expect(results.facets.topRated).toBeUndefined();
+  });
+
+  it('reads the next page for Show more', async () => {
+    reads.answers = [directory(48, 60), directory(12, 60)];
+    const results = await loadSellers({ filters: NO_SELLER_FILTERS, sort: 'name', limit: 50 });
+    expect(reads.paths.map((p) => p.match(/page=(\d+)/)?.[1])).toEqual(['1', '2']);
+    expect(results.items).toHaveLength(50);
+  });
+
+  it('refuses a store of the wrong shape whole', async () => {
+    const answer = directory(1);
+    reads.answers = [
+      { kind: 'ok', body: { ...answer.body, items: [entry('s-0', { delivery: ['teleport'] })] } },
+    ];
+    await expect(
+      loadSellers({ filters: NO_SELLER_FILTERS, sort: 'name', limit: 12 }),
+    ).rejects.toThrow('not the expected shape');
+  });
+
+  it('throws when the directory fails with a service error (no fallback to a wrong list)', async () => {
+    reads.answers = [{ kind: 'failed', status: 503, code: 'search.unavailable' }];
+    await expect(
+      loadSellers({ filters: NO_SELLER_FILTERS, sort: 'name', limit: 12 }),
+    ).rejects.toThrow('the store read failed');
   });
 });
 

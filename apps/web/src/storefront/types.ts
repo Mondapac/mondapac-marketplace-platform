@@ -1231,6 +1231,8 @@ export interface SellerListing {
   readonly categories: readonly { readonly code: string; readonly name: string }[];
   /** Whether it delivers today to the buyer's location. */
   readonly sameDay: boolean;
+  /** The delivery methods the store offers (`pickup`, `instant`, `same-day`, `scheduled`). */
+  readonly delivery?: readonly string[];
   /** Absent when the seller has no minimum order (unless `minimumUnknown`). */
   readonly minimumOrder?: Money;
   /** The minimum order cannot be told now: no minimum line is shown. */
@@ -1276,6 +1278,13 @@ export interface SellerFacets {
   readonly certifications: readonly (SellerFacet & { readonly name: string })[];
   readonly categories: readonly (SellerFacet & { readonly name: string })[];
   readonly minimums: readonly (SellerFacet & { readonly bucket: MinimumBucket })[];
+  /**
+   * Stores per delivery method (`pickup`, `instant`, `same-day`, `scheduled`), every method listed
+   * even at 0. Absent when the read does not count delivery methods.
+   */
+  readonly delivery?: readonly SellerFacet[];
+  /** Stores rated 4 stars and up. Absent when seller ratings are off: the group stays hidden. */
+  readonly topRated?: number;
   /** Only when the buyer's location is inside the delivery area. */
   readonly distances: readonly { readonly km: number; readonly count: number }[];
 }

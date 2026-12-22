@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-sellers-nearest-distance",
+  "area": "storefront",
+  "title": "Nearest first and Distance on the All stores page",
+  "desc": "Needs public approximate store coordinates; the distance filter and sort stay hidden until the API sends them.",
+  "src": "Sellers page filters phase 2 (All stores)",
+  "date": "2026-12-22",
+  "trig": "When stores publish approximate coordinates",
+  "prio": "پایین",
+  "status": "موکول"
+}

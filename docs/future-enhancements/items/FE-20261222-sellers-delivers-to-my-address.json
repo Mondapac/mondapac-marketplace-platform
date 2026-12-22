@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-sellers-delivers-to-my-address",
+  "area": "storefront",
+  "title": "Delivers to my address filter on All stores",
+  "desc": "Needs a per-store delivery area; today the API only says which delivery methods a store offers.",
+  "src": "Sellers page filters phase 2 (All stores)",
+  "date": "2026-12-22",
+  "trig": "When shipping exposes a public per-store delivery area",
+  "prio": "پایین",
+  "status": "موکول"
+}

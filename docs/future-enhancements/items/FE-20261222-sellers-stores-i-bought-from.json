@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-sellers-stores-i-bought-from",
+  "area": "storefront",
+  "title": "Stores I bought from filter on All stores",
+  "desc": "Signed-in buyers could filter the list to stores they have ordered from.",
+  "src": "Sellers page filters phase 2 (All stores)",
+  "date": "2026-12-22",
+  "trig": "After the Stores I follow filter (phase 4)",
+  "prio": "پایین",
+  "status": "موکول"
+}

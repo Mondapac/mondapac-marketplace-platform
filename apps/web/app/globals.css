@@ -3087,6 +3087,17 @@ html[data-tile-bg] .tile .photo {
   color: var(--sf-slate);
   cursor: not-allowed;
 }
+.opt.zero {
+  opacity: 0.55;
+}
+.chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+/* The sort choice lives in the drawer on a phone, in the results bar elsewhere. */
+.sort-g {
+  display: none;
+}
 @media (min-width: 900px) {
   .cban {
     padding-inline-end: 34%;
@@ -11466,6 +11477,9 @@ button.login {
   }
   .rbar .sortw {
     display: none;
+  }
+  .sort-g {
+    display: block;
   }
   .main:has(.lm-wrap[data-lm='on']) .rbar {
     display: none;
