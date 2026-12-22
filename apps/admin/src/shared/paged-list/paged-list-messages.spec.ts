@@ -102,7 +102,9 @@ describe.each(['admin', 'seller'] as const)('paged super list words, %s panel', 
   it('finds the lists and the kit words', () => {
     expect(words).toContain('title');
     expect(words).toContain('no-access');
-    expect(lists.length).toBeGreaterThan(app === 'admin' ? 10 : 0);
+    // A regex that stops matching must not pass quietly: today there are 25 and 2 list namespaces.
+    expect(lists.length).toBeGreaterThanOrEqual(app === 'admin' ? 25 : 2);
+    expect(words.length).toBeGreaterThanOrEqual(30);
   });
 
   it.each(lists.map((list) => [list.ns, list] as const))(
