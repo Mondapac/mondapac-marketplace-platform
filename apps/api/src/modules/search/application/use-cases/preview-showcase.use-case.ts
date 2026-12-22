@@ -6,12 +6,14 @@ import {
   parseShowcaseItems,
   SHOWCASE_CONTENTS,
   STOREFRONT_SHOWCASE_EDIT,
+  type ShowcaseContent,
 } from '../../../storefront';
 import type { SearchValidationFailed } from '../../domain/search-query';
 import type { ShowcaseView } from '../showcase-answer';
-import { showcaseViewOf } from '../showcase-answer';
+import { showcaseViewOf, tileShowcaseViewOf } from '../showcase-answer';
 import type { ShowcaseDependencies } from '../showcase-dependencies';
 import { buildProductShowcase, dedupeShowcases } from '../showcase-products';
+import { buildTileShowcase } from '../showcase-tiles';
 import type { ShelfFailure } from './list-bestsellers.use-case';
 
 /** What the admin's preview modal sends: the unsaved draft and, optionally, a page category. */
@@ -64,14 +66,11 @@ export class PreviewShowcase extends UseCase<
   ): Promise<Result<ShowcasePreview, ShelfFailure>> {
     const invalid = (fields: SearchValidationFailed['fields']) =>
       err({ code: 'validation.failed', fields: fields.slice(0, 20) } as const);
-    const content = input?.content;
-    if (
-      typeof content !== 'string' ||
-      !(SHOWCASE_CONTENTS as readonly string[]).includes(content)
-    ) {
+    const asked = input?.content;
+    if (typeof asked !== 'string' || !(SHOWCASE_CONTENTS as readonly string[]).includes(asked)) {
       return invalid([{ path: 'content', code: 'value' }]);
     }
-    if (content !== 'product') return invalid([{ path: 'content', code: 'not-supported' }]);
+    const content = asked as ShowcaseContent;
     let pageCategoryId: Id<'Category'> | null = null;
     if (input.category !== undefined && input.category !== null) {
       const parsed =
@@ -84,6 +83,19 @@ export class PreviewShowcase extends UseCase<
     const items = parseShowcaseItems(content, config.value, input);
     if (!items.ok) return invalid(items.problems);
 
+    if (content !== 'product') {
+      const tiles = await buildTileShowcase(this.deps, context, {
+        content: content,
+        config: config.value,
+        items: items.value,
+      });
+      if (tiles === null) return err({ code: 'search.unavailable' });
+      if (tiles.from === 'none') return ok({ from: 'none', showcase: null });
+      return ok({
+        from: 'source',
+        showcase: tileShowcaseViewOf(PREVIEW_ID, content, config.value, tiles),
+      });
+    }
     const built = await buildProductShowcase(this.deps, context, {
       config: config.value,
       items: items.value,

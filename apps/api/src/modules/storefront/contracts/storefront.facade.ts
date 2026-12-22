@@ -19,9 +19,23 @@ export interface LiveShowcase {
   readonly items: ShowcaseItems;
 }
 
+/** What search's health job found one live showcase showing (design v5, section 5). */
+export interface ShowcaseHealthReport {
+  readonly showcaseId: Id<'StorefrontShowcase'>;
+  /** The live version and state counter the job built from (from {@link LiveShowcase}). */
+  readonly versionId: Id<'StorefrontShowcaseVersion'>;
+  readonly stateCounter: number;
+  /** Its own source, its fallback, or nothing. */
+  readonly shown: 'source' | 'fallback' | 'hidden';
+  /** Exactly when hidden: too few items, or a source that could not be read. */
+  readonly reason: 'too-few' | 'source-unavailable' | null;
+  /** Items buyers would see (0 when hidden). */
+  readonly itemCount: number;
+}
+
 /**
- * What other modules may ask `storefront`. Read-only: nothing here changes a page, and nothing
- * about a shopper is known to storefront.
+ * What other modules may ask `storefront`. Nothing here changes a page, and nothing about a
+ * shopper is known to storefront; the one write is the showcase health rows of search's job.
  */
 export interface StorefrontFacade {
   /**
@@ -42,13 +56,40 @@ export interface StorefrontFacade {
    * context's Market, in the order asked, each with its live version's settings and items and the
    * facts a buyer cache keys on (version id, state counter, end). A draft, paused, archived,
    * scheduled, ended, unknown and other-Market showcase are all left out alike, so the caller
-   * cannot tell them apart. For search's `GET search/showcases` (showcases phase 1). Rule
-   * `anonymous`.
+   * cannot tell them apart. For search's `GET search/showcases` (showcases phase 1). An
+   * `anonymous` / `system` pair: the system actor (search's health job) reaches
+   * `storefront.view-live-showcases-system`.
    */
   liveShowcases(
     context: CallContext,
     ids: readonly string[],
   ): Promise<Result<readonly LiveShowcase[], AccessDenied>>;
+
+  /**
+   * Every showcase live now in the context's Market, with its live version (search's 15-minute
+   * health job). Rule `system`.
+   */
+  liveShowcasesToCheck(
+    context: CallContext,
+  ): Promise<Result<readonly LiveShowcase[], AccessDenied>>;
+
+  /**
+   * Replaces the Market's showcase health rows with these reports (stale ones dropped). Rule
+   * `system`.
+   */
+  recordShowcaseHealth(
+    context: CallContext,
+    reports: readonly ShowcaseHealthReport[],
+  ): Promise<
+    Result<
+      { readonly recorded: number },
+      | AccessDenied
+      | {
+          readonly code: 'validation.failed';
+          readonly fields: readonly { readonly path: string; readonly code: string }[];
+        }
+    >
+  >;
 }
 
 /** Nest token of the {@link StorefrontFacade}, provided and exported by `StorefrontModule`. */

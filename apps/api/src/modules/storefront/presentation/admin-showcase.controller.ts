@@ -123,7 +123,9 @@ export class AdminShowcaseController {
   @ApiOperation({
     summary: 'The showcases of the Market, as a list (admin)',
     description:
-      'Needs storefront.showcase.read. The list query contract: `view` (all, or one status), `q` ' +
+      'Needs storefront.showcase.read. The list query contract: `view` (all, one status, or ' +
+      'needs-attention: hidden or on its fallback at the last health check, or ending within 3 ' +
+      'days), `q` ' +
       '(part of the name), `content` (product, brand or category), `layout`, `used` (used or unused: ' +
       'on a page or not), `sort` (updated, name, status, starts, ends), `direction`, `page`, ' +
       '`pageSize` and `paging` (pages or prev-next). An unknown key is refused.',

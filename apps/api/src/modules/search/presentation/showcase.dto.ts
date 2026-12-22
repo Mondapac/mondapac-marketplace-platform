@@ -53,6 +53,25 @@ export class ShowcaseItemBody extends CardItemBody {
   @ApiProperty({ type: ShowcaseRatingBody, nullable: true }) rating!: ShowcaseRatingBody | null;
 }
 
+export class ShowcaseTileBody {
+  @ApiProperty({ format: 'uuid', description: 'The brand or category id.' }) id!: string;
+  @ApiProperty() slug!: string;
+  @ApiProperty({ description: "The name in the Market's language." }) name!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: "Brands: the logo image id (the site builds the URL); null: the brand's name.",
+  })
+  logoImageId!: string | null;
+  @ApiProperty({ nullable: true, type: String }) logoAlt!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: "Categories: the category image URL; null: the site's built-in art.",
+  })
+  imageUrl!: string | null;
+}
+
 export class ShowcaseBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ enum: ['product', 'brand', 'category'] }) content!: string;
@@ -92,10 +111,23 @@ export class ShowcaseBody {
   card!: Record<string, boolean> | null;
   @ApiProperty({ enum: ['all', 'phone', 'desktop'] }) devices!: string;
   @ApiProperty({ description: 'Rank numbers are shown.' }) ranked!: boolean;
-  @ApiProperty({ type: [ShowcaseItemBody] }) items!: ShowcaseItemBody[];
+  @ApiProperty({ type: [ShowcaseItemBody], description: 'Product content; empty otherwise.' })
+  items!: ShowcaseItemBody[];
+  @ApiProperty({
+    type: [ShowcaseTileBody],
+    description: 'Brand and category content (active brands, categories with live products).',
+  })
+  tiles!: ShowcaseTileBody[];
 }
 
 export class ShowcasesPageBody {
+  @ApiProperty({
+    format: 'date-time',
+    description: "The API's clock: count special timers from it, not the device's.",
+  })
+  now!: string;
+  @ApiProperty({ description: "The Market's IANA time zone: write end dates in it." })
+  timeZone!: string;
   @ApiProperty({
     type: [ShowcaseBody],
     description: 'In the order asked; a showcase that is not live or shows too few is absent.',
@@ -163,5 +195,13 @@ export function showcaseBody(view: ShowcaseView): ShowcaseBody {
     devices: view.devices,
     ranked: view.ranked,
     items: view.items.map(itemBody),
+    tiles: view.tiles.map(({ id, slug, name, logoImageId, logoAlt, imageUrl }) => ({
+      id,
+      slug,
+      name,
+      logoImageId,
+      logoAlt,
+      imageUrl,
+    })),
   };
 }

@@ -99,7 +99,8 @@ export class ShowcaseController {
       'version: a draft, paused, archived, scheduled, ended or unknown showcase, and one with too ' +
       'few products, is absent, all alike. A product shown by an upper showcase is left out of a ' +
       'lower one (ranked and hand-picked showcases and pinned products are exempt). Brand and ' +
-      'category showcases are not answered yet.',
+      'category showcases answer `tiles` (never a fallback). `now` and `timeZone`: the API clock ' +
+      "and the Market's zone, for timers and end dates.",
   })
   @ApiQuery({ name: 'ids', required: true, description: '1 to 8 showcase ids, comma-separated.' })
   @ApiQuery({ name: 'category', required: false, description: "The page's category id." })
@@ -117,7 +118,11 @@ export class ShowcaseController {
       'search.showcases-refused',
       await this.list.execute(context, showcasesQueryOf(query)),
     );
-    return { showcases: page.showcases.map(showcaseBody) };
+    return {
+      now: page.now.toString(),
+      timeZone: page.timeZone,
+      showcases: page.showcases.map(showcaseBody),
+    };
   }
 }
 
@@ -144,7 +149,7 @@ export class AdminShowcasePreviewController {
       "(the draft, checked like a save) and optional `category` (a page's category, for the " +
       '"this page" source). Answers what buyers would see now: the same sources, checks, prices, ' +
       'fallback and ranks as the buyer read, never cached. `from: none` means buyers would see ' +
-      'nothing. Brand and category content are not answered yet.',
+      'nothing. Brand and category content answer tiles and have no fallback.',
   })
   @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
   @ApiBody({ schema: { type: 'object' } })

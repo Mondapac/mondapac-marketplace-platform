@@ -15,6 +15,7 @@ import {
   type SourceKind,
 } from '../domain/showcases';
 import { adminOf } from './page-flow';
+import type { ShowcaseHiddenReason, ShowcaseShown } from './ports/showcase.repository';
 import { MAX_SHOWCASES_LISTED, summaryOf, type ShowcaseSummaryView } from './showcase-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
@@ -23,7 +24,9 @@ import type { StorefrontDependencies } from './storefront-dependencies';
 // super list's saved filters, column picker and export come with the admin page (phase 2). A
 // Market holds a library of at most MAX_SHOWCASES_LISTED showcases, read once and cut in memory:
 // the status of a row follows the window and the clock, so it is not a column to filter on. The
-// "Needs attention" view comes with the health job (phase 1 PR 3). A read: nothing changes here.
+// "Needs attention" view (phase 1 PR 3) holds a live showcase that search's 15-minute health job
+// found hidden or on its fallback, and a live or scheduled one that ends within 3 days; it is not a
+// status, so a row is counted in it and in its status view. A read: nothing changes here.
 
 export const SHOWCASE_VIEWS = [
   'all',
@@ -33,6 +36,7 @@ export const SHOWCASE_VIEWS = [
   'paused',
   'ended',
   'archived',
+  'needs-attention',
 ] as const;
 export type ShowcaseView = (typeof SHOWCASE_VIEWS)[number];
 
@@ -59,7 +63,26 @@ export interface ShowcaseListRowView extends ShowcaseSummaryView {
   /** Pages whose published version shows it, and pages whose draft holds it. */
   readonly publishedPages: number;
   readonly draftPages: number;
+  /**
+   * What buyers were shown at the last health check, for a live showcase whose check names its
+   * current live version; null otherwise (not live, not checked yet, or changed since).
+   */
+  readonly health: ShowcaseHealthView | null;
+  /** Live or scheduled, with an end within {@link ENDS_SOON_DAYS} days. */
+  readonly endsSoon: boolean;
+  /** Hidden or on its fallback at the last check, or ends soon: the "Needs attention" view. */
+  readonly needsAttention: boolean;
 }
+
+export interface ShowcaseHealthView {
+  readonly shown: ShowcaseShown;
+  readonly reason: ShowcaseHiddenReason | null;
+  readonly itemCount: number;
+  readonly checkedAt: Temporal.Instant;
+}
+
+/** A showcase that ends within this many days needs attention (design v5, section 5). */
+export const ENDS_SOON_DAYS = 3;
 
 export type ShowcaseListFailure =
   | { readonly code: 'access.denied' }
@@ -193,14 +216,41 @@ async function readAll(
     context.market,
     async () => {
       const rows = await deps.showcases.listShowcases(context.market, MAX_SHOWCASES_LISTED);
+      const health = new Map(
+        (await deps.showcases.healthRows(context.market)).map((row) => [row.showcaseId, row]),
+      );
+      const soon = now.add({ hours: 24 * ENDS_SOON_DAYS });
       return ok(
-        rows.map((row) => ({
-          ...summaryOf(row, now),
-          layout: row.layout,
-          sourceKind: row.sourceKind,
-          publishedPages: row.publishedPages,
-          draftPages: row.draftPages,
-        })),
+        rows.map((row) => {
+          const summary = summaryOf(row, now);
+          const checked = health.get(row.id);
+          const current =
+            checked !== undefined &&
+            summary.status === 'live' &&
+            checked.versionId === row.liveVersionId &&
+            checked.stateCounter === row.stateCounter
+              ? {
+                  shown: checked.shown,
+                  reason: checked.reason,
+                  itemCount: checked.itemCount,
+                  checkedAt: checked.checkedAt,
+                }
+              : null;
+          const endsSoon =
+            (summary.status === 'live' || summary.status === 'scheduled') &&
+            row.endsAt !== null &&
+            Temporal.Instant.compare(row.endsAt, soon) <= 0;
+          return {
+            ...summary,
+            layout: row.layout,
+            sourceKind: row.sourceKind,
+            publishedPages: row.publishedPages,
+            draftPages: row.draftPages,
+            health: current,
+            endsSoon,
+            needsAttention: endsSoon || (current !== null && current.shown !== 'source'),
+          };
+        }),
       );
     },
     { readOnly: true },
@@ -235,7 +285,9 @@ export async function listShowcases(
   const read = await readAll(deps, context);
   if (!read.ok) return read;
   const matching = filtered(read.value, selector).filter(
-    (row) => selector.view === 'all' || row.status === selector.view,
+    (row) =>
+      selector.view === 'all' ||
+      (selector.view === 'needs-attention' ? row.needsAttention : row.status === selector.view),
   );
   const sorted = ordered(matching, paged.value.sort, paged.value.direction);
   const offset = (paged.value.page - 1) * paged.value.pageSize;
@@ -274,6 +326,7 @@ export async function countShowcases(
   for (const row of filtered(read.value, selector)) {
     counts.all += 1;
     counts[row.status] += 1;
+    if (row.needsAttention) counts['needs-attention'] += 1;
   }
   return ok(counts);
 }

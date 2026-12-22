@@ -4,6 +4,7 @@ import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { PageRecord } from '../../src/modules/storefront/application/ports/page.repository';
 import type {
+  ShowcaseHealthRow,
   ShowcasePlacementRow,
   ShowcaseRecord,
 } from '../../src/modules/storefront/application/ports/showcase.repository';
@@ -285,6 +286,83 @@ describe.each(TEST_MARKETS)('storefront showcase store in market %s (database)',
         ]),
       ),
     ).toBe(CHECK);
+  });
+
+  it('replaces the health rows of one Market only, keeps their CHECKs, and grants no update', async () => {
+    const first = await withDraft();
+    await publish(first.showcase.id, first.versionId);
+    const second = await withDraft();
+    await publish(second.showcase.id, second.versionId);
+    const elsewhere = await withDraft(other);
+    const row = (
+      showcase: { showcase: ShowcaseRecord; versionId: Id<'StorefrontShowcaseVersion'> },
+      overrides: Partial<ShowcaseHealthRow> = {},
+    ): ShowcaseHealthRow => ({
+      showcaseId: showcase.showcase.id,
+      versionId: showcase.versionId,
+      stateCounter: 1,
+      shown: 'source',
+      reason: null,
+      itemCount: 12,
+      checkedAt: T0.add({ hours: 2 }),
+      ...overrides,
+    });
+    await value(other, () =>
+      showcases.replaceHealth(other, [row(elsewhere, { stateCounter: 0, itemCount: 4 })]),
+    );
+    await value(market, () =>
+      showcases.replaceHealth(market, [
+        row(first),
+        row(second, { shown: 'hidden', reason: 'too-few', itemCount: 0 }),
+      ]),
+    );
+    const mine = await value(market, () => showcases.healthRows(market));
+    expect([...mine].sort((a, b) => a.showcaseId.localeCompare(b.showcaseId))).toEqual(
+      [row(first), row(second, { shown: 'hidden', reason: 'too-few', itemCount: 0 })].sort((a, b) =>
+        a.showcaseId.localeCompare(b.showcaseId),
+      ),
+    );
+
+    // The next run replaces this Market's rows; the other Market's stay.
+    await value(market, () => showcases.replaceHealth(market, [row(second)]));
+    expect(
+      (await value(market, () => showcases.healthRows(market))).map((r) => r.showcaseId),
+    ).toEqual([second.showcase.id]);
+    expect(
+      (await value(other, () => showcases.healthRows(other))).map((r) => r.showcaseId),
+    ).toEqual([elsewhere.showcase.id]);
+
+    const insert = (shown: string, reason: string | null, count: number) =>
+      sql.query(
+        `INSERT INTO storefront.showcase_health
+           (market_id, tenant_id, showcase_id, version_id, state_counter, shown, reason,
+            item_count, checked_at)
+         VALUES ($1, 'default', $2, $3, 1, $4, $5, $6, now())`,
+        [code, first.showcase.id, first.versionId, shown, reason, count],
+      );
+    expect(await codeOf(insert('hidden', null, 0))).toBe(CHECK);
+    expect(await codeOf(insert('source', 'too-few', 3))).toBe(CHECK);
+    expect(await codeOf(insert('shown', null, 3))).toBe(CHECK);
+    expect(await codeOf(insert('source', null, 25))).toBe(CHECK);
+    // A row names a showcase of its own Market.
+    expect(
+      await codeOf(
+        sql.query(
+          `INSERT INTO storefront.showcase_health
+             (market_id, tenant_id, showcase_id, version_id, state_counter, shown, reason,
+              item_count, checked_at)
+           VALUES ($1, 'default', $2, $3, 1, 'source', NULL, 3, now())`,
+          [code, elsewhere.showcase.id, elsewhere.versionId],
+        ),
+      ),
+    ).toBe('23503');
+    expect(
+      await codeOf(
+        sql.query(`UPDATE storefront.showcase_health SET item_count = 1 WHERE market_id = $1`, [
+          code,
+        ]),
+      ),
+    ).toBe(DENIED);
   });
 
   it('grants no content-type change and no delete of a showcase or a version', async () => {

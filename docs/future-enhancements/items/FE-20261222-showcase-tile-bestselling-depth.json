@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-tile-bestselling-depth",
+  "area": "storefront",
+  "title": "Best-selling brands and categories over more ranks",
+  "desc": "Best-selling brand and category showcases count products in the first 100 sales ranks of the window (design v5). A brand or category that sells only below rank 100 is never shown, and a Market with few ranked sales may show too few tiles (the showcase is hidden). A per-brand and per-category sales table in ordering would rank them over all sales.",
+  "src": "Showcases phase 1 PR 3, part 2 (search showcase tiles)",
+  "date": "2026-12-22",
+  "trig": "When a Market has more than 100 ranked Offers and admins ask for wider brand or category rankings",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -52,6 +52,11 @@ export function parseShowcasesQuery(
 export const SHOWCASE_CACHE_MS = 30_000;
 /** The most cached showcase answers kept per instance (oldest dropped first). */
 export const SHOWCASE_CACHE_ENTRIES = 2000;
+/**
+ * Best-selling brands and categories count their products in this many first sales ranks of the
+ * window (design v5: «۱۰۰ رتبهٔ اول»).
+ */
+export const SHOWCASE_TILE_RANKS = 100;
 /** The small cache part of answers that depend on the page's category (\"this page\" sources). */
 export const SHOWCASE_PAGE_CACHE_ENTRIES = 200;
 

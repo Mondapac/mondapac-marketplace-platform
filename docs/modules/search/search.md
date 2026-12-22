@@ -517,18 +517,20 @@ to 35 days here but reaches the dashboard only when ten distinct customers searc
   `FE-20261220-food-free-from-allergen-groups`); the buyer's allergy check and the storefront
   wording (DA4).
 
-## Showcases read (showcases phase 1 PR 3, part 1: product showcases, 22 Dec 2026)
+## Showcases read (showcases phase 1 PR 3: product showcases in part 1, brand and category showcases and health in part 2, 22 Dec 2026)
 
-Design: `design/storefront/showcases/showcases-design-fa.html` (v5, sections 5, 7 and 8). The buyer
-site asks for the showcases of one page at once; search builds each from the storefront's live
-version. Brand and category showcases and the health view come in part 2.
+Design: `design/storefront/showcases/showcases-design-fa.html` (v5, sections 3, 5, 7 and 8). The
+buyer site asks for the showcases of one page at once; search builds each from the storefront's
+live version.
 
 - **Route:** `GET search/showcases?ids=<id,...>&category=<id>` (customer population, anonymous,
   `no-store`). Only `ids` (1 to 8 distinct ids, as many as a page may hold) and the page's category
   (for "this page" sources) are accepted; any other parameter is `400`. Rate class `public-showcases`
   (Market `requestLimits.publicShowcasesPerMinute`, AU 240 a minute, Redis counters). The answer lists
   the showcases that have something to show, in the asked order; an unknown, not-live, paused, ended or
-  short showcase is simply absent (the same for all, so the answer does not tell them apart).
+  short showcase is simply absent (the same for all, so the answer does not tell them apart). The
+  answer is `{ now, timeZone, showcases }`: `now` is the API clock (the site counts special timers
+  from it, not the device's) and `timeZone` the Market's IANA zone (end dates are written in it).
 - **Definitions:** storefront's `StorefrontFacade.liveShowcases` (use case
   `storefront.view-live-showcases`, anonymous, one read-only unit) answers only showcases that are live
   in their window now, with the live version's closed config, its items and the `stateCounter`. A
@@ -543,6 +545,22 @@ version. Brand and category showcases and the health view come in part 2.
   `brandProductIdsById`, live products only), `seller`, `chosen` (admin order, filters ignored) and
   `page-context` (only with the page's category; none without it). Every candidate is re-checked with
   catalog and sellers (visibility) like the shelves; deleted or archived targets drop out on read.
+  Candidate windows: `new-arrivals` reads the newest 240 documents of the Market, `top-rated` the best
+  120 products, `category` and "this page" 240 documents of the subtree, `brand` and `seller` 240
+  Offers; the filters (category, brand, seller, price, stock, specials) apply after, so a narrow
+  filter over a wide source (for example new arrivals of one small category) may show fewer than the
+  database holds.
+- **Brand and category showcases:** content `brand` and `category` answer `tiles` (id, slug, name;
+  a brand's `logoImageId` and `logoAlt`, the site builds the logo URL; a category's `imageUrl` or null
+  for the site's built-in art) and empty `items`, `card: null`, never ranked and never a fallback:
+  under the minimum the showcase is absent. Brands come from catalog's `showcaseBrands` (anonymous,
+  with a `-system` twin): `chosen` in the admin's order, only active brands with a live product;
+  `bestselling` counts each brand's products among the first 100 sales ranks of the window (one per
+  product, re-checked like the products), most first, a tie by the best rank, never filled with
+  unsold brands. Categories come from catalog's public category tree (`showcaseCategories`, names in
+  the Market's locale, only categories with live products): `chosen` in the admin's order,
+  `subcategories` of one category in the tree's order, `bestselling` by the same count over each
+  product's categories. Brand cards take at most 24 ids, product brands 200 products.
 - **Shape:** pins first, excluded products dropped, filters (category, brand, seller, price range,
   specials only, in stock only), one Offer per product, order (`source`, `ending-soonest`,
   `cheapest`, `newest`), a per-seller cap, then the showcase's count. Under its minimum the fallback
@@ -561,8 +579,24 @@ version. Brand and category showcases and the health view come in part 2.
   evict only those.
 - **Admin preview:** `POST search/admin/showcase-preview` (permission `storefront.showcase.edit`, JSON
   only, closed body `content`, `config`, `chosen`, `pinned`, `excluded`, `category`) builds an unsaved
-  draft with the same save checks, never cached; answers `{ from, showcase }`. Brand and category
-  content answers `400` `content: not-supported` until part 2.
+  draft with the same save checks, never cached; answers `{ from, showcase }`; brand and category
+  content too (tiles).
+- **Health ("Needs attention"):** job `search.check-showcase-health` every 15 minutes per hosted
+  Market (runs at worker start), use case of the same name (rule `system`). It reads every live
+  showcase (storefront `liveShowcasesToCheck`, at most 1000), builds each as a buyer would see it with
+  no page, no cache and no card facts (photos, seller names, seals and was prices are buyer-only
+  reads), four at a time, and reports to storefront `recordShowcaseHealth`: `source`, `fallback` or
+  `hidden` with `too-few` or `source-unavailable`, and the count shown. A showcase whose own source is
+  "this page" is not checked (no row; FE-20261222-showcase-health-page-context). The reads it reaches
+  under the system actor are `-system` twins of the buyer use cases (storefront live showcases,
+  ordering sales ranks, pricing specials, catalog brands and public category tree; the existing
+  catalog sell units, category tree and sellers eligibility twins). A refusal fails the run and the
+  old rows stay. The admin list reads the rows (`docs/modules/storefront/storefront.md`).
+- **Staleness:** a built answer is kept 30 s, so a sold-out Offer or a seller suspended in that time
+  can still show for up to 30 s per API instance; the cart and checkout re-check both, so nothing
+  can be bought that should not be. The health rows are at most 15 minutes old.
+- **Logging:** when storefront refuses or fails a showcase read, search logs one data-free warning
+  (`search.showcase-definitions.unavailable` with the read, the code and the correlation id).
 - **listed_at:** migration `20261222060100_search_offer_listed_at` adds `offer_documents.listed_at`
   (set on insert only, backfilled from `indexed_at`; no UPDATE grant; default the insert time, so an
   old API instance during a rolling deploy still writes) and the index `(market_id, listed_at DESC,
@@ -571,4 +605,6 @@ offer_id)`. `20261222060200_search_product_ratings_rank_idx` indexes the Top rat
   filter), top rated 0.17 ms. An Offer that leaves the index and comes back is listed anew.
 - **Deferred:** a cache shared between API instances (FE-20261222-showcase-shared-answer-cache), a
   deeper filtered scan of the ranks (FE-20261222-showcase-deeper-rank-scan), keeping the first listing
-  time when an Offer returns to the index (FE-20261222-showcase-listed-at-on-return).
+  time when an Offer returns to the index (FE-20261222-showcase-listed-at-on-return), health for
+  "this page" showcases (FE-20261222-showcase-health-page-context), best-selling brands and
+  categories over more than 100 ranks (FE-20261222-showcase-tile-bestselling-depth).

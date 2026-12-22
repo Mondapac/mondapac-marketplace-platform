@@ -1,5 +1,5 @@
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
-import type { LiveShowcase, ShowcaseRankWindow } from '../../../storefront';
+import type { LiveShowcase, ShowcaseHealthReport, ShowcaseRankWindow } from '../../../storefront';
 import type { OfferHit } from '../../domain/offer-document';
 
 /**
@@ -12,6 +12,15 @@ export interface ShowcaseDefinitions {
     context: CallContext,
     ids: readonly Id<'StorefrontShowcase'>[],
   ): Promise<readonly LiveShowcase[] | null>;
+
+  /** Every live showcase of the Market (the health check; storefront's rule `system`). */
+  allLive(context: CallContext): Promise<readonly LiveShowcase[] | null>;
+
+  /** Replaces the Market's health rows (storefront's rule `system`); the rows kept, or null. */
+  recordHealth(
+    context: CallContext,
+    reports: readonly ShowcaseHealthReport[],
+  ): Promise<number | null>;
 }
 
 export const SHOWCASE_DEFINITIONS = Symbol('SHOWCASE_DEFINITIONS');

@@ -1,6 +1,7 @@
 import type { Clock } from '@mondapac/shared-kernel';
 import type { BrandProducts } from './ports/brand-products';
 import type { ShowcaseCache } from './showcase-cache';
+import type { ShowcaseTiles } from './ports/showcase-tiles';
 import type {
   SalesRanks,
   ShowcaseDefinitions,
@@ -19,6 +20,7 @@ export interface ShowcaseDependencies extends SpecialsDependencies {
   readonly ranks: SalesRanks;
   readonly brands: BrandProducts;
   readonly documents: ShowcaseDocumentsReader;
+  readonly tiles: ShowcaseTiles;
   readonly cache: ShowcaseCache;
   readonly clock: Clock;
 }

@@ -140,6 +140,9 @@ import { RestoreStorefrontSlideVersion } from './application/use-cases/restore-s
 import { UpdateStorefrontSlideDraft } from './application/use-cases/update-slide-draft.use-case';
 import { ViewStorefrontSlide } from './application/use-cases/view-slide.use-case';
 import { ViewLiveShowcases } from './application/use-cases/view-live-showcases.use-case';
+import { ViewLiveShowcasesSystem } from './application/use-cases/view-live-showcases-system.use-case';
+import { LiveShowcasesToCheck } from './application/use-cases/live-showcases-to-check.use-case';
+import { RecordShowcaseHealth } from './application/use-cases/record-showcase-health.use-case';
 import { ViewServedPlacements } from './application/use-cases/view-served-placements.use-case';
 import { ViewStorefrontSlideOrder } from './application/use-cases/view-slide-order.use-case';
 import { ApproveStorefrontPopup } from './application/use-cases/approve-popup.use-case';
@@ -468,6 +471,9 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
       SubmitStorefrontSlide,
       ViewServedPlacements,
       ViewLiveShowcases,
+      ViewLiveShowcasesSystem,
+      LiveShowcasesToCheck,
+      RecordShowcaseHealth,
       UploadStorefrontSlideImage,
       ViewStorefrontSlideImage,
       ApproveStorefrontPopup,
@@ -555,9 +561,27 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
     ),
     {
       provide: STOREFRONT_FACADE,
-      inject: [ViewServedPlacements, ViewLiveShowcases],
-      useFactory: (servedPlacements: ViewServedPlacements, live: ViewLiveShowcases) =>
-        new StorefrontFacadeImplementation(servedPlacements, live),
+      inject: [
+        ViewServedPlacements,
+        ViewLiveShowcases,
+        ViewLiveShowcasesSystem,
+        LiveShowcasesToCheck,
+        RecordShowcaseHealth,
+      ],
+      useFactory: (
+        servedPlacements: ViewServedPlacements,
+        liveShowcases: ViewLiveShowcases,
+        liveShowcasesSystem: ViewLiveShowcasesSystem,
+        liveShowcasesToCheck: LiveShowcasesToCheck,
+        recordShowcaseHealth: RecordShowcaseHealth,
+      ) =>
+        new StorefrontFacadeImplementation({
+          servedPlacements,
+          liveShowcases,
+          liveShowcasesSystem,
+          liveShowcasesToCheck,
+          recordShowcaseHealth,
+        }),
     },
   ],
   exports: [STOREFRONT_FACADE, POPUP_OFFERS],

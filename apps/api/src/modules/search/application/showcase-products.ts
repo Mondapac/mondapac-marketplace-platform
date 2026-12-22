@@ -547,6 +547,49 @@ async function cardsOf(
   });
 }
 
+interface ChosenEntries {
+  readonly from: BuiltProductShowcase['from'];
+  readonly entries: readonly Priced[];
+  readonly ranked: boolean;
+  readonly chosen: boolean;
+}
+
+/** The entries a showcase shows now, from its source or its fallback; UNAVAILABLE on a failed read. */
+async function chooseEntries(
+  scope: Scope,
+  config: ShowcaseConfig,
+  items: ShowcaseItems,
+): Promise<ChosenEntries | Unavailable> {
+  // The specials in force are read at most once per showcase, and only when needed.
+  let specials: Promise<ReadonlyMap<Id<'Offer'>, ShelfSpecial> | Unavailable> | null = null;
+  const specialsOnce = () => (specials ??= specialsOf(scope));
+  const want = config.limit + DEDUPE_SPARE;
+  const source = config.source as ShowcaseProductSource;
+  const ranked = source.kind === 'bestsellers' && config.layout === 'ranked-list';
+  const chosen = source.kind === 'chosen';
+  const usePins = !ranked && !chosen;
+
+  const main = await listOf(scope, config, source, items, usePins, want, specialsOnce);
+  if (main === UNAVAILABLE) return UNAVAILABLE;
+  if (main.length >= config.minimum) return { from: 'source', entries: main, ranked, chosen };
+  if (config.fallback !== null) {
+    const fallback = await listOf(
+      scope,
+      config,
+      config.fallback.source,
+      { chosen: [], pinned: [], excluded: items.excluded },
+      false,
+      want,
+      specialsOnce,
+    );
+    if (fallback === UNAVAILABLE) return UNAVAILABLE;
+    if (fallback.length >= config.minimum) {
+      return { from: 'fallback', entries: fallback, ranked: false, chosen: false };
+    }
+  }
+  return { from: 'none', entries: [], ranked: false, chosen: false };
+}
+
 /**
  * The products of one live product showcase: its source, else its fallback when the source is
  * under the minimum, else nothing (hidden). `null` when a source or check cannot be read: the
@@ -563,54 +606,39 @@ export async function buildProductShowcase(
 ): Promise<BuiltProductShowcase | null> {
   const { config, items } = showcase;
   const scope: Scope = { deps, context, pageCategoryId: showcase.pageCategoryId };
-  // The specials in force are read at most once per showcase, and only when needed.
-  let specials: Promise<ReadonlyMap<Id<'Offer'>, ShelfSpecial> | Unavailable> | null = null;
-  const specialsOnce = () => (specials ??= specialsOf(scope));
-  const want = config.limit + DEDUPE_SPARE;
-  const source = config.source as ShowcaseProductSource;
-  const ranked = source.kind === 'bestsellers' && config.layout === 'ranked-list';
-  const chosen = source.kind === 'chosen';
-  const usePins = !ranked && !chosen;
-
-  const main = await listOf(scope, config, source, items, usePins, want, specialsOnce);
-  if (main === UNAVAILABLE) return null;
-  let from: BuiltProductShowcase['from'] = 'source';
-  let entries = main;
-  if (entries.length < config.minimum) {
-    entries = [];
-    from = 'none';
-    if (config.fallback !== null) {
-      const fallback = await listOf(
-        scope,
-        config,
-        config.fallback.source,
-        { chosen: [], pinned: [], excluded: items.excluded },
-        false,
-        want,
-        specialsOnce,
-      );
-      if (fallback === UNAVAILABLE) return null;
-      if (fallback.length >= config.minimum) {
-        entries = fallback;
-        from = 'fallback';
-      }
-    }
-  }
-  const showRanks = ranked && from === 'source';
-  const cards = await cardsOf(scope, config, entries, showRanks);
+  const picked = await chooseEntries(scope, config, items);
+  if (picked === UNAVAILABLE) return null;
+  const cards = await cardsOf(scope, config, picked.entries, picked.ranked);
   if (cards === UNAVAILABLE) return null;
   const ends = cards.flatMap((card) =>
     card.special === null ? [] : [card.special.endsAt.epochMilliseconds],
   );
   return {
-    from,
+    from: picked.from,
     items: cards,
     limit: config.limit,
     minimum: config.minimum,
-    ranked: showRanks,
-    chosen: chosen && from === 'source',
+    ranked: picked.ranked,
+    chosen: picked.chosen,
     expiresAt: ends.length === 0 ? null : Math.min(...ends),
   };
+}
+
+/**
+ * What a product showcase would show now, without its cards (the health check, under the system
+ * actor: no photos, seller names, seals or was prices, which are buyer-only reads): where its
+ * products come from and how many it shows (at most its count). No page: a "this page" source is
+ * not checked by the caller. `null` when a source could not be read.
+ */
+export async function checkProductShowcase(
+  deps: ShowcaseDependencies,
+  context: CallContext,
+  showcase: { readonly config: ShowcaseConfig; readonly items: ShowcaseItems },
+): Promise<{ readonly from: BuiltProductShowcase['from']; readonly count: number } | null> {
+  const scope: Scope = { deps, context, pageCategoryId: null };
+  const picked = await chooseEntries(scope, showcase.config, showcase.items);
+  if (picked === UNAVAILABLE) return null;
+  return { from: picked.from, count: Math.min(picked.entries.length, showcase.config.limit) };
 }
 
 /**

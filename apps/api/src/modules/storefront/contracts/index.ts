@@ -1,6 +1,11 @@
 // Public contracts of the storefront module (ADR-0008): the permission keys, the audit actions and
 // the read-only facade. Other modules may import only what this file exports, through ../index.ts.
-export { STOREFRONT_FACADE, type LiveShowcase, type StorefrontFacade } from './storefront.facade';
+export {
+  STOREFRONT_FACADE,
+  type LiveShowcase,
+  type ShowcaseHealthReport,
+  type StorefrontFacade,
+} from './storefront.facade';
 // The closed showcase settings (design v5): search builds a showcase's products from them and the
 // admin preview parses an unsaved draft with the same schema the save uses.
 export {
@@ -11,7 +16,10 @@ export {
   textColourOf as showcaseTextColourOf,
   type CardDetail as ShowcaseCardDetail,
   type ProductFilters as ShowcaseProductFilters,
+  type BrandSource as ShowcaseBrandSource,
+  type CategorySource as ShowcaseCategorySource,
   type ProductSource as ShowcaseProductSource,
+  type ShowcaseSource,
   type RankWindow as ShowcaseRankWindow,
   type ShowcaseColour,
   type ShowcaseConfig,

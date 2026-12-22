@@ -1,7 +1,9 @@
 import { ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { LiveShowcase } from '../contracts/storefront.facade';
 import { MAX_SHOWCASES_PER_PAGE, readConfig, showcaseStatusOf } from '../domain/showcases';
+import type { ShowcaseRecord } from './ports/showcase.repository';
+import { MAX_SHOWCASES_LISTED } from './showcase-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 /**
@@ -29,36 +31,72 @@ export async function liveShowcases(
   return deps.unitOfWork.run<readonly LiveShowcase[], never>(
     context.market,
     async () => {
-      const showcases = (await deps.showcases.findShowcases(context.market, ids)).filter(
-        (showcase) => showcase.liveVersionId !== null && showcaseStatusOf(showcase, now) === 'live',
+      const found = await liveOf(
+        deps,
+        context,
+        await deps.showcases.findShowcases(context.market, ids),
+        now,
       );
-      const versions = await deps.showcases.versionsByIds(
-        context.market,
-        showcases.map((showcase) => showcase.liveVersionId as Id<'StorefrontShowcaseVersion'>),
-      );
-      const versionOf = new Map(versions.map((version) => [version.id, version] as const));
-      const byId = new Map<Id<'StorefrontShowcase'>, LiveShowcase>();
-      for (const showcase of showcases) {
-        const version = versionOf.get(showcase.liveVersionId as Id<'StorefrontShowcaseVersion'>);
-        // A live version always exists (foreign key) and was checked at publish; a stored config
-        // that no longer passes the schema is never served unchecked.
-        if (version === undefined || version.showcaseId !== showcase.id) continue;
-        const config = readConfig(showcase.content, version.config);
-        if (config === null) continue;
-        byId.set(showcase.id, {
-          id: showcase.id,
-          content: showcase.content,
-          versionId: version.id,
-          stateCounter: showcase.stateCounter,
-          endsAt: showcase.endsAt,
-          config,
-          items: version.items,
-        });
-      }
+      const byId = new Map(found.map((showcase) => [showcase.id, showcase] as const));
       return ok(ids.flatMap((id) => (byId.has(id) ? [byId.get(id) as LiveShowcase] : [])));
     },
     { readOnly: true },
   );
+}
+
+/**
+ * Every showcase of the Market that is live now, oldest first (search's 15-minute health job), at
+ * most {@link MAX_SHOWCASES_LISTED}. One read-only unit.
+ */
+export async function allLiveShowcases(
+  deps: StorefrontDependencies,
+  context: CallContext,
+): Promise<Result<readonly LiveShowcase[], never>> {
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<readonly LiveShowcase[], never>(
+    context.market,
+    async () => {
+      const rows = await deps.showcases.listShowcases(context.market, MAX_SHOWCASES_LISTED);
+      return ok(await liveOf(deps, context, [...rows].reverse(), now));
+    },
+    { readOnly: true },
+  );
+}
+
+/** The live ones of `showcases` with their live version, in the given order (inside a unit). */
+async function liveOf(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  showcases: readonly ShowcaseRecord[],
+  now: Temporal.Instant,
+): Promise<LiveShowcase[]> {
+  const live = showcases.filter(
+    (showcase) => showcase.liveVersionId !== null && showcaseStatusOf(showcase, now) === 'live',
+  );
+  const versions = await deps.showcases.versionsByIds(
+    context.market,
+    live.map((showcase) => showcase.liveVersionId as Id<'StorefrontShowcaseVersion'>),
+  );
+  const versionOf = new Map(versions.map((version) => [version.id, version] as const));
+  const answer: LiveShowcase[] = [];
+  for (const showcase of live) {
+    const version = versionOf.get(showcase.liveVersionId as Id<'StorefrontShowcaseVersion'>);
+    // A live version always exists (foreign key) and was checked at publish; a stored config
+    // that no longer passes the schema is never served unchecked.
+    if (version === undefined || version.showcaseId !== showcase.id) continue;
+    const config = readConfig(showcase.content, version.config);
+    if (config === null) continue;
+    answer.push({
+      id: showcase.id,
+      content: showcase.content,
+      versionId: version.id,
+      stateCounter: showcase.stateCounter,
+      endsAt: showcase.endsAt,
+      config,
+      items: version.items,
+    });
+  }
+  return answer;
 }
 
 export type { LiveShowcase };

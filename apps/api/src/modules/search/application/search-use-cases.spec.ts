@@ -475,9 +475,9 @@ const hit = (n: number): OfferHit => ({
 });
 
 describe.each([
-  ['AU', 'en', 'english', 'AUD'],
-  ['ZZ', 'ja', 'simple', 'JPY'],
-] as const)('product search in market %s', (code, locale, config, currency) => {
+  ['AU', 'en', 'english', 'AUD', 'Australia/Brisbane'],
+  ['ZZ', 'ja', 'simple', 'JPY', 'Asia/Tokyo'],
+] as const)('product search in market %s', (code, locale, config, currency, timeZone) => {
   const market = testMarketContext(code, 'default');
   // The rating boost is off in AU (the default) and on in the synthetic Market.
   const boostOf = code === 'ZZ' ? { weightBps: 500, priorCount: 5, priorMeanTimes100: 300 } : null;
@@ -596,6 +596,7 @@ describe.each([
         textSearchConfig: config,
         locale,
         currency,
+        timeZone,
         ratingBoost: boostOf,
       });
     });

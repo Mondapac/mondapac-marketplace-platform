@@ -8,6 +8,8 @@ export interface SearchSettings {
   readonly locale: string;
   /** The Market's currency: a price in another currency is never shown (ISO 4217). */
   readonly currency: string;
+  /** The Market's IANA time zone (a fallback only, ADR-0005): how the buyer site writes dates. */
+  readonly timeZone: string;
   /**
    * The rating boost (buyer reviews and ratings package 5), or null while its Market switch is
    * off (`search.ratingBoost.enabled`, off unless the Market turns it on). Null means search ranks

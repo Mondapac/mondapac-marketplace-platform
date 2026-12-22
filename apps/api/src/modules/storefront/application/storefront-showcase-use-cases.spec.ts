@@ -37,6 +37,9 @@ import { PublishStorefrontShowcase } from './use-cases/publish-showcase.use-case
 import { ResumeStorefrontShowcase } from './use-cases/resume-showcase.use-case';
 import { UpdateStorefrontShowcaseDraft } from './use-cases/update-showcase-draft.use-case';
 import { ViewStorefrontShowcase } from './use-cases/view-showcase.use-case';
+import { LiveShowcasesToCheck } from './use-cases/live-showcases-to-check.use-case';
+import { RecordShowcaseHealth } from './use-cases/record-showcase-health.use-case';
+import { ViewLiveShowcasesSystem } from './use-cases/view-live-showcases-system.use-case';
 import { ViewLiveShowcases, type LiveShowcase } from './use-cases/view-live-showcases.use-case';
 
 // The showcase use cases in memory on both Market fixtures, behind a gate that grants each actor
@@ -539,6 +542,142 @@ describe.each([
       unitOfWork.units.length = 0;
       await liveOf([showcase.id]);
       expect(unitOfWork.units).toEqual([{ market: code, options: { readOnly: true } }]);
+    });
+  });
+
+  describe('the health of live showcases (search, phase 1 PR 3b)', () => {
+    const system = () => testCallContext(market, 'system', `sc-sys-${code.toLowerCase()}-abcd`);
+    const anonymous = () =>
+      testCallContext(market, 'anonymous', `sc-anon-${code.toLowerCase()}-abcd`);
+    const report = (showcase: ShowcaseDetailView, overrides: Record<string, unknown> = {}) => ({
+      showcaseId: showcase.id,
+      versionId: showcase.live!.id,
+      stateCounter: 1,
+      shown: 'source',
+      reason: null,
+      itemCount: 8,
+      ...overrides,
+    });
+    const rows = async (query: Record<string, string> = {}) =>
+      (await value<ShowcaseListPage>(run(ListStorefrontShowcases, reader, { query }))).items;
+
+    it('lists every live showcase of the Market for the job, and the system twin reads by id', async () => {
+      const first = await published(await made('product', 'First'));
+      await made('brand', 'Draft');
+      const second = await published(await made('product', 'Second'));
+      const other = await value<ShowcaseDetailView>(
+        run(CreateStorefrontShowcase, actorIn(otherMarket, EDITOR), {
+          internalName: 'Other',
+          content: 'product',
+        }),
+      );
+
+      const all = await value<readonly LiveShowcase[]>(run(LiveShowcasesToCheck, system(), {}));
+      expect(all.map((showcase) => showcase.id).sort()).toEqual([first.id, second.id].sort());
+      expect(all.map((showcase) => showcase.id)).not.toContain(other.id);
+      const byId = await value<readonly LiveShowcase[]>(
+        run(ViewLiveShowcasesSystem, system(), { ids: [second.id, first.id] }),
+      );
+      expect(byId.map((showcase) => showcase.id)).toEqual([second.id, first.id]);
+
+      // Each refuses the other actor kinds: the buyer read is anonymous only, the job's system only.
+      expect(await errorOf(run(LiveShowcasesToCheck, anonymous(), {}))).not.toBe('allowed');
+      expect(await errorOf(run(LiveShowcasesToCheck, admin, {}))).not.toBe('allowed');
+      expect(await errorOf(run(RecordShowcaseHealth, admin, { reports: [] }))).not.toBe('allowed');
+      expect(
+        await errorOf(run(ViewLiveShowcasesSystem, anonymous(), { ids: [first.id] })),
+      ).not.toBe('allowed');
+      expect(await errorOf(run(ViewLiveShowcases, system(), { ids: [first.id] }))).not.toBe(
+        'allowed',
+      );
+    });
+
+    it('records the reports, shows them on live rows, and lists hidden, fallback and ending ones as needing attention', async () => {
+      const fine = await published(await made('product', 'Fine'));
+      const hidden = await published(await made('product', 'Hidden'));
+      const fallback = await published(await made('product', 'Fallback'));
+      const ending = await published(await made('product', 'Ending'));
+      await value(
+        run(ChangeStorefrontShowcaseWindow, admin, {
+          showcase: ending.id,
+          body: { startsAt: null, endsAt: T0.add({ hours: 48 }).toString() },
+        }),
+      );
+      const endingNow = await value<ShowcaseDetailView>(
+        run(ViewStorefrontShowcase, reader, { showcase: ending.id }),
+      );
+
+      const recorded = await value<{ recorded: number }>(
+        run(RecordShowcaseHealth, system(), {
+          reports: [
+            report(fine),
+            report(hidden, { shown: 'hidden', reason: 'too-few', itemCount: 0 }),
+            report(fallback, { shown: 'fallback', itemCount: 6 }),
+            // Built from an older state: stale, not kept.
+            report(endingNow, { stateCounter: 0 }),
+          ],
+        }),
+      );
+      expect(recorded).toEqual({ recorded: 3 });
+
+      const byId = new Map((await rows()).map((row) => [row.id, row]));
+      expect(byId.get(fine.id)).toMatchObject({
+        health: { shown: 'source', reason: null, itemCount: 8, checkedAt: T0 },
+        endsSoon: false,
+        needsAttention: false,
+      });
+      expect(byId.get(hidden.id)).toMatchObject({
+        health: { shown: 'hidden', reason: 'too-few', itemCount: 0 },
+        needsAttention: true,
+      });
+      expect(byId.get(ending.id)).toMatchObject({
+        health: null,
+        endsSoon: true,
+        needsAttention: true,
+      });
+      expect((await rows({ view: 'needs-attention' })).map((row) => row.id).sort()).toEqual(
+        [hidden.id, fallback.id, ending.id].sort(),
+      );
+      const counts = await value<ShowcaseCounts>(
+        run(CountStorefrontShowcases, reader, { query: {} }),
+      );
+      expect(counts).toMatchObject({ live: 4, 'needs-attention': 3 });
+
+      // A pause makes the row's health stale at once: it is not shown, and it no longer counts.
+      await value(run(PauseStorefrontShowcase, pauser, { showcase: hidden.id }));
+      expect((await rows()).find((row) => row.id === hidden.id)).toMatchObject({
+        health: null,
+        needsAttention: false,
+      });
+
+      // The next run replaces the rows: a showcase no longer reported loses its row.
+      await value(run(RecordShowcaseHealth, system(), { reports: [report(fine)] }));
+      expect((await rows()).find((row) => row.id === fallback.id)?.health).toBeNull();
+    });
+
+    it('refuses malformed reports whole, and never records another Market', async () => {
+      const showcase = await published(await made());
+      for (const bad of [
+        report(showcase, { shown: 'hidden', reason: null }),
+        report(showcase, { shown: 'source', reason: 'too-few' }),
+        report(showcase, { itemCount: 25 }),
+        report(showcase, { showcaseId: 'drop table' }),
+        report(showcase, { stateCounter: -1 }),
+      ]) {
+        expect(
+          await errorOf(run(RecordShowcaseHealth, system(), { reports: [bad] })),
+        ).toMatchObject({ code: 'validation.failed' });
+      }
+      expect(
+        await errorOf(
+          run(RecordShowcaseHealth, system(), { reports: [report(showcase), report(showcase)] }),
+        ),
+      ).toMatchObject({ code: 'validation.failed' });
+      const otherSystem = testCallContext(otherMarket, 'system', 'sc-sys-other-abcd');
+      expect(
+        await value(run(RecordShowcaseHealth, otherSystem, { reports: [report(showcase)] })),
+      ).toEqual({ recorded: 0 });
+      expect((await rows())[0]?.health).toBeNull();
     });
   });
 
