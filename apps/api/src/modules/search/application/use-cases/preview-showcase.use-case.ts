@@ -25,6 +25,8 @@ export interface ShowcasePreviewRequest {
   readonly pinned?: unknown;
   readonly excluded?: unknown;
   readonly category?: unknown;
+  /** The product to imagine open on a product page (the sources related to it); a product id. */
+  readonly product?: unknown;
 }
 
 export interface ShowcasePreview {
@@ -83,6 +85,12 @@ export class PreviewShowcase extends UseCase<
       if (parsed === null || !parsed.ok) return invalid([{ path: 'category', code: 'format' }]);
       pageCategoryId = parsed.value;
     }
+    let openProductId: Id<'Product'> | null = null;
+    if (input.product !== undefined && input.product !== null) {
+      const parsed = typeof input.product === 'string' ? parseId<'Product'>(input.product) : null;
+      if (parsed === null || !parsed.ok) return invalid([{ path: 'product', code: 'format' }]);
+      openProductId = parsed.value;
+    }
     const config = parseShowcaseConfig(content, input.config);
     if (!config.ok) return invalid(config.problems);
     const items = parseShowcaseItems(content, config.value, input);
@@ -108,6 +116,7 @@ export class PreviewShowcase extends UseCase<
       config: config.value,
       items: items.value,
       pageCategoryId,
+      excludeProductId: openProductId,
     });
     if (built === null) return err({ code: 'search.unavailable' });
     const [one] = dedupeShowcases([built]);

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-related-preview-product-default",
+  "area": "storefront",
+  "title": "Preview of a related row starts from the product page's featured product",
+  "desc": "The Preview of a related source asks which product to imagine open. A later step could remember the last choice per admin, or offer the product whose page the showcase is added to.",
+  "src": "Related products phase 2 PR 5 (admin showcase editor)",
+  "date": "2026-12-22",
+  "trig": "If admins preview related rows often",
+  "prio": "پایین",
+  "status": "موکول"
+}

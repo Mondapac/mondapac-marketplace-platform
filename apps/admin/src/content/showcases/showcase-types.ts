@@ -140,6 +140,22 @@ export const PERSONAL_LAYOUTS: readonly string[] = ['carousel', 'grid'];
 export const isPersonalSource = (kind: string): boolean => PERSONAL_SOURCES.includes(kind);
 
 /**
+ * The sources related to the product page's own product (the API's RELATED_SHOWCASE_SOURCES). They
+ * fit only a showcase placed on the product page; the API refuses them elsewhere.
+ */
+export const FORM_RELATED_SOURCES = [
+  'similar',
+  'same-brand',
+  'same-seller',
+  'bought-together',
+] as const;
+export const isRelatedSource = (kind: string): boolean =>
+  (FORM_RELATED_SOURCES as readonly string[]).includes(kind);
+
+/** The slot of the product page placed right after the product's details (one showcase). */
+export const AFTER_DETAILS_SLOT = 'after-details';
+
+/**
  * The settings of a version as the API sends them (domain/showcases.ts ShowcaseConfig). The parts
  * the form does not edit (filters, fallback, a seller or page-context source) go back unchanged.
  */
@@ -173,6 +189,8 @@ export interface ShowcaseConfig {
   readonly cardSize: (typeof CARD_SIZES)[number];
   readonly card: Readonly<Record<CardDetail, boolean>> | null;
   readonly devices: (typeof SHOWCASE_DEVICES)[number];
+  /** Related sources only: hide the row while no seller has the open product in stock. */
+  readonly hideWhenSoldOut?: boolean;
 }
 
 export interface ShowcaseItems {

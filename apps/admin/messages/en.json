@@ -4529,7 +4529,8 @@
             "colour-contrast-low": "The custom colours are hard to read. Choose colours with more contrast.",
             "chosen-too-few": "Too few products are chosen for this showcase.",
             "ranked-without-fallback": "A ranked source can run short while sales are few. Add a fallback source.",
-            "time-left-without-end": "The time-left label shows only on specials with a real end."
+            "time-left-without-end": "The time-left label shows only on specials with a real end.",
+            "needs-product-page": "This source follows the open product, but a page that is not a product page holds the showcase. Take it off that page."
           }
         },
         "problem": {
@@ -4621,9 +4622,20 @@
           "chosen": "Products I choose",
           "seller": "One seller (kept as it is)",
           "page-context": "The page's own category (kept as it is)",
+          "similar": "Similar products",
+          "same-brand": "More from the same brand",
+          "same-seller": "More from the same seller",
+          "bought-together": "Bought together",
           "for-you": "Picked for each buyer",
           "recently-viewed": "Each buyer's recently viewed"
         },
+        "source-group": {
+          "related": "Related to the product page's product"
+        },
+        "related-note": "This row follows the product a buyer has open, so it shows only on the product page. Add it to the product page's \u201cAfter the product details\u201d or \u201cBelow the product\u201d place.",
+        "hide-when-sold-out": "Hide when the product is sold out",
+        "hide-when-sold-out-help": "Hides the row while no seller has the open product in stock. Off: the row stays and shows other products.",
+        "hide-when-sold-out-always": "Always on for this source: there is nothing to add to the basket when the product is sold out.",
         "window": "Sales period",
         "windows": {
           "24h": "Last 24 hours",
@@ -4937,7 +4949,10 @@
         "language-note": "Only a reviewed translation of this exact English is shown; otherwise buyers see English.",
         "from": "From",
         "count": "{count, plural, one {# item} other {# items}}",
-        "unsaved": "Shows your unsaved changes."
+        "unsaved": "Shows your unsaved changes.",
+        "open-product": "Product open on the page",
+        "open-product-help": "This row follows the product a buyer has open. Choose a product to see the row as buyers would on its page.",
+        "pick-product-first": "Choose a product above to see this row."
       },
       "add-to-page": {
         "title": "Add “{name}” to a page",
@@ -4959,6 +4974,7 @@
         "problem": {
           "network": "No connection. Try again.",
           "limit": "The page cannot take another showcase.",
+          "product-only": "This showcase follows the product a buyer has open. Add it to a product page.",
           "denied": "You are not allowed to change pages.",
           "changed": "The page changed meanwhile. Close and try again.",
           "generic": "The showcase was not added. Try again."
@@ -5723,6 +5739,7 @@
           "results": "Search results",
           "no-results": "When nothing is found",
           "below": "Below the product",
+          "after-details": "After the product details",
           "list": "Seller list",
           "below-header": "Below the header",
           "products": "Seller products",
