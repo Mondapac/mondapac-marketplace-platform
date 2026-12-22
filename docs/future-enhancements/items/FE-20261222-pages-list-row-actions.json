@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-pages-list-row-actions",
+  "area": "admin",
+  "title": "Preview, Duplicate and Archive in the Pages row menu",
+  "desc": "The Pages list row menu has Edit or View and View on site only. Preview (PR 1.1), Duplicate (PR 3.1) and Archive (a landing page's archive needs its redirect choice) move into it when those exist; bulk Archive is left out on purpose because it would drop a page's address without a redirect.",
+  "src": "Page editor PR 3.2 (Pages super list), design section 7",
+  "date": "2026-12-22",
+  "trig": "After page preview (PR 1.1) and copy page (PR 3.1) merge",
+  "prio": "پایین",
+  "status": "موکول"
+}

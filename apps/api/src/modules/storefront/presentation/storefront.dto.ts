@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { Temporal } from '@mondapac/shared-kernel';
 import type { PageSummaryView } from '../application/use-cases/list-pages.use-case';
+import type { PageListPage } from '../application/use-cases/list-page-rows.use-case';
 import type { CatalogueView } from '../application/use-cases/view-catalogue.use-case';
 import type { PageDetailView } from '../application/use-cases/view-page.use-case';
 import type { PublishedAnswer } from '../application/use-cases/view-published-page.use-case';
@@ -52,6 +53,24 @@ export class PageListBody {
     description: 'System pages first, then dynamic pages, newest first.',
   })
   pages!: PageSummaryBody[];
+}
+
+export class PageRowsBody {
+  @ApiProperty({ type: [PageSummaryBody] }) items!: PageSummaryBody[];
+  @ApiProperty({ nullable: true, type: Number, description: 'Null with prev-next paging.' })
+  total!: number | null;
+  @ApiProperty() page!: number;
+  @ApiProperty() pageSize!: number;
+  @ApiProperty({ enum: ['pages', 'prev-next'] }) paging!: string;
+  @ApiProperty() hasNext!: boolean;
+}
+
+export class PageCountsBody {
+  @ApiProperty({
+    type: Object,
+    description: 'all, draft, scheduled, published, ended, archived and default.',
+  })
+  counts!: Record<string, number>;
 }
 
 export class PageDetailBody extends PageSummaryBody {
@@ -204,6 +223,15 @@ export const summaryBody = (view: PageSummaryView): PageSummaryBody => ({
   publishedVersionNo: view.publishedVersionNo,
   publishedAt: instant(view.publishedAt),
   updatedAt: instant(view.updatedAt),
+});
+
+export const pageRowsBody = (page: PageListPage): PageRowsBody => ({
+  items: page.items.map(summaryBody),
+  total: page.total,
+  page: page.page,
+  pageSize: page.pageSize,
+  paging: page.paging,
+  hasNext: page.hasNext,
 });
 
 const settingsBody = (settings: PendingSettings | null): object | null => {

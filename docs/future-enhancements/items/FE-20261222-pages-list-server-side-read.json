@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-pages-list-server-side-read",
+  "area": "admin",
+  "title": "Read Pages list rows in the database",
+  "desc": "The Pages list route reads every page of the Market (at most 500) and filters, sorts and cuts the rows in memory, like Popups and Showcases. If a Market ever holds thousands of pages the filters and the sort need to move into the query with an index.",
+  "src": "Page editor PR 3.2 (Pages super list)",
+  "date": "2026-12-22",
+  "trig": "When the page count of a Market passes about 400 (MAX_PAGES_LISTED is 500)",
+  "prio": "پایین",
+  "status": "موکول"
+}
