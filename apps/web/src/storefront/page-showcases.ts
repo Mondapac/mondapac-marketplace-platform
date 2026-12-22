@@ -1,7 +1,9 @@
 import 'server-only';
+import { cache } from 'react';
 import { apiGet } from './api.ts';
 import { categoriesOf } from './home-source.ts';
 import { categoryIdOfSlug, inPageOrder, showcaseIdsInSlots } from './page-showcase-source.ts';
+import { keepInfoAnswer } from './info-page-source.ts';
 import { photoUrls } from './photo-source.ts';
 import { showcasesOf, showcasesPath } from './showcase-source.ts';
 import type { ShowcaseView } from './types.ts';
@@ -38,12 +40,12 @@ export type PageShowcaseMap = Readonly<Record<string, readonly ShowcaseView[]>>;
  * whose source is "this page" reads it; without one the API omits that showcase. One request
  * answers every slot, so the API's page de-duplication follows the order of the page (top first).
  */
-export async function loadPageShowcases(
+async function readPageShowcases(
   page: ShowcasePage,
-  options: { readonly categorySlug?: string } = {},
+  categorySlug: string | undefined,
 ): Promise<PageShowcaseMap> {
   try {
-    const layout = await apiGet<unknown>(`storefront/pages/${page}`);
+    const layout = await apiGet<unknown>(`storefront/pages/${page}`, { share: keepInfoAnswer });
     if (layout.kind !== 'ok') return {};
     const slots = SHOWCASE_SLOTS[page];
     const seen = new Set<string>();
@@ -54,12 +56,10 @@ export async function loadPageShowcases(
     });
     const ids = idsBySlot.flat().slice(0, 8);
     if (ids.length === 0) return {};
-    const tree = await apiGet<unknown>('catalog/categories');
+    const tree = await apiGet<unknown>('catalog/categories', { share: keepInfoAnswer });
     const treeBody = tree.kind === 'ok' ? tree.body : null;
     const category =
-      options.categorySlug === undefined
-        ? undefined
-        : categoryIdOfSlug(treeBody, options.categorySlug);
+      categorySlug === undefined ? undefined : categoryIdOfSlug(treeBody, categorySlug);
     const path =
       showcasesPath(ids) +
       (category === undefined ? '' : `&category=${encodeURIComponent(category)}`);
@@ -78,3 +78,15 @@ export async function loadPageShowcases(
     return {};
   }
 }
+
+const readOnce = cache(readPageShowcases);
+
+/**
+ * The showcases of a system page by slot (see {@link readPageShowcases}). One request reads them
+ * once even when a page asks for several slots, so a page with a top and a bottom slot makes one
+ * set of reads.
+ */
+export const loadPageShowcases = (
+  page: ShowcasePage,
+  options: { readonly categorySlug?: string } = {},
+): Promise<PageShowcaseMap> => readOnce(page, options.categorySlug);

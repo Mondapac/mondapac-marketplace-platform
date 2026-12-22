@@ -69,8 +69,8 @@ export default async function SearchPage({ searchParams }: Props) {
 }
 
 /** A search with no products offers the page's no-results showcases (showcases phase 4). */
-const noResults = (count: number) =>
-  count === 0 ? <LoadedShowcases page="search" slot="no-results" /> : null;
+const noResults = (count: number, productsTab = true) =>
+  count === 0 && productsTab ? <LoadedShowcases page="search" slot="no-results" /> : null;
 
 async function Results({
   q,
@@ -155,7 +155,7 @@ async function Results({
         popular={content.popularSearches}
         ratingsShown={SELLER_RATINGS_SHOWN}
       />
-      {noResults(products.items.length)}
+      {noResults(products.items.length, query.tab !== 'stores')}
     </>
   );
 }

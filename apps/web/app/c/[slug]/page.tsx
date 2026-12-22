@@ -31,8 +31,7 @@ import {
   ResultsHead,
   type Crumb,
 } from '../../../src/catalog/results.tsx';
-import { PageShowcases } from '../../../src/home/page-showcases.tsx';
-import { loadPageShowcases } from '../../../src/storefront/page-showcases.ts';
+import { LoadedShowcases } from '../../../src/home/loaded-showcases.tsx';
 import { findProductsThrough } from '../../../src/catalog/through.ts';
 import { maxThroughOf } from '../../../src/catalog/listing-settings.ts';
 import { loadListingSettings } from '../../../src/catalog/listing-settings-source.ts';
@@ -157,7 +156,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     settings.style === 'numbered'
       ? state.page
       : throughOf(query, state.page, maxThroughOf(settings));
-  const [result, facets, banner, origin, showcases] = await Promise.all([
+  const [result, facets, banner, origin] = await Promise.all([
     findProductsThrough(
       { ...scope, ...state, live: liveFilters, pageSize: settings.pageSize },
       through,
@@ -165,9 +164,6 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     listingFacets(baseScope),
     listingBanner(baseScope.category),
     requestOrigin(),
-    // The showcases of the page's top and bottom slots (showcases phase 4); "this page" sources
-    // read this category.
-    loadPageShowcases('category', { categorySlug: current.code }),
   ]);
   // Live counts come with the tree; the sample counts its own products.
   const counts: ReadonlyMap<string, number> | undefined = facts?.childCounts
@@ -273,7 +269,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           </Link>
         ) : null}
       </ResultsHead>
-      <PageShowcases views={showcases['top'] ?? []} />
+      <LoadedShowcases page="category" slot="top" categorySlug={current.code} />
       {live && !(empty && !filtered) ? (
         <>
           <LiveListingFilters
@@ -348,7 +344,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           )
         }
       />
-      <PageShowcases views={showcases['bottom'] ?? []} />
+      <LoadedShowcases page="category" slot="bottom" categorySlug={current.code} />
     </>
   );
 }
