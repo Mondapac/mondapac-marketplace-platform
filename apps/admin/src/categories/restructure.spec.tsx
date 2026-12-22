@@ -233,6 +233,7 @@ describe('why an action is off, and hidden categories', () => {
   it.each([
     ['access.acting-as-refused', 'Not available while acting as a seller.'],
     ['category.not-active', 'Only live categories can be moved, merged or archived.'],
+    ['category.not-editable', 'Only live categories can be moved, merged or archived.'],
   ])('%s: gives the reason as a description of the off buttons', async (denial, copy) => {
     serve({
       actions: {

@@ -1,6 +1,12 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { isActingAsSession } from '../acting-as';
+import {
+  CATALOG_CATEGORY_TREE_EDIT,
+  CATALOG_CATEGORY_TREE_IMPORT,
+  CATALOG_CATEGORY_TREE_RESTRUCTURE,
+  CATALOG_PRODUCT_APPROVE,
+} from '../../contracts/permissions';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { AdminCategoryRow, CategoryCounts } from '../../domain/category-admin-tree';
 import type { CategoryName, CategoryStatus } from '../../domain/platform-category';
@@ -53,11 +59,47 @@ export function closedInput(
   return ok(record);
 }
 
-/** The result of one allowed-action check (catalog design 9.2a; the ID 8.6 pattern). */
+/**
+ * Why an action is not allowed (catalog design 9.2a; the ID 8.6 pattern; category editor design
+ * section 5). The access reasons come first, then the code the write itself would answer, so the
+ * panel names the exact reason before the admin starts. Advisory: every write checks again.
+ */
+export type ActionDenial =
+  | 'access.permission-missing'
+  | 'access.acting-as-refused'
+  | 'category.not-editable'
+  | 'category.depth-exceeded'
+  | 'category.already-hidden'
+  | 'category.not-hidden'
+  | 'category.parent-hidden'
+  | 'category.required-locale-missing'
+  | 'category.reorder-edge'
+  | 'category.has-subcategories'
+  | 'category.no-products'
+  | 'category.move-in-progress'
+  | 'category.not-discardable';
+
+/** Why Discard is refused (`details.because`): Archive is then the way to retire it. */
+export type DiscardBlock = 'not-hidden' | 'seeded' | 'shown' | 'has-subcategories' | 'has-products';
+
+/** The result of one allowed-action check. `details` carries the numbers of a denial. */
 export interface ActionAnswer {
   readonly allowed: boolean;
-  readonly denial?:
-    'access.permission-missing' | 'access.acting-as-refused' | 'category.not-active';
+  readonly denial?: ActionDenial;
+  readonly details?: {
+    /** `access.permission-missing`: the permission keys the caller lacks. */
+    readonly missing?: readonly string[];
+    /** `category.depth-exceeded`: the Market's deepest level. */
+    readonly max?: number;
+    /** `category.parent-hidden`: the category to show first. */
+    readonly parentId?: string;
+    /** `category.required-locale-missing`: the required locales with no name. */
+    readonly locales?: readonly string[];
+    /** `category.has-subcategories`: live subcategories to move or archive first. */
+    readonly count?: number;
+    /** `category.not-discardable`: the first rule that keeps it. */
+    readonly because?: DiscardBlock;
+  };
 }
 
 export type ActionMap = Readonly<Record<string, ActionAnswer>>;
@@ -71,22 +113,10 @@ export interface CategoryActionProbes {
   readonly edit: AccessProbe;
   readonly restructure: AccessProbe;
   readonly importing: AccessProbe;
+  /** `catalog.product.approve`, which "Move its products…" needs beside restructure. */
+  readonly productApprove: AccessProbe;
 }
 
-const EDIT_ACTIONS = [
-  'platform-category.create',
-  'platform-category.rename',
-  'platform-category.reorder',
-  'platform-category.hide',
-  'platform-category.show',
-  'platform-category.change-slug',
-] as const;
-const RESTRUCTURE_ACTIONS = [
-  'platform-category.move',
-  'platform-category.merge',
-  'platform-category.archive',
-  'platform-category.move-products',
-] as const;
 const IMPORT_ACTIONS = ['platform-category.import', 'platform-category.export'] as const;
 
 async function holds(probe: AccessProbe, context: CallContext): Promise<boolean> {
@@ -94,42 +124,158 @@ async function holds(probe: AccessProbe, context: CallContext): Promise<boolean>
   return answer.ok;
 }
 
+const denied = (denial: ActionDenial, details?: ActionAnswer['details']): ActionAnswer =>
+  details === undefined ? { allowed: false, denial } : { allowed: false, denial, details };
+
+const ALLOWED: ActionAnswer = { allowed: true };
+
 /**
- * The actions of the page and of one category for the calling admin. Each is allowed when the
- * caller holds the key (checked by the gate, through a probe) and is not in an acting-as session;
- * a category that is not `active` allows none of the edits; move, merge and archive are allowed on
- * a live (`active` or `hidden`) category, as their use cases are (C4a; review of #713). Advisory:
- * every write checks again.
- * `status` is null for the page-level actions (create at the top, import, export).
+ * The page-level actions for the calling admin: create at the top, import and export. Each is
+ * allowed when the caller holds the key (checked by the gate, through a probe) and is not in an
+ * acting-as session. Advisory: every write checks again.
+ */
+export async function pageActions(
+  context: CallContext,
+  probes: CategoryActionProbes,
+): Promise<ActionMap> {
+  const actingAs = isActingAsSession(context.actor);
+  const [canEdit, canImport] = await Promise.all([
+    holds(probes.edit, context),
+    holds(probes.importing, context),
+  ]);
+  const answer = (held: boolean, key: string): ActionAnswer => {
+    if (!held) return denied('access.permission-missing', { missing: [key] });
+    if (actingAs) return denied('access.acting-as-refused');
+    return ALLOWED;
+  };
+  const actions: Record<string, ActionAnswer> = {
+    'platform-category.create': answer(canEdit, CATALOG_CATEGORY_TREE_EDIT.key),
+  };
+  for (const code of IMPORT_ACTIONS) {
+    actions[code] = answer(canImport, CATALOG_CATEGORY_TREE_IMPORT.key);
+  }
+  return actions;
+}
+
+/**
+ * What the action map of one category is built from: its place in the tree and the facts only the
+ * server reads (category editor design section 5). Read in the same read-only unit as the page.
+ */
+export interface CategoryActionFacts {
+  readonly status: CategoryStatus;
+  /** The category whose Hide cascaded to this one; null when hidden on its own or not hidden. */
+  readonly hiddenById: string | null;
+  readonly parentId: string | null;
+  /** Null for a department. */
+  readonly parentStatus: CategoryStatus | null;
+  /** 1 for a department. */
+  readonly level: number;
+  /** The Market's deepest level (`maxCategoryDepth`). */
+  readonly maxDepth: number;
+  /** Live (active or hidden) children. */
+  readonly liveChildren: number;
+  /** Children in any status (a discarded category may have none at all). */
+  readonly anyChildren: number;
+  /** Live siblings, itself left out. */
+  readonly liveSiblings: number;
+  /** Required locales with no name. */
+  readonly missingLocales: readonly string[];
+  readonly createdByKind: 'seed' | 'admin';
+  /** A `shown` revision exists. */
+  readonly everShown: boolean;
+  /** Product revisions of any status that name the category. */
+  readonly productRevisions: number;
+  /** Published products whose published revision names the category (what a move would move). */
+  readonly directProducts: number;
+  /** A "Move products" job of this category is queued or running. */
+  readonly moveInProgress: boolean;
+}
+
+/** The first rule that keeps a category from being discarded, or null when it can be. */
+export function discardBlock(facts: CategoryActionFacts): DiscardBlock | null {
+  if (facts.status !== 'hidden') return 'not-hidden';
+  if (facts.createdByKind !== 'admin') return 'seeded';
+  if (facts.everShown) return 'shown';
+  if (facts.anyChildren > 0) return 'has-subcategories';
+  if (facts.productRevisions > 0) return 'has-products';
+  return null;
+}
+
+/**
+ * The actions of one category for the calling admin, each with the exact reason it is refused
+ * (category editor design section 5): first a missing key (`details.missing` names it; "Move its
+ * products…" needs `catalog.product.approve` too), then an acting-as session, then the state code
+ * the write itself answers. Only merged and archived categories are out of reach
+ * (`category.not-editable`): a hidden one is edited, moved and shown like the use cases allow.
+ * Certificate rules and other blockers of a move, merge or archive are in the impact read, which
+ * knows the target. Advisory: every write checks again.
  */
 export async function categoryActions(
   context: CallContext,
   probes: CategoryActionProbes,
-  status: CategoryStatus | null,
+  facts: CategoryActionFacts,
 ): Promise<ActionMap> {
   const actingAs = isActingAsSession(context.actor);
-  const [canEdit, canRestructure, canImport] = await Promise.all([
+  const [canEdit, canRestructure, canApprove] = await Promise.all([
     holds(probes.edit, context),
     holds(probes.restructure, context),
-    holds(probes.importing, context),
+    holds(probes.productApprove, context),
   ]);
-  const answer = (held: boolean, stateOk: boolean): ActionAnswer => {
-    if (!held) return { allowed: false, denial: 'access.permission-missing' };
-    if (actingAs) return { allowed: false, denial: 'access.acting-as-refused' };
-    if (!stateOk) return { allowed: false, denial: 'category.not-active' };
-    return { allowed: true };
+  const live = facts.status === 'active' || facts.status === 'hidden';
+  const gate = (missing: readonly string[], state: () => ActionAnswer): ActionAnswer => {
+    if (missing.length > 0) return denied('access.permission-missing', { missing });
+    if (actingAs) return denied('access.acting-as-refused');
+    if (!live) return denied('category.not-editable');
+    return state();
   };
-  const active = status === null || status === 'active';
-  const live = active || status === 'hidden';
-  const actions: Record<string, ActionAnswer> = {};
-  if (status === null) {
-    actions['platform-category.create'] = answer(canEdit, true);
-  } else {
-    for (const code of EDIT_ACTIONS) actions[code] = answer(canEdit, active);
-    for (const code of RESTRUCTURE_ACTIONS) actions[code] = answer(canRestructure, live);
-  }
-  if (status === null) for (const code of IMPORT_ACTIONS) actions[code] = answer(canImport, true);
-  return actions;
+  const edit = canEdit ? [] : [CATALOG_CATEGORY_TREE_EDIT.key];
+  const restructure = canRestructure ? [] : [CATALOG_CATEGORY_TREE_RESTRUCTURE.key];
+  const moveProducts = [...restructure, ...(canApprove ? [] : [CATALOG_PRODUCT_APPROVE.key])];
+
+  const discardable = discardBlock(facts);
+  return {
+    'platform-category.create-child': gate(edit, () =>
+      facts.level + 1 > facts.maxDepth
+        ? denied('category.depth-exceeded', { max: facts.maxDepth })
+        : ALLOWED,
+    ),
+    'platform-category.rename': gate(edit, () => ALLOWED),
+    'platform-category.change-slug': gate(edit, () => ALLOWED),
+    'platform-category.reorder': gate(edit, () =>
+      facts.liveSiblings === 0 ? denied('category.reorder-edge') : ALLOWED,
+    ),
+    'platform-category.hide': gate(edit, () =>
+      facts.status === 'hidden' ? denied('category.already-hidden') : ALLOWED,
+    ),
+    'platform-category.show': gate(edit, () => {
+      if (facts.status === 'active') return denied('category.not-hidden');
+      if (facts.hiddenById !== null) {
+        return denied('category.parent-hidden', { parentId: facts.hiddenById });
+      }
+      if (facts.parentId !== null && facts.parentStatus !== 'active') {
+        return denied('category.parent-hidden', { parentId: facts.parentId });
+      }
+      if (facts.missingLocales.length > 0) {
+        return denied('category.required-locale-missing', { locales: facts.missingLocales });
+      }
+      return ALLOWED;
+    }),
+    'platform-category.discard': gate(edit, () =>
+      discardable === null ? ALLOWED : denied('category.not-discardable', { because: discardable }),
+    ),
+    'platform-category.move': gate(restructure, () => ALLOWED),
+    'platform-category.merge': gate(restructure, () => ALLOWED),
+    'platform-category.archive': gate(restructure, () =>
+      facts.liveChildren > 0
+        ? denied('category.has-subcategories', { count: facts.liveChildren })
+        : ALLOWED,
+    ),
+    'platform-category.move-products': gate(moveProducts, () => {
+      if (facts.directProducts === 0) return denied('category.no-products');
+      if (facts.moveInProgress) return denied('category.move-in-progress');
+      return ALLOWED;
+    }),
+  };
 }
 
 /** A category row as the admin routes show it. */
