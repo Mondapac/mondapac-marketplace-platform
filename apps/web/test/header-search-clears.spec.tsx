@@ -59,4 +59,31 @@ describe('header search box across pages', () => {
     view.rerender(tree());
     expect(box().value).toBe('');
   });
+
+  it('keeps the words being typed when only a filter or the page changes on the results page', () => {
+    place.path = '/search';
+    place.q = 'mea';
+    const view = render(tree());
+    fireEvent.change(box(), { target: { value: 'meat bal' } });
+    // The same words with another filter or page: the same page, the same words, no restart.
+    view.rerender(tree());
+    expect(box().value).toBe('meat bal');
+  });
+
+  it('shows the words of the address again on Back and Forward', () => {
+    place.path = '/search';
+    place.q = 'mea';
+    const view = render(tree());
+    expect(box().value).toBe('mea');
+    place.q = 'lamb';
+    view.rerender(tree());
+    expect(box().value).toBe('lamb');
+    // Back to the first search, then Forward to the second.
+    place.q = 'mea';
+    view.rerender(tree());
+    expect(box().value).toBe('mea');
+    place.q = 'lamb';
+    view.rerender(tree());
+    expect(box().value).toBe('lamb');
+  });
 });
