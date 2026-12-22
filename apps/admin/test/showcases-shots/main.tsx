@@ -380,10 +380,63 @@ window.fetch = ((input: string, init?: RequestInit) => {
       new Response(
         JSON.stringify({
           ...pageSummary,
-          slots: [
-            { key: 'main', kind: 'free', modules: ['showcase'], min: 0, max: 20, width: 'full' },
-          ],
-          draft: { versionNo: 1, placements: {}, settings: null, updatedAt: null },
+          slots:
+            view === 'add-to-page-home' || view === 'add-to-page-full'
+              ? [
+                  {
+                    key: 'categories',
+                    kind: 'free',
+                    modules: ['category-circles', 'showcase'],
+                    min: 0,
+                    max: 1,
+                    width: 'full',
+                  },
+                  {
+                    key: 'main',
+                    kind: 'free',
+                    modules: ['showcase'],
+                    min: 0,
+                    max: 1,
+                    width: 'full',
+                  },
+                ]
+              : [
+                  {
+                    key: 'main',
+                    kind: 'free',
+                    modules: ['showcase'],
+                    min: 0,
+                    max: 20,
+                    width: 'full',
+                  },
+                ],
+          draft: {
+            versionNo: 1,
+            placements:
+              view === 'add-to-page-home'
+                ? {
+                    categories: [
+                      { id: 'c1', module: 'category-circles', enabled: true, config: {} },
+                    ],
+                  }
+                : view === 'add-to-page-full'
+                  ? {
+                      categories: [
+                        { id: 'c1', module: 'category-circles', enabled: true, config: {} },
+                      ],
+                      main: [
+                        {
+                          id: 'm1',
+                          module: 'showcase',
+                          enabled: true,
+                          config: { showcaseId: 'x' },
+                        },
+                      ],
+                    }
+                  : {},
+            settings: null,
+            updatedAt: null,
+          },
         }),
         { status: 200 },
       ),
@@ -569,9 +622,13 @@ createRoot(document.getElementById('root')!).render(
           csrfToken="tok"
           zone="Australia/Brisbane"
         />
-      ) : view === 'add-to-page' ? (
+      ) : view === 'add-to-page' || view === 'add-to-page-home' || view === 'add-to-page-full' ? (
         <ShowcaseAddToPageDialog
-          showcase={{ id: editorDetail.id, name: editorDetail.internalName }}
+          showcase={{
+            id: editorDetail.id,
+            name: editorDetail.internalName,
+            content: editorDetail.content,
+          }}
           csrfToken="tok"
           onClose={noop}
         />

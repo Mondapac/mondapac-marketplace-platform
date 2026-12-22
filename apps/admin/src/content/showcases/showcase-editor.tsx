@@ -1053,7 +1053,7 @@ export function ShowcaseEditor({
       ) : null}
       {dialog === 'page' ? (
         <ShowcaseAddToPageDialog
-          showcase={{ id: detail.id, name: detail.internalName }}
+          showcase={{ id: detail.id, name: detail.internalName, content: detail.content }}
           csrfToken={csrfToken}
           onClose={() => {
             setDialog(null);

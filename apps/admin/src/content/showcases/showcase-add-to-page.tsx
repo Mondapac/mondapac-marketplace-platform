@@ -16,13 +16,25 @@ import {
   type PageList,
   type PageSummary,
 } from '../pages/page-types.ts';
-import { MAX_SHOWCASES_PER_PAGE } from './showcase-types.ts';
+import {
+  CATEGORY_ONLY_SLOTS,
+  MAX_SHOWCASES_PER_PAGE,
+  showcaseModuleBody,
+  type ShowcaseContent,
+} from './showcase-types.ts';
 
 type Load = 'loading' | 'ready' | 'failed';
 
 /** The slots of a page that take a showcase module and are not filled by the app. */
 const showcaseSlots = (page: PageDetail) =>
   page.slots.filter((slot) => slot.kind !== 'fixed' && slot.modules.includes('showcase'));
+
+/** Whether a slot takes this kind of showcase (the category strip takes category showcases only). */
+const fitsKind = (slotKey: string, content: ShowcaseContent): boolean =>
+  content === 'category' || !CATEGORY_ONLY_SLOTS.includes(slotKey);
+
+const hasRoom = (page: PageDetail, slot: PageDetail['slots'][number]): boolean =>
+  (page.draft.placements[slot.key] ?? []).length < slot.max;
 
 /** The showcase is in this page's draft already (any slot). */
 const alreadyOn = (page: PageDetail, showcaseId: string): boolean =>
@@ -37,6 +49,39 @@ const countOnPage = (page: PageDetail): number =>
     .flat()
     .filter((placement) => placement.module === 'showcase').length;
 
+type Failure = {
+  readonly status: number;
+  readonly code: string;
+  readonly details?: {
+    readonly fields?: readonly { readonly path: string; readonly code: string }[];
+  };
+};
+
+/** The reason the API gave for refusing, as the key of its words. */
+function problemOf(failure: Failure): string {
+  const fields = failure.details?.fields ?? [];
+  const field = (code: string) => fields.some((one) => one.code === code);
+  if (failure.code === 'network') return 'network';
+  if (field('needs-category-showcase')) return 'category-only';
+  if (field('needs-product-page')) return 'product-only';
+  if (field('archived') || field('not-found')) return 'gone';
+  if (field('too-many-showcases') || failure.code === 'storefront.page-showcases-full')
+    return 'limit';
+  if (failure.code === 'storefront.slot-full') return 'slot-full';
+  if (
+    failure.code === 'storefront.slot-not-found' ||
+    failure.code === 'storefront.page-not-found'
+  ) {
+    return 'changed';
+  }
+  if (failure.code === 'storefront.page-archived' || failure.code === 'storefront.page-locked') {
+    return 'page-closed';
+  }
+  if (failure.status === 403) return 'denied';
+  if (failure.status === 409) return 'changed';
+  return 'generic';
+}
+
 /**
  * Add this showcase to a page's draft: pick the page, then the slot. The page then shows it once
  * the page is published (the page editor does that). A page holds at most eight showcases, and a
@@ -47,7 +92,11 @@ export function ShowcaseAddToPageDialog({
   csrfToken,
   onClose,
 }: {
-  readonly showcase: { readonly id: string; readonly name: string };
+  readonly showcase: {
+    readonly id: string;
+    readonly name: string;
+    readonly content: ShowcaseContent;
+  };
   readonly csrfToken: string;
   readonly onClose: () => void;
 }) {
@@ -101,15 +150,29 @@ export function ShowcaseAddToPageDialog({
       }
       setDetail(result.body);
       setDetailLoad('ready');
-      const slots = showcaseSlots(result.body);
-      if (slots.length === 1 && slots[0] !== undefined) setSlot(slots[0].key);
+      // The place to put it: the first one that takes this kind and has room.
+      const first = showcaseSlots(result.body).find(
+        (entry) => fitsKind(entry.key, showcase.content) && hasRoom(result.body, entry),
+      );
+      if (first !== undefined) setSlot(first.key);
     });
     return () => {
       current = false;
     };
   }, [pageKey]);
 
-  const slots = detail === null ? [] : showcaseSlots(detail);
+  const allSlots = detail === null ? [] : showcaseSlots(detail);
+  const slots =
+    detail === null
+      ? []
+      : allSlots.filter((entry) => fitsKind(entry.key, showcase.content) && hasRoom(detail, entry));
+  // Why no place is offered, for a page that has showcase places at all.
+  const noPlaceReason =
+    detail === null || allSlots.length === 0 || slots.length > 0
+      ? null
+      : allSlots.every((entry) => !fitsKind(entry.key, showcase.content))
+        ? 'no-slot-kind'
+        : 'no-slot-room';
   const full = detail !== null && countOnPage(detail) >= MAX_SHOWCASES_PER_PAGE;
   const duplicate = detail !== null && alreadyOn(detail, showcase.id);
 
@@ -121,10 +184,7 @@ export function ShowcaseAddToPageDialog({
     const result = await callApi<PageDetail>(
       'POST',
       slotModulesPath(pageKey, slot),
-      {
-        module: 'showcase',
-        config: { showcaseId: showcase.id, categoryIds: [], includeSubcategories: true },
-      },
+      showcaseModuleBody(showcase.id),
       csrfToken,
     );
     inFlight.current = false;
@@ -133,20 +193,7 @@ export function ShowcaseAddToPageDialog({
       setAddedTo(pageKey);
       return;
     }
-    const code = result.failure.code;
-    setProblem(
-      code === 'network'
-        ? t('problem.network')
-        : result.failure.details?.fields?.some((field) => field.code === 'needs-product-page')
-          ? t('problem.product-only')
-          : code === 'storefront.showcase-limit' || code === 'storefront.page-module-limit'
-            ? t('problem.limit')
-            : result.failure.status === 403
-              ? t('problem.denied')
-              : result.failure.status === 409
-                ? t('problem.changed')
-                : t('problem.generic'),
-    );
+    setProblem(t(`problem.${problemOf(result.failure)}`));
   }
 
   return (
@@ -203,9 +250,10 @@ export function ShowcaseAddToPageDialog({
               onChange={(event) => setPageKey(event.target.value)}
             />
             {detailLoad === 'failed' ? <Banner tone="critical">{t('load-failed')}</Banner> : null}
-            {detail !== null && slots.length === 0 ? (
+            {detail !== null && allSlots.length === 0 ? (
               <Banner tone="info">{t('no-slot')}</Banner>
             ) : null}
+            {noPlaceReason === null ? null : <Banner tone="info">{t(noPlaceReason)}</Banner>}
             {slots.length > 0 ? (
               <Select
                 label={t('slot')}

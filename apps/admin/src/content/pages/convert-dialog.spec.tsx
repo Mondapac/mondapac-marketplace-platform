@@ -22,11 +22,24 @@ const shelf: Placement = {
   config: { title: 'Best sellers', source: { kind: 'bestsellers' }, limit: 12 },
 };
 const other: Placement = { id: 'other-1', module: 'banner', enabled: true, config: {} };
+let slotMax: number | null = null;
 const pageWith = (main: readonly Placement[]) =>
   ({
     id: 'p1',
     title: 'Home',
-    slots: [],
+    slots:
+      slotMax === null
+        ? []
+        : [
+            {
+              key: 'main',
+              kind: 'free',
+              modules: ['showcase'],
+              min: 0,
+              max: slotMax,
+              width: 'full',
+            },
+          ],
     draft: { versionNo: 1, placements: { main }, settings: null, updatedAt: null },
   }) as unknown as PageDetail;
 const NEW_PLACEMENT: Placement = {
@@ -60,6 +73,29 @@ function Harness({
   );
 }
 
+function OnlyStrip({
+  run,
+  strip,
+}: {
+  readonly run: ReturnType<typeof vi.fn>;
+  readonly strip: Placement;
+}) {
+  const [page, setPage] = useState(pageWith([strip]));
+  return (
+    <ConvertToShowcaseDialog
+      page={page}
+      pageRef="p1"
+      slot="main"
+      placement={strip}
+      shelfName="Category circles"
+      csrfToken="t"
+      command={{ run, pending: false, problem: null, reset: vi.fn() } as never}
+      onPage={setPage}
+      onClose={vi.fn()}
+    />
+  );
+}
+
 function mount(run: ReturnType<typeof vi.fn>, module?: Placement) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -69,6 +105,7 @@ function mount(run: ReturnType<typeof vi.fn>, module?: Placement) {
 }
 
 beforeEach(() => {
+  slotMax = null;
   vi.clearAllMocks();
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
@@ -115,7 +152,8 @@ describe('convert a shelf to a showcase', () => {
     expect(run.mock.calls[1]).toEqual([
       'PUT',
       'storefront/admin/pages/p1/slots/main/order',
-      { placementIds: ['new-1', 'other-1'] },
+      // Every module of the place, the old one last: the API takes only a full ordering.
+      { placementIds: ['new-1', 'other-1', 'shelf-1'] },
     ]);
     expect(run.mock.calls[2]).toEqual([
       'DELETE',
@@ -237,5 +275,40 @@ describe('convert the home category strip', () => {
     };
     expect(saved.config).toMatchObject({ source: { kind: 'chosen' }, limit: 4 });
     expect(saved.chosen).toEqual(['c1', 'c2', 'c3', 'c4']);
+  });
+});
+
+describe('convert in a place that holds as many as it takes', () => {
+  it('removes the old module first, then adds the showcase', async () => {
+    slotMax = 1;
+    const strip: Placement = {
+      id: 'strip-1',
+      module: 'category-circles',
+      enabled: true,
+      config: { categoryIds: ['c1', 'c2', 'c3', 'c4'] },
+    };
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { id: SHOWCASE, draft: { config: { title: null, limit: 8, minimum: 4 } } },
+    });
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { id: SHOWCASE } });
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, page: pageWith([]) })
+      .mockResolvedValueOnce({ ok: true, page: pageWith([NEW_PLACEMENT]) });
+    // The page holds only the strip, and its place takes one module.
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <OnlyStrip run={run} strip={strip} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Convert' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(run.mock.calls.map((one: unknown[]) => one[0] as string)).toEqual(['DELETE', 'POST']);
+    expect(run.mock.calls[1]?.[2]).toEqual({
+      module: 'showcase',
+      config: { showcaseId: SHOWCASE },
+    });
   });
 });

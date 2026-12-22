@@ -10,6 +10,7 @@ import {
   detailPath,
   showcasePath,
   type ShowcaseConfig,
+  showcaseModuleBody,
   type ShowcaseDetail,
 } from '../showcases/showcase-types.ts';
 import { convertModule, showcaseNameOf } from './convert-shelf.ts';
@@ -63,7 +64,8 @@ export function ConvertToShowcaseDialog({
     base: ShowcaseConfig | null;
     saved: boolean;
     ordered: boolean;
-  }>({ showcaseId: null, base: null, saved: false, ordered: false });
+    order: string[] | null;
+  }>({ showcaseId: null, base: null, saved: false, ordered: false, order: null });
   const latestPage = useRef(page);
   latestPage.current = page;
 
@@ -120,13 +122,29 @@ export function ConvertToShowcaseDialog({
       slotOf(from).find(
         (entry) => entry.module === 'showcase' && entry.config.showcaseId === showcaseId,
       );
+    // The places as they were before the first try, so the showcase takes the old module's place.
+    if (done.order === null) done.order = slotOf(current).map((entry) => entry.id);
+    const room = page.slots.find((entry) => entry.key === slot)?.max ?? Number.POSITIVE_INFINITY;
+    const oldHere = () => slotOf(current).some((entry) => entry.id === placement.id);
+    const removeOld = async (): Promise<boolean> => {
+      const removed = await command.run('DELETE', modulePath(pageRef, slot, placement.id));
+      if (removed === null || !removed.ok) return false;
+      onPage(removed.page);
+      current = removed.page;
+      return true;
+    };
     let added = holding(current);
     if (added === undefined) {
+      // A place that holds as many as it takes (the home category strip takes one) has no room
+      // for the showcase beside the old module: the old one goes first.
+      if (slotOf(current).length >= room && oldHere() && !(await removeOld()))
+        return fail('remove');
       const before = slotOf(current).map((entry) => entry.id);
-      const placed = await command.run('POST', slotModulesPath(pageRef, slot), {
-        module: 'showcase',
-        config: { showcaseId, categoryIds: [], includeSubcategories: true },
-      });
+      const placed = await command.run(
+        'POST',
+        slotModulesPath(pageRef, slot),
+        showcaseModuleBody(showcaseId),
+      );
       if (placed === null || !placed.ok) return fail('place');
       onPage(placed.page);
       current = placed.page;
@@ -134,22 +152,25 @@ export function ConvertToShowcaseDialog({
     }
     if (added === undefined) return fail('place');
     const addedId = added.id;
-    if (slotOf(current).some((entry) => entry.id === placement.id)) {
-      if (!done.ordered) {
-        const ids = slotOf(current)
-          .map((entry) => entry.id)
-          .filter((id) => id !== addedId);
+    if (!done.ordered) {
+      const wanted = done.order
+        .map((id) => (id === placement.id ? addedId : id))
+        .filter((id) => slotOf(current).some((entry) => entry.id === id));
+      const rest = slotOf(current)
+        .map((entry) => entry.id)
+        .filter((id) => !wanted.includes(id));
+      const ids = [...wanted, ...rest];
+      if (ids.length > 1) {
         const ordered = await command.run('PUT', slotOrderPath(pageRef, slot), {
-          placementIds: ids.map((id) => (id === placement.id ? addedId : id)),
+          placementIds: ids,
         });
         if (ordered === null || !ordered.ok) return fail('order');
         onPage(ordered.page);
-        done.ordered = true;
+        current = ordered.page;
       }
-      const removed = await command.run('DELETE', modulePath(pageRef, slot, placement.id));
-      if (removed === null || !removed.ok) return fail('remove');
-      onPage(removed.page);
+      done.ordered = true;
     }
+    if (oldHere() && !(await removeOld())) return fail('remove');
     inFlight.current = false;
     router.push(showcasePath(showcaseId));
   }
