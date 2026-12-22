@@ -37,6 +37,8 @@ export function CategoriesTabs({
   readonly canEdit: boolean;
   readonly canRestructure?: boolean;
   readonly canImport?: boolean;
+  /** The storefront's address, for View on site in the summary. */
+  readonly storefrontOrigin?: string | null;
 }) {
   const t = useTranslations('categories.proposals');
   const [tab, setTab] = useState<Tab>('tree');

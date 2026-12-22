@@ -121,6 +121,7 @@ const view = (ui: React.ReactElement) =>
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/');
+  window.sessionStorage.clear();
   call.mockReset();
   push.mockReset();
   wide(true);
@@ -131,46 +132,31 @@ afterEach(() => {
 });
 
 describe('CategoriesView', () => {
-  it('offers Export and Import only with the import key', async () => {
+  it('offers the Import and export menu only with the import key', async () => {
     serve({ 'catalog/admin/categories': ok(tree()) });
     const { unmount } = view(<CategoriesView canEdit canImport />);
     await screen.findAllByRole('treeitem');
-    expect(
-      screen.getByRole('button', { name: 'Export the category tree as a CSV file' }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Export the category tree as an XLSX file' }),
-    ).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Import' }).getAttribute('href')).toBe(
-      '/catalog/categories/import',
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Import and export' }));
+    expect(screen.getByRole('menuitem', { name: 'Export CSV' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Export XLSX' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Import' })).toBeTruthy();
     unmount();
     view(<CategoriesView canEdit />);
     await screen.findAllByRole('treeitem');
-    expect(
-      screen.queryByRole('button', { name: 'Export the category tree as a CSV file' }),
-    ).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Import' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Import and export' })).toBeNull();
+    // Add category is the main button of the row, with or without the import key.
+    expect(screen.getByRole('button', { name: 'Add category' })).toBeTruthy();
   });
 
-  it('shows the spinner only on the export button that was pressed', async () => {
+  it('starts an export from the menu', async () => {
     serve({ 'catalog/admin/categories': ok(tree()) });
-    let finish: (value: Response) => void = () => undefined;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise<Response>((resolve) => (finish = resolve))),
-    );
+    const fetchMock = vi.fn(() => Promise.resolve({ ok: false, status: 500 } as Response));
+    vi.stubGlobal('fetch', fetchMock);
     view(<CategoriesView canEdit canImport />);
     await screen.findAllByRole('treeitem');
-    const csv = screen.getByRole('button', { name: 'Export the category tree as a CSV file' });
-    const xlsx = screen.getByRole('button', { name: 'Export the category tree as an XLSX file' });
-    fireEvent.click(xlsx);
-    await waitFor(() => expect(xlsx.getAttribute('aria-busy')).toBe('true'));
-    expect(csv.getAttribute('aria-busy')).toBeNull();
-    expect((csv as HTMLButtonElement).disabled).toBe(true);
-    finish({ ok: false, status: 500 } as Response);
-    await waitFor(() => expect(xlsx.getAttribute('aria-busy')).toBeNull());
-    expect((csv as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Import and export' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export XLSX' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   });
 
   it('filters the tree by attribute set, own or inherited, and clears it', async () => {
@@ -272,78 +258,27 @@ describe('CategoriesView', () => {
     expect(items.filter((el) => el.tabIndex === 0)).toHaveLength(1);
   });
 
-  it('shows the details of the picked category beside the tree, with its tabs', async () => {
+  it('shows a summary of the picked category beside the tree, and nothing to type', async () => {
     const rice = tree().categories[1]!;
     serve({
-      [`catalog/admin/categories/${id(2)}/revisions`]: ok({
-        items: [
-          {
-            no: 2,
-            at: '2026-11-28T07:24:00Z',
-            by: { kind: 'member', displayName: 'Sara K.' },
-            source: 'admin',
-            bulk: false,
-            created: false,
-            summary: [{ group: 'settings', count: 1 }],
-          },
-          {
-            no: 1,
-            at: '2026-11-28T07:20:00Z',
-            by: { kind: 'system', displayName: null },
-            source: 'seed',
-            bulk: false,
-            created: true,
-            summary: [{ group: 'settings', count: 1 }],
-          },
-        ],
-        next: null,
-      }),
-      [`catalog/admin/categories/${id(2)}/changes`]: ok({
-        items: [
-          {
-            group: 'settings',
-            field: 'visible',
-            label: 'Visible on storefront',
-            item: null,
-            locale: null,
-            before: 'Hidden',
-            after: 'Shown',
-            revisionNo: 2,
-            at: '2026-11-28T07:24:00Z',
-            by: { kind: 'member', displayName: 'Sara K.' },
-            source: 'admin',
-          },
-        ],
-        total: 1,
-        page: 1,
-        pageSize: 50,
-        paging: 'pages',
-        hasNext: false,
-      }),
       'catalog/admin/categories/': ok(detail(rice)),
       'catalog/admin/categories': ok(tree()),
     });
     view(<CategoriesView canEdit />);
     fireEvent.click((await screen.findAllByRole('treeitem'))[1]!);
     expect(await screen.findByRole('heading', { name: 'Rice' })).toBeTruthy();
-    expect(screen.getByText('c-2')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'History' }));
-    // The newest card opens with its changes as a Before / After table.
-    expect(await screen.findByText('Visible on storefront')).toBeTruthy();
-    expect(screen.getByText('Shown')).toBeTruthy();
-    // The shared Timeline (revision history phase 2): one card per revision, named author.
-    expect(await screen.findByText('Revision 2')).toBeTruthy();
-    expect(screen.getByText('1 setting changed')).toBeTruthy();
-    expect(screen.getByText(/Sara K\./)).toBeTruthy();
-    expect(screen.getByText('Revision 1')).toBeTruthy();
-    expect(screen.getByText('Created')).toBeTruthy();
-    expect(call).toHaveBeenCalledWith(
-      'GET',
-      `catalog/admin/categories/${id(2)}/revisions?limit=20`,
+    expect(screen.getByText('/c/c-2')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Edit category' }).getAttribute('href')).toBe(
+      `/catalog/categories/${id(2)}`,
     );
-    // The pane has no room for the Changes super list: it opens the category's page there.
-    fireEvent.click(screen.getByRole('button', { name: 'Changes' }));
-    expect(push).toHaveBeenCalledWith(`/catalog/categories/${id(2)}?tab=history&view=changes`);
+    expect(screen.getByRole('button', { name: 'Add subcategory' })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: /Shown to buyers/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'View products' }).getAttribute('href')).toBe(
+      `/catalog/products?categoryId=${id(2)}`,
+    );
+    // The summary holds no tabs and no field.
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
   });
 
   it('opens the details as a page on a narrow screen', async () => {
@@ -414,7 +349,7 @@ describe('CategoryPage', () => {
     expect(await screen.findByRole('heading', { name: 'Basmati' })).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'Back to the category tree' }).getAttribute('href'),
-    ).toBe('/catalog/categories');
+    ).toBe(`/catalog/categories?c=${basmati.id}`);
     expect(screen.getByText("Your role can't change categories.")).toBeTruthy();
     // The Persian name reads right to left, in its own language.
     fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fa' } });

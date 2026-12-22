@@ -48,6 +48,8 @@ export interface CategoryRow {
 export interface ActionAnswer {
   readonly allowed: boolean;
   readonly denial?: string;
+  /** What the denial names (a count, a limit, the missing keys), when the API gives it. */
+  readonly details?: Readonly<Record<string, unknown>>;
 }
 
 export interface TreeBody {

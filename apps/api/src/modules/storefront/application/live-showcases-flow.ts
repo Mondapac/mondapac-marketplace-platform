@@ -1,7 +1,7 @@
 import { ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { LiveShowcase } from '../contracts/storefront.facade';
-import { MAX_SHOWCASES_PER_PAGE, readConfig, showcaseStatusOf } from '../domain/showcases';
+import { MAX_SHOWCASES_PER_PAGE, readConfig, showcaseShowsAt } from '../domain/showcases';
 import type { ShowcaseRecord } from './ports/showcase.repository';
 import { MAX_SHOWCASES_LISTED } from './showcase-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
@@ -70,9 +70,15 @@ async function liveOf(
   showcases: readonly ShowcaseRecord[],
   now: Temporal.Instant,
 ): Promise<LiveShowcase[]> {
-  const live = showcases.filter(
-    (showcase) => showcase.liveVersionId !== null && showcaseStatusOf(showcase, now) === 'live',
-  );
+  // A weekly recurrence counts in the Market's own zone; between slots the showcase is left out.
+  const zone = deps.zones?.zoneOf(context.market.marketId) ?? null;
+  const shownEnd = new Map<string, Temporal.Instant | null>();
+  const live = showcases.filter((showcase) => {
+    if (showcase.liveVersionId === null) return false;
+    const shown = showcaseShowsAt(showcase, now, zone);
+    if (shown.shows) shownEnd.set(showcase.id, shown.endsAt);
+    return shown.shows;
+  });
   const versions = await deps.showcases.versionsByIds(
     context.market,
     live.map((showcase) => showcase.liveVersionId as Id<'StorefrontShowcaseVersion'>),
@@ -91,7 +97,8 @@ async function liveOf(
       content: showcase.content,
       versionId: version.id,
       stateCounter: showcase.stateCounter,
-      endsAt: showcase.endsAt,
+      // The window's end, or the current weekly slot's when that is nearer.
+      endsAt: shownEnd.get(showcase.id) ?? null,
       config,
       items: version.items,
     });

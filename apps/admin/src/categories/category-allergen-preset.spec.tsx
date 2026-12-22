@@ -182,12 +182,12 @@ describe('CategoryAllergenPresetSection', () => {
     ).toBeTruthy();
   });
 
-  it('shows the parent preset with its name, copies it on "Set for this category" and saves the copy', async () => {
+  it('shows the parent preset with its name, copies it on "Use own for this category" and saves the copy', async () => {
     call.mockResolvedValueOnce(answer(inherited));
     show();
     expect(await screen.findByText('Follows Fish and seafood')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Set for this category' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use own for this category' }));
     expect(screen.getByRole('button', { name: 'Remove Fish from Contains' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
     call.mockResolvedValueOnce(answer(view({ own: { contains: ['fish'], mayContain: ['milk'] } })));

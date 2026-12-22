@@ -9,7 +9,7 @@ import {
   StorefrontShowcaseResumed,
   StorefrontShowcaseWindowChanged,
 } from '../domain/audit';
-import type { Problems } from '../domain/fields';
+import { at, type Problems } from '../domain/fields';
 import {
   checkedTexts,
   defaultConfig,
@@ -29,6 +29,11 @@ import {
   type ShowcaseStatus,
   type ShowcaseWindow,
 } from '../domain/showcases';
+import {
+  recurrenceWindowProblems,
+  UNREADABLE_RECURRENCE,
+  type ShowcaseRecurrence,
+} from '../domain/showcase-recurrence';
 import { blockedPaths } from './blocked-fields';
 import { adminOf, pathOf } from './page-flow';
 import type {
@@ -91,6 +96,8 @@ export interface ShowcaseSummaryView {
   readonly status: ShowcaseStatus;
   readonly startsAt: Temporal.Instant | null;
   readonly endsAt: Temporal.Instant | null;
+  /** The weekly recurrence in the Market's zone (phase 5); null: shown all through the window. */
+  readonly recurrence: ShowcaseRecurrence | null;
   readonly hasDraft: boolean;
   readonly updatedAt: Temporal.Instant;
 }
@@ -155,6 +162,7 @@ export function summaryOf(showcase: ShowcaseRecord, now: Temporal.Instant): Show
     status: showcaseStatusOf(showcase, now),
     startsAt: showcase.startsAt,
     endsAt: showcase.endsAt,
+    recurrence: showcase.recurrence,
     hasDraft: showcase.draftVersionId !== null,
     updatedAt: showcase.updatedAt,
   };
@@ -388,6 +396,7 @@ async function insertShowcase(
     state: 'draft',
     startsAt: window.startsAt,
     endsAt: window.endsAt,
+    recurrence: window.recurrence ?? null,
     liveVersionId: null,
     draftVersionId: null,
     stateCounter: 0,
@@ -397,6 +406,27 @@ async function insertShowcase(
   };
   await deps.showcases.insertShowcase(context.market, showcase, stamp.by);
   return showcase;
+}
+
+/**
+ * The recurrence a showcase has after `window` is applied (undefined in it keeps the stored one),
+ * and the problems of that pair: a recurrence needs an end date, and Ramadan or Eid a start date
+ * too. Checked against the locked row, so a window change cannot drop the end of a recurring one.
+ */
+function recurrenceAfter(
+  showcase: ShowcaseRecord,
+  window: ShowcaseWindow,
+  path: string,
+): { readonly recurrence: ShowcaseRecurrence | null; readonly problems: Problems } {
+  const recurrence = window.recurrence === undefined ? showcase.recurrence : window.recurrence;
+  const problems: Problems = [];
+  // A stored one that could not be read is never written back: the admin sets or removes it.
+  if (recurrence === UNREADABLE_RECURRENCE) {
+    problems.push({ path: at(path, 'recurrence'), code: 'unreadable' });
+    return { recurrence, problems };
+  }
+  if (recurrence !== null) recurrenceWindowProblems(problems, path, recurrence, window);
+  return { recurrence, problems };
 }
 
 const samePins = (a: readonly string[], b: readonly string[]): boolean =>
@@ -423,6 +453,11 @@ async function updateShowcaseDraftInUnit(
     const draft = parsed.value;
     if (draft.window !== undefined && showcase.publishedAt !== null) {
       return err({ code: 'storefront.showcase-window-published' } as const);
+    }
+    const recurring =
+      draft.window === undefined ? null : recurrenceAfter(showcase, draft.window, 'window');
+    if (recurring !== null && recurring.problems.length > 0) {
+      return err({ code: 'validation.failed', fields: recurring.problems });
     }
     const before = showcase.draftVersionId ?? showcase.liveVersionId;
     const previous =
@@ -457,8 +492,12 @@ async function updateShowcaseDraftInUnit(
       showcase.id,
       {
         ...(draft.internalName !== null ? { internalName: draft.internalName } : {}),
-        ...(draft.window !== undefined
-          ? { startsAt: draft.window.startsAt, endsAt: draft.window.endsAt }
+        ...(draft.window !== undefined && recurring !== null
+          ? {
+              startsAt: draft.window.startsAt,
+              endsAt: draft.window.endsAt,
+              recurrence: recurring.recurrence,
+            }
           : {}),
         ...(draftVersionId !== undefined ? { draftVersionId } : {}),
       },
@@ -484,6 +523,7 @@ async function updateShowcaseDraftInUnit(
           after: {
             hasStart: draft.window.startsAt !== null,
             hasEnd: draft.window.endsAt !== null,
+            recurring: recurring?.recurrence != null,
             live: false,
           },
         }),
@@ -753,10 +793,19 @@ async function changeShowcaseWindowInUnit(
     if (!locked.ok) return err(locked.error);
     const showcase = locked.showcase;
     const published = showcase.liveVersionId !== null;
+    const recurring = recurrenceAfter(showcase, window, '');
+    if (recurring.problems.length > 0) {
+      return err({ code: 'validation.failed', fields: recurring.problems });
+    }
     await deps.showcases.updateShowcase(
       context.market,
       showcase.id,
-      { startsAt: window.startsAt, endsAt: window.endsAt, bumpState: published },
+      {
+        startsAt: window.startsAt,
+        endsAt: window.endsAt,
+        recurrence: recurring.recurrence,
+        bumpState: published,
+      },
       stamp,
     );
     await deps.audit.record(
@@ -765,6 +814,7 @@ async function changeShowcaseWindowInUnit(
         after: {
           hasStart: window.startsAt !== null,
           hasEnd: window.endsAt !== null,
+          recurring: recurring.recurrence !== null,
           live: published,
         },
       }),

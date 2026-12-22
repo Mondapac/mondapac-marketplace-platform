@@ -7,7 +7,13 @@ import {
   SHOWCASE_CACHE_MS,
   type ShowcasesRequest,
 } from '../../domain/showcase-query';
-import { showcaseViewOf, tileShowcaseViewOf, type ShowcaseView } from '../showcase-answer';
+import { isPersonalShowcaseSource } from '../../../storefront';
+import {
+  personalShowcaseViewOf,
+  showcaseViewOf,
+  tileShowcaseViewOf,
+  type ShowcaseView,
+} from '../showcase-answer';
 import type { ShowcaseDependencies } from '../showcase-dependencies';
 import {
   buildProductShowcase,
@@ -72,7 +78,13 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
     const live = await this.deps.definitions.live(context, showcaseIds);
     if (live === null) return err({ code: 'search.unavailable' });
 
-    const products = live.filter((showcase) => showcase.content === 'product');
+    // A personal showcase is never built here: the public answer and its cache hold no buyer's
+    // products (showcases phase 5). It answers its presentation; the buyer site fills it.
+    const personal = (showcase: LiveShowcase) =>
+      showcase.content === 'product' && isPersonalShowcaseSource(showcase.config.source.kind);
+    const products = live.filter(
+      (showcase) => showcase.content === 'product' && !personal(showcase),
+    );
     const [built, tiles] = await Promise.all([
       Promise.all(products.map((showcase) => this.productsOf(context, showcase, pageCategoryId))),
       Promise.all(live.map((showcase) => this.tilesOf(context, showcase))),
@@ -87,6 +99,11 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
         showcaseViewOf(showcase.id, showcase.config, { ...answer, from: answer.from }),
       );
     });
+    for (const showcase of live) {
+      if (personal(showcase)) {
+        viewOf.set(showcase.id, personalShowcaseViewOf(showcase.id, showcase.config));
+      }
+    }
     live.forEach((showcase, index) => {
       const answer = tiles[index];
       if (showcase.content === 'product' || answer === null || answer === undefined) return;

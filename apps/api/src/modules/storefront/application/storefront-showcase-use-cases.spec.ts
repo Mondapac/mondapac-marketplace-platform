@@ -22,6 +22,7 @@ import {
 } from '../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
 import { defaultConfig, storedConfig } from '../domain/showcases';
+import { UNREADABLE_RECURRENCE } from '../domain/showcase-recurrence';
 import type { ShowcaseDetailView } from './showcase-flow';
 import type { ShowcaseCounts, ShowcaseListPage } from './showcase-list-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
@@ -172,6 +173,7 @@ describe.each([
       outbox: undefined as never,
       pageTranslations: undefined as never,
       pageSeeds: undefined,
+      zones: { zoneOf: (marketId) => markets.get(marketId).timezone },
       ids: new SequenceIdGenerator(clock),
       clock,
     };
@@ -520,6 +522,179 @@ describe.each([
       ]);
     });
 
+    describe('a weekly recurrence (phase 5)', () => {
+      const zone = () => markets.get(market.marketId).timezone;
+      const hhmm = (at: Temporal.Instant) => {
+        const local = at.toZonedDateTimeISO(zone());
+        return `${String(local.hour).padStart(2, '0')}:${String(local.minute).padStart(2, '0')}`;
+      };
+      /** A slot on T0's local weekday, from T0's local time for two hours, Market time. */
+      const slot = (preset = 'custom') => ({
+        preset,
+        days: [T0.toZonedDateTimeISO(zone()).dayOfWeek],
+        from: hhmm(T0),
+        to: hhmm(T0.add({ hours: 2 })),
+      });
+      const recurring = async (body: Record<string, unknown>) => {
+        const showcase = await published(await made());
+        return value<ShowcaseDetailView>(
+          run(ChangeStorefrontShowcaseWindow, admin, { showcase: showcase.id, body }),
+        );
+      };
+
+      it("shows only inside its slots in the Market's zone, and ends with the nearer end", async () => {
+        const end = T0.add({ hours: 720 });
+        const showcase = await recurring({
+          startsAt: null,
+          endsAt: end.toString(),
+          recurrence: slot(),
+        });
+        // The admin status is the window's: live between slots too.
+        expect(showcase).toMatchObject({ status: 'live', recurrence: slot() });
+        expect(audit.entries.at(-1)).toMatchObject({
+          action: 'storefront.showcase.window-change',
+          after: { hasStart: false, hasEnd: true, recurring: true, live: true },
+        });
+        const now = await liveOf([showcase.id]);
+        expect(now.map((live) => live.id)).toEqual([showcase.id]);
+        // The buyer cache never outlives the slot.
+        expect(now[0]!.endsAt).toEqual(T0.add({ hours: 2 }));
+        clock.set(T0.add({ hours: 3 }));
+        expect(await liveOf([showcase.id])).toEqual([]);
+        clock.set(T0.add({ hours: 24 }));
+        expect(await liveOf([showcase.id])).toEqual([]);
+        clock.set(T0.add({ hours: 168, minutes: 30 }));
+        expect((await liveOf([showcase.id])).map((live) => live.id)).toEqual([showcase.id]);
+        // The window's end, when nearer than the slot's, is the one given.
+        const short = await value<ShowcaseDetailView>(
+          run(ChangeStorefrontShowcaseWindow, admin, {
+            showcase: showcase.id,
+            body: { startsAt: null, endsAt: T0.add({ hours: 169 }).toString() },
+          }),
+        );
+        expect(short.recurrence).toEqual(slot());
+        expect((await liveOf([showcase.id]))[0]!.endsAt).toEqual(T0.add({ hours: 169 }));
+      });
+
+      it('needs an end date, and a start date for Ramadan and Eid', async () => {
+        const showcase = await published(await made());
+        const change = (body: Record<string, unknown>) =>
+          errorOf(run(ChangeStorefrontShowcaseWindow, admin, { showcase: showcase.id, body }));
+        expect(await change({ startsAt: null, endsAt: null, recurrence: slot() })).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'endsAt', code: 'required-with-recurrence' }],
+        });
+        const end = T0.add({ hours: 720 }).toString();
+        for (const preset of ['ramadan', 'eid']) {
+          expect(await change({ startsAt: null, endsAt: end, recurrence: slot(preset) })).toEqual({
+            code: 'validation.failed',
+            fields: [{ path: 'startsAt', code: 'required-with-preset' }],
+          });
+        }
+        await value(
+          run(ChangeStorefrontShowcaseWindow, admin, {
+            showcase: showcase.id,
+            body: { startsAt: T0.toString(), endsAt: end, recurrence: slot('ramadan') },
+          }),
+        );
+        // A later window change without `recurrence` keeps it, so it cannot drop the end.
+        expect(await change({ startsAt: T0.toString(), endsAt: null })).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'endsAt', code: 'required-with-recurrence' }],
+        });
+        const removed = await value<ShowcaseDetailView>(
+          run(ChangeStorefrontShowcaseWindow, admin, {
+            showcase: showcase.id,
+            body: { startsAt: null, endsAt: null, recurrence: null },
+          }),
+        );
+        expect(removed.recurrence).toBeNull();
+        clock.set(T0.add({ hours: 5 }));
+        expect((await liveOf([showcase.id])).map((live) => live.id)).toEqual([showcase.id]);
+      });
+
+      it('refuses a malformed recurrence', async () => {
+        const showcase = await published(await made());
+        const end = T0.add({ hours: 720 }).toString();
+        const refused = (await errorOf(
+          run(ChangeStorefrontShowcaseWindow, admin, {
+            showcase: showcase.id,
+            body: {
+              startsAt: null,
+              endsAt: end,
+              recurrence: { preset: 'holiday', days: [1, 1, 8], from: '9:00', to: '25:00', x: 1 },
+            },
+          }),
+        )) as { code: string; fields: { path: string }[] };
+        expect(refused.code).toBe('validation.failed');
+        expect(refused.fields.map((field) => field.path)).toContain('recurrence.x');
+      });
+
+      it('hides a showcase whose stored recurrence is unreadable, until the admin sets or removes it', async () => {
+        const showcase = await recurring({
+          startsAt: null,
+          endsAt: T0.add({ hours: 720 }).toString(),
+          recurrence: slot(),
+        });
+        await showcases.updateShowcase(
+          market,
+          showcase.id,
+          { recurrence: UNREADABLE_RECURRENCE },
+          { at: T0, by: ADMIN },
+        );
+        expect(await liveOf([showcase.id])).toEqual([]);
+        const change = (body: Record<string, unknown>) =>
+          errorOf(run(ChangeStorefrontShowcaseWindow, admin, { showcase: showcase.id, body }));
+        // Never written back as it is (the CHECK would refuse it): a clear answer instead.
+        expect(await change({ startsAt: null, endsAt: T0.add({ hours: 720 }).toString() })).toEqual(
+          {
+            code: 'validation.failed',
+            fields: [{ path: 'recurrence', code: 'unreadable' }],
+          },
+        );
+        expect(await change({ startsAt: null, endsAt: null, recurrence: null })).toBe('allowed');
+        expect((await liveOf([showcase.id])).map((live) => live.id)).toEqual([showcase.id]);
+      });
+
+      it('is not shown without the Market zone (fail closed)', async () => {
+        const showcase = await recurring({
+          startsAt: null,
+          endsAt: T0.add({ hours: 720 }).toString(),
+          recurrence: slot(),
+        });
+        deps = { ...deps, zones: undefined };
+        expect(await liveOf([showcase.id])).toEqual([]);
+      });
+
+      it('comes with a draft before the first publish', async () => {
+        const showcase = await made();
+        const body = {
+          config: config(),
+          window: { startsAt: null, endsAt: T0.add({ hours: 720 }).toString(), recurrence: slot() },
+        };
+        const draft = await value<ShowcaseDetailView>(saved(showcase.id, body));
+        expect(draft.recurrence).toEqual(slot());
+        expect(
+          await errorOf(
+            saved(showcase.id, {
+              config: config(),
+              window: { startsAt: null, endsAt: null, recurrence: slot() },
+            }),
+          ),
+        ).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'window.endsAt', code: 'required-with-recurrence' }],
+        });
+        const live = await published(draft);
+        expect((await liveOf([live.id])).map((one) => one.id)).toEqual([live.id]);
+        // A copy starts with no window and no recurrence.
+        const copy = await value<ShowcaseDetailView>(
+          run(DuplicateStorefrontShowcase, editor, { showcase: live.id }),
+        );
+        expect(copy).toMatchObject({ endsAt: null, recurrence: null });
+      });
+    });
+
     it('never answers another Market, and reads at most 8 ids', async () => {
       const own = await published(await made());
       const other = await value<ShowcaseDetailView>(
@@ -725,7 +900,7 @@ describe.each([
       expect(changed.endsAt).toEqual(T0.add({ hours: 2 }));
       expect(audit.entries.at(-1)).toMatchObject({
         action: 'storefront.showcase.window-change',
-        after: { hasStart: false, hasEnd: true, live: true },
+        after: { hasStart: false, hasEnd: true, recurring: false, live: true },
       });
       await value(run(PauseStorefrontShowcase, pauser, { showcase: showcase.id }));
       clock.set(T0.add({ hours: 3 }));

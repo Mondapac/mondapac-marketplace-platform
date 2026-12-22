@@ -1260,6 +1260,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'internal_name',
         'live_version_id',
         'published_at',
+        // Showcases phase 5: the weekly recurrence, set with the window.
+        'recurrence',
         'row_version',
         'starts_at',
         'state',

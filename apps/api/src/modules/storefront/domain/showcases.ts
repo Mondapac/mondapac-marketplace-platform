@@ -12,6 +12,7 @@ import {
   wholeNumber,
   type Problems,
 } from './fields';
+import { parseRecurrence, recurrenceSlotAt, type ShowcaseRecurrence } from './showcase-recurrence';
 
 // Showcases («ویترین», design v5, john's «ساخت» 22 Dec 2026): one storefront library of product,
 // brand and category displays, each set up once in the admin CMS and placed on one or more pages.
@@ -53,7 +54,21 @@ export const PRODUCT_SOURCES = [
   'seller',
   'chosen',
   'page-context',
+  'for-you',
+  'recently-viewed',
 ] as const;
+/**
+ * The personal product sources (showcases phase 5, design section 8): filled for one buyer from
+ * the existing personal shelves ("for you", "recently viewed"), only with that buyer's consent,
+ * through search's own personal showcase route. The public answer and its shared cache never hold
+ * their products: they carry the presentation only.
+ */
+export const PERSONAL_SOURCES = ['for-you', 'recently-viewed'] as const;
+export type PersonalSourceKind = (typeof PERSONAL_SOURCES)[number];
+export const isPersonalSource = (kind: string): kind is PersonalSourceKind =>
+  (PERSONAL_SOURCES as readonly string[]).includes(kind);
+/** The layouts a personal source takes: no ranks, no deal band (it has no shared special end). */
+export const PERSONAL_LAYOUTS = ['carousel', 'grid'] as const;
 export const BRAND_SOURCES = ['chosen', 'bestselling'] as const;
 export const CATEGORY_SOURCES = ['chosen', 'subcategories', 'bestselling'] as const;
 export type SourceKind =
@@ -105,7 +120,10 @@ export const MAX_SHOWCASES_PER_PAGE = 8;
 export const MIN_TEXT_CONTRAST = 4.5;
 
 export type ProductSource =
-  | { readonly kind: 'specials' | 'new-arrivals' | 'top-rated' | 'chosen' | 'page-context' }
+  | {
+      readonly kind:
+        'specials' | 'new-arrivals' | 'top-rated' | 'chosen' | 'page-context' | PersonalSourceKind;
+    }
   | { readonly kind: 'bestsellers'; readonly window: RankWindow }
   | {
       readonly kind: 'category';
@@ -318,7 +336,9 @@ function sourceOf(
   const kinds: readonly string[] =
     content === 'product'
       ? fallback
-        ? PRODUCT_SOURCES.filter((kind) => kind !== 'chosen' && kind !== 'page-context')
+        ? PRODUCT_SOURCES.filter(
+            (kind) => kind !== 'chosen' && kind !== 'page-context' && !isPersonalSource(kind),
+          )
         : PRODUCT_SOURCES
       : content === 'brand'
         ? BRAND_SOURCES
@@ -571,6 +591,22 @@ export function parseConfig(
     }
   }
 
+  // A personal source is one buyer's own shelf: no shared filters, order, seller cap or fallback
+  // (a fallback would show a non-personal list under a personal title), carousel or grid only.
+  if (source !== null && isPersonalSource(source.kind)) {
+    if (layout !== null && !(PERSONAL_LAYOUTS as readonly string[]).includes(layout)) {
+      problem(problems, at(path, 'layout'), 'not-allowed');
+    }
+    if (order !== null && order !== 'source') problem(problems, at(path, 'order'), 'not-allowed');
+    if (perSellerLimit !== null) problem(problems, at(path, 'perSellerLimit'), 'not-allowed');
+    if (value.fallback !== undefined && value.fallback !== null) {
+      problem(problems, at(path, 'fallback'), 'not-allowed');
+    }
+    if (filters !== null && JSON.stringify(filters) !== JSON.stringify(defaultFilters())) {
+      problem(problems, at(path, 'filters'), 'not-allowed');
+    }
+  }
+
   // Rank numbers only for products really sold in the window (design section 7).
   if (layout === 'ranked-list' && source !== null && source.kind !== 'bestsellers') {
     problem(problems, at(path, 'layout'), 'needs-bestsellers');
@@ -675,6 +711,11 @@ export function parseItems(
     problem(problems, 'pinned', 'not-allowed');
   }
   if (excluded.length > 0 && isChosen) problem(problems, 'excluded', 'not-allowed');
+  // A personal source is the buyer's own: the admin neither pins nor leaves out products in it.
+  if (isPersonalSource(config.source.kind)) {
+    if (pinned.length > 0) problem(problems, 'pinned', 'not-allowed');
+    if (excluded.length > 0) problem(problems, 'excluded', 'not-allowed');
+  }
   const seen = new Set<string>(pinned);
   if (excluded.some((id) => seen.has(id))) problem(problems, 'excluded', 'duplicate');
   return problems.length > 0
@@ -693,6 +734,11 @@ export interface DraftInput {
 export interface ShowcaseWindow {
   readonly startsAt: Temporal.Instant | null;
   readonly endsAt: Temporal.Instant | null;
+  /**
+   * The weekly recurrence (phase 5): undefined leaves the stored one as it is, null removes it.
+   * With one the window needs an end date (checked against the result by the caller).
+   */
+  readonly recurrence?: ShowcaseRecurrence | null;
 }
 
 /** Parses an ISO instant with an offset; null when absent. */
@@ -722,9 +768,15 @@ export function parseWindow(
   path = 'window',
 ): Parsed<ShowcaseWindow> {
   const problems: Problems = [];
-  if (!closedObject(problems, path, value, ['startsAt', 'endsAt'])) return { ok: false, problems };
+  if (!closedObject(problems, path, value, ['startsAt', 'endsAt', 'recurrence'])) {
+    return { ok: false, problems };
+  }
   const startsAt = instantOf(problems, at(path, 'startsAt'), value.startsAt, parse);
   const endsAt = instantOf(problems, at(path, 'endsAt'), value.endsAt, parse);
+  const recurrence =
+    value.recurrence === undefined
+      ? undefined
+      : parseRecurrence(problems, at(path, 'recurrence'), value.recurrence);
   if (
     startsAt !== null &&
     endsAt !== null &&
@@ -732,7 +784,12 @@ export function parseWindow(
   ) {
     problem(problems, at(path, 'endsAt'), 'before-start');
   }
-  return problems.length > 0 ? { ok: false, problems } : { ok: true, value: { startsAt, endsAt } };
+  return problems.length > 0
+    ? { ok: false, problems }
+    : {
+        ok: true,
+        value: { startsAt, endsAt, ...(recurrence === undefined ? {} : { recurrence }) },
+      };
 }
 
 /** The whole draft body of `PUT storefront/admin/showcases/:id`. */
@@ -802,6 +859,35 @@ export function showcaseStatusOf(
     return 'scheduled';
   }
   return 'live';
+}
+
+/**
+ * Whether buyers see a showcase at `now`: live in its window and, with a weekly recurrence, inside
+ * one of its slots in the Market's time zone (`zone`). Without a zone a recurring showcase is not
+ * shown (fail closed). The admin status stays the window's: a recurring showcase between slots is
+ * still `live` there.
+ */
+export function showcaseShowsAt(
+  showcase: {
+    readonly state: StoredShowcaseState;
+    readonly startsAt: Temporal.Instant | null;
+    readonly endsAt: Temporal.Instant | null;
+    readonly recurrence: ShowcaseRecurrence | null;
+  },
+  now: Temporal.Instant,
+  zone: string | null,
+): { readonly shows: boolean; readonly endsAt: Temporal.Instant | null } {
+  if (showcaseStatusOf(showcase, now) !== 'live') return { shows: false, endsAt: null };
+  if (showcase.recurrence === null) return { shows: true, endsAt: showcase.endsAt };
+  if (zone === null) return { shows: false, endsAt: null };
+  const slot = recurrenceSlotAt(showcase.recurrence, now, zone);
+  if (!slot.active || slot.endsAt === null) return { shows: false, endsAt: null };
+  // The nearer of the slot's end and the window's end: the buyer cache never outlives either.
+  const endsAt =
+    showcase.endsAt !== null && showcase.endsAt.epochMilliseconds < slot.endsAt.epochMilliseconds
+      ? showcase.endsAt
+      : slot.endsAt;
+  return { shows: true, endsAt };
 }
 
 // ---- checks before a publish ----------------------------------------------------------------
@@ -895,6 +981,11 @@ export function itemChecks(config: ShowcaseConfig, items: ShowcaseItems): Showca
     config.fallback === null
   ) {
     out.push({ code: 'ranked-without-fallback', severity: 'warn', path: 'config.fallback' });
+  }
+  // Information only: a personal showcase shows only to a buyer who allowed personalization
+  // and has viewed products; everyone else sees nothing in its place.
+  if (isPersonalSource(config.source.kind)) {
+    out.push({ code: 'personal-shown-with-consent', severity: 'warn', path: 'config.source' });
   }
   if (
     config.card?.timeLeft === true &&

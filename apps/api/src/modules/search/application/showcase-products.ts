@@ -90,10 +90,21 @@ interface Candidate {
 const UNAVAILABLE = Symbol('unavailable');
 type Unavailable = typeof UNAVAILABLE;
 
+/**
+ * The candidates of a personal source (showcases phase 5) for one buyer, already read with that
+ * buyer's consent by the personal showcase route: each group is one product's Offers, in the
+ * shelf's order. Never kept in a cache and never given to the public answer.
+ */
+export interface PersonalCandidates {
+  readonly groups: readonly (readonly OfferHit[])[];
+}
+
 interface Scope {
   readonly context: CallContext;
   readonly deps: ShowcaseDependencies;
   readonly pageCategoryId: Id<'Category'> | null;
+  /** Only on the personal showcase route; null everywhere else (a personal source is empty). */
+  readonly personal: PersonalCandidates | null;
 }
 
 /** The categories a category id covers: it and its live subcategories, or itself alone. */
@@ -253,6 +264,19 @@ async function sourceCandidates(
         deps.shelves.browseBySeller(market, source.sellerId as Id<'Seller'>, null, depth * 2, 0),
       );
       return hits === UNAVAILABLE ? UNAVAILABLE : { candidates: single(hits) };
+    }
+    case 'for-you':
+    case 'recently-viewed': {
+      // One buyer's own shelf, read by the personal route with consent; empty anywhere else.
+      if (scope.personal === null) return { candidates: [] };
+      return {
+        candidates: scope.personal.groups
+          .map((offers) =>
+            offers.filter(keep).map((hit) => ({ hit, special: null, pinned: false })),
+          )
+          .filter((group) => group.length > 0)
+          .slice(0, depth),
+      };
     }
     case 'chosen': {
       // Hand-picked products, in the admin's order; the filters do not narrow them.
@@ -567,7 +591,8 @@ async function chooseEntries(
   const source = config.source as ShowcaseProductSource;
   const ranked = source.kind === 'bestsellers' && config.layout === 'ranked-list';
   const chosen = source.kind === 'chosen';
-  const usePins = !ranked && !chosen;
+  const personal = source.kind === 'for-you' || source.kind === 'recently-viewed';
+  const usePins = !ranked && !chosen && !personal;
 
   const main = await listOf(scope, config, source, items, usePins, want, specialsOnce);
   if (main === UNAVAILABLE) return UNAVAILABLE;
@@ -602,10 +627,17 @@ export async function buildProductShowcase(
     readonly config: ShowcaseConfig;
     readonly items: ShowcaseItems;
     readonly pageCategoryId: Id<'Category'> | null;
+    /** Only the personal showcase route passes the buyer's candidates. */
+    readonly personal?: PersonalCandidates | null;
   },
 ): Promise<BuiltProductShowcase | null> {
   const { config, items } = showcase;
-  const scope: Scope = { deps, context, pageCategoryId: showcase.pageCategoryId };
+  const scope: Scope = {
+    deps,
+    context,
+    pageCategoryId: showcase.pageCategoryId,
+    personal: showcase.personal ?? null,
+  };
   const picked = await chooseEntries(scope, config, items);
   if (picked === UNAVAILABLE) return null;
   const cards = await cardsOf(scope, config, picked.entries, picked.ranked);
@@ -635,7 +667,7 @@ export async function checkProductShowcase(
   context: CallContext,
   showcase: { readonly config: ShowcaseConfig; readonly items: ShowcaseItems },
 ): Promise<{ readonly from: BuiltProductShowcase['from']; readonly count: number } | null> {
-  const scope: Scope = { deps, context, pageCategoryId: null };
+  const scope: Scope = { deps, context, pageCategoryId: null, personal: null };
   const picked = await chooseEntries(scope, showcase.config, showcase.items);
   if (picked === UNAVAILABLE) return null;
   return { from: picked.from, count: Math.min(picked.entries.length, showcase.config.limit) };

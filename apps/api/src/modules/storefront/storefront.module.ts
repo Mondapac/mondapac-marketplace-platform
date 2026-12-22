@@ -95,6 +95,7 @@ import { SLIDE_REPOSITORY } from './application/ports/slide.repository';
 import { POPUP_OFFERS } from './application/ports/popup-offers';
 import { SITE_BLOCKED_WORDS } from './application/ports/site-blocked-words';
 import { POPUP_TERMS } from './application/ports/popup-terms';
+import { MARKET_ZONES } from './application/ports/market-zones';
 import { SLIDE_TARGETS } from './application/ports/slide-targets';
 import type {
   AppearanceLookDependencies,
@@ -206,6 +207,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['outbox', OUTBOX_WRITER],
   ['pageTranslations', PAGE_TRANSLATIONS],
   ['pageSeeds', PAGE_SEEDS],
+  ['zones', MARKET_ZONES],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];

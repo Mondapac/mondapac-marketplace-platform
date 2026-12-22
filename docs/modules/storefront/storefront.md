@@ -544,7 +544,7 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   `docs/modules/search/search.md` «Showcases read»). Presentation comes with that answer, not with
   `storefront/pages/:key`.
 - Other pages (showcases phase 4, `apps/web`): category (top and bottom slots), product (below), Offers (top), search without results (no-results), cart (below-cart, one) and the seller store (below-header) read their layout `GET storefront/pages/<key>`, pick the `showcase` modules of those slots and ask `GET search/showcases?ids=...&category=...` once per page (`src/storefront/page-showcases.ts`, `page-showcase-source.ts`, `src/home/loaded-showcases.tsx`). The category page and the product page pass their own category, so a "this page" source shows that category's products; a failed read draws nothing and never blocks the page. Each slot streams in behind its own `Suspense` (empty fallback), the layout and category tree reads go through the short page-read cache and one request reads them once (`React.cache`). Only `showcase` modules of those slots are drawn; the other modules of a slot (the search page's default best-sellers shelf, banners, text) are not, yet. On search the slot shows only on the Products tab with zero products. Checkout, order confirmation and account stay locked. Register: `FE-20261222-showcase-seller-store-own-products`, `FE-20261222-showcase-product-page-brand-seller-source`, `FE-20261222-showcase-deliverable-to-buyer-area`.
-- Landing pages `/l/<slug>` (showcases phase 4, `apps/web/app/l/[slug]`): reads `GET storefront/landing/<slug>` (`src/storefront/landing-source.ts`). A redirect answer goes only to a path of this site; unknown, draft and archived slugs are one 404. The modules the home draws (banner as hero, shelves, showcases, seller tiles) go through `loadLayoutContent` and `HomeSections` (own h1, no home search); text, image and text and questions follow (`landingTextOf`, `InfoBody`). Brand header, product spotlight and info strip are not drawn yet: `FE-20261222-landing-brand-header-spotlight-modules`.
+- Landing pages `/l/<slug>` (showcases phase 4, `apps/web/app/l/[slug]`): reads `GET storefront/landing/<slug>` (`src/storefront/landing-source.ts`). A redirect answer goes only to a path of this site; unknown, draft and archived slugs are one 404. The modules the home draws (banner as hero, shelves, showcases, seller tiles) go through `loadLayoutContent` and `HomeSections` (own h1, no home search); text, image and text and questions follow (`landingTextOf`, `InfoBody`). Brand header, product spotlight and info strip are not drawn yet: `FE-20261222-landing-brand-header-spotlight-modules`. An old or archived slug is a permanent (308) redirect, and a redirect back to the same slug is a 404; a page with no title uses the site title as its h1 and leaves the name out of the metadata. Showcases on the other pages are wrapped in `ShowcaseTracker` like the home's (phase 5 stats). Brand and category showcases on these pages and on landing pages read brand pictures like the home. A whole-page failure notice for a landing page: `FE-20261222-landing-brand-images-and-fail-page`.
 - Buyer home (showcases phase 3, `apps/web`): the home reads the ids of its `showcase` modules and asks
   `GET search/showcases?ids=...` once (`src/storefront/showcase-source.ts`, `home-source.ts`); each answer is
   checked field by field and a showcase the answer lacks (or whose layout does not fit its content) leaves no
@@ -592,6 +592,26 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   Showcases) is a super list; its row commands are Publish (a dialog that reads the draft's
   checks and sends the version and `updatedAt` it read), Pause, Resume, Copy and Archive, and its
   bulk actions are Pause and Archive. The "Needs attention" view is served by the health rows above.
+
+## Showcases: weekly recurring schedule (phase 5, 22 Dec 2026)
+
+- A showcase may carry `recurrence` `{preset, days, from, to}` beside its window: shown to buyers only on the chosen ISO weekdays (1 Monday to 7 Sunday) from `from` to `to` (`HH:MM`, `to` up to `24:00`; a `to` earlier than `from` runs past midnight and belongs to the start day). Times are wall-clock in the Market's IANA zone (`MarketZones`, from the Market configuration); across a daylight-saving change a slot keeps its local hours.
+- Presets `custom`, `weekend`, `ramadan`, `eid` are labels only: days and hours are the admin's, and the dates of Ramadan and Eid are the window the admin enters (no calendar in code). A recurrence needs an end date (`required-with-recurrence`); `ramadan` and `eid` need the start date too (`required-with-preset`). The database repeats the shape and the end date as CHECKs (`showcases_recurrence_check`, `showcases_recurrence_keys_check`).
+- Set through `PUT storefront/admin/showcases/:showcase/window` (absent: unchanged, null: removed) or with a draft's window before the first publish. The check runs against the locked row, so a later window change cannot drop the end of a recurring showcase. Audit `storefront.showcase.window-change` gains `recurring` (whether one holds after the change; the days and hours are not audited, the detail shows them). A copy of a showcase starts with no window and no recurrence.
+- The admin status stays the window's (a recurring showcase between slots is `live`). The buyer read (`liveShowcases`, search's 30 s cache) leaves it out between slots, and `endsAt` of a `LiveShowcase` is the nearer of the window end and the current slot end, so no cached answer outlives a slot. Without a Market zone a recurring showcase is not shown (fail closed).
+- Deferred: FE-20261222-showcase-recurrence-health-between-slots (the 15-minute health check skips a recurring showcase between slots). The admin panel's controls, with a "not in a slot now" note, come in the panel PR, FE-20261222-showcase-recurrence-calendar-dates (suggest Ramadan and Eid dates from a Market calendar).
+
+## Showcases: personal sources (phase 5, 22 Dec 2026)
+
+- Product sources `for-you` and `recently-viewed` (`PERSONAL_SOURCES`, migration
+  `20261222080000_storefront_showcase_personal_sources` widens the `source_kind` check). Carousel or
+  grid only; default filters, order `source`, no per-seller cap, no fallback, no pins or left-out
+  products. Publish check `personal-shown-with-consent` (warning): only buyers who allowed
+  personalization and have views see it.
+- The public `search/showcases` answer and its cache give such a showcase with `personal: true`
+  and no items; `GET search/showcases/:id/personal` fills it for one buyer (see
+  `docs/modules/search/search.md` «Personal showcases»). The buyer site part follows in its own PR.
+  Register: `FE-20261222-showcase-personal-page-dedupe`.
 
   bulk actions are Pause and Archive. The "Needs attention" view comes with the health job.
 

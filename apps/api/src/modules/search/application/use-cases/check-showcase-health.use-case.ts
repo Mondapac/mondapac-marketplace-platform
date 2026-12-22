@@ -2,7 +2,11 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
-import type { LiveShowcase, ShowcaseHealthReport } from '../../../storefront';
+import {
+  isPersonalShowcaseSource,
+  type LiveShowcase,
+  type ShowcaseHealthReport,
+} from '../../../storefront';
 import type { ShowcaseDependencies } from '../showcase-dependencies';
 import { checkProductShowcase } from '../showcase-products';
 import { buildTileShowcase } from '../showcase-tiles';
@@ -53,7 +57,12 @@ export class CheckShowcaseHealth extends UseCase<
   ): Promise<Result<ShowcaseHealthSummary, ShelfFailure>> {
     const live = await this.deps.definitions.allLive(context);
     if (live === null) return err({ code: 'search.unavailable' });
-    const checkable = live.filter((showcase) => showcase.config.source.kind !== 'page-context');
+    // "This page" depends on the page, a personal source on the buyer: neither can be checked.
+    const checkable = live.filter(
+      (showcase) =>
+        showcase.config.source.kind !== 'page-context' &&
+        !isPersonalShowcaseSource(showcase.config.source.kind),
+    );
     const reports: ShowcaseHealthReport[] = [];
     for (let start = 0; start < checkable.length; start += SHOWCASE_HEALTH_CONCURRENCY) {
       const batch = checkable.slice(start, start + SHOWCASE_HEALTH_CONCURRENCY);

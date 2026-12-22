@@ -801,6 +801,7 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
       status: 'draft',
       startsAt: null,
       endsAt: null,
+      recurrence: null,
       hasDraft: true,
       updatedAt: START,
       draft: {
@@ -843,8 +844,16 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
       expect((await call('post', at('publish'), session, review)).status).toBe(200);
       expect((await call('post', at('pause'), session)).status).toBe(200);
       expect((await call('post', at('resume'), session)).status).toBe(200);
-      const window = { startsAt: null, endsAt: START.add({ hours: 2 }).toString() };
+      const window = {
+        startsAt: null,
+        endsAt: START.add({ hours: 2 }).toString(),
+        recurrence: { preset: 'weekend', days: [6, 7], from: '18:00', to: '22:00' },
+      };
       expect((await call('put', at('window'), session, window)).status).toBe(200);
+      // Only the window keys pass the route (strict body).
+      expect((await call('put', at('window'), session, { ...window, repeat: true })).status).toBe(
+        400,
+      );
       expect((await call('post', at('archive'), session)).status).toBe(200);
       expect((await call('post', at('duplicate'), session)).status).toBe(201);
       expect(calls).toEqual([

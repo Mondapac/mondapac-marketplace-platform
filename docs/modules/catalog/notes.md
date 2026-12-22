@@ -1105,3 +1105,13 @@ version changes.
 - The admin products list, export, bulk selector and saved filters take
   `includeSubcategories=true` with `categoryId`: the category, everything under it (any depth and
   status) and the categories merged into those. Default stays exact.
+
+## Category editor tree page (category editor design section 3, PR 3, 2026-12-22)
+
+- The Categories tree page keeps title and buttons on one row: "Import and export" (Export CSV, Export XLSX, Import; the three-dot button under 1024 px, holders of the import key) and Add category. They are placed in the page header's slot (`PAGE_ACTIONS_ID`, now exported by `@mondapac/ui`).
+- The pane beside the tree is `CategorySummary`: no tabs and no field, so nothing can be lost. Edit category opens `/catalog/categories/:id`; Add subcategory, the Shown to buyers toggle (saves at once; Hide asks first) and the More menu use the same dialogs and rules as the category page. The old pane (`CategoryDetails`, `CategoryToolbar`, the Edit details dialog) is gone; the Details form lives on the page.
+- "To finish" lists a missing name in a required language, no image, no attribute set, and links to the page tab. Archived and merged categories list nothing.
+- Move up and Move down are in the row menu (picked row and the row under the pointer; not for merged or archived rows). A reviewed Market asks for a note, as before.
+- `?c=<id>` opens the branches above the category and scrolls its row into view; an unknown id says so and drops `?c`. The tree keeps its search, filters and open branches in `sessionStorage` (`mp-categories-tree-view`), and the category page's back link is `/catalog/categories?c=<id>`, so the way back restores branch, search and row.
+- More menu reasons come from the API's exact denial codes (`category.depth-exceeded` with `max`, `category.has-subcategories` with `count`, `category.no-products`, `category.move-in-progress`, `category.not-discardable`); an unknown code gets no line.
+- Review fixes of phase 1: a read-only text field has the subtle background (like the text area), "Use own" wording in both tabs, and Move its products shows how many products sit directly in the category.
