@@ -12,6 +12,8 @@ import { ModuleRow } from './module-row.tsx';
 import { PageActions } from './page-actions.tsx';
 import { isEditableModule, moved } from './module-schema.ts';
 import { PageEditorHeader } from './page-editor-header.tsx';
+import { useShowcaseInfo, type ShowcaseRowInfo } from './showcase-info.ts';
+import { ShowcasePickerDialog } from './showcase-picker.tsx';
 import {
   detailRef,
   isReadOnlyPage,
@@ -42,6 +44,7 @@ export function PageContent({
   canPublish = false,
   canArchive = false,
   canConvert = false,
+  canReadShowcases = false,
   csrfToken,
   zone,
 }: {
@@ -51,6 +54,8 @@ export function PageContent({
   readonly canArchive?: boolean;
   /** The reader may edit showcases: a product shelf can be converted to one. */
   readonly canConvert?: boolean;
+  /** The reader may read the showcase library: Showcase is offered in Add module, rows show state. */
+  readonly canReadShowcases?: boolean;
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -64,7 +69,9 @@ export function PageContent({
   const [editing, setEditing] = useState<Editing | null>(null);
   const [removing, setRemoving] = useState<{ slot: string; placement: Placement } | null>(null);
   const [converting, setConverting] = useState<{ slot: string; placement: Placement } | null>(null);
+  const [picking, setPicking] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const showcaseInfo = useShowcaseInfo(page, canReadShowcases);
   const focusAfter = useRef<string | null>(null);
 
   const readOnly = isReadOnlyPage(page, canEdit);
@@ -195,8 +202,14 @@ export function PageContent({
             moduleName={moduleName}
             editable={!readOnly}
             busy={command.pending}
+            canPickShowcase={canReadShowcases}
+            showcaseInfo={showcaseInfo}
             onAdd={(module) => {
               command.reset();
+              if (module === 'showcase') {
+                setPicking(slot.key);
+                return;
+              }
               setEditing({ slot: slot.key, module, placement: null });
             }}
             onMove={(index, by) => move(slot.key, page.draft.placements[slot.key] ?? [], index, by)}
@@ -237,6 +250,25 @@ export function PageContent({
           onClose={() => {
             command.reset();
             setEditing(null);
+          }}
+        />
+      )}
+      {picking === null ? null : (
+        <ShowcasePickerDialog
+          page={page}
+          pageRef={ref}
+          slot={picking}
+          slotLabel={slotNames.has(picking) ? slotNames(picking) : picking}
+          canCreate={canConvert}
+          csrfToken={csrfToken}
+          command={command}
+          onPage={(next) => {
+            setPage(next);
+            setSaved(true);
+          }}
+          onClose={() => {
+            command.reset();
+            setPicking(null);
           }}
         />
       )}
@@ -311,6 +343,8 @@ function SlotCard({
   onEdit,
   onRemove,
   onConvert,
+  canPickShowcase,
+  showcaseInfo,
 }: {
   readonly slot: SlotDefinition;
   readonly label: string;
@@ -324,11 +358,18 @@ function SlotCard({
   readonly onEdit: (placement: Placement) => void;
   readonly onRemove: (placement: Placement) => void;
   readonly onConvert?: ((placement: Placement) => void) | undefined;
+  readonly canPickShowcase: boolean;
+  readonly showcaseInfo: ReadonlyMap<string, ShowcaseRowInfo>;
 }) {
   const t = useTranslations('content.pages.editor');
   const fixed = slot.kind === 'fixed';
   const full = placements.length >= slot.max;
-  const addable = slot.modules.filter(isEditableModule);
+  // The old product shelf is no longer offered: a showcase does the same and more. Shelves already
+  // on a page keep working and can be converted.
+  const addable = [
+    ...(canPickShowcase && slot.modules.includes('showcase') ? ['showcase'] : []),
+    ...slot.modules.filter((module) => isEditableModule(module) && module !== 'product-shelf'),
+  ];
   return (
     <section
       aria-label={label}
@@ -377,6 +418,10 @@ function SlotCard({
               onToggle={() => onToggle(placement)}
               onEdit={() => onEdit(placement)}
               onRemove={() => onRemove(placement)}
+              {...(placement.module === 'showcase' &&
+              typeof placement.config.showcaseId === 'string'
+                ? { showcase: showcaseInfo.get(placement.config.showcaseId) }
+                : {})}
               {...(onConvert !== undefined &&
               convertModule(placement.module, placement.config) !== null
                 ? { onConvert: () => onConvert(placement) }

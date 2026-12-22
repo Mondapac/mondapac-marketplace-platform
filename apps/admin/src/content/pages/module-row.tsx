@@ -3,10 +3,12 @@
 import { Badge, Button, IconButton, Menu, Switch } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { ShowcaseStatusBadge } from '../showcases/showcase-labels.tsx';
 import { showcasePath } from '../showcases/showcase-types.ts';
 import { isEditableModule } from './module-schema.ts';
 import { summaryOf } from './module-summary.ts';
 import type { Placement } from './page-types.ts';
+import type { ShowcaseRowInfo } from './showcase-info.ts';
 
 /**
  * One module of a slot: its name and a line that tells it apart, then (with the edit key) move
@@ -24,6 +26,7 @@ export function ModuleRow({
   onEdit,
   onRemove,
   onConvert,
+  showcase,
 }: {
   readonly placement: Placement;
   readonly index: number;
@@ -40,6 +43,8 @@ export function ModuleRow({
   readonly onRemove: () => void;
   /** Set when the module can become a showcase (a shelf the admin may convert). */
   readonly onConvert?: (() => void) | undefined;
+  /** What is known of the showcase this row holds: its name, state and why it is not shown. */
+  readonly showcase?: ShowcaseRowInfo | undefined;
 }) {
   const t = useTranslations('content.pages.editor');
   const router = useRouter();
@@ -47,7 +52,7 @@ export function ModuleRow({
   const name = names.has(placement.module) ? names(placement.module) : placement.module;
   const say = (key: string, values?: Record<string, string | number>): string =>
     t.has(key) ? t(key, values) : key.replace(/^source-name-/u, '');
-  const summary = summaryOf(placement, say);
+  const summary = showcase?.name ?? summaryOf(placement, say);
   const canEditModule = isEditableModule(placement.module);
   return (
     <li
@@ -59,8 +64,20 @@ export function ModuleRow({
         <p className="flex flex-wrap items-center gap-2 font-medium text-fg">
           <span className="break-words">{name}</span>
           {placement.enabled ? null : <Badge tone="neutral">{t('hidden')}</Badge>}
+          {showcase?.status == null ? null : <ShowcaseStatusBadge status={showcase.status} />}
         </p>
         {summary === '' ? null : <p className="break-words text-sm text-fg-muted">{summary}</p>}
+        {showcase === undefined ? null : showcase.reason !== null ? (
+          <p className="m-0">
+            <Badge tone="attention">{t(`showcase-row.not-shown.${showcase.reason}`)}</Badge>
+          </p>
+        ) : showcase.count === null ? null : (
+          <p className="break-words text-sm text-fg-muted">
+            {t(showcase.fallback ? 'showcase-row.fallback' : 'showcase-row.shows', {
+              count: showcase.count,
+            })}
+          </p>
+        )}
       </div>
       {editable ? (
         <div className="flex flex-wrap items-center gap-1">

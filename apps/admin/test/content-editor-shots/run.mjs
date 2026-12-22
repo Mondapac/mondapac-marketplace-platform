@@ -85,6 +85,101 @@ const navShots = [
     },
   ],
 ];
+const openPicker = async (p) => {
+  await p.getByRole('region', { name: 'Main' }).getByRole('button', { name: 'Add module' }).click();
+  await p.getByRole('menuitem', { name: 'Showcase' }).click();
+  await p.getByRole('heading', { name: 'Add module to Main' }).waitFor();
+};
+const scShots = [
+  ['sc-rows', '#sc-rows', (p) => p.getByText('Not shown: too few products').waitFor()],
+  [
+    'sc-add-menu',
+    '#sc-one',
+    async (p) => {
+      await p
+        .getByRole('region', { name: 'Main' })
+        .getByRole('button', { name: 'Add module' })
+        .click();
+      await p.getByRole('menuitem', { name: 'Showcase' }).waitFor();
+    },
+  ],
+  [
+    'sc-picker',
+    '#sc-one',
+    async (p) => {
+      await openPicker(p);
+      await p.getByText('Weekend deals · Live · Deal band').waitFor();
+      await p.getByLabel(/Weekend deals/).check({ force: true });
+    },
+  ],
+  [
+    'sc-picker-nomatch',
+    '#sc-one',
+    async (p) => {
+      await openPicker(p);
+      await p.getByLabel('Search showcases').fill('zzz');
+      await p.getByText('No showcase has that name.').waitFor();
+    },
+  ],
+  [
+    'sc-picker-full',
+    '#sc-full',
+    async (p) => {
+      await openPicker(p);
+      await p
+        .getByText(/already holds 8 showcases/)
+        .first()
+        .waitFor();
+    },
+  ],
+  [
+    'sc-picker-add-error',
+    '#sc-add-error',
+    async (p) => {
+      await openPicker(p);
+      await p.getByLabel(/Weekend deals/).check({ force: true });
+      await p.getByRole('button', { name: 'Add 1 showcase' }).click();
+      await p.getByText(/That place is full/).waitFor();
+    },
+  ],
+  [
+    'sc-picker-load-failed',
+    '#sc-load-failed',
+    async (p) => {
+      await openPicker(p);
+      await p.getByText(/could not be read/).waitFor();
+    },
+  ],
+  [
+    'sc-picker-empty',
+    '#sc-empty',
+    async (p) => {
+      await openPicker(p);
+      await p.getByText(/no showcases yet/).waitFor();
+    },
+  ],
+  [
+    'sc-new',
+    '#sc-one',
+    async (p) => {
+      await openPicker(p);
+      await p.getByRole('button', { name: 'New showcase' }).click();
+      await p.getByRole('button', { name: 'Create and open' }).click();
+      await p.getByText('Enter a name.').waitFor();
+    },
+  ],
+  [
+    'sc-new-error',
+    '#sc-new-error',
+    async (p) => {
+      await openPicker(p);
+      await p.getByRole('button', { name: 'New showcase' }).click();
+      await p.getByLabel(/^Name/).fill('Spring picks');
+      await p.getByRole('button', { name: 'Create and open' }).click();
+      await p.getByText(/could not be made/).waitFor();
+    },
+  ],
+];
 const contentShots = [
   ['content', '#content', (p) => p.getByRole('heading', { name: 'Hero' }).waitFor()],
   ['content-system', '#content-system', (p) => p.getByText(/Filled by the app/).waitFor()],
@@ -246,9 +341,9 @@ const contentShots = [
     (p) => p.getByText(/view this page but not change/).waitFor(),
   ],
 ];
-const shots = process.env.NAV_ONLY ? navShots : contentShots;
-for (const scheme of ['light', 'dark']) {
-  for (const width of [1280, 768, 375]) {
+const shots = process.env.NAV_ONLY ? navShots : process.env.SC_ONLY ? scShots : contentShots;
+for (const scheme of process.env.SCHEMES?.split(',') ?? ['light', 'dark']) {
+  for (const width of process.env.WIDTHS?.split(',').map(Number) ?? [1280, 768, 375]) {
     for (const [name, hash, ready] of shots) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
