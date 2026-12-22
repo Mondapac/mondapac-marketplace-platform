@@ -2,6 +2,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
+  SHOWCASE_USES_READ_LIMIT,
   ITEM_ROLE_ORDER,
   type ShowcaseChange,
   type ShowcaseListRow,
@@ -382,7 +383,7 @@ export class PrismaShowcaseRepository implements ShowcaseRepository {
         { sortOrder: 'asc' },
       ],
       include: { page: { select: { kind: true, systemKey: true, slug: true, title: true } } },
-      take: 200,
+      take: SHOWCASE_USES_READ_LIMIT,
     });
     return rows.map((row): ShowcaseUse => ({
       showcaseId: row.showcaseId as Id<'StorefrontShowcase'>,

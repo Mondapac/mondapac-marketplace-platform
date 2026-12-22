@@ -36,11 +36,12 @@ import {
 import { SYSTEM_PAGES } from '../domain/templates';
 import { blockedPaths } from './blocked-fields';
 import { adminOf, pathOf } from './page-flow';
-import type {
-  ShowcaseRecord,
-  ShowcaseStamp,
-  ShowcaseUse,
-  ShowcaseVersionRecord,
+import {
+  SHOWCASE_USES_READ_LIMIT,
+  type ShowcaseRecord,
+  type ShowcaseStamp,
+  type ShowcaseUse,
+  type ShowcaseVersionRecord,
 } from './ports/showcase.repository';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
@@ -716,11 +717,14 @@ export async function publishShowcase(
  */
 function placementChecks(config: ShowcaseConfig, uses: readonly ShowcaseUse[]): ShowcaseCheck[] {
   if (!usesRelatedSource(config)) return [];
-  const elsewhere = uses.some(
-    (use) =>
-      use.systemKey === null ||
-      SYSTEM_PAGES.get(use.systemKey)?.templateKey !== RELATED_TEMPLATE_KEY,
-  );
+  // A read cut at its limit may hide a page of another template: blocked (fail closed).
+  const elsewhere =
+    uses.length >= SHOWCASE_USES_READ_LIMIT ||
+    uses.some(
+      (use) =>
+        use.systemKey === null ||
+        SYSTEM_PAGES.get(use.systemKey)?.templateKey !== RELATED_TEMPLATE_KEY,
+    );
   return elsewhere
     ? [
         {
