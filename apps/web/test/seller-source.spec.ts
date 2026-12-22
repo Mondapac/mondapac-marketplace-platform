@@ -1,18 +1,32 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NO_SELLER_FILTERS } from '../src/sellers/sellers-state.ts';
+import { NO_SELLER_FILTERS, type SellerFilters } from '../src/sellers/sellers-state.ts';
 import type { ApiRead } from '../src/storefront/api.ts';
 import { loadProduct, loadSeller, loadSellers } from '../src/storefront/source.ts';
 
 // The seller reads in source.ts with the API configured: which route they read, how a missing
 // store differs from a fault, and the sellers page's paging and filters.
 
-const reads = vi.hoisted(() => ({ answers: [] as ApiRead<unknown>[], paths: [] as string[] }));
+const reads = vi.hoisted(() => ({
+  answers: [] as ApiRead<unknown>[],
+  paths: [] as string[],
+  /** Whether the request carries the Market's session cookie, and what the buyer's reads answer. */
+  session: false,
+  mine: [] as ApiRead<unknown>[],
+  minePaths: [] as string[],
+}));
 
 vi.mock('../src/storefront/api.ts', () => ({
   apiGet: (path: string) => {
     reads.paths.push(path);
     return Promise.resolve(reads.answers.shift() ?? { kind: 'failed' });
+  },
+}));
+vi.mock('../src/storefront/session.ts', () => ({
+  hasSessionCookie: () => Promise.resolve(reads.session),
+  sessionGet: (path: string) => {
+    reads.minePaths.push(path);
+    return Promise.resolve(reads.mine.shift() ?? { kind: 'failed' });
   },
 }));
 vi.mock('next-intl/server', () => ({
@@ -31,6 +45,9 @@ const store = (slug: string) => ({
 beforeEach(() => {
   reads.answers = [];
   reads.paths = [];
+  reads.session = false;
+  reads.mine = [];
+  reads.minePaths = [];
 });
 
 describe('seller page read', () => {
@@ -408,5 +425,100 @@ describe('sellers page read of the API-written directory body', () => {
     expect(results.facets).toMatchObject({ freeDelivery: 1, offers: 0 });
     expect(results.sorts?.[0]).toBe('recommended');
     expect(results.facets.minimums.map((m) => m.id)).toEqual(['none', 'le-3000']);
+  });
+});
+
+// The body of `GET search/stores/directory/me`, written by the real controller in its HTTP test.
+const fixture = (name: string): unknown =>
+  JSON.parse(
+    readFileSync(new URL(`./fixtures/store-directory-${name}.json`, import.meta.url), 'utf8'),
+  );
+
+describe('Search stores and Stores I follow', () => {
+  const query = (extra: Partial<SellerFilters> = {}, search?: string) => ({
+    filters: { ...NO_SELLER_FILTERS, ...extra },
+    search,
+    sort: 'name' as const,
+    limit: 12,
+  });
+  const ok = (name: string): ApiRead<unknown> => ({ kind: 'ok', body: fixture(name) });
+
+  it('sends the text with the filters; without a session only the public list is read', async () => {
+    reads.answers = [ok('AU')];
+    const results = await loadSellers(query({ newSellers: true }, 'ali & sons'));
+    const sent = new URLSearchParams(reads.paths[0]!.split('?')[1]);
+    expect(reads.paths[0]).toMatch(/^search\/stores\/directory\?/);
+    expect(sent.get('q')).toBe('ali & sons');
+    expect(sent.get('new')).toBe('1');
+    expect(reads.minePaths).toEqual([]);
+    expect(results.personal).toBeUndefined();
+    expect(results.facets.following).toBeUndefined();
+  });
+
+  it.each(['AU', 'ZZ'])(
+    'reads the signed-in list of Market %s past the shared reads',
+    async (market) => {
+      reads.session = true;
+      reads.mine = [ok(`me-${market}`)];
+      const results = await loadSellers(query({ following: true }));
+      expect(reads.paths).toEqual([]);
+      expect(reads.minePaths).toHaveLength(1);
+      expect(reads.minePaths[0]).toMatch(/^search\/stores\/directory\/me\?.*&following=1$/);
+      expect(results).toMatchObject({ personal: true, total: 1, facets: { following: 1 } });
+      expect(results.items.map((s) => s.id)).toEqual(['alis-butcher']);
+    },
+  );
+
+  it('hides the option when the API cannot tell the follows (null)', async () => {
+    reads.session = true;
+    const body = fixture('me-AU') as { facets: Record<string, unknown> };
+    body.facets['following'] = null;
+    reads.mine = [{ kind: 'ok', body }];
+    const results = await loadSellers(query());
+    expect(results.personal).toBe(true);
+    expect(results.facets.following).toBeUndefined();
+  });
+
+  it('never sends following on the public read: a visitor is asked to sign in, no store listed', async () => {
+    reads.answers = [ok('AU')];
+    const results = await loadSellers(query({ following: true }));
+    expect(reads.paths[0]).not.toContain('following');
+    expect(results).toMatchObject({ signInToFollow: true, items: [], total: 0, all: 3 });
+  });
+
+  it('takes an ended session as a visitor', async () => {
+    reads.session = true;
+    reads.mine = [{ kind: 'failed', status: 401 }];
+    reads.answers = [ok('AU')];
+    expect(await loadSellers(query({ following: true }))).toMatchObject({ signInToFollow: true });
+    reads.mine = [{ kind: 'failed', status: 401 }];
+    reads.answers = [ok('AU')];
+    const plain = await loadSellers(query());
+    expect(plain.items).toHaveLength(1);
+    expect(plain.personal).toBeUndefined();
+  });
+
+  it('on a fault shows the public list, but never as the stores the buyer follows', async () => {
+    reads.session = true;
+    reads.mine = [{ kind: 'failed', status: 503 }];
+    reads.answers = [ok('AU')];
+    expect((await loadSellers(query())).items).toHaveLength(1);
+    reads.mine = [{ kind: 'failed', status: 503 }];
+    await expect(loadSellers(query({ following: true }))).rejects.toThrow();
+  });
+
+  it('opens with no store, not an error, for a text the API refuses', async () => {
+    const refused: ApiRead<unknown> = { kind: 'failed', status: 400, code: 'validation.failed' };
+    reads.answers = [refused, refused, ok('AU')];
+    const results = await loadSellers(query({}, 'a or b or c'));
+    expect(reads.paths[2]).not.toContain('q=');
+    expect(results).toMatchObject({ items: [], total: 0, all: 3 });
+  });
+
+  it('keeps sample mode working: a name search, and sign-in for the followed stores', async () => {
+    reads.answers = [{ kind: 'off' }, { kind: 'off' }];
+    const found = await loadSellers(query({}, 'kedr'));
+    expect(found.items.map((s) => s.id)).toEqual(['kedron']);
+    expect(await loadSellers(query({ following: true }))).toMatchObject({ signInToFollow: true });
   });
 });

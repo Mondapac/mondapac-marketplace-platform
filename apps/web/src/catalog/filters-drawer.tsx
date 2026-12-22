@@ -96,6 +96,31 @@ export function FilterGroupView({
 }
 
 /**
+ * One "only…" filter that stands alone, as a switch with its count (docs/design/boolean-controls.md).
+ * One with nothing in it is dimmed and cannot be switched on.
+ */
+export function FilterSwitch({
+  label,
+  count,
+  on,
+  onChange,
+}: {
+  readonly label: string;
+  readonly count: number;
+  readonly on: boolean;
+  readonly onChange: () => void;
+}) {
+  const locked = count === 0 && !on;
+  return (
+    <label className={locked ? 'opt fsw zero' : 'opt fsw'}>
+      <span dir="auto">{label}</span>
+      <small className="num">{`(${count})`}</small>
+      <input type="checkbox" role="switch" checked={on} disabled={locked} onChange={onChange} />
+    </label>
+  );
+}
+
+/**
  * One checkbox of a group with its count; an option with nothing in it cannot be ticked. Without a
  * count (the source did not count it) the option shows none.
  */

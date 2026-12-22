@@ -1026,6 +1026,21 @@ describe('storefront session read from a page', () => {
     expect(calls[0]?.headers.get('x-market-id')).toBe(market.marketId);
   });
 
+  it('never logs what a buyer searched for or filters by', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    serve(503, { code: 'search.unavailable' });
+    await sessionGetWith(
+      CONFIG,
+      new Headers({ host: MARKETS[0].host, 'x-mp-client-address': '203.0.113.9' }),
+      '__Host-session-customer-AU=s',
+      'search/stores/directory/me?q=private-text&following=1',
+    );
+    const lines = log.mock.calls.map((call) => String(call[0])).join('');
+    log.mockRestore();
+    expect(lines).toContain('"path":"search/stores/directory/me"');
+    expect(lines).not.toMatch(/private-text|following/);
+  });
+
   it('is off while the API is off, and failed for an ended session', async () => {
     expect(await sessionGetWith(null, new Headers(), null, 'cart')).toEqual({ kind: 'off' });
     serve(401, { code: 'session.invalid' });
