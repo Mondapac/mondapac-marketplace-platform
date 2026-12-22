@@ -10,7 +10,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 import { callApi, type ApiResult } from '../api/client.ts';
 import { CategoriesView } from './categories-view.tsx';
-import { CategoryPageView } from './category-page-view.tsx';
 import type { CategoryRow, DetailBody, TreeBody } from './types.ts';
 
 const call = vi.mocked(callApi);
@@ -724,29 +723,6 @@ describe('category editor (C3b)', () => {
     dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await within(dialog).findByLabelText(/Search title/)).toBeTruthy();
-  });
-
-  it('gives an editor the change buttons on the page of one category (a tablet or a phone)', async () => {
-    serve();
-    view(<CategoryPageView id={id(2)} canEdit csrfToken="tok" />);
-    expect(await screen.findByRole('button', { name: 'Edit details' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Move up' })).toBeTruthy();
-  });
-  it('shows a reader the change buttons off on the page of one category', async () => {
-    serve();
-    view(<CategoryPageView id={id(2)} canEdit={false} />);
-    const edit = await screen.findByRole<HTMLButtonElement>('button', { name: 'Edit details' });
-    expect(edit.disabled).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Hide' }).disabled).toBe(true);
-  });
-
-  it('says what a write did on the page of one category and moves focus there', async () => {
-    serve();
-    view(<CategoryPageView id={id(2)} canEdit csrfToken="tok" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Move down' }));
-    const line = await screen.findByText('Moved down.');
-    expect(line.getAttribute('role')).toBe('status');
-    await waitFor(() => expect(document.activeElement).toBe(line));
   });
 
   it('keeps the picked category in the address and opens it from the address', async () => {

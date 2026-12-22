@@ -97,6 +97,7 @@ import { publishSpecialPriceBoundariesJob } from './presentation/jobs/publish-sp
 import { purgeWriteRefusalThrottlesJob } from './presentation/jobs/purge-write-refusal-throttles.job';
 import { SPECIALS_IN_FORCE_READER } from './application/ports/specials-in-force.reader';
 import { SpecialsInForceQuery } from './application/use-cases/specials-in-force.use-case';
+import { SpecialsInForceSystemQuery } from './application/use-cases/specials-in-force-system.use-case';
 import { PRICING_SPECIALS_FACADE } from './contracts/pricing-specials.facade';
 import { PricingSpecialsFacadeImplementation } from './presentation/pricing-specials.facade';
 import { PricingSellerAssistantFacadeImplementation } from './presentation/pricing-seller-assistant.facade';
@@ -345,11 +346,17 @@ function holdListUseCaseProvider<U>(type: HoldListUseCaseClass<U>): FactoryProvi
       series: true,
       clock: true,
     }),
+    useCaseProvider(SpecialsInForceSystemQuery, {
+      unitOfWork: true,
+      specials: true,
+      series: true,
+      clock: true,
+    }),
     {
       provide: PRICING_SPECIALS_FACADE,
-      inject: [SpecialsInForceQuery],
-      useFactory: (specials: SpecialsInForceQuery) =>
-        new PricingSpecialsFacadeImplementation(specials),
+      inject: [SpecialsInForceQuery, SpecialsInForceSystemQuery],
+      useFactory: (specials: SpecialsInForceQuery, specialsSystem: SpecialsInForceSystemQuery) =>
+        new PricingSpecialsFacadeImplementation(specials, specialsSystem),
     },
     {
       provide: PRICING_SELLER_ASSISTANT_FACADE,

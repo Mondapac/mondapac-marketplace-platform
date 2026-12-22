@@ -93,6 +93,24 @@ export interface IndexCategory {
 }
 
 /**
+ * A live platform category as a storefront showcase tile needs it ({@link
+ * CatalogIndexFacade.showcaseCategories}): the public tree's fields, names in the asked locale.
+ */
+export interface ShowcaseCategory {
+  readonly id: Id<'Category'>;
+  readonly parentId: Id<'Category'> | null;
+  readonly slug: string;
+  readonly name: string;
+  readonly depth: number;
+  /** The place among its live siblings, from 0. */
+  readonly position: number;
+  /** The category image, or null: the site then draws its built-in art. */
+  readonly imageUrl: string | null;
+  /** A product with a listed Offer is on this category or below it. */
+  readonly hasLiveProducts: boolean;
+}
+
+/**
  * The feed of catalog for read models (speed mode, search). The Offer methods are `system`
  * only: a request actor gets `access.denied`. `categoryTree` is an `anonymous` / `system` pair.
  * Not exposed over HTTP. Runs in read-only units.
@@ -129,6 +147,19 @@ export interface CatalogIndexFacade {
   categoryTree(
     context: CallContext,
   ): Promise<Result<readonly IndexCategory[], { readonly code: 'catalog.categories-unavailable' }>>;
+
+  /**
+   * The public category tree for storefront showcases (`catalog.public-category-tree`, the buyer
+   * site's own tree), depth first, names in `locale` (else the Market's default). An `anonymous` /
+   * `system` pair like {@link categoryTree}; any refusal or fault is
+   * `catalog.categories-unavailable`.
+   */
+  showcaseCategories(
+    context: CallContext,
+    locale?: string,
+  ): Promise<
+    Result<readonly ShowcaseCategory[], { readonly code: 'catalog.categories-unavailable' }>
+  >;
 }
 
 /** Nest token of the {@link CatalogIndexFacade}, provided and exported by `CatalogModule`. */

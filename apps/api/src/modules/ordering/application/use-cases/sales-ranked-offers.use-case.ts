@@ -48,32 +48,36 @@ export class SalesRankedOffersQuery extends UseCase<
     super(gate);
   }
 
-  protected async handle(
+  protected handle(
     context: CallContext,
     input: SalesRankedOffersInput,
   ): Promise<Result<SalesRankedOffers, RankingFailure>> {
-    const fields: { path: string; code: string }[] = [];
-    if (!(SALES_RANK_PERIODS as readonly unknown[]).includes(input?.period)) {
-      fields.push({ path: 'period', code: 'invalid' });
-    }
-    const afterRank = input?.afterRank;
-    if (
-      !Number.isSafeInteger(afterRank) ||
-      afterRank < 0 ||
-      afterRank > MAX_SALES_RANKS_PER_PERIOD
-    ) {
-      fields.push({ path: 'afterRank', code: 'range' });
-    }
-    const limit = input?.limit;
-    if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_SALES_RANKED_PAGE) {
-      fields.push({ path: 'limit', code: 'range' });
-    }
-    if (fields.length > 0) return err({ code: 'validation.failed', fields });
-    return this.deps.unitOfWork.run<SalesRankedOffers, RankingFailure>(
-      context.market,
-      async () =>
-        ok(await this.deps.ranks.rankedOffers(context.market, input.period, afterRank, limit)),
-      { readOnly: true },
-    );
+    return readSalesRankedOffers(this.deps, context, input);
   }
+}
+
+/** The read behind `ordering.sales-ranked-offers` and its `-system` twin. */
+export async function readSalesRankedOffers(
+  deps: SalesRankedOffersDependencies,
+  context: CallContext,
+  input: SalesRankedOffersInput,
+): Promise<Result<SalesRankedOffers, RankingFailure>> {
+  const fields: { path: string; code: string }[] = [];
+  if (!(SALES_RANK_PERIODS as readonly unknown[]).includes(input?.period)) {
+    fields.push({ path: 'period', code: 'invalid' });
+  }
+  const afterRank = input?.afterRank;
+  if (!Number.isSafeInteger(afterRank) || afterRank < 0 || afterRank > MAX_SALES_RANKS_PER_PERIOD) {
+    fields.push({ path: 'afterRank', code: 'range' });
+  }
+  const limit = input?.limit;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_SALES_RANKED_PAGE) {
+    fields.push({ path: 'limit', code: 'range' });
+  }
+  if (fields.length > 0) return err({ code: 'validation.failed', fields });
+  return deps.unitOfWork.run<SalesRankedOffers, RankingFailure>(
+    context.market,
+    async () => ok(await deps.ranks.rankedOffers(context.market, input.period, afterRank, limit)),
+    { readOnly: true },
+  );
 }

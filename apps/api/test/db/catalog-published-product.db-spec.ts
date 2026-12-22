@@ -631,6 +631,42 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
     expect(await ids(other, slug)).toEqual([foreign.productId]);
     expect(await ids(market, draftSlug)).toEqual([]);
     expect(await ids(market, 'no-such-brand')).toEqual([]);
+
+    // The showcase reads (showcases phase 1): brand tiles and the brand of each live product.
+    const idOf = async (slugOf: string) =>
+      (
+        await owner.query<{ id: Id<'Brand'> }>('SELECT id FROM catalog.brands WHERE slug = $1', [
+          slugOf,
+        ])
+      ).rows[0]!.id;
+    const brandId = await idOf(slug);
+    const draftId = await idOf(draftSlug);
+    const lonely = await idOf(await brand('active', 'No Live Products'));
+    const tiles = await run(
+      market,
+      () => brands.liveBrandsByIds(market, [brandId, draftId, lonely]),
+      true,
+    );
+    expect(tiles.map((tile) => [tile.id, tile.slug, tile.name])).toEqual([
+      [brandId, slug, 'Live Brand'],
+    ]);
+    const unbranded = await product(market, SPEC);
+    await offer(market, unbranded.productId, true);
+    const brandOf = await run(
+      market,
+      () =>
+        brands.brandIdsOfLiveProducts(market, [
+          live.productId,
+          unlisted.productId,
+          foreign.productId,
+          unbranded.productId,
+        ]),
+      true,
+    );
+    expect([...brandOf]).toEqual([[live.productId, brandId]]);
+    expect([
+      ...(await run(other, () => brands.brandIdsOfLiveProducts(other, [foreign.productId]), true)),
+    ]).toEqual([[foreign.productId, brandId]]);
   });
 
   it('leaves out a variant that is proposed or retired in the registry', async () => {

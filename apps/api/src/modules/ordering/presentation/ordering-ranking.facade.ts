@@ -2,6 +2,7 @@ import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { BestSellingOffersQuery } from '../application/use-cases/best-selling-offers.use-case';
 import type { BoughtTogetherQuery } from '../application/use-cases/bought-together.use-case';
 import type { SalesRankedOffersQuery } from '../application/use-cases/sales-ranked-offers.use-case';
+import type { SalesRankedOffersSystemQuery } from '../application/use-cases/sales-ranked-offers-system.use-case';
 import type { OrderingRankingFacade, SalesRankPeriod } from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to the use case, so the gate runs. */
@@ -10,6 +11,7 @@ export class OrderingRankingFacadeImplementation implements OrderingRankingFacad
     private readonly bestSelling: BestSellingOffersQuery,
     private readonly boughtTogetherQuery: BoughtTogetherQuery,
     private readonly salesRanked: SalesRankedOffersQuery,
+    private readonly salesRankedSystem: SalesRankedOffersSystemQuery,
   ) {}
 
   bestSellingOffers(context: CallContext, request: { readonly limit: number }) {
@@ -31,6 +33,9 @@ export class OrderingRankingFacadeImplementation implements OrderingRankingFacad
       readonly limit: number;
     },
   ) {
-    return this.salesRanked.execute(context, request);
+    // The one decision of the facade: which of the pair (the anonymous rule never admits the system
+    // actor; search's showcase health job runs as it). The gate still checks the rule.
+    const useCase = context.actor.kind === 'system' ? this.salesRankedSystem : this.salesRanked;
+    return useCase.execute(context, request);
   }
 }

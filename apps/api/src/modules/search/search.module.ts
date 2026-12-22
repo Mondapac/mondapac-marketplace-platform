@@ -33,6 +33,7 @@ import {
   PRODUCT_RATING_SOURCE,
 } from './application/ports/product-rating';
 import { BRAND_PRODUCTS } from './application/ports/brand-products';
+import { SHOWCASE_TILES } from './application/ports/showcase-tiles';
 import { STORE_RESOLVER } from './application/ports/store-resolver';
 import { PERSONAL_SIGNALS } from './application/ports/personal-signals';
 import { PUBLIC_VISIBILITY } from './application/ports/public-visibility';
@@ -91,6 +92,8 @@ import {
 } from './presentation/showcase.controller';
 import { ListShowcases } from './application/use-cases/list-showcases.use-case';
 import { PreviewShowcase } from './application/use-cases/preview-showcase.use-case';
+import { CheckShowcaseHealth } from './application/use-cases/check-showcase-health.use-case';
+import { checkShowcaseHealthJob } from './presentation/jobs/check-showcase-health.job';
 import type { ShowcaseDependencies } from './application/showcase-dependencies';
 import {
   SALES_RANKS,
@@ -229,6 +232,7 @@ const SHOWCASE_PORTS: readonly [keyof ShowcaseDependencies, InjectionToken][] = 
   ['ranks', SALES_RANKS],
   ['brands', BRAND_PRODUCTS],
   ['documents', SHOWCASE_DOCUMENTS_READER],
+  ['tiles', SHOWCASE_TILES],
   ['cache', SHOWCASE_CACHE],
   ['clock', CLOCK],
 ];
@@ -396,6 +400,7 @@ function productDetailProvider<U>(
     shelfProvider(ListSpecials, SPECIALS_PORTS),
     shelfProvider(ListShowcases, SHOWCASE_PORTS),
     shelfProvider(PreviewShowcase, SHOWCASE_PORTS),
+    shelfProvider(CheckShowcaseHealth, SHOWCASE_PORTS),
     shelfProvider(ListBoughtTogether),
     recommendationProvider(ListForYou),
     recommendationProvider(ListForYouGuest),
@@ -457,17 +462,25 @@ function productDetailProvider<U>(
     ),
     registerJobsFrom(
       'search',
-      [RebuildOfferIndex, SyncProductRatings, ReindexOfferAttributes, PurgeZeroResultQueries],
+      [
+        RebuildOfferIndex,
+        SyncProductRatings,
+        ReindexOfferAttributes,
+        PurgeZeroResultQueries,
+        CheckShowcaseHealth,
+      ],
       (
         rebuild: RebuildOfferIndex,
         ratings: SyncProductRatings,
         reindex: ReindexOfferAttributes,
         purgeZeroResults: PurgeZeroResultQueries,
+        showcaseHealth: CheckShowcaseHealth,
       ) => [
         rebuildIndexJob(rebuild),
         syncRatingsJob(ratings),
         reindexAttributesJob(reindex),
         purgeZeroResultQueriesJob(purgeZeroResults),
+        checkShowcaseHealthJob(showcaseHealth),
       ],
     ),
   ],

@@ -664,6 +664,7 @@ model StorefrontShowcase {
   liveVersion    StorefrontShowcaseVersion?    @relation("ShowcaseLive", fields: [marketId, id, liveVersionId], references: [marketId, showcaseId, id], onDelete: Restrict, onUpdate: Restrict)
   draftVersion   StorefrontShowcaseVersion?    @relation("ShowcaseDraft", fields: [marketId, id, draftVersionId], references: [marketId, showcaseId, id], onDelete: Restrict, onUpdate: Restrict)
   placements     StorefrontShowcasePlacement[]
+  health         StorefrontShowcaseHealth?
 
   /// The foreign-key target of the versions and placements.
   @@unique([marketId, id])
@@ -726,6 +727,29 @@ model StorefrontShowcaseVersionItem {
   @@index([marketId, targetType, targetId])
   @@index([marketId, showcaseId, versionId])
   @@map("showcase_version_items")
+  @@schema("storefront")
+}
+
+/// What a live showcase showed buyers at the last check of search's 15-minute health job
+/// (design v5, section 5): its source, its fallback or nothing (hidden, with the reason). The job
+/// replaces a Market's rows in one unit. Counts only.
+model StorefrontShowcaseHealth {
+  marketId     String             @map("market_id") @db.VarChar(8)
+  tenantId     String             @map("tenant_id")
+  showcaseId   String             @map("showcase_id") @db.Uuid
+  /// The live version and state counter that were checked; a newer one makes the row stale.
+  versionId    String             @map("version_id") @db.Uuid
+  stateCounter Int                @map("state_counter")
+  /// source, fallback or hidden (CHECK).
+  shown        String
+  /// too-few or source-unavailable exactly when hidden (CHECK).
+  reason       String?
+  itemCount    Int                @map("item_count") @db.SmallInt
+  checkedAt    DateTime           @map("checked_at") @db.Timestamptz(6)
+  showcase     StorefrontShowcase @relation(fields: [marketId, showcaseId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, showcaseId])
+  @@map("showcase_health")
   @@schema("storefront")
 }
 

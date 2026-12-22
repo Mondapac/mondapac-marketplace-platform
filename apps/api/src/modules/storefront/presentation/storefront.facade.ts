@@ -1,23 +1,45 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { LiveShowcasesToCheck } from '../application/use-cases/live-showcases-to-check.use-case';
+import type { RecordShowcaseHealth } from '../application/use-cases/record-showcase-health.use-case';
+import type { ViewLiveShowcasesSystem } from '../application/use-cases/view-live-showcases-system.use-case';
 import type { ViewLiveShowcases } from '../application/use-cases/view-live-showcases.use-case';
 import type { ViewServedPlacements } from '../application/use-cases/view-served-placements.use-case';
-import type { StorefrontFacade } from '../contracts/storefront.facade';
+import type { ShowcaseHealthReport, StorefrontFacade } from '../contracts/storefront.facade';
+
+/** The use cases behind {@link StorefrontFacadeImplementation}. */
+export interface StorefrontFacadeUseCases {
+  readonly servedPlacements: ViewServedPlacements;
+  readonly liveShowcases: ViewLiveShowcases;
+  readonly liveShowcasesSystem: ViewLiveShowcasesSystem;
+  readonly liveShowcasesToCheck: LiveShowcasesToCheck;
+  readonly recordShowcaseHealth: RecordShowcaseHealth;
+}
 
 /**
  * The implementation of {@link StorefrontFacade}: each method passes the caller's `CallContext`
  * unchanged to one use case through `execute`, so the gate runs.
  */
 export class StorefrontFacadeImplementation implements StorefrontFacade {
-  constructor(
-    private readonly servedPlacementsOf: ViewServedPlacements,
-    private readonly liveShowcasesOf: ViewLiveShowcases,
-  ) {}
+  constructor(private readonly useCases: StorefrontFacadeUseCases) {}
 
   servedPlacements(context: CallContext, pageId: Id<'StorefrontPage'>) {
-    return this.servedPlacementsOf.execute(context, { pageId });
+    return this.useCases.servedPlacements.execute(context, { pageId });
   }
 
   liveShowcases(context: CallContext, ids: readonly string[]) {
-    return this.liveShowcasesOf.execute(context, { ids });
+    // The one decision of the facade: which of the pair. The gate still checks the rule.
+    const useCase =
+      context.actor.kind === 'system'
+        ? this.useCases.liveShowcasesSystem
+        : this.useCases.liveShowcases;
+    return useCase.execute(context, { ids });
+  }
+
+  liveShowcasesToCheck(context: CallContext) {
+    return this.useCases.liveShowcasesToCheck.execute(context, {});
+  }
+
+  recordShowcaseHealth(context: CallContext, reports: readonly ShowcaseHealthReport[]) {
+    return this.useCases.recordShowcaseHealth.execute(context, { reports });
   }
 }

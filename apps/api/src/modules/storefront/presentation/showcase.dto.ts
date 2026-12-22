@@ -40,6 +40,25 @@ export class ShowcaseListRowBody extends ShowcaseSummaryBody {
   @ApiProperty({ description: 'Pages whose published version shows it.' })
   publishedPages!: number;
   @ApiProperty({ description: 'Pages whose draft holds it.' }) draftPages!: number;
+  @ApiProperty({
+    type: () => ShowcaseHealthBody,
+    nullable: true,
+    description:
+      'What buyers were shown at the last 15-minute health check of a live showcase; null when ' +
+      'not live, not checked yet, or changed since.',
+  })
+  health!: ShowcaseHealthBody | null;
+  @ApiProperty({ description: 'Live or scheduled, ending within 3 days.' }) endsSoon!: boolean;
+  @ApiProperty({ description: 'Hidden or on its fallback at the last check, or ends soon.' })
+  needsAttention!: boolean;
+}
+
+export class ShowcaseHealthBody {
+  @ApiProperty({ enum: ['source', 'fallback', 'hidden'] }) shown!: string;
+  @ApiProperty({ enum: ['too-few', 'source-unavailable'], nullable: true, type: String })
+  reason!: string | null;
+  @ApiProperty({ description: 'Items buyers saw (0 when hidden).' }) itemCount!: number;
+  @ApiProperty({ format: 'date-time' }) checkedAt!: string;
 }
 
 export class ShowcaseListBody {
@@ -56,7 +75,7 @@ export class ShowcaseListBody {
 export class ShowcaseCountsBody {
   @ApiProperty({
     type: Object,
-    description: 'all, draft, scheduled, live, paused, ended and archived.',
+    description: 'all, draft, scheduled, live, paused, ended, archived and needs-attention.',
   })
   counts!: Record<string, number>;
 }
@@ -159,6 +178,17 @@ function rowBody(view: ShowcaseListRowView): ShowcaseListRowBody {
     sourceKind: view.sourceKind,
     publishedPages: view.publishedPages,
     draftPages: view.draftPages,
+    health:
+      view.health === null
+        ? null
+        : {
+            shown: view.health.shown,
+            reason: view.health.reason,
+            itemCount: view.health.itemCount,
+            checkedAt: view.health.checkedAt.toString(),
+          },
+    endsSoon: view.endsSoon,
+    needsAttention: view.needsAttention,
   };
 }
 

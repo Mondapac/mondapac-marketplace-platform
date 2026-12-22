@@ -29,34 +29,46 @@ const server = createServer((req, res) => {
 }).listen(0);
 const port = server.address().port;
 const { chromium } = createRequire(import.meta.url)('playwright');
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+// name, category number, steps to reach the state
 const shots = [
-  ['13-hide-375', 2, 'Hide'],
-  ['14-change-url-name-375', 2, 'Change URL name'],
-  ['15-add-child-375', 2, 'Add child'],
-  ['16-discard-375', 3, 'Discard'],
+  ['details-unsaved', 2, async (p) => p.getByLabel('Name (English)').fill('Long grain rice')],
+  ['more-menu', 1, async (p) => p.getByRole('button', { name: 'More actions for Pantry' }).click()],
+  ['hidden-parent', 5, async () => {}],
+  [
+    'leave-dialog',
+    2,
+    async (p) => {
+      await p.getByLabel('Name (English)').fill('Long grain rice');
+      await p.getByRole('tab', { name: 'Products' }).click();
+      await p.getByRole('dialog').waitFor();
+    },
+  ],
+  ['merged', 7, async () => {}],
 ];
-for (const scheme of ['light', 'dark']) {
-  for (const [name, n, button] of shots) {
-    const ctx = await browser.newContext({
-      viewport: { width: 375, height: 700 },
-      colorScheme: scheme,
-      deviceScaleFactor: 2,
-    });
-    const page = await ctx.newPage();
-    await page.goto(`http://localhost:${port}/?n=${n}`);
-    await page.evaluate(
-      (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
-      scheme,
-    );
-    await page.getByRole('button', { name: button, exact: true }).click();
-    await page.getByRole('dialog').waitFor();
-    const over = await page.evaluate(
-      () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
-    );
-    console.log(name, scheme, 'horizontal overflow:', over);
-    await page.screenshot({ path: join(out, `${name}-${scheme}.png`) });
-    await ctx.close();
+for (const width of [375, 768, 1280]) {
+  for (const scheme of ['light', 'dark']) {
+    for (const [name, n, steps] of shots) {
+      const ctx = await browser.newContext({
+        viewport: { width, height: width === 375 ? 800 : 900 },
+        colorScheme: scheme,
+      });
+      const page = await ctx.newPage();
+      await page.goto(`http://localhost:${port}/?n=${n}`);
+      await page.evaluate(
+        (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
+        scheme,
+      );
+      await page.getByRole('heading', { level: 1 }).waitFor();
+      await steps(page);
+      await page.waitForTimeout(150);
+      const over = await page.evaluate(
+        () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
+      );
+      console.log(name, width, scheme, 'horizontal overflow:', over);
+      await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`) });
+      await ctx.close();
+    }
   }
 }
 await browser.close();

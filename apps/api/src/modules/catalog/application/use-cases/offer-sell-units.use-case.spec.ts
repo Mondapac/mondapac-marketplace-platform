@@ -64,6 +64,8 @@ describe.each(TEST_MARKETS)('offerSellUnits in market %s', (code) => {
     dietFacts: undefined as never,
     dietFactsSystem: undefined as never,
     brandProductIds: undefined as never,
+    showcaseBrands: undefined as never,
+    showcaseBrandsSystem: undefined as never,
     publishedProduct: undefined as never,
     publishedProductImages: undefined as never,
     pendingProductRevisions: undefined as never,
