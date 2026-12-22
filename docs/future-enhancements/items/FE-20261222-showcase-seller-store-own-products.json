@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-seller-store-own-products",
+  "area": "storefront",
+  "title": "Seller store showcase of that seller's products",
+  "desc": "The seller store draws the showcases of its below-header slot like any page, but the public read takes only ids and a category, so a 'this page' source shows nothing there. Add a page seller to GET search/showcases (cache key, rule) so one showcase shows each store's own products.",
+  "src": "Showcases phase 4, design v5 section 6; build brief handoffs/showcases/build-brief.md",
+  "date": "2026-12-22",
+  "trig": "When john wants one showcase for every seller store",
+  "prio": "متوسط",
+  "status": "موکول"
+}

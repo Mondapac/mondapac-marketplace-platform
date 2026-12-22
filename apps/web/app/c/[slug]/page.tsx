@@ -31,6 +31,7 @@ import {
   ResultsHead,
   type Crumb,
 } from '../../../src/catalog/results.tsx';
+import { LoadedShowcases } from '../../../src/home/loaded-showcases.tsx';
 import { findProductsThrough } from '../../../src/catalog/through.ts';
 import { maxThroughOf } from '../../../src/catalog/listing-settings.ts';
 import { loadListingSettings } from '../../../src/catalog/listing-settings-source.ts';
@@ -268,6 +269,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           </Link>
         ) : null}
       </ResultsHead>
+      <LoadedShowcases page="category" slot="top" categorySlug={current.code} />
       {live && !(empty && !filtered) ? (
         <>
           <LiveListingFilters
@@ -342,6 +344,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           )
         }
       />
+      <LoadedShowcases page="category" slot="bottom" categorySlug={current.code} />
     </>
   );
 }

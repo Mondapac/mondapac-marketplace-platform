@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
+import { LoadedShowcases } from '../../../src/home/loaded-showcases.tsx';
 import { loadFoodNames, loadProductFood } from '../../../src/product/food-facts-source.ts';
 import { ProductLoading, ProductPage } from '../../../src/product/product-page.tsx';
 import { loadProductReviews } from '../../../src/reviews/reviews-source.ts';
@@ -155,6 +156,12 @@ async function ProductContent({
         fromStoreLink={fromStoreLink}
         food={food}
         {...(foodNames === undefined ? {} : { foodNames })}
+      />
+      {/* "This page" showcases read the product's own category (showcases phase 4). */}
+      <LoadedShowcases
+        page="product"
+        slot="below"
+        {...(category === undefined ? {} : { categorySlug: category.code })}
       />
     </>
   );

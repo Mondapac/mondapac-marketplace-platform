@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-deliverable-to-buyer-area",
+  "area": "storefront",
+  "title": "Showcase of products deliverable to the buyer's area",
+  "desc": "Not built: coverage is a Market ServiceArea answer only (ShippingFacade.deliversTo), the same for every seller; sellers differ by delivery method, not by area. Revisit if sellers get their own delivery area.",
+  "src": "Showcases phase 4 study, design v5 phase 4; john asked by decision card 22 Dec 2026",
+  "date": "2026-12-22",
+  "trig": "When sellers get their own delivery area or radius",
+  "prio": "پایین",
+  "status": "موکول"
+}

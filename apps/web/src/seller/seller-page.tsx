@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { arrowInReadingOrder } from '../i18n/locale.ts';
 import type { ListingSettings } from '../catalog/listing-settings.ts';
@@ -23,6 +23,7 @@ export function SellerPage({
   ratingsShown,
   backToCheckout = false,
   listing,
+  belowHeader,
 }: {
   readonly shop: SellerShop;
   readonly ratingsShown: boolean;
@@ -30,6 +31,8 @@ export function SellerPage({
   readonly backToCheckout?: boolean;
   /** How a real store's Products tab loads more, and the last page it holds. */
   readonly listing?: { readonly settings: ListingSettings; readonly through: number };
+  /** The showcases of the page's below-header slot (showcases phase 4), drawn by the route. */
+  readonly belowHeader?: ReactNode;
 }) {
   const t = useTranslations('seller');
   // A part the seller read does not know yet has no tab (never "no products" or "no certificates").
@@ -91,6 +94,7 @@ export function SellerPage({
       ) : null}
       <div className="shop">
         <SellerHead shop={shop} ratingsShown={ratingsShown} />
+        {belowHeader}
         {tabs.length === 1 ? (
           // One part known: a heading, not a tab bar with a single tab.
           <section className="shop-panel" aria-labelledby={`${id}-${tab}`}>

@@ -3,6 +3,7 @@ import { maxThroughOf } from '../../../src/catalog/listing-settings.ts';
 import { loadListingSettings } from '../../../src/catalog/listing-settings-source.ts';
 import { throughOf } from '../../../src/catalog/listing-state.ts';
 import { ClosedStoreView } from '../../../src/errors/closed-store.tsx';
+import { LoadedShowcases } from '../../../src/home/loaded-showcases.tsx';
 import { SellerPage } from '../../../src/seller/seller-page.tsx';
 import { pageMetadata, seoDescription } from '../../../src/seo/metadata.ts';
 import { SELLER_RATINGS_SHOWN } from '../../../src/storefront/features.ts';
@@ -89,6 +90,7 @@ export default async function SellerRoute({ params, searchParams }: Props) {
       ratingsShown={SELLER_RATINGS_SHOWN}
       backToCheckout={fromCheckout}
       listing={found.listing}
+      belowHeader={<LoadedShowcases page="seller" slot="below-header" />}
     />
   );
 }

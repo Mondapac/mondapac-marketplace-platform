@@ -82,6 +82,8 @@ const TREE = {
 vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   apiGet: (path: string): Promise<ApiRead<unknown>> => {
+    // The page's showcase slots read their own layout (showcases phase 4): none here.
+    if (path.startsWith('storefront/pages/')) return Promise.resolve({ kind: 'failed' });
     api.paths.push(path);
     if (path.startsWith('catalog/categories')) return Promise.resolve({ kind: 'ok', body: TREE });
     if (path === 'settings/public/storefront-listing')
