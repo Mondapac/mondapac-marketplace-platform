@@ -79,7 +79,9 @@ export function StoreCard({
       <ul className="slc-d">
         {(store.delivery ?? []).map((method) => (
           <li key={method}>
-            <Icon name={method === 'pickup' ? 'store' : method === 'scheduled' ? 'bag' : 'bolt'} />
+            <Icon
+              name={method === 'pickup' ? 'store' : method === 'scheduled' ? 'clock' : 'bolt'}
+            />
             {t(`delivery-${method}`)}
           </li>
         ))}
