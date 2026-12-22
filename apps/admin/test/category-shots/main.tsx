@@ -75,11 +75,55 @@ const detail = (r: (typeof rows)[number]) => ({
   },
   treeVersion: 7,
 });
-window.fetch = ((input: string) => {
-  const hit = rows.find((r) => String(input).endsWith(r.id));
-  const body = hit ? detail(hit) : tree;
-  return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
-}) as typeof fetch;
+const nuts = [
+  'almond',
+  'brazil-nut',
+  'cashew',
+  'hazelnut',
+  'macadamia',
+  'pecan',
+  'pine-nut',
+  'pistachio',
+  'walnut',
+];
+const preset = {
+  categoryId: id(2),
+  offered: [...nuts, 'peanut', 'milk', 'egg', 'fish', 'crustacean', 'mollusc', 'soy'],
+  groups: { 'tree-nuts': nuts },
+  own: { contains: [], mayContain: [] },
+  effective: {
+    categoryId: id(1),
+    contains: ['fish'],
+    mayContain: ['crustacean', 'mollusc'],
+    inherited: true,
+  },
+};
+const reply = (url: string): unknown => {
+  if (url.endsWith('/allergen-preset')) return preset;
+  if (url.endsWith('/age-rules'))
+    return {
+      categoryId: id(2),
+      regions: ['NSW', 'QLD'],
+      own: [],
+      effective: [{ regionCode: null, minimumAge: 18, categoryId: id(2), inherited: false }],
+    };
+  if (url.includes('/impact'))
+    return {
+      products: 5,
+      directProducts: 5,
+      offers: 9,
+      listedOffers: 8,
+      offersWithActiveTag: 0,
+      descendants: 1,
+      complete: true,
+    };
+  const hit = rows.find((r) => url.endsWith(r.id));
+  return hit ? detail(hit) : tree;
+};
+window.fetch = ((input: string) =>
+  Promise.resolve(
+    new Response(JSON.stringify(reply(String(input))), { status: 200 }),
+  )) as typeof fetch;
 
 const target = Number(new URLSearchParams(location.search).get('n') ?? '2');
 createRoot(document.getElementById('root')!).render(

@@ -46,9 +46,50 @@ const shots = [
   ],
   ['merged', 7, async () => {}],
 ];
-for (const width of [375, 768, 1280]) {
+const phase2 = [
+  [
+    'allergen-follows-parent',
+    2,
+    async (p) => {
+      await p.getByRole('tab', { name: 'Product rules' }).click();
+      await p.getByText('Follows Pantry').waitFor();
+    },
+  ],
+  [
+    'allergen-own-picker',
+    2,
+    async (p) => {
+      await p.getByRole('tab', { name: 'Product rules' }).click();
+      await p.getByRole('button', { name: 'Set for this category' }).click();
+      await p.getByRole('button', { name: 'Add to "May contain"' }).click();
+      await p.getByLabel('Tree nuts (all 9)').check();
+      await p.getByLabel('Fish', { exact: true }).check();
+    },
+  ],
+  [
+    'allergen-own-saved-rows',
+    2,
+    async (p) => {
+      await p.getByRole('tab', { name: 'Product rules' }).click();
+      await p.getByRole('button', { name: 'Set for this category' }).click();
+      await p.getByRole('button', { name: 'Add to "May contain"' }).click();
+      await p.getByLabel('Tree nuts (all 9)').check();
+      await p.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+    },
+  ],
+  [
+    'products-tab',
+    2,
+    async (p) => {
+      await p.getByRole('tab', { name: 'Products' }).click();
+      await p.getByRole('link', { name: 'View products' }).waitFor();
+    },
+  ],
+];
+const set = process.argv[3] === 'phase2' ? phase2 : shots;
+for (const width of set === phase2 ? [375, 1280] : [375, 768, 1280]) {
   for (const scheme of ['light', 'dark']) {
-    for (const [name, n, steps] of shots) {
+    for (const [name, n, steps] of set) {
       const ctx = await browser.newContext({
         viewport: { width, height: width === 375 ? 800 : 900 },
         colorScheme: scheme,
