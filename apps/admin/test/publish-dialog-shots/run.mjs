@@ -71,7 +71,7 @@ for (const scheme of process.env.SCHEMES?.split(',') ?? ['light', 'dark']) {
       );
       await ready(page);
       await page.waitForTimeout(250);
-      await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`) });
+      await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`), fullPage: true });
       await ctx.close();
     }
   }

@@ -134,7 +134,9 @@ function refusedShowcase(
  * live in one unit. Each ticked showcase must be one the page's draft shows; the claim terms are
  * matched for each before the write unit (the certification facade opens a unit of its own), then
  * inside it the page publishes first (its checks lock the showcases it names) and each showcase
- * after, in the order ticked. Navigation is never published here (it holds no showcases).
+ * after, in id order (a fixed lock order). Every audit row and event of the publish carries the
+ * request's correlation id, which ties the page and its showcases together. Navigation is never
+ * published here (it holds no showcases).
  */
 export async function publishPageWithShowcases(
   deps: StorefrontDependencies,
@@ -168,7 +170,10 @@ export async function publishPageWithShowcases(
     if (!published.ok) return published;
     // Only a showcase the published draft shows: a tick is never a way to publish another one.
     const onPage = new Set(showcaseRefs(published.value.placements).map((one) => one.showcaseId));
-    for (const one of prepared) {
+    // Locked in id order, whatever the order ticked: two publishes that share showcases never
+    // wait on each other's locks in opposite orders (Hassan, PR 2098).
+    const byId = [...prepared].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    for (const one of byId) {
       if (!onPage.has(one.id)) {
         return err(refusedShowcase(one.id, null, { code: 'storefront.showcase-not-found' }));
       }

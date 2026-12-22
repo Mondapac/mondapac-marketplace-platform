@@ -1691,6 +1691,34 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
         });
       });
 
+      it('keeps the legal page rules: the second admin and the fresh code', async () => {
+        const first = await draftShowcase('Iftar favourites');
+        const text = {
+          module: 'text-block',
+          config: { blocks: [{ type: 'paragraph', spans: [{ text: 'Privacy.' }] }] },
+        };
+        await value(
+          run(AddStorefrontModule, publisher, { page: 'privacy', slot: 'body', body: text }),
+        );
+        // The publisher changed this legal draft: refused before any showcase is looked at.
+        expect(await errorOf(publishWith(publisher, 'privacy', [tick(first)]))).toEqual({
+          code: 'storefront.page-own-draft',
+        });
+        expect(await stateOf(first.id)).toMatchObject({ state: 'draft' });
+        expect(spent).toEqual([]);
+      });
+
+      it('refuses an unknown field inside a showcase tick', async () => {
+        const first = await draftShowcase('Iftar favourites');
+        await value(addTo('main', first.id));
+        expect(
+          await errorOf(publishWith(publisher, 'home', [{ ...tick(first), state: 'live' }])),
+        ).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'showcases.0.state', code: 'unknown-field' }],
+        });
+      });
+
       it('checks the body: at least one showcase, no repeats, at most 8, reviewed drafts only', async () => {
         const first = await draftShowcase('Iftar favourites');
         await value(addTo('main', first.id));

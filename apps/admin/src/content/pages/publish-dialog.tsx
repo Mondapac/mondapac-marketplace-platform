@@ -276,6 +276,9 @@ function ShowcasesSection({
                   <span className="break-words">{row.name ?? p('showcase-unknown')}</span>
                   {row.status === null ? null : <ShowcaseStatusBadge status={row.status} />}
                 </p>
+                {row.kind === 'publishable' && row.status !== 'draft' ? (
+                  <p className="text-sm text-fg-muted">{p('live-changes')}</p>
+                ) : null}
                 {row.kind === 'publishable' && access.publish ? (
                   <CheckboxRow
                     label={p('publish-together')}

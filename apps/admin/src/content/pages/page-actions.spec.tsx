@@ -138,7 +138,7 @@ describe('publish', () => {
     call.mockResolvedValue(ok);
     mount();
     press('Publish');
-    expect(screen.getByText('Buyers will see the draft at /l/ramadan.')).toBeTruthy();
+    expect(screen.getByText('Buyers will see this version at /l/ramadan.')).toBeTruthy();
     expect(call).not.toHaveBeenCalled();
     inDialog('Publish');
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
