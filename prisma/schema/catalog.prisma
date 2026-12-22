@@ -132,6 +132,10 @@ model CatalogProduct {
   dietReviews          CatalogProductDietReview[]
   foodVerification     CatalogProductFoodVerification?
   dietReports          CatalogProductDietReport[]
+  /// The related products an admin picked for this product's page (related products phase 5).
+  pickedLinks          CatalogProductLink[]              @relation("ProductLinkFrom")
+  /// The products whose page picked this one.
+  pickedBy             CatalogProductLink[]              @relation("ProductLinkTo")
 
   /// The target of composite foreign keys (C3).
   @@unique([marketId, id])
@@ -3019,5 +3023,31 @@ model CatalogOfferChecklistTick {
 
   @@id([marketId, offerId, itemId])
   @@map("offer_review_checklist_ticks")
+  @@schema("catalog")
+}
+
+/// A related product an admin picked for a PLATFORM product's page (related products phase 5,
+/// showcase source `picked`). Hand-ordered, at most 12 per product: `position` 0 to 11 is unique
+/// per product (CHECKs and the unique in the migration), so the cap holds by construction. A link
+/// is never to the product itself (CHECK). The list is replaced as a whole; a linked product that
+/// is no longer sellable is skipped when read, never deleted. Kept apart from the computed
+/// `ordering.product_pairs`. The CHECKs and the grants are hand-written in the migration.
+model CatalogProductLink {
+  marketId        String         @map("market_id") @db.VarChar(8)
+  tenantId        String         @map("tenant_id")
+  productId       String         @map("product_id") @db.Uuid
+  linkedProductId String         @map("linked_product_id") @db.Uuid
+  position        Int            @db.SmallInt
+  createdBy       String         @map("created_by") @db.Uuid
+  createdAt       DateTime       @map("created_at") @db.Timestamptz(6)
+  product         CatalogProduct @relation("ProductLinkFrom", fields: [marketId, productId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  linkedProduct   CatalogProduct @relation("ProductLinkTo", fields: [marketId, linkedProductId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, productId, linkedProductId])
+  /// One link per place in a product's list; with the position CHECK, at most 12.
+  @@unique([marketId, productId, position])
+  /// The foreign key to the linked product, read when that product is checked.
+  @@index([marketId, linkedProductId])
+  @@map("product_links")
   @@schema("catalog")
 }

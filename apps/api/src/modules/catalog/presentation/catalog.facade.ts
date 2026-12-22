@@ -16,6 +16,8 @@ import type { PublishedProductQuery } from '../application/use-cases/published-p
 import type { BrandProductIdsQuery } from '../application/use-cases/brand-product-ids.use-case';
 import type { ShowcaseBrandsQuery } from '../application/use-cases/showcase-brands.use-case';
 import type { ShowcaseBrandsSystemQuery } from '../application/use-cases/showcase-brands-system.use-case';
+import type { PickedProductsQuery } from '../application/use-cases/picked-products.use-case';
+import type { PickedProductsSystemQuery } from '../application/use-cases/picked-products-system.use-case';
 import type { PublishedProductImagesQuery } from '../application/use-cases/published-product-images.use-case';
 import type { PendingProductRevisionsQuery } from '../application/use-cases/pending-product-revisions.use-case';
 import type { ProductsForLinkingQuery } from '../application/use-cases/products-for-linking.use-case';
@@ -60,6 +62,8 @@ export interface CatalogFacadeUseCases {
   readonly brandProductIds: BrandProductIdsQuery;
   readonly showcaseBrands: ShowcaseBrandsQuery;
   readonly showcaseBrandsSystem: ShowcaseBrandsSystemQuery;
+  readonly pickedProducts: PickedProductsQuery;
+  readonly pickedProductsSystem: PickedProductsSystemQuery;
   readonly publishedProductImages: PublishedProductImagesQuery;
   readonly pendingProductRevisions: PendingProductRevisionsQuery;
   readonly sellerProductOwners: SellerProductOwnersQuery;
@@ -216,6 +220,18 @@ export class CatalogFacadeImplementation implements CatalogFacade {
         ? this.useCases.showcaseBrandsSystem
         : this.useCases.showcaseBrands;
     return useCase.execute(context, input);
+  }
+
+  pickedProducts(
+    context: CallContext,
+    productId: string,
+  ): Promise<Result<readonly Id<'Product'>[], AccessDenied | CatalogUnavailable>> {
+    // The one decision of the facade: which of the pair. The gate still checks the rule.
+    const useCase =
+      context.actor.kind === 'system'
+        ? this.useCases.pickedProductsSystem
+        : this.useCases.pickedProducts;
+    return useCase.execute(context, { productId });
   }
 
   publishedProductImages(

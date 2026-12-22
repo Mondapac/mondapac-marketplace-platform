@@ -203,6 +203,8 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "catalog.pending-product-revisions", "rule": "system" },
+  { "name": "catalog.picked-products", "rule": "anonymous" },
+  { "name": "catalog.picked-products-system", "rule": "system" },
   { "name": "catalog.platform-import-purge", "rule": "system" },
   { "name": "catalog.platform-import-run", "rule": "system" },
   { "name": "catalog.products-for-linking", "rule": "anonymous" },

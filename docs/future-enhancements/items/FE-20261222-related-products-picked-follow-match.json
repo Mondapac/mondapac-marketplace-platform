@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-related-products-picked-follow-match",
+  "area": "catalog",
+  "title": "Picked related products follow a product match (merge)",
+  "desc": "When a duplicate product is matched into another (status matched, matched_into_product_id), move its picked related products and the links that point to it onto the surviving product, dropping duplicates, self links and anything past 12. No match use case exists yet, so today a matched product's list is closed and a link to it is only skipped when read.",
+  "src": "docs/modules/catalog/notes.md",
+  "date": "2026-12-22",
+  "trig": "When the product match (merge) use case is built",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -328,6 +328,9 @@ export type ShowcaseBrandsAnswer =
   | { readonly kind: 'product-brands'; readonly brands: ReadonlyMap<Id<'Product'>, Id<'Brand'>> }
   | { readonly kind: 'brand-products'; readonly products: BrandProductIds };
 
+/** The most ids {@link CatalogFacade.pickedProducts} answers (the cap of a product's list). */
+export const MAX_PICKED_PRODUCTS = 12;
+
 /** The most photos a product page shows (the library limit of a product is the same). */
 export const MAX_PUBLISHED_IMAGES = 8;
 
@@ -598,6 +601,19 @@ export interface CatalogFacade {
     context: CallContext,
     input: ShowcaseBrandsInput,
   ): Promise<Result<ShowcaseBrandsAnswer, AccessDenied | CatalogValidationFailed>>;
+
+  /**
+   * The related products an admin picked for a product's page (related products phase 5, showcase
+   * source `picked`): ids in the admin's order, at most {@link MAX_PICKED_PRODUCTS}; only
+   * published, not paused products, and none when the product itself is not. A malformed, unknown
+   * or other-Market id is the same empty answer. An `anonymous` / `system` pair like
+   * {@link showcaseBrands}: `catalog.picked-products` and `catalog.picked-products-system`. Search
+   * still keeps only products with a sellable Offer. In-process only.
+   */
+  pickedProducts(
+    context: CallContext,
+    productId: string,
+  ): Promise<Result<readonly Id<'Product'>[], AccessDenied | CatalogUnavailable>>;
 
   /**
    * The photos of each requested product's PUBLISHED revision, in the revision's order, at most
