@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-stats-beacon-rate-class",
+  "area": "infra",
+  "title": "Own rate class for the showcase and block beacons",
+  "desc": "POST engagement/showcases (and engagement/blocks) use the shared default rate class. Give the beacons their own class and per-minute limit so heavy pages never eat the visitor's limit for other routes.",
+  "src": "Showcases phase 5 (view and click stats), build brief handoffs/showcases/build-brief.md",
+  "date": "2026-12-22",
+  "trig": "Before high traffic, or if a 429 shows on a beacon in production",
+  "prio": "متوسط",
+  "status": "موکول"
+}

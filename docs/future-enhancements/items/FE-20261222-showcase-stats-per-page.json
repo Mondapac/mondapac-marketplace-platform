@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-stats-per-page",
+  "area": "storefront",
+  "title": "Showcase stats per page",
+  "desc": "Today a showcase's views and clicks are counted per showcase and day, wherever it is placed. Add a page part (home, category, product...) so an admin sees which page brings the clicks. Needs the page key in the beacon and a new key column.",
+  "src": "Showcases phase 5 (view and click stats), build brief handoffs/showcases/build-brief.md",
+  "date": "2026-12-22",
+  "trig": "When an admin asks which page a showcase works best on",
+  "prio": "پایین",
+  "status": "موکول"
+}

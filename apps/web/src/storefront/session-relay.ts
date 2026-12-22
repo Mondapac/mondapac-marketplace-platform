@@ -97,6 +97,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The buyer reports a mistake in a product's diet and allergen facts (body `{ productId,
     // reason }`; diet and allergen plan section 8).
     'catalog/food-facts/reports',
+    // Showcases shown or clicked on the page (showcases phase 5): aggregate counts only. Crosses
+    // with no cookie at all (scope 'none'); the API reads none either.
+    'engagement/showcases',
   ]),
   PUT: new Set([
     // The customer's own display name and storefront look (buyer account backend).
@@ -364,6 +367,8 @@ const FORWARDED_REQUEST_HEADERS = [
   'sec-fetch-site',
   'x-csrf-token',
   'user-agent',
+  // Global Privacy Control: the showcase counts count nothing when the browser sends it.
+  'sec-gpc',
 ] as const;
 
 /** Response headers that cross back to the browser (Set-Cookie is handled on its own). */
@@ -407,6 +412,7 @@ export function sessionCookieNames(marketId: string): {
  * cookies a sign-in sets).
  */
 function allowedNames(marketId: string, scope: CookieScope): readonly string[] {
+  if (scope === 'none') return [];
   const names = sessionCookieNames(marketId);
   if (scope === 'assistant') return [names.session, names.assistantGuest];
   if (scope === 'code') return [names.code];
@@ -415,7 +421,10 @@ function allowedNames(marketId: string, scope: CookieScope): readonly string[] {
   return [names.session, names.guestCart];
 }
 
-export type CookieScope = 'session' | 'assistant' | 'code' | 'social';
+export type CookieScope = 'session' | 'assistant' | 'code' | 'social' | 'none';
+
+/** Paths that carry no cookie either way: anonymous, aggregate counts (showcases phase 5). */
+const COOKIELESS_TARGETS: ReadonlySet<string> = new Set(['engagement/showcases']);
 
 /** The `name=value` pairs of a Cookie header. */
 function cookiePairs(header: string | null): { name: string; pair: string }[] {
@@ -670,7 +679,9 @@ export async function relaySession(
     ? 'assistant'
     : CODE_TARGETS.has(target)
       ? 'code'
-      : 'session';
+      : COOKIELESS_TARGETS.has(target)
+        ? 'none'
+        : 'session';
   // What is logged: the route, never the conversation id.
   const orderRead = isOrderStatusRead(request.method, path);
   const logged =

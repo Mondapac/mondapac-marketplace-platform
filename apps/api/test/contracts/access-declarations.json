@@ -530,11 +530,13 @@
   },
   { "name": "engagement.purge-expired-block-counts", "rule": "system" },
   { "name": "engagement.purge-expired-events", "rule": "system" },
+  { "name": "engagement.purge-expired-showcase-counts", "rule": "system" },
   { "name": "engagement.recent-views", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "engagement.recent-views-guest", "rule": "anonymous" },
   { "name": "engagement.record-block-events", "rule": "anonymous" },
   { "name": "engagement.record-event", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "engagement.record-guest-event", "rule": "anonymous" },
+  { "name": "engagement.record-showcase-events", "rule": "anonymous" },
   {
     "name": "engagement.set-personalization",
     "rule": "own-resources",
