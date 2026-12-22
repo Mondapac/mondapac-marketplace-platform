@@ -200,7 +200,7 @@ export class ResetPassword extends UseCase<
     // 2. The rules, then the hash outside any unit (HF12).
     const checked = checkNewPassword(
       input.password,
-      policy.passwordRules(market),
+      policy.passwordRules(market, population),
       { email: account.state.email.normalized, displayName: account.state.displayName },
       (comparable) => this.deps.commonPasswords.isCommon(comparable),
     );

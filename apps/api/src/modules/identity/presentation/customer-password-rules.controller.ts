@@ -6,9 +6,9 @@ import { Call } from '../../../platform/call-context/call-context.decorator';
 import { RoutePopulation } from '../../../platform/call-context/route-population.decorator';
 import { ViewPasswordRules } from '../application/use-cases/view-password-rules.use-case';
 
-/** The request Market's password length rule (identity design 6.5). */
+/** The request Market's customer password length rule (identity design 6.5). */
 export class PasswordRulesBody {
-  @ApiProperty({ description: 'Fewest characters, counted after Unicode NFKC', example: 15 })
+  @ApiProperty({ description: 'Fewest characters, counted after Unicode NFKC', example: 10 })
   minLength!: number;
 
   @ApiProperty({ description: 'Most characters, counted after Unicode NFKC', example: 128 })
@@ -30,8 +30,9 @@ export class CustomerPasswordRulesController {
 
   @Get()
   @ApiOperation({
-    summary: "The Market's password length rule (public)",
-    description: 'No session needed. The same numbers the sign-up and password changes check.',
+    summary: "The Market's customer password length rule (public)",
+    description:
+      'No session needed. The same numbers customer sign-up, reset and password change check.',
   })
   @ApiOkResponse({ type: PasswordRulesBody })
   async rules(

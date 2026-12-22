@@ -315,7 +315,7 @@ export class AcceptAdminInvitation extends UseCase<
     }
     const checked = checkNewPassword(
       input.password,
-      policy.passwordRules(market),
+      policy.passwordRules(market, 'admin'),
       { email: email.normalized, displayName: parsed.displayName },
       (comparable) => this.deps.commonPasswords.isCommon(comparable),
     );

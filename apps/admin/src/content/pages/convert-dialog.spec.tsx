@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { useState } from 'react';
@@ -12,6 +14,11 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../../api/client.ts';
 import { ConvertToShowcaseDialog } from './convert-dialog.tsx';
 import type { PageDetail, Placement } from './page-types.ts';
+
+// One body for both sides: the API spec parses this same file (test/fixtures).
+const placementBody: unknown = JSON.parse(
+  readFileSync(join(process.cwd(), '../../test/fixtures/showcase-placement-body.json'), 'utf8'),
+);
 
 const call = vi.mocked(callApi);
 const SHOWCASE = '0190a000-0000-7000-8000-0000000000a1';
@@ -306,9 +313,44 @@ describe('convert in a place that holds as many as it takes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Convert' }));
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(run.mock.calls.map((one: unknown[]) => one[0] as string)).toEqual(['DELETE', 'POST']);
-    expect(run.mock.calls[1]?.[2]).toEqual({
-      module: 'showcase',
-      config: { showcaseId: SHOWCASE },
+    expect(run.mock.calls[1]?.[2]).toEqual(placementBody);
+  });
+
+  it('keeps going after a failed add that followed the removal', async () => {
+    slotMax = 1;
+    const strip: Placement = {
+      id: 'strip-1',
+      module: 'category-circles',
+      enabled: true,
+      config: { categoryIds: ['c1', 'c2', 'c3', 'c4'] },
+    };
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { id: SHOWCASE, draft: { config: { title: null, limit: 8, minimum: 4 } } },
     });
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { id: SHOWCASE } });
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, page: pageWith([]) })
+      .mockResolvedValueOnce({ ok: false })
+      .mockResolvedValueOnce({ ok: true, page: pageWith([NEW_PLACEMENT]) });
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <OnlyStrip run={run} strip={strip} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Convert' }));
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(2));
+    expect(router.push).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Convert' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    // The showcase and its content were made once; only the add was tried again.
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(run.mock.calls.map((one: unknown[]) => one[0] as string)).toEqual([
+      'DELETE',
+      'POST',
+      'POST',
+    ]);
   });
 });

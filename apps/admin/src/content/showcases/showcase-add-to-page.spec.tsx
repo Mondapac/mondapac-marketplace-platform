@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +11,11 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
 import { ShowcaseAddToPageDialog } from './showcase-add-to-page.tsx';
+
+// One body for both sides: the API spec parses this same file (test/fixtures).
+const placementBody: unknown = JSON.parse(
+  readFileSync(join(process.cwd(), '../../test/fixtures/showcase-placement-body.json'), 'utf8'),
+);
 
 const call = vi.mocked(callApi);
 const SHOWCASE = '0190a000-0000-7000-8000-0000000000a1';
@@ -108,10 +115,7 @@ describe('add to a page', () => {
     await screen.findByText(/Added to the page draft/u);
     const post = call.mock.calls.find((args) => args[0] === 'POST');
     expect(post?.[1]).toBe(`storefront/admin/pages/${PAGE}/slots/main/modules`);
-    expect(post?.[2]).toEqual({
-      module: 'showcase',
-      config: { showcaseId: SHOWCASE },
-    });
+    expect(post?.[2]).toEqual(placementBody);
   });
 
   it('does not add a showcase that the page draft holds already', async () => {
