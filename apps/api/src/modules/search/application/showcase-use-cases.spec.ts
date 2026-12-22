@@ -543,7 +543,8 @@ describe.each([
   it('leaves a pinned product out too, and builds again without it when the row would be short', async () => {
     documentsFor(1, 2, 3, 4);
     definitions.live_ = [live(SHOWCASE_1, config({ limit: 4 }), { pinned: [product(3)] })];
-    expect(offersOf((await list({ ids: SHOWCASE_1 }))[0])[0]).toEqual(offer(3));
+    const first = await list({ ids: SHOWCASE_1 });
+    expect(offersOf(first[0])[0]).toEqual(offer(3));
     // Four products, a row of four: removing the pin leaves three, so it is built again (not
     // cached) and shows the three left, over the minimum.
     const [view] = await list({ ids: SHOWCASE_1, product: product(3) });
