@@ -33,6 +33,8 @@ node scripts\ops-data\ops.mjs check --pilot || goto :fail
 set "OPS_LOADER_ARGS=skip"
 if /i "%MODE%"=="start" goto :run
 call :askemail
+rem The build's windows may still be open: a second API or worker beside them could not start.
+call :closewindows
 set "OPS_LOADER_ARGS=--profile pilot"
 goto :run
 

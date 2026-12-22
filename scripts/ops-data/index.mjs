@@ -153,9 +153,20 @@ if (SCENARIO.market !== market)
 
 const log = (message) => console.log(message);
 
+/** How long a slow laptop may take to build and start the worker. */
+const WORKER_START_SECONDS = 900;
+
 async function waitFor(label, check, seconds) {
-  for (let waited = 0; waited < seconds; waited += 2) {
+  const started = Date.now();
+  let nextNote = 30;
+  for (;;) {
     if (await check()) return;
+    const waited = (Date.now() - started) / 1000;
+    if (waited >= seconds) break;
+    if (waited >= nextNote) {
+      log(`  still waiting for ${label}: ${nextNote} s`);
+      nextNote += 30;
+    }
     await sleep(2000);
   }
   throw new Error(`${label} did not become ready within ${seconds} s`);
@@ -258,7 +269,13 @@ try {
   log(
     `Operational test data for ${market} (data version ${DATA_VERSION}${values.profile === undefined ? '' : `, ${values.profile} profile`}): ${only.join(', ')}`,
   );
-  await waitFor("the worker's start-up seeds (is the worker running?)", workerSeeded(db), 120);
+  // On a laptop the worker's window first waits a minute, then builds four packages while the API and
+  // three sites compile beside it: 120 s was not enough (pilot build, 22 Dec 2026).
+  await waitFor(
+    "the worker's start-up seeds (is the worker running?)",
+    workerSeeded(db),
+    WORKER_START_SECONDS,
+  );
   if (pilot)
     await waitFor(
       "the worker's catalog seed (is CATALOG_SEED_JOBS_OFF unset for the worker?)",

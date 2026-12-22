@@ -35,8 +35,11 @@ person, cannot sign in, and stays because the platform never deletes an account.
 6. Wait until the "MondaPac operational data" window says Done. It waits out the API's rate limits, so
    it takes several minutes.
 
-If that window is closed or fails: `scripts\pilot-local.bat continue`, with the same email. It creates
-only what is missing.
+If that window is closed or fails: `scripts\pilot-local.bat continue`, with the same email. It closes
+the build's windows, starts them again and creates only what is missing.
+
+The window waits up to 15 minutes for the worker, which has to build first. It says so every 30
+seconds. If it gives up, look for an error in the "MondaPac worker" window.
 
 ## First sign-in
 
