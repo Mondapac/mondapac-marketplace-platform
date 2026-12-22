@@ -508,6 +508,32 @@ model OrderingOfferPair {
   @@schema("ordering")
 }
 
+/// The sales ranking of Offers (showcases phase 1): for each period (24h, 7d, 30d, ending at the
+/// rebuild), the Offers ranked by the distinct buyer accounts of their paid orders. A derived table:
+/// the job `ordering.rebuild-offer-sales-ranks` deletes a Market's rows and inserts the new ones
+/// every 15 minutes; a row is never changed. No public request counts orders; ranked showcases read
+/// this table through the ranking facade (Offer ids only).
+model OrderingOfferSalesRank {
+  marketId   String   @map("market_id") @db.VarChar(8)
+  tenantId   String   @map("tenant_id")
+  /// 24h, 7d or 30d (CHECK).
+  period     String   @db.VarChar(4)
+  /// 1 is the best-selling Offer of the period (CHECK >= 1).
+  rank       Int
+  offerId    String   @map("offer_id") @db.Uuid
+  /// The distinct buyer accounts counted (CHECK >= 3, the minimum to be ranked). Never leaves
+  /// ordering.
+  buyers     Int
+  computedAt DateTime @map("computed_at") @db.Timestamptz(6)
+
+  /// The read: a period's ranks in order, from a rank on.
+  @@id([marketId, period, rank])
+  /// One rank per Offer and period.
+  @@unique([marketId, period, offerId])
+  @@map("offer_sales_ranks")
+  @@schema("ordering")
+}
+
 /// The caps on refunds a seller starts by marking units unavailable (order detail decision 6;
 /// Hassan F2; owner decision 2026-11-11): at most `maxCount` refunds and `maxAmount` minor units
 /// in any 24 hours. One row per Market with no seller (the default an admin sets) and one per

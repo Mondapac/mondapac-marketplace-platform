@@ -260,6 +260,19 @@ import {
   type RebuildOfferPairsDependencies,
 } from './application/use-cases/rebuild-offer-pairs.use-case';
 import { rebuildOfferPairsJob } from './presentation/jobs/rebuild-offer-pairs.job';
+import {
+  OFFER_SALES_RANK_STORE,
+  STAFF_TIES_READER,
+} from './application/ports/offer-sales-ranks.store';
+import {
+  RebuildOfferSalesRanks,
+  type RebuildOfferSalesRanksDependencies,
+} from './application/use-cases/rebuild-offer-sales-ranks.use-case';
+import {
+  SalesRankedOffersQuery,
+  type SalesRankedOffersDependencies,
+} from './application/use-cases/sales-ranked-offers.use-case';
+import { rebuildOfferSalesRanksJob } from './presentation/jobs/rebuild-offer-sales-ranks.job';
 import { SALES_RANKING_READER } from './application/ports/sales-ranking.reader';
 import {
   BestSellingOffersQuery,
@@ -1114,6 +1127,26 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         clock: RebuildOfferPairsDependencies['clock'],
       ) => new RebuildOfferPairs(gate, { unitOfWork, pairs, clock }),
     },
+    {
+      provide: RebuildOfferSalesRanks,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, OFFER_SALES_RANK_STORE, STAFF_TIES_READER, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: RebuildOfferSalesRanksDependencies['unitOfWork'],
+        ranks: RebuildOfferSalesRanksDependencies['ranks'],
+        staffTies: RebuildOfferSalesRanksDependencies['staffTies'],
+        clock: RebuildOfferSalesRanksDependencies['clock'],
+      ) => new RebuildOfferSalesRanks(gate, { unitOfWork, ranks, staffTies, clock }),
+    },
+    {
+      provide: SalesRankedOffersQuery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, OFFER_SALES_RANK_STORE],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: SalesRankedOffersDependencies['unitOfWork'],
+        ranks: SalesRankedOffersDependencies['ranks'],
+      ) => new SalesRankedOffersQuery(gate, { unitOfWork, ranks }),
+    },
     ...[
       CountLateDeliveries,
       CountPendingRefunds,
@@ -1215,9 +1248,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     },
     {
       provide: ORDERING_RANKING_FACADE,
-      inject: [BestSellingOffersQuery, BoughtTogetherQuery],
-      useFactory: (bestSelling: BestSellingOffersQuery, boughtTogether: BoughtTogetherQuery) =>
-        new OrderingRankingFacadeImplementation(bestSelling, boughtTogether),
+      inject: [BestSellingOffersQuery, BoughtTogetherQuery, SalesRankedOffersQuery],
+      useFactory: (
+        bestSelling: BestSellingOffersQuery,
+        boughtTogether: BoughtTogetherQuery,
+        salesRanked: SalesRankedOffersQuery,
+      ) => new OrderingRankingFacadeImplementation(bestSelling, boughtTogether, salesRanked),
     },
     registerJobsFrom(
       'ordering',
@@ -1227,6 +1263,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         RecordRefundLedger,
         SettleRefunds,
         RebuildOfferPairs,
+        RebuildOfferSalesRanks,
         PurgeSettledShipTo,
         SettleStaleRedemptions,
         ExpireUnansweredOrders,
@@ -1240,6 +1277,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         refundLedger: RecordRefundLedger,
         refunds: SettleRefunds,
         pairs: RebuildOfferPairs,
+        salesRanks: RebuildOfferSalesRanks,
         purgeShipTo: PurgeSettledShipTo,
         staleRedemptions: SettleStaleRedemptions,
         expireUnanswered: ExpireUnansweredOrders,
@@ -1252,6 +1290,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         recordRefundLedgerJob(refundLedger),
         settleRefundsJob(refunds),
         rebuildOfferPairsJob(pairs),
+        rebuildOfferSalesRanksJob(salesRanks),
         purgeSettledShipToJob(purgeShipTo),
         settleStaleRedemptionsJob(staleRedemptions),
         expireUnansweredOrdersJob(expireUnanswered),

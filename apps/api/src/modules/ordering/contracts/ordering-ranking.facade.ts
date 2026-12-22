@@ -1,8 +1,16 @@
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import { BOUGHT_TOGETHER_MIN_BUYERS } from '../domain/offer-pairs';
+import {
+  MAX_SALES_RANKS_PER_PERIOD,
+  SALES_RANK_MIN_BUYERS,
+  SALES_RANK_PERIODS,
+  type SalesRankPeriod,
+} from '../domain/offer-sales-ranks';
 
 export { BOUGHT_TOGETHER_MIN_BUYERS };
+export { MAX_SALES_RANKS_PER_PERIOD, SALES_RANK_MIN_BUYERS, SALES_RANK_PERIODS };
+export type { SalesRankPeriod };
 
 /** The window the best sellers are counted over, ending now (storefront reads package). */
 export const BESTSELLER_WINDOW_DAYS = 30;
@@ -12,6 +20,16 @@ export const BOUGHT_TOGETHER_WINDOW_DAYS = 90;
 export const MAX_BOUGHT_TOGETHER = 24;
 /** The most Offers one ranking call answers; a larger `limit` is refused. */
 export const MAX_RANKED_OFFERS = 200;
+/** The most Offers one {@link OrderingRankingFacade.salesRankedOffers} page answers. */
+export const MAX_SALES_RANKED_PAGE = 1000;
+
+/** One page of a period's sales ranking (showcases phase 1). */
+export interface SalesRankedOffers {
+  /** Offer ids in rank order, best first. */
+  readonly offerIds: readonly Id<'Offer'>[];
+  /** Pass as `afterRank` for the next page; null when there is no more. */
+  readonly nextAfterRank: number | null;
+}
 
 export type RankingFailure =
   | AccessDenied
@@ -49,6 +67,26 @@ export interface OrderingRankingFacade {
     context: CallContext,
     request: { readonly offerId: Id<'Offer'>; readonly limit: number },
   ): Promise<Result<readonly Id<'Offer'>[], RankingFailure>>;
+
+  /**
+   * The sales ranking of one period (`24h`, `7d` or `30d`, ending at the last rebuild) of the
+   * context's Market, for showcases' ranked lists (showcases phase 1): Offer ids in rank order,
+   * from rank `afterRank + 1` (0: the top; a whole number up to {@link MAX_SALES_RANKS_PER_PERIOD}),
+   * at most `limit` (1 to {@link MAX_SALES_RANKED_PAGE}). Rebuilt every 15 minutes from paid
+   * orders; an Offer is ranked by its distinct buyer accounts (at least
+   * {@link SALES_RANK_MIN_BUYERS}; purchases by the seller's own team and by platform staff are not
+   * counted), ties by paid order lines, then Offer id. Only Offers that really sold are ranked: a
+   * short list is never filled. Ids only: no count leaves ordering. Advisory: the caller re-checks
+   * that each Offer is still sellable. Rule `anonymous`.
+   */
+  salesRankedOffers(
+    context: CallContext,
+    request: {
+      readonly period: SalesRankPeriod;
+      readonly afterRank: number;
+      readonly limit: number;
+    },
+  ): Promise<Result<SalesRankedOffers, RankingFailure>>;
 }
 
 /** Nest token of the {@link OrderingRankingFacade}, provided and exported by `OrderingModule`. */

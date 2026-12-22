@@ -4,7 +4,11 @@ import type { Id, MarketContext, Population, Result } from '@mondapac/shared-ker
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { SubjectKeyService } from '../../../platform/subject-keys/subject-key-service';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
-import { AccountEmailTakenError } from '../application/ports/account.repository';
+import {
+  AccountEmailTakenError,
+  MAX_STAFF_TIED_ACCOUNTS,
+  type StaffTiedCustomerAccount,
+} from '../application/ports/account.repository';
 import type {
   AccountAddRefused,
   AccountRepository,
@@ -139,6 +143,9 @@ function toDirectoryRow(row: {
     signedUpAt: Temporal.Instant.fromEpochMilliseconds(row.signedUpAt.getTime()),
   };
 }
+
+/** Addresses per customer lookup of {@link PrismaAccountRepository.customerAccountsTiedToStaff}. */
+const STAFF_ADDRESS_CHUNK = 1000;
 
 export class PrismaAccountRepository implements AccountRepository {
   constructor(
@@ -291,6 +298,65 @@ export class PrismaAccountRepository implements AccountRepository {
       select: { id: true },
     });
     return member !== null;
+  }
+
+  async customerAccountsTiedToStaff(
+    market: MarketContext,
+  ): Promise<readonly StaffTiedCustomerAccount[]> {
+    const tx = this.prisma.tx(market);
+    // Every membership row, whatever its state: a removed member is still not an outside buyer of
+    // that shop. Served by seller_memberships (market_id, seller_id, state) and the account key.
+    const members = await tx.identitySellerMembership.findMany({
+      where: {
+        marketId: market.marketId,
+        account: { marketId: market.marketId, population: 'seller' },
+      },
+      select: { sellerId: true, account: { select: { emailNormalized: true } } },
+      // Bounded: one more than the ceiling tells that it was passed.
+      take: MAX_STAFF_TIED_ACCOUNTS + 1,
+    });
+    const admins = await tx.identityAccount.findMany({
+      where: { marketId: market.marketId, population: 'admin' },
+      select: { emailNormalized: true },
+      take: MAX_STAFF_TIED_ACCOUNTS + 1,
+    });
+    if (members.length > MAX_STAFF_TIED_ACCOUNTS || admins.length > MAX_STAFF_TIED_ACCOUNTS) {
+      throw new Error('identity: too many staff accounts to tie');
+    }
+    /** Address to the sellers it is a team member of; `null` in the set marks an admin address. */
+    const tiesByAddress = new Map<string, Set<string | null>>();
+    const tie = (address: string, sellerId: string | null) => {
+      const ties = tiesByAddress.get(address);
+      if (ties === undefined) tiesByAddress.set(address, new Set([sellerId]));
+      else ties.add(sellerId);
+    };
+    for (const member of members) tie(member.account.emailNormalized, member.sellerId);
+    for (const admin of admins) tie(admin.emailNormalized, null);
+    const addresses = [...tiesByAddress.keys()].sort();
+    const rows: StaffTiedCustomerAccount[] = [];
+    // The customer side through the unique key (market_id, population, email_normalized).
+    for (let at = 0; at < addresses.length; at += STAFF_ADDRESS_CHUNK) {
+      const customers = await tx.identityAccount.findMany({
+        where: {
+          marketId: market.marketId,
+          population: 'customer',
+          emailNormalized: { in: addresses.slice(at, at + STAFF_ADDRESS_CHUNK) },
+        },
+        select: { id: true, emailNormalized: true },
+      });
+      for (const customer of customers) {
+        for (const sellerId of tiesByAddress.get(customer.emailNormalized) ?? []) {
+          rows.push({
+            accountId: customer.id as Id<'Account'>,
+            sellerId: sellerId === null ? null : (sellerId as Id<'Seller'>),
+          });
+          if (rows.length > MAX_STAFF_TIED_ACCOUNTS) {
+            throw new Error('identity: too many customer accounts tied to staff');
+          }
+        }
+      }
+    }
+    return rows;
   }
 
   async customerStatus(

@@ -606,6 +606,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "identity.customer-accounts-tied-to-staff", "rule": "system" },
   { "name": "identity.customer-directory-page", "rule": "system" },
   { "name": "identity.customer-directory-records", "rule": "system" },
   { "name": "identity.customer-language-of", "rule": "system" },
@@ -929,6 +930,7 @@
   { "name": "ordering.pay-by-card", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "ordering.purge-settled-ship-to", "rule": "system" },
   { "name": "ordering.rebuild-offer-pairs", "rule": "system" },
+  { "name": "ordering.rebuild-offer-sales-ranks", "rule": "system" },
   { "name": "ordering.record-carrier-progress", "rule": "system" },
   { "name": "ordering.record-delivery-anchor", "rule": "system" },
   { "name": "ordering.record-fallback-over-cap", "rule": "system" },
@@ -944,6 +946,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "ordering.remind-unanswered-orders", "rule": "system" },
+  { "name": "ordering.sales-ranked-offers", "rule": "anonymous" },
   { "name": "ordering.seller-health-counts", "rule": "system" },
   { "name": "ordering.seller-order-report-facts", "rule": "system" },
   { "name": "ordering.seller-orders-changed", "rule": "system" },

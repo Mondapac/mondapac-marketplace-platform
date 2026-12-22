@@ -177,6 +177,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         customerDirectoryRecords: undefined as never,
         customerDirectoryPage: undefined as never,
         ownAccountTiedToSeller: undefined as never,
+        customerAccountsTiedToStaff: undefined as never,
         eraseCustomerAccount: undefined as never,
         adminRequestCustomerEmailChange: undefined as never,
         adminCancelCustomerEmailChange: undefined as never,

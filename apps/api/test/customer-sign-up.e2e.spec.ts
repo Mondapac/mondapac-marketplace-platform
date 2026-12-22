@@ -65,6 +65,7 @@ const fakeAccounts: AccountRepository = {
   customerDirectoryPage: () => Promise.reject(new Error('sign-up reads no directory')),
   customerSharesAddressWithSellerMember: () =>
     Promise.reject(new Error('sign-up reads no seller team')),
+  customerAccountsTiedToStaff: () => Promise.reject(new Error('sign-up reads no staff ties')),
   customerStatus: () => Promise.reject(new Error('sign-up reads no customer status')),
 };
 const fakeOutbox: OutboxWriter = {

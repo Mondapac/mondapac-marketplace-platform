@@ -315,6 +315,22 @@ export interface IdentityFacade {
   ): Promise<Result<boolean, AccessDenied | { readonly code: 'access.unavailable' }>>;
 
   /**
+   * The Market's customer accounts that share their sign-in address with a member of a seller's
+   * team (any membership state; one entry per seller) or with an admin account (`sellerId` null),
+   * for ordering's sales ranking job (showcases phase 1): their purchases are not counted, for that
+   * seller's Offers or, for staff, for any. Rule `system`; any other caller is `access.denied`.
+   * Account and seller ids only, never an address. A failed read throws. Not exposed over HTTP.
+   */
+  customerAccountsTiedToStaff(
+    context: CallContext,
+  ): Promise<
+    Result<
+      readonly { readonly accountId: Id<'Account'>; readonly sellerId: Id<'Seller'> | null }[],
+      AccessDenied | { readonly code: 'access.unavailable' }
+    >
+  >;
+
+  /**
    * The display name and sign-in address of each requested customer account, for an admin page
    * that shows who placed an order. Rule `permissions [identity.customer-account.view]`, checked
    * by the gate and again in the read; the system actor, a seller, a customer and an acting-as

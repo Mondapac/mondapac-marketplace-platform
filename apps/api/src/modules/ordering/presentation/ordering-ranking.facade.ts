@@ -1,13 +1,15 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { BestSellingOffersQuery } from '../application/use-cases/best-selling-offers.use-case';
 import type { BoughtTogetherQuery } from '../application/use-cases/bought-together.use-case';
-import type { OrderingRankingFacade } from '../contracts';
+import type { SalesRankedOffersQuery } from '../application/use-cases/sales-ranked-offers.use-case';
+import type { OrderingRankingFacade, SalesRankPeriod } from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to the use case, so the gate runs. */
 export class OrderingRankingFacadeImplementation implements OrderingRankingFacade {
   constructor(
     private readonly bestSelling: BestSellingOffersQuery,
     private readonly boughtTogetherQuery: BoughtTogetherQuery,
+    private readonly salesRanked: SalesRankedOffersQuery,
   ) {}
 
   bestSellingOffers(context: CallContext, request: { readonly limit: number }) {
@@ -19,5 +21,16 @@ export class OrderingRankingFacadeImplementation implements OrderingRankingFacad
     request: { readonly offerId: Id<'Offer'>; readonly limit: number },
   ) {
     return this.boughtTogetherQuery.execute(context, request);
+  }
+
+  salesRankedOffers(
+    context: CallContext,
+    request: {
+      readonly period: SalesRankPeriod;
+      readonly afterRank: number;
+      readonly limit: number;
+    },
+  ) {
+    return this.salesRanked.execute(context, request);
   }
 }

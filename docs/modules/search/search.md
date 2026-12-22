@@ -90,6 +90,30 @@ PostgreSQL full-text search only (ADR-0004 decision 1); Elasticsearch needs a ne
   leaves ordering. Search drops the asked Offer, keeps the indexed ones in rank order, re-checks each
   with catalog and sellers, and does not fill a short shelf; a failed source or check is
   `search.unavailable` (503). The same item shape as the other shelves.
+- **Sales ranking (showcases phase 1, ranked lists):** `OrderingRankingFacade.salesRankedOffers`
+  (use case `ordering.sales-ranked-offers`, rule anonymous, not over HTTP) pages one period (`24h`, `7d`
+  or `30d`) of `ordering.offer_sales_ranks` in rank order: `{ period, afterRank, limit }` (afterRank 0 to
+  5000, limit 1 to 1000) answers `{ offerIds, nextAfterRank }`, ids only. The job
+  `ordering.rebuild-offer-sales-ranks` (`system`, every 15 minutes per hosted Market, also soon after the
+  worker starts) replaces the Market's ranking in one transaction: Offers ranked by the distinct buyer
+  accounts of their paid orders in the period (confirmed up to the run's now, by confirmation time; lines
+  of a cancelled seller order do not count), at least 3 buyers, ties by counted lines then Offer id, at
+  most 5000 per period; an Offer that did not sell is never ranked. A customer account that shares its
+  sign-in address with a member of the seller's team (any membership state) is not counted for that
+  seller's Offers, one that shares it with an admin account for none (identity's
+  `customerAccountsTiedToStaff`, rule `system`, account and seller ids only; if it fails the run fails and
+  the old ranking stays). The job holds buyer ids in memory only; the table keeps a buyer count for its
+  CHECK and support, which never leaves ordering. No public request counts orders. A sale shows in the
+  ranking up to 15 minutes late. A refunded order still counts unless its seller order was cancelled. The
+  tie is by sign-in address only: a seller who buys from three accounts on other addresses is still
+  ranked (stronger ties are FE-20261222-sales-rank-stronger-self-purchase-ties). One run per job and Market
+  at a time (the scheduler's advisory lock); two overlapping runs would collide on the unique key and the
+  later one fails, leaving the earlier ranking. The table is rewritten about 96 times a day (some
+  thousands of rows), so its dead rows are left to autovacuum; the counter refuses a run past 4 million
+  (Offer, buyer) entries (a few hundred MB at worst; about 100 MB measured at 150k paid orders). Measured on 150k paid
+  orders in 30 days (600k in all, 3 lines each): about 15 s per run, about 5 s of it in PostgreSQL, the
+  read under 1 ms in PostgreSQL. The showcases search route (phase 1 PR 3) filters categories over
+  every kept rank.
 - **Best sellers:** ordering's `OrderingRankingFacade.bestSellingOffers` (rule anonymous) ranks Offers
   by order lines on orders confirmed in the last 30 days (ids only, no count leaves ordering); search
   takes the top 100, keeps the indexed ones (in the category when asked) in rank order, and fills a
