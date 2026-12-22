@@ -85,6 +85,14 @@ export function StoreCard({
             {t(`delivery-${method}`)}
           </li>
         ))}
+        {store.freeDeliveryOver === undefined ? null : (
+          <li>
+            <Icon name="truck" />
+            {store.freeDeliveryOver.amount === 0
+              ? t('free-delivery')
+              : t('free-delivery-over', { amount: formatMoney(store.freeDeliveryOver, locale) })}
+          </li>
+        )}
         {store.minimumUnknown ? null : (
           <li>
             <Icon name="bag" />

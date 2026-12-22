@@ -30,7 +30,7 @@ const showcaseSlots = (page: PageDetail) =>
   page.slots.filter((slot) => slot.kind !== 'fixed' && slot.modules.includes('showcase'));
 
 /** Whether a slot takes this kind of showcase (the category strip takes category showcases only). */
-const fitsKind = (slotKey: string, content: ShowcaseContent): boolean =>
+export const fitsKind = (slotKey: string, content: ShowcaseContent): boolean =>
   content === 'category' || !CATEGORY_ONLY_SLOTS.includes(slotKey);
 
 const hasRoom = (page: PageDetail, slot: PageDetail['slots'][number]): boolean =>
@@ -49,7 +49,7 @@ const countOnPage = (page: PageDetail): number =>
     .flat()
     .filter((placement) => placement.module === 'showcase').length;
 
-type Failure = {
+export type Failure = {
   readonly status: number;
   readonly code: string;
   readonly details?: {
@@ -58,7 +58,7 @@ type Failure = {
 };
 
 /** The reason the API gave for refusing, as the key of its words. */
-function problemOf(failure: Failure): string {
+export function problemOf(failure: Failure): string {
   const fields = failure.details?.fields ?? [];
   const field = (code: string) => fields.some((one) => one.code === code);
   if (failure.code === 'network') return 'network';

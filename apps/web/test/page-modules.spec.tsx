@@ -235,4 +235,17 @@ describe('modules of a page other than home (PR 0.2)', () => {
       'promos',
     ]);
   });
+
+  it('builds a slot that has no module of its own but received a moved row', () => {
+    const view = { id: 'moved', titleKey: 'x' } as never;
+    const body = slotBody({ kind: 'page', page: { slots: [] } }, 'below', [view]);
+    const { sections } = homeFrom(
+      { page: body, tree: TREE, shelves: new Map(), views: [view] },
+      null,
+      null,
+      undefined,
+      { firstBannerIsHero: false },
+    );
+    expect(sections.map((s) => s.kind)).toEqual(['showcase']);
+  });
 });

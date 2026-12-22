@@ -307,7 +307,7 @@ export class ChangePassword extends UseCase<
     // 2. The new password's rules; the current password verified outside any unit; the hash.
     const checked = checkNewPassword(
       input.newPassword,
-      policy.passwordRules(market),
+      policy.passwordRules(market, actor.population),
       { email: account.state.email.normalized, displayName: account.state.displayName },
       (comparable) => this.deps.commonPasswords.isCommon(comparable),
     );

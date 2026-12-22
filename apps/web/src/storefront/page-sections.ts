@@ -31,12 +31,8 @@ const SKIP_SHELVES: Readonly<Partial<Record<SlotPage, readonly string[]>>> = {
 export const moduleSlotsOf = (page: SlotPage): string[] =>
   (STOREFRONT_MODULES.pages[`system.${page}`]?.slots ?? []).map((slot) => slot.key);
 
-/** The layout body of one slot: the slot's modules, the showcases first that moved into it. */
-export function slotBody(
-  layout: unknown,
-  slot: string,
-  extra: readonly ShowcaseView[],
-): ApiRead<unknown> {
+/** The modules the layout holds in one slot. */
+function slotModules(layout: unknown, slot: string): unknown[] {
   const modules: unknown[] = [];
   if (isObject(layout) && isObject(layout.page) && Array.isArray(layout.page.slots)) {
     for (const entry of layout.page.slots as unknown[]) {
@@ -45,6 +41,16 @@ export function slotBody(
       }
     }
   }
+  return modules;
+}
+
+/** The layout body of one slot: the slot's modules, the showcases first that moved into it. */
+export function slotBody(
+  layout: unknown,
+  slot: string,
+  extra: readonly ShowcaseView[],
+): ApiRead<unknown> {
+  const modules = slotModules(layout, slot);
   const placed = new Set(
     modules.flatMap((m) =>
       isObject(m) &&
@@ -90,31 +96,40 @@ async function readPageSections(
             ...(productId === undefined ? {} : { productId }),
             ...(soldOut ? { soldOut } : {}),
           });
+    // A slot is built when its layout holds a module or a related row moved into it (product
+    // page). A page with neither reads nothing more (no tree, no photos).
+    const filled = moduleSlotsOf(page).filter(
+      (slot) =>
+        slot !== 'after-details' &&
+        (slotModules(layout.body, slot).length > 0 || (showcases[slot]?.length ?? 0) > 0),
+    );
+    if (filled.length === 0) return {};
     const tree = await apiGet<unknown>('catalog/categories', { share: keepInfoAnswer });
     const [photo, brands] = await Promise.all([photoUrls(), brandImages()]);
     const media = storefrontApiConfig()?.imageOrigin ?? null;
+    const built = await Promise.all(
+      filled.map(async (slot) => {
+        const views = showcases[slot] ?? [];
+        const body = slotBody(layout.body, slot, views);
+        const paths = shelfPaths(body, tree);
+        const answers = await Promise.all(paths.map((path) => apiGet<unknown>(path)));
+        const content = homeFrom(
+          {
+            page: body,
+            tree,
+            shelves: new Map(paths.map((path, i) => [path, answers[i]!])),
+            views,
+          },
+          photo,
+          media,
+          brands,
+          { firstBannerIsHero: false, skipShelfKinds: SKIP_SHELVES[page] ?? [] },
+        );
+        return [slot, content.sections] as const;
+      }),
+    );
     const out: Record<string, readonly HomeSection[]> = {};
-    for (const slot of moduleSlotsOf(page)) {
-      // `after-details` is drawn by the product page's own render, not here.
-      if (slot === 'after-details') continue;
-      const views = showcases[slot] ?? [];
-      const body = slotBody(layout.body, slot, views);
-      const paths = shelfPaths(body, tree);
-      const answers = await Promise.all(paths.map((path) => apiGet<unknown>(path)));
-      const content = homeFrom(
-        {
-          page: body,
-          tree,
-          shelves: new Map(paths.map((path, i) => [path, answers[i]!])),
-          views,
-        },
-        photo,
-        media,
-        brands,
-        { firstBannerIsHero: false, skipShelfKinds: SKIP_SHELVES[page] ?? [] },
-      );
-      if (content.sections.length > 0) out[slot] = content.sections;
-    }
+    for (const [slot, sections] of built) if (sections.length > 0) out[slot] = sections;
     return out;
   } catch {
     return {};

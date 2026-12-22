@@ -276,6 +276,10 @@ import {
   STAFF_TIES_READER,
 } from './application/ports/offer-sales-ranks.store';
 import {
+  SellerPopularityQuery,
+  type SellerPopularityDependencies,
+} from './application/use-cases/seller-popularity.use-case';
+import {
   RebuildOfferSalesRanks,
   type RebuildOfferSalesRanksDependencies,
 } from './application/use-cases/rebuild-offer-sales-ranks.use-case';
@@ -1185,6 +1189,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ) => new RebuildOfferSalesRanks(gate, { unitOfWork, ranks, staffTies, clock }),
     },
     {
+      provide: SellerPopularityQuery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, OFFER_SALES_RANK_STORE],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: SellerPopularityDependencies['unitOfWork'],
+        ranks: SellerPopularityDependencies['ranks'],
+      ) => new SellerPopularityQuery(gate, { unitOfWork, ranks }),
+    },
+    {
       provide: SalesRankedOffersQuery,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, OFFER_SALES_RANK_STORE],
       useFactory: (
@@ -1309,6 +1322,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         SalesRankedOffersQuery,
         SalesRankedOffersSystemQuery,
         ProductsBoughtTogetherQuery,
+        SellerPopularityQuery,
       ],
       useFactory: (
         bestSelling: BestSellingOffersQuery,
@@ -1316,6 +1330,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         salesRanked: SalesRankedOffersQuery,
         salesRankedSystem: SalesRankedOffersSystemQuery,
         productsBoughtTogether: ProductsBoughtTogetherQuery,
+        sellerPopularity: SellerPopularityQuery,
       ) =>
         new OrderingRankingFacadeImplementation(
           bestSelling,
@@ -1323,6 +1338,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           salesRanked,
           salesRankedSystem,
           productsBoughtTogether,
+          sellerPopularity,
         ),
     },
     registerJobsFrom(

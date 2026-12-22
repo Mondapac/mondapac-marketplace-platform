@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-sellers-offers-past-cap",
+  "area": "storefront",
+  "title": "فیلتر Has offers now برای بیش از ۱۰٬۰۰۰ قیمت ویژهٔ هم‌زمان",
+  "desc": "خواندن offers-on-special حداکثر ۱۰٬۰۰۰ قیمت ویژهٔ در حال اجرا را می‌خواند و بعد از آن فقط log هشدار می‌نویسد؛ فروشگاهی که همهٔ قیمت‌های ویژه‌اش بعد از سقف است از فیلتر جا می‌افتد. کوتاه کردن cache کمکی نمی‌کند چون خواندن بعدی هم به همان سقف می‌رسد؛ راه درست خواندن به ازای فروشنده (seller_id متمایز) در pricing است.",
+  "src": "docs/modules/search/search.md (Store directory)، بازبینی PR 2084",
+  "date": "2026-12-22",
+  "trig": "دیدن log با نام pricing.offers-on-special.capped یا نزدیک شدن به ۵۰۰۰ قیمت ویژهٔ هم‌زمان",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -332,6 +332,12 @@ class MemoryStores implements StoreDocumentRepository {
   deleteIndexedBefore() {
     return Promise.resolve(0);
   }
+  sellersOfOffers() {
+    return Promise.resolve(new Set<Id<'Seller'>>());
+  }
+  productsOfSellers() {
+    return Promise.resolve(new Map<Id<'Seller'>, ReadonlySet<Id<'Product'>>>());
+  }
   offerCounts() {
     return Promise.resolve(storeSearch.counts);
   }

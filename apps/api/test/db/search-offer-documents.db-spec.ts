@@ -892,6 +892,28 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
       expect(stale).toBe(1);
     });
 
+    it('names the sellers of indexed Offers and the products they sell, in this Market only', async () => {
+      const [one, two, away] = [id<'Seller'>(), id<'Seller'>(), id<'Seller'>()];
+      const a = doc({ name: 'Offer read a', sellerId: one });
+      const b = doc({ name: 'Offer read b', sellerId: two });
+      const canary = doc({ name: 'Offer read canary', sellerId: away });
+      await seed(market, a, b);
+      await seed(other, canary);
+      const offerIds = [a.offerId, canary.offerId, id<'Offer'>()];
+      const products = [a.productId, b.productId, canary.productId];
+
+      const sellers = await inUnit(market, () => storeDocs.sellersOfOffers(market, offerIds), true);
+      expect([...sellers]).toEqual([one]);
+      const sold = await inUnit(
+        market,
+        () => storeDocs.productsOfSellers(market, [one, away], products),
+        true,
+      );
+      expect(sold).toEqual(new Map([[one, new Set([a.productId])]]));
+      const none = await inUnit(market, () => storeDocs.sellersOfOffers(market, []), true);
+      expect(none.size).toBe(0);
+    });
+
     it('refuses a store row the application would never write (CHECKs)', async () => {
       const bad = (slug: string, name: string) =>
         sql.query(

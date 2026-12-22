@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-country-list-followups",
+  "area": "admin",
+  "title": "تکمیل فهرست ثابت کشورها",
+  "desc": "۱) آزمون برابری کدهای COUNTRY_OPTIONS در packages/ui با ISO_COUNTRIES در API. ۲) جست‌وجوی نام‌های دیگر کشورها، مثل Turkey برای Türkiye و Ivory Coast برای Côte d’Ivoire. ۳) پوشش کامل‌تر قاعدهٔ lint به نام country-names-are-data، برای وقتی type از متغیر می‌آید، و محدود کردن استثنای business-details به همین قاعده.",
+  "src": "PR 2087 (سجاد، QA)",
+  "date": "2026-12-22",
+  "trig": "دفعهٔ بعد که فهرست کشورها یا انتخاب کشور در پنل‌ها تغییر کند",
+  "prio": "پایین",
+  "status": "موکول"
+}

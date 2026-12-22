@@ -6,7 +6,7 @@ import type { DirectoryPage } from '../src/modules/search/domain/store-directory
 import { createTestApp } from './support/test-app';
 import { TEST_MARKETS } from './support/test-config';
 
-// GET /search/stores/directory over HTTP (storefront sellers page filters, phase 1): the real
+// GET /search/stores/directory over HTTP (storefront sellers page filters, phases 1 and 3): the real
 // guards, rate limiter and controller with a stubbed use case. Proves anonymous access, the
 // Market, the strict query string, the JSON allow-list (money as strings, no first-approval
 // instant), `no-store` and each refusal's status. The use case has its own spec. Both Market
@@ -32,13 +32,14 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
         delivery: ['pickup'],
         rating: { averageTimes100: 460, satisfiedPercent: 95, count: 20 },
         productCount: 7,
+        freeDeliveryOver: { amount: 5000n, currency },
       },
     ],
     total: 1,
     all: 3,
     page: 1,
     pageSize: 12,
-    sorts: ['name', 'newest', 'top-rated', 'lowest-minimum'],
+    sorts: ['recommended', 'popular', 'top-rated', 'lowest-minimum', 'newest', 'name'],
     facets: {
       types: [{ code: 'butcher', name: 'Butcher', count: 1 }],
       certifications: [{ code: 'halal', name: 'Halal', count: 1 }],
@@ -54,6 +55,8 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
       ],
       newStores: 1,
       rating: { min: 4, count: 1 },
+      freeDelivery: 1,
+      offers: 0,
     },
   });
 
@@ -87,7 +90,7 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
 
   it('answers a visitor with no session, in the request Market, with the allow-listed JSON', async () => {
     const response = await get(
-      '?type=butcher,grocery&cert=halal&delivery=pickup&min=le-3000&new=1&rating=4&sort=newest&page=2&pageSize=24',
+      '?type=butcher,grocery&cert=halal&delivery=pickup&min=le-3000&new=1&rating=4&free=1&offers=1&sort=newest&page=2&pageSize=24',
       { cookie: `__Host-session-customer-${code}=whatever` },
     );
 
@@ -105,6 +108,8 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
           min: 'le-3000',
           new: '1',
           rating: '4',
+          free: '1',
+          offers: '1',
           sort: 'newest',
           page: 2,
           pageSize: 24,
@@ -117,6 +122,7 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
         'activities',
         'certifications',
         'delivery',
+        'freeDeliveryOver',
         'logo',
         'minimumOrder',
         'name',
@@ -131,6 +137,7 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
       ].sort(),
     );
     expect(body.items[0]!.minimumOrder).toEqual({ amount: '3000', currency });
+    expect(body.items[0]!.freeDeliveryOver).toEqual({ amount: '5000', currency });
     expect(body).toMatchObject({
       total: 1,
       all: 3,
@@ -141,6 +148,8 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
           { id: 'none', count: 0 },
           { id: 'le-3000', max: { amount: '3000', currency } },
         ],
+        freeDelivery: 1,
+        offers: 0,
       },
     });
   });

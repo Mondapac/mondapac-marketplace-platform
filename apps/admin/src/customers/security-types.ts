@@ -106,12 +106,3 @@ export function deviceParts(code: string | null): { browser: string; system: str
   const title = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
   return { browser: title(browser), system: system === undefined ? '' : title(system) };
 }
-
-/** A region name for a country code in the admin's language; the code itself when unknown. */
-export function countryName(code: string, locale: string): string {
-  try {
-    return new Intl.DisplayNames([locale], { type: 'region' }).of(code.toUpperCase()) ?? code;
-  } catch {
-    return code;
-  }
-}

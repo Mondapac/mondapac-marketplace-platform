@@ -4,14 +4,17 @@
 
 /** In the design's order of the Sort select. */
 export const SELLER_SORTS = [
+  'recommended',
   'popular',
   'nearest',
-  'name',
-  'newest',
   'top-rated',
   'lowest-minimum',
+  'newest',
+  'name',
 ] as const;
 export type SellerSort = (typeof SELLER_SORTS)[number];
+/** The order of the plain page (john's choice, 22 Dec 2026). */
+export const DEFAULT_SELLER_SORT: SellerSort = 'recommended';
 
 /** The radii of the Distance filter, in kilometres. */
 export const DISTANCES = [5, 10, 20] as const;
@@ -22,6 +25,10 @@ export interface SellerFilters {
   readonly sameDay: boolean;
   /** Only stores rated 4 stars and up (offered only while seller ratings are on). */
   readonly topRated: boolean;
+  /** Only stores with free delivery now (offered only while the Market gives it). */
+  readonly freeDelivery: boolean;
+  /** Only stores with a special price or an offer now. */
+  readonly offers: boolean;
   /** Certification type codes; a store needs every one. */
   readonly certifications: readonly string[];
   /** Category codes; a store needs any one. */
@@ -41,7 +48,7 @@ export interface SellersState {
   readonly page: number;
 }
 
-export type SellerFlag = 'newSellers' | 'sameDay' | 'topRated';
+export type SellerFlag = 'newSellers' | 'sameDay' | 'topRated' | 'freeDelivery' | 'offers';
 export type SellerGroup = 'certifications' | 'categories' | 'minimums' | 'delivery';
 
 export const NO_SELLER_FILTERS: SellerFilters = {
@@ -52,12 +59,16 @@ export const NO_SELLER_FILTERS: SellerFilters = {
   minimums: [],
   delivery: [],
   topRated: false,
+  freeDelivery: false,
+  offers: false,
 };
 
 const FLAG_KEYS: Readonly<Record<SellerFlag, string>> = {
   newSellers: 'new',
   sameDay: 'sameday',
   topRated: 'rating',
+  freeDelivery: 'free',
+  offers: 'offers',
 };
 const GROUP_KEYS: Readonly<Record<SellerGroup, string>> = {
   certifications: 'cert',
@@ -91,8 +102,8 @@ function idsOf(value: string | string[] | undefined): string[] {
  * without one they are dropped, so moving the location away resets them.
  */
 export function sellersStateOf(query: Query, locationInside: boolean): SellersState {
-  const sortText = SELLER_SORTS.find((s) => s === first(query.sort)) ?? 'popular';
-  const sort = sortText === 'nearest' && !locationInside ? 'popular' : sortText;
+  const sortText = SELLER_SORTS.find((s) => s === first(query.sort)) ?? DEFAULT_SELLER_SORT;
+  const sort = sortText === 'nearest' && !locationInside ? DEFAULT_SELLER_SORT : sortText;
   const distance = DISTANCES.find((d) => String(d) === first(query.km));
   const pageText = first(query.page);
   const page = pageText !== undefined && /^[0-9]{1,3}$/u.test(pageText) ? Number(pageText) : 1;
@@ -105,6 +116,8 @@ export function sellersStateOf(query: Query, locationInside: boolean): SellersSt
       minimums: idsOf(query[GROUP_KEYS.minimums]),
       delivery: idsOf(query[GROUP_KEYS.delivery]).filter((id) => DELIVERY_IDS.includes(id)),
       topRated: first(query[FLAG_KEYS.topRated]) === '1',
+      freeDelivery: first(query[FLAG_KEYS.freeDelivery]) === '1',
+      offers: first(query[FLAG_KEYS.offers]) === '1',
       ...(distance !== undefined && locationInside ? { distance } : {}),
     },
     sort,
@@ -122,7 +135,7 @@ export function sellersHref(path: string, state: SellersState): string {
     if (filters[group].length > 0)
       params.set(GROUP_KEYS[group], [...filters[group]].sort().join(','));
   if (filters.distance !== undefined) params.set('km', String(filters.distance));
-  if (state.sort !== 'popular') params.set('sort', state.sort);
+  if (state.sort !== DEFAULT_SELLER_SORT) params.set('sort', state.sort);
   if (state.page > 1) params.set('page', String(state.page));
   const query = params.toString();
   return query ? `${path}?${query}` : path;
@@ -133,6 +146,8 @@ export function sellerFilterCount(filters: SellerFilters): number {
     Number(filters.newSellers) +
     Number(filters.sameDay) +
     Number(filters.topRated) +
+    Number(filters.freeDelivery) +
+    Number(filters.offers) +
     filters.delivery.length +
     filters.certifications.length +
     filters.categories.length +
@@ -176,6 +191,8 @@ export function withoutDistance(filters: SellerFilters, distance?: Distance): Se
     minimums: filters.minimums,
     delivery: filters.delivery,
     topRated: filters.topRated,
+    freeDelivery: filters.freeDelivery,
+    offers: filters.offers,
   };
   return distance === undefined ? rest : { ...rest, distance };
 }

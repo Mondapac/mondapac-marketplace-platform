@@ -348,6 +348,37 @@ describe.each(TEST_MARKETS)(
     }
 
     describe.each(POPULATIONS)('for the %s population', (population) => {
+      it('checks a reset and a change with the length rule of its own population', async () => {
+        // 11 characters: enough for an AU customer (10), never for a seller (15) or in ZZ (16).
+        const short = 'lantern har';
+        const accepted = code === 'AU' && population === 'customer';
+        const refusal = {
+          statusCode: 400,
+          code: 'password.rejected',
+          details: { rule: 'length' },
+        };
+        const { email, cookie, csrfToken } = await verified(population);
+        const changed = await post(
+          population,
+          'change-password',
+          { currentPassword: PASSWORD, newPassword: short },
+          { cookie, 'x-csrf-token': csrfToken },
+        );
+        // An accepted change mails its notice through the outbox. Deliver it now: left pending,
+        // it went out in the same dispatch as the reset link, and with the fixed clock both
+        // deliveries share one next_attempt_at, so either could come last (main 8ebff3e, 22 Dec
+        // 2026) and `resetToken` read the notice as the link.
+        await settle();
+        const token = await resetToken(population, email);
+        const reset = await post(population, 'reset-password', { token, password: short });
+        if (accepted) {
+          expect([changed.status, reset.status]).toEqual([200, 200]);
+        } else {
+          expect(changed.body).toEqual(refusal);
+          expect(reset.body).toEqual(refusal);
+        }
+      });
+
       it('resets with the mailed link: every session ends, the link works once, a notice is mailed', async () => {
         const { email, accountId, cookie } = await verified(population);
         const second = await post(population, 'sign-in', { email, password: PASSWORD });

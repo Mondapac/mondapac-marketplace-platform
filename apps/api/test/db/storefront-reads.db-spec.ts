@@ -19,6 +19,7 @@ import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure
 import { PrismaSalesRankingReader } from '../../src/modules/ordering/infrastructure/prisma-sales-ranking.reader';
 import { SetRegularPrice } from '../../src/modules/pricing/application/use-cases/set-regular-price.use-case';
 import { SetSpecialPrice } from '../../src/modules/pricing/application/use-cases/set-special-price.use-case';
+import { OffersOnSpecialQuery } from '../../src/modules/pricing/application/use-cases/offers-on-special.use-case';
 import { SpecialsInForceQuery } from '../../src/modules/pricing/application/use-cases/specials-in-force.use-case';
 import { WithdrawSpecialPrice } from '../../src/modules/pricing/application/use-cases/withdraw-special-price.use-case';
 import { PRICING_AUDIT_ACTIONS } from '../../src/modules/pricing/domain/audit';
@@ -445,6 +446,43 @@ describe.each(TEST_MARKETS)('storefront reads in market %s (database)', (code) =
         ok: false,
         error: { code: 'validation.failed', fields: [{ path: 'offset', code: 'range' }] },
       });
+    });
+
+    it('answers every Offer on special as ids, never an ended, withdrawn or other-Market one', async () => {
+      const ends = clock.now().add({ hours: 72 });
+      const [running, withdrawn, plain] = [await unit(), await unit(), await unit()];
+      await running.setSpecial((base * 9n) / 10n, ends, 2);
+      await withdrawn.setSpecial((base * 9n) / 10n, ends, 2);
+      await withdrawn.withdraw(3);
+      const specials = new PrismaSpecialsInForceReader(db.service);
+      const query = new OffersOnSpecialQuery(gate, { unitOfWork: db.unitOfWork, specials, clock });
+      const read = async (context = anonymous) => {
+        const answer = await query.execute(context, {});
+        if (!answer.ok) throw new Error('read failed');
+        return answer.value;
+      };
+
+      const now = await read();
+      expect(now.has(running.offerId)).toBe(true);
+      expect(now.has(withdrawn.offerId)).toBe(false);
+      expect(now.has(plain.offerId)).toBe(false);
+      const elsewhere = testCallContext(other, 'anonymous', `reads-on-${code.toLowerCase()}abcdef`);
+      expect((await read(elsewhere)).has(running.offerId)).toBe(false);
+
+      // Page by page answers the same set.
+      const paged = new Set<string>();
+      let after: string | null = null;
+      do {
+        const page: Awaited<ReturnType<typeof specials.onSpecial>> = await value(market, () =>
+          specials.onSpecial(market, clock.now(), after, 1),
+        );
+        for (const offerId of page.offerIds) paged.add(offerId);
+        after = page.next;
+      } while (after !== null);
+      expect(paged).toEqual(now);
+
+      clock.set(ends);
+      expect((await read()).has(running.offerId)).toBe(false);
     });
 
     it('is not answered for another Market and refuses a limit out of range', async () => {

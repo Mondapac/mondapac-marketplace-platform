@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-offers-main-label-and-empty-search-title",
+  "area": "storefront",
+  "title": "Offers main slot label and empty-search shelf title",
+  "desc": "The Offers main slot is drawn under the list: the editor should call it Below the list. The best sellers shelf on an empty search needs a short own title such as Popular right now so it is not read as a result.",
+  "src": "PR 2091 review (Reza)",
+  "date": "2026-12-22",
+  "trig": "Page editor PR 0.3 (admin slot names) or the next storefront text pass",
+  "prio": "متوسط",
+  "status": "موکول"
+}
