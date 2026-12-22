@@ -183,7 +183,7 @@ export class FacadeStoreDirectorySources implements StoreDirectorySources {
         const answer = await this.reviews.sellerSummary(context, sellerId);
         if (!answer.ok) {
           failed = true;
-          off = answer.error.code === 'reviews.disabled';
+          off ||= answer.error.code === 'reviews.disabled';
           return;
         }
         const summary = answer.value;
