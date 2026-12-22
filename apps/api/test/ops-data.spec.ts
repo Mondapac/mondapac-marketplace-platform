@@ -1242,6 +1242,9 @@ describe('the ops-data pilot profile (the first launch)', () => {
     const lines = readFileSync(path.join(REPO_ROOT, 'scripts/pilot-local.bat'), 'utf8').split(
       /\r?\n/,
     );
+    // Its own window must not carry the title that :closewindows looks for.
+    expect(lines.indexOf('title Pilot start')).toBeGreaterThan(-1);
+    expect(lines.indexOf('title Pilot start')).toBeLessThan(lines.indexOf('call :closewindows'));
     const starts = lines.flatMap((line, at) => (line === 'goto :run' ? [at] : []));
     expect(starts).toHaveLength(2);
     // Every way to :run is one of those two lines, and each comes after :closewindows.

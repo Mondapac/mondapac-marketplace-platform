@@ -12,6 +12,8 @@ rem   scripts\pilot-local.bat undo      save a copy of the pilot's data and brin
 rem
 rem Needs what scripts\dev-local.bat needs.
 setlocal
+rem Run from one of this environment's own windows, the script would close itself in :closewindows.
+title Pilot start
 cd /d "%~dp0.."
 set "MODE=%~1"
 if "%MODE%"=="" set "MODE=start"
