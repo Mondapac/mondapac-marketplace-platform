@@ -90,6 +90,27 @@ granted`). "For you": the Market's best sellers in the categories the shopper vi
   leaves ordering. Search drops the asked Offer, keeps the indexed ones in rank order, re-checks each
   with catalog and sellers, and does not fill a short shelf; a failed source or check is
   `search.unavailable` (503). The same item shape as the other shelves.
+- **Bought together per product (related products phase 1 PR 4):** ordering's
+  `OrderingRankingFacade.productsBoughtTogether({ productId, limit })` (rule anonymous, limit 1 to
+  `MAX_PRODUCTS_BOUGHT_TOGETHER` = 24; a malformed product id or limit is `validation.failed`) answers
+  product ids, most distinct buyers first, ties by product id; an unknown product or one without pairs
+  answers `[]`, and the asked product is never in the answer. It reads `ordering.product_pairs`, which
+  the nightly job `ordering.rebuild-product-pairs` (`system`, per hosted Market, also soon after the
+  worker starts) rebuilds: the paid orders of the last 90 days are read as the sales ranking reads them
+  (`paidOrders`: plain `order_id IN` reads, lines of cancelled seller orders left out), each line's
+  Offer is mapped to its product through catalog's `offerSellUnits` (system rule; each Offer asked
+  once per run, a deleted Offer still answers, an unknown one is skipped), and pairs are counted per
+  PRODUCT, so the buyers of all sellers of a product add up (Mojtaba's finding: summing Offer pairs
+  after the threshold loses them). A pair needs at least 3 distinct buyer accounts (one paid order
+  each; CHECK, never lower); an order with more than 20 distinct products is skipped; a buyer tied to a
+  seller's team (identity's `customerAccountsTiedToStaff`) is not counted for that seller's lines, one
+  tied to staff for none; if identity or catalog fails the run fails and the old table stays. Both
+  directions are stored, each product keeps its top 24 partners; the table keeps a buyer count for the
+  CHECK, which never leaves ordering, and no account. Measured on 600k paid orders (450k in the 90
+  days, 3 lines each, 20k Offers): about 34 s per run, almost all of it the order and line reads; the
+  read is one primary-key range, under 0.1 ms in PostgreSQL. The search source `bought-together` (PR 3)
+  picks one sellable Offer per product. `ordering.offer_pairs` and `GET search/bought-together` stay
+  unchanged.
 - **Sales ranking (showcases phase 1, ranked lists):** `OrderingRankingFacade.salesRankedOffers`
   (use case `ordering.sales-ranked-offers`, rule anonymous, not over HTTP) pages one period (`24h`, `7d`
   or `30d`) of `ordering.offer_sales_ranks` in rank order: `{ period, afterRank, limit }` (afterRank 0 to

@@ -1746,6 +1746,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'ordering.offer_pairs': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Showcases phase 1: the 15-minute ranking job deletes a Market's ranks and inserts the new ones.
     'ordering.offer_sales_ranks': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Related products phase 1: the nightly job deletes a Market's product pairs and inserts the new ones.
+    'ordering.product_pairs': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'ordering.refund_lines': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'ordering.credit_notes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Order detail decision 3: admin internal notes, sealed under the customer; written once, never
