@@ -60,7 +60,7 @@ for (const [scenario, open] of [
       fullPage: !open,
     });
     if (open && scenario === 'many') {
-      await page.evaluate(() => document.querySelector('.fb').scrollTo(0, 99999));
+      await page.locator('.fb').evaluate((el) => el.scrollTo(0, 99999));
       await page.waitForTimeout(200);
       await page.screenshot({ path: join(out, `many-drawer-end-${width}.png`) });
     }
