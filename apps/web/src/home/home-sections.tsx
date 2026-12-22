@@ -15,6 +15,9 @@ import { HomeSearch } from './home-search.tsx';
 import { LayoutSections } from './layout-sections.tsx';
 import type { LayoutSection } from '../storefront/page-layout.ts';
 import { ProductCard } from './product-card.tsx';
+import { PromoPicture } from './promo-picture.tsx';
+import { Tiles } from './tiles.tsx';
+import { Picture } from '../storefront/picture.tsx';
 import { SectionFailed } from './section-failed.tsx';
 import { AnyShowcase } from './personal-showcase.tsx';
 import { ShowcaseTracker } from './showcase-tracker.tsx';
@@ -103,7 +106,9 @@ export function SectionList({
       case 'promos':
         return <Promos key={index} banners={section.banners} />;
       case 'categories':
-        return <CategoryStrip key={index} categories={categories} />;
+        return (
+          <CategoryStrip key={index} categories={categories} tiles={section.shape === 'tile'} />
+        );
       case 'sellers':
         return <Sellers key={index} title={section.title} href={section.href} sellers={sellers} />;
       case 'showcase':
@@ -117,7 +122,9 @@ export function SectionList({
           </ShowcaseTracker>
         );
       case 'strip':
-        return <InfoStrip key={index} items={section.items} />;
+        return <InfoStrip key={index} items={section.items} grid={section.view === 'grid'} />;
+      case 'tiles':
+        return <Tiles key={index} view={section.view} tiles={section.tiles} />;
       case 'text':
         return (
           <article key={index} className="state policy info-page home-text">
@@ -126,7 +133,10 @@ export function SectionList({
         );
       case 'faq':
         return (
-          <article key={index} className="state policy info-page home-text">
+          <article
+            key={index}
+            className={`state policy info-page home-text${section.columns === 2 ? ' faq-two' : ''}`}
+          >
             <InfoFaqSection faq={section.faq} faqLabel={tInfo('faq')} />
           </article>
         );
@@ -157,10 +167,16 @@ const STRIP_ICON: Readonly<Record<StripItem['icon'], IconName>> = {
 };
 
 /** The benefits strip: an icon and a line each, the admin's words or the site's own wording. */
-function InfoStrip({ items }: { readonly items: readonly StripItem[] }) {
+function InfoStrip({
+  items,
+  grid,
+}: {
+  readonly items: readonly StripItem[];
+  readonly grid: boolean;
+}) {
   const t = useTranslations('home');
   return (
-    <section className="strip" aria-label={t('benefits')}>
+    <section className={grid ? 'strip strip-grid' : 'strip'} aria-label={t('benefits')}>
       <ul>
         {items.map((item) => {
           const label = item.text ?? t(`strip.${item.icon}`);
@@ -189,7 +205,14 @@ function InfoStrip({ items }: { readonly items: readonly StripItem[] }) {
 /** The top of a brand page: the brand's name as the page's heading text, its picture and a line. */
 function BrandHeader({ header }: { readonly header: BrandHeaderView }) {
   return (
-    <section className="brand-header">
+    <section
+      className={header.backdrop === undefined ? 'brand-header' : 'brand-header has-backdrop'}
+    >
+      {header.backdrop === undefined ? null : (
+        <div className="brand-backdrop">
+          <Picture src={header.backdrop.src} set={header.backdrop.set} alt="" loading="lazy" />
+        </div>
+      )}
       {header.logo === undefined ? null : (
         <img src={header.logo.src} alt={header.logo.alt} width={96} height={96} />
       )}
@@ -208,13 +231,26 @@ function Promos({ banners }: { readonly banners: readonly PromoBanner[] }) {
     <section className="promos" aria-label={t('promotions')}>
       {banners.map((banner) => {
         const Heading = 'h2';
+        const arrange = banner.arrange;
+        const classes = [
+          'promo',
+          banner.variant,
+          banner.picture === undefined ? null : 'has-pic',
+          arrange === undefined
+            ? null
+            : `promo-${arrange.text} promo-${arrange.align} promo-h-${arrange.height}`,
+        ];
         return (
-          <div key={banner.id} className={`promo ${banner.variant}`}>
-            <div className={`pimgs ${banner.variant}`} aria-hidden="true">
-              {banner.images.map((src, i) => (
-                <img key={src} className={`i${i}`} src={src} alt="" />
-              ))}
-            </div>
+          <div key={banner.id} className={classes.filter(Boolean).join(' ')}>
+            {banner.picture === undefined ? (
+              <div className={`pimgs ${banner.variant}`} aria-hidden="true">
+                {banner.images.map((src, i) => (
+                  <img key={src} className={`i${i}`} src={src} alt="" />
+                ))}
+              </div>
+            ) : (
+              <PromoPicture picture={banner.picture} />
+            )}
             <Heading>
               <bdi>{banner.title}</bdi>
             </Heading>
@@ -236,12 +272,18 @@ function Promos({ banners }: { readonly banners: readonly PromoBanner[] }) {
   );
 }
 
-function CategoryStrip({ categories }: { readonly categories: readonly Category[] }) {
+function CategoryStrip({
+  categories,
+  tiles = false,
+}: {
+  readonly categories: readonly Category[];
+  readonly tiles?: boolean;
+}) {
   const t = useTranslations('home');
   if (categories.length === 0) return null;
   return (
     <section aria-label={t('categories')}>
-      <div className="cats">
+      <div className={tiles ? 'cats cats-tiles' : 'cats'}>
         {categories.map((c) => (
           <Link key={c.code} href={`/c/${c.code}`}>
             <span className="c">

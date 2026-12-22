@@ -94,6 +94,7 @@ describe('the module catalogue', () => {
       'product-spotlight',
       'sellers-near-you',
       'text-block',
+      'tiles',
     ]);
     expect(isEditableModule('nav-link')).toBe(false);
   });

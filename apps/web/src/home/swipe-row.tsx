@@ -11,9 +11,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 export function SwipeRow({
   label,
   children,
+  always = false,
 }: {
   readonly label: string | undefined;
   readonly children: ReactNode;
+  /** A row that scrolls and shows its buttons on every screen (the Tiles row), not only on a phone. */
+  readonly always?: boolean;
 }) {
   const t = useTranslations('home');
   const row = useRef<HTMLDivElement>(null);
@@ -40,7 +43,7 @@ export function SwipeRow({
     });
   };
   return (
-    <div className="pl-swipe">
+    <div className={always ? 'pl-swipe tile-swipe' : 'pl-swipe'}>
       <div
         ref={row}
         className="pl-swipe-row"

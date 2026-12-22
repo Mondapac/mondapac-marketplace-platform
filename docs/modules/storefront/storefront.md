@@ -785,3 +785,12 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - Drag (dnd-kit) and the menus (Move up/down, Move to…) share `applyMove`; a column too narrow for the module (registry minimum width) is refused with the design's wording. Undo keeps the last 20 steps of the session; a removed module is re-added at its place (new id, earlier steps are re-pointed).
 - Templates the registry lists under `notOffered` (product spotlight, express) are not offered by the new-page form and are left out of the Pages list; the Offers `main` slot is named «Below the list».
 - Register: `FE-20261222-page-editor-see-all-page-picker`, `FE-20261222-page-editor-remove-section-with-modules`, `FE-20261222-page-editor-drag-sections`.
+
+### Page editor: module options, Tiles and module pictures (PR 2.4, 22 Dec 2026)
+
+- New optional settings, all absent-means-today: banner `textPlacement` (over|beside), `textAlign`, `height`; category-circles `shape`; info-strip `view`; text-block `align` and an action button (`href` and `ctaLabel`, both or neither); image-text `imageShare`; faq `columns` (1 or 2, a number); brand-header `backdrop` picture.
+- New module `tiles` (main slot of home, offers, campaign-landing, brand-page; registry `minWidth: half`): `view` row or grid, 2 to 12 tiles (grid at most 4), each with `title`, `href` (internal path or https), optional tall `image` and `tone`. A swipe section may hold banners and tiles (`SWIPE_MODULES`). Audit shape of `storefront.draft.change` lists `tiles` (snapshot updated).
+- Module pictures: a module may hold a slide-library picture (UUID ref). The draft refuses an id that is not in the Market (`not-found` on the field path). `publishedView` adds `desktopUrl`/`mobileUrl` (and small sizes); the buyer site accepts only the exact `/storefront/slide-images/<market>/<id>/<size>` path on the media origin.
+- Upload: the admin form posts to the existing `POST storefront/admin/slide-images` (permission `storefront.slide.edit`) through a new BFF relay entry and body cap; no new API route. Tall pictures send the same file as desktop and mobile.
+- Security note (for حسن): library pictures are public by unguessable id even while a page is a draft (existing slide-library behaviour). "See all" links stay internal paths only, no query, no `//host`.
+- Register: `FE-20261222-page-editor-uploaded-picture-preview`, `-change-one-banner-picture`, `-tile-picture-min-width`, `-tile-picture-alt`, `-faq-columns-narrow`.

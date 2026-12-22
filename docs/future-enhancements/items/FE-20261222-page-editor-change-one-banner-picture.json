@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-change-one-banner-picture",
+  "area": "admin",
+  "title": "Change only the phone picture of a banner",
+  "desc": "Changing the phone picture needs both pictures chosen again, because the upload route takes both renditions at once.",
+  "src": "Page editor 2.4",
+  "date": "2026-12-22",
+  "trig": "Sellers or admins swap phone pictures often.",
+  "prio": "پایین",
+  "status": "موکول"
+}

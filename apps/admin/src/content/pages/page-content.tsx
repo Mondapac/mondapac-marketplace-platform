@@ -78,6 +78,7 @@ export function PageContent({
   canArchive = false,
   canConvert = false,
   canReadShowcases = false,
+  canUpload = false,
   csrfToken,
   zone,
 }: {
@@ -89,6 +90,8 @@ export function PageContent({
   readonly canConvert?: boolean;
   /** The reader may read the showcase library: Showcase is offered in Add module, rows show state. */
   readonly canReadShowcases?: boolean;
+  /** The reader may upload pictures to the slide library, which module pictures use. */
+  readonly canUpload?: boolean;
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -503,6 +506,7 @@ export function PageContent({
           initial={editing.placement?.config ?? null}
           problem={problem}
           pending={command.pending}
+          upload={canUpload && canEdit ? { csrfToken } : undefined}
           onSave={(config) => void save(config)}
           onClose={() => {
             command.reset();

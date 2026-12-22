@@ -492,6 +492,52 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     expect(pages.pages.size).toBe(0);
   });
 
+  it('takes a library picture on a module only when it exists, and serves its paths (page editor 2.4)', async () => {
+    const imageId = '01990000-0000-7000-8000-0000000000c3';
+    const tiles = {
+      module: 'tiles',
+      config: {
+        items: [
+          { title: 'Dates', href: '/c/dates', image: { ref: imageId, alt: 'Dates' } },
+          { title: 'Rice', href: '/c/rice' },
+        ],
+      },
+    };
+    const refused = await errorOf(
+      run(AddStorefrontModule, editor, { page: 'home', slot: 'main', body: tiles }),
+    );
+    expect(refused).toEqual({
+      code: 'validation.failed',
+      fields: [{ path: 'main[3].config.items[0].image.ref', code: 'not-found' }],
+    });
+    await (deps.slideImages as MemorySlideImageStore).insert(market, {
+      id: imageId as never,
+      uploaderAccountId: id<'Account'>(1),
+      hasMobile: true,
+      width: 1920,
+      height: 720,
+      uploadedBytes: 10,
+      createdAt: T0,
+      renditions: [],
+    });
+    await value<PageDetailView>(
+      run(AddStorefrontModule, editor, { page: 'home', slot: 'main', body: tiles }),
+    );
+    await value<PageDetailView>(publish(admin, 'home'));
+    const home = await published('home');
+    const tile = home.page.slots
+      .find((s) => s.key === 'main')!
+      .modules.find((m) => m.module === 'tiles') as unknown as {
+      config: { items: { image: Record<string, string> }[] };
+    };
+    expect(tile.config.items[0]!.image.mobileUrl).toBe(
+      `/storefront/slide-images/${code}/${imageId}/mobile`,
+    );
+    expect(tile.config.items[0]!.image.desktopUrl).toBe(
+      `/storefront/slide-images/${code}/${imageId}/desktop`,
+    );
+  });
+
   it('lets an editor build a draft that buyers see only after a platform admin publishes it', async () => {
     const draft = await value<PageDetailView>(
       run(AddStorefrontModule, editor, {

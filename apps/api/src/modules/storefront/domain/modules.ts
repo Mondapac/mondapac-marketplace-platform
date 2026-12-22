@@ -35,6 +35,7 @@ export const MODULE_KEYS = [
   'nav-link',
   'nav-category',
   'showcase',
+  'tiles',
 ] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 
@@ -65,6 +66,34 @@ export const MAX_SHELF_PRODUCTS = 24;
 
 const compact = (value: Record<string, unknown>): ModuleConfig =>
   Object.freeze(Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null)));
+
+/**
+ * An optional choice of how a module lays out its content (page editor PR 2.4): absent stays
+ * absent (the buyer site's own default), a wrong value is a problem. Existing pages keep the shape
+ * they were stored in.
+ */
+function choice<T extends string>(
+  problems: Problems,
+  path: string,
+  value: unknown,
+  allowed: readonly T[],
+): T | null {
+  return value === undefined || value === null ? null : oneOf(problems, path, value, allowed);
+}
+
+/** Where a banner puts its text, how high it is, and where the text sits (design section 4). */
+export const BANNER_TEXT_PLACEMENTS = ['over', 'beside'] as const;
+export const BANNER_HEIGHTS = ['low', 'medium', 'high'] as const;
+export const TEXT_ALIGNS = ['start', 'center'] as const;
+export const IMAGE_SHARES = ['half', 'third'] as const;
+export const STRIP_VIEWS = ['row', 'grid'] as const;
+export const CATEGORY_SHAPES = ['circle', 'tile'] as const;
+export const TILES_VIEWS = ['row', 'grid'] as const;
+/** A tile with no picture takes a colour of the Appearance palette (never a free colour). */
+export const TILE_TONES = ['tint', 'brand'] as const;
+export const MAX_TILES = 12;
+/** The fixed-grid view ("Four tiles") holds up to four. */
+export const MAX_GRID_TILES = 4;
 
 /** Text spans of a paragraph: plain text, each optionally a link. */
 function spans(problems: Problems, path: string, value: unknown) {
@@ -122,7 +151,16 @@ const PARSERS: Readonly<
   Record<ModuleKey, { readonly fields: readonly string[]; readonly parse: Parser }>
 > = {
   banner: {
-    fields: ['title', 'subtitle', 'image', 'href', 'ctaLabel'],
+    fields: [
+      'title',
+      'subtitle',
+      'image',
+      'href',
+      'ctaLabel',
+      'textPlacement',
+      'textAlign',
+      'height',
+    ],
     parse: (p, path, v) =>
       compact({
         title: text(p, at(path, 'title'), v.title, 80),
@@ -130,14 +168,23 @@ const PARSERS: Readonly<
         image: image(p, at(path, 'image'), v.image),
         href: href(p, at(path, 'href'), v.href, true),
         ctaLabel: text(p, at(path, 'ctaLabel'), v.ctaLabel, 40, true),
+        textPlacement: choice(
+          p,
+          at(path, 'textPlacement'),
+          v.textPlacement,
+          BANNER_TEXT_PLACEMENTS,
+        ),
+        textAlign: choice(p, at(path, 'textAlign'), v.textAlign, TEXT_ALIGNS),
+        height: choice(p, at(path, 'height'), v.height, BANNER_HEIGHTS),
       }),
   },
   'category-circles': {
     // No ids: the Market's top-level categories, in their own order.
-    fields: ['title', 'categoryIds'],
+    fields: ['title', 'categoryIds', 'shape'],
     parse: (p, path, v) =>
       compact({
         title: text(p, at(path, 'title'), v.title, 80, true),
+        shape: choice(p, at(path, 'shape'), v.shape, CATEGORY_SHAPES),
         categoryIds:
           v.categoryIds === undefined
             ? null
@@ -169,9 +216,10 @@ const PARSERS: Readonly<
       }),
   },
   'info-strip': {
-    fields: ['items'],
+    fields: ['items', 'view'],
     parse: (p, path, v) =>
       compact({
+        view: choice(p, at(path, 'view'), v.view, STRIP_VIEWS),
         items: list(p, at(path, 'items'), v.items, 1, 4, (ip, entry) => {
           if (!closedObject(p, ip, entry, ['icon', 'text', 'href'])) return null;
           const icon = oneOf(p, at(ip, 'icon'), entry.icon, INFO_ICONS);
@@ -182,11 +230,24 @@ const PARSERS: Readonly<
       }),
   },
   'text-block': {
-    fields: ['blocks'],
-    parse: (p, path, v) => compact({ blocks: blocks(p, at(path, 'blocks'), v.blocks) }),
+    fields: ['blocks', 'align', 'href', 'ctaLabel'],
+    parse: (p, path, v) => {
+      const link = href(p, at(path, 'href'), v.href, true);
+      const label = text(p, at(path, 'ctaLabel'), v.ctaLabel, 40, true);
+      // A button needs both its words and where it goes.
+      if ((link === null) !== (label === null) && p.length === 0) {
+        problem(p, at(path, link === null ? 'href' : 'ctaLabel'), 'required');
+      }
+      return compact({
+        blocks: blocks(p, at(path, 'blocks'), v.blocks),
+        align: choice(p, at(path, 'align'), v.align, TEXT_ALIGNS),
+        href: link,
+        ctaLabel: label,
+      });
+    },
   },
   'image-text': {
-    fields: ['image', 'heading', 'body', 'imageSide', 'href', 'ctaLabel'],
+    fields: ['image', 'heading', 'body', 'imageSide', 'imageShare', 'href', 'ctaLabel'],
     parse: (p, path, v) =>
       compact({
         image: image(p, at(path, 'image'), v.image),
@@ -196,15 +257,18 @@ const PARSERS: Readonly<
           v.imageSide === undefined
             ? 'start'
             : oneOf(p, at(path, 'imageSide'), v.imageSide, ['start', 'end'] as const),
+        imageShare: choice(p, at(path, 'imageShare'), v.imageShare, IMAGE_SHARES),
         href: href(p, at(path, 'href'), v.href, true),
         ctaLabel: text(p, at(path, 'ctaLabel'), v.ctaLabel, 40, true),
       }),
   },
   faq: {
-    fields: ['title', 'items'],
+    fields: ['title', 'items', 'columns'],
     parse: (p, path, v) =>
       compact({
         title: text(p, at(path, 'title'), v.title, 80, true),
+        columns:
+          v.columns === undefined ? null : wholeNumber(p, at(path, 'columns'), v.columns, 1, 2),
         items: list(p, at(path, 'items'), v.items, 1, 20, (ip, entry) => {
           if (!closedObject(p, ip, entry, ['question', 'answer'])) return null;
           const question = text(p, at(ip, 'question'), entry.question, 200);
@@ -214,12 +278,13 @@ const PARSERS: Readonly<
       }),
   },
   'brand-header': {
-    fields: ['name', 'description', 'logo'],
+    fields: ['name', 'description', 'logo', 'backdrop'],
     parse: (p, path, v) =>
       compact({
         name: text(p, at(path, 'name'), v.name, 80),
         description: text(p, at(path, 'description'), v.description, 300, true),
         logo: image(p, at(path, 'logo'), v.logo, true),
+        backdrop: image(p, at(path, 'backdrop'), v.backdrop, true),
       }),
   },
   'product-spotlight': {
@@ -269,6 +334,29 @@ const PARSERS: Readonly<
         categoryIds,
         includeSubcategories,
       });
+    },
+  },
+  tiles: {
+    // A row or grid of picture tiles (page editor PR 2.4): each a picture (or a palette colour), a
+    // title of at most two lines and a link to a page of this site or https.
+    fields: ['view', 'items'],
+    parse: (p, path, v) => {
+      const view = v.view === undefined ? 'row' : oneOf(p, at(path, 'view'), v.view, TILES_VIEWS);
+      const items = list(p, at(path, 'items'), v.items, 2, MAX_TILES, (ip, entry) => {
+        if (!closedObject(p, ip, entry, ['title', 'image', 'tone', 'href'])) return null;
+        const tileTitle = text(p, at(ip, 'title'), entry.title, 60);
+        const tileHref = href(p, at(ip, 'href'), entry.href, false);
+        return compact({
+          title: tileTitle,
+          image: image(p, at(ip, 'image'), entry.image, true),
+          tone: choice(p, at(ip, 'tone'), entry.tone, TILE_TONES),
+          href: tileHref,
+        });
+      });
+      if (view === 'grid' && items !== null && items.length > MAX_GRID_TILES) {
+        problem(p, at(path, 'items'), 'count');
+      }
+      return compact({ view, items });
     },
   },
   'nav-category': {

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-uploaded-picture-preview",
+  "area": "admin",
+  "title": "Show a thumbnail of an uploaded module picture after reload",
+  "desc": "After a reload the form shows only «Uploaded picture», because the admin has no read relay for slide images; only the local preview exists right after upload.",
+  "src": "Page editor 2.4",
+  "date": "2026-12-22",
+  "trig": "An admin asks to see which picture a tile or banner holds.",
+  "prio": "پایین",
+  "status": "موکول"
+}
