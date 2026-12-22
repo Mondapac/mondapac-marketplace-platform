@@ -114,7 +114,7 @@ describe('category image (C3c)', () => {
     expect(screen.getByText('No image yet.')).toBeTruthy();
     expect(
       screen.getByText(
-        'Optional. JPEG, PNG or WebP. Shown on the category card and page. A category can be shown without an image.',
+        'Optional. JPEG, PNG or WebP. Shown on the category card and page. A category can be shown without an image. Saves at once.',
       ),
     ).toBeTruthy();
     expect(screen.getByText('Upload image')).toBeTruthy();
