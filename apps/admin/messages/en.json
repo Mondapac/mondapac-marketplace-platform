@@ -4314,7 +4314,7 @@
           "brand": "Brand logos in a tile row.",
           "category": "Categories as tiles or in a grid."
         },
-        "content-note": "Brand and category showcases come later. What a showcase shows cannot be changed after it is created.",
+        "content-note": "What a showcase shows cannot be changed after it is created.",
         "action": "Create showcase",
         "cancel": "Cancel",
         "invalid": "The name is not valid. Use up to 80 characters.",
