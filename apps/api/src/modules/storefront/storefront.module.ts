@@ -111,6 +111,7 @@ import { ArchiveStorefrontPage } from './application/use-cases/archive-page.use-
 import { CreateStorefrontPage } from './application/use-cases/create-page.use-case';
 import { ListStorefrontPages } from './application/use-cases/list-pages.use-case';
 import { PublishStorefrontPage } from './application/use-cases/publish-page.use-case';
+import { PublishStorefrontPageWithShowcases } from './application/use-cases/publish-page-with-showcases.use-case';
 import { RemoveStorefrontModule } from './application/use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from './application/use-cases/reorder-modules.use-case';
 import { SetStorefrontPageLayout } from './application/use-cases/set-page-layout.use-case';
@@ -476,6 +477,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       CreateStorefrontPage,
       ListStorefrontPages,
       PublishStorefrontPage,
+      PublishStorefrontPageWithShowcases,
       RemoveStorefrontModule,
       ReorderStorefrontModules,
       SetStorefrontPageLayout,

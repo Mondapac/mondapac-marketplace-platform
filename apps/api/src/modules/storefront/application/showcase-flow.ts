@@ -600,12 +600,12 @@ async function viewShowcaseInUnit(
 }
 
 /** What a publish names: the draft the admin reviewed, and when it was last saved. */
-interface Reviewed {
+export interface Reviewed {
   readonly versionId: Id<'StorefrontShowcaseVersion'>;
   readonly updatedAt: Temporal.Instant;
 }
 
-function reviewedOf(body: unknown): Reviewed | Problems {
+export function reviewedOf(body: unknown): Reviewed | Problems {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return [{ path: '', code: 'type' }];
   }
@@ -658,8 +658,40 @@ export async function publishShowcase(
   if (Array.isArray(reviewed)) return err({ code: 'validation.failed', fields: reviewed });
   const id = showcaseIdOf(input?.showcase);
   if (id === null) return err({ code: 'storefront.showcase-not-found' });
-  // The certification claims are matched first, outside the write unit (the facade opens a unit
-  // of its own); the write unit then publishes only the draft exactly as it was checked.
+  const prepared = await prepareShowcasePublish(deps, context, id, reviewed);
+  if (!prepared.ok) return prepared;
+  const published = await deps.unitOfWork.run<ShowcaseDetailView, ShowcaseFailure>(
+    context.market,
+    async () => {
+      const done = await publishPreparedShowcase(deps, context, prepared.value, stamp);
+      if (!done.ok) return done;
+      return ok(await detailOf(deps, context, done.value.id));
+    },
+  );
+  return withClaims(deps, context, published);
+}
+
+/** A showcase draft the admin reviewed, with its certification claims already matched. */
+export interface PreparedShowcasePublish {
+  readonly id: Id<'StorefrontShowcase'>;
+  readonly reviewed: Reviewed;
+  readonly claims: readonly ShowcaseCheck[];
+  /** The save the claims were matched on; null when the showcase had no draft then. */
+  readonly checkedAt: Temporal.Instant | null;
+}
+
+/**
+ * The first half of a showcase publish, outside any write unit: the draft is read in a read-only
+ * unit and its texts matched against the certification claim terms (the facade opens a unit of its
+ * own, so this never runs inside one). The page publish with its showcases (page editor 1.2) calls
+ * it once per ticked showcase before its own write unit.
+ */
+export async function prepareShowcasePublish(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  id: Id<'StorefrontShowcase'>,
+  reviewed: Reviewed,
+): Promise<Result<PreparedShowcasePublish, ShowcaseFailure>> {
   const read = await deps.unitOfWork.run<
     { readonly content: ShowcaseContent; readonly draft: ShowcaseVersionRecord | null },
     ShowcaseFailure
@@ -681,73 +713,82 @@ export async function publishShowcase(
     read.value.draft === null ? null : readConfig(read.value.content, read.value.draft.config);
   const claims =
     checkedConfig === null ? [] : await certificationChecks(deps, context, checkedConfig);
-  const checkedAt = read.value.draft?.updatedAt ?? null;
-  const published = await deps.unitOfWork.run<ShowcaseDetailView, ShowcaseFailure>(
+  return ok({ id, reviewed, claims, checkedAt: read.value.draft?.updatedAt ?? null });
+}
+
+/**
+ * The second half of a showcase publish, inside the caller's write unit: the showcase row is
+ * locked, the draft must be the one reviewed and checked, nothing may block, and the draft becomes
+ * the live version (audited, texts noted for translation in the same unit). A refusal leaves the
+ * caller's unit to roll back. Answers the showcase as it was locked.
+ */
+export async function publishPreparedShowcase(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  prepared: PreparedShowcasePublish,
+  stamp: ShowcaseStamp,
+): Promise<Result<ShowcaseRecord, ShowcaseFailure>> {
+  const { reviewed, claims, checkedAt } = prepared;
+  const locked = await lockForChange(deps, context, prepared.id);
+  if (!locked.ok) return err(locked.error);
+  const showcase = locked.showcase;
+  if (showcase.draftVersionId === null) {
+    return err({ code: 'storefront.showcase-no-draft' } as const);
+  }
+  if (showcase.draftVersionId !== reviewed.versionId) {
+    return err({ code: 'storefront.showcase-draft-changed' } as const);
+  }
+  if (ended(showcase, stamp.at)) return err({ code: 'storefront.showcase-ended' } as const);
+  const draft = await deps.showcases.findVersion(
     context.market,
-    async () => {
-      const locked = await lockForChange(deps, context, id);
-      if (!locked.ok) return err(locked.error);
-      const showcase = locked.showcase;
-      if (showcase.draftVersionId === null) {
-        return err({ code: 'storefront.showcase-no-draft' } as const);
-      }
-      if (showcase.draftVersionId !== reviewed.versionId) {
-        return err({ code: 'storefront.showcase-draft-changed' } as const);
-      }
-      if (ended(showcase, stamp.at)) return err({ code: 'storefront.showcase-ended' } as const);
-      const draft = await deps.showcases.findVersion(
-        context.market,
-        showcase.id,
-        showcase.draftVersionId,
-      );
-      const config = draft === null ? null : readConfig(showcase.content, draft.config);
-      if (draft === null || config === null) {
-        return err({
-          code: 'validation.failed',
-          fields: [{ path: 'config', code: 'invalid' }],
-        } as const);
-      }
-      // The draft changes in place: the admin's review and the claim check are of this save only.
-      if (
-        !sameInstant(draft.updatedAt, reviewed.updatedAt) ||
-        checkedAt === null ||
-        !sameInstant(draft.updatedAt, checkedAt)
-      ) {
-        return err({ code: 'storefront.showcase-draft-changed' } as const);
-      }
-      const blocking = blockingFirst([
-        ...claims,
-        ...draftChecks(config, draft.items),
-        ...placementChecks(config, await deps.showcases.usesOf(context.market, showcase.id)),
-      ]).filter((check) => check.severity === 'block');
-      if (blocking.length > 0) {
-        return err({ code: 'storefront.showcase-checks-failed', checks: blocking } as const);
-      }
-      await deps.showcases.markPublished(context.market, draft.id, stamp);
-      await deps.showcases.updateShowcase(
-        context.market,
-        showcase.id,
-        {
-          // A paused showcase stays paused: a publish changes what it shows, not whether it shows.
-          state: showcase.state === 'paused' ? 'paused' : 'live',
-          liveVersionId: draft.id,
-          draftVersionId: null,
-          ...(showcase.publishedAt === null ? { publishedAt: stamp.at } : {}),
-          bumpState: true,
-        },
-        stamp,
-      );
-      await deps.audit.record(
-        context,
-        StorefrontShowcasePublished.entry(showcase.id, {
-          after: { versionNo: draft.versionNo, pinnedCount: draft.items.pinned.length },
-        }),
-      );
-      await noteTextsChanged(deps, context, showcase, stamp.at);
-      return ok(await detailOf(deps, context, showcase.id));
-    },
+    showcase.id,
+    showcase.draftVersionId,
   );
-  return withClaims(deps, context, published);
+  const config = draft === null ? null : readConfig(showcase.content, draft.config);
+  if (draft === null || config === null) {
+    return err({
+      code: 'validation.failed',
+      fields: [{ path: 'config', code: 'invalid' }],
+    } as const);
+  }
+  // The draft changes in place: the admin's review and the claim check are of this save only.
+  if (
+    !sameInstant(draft.updatedAt, reviewed.updatedAt) ||
+    checkedAt === null ||
+    !sameInstant(draft.updatedAt, checkedAt)
+  ) {
+    return err({ code: 'storefront.showcase-draft-changed' } as const);
+  }
+  const blocking = blockingFirst([
+    ...claims,
+    ...draftChecks(config, draft.items),
+    ...placementChecks(config, await deps.showcases.usesOf(context.market, showcase.id)),
+  ]).filter((check) => check.severity === 'block');
+  if (blocking.length > 0) {
+    return err({ code: 'storefront.showcase-checks-failed', checks: blocking } as const);
+  }
+  await deps.showcases.markPublished(context.market, draft.id, stamp);
+  await deps.showcases.updateShowcase(
+    context.market,
+    showcase.id,
+    {
+      // A paused showcase stays paused: a publish changes what it shows, not whether it shows.
+      state: showcase.state === 'paused' ? 'paused' : 'live',
+      liveVersionId: draft.id,
+      draftVersionId: null,
+      ...(showcase.publishedAt === null ? { publishedAt: stamp.at } : {}),
+      bumpState: true,
+    },
+    stamp,
+  );
+  await deps.audit.record(
+    context,
+    StorefrontShowcasePublished.entry(showcase.id, {
+      after: { versionNo: draft.versionNo, pinnedCount: draft.items.pinned.length },
+    }),
+  );
+  await noteTextsChanged(deps, context, showcase, stamp.at);
+  return ok(showcase);
 }
 
 /**

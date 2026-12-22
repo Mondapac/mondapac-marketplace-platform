@@ -4299,6 +4299,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // the page archived (storefront.page.archive): the API judges the keys.
     'storefront/admin/pages/:page/restore',
     'storefront/admin/pages/:page/publish',
+    // The draft published with its ticked draft showcases in one unit (both publish keys, page editor 1.2).
+    'storefront/admin/pages/:page/publish-with-showcases',
     'storefront/admin/pages/:page/archive',
     // A never-published Draft language removed (languages, ADR-0057).
     'languages/admin/languages/:language/remove',

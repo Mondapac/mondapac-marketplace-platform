@@ -395,7 +395,7 @@ const versionView = (version: VersionRecord): VersionView => ({
 });
 
 /** The detail of a page as it now stands, read inside the caller's unit. */
-async function detailOf(
+export async function detailOf(
   deps: StorefrontDependencies,
   context: CallContext,
   ref: PageRef,
@@ -1272,7 +1272,7 @@ export async function updateSettings(
 }
 
 /** What the publisher reviewed: the draft's version number and last change time. */
-function reviewedOf(
+export function reviewedOf(
   body: unknown,
 ): { readonly versionNo: number; readonly updatedAt: Temporal.Instant } | Problems {
   const problems: Problems = [];
@@ -1363,6 +1363,51 @@ export async function publishPage(
   if (Array.isArray(reviewed)) return err({ code: 'validation.failed', fields: reviewed });
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<PageDetailView, PageFailure>(context.market, async () => {
+    const published = await publishPageInUnit(deps, context, {
+      ref,
+      reviewed,
+      stamp,
+      navigation,
+    });
+    if (!published.ok) return published;
+    return ok((await detailOf(deps, context, { kind: 'id', id: published.value.page.id }))!);
+  });
+}
+
+/** The draft a publisher reviewed: its number and the time of its last save. */
+export interface ReviewedDraft {
+  readonly versionNo: number;
+  readonly updatedAt: Temporal.Instant;
+}
+
+/** What a page publish put live: the page, its template and the placements now published. */
+export interface PublishedPage {
+  readonly page: PageRecord;
+  readonly template: TemplateDefinition;
+  readonly placements: Placements;
+}
+
+/**
+ * A page's publish inside the caller's write unit (the page publish on its own, and the page with
+ * its ticked showcases, page editor 1.2): the page row is locked, the draft must be the one
+ * reviewed, a legal page needs a second admin and a fresh two-step code, every check of the draft
+ * passes, and the draft becomes the published version (showcase placements, audit and the
+ * information-page event in the same unit). A refusal leaves the caller's unit to roll back.
+ */
+export async function publishPageInUnit(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: {
+    readonly ref: PageRef;
+    readonly reviewed: ReviewedDraft;
+    readonly stamp: Stamp;
+    readonly navigation: boolean;
+  },
+): Promise<Result<PublishedPage, PageFailure>> {
+  const { ref, reviewed, stamp, navigation } = input;
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  {
     if (
       ref.kind === 'system' &&
       (await deps.pages.findSystemPage(context.market, ref.key)) === null
@@ -1459,8 +1504,8 @@ export async function publishPage(
         }),
       ]);
     }
-    return ok((await detailOf(deps, context, { kind: 'id', id: page.id }))!);
-  });
+    return ok({ page, template, placements });
+  }
 }
 
 /** A platform admin archives a dynamic page; its URL then sends buyers to `redirectTo`, or is gone. */
