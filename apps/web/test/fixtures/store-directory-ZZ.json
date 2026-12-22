@@ -25,9 +25,7 @@
           "name": "Halal"
         }
       ],
-      "delivery": [
-        "pickup"
-      ],
+      "delivery": ["pickup"],
       "rating": {
         "averageTimes100": 460,
         "satisfiedPercent": 95,
@@ -40,12 +38,7 @@
   "all": 3,
   "page": 1,
   "pageSize": 12,
-  "sorts": [
-    "name",
-    "newest",
-    "top-rated",
-    "lowest-minimum"
-  ],
+  "sorts": ["name", "newest", "top-rated", "lowest-minimum"],
   "facets": {
     "types": [
       {
