@@ -393,6 +393,62 @@ describe.each([
       });
     });
 
+    it('refuses a save when the draft was saved by someone else since the editor loaded it', async () => {
+      const showcase = await made();
+      const loaded = showcase.draft!.updatedAt.toString();
+      clock.set(T0.add({ minutes: 1 }));
+      // The first editor saves what it loaded: allowed, and the draft's updatedAt moves on.
+      const first = await value<ShowcaseDetailView>(
+        saved(showcase.id, { config: config({ title: 'First' }), updatedAt: loaded }),
+      );
+      clock.set(T0.add({ minutes: 2 }));
+      // The second editor still holds the old updatedAt: refused, nothing is overwritten.
+      expect(
+        await errorOf(
+          saved(showcase.id, { config: config({ title: 'Second' }), updatedAt: loaded }),
+        ),
+      ).toEqual({ code: 'storefront.showcase-draft-changed' });
+      expect(
+        (
+          await value<ShowcaseDetailView>(
+            run(ViewStorefrontShowcase, editor, { showcase: showcase.id }),
+          )
+        ).draft!.config!.title,
+      ).toBe('First');
+      // With the updatedAt it just read, the second editor saves.
+      await value(
+        saved(showcase.id, {
+          config: config({ title: 'Second' }),
+          updatedAt: first.draft!.updatedAt.toString(),
+        }),
+      );
+      // A save with no updatedAt keeps the old last-save-wins; a bad one is a field problem.
+      await value(saved(showcase.id, { config: config({ title: 'Third' }) }));
+      expect(
+        await errorOf(saved(showcase.id, { config: config(), updatedAt: 'yesterday' })),
+      ).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'updatedAt', code: 'format' }],
+      });
+    });
+
+    it('checks the live version the editor loaded when there is no draft', async () => {
+      const showcase = await made();
+      const live = await published(
+        await value<ShowcaseDetailView>(saved(showcase.id, { config: config({ title: 'Live' }) })),
+      );
+      const loaded = live.live!.updatedAt.toString();
+      clock.set(T0.add({ minutes: 3 }));
+      expect(
+        await value(saved(showcase.id, { config: config({ title: 'Next' }), updatedAt: loaded })),
+      ).toBeTruthy();
+      // The draft exists now; a second editor that loaded the live version is behind it.
+      clock.set(T0.add({ minutes: 5 }));
+      expect(
+        await errorOf(saved(showcase.id, { config: config({ title: 'Late' }), updatedAt: loaded })),
+      ).toEqual({ code: 'storefront.showcase-draft-changed' });
+    });
+
     it('refuses a draft saved again after the admin reviewed it', async () => {
       const showcase = await made();
       const seen = review(showcase);

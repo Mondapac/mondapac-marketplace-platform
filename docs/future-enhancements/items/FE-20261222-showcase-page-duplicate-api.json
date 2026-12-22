@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-page-duplicate-api",
+  "area": "storefront",
+  "title": "Refuse the same showcase twice on one page in the API",
+  "desc": "The Add to a page dialog and Convert refuse a showcase the page draft already holds, but the page API itself still takes a second placement of the same showcaseId on one page. A page-flow check would make it a rule for every caller.",
+  "src": "Showcases phase 2 PR 3a (admin)",
+  "date": "2026-12-22",
+  "trig": "When another caller (an import, an assistant tool) can add showcase modules",
+  "prio": "پایین",
+  "status": "موکول"
+}

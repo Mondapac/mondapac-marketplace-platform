@@ -4708,6 +4708,7 @@
         "used-off": "switched off",
         "save": "Save to draft",
         "save-note": "Saving starts a draft. Buyers see it only after Publish.",
+        "reload": "Reload",
         "saved": "Saved as draft v{version}.",
         "done": {
           "publish": "“{name}” is published.",
@@ -4750,6 +4751,7 @@
         },
         "error": {
           "summary": "Some settings need a change. The first one is marked.",
+          "draft-changed": "Someone else saved this showcase after you opened it, so your changes were not saved. Reload shows their version and clears what you typed; copy anything you want to keep first.",
           "generic": "The showcase was not saved. Try again.",
           "generic-field": "Check this setting.",
           "network": "The showcase was not saved: no connection. Try again.",
@@ -4886,6 +4888,7 @@
         "slot": "Place on the page",
         "choose-slot": "Choose a place",
         "no-slot": "This page has no place for a showcase.",
+        "duplicate": "This showcase is on this page already. Pick another page, or change it from the page.",
         "full": "This page already holds {max} showcases.",
         "added": "Added to the page draft.",
         "open-page": "Open the page",
@@ -5437,6 +5440,22 @@
         "more": "More actions for {name}",
         "remove": "Remove",
         "remove-min": "This part needs at least {min}.",
+        "convert-menu": "Convert to showcase",
+        "open-showcase": "Open the showcase",
+        "convert": {
+          "title": "Convert “{name}” to a showcase",
+          "body": "A draft showcase with the same source, title and size takes this place on the page draft. The shelf is removed from the draft.",
+          "note": "Buyers see no change until the showcase and the page are both published.",
+          "cancel": "Cancel",
+          "action": "Convert",
+          "failed": {
+            "create": "The showcase could not be made. Nothing changed.",
+            "save": "The showcase was made but its settings were not saved. Press Convert to try again; the page is unchanged.",
+            "place": "The showcase was made, but it could not be added to the page. Press Convert to try again; the page is unchanged.",
+            "order": "The showcase was added after the shelf but could not be moved into its place. Both are on the page draft now. Press Convert to finish.",
+            "remove": "The showcase is in place, but the old shelf could not be removed. Press Convert to try again, or remove it by hand."
+          }
+        },
         "remove-title": "Remove {name}?",
         "remove-body": "It leaves the draft. Buyers see no change until the page is published.",
         "show-switch": "Show {name} to buyers",
@@ -5540,6 +5559,7 @@
           "category-circles": "Shop by category",
           "sellers-near-you": "Sellers near you",
           "product-shelf": "Product shelf",
+          "showcase": "Showcase",
           "info-strip": "Info strip",
           "text-block": "Text",
           "image-text": "Image and text",

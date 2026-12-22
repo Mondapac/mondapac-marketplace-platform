@@ -12,6 +12,7 @@ import type {
   ShowcaseSummary,
 } from '../../src/content/showcases/showcase-types.ts';
 import { ShowcaseAddToPageDialog } from '../../src/content/showcases/showcase-add-to-page.tsx';
+import { ConvertToShowcaseDialog } from '../../src/content/pages/convert-dialog.tsx';
 import { ShowcaseEditor } from '../../src/content/showcases/showcase-editor.tsx';
 import { ShowcasesView } from '../../src/content/showcases/showcases-view.tsx';
 
@@ -170,8 +171,13 @@ const pageSummary = {
 };
 
 const view = window.location.hash.slice(1);
-window.fetch = ((input: string) => {
+window.fetch = ((input: string, init?: RequestInit) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
+  if (view === 'editor-conflict' && init?.method === 'PUT' && path.includes('/showcases/')) {
+    return Promise.resolve(
+      new Response(JSON.stringify({ code: 'storefront.showcase-draft-changed' }), { status: 409 }),
+    );
+  }
   if (path.startsWith('lists/')) {
     return Promise.resolve(
       new Response(JSON.stringify({ filters: [], items: [] }), { status: 200 }),
@@ -324,6 +330,25 @@ createRoot(document.getElementById('root')!).render(
         <ShowcaseAddToPageDialog
           showcase={{ id: editorDetail.id, name: editorDetail.internalName }}
           csrfToken="tok"
+          onClose={noop}
+        />
+      ) : view === 'convert' ? (
+        <ConvertToShowcaseDialog
+          page={
+            {
+              id: 'p1',
+              title: 'Home',
+              slots: [],
+              draft: { versionNo: 1, placements: {}, settings: null, updatedAt: null },
+            } as never
+          }
+          pageRef="p1"
+          slot="main"
+          placement={{ id: 's1', module: 'product-shelf', enabled: true, config: {} }}
+          shelfName="Product shelf"
+          csrfToken="tok"
+          command={{ run: noop, pending: false, problem: null, reset: noop } as never}
+          onPage={noop}
           onClose={noop}
         />
       ) : view === 'bulk' ? (

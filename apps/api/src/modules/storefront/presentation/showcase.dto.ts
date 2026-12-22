@@ -141,6 +141,12 @@ export class ShowcaseDraftRequest {
     description: '{ startsAt, endsAt } (ISO instants or null); only before the first publish.',
   })
   window?: object;
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'The updatedAt of the draft (else live) version the editor loaded; a save after a later change is refused (409).',
+  })
+  updatedAt?: string;
 }
 
 export class ShowcasePublishRequest {

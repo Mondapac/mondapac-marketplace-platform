@@ -163,6 +163,24 @@ describe('showcase editor', () => {
     expect(await screen.findByText(/The title is longer than 80/u)).toBeTruthy();
   });
 
+  it('sends the updatedAt it read, and on a 409 says to reload and keeps the form', async () => {
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 409, code: 'storefront.showcase-draft-changed' },
+    });
+    mount();
+    fireEvent.change(screen.getByLabelText(/^Title/u), { target: { value: 'Mine' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
+    expect(await screen.findByText(/Someone else saved this showcase/u)).toBeTruthy();
+    expect((call.mock.calls[0]?.[2] as { updatedAt: string }).updatedAt).toBe(
+      '2026-12-22T01:00:00Z',
+    );
+    // The admin's text is still in the form.
+    expect(screen.getByLabelText<HTMLInputElement>(/^Title/u).value).toBe('Mine');
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
   it('shows a read-only form without the edit key', () => {
     mount({ edit: false, pause: false, publish: false });
     expect(screen.queryByRole('button', { name: 'Save to draft' })).toBeNull();

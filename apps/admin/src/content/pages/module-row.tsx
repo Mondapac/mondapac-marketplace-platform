@@ -2,6 +2,8 @@
 
 import { Badge, Button, IconButton, Menu, Switch } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { showcasePath } from '../showcases/showcase-types.ts';
 import { isEditableModule } from './module-schema.ts';
 import { summaryOf } from './module-summary.ts';
 import type { Placement } from './page-types.ts';
@@ -21,6 +23,7 @@ export function ModuleRow({
   onToggle,
   onEdit,
   onRemove,
+  onConvert,
 }: {
   readonly placement: Placement;
   readonly index: number;
@@ -35,8 +38,11 @@ export function ModuleRow({
   readonly onToggle: () => void;
   readonly onEdit: () => void;
   readonly onRemove: () => void;
+  /** Set when the module can become a showcase (a shelf the admin may convert). */
+  readonly onConvert?: (() => void) | undefined;
 }) {
   const t = useTranslations('content.pages.editor');
+  const router = useRouter();
   const names = useTranslations('content.pages.editor.module');
   const name = names.has(placement.module) ? names(placement.module) : placement.module;
   const say = (key: string, values?: Record<string, string | number>): string =>
@@ -89,6 +95,26 @@ export function ModuleRow({
           <Menu
             label={t('more', { name })}
             items={[
+              ...(onConvert === undefined
+                ? []
+                : [
+                    {
+                      id: 'convert',
+                      label: t('convert-menu'),
+                      disabled: busy,
+                      onSelect: onConvert,
+                    },
+                  ]),
+              ...(placement.module === 'showcase' && typeof placement.config.showcaseId === 'string'
+                ? [
+                    {
+                      id: 'open-showcase',
+                      label: t('open-showcase'),
+                      onSelect: () =>
+                        router.push(showcasePath(String(placement.config.showcaseId))),
+                    },
+                  ]
+                : []),
               {
                 id: 'remove',
                 label: t('remove'),

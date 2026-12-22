@@ -452,6 +452,15 @@ async function updateShowcaseDraftInUnit(
       before === null
         ? null
         : await deps.showcases.findVersion(context.market, showcase.id, before);
+    // Saved by someone else since the editor loaded it: refuse rather than overwrite (the panel sends
+    // the `updatedAt` it read; a caller that sends none keeps the old last-save-wins).
+    if (
+      draft.expectedUpdatedAt !== undefined &&
+      previous !== null &&
+      !sameInstant(previous.updatedAt, draft.expectedUpdatedAt)
+    ) {
+      return err({ code: 'storefront.showcase-draft-changed' } as const);
+    }
     let versionNo: number;
     let draftVersionId: Id<'StorefrontShowcaseVersion'> | undefined;
     if (showcase.draftVersionId !== null) {

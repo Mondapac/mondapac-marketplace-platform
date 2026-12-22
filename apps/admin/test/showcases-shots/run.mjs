@@ -62,6 +62,15 @@ const shots = [
     (p) => p.getByRole('button', { name: 'Change window' }).waitFor(),
   ],
   [
+    'editor-conflict',
+    '#editor-conflict',
+    async (p) => {
+      await p.getByLabel(/^Title/u).fill('Weekend deals, edited');
+      await p.getByRole('button', { name: 'Save to draft' }).click();
+      await p.getByText(/Someone else saved this showcase/u).waitFor();
+    },
+  ],
+  [
     'editor-preview',
     '#editor',
     async (p) => {
@@ -69,6 +78,7 @@ const shots = [
       await p.getByText('Medjool dates 500 g').first().waitFor();
     },
   ],
+  ['convert', '#convert', (p) => p.getByRole('button', { name: 'Convert' }).waitFor()],
   [
     'editor-translations',
     '#editor',

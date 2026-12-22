@@ -311,9 +311,12 @@ export function requestOf(
   detail: ShowcaseDetail,
   zone: string,
 ): Record<string, unknown> | null {
-  const base = (detail.draft ?? detail.live)?.config;
-  if (base == null) return null;
+  const loaded = detail.draft ?? detail.live;
+  const base = loaded?.config;
+  if (loaded == null || base == null) return null;
   const body: Record<string, unknown> = {
+    // The version this form was read from: a save after someone else's is refused (409).
+    updatedAt: loaded.updatedAt,
     internalName: form.internalName.trim(),
     config: configOf(form, base, detail.content),
     chosen: sourceNeeds(form.sourceKind).items ? form.chosen : [],
