@@ -167,6 +167,7 @@ describe.each(TEST_MARKETS)('assistant settings store in market %s (database)', 
       retention: '12-months' as const,
       replyLanguage: 'english' as const,
       basketProposals: true,
+      dietBasket: true,
       welcomeText: 'سلام! می‌توانم کمک کنم؟',
     };
     const auditedBefore = await auditRows(market);

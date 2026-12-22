@@ -4,6 +4,30 @@ import type { SearchAssistantFacade } from '../../search';
 import type { SellUnit } from '../domain/basket-units';
 import type { BasketSources } from '../application/ports/basket-sources';
 import type { BasketCandidate, CartMode } from '../domain/plan-basket';
+import type { DietFacts, SavedFoodProfile } from '../domain/diet-constraint';
+
+/** The most Offers one `dietFacts` call carries (catalog's facade batch). */
+export const DIET_FACTS_BATCH = 200;
+
+/**
+ * The food reads of a plan (stage 5), each over another module's facade with the buyer's own
+ * context. Any of them may throw: the caller fails closed.
+ */
+export interface FoodReads {
+  readonly dietFacts: (
+    context: CallContext,
+    offerIds: readonly string[],
+  ) => Promise<Result<ReadonlyMap<string, DietFacts>, unknown>>;
+  readonly profile: (context: CallContext) => Promise<Result<SavedFoodProfile | null, unknown>>;
+  readonly display: (context: CallContext) => Promise<boolean>;
+}
+
+/** No food reads wired: every answer is the closed one. */
+const CLOSED_FOOD: FoodReads = Object.freeze({
+  dietFacts: () => Promise.resolve(err({ code: 'unavailable' })),
+  profile: () => Promise.resolve(err({ code: 'unavailable' })),
+  display: () => Promise.resolve(false),
+});
 
 /** How many results of one line the planner looks at (the storefront search's own order). */
 export const CANDIDATES_PER_LINE = 6;
@@ -20,7 +44,46 @@ export class FacadeBasketSources implements BasketSources {
       context: CallContext,
       offerId: string,
     ) => Promise<Result<readonly SellUnit[], unknown>>,
+    private readonly food: FoodReads = CLOSED_FOOD,
   ) {}
+
+  async dietFacts(
+    context: CallContext,
+    offerIds: readonly string[],
+  ): Promise<Result<ReadonlyMap<string, DietFacts>, { readonly code: 'unavailable' }>> {
+    const distinct = [...new Set(offerIds)];
+    const out = new Map<string, DietFacts>();
+    try {
+      for (let at = 0; at < distinct.length; at += DIET_FACTS_BATCH) {
+        const read = await this.food.dietFacts(context, distinct.slice(at, at + DIET_FACTS_BATCH));
+        // No partial answer: one failed batch fails the whole read.
+        if (!read.ok) return err({ code: 'unavailable' });
+        for (const [offerId, facts] of read.value) out.set(offerId, facts);
+      }
+    } catch {
+      return err({ code: 'unavailable' });
+    }
+    return ok(out);
+  }
+
+  async foodProfile(
+    context: CallContext,
+  ): Promise<Result<SavedFoodProfile | null, { readonly code: 'unavailable' }>> {
+    try {
+      const read = await this.food.profile(context);
+      return read.ok ? ok(read.value) : err({ code: 'unavailable' });
+    } catch {
+      return err({ code: 'unavailable' });
+    }
+  }
+
+  async foodDisplay(context: CallContext): Promise<boolean> {
+    try {
+      return (await this.food.display(context)) === true;
+    } catch {
+      return false;
+    }
+  }
 
   async units(
     context: CallContext,

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-diet-basket-vegan-badge",
+  "area": "assistant",
+  "title": "Certified vegan badge on diet basket lines",
+  "desc": "Stage 5 brief: the diet basket filters by the declared diet codes (no-animal-ingredients, vegetarian) only. A vegan certification badge (from evaluateClaim, never model text) on the basket card lines, and a filter 'certified vegan only', are not built: the basket card carries no badges today.",
+  "src": "Assistant stage 5 S5-B, 2026-12-22",
+  "date": "2026-12-22",
+  "trig": "When vegan certification types are active for sellers",
+  "prio": "پایین",
+  "status": "موکول"
+}

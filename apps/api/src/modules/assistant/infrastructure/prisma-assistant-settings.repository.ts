@@ -62,6 +62,7 @@ export class PrismaAssistantSettingsRepository implements AssistantSettingsRepos
       replyLanguage: stored(REPLY_LANGUAGES, row.replyLanguage),
       supportHandoff: stored(SUPPORT_HANDOFFS, row.supportHandoff),
       basketProposals: row.basketProposals,
+      dietBasket: row.dietBasket,
       welcomeText: row.welcomeText,
     };
     return {

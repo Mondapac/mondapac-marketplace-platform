@@ -122,8 +122,22 @@ describe('parseAssistantSettings', () => {
       replyLanguage: 'buyer',
       supportHandoff: 'email-link',
       basketProposals: false,
+      dietBasket: false,
       welcomeText: null,
     });
+  });
+
+  it('keeps "Diet and allergy basket" off by default and checks it is a boolean', () => {
+    expect(DEFAULT_ASSISTANT_SETTINGS.dietBasket).toBe(false);
+    expect(parseAssistantSettings({ ...DEFAULT_ASSISTANT_SETTINGS, dietBasket: true })).toEqual(
+      ok({ ...DEFAULT_ASSISTANT_SETTINGS, dietBasket: true }),
+    );
+    for (const bad of ['true', 1, null, undefined]) {
+      expect(parseAssistantSettings({ ...DEFAULT_ASSISTANT_SETTINGS, dietBasket: bad })).toEqual({
+        ok: false,
+        error: [{ path: 'dietBasket', code: 'type' }],
+      });
+    }
   });
 
   it('keeps "Basket proposals from a list" off by default and checks it is a boolean', () => {

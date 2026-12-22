@@ -1,5 +1,6 @@
 import type { Money } from '@mondapac/shared-kernel';
 import type { BasketProposal } from './plan-basket';
+import type { BasketDietSummary } from './diet-constraint';
 import type { SitePage } from './tools';
 
 /**
@@ -54,7 +55,15 @@ export type AssistantCard =
    * all come from {@link BasketProposal}, never from model text. The storefront shows it with an
    * edit step and adds to the cart only when the buyer clicks, with the buyer's own session.
    */
-  | { readonly kind: 'basket-proposal'; readonly proposal: BasketProposal }
+  | {
+      readonly kind: 'basket-proposal';
+      readonly proposal: BasketProposal;
+      /**
+       * The diet and allergy filter of the plan (stage 5), when one applied: codes and counts only,
+       * from catalog's recorded facts and the buyer's own saved preferences (never model text).
+       */
+      readonly diet?: BasketDietSummary;
+    }
   | CartActionCard
   | CartCard
   | { readonly kind: 'page'; readonly page: SitePage; readonly categoryId: string | null }
