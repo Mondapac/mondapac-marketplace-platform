@@ -1,8 +1,5 @@
-import {
-  loadPageShowcases,
-  SHOWCASE_SLOTS,
-  type ShowcasePage,
-} from '../storefront/page-showcases.ts';
+import type { SHOWCASE_SLOTS } from '../storefront/page-showcases.ts';
+import { loadPageShowcases, type ShowcasePage } from '../storefront/page-showcases.ts';
 import { Suspense } from 'react';
 import { PageShowcases } from './page-showcases.tsx';
 
