@@ -15,7 +15,7 @@ import {
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // The picked related products store on PostgreSQL, for both Market fixtures (related products
-// phase 5, migration 20261222160000_catalog_product_links): a list is replaced as a whole and kept
+// phase 5, migration 20261222165000_catalog_product_links): a list is replaced as a whole and kept
 // in order; the buyer read keeps only published, not paused products of a live product; rows stay
 // in the product's own Market; the CHECKs refuse a self link and a 13th place; the app role may
 // insert and delete, never update.

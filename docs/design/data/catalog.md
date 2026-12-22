@@ -345,7 +345,7 @@ its preset whole (no merge, no recursive SQL). No revisions: the audit log
 (`catalog.platform-category.allergen-preset-changed`) records that a preset changed and the counts
 before and after (audit vocabulary has no code list), not which allergens. Sets run serializable.
 
-`product_links` (related products phase 5, migration `20261222160000_catalog_product_links`): the
+`product_links` (related products phase 5, migration `20261222165000_catalog_product_links`): the
 related products an admin picked for a PLATFORM product's page. `(market_id, product_id,
 linked_product_id)` is the key; `(market_id, product_id, position)` is unique and `position` is 0
 to 11 (CHECK), so a list holds at most 12 links by construction; `product_id <> linked_product_id`
