@@ -1,5 +1,5 @@
 import { parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Money } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -12,7 +12,11 @@ import {
   type DirectoryRating,
   type DirectoryStore,
 } from '../domain/store-directory';
-import type { DirectorySourceStore, StoreDirectorySources } from './ports/store-directory-sources';
+import type {
+  DirectorySourceStore,
+  DirectoryStoreOffer,
+  StoreDirectorySources,
+} from './ports/store-directory-sources';
 import type { StoreDocumentRepository } from './ports/store-document.repository';
 import {
   ListStoreDirectory,
@@ -20,7 +24,7 @@ import {
   STORE_DIRECTORY_TTL_MS,
 } from './use-cases/list-store-directory.use-case';
 
-// The buyer site's store directory (storefront sellers page filters, phase 1) in memory, on both
+// The buyer site's store directory (storefront sellers page filters, phases 1 and 3) in memory, on both
 // Market fixtures (AU in AUD, the synthetic ZZ in JPY).
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
@@ -35,6 +39,9 @@ const idOf = <K extends string>(prefix: string, n: number): Id<K> => {
 const sellerId = (n: number) => idOf<'Seller'>('01990000', n);
 const activityId = (n: number) => idOf<'BusinessActivity'>('01990001', n);
 
+const offerId = (n: number) => idOf<'Offer'>('01990002', n);
+const productId = (n: number) => idOf<'Product'>('01990003', n);
+
 const GROCERY = activityId(1);
 const BUTCHER = activityId(2);
 const ARCHIVED = activityId(3);
@@ -45,6 +52,10 @@ class FakeSources implements StoreDirectorySources {
   certs: Map<Id<'Seller'>, { code: string; name: string }[]> | null = new Map();
   deliveryMap: Map<Id<'Seller'>, DirectoryDeliveryMethod[]> | null = new Map();
   ratingMap: Map<Id<'Seller'>, DirectoryRating> | 'off' | null = new Map();
+  popularityMap: Map<Id<'Seller'>, number> | null = new Map();
+  freeMap: Map<Id<'Seller'>, Money> | 'off' | null = new Map();
+  specials: Set<Id<'Offer'>> | null = new Set();
+  discounts: DirectoryStoreOffer[] | null = [];
   storeCalls = 0;
   contexts: CallContext[] = [];
 
@@ -74,12 +85,47 @@ class FakeSources implements StoreDirectorySources {
     this.contexts.push(context);
     return Promise.resolve(this.ratingMap);
   }
+  popularity(context: CallContext) {
+    this.contexts.push(context);
+    return Promise.resolve(this.popularityMap);
+  }
+  freeDelivery(context: CallContext) {
+    this.contexts.push(context);
+    return Promise.resolve(this.freeMap);
+  }
+  offersOnSpecial(context: CallContext) {
+    this.contexts.push(context);
+    return Promise.resolve(this.specials);
+  }
+  storeOffers(context: CallContext) {
+    this.contexts.push(context);
+    return Promise.resolve(this.discounts);
+  }
 }
 
 class FakeStoreDocuments {
   counts = new Map<Id<'Seller'>, number>();
   offerCounts(_market: MarketContext, ids: readonly Id<'Seller'>[]) {
     return Promise.resolve(new Map(ids.map((id) => [id, this.counts.get(id) ?? 0])));
+  }
+  /** The indexed (sellable) Offers: who sells which product. */
+  indexed: { offer: Id<'Offer'>; seller: Id<'Seller'>; product: Id<'Product'> }[] = [];
+  sellersOfOffers(_market: MarketContext, ids: readonly Id<'Offer'>[]) {
+    return Promise.resolve(
+      new Set(this.indexed.filter((row) => ids.includes(row.offer)).map((row) => row.seller)),
+    );
+  }
+  productsOfSellers(
+    _market: MarketContext,
+    sellers: readonly Id<'Seller'>[],
+    products: readonly Id<'Product'>[],
+  ) {
+    const found = new Map<Id<'Seller'>, Set<Id<'Product'>>>();
+    for (const row of this.indexed) {
+      if (!sellers.includes(row.seller) || !products.includes(row.product)) continue;
+      found.set(row.seller, (found.get(row.seller) ?? new Set()).add(row.product));
+    }
+    return Promise.resolve(found);
   }
 }
 
@@ -158,7 +204,7 @@ describe.each([
   });
 
   it('lists every store by name with the composed facts, under the caller context', async () => {
-    const result = await useCase.execute(anonymous, {});
+    const result = await useCase.execute(anonymous, { sort: 'name' });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const page = result.value;
@@ -181,7 +227,14 @@ describe.each([
     ]);
     expect(page.items.find((s) => s.slug === 'store-2')!.newStore).toBe(true);
     expect(page.items.find((s) => s.slug === 'store-4')!.minimumOrder).toBeUndefined();
-    expect(page.sorts).toEqual(['name', 'newest', 'top-rated', 'lowest-minimum']);
+    expect(page.sorts).toEqual([
+      'recommended',
+      'popular',
+      'top-rated',
+      'lowest-minimum',
+      'newest',
+      'name',
+    ]);
     for (const context of sources.contexts) expect(context).toBe(anonymous);
   });
 
@@ -248,9 +301,114 @@ describe.each([
     expect(await order('lowest-minimum')).toEqual(['store-2', 'store-1', 'store-3', 'store-4']);
   });
 
+  it('recommends by rating, popularity tier and a small boost for a new store; ties by name', async () => {
+    const order = async (sort?: string) => {
+      const result = await useCase.execute(anonymous, sort === undefined ? {} : { sort });
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value.items.map((s) => s.slug);
+    };
+    // Charlie 4.80 is 3 points, alpha unrated and new 1 + 1, Bravo 4.20 is 2, Delta unrated is 1.
+    expect(await order()).toEqual(['store-3', 'store-2', 'store-1', 'store-4']);
+    expect(await order('recommended')).toEqual(await order());
+
+    sources.popularityMap = new Map([
+      [sellerId(4), 4],
+      [sellerId(1), 2],
+    ]);
+    clock.advance(Temporal.Duration.from({ milliseconds: STORE_DIRECTORY_TTL_MS }));
+    // Delta 1 + 4, Bravo 2 + 2, Charlie 3, alpha 2.
+    expect(await order()).toEqual(['store-4', 'store-1', 'store-3', 'store-2']);
+    // Most popular: the tier only, stores of one tier by name.
+    expect(await order('popular')).toEqual(['store-4', 'store-1', 'store-2', 'store-3']);
+  });
+
+  it('never answers how popular a store is, nor why it has an offer', async () => {
+    sources.popularityMap = new Map([[sellerId(1), 4]]);
+    const result = await useCase.execute(anonymous, { sort: 'popular' });
+    if (!result.ok) throw new Error(result.error.code);
+    for (const item of result.value.items) {
+      expect(item).not.toHaveProperty('popularity');
+      expect(item).not.toHaveProperty('hasOffers');
+    }
+  });
+
+  it('filters and counts stores with free delivery, never one that only does pickup', async () => {
+    sources.freeMap = new Map([
+      [sellerId(1), money(5000)],
+      [sellerId(2), money(0)],
+      [sellerId(3), money(5000)], // pickup only
+      [sellerId(4), money(5000)], // no method
+    ]);
+    const all = await useCase.execute(anonymous, { sort: 'name', type: 'butcher' });
+    const free = await useCase.execute(anonymous, { sort: 'name', free: '1' });
+    if (!all.ok || !free.ok) throw new Error('refused');
+    expect(free.value.items.map((s) => [s.slug, s.freeDeliveryOver])).toEqual([
+      ['store-2', money(0)],
+      ['store-1', money(5000)],
+    ]);
+    expect(all.value.facets.freeDelivery).toBe(2);
+    // Disjunctive: its own filter does not change its count, the others' do.
+    expect(free.value.facets.freeDelivery).toBe(2);
+    expect(free.value.facets.delivery[0]).toEqual({ method: 'pickup', count: 1 });
+  });
+
+  it('hides the free delivery count while the Market gives none; a failed read counts 0', async () => {
+    sources.freeMap = 'off';
+    const off = await useCase.execute(anonymous, { free: '1' });
+    if (!off.ok) throw new Error(off.error.code);
+    expect(off.value.facets.freeDelivery).toBeNull();
+    expect(off.value.total).toBe(0);
+    sources.freeMap = null;
+    clock.advance(Temporal.Duration.from({ milliseconds: STORE_DIRECTORY_TTL_MS }));
+    const failed = await useCase.execute(anonymous, {});
+    if (!failed.ok) throw new Error(failed.error.code);
+    expect(failed.value.facets.freeDelivery).toBe(0);
+    expect(failed.value.items.every((s) => s.freeDeliveryOver === null)).toBe(true);
+  });
+
+  it('has offers: a sellable Offer on special, or a discount whose products the store sells', async () => {
+    documents.indexed = [
+      { offer: offerId(1), seller: sellerId(1), product: productId(1) },
+      { offer: offerId(3), seller: sellerId(3), product: productId(3) },
+      { offer: offerId(4), seller: sellerId(4), product: productId(4) },
+    ];
+    const withOffers = async () => {
+      const result = await useCase.execute(anonymous, { sort: 'name', offers: '1' });
+      if (!result.ok) throw new Error(result.error.code);
+      expect(result.value.facets.offers).toBe(result.value.total);
+      clock.advance(Temporal.Duration.from({ milliseconds: STORE_DIRECTORY_TTL_MS }));
+      return result.value.items.map((s) => s.slug);
+    };
+    expect(await withOffers()).toEqual([]);
+    // Offer 99 is on special but not sellable; it brings no store.
+    sources.specials = new Set([offerId(1), offerId(99)]);
+    expect(await withOffers()).toEqual(['store-1']);
+    sources.specials = new Set();
+    sources.discounts = [
+      { sellerId: sellerId(2), productIds: [], needsEveryProduct: false },
+      { sellerId: sellerId(3), productIds: [productId(3), productId(9)], needsEveryProduct: false },
+      { sellerId: sellerId(4), productIds: [productId(4), productId(9)], needsEveryProduct: true },
+      { sellerId: sellerId(77), productIds: [], needsEveryProduct: false },
+    ];
+    expect(await withOffers()).toEqual(['store-2', 'store-3']);
+  });
+
+  it.each(['popularityMap', 'freeMap', 'specials', 'discounts'] as const)(
+    'still lists every store when %s cannot be read, and reads again after 5 seconds',
+    async (source) => {
+      sources[source] = null;
+      const result = await useCase.execute(anonymous, {});
+      if (!result.ok) throw new Error(result.error.code);
+      expect(result.value.total).toBe(4);
+      clock.advance(Temporal.Duration.from({ milliseconds: STORE_DIRECTORY_DEGRADED_TTL_MS }));
+      await useCase.execute(anonymous, {});
+      expect(sources.storeCalls).toBe(2);
+    },
+  );
+
   it('pages with a stable order', async () => {
-    const first = await useCase.execute(anonymous, { pageSize: 3 });
-    const second = await useCase.execute(anonymous, { pageSize: 3, page: 2 });
+    const first = await useCase.execute(anonymous, { sort: 'name', pageSize: 3 });
+    const second = await useCase.execute(anonymous, { sort: 'name', pageSize: 3, page: 2 });
     if (!first.ok || !second.ok) throw new Error('refused');
     expect(first.value.items.map((s) => s.slug)).toEqual(['store-2', 'store-1', 'store-3']);
     expect(second.value.items.map((s) => s.slug)).toEqual(['store-4']);
@@ -263,6 +421,8 @@ describe.each([
       delivery: 'drone',
       min: 'le-x',
       new: 'yes',
+      free: '0',
+      offers: 'true',
       sort: 'price',
       page: 0,
       pageSize: 49,
@@ -278,6 +438,8 @@ describe.each([
         { path: 'delivery', code: 'format' },
         { path: 'min', code: 'format' },
         { path: 'new', code: 'one-of' },
+        { path: 'free', code: 'one-of' },
+        { path: 'offers', code: 'one-of' },
         { path: 'sort', code: 'one-of' },
         { path: 'page', code: 'range' },
         { path: 'pageSize', code: 'range' },
@@ -292,7 +454,13 @@ describe.each([
     if (!result.ok) throw new Error(result.error.code);
     expect(result.value.items.every((s) => s.rating === null)).toBe(true);
     expect(result.value.facets.rating).toBeNull();
-    expect(result.value.sorts).toEqual(['name', 'newest', 'lowest-minimum']);
+    expect(result.value.sorts).toEqual([
+      'recommended',
+      'popular',
+      'lowest-minimum',
+      'newest',
+      'name',
+    ]);
     const refused = await useCase.execute(anonymous, { rating: '4' });
     expect(refused).toEqual({
       ok: false,

@@ -1,6 +1,9 @@
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Money } from '@mondapac/shared-kernel';
 import type { CatalogActivitiesFacade } from '../../catalog';
 import type { CertificationFacade } from '../../certification';
+import type { OrderingRankingFacade } from '../../ordering';
+import type { PricingSpecialsFacade } from '../../pricing';
+import type { PromotionsFacade } from '../../promotions';
 import type { ReviewsFacade } from '../../reviews';
 import type { SellersFacade } from '../../sellers';
 import type { ShippingFacade } from '../../shipping';
@@ -8,10 +11,11 @@ import type { DirectoryDeliveryMethod, DirectoryRating } from '../domain/store-d
 import type { SearchPolicy } from '../application/ports/search-policy';
 import type {
   DirectorySourceStore,
+  DirectoryStoreOffer,
   StoreDirectorySources,
 } from '../application/ports/store-directory-sources';
 
-/** Sellers, shipping and certification take at most 100 seller ids per call. */
+/** Sellers, shipping, certification and promotions take at most 100 seller ids per call. */
 const SELLER_BATCH = 100;
 /** Catalog's labels call takes at most 200 activity ids. */
 const ACTIVITY_BATCH = 200;
@@ -46,6 +50,9 @@ export class FacadeStoreDirectorySources implements StoreDirectorySources {
     private readonly shipping: ShippingFacade,
     private readonly reviews: ReviewsFacade,
     private readonly policy: SearchPolicy,
+    private readonly ranking: OrderingRankingFacade,
+    private readonly promotions: PromotionsFacade,
+    private readonly specials: PricingSpecialsFacade,
   ) {}
 
   async stores(context: CallContext): Promise<readonly DirectorySourceStore[] | null> {
@@ -207,5 +214,71 @@ export class FacadeStoreDirectorySources implements StoreDirectorySources {
     // degraded read: no store shows a rating now.
     if (off) return 'off';
     return failed ? null : ratings;
+  }
+
+  async popularity(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, number> | null> {
+    try {
+      const answer = await this.ranking.sellerPopularity(context, { sellerIds });
+      return answer.ok ? answer.value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async freeDelivery(
+    context: CallContext,
+    stores: readonly { readonly sellerId: Id<'Seller'>; readonly serviceAreaCode: string }[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, Money> | 'off' | null> {
+    // A delivery zone is a ServiceArea: a store's terms are read for its own area.
+    const byArea = new Map<string, Id<'Seller'>[]>();
+    for (const { sellerId, serviceAreaCode } of stores) {
+      const area = byArea.get(serviceAreaCode);
+      if (area === undefined) byArea.set(serviceAreaCode, [sellerId]);
+      else area.push(sellerId);
+    }
+    const over = new Map<Id<'Seller'>, Money>();
+    let on = false;
+    try {
+      for (const [zoneCode, sellers] of byArea) {
+        for (const sellerIds of batches(sellers, SELLER_BATCH)) {
+          const answer = await this.promotions.freeShippingTerms(context, { zoneCode, sellerIds });
+          if (!answer.ok) return null;
+          if (answer.value === null) continue;
+          on = true;
+          for (const sellerId of sellerIds) {
+            const threshold =
+              answer.value.mode === 'whole-cart'
+                ? answer.value.threshold
+                : answer.value.sellers.get(sellerId);
+            if (threshold !== undefined) over.set(sellerId, threshold);
+          }
+        }
+      }
+    } catch {
+      return null;
+    }
+    return on ? over : 'off';
+  }
+
+  async offersOnSpecial(context: CallContext): Promise<ReadonlySet<Id<'Offer'>> | null> {
+    try {
+      const answer = await this.specials.offersOnSpecial(context);
+      return answer.ok ? answer.value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async storeOffers(context: CallContext): Promise<readonly DirectoryStoreOffer[] | null> {
+    try {
+      const answer = await this.promotions.storeOffers(context);
+      if (answer.ok) return answer.value;
+      return answer.error.code === 'promotions.disabled' ? [] : null;
+    } catch {
+      return null;
+    }
   }
 }

@@ -25,7 +25,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, push: replace }
 beforeEach(() => replace.mockClear());
 afterEach(cleanup);
 
-const START: SellersState = { filters: NO_SELLER_FILTERS, sort: 'popular', page: 1 };
+const START: SellersState = { filters: NO_SELLER_FILTERS, sort: 'recommended', page: 1 };
 
 const read = (state: SellersState, location?: BuyerLocation) =>
   sampleSellers(
@@ -66,7 +66,7 @@ describe('sellers state in the URL', () => {
   it('drops distance and Nearest first when the location is not inside the delivery area', () => {
     const state = sellersStateOf({ km: '10', sort: 'nearest' }, false);
     expect(state.filters.distance).toBeUndefined();
-    expect(state.sort).toBe('popular');
+    expect(state.sort).toBe('recommended');
   });
 
   it('drops a delivery method the API does not know', () => {
@@ -219,10 +219,11 @@ describe('sellers page', () => {
     renderPage(read(START));
     const sort = screen.getByRole('combobox', { name: 'Sort by' });
     expect([...sort.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'Recommended',
       'Most popular',
       'Nearest first',
-      'Name (A to Z)',
       'Newest',
+      'Name (A to Z)',
     ]);
     const dialog = screen.getByRole('dialog', { hidden: true, name: 'Filters' });
     expect(within(dialog).queryByText('Distance')).toBeTruthy();
@@ -232,7 +233,7 @@ describe('sellers page', () => {
       [...screen.getByRole('combobox', { name: 'Sort by' }).querySelectorAll('option')].map(
         (o) => o.value,
       ),
-    ).toEqual(['popular', 'name', 'newest']);
+    ).toEqual(['recommended', 'popular', 'newest', 'name']);
     expect(
       within(screen.getByRole('dialog', { hidden: true, name: 'Filters' })).queryByText('Distance'),
     ).toBeNull();
@@ -302,6 +303,7 @@ describe('sellers page with the directory read', () => {
         categories: [{ code: 'grocery', name: 'Grocery' }],
         sameDay: false,
         delivery: ['pickup', 'scheduled'],
+        freeDeliveryOver: { amount: 6000, currency: 'AUD' },
         productCount: 1240,
         thumbnails: [],
       },
@@ -309,7 +311,7 @@ describe('sellers page with the directory read', () => {
     total: 1,
     all: 1,
     location: 'unknown',
-    sorts: ['name', 'newest', 'top-rated', 'lowest-minimum'],
+    sorts: ['recommended', 'popular', 'top-rated', 'lowest-minimum', 'newest', 'name'],
     facets: {
       newSellers: 0,
       sameDay: 0,
@@ -326,6 +328,8 @@ describe('sellers page with the directory read', () => {
         { id: 'scheduled', count: 1 },
       ],
       topRated: 0,
+      freeDelivery: 1,
+      offers: 0,
       distances: [],
     },
   });
@@ -346,11 +350,17 @@ describe('sellers page with the directory read', () => {
     const drawer = document.getElementById('filters-panel') as HTMLElement;
     const radios = within(drawer).getAllByRole('radio');
     expect(radios.map((r) => r.closest('label')?.textContent)).toEqual([
-      'Name (A to Z)',
-      'Newest',
+      'Recommended',
+      'Most popular',
       'Top rated',
       'Lowest minimum order',
+      'Newest',
+      'Name (A to Z)',
     ]);
+    // Recommended is the plain page: ticked with nothing in the URL.
+    expect((radios[0] as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(radios[1]!);
+    expect(replace).toHaveBeenCalledWith('/sellers?sort=popular', { scroll: false });
     const store = card('AFG hypermarket');
     expect(within(store).getByText('Pickup')).toBeDefined();
     expect(within(store).getByText('Scheduled delivery')).toBeDefined();
@@ -362,6 +372,46 @@ describe('sellers page with the directory read', () => {
     const drawer = document.getElementById('filters-panel') as HTMLElement;
     fireEvent.click(within(drawer).getByLabelText(/^Scheduled delivery\s*\(1\)/));
     expect(replace).toHaveBeenCalledWith('/sellers?deliv=scheduled', { scroll: false });
+  });
+
+  it('filters on free delivery and offers through the URL, with their counts', () => {
+    renderPage(live());
+    const drawer = document.getElementById('filters-panel') as HTMLElement;
+    const offers = within(drawer).getByLabelText<HTMLInputElement>(/^Has offers now\s*\(0\)/);
+    expect(offers.disabled).toBe(true);
+    fireEvent.click(within(drawer).getByLabelText(/^Free delivery\s*\(1\)/));
+    expect(replace).toHaveBeenCalledWith('/sellers?free=1', { scroll: false });
+    cleanup();
+    const state = sellersStateOf({ free: '1', offers: '1' }, false);
+    renderPage(live(), state);
+    const used = screen.getByRole('group', { name: 'Filters in use' });
+    expect(
+      within(used)
+        .getAllByRole('link')
+        .map((l) => [l.textContent, l.getAttribute('href')]),
+    ).toEqual([
+      ['Has offers now', '/sellers?free=1'],
+      ['Free delivery', '/sellers?offers=1'],
+      ['Clear all', '/sellers'],
+    ]);
+  });
+
+  it('says from which amount delivery is free, or only that it is free', () => {
+    const results = live();
+    renderPage(results);
+    expect(within(card('AFG hypermarket')).getByText('Free delivery over A$60.00')).toBeDefined();
+    cleanup();
+    const free = { ...results.items[0]!, freeDeliveryOver: { amount: 0, currency: 'AUD' } };
+    renderPage({ ...results, items: [free] });
+    expect(within(card('AFG hypermarket')).getByText('Free delivery')).toBeDefined();
+  });
+
+  it('hides free delivery and offers when the read does not offer them', () => {
+    const { facets, ...rest } = live();
+    renderPage({ ...rest, facets: { ...facets, freeDelivery: undefined, offers: undefined } });
+    const drawer = document.getElementById('filters-panel') as HTMLElement;
+    expect(within(drawer).queryByText('Free delivery')).toBeNull();
+    expect(within(drawer).queryByText('Has offers now')).toBeNull();
   });
 
   it('hides the rating group when the read has no rating data', () => {

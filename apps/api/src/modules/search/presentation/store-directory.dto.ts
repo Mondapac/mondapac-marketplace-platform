@@ -62,6 +62,13 @@ export class DirectoryStoreBody {
   })
   rating!: DirectoryRatingBody | null;
   @ApiProperty({ description: 'Sellable Offers of the store.' }) productCount!: number;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description:
+      'Delivery from the store is free from this goods amount now. Null: not free, or not known.',
+  })
+  freeDeliveryOver!: MoneyBody | null;
 }
 
 class CountedLabelBody extends DirectoryLabelBody {
@@ -96,6 +103,14 @@ class DirectoryFacetsBody {
     description: 'Null while ratings are off.',
   })
   rating!: RatingFacetBody | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Null while the Market gives no free delivery.',
+  })
+  freeDelivery!: number | null;
+  @ApiProperty({ description: 'Stores with something on special or on offer now.' })
+  offers!: number;
 }
 
 export class StoreDirectoryPageBody {
@@ -138,6 +153,7 @@ export function storeDirectoryBodyOf(page: DirectoryPage): StoreDirectoryPageBod
       delivery: store.delivery === null ? null : [...store.delivery],
       rating: store.rating,
       productCount: store.productCount,
+      freeDeliveryOver: store.freeDeliveryOver === null ? null : money(store.freeDeliveryOver),
     })),
     total: page.total,
     all: page.all,
@@ -155,6 +171,8 @@ export function storeDirectoryBodyOf(page: DirectoryPage): StoreDirectoryPageBod
       })),
       newStores: page.facets.newStores,
       rating: page.facets.rating,
+      freeDelivery: page.facets.freeDelivery,
+      offers: page.facets.offers,
     },
   };
 }

@@ -57,6 +57,7 @@ import { sellerSignInUrls } from './seller-sign-in.ts';
 import { callSellerSignUp, type SellerSignUpCall } from './seller-sign-up-api.ts';
 import { callSupportMessage, type SupportMessageAnswer } from '../help/support-message-api.ts';
 import type { ContactInput } from '../help/contact-rules.ts';
+import { DEFAULT_SELLER_SORT } from '../sellers/sellers-state.ts';
 import { sampleSellers } from './sample-sellers.ts';
 import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailable.ts';
 import { loadSellerRings } from '../reviews/reviews-source.ts';
@@ -595,6 +596,7 @@ const asProductPage = (products: StoreProducts, pageSize: number): ProductPage |
 
 /** The API's sort for the page's: popularity and distance are not known yet, so name. */
 const API_SORT = {
+  recommended: 'name',
   popular: 'name',
   nearest: 'name',
   name: 'name',
@@ -617,6 +619,8 @@ const anyFilter = (query: SellerQuery): boolean => {
     filters.minimums.length > 0 ||
     filters.delivery.length > 0 ||
     filters.topRated ||
+    filters.freeDelivery ||
+    filters.offers ||
     filters.distance !== undefined
   );
 };
@@ -634,12 +638,11 @@ function directoryParams(query: SellerQuery, page: number, ratingsOff = false): 
   list('min', filters.minimums);
   if (filters.newSellers) params.set('new', '1');
   if (filters.topRated && !ratingsOff) params.set('rating', '4');
-  if (
-    query.sort === 'newest' ||
-    query.sort === 'lowest-minimum' ||
-    (query.sort === 'top-rated' && !ratingsOff)
-  )
-    params.set('sort', query.sort);
+  if (filters.freeDelivery) params.set('free', '1');
+  if (filters.offers) params.set('offers', '1');
+  // Always named, so the page never leans on the API's own default. The directory has no distance.
+  const unanswered = query.sort === 'nearest' || (query.sort === 'top-rated' && ratingsOff);
+  params.set('sort', unanswered ? DEFAULT_SELLER_SORT : query.sort);
   params.set('page', String(page));
   params.set('pageSize', String(API_PAGE_SIZE));
   return params.toString();

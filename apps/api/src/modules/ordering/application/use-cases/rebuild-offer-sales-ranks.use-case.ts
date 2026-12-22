@@ -11,6 +11,7 @@ import {
   SalesRankCounter,
   type SalesExclusions,
 } from '../../domain/offer-sales-ranks';
+import { SellerPopularityCounter } from '../../domain/seller-popularity';
 import type {
   OfferSalesRankStore,
   PaidOrderCursor,
@@ -32,6 +33,8 @@ export const PAID_ORDER_PAGE_SIZE = 1000;
 export interface OfferSalesRanksRebuilt {
   /** Rows stored, over all periods. */
   readonly rows: number;
+  /** Stores given a popularity tier. */
+  readonly sellers: number;
   /** Paid orders read in the 30-day window. */
   readonly orders: number;
   /** Orders that added nothing because their buyer is tied to staff or to every line's seller. */
@@ -44,7 +47,8 @@ export type OfferSalesRanksRebuildFailure = { readonly code: 'ordering.sales-ran
  * `ordering.rebuild-offer-sales-ranks` (showcases phase 1): for one Market, ranks the Offers by the
  * distinct buyer accounts of their paid orders in the last 24 hours, 7 days and 30 days (by
  * confirmation time, ending at the Clock's now; lines of cancelled seller orders do not count) and
- * replaces the Market's ranking with them. A buyer tied to a seller's team is not counted for that
+ * replaces the Market's ranking with them. The same pass counts each store's popularity tier
+ * (storefront sellers page, phase 3), replaced in the same unit. A buyer tied to a seller's team is not counted for that
  * seller's Offers, a buyer tied to staff for none (identity's answer, read first: if it fails the
  * run fails and the old ranking stays). The buyer account id is held in memory only, never stored
  * or logged. Orders are read page by page, each page in its own read-only unit (no transaction,
@@ -82,6 +86,7 @@ export class RebuildOfferSalesRanks extends UseCase<
       exclusions,
       this.deps.maxEntries ?? MAX_SALES_RANK_ENTRIES,
     );
+    const popularity = new SellerPopularityCounter(exclusions);
     let orders = 0;
     let excludedOrders = 0;
     let after: PaidOrderCursor | null = null;
@@ -98,15 +103,22 @@ export class RebuildOfferSalesRanks extends UseCase<
         const outcome = counter.add(order);
         if (outcome === 'ceiling') return err({ code: 'ordering.sales-ranks-too-many' });
         if (outcome === 'excluded') excludedOrders += 1;
+        else popularity.add(order);
       }
       if (read.value.next === null) break;
       after = read.value.next;
     }
     const rows = counter.ranks();
+    const tiers = popularity.tiers();
     return unitOfWork.run<OfferSalesRanksRebuilt, OfferSalesRanksRebuildFailure>(
       market,
       async () =>
-        ok({ rows: await ranks.replaceRanks(market, rows, until), orders, excludedOrders }),
+        ok({
+          rows: await ranks.replaceRanks(market, rows, until),
+          sellers: await ranks.replaceSellerTiers(market, tiers, until),
+          orders,
+          excludedOrders,
+        }),
       { timeoutMs: MAX_UNIT_TIMEOUT_MS },
     );
   }

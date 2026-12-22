@@ -6,6 +6,9 @@ import {
 } from '../application/ports/store-document.repository';
 import type { StoreDocument } from '../domain/store-document';
 
+/** Ids per `IN` list. */
+const ID_CHUNK = 1000;
+
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
 /**
@@ -114,6 +117,47 @@ export class PrismaStoreDocumentRepository implements StoreDocumentRepository {
       _count: { _all: true },
     });
     return new Map(rows.map((row) => [row.sellerId as Id<'Seller'>, row._count._all]));
+  }
+
+  async sellersOfOffers(
+    market: MarketContext,
+    offerIds: readonly Id<'Offer'>[],
+  ): Promise<ReadonlySet<Id<'Seller'>>> {
+    const sellers = new Set<Id<'Seller'>>();
+    for (let at = 0; at < offerIds.length; at += ID_CHUNK) {
+      const rows = await this.prisma.tx(market).searchOfferDocument.findMany({
+        where: { marketId: market.marketId, offerId: { in: offerIds.slice(at, at + ID_CHUNK) } },
+        select: { sellerId: true },
+      });
+      for (const row of rows) sellers.add(row.sellerId as Id<'Seller'>);
+    }
+    return sellers;
+  }
+
+  async productsOfSellers(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+    productIds: readonly Id<'Product'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, ReadonlySet<Id<'Product'>>>> {
+    const found = new Map<Id<'Seller'>, Set<Id<'Product'>>>();
+    if (sellerIds.length === 0) return found;
+    for (let at = 0; at < productIds.length; at += ID_CHUNK) {
+      const rows = await this.prisma.tx(market).searchOfferDocument.findMany({
+        where: {
+          marketId: market.marketId,
+          sellerId: { in: [...sellerIds] },
+          productId: { in: productIds.slice(at, at + ID_CHUNK) },
+        },
+        select: { sellerId: true, productId: true },
+      });
+      for (const row of rows) {
+        const sellerId = row.sellerId as Id<'Seller'>;
+        const products = found.get(sellerId) ?? new Set<Id<'Product'>>();
+        products.add(row.productId as Id<'Product'>);
+        found.set(sellerId, products);
+      }
+    }
+    return found;
   }
 }
 

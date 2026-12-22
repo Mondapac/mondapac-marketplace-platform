@@ -1,4 +1,5 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { SellerPopularityRow, SellerPopularityTier } from '../../domain/seller-popularity';
 import type { SalesOrder, SalesRankPeriod, SalesRankRow } from '../../domain/offer-sales-ranks';
 
 /** Where the last page of paid orders ended: the keyset `(confirmed_at, id)`. */
@@ -22,8 +23,8 @@ export interface RankedOfferPage {
 
 /**
  * The store behind the sales ranking (showcases phase 1). Every method runs in the caller's unit
- * through the Market-scoped client; `replaceRanks` needs a read-write unit, the others a read-only
- * one.
+ * through the Market-scoped client; the `replace…` methods need a read-write unit, the others a
+ * read-only one.
  */
 export interface OfferSalesRankStore {
   /**
@@ -48,6 +49,22 @@ export interface OfferSalesRankStore {
     rows: readonly SalesRankRow[],
     computedAt: Temporal.Instant,
   ): Promise<number>;
+
+  /**
+   * Replaces all of the Market's store popularity tiers with `rows`, stamped `computedAt`; run in the
+   * same unit as {@link replaceRanks}. Returns the rows stored.
+   */
+  replaceSellerTiers(
+    market: MarketContext,
+    rows: readonly SellerPopularityRow[],
+    computedAt: Temporal.Instant,
+  ): Promise<number>;
+
+  /** The tier of each of these sellers; one without a tier is absent. */
+  sellerTiers(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<Id<'Seller'>, SellerPopularityTier>>;
 
   /** The period's Offers after rank `afterRank` (0: from the top), at most `limit`. */
   rankedOffers(

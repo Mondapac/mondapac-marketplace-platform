@@ -3,6 +3,7 @@ import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import {
+  DIRECTORY_DEFAULT_SORT,
   DIRECTORY_DELIVERY_METHODS,
   DIRECTORY_MAX_PAGE,
   DIRECTORY_MAX_VALUES,
@@ -33,6 +34,8 @@ export interface StoreDirectoryRequest {
   readonly min?: string | undefined;
   readonly new?: string | undefined;
   readonly rating?: string | undefined;
+  readonly free?: string | undefined;
+  readonly offers?: string | undefined;
   readonly sort?: string | undefined;
   readonly page?: number | undefined;
   readonly pageSize?: number | undefined;
@@ -77,19 +80,22 @@ function listOf(
 interface Composed {
   readonly stores: readonly DirectoryStore[];
   readonly ratingsOn: boolean;
+  readonly freeDeliveryOn: boolean;
   /** A source other than sellers failed: reused only briefly. */
   readonly degraded: boolean;
 }
 
 /**
- * `search.store-directory` (storefront sellers page filters, phase 1): the buyer site's list of
- * every public store with its business activities, the certification types it holds now, its
- * delivery methods, its public rating and its product count, filtered, counted and ordered.
+ * `search.store-directory` (storefront sellers page filters, phases 1 and 3): the buyer site's
+ * list of every public store with its business activities, the certification types it holds now, its
+ * delivery methods, its free-delivery amount, its public rating and its product count, filtered,
+ * counted and ordered.
  * Rule `anonymous`; the Market is the request's. The stores come from sellers' published-store
  * directory (may sell now, public fields only); every other fact is read through its owner's
  * facade and degrades on its own (an empty list or `null`), so only sellers failing fails the read
  * (`search.unavailable`). Ratings are the same public summary the store page shows, only past the
- * Market minimum. Nothing about a buyer or a sale is read. The composed set is cached per Market
+ * Market minimum. Of sales only ordering's coarse popularity tier is read, to order the stores; it is
+ * never answered. The composed set is cached per Market
  * for {@link STORE_DIRECTORY_TTL_MS}; filtering and counting run on it in memory.
  */
 export class ListStoreDirectory extends UseCase<
@@ -123,11 +129,15 @@ export class ListStoreDirectory extends UseCase<
       (DIRECTORY_DELIVERY_METHODS as readonly string[]).includes(value),
     ) as DirectoryDeliveryMethod[];
     const minimums = listOf(input.min, 'min', fields, isMinimumBucketId);
-    if (input.new !== undefined && input.new !== '1') fields.push({ path: 'new', code: 'one-of' });
+    for (const flag of ['new', 'free', 'offers'] as const) {
+      if (input[flag] !== undefined && input[flag] !== '1') {
+        fields.push({ path: flag, code: 'one-of' });
+      }
+    }
     if (input.rating !== undefined && input.rating !== String(RATING_FILTER_MIN)) {
       fields.push({ path: 'rating', code: 'one-of' });
     }
-    const sort = input.sort ?? 'name';
+    const sort = input.sort ?? DIRECTORY_DEFAULT_SORT;
     if (!(DIRECTORY_SORTS as readonly string[]).includes(sort)) {
       fields.push({ path: 'sort', code: 'one-of' });
     }
@@ -161,13 +171,15 @@ export class ListStoreDirectory extends UseCase<
             minimums,
             newStores: input.new === '1',
             ratingAtLeast: input.rating === undefined ? null : RATING_FILTER_MIN,
+            freeDelivery: input.free === '1',
+            offers: input.offers === '1',
           },
           sort: sort as DirectorySort,
           page,
           pageSize,
         },
         this.deps.clock.now(),
-        composed.ratingsOn,
+        { ratings: composed.ratingsOn, freeDelivery: composed.freeDeliveryOn },
       ),
     );
   }
@@ -205,46 +217,118 @@ export class ListStoreDirectory extends UseCase<
     if (stores === null) return null;
     const sellerIds = stores.map((store) => store.sellerId);
     const activityIds = [...new Set(stores.flatMap((store) => store.activityIds))];
-    const [names, certificates, delivery, ratings, counts] = await Promise.all([
-      activityIds.length === 0
-        ? new Map<Id<'BusinessActivity'>, { readonly code: string; readonly name: string }>()
-        : sources.activityNames(context, activityIds),
-      sources.certifications(context, sellerIds),
-      sources.delivery(context, sellerIds),
-      sources.ratings(context, sellerIds),
-      this.#productCounts(context, sellerIds),
-    ]);
+    const [names, certificates, delivery, ratings, counts, popularity, free, offers] =
+      await Promise.all([
+        activityIds.length === 0
+          ? new Map<Id<'BusinessActivity'>, { readonly code: string; readonly name: string }>()
+          : sources.activityNames(context, activityIds),
+        sources.certifications(context, sellerIds),
+        sources.delivery(context, sellerIds),
+        sources.ratings(context, sellerIds),
+        this.#productCounts(context, sellerIds),
+        sources.popularity(context, sellerIds),
+        sources.freeDelivery(context, stores),
+        this.#withOffers(context, sellerIds),
+      ]);
     // Only reviews switched off turns ratings off; a failed read shows no rating but keeps the
     // rating filter and order (they then match or rank nothing) instead of refusing them.
     const ratingMap = ratings === 'off' ? null : ratings;
+    const freeOver = free === 'off' ? null : free;
     return {
       ratingsOn: ratings !== 'off',
+      // As for ratings: only no free delivery in the Market hides the filter, not a failed read.
+      freeDeliveryOn: free !== 'off',
       degraded:
         names === null ||
         certificates === null ||
         delivery === null ||
         ratings === null ||
-        counts === null,
-      stores: stores.map((store): DirectoryStore => ({
-        sellerId: store.sellerId,
-        slug: store.slug,
-        name: store.name,
-        serviceAreaCode: store.serviceAreaCode,
-        serviceAreaName: store.serviceAreaName,
-        sellingSince: store.sellingSince,
-        firstApprovedAt: store.firstApprovedAt,
-        ...(store.minimumOrder === undefined ? {} : { minimumOrder: store.minimumOrder }),
-        logo: store.logo,
-        activities: store.activityIds.flatMap((id) => {
-          const label = names?.get(id);
-          return label === undefined ? [] : [label];
-        }),
-        certifications: certificates?.get(store.sellerId) ?? [],
-        delivery: delivery === null ? null : (delivery.get(store.sellerId) ?? []),
-        rating: ratingMap?.get(store.sellerId) ?? null,
-        productCount: counts?.get(store.sellerId) ?? 0,
-      })),
+        counts === null ||
+        popularity === null ||
+        free === null ||
+        offers.degraded,
+      stores: stores.map((store): DirectoryStore => {
+        const methods = delivery === null ? null : (delivery.get(store.sellerId) ?? []);
+        return {
+          sellerId: store.sellerId,
+          slug: store.slug,
+          name: store.name,
+          serviceAreaCode: store.serviceAreaCode,
+          serviceAreaName: store.serviceAreaName,
+          sellingSince: store.sellingSince,
+          firstApprovedAt: store.firstApprovedAt,
+          ...(store.minimumOrder === undefined ? {} : { minimumOrder: store.minimumOrder }),
+          logo: store.logo,
+          activities: store.activityIds.flatMap((id) => {
+            const label = names?.get(id);
+            return label === undefined ? [] : [label];
+          }),
+          certifications: certificates?.get(store.sellerId) ?? [],
+          delivery: methods,
+          rating: ratingMap?.get(store.sellerId) ?? null,
+          productCount: counts?.get(store.sellerId) ?? 0,
+          // Free delivery is said only of a store known to deliver, never of a pickup-only one.
+          freeDeliveryOver: methods?.some((method) => method !== 'pickup')
+            ? (freeOver?.get(store.sellerId) ?? null)
+            : null,
+          hasOffers: offers.sellers.has(store.sellerId),
+          popularity: popularity?.get(store.sellerId) ?? 0,
+        };
+      }),
     };
+  }
+
+  /**
+   * The stores with something a buyer can get for less now: an indexed (sellable) Offer on special,
+   * or a discount of the store's own whose products it sells now. A source that cannot answer adds
+   * no store.
+   */
+  async #withOffers(
+    context: CallContext,
+    sellerIds: readonly DirectoryStore['sellerId'][],
+  ): Promise<{ readonly sellers: ReadonlySet<Id<'Seller'>>; readonly degraded: boolean }> {
+    if (sellerIds.length === 0) return { sellers: new Set(), degraded: false };
+    const [specials, discounts] = await Promise.all([
+      this.deps.directorySources.offersOnSpecial(context),
+      this.deps.directorySources.storeOffers(context),
+    ]);
+    const known = new Set(sellerIds);
+    const own = (discounts ?? []).filter((offer) => known.has(offer.sellerId));
+    const aimed = own.filter((offer) => offer.productIds.length > 0);
+    const sellers = new Set(
+      own.filter((offer) => offer.productIds.length === 0).map((offer) => offer.sellerId),
+    );
+    const { market } = context;
+    try {
+      const read = await this.deps.unitOfWork.run(
+        market,
+        async () =>
+          ok({
+            onSpecial: await this.deps.storeDocuments.sellersOfOffers(market, [
+              ...(specials ?? []),
+            ]),
+            products: await this.deps.storeDocuments.productsOfSellers(
+              market,
+              [...new Set(aimed.map((offer) => offer.sellerId))],
+              [...new Set(aimed.flatMap((offer) => offer.productIds))],
+            ),
+          }),
+        { readOnly: true },
+      );
+      if (!read.ok) return { sellers, degraded: true };
+      for (const sellerId of read.value.onSpecial) sellers.add(sellerId);
+      for (const offer of aimed) {
+        const sold = read.value.products.get(offer.sellerId);
+        if (sold === undefined) continue;
+        const has = (productId: Id<'Product'>) => sold.has(productId);
+        if (offer.needsEveryProduct ? offer.productIds.every(has) : offer.productIds.some(has)) {
+          sellers.add(offer.sellerId);
+        }
+      }
+    } catch {
+      return { sellers, degraded: true };
+    }
+    return { sellers, degraded: specials === null || discounts === null };
   }
 
   /** Indexed (sellable) Offers per store from search's own read model; none when it cannot answer. */

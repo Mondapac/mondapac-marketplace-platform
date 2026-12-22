@@ -125,6 +125,8 @@ describe.each([
         deleteMany: () => Promise.resolve(0),
         deleteIndexedBefore: () => Promise.resolve(0),
         offerCounts: () => Promise.resolve(counts),
+        sellersOfOffers: () => Promise.resolve(new Set()),
+        productsOfSellers: () => Promise.resolve(new Map()),
       },
       cache,
     };

@@ -7,6 +7,7 @@ import { Client } from 'pg';
 import { CustomerAccountsTiedToStaff } from '../../src/modules/identity/application/use-cases/customer-accounts-tied-to-staff.use-case';
 import { PrismaAccountRepository } from '../../src/modules/identity/infrastructure/prisma-account.repository';
 import { RebuildOfferSalesRanks } from '../../src/modules/ordering/application/use-cases/rebuild-offer-sales-ranks.use-case';
+import { SellerPopularityQuery } from '../../src/modules/ordering/application/use-cases/seller-popularity.use-case';
 import { SalesRankedOffersQuery } from '../../src/modules/ordering/application/use-cases/sales-ranked-offers.use-case';
 import type { StaffTiesReader } from '../../src/modules/ordering/application/ports/offer-sales-ranks.store';
 import type { SalesRankPeriod } from '../../src/modules/ordering/domain/offer-sales-ranks';
@@ -32,7 +33,8 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 // and cancelled seller orders do not count; a customer account sharing its address with the
 // seller's team does not count for that seller, one sharing it with an admin for nobody (identity's
 // real read); Markets stay apart; the table is replaced in full; the read pages Offer ids in rank
-// order; the CHECKs and the grants (select, insert, delete only) hold.
+// order; the CHECKs and the grants (select, insert, delete only) hold. The same run replaces the
+// stores' popularity tiers (ordering.seller_popularity, storefront sellers page phase 3).
 
 const NOW = Temporal.Instant.from('2026-12-22T03:00:00Z');
 const CHECK = '23514';
@@ -470,6 +472,79 @@ describe.each(TEST_MARKETS)('offer sales ranks in market %s (database)', (code) 
       `DELETE FROM ordering.offer_sales_ranks WHERE market_id = $1 AND rank = 4990`,
       [market.marketId],
     );
+  });
+
+  it('stores a coarse popularity tier per store, replaced on each run, Markets apart', async () => {
+    const [busy, small, few] = [ids.next<'Seller'>(), ids.next<'Seller'>(), ids.next<'Seller'>()];
+    const when = NOW.subtract({ hours: 5 * 24 });
+    const from = (target: MarketContext, sellerId: Id<'Seller'>, n: number) =>
+      Array.from({ length: n }, () =>
+        order(target, [offer()], 'confirmed', when, buyer(), sellerId),
+      );
+    await owner.query(`INSERT INTO ordering.seller_popularity VALUES ($1, 'default', $2, 4, $3)`, [
+      market.marketId,
+      few,
+      NOW.subtract({ hours: 1 }).toString(),
+    ]);
+    await place(
+      market,
+      ...from(market, busy, 25),
+      ...from(market, small, 3),
+      ...from(market, few, 2),
+    );
+    await place(other, ...from(other, few, 3));
+    await run(market);
+    await run(other);
+
+    const tiers = async (target: MarketContext) => {
+      const answer = await new SellerPopularityQuery(gate, {
+        unitOfWork: db.unitOfWork,
+        ranks: store,
+      }).execute(anonymous(target), { sellerIds: [busy, small, few] });
+      if (!answer.ok) throw new Error('read refused');
+      return answer.value;
+    };
+    expect(await tiers(market)).toEqual(
+      new Map([
+        [busy, 2],
+        [small, 1],
+      ]),
+    );
+    expect(await tiers(other)).toEqual(new Map([[few, 1]]));
+
+    const popularity = new SellerPopularityQuery(gate, { unitOfWork: db.unitOfWork, ranks: store });
+    for (const sellerIds of [['x'], 'x', Array.from({ length: 1001 }, () => busy)]) {
+      expect(
+        await popularity.execute(anonymous(market), { sellerIds: sellerIds as never }),
+      ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+    }
+  });
+
+  it('keeps no count in the popularity table, and lets the application only replace rows', async () => {
+    const columns = await sql.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'ordering' AND table_name = 'seller_popularity' ORDER BY ordinal_position`,
+    );
+    expect(columns.rows.map((r) => r.column_name)).toEqual([
+      'market_id',
+      'tenant_id',
+      'seller_id',
+      'tier',
+      'computed_at',
+    ]);
+    for (const tier of [0, 5]) {
+      await expect(
+        owner.query(
+          `INSERT INTO ordering.seller_popularity VALUES ($1, 'default', $2, $3, now())`,
+          [market.marketId, randomUUID(), tier],
+        ),
+      ).rejects.toMatchObject({ code: CHECK });
+    }
+    await expect(
+      sql.query(`UPDATE ordering.seller_popularity SET tier = 4 WHERE market_id = $1`, [
+        market.marketId,
+      ]),
+    ).rejects.toMatchObject({ code: '42501' });
   });
 
   it('gives the application role select, insert and delete only, and no buyer column', async () => {

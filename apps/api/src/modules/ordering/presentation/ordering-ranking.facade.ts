@@ -4,6 +4,7 @@ import type { BoughtTogetherQuery } from '../application/use-cases/bought-togeth
 import type { ProductsBoughtTogetherQuery } from '../application/use-cases/products-bought-together.use-case';
 import type { SalesRankedOffersQuery } from '../application/use-cases/sales-ranked-offers.use-case';
 import type { SalesRankedOffersSystemQuery } from '../application/use-cases/sales-ranked-offers-system.use-case';
+import type { SellerPopularityQuery } from '../application/use-cases/seller-popularity.use-case';
 import type { OrderingRankingFacade, SalesRankPeriod } from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to the use case, so the gate runs. */
@@ -14,6 +15,7 @@ export class OrderingRankingFacadeImplementation implements OrderingRankingFacad
     private readonly salesRanked: SalesRankedOffersQuery,
     private readonly salesRankedSystem: SalesRankedOffersSystemQuery,
     private readonly productsBoughtTogetherQuery: ProductsBoughtTogetherQuery,
+    private readonly popularity: SellerPopularityQuery,
   ) {}
 
   bestSellingOffers(context: CallContext, request: { readonly limit: number }) {
@@ -32,6 +34,10 @@ export class OrderingRankingFacadeImplementation implements OrderingRankingFacad
     request: { readonly productId: Id<'Product'>; readonly limit: number },
   ) {
     return this.productsBoughtTogetherQuery.execute(context, request);
+  }
+
+  sellerPopularity(context: CallContext, request: { readonly sellerIds: readonly Id<'Seller'>[] }) {
+    return this.popularity.execute(context, request);
   }
 
   salesRankedOffers(

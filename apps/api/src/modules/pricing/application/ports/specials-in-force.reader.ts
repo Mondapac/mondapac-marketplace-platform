@@ -14,6 +14,19 @@ export interface SpecialsInForceReader {
     limit: number,
     offset?: number,
   ): Promise<readonly { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> }[]>;
+
+  /**
+   * One page of the special records in force at `now` (as {@link candidates}), by record id after
+   * `after` (null: from the start), at most `limit` records: the Offers of those whose amount is
+   * below their series' regular price in force. `next` is the last record read when more may
+   * follow, null at the end.
+   */
+  onSpecial(
+    market: MarketContext,
+    now: Temporal.Instant,
+    after: string | null,
+    limit: number,
+  ): Promise<{ readonly offerIds: readonly Id<'Offer'>[]; readonly next: string | null }>;
 }
 
 export const SPECIALS_IN_FORCE_READER = Symbol('SPECIALS_IN_FORCE_READER');

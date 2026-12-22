@@ -702,7 +702,7 @@ the browser: search reads it itself.
 
 `POST search/admin/showcase-preview` takes an optional `product` (a product id; a bad id is `validation.failed` at `product`). The draft is then built as on that product's page: the product leaves every list, and a related source reads for it. Without `product` a related source finds nothing (as on a page without a product).
 
-## Store directory (storefront sellers page filters, phase 1, 22 Dec 2026)
+## Store directory (storefront sellers page filters, phases 1 and 3, 22 Dec 2026)
 
 `GET /search/stores/directory` (use case `search.store-directory`, rule `anonymous`,
 `public-search` rate limit, `Cache-Control: no-store`) feeds the buyer site's All stores page
@@ -721,14 +721,37 @@ the read (`search.unavailable`); any other source failing shows that group empty
 composition is reused for 5 s only (a reviews fault keeps ratings on). Concurrent cold requests
 share one composition per Market (single flight), in both caches. Known cost: reviews answers one
 seller per call (up to 1000 calls at concurrency 8 per cold composition); a batch
-`sellerSummaries` in reviews is the follow-up (Mojtaba, DB review of PR 2081).
+`sellerSummaries` in reviews is the follow-up (Mojtaba, DB review of PR 2081;
+FE-20261222-sellers-ratings-batch-read).
 
 Filters: `type` (any), `cert` (all), `delivery` (any), `min` (`none` or `le-<minor units>`,
 buckets from the stores' own minimums: up to three distinct values, else the 25th, 50th and 75th
 percentiles), `new=1` (first approved in the last 60 days), `rating=4`. Facet counts are
 disjunctive (each group under the other groups' filters) and list every option, even at 0 (owner
-decision: always show every filter, zero options dimmed). Sorts `name` (default), `newest`,
-`top-rated`, `lowest-minimum`, ties by store address. No buyer, order or staff data is read.
+decision: always show every filter, zero options dimmed). Sorts `recommended` (default, owner
+decision), `popular`, `top-rated`, `lowest-minimum`, `newest`, `name`, ties by store address. No
+buyer, order or staff data is read.
+Phase 3 adds the two sales sorts and two filters:
+
+- **Popularity.** The 15-minute job `ordering.rebuild-offer-sales-ranks` also counts, in the same pass
+  and with the same exclusions, each store's paid orders of the last 30 days and keeps only a coarse
+  tier in `ordering.seller_popularity`: no tier under 3 buyers, then 1, and 2, 3, 4 from 25, 100, 400
+  orders (at most 4 orders of one buyer count). No order or buyer count is stored, and
+  `ordering.seller-popularity` answers tiers to search in process only. The tier is never in the
+  directory's answer, and stores of one tier are ordered by name, so sales cannot be read from it.
+- **`popular`**: tier, then name. **`recommended`**: rating points (none yet 1, 3.00 and up 1, 4.00
+  and up 2, 4.50 and up 3, lower 0) + tier (0 to 4) + 1 in a store's first 60 days, then name. No paid
+  place exists; one would need a visible label.
+- **`free=1`** and `freeDeliveryOver` on each store: promotions `freeShippingTerms`, the quote's own
+  rule, asked for the store's own ServiceArea. Only a store known to deliver has it. While the Market
+  gives no free delivery (as in AU until the GST ruling is confirmed) the facet `freeDelivery` is
+  `null` and the page hides the option.
+- **`offers=1`**: a sellable Offer whose effective price is a special now (`pricing.offers-on-special`,
+  at most 10 000 special records), or a live automatic discount of the store itself
+  (`promotions.list-store-offers`: the seller's own, or a platform one aimed at chosen or opted-in
+  stores; no code, customer group, follower, credit, test or used-up one), checked against the
+  store's indexed products. The answer says only that the store has offers, never which.
+
 The full contract is in the build brief (handoffs/sellers-filters/build-brief.md); deferred
-items (Nearest, delivers to my address, open now, read model past 500 stores, stores I bought
+items (batch ratings read, free delivery for the buyer's own area, Nearest, delivers to my address, open now, read model past 500 stores, stores I bought
 from) are in docs/future-enhancements.

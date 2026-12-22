@@ -67,6 +67,7 @@ export {
   BOUGHT_TOGETHER_WINDOW_DAYS,
   MAX_BOUGHT_TOGETHER,
   MAX_PRODUCTS_BOUGHT_TOGETHER,
+  MAX_POPULARITY_SELLERS,
   MAX_RANKED_OFFERS,
   MAX_SALES_RANKED_PAGE,
   MAX_SALES_RANKS_PER_PERIOD,
@@ -77,6 +78,7 @@ export {
   type RankingFailure,
   type SalesRankedOffers,
   type SalesRankPeriod,
+  type SellerPopularityTier,
 } from './ordering-ranking.facade';
 export {
   ORDERING_WORK_QUEUE_FACADE,

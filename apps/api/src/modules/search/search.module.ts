@@ -7,9 +7,9 @@ import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { EngagementModule } from '../engagement';
 import { InventoryModule } from '../inventory';
-import { OrderingModule } from '../ordering';
-import { PricingModule } from '../pricing';
-import { PromotionsModule } from '../promotions';
+import { ORDERING_RANKING_FACADE, OrderingModule, type OrderingRankingFacade } from '../ordering';
+import { PRICING_SPECIALS_FACADE, PricingModule, type PricingSpecialsFacade } from '../pricing';
+import { PROMOTIONS_FACADE, PromotionsModule, type PromotionsFacade } from '../promotions';
 import { CATALOG_ACTIVITIES_FACADE, CatalogModule, type CatalogActivitiesFacade } from '../catalog';
 import {
   CERTIFICATION_FACADE,
@@ -441,7 +441,7 @@ function productDetailProvider<U>(
     suggestProvider(),
     reindexProvider(),
     requestReindexProvider,
-    // The buyer site's store directory (storefront sellers page filters, phase 1).
+    // The buyer site's store directory (storefront sellers page filters, phases 1 and 3).
     {
       provide: STORE_DIRECTORY_SOURCES,
       inject: [
@@ -451,6 +451,9 @@ function productDetailProvider<U>(
         SHIPPING_FACADE,
         REVIEWS_FACADE,
         SEARCH_POLICY,
+        ORDERING_RANKING_FACADE,
+        PROMOTIONS_FACADE,
+        PRICING_SPECIALS_FACADE,
       ],
       useFactory: (
         sellers: SellersFacade,
@@ -459,6 +462,9 @@ function productDetailProvider<U>(
         shipping: ShippingFacade,
         reviews: ReviewsFacade,
         policy: SearchPolicy,
+        ranking: OrderingRankingFacade,
+        promotions: PromotionsFacade,
+        specials: PricingSpecialsFacade,
       ): StoreDirectorySources =>
         new FacadeStoreDirectorySources(
           sellers,
@@ -467,6 +473,9 @@ function productDetailProvider<U>(
           shipping,
           reviews,
           policy,
+          ranking,
+          promotions,
+          specials,
         ),
     },
     {

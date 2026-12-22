@@ -41,6 +41,7 @@ const store = (i: number): SellerListing => ({
   ...(i % 4 === 0 ? {} : { ratings: { satisfaction: 90 + (i % 9), count: 10 + i } }),
   newStore: i % 5 === 0,
   ...(i % 2 === 0 ? {} : { minimumOrder: { amount: 2000 + i * 100, currency: 'AUD' } }),
+  ...(i % 3 === 1 ? { freeDeliveryOver: { amount: i === 1 ? 0 : 6000, currency: 'AUD' } } : {}),
   productCount: 40 + i * 17,
   thumbnails: [],
 });
@@ -64,9 +65,18 @@ const facets = (n: number): SellerResults['facets'] => ({
     { id: 'scheduled', count: s === 'one' ? 0 : 9 },
   ],
   topRated: s === 'one' ? 0 : 8,
+  freeDelivery: s === 'one' ? 0 : 6,
+  offers: s === 'one' ? 0 : 4,
   distances: [],
 });
-const sorts: SellerResults['sorts'] = ['name', 'newest', 'top-rated', 'lowest-minimum'];
+const sorts: SellerResults['sorts'] = [
+  'recommended',
+  'popular',
+  'top-rated',
+  'lowest-minimum',
+  'newest',
+  'name',
+];
 const results: SellerResults =
   s === 'one'
     ? { items: [store(0)], total: 1, all: 1, location: 'unknown', facets: facets(1), sorts }
@@ -83,11 +93,17 @@ const results: SellerResults =
 const state: SellersState =
   s === 'none'
     ? {
-        filters: { ...NO_SELLER_FILTERS, categories: ['bakery'], topRated: true },
+        filters: {
+          ...NO_SELLER_FILTERS,
+          categories: ['bakery'],
+          topRated: true,
+          freeDelivery: true,
+          offers: true,
+        },
         sort: 'name',
         page: 1,
       }
-    : { filters: NO_SELLER_FILTERS, sort: 'popular', page: 1 };
+    : { filters: NO_SELLER_FILTERS, sort: 'recommended', page: 1 };
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
