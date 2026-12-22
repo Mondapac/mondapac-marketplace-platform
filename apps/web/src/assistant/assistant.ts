@@ -18,8 +18,17 @@ import {
   whole,
   type CardMoney,
 } from './card-values.ts';
+import { serviceCardOf, type ServiceCard } from './service-cards.ts';
 
 export { moneyOf, type CardMoney };
+
+const SERVICE_KINDS: ReadonlySet<string> = new Set([
+  'delivery-area',
+  'rating',
+  'offers',
+  'order-status',
+]);
+const isServiceCard = (card: AssistantCard): card is ServiceCard => SERVICE_KINDS.has(card.kind);
 
 /**
  * What the server render knows about the assistant: the parts that need no visitor id. null from
@@ -202,6 +211,7 @@ export type AssistantCard =
   | CartAction
   | CartSummary
   | BasketProposalView
+  | ServiceCard
   | { readonly kind: 'page'; readonly page: SitePage; readonly categoryId: string | null }
   | { readonly kind: 'support'; readonly email: string | null };
 
@@ -211,6 +221,7 @@ export type AssistantNotice =
   | 'cart-actions-not-ready'
   | 'support-form-not-ready'
   | 'cart-sign-in'
+  | 'orders-sign-in'
   | 'unavailable'
   | 'refused'
   | 'tool-failed'
@@ -222,6 +233,7 @@ const NOTICES: readonly AssistantNotice[] = [
   'cart-actions-not-ready',
   'support-form-not-ready',
   'cart-sign-in',
+  'orders-sign-in',
   'unavailable',
   'refused',
   'tool-failed',
@@ -250,6 +262,8 @@ export interface AssistantReply {
   readonly cartActions: readonly CartAction[];
   readonly carts: readonly CartSummary[];
   readonly baskets: readonly BasketProposalView[];
+  /** Buyer service cards (stage 4): delivery area, rating, offers, own orders; read only. */
+  readonly services: readonly ServiceCard[];
   readonly support: boolean;
   readonly notices: readonly AssistantNotice[];
 }
@@ -366,7 +380,7 @@ export function cardOf(data: unknown): AssistantCard | null {
     return { kind: 'page', page: card.page as SitePage, categoryId };
   }
   if (card.kind === 'support') return { kind: 'support', email: text(card.email, 254) };
-  return cartCardOf(card);
+  return cartCardOf(card) ?? serviceCardOf(card);
 }
 
 /** Reads a whole `text/event-stream` body into a reply; null when it is cut off or malformed. */
@@ -416,6 +430,7 @@ export function replyOf(body: string): AssistantReply | null {
     cartActions: cards.filter((card) => card.kind === 'cart-action'),
     carts: cards.filter((card) => card.kind === 'cart'),
     baskets: cards.filter((card) => card.kind === 'basket-proposal'),
+    services: cards.filter(isServiceCard),
     support: cards.some((card) => card.kind === 'support'),
     notices: [...new Set(notices)],
   };
