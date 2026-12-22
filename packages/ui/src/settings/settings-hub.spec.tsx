@@ -41,9 +41,11 @@ describe('SettingsHub', () => {
 
   it('puts one card on a phone and never more than two to a row at any width', () => {
     const out = html(<SettingsHub groups={groups} label={label} labels={labels} />);
-    expect(out).toContain('grid-cols-1');
-    expect(out).toContain('sm:grid-cols-2');
-    expect(out).not.toMatch(/grid-cols-3/);
+    expect(out).toContain('columns-1');
+    expect(out).toContain('sm:columns-2');
+    expect(out).not.toMatch(/columns-3/);
+    // Cards flow down the columns and never split, so no gap is left beside a taller card.
+    expect(out).toContain('break-inside-avoid');
   });
 });
 
