@@ -246,6 +246,32 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
     ).rejects.toMatchObject({ code: DENIED });
   });
 
+  it('reads the Reviewed texts of several showcases in one read, and only theirs', async () => {
+    const system = testCallContext(market, 'system');
+    const A = 'showcase.01990000-0000-7000-8000-00000000aaaa.';
+    const B = 'showcase.01990000-0000-7000-8000-00000000bbbb.';
+    const C = 'showcase.01990000-0000-7000-8000-00000000cccc.';
+    for (const prefix of [A, B, C]) {
+      expect(
+        await new SyncPageTexts(gate, deps).execute(system, {
+          prefix,
+          texts: [{ key: `${prefix}title`, english: 'Weekend deals' }],
+        }),
+      ).toMatchObject({ ok: true, value: { inserted: 1 } });
+      expect(
+        await save({ language: 'fa', key: `${prefix}title`, text: 'آخر هفته', expectedVersion: 0 }),
+      ).toMatchObject({ ok: true });
+    }
+    const read = await new ReadPageTexts(gate, deps).execute(testCallContext(market, 'anonymous'), {
+      language: 'fa',
+      prefixes: [A, B],
+    });
+    expect(read).toEqual({
+      ok: true,
+      value: { language: 'fa', texts: { [`${A}title`]: 'آخر هفته', [`${B}title`]: 'آخر هفته' } },
+    });
+  });
+
   it('lets exactly one of two concurrent first saves win', async () => {
     const results = await Promise.all([
       save({

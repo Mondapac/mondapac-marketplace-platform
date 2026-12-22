@@ -26,6 +26,8 @@ export {
   type ShowcaseContent,
   type ShowcaseItems,
 } from '../domain/showcases';
+// The Reviewed translations of a showcase's own texts in the buyer's language (showcases phase 2).
+export type { ShowcaseTranslatedTexts } from '../domain/showcase-texts';
 export { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
 // The indexing switch changed (SEO settings phase 3): notifications mails the senior admins.
 export { StorefrontSeoIndexingChangedV2Event } from '../domain/events';

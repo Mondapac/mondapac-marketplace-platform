@@ -160,8 +160,10 @@ class StubDefinitions implements ShowcaseDefinitions {
   live_: LiveShowcase[] = [];
   failing = false;
   readonly asked: (readonly string[])[] = [];
-  live(_context: CallContext, ids: readonly Id<'StorefrontShowcase'>[]) {
+  readonly languages: (string | null | undefined)[] = [];
+  live(_context: CallContext, ids: readonly Id<'StorefrontShowcase'>[], language?: string | null) {
     this.asked.push(ids);
+    this.languages.push(language);
     if (this.failing) return Promise.resolve(null);
     return Promise.resolve(
       ids.flatMap((wanted) => this.live_.filter((showcase) => showcase.id === wanted)),
@@ -413,6 +415,7 @@ describe.each([
     endsAt: null,
     config: settings,
     items: { chosen: [], pinned: [], excluded: [], ...items },
+    translated: null,
     ...extra,
   });
   const list = async (query: Record<string, string>) => {
@@ -429,11 +432,21 @@ describe.each([
     });
   };
 
-  it('takes only showcase ids (at most 8) and the page category', () => {
+  it("takes only showcase ids (at most 8), the page category and the buyer's language", () => {
     expect(parseShowcasesQuery({ ids: `${SHOWCASE_1},${SHOWCASE_2}` })).toEqual({
       ok: true,
-      value: { showcaseIds: [SHOWCASE_1, SHOWCASE_2], pageCategoryId: null },
+      value: { showcaseIds: [SHOWCASE_1, SHOWCASE_2], pageCategoryId: null, language: null },
     });
+    expect(parseShowcasesQuery({ ids: SHOWCASE_1, language: 'fa' })).toMatchObject({
+      ok: true,
+      value: { language: 'fa' },
+    });
+    for (const language of ['FA', 'fa-IR', 'f', 'abcd', '../x']) {
+      expect(parseShowcasesQuery({ ids: SHOWCASE_1, language })).toEqual({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'language', code: 'format' }] },
+      });
+    }
     const nine = [...Array(9).keys()].map((n) => id(0x5d0 + n)).join(',');
     for (const ids of [undefined, '', nine, 'x', `${SHOWCASE_1},${SHOWCASE_1}`]) {
       expect(parseShowcasesQuery({ ids }).ok).toBe(false);
@@ -557,6 +570,51 @@ describe.each([
     shelves.documents = [hit(1)];
     definitions.live_ = [live(SHOWCASE_1, settings, {}, { stateCounter: 2 })];
     expect(await list({ ids: SHOWCASE_1 })).toEqual([]);
+  });
+
+  it("shows the admin's own titles in the buyer's language only where Reviewed, else English", async () => {
+    documentsFor(1, 2, 3);
+    ranks.ranked.set('24h', [offer(1)]);
+    const own = config({ title: 'Just in', subtitle: 'Fresh today' });
+    const ranked = config({
+      source: { kind: 'bestsellers', window: '24h' },
+      layout: 'ranked-list',
+      rows: 1,
+      fallback: { source: { kind: 'new-arrivals' }, title: 'New this week' },
+    });
+    definitions.live_ = [
+      live(SHOWCASE_1, own, {}, { translated: { language: 'fa', title: 'تازه رسیده' } }),
+      live(
+        SHOWCASE_2,
+        ranked,
+        {},
+        { translated: { language: 'fa', fallbackTitle: 'تازه‌های هفته' } },
+      ),
+    ];
+
+    const [first, second] = await list({ ids: `${SHOWCASE_1},${SHOWCASE_2}`, language: 'fa' });
+
+    expect(definitions.languages.at(-1)).toBe('fa');
+    // The subtitle has no Reviewed translation: its English shows, never nothing.
+    expect(first).toMatchObject({ title: 'تازه رسیده', subtitle: 'Fresh today' });
+    // On a fallback, the fallback's own translated title, and no subtitle.
+    expect(second).toMatchObject({ from: 'fallback', title: 'تازه‌های هفته', subtitle: null });
+
+    // An automatic title stays automatic (null) even if a stray translation came back.
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        config(),
+        {},
+        { stateCounter: 2, translated: { language: 'fa', title: 'x' } },
+      ),
+    ];
+    const [automatic] = await list({ ids: SHOWCASE_1, language: 'fa' });
+    expect(automatic).toMatchObject({ title: null, subtitle: null });
+
+    // No language asked: storefront is asked for none.
+    await list({ ids: SHOWCASE_1 });
+    expect(definitions.languages.at(-1)).toBeNull();
   });
 
   it('shows a special with its end; the was price only when the rule allows and the card shows it', async () => {

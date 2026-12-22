@@ -26,7 +26,10 @@ export class ViewLiveShowcases extends UseCase<
     super(gate);
   }
 
-  protected handle(context: CallContext, input: { readonly ids: readonly string[]; readonly language?: string }) {
+  protected handle(
+    context: CallContext,
+    input: { readonly ids: readonly string[]; readonly language?: string },
+  ) {
     return liveShowcases(this.deps, context, input);
   }
 }

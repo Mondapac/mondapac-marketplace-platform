@@ -4,6 +4,7 @@ import {
   type ShowcaseConfig,
   type ShowcaseContent,
   type ShowcaseSource,
+  type ShowcaseTranslatedTexts,
 } from '../../storefront';
 import type { BuiltProductShowcase, ShowcaseProductItem } from './showcase-products';
 import type { BuiltTileShowcase, ShowcaseTile } from './showcase-tiles';
@@ -17,7 +18,10 @@ export interface ShowcaseView {
   readonly content: ShowcaseContent;
   /** `source`: the showcase's own source; `fallback`: its fallback (own title, no ranks). */
   readonly from: 'source' | 'fallback';
-  /** The admin's own title of what is shown (the fallback's on a fallback), or null: automatic. */
+  /**
+   * The admin's own title of what is shown (the fallback's on a fallback), or null: automatic. In
+   * the buyer's language where its translation is Reviewed, else the English.
+   */
   readonly title: string | null;
   readonly subtitle: string | null;
   /**
@@ -44,11 +48,35 @@ export interface ShowcaseView {
   readonly tiles: readonly ShowcaseTile[];
 }
 
+/**
+ * The title and subtitle shown: the admin's own English, each replaced by its Reviewed translation
+ * in the buyer's language where there is one. On a fallback, the fallback's own title (and its own
+ * translation) and no subtitle.
+ */
+function textsShown(
+  config: ShowcaseConfig,
+  onFallback: boolean,
+  translated: ShowcaseTranslatedTexts | null,
+): { readonly title: string | null; readonly subtitle: string | null } {
+  if (onFallback) {
+    const english = config.fallback?.title ?? null;
+    return {
+      title: english === null ? null : (translated?.fallbackTitle ?? english),
+      subtitle: null,
+    };
+  }
+  return {
+    title: config.title === null ? null : (translated?.title ?? config.title),
+    subtitle: config.subtitle === null ? null : (translated?.subtitle ?? config.subtitle),
+  };
+}
+
 /** The view of a built product showcase that is shown (never one that is hidden). */
 export function showcaseViewOf(
   id: Id<'StorefrontShowcase'>,
   config: ShowcaseConfig,
   built: BuiltProductShowcase & { readonly from: 'source' | 'fallback' },
+  translated: ShowcaseTranslatedTexts | null = null,
 ): ShowcaseView {
   const onFallback = built.from === 'fallback' && config.fallback !== null;
   const colour = config.colour;
@@ -56,8 +84,7 @@ export function showcaseViewOf(
     id,
     content: 'product',
     from: built.from,
-    title: onFallback ? (config.fallback?.title ?? null) : config.title,
-    subtitle: onFallback ? null : config.subtitle,
+    ...textsShown(config, onFallback, translated),
     source: onFallback ? config.fallback.source : config.source,
     icon: config.icon,
     showAll: onFallback ? { kind: 'auto' } : config.showAll,
@@ -82,14 +109,14 @@ export function tileShowcaseViewOf(
   content: 'brand' | 'category',
   config: ShowcaseConfig,
   built: BuiltTileShowcase,
+  translated: ShowcaseTranslatedTexts | null = null,
 ): ShowcaseView {
   const colour = config.colour;
   return {
     id,
     content,
     from: 'source',
-    title: config.title,
-    subtitle: config.subtitle,
+    ...textsShown(config, false, translated),
     source: config.source,
     icon: config.icon,
     showAll: config.showAll,
