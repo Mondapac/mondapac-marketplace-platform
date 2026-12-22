@@ -1073,6 +1073,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Set or clear the allergens a food category starts its products from (diet and allergen
     // plan, DA3 part 5b).
     'catalog/admin/categories/:id/allergen-preset',
+    // Set the ordered related products picked for a platform product's page (related products
+    // phase 5).
+    'catalog/admin/platform-products/:id/related-products',
     'identity/admin/roles/:id',
     // A saved view of the order list: its name and who can use it (ordering).
     // A saved view of the customer list (customers).
@@ -1221,6 +1224,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'blog/admin/posts/:id/checks',
     // One platform product with its working copy, for the product form (catalog).
     'catalog/admin/platform-products/:id',
+    // The related products picked for a platform product, for the form's card (related products
+    // phase 5).
+    'catalog/admin/platform-products/:id/related-products',
     // How many offers of other sellers go off sale if sizes are added (catalog, variants V9).
     'catalog/admin/platform-products/:id/add-sizes-impact',
     // The manufacturer certificates that name one product, one certificate, and its status history

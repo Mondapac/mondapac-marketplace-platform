@@ -266,7 +266,7 @@ describe.each(TEST_MARKETS)('storefront showcase store in market %s (database)',
     }
   });
 
-  it.each(['similar', 'same-brand', 'same-seller', 'bought-together'] as const)(
+  it.each(['similar', 'same-brand', 'same-seller', 'bought-together', 'picked'] as const)(
     'stores a draft with the related source %s',
     async (kind) => {
       const { showcase, versionId } = await withDraft();

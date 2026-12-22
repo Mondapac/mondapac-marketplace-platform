@@ -52,6 +52,7 @@ const STATUS: Readonly<Record<string, number>> = Object.freeze({
   'access.denied': 403,
   'product.not-found': 404,
   'product.not-editable': 409,
+  'conflict.retry': 409,
   'access.unavailable': 503,
 });
 
@@ -173,7 +174,9 @@ export class AdminProductLinksController {
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'product.not-found' })
   @ApiConflictResponse({
     type: ApiErrorBody,
-    description: 'product.not-editable (discarded, matched or retired)',
+    description:
+      'product.not-editable (discarded, matched or retired) or conflict.retry (another save of ' +
+      'the same list won: read it again)',
   })
   @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
   @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })

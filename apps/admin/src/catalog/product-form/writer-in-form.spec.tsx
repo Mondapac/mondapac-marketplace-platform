@@ -6,6 +6,8 @@ import messages from '../../../messages/en.json';
 import type { callApi } from '../../api/client.ts';
 
 const mocks = vi.hoisted(() => ({ call: vi.fn<typeof callApi>() }));
+// The Related products card reads on its own (tested in related-products-card.spec.tsx).
+vi.mock('./related-products-card.tsx', () => ({ RelatedProductsCard: () => null }));
 vi.mock('../../api/client.ts', () => ({ callApi: mocks.call }));
 
 import { ProductEdit } from './edit-form.tsx';

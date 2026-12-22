@@ -30,6 +30,7 @@ export function ShowcaseItemField({
   shown,
   commitOnClose = false,
   excludeIds = [],
+  knownNameOf,
   onChange,
 }: {
   readonly label: string;
@@ -46,7 +47,10 @@ export function ShowcaseItemField({
   readonly commitOnClose?: boolean;
   /** Products never offered as a pick (the product a related list belongs to). */
   readonly excludeIds?: readonly string[];
-  readonly onChange: (ids: string[]) => void;
+  /** Names the caller already holds, shown until (or without) the field's own lookup. */
+  readonly knownNameOf?: (id: string) => string | null;
+  /** The new picks, and how to name one of them. */
+  readonly onChange: (ids: string[], nameOf: (id: string) => string) => void;
 }) {
   const t = useTranslations('content.showcases.editor.items');
   const selectLabels = useSelectLabels();
@@ -58,16 +62,31 @@ export function ShowcaseItemField({
   const { productOf, isMissing, remember, retry } = useProductLookup(picks);
   const search = useProductSearch();
 
+  const nameOf = (id: string, product: PickedProduct | null) =>
+    product === null
+      ? (knownNameOf?.(id) ?? t('unnamed', { id: shortId(id) }))
+      : (product.name ?? product.productCode);
+  const change = (next: readonly string[]) =>
+    onChange([...next], (id) => nameOf(id, productOf(id)));
+  // A caller that saves disables the field meanwhile, which drops the focus: it comes back after.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (disabled || !refocus.current) return;
+    refocus.current = false;
+    if (document.activeElement === document.body) {
+      picker.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+    }
+  }, [disabled]);
   const handOver = (next: readonly string[] | null) => {
-    if (next !== null && next.join(',') !== ids.join(',')) onChange([...next]);
+    if (next === null || next.join(',') === ids.join(',')) return;
+    refocus.current = picker.current?.contains(document.activeElement) ?? false;
+    change(next);
   };
   // Leaving the page with the dropdown open hands the ticks over too.
   const leave = useRef(() => {});
   leave.current = () => handOver(draft);
   useEffect(() => () => leave.current(), []);
 
-  const nameOf = (id: string, product: PickedProduct | null) =>
-    product === null ? t('unnamed', { id: shortId(id) }) : (product.name ?? product.productCode);
   const noteOf = (id: string, product: PickedProduct | null) =>
     product === null
       ? isMissing(id)
@@ -122,7 +141,7 @@ export function ShowcaseItemField({
         value={id === undefined ? null : optionOf(id, productOf(id))}
         onChange={(option) => {
           if (option !== null) rememberPicks([option]);
-          onChange(option === null ? [] : [option.value]);
+          change(option === null ? [] : [option.value]);
         }}
       />
     );
@@ -165,7 +184,7 @@ export function ShowcaseItemField({
             rememberPicks(options);
             const next = options.map((option) => option.value);
             if (commitOnClose) setDraft(next);
-            else onChange(next);
+            else change(next);
           }}
           onClose={() => {
             setDraft(null);
@@ -187,7 +206,7 @@ export function ShowcaseItemField({
         disabled={disabled}
         emptyFocus={picker}
         // While ticks wait for the dropdown to close, a row's button changes those.
-        onChange={(next) => (draft === null ? onChange(next) : setDraft(next))}
+        onChange={(next) => (draft === null ? change(next) : setDraft(next))}
       />
       {shown !== undefined && shown > 0 && picks.length > shown ? (
         <p className="m-0 text-sm text-fg-muted">{t('first-shown', { shown })}</p>

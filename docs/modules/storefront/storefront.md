@@ -672,6 +672,11 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - Register (design section 12): `FE-20261222-related-products-co-viewed`,
   `FE-20261222-related-products-add-all-to-cart`, `FE-20261222-related-products-seller-picks`,
   `FE-20261222-related-products-diet-preference-badge`.
+- Phase 5 (22 Dec 2026): source `picked` joins `RELATED_SOURCES` (migration
+  `20261222205000_storefront_showcase_picked_source`, with `down.sql` and its runbook): the related
+  products an admin picked on the product form (catalog `product_links`, at most 12, admin only by
+  john's Q2). Same placement rule and sold-out toggle as the other related sources; its fallbacks are
+  `similar`, `same-brand` or `same-seller`.
 
   bulk actions are Pause and Archive. The "Needs attention" view comes with the health job.
 

@@ -400,6 +400,7 @@ describe('showcase editor', () => {
         'More from the same brand',
         'More from the same seller',
         'Bought together',
+        'Picked for this product (on the product form)',
       ]);
     });
 

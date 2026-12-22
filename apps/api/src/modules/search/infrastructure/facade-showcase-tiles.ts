@@ -8,7 +8,7 @@ import type {
 import type { ShowcaseTiles } from '../application/ports/showcase-tiles';
 
 /**
- * {@link ShowcaseTiles} over catalog's `showcaseBrands` and `showcaseCategories` pairs (the
+ * {@link ShowcaseTiles} over catalog's `showcaseBrands`, `pickedProducts` and `showcaseCategories` pairs (the
  * request's anonymous use case, or its `-system` twin for the health job), the context unchanged.
  * Any refusal or failure is `null`.
  */
@@ -40,6 +40,18 @@ export class FacadeShowcaseTiles implements ShowcaseTiles {
         productIds,
       });
       return result.ok && result.value.kind === 'product-brands' ? result.value.brands : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async pickedProducts(
+    context: CallContext,
+    productId: Id<'Product'>,
+  ): Promise<readonly Id<'Product'>[] | null> {
+    try {
+      const result = await this.catalog.pickedProducts(context, productId);
+      return result.ok ? result.value : null;
     } catch {
       return null;
     }

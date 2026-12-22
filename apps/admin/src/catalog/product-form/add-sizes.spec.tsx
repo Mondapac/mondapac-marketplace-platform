@@ -18,6 +18,8 @@ vi.mock('@mondapac/ui', async (original) => ({
   // These tests count the form's own calls; the writer's status read is tested in writer-in-form.
   DescriptionWriter: () => null,
 }));
+// The Related products card reads on its own (tested in related-products-card.spec.tsx).
+vi.mock('./related-products-card.tsx', () => ({ RelatedProductsCard: () => null }));
 vi.mock('../../api/client.ts', () => ({
   callApi: ((...args: Parameters<typeof callApi>) =>
     args[0] === 'GET' && args[1].endsWith('/images')

@@ -20,6 +20,8 @@ export type ProductLinksFailure =
   | { readonly code: 'access.unavailable' }
   | { readonly code: 'product.not-found' }
   | { readonly code: 'product.not-editable' }
+  /** A concurrent save of the same list won after the unit's retries: read it again. */
+  | { readonly code: 'conflict.retry' }
   | ProductLinksInvalid;
 
 /** One linked product as the admin card shows it. */

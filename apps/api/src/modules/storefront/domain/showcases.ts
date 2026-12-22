@@ -60,6 +60,7 @@ export const PRODUCT_SOURCES = [
   'same-brand',
   'same-seller',
   'bought-together',
+  'picked',
 ] as const;
 /**
  * The personal product sources (showcases phase 5, design section 8): filled for one buyer from
@@ -74,11 +75,18 @@ export const isPersonalSource = (kind: string): kind is PersonalSourceKind =>
 /**
  * The sources related to the open product (related products design v2, section 3; group "Related
  * to this product" in the editor): products like it, from its brand, from the seller of its
- * featured offer, and products bought with it. They are filled only for the product a buyer has
+ * featured offer, products bought with it, and (phase 5) the products an admin picked for it on the
+ * product form (`picked`, catalog.product_links). They are filled only for the product a buyer has
  * open (search reads its brand, seller and facets itself, never from the browser), so a showcase
  * that uses one, as its source or its fallback, is placed only on the product page.
  */
-export const RELATED_SOURCES = ['similar', 'same-brand', 'same-seller', 'bought-together'] as const;
+export const RELATED_SOURCES = [
+  'similar',
+  'same-brand',
+  'same-seller',
+  'bought-together',
+  'picked',
+] as const;
 export type RelatedSourceKind = (typeof RELATED_SOURCES)[number];
 export const isRelatedSource = (kind: string): kind is RelatedSourceKind =>
   (RELATED_SOURCES as readonly string[]).includes(kind);

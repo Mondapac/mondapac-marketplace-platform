@@ -31,6 +31,7 @@ import { AddSizesDialog } from './add-sizes-dialog.tsx';
 import { canAddSizes, maxAxesOf, publishedAxesOf } from './add-sizes.ts';
 import { AttributesSection } from './attributes-section.tsx';
 import { FoodFactsCard } from './food-facts-card.tsx';
+import { RelatedProductsCard } from './related-products-card.tsx';
 import { CategoriesField } from './categories-field.tsx';
 import { ShippingSafetySection } from './shipping-safety-section.tsx';
 import { dangerousGoodsOf, storageTemperatureOf, withShippingSafety } from './shipping-safety.ts';
@@ -1143,6 +1144,9 @@ export function EditForm({
             justPublished={status === 'published' && product.published === null}
             onReload={onReload}
           />
+          {creating !== null ? null : (
+            <RelatedProductsCard productId={product.productId} csrfToken={csrfToken} />
+          )}
         </div>
         <div className="flex flex-col gap-4 lg:col-start-2 lg:row-start-2">
           <OrganisationCard
