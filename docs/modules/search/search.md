@@ -665,7 +665,12 @@ the browser: search reads it itself.
 - **Cache.** An answer that depends on the open product (source or fallback) is kept in the part
   `related` (at most 500 answers, `SHOWCASE_RELATED_CACHE_ENTRIES`, oldest dropped first) under
   showcase id, live version, state counter and product id, built with the product left out, for 30 s
-  and never past a special or window end. The shared part keeps no product (phase 0).
+  and never past a special or window end. The shared part keeps no product (phase 0). An empty
+  answer (an unknown or hidden product, or no candidates) is never kept, so made-up product ids
+  cannot push real answers out; it is cheap to build again (one Offer read). A product archived
+  meanwhile can still show on another product's row for up to those 30 s; every card is re-checked
+  when its answer is built. Future: Similar candidates cached per category
+  (FE-20261222-related-similar-candidate-cache).
 - **Reads.** No new query or index: the same indexed reads as the category, brand and seller
   sources (category GIN `@>`/overlap with `LIMIT 200`, `(market_id, product_id)`, `(market_id,
   seller_id)`). The health job skips related showcases (no product to check).

@@ -755,6 +755,8 @@ describe.each([
       expect(await list({ ids: SHOWCASE_1, product: product(99) })).toEqual([]);
       hidden.add(offer(1));
       expect(await list({ ids: SHOWCASE_1, product: product(1) })).toEqual([]);
+      // Made-up products never fill the related part of the cache (Mojtaba, PR 2057 review).
+      expect(deps.cache.size('related')).toBe(0);
     });
 
     it('fails closed when ordering cannot answer', async () => {

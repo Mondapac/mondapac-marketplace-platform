@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-related-similar-candidate-cache",
+  "area": "storefront",
+  "title": "Related products: cache Similar candidates per category",
+  "desc": "The Similar candidates (up to 200 Offers of the deepest category) depend on the category, not the open product, yet each product's answer reads them again (about 97 ms cold on a 10% category of 200k documents). Keep the candidate read for 30 s per category, bounded, and score per product from it.",
+  "src": "Mojtaba (DB), PR 2057 review, optional 1 (22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "When the related reads show in search latency or the catalogue nears 2 million Offer documents",
+  "prio": "متوسط",
+  "status": "موکول"
+}

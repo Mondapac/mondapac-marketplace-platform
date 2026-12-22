@@ -199,6 +199,10 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
         excludeProductId,
       });
       if (built === null) return null;
+      // An empty answer is not kept (Mojtaba, PR 2057 review): any product id is accepted, so
+      // asking with made-up products would otherwise push the real answers out of this part. An
+      // unknown product is cheap to answer again (one Offer read, no candidate search).
+      if (built.items.length === 0) return built;
       this.deps.cache.set(
         context.market,
         'related',
