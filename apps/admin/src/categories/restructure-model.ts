@@ -59,3 +59,101 @@ export function filterTargets(
       row.names.some((entry) => entry.name.toLocaleLowerCase().includes(needle)),
   );
 }
+
+/** Products sit on level 3 and below (api domain `LOWEST_PRODUCT_LEVEL`); the API checks it again. */
+const LOWEST_PRODUCT_LEVEL = 3;
+
+/** Why a target cannot take the category. `max` is the Market's deepest level. */
+export type TargetReason =
+  | { readonly code: 'current-parent' }
+  | { readonly code: 'too-deep'; readonly max: number }
+  | { readonly code: 'products-upper'; readonly total: number };
+
+const isLive = (row: CategoryRow): boolean => row.status === 'active' || row.status === 'hidden';
+
+/**
+ * The targets that are listed but cannot be chosen, with the reason (keyed by category id, or
+ * `TOP`). Mirrors the API's plan for Move and Merge: the current parent, a subtree that would pass
+ * `maxDepth`, products that would sit on level 1 or 2. The API checks every rule again; with no
+ * `maxDepth` the depth rule is left to the API.
+ */
+export function targetReasons(
+  rows: readonly CategoryRow[],
+  source: CategoryRow,
+  kind: 'move' | 'merge',
+  maxDepth: number | undefined,
+): ReadonlyMap<string, TargetReason> {
+  const inside = subtreeIds(rows, source.id);
+  const subtree = rows.filter((row) => inside.has(row.id) && row.id !== source.id && isLive(row));
+  const height = subtree.reduce((most, row) => Math.max(most, row.depth - source.depth), 0);
+  const out = new Map<string, TargetReason>();
+  const check = (key: string, targetLevel: number): void => {
+    // The level the category lands on: under the target for a move, the target's own for a merge.
+    const landing = kind === 'move' ? targetLevel + 1 : targetLevel;
+    if (maxDepth !== undefined && landing + height > maxDepth) {
+      out.set(key, { code: 'too-deep', max: maxDepth });
+      return;
+    }
+    const shift = landing - (source.depth + 1);
+    let total =
+      source.depth + 1 + shift < LOWEST_PRODUCT_LEVEL ? source.counts.liveProductsDirect : 0;
+    for (const row of subtree) {
+      if (row.depth + 1 + shift < LOWEST_PRODUCT_LEVEL) total += row.counts.liveProductsDirect;
+    }
+    if (total > 0) out.set(key, { code: 'products-upper', total });
+  };
+  if (kind === 'move') {
+    if (source.parentId === null) out.set(TOP, { code: 'current-parent' });
+    else check(TOP, 0);
+  }
+  for (const row of targetRows(rows, source.id)) {
+    if (kind === 'move' && row.id === source.parentId) out.set(row.id, { code: 'current-parent' });
+    else check(row.id, row.depth + 1);
+  }
+  return out;
+}
+
+/** The names from the department down to `id` (empty for an unknown id). */
+export function pathNames(
+  rows: readonly CategoryRow[],
+  id: string | null,
+  locale: string,
+): readonly string[] {
+  const { byId } = indexOf(rows);
+  const out: string[] = [];
+  let at = id === null ? undefined : byId.get(id);
+  while (at !== undefined && out.length <= rows.length) {
+    out.unshift(nameOf(at, locale));
+    at = at.parentId === null ? undefined : byId.get(at.parentId);
+  }
+  return out;
+}
+
+/**
+ * Where dropping `id` on `overId` puts it among its live siblings (0-based), or null when it stays
+ * (same row, different parent, or not live). The place of the row it is dropped on is the place it
+ * takes, moving up or down.
+ */
+export function dropIndex(rows: readonly CategoryRow[], id: string, overId: string): number | null {
+  if (id === overId) return null;
+  const { byId, children } = indexOf(rows);
+  const row = byId.get(id);
+  const over = byId.get(overId);
+  if (row === undefined || over === undefined || row.parentId !== over.parentId) return null;
+  const live = (children.get(row.parentId) ?? []).filter(isLive);
+  const at = live.findIndex((entry) => entry.id === overId);
+  return at < 0 || !live.some((entry) => entry.id === id) ? null : at;
+}
+
+/** The place of `id` among its live siblings, and how many there are. */
+export function placeOf(
+  rows: readonly CategoryRow[],
+  id: string,
+): { readonly index: number; readonly total: number } | null {
+  const { byId, children } = indexOf(rows);
+  const row = byId.get(id);
+  if (row === undefined) return null;
+  const live = (children.get(row.parentId) ?? []).filter(isLive);
+  const index = live.findIndex((entry) => entry.id === id);
+  return index < 0 ? null : { index, total: live.length };
+}

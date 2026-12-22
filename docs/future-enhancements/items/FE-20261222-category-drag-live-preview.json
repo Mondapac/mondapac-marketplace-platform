@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-category-drag-live-preview",
+  "area": "catalog",
+  "title": "پیش‌نمایش زندهٔ ترتیب هنگام کشیدن دسته",
+  "desc": "در درخت دسته‌ها هنگام کشیدن فقط خط مقصد دیده می‌شود و هم‌سطح‌ها جابه‌جا نمی‌شوند؛ جابه‌جایی زندهٔ هم‌سطح‌ها و کشیدن با شاخهٔ باز همراه زیردسته‌هایش در آینده.",
+  "src": "docs/modules/catalog/notes.md «Category editor drag»؛ design/admin/category-editor/category-editor-fa.html بخش ۳",
+  "date": "2026-12-22",
+  "trig": "ساخت PR 5 ویرایشگر دسته، ۲۲ دسامبر؛ فعلاً خط مقصد کافی است",
+  "prio": "پایین",
+  "status": "موکول"
+}

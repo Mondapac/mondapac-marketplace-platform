@@ -5,14 +5,19 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useApprovalAction, useSentForApproval, useSentForReview } from '../shared/review-note.tsx';
+import { restructureBlockerOf } from './category-errors.ts';
 import { CategoryProblemBanner } from './category-problem.tsx';
+import { useCloseGuard } from './close-guard.tsx';
 import {
   TOP,
   checkReason,
   filterTargets,
+  pathNames,
   reasonOf,
+  targetReasons,
   targetRows,
   type RestructureKind,
+  type TargetReason,
 } from './restructure-model.ts';
 import { directionOf, nameOf } from './tree-model.ts';
 import { useCategoryCall } from './use-category-call.ts';
@@ -68,6 +73,14 @@ function WhatWillChange({ state }: { readonly state: ImpactState }) {
   return (
     <div className="flex flex-col gap-1" data-testid="restructure-impact">
       <p className="m-0">{parts.join(', ')}</p>
+      {(body.blockers ?? []).map((blocker) => {
+        const words = restructureBlockerOf(blocker);
+        return (
+          <Banner key={blocker.code} tone="critical">
+            {t(words.key.replace('categories.restructure.', ''), words.values)}
+          </Banner>
+        );
+      })}
       {body.featureSetChanges === undefined ? null : (
         <p className="m-0">
           {worded(t('feature-sets', { n: body.featureSetChanges }), body.featureSetChanges)}
@@ -85,6 +98,7 @@ export function TargetPicker({
   value,
   withTop,
   disabled,
+  reasons,
   onChange,
 }: {
   readonly legend: string;
@@ -93,6 +107,8 @@ export function TargetPicker({
   readonly value: string | null;
   readonly withTop: boolean;
   readonly disabled: boolean;
+  /** Targets that are listed but cannot be chosen, by id (or `TOP`), with the reason in words. */
+  readonly reasons?: ReadonlyMap<string, string>;
   readonly onChange: (value: string) => void;
 }) {
   const t = useTranslations('categories.restructure');
@@ -134,42 +150,72 @@ export function TargetPicker({
       />
       <div className="max-h-64 overflow-y-auto rounded-md border border-line">
         {showTop ? (
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-line px-3">
+          <label
+            className={`flex min-h-11 items-center gap-3 border-b border-line px-3 ${
+              reasons?.has(TOP) === true ? 'cursor-not-allowed' : 'cursor-pointer'
+            }`}
+          >
             <input
               type="radio"
               name={group}
               value={TOP}
               checked={value === TOP}
-              disabled={disabled}
+              disabled={disabled || reasons?.has(TOP) === true}
+              aria-describedby={reasons?.has(TOP) === true ? `${group}-${TOP}` : undefined}
               className="size-5 shrink-0 accent-accent"
               onChange={() => onChange(TOP)}
             />
-            <span>{t('top')}</span>
+            <span className="flex min-w-0 flex-col">
+              <span className={reasons?.has(TOP) === true ? 'text-fg-muted' : undefined}>
+                {t('top')}
+              </span>
+              {reasons?.has(TOP) === true ? (
+                <span id={`${group}-${TOP}`} className="text-sm text-fg-muted">
+                  {reasons.get(TOP)}
+                </span>
+              ) : null}
+            </span>
           </label>
         ) : null}
-        {choices.map((choice) => (
-          <label
-            key={choice.id}
-            className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-line py-1 pe-3 last:border-b-0"
-            style={{ paddingInlineStart: `${choice.depth * 1.25 + 0.75}rem` }}
-          >
-            <input
-              type="radio"
-              name={group}
-              value={choice.id}
-              checked={value === choice.id}
-              disabled={disabled}
-              className="size-5 shrink-0 accent-accent"
-              onChange={() => onChange(choice.id)}
-            />
-            <span dir={choice.dir} className="min-w-0 break-words">
-              {choice.label}
-            </span>
-            {choice.hidden ? (
-              <span className="shrink-0 text-sm text-fg-muted">{t('status-hidden')}</span>
-            ) : null}
-          </label>
-        ))}
+        {choices.map((choice) => {
+          const why = reasons?.get(choice.id);
+          return (
+            <label
+              key={choice.id}
+              className={`flex min-h-11 items-center gap-3 border-b border-line py-1 pe-3 last:border-b-0 ${
+                why === undefined ? 'cursor-pointer' : 'cursor-not-allowed'
+              }`}
+              style={{ paddingInlineStart: `${choice.depth * 1.25 + 0.75}rem` }}
+            >
+              <input
+                type="radio"
+                name={group}
+                value={choice.id}
+                checked={value === choice.id}
+                disabled={disabled || why !== undefined}
+                aria-describedby={why === undefined ? undefined : `${group}-${choice.id}`}
+                className="size-5 shrink-0 accent-accent"
+                onChange={() => onChange(choice.id)}
+              />
+              <span className="flex min-w-0 flex-col">
+                <span
+                  dir={choice.dir}
+                  className={`min-w-0 break-words ${why === undefined ? '' : 'text-fg-muted'}`}
+                >
+                  {choice.label}
+                </span>
+                {why === undefined ? null : (
+                  <span id={`${group}-${choice.id}`} className="text-sm text-fg-muted">
+                    {why}
+                  </span>
+                )}
+              </span>
+              {choice.hidden ? (
+                <span className="shrink-0 text-sm text-fg-muted">{t('status-hidden')}</span>
+              ) : null}
+            </label>
+          );
+        })}
         {choices.length === 0 && !showTop ? (
           <p className="m-0 px-3 py-3 text-fg-muted">{t('no-match')}</p>
         ) : null}
@@ -188,6 +234,7 @@ export function RestructureDialog({
   name,
   rows,
   locale,
+  maxDepth,
   csrfToken,
   onClose,
   onDone,
@@ -200,10 +247,15 @@ export function RestructureDialog({
   readonly rows: readonly CategoryRow[];
   /** The language the names are shown in. */
   readonly locale: string;
+  /** The Market's deepest level, to switch off a target that is too deep; absent: the API decides. */
+  readonly maxDepth?: number | undefined;
   readonly csrfToken: string;
   readonly onClose: () => void;
-  /** The write went through; the owner closes the dialog and reads the tree again. */
-  readonly onDone: () => void;
+  /**
+   * The write went through; the owner closes the dialog and reads the tree again. `open` names the
+   * category the completion message links to: the moved one, or the one it was merged into.
+   */
+  readonly onDone: (open: { readonly id: string; readonly name: string } | null) => void;
   readonly onReload: () => void;
 }) {
   const t = useTranslations('categories.restructure');
@@ -215,7 +267,30 @@ export function RestructureDialog({
   const picks = kind !== 'archive';
   const impact = useImpact(body.category.id, kind, picks ? target : null);
   const state = checkReason(reason);
-  const ready = state === 'ok' && (!picks || target !== null);
+  // A server-only rule that already says no is shown before the reason is written.
+  const blocked = impact.kind === 'ready' && (impact.body.blockers ?? []).length > 0;
+  const ready = state === 'ok' && (!picks || target !== null) && !blocked;
+  const source = rows.find((row) => row.id === body.category.id);
+  const reasonWords = useMemo(() => {
+    const out = new Map<string, string>();
+    if (source === undefined || kind === 'archive') return out;
+    const words = (why: TargetReason): string =>
+      why.code === 'current-parent'
+        ? t('reason-current-parent')
+        : why.code === 'too-deep'
+          ? t('reason-too-deep', { max: why.max })
+          : t('reason-products-upper');
+    for (const [id, why] of targetReasons(rows, source, kind, maxDepth)) out.set(id, words(why));
+    return out;
+  }, [rows, source, kind, maxDepth, t]);
+  const targetName =
+    target === null || target === TOP
+      ? null
+      : (() => {
+          const row = rows.find((entry) => entry.id === target);
+          return row === undefined ? null : nameOf(row, locale);
+        })();
+  const guard = useCloseGuard(reasonOf(reason) !== '', onClose);
   const note = !ready
     ? picks && target === null
       ? t('need-target')
@@ -255,7 +330,10 @@ export function RestructureDialog({
       return;
     }
     sentForReview(answer.body);
-    onDone();
+    if (kind === 'move') onDone({ id: body.category.id, name });
+    else if (kind === 'merge' && target !== null && targetName !== null)
+      onDone({ id: target, name: targetName });
+    else onDone(null);
   }
 
   const problem = call.problem;
@@ -265,76 +343,114 @@ export function RestructureDialog({
       : touched && state === 'short'
         ? t('reason-short')
         : undefined;
+  const merging = kind === 'merge' && targetName !== null;
+  const before = pathNames(rows, body.category.id, locale);
+  const after =
+    kind === 'move' && target !== null
+      ? [...(target === TOP ? [] : pathNames(rows, target, locale)), name]
+      : null;
   return (
-    <Dialog
-      open
-      title={t(`title.${kind}`, { name })}
-      onClose={onClose}
-      {...(kind === 'archive' ? { initialFocus: cancel } : {})}
-      {...(note === undefined ? {} : { actionsNote: <span id={noteId}>{note}</span> })}
-      actions={
-        <>
-          <Button ref={cancel} variant="secondary" disabled={call.pending} onClick={onClose}>
-            {t('cancel')}
-          </Button>
-          {problem?.reload === true ? (
-            <Button onClick={onReload}>{t('reload')}</Button>
-          ) : (
+    <>
+      <Dialog
+        open
+        title={
+          merging
+            ? t('title.merge-into', { name, target: targetName })
+            : t(`title.${kind}`, { name })
+        }
+        onClose={guard.requestClose}
+        {...(kind === 'archive' ? { initialFocus: cancel } : {})}
+        {...(note === undefined ? {} : { actionsNote: <span id={noteId}>{note}</span> })}
+        actions={
+          <>
             <Button
-              variant={kind === 'archive' && !approval ? 'destructive-solid' : 'primary'}
-              loading={call.pending}
-              disabled={!ready}
-              aria-describedby={note === undefined ? undefined : noteId}
-              onClick={() => void submit()}
+              ref={cancel}
+              variant="secondary"
+              disabled={call.pending}
+              onClick={guard.requestClose}
             >
-              {actionLabel(t(`action.${kind}`), approval)}
+              {t('cancel')}
             </Button>
+            {problem?.reload === true ? (
+              <Button onClick={onReload}>{t('reload')}</Button>
+            ) : (
+              <Button
+                variant={kind === 'archive' && !approval ? 'destructive-solid' : 'primary'}
+                loading={call.pending}
+                disabled={!ready}
+                aria-describedby={note === undefined ? undefined : noteId}
+                onClick={() => void submit()}
+              >
+                {actionLabel(
+                  merging
+                    ? t('action.merge-into', { name, target: targetName })
+                    : t(`action.${kind}`),
+                  approval,
+                )}
+              </Button>
+            )}
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <CategoryProblemBanner problem={problem} />
+          <p className="m-0">
+            {approval ? t(`approval-intro.${kind}`, { name }) : t(`intro.${kind}`, { name })}
+          </p>
+          {/* Nothing is archived yet while it waits for approval, so no terminal warning then. */}
+          {kind === 'archive' && !approval ? (
+            <Banner tone="attention">{t('terminal')}</Banner>
+          ) : null}
+          {approval ? <Banner tone="info">{t('approval-note')}</Banner> : null}
+          {picks ? (
+            <TargetPicker
+              legend={t(kind === 'move' ? 'target-move' : 'target-merge')}
+              rows={candidates}
+              locale={locale}
+              value={target}
+              withTop={kind === 'move'}
+              disabled={call.pending}
+              reasons={reasonWords}
+              onChange={(value) => {
+                // A refusal belongs to the earlier choice.
+                call.clear();
+                setTarget(value);
+              }}
+            />
+          ) : null}
+          {after === null ? null : (
+            <dl className="m-0 flex flex-col gap-2" data-testid="restructure-path">
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-sm text-fg-muted">{t('path-before')}</dt>
+                <dd className="m-0 break-words">{before.join(' › ')}</dd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-sm text-fg-muted">{t('path-after')}</dt>
+                <dd className="m-0 break-words">{after.join(' › ')}</dd>
+              </div>
+            </dl>
           )}
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <CategoryProblemBanner problem={problem} />
-        <p className="m-0">
-          {approval ? t(`approval-intro.${kind}`, { name }) : t(`intro.${kind}`, { name })}
-        </p>
-        {/* Nothing is archived yet while it waits for approval, so no terminal warning then. */}
-        {kind === 'archive' && !approval ? <Banner tone="attention">{t('terminal')}</Banner> : null}
-        {approval ? <Banner tone="info">{t('approval-note')}</Banner> : null}
-        {picks ? (
-          <TargetPicker
-            legend={t(kind === 'move' ? 'target-move' : 'target-merge')}
-            rows={candidates}
-            locale={locale}
-            value={target}
-            withTop={kind === 'move'}
-            disabled={call.pending}
-            onChange={(value) => {
-              // A refusal belongs to the earlier choice.
-              call.clear();
-              setTarget(value);
-            }}
+          <section aria-labelledby={`${noteId}-impact`} className="flex flex-col gap-2">
+            <h3 id={`${noteId}-impact`} className="m-0 text-base font-semibold">
+              {t('impact-title')}
+            </h3>
+            <WhatWillChange state={impact} />
+          </section>
+          <TextAreaField
+            label={t('reason')}
+            help={t('reason-help')}
+            counter={t('reason-counter', { n: reasonOf(reason).length })}
+            error={reasonError}
+            rows={4}
+            value={reason}
+            required
+            autoComplete="off"
+            onChange={(event) => setReason(event.target.value)}
+            onBlur={() => setTouched(true)}
           />
-        ) : null}
-        <section aria-labelledby={`${noteId}-impact`} className="flex flex-col gap-2">
-          <h3 id={`${noteId}-impact`} className="m-0 text-base font-semibold">
-            {t('impact-title')}
-          </h3>
-          <WhatWillChange state={impact} />
-        </section>
-        <TextAreaField
-          label={t('reason')}
-          help={t('reason-help')}
-          counter={t('reason-counter', { n: reasonOf(reason).length })}
-          error={reasonError}
-          rows={4}
-          value={reason}
-          required
-          autoComplete="off"
-          onChange={(event) => setReason(event.target.value)}
-          onBlur={() => setTouched(true)}
-        />
-      </div>
-    </Dialog>
+        </div>
+      </Dialog>
+      {guard.dialog}
+    </>
   );
 }
