@@ -294,7 +294,11 @@ try {
     { stdio: 'inherit', env: { ...process.env, DEMO_MARKET: market } },
   );
   if (vocabulary.status !== 0) throw new Error('the claim vocabulary step failed');
-  await waitFor('the API (is `pnpm dev` running?)', reachable(`${API}/health`), START_SECONDS);
+  await waitFor(
+    'the API (look at the "MondaPac API" window)',
+    reachable(`${API}/health`),
+    START_SECONDS,
+  );
   await waitFor(
     'the mail catcher (Mailpit, docker compose up -d)',
     reachable(`${MAILPIT}/api/v1/info`),

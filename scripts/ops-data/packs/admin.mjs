@@ -48,9 +48,13 @@ async function runOperator(command, market, email) {
   );
 }
 
-async function operatorInvitation(command, market, email) {
-  const { status, out } = await runOperator(command, market, email);
+/**
+ * What an invitation command's answer means. `pending`: an earlier run issued the invitation and
+ * stopped before accepting it, so its mail is still good.
+ */
+export function invitationOutcome({ status, out }) {
   if (status === 0) return 'issued';
+  if (out.includes('invitation.already-pending')) return 'pending';
   return out.includes('first-admin.exists') ? 'exists' : `declined: ${out}`;
 }
 
@@ -80,8 +84,13 @@ async function ensureAdmin({ key, command, person, market, state, save, password
   let enrolment = state[key]?.enrolment;
   let token;
   if (enrolment === undefined) {
-    const since = Date.now() - 2000;
-    const outcome = await operatorInvitation(command, market, email);
+    const earlier = state[key]?.invitingSince;
+    // Saved before inviting: a run that died after the invitation was issued finds its mail again,
+    // not one of an earlier build (the state is emptied with the database).
+    const since = earlier ?? Date.now() - 2000;
+    state[key] = { email, invitingSince: since, accepted: false };
+    save();
+    const outcome = invitationOutcome(await runOperator(command, market, email));
     if (outcome === 'exists') {
       throw new Error(
         'The database already has an admin that the loader did not create, so its authenticator ' +
@@ -89,8 +98,11 @@ async function ensureAdmin({ key, command, person, market, state, save, password
           'Rebuild the database and run the loader again.',
       );
     }
-    if (outcome !== 'issued') throw new Error(`${command}: ${outcome}`);
-    token = await mailLink(email, /#(mi1_\S+)/, { since });
+    if (outcome !== 'issued' && outcome !== 'pending') throw new Error(`${command}: ${outcome}`);
+    // A run from before `invitingSince` left no time: the newest invitation is then the one.
+    token = await mailLink(email, /#(mi1_\S+)/, {
+      since: outcome === 'pending' ? (earlier ?? 0) : since,
+    });
     enrolment = await new Session('admin', market).okLink(
       'POST',
       '/identity/admin/invitation/enrolment',
