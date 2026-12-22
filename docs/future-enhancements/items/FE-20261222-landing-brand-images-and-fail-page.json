@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-landing-brand-images-and-fail-page",
+  "area": "storefront",
+  "title": "Landing page: brand logos and whole-page failure",
+  "desc": "After the tile row PR (2028) merges, loadLayoutContent must pass the brand image builder so brand showcases on /l/<slug> show logos, not monograms. A failed landing read shows only the section notice; a full page 'This page didn't load' with Try again is not built.",
+  "src": "Showcases phase 4 review follow-ups (Reza, Sajad), PR 2030",
+  "date": "2026-12-22",
+  "trig": "After PR 2028 merges, or when john sees monograms on a landing page",
+  "prio": "پایین",
+  "status": "موکول"
+}
