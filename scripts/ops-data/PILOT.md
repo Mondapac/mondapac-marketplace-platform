@@ -44,8 +44,12 @@ The accounts have a random password nobody knows. The loader's last step mails a
 admin and to the seller's owner; on this computer the mail is in Mailpit (http://localhost:8025).
 
 1. Open the link sent to the admin's address and choose a password.
-2. Sign in at http://admin.localhost:3002 and set up an authenticator app.
-3. Do the same for the seller at http://seller.localhost:3001 (`owner@afg-hypermarket.example`).
+2. Sign in at http://admin.localhost:3002. The page says a second link was mailed.
+3. Open that link in Mailpit, enter the password, add the key to an authenticator app and save the
+   backup codes. With one admin, nobody else can reset a lost phone from the panel.
+4. Sign in again with a code from the app.
+5. For the seller, open the link sent to `owner@afg-hypermarket.example`, choose a password and sign
+   in at http://seller.localhost:3001.
 
 After that the loader refuses to write to this database again.
 
