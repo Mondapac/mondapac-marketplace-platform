@@ -230,6 +230,8 @@ services:
       # The browser loads photos directly, so this must be the API's PUBLICLY reachable origin,
       # not the internal api:3000 hostname.
       STOREFRONT_IMAGE_ORIGIN: ${API_PUBLIC_ORIGIN:-}
+      # The admin origin that may frame the page editor's preview (apps/web/.env.example).
+      PAGE_PREVIEW_FRAME_ORIGINS: ${WEB_PAGE_PREVIEW_FRAME_ORIGINS:-}
     healthcheck:
       test:
         [

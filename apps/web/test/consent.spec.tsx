@@ -241,6 +241,12 @@ describe('cookie bar', () => {
     withIntl(<ConsentBar initial={null} />);
     expect(screen.queryByRole('region')).toBeNull();
   });
+
+  it('is not shown on the page editor preview, which an admin sees inside the panel', () => {
+    nav.pathname = '/page-preview';
+    withIntl(<ConsentBar initial={null} />);
+    expect(screen.queryByRole('region')).toBeNull();
+  });
 });
 
 describe('cookie settings', () => {

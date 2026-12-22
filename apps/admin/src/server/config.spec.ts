@@ -48,6 +48,16 @@ describe('parsePanelConfig', () => {
   ])('fails start-up without %s', (name) => {
     expect(() => parsePanelConfig({ ...env, [name]: undefined })).toThrow();
   });
+
+  it('refuses a buyer site origin that is the panel itself (the preview frame runs scripts)', () => {
+    expect(() =>
+      parsePanelConfig({ ...env, PANEL_STOREFRONT_ORIGIN: 'http://admin.localhost:3002' }),
+    ).toThrow('PANEL_HOSTS origin');
+    expect(
+      parsePanelConfig({ ...env, PANEL_STOREFRONT_ORIGIN: 'http://storefront.localhost:3003' })
+        .storefrontOrigin,
+    ).toBe('http://storefront.localhost:3003');
+  });
 });
 
 describe('PANEL_LOCALE', () => {

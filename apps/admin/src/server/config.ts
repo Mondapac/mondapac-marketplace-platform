@@ -128,15 +128,24 @@ export function parseStorefrontOrigin(raw: string | undefined): string | null {
 
 export function parsePanelConfig(env: Readonly<Record<string, string | undefined>>): PanelConfig {
   const [passwordMinLength, passwordMaxLength] = parsePasswordRules(env['PANEL_PASSWORD_LENGTH']);
+  const hosts = parsePanelHosts(env['PANEL_HOSTS']);
+  const storefrontOrigin = parseStorefrontOrigin(env['PANEL_STOREFRONT_ORIGIN']);
+  // The page preview frames the buyer site with scripts and its own origin (sandbox): on the
+  // panel's own origin that would let the frame reach the panel (Hassan, PR 2097 review better 3).
+  if (storefrontOrigin !== null && hosts.some((host) => host.origin === storefrontOrigin)) {
+    throw new Error(
+      `PANEL_STOREFRONT_ORIGIN: '${storefrontOrigin}' is a PANEL_HOSTS origin; the buyer site needs its own`,
+    );
+  }
   return {
     apiBaseUrl: parseApiBaseUrl(env['API_BASE_URL']),
-    hosts: parsePanelHosts(env['PANEL_HOSTS']),
+    hosts,
     passwordMinLength,
     passwordMaxLength,
     marketName: required(env, 'PANEL_MARKET_NAME'),
     locale: parseLocale(env['PANEL_LOCALE']),
     supportEmail: required(env, 'PANEL_SUPPORT_EMAIL'),
-    storefrontOrigin: parseStorefrontOrigin(env['PANEL_STOREFRONT_ORIGIN']),
+    storefrontOrigin,
     clientAddressKey: parseClientAddressKey(env),
   };
 }

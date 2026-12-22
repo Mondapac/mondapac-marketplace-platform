@@ -787,3 +787,38 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - The buyer read adds `layout` (shown sections only) next to `slots`; `slots` keeps layout order and
   leaves out modules of hidden sections, so an older buyer site still shows the right modules.
 - Full contract for PR 2.2 and 2.3: /mnt/project-files/handoffs/page-editor/layout-api.md.
+
+## Page preview (page editor PR 1.1, 22 Dec 2026)
+
+The page editor's Preview shows the real buyer site, in a frame or a new tab, for the draft or the
+published version of one page (design `design/admin/page-editor/page-editor-fa.html` section 6).
+
+- Link: `POST storefront/admin/pages/:page/preview {version: draft|published}` (read permission
+  `storefront.page.read`) mints a one-time token (`mpp1_` + 43 characters) for the signed-in admin:
+  SHA-256 hash only in `storefront.page_previews`, bound to one page version, 15 minutes (a CHECK),
+  one use (a conditional UPDATE of `redeemed_at`), audited as `storefront.page.preview`. Answer:
+  `{url, expiresAt, version, versionNo}` with `no-store`; the url is the Market's first customer
+  origin + `/page-preview?token=...`. Refusals: `storefront.preview-not-available` 409 (no such
+  version, or a page the preview does not draw), `storefront.preview-unavailable` 503 (no customer
+  origin).
+- Read: the buyer site POSTs the token to `search/page-preview` (anonymous; the token never sits
+  in an API URL). It is spent before anything is read; the admin's session must still be live and
+  hold the read permission; a retired version reads as invalid. All failures answer alike
+  (`search.preview-invalid` 404). The answer is the public page shape, the page's showcases (a
+  never-published draft showcase drawn from its draft) and notes for the strip.
+- Pages drawn: home, landing pages and information pages. Other system pages have no Preview yet
+  (FE-20261222-page-preview-system-pages); the language choice waits for phase 5.1
+  (FE-20261222-page-preview-language). Earlier versions get a Preview in phase 4.2.
+- Headers of `/page-preview` only: `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`,
+  `Referrer-Policy: no-referrer`, and `frame-ancestors <admin origin>` from
+  `PAGE_PREVIEW_FRAME_ORIGINS` (`MARKET=origin`, https except *.localhost; empty: `'none'`). Every
+  other path keeps `frame-ancestors 'none'` and `X-Frame-Options: DENY`. The admin allows
+  `frame-src PANEL_STOREFRONT_ORIGIN` on the Content pages only; the frame is sandboxed and sends
+  no Referer. Production framing needs both origins on https; Open in new tab works without it.
+- Review follow-ups (Hassan, Mojtaba, Reza on PR 2097): `search/page-preview` is in the
+  `public-showcases` rate class; the site takes the spent token out of the address once drawn
+  (`history.replaceState`), and the cookie bar is not shown on `/page-preview`. A log in front of
+  the site (load balancer, CDN) should still mask the `token` query of `/page-preview`. The frame
+  has no `allow-forms`. The admin frames only `PANEL_STOREFRONT_ORIGIN` (else Open in new tab with
+  a note), and start-up refuses a buyer origin equal to a panel origin (admin) or an admin origin
+  equal to a buyer origin (web). Old rows: `FE-20261222-page-preview-cleanup`.
