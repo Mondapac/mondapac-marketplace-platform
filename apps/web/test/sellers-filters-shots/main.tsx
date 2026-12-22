@@ -108,6 +108,8 @@ const state: SellersState =
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
     <StoreProvider>
+      {/* Stands in for the site header: the phone's sticky filter bar stops right under it. */}
+      <div style={{ height: 'var(--sf-header-height)', background: 'var(--sf-line)' }} />
       <main className="main">
         <SellersPage results={results} state={state} ratingsShown />
       </main>

@@ -736,18 +736,22 @@ Phase 3 adds the two sales sorts and two filters:
 - **Popularity.** The 15-minute job `ordering.rebuild-offer-sales-ranks` also counts, in the same pass
   and with the same exclusions, each store's paid orders of the last 30 days and keeps only a coarse
   tier in `ordering.seller_popularity`: no tier under 3 buyers, then 1, and 2, 3, 4 from 25, 100, 400
-  orders (at most 4 orders of one buyer count). No order or buyer count is stored, and
+  orders (at most 4 orders of one buyer count). A cancelled order or part does not
+  count; an order refunded later still does (FE-20261222-sales-rank-stronger-self-purchase-ties).
+  No order or buyer count is stored, and
   `ordering.seller-popularity` answers tiers to search in process only. The tier is never in the
   directory's answer, and stores of one tier are ordered by name, so sales cannot be read from it.
 - **`popular`**: tier, then name. **`recommended`**: rating points (none yet 1, 3.00 and up 1, 4.00
   and up 2, 4.50 and up 3, lower 0) + tier (0 to 4) + 1 in a store's first 60 days, then name. No paid
-  place exists; one would need a visible label.
+  place exists; one would need a visible label. The order can change with the job and the cache, so a
+  store may move between two "Show more" reads.
 - **`free=1`** and `freeDeliveryOver` on each store: promotions `freeShippingTerms`, the quote's own
   rule, asked for the store's own ServiceArea. Only a store known to deliver has it. While the Market
   gives no free delivery (as in AU until the GST ruling is confirmed) the facet `freeDelivery` is
   `null` and the page hides the option.
 - **`offers=1`**: a sellable Offer whose effective price is a special now (`pricing.offers-on-special`,
-  at most 10 000 special records), or a live automatic discount of the store itself
+  at most 10 000 special records; past that the read logs `pricing.offers-on-special.capped` and a
+  store whose specials all lie beyond it is missed, FE-20261222-sellers-offers-past-cap), or a live automatic discount of the store itself
   (`promotions.list-store-offers`: the seller's own, or a platform one aimed at chosen or opted-in
   stores; no code, customer group, follower, credit, test or used-up one), checked against the
   store's indexed products. The answer says only that the store has offers, never which.
