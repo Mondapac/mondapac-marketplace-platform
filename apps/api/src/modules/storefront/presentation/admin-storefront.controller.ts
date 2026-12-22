@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
@@ -46,6 +47,7 @@ import { ListStorefrontPages } from '../application/use-cases/list-pages.use-cas
 import { PublishStorefrontPage } from '../application/use-cases/publish-page.use-case';
 import { RemoveStorefrontModule } from '../application/use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from '../application/use-cases/reorder-modules.use-case';
+import { SetStorefrontPageLayout } from '../application/use-cases/set-page-layout.use-case';
 import { RestoreStorefrontPageVersion } from '../application/use-cases/restore-page-version.use-case';
 import { UpdateStorefrontModule } from '../application/use-cases/update-module.use-case';
 import { UpdateStorefrontPageSettings } from '../application/use-cases/update-page-settings.use-case';
@@ -61,6 +63,7 @@ import {
   PageDetailBody,
   PageCountsBody,
   PageListBody,
+  LayoutRequest,
   PageRowsBody,
   ReorderRequest,
   RestoreRequest,
@@ -117,6 +120,7 @@ export class AdminStorefrontController {
     private readonly update: UpdateStorefrontModule,
     private readonly remove: RemoveStorefrontModule,
     private readonly reorder: ReorderStorefrontModules,
+    private readonly layout: SetStorefrontPageLayout,
     private readonly restore: RestoreStorefrontPageVersion,
     private readonly publish: PublishStorefrontPage,
     private readonly archive: ArchiveStorefrontPage,
@@ -393,7 +397,14 @@ export class AdminStorefrontController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['module', 'config', 'position', 'enabled']);
+    const invalid = closedBody(request, body, [
+      'module',
+      'config',
+      'position',
+      'enabled',
+      'target',
+      'layoutRevision',
+    ]);
     if (invalid !== null) throw invalid;
     const result = await this.add.execute(context, { page, slot, body: body as AddModuleRequest });
     return this.answer('storefront.add-module-route', context, result, detailBody);
@@ -427,7 +438,7 @@ export class AdminStorefrontController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['config', 'enabled']);
+    const invalid = closedBody(request, body, ['config', 'enabled', 'revision']);
     if (invalid !== null) throw invalid;
     const result = await this.update.execute(context, {
       page,
@@ -442,12 +453,14 @@ export class AdminStorefrontController {
   @HttpCode(200)
   @ApiOperation({
     summary: "Remove a module from a page's draft (admin)",
-    description: 'Needs storefront.page.edit. Audited.',
+    description:
+      'Needs storefront.page.edit. `layoutRevision` (query, optional): stale answers 409. Audited.',
   })
   @ApiHeader(CSRF)
   @ApiParam(PAGE)
   @ApiParam({ name: 'slot' })
   @ApiParam({ name: 'placementId' })
+  @ApiQuery({ name: 'layoutRevision', required: false, type: Number })
   @ApiOkResponse({ type: PageDetailBody })
   @ApiUnauthorizedResponse(UNAUTHORIZED)
   @ApiForbiddenResponse(FORBIDDEN)
@@ -458,10 +471,16 @@ export class AdminStorefrontController {
     @Param('page') page: string,
     @Param('slot') slot: string,
     @Param('placementId') placementId: string,
+    @Query('layoutRevision') layoutRevision: unknown,
     @Res({ passthrough: true }) response: Response,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const result = await this.remove.execute(context, { page, slot, placementId });
+    const result = await this.remove.execute(context, {
+      page,
+      slot,
+      placementId,
+      ...(layoutRevision === undefined ? {} : { layoutRevision }),
+    });
     return this.answer('storefront.remove-module-route', context, result, detailBody);
   }
 
@@ -491,11 +510,51 @@ export class AdminStorefrontController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['placementIds']);
+    const invalid = closedBody(request, body, ['placementIds', 'layoutRevision']);
     if (invalid !== null) throw invalid;
-    const placementIds = (body as { placementIds?: unknown }).placementIds;
-    const result = await this.reorder.execute(context, { page, slot, placementIds });
+    const { placementIds, layoutRevision } = body as {
+      placementIds?: unknown;
+      layoutRevision?: unknown;
+    };
+    const result = await this.reorder.execute(context, {
+      page,
+      slot,
+      placementIds,
+      layoutRevision,
+    });
     return this.answer('storefront.reorder-modules-route', context, result, detailBody);
+  }
+
+  @Put('pages/:page/draft/layout')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Store the sections and columns of a page's draft (admin)",
+    description:
+      'Needs storefront.page.edit. One command for every move of a module and every section change: ' +
+      "`layout` names every placement of the draft once; `layoutRevision` must be the draft's " +
+      '(stale: 409 storefront.layout-changed). The first stored layout is audited as a conversion. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(PAGE)
+  @ApiBody({ type: LayoutRequest })
+  @ApiOkResponse({ type: PageDetailBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(FORBIDDEN)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse(CONFLICT)
+  async setLayout(
+    @Call() context: CallContext,
+    @Param('page') page: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, ['layoutRevision', 'layout']);
+    if (invalid !== null) throw invalid;
+    const result = await this.layout.execute(context, { page, body });
+    return this.answer('storefront.set-page-layout-route', context, result, detailBody);
   }
 
   @Post('pages/:page/restore')
@@ -517,7 +576,8 @@ export class AdminStorefrontController {
   })
   @ApiConflictResponse({
     ...ERROR,
-    description: 'storefront.page-locked or storefront.page-archived',
+    description:
+      'storefront.page-locked, storefront.page-archived or storefront.layout-changed (the draft changed after layoutRevision)',
   })
   async restoreVersion(
     @Call() context: CallContext,
@@ -527,10 +587,10 @@ export class AdminStorefrontController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['versionId']);
+    const invalid = closedBody(request, body, ['versionId', 'layoutRevision']);
     if (invalid !== null) throw invalid;
-    const versionId = (body as { versionId?: unknown }).versionId;
-    const result = await this.restore.execute(context, { page, versionId });
+    const { versionId, layoutRevision } = body as { versionId?: unknown; layoutRevision?: unknown };
+    const result = await this.restore.execute(context, { page, versionId, layoutRevision });
     return this.answer('storefront.restore-page-version-route', context, result, detailBody);
   }
 

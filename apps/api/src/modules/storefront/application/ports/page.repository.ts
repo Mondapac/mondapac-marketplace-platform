@@ -33,6 +33,10 @@ export interface VersionRecord {
    * on the page row when it is published; null: the draft leaves them as they are.
    */
   readonly settings: unknown;
+  /** Sections and columns (the stored JSON, read back only through `readLayout`); null: none. */
+  readonly layout: unknown;
+  /** Raised by every add, removal and move of a module of this version (page editor PR 2.1). */
+  readonly layoutRevision: number;
   readonly createdAt: Temporal.Instant;
   readonly createdBy: Id<'Account'>;
   readonly updatedAt: Temporal.Instant;
@@ -121,6 +125,11 @@ export interface PageRepository {
   findDraft(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<VersionRecord | null>;
   findPublished(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<VersionRecord | null>;
   lastVersionNo(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<number>;
+  /**
+   * The highest layout revision any version of the page reached (0 for none). A new draft
+   * starts above it, so a revision an editor read from an earlier draft never matches again.
+   */
+  lastLayoutRevision(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<number>;
   insertDraft(
     market: MarketContext,
     draft: {
@@ -128,12 +137,17 @@ export interface PageRepository {
       readonly pageId: Id<'StorefrontPage'>;
       readonly versionNo: number;
       readonly placements: Record<string, unknown>;
+      /** Absent: no layout (one column, as before). */
+      readonly layout?: Record<string, unknown> | null;
+      /** The draft's first layout revision; absent: 1. */
+      readonly layoutRevision?: number;
     },
     stamp: Stamp,
   ): Promise<void>;
   /**
    * Rewrites a draft's placements and adds `stamp.by` to its editors, unless `editor` is false
-   * (the publisher's rewrite of the checked draft is no edit).
+   * (the publisher's rewrite of the checked draft is no edit). `layout`, when given, is written in
+   * the same statement: the layout (null: none) and the new layout revision.
    */
   updateDraft(
     market: MarketContext,
@@ -141,6 +155,7 @@ export interface PageRepository {
     placements: Record<string, unknown>,
     stamp: Stamp,
     editor?: boolean,
+    layout?: { readonly layout: Record<string, unknown> | null; readonly revision: number },
   ): Promise<void>;
   /** Rewrites a draft's pending settings and adds `stamp.by` to its editors. */
   updateDraftSettings(

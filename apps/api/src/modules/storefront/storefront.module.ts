@@ -113,6 +113,7 @@ import { ListStorefrontPages } from './application/use-cases/list-pages.use-case
 import { PublishStorefrontPage } from './application/use-cases/publish-page.use-case';
 import { RemoveStorefrontModule } from './application/use-cases/remove-module.use-case';
 import { ReorderStorefrontModules } from './application/use-cases/reorder-modules.use-case';
+import { SetStorefrontPageLayout } from './application/use-cases/set-page-layout.use-case';
 import { ReplaceStorefrontNavigationDraft } from './application/use-cases/replace-navigation-draft.use-case';
 import { RestoreStorefrontNavigationVersion } from './application/use-cases/restore-navigation-version.use-case';
 import { RestoreStorefrontPageVersion } from './application/use-cases/restore-page-version.use-case';
@@ -477,6 +478,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       PublishStorefrontPage,
       RemoveStorefrontModule,
       ReorderStorefrontModules,
+      SetStorefrontPageLayout,
       ReplaceStorefrontNavigationDraft,
       RestoreStorefrontNavigationVersion,
       RestoreStorefrontPageVersion,

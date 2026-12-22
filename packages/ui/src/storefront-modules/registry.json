@@ -2,7 +2,7 @@
   "comment": "One list of which module a page may hold, with each slot's cap and each module's minimum width (page editor design v5, phase 0). The API templates, the admin panel and the buyer site read it; tests turn any difference red. Navigation modules (nav-link, nav-category) belong to the navigation page and are not here.",
   "modules": {
     "banner": {
-      "minWidth": "full"
+      "minWidth": "quarter"
     },
     "category-circles": {
       "minWidth": "full"
@@ -11,13 +11,13 @@
       "minWidth": "half"
     },
     "product-shelf": {
-      "minWidth": "full"
+      "minWidth": "two-thirds"
     },
     "showcase": {
-      "minWidth": "full"
+      "minWidth": "half"
     },
     "info-strip": {
-      "minWidth": "full"
+      "minWidth": "half"
     },
     "text-block": {
       "minWidth": "third"
@@ -26,7 +26,7 @@
       "minWidth": "half"
     },
     "faq": {
-      "minWidth": "third"
+      "minWidth": "half"
     },
     "brand-header": {
       "minWidth": "full"
