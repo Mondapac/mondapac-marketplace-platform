@@ -50,7 +50,7 @@ export class StoreAnswerRefused extends Error {
 }
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const CODE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const CODE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const CURRENCY = /^[A-Z]{3}$/;
 const AMOUNT = /^[0-9]{1,15}$/;
 const IMAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

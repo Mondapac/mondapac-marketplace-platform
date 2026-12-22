@@ -279,6 +279,20 @@ describe('sellers page read from the directory', () => {
     expect(results.items[0]?.newStore).toBe(false);
   });
 
+  it('accepts a certification code with an underscore, as the API allows', async () => {
+    reads.answers = [
+      {
+        kind: 'ok',
+        body: {
+          ...directory(1).body,
+          items: [entry('s-0', { certifications: [{ code: 'organic_au', name: 'Organic' }] })],
+        },
+      },
+    ];
+    const results = await loadSellers({ filters: NO_SELLER_FILTERS, sort: 'name', limit: 12 });
+    expect(results.items[0]?.certifications).toEqual([{ type: 'organic_au', name: 'Organic' }]);
+  });
+
   it('reads the next page for Show more', async () => {
     reads.answers = [directory(48, 60), directory(12, 60)];
     const results = await loadSellers({ filters: NO_SELLER_FILTERS, sort: 'name', limit: 50 });
