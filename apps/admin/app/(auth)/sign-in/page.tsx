@@ -8,6 +8,7 @@ const NOTICES: readonly SignInNotice[] = [
   'signed-out',
   'password-changed',
   'account-ready',
+  'two-step-ready',
 ];
 
 export async function generateMetadata() {

@@ -572,6 +572,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // cookie, which the relay passes on).
     'identity/admin/second-factor/replacement',
     'identity/admin/second-factor/replacement/confirm',
+    // Set up two-step verification again after a reset, from the mailed link: the link's token and
+    // the password, then the challenge and the app's first code. No session is opened.
+    'identity/admin/second-factor/enrolment',
+    'identity/admin/second-factor/enrolment/confirm',
     'identity/admin/invitation/enrolment',
     'identity/admin/invitation/accept',
     'identity/admin/roles',

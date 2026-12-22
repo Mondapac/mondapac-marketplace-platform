@@ -12,7 +12,8 @@ import { ProblemBanner } from './problem-banner.tsx';
 import { useFocusFirstInvalid } from './use-focus-first-invalid.ts';
 import { useThrottle } from './use-throttle.ts';
 
-export type SignInNotice = 'session-ended' | 'signed-out' | 'password-changed' | 'account-ready';
+export type SignInNotice =
+  'session-ended' | 'signed-out' | 'password-changed' | 'account-ready' | 'two-step-ready';
 
 type PasswordStep = { code: string; challengeToken?: string };
 
