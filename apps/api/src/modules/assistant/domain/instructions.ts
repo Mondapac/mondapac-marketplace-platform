@@ -1,11 +1,12 @@
 import type { ReplyLanguage, Scope } from './assistant-settings';
+import { NO_SERVICES, type ServiceSwitches } from './tools';
 
 /**
  * The version of the instructions and tool declarations. A real-model evaluation is bound to it
  * (ADR-0019 decision 9): changing the text below, or the tools, means a new version and a new
  * evaluation before the assistant is switched on again.
  */
-export const PROMPT_VERSION = 'buyer-assistant-7';
+export const PROMPT_VERSION = 'buyer-assistant-8';
 
 const COMMON = `You are the shopping assistant of an online marketplace. You help buyers find their way
 around the store, find products, and understand what the store offers.
@@ -49,13 +50,39 @@ const CART = `Cart rules:
 - Use get_cart before changing or removing a line, and only use line ids it gave you.
 - Never state a cart total, subtotal, price, maximum quantity or stock: they are on the cards.`;
 
+/** The rule of each buyer service tool, only while its admin switch is on (stage 4). */
+const SERVICES: Readonly<Record<keyof ServiceSwitches, string>> = Object.freeze({
+  deliveryAreaCheck:
+    '- When the buyer asks whether the store delivers to them, ask for their postcode if they did ' +
+    'not give it, then use check_delivery_area. Do not write the answer yourself: say the card ' +
+    'shows it. Never a fee, a time or a cut-off.',
+  reviewSummaries:
+    '- When the buyer asks what other buyers think of a product or a store, use review_summary. ' +
+    'Do not quote, judge or sum up the stars or the reviews yourself; say the card shows them.',
+  offersList:
+    '- When the buyer asks about current offers or deals, use list_offers (seller_id for one ' +
+    'store). Never state an amount or a percentage and never mention, invent or apply a discount ' +
+    'code; offers apply in the cart at checkout.',
+});
+
 const LANGUAGE: Readonly<Record<ReplyLanguage, string>> = Object.freeze({
   buyer: '- Reply in the language the buyer writes in.',
   english: '- Reply in English only, whatever language the buyer writes in.',
 });
 
 /** The fixed instructions for one Market's settings; cached by the provider. */
-export function instructionsFor(language: ReplyLanguage, scope: Scope = 'read-only'): string {
+export function instructionsFor(
+  language: ReplyLanguage,
+  scope: Scope = 'read-only',
+  services: ServiceSwitches = NO_SERVICES,
+): string {
   const cart = scope === 'cart-suggestions' ? `\n${CART}` : '';
-  return `${COMMON}${cart}\n${LANGUAGE[language]}`;
+  const offered = (Object.keys(SERVICES) as (keyof ServiceSwitches)[]).filter(
+    (key) => services[key],
+  );
+  const service =
+    offered.length === 0
+      ? ''
+      : `\nBuyer services:\n${offered.map((key) => SERVICES[key]).join('\n')}`;
+  return `${COMMON}${cart}${service}\n${LANGUAGE[language]}`;
 }

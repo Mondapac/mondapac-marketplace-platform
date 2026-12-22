@@ -16,6 +16,9 @@ import {
   type CatalogSellerAssistantFacade,
 } from '../../catalog';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
+import { PROMOTIONS_FACADE, type PromotionsFacade } from '../../promotions';
+import { REVIEWS_FACADE, type ReviewsFacade } from '../../reviews';
+import { SHIPPING_FACADE, type ShippingFacade } from '../../shipping';
 import { SUPPORT_CONTACT_FACADE, type SupportContactFacade } from '../../notifications';
 import { SEARCH_ASSISTANT_FACADE, type SearchAssistantFacade } from '../../search';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
@@ -76,6 +79,7 @@ import { CryptoGuestTokens } from './crypto-guest-tokens';
 import { HmacPreviewTokens } from './hmac-preview-tokens';
 import { BasketAssistantTools } from './basket-assistant-tools';
 import { FacadeAssistantTools } from './facade-assistant-tools';
+import { ServiceAssistantTools } from './service-assistant-tools';
 import { FacadeSellerAssistantTools } from './facade-seller-assistant-tools';
 import { FacadeBasketSources } from './facade-basket-sources';
 import {
@@ -245,6 +249,9 @@ export const assistantProviders: readonly FactoryProvider[] = [
       SETTINGS_FACADE,
       CATALOG_FACADE,
       CUSTOMERS_READ_FACADE,
+      SHIPPING_FACADE,
+      REVIEWS_FACADE,
+      PROMOTIONS_FACADE,
     ],
     useFactory: (
       search: SearchAssistantFacade,
@@ -256,43 +263,54 @@ export const assistantProviders: readonly FactoryProvider[] = [
       settings: SettingsFacade,
       catalogFacts: CatalogFacade,
       customers: CustomersReadFacade,
+      shipping: ShippingFacade,
+      reviews: ReviewsFacade,
+      promotions: PromotionsFacade,
     ): AssistantTools =>
-      // `plan_basket` wraps the read tools: the list is searched with the buyer's own context and
-      // the Market's cart mode comes from settings (an unreadable store answers multi-store).
-      new BasketAssistantTools(
-        new FacadeAssistantTools(search, catalog, support, sellers, areas, cart, settings),
-        new FacadeBasketSources(
-          search,
-          (context) => settings.cartMode(context),
-          async (context, offerId) => {
-            const read = await cart.offerUnits(context, offerId);
-            return read.ok
-              ? ok(
-                  read.value.units.map((unit) => ({
-                    variantId: unit.variantId,
-                    unitPrice: unit.unitPrice,
-                    maxQuantity: unit.maxQuantity,
-                  })),
-                )
-              : read;
-          },
-          {
-            // Stage 5: the diet facts are catalog's (fail closed), the saved profile is the
-            // buyer's own (DA5, with consent), and the Market's buyer display switch gates both.
-            dietFacts: (context, offerIds) =>
-              catalogFacts.dietFacts(context, offerIds as Id<'Offer'>[]),
-            profile: async (context) => {
-              const read = await customers.ownFoodPreferences(context);
-              if (!read.ok) return read;
-              return ok(
-                read.value.status === 'saved'
-                  ? { allergens: read.value.allergens, diets: read.value.diets }
-                  : null,
-              );
+      // The buyer service tools (stage 4) wrap the rest. `plan_basket` wraps the read tools: the
+      // list is searched with the buyer's own context and the Market's cart mode comes from
+      // settings (an unreadable store answers multi-store).
+      new ServiceAssistantTools(
+        new BasketAssistantTools(
+          new FacadeAssistantTools(search, catalog, support, sellers, areas, cart, settings),
+          new FacadeBasketSources(
+            search,
+            (context) => settings.cartMode(context),
+            async (context, offerId) => {
+              const read = await cart.offerUnits(context, offerId);
+              return read.ok
+                ? ok(
+                    read.value.units.map((unit) => ({
+                      variantId: unit.variantId,
+                      unitPrice: unit.unitPrice,
+                      maxQuantity: unit.maxQuantity,
+                    })),
+                  )
+                : read;
             },
-            display: async (context) => (await settings.foodDataSettings(context)).buyerDisplay,
-          },
+            {
+              // Stage 5: the diet facts are catalog's (fail closed), the saved profile is the
+              // buyer's own (DA5, with consent), and the Market's buyer display switch gates both.
+              dietFacts: (context, offerIds) =>
+                catalogFacts.dietFacts(context, offerIds as Id<'Offer'>[]),
+              profile: async (context) => {
+                const read = await customers.ownFoodPreferences(context);
+                if (!read.ok) return read;
+                return ok(
+                  read.value.status === 'saved'
+                    ? { allergens: read.value.allergens, diets: read.value.diets }
+                    : null,
+                );
+              },
+              display: async (context) => (await settings.foodDataSettings(context)).buyerDisplay,
+            },
+          ),
         ),
+        shipping,
+        areas,
+        sellers,
+        reviews,
+        promotions,
       ),
   },
   {

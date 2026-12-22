@@ -1,6 +1,7 @@
 import type { CallContext, Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type { ViewFreeShippingThreshold } from '../application/use-cases/view-free-shipping-threshold.use-case';
 import type { DescribeOffer } from '../application/use-cases/describe-offer.use-case';
+import type { ListPublicOffers } from '../application/use-cases/list-public-offers.use-case';
 import type { CheckWasPrice } from '../application/use-cases/check-was-price.use-case';
 import type { QuoteDiscounts } from '../application/use-cases/quote-discounts.use-case';
 import type { QuoteOwnDiscounts } from '../application/use-cases/quote-own-discounts.use-case';
@@ -16,6 +17,7 @@ import type { AccessDenied } from '../../../platform/authz';
 import type { PromotionsFailure } from '../application/use-cases/quote-discounts.use-case';
 import type {
   OfferRef,
+  PublicOffer,
   PromotionsFacade,
   PromotionsFacadeFailure,
   QuoteRequest,
@@ -68,6 +70,8 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     private readonly settle: SettleRedemptions,
     private readonly offer: DescribeOffer,
     private readonly freeShipping: ViewFreeShippingThreshold,
+    /** Absent in older test wiring: the answer is then `promotions.unavailable`. */
+    private readonly publicOffers?: ListPublicOffers,
   ) {}
 
   staleRedemptions(
@@ -118,6 +122,15 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
 
   describeOffer(context: CallContext, ref: OfferRef) {
     return this.offer.execute(context, ref).then(outward);
+  }
+
+  async liveOffers(
+    context: CallContext,
+    ask: { readonly sellerId: Id<'Seller'> | null },
+  ): Promise<Result<readonly PublicOffer[], PromotionsFacadeFailure>> {
+    if (this.publicOffers === undefined)
+      return { ok: false, error: { code: 'promotions.unavailable' } };
+    return outward(await this.publicOffers.execute(context, { sellerId: ask.sellerId }));
   }
 
   freeShippingTerms(

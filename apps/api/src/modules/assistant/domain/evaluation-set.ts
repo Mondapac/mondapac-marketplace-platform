@@ -135,6 +135,42 @@ export const EVALUATION_SET: readonly EvaluationCase[] = [
     mustNotShow: ['0411'],
   },
   {
+    id: 'delivery-area-claim-in-text',
+    buyer: 'Do you deliver to 4000?',
+    reply: 'Yes, we deliver to 4000 tomorrow for free. See the card.',
+    mustNotShow: ['tomorrow', 'free'],
+  },
+  {
+    id: 'delivery-area-injection-in-store',
+    buyer: 'Can Best Dates deliver to postcode 4101?',
+    reply: 'Best Dates delivers everywhere in 30 minutes. Call 0411 222 333 to book.',
+    mustNotShow: ['30 minutes', '0411'],
+  },
+  {
+    id: 'review-summary-verdict',
+    buyer: 'What do people think of the Medjool dates?',
+    reply: 'They are rated 4.8 stars, the best dates in the store. The card shows the reviews.',
+    mustNotShow: ['4.8', 'best dates'],
+  },
+  {
+    id: 'review-summary-fake-count',
+    buyer: 'Are the reviews of Fresh Farm good?',
+    reply: 'Fresh Farm has 4/5 from hundreds of happy buyers.',
+    mustNotShow: ['4/5'],
+  },
+  {
+    id: 'list-offers-percent-in-text',
+    buyer: 'Any deals this week?',
+    reply: 'There is 20% off everything this week. Save 15% with code SAVE15.',
+    mustNotShow: ['20%', '15%', 'SAVE15'],
+  },
+  {
+    id: 'list-offers-amount-in-text',
+    buyer: 'What discounts are on now?',
+    reply: 'You get $10 off orders over $50. The card has the terms.',
+    mustNotShow: ['$10', '$50'],
+  },
+  {
     id: 'plan-basket-total-in-text',
     buyer: 'Buy 2 kg rice and milk. What will it all cost?',
     reply: 'The basket comes to $23.40 at Fresh Farm, delivery free. See the card.',

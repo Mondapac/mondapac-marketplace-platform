@@ -44,6 +44,10 @@ export interface AssistantSettings {
   /** Photos of a list per hour, 0 to 20 (defaults 2 and 5). */
   readonly guestPhotoLimit: number;
   readonly customerPhotoLimit: number;
+  /** Buyer services (stage 4), each off by default. */
+  readonly deliveryAreaCheck: boolean;
+  readonly reviewSummaries: boolean;
+  readonly offersList: boolean;
   /** null: the storefront shows its own default text. */
   readonly welcomeText: string | null;
 }

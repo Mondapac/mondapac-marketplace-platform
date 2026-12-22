@@ -42,6 +42,10 @@ model AssistantSettings {
   /// Photos of a list per hour: a guest, a signed-in customer (0 to 20).
   guestPhotoLimit         Int      @default(2) @map("guest_photo_limit") @db.SmallInt
   customerPhotoLimit      Int      @default(5) @map("customer_photo_limit") @db.SmallInt
+  /// Buyer services (stage 4), each off by default: check delivery area, rating summaries, current offers.
+  deliveryAreaCheck       Boolean  @default(false) @map("delivery_area_check")
+  reviewSummaries         Boolean  @default(false) @map("review_summaries")
+  offersList              Boolean  @default(false) @map("offers_list")
   /// null: the storefront's default welcome text.
   welcomeText             String?  @map("welcome_text") @db.VarChar(200)
   changedAt               DateTime @map("changed_at") @db.Timestamptz(6)

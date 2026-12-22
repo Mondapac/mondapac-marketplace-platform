@@ -662,6 +662,51 @@ describe.each(TEST_MARKET_IDS)('assistant conversation use cases in market %s', 
       });
     });
 
+    describe('buyer services (stage 4)', () => {
+      const CALLS = [
+        { id: 'c1', name: 'check_delivery_area', input: { postcode: '4000' } },
+        {
+          id: 'c2',
+          name: 'review_summary',
+          input: { subject: 'product', id: '0190a4b0-0000-7000-8000-000000000001' },
+        },
+        { id: 'c3', name: 'list_offers', input: {} },
+      ];
+
+      it('offers none of the tools, and refuses them if asked for, while the switches are off', async () => {
+        runtime.script.push(answer({ calls: CALLS }), answer({ text: 'Sorry.' }));
+        await asCustomer('Do you deliver to 4000? Any deals?');
+        const names = runtime.requests[0]!.tools.map((tool) => tool.name);
+        expect(names).not.toContain('check_delivery_area');
+        expect(names).not.toContain('review_summary');
+        expect(names).not.toContain('list_offers');
+        expect(runtime.requests[0]!.system).not.toContain('Buyer services');
+        expect(tools.runs).toEqual([]);
+        const results = runtime.requests[1]!.messages.at(-1)!.blocks;
+        expect(results.every((block) => block.type === 'tool-result' && block.isError)).toBe(true);
+      });
+
+      it('offers and runs only the tools whose switch is on, with the buyer own context', async () => {
+        settings.current = on({ deliveryAreaCheck: true, offersList: true });
+        runtime.script.push(answer({ calls: CALLS }), answer({ text: 'See the cards.' }));
+        const who = customer();
+        await asCustomer('Do you deliver to 4000? Any deals?', CONVERSATION, who);
+        const names = runtime.requests[0]!.tools.map((tool) => tool.name);
+        expect(names).toContain('check_delivery_area');
+        expect(names).toContain('list_offers');
+        expect(names).not.toContain('review_summary');
+        expect(runtime.requests[0]!.system).toContain('check_delivery_area');
+        expect(runtime.requests[0]!.system).not.toContain('review_summary');
+        expect(tools.runs).toEqual([
+          {
+            context: who,
+            request: { tool: 'check_delivery_area', postcode: '4000', sellerId: null },
+          },
+          { context: who, request: { tool: 'list_offers', sellerId: null } },
+        ]);
+      });
+    });
+
     it('stops after four model calls', async () => {
       for (let n = 0; n < 6; n++) {
         runtime.script.push(

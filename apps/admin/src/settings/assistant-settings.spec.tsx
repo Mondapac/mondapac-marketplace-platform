@@ -40,6 +40,9 @@ const DEFAULTS: AssistantSettings = {
   listPhotos: false,
   guestPhotoLimit: 2,
   customerPhotoLimit: 5,
+  deliveryAreaCheck: false,
+  reviewSummaries: false,
+  offersList: false,
   welcomeText: null,
 };
 // Same as the API's UNAVAILABLE_OPTIONS: cart suggestions are selectable since S1-B1.
@@ -82,9 +85,9 @@ describe('AssistantSettingsPanel', () => {
     expect(screen.getByLabelText<HTMLSelectElement>('Show to').value).toBe('internal');
     expect(screen.getByLabelText<HTMLSelectElement>('What it can do').value).toBe('read-only');
     expect(screen.getByLabelText<HTMLInputElement>('Messages per guest').value).toBe('20');
-    // The status card and the five switch rows (basket, diet, economic, list photo and the
-    // assistant) say Off.
-    expect(screen.getAllByText('Off')).toHaveLength(6);
+    // The status card and the eight switch rows (basket, diet, economic, list photo, the three
+    // buyer services and the assistant) say Off.
+    expect(screen.getAllByText('Off')).toHaveLength(9);
     // Nothing changed: no save bar.
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
   });
@@ -198,6 +201,34 @@ describe('AssistantSettingsPanel', () => {
     save();
     expect(call).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['Check delivery area', 'deliveryAreaCheck'],
+    ['Rating summaries', 'reviewSummaries'],
+    ['Current offers', 'offersList'],
+  ] as const)(
+    'keeps the buyer service %s off by default and saves it alone',
+    async (label, field) => {
+      call.mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: answer({ [field]: true }, { version: 1 }),
+      });
+      mount(answer());
+      expect(isOn(screen.getByLabelText(label))).toBe(false);
+      fireEvent.click(screen.getByLabelText(label));
+      expect(screen.getByText('1 unsaved change')).toBeTruthy();
+      save();
+      await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+      expect(call).toHaveBeenCalledWith(
+        'PUT',
+        'assistant/admin/settings',
+        { expectedVersion: 0, settings: { ...DEFAULTS, [field]: true } },
+        'csrf',
+      );
+      await waitFor(() => expect(isOn(screen.getByLabelText(label))).toBe(true));
+    },
+  );
 
   it('saves the cart suggestions scope', async () => {
     call.mockResolvedValue({

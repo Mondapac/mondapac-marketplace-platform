@@ -1,9 +1,10 @@
 import { err, money, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { OfferAudience, OfferRef, PublicOffer } from '../contracts/promotions.facade';
 import { budgetUsedUp } from '../domain/display-status';
 import type { PromotionRecord } from '../domain/promotion';
 import type { PromotionsFailure } from './failures';
+import type { UsageRecord } from './ports/promotion.repository';
 import { activeSettings } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { effectiveFirstOrder } from './admin-settings-flow';
@@ -78,55 +79,139 @@ export async function describeOffer(
       if (record === null) return ok(null);
       if (record.ownerSellerId !== null || !LINKABLE.has(record.type)) return ok(null);
       if (record.currency !== settings.currency) return ok(null);
-      const audience = audienceOfRecord(record);
-      if (audience === null) return ok(null);
       const usage = (await deps.promotions.usageOf(context.market, [record.id])).get(record.id);
-      const started = record.startsAt.epochMilliseconds <= now.epochMilliseconds;
-      const open =
-        record.endsAt === null || record.endsAt.epochMilliseconds > now.epochMilliseconds;
-      const used = usage?.usesCount ?? 0;
-      const live =
-        record.status === 'ACTIVE' &&
-        started &&
-        open &&
-        !record.testMode &&
-        (record.funding === 'SELLER' || settings.rules.gstRulingConfirmed) &&
-        (record.maxTotalUses === null || used < record.maxTotalUses) &&
-        !budgetUsedUp({
-          type: record.type,
-          budgetMinor: record.budgetMinor,
-          spentMinor: usage?.spentMinor ?? 0n,
-        });
-      const reward = record.reward;
-      return ok({
-        ref: { kind: 'promotion', id: record.id },
-        reward:
-          reward.kind === 'PERCENT'
-            ? { kind: 'percent', bps: reward.bps }
-            : { kind: 'fixed', amount: money(reward.amount, record.currency) },
-        cap: record.capMinor === null ? null : money(record.capMinor, record.currency),
-        minSpend:
-          record.minSpendMinor === null || record.minSpendMinor === 0n
-            ? null
-            : money(record.minSpendMinor, record.currency),
-        startsAt: record.startsAt,
-        endsAt: record.endsAt,
-        audience: audience.audience,
-        returningMinDays: audience.days,
-        oncePerCustomer: record.maxUsesPerCustomer === 1,
-        limitedAreas: record.zones.length > 0,
-        // Aimed at chosen products or sellers, or a campaign sellers opt in to: not store-wide.
-        limitedItems:
-          record.productIds.length > 0 ||
-          record.sellerIds.length > 0 ||
-          record.type === 'CO_FUNDED_CAMPAIGN',
-        timeZone: settings.timeZone,
-        live,
-      });
+      return ok(publicOfferOf(record, usage, settings, now));
     },
     { readOnly: true },
   );
   return read;
+}
+
+type Usage = UsageRecord | undefined;
+type OfferSettings = Extract<
+  Awaited<ReturnType<typeof activeSettings>>,
+  { readonly ok: true }
+>['value'];
+
+/**
+ * The public facts of one platform promotion, or null when it may not be advertised: a seller's
+ * own, a type that is not a plain discount, another currency, or an audience a buyer cannot be
+ * told in a line.
+ */
+function publicOfferOf(
+  record: PromotionRecord,
+  usage: Usage,
+  settings: OfferSettings,
+  now: Temporal.Instant,
+): PublicOffer | null {
+  if (record.ownerSellerId !== null || !LINKABLE.has(record.type)) return null;
+  if (record.currency !== settings.currency) return null;
+  const audience = audienceOfRecord(record);
+  if (audience === null) return null;
+  const started = record.startsAt.epochMilliseconds <= now.epochMilliseconds;
+  const open = record.endsAt === null || record.endsAt.epochMilliseconds > now.epochMilliseconds;
+  const used = usage?.usesCount ?? 0;
+  const live =
+    record.status === 'ACTIVE' &&
+    started &&
+    open &&
+    !record.testMode &&
+    (record.funding === 'SELLER' || settings.rules.gstRulingConfirmed) &&
+    (record.maxTotalUses === null || used < record.maxTotalUses) &&
+    !budgetUsedUp({
+      type: record.type,
+      budgetMinor: record.budgetMinor,
+      spentMinor: usage?.spentMinor ?? 0n,
+    });
+  const reward = record.reward;
+  return {
+    ref: { kind: 'promotion', id: record.id },
+    reward:
+      reward.kind === 'PERCENT'
+        ? { kind: 'percent', bps: reward.bps }
+        : { kind: 'fixed', amount: money(reward.amount, record.currency) },
+    cap: record.capMinor === null ? null : money(record.capMinor, record.currency),
+    minSpend:
+      record.minSpendMinor === null || record.minSpendMinor === 0n
+        ? null
+        : money(record.minSpendMinor, record.currency),
+    startsAt: record.startsAt,
+    endsAt: record.endsAt,
+    audience: audience.audience,
+    returningMinDays: audience.days,
+    oncePerCustomer: record.maxUsesPerCustomer === 1,
+    limitedAreas: record.zones.length > 0,
+    // Aimed at chosen products or sellers, or a campaign sellers opt in to: not store-wide.
+    limitedItems:
+      record.productIds.length > 0 ||
+      record.sellerIds.length > 0 ||
+      record.type === 'CO_FUNDED_CAMPAIGN',
+    timeZone: settings.timeZone,
+    live,
+  };
+}
+
+/** The most offers {@link listPublicOffers} answers. */
+export const MAX_PUBLIC_OFFERS = 6;
+
+/**
+ * The live automatic offers a buyer may be told about (buyer assistant stage 4): the platform's
+ * plain discounts that need no code and that a customer can use now, newest end first, at most
+ * {@link MAX_PUBLIC_OFFERS}. With `sellerId`, only those that can apply to that store's products:
+ * no seller target, or the store among the targets (a co-funded campaign only if it opted in is
+ * left out: its sellers are not known here, so it is never promised). A seller's own promotions
+ * are never advertised by the platform. Never a code, a budget or a funding split.
+ */
+export async function listPublicOffers(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: { readonly sellerId?: unknown },
+): Promise<Result<readonly PublicOffer[], PromotionsFailure>> {
+  let sellerId: Id<'Seller'> | null = null;
+  if (input?.sellerId !== undefined && input.sellerId !== null) {
+    const parsed = parseId<'Seller'>(input.sellerId as string);
+    if (!parsed.ok) {
+      return err({
+        code: 'validation.failed',
+        fields: [{ path: 'sellerId', code: 'value' }],
+      } as const);
+    }
+    sellerId = parsed.value;
+  }
+  const switched = await activeSettings(deps, context);
+  if (!switched.ok) return switched;
+  const settings = switched.value;
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<readonly PublicOffer[], PromotionsFailure>(
+    context.market,
+    async () => {
+      const records = (
+        await deps.promotions.listLiveOfTypes(context.market, now, [
+          ...LINKABLE,
+        ] as PromotionRecord['type'][])
+      ).filter(
+        (record) =>
+          record.code === null &&
+          (sellerId === null ||
+            (record.type !== 'CO_FUNDED_CAMPAIGN' &&
+              (record.sellerIds.length === 0 || record.sellerIds.includes(sellerId)))),
+      );
+      const usage = await deps.promotions.usageOf(
+        context.market,
+        records.map((record) => record.id),
+      );
+      const offers = records
+        .map((record) => publicOfferOf(record, usage.get(record.id), settings, now))
+        .filter((offer): offer is PublicOffer => offer !== null && offer.live)
+        .sort(
+          (a, b) =>
+            (a.endsAt?.epochMilliseconds ?? Number.MAX_SAFE_INTEGER) -
+            (b.endsAt?.epochMilliseconds ?? Number.MAX_SAFE_INTEGER),
+        );
+      return ok(offers.slice(0, MAX_PUBLIC_OFFERS));
+    },
+    { readOnly: true },
+  );
 }
 
 export type { OfferRef };

@@ -46,6 +46,10 @@ export interface AssistantForm {
   readonly listPhotos: boolean;
   readonly guestPhotoLimit: string;
   readonly customerPhotoLimit: string;
+  /** Buyer service switches (stage 4); off by default. */
+  readonly deliveryAreaCheck: boolean;
+  readonly reviewSummaries: boolean;
+  readonly offersList: boolean;
   readonly welcomeText: string;
 }
 
@@ -89,6 +93,9 @@ export function formOf(settings: AssistantSettings): AssistantForm {
     listPhotos: settings.listPhotos,
     guestPhotoLimit: String(settings.guestPhotoLimit),
     customerPhotoLimit: String(settings.customerPhotoLimit),
+    deliveryAreaCheck: settings.deliveryAreaCheck,
+    reviewSummaries: settings.reviewSummaries,
+    offersList: settings.offersList,
     welcomeText: settings.welcomeText ?? '',
   };
 }
@@ -152,6 +159,9 @@ export function settingsOf(
       listPhotos: form.listPhotos,
       guestPhotoLimit: guestPhotoLimit!,
       customerPhotoLimit: customerPhotoLimit!,
+      deliveryAreaCheck: form.deliveryAreaCheck,
+      reviewSummaries: form.reviewSummaries,
+      offersList: form.offersList,
       welcomeText: text === '' ? null : text,
     },
   };

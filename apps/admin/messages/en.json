@@ -6431,6 +6431,18 @@
         "label": "Economic basket",
         "help": "Off by default. When a buyer asks for the cheapest basket or names a budget, the basket card picks the lowest price per kilo, litre or item, shows the saving against the usual picks and a reason on each line, and leaves out the least important lines to fit the budget. The buyer can keep their usual product on any line. It works only while \"Basket proposals from a list\" is on, and adds nothing to a cart by itself. Delivery fees and minimum orders are not counted: the buyer sees them at checkout. Keep it off until it has been tested with a real AI model."
       },
+      "delivery-area": {
+        "label": "Check delivery area",
+        "help": "Off by default. Lets the assistant answer whether the store delivers to a postcode the buyer gives, and whether one store can deliver there, on a card built from the delivery areas. It never states a delivery fee or time."
+      },
+      "review-summaries": {
+        "label": "Rating summaries",
+        "help": "Off by default. Lets the assistant show the rating card of a product or a store: the stars and the number of published reviews. A store's stars show only once it has the Market's minimum of rated orders. The assistant never judges quality itself."
+      },
+      "offers": {
+        "label": "Current offers",
+        "help": "Off by default. Lets the assistant show the platform's live automatic offers (discounts that need no code), for the whole store or for one store, on a card. It never shows or applies a discount code; discounts apply in the cart at checkout."
+      },
       "welcome": {
         "label": "Welcome message",
         "help": "Up to {max} characters. Leave it empty to use the storefront's default text.",

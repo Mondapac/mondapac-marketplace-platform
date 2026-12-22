@@ -115,6 +115,10 @@ export class FakePromotions implements PromotionsFacade {
     return Promise.resolve(ok(null));
   }
 
+  liveOffers(): Promise<Result<readonly never[], PromotionsFacadeFailure>> {
+    return Promise.resolve(ok([]));
+  }
+
   /** Zone code to the threshold the fake advertises; an unlisted zone has none. */
   readonly freeShippingThresholds = new Map<string, bigint>();
   freeShippingCurrency = 'AUD';

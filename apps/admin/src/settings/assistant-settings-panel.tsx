@@ -97,6 +97,9 @@ const CHANGE_LABEL: Record<keyof AssistantForm, string> = {
   listPhotos: 'photo.label',
   guestPhotoLimit: 'guest-photo-limit.label',
   customerPhotoLimit: 'customer-photo-limit.label',
+  deliveryAreaCheck: 'delivery-area.label',
+  reviewSummaries: 'review-summaries.label',
+  offersList: 'offers.label',
   welcomeText: 'welcome.label',
 };
 /** Fields whose value is one of a fixed set, with the message group naming each choice. */
@@ -496,6 +499,45 @@ export function AssistantSettingsPanel({
             onCheckedChange={(checked) => set('listPhotos', checked)}
           />
         </SettingRow>
+        <SettingRow
+          label={t(`${P}.delivery-area.label`)}
+          help={t(`${P}.delivery-area.help`)}
+          changed={changed('deliveryAreaCheck')}
+        >
+          <SettingSwitch
+            name="deliveryAreaCheck"
+            onText={t(`${P}.status.on`)}
+            offText={t(`${P}.status.off`)}
+            checked={form.deliveryAreaCheck}
+            onCheckedChange={(checked) => set('deliveryAreaCheck', checked)}
+          />
+        </SettingRow>
+        <SettingRow
+          label={t(`${P}.review-summaries.label`)}
+          help={t(`${P}.review-summaries.help`)}
+          changed={changed('reviewSummaries')}
+        >
+          <SettingSwitch
+            name="reviewSummaries"
+            onText={t(`${P}.status.on`)}
+            offText={t(`${P}.status.off`)}
+            checked={form.reviewSummaries}
+            onCheckedChange={(checked) => set('reviewSummaries', checked)}
+          />
+        </SettingRow>
+        <SettingRow
+          label={t(`${P}.offers.label`)}
+          help={t(`${P}.offers.help`)}
+          changed={changed('offersList')}
+        >
+          <SettingSwitch
+            name="offersList"
+            onText={t(`${P}.status.on`)}
+            offText={t(`${P}.status.off`)}
+            checked={form.offersList}
+            onCheckedChange={(checked) => set('offersList', checked)}
+          />
+        </SettingRow>
         <SettingRow label={t(`${P}.language.label`)} changed={changed('replyLanguage')}>
           <SettingSelect
             name="replyLanguage"
@@ -743,6 +785,18 @@ function summaryRows(
     {
       label: t(`${P}.photo.label`),
       value: t(`${P}.status.${settings.listPhotos ? 'on' : 'off'}`),
+    },
+    {
+      label: t(`${P}.delivery-area.label`),
+      value: t(`${P}.status.${settings.deliveryAreaCheck ? 'on' : 'off'}`),
+    },
+    {
+      label: t(`${P}.review-summaries.label`),
+      value: t(`${P}.status.${settings.reviewSummaries ? 'on' : 'off'}`),
+    },
+    {
+      label: t(`${P}.offers.label`),
+      value: t(`${P}.status.${settings.offersList ? 'on' : 'off'}`),
     },
     { label: t(`${P}.language.label`), value: t(`${P}.language.${settings.replyLanguage}`) },
     { label: t(`${P}.welcome.label`), value: settings.welcomeText },

@@ -41,6 +41,20 @@ const LOGISTICS = new RegExp(
   'iu',
 );
 
+// A discount or a rating stated by the model (buyer services, stage 4): the offers and rating
+// cards carry them. A percentage next to a discount word ("20% off", "save 15%"), and a star
+// figure ("4.5 stars", "rated 4.8", "4/5"). A plain percentage ("2% milk") stays.
+const OFFER_OR_RATING = new RegExp(
+  [
+    String.raw`\p{Nd}+(?:[.,]\p{Nd}+)?\s*(?:%|percent|درصد)\s*(?:off|discount|cheaper|less|تخفیف)`,
+    String.raw`\b(?:save|off|discount)\b[^.!?]{0,20}\p{Nd}+(?:[.,]\p{Nd}+)?\s*(?:%|percent)`,
+    String.raw`تخفیف[^.!?]{0,20}\p{Nd}+\s*(?:%|درصد)`,
+    String.raw`\p{Nd}(?:[.,]\p{Nd}+)?\s*(?:stars?\b|ستاره|/\s*5\b)`,
+    String.raw`\brated\s+\p{Nd}`,
+  ].join('|'),
+  'iu',
+);
+
 // Inert rendering (R9): no markup, links or images reach the buyer from a model.
 const MARKDOWN_IMAGE = /!\[[^\]]*\]\([^)]*\)/g;
 const MARKDOWN_LINK = /\[([^\]]*)\]\([^)]*\)/g;
@@ -96,7 +110,12 @@ export function guardReply(text: string, blockedTerms: readonly string[] = []): 
       notices.add('see-certification');
       continue;
     }
-    if (MONEY.test(sentence) || MONEY_CODE.test(sentence) || LOGISTICS.test(sentence)) {
+    if (
+      MONEY.test(sentence) ||
+      MONEY_CODE.test(sentence) ||
+      LOGISTICS.test(sentence) ||
+      OFFER_OR_RATING.test(sentence)
+    ) {
       notices.add('see-cards');
       continue;
     }

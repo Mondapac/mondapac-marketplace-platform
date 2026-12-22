@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-assistant-delivery-area-name-locale",
+  "area": "assistant",
+  "title": "Assistant delivery-area card: area name in the buyer's language",
+  "desc": "The delivery-area card carries the service area's English name only, as the store card's city does. Pass the buyer's language and read names[lang] with the English fallback before a non-English Market switches the tool on.",
+  "src": "Buyer assistant stage 4 PR (check_delivery_area)",
+  "date": "2026-12-22",
+  "trig": "Before Check delivery area is switched on in a Market whose buyers read another language",
+  "prio": "پایین",
+  "status": "موکول"
+}

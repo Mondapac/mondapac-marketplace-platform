@@ -47,6 +47,7 @@ import { canPreview } from './quote-flow';
 import { setStatus } from './settings-flow';
 import { createPromotion } from './write-flow';
 import { DescribeOffer } from './use-cases/describe-offer.use-case';
+import { ListPublicOffers } from './use-cases/list-public-offers.use-case';
 import { CheckWasPrice } from './use-cases/check-was-price.use-case';
 import { CreateOwnPromotion } from './use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from './use-cases/create-promotion.use-case';
@@ -1849,6 +1850,60 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         ok: false,
         error: { code: 'promotions.disabled' },
       });
+    });
+  });
+
+  describe('the live automatic offers (buyer assistant stage 4)', () => {
+    beforeEach(switchOn);
+
+    const list = (sellerId?: unknown) =>
+      make(ListPublicOffers).execute(anonymous, sellerId === undefined ? {} : { sellerId });
+    const create = async (extra: Record<string, unknown> = {}) => {
+      const created = await make(CreatePromotion).execute(admin(), platformCart(extra));
+      if (!created.ok) throw new Error('create failed');
+      return created.value.id;
+    };
+
+    it('lists the live platform discounts with no code, never a code, a seller sale or an ended one', async () => {
+      const open = await create({ endsAt: T0.add(DAY).toString() });
+      await create({ type: 'CART_CODE', code: 'SPRING10' });
+      await create({ startsAt: T0.add(DAY).toString() });
+      const own = await make(CreateOwnPromotion).execute(seller(), sale());
+      expect(own.ok).toBe(true);
+      const answer = await list();
+      expect(answer.ok).toBe(true);
+      if (!answer.ok) return;
+      // The platform's money is advertised only once the Market's tax ruling allows it.
+      expect(answer.value.map((offer) => offer.ref)).toEqual(
+        rules.gstRulingConfirmed ? [{ kind: 'promotion', id: open }] : [],
+      );
+      expect(answer.value.every((offer) => offer.live)).toBe(true);
+      clock.set(T0.add({ hours: 48 }));
+      const later = await list();
+      expect(later.ok && later.value.map((offer) => offer.ref)).not.toContainEqual({
+        kind: 'promotion',
+        id: open,
+      });
+    });
+
+    it('lists for one store only the offers that can apply to its products', async () => {
+      const everyone = await create();
+      const aimed = await create({ sellerIds: [SELLER] });
+      const other = await create({ sellerIds: [SELLER_2] });
+      const answer = await list(SELLER);
+      expect(answer.ok).toBe(true);
+      if (!answer.ok) return;
+      const ids = answer.value.flatMap((offer) =>
+        offer.ref.kind === 'promotion' ? [offer.ref.id] : [],
+      );
+      expect(ids).not.toContain(other);
+      if (rules.gstRulingConfirmed) expect(ids.sort()).toEqual([everyone, aimed].sort());
+    });
+
+    it('refuses a malformed store id, and answers disabled with the switch off', async () => {
+      expect(await list('x')).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+      await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+      expect(await list()).toEqual({ ok: false, error: { code: 'promotions.disabled' } });
     });
   });
 

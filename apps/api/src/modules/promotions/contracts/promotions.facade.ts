@@ -210,6 +210,17 @@ export interface PromotionsFacade {
   ): Promise<Result<PublicOffer | null, PromotionsFacadeFailure>>;
 
   /**
+   * The live automatic offers a buyer may be told about (rule `anonymous`, buyer assistant
+   * stage 4): the platform's plain discounts that need no code and a customer can use now, at
+   * most 6, soonest end first; with `sellerId` only those that can apply to that store. Every
+   * answer is `live: true`. In-process.
+   */
+  liveOffers(
+    context: CallContext,
+    ask: { readonly sellerId: Id<'Seller'> | null },
+  ): Promise<Result<readonly PublicOffer[], PromotionsFacadeFailure>>;
+
+  /**
    * How free delivery is earned in a delivery zone, for the cart's and the checkout summary's
    * progress card (rule `anonymous`): in the whole-cart mode the goods amount of the whole order at
    * which every delivery there is free (the admin's number for the zone, or the Market default); in
