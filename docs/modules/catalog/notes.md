@@ -1126,3 +1126,4 @@ version changes.
 - `GET /catalog/admin/categories` (the tree) now returns `maxDepth` (the Market's deepest level). The Move and Merge dialogs list the current parent, targets that would pass `maxDepth`, and targets that would put products on level 1 or 2 as off, with the reason; the API still checks them. A move shows the path before and after; a merge names both categories in its title and button; impact `blockers` are shown before the reason is written and keep the button off.
 - A dialog with text typed into it (Move, Merge, Archive, Add category, the note dialogs) asks "Discard what you wrote?" before closing (`close-guard.tsx`). After a move or merge the status line links to the result (Open Steaks, Open Beef cuts).
 - Future item: FE-20261222-category-drag-live-preview.
+- Future items from the PR 2054 reviews: FE-20261222-category-drag-real-browser-test, FE-20261222-category-undo-and-merge-polish.
