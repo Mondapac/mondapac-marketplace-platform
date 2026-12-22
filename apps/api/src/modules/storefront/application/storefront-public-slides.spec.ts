@@ -161,6 +161,8 @@ describe.each([
       outbox: undefined as never,
       pageTranslations: undefined as never,
       popups: undefined as never,
+      showcases: undefined as never,
+      claimTerms: undefined as never,
       offers: undefined as never,
       terms: undefined as never,
       blockedWords: { termsFor: () => [] },

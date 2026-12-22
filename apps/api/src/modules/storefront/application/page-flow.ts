@@ -55,6 +55,7 @@ import type { StorefrontDependencies } from './storefront-dependencies';
 import { STOREFRONT_LEGAL_PAGE_PUBLISH_STEP_UP } from '../contracts/step-up';
 import { isActingAs } from './seo-flow';
 import { StorefrontInfoPagePublishedEvent } from '../domain/events';
+import { changedRefs, showcaseProblems, syncShowcasePlacements } from './showcase-placements';
 
 // The admin side of the storefront (content-management analysis 5 to 7): the page list, a page's
 // settings, its draft (modules added, changed, switched on or off, removed and reordered inside
@@ -73,6 +74,8 @@ export type PageFailure =
   | { readonly code: 'storefront.page-locked' }
   | { readonly code: 'storefront.page-archived' }
   | { readonly code: 'storefront.slot-full' }
+  /** The page already holds 8 showcases (design v5, section 6). */
+  | { readonly code: 'storefront.page-showcases-full' }
   | { readonly code: 'storefront.slug-taken' }
   /** Publish with no draft: there is nothing new to publish. */
   | { readonly code: 'storefront.nothing-to-publish' }
@@ -643,8 +646,13 @@ export async function changeDraft(
     if (!changed.ok) return err(changed.error);
     const tooLarge = sizeProblems(changed.value);
     if (tooLarge.length > 0) return err({ code: 'validation.failed', fields: tooLarge } as const);
+    const showcases = await showcaseProblems(deps, context, changed.value, changedRefs(placements));
+    if (showcases.length > 0) {
+      return err({ code: 'validation.failed', fields: showcases } as const);
+    }
     await deps.pages.updateDraft(context.market, draft.id, storedPlacements(changed.value), stamp);
     await deps.pages.updatePage(context.market, locked.page.id, {}, stamp);
+    await syncShowcasePlacements(deps, context, locked.page, template);
     await deps.audit.record(
       context,
       StorefrontDraftChanged.entry(locked.page.id, {
@@ -763,9 +771,20 @@ export async function restoreVersion(
     }
     const template = templateOf(locked.page.templateKey);
     const restored = readPlacements(template, source.placements).placements;
-    const { draft } = await draftOf(deps, context, locked.page, template, stamp);
+    const { draft, placements: before } = await draftOf(
+      deps,
+      context,
+      locked.page,
+      template,
+      stamp,
+    );
+    const showcases = await showcaseProblems(deps, context, restored, changedRefs(before));
+    if (showcases.length > 0) {
+      return err({ code: 'validation.failed', fields: showcases } as const);
+    }
     await deps.pages.updateDraft(context.market, draft.id, storedPlacements(restored), stamp);
     await deps.pages.updatePage(context.market, locked.page.id, {}, stamp);
+    await syncShowcasePlacements(deps, context, locked.page, template);
     await deps.audit.record(
       context,
       StorefrontDraftChanged.entry(locked.page.id, {
@@ -882,6 +901,8 @@ export async function updateSettings(
     const { draft } = await draftOf(deps, context, page, template, stamp);
     await deps.pages.updateDraftSettings(context.market, draft.id, storedSettings(pending), stamp);
     await deps.pages.updatePage(context.market, page.id, {}, stamp);
+    // A first settings change copies the published version into a new draft: its rows too.
+    await syncShowcasePlacements(deps, context, page, template);
     await deps.audit.record(
       context,
       StorefrontPageUpdated.entry(page.id, {
@@ -1035,6 +1056,9 @@ export async function publishPage(
     const problems = [
       ...publishProblems(template, placements, linked?.type ?? null),
       ...placeholderProblems(placements),
+      // Every showcase the version names must still exist and not be archived (locked here, so an
+      // archive waits for this publish and then sees the page).
+      ...(await showcaseProblems(deps, context, placements)),
     ];
     if (problems.length > 0) return err({ code: 'validation.failed', fields: problems } as const);
     const wasPublished = (await deps.pages.findPublished(context.market, page.id)) !== null;
@@ -1053,6 +1077,7 @@ export async function publishPage(
       false,
     );
     await deps.pages.publishDraft(context.market, page.id, draft.id, stamp);
+    await syncShowcasePlacements(deps, context, page, template);
     await deps.audit.record(
       context,
       StorefrontPagePublished.entry(page.id, {
@@ -1109,6 +1134,13 @@ export async function archivePage(
       locked.page.id,
       { archivedAt: stamp.at, archivedRedirect: parsed.value.redirectTo },
       stamp,
+    );
+    // An archived page shows nothing: its showcases are no longer "used" by it.
+    await syncShowcasePlacements(
+      deps,
+      context,
+      { ...locked.page, archivedAt: stamp.at },
+      templateOf(locked.page.templateKey),
     );
     await deps.audit.record(
       context,

@@ -80,7 +80,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     slots: [
       slot('hero', ['banner'], 1, 1),
       slot('benefits', ['info-strip'], 0, 1),
-      slot('main', ['product-shelf', 'banner', 'image-text', 'text-block'], 1, 8),
+      slot('main', ['product-shelf', 'showcase', 'banner', 'image-text', 'text-block'], 1, 8),
       slot('bottom', ['faq', 'text-block'], 0, 2, 'column'),
     ],
     defaults: ({ title }) => ({
@@ -99,7 +99,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     linkable: ['seller', 'category'],
     slots: [
       slot('header', ['brand-header'], 1, 1),
-      slot('main', ['product-shelf', 'banner', 'image-text'], 1, 8),
+      slot('main', ['product-shelf', 'showcase', 'banner', 'image-text'], 1, 8),
       slot('about', ['image-text', 'text-block'], 0, 3, 'column'),
     ],
     defaults: ({ title }) => ({
@@ -114,7 +114,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     slots: [
       slot('hero', ['product-spotlight'], 1, 1),
       slot('details', ['text-block', 'image-text', 'info-strip'], 0, 4, 'column'),
-      slot('related', ['product-shelf'], 0, 2),
+      slot('related', ['product-shelf', 'showcase'], 0, 2),
       slot('faq', ['faq'], 0, 1, 'column'),
     ],
     defaults: () => ({
@@ -139,8 +139,14 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     linkable: [],
     slots: [
       slot('top', ['banner'], 0, 5),
-      slot('categories', ['category-circles'], 0, 1),
-      slot('main', ['product-shelf', 'banner', 'sellers-near-you', 'image-text'], 1, 12),
+      // A category showcase may take the category strip's place (design v5, john 22 Dec 2026).
+      slot('categories', ['category-circles', 'showcase'], 0, 1),
+      slot(
+        'main',
+        ['product-shelf', 'showcase', 'banner', 'sellers-near-you', 'image-text'],
+        1,
+        12,
+      ),
       slot('end', ['info-strip', 'text-block', 'image-text'], 0, 3),
     ],
     defaults: () => ({
@@ -157,14 +163,20 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     key: 'system.offers',
     scope: 'system',
     linkable: [],
-    slots: [slot('top', ['banner'], 0, 3), slot('main', ['product-shelf', 'banner'], 1, 12)],
+    slots: [
+      slot('top', ['banner', 'showcase'], 0, 3),
+      slot('main', ['product-shelf', 'showcase', 'banner'], 1, 12),
+    ],
     defaults: () => ({ main: [shelf('specials')] }),
   },
   {
     key: 'system.express',
     scope: 'system',
     linkable: [],
-    slots: [slot('top', ['banner'], 0, 3), slot('main', ['product-shelf', 'banner'], 1, 12)],
+    slots: [
+      slot('top', ['banner'], 0, 3),
+      slot('main', ['product-shelf', 'showcase', 'banner'], 1, 12),
+    ],
     defaults: () => ({ main: [shelf('bestsellers')] }),
   },
   {
@@ -172,9 +184,9 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     scope: 'system',
     linkable: [],
     slots: [
-      slot('top', ['banner', 'text-block'], 0, 2),
+      slot('top', ['banner', 'text-block', 'showcase'], 0, 2),
       fixed('listing'),
-      slot('bottom', ['product-shelf', 'text-block', 'faq'], 0, 3),
+      slot('bottom', ['product-shelf', 'showcase', 'text-block', 'faq'], 0, 3),
     ],
     defaults: () => ({}),
   },
@@ -185,7 +197,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     slots: [
       slot('top', ['banner'], 0, 1),
       fixed('results'),
-      slot('no-results', ['product-shelf', 'text-block'], 0, 2),
+      slot('no-results', ['product-shelf', 'showcase', 'text-block'], 0, 2),
     ],
     defaults: () => ({ 'no-results': [shelf('bestsellers')] }),
   },
@@ -193,7 +205,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     key: 'system.product',
     scope: 'system',
     linkable: [],
-    slots: [fixed('details'), slot('below', ['product-shelf', 'banner'], 0, 3)],
+    slots: [fixed('details'), slot('below', ['product-shelf', 'showcase', 'banner'], 0, 3)],
     defaults: () => ({}),
   },
   {
@@ -209,7 +221,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     linkable: [],
     slots: [
       fixed('header'),
-      slot('below-header', ['banner', 'text-block'], 0, 2),
+      slot('below-header', ['banner', 'text-block', 'showcase'], 0, 2),
       fixed('products'),
     ],
     defaults: () => ({}),
@@ -219,7 +231,7 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     scope: 'system',
     linkable: [],
     // Only one promotion slot under the cart; the minimum-order message and GST stay locked.
-    slots: [fixed('cart'), slot('below-cart', ['product-shelf', 'banner'], 0, 1)],
+    slots: [fixed('cart'), slot('below-cart', ['product-shelf', 'showcase', 'banner'], 0, 1)],
     defaults: () => ({}),
   },
   {

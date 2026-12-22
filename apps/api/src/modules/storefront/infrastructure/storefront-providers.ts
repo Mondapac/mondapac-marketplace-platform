@@ -1,3 +1,4 @@
+import { CERTIFICATION_FACADE, type CertificationFacade } from '../../certification';
 import type { FactoryProvider } from '@nestjs/common';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { LINK_TARGETS, type LinkTargets } from '../application/ports/link-targets';
@@ -9,6 +10,14 @@ import { FilePageSeeds } from './seed/file-page-seeds';
 import { FileFooterDefaults } from './seed/file-footer-defaults';
 import { FOOTER_DEFAULTS, type FooterDefaults } from '../application/ports/footer-defaults';
 import { POPUP_REPOSITORY, type PopupRepository } from '../application/ports/popup.repository';
+import {
+  SHOWCASE_CLAIM_TERMS,
+  type ShowcaseClaimTerms,
+} from '../application/ports/showcase-claim-terms';
+import {
+  SHOWCASE_REPOSITORY,
+  type ShowcaseRepository,
+} from '../application/ports/showcase.repository';
 import { PAGE_REPOSITORY, type PageRepository } from '../application/ports/page.repository';
 import { SLIDE_REPOSITORY, type SlideRepository } from '../application/ports/slide.repository';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
@@ -66,6 +75,8 @@ import { PrismaSiteLogoStore } from './prisma-site-logo.store';
 import { SharpSiteLogoProcessor } from './sharp-site-logo-processor';
 import { SharpSlideImageProcessor } from './sharp-slide-image-processor';
 import { PrismaPopupRepository } from './prisma-popup.repository';
+import { PrismaShowcaseRepository } from './prisma-showcase.repository';
+import { CertificationShowcaseClaimTerms } from './certification-showcase-claim-terms';
 import { PrismaSlideRepository } from './prisma-slide.repository';
 
 /** Binds the ports of the storefront. Only this layer may reach `PrismaService`. */
@@ -84,6 +95,17 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     provide: POPUP_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PopupRepository => new PrismaPopupRepository(prisma),
+  },
+  {
+    provide: SHOWCASE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ShowcaseRepository => new PrismaShowcaseRepository(prisma),
+  },
+  {
+    provide: SHOWCASE_CLAIM_TERMS,
+    inject: [CERTIFICATION_FACADE],
+    useFactory: (certification: CertificationFacade): ShowcaseClaimTerms =>
+      new CertificationShowcaseClaimTerms(certification),
   },
   {
     provide: SEO_SETTINGS_REPOSITORY,

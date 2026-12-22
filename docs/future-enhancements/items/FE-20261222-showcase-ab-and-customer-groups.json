@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-ab-and-customer-groups",
+  "area": "storefront",
+  "title": "Showcase A/B tests and customer-group targeting",
+  "desc": "Show one of two showcases at random and compare their clicks, or show a showcase only to a customer group (new buyers, members). Needs block statistics from the buyer site (phase 5) and a customer-group model.",
+  "src": "Showcases design v5, section 12 (design/storefront/showcases/showcases-design-fa.html); phase 1 PR 1",
+  "date": "2026-12-22",
+  "trig": "After showcase statistics (phase 5) are live",
+  "prio": "پایین",
+  "status": "موکول"
+}

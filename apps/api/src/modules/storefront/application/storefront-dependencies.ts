@@ -19,6 +19,8 @@ import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
 import type { PopupTerms } from './ports/popup-terms';
 import type { PopupRepository } from './ports/popup.repository';
+import type { ShowcaseClaimTerms } from './ports/showcase-claim-terms';
+import type { ShowcaseRepository } from './ports/showcase.repository';
 import type { SiteBlockedWords } from './ports/site-blocked-words';
 import type { SlideRepository } from './ports/slide.repository';
 import type { SlideTargets } from './ports/slide-targets';
@@ -33,6 +35,10 @@ export interface StorefrontDependencies {
   readonly pages: PageRepository;
   readonly slides: SlideRepository;
   readonly popups: PopupRepository;
+  /** The showcase library and the pages' showcase placements (design v5). */
+  readonly showcases: ShowcaseRepository;
+  /** Whether a showcase text names a certification (certification's claim terms). */
+  readonly claimTerms: ShowcaseClaimTerms;
   readonly targets: SlideTargets;
   /** The offer a popup advertises (promotions' public facade). */
   readonly offers: PopupOffers;

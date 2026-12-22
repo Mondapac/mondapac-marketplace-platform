@@ -3,6 +3,7 @@ import { MODULE_KEYS } from './modules';
 import { SEO_SETTING_CODES } from './seo-settings';
 import { POSITION_KEYS, SLIDE_SCOPES } from './slide-positions';
 import { POPUP_FORMATS } from './popups';
+import { SHOWCASE_CONTENTS, SHOWCASE_LAYOUTS } from './showcases';
 import { MAX_REORDER_SLIDES, SLIDE_KINDS } from './slides';
 import { LOOK_SECTIONS } from './appearance-look';
 import { FOOTER_SECTIONS } from './footer';
@@ -392,6 +393,82 @@ export const StorefrontFooterRestored = defineAuditAction({
   after: { version: auditField.integer(), from: auditField.integer() },
 });
 
+/** The audit target type of a storefront showcase. */
+export const STOREFRONT_SHOWCASE_TARGET = 'storefront.showcase';
+
+const SHOWCASE_CONTENT = auditField.enumOf(SHOWCASE_CONTENTS);
+const SHOWCASE_LAYOUT = auditField.enumOf(SHOWCASE_LAYOUTS);
+
+/** An editor created a showcase (a draft); `copied` says it was a copy of another one. */
+export const StorefrontShowcaseCreated = defineAuditAction({
+  action: 'storefront.showcase.create',
+  targetType: STOREFRONT_SHOWCASE_TARGET,
+  actors: ['authenticated'],
+  after: { content: SHOWCASE_CONTENT, copied: auditField.boolean() },
+});
+
+/**
+ * An editor saved a showcase's draft. The counts of the item lists are audited, so a change of
+ * the pinned products shows in the trail (design section 8); never their ids or the texts.
+ */
+export const StorefrontShowcaseDraftChanged = defineAuditAction({
+  action: 'storefront.showcase.draft-change',
+  targetType: STOREFRONT_SHOWCASE_TARGET,
+  actors: ['authenticated'],
+  after: {
+    versionNo: auditField.integer(),
+    layout: SHOWCASE_LAYOUT,
+    chosenCount: auditField.integer(),
+    pinnedCount: auditField.integer(),
+    excludedCount: auditField.integer(),
+    pinsChanged: auditField.boolean(),
+  },
+});
+
+/** A platform admin published a showcase's draft: it is the version buyers see. */
+export const StorefrontShowcasePublished = defineAuditAction({
+  action: 'storefront.showcase.publish',
+  targetType: STOREFRONT_SHOWCASE_TARGET,
+  actors: ['authenticated'],
+  after: { versionNo: auditField.integer(), pinnedCount: auditField.integer() },
+});
+
+/** An editor paused a showcase: every page stops showing it at once. */
+export const StorefrontShowcasePaused = defineAuditAction({
+  action: 'storefront.showcase.pause',
+  targetType: STOREFRONT_SHOWCASE_TARGET,
+  actors: ['authenticated'],
+  after: { versionNo: auditField.integer() },
+});
+
+/** A platform admin resumed a paused showcase. */
+export const StorefrontShowcaseResumed = defineAuditAction({
+  action: 'storefront.showcase.resume',
+  targetType: STOREFRONT_SHOWCASE_TARGET,
+  actors: ['authenticated'],
+  after: { versionNo: auditField.integer() },
+});
+
+/** The window of a showcase changed; `live` says buyers could already see it. */
+export const StorefrontShowcaseWindowChanged = defineAuditAction({
+  action: 'storefront.showcase.window-change',
+  targetType: STOREFRONT_SHOWCASE_TARGET,
+  actors: ['authenticated'],
+  after: {
+    hasStart: auditField.boolean(),
+    hasEnd: auditField.boolean(),
+    live: auditField.boolean(),
+  },
+});
+
+/** A platform admin archived a showcase; `wasPublished` says it had a live version. */
+export const StorefrontShowcaseArchived = defineAuditAction({
+  action: 'storefront.showcase.archive',
+  targetType: STOREFRONT_SHOWCASE_TARGET,
+  actors: ['authenticated'],
+  after: { wasPublished: auditField.boolean() },
+});
+
 export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontFooterDraftSaved,
   StorefrontFooterPublished,
@@ -423,4 +500,11 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontPopupPaused,
   StorefrontPopupResumed,
   StorefrontPopupArchived,
+  StorefrontShowcaseCreated,
+  StorefrontShowcaseDraftChanged,
+  StorefrontShowcasePublished,
+  StorefrontShowcasePaused,
+  StorefrontShowcaseResumed,
+  StorefrontShowcaseWindowChanged,
+  StorefrontShowcaseArchived,
 ] as const;

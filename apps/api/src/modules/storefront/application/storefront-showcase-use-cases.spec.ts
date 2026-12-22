@@ -1,0 +1,630 @@
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  SequenceIdGenerator,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
+import type { AuditWriter } from '../../../platform/audit/audit-writer';
+import type { AccessDeclaration } from '../../../platform/authz';
+import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
+import { loadMarketConfigs } from '../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import {
+  STOREFRONT_SHOWCASE_EDIT,
+  STOREFRONT_SHOWCASE_PAUSE,
+  STOREFRONT_SHOWCASE_PUBLISH,
+  STOREFRONT_SHOWCASE_READ,
+} from '../contracts/permissions';
+import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
+import { defaultConfig, storedConfig } from '../domain/showcases';
+import type { ShowcaseDetailView } from './showcase-flow';
+import type { ShowcaseCounts, ShowcaseListPage } from './showcase-list-flow';
+import type { StorefrontDependencies } from './storefront-dependencies';
+import { InMemoryShowcases } from './testing/in-memory-showcases';
+import { ArchiveStorefrontShowcase } from './use-cases/archive-showcase.use-case';
+import { ChangeStorefrontShowcaseWindow } from './use-cases/change-showcase-window.use-case';
+import { CountStorefrontShowcases } from './use-cases/count-showcases.use-case';
+import { CreateStorefrontShowcase } from './use-cases/create-showcase.use-case';
+import { DuplicateStorefrontShowcase } from './use-cases/duplicate-showcase.use-case';
+import { ListStorefrontShowcases } from './use-cases/list-showcases.use-case';
+import { PauseStorefrontShowcase } from './use-cases/pause-showcase.use-case';
+import { PublishStorefrontShowcase } from './use-cases/publish-showcase.use-case';
+import { ResumeStorefrontShowcase } from './use-cases/resume-showcase.use-case';
+import { UpdateStorefrontShowcaseDraft } from './use-cases/update-showcase-draft.use-case';
+import { ViewStorefrontShowcase } from './use-cases/view-showcase.use-case';
+
+// The showcase use cases in memory on both Market fixtures, behind a gate that grants each actor
+// only its own keys (design v5, section 8): a reader sees the library; an editor creates, changes
+// and copies; a pauser stops a live showcase at once; a platform admin publishes the draft they
+// reviewed, resumes, changes a published window and archives. One Market never finds another's
+// showcase. The page side (placements, the cap, the archive guard) is in storefront-use-cases.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const T0 = Temporal.Instant.from('2026-12-22T00:00:00Z');
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value as Id<T>;
+};
+const READER = id<'Account'>(0x5e);
+const EDITOR = id<'Account'>(0xed);
+const PAUSER = id<'Account'>(0xfa);
+const ADMIN = id<'Account'>(0xad);
+const PAGE = id<'StorefrontPage'>(0xd1);
+const PAGE_VERSION = id<'StorefrontPageVersion'>(0xd2);
+const ACTIONS = new Set<string>(STOREFRONT_AUDIT_ACTIONS.map((a) => a.action));
+const KEYS = new Map<string, string[]>([
+  [READER, [STOREFRONT_SHOWCASE_READ.key]],
+  [EDITOR, [STOREFRONT_SHOWCASE_READ.key, STOREFRONT_SHOWCASE_EDIT.key]],
+  [PAUSER, [STOREFRONT_SHOWCASE_READ.key, STOREFRONT_SHOWCASE_PAUSE.key]],
+  [
+    ADMIN,
+    [
+      STOREFRONT_SHOWCASE_READ.key,
+      STOREFRONT_SHOWCASE_EDIT.key,
+      STOREFRONT_SHOWCASE_PAUSE.key,
+      STOREFRONT_SHOWCASE_PUBLISH.key,
+    ],
+  ],
+]);
+
+class RecordingAudit implements AuditWriter {
+  readonly entries: AuditEntry[] = [];
+  record(_context: CallContext, entry: AuditEntry): Promise<void> {
+    if (!ACTIONS.has(entry.action)) throw new Error(`audit: unknown action ${entry.action}`);
+    this.entries.push(entry);
+    return Promise.resolve();
+  }
+}
+
+describe.each([
+  ['AU', 'ZZ'],
+  ['ZZ', 'AU'],
+] as const)('storefront showcases in market %s (other market %s)', (code, otherCode) => {
+  const market = testMarketContext(code, 'default');
+  const otherMarket = testMarketContext(otherCode, 'default');
+  const clock = new FixedClock(T0);
+  const gate = createUseCaseGate(markets, {
+    check: (context: CallContext, declaration: AccessDeclaration) => {
+      const actor = context.actor;
+      const held = (actor.kind === 'authenticated' ? KEYS.get(actor.accountId) : undefined) ?? [];
+      const rule = declaration.rule;
+      const allowed = rule.kind !== 'permissions' || rule.allOf.every((key) => held.includes(key));
+      return Promise.resolve(
+        allowed ? { allowed: true } : { allowed: false, denial: { code: 'access.denied' } },
+      );
+    },
+  });
+  const actorIn = (
+    target: MarketContext,
+    accountId: Id<'Account'>,
+    population: 'admin' | 'seller' = 'admin',
+  ) =>
+    testCallContext(
+      target,
+      testAuthenticatedActor(target, {
+        population,
+        accountId,
+        sessionId: id<'Session'>(0x61),
+        sellerId: population === 'seller' ? id<'Seller'>(0x51) : null,
+      }),
+      `sc-${accountId.slice(-4)}-${target.marketId.toLowerCase()}-abcd`,
+    );
+  const reader = actorIn(market, READER);
+  const editor = actorIn(market, EDITOR);
+  const pauser = actorIn(market, PAUSER);
+  const admin = actorIn(market, ADMIN);
+  const otherAdmin = actorIn(otherMarket, ADMIN);
+  const seller = actorIn(market, ADMIN, 'seller');
+
+  let showcases: InMemoryShowcases;
+  let audit: RecordingAudit;
+  let deps: StorefrontDependencies;
+  let blockedTerms: readonly string[];
+  /** The fake claim vocabulary of the Market (a synthetic type), or down. */
+  let claimTermsDown: boolean;
+  let matchNothing: boolean;
+  let claimCalls: number;
+  beforeEach(() => {
+    clock.set(T0);
+    blockedTerms = [];
+    claimTermsDown = false;
+    matchNothing = false;
+    claimCalls = 0;
+    showcases = new InMemoryShowcases();
+    audit = new RecordingAudit();
+    deps = {
+      unitOfWork: new FakeUnitOfWork(),
+      showcases,
+      claimTerms: {
+        find: (_context: CallContext, texts: readonly string[]) => {
+          claimCalls += 1;
+          return Promise.resolve(
+            claimTermsDown
+              ? err({ code: 'claim-text.check-unavailable' as const })
+              : ok(texts.map((text) => !matchNothing && /qorvane/iu.test(text))),
+          );
+        },
+      },
+      pages: undefined as never,
+      slides: undefined as never,
+      popups: undefined as never,
+      targets: undefined as never,
+      offers: undefined as never,
+      terms: undefined as never,
+      links: undefined as never,
+      blockedWords: { termsFor: () => blockedTerms },
+      slideImages: undefined as never,
+      imageProcessor: undefined as never,
+      objectStore: undefined as never,
+      audit,
+      stepUp: undefined as never,
+      outbox: undefined as never,
+      pageTranslations: undefined as never,
+      pageSeeds: undefined,
+      ids: new SequenceIdGenerator(clock),
+      clock,
+    };
+  });
+
+  type Answer =
+    | { readonly ok: true; readonly value: unknown }
+    | { readonly ok: false; readonly error: unknown };
+  type Runnable = new (
+    g: typeof gate,
+    d: StorefrontDependencies,
+  ) => { execute(c: CallContext, i: never): Promise<Answer> };
+  const run = (type: Runnable, context: CallContext, input: unknown): Promise<Answer> =>
+    new type(gate, deps).execute(context, input as never);
+  const value = async <T>(promise: Promise<Answer>): Promise<T> => {
+    const result = await promise;
+    if (!result.ok) throw new Error(`refused: ${JSON.stringify(result.error)}`);
+    return result.value as T;
+  };
+  const errorOf = async (promise: Promise<Answer>) => {
+    const result = await promise;
+    return result.ok ? 'allowed' : result.error;
+  };
+  const DENIED = { code: 'access.denied' };
+  const NOT_FOUND = { code: 'storefront.showcase-not-found' };
+
+  const made = (content: 'product' | 'brand' | 'category' = 'product', name = 'Home deals') =>
+    value<ShowcaseDetailView>(
+      run(CreateStorefrontShowcase, editor, { internalName: `${name} ${code}`, content }),
+    );
+  const config = (overrides: Record<string, unknown> = {}) => ({
+    ...storedConfig(defaultConfig('product')),
+    ...overrides,
+  });
+  const saved = (showcase: string, body: Record<string, unknown>, context = editor) =>
+    run(UpdateStorefrontShowcaseDraft, context, { showcase, body });
+  /** What a publisher names: the draft they reviewed and when it was saved. */
+  const review = (showcase: ShowcaseDetailView) => ({
+    versionId: showcase.draft!.id,
+    updatedAt: showcase.draft!.updatedAt.toString(),
+  });
+  const published = async (showcase: ShowcaseDetailView, context = admin) =>
+    value<ShowcaseDetailView>(
+      run(PublishStorefrontShowcase, context, { showcase: showcase.id, body: review(showcase) }),
+    );
+  const onPublishedPage = (showcase: string) =>
+    showcases.replacePagePlacements(market, PAGE, [
+      {
+        showcaseId: showcase as Id<'StorefrontShowcase'>,
+        pageVersionId: PAGE_VERSION,
+        versionState: 'published',
+        slotKey: 'main',
+        placementId: 'p1',
+        sortOrder: 0,
+        enabled: true,
+      },
+    ]);
+
+  describe('creating and changing the draft', () => {
+    it('creates a showcase with the default draft of its content, audited', async () => {
+      const showcase = await made('brand');
+      expect(showcase).toMatchObject({
+        content: 'brand',
+        status: 'draft',
+        hasDraft: true,
+        live: null,
+        startsAt: null,
+        endsAt: null,
+        usedOn: [],
+      });
+      expect(showcase.draft!.config).toEqual(defaultConfig('brand'));
+      expect(showcase.draft!.versionNo).toBe(1);
+      expect(audit.entries.map((e) => e.action)).toEqual(['storefront.showcase.create']);
+    });
+
+    it('changes the one draft in place until it is published, then starts the next version', async () => {
+      const showcase = await made();
+      const first = await value<ShowcaseDetailView>(
+        saved(showcase.id, { config: config({ title: 'Summer picks', layout: 'grid' }) }),
+      );
+      expect(first.draft).toMatchObject({ id: showcase.draft!.id, versionNo: 1 });
+      expect(first.draft!.config!.rows).toBe(1);
+      const live = await published(first);
+      expect(live).toMatchObject({ status: 'live', hasDraft: false, draft: null });
+      expect(live.live!.publishedAt).toEqual(T0);
+      const next = await value<ShowcaseDetailView>(
+        saved(showcase.id, { config: config({ title: 'Autumn picks' }) }),
+      );
+      expect(next.draft!.versionNo).toBe(2);
+      expect(next.live!.config!.title).toBe('Summer picks');
+      expect(next.versions.map((v) => v.versionNo)).toEqual([2, 1]);
+    });
+
+    it('refuses a draft that breaks the settings schema, naming the fields', async () => {
+      const showcase = await made();
+      expect(
+        await errorOf(
+          saved(showcase.id, {
+            config: config({ layout: 'ranked-list', source: { kind: 'new-arrivals' } }),
+          }),
+        ),
+      ).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'config.layout', code: 'needs-bestsellers' }],
+      });
+    });
+
+    it('marks fields with a site blocked word as a warning and saves the draft', async () => {
+      blockedTerms = ['freebie'];
+      const showcase = await made();
+      const changed = await value<ShowcaseDetailView>(
+        saved(showcase.id, { config: config({ title: 'Freebie corner' }) }),
+      );
+      expect(changed.blockedFields).toEqual(['config.title']);
+    });
+
+    it('takes the window with the draft only before the first publish', async () => {
+      const showcase = await made();
+      const window = { startsAt: T0.add({ hours: 1 }).toString(), endsAt: null };
+      const withWindow = await value<ShowcaseDetailView>(
+        saved(showcase.id, { config: config(), window }),
+      );
+      expect(withWindow.startsAt).toEqual(T0.add({ hours: 1 }));
+      const live = await published(withWindow);
+      expect(live.status).toBe('scheduled');
+      expect(await errorOf(saved(showcase.id, { config: config(), window }))).toEqual({
+        code: 'storefront.showcase-window-published',
+      });
+    });
+
+    it('copies a showcase as a new draft named "Copy of", on no page and with no window', async () => {
+      const showcase = await made();
+      await value(saved(showcase.id, { config: config({ title: 'Picks' }), pinned: [id(0x77)] }));
+      const copy = await value<ShowcaseDetailView>(
+        run(DuplicateStorefrontShowcase, editor, { showcase: showcase.id }),
+      );
+      expect(copy.id).not.toBe(showcase.id);
+      expect(copy.internalName).toBe(`Copy of Home deals ${code}`);
+      expect(copy.draft!.config!.title).toBe('Picks');
+      expect(copy.draft!.items.pinned).toEqual([id(0x77)]);
+      expect(copy.usedOn).toEqual([]);
+      expect(audit.entries.at(-1)).toMatchObject({
+        action: 'storefront.showcase.create',
+        after: { copied: true },
+      });
+    });
+  });
+
+  describe('publishing', () => {
+    it('publishes only the draft the admin reviewed', async () => {
+      const showcase = await made();
+      expect(
+        await errorOf(
+          run(PublishStorefrontShowcase, admin, {
+            showcase: showcase.id,
+            body: { ...review(showcase), versionId: id(0x999) },
+          }),
+        ),
+      ).toEqual({ code: 'storefront.showcase-draft-changed' });
+      const live = await published(showcase);
+      expect(
+        await errorOf(
+          run(PublishStorefrontShowcase, admin, {
+            showcase: showcase.id,
+            body: { versionId: live.live!.id, updatedAt: T0.toString() },
+          }),
+        ),
+      ).toEqual({ code: 'storefront.showcase-no-draft' });
+    });
+
+    it('refuses a draft with a blocking check and names the checks', async () => {
+      const showcase = await made();
+      const claimed = await value<ShowcaseDetailView>(
+        saved(showcase.id, { config: config({ title: 'Up to 40% off' }) }),
+      );
+      expect(claimed.checks[0]).toEqual({
+        code: 'title-claims-percent',
+        severity: 'block',
+        path: 'config.title',
+      });
+      expect(
+        await errorOf(
+          run(PublishStorefrontShowcase, admin, {
+            showcase: showcase.id,
+            body: review(claimed),
+          }),
+        ),
+      ).toEqual({
+        code: 'storefront.showcase-checks-failed',
+        checks: [{ code: 'title-claims-percent', severity: 'block', path: 'config.title' }],
+      });
+    });
+
+    it('refuses a draft saved again after the admin reviewed it', async () => {
+      const showcase = await made();
+      const seen = review(showcase);
+      clock.set(T0.add({ minutes: 1 }));
+      await value(saved(showcase.id, { config: config({ title: 'Changed' }) }));
+      expect(
+        await errorOf(run(PublishStorefrontShowcase, admin, { showcase: showcase.id, body: seen })),
+      ).toEqual({ code: 'storefront.showcase-draft-changed' });
+      expect(
+        await errorOf(
+          run(PublishStorefrontShowcase, admin, {
+            showcase: showcase.id,
+            body: { versionId: seen.versionId },
+          }),
+        ),
+      ).toEqual({ code: 'validation.failed', fields: [{ path: 'updatedAt', code: 'format' }] });
+    });
+
+    it("blocks a title that names a certification, by the Market's claim terms", async () => {
+      const showcase = await made();
+      const claimed = await value<ShowcaseDetailView>(
+        saved(showcase.id, { config: config({ subtitle: 'All Qorvane picks' }) }),
+      );
+      const blocked = {
+        code: 'title-claims-certification',
+        severity: 'block',
+        path: 'config.subtitle',
+      };
+      expect(claimed.checks[0]).toEqual(blocked);
+      expect(
+        await errorOf(
+          run(PublishStorefrontShowcase, admin, { showcase: showcase.id, body: review(claimed) }),
+        ),
+      ).toEqual({ code: 'storefront.showcase-checks-failed', checks: [blocked] });
+    });
+
+    it('refuses to publish while the claim check is unavailable (fail closed)', async () => {
+      const showcase = await made();
+      const titled = await value<ShowcaseDetailView>(
+        saved(showcase.id, { config: config({ title: 'Summer picks' }) }),
+      );
+      claimTermsDown = true;
+      const unavailable = { code: 'claim-check-unavailable', severity: 'block', path: 'config' };
+      expect(
+        await errorOf(
+          run(PublishStorefrontShowcase, admin, { showcase: showcase.id, body: review(titled) }),
+        ),
+      ).toEqual({ code: 'storefront.showcase-checks-failed', checks: [unavailable] });
+      claimTermsDown = false;
+      expect((await published(titled)).status).toBe('live');
+    });
+
+    it('checks the live text again before it returns to buyers (resume, a new window)', async () => {
+      const showcase = await made();
+      const titled = await value<ShowcaseDetailView>(
+        saved(showcase.id, { config: config({ title: 'Qorvane week' }) }),
+      );
+      matchNothing = true; // published while the terms did not yet hold the word
+      await published(titled);
+      await value(run(PauseStorefrontShowcase, pauser, { showcase: showcase.id }));
+      matchNothing = false; // the Market's claim terms now name it
+      const blocked = {
+        code: 'title-claims-certification',
+        severity: 'block',
+        path: 'config.title',
+      };
+      const refused = { code: 'storefront.showcase-checks-failed', checks: [blocked] };
+      expect(
+        await errorOf(run(ResumeStorefrontShowcase, admin, { showcase: showcase.id })),
+      ).toEqual(refused);
+      const window = { startsAt: null, endsAt: null };
+      expect(
+        await errorOf(
+          run(ChangeStorefrontShowcaseWindow, admin, { showcase: showcase.id, body: window }),
+        ),
+      ).toEqual(refused);
+      claimTermsDown = true;
+      expect(
+        await errorOf(run(ResumeStorefrontShowcase, admin, { showcase: showcase.id })),
+      ).toEqual({
+        code: 'storefront.showcase-checks-failed',
+        checks: [{ code: 'claim-check-unavailable', severity: 'block', path: 'config' }],
+      });
+    });
+
+    it('asks the claim matcher only when the draft has a text', async () => {
+      await made();
+      expect(claimCalls).toBe(0);
+    });
+
+    it('needs the publish key; an editor or a pauser cannot publish', async () => {
+      const showcase = await made();
+      for (const context of [editor, pauser, reader]) {
+        expect(
+          await errorOf(
+            run(PublishStorefrontShowcase, context, {
+              showcase: showcase.id,
+              body: review(showcase),
+            }),
+          ),
+        ).toEqual(DENIED);
+      }
+    });
+
+    it('raises the state counter on each change buyers see, so their cache key changes', async () => {
+      const showcase = await made();
+      await published(showcase);
+      const counter = () => showcases.showcases.get(showcase.id)!.stateCounter;
+      expect(counter()).toBe(1);
+      await value(run(PauseStorefrontShowcase, pauser, { showcase: showcase.id }));
+      expect(counter()).toBe(2);
+      await value(run(ResumeStorefrontShowcase, admin, { showcase: showcase.id }));
+      expect(counter()).toBe(3);
+      await value(saved(showcase.id, { config: config({ title: 'Later' }) }));
+      expect(counter()).toBe(3);
+    });
+  });
+
+  describe('pause, resume, window and archive', () => {
+    it('pauses at once with the pause key, and resumes with the publish key', async () => {
+      const showcase = await made();
+      expect(
+        await errorOf(run(PauseStorefrontShowcase, pauser, { showcase: showcase.id })),
+      ).toEqual({ code: 'storefront.showcase-not-live' });
+      await published(showcase);
+      expect(
+        await errorOf(run(PauseStorefrontShowcase, editor, { showcase: showcase.id })),
+      ).toEqual(DENIED);
+      const paused = await value<ShowcaseDetailView>(
+        run(PauseStorefrontShowcase, pauser, { showcase: showcase.id }),
+      );
+      expect(paused.status).toBe('paused');
+      expect(
+        await errorOf(run(ResumeStorefrontShowcase, pauser, { showcase: showcase.id })),
+      ).toEqual(DENIED);
+      // A publish while paused changes what it shows, not whether it shows.
+      const draft = await value<ShowcaseDetailView>(
+        saved(showcase.id, { config: config({ title: 'New' }) }),
+      );
+      expect((await published(draft)).status).toBe('paused');
+      const resumed = await value<ShowcaseDetailView>(
+        run(ResumeStorefrontShowcase, admin, { showcase: showcase.id }),
+      );
+      expect(resumed.status).toBe('live');
+    });
+
+    it('changes a published window with the publish key; an ended one is not resumed', async () => {
+      const showcase = await made();
+      await published(showcase);
+      const window = { startsAt: null, endsAt: T0.add({ hours: 2 }).toString() };
+      expect(
+        await errorOf(
+          run(ChangeStorefrontShowcaseWindow, editor, { showcase: showcase.id, body: window }),
+        ),
+      ).toEqual(DENIED);
+      const changed = await value<ShowcaseDetailView>(
+        run(ChangeStorefrontShowcaseWindow, admin, { showcase: showcase.id, body: window }),
+      );
+      expect(changed.endsAt).toEqual(T0.add({ hours: 2 }));
+      expect(audit.entries.at(-1)).toMatchObject({
+        action: 'storefront.showcase.window-change',
+        after: { hasStart: false, hasEnd: true, live: true },
+      });
+      await value(run(PauseStorefrontShowcase, pauser, { showcase: showcase.id }));
+      clock.set(T0.add({ hours: 3 }));
+      expect(
+        await errorOf(run(ResumeStorefrontShowcase, admin, { showcase: showcase.id })),
+      ).toEqual({ code: 'storefront.showcase-ended' });
+      expect(
+        await errorOf(
+          run(ChangeStorefrontShowcaseWindow, admin, {
+            showcase: showcase.id,
+            body: { startsAt: T0.toString(), endsAt: T0.subtract({ hours: 1 }).toString() },
+          }),
+        ),
+      ).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'endsAt', code: 'before-start' }],
+      });
+    });
+
+    it('refuses to archive a showcase that a published page shows, then archives it', async () => {
+      const showcase = await made();
+      await published(showcase);
+      await onPublishedPage(showcase.id);
+      const used = await value<ShowcaseDetailView>(
+        run(ViewStorefrontShowcase, reader, { showcase: showcase.id }),
+      );
+      expect(used.usedOn).toEqual([
+        expect.objectContaining({ pageId: PAGE, slot: 'main', position: 1, state: 'published' }),
+      ]);
+      expect(
+        await errorOf(run(ArchiveStorefrontShowcase, admin, { showcase: showcase.id })),
+      ).toEqual({ code: 'storefront.showcase-in-use' });
+      await showcases.replacePagePlacements(market, PAGE, []);
+      const archived = await value<ShowcaseDetailView>(
+        run(ArchiveStorefrontShowcase, admin, { showcase: showcase.id }),
+      );
+      expect(archived).toMatchObject({ status: 'archived', hasDraft: false });
+      expect(await errorOf(saved(showcase.id, { config: config() }))).toEqual({
+        code: 'storefront.showcase-archived',
+      });
+      // A copy of an archived showcase is a fresh draft.
+      expect(
+        (
+          await value<ShowcaseDetailView>(
+            run(DuplicateStorefrontShowcase, editor, { showcase: showcase.id }),
+          )
+        ).status,
+      ).toBe('draft');
+    });
+  });
+
+  describe('the library list', () => {
+    it('lists, filters and counts the showcases of the Market', async () => {
+      const deals = await made('product', 'Deals');
+      await made('brand', 'Brands');
+      await published(deals);
+      const page = await value<ShowcaseListPage>(
+        run(ListStorefrontShowcases, reader, { query: { content: 'brand' } }),
+      );
+      expect(page.items.map((row) => row.content)).toEqual(['brand']);
+      const counts = await value<ShowcaseCounts>(
+        run(CountStorefrontShowcases, reader, { query: {} }),
+      );
+      expect(counts).toMatchObject({ all: 2, draft: 1, live: 1, paused: 0, archived: 0 });
+      expect(
+        await errorOf(run(ListStorefrontShowcases, reader, { query: { html: '1' } })),
+      ).toMatchObject({ code: 'validation.failed' });
+    });
+  });
+
+  describe('Markets and actors', () => {
+    it('never finds a showcase of another Market', async () => {
+      const showcase = await made();
+      expect(
+        await errorOf(run(ViewStorefrontShowcase, otherAdmin, { showcase: showcase.id })),
+      ).toEqual(NOT_FOUND);
+      expect(
+        await errorOf(
+          run(PublishStorefrontShowcase, otherAdmin, {
+            showcase: showcase.id,
+            body: review(showcase),
+          }),
+        ),
+      ).toEqual(NOT_FOUND);
+      const otherList = await value<ShowcaseListPage>(
+        run(ListStorefrontShowcases, otherAdmin, { query: {} }),
+      );
+      expect(otherList.items).toEqual([]);
+    });
+
+    it('is for platform admins only: a seller session holding the keys is refused', async () => {
+      expect(
+        await errorOf(
+          run(CreateStorefrontShowcase, seller, { internalName: 'x', content: 'brand' }),
+        ),
+      ).toEqual(DENIED);
+      expect(await errorOf(run(ListStorefrontShowcases, seller, { query: {} }))).toEqual(DENIED);
+    });
+
+    it('answers not found for an id that is not a uuid', async () => {
+      expect(await errorOf(run(ViewStorefrontShowcase, reader, { showcase: 'nope' }))).toEqual(
+        NOT_FOUND,
+      );
+    });
+  });
+});

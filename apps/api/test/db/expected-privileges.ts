@@ -1246,6 +1246,43 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['approved_at', 'approved_by'],
     },
+    // Showcases (design v5): a showcase moves through its lifecycle and is never deleted; its one
+    // draft version changes in place until it is published (a trigger then refuses every change);
+    // a draft's item rows are replaced (deleted and inserted); the page placement projection is
+    // rewritten with each page change.
+    'storefront.showcases': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'draft_version_id',
+        'ends_at',
+        'internal_name',
+        'live_version_id',
+        'published_at',
+        'row_version',
+        'starts_at',
+        'state',
+        'state_counter',
+        'updated_at',
+        'updated_by',
+      ],
+    },
+    'storefront.showcase_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'config',
+        'layout',
+        'published_at',
+        'published_by',
+        'source_kind',
+        'updated_at',
+        'updated_by',
+      ],
+    },
+    'storefront.showcase_version_items': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    'storefront.showcase_placements': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // File storage pilot F9: a slide image and its renditions are inserted once and never changed.
     'storefront.slide_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // SEO settings (S1): insert-only versions, and the module's outbox.

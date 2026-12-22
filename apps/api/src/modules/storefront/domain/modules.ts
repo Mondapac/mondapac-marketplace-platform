@@ -34,6 +34,7 @@ export const MODULE_KEYS = [
   'product-spotlight',
   'nav-link',
   'nav-category',
+  'showcase',
 ] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 
@@ -240,6 +241,35 @@ const PARSERS: Readonly<
         icon: v.icon === undefined ? null : code(p, at(path, 'icon'), v.icon),
         target: navTarget(p, at(path, 'target'), v.target),
       }),
+  },
+  showcase: {
+    // A showcase of the library (design v5, section 8): the page holds only its id. On a category
+    // page, `categoryIds` narrows it to some categories (absent: every category page); the rest
+    // (source, layout, colour, window) is the showcase's own live version.
+    fields: ['showcaseId', 'categoryIds', 'includeSubcategories'],
+    parse: (p, path, v) => {
+      const categoryIds =
+        v.categoryIds === undefined
+          ? null
+          : unique(
+              p,
+              at(path, 'categoryIds'),
+              list(p, at(path, 'categoryIds'), v.categoryIds, 1, 16, (ip, e) => uuid(p, ip, e)),
+            );
+      let includeSubcategories: boolean | null = null;
+      if (v.includeSubcategories !== undefined) {
+        if (typeof v.includeSubcategories !== 'boolean') {
+          problem(p, at(path, 'includeSubcategories'), 'type');
+        } else if (v.categoryIds === undefined) {
+          problem(p, at(path, 'includeSubcategories'), 'needs-categories');
+        } else includeSubcategories = v.includeSubcategories;
+      }
+      return compact({
+        showcaseId: uuid(p, at(path, 'showcaseId'), v.showcaseId),
+        categoryIds,
+        includeSubcategories,
+      });
+    },
   },
   'nav-category': {
     // A Browse-drawer entry: one category, with an optional label that replaces its name.

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-rank-window-under-24h",
+  "area": "storefront",
+  "title": "Best-seller showcases over less than 24 hours",
+  "desc": "A 'hottest in the last few hours' source with a rank window shorter than 24 hours. ordering.offer_sales_ranks has 24h, 7d and 30d windows only; shorter windows need enough order volume to mean anything.",
+  "src": "Showcases design v5, section 12 (design/storefront/showcases/showcases-design-fa.html); phase 1 PR 1",
+  "date": "2026-12-22",
+  "trig": "When daily orders per Market are high enough for hourly ranks",
+  "prio": "پایین",
+  "status": "موکول"
+}

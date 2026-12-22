@@ -43,6 +43,7 @@ import { SubmitStorefrontPopup } from './use-cases/submit-popup.use-case';
 import { UpdateStorefrontPopupDraft } from './use-cases/update-popup-draft.use-case';
 import { ViewPublishedStorefrontPopup } from './use-cases/view-published-popup.use-case';
 import { ViewStorefrontPopup } from './use-cases/view-popup.use-case';
+import { InMemoryShowcases } from './testing/in-memory-showcases';
 
 // The popup use cases in memory on both Market fixtures, behind a gate that grants each actor only
 // its own keys: a reader sees popups; an editor also creates, changes, archives and submits; a
@@ -169,6 +170,8 @@ describe.each([
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       popups,
+      showcases: new InMemoryShowcases(),
+      claimTerms: undefined as never,
       stepUp: undefined as never,
       outbox: undefined as never,
       pageTranslations: undefined as never,

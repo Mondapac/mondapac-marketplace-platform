@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-rrp-price",
+  "area": "storefront",
+  "title": "Showcase card: manufacturer's recommended price (RRP)",
+  "desc": "Show an RRP next to the price on a showcase card, as large marketplaces do. The platform has no RRP field today; a catalog field, its source rules and the was-price policy must come first.",
+  "src": "Showcases design v5, section 12 (design/storefront/showcases/showcases-design-fa.html); phase 1 PR 1",
+  "date": "2026-12-22",
+  "trig": "When catalog adds an RRP field and john asks for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

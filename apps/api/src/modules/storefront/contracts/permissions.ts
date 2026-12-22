@@ -198,6 +198,40 @@ export const STOREFRONT_FOOTER_PUBLISH = definePermission('storefront', {
   protected: true,
 });
 
+/** See the showcase library (CMS › Showcases), a showcase's draft, versions and where it is used. */
+export const STOREFRONT_SHOWCASE_READ = definePermission('storefront', {
+  key: 'storefront.showcase.read',
+  scope: 'platform',
+  protected: false,
+});
+
+/**
+ * Create showcases, copy them and change their drafts (settings, chosen, pinned and left-out
+ * items, and the window of one never published). Buyers see nothing until a publish.
+ */
+export const STOREFRONT_SHOWCASE_EDIT = definePermission('storefront', {
+  key: 'storefront.showcase.edit',
+  scope: 'platform',
+  protected: false,
+});
+
+/** Pause a live showcase: every page stops showing it at once. Resuming needs publish. */
+export const STOREFRONT_SHOWCASE_PAUSE = definePermission('storefront', {
+  key: 'storefront.showcase.pause',
+  scope: 'platform',
+  protected: false,
+});
+
+/**
+ * Publish a showcase's draft so buyers see it, resume a paused one, change the window of a
+ * published one and archive. Protected: only the Platform Administrator holds it by definition.
+ */
+export const STOREFRONT_SHOWCASE_PUBLISH = definePermission('storefront', {
+  key: 'storefront.showcase.publish',
+  scope: 'platform',
+  protected: true,
+});
+
 export const STOREFRONT_PERMISSIONS = declarePermissions('storefront', [
   STOREFRONT_APPEARANCE_VIEW,
   STOREFRONT_APPEARANCE_MANAGE,
@@ -223,4 +257,8 @@ export const STOREFRONT_PERMISSIONS = declarePermissions('storefront', [
   STOREFRONT_FOOTER_READ,
   STOREFRONT_FOOTER_EDIT,
   STOREFRONT_FOOTER_PUBLISH,
+  STOREFRONT_SHOWCASE_READ,
+  STOREFRONT_SHOWCASE_EDIT,
+  STOREFRONT_SHOWCASE_PAUSE,
+  STOREFRONT_SHOWCASE_PUBLISH,
 ]);

@@ -36,6 +36,8 @@ model StorefrontPage {
   updatedBy        String                  @map("updated_by") @db.Uuid
   versions         StorefrontPageVersion[]
   redirects        StorefrontRedirect[]
+  /// Where this page holds a showcase (the projection of its versions' `showcase` modules).
+  showcases        StorefrontShowcasePlacement[]
 
   /// The foreign-key target of the versions and redirects.
   @@unique([marketId, id])
@@ -71,8 +73,11 @@ model StorefrontPageVersion {
   publishedAt DateTime?      @map("published_at") @db.Timestamptz(6)
   publishedBy String?        @map("published_by") @db.Uuid
   page        StorefrontPage @relation(fields: [marketId, pageId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  showcases   StorefrontShowcasePlacement[]
 
   @@unique([marketId, pageId, versionNo])
+  /// The target of showcase_placements' composite key (a placement row names its own page's version).
+  @@unique([marketId, pageId, id])
   @@map("page_versions")
   @@schema("storefront")
 }
@@ -622,5 +627,135 @@ model StorefrontFooterVersion {
 
   @@id([marketId, version])
   @@map("footer_versions")
+  @@schema("storefront")
+}
+
+/// A showcase («ویترین», design v5): one product, brand or category display of a Market's library,
+/// placed on pages by a `showcase` module. `state` is draft (never published), live (has a live
+/// version; scheduled, live or ended follows from the window and the clock), paused (live version
+/// kept, not served) or archived (CHECK). The window is kept here only. `stateCounter` rises on
+/// every publish, pause, resume, archive and window change: the buyer read's cache key carries it,
+/// so a pause acts at once.
+model StorefrontShowcase {
+  id             String                        @id @db.Uuid
+  marketId       String                        @map("market_id") @db.VarChar(8)
+  tenantId       String                        @map("tenant_id")
+  /// product, brand or category (CHECK); never changes (no UPDATE grant).
+  content        String
+  /// Admin-only name, 1 to 80 characters (CHECK).
+  internalName   String                        @map("internal_name")
+  state          String
+  /// Either end may be open; when both are set, the end is after the start (CHECK).
+  startsAt       DateTime?                     @map("starts_at") @db.Timestamptz(6)
+  endsAt         DateTime?                     @map("ends_at") @db.Timestamptz(6)
+  liveVersionId  String?                       @map("live_version_id") @db.Uuid
+  draftVersionId String?                       @map("draft_version_id") @db.Uuid
+  stateCounter   Int                           @default(0) @map("state_counter")
+  /// The first publish; null while the showcase was never published (CHECK).
+  publishedAt    DateTime?                     @map("published_at") @db.Timestamptz(6)
+  createdAt      DateTime                      @map("created_at") @db.Timestamptz(6)
+  createdBy      String                        @map("created_by") @db.Uuid
+  updatedAt      DateTime                      @map("updated_at") @db.Timestamptz(6)
+  updatedBy      String                        @map("updated_by") @db.Uuid
+  /// Raised by every lock of the row (`lockShowcase`), so a lock never writes an older `updatedAt`.
+  rowVersion     Int                           @default(0) @map("row_version")
+  versions       StorefrontShowcaseVersion[]   @relation("ShowcaseVersions")
+  /// The version pointers are composite foreign keys into this showcase's own versions.
+  liveVersion    StorefrontShowcaseVersion?    @relation("ShowcaseLive", fields: [marketId, id, liveVersionId], references: [marketId, showcaseId, id], onDelete: Restrict, onUpdate: Restrict)
+  draftVersion   StorefrontShowcaseVersion?    @relation("ShowcaseDraft", fields: [marketId, id, draftVersionId], references: [marketId, showcaseId, id], onDelete: Restrict, onUpdate: Restrict)
+  placements     StorefrontShowcasePlacement[]
+
+  /// The foreign-key target of the versions and placements.
+  @@unique([marketId, id])
+  @@index([marketId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("showcases")
+  @@schema("storefront")
+}
+
+/// One version of a showcase's settings. The draft is changed in place; a publish stamps
+/// `publishedAt` and the version is final from then on (trigger). `layout` and `sourceKind` repeat
+/// the config's own values (CHECK) so the list reads no JSON.
+model StorefrontShowcaseVersion {
+  id          String                          @id @db.Uuid
+  marketId    String                          @map("market_id") @db.VarChar(8)
+  tenantId    String                          @map("tenant_id")
+  showcaseId  String                          @map("showcase_id") @db.Uuid
+  /// 1 to 500 per showcase (CHECK), in creation order.
+  versionNo   Int                             @map("version_no")
+  layout      String
+  sourceKind  String                          @map("source_kind")
+  /// The closed settings schema (domain/showcases.ts), at most 16 KiB (CHECK).
+  config      Json
+  createdAt   DateTime                        @map("created_at") @db.Timestamptz(6)
+  createdBy   String                          @map("created_by") @db.Uuid
+  updatedAt   DateTime                        @map("updated_at") @db.Timestamptz(6)
+  updatedBy   String                          @map("updated_by") @db.Uuid
+  publishedAt DateTime?                       @map("published_at") @db.Timestamptz(6)
+  publishedBy String?                         @map("published_by") @db.Uuid
+  showcase    StorefrontShowcase              @relation("ShowcaseVersions", fields: [marketId, showcaseId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  liveOf      StorefrontShowcase[]            @relation("ShowcaseLive")
+  draftOf     StorefrontShowcase[]            @relation("ShowcaseDraft")
+  items       StorefrontShowcaseVersionItem[]
+
+  /// The foreign-key target of the showcase's version pointers and of the items.
+  @@unique([marketId, showcaseId, id])
+  @@unique([marketId, showcaseId, versionNo])
+  @@map("showcase_versions")
+  @@schema("storefront")
+}
+
+/// A chosen, pinned or left-out product, brand or category of one version, in order. The target is
+/// another module's id (catalog), so it has no foreign key (no cross-module keys, ADR-0008); the
+/// buyer read drops an id that is no longer live.
+model StorefrontShowcaseVersionItem {
+  marketId   String                    @map("market_id") @db.VarChar(8)
+  tenantId   String                    @map("tenant_id")
+  showcaseId String                    @map("showcase_id") @db.Uuid
+  versionId  String                    @map("version_id") @db.Uuid
+  /// chosen, pinned or excluded (CHECK).
+  role       String
+  /// product, brand or category (CHECK).
+  targetType String                    @map("target_type")
+  targetId   String                    @map("target_id") @db.Uuid
+  /// 0-based order within the role (CHECK 0 to 199).
+  position   Int                       @db.SmallInt
+  version    StorefrontShowcaseVersion @relation(fields: [marketId, showcaseId, versionId], references: [marketId, showcaseId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, versionId, role, targetId])
+  /// "Where is this product pinned?"
+  @@index([marketId, targetType, targetId])
+  @@index([marketId, showcaseId, versionId])
+  @@map("showcase_version_items")
+  @@schema("storefront")
+}
+
+/// Where a showcase is placed: one row per `showcase` module of a page's draft or published
+/// version, rewritten in the page's own save transaction. "Used on", the 8-per-page cap and the
+/// archive guard read these rows, never the pages' JSON.
+model StorefrontShowcasePlacement {
+  id            String                @id @db.Uuid
+  marketId      String                @map("market_id") @db.VarChar(8)
+  tenantId      String                @map("tenant_id")
+  showcaseId    String                @map("showcase_id") @db.Uuid
+  pageId        String                @map("page_id") @db.Uuid
+  pageVersionId String                @map("page_version_id") @db.Uuid
+  /// draft or published: the state of the page version (CHECK).
+  versionState  String                @map("version_state")
+  slotKey       String                @map("slot_key")
+  /// The module placement's own id inside the page version.
+  placementId   String                @map("placement_id")
+  /// 0-based position inside the slot.
+  sortOrder     Int                   @map("sort_order") @db.SmallInt
+  /// A switched-off module stays in the draft but is never served.
+  enabled       Boolean
+  showcase      StorefrontShowcase    @relation(fields: [marketId, showcaseId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  page          StorefrontPage        @relation(fields: [marketId, pageId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  /// The version belongs to the same page in the same Market (composite key).
+  pageVersion   StorefrontPageVersion @relation(fields: [marketId, pageId, pageVersionId], references: [marketId, pageId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, pageVersionId, placementId])
+  @@index([marketId, showcaseId, versionState])
+  @@index([marketId, pageId])
+  @@map("showcase_placements")
   @@schema("storefront")
 }

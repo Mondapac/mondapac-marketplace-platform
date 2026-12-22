@@ -16,6 +16,7 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'storefront.page-locked': 409,
   'storefront.page-archived': 409,
   'storefront.slot-full': 409,
+  'storefront.page-showcases-full': 409,
   'storefront.slug-taken': 409,
   'storefront.nothing-to-publish': 409,
   'storefront.draft-changed': 409,
@@ -48,6 +49,17 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'storefront.popup-not-live': 409,
   'storefront.popup-not-paused': 409,
   'storefront.popup-target-invalid': 409,
+  'storefront.showcase-not-found': 404,
+  'storefront.showcase-archived': 409,
+  'storefront.showcase-version-limit': 409,
+  'storefront.showcase-no-draft': 409,
+  'storefront.showcase-draft-changed': 409,
+  'storefront.showcase-checks-failed': 409,
+  'storefront.showcase-ended': 409,
+  'storefront.showcase-not-live': 409,
+  'storefront.showcase-not-paused': 409,
+  'storefront.showcase-window-published': 409,
+  'storefront.showcase-in-use': 409,
   'storefront.slide-image-not-found': 404,
   'storefront.site-logo-image-not-found': 404,
   'storefront.seo-image-not-found': 404,
@@ -106,6 +118,7 @@ export function refusal(
     return fail(500, 'internal');
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
+  if (Array.isArray(error.checks)) return fail(status, error.code, { checks: error.checks });
   if (typeof error.actionKey === 'string') {
     return fail(status, error.code, { actionKey: error.actionKey });
   }
