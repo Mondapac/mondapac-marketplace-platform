@@ -133,6 +133,8 @@ describe('relay', () => {
   it.each([
     'identity/admin/password-reset-email',
     'identity/admin/reset-password',
+    'identity/admin/second-factor/enrolment',
+    'identity/admin/second-factor/enrolment/confirm',
     'identity/admin/invitation/enrolment',
     'identity/admin/invitation/accept',
   ])('relays the anonymous password routes (%s)', async (path) => {
@@ -143,6 +145,8 @@ describe('relay', () => {
   it.each([
     'identity/admin/password-reset-email',
     'identity/admin/reset-password',
+    'identity/admin/second-factor/enrolment',
+    'identity/admin/second-factor/enrolment/confirm',
     'identity/admin/invitation/enrolment',
     'identity/admin/invitation/accept',
   ])('refuses a cross-site POST to %s', async (path) => {

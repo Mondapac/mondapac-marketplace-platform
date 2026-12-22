@@ -811,6 +811,18 @@
     }
   },
   "identity": {
+    "enrol": {
+      "page-title": "Set up two-step verification – Admin account – MondaPac",
+      "title": "Set up two-step verification",
+      "status": { "checking": "Checking your link…" },
+      "rejected": {
+        "body": "It may have expired or already been used. Sign in again and we'll send a new one."
+      },
+      "password": {
+        "body": "Enter your password first. Then you'll add a new key to your authenticator app."
+      },
+      "secret": { "title": "Add the key to your app" }
+    },
     "common": {
       "account-type": {
         "admin": "Admin account"
@@ -863,6 +875,10 @@
         "challenge-ended": "Too many wrong codes. Sign in again to try once more.",
         "locked": "Too many wrong codes. Two-step sign-in is paused for 24 hours. Reset your password to try again sooner."
       },
+      "enrol": {
+        "password-incorrect": "That password is incorrect. Check it and try again.",
+        "restart": "That setup key ended. Enter your password to get a new one."
+      },
       "access": {
         "denied": "You don't have permission to do that."
       },
@@ -893,6 +909,7 @@
         "session-ended": "Your session has ended. Sign in again to continue.",
         "signed-out": "You're signed out.",
         "password-changed": "Password changed. Sign in with your new password.",
+        "two-step-ready": "Two-step verification is on. Sign in with a code from your app.",
         "account-ready": "Your account is ready. Sign in."
       }
     },
