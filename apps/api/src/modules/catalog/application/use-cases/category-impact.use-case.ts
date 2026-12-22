@@ -11,6 +11,7 @@ import {
   categoryIdOf,
   closedInput,
   invalid,
+  type CategoryActionProbes,
   type ValidationFailure,
 } from '../categories/category-admin-views';
 import {
@@ -51,8 +52,9 @@ export interface CategoryImpactOutput extends CategoryImpactCounts {
    * What would refuse the change now, as the change itself checks it before writing (category
    * editor design section 6): the plan on the tree (subcategories, depth, sibling names, products
    * on an upper level, the only category of a product, too many products) and the certificate rules
-   * that name a category it retires. Given for an archive and for a move or merge with a target;
-   * empty when nothing refuses it. Advisory: the change checks again.
+   * that name a category it retires. Given for an archive and for a move or merge with a target,
+   * to a holder of `catalog.category-tree.restructure`; empty when nothing refuses it. Not bound by
+   * the 10 seconds of the counts: it is the change's own check. Advisory: the change checks again.
    */
   readonly blockers?: readonly ImpactBlocker[];
 }
@@ -79,6 +81,11 @@ export interface CategoryImpactDependencies {
   readonly restructure: RestructureCheckDependencies['restructure'];
   readonly policy: RestructureCheckDependencies['policy'];
   readonly retirement: RestructureCheckDependencies['retirement'];
+  /**
+   * Whether the caller holds `catalog.category-tree.restructure`: only who may run the change is
+   * told what blocks it (the certificate type codes of a rule are not for a viewer).
+   */
+  readonly categoryProbes: Pick<CategoryActionProbes, 'restructure'>;
 }
 
 /** The refusals a blocker never reports: they are about the request, not the change. */
@@ -208,6 +215,9 @@ export class CategoryImpact extends UseCase<
       throw error;
     }
     if (action !== 'archive' && target === null) return ok(answer);
+    // A viewer sees the counts; the blockers are for who may make the change.
+    const mayRestructure = await this.deps.categoryProbes.restructure.execute(context, {});
+    if (!mayRestructure.ok) return ok(answer);
     // The checks the change runs before its unit, with no unit open (the certificate check opens
     // its own): the first refusal is the blocker, as the change would answer it.
     const blockers = await this.#blockers(context, id.value, action, target?.id ?? null);

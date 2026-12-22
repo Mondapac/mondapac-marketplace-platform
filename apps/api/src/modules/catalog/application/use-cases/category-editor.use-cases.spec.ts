@@ -1204,6 +1204,23 @@ describe.each(['AU', 'ZZ'] as const)('category editor use cases in market %s', (
       expect(tree.version).toBe(2);
     });
 
+    it('refuses a second place change made on the same tree version (two admins at once)', async () => {
+      seed();
+      const first = await build().reorder.execute(context(), {
+        categoryId: cat(1),
+        index: 3,
+        treeVersion: 1,
+      });
+      expect(first.ok).toBe(true);
+      const second = await build().reorder.execute(context(), {
+        categoryId: cat(4),
+        index: 0,
+        treeVersion: 1,
+      });
+      expect(second).toEqual(err({ code: 'conflict.stale' }));
+      expect(order()).toEqual([cat(2), cat(3), cat(4), cat(1)]);
+    });
+
     it('moves a category up to the first place', async () => {
       seed();
       const answer = await build().reorder.execute(context(), {

@@ -2595,6 +2595,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       restructure: true,
       policy: true,
       retirement: true,
+      categoryProbes: true,
     }),
     useCaseProvider(CategoryImportDryRun, {
       adminCategoryReader: true,

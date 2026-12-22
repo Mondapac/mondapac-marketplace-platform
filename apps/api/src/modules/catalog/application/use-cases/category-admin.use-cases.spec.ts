@@ -234,6 +234,7 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
       assertRetirable: () => Promise.resolve(retirementAnswer),
       retired: () => Promise.resolve({ ok: true, value: undefined }),
     },
+    categoryProbes,
   });
 
   const contextOf = (population: 'admin' | 'seller'): CallContext =>
@@ -620,15 +621,37 @@ describe.each(FIXTURES)('category admin reads in market $code', ({ code, locales
           listedOffers: 1,
           offersWithActiveTag: 1,
           descendants: 1,
+          // A viewer (no restructure key) gets the counts only, never the blockers.
           complete: true,
-          // Without a target a move or merge has no plan to check; an archive always has one.
-          ...(action === 'archive' ? { blockers: [{ code: 'category.has-subcategories' }] } : {}),
         },
       });
     }
   });
 
   describe('the blockers only the server knows (category editor design section 6)', () => {
+    beforeEach(() => {
+      held = new Set(['catalog.category-tree.view', 'catalog.category-tree.restructure']);
+    });
+
+    it('checks an archive always, a move or merge only with a target', async () => {
+      const archive = await impact.execute(admin, { categoryId: cat(2), action: 'archive' });
+      expect(archive.ok && archive.value.blockers).toEqual([
+        { code: 'category.has-subcategories' },
+      ]);
+      const move = await impact.execute(admin, { categoryId: cat(2), action: 'move' });
+      expect(move.ok && 'blockers' in move.value).toBe(false);
+    });
+
+    it('tells a viewer without the restructure key no blocker', async () => {
+      held = new Set(['catalog.category-tree.view']);
+      retirementAnswer = {
+        ok: false,
+        error: { code: 'category.referenced-by-policy', typeCodes: ['halal'] },
+      };
+      const answer = await impact.execute(admin, { categoryId: cat(3), action: 'archive' });
+      expect(answer.ok && 'blockers' in answer.value).toBe(false);
+    });
+
     it('names the certificate rule that names a category the archive retires', async () => {
       retirementAnswer = {
         ok: false,

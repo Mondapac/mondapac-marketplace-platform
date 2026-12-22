@@ -612,8 +612,6 @@ describe.each(TEST_MARKETS)(
         offersWithActiveTag: 1,
         descendants: 1,
         complete: true,
-        // The editor's store holds no tree in this test: nothing to plan on, so nothing found.
-        blockers: [],
       });
       await http().get(`${BASE}/${ROOT}/impact`).set(session).expect(400);
       await http().get(`${BASE}/${ROOT}/impact?action=delete`).set(session).expect(400);
@@ -1009,7 +1007,12 @@ describe.each(TEST_MARKETS)(
       it('names the blockers of an archive in the impact read, certificate rules included', async () => {
         editStore.put({ ...stored(0xd1, null, 0), id: ROOT });
         editStore.put({ ...stored(0xd2, null, 0), id: LEAF, parentId: ROOT });
-        const viewer = adminSession(VIEWER, 33);
+        // The Viewer gets the counts only; the blockers are for who may restructure.
+        const viewed = await http()
+          .get(`${BASE}/${LEAF}/impact?action=archive`)
+          .set(adminSession(VIEWER, 34));
+        expect('blockers' in (viewed.body as object)).toBe(false);
+        const viewer = adminSession(RESTRUCTURER, 33);
         const parent = await http().get(`${BASE}/${ROOT}/impact?action=archive`).set(viewer);
         expect(parent.status).toBe(200);
         expect((parent.body as { blockers: unknown }).blockers).toEqual([

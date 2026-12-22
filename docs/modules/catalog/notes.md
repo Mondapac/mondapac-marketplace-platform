@@ -1095,7 +1095,8 @@ version changes.
   with `targetId`: the first refusal of the checks the change runs before its unit (the plan and
   certification's `assertCategoriesRetirable`), e.g. `category.referenced-by-policy` with
   `typeCodes`. An unreadable check is the blocker `category.check-unavailable` (fail closed).
-  Advisory: the change checks again.
+  Only a holder of `catalog.category-tree.restructure` gets `blockers` (a viewer sees the counts
+  only). Not bound by the 10 s of the counts. Advisory: the change checks again.
 - `POST .../:id/reorder` takes `{ index }` (0-based among live siblings) instead of `direction`:
   the siblings in between shift by one, reusing their own positions (no other row moves); each
   moved category gets a `reordered` revision. At most 100 shifted siblings
