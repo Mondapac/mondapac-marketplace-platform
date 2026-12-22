@@ -178,14 +178,14 @@ describe('the Showcase picker', () => {
     await openPicker();
     fireEvent.click(screen.getByLabelText(/Weekend deals/u));
     fireEvent.change(screen.getByLabelText('Search showcases'), { target: { value: 'eid' } });
-    const add = screen.getByRole('button', { name: 'Add 1 showcase' }) as HTMLButtonElement;
+    const add = screen.getByRole<HTMLButtonElement>('button', { name: 'Add 1 showcase' });
     expect(add.disabled).toBe(true);
   });
 
   it('cannot choose a showcase that is on the page already', async () => {
     call.mockResolvedValue(library());
     await openPicker(withShowcases(true), 'Main');
-    const radio = screen.getByLabelText(/Iftar favourites/u) as HTMLInputElement;
+    const radio = screen.getByLabelText<HTMLInputElement>(/Iftar favourites/u);
     expect(radio.disabled).toBe(true);
     expect(screen.getByText(/On this page already/u)).toBeTruthy();
   });
@@ -279,8 +279,10 @@ describe('a showcase row', () => {
   });
 
   it('reads a showcase the list did not return on its own, and says when it is gone', async () => {
-    call.mockImplementation(async (_method, path) =>
-      path.startsWith('storefront/admin/showcases?') ? library([]) : refused('x', 404),
+    call.mockImplementation((_method, path) =>
+      Promise.resolve(
+        path.startsWith('storefront/admin/showcases?') ? library([]) : refused('x', 404),
+      ),
     );
     mount(withShowcases(true));
     expect(await screen.findByText('Not shown: this showcase no longer exists')).toBeTruthy();
