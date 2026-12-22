@@ -258,3 +258,14 @@ export const gatesOf = (permissionKeys: readonly string[]): ShowcaseGates => ({
 export const isServed = (status: ShowcaseStatus): boolean =>
   status === 'live' || status === 'scheduled';
 export const MAX_SHOWCASES_PER_PAGE = 8;
+
+/**
+ * The body that puts a showcase on a page: the module and the showcase's id, nothing else. A
+ * `categoryIds` list narrows a showcase on a category page and must hold one to sixteen ids, so an
+ * empty list is refused; leaving it out means every category page.
+ */
+export const showcaseModuleBody = (showcaseId: string) =>
+  ({ module: 'showcase', config: { showcaseId } }) as const;
+
+/** The page slots that take category showcases only (the API's CATEGORY_ONLY_SLOTS). */
+export const CATEGORY_ONLY_SLOTS: readonly string[] = ['categories'];

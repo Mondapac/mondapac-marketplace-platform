@@ -10,7 +10,7 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
 import { ShowcaseBulkDialog } from './showcase-bulk-dialog.tsx';
-import { ShowcasePublishDialog } from './showcase-dialogs.tsx';
+import { ShowcaseCreateDialog, ShowcasePublishDialog } from './showcase-dialogs.tsx';
 import type { ShowcaseDetail, ShowcaseSummary } from './showcase-types.ts';
 
 const call = vi.mocked(callApi);
@@ -295,5 +295,16 @@ describe('bulk dialog', () => {
         expect.objectContaining({ name: 'Gamma' }),
       ],
     });
+  });
+});
+
+describe('create dialog', () => {
+  it('offers products, brands and categories and no "comes later" note', () => {
+    wrap(<ShowcaseCreateDialog csrfToken="t" onClose={vi.fn()} />);
+    for (const label of ['Products', 'Brands', 'Categories']) {
+      expect(screen.getByRole('radio', { name: new RegExp(label, 'u') })).toBeTruthy();
+    }
+    expect(screen.queryByText(/come later/u)).toBeNull();
+    expect(screen.getByText(/cannot be changed after it is created/u)).toBeTruthy();
   });
 });

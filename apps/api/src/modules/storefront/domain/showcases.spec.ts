@@ -472,3 +472,16 @@ describe('the showcase page module', () => {
     ).toEqual({ ok: false, error: { code: 'storefront.page-showcases-full' } });
   });
 });
+
+describe('the body the admin panel sends to place a showcase', () => {
+  it('takes the showcase id alone and refuses an empty category list', () => {
+    expect(parseModuleConfig('showcase', { showcaseId: ID(5) }).ok).toBe(true);
+    // The panel once sent this and every placement failed with "count".
+    const bad = parseModuleConfig('showcase', {
+      showcaseId: ID(5),
+      categoryIds: [],
+      includeSubcategories: true,
+    });
+    expect(bad.ok).toBe(false);
+  });
+});
