@@ -206,4 +206,10 @@ describe('the section editor', () => {
     void SEC_HERO;
     void BANNER;
   });
+
+  it('names the Offers main part by where it sits: below the list', () => {
+    mount({ ...layoutPage(), templateKey: 'system.offers' });
+    expect(screen.getByRole('region', { name: 'Below the list' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Main' })).toBeNull();
+  });
 });

@@ -56,6 +56,13 @@ describe('listedPages', () => {
   });
 });
 
+describe('listedPages and the registry', () => {
+  it('leaves out a template the registry does not offer (express, product spotlight)', () => {
+    const express = { ...pages[1]!, title: 'Express', templateKey: 'system.express' };
+    expect(listedPages([...pages, express]).map((entry) => entry.title)).not.toContain('Express');
+  });
+});
+
 describe('pageRef', () => {
   it('is the id of a saved page and the key of an unchanged system page', () => {
     expect(pageRef(pages[2]!)).toBe('p1');

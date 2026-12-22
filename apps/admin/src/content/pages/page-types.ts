@@ -1,3 +1,4 @@
+import { STOREFRONT_MODULES } from '@mondapac/ui/storefront-modules';
 import type { Layout, LayoutRules } from './layout-types.ts';
 
 // The storefront pages as the admin panel reads and writes them (apps/api storefront module:
@@ -88,7 +89,16 @@ export const pageRef = (page: PageSummary): string | null => page.id ?? page.sys
 
 /** The navigation is edited on its own tab, so it is not a row of the list. */
 export const listedPages = (pages: readonly PageSummary[]): readonly PageSummary[] =>
-  pages.filter((page) => page.editLevel !== 'navigation' && page.systemKey !== 'navigation');
+  pages.filter(
+    (page) =>
+      page.editLevel !== 'navigation' &&
+      page.systemKey !== 'navigation' &&
+      isOfferedTemplate(page.templateKey),
+  );
+
+/** The module registry keeps some templates in code without promising them (spotlight, express). */
+export const isOfferedTemplate = (templateKey: string): boolean =>
+  !(templateKey in STOREFRONT_MODULES.notOffered);
 
 // The page editor: one page as `GET storefront/admin/pages/:page` answers it (storefront.dto.ts
 // `PageDetailBody`), and the routes of its draft changes.

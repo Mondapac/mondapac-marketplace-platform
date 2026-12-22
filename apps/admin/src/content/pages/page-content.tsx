@@ -115,6 +115,13 @@ export function PageContent({
 
   const readOnly = isReadOnlyPage(page, canEdit);
   const ref = detailRef(page);
+  // The same slot key can mean different places: Offers' `main` sits under the list.
+  const slotLabelOf = (key: string): string =>
+    page.templateKey === 'system.offers' && key === 'main'
+      ? layoutT('slot-below-list')
+      : slotNames.has(key)
+        ? slotNames(key)
+        : key;
   const moduleName = (key: string): string => (names.has(key) ? names(key) : key);
 
   // After a move the row's button is a new element; focus goes back to it (or to the other arrow
@@ -326,7 +333,7 @@ export function PageContent({
           editable: !readOnly,
           busy: command.pending,
           moduleName,
-          slotLabel: (key) => (slotNames.has(key) ? slotNames(key) : key),
+          slotLabel: slotLabelOf,
           addable: (slot) => [
             ...(canReadShowcases && slot.modules.includes('showcase') ? ['showcase'] : []),
             ...slot.modules.filter((m) => isEditableModule(m) && m !== 'product-shelf'),
@@ -408,10 +415,7 @@ export function PageContent({
       ) : null}
       <BlockedWordsWarning
         places={page.blockedFields.map(
-          (field) =>
-            `${moduleName(field.module)} · ${
-              slotNames.has(field.slot) ? slotNames(field.slot) : field.slot
-            } · ${field.path}`,
+          (field) => `${moduleName(field.module)} · ${slotLabelOf(field.slot)} · ${field.path}`,
         )}
       />
       <p role="status" className="sr-only" aria-live="polite">
@@ -447,7 +451,7 @@ export function PageContent({
             <SlotCard
               key={slot.key}
               slot={slot}
-              label={slotNames.has(slot.key) ? slotNames(slot.key) : slot.key}
+              label={slotLabelOf(slot.key)}
               placements={page.draft.placements[slot.key] ?? []}
               moduleName={moduleName}
               editable={!readOnly}
@@ -511,7 +515,7 @@ export function PageContent({
           page={page}
           pageRef={ref}
           slot={picking}
-          slotLabel={slotNames.has(picking) ? slotNames(picking) : picking}
+          slotLabel={slotLabelOf(picking)}
           canCreate={canConvert}
           csrfToken={csrfToken}
           command={command}

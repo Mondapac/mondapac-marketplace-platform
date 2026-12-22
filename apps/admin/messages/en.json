@@ -5978,7 +5978,8 @@
             "add-section": "Adding a section",
             "remove-section": "Removing {name}"
           }
-        }
+        },
+        "slot-below-list": "Below the list"
       },
       "settings": {
         "page-title": "Page: settings",

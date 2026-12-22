@@ -569,7 +569,7 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   with a config; subscriber `storefront.sync-showcase-texts` (system) re-reads the showcase and syncs
   the live version's texts (the draft's while never published; none once archived), so a live
   showcase's English changes for translators only when it is published. `liveShowcases(context, ids,
-  language?)` adds `translated` (Reviewed texts only, one `pageTextsOf` read for all ids). Admin: a
+language?)` adds `translated` (Reviewed texts only, one `pageTextsOf` read for all ids). Admin: a
   "Translations:" line under Subtitle on the edit page and the Translations window (save needs
   `languages.translation.edit`; it uses the languages save route with `expectedVersion`). With that
   key the Publish window adds a warning (never a block) naming each language with no Reviewed
@@ -645,6 +645,7 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
 ## Showcases: sources related to the open product (related products phase 1 PR 2, 22 Dec 2026)
 
 Design: `/mnt/project-files/design/storefront/related-products/related-products-design-fa.html` (v2).
+
 - Product sources `similar`, `same-brand`, `same-seller`, `bought-together` (`RELATED_SOURCES`, group
   "Related to this product"; migration `20261222090000_storefront_showcase_related_sources` widens the
   `source_kind` check, with `down.sql` and its runbook). Search fills them only for the product a buyer
@@ -736,9 +737,10 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - Offers: the `main` slot sits under the list; a shelf of specials is not repeated there (the list is the specials). Search: the `top` slot (a banner) shows with every search; `no-results` only when nothing was found, so its default shelf of best sellers now shows. Sellers: the `top` slot above the list. The product `after-details` slot is still drawn by the product page's own render.
 - `express` is not drawn: the page does not exist yet, so the registry lists it as not offered. A page never holds more than 8 showcases whatever its slots add up to.
 
-## Page editor: section editor (PR 2.3)
+### Page editor: section editor (PR 2.3)
 
 - A page whose detail carries `draft.layout` and `layoutRules` (layout API, handoffs/page-editor/layout-api.md) is edited as sections and columns in `apps/admin/src/content/pages` (`section-editor.tsx`, `section-settings.tsx`, `layout-ops.ts`, `layout-types.ts`). A page with `layout: null` keeps the slot list.
 - Every move, section add/reorder/remove and section setting is one `PUT pages/:page/draft/layout` with the editor's `layoutRevision`; module add sends `layoutRevision` and `target {sectionId, column, index}`, module edit and switch send the module `revision`, module remove sends `?layoutRevision=`. A 409 (`storefront.layout-changed`, `storefront.module-changed`, `storefront.page-has-layout`) offers a reload and clears Undo.
 - Drag (dnd-kit) and the menus (Move up/down, Move to…) share `applyMove`; a column too narrow for the module (registry minimum width) is refused with the design's wording. Undo keeps the last 20 steps of the session; a removed module is re-added at its place (new id, earlier steps are re-pointed).
+- Templates the registry lists under `notOffered` (product spotlight, express) are not offered by the new-page form and are left out of the Pages list; the Offers `main` slot is named «Below the list».
 - Register: `FE-20261222-page-editor-see-all-page-picker`, `FE-20261222-page-editor-remove-section-with-modules`, `FE-20261222-page-editor-drag-sections`.
