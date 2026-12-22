@@ -168,6 +168,7 @@ const panel = () => {
               replyLanguage: 'buyer',
               supportHandoff: 'email-link',
               basketProposals: false,
+              dietBasket: false,
               welcomeText: null,
             },
             apiKey: 'not-set',

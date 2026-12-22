@@ -1026,6 +1026,7 @@ export function AssistantWidget({
             key={`basket-${at}`}
             card={card}
             onNavigate={() => sheet && setOpen(false)}
+            onAsk={(text) => void ask(text)}
           />
         ))}
         {reply.cartActions.map((card, at) => (

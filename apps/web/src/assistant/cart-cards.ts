@@ -110,8 +110,31 @@ export interface BasketStoreView {
   readonly subtotalIsFrom: boolean;
 }
 
+/** Where a diet filter came from: the buyer's saved preferences, or this conversation. */
+export type DietSource = 'profile' | 'conversation';
+
+/**
+ * The diet and allergy filter of a planned list (stage 5): codes and counts from the server, which
+ * left out every product its recorded facts do not show to fit. The widget names the codes from
+ * the Market's food words and always sends the buyer to the label.
+ */
+export interface BasketDietView {
+  readonly allergens: readonly {
+    readonly code: string;
+    readonly level: 'allergy' | 'preference';
+    readonly source: DietSource;
+  }[];
+  readonly diets: readonly { readonly code: string; readonly source: DietSource }[];
+  readonly relaxed: readonly string[];
+  readonly excludedNotRecorded: number;
+  readonly excludedNotMatching: number;
+  readonly profile: 'used' | 'none' | 'guest';
+}
+
 export interface BasketProposalView {
   readonly kind: 'basket-proposal';
+  /** Null when no diet filter applied. */
+  readonly diet: BasketDietView | null;
   readonly mode: CartMode;
   readonly itemCount: number;
   readonly stores: readonly BasketStoreView[];
@@ -284,9 +307,58 @@ function optionsOf(value: unknown): BasketOptionView[] | null {
   return options;
 }
 
+/** A food code: lower-case words joined by dashes (the server's fixed lists). */
+const FOOD_CODE = /^[a-z][a-z-]{0,39}$/;
+const DIET_CODES_MAX = 40;
+const EXCLUDED_MAX = 10_000;
+const source = (value: unknown): DietSource | null =>
+  value === 'profile' || value === 'conversation' ? value : null;
+const code = (value: unknown): string | null =>
+  typeof value === 'string' && FOOD_CODE.test(value) ? value : null;
+
+/**
+ * The diet filter of a basket card; undefined when it is there but out of shape (the whole card is
+ * then dropped: a list that says it was filtered must never show unchecked).
+ */
+export function basketDietOf(value: unknown): BasketDietView | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (!isRecord(value) || value.checkLabel !== true) return undefined;
+  const allergens: BasketDietView['allergens'][number][] = [];
+  for (const raw of list(value.allergens, DIET_CODES_MAX)) {
+    if (!isRecord(raw)) return undefined;
+    const at = code(raw.code);
+    const from = source(raw.source);
+    if (at === null || from === null) return undefined;
+    if (raw.level !== 'allergy' && raw.level !== 'preference') return undefined;
+    allergens.push({ code: at, level: raw.level, source: from });
+  }
+  const diets: BasketDietView['diets'][number][] = [];
+  for (const raw of list(value.diets, DIET_CODES_MAX)) {
+    if (!isRecord(raw)) return undefined;
+    const at = code(raw.code);
+    const from = source(raw.source);
+    if (at === null || from === null) return undefined;
+    diets.push({ code: at, source: from });
+  }
+  const relaxed: string[] = [];
+  for (const raw of list(value.relaxed, DIET_CODES_MAX)) {
+    const at = code(raw);
+    if (at === null) return undefined;
+    relaxed.push(at);
+  }
+  const excludedNotRecorded = whole(value.excludedNotRecorded, 0, EXCLUDED_MAX);
+  const excludedNotMatching = whole(value.excludedNotMatching, 0, EXCLUDED_MAX);
+  const profile = value.profile;
+  if (excludedNotRecorded === null || excludedNotMatching === null) return undefined;
+  if (profile !== 'used' && profile !== 'none' && profile !== 'guest') return undefined;
+  return { allergens, diets, relaxed, excludedNotRecorded, excludedNotMatching, profile };
+}
+
 export function basketProposalOf(card: Record<string, unknown>): BasketProposalView | null {
   const proposal = card.proposal;
   if (!isRecord(proposal)) return null;
+  const diet = basketDietOf(card.diet);
+  if (diet === undefined) return null;
   const cartMode = mode(proposal.mode);
   const itemCount = whole(proposal.itemCount, 0, ROWS_MAX);
   if (!cartMode || itemCount === null) return null;
@@ -349,6 +421,7 @@ export function basketProposalOf(card: Record<string, unknown>): BasketProposalV
   if (total === undefined) return null;
   return {
     kind: 'basket-proposal',
+    diet,
     mode: cartMode,
     itemCount,
     stores,

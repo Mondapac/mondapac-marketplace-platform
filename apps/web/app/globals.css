@@ -12595,6 +12595,38 @@ button.login {
   margin: 0;
   padding-inline-start: 18px;
 }
+/* The diet and allergy filter of a planned list (assistant stage 5). */
+.ascb-diet {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+}
+.ascb-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ascb-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+}
+.ascb-chip-off {
+  border-style: dashed;
+}
+.ascb-label {
+  margin: 0;
+  font-weight: 600;
+}
 
 /* Follow a store, My stores and the invite link (customers management phases 3 and 4a). Logical
    properties only, so Persian flips on its own. */
