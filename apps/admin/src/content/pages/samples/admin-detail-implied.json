@@ -1,0 +1,271 @@
+{
+  "id": "01a1494d-d500-7000-8000-000000000001",
+  "kind": "system",
+  "systemKey": "home",
+  "slug": null,
+  "path": "/",
+  "templateKey": "system.home",
+  "title": "home",
+  "editLevel": "full",
+  "legal": false,
+  "status": "default",
+  "hasDraft": true,
+  "publishedVersionNo": null,
+  "publishedAt": null,
+  "updatedAt": "2026-10-17T10:00:00Z",
+  "seo": {},
+  "linked": null,
+  "startsAt": null,
+  "endsAt": null,
+  "archivedRedirect": null,
+  "slots": [
+    {
+      "key": "top",
+      "kind": "modules",
+      "modules": ["banner"],
+      "min": 0,
+      "max": 5,
+      "width": "full"
+    },
+    {
+      "key": "categories",
+      "kind": "modules",
+      "modules": ["category-circles", "showcase"],
+      "min": 0,
+      "max": 1,
+      "width": "full"
+    },
+    {
+      "key": "main",
+      "kind": "modules",
+      "modules": ["product-shelf", "showcase", "banner", "sellers-near-you", "image-text"],
+      "min": 1,
+      "max": 12,
+      "width": "full"
+    },
+    {
+      "key": "end",
+      "kind": "modules",
+      "modules": ["info-strip", "text-block", "image-text"],
+      "min": 0,
+      "max": 3,
+      "width": "full"
+    }
+  ],
+  "draft": {
+    "versionNo": 1,
+    "placements": {
+      "top": [],
+      "categories": [
+        {
+          "id": "01a1494d-d500-7000-8000-000000000002",
+          "module": "category-circles",
+          "enabled": true,
+          "config": {},
+          "revision": 1
+        }
+      ],
+      "main": [
+        {
+          "id": "01a1494d-d500-7000-8000-000000000003",
+          "module": "product-shelf",
+          "enabled": true,
+          "config": {
+            "source": {
+              "kind": "bestsellers"
+            },
+            "limit": 12
+          },
+          "revision": 1
+        },
+        {
+          "id": "01a1494d-d500-7000-8000-000000000004",
+          "module": "product-shelf",
+          "enabled": true,
+          "config": {
+            "source": {
+              "kind": "specials"
+            },
+            "limit": 12
+          },
+          "revision": 1
+        },
+        {
+          "id": "01a1494d-d500-7000-8000-000000000005",
+          "module": "sellers-near-you",
+          "enabled": true,
+          "config": {
+            "limit": 8
+          },
+          "revision": 1
+        },
+        {
+          "id": "01a1494d-d500-7000-8000-000000000008",
+          "module": "banner",
+          "enabled": true,
+          "config": {
+            "title": "Dates",
+            "image": {
+              "ref": "dates",
+              "alt": "Dates"
+            }
+          },
+          "revision": 1
+        }
+      ],
+      "end": [
+        {
+          "id": "01a1494d-d500-7000-8000-000000000006",
+          "module": "info-strip",
+          "enabled": true,
+          "config": {
+            "items": [
+              {
+                "icon": "delivery"
+              },
+              {
+                "icon": "tax"
+              }
+            ]
+          },
+          "revision": 1
+        }
+      ]
+    },
+    "layout": {
+      "top": [],
+      "categories": [
+        {
+          "id": "01a1494d-d500-7000-8000-000000000002",
+          "preset": "one",
+          "width": "content",
+          "background": "none",
+          "spacing": "normal",
+          "title": null,
+          "seeAll": null,
+          "showOn": "all",
+          "onPhones": "stack",
+          "shown": true,
+          "columns": [
+            {
+              "modules": ["01a1494d-d500-7000-8000-000000000002"]
+            }
+          ]
+        }
+      ],
+      "main": [
+        {
+          "id": "01a1494d-d500-7000-8000-000000000003",
+          "preset": "one",
+          "width": "content",
+          "background": "none",
+          "spacing": "normal",
+          "title": null,
+          "seeAll": null,
+          "showOn": "all",
+          "onPhones": "stack",
+          "shown": true,
+          "columns": [
+            {
+              "modules": ["01a1494d-d500-7000-8000-000000000003"]
+            }
+          ]
+        },
+        {
+          "id": "01a1494d-d500-7000-8000-000000000004",
+          "preset": "one",
+          "width": "content",
+          "background": "none",
+          "spacing": "normal",
+          "title": null,
+          "seeAll": null,
+          "showOn": "all",
+          "onPhones": "stack",
+          "shown": true,
+          "columns": [
+            {
+              "modules": ["01a1494d-d500-7000-8000-000000000004"]
+            }
+          ]
+        },
+        {
+          "id": "01a1494d-d500-7000-8000-000000000005",
+          "preset": "one",
+          "width": "content",
+          "background": "none",
+          "spacing": "normal",
+          "title": null,
+          "seeAll": null,
+          "showOn": "all",
+          "onPhones": "stack",
+          "shown": true,
+          "columns": [
+            {
+              "modules": ["01a1494d-d500-7000-8000-000000000005"]
+            }
+          ]
+        },
+        {
+          "id": "01a1494d-d500-7000-8000-000000000008",
+          "preset": "one",
+          "width": "content",
+          "background": "none",
+          "spacing": "normal",
+          "title": null,
+          "seeAll": null,
+          "showOn": "all",
+          "onPhones": "stack",
+          "shown": true,
+          "columns": [
+            {
+              "modules": ["01a1494d-d500-7000-8000-000000000008"]
+            }
+          ]
+        }
+      ],
+      "end": [
+        {
+          "id": "01a1494d-d500-7000-8000-000000000006",
+          "preset": "one",
+          "width": "content",
+          "background": "none",
+          "spacing": "normal",
+          "title": null,
+          "seeAll": null,
+          "showOn": "all",
+          "onPhones": "stack",
+          "shown": true,
+          "columns": [
+            {
+              "modules": ["01a1494d-d500-7000-8000-000000000006"]
+            }
+          ]
+        }
+      ]
+    },
+    "layoutStored": false,
+    "layoutRevision": 2,
+    "settings": null,
+    "updatedAt": "2026-10-17T10:00:00Z",
+    "editedByYou": true
+  },
+  "published": null,
+  "layoutRules": {
+    "maxColumns": 4,
+    "widths": ["full", "content", "narrow"],
+    "maxSections": 20,
+    "maxSectionsBySlot": {},
+    "maxModulesPerColumn": 3,
+    "maxModules": 40
+  },
+  "blockedFields": [],
+  "versions": [
+    {
+      "id": "01a1494d-d500-7000-8000-000000000007",
+      "versionNo": 1,
+      "state": "draft",
+      "createdAt": "2026-10-17T10:00:00Z",
+      "publishedAt": null
+    }
+  ]
+}

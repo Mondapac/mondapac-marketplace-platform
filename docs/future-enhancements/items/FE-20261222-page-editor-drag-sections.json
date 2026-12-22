@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-drag-sections",
+  "area": "content",
+  "title": "Drag sections to reorder, and re-add a removed module disabled",
+  "desc": "Sections move with the Move up and Move down menu; modules drag. Dragging whole sections, and Undo of a removed module keeping its switched-off state, are not built in 2.3.",
+  "src": "docs/modules/storefront/storefront.md",
+  "date": "2026-12-22",
+  "trig": "After layout phase 2 is in use",
+  "prio": "پایین",
+  "status": "موکول"
+}
