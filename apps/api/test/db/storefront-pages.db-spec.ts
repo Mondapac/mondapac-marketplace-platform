@@ -152,6 +152,50 @@ describe.each(TEST_MARKETS)('storefront page store in market %s (database)', (co
     });
   });
 
+  it('writes a layout with its placements in one statement, and keeps it when nothing names it', async () => {
+    const page = dynamicPage();
+    await insert(page);
+    const v1 = await draft(page.id, 1);
+    expect(await value(market, () => pages.findDraft(market, page.id))).toMatchObject({
+      layout: null,
+      layoutRevision: 1,
+    });
+    const layout = { main: [{ id: 'sec', preset: 'one', columns: [{ modules: ['a'] }] }] };
+    await value(market, () =>
+      pages.updateDraft(market, v1, { main: [{ id: 'a' }] }, stamp(2), true, {
+        layout,
+        revision: 2,
+      }),
+    );
+    // A module's own edit names no layout: the layout and its revision stay.
+    await value(market, () =>
+      pages.updateDraft(market, v1, { main: [{ id: 'a', x: 1 }] }, stamp(3)),
+    );
+    expect(await value(market, () => pages.findDraft(market, page.id))).toMatchObject({
+      placements: { main: [{ id: 'a', x: 1 }] },
+      layout,
+      layoutRevision: 2,
+    });
+    await value(market, () =>
+      pages.updateDraft(market, v1, { main: [] }, stamp(4), true, { layout: null, revision: 3 }),
+    );
+    expect(await value(market, () => pages.findDraft(market, page.id))).toMatchObject({
+      layout: null,
+      layoutRevision: 3,
+    });
+    // The database keeps an object layout and a revision of at least 1.
+    expect(
+      await code_(
+        sql.query(`UPDATE storefront.page_versions SET layout = '[]'::jsonb WHERE id = $1`, [v1]),
+      ),
+    ).toBe(CHECK);
+    expect(
+      await code_(
+        sql.query(`UPDATE storefront.page_versions SET layout_revision = 0 WHERE id = $1`, [v1]),
+      ),
+    ).toBe(CHECK);
+  });
+
   it('remembers every admin who changed a draft, once each, but not the publisher', async () => {
     const page = dynamicPage();
     await insert(page);
