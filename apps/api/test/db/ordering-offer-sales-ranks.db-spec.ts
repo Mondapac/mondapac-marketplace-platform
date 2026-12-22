@@ -477,10 +477,13 @@ describe.each(TEST_MARKETS)('offer sales ranks in market %s (database)', (code) 
   it('stores a coarse popularity tier per store, replaced on each run, Markets apart', async () => {
     const [busy, small, few] = [ids.next<'Seller'>(), ids.next<'Seller'>(), ids.next<'Seller'>()];
     const when = NOW.subtract({ hours: 5 * 24 });
-    const from = (target: MarketContext, sellerId: Id<'Seller'>, n: number) =>
-      Array.from({ length: n }, () =>
-        order(target, [offer()], 'confirmed', when, buyer(), sellerId),
+    // One Offer per store: the database is shared, and other jobs read these orders too.
+    const from = (target: MarketContext, sellerId: Id<'Seller'>, n: number) => {
+      const only = [offer()];
+      return Array.from({ length: n }, () =>
+        order(target, only, 'confirmed', when, buyer(), sellerId),
       );
+    };
     await owner.query(`INSERT INTO ordering.seller_popularity VALUES ($1, 'default', $2, 4, $3)`, [
       market.marketId,
       few,
