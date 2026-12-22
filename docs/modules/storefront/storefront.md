@@ -556,7 +556,6 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   off only from the regular price the API sent (rounded down), "Including GST" always. The old `product-shelf`
   and `category-circles` modules are unchanged. Register: `FE-20261222-showcase-home-*`, `FE-20261222-showcase-answer-server-clock-and-zone`. The timer counts on the server clock (`serverNow`) and writes the end date in the Market zone when the answer carries `now` and `timeZone`; the automatic title is written from the site texts (browse menu).
 
-
 - Admin Showcases list (phase 2 PR 1): `GET storefront/admin/showcases/export` (use case
   `storefront.export-showcases`, key `STOREFRONT_SHOWCASE_READ`) gives the list as CSV or XLSX: the
   chosen `ids` (at most 200; an unknown id refuses the file as not found) or the view, search,
