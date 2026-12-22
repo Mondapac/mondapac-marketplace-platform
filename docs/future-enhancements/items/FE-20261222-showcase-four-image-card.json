@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-four-image-card",
+  "area": "storefront",
+  "title": "Four-image showcase card",
+  "desc": "A card that shows four product pictures in one tile (as on large marketplaces), linking to a category or a list. A new layout of the showcase module.",
+  "src": "Showcases design v5, section 12 (design/storefront/showcases/showcases-design-fa.html); phase 1 PR 1",
+  "date": "2026-12-22",
+  "trig": "When john asks for it after the phase 3 home page",
+  "prio": "پایین",
+  "status": "موکول"
+}

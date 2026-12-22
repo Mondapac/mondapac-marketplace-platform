@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-sponsored",
+  "area": "storefront",
+  "title": "Sponsored showcases for sellers or brands",
+  "desc": "A paid showcase that a seller or brand buys, labelled Sponsored, with its own approval, billing and reporting. Today every showcase is the platform's own.",
+  "src": "Showcases design v5, section 12 (design/storefront/showcases/showcases-design-fa.html); phase 1 PR 1",
+  "date": "2026-12-22",
+  "trig": "When the platform sells advertising (promotions and payouts ready)",
+  "prio": "پایین",
+  "status": "موکول"
+}

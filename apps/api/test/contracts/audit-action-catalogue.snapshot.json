@@ -4707,7 +4707,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "module": "optional(enumOf(banner|category-circles|sellers-near-you|product-shelf|info-strip|text-block|image-text|faq|brand-header|product-spotlight|nav-link|nav-category))",
+      "module": "optional(enumOf(banner|category-circles|sellers-near-you|product-shelf|info-strip|text-block|image-text|faq|brand-header|product-spotlight|nav-link|nav-category|showcase))",
       "operation": "enumOf(add|update|remove|reorder|restore|replace)",
       "placementCount": "integer",
       "versionNo": "integer"
@@ -5886,6 +5886,85 @@
     "before": null,
     "after": {
       "kind": "enumOf(share|icon)"
+    }
+  },
+  {
+    "action": "storefront.showcase.archive",
+    "targetType": "storefront.showcase",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "wasPublished": "boolean"
+    }
+  },
+  {
+    "action": "storefront.showcase.create",
+    "targetType": "storefront.showcase",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "content": "enumOf(product|brand|category)",
+      "copied": "boolean"
+    }
+  },
+  {
+    "action": "storefront.showcase.draft-change",
+    "targetType": "storefront.showcase",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "chosenCount": "integer",
+      "excludedCount": "integer",
+      "layout": "enumOf(carousel|grid|ranked-list|deal-band|tile-row)",
+      "pinnedCount": "integer",
+      "pinsChanged": "boolean",
+      "versionNo": "integer"
+    }
+  },
+  {
+    "action": "storefront.showcase.pause",
+    "targetType": "storefront.showcase",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "versionNo": "integer"
+    }
+  },
+  {
+    "action": "storefront.showcase.publish",
+    "targetType": "storefront.showcase",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "pinnedCount": "integer",
+      "versionNo": "integer"
+    }
+  },
+  {
+    "action": "storefront.showcase.resume",
+    "targetType": "storefront.showcase",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "versionNo": "integer"
+    }
+  },
+  {
+    "action": "storefront.showcase.window-change",
+    "targetType": "storefront.showcase",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "hasEnd": "boolean",
+      "hasStart": "boolean",
+      "live": "boolean"
     }
   },
   {

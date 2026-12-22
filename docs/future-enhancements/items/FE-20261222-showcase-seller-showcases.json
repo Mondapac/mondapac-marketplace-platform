@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-seller-showcases",
+  "area": "storefront",
+  "title": "Seller showcases on the seller's own page",
+  "desc": "Let a seller set up showcases of their own products for their store page in the seller panel, with the same rules (no claims in titles, contrast check). Today showcases are admin-only.",
+  "src": "Showcases design v5, section 12 (design/storefront/showcases/showcases-design-fa.html); phase 1 PR 1",
+  "date": "2026-12-22",
+  "trig": "When seller store pages get custom sections",
+  "prio": "متوسط",
+  "status": "موکول"
+}

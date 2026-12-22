@@ -24,6 +24,18 @@ import { CreateStorefrontSlide } from '../src/modules/storefront/application/use
 import { ListStorefrontSlides } from '../src/modules/storefront/application/use-cases/list-slides.use-case';
 import { PrepareStorefrontSlideCopy } from '../src/modules/storefront/application/use-cases/prepare-slide-copy.use-case';
 import { UpdateStorefrontSlideDraft } from '../src/modules/storefront/application/use-cases/update-slide-draft.use-case';
+import { ArchiveStorefrontShowcase } from '../src/modules/storefront/application/use-cases/archive-showcase.use-case';
+import { ChangeStorefrontShowcaseWindow } from '../src/modules/storefront/application/use-cases/change-showcase-window.use-case';
+import { CountStorefrontShowcases } from '../src/modules/storefront/application/use-cases/count-showcases.use-case';
+import { CreateStorefrontShowcase } from '../src/modules/storefront/application/use-cases/create-showcase.use-case';
+import { DuplicateStorefrontShowcase } from '../src/modules/storefront/application/use-cases/duplicate-showcase.use-case';
+import { ListStorefrontShowcases } from '../src/modules/storefront/application/use-cases/list-showcases.use-case';
+import { PauseStorefrontShowcase } from '../src/modules/storefront/application/use-cases/pause-showcase.use-case';
+import { PublishStorefrontShowcase } from '../src/modules/storefront/application/use-cases/publish-showcase.use-case';
+import { ResumeStorefrontShowcase } from '../src/modules/storefront/application/use-cases/resume-showcase.use-case';
+import { UpdateStorefrontShowcaseDraft } from '../src/modules/storefront/application/use-cases/update-showcase-draft.use-case';
+import { ViewStorefrontShowcase } from '../src/modules/storefront/application/use-cases/view-showcase.use-case';
+import { defaultConfig } from '../src/modules/storefront/domain/showcases';
 import { STOREFRONT_STATUS } from '../src/modules/storefront/presentation/http-answers';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
@@ -63,6 +75,7 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
     'storefront.page-locked': 409,
     'storefront.page-archived': 409,
     'storefront.slot-full': 409,
+    'storefront.page-showcases-full': 409,
     'storefront.slug-taken': 409,
     'storefront.nothing-to-publish': 409,
     'storefront.draft-changed': 409,
@@ -94,6 +107,17 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
     'storefront.popup-not-live': 409,
     'storefront.popup-not-paused': 409,
     'storefront.popup-target-invalid': 409,
+    'storefront.showcase-not-found': 404,
+    'storefront.showcase-archived': 409,
+    'storefront.showcase-version-limit': 409,
+    'storefront.showcase-no-draft': 409,
+    'storefront.showcase-draft-changed': 409,
+    'storefront.showcase-checks-failed': 409,
+    'storefront.showcase-ended': 409,
+    'storefront.showcase-not-live': 409,
+    'storefront.showcase-not-paused': 409,
+    'storefront.showcase-window-published': 409,
+    'storefront.showcase-in-use': 409,
     'storefront.slide-order-mismatch': 409,
     'storefront.slide-image-not-found': 404,
     'storefront.site-logo-image-not-found': 404,
@@ -172,7 +196,29 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
           .overrideProvider(ViewPublishedLandingPage)
           .useValue(stub('landing'))
           .overrideProvider(ViewPublishedStorefrontNavigation)
-          .useValue(stub('published-navigation')),
+          .useValue(stub('published-navigation'))
+          .overrideProvider(ListStorefrontShowcases)
+          .useValue(stub('list-showcases'))
+          .overrideProvider(CountStorefrontShowcases)
+          .useValue(stub('count-showcases'))
+          .overrideProvider(CreateStorefrontShowcase)
+          .useValue(stub('create-showcase'))
+          .overrideProvider(ViewStorefrontShowcase)
+          .useValue(stub('view-showcase'))
+          .overrideProvider(UpdateStorefrontShowcaseDraft)
+          .useValue(stub('update-showcase'))
+          .overrideProvider(DuplicateStorefrontShowcase)
+          .useValue(stub('duplicate-showcase'))
+          .overrideProvider(PublishStorefrontShowcase)
+          .useValue(stub('publish-showcase'))
+          .overrideProvider(PauseStorefrontShowcase)
+          .useValue(stub('pause-showcase'))
+          .overrideProvider(ResumeStorefrontShowcase)
+          .useValue(stub('resume-showcase'))
+          .overrideProvider(ChangeStorefrontShowcaseWindow)
+          .useValue(stub('window-showcase'))
+          .overrideProvider(ArchiveStorefrontShowcase)
+          .useValue(stub('archive-showcase')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'sf-seed-0001'), {});
     fakes.seedAccount({
@@ -742,6 +788,142 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
       });
       next = err({ code: 'access.denied' });
       expect((await view()).status).toBe(403);
+    });
+  });
+
+  describe('showcases', () => {
+    const SHOWCASE_ID = id<'StorefrontShowcase'>(0x5c01);
+    const VERSION_ID = id<'StorefrontShowcaseVersion'>(0x5c02);
+    const showcaseView = {
+      id: SHOWCASE_ID,
+      content: 'product',
+      internalName: 'Home deals',
+      status: 'draft',
+      startsAt: null,
+      endsAt: null,
+      hasDraft: true,
+      updatedAt: START,
+      draft: {
+        id: VERSION_ID,
+        versionNo: 1,
+        config: defaultConfig('product'),
+        items: { chosen: [], pinned: [], excluded: [] },
+        updatedAt: START,
+        publishedAt: null,
+      },
+      live: null,
+      checks: [{ code: 'ranked-without-fallback', severity: 'warn', path: 'config.fallback' }],
+      blockedFields: [],
+      usedOn: [],
+      versions: [{ id: VERSION_ID, versionNo: 1, updatedAt: START, publishedAt: null }],
+    };
+    const at = (action = '') =>
+      `/storefront/admin/showcases/${SHOWCASE_ID}${action === '' ? '' : `/${action}`}`;
+    const review = { versionId: VERSION_ID, updatedAt: START.toString() };
+
+    it('routes each admin action to its use case and answers the detail, never cached', async () => {
+      await boot();
+      const session = adminSession();
+      next = ok(showcaseView);
+      const created = await call('post', '/storefront/admin/showcases', session, {
+        internalName: 'Home deals',
+        content: 'product',
+      });
+      expect(created.status).toBe(201);
+      expect(created.headers['cache-control']).toBe('no-store');
+      expect(created.body).toMatchObject({
+        id: SHOWCASE_ID,
+        status: 'draft',
+        startsAt: null,
+        draft: { id: VERSION_ID, updatedAt: START.toString() },
+      });
+      expect((await call('get', at(), session)).status).toBe(200);
+      const draftBody = { config: { title: 'Summer picks' }, pinned: [] };
+      expect((await call('put', at(), session, draftBody)).status).toBe(200);
+      expect((await call('post', at('publish'), session, review)).status).toBe(200);
+      expect((await call('post', at('pause'), session)).status).toBe(200);
+      expect((await call('post', at('resume'), session)).status).toBe(200);
+      const window = { startsAt: null, endsAt: START.add({ hours: 2 }).toString() };
+      expect((await call('put', at('window'), session, window)).status).toBe(200);
+      expect((await call('post', at('archive'), session)).status).toBe(200);
+      expect((await call('post', at('duplicate'), session)).status).toBe(201);
+      expect(calls).toEqual([
+        { name: 'create-showcase', input: { internalName: 'Home deals', content: 'product' } },
+        { name: 'view-showcase', input: { showcase: SHOWCASE_ID } },
+        { name: 'update-showcase', input: { showcase: SHOWCASE_ID, body: draftBody } },
+        { name: 'publish-showcase', input: { showcase: SHOWCASE_ID, body: review } },
+        { name: 'pause-showcase', input: { showcase: SHOWCASE_ID } },
+        { name: 'resume-showcase', input: { showcase: SHOWCASE_ID } },
+        { name: 'window-showcase', input: { showcase: SHOWCASE_ID, body: window } },
+        { name: 'archive-showcase', input: { showcase: SHOWCASE_ID } },
+        { name: 'duplicate-showcase', input: { showcase: SHOWCASE_ID } },
+      ]);
+    });
+
+    it('hands the list query to the use case and answers the page and the counts', async () => {
+      await boot();
+      const session = adminSession();
+      next = ok({
+        items: [],
+        total: 0,
+        page: 1,
+        pageSize: 25,
+        paging: 'pages',
+        hasNext: false,
+        view: 'all',
+      });
+      const list = await call('get', '/storefront/admin/showcases?content=brand&q=deal', session);
+      expect(list.status).toBe(200);
+      expect(list.body).toMatchObject({ items: [], total: 0, view: 'all' });
+      next = ok({ all: 1, draft: 1, scheduled: 0, live: 0, paused: 0, ended: 0, archived: 0 });
+      const counts = await call('get', '/storefront/admin/showcases/counts', session);
+      expect(counts.body).toEqual({
+        counts: { all: 1, draft: 1, scheduled: 0, live: 0, paused: 0, ended: 0, archived: 0 },
+      });
+      expect(calls.map((c) => c.name)).toEqual(['list-showcases', 'count-showcases']);
+      expect(calls[0]!.input).toEqual({ query: { content: 'brand', q: 'deal' } });
+    });
+
+    it('refuses the unsafe routes without CSRF or from another origin, and a stray field', async () => {
+      await boot();
+      const session = adminSession();
+      for (const [method, path, body] of [
+        ['post', '/storefront/admin/showcases', { internalName: 'x', content: 'brand' }],
+        ['put', at(), { config: {} }],
+        ['post', at('publish'), review],
+        ['post', at('pause'), undefined],
+        ['post', at('archive'), undefined],
+      ] as const) {
+        expect((await call(method, path, { cookie: session.cookie }, body)).status).toBe(403);
+        expect(
+          (await call(method, path, { ...session, origin: 'https://evil.example' }, body)).status,
+        ).toBe(403);
+      }
+      const extra = await call('post', at('publish'), session, { ...review, force: true });
+      expect(extra.status).toBe(400);
+      expect(extra.body).toMatchObject({
+        details: { fields: [{ path: 'force', code: 'unknown-field' }] },
+      });
+      const stray = await call('put', at(), session, { config: {}, html: '<b>' });
+      expect(stray.status).toBe(400);
+      expect(calls).toEqual([]);
+    });
+
+    it('answers a blocked publish with the checks that block it', async () => {
+      await boot();
+      const session = adminSession();
+      const checks = [{ code: 'title-claims-percent', severity: 'block', path: 'config.title' }];
+      next = err({ code: 'storefront.showcase-checks-failed', checks });
+      const refused = await call('post', at('publish'), session, review);
+      expect(refused.body).toEqual({
+        statusCode: 409,
+        code: 'storefront.showcase-checks-failed',
+        details: { checks },
+      });
+      next = err({ code: 'storefront.showcase-not-found' });
+      expect((await call('get', at(), session)).status).toBe(404);
+      next = err({ code: 'storefront.showcase-in-use' });
+      expect((await call('post', at('archive'), session)).status).toBe(409);
     });
   });
 

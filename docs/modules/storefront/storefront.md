@@ -493,3 +493,46 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   terms that wait for the lawyer.
   Deferred (register `docs/future-enhancements`): the same neutral wording in the other buyer
   texts that still say "halal" (cart, seller page certificate panes, assistant).
+
+## Showcases (phase 1 PR 1: tables, lifecycle and page link, 22 Dec 2026)
+
+Design: `design/storefront/showcases/showcases-design-fa.html` (v5; john said «ساخت» 22 Dec).
+One library of product, brand and category displays («ویترین»), set up once in the admin CMS and
+placed on pages. A page holds only a `showcase` module with `{ showcaseId }`; what it shows is the
+showcase's live version. Migration `20261222050000_storefront_showcases`.
+
+- Tables: `showcases` (state `draft | live | paused | archived`, window, `live_version_id`,
+  `draft_version_id`, `state_counter` that rises on every change buyers see, for their cache key),
+  `showcase_versions` (closed `config` JSON, at most 16 KB, its `layout` and `source_kind` copied
+  into checked columns; at most 500 per showcase), `showcase_version_items` (chosen, pinned and
+  excluded ids as rows, not JSON) and `showcase_placements` (the projection of the pages'
+  `showcase` modules, draft and published, rewritten in the page's own unit). Composite keys keep
+  every row in its Market, and a placement row names its own page's version.
+- The one draft is changed in place; a publish freezes it (a trigger refuses any later change to
+  the version or its items). Scheduled and ended are derived from the window, never stored.
+- Admin routes under `storefront/admin/showcases`: list and counts (views, `q`, `content`,
+  `layout`, `used`), create, view (draft, live, checks, blocked-word fields, "Used on", versions),
+  replace draft, duplicate, publish (names the reviewed draft version and its `updatedAt`; the
+  draft changes in place, so a save after the review is refused), pause, resume, window,
+  archive. Keys `STOREFRONT_SHOWCASE_READ`, `_EDIT`, `_PAUSE`, `_PUBLISH` (protected: publish,
+  resume, window, archive). Pause acts at once. Every change is audited.
+- A publish is refused while a check blocks it: a title or subtitle that claims a percentage,
+  "cheapest" or an end time, or names a certification (certification's own `matchClaimTerms` over
+  the Market's claim terms; unavailable blocks the publish); a custom colour (only `#RRGGBB`) whose text is below 4.5:1;
+  fewer hand-picked items than the minimum. Site blocked words are a warning only.
+- Settings are closed per content type: products take every layout but tile row, filters, card
+  details, a per-seller limit and a fallback source; brands and categories take tile row (and
+  categories grid). A ranked list needs a best-seller source and keeps the rank order (no pins).
+- Pages: at most 8 showcases on one page version (the add route answers
+  `storefront.page-showcases-full`; a trigger repeats the cap). A page change refuses a showcase
+  that is missing, of another Market or archived; the home `categories` slot takes only a category
+  showcase (it replaces the category strip). An archive is refused while a published page shows
+  the showcase (`storefront.showcase-in-use`); an archived page holds no placement rows.
+- Not in this PR: the buyer read (`search` builds the products from the live version, fallback,
+  de-dup and health columns; phase 1 PR 3), the admin screens with the super list's export and
+  saved filters (phase 2), custom-title translations (phase 2, needs a `showcase.` key prefix in
+  languages), the buyer site (phases 3 and 4). Item ids are not checked against catalog here;
+  the buyer read drops ids that are not live.
+- Future (register `docs/future-enhancements/items/FE-20261222-showcase-*.json`): RRP price,
+  sponsored showcases, rank windows under 24 hours, A/B tests and customer groups, the four-image
+  card, seller showcases.

@@ -1,5 +1,6 @@
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
 import { CatalogModule } from '../catalog';
+import { CertificationModule } from '../certification';
 import { changeTrailProvider, IdentityModule } from '../identity';
 import { LanguagesModule } from '../languages';
 import { ListsModule, registerLists } from '../lists';
@@ -153,6 +154,20 @@ import { UpdateStorefrontPopupDraft } from './application/use-cases/update-popup
 import { ViewStorefrontPopup } from './application/use-cases/view-popup.use-case';
 import { ViewPublishedStorefrontPopup } from './application/use-cases/view-published-popup.use-case';
 import { POPUP_REPOSITORY } from './application/ports/popup.repository';
+import { SHOWCASE_REPOSITORY } from './application/ports/showcase.repository';
+import { SHOWCASE_CLAIM_TERMS } from './application/ports/showcase-claim-terms';
+import { ArchiveStorefrontShowcase } from './application/use-cases/archive-showcase.use-case';
+import { ChangeStorefrontShowcaseWindow } from './application/use-cases/change-showcase-window.use-case';
+import { CountStorefrontShowcases } from './application/use-cases/count-showcases.use-case';
+import { CreateStorefrontShowcase } from './application/use-cases/create-showcase.use-case';
+import { DuplicateStorefrontShowcase } from './application/use-cases/duplicate-showcase.use-case';
+import { ListStorefrontShowcases } from './application/use-cases/list-showcases.use-case';
+import { PauseStorefrontShowcase } from './application/use-cases/pause-showcase.use-case';
+import { PublishStorefrontShowcase } from './application/use-cases/publish-showcase.use-case';
+import { ResumeStorefrontShowcase } from './application/use-cases/resume-showcase.use-case';
+import { UpdateStorefrontShowcaseDraft } from './application/use-cases/update-showcase-draft.use-case';
+import { ViewStorefrontShowcase } from './application/use-cases/view-showcase.use-case';
+import { AdminShowcaseController } from './presentation/admin-showcase.controller';
 import { AdminPopupController } from './presentation/admin-popup.controller';
 import { STOREFRONT_FACADE, STOREFRONT_PERMISSIONS } from './contracts';
 import { STOREFRONT_AUDIT_ACTIONS } from './domain/audit';
@@ -171,6 +186,8 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['pages', PAGE_REPOSITORY],
   ['slides', SLIDE_REPOSITORY],
   ['popups', POPUP_REPOSITORY],
+  ['showcases', SHOWCASE_REPOSITORY],
+  ['claimTerms', SHOWCASE_CLAIM_TERMS],
   ['targets', SLIDE_TARGETS],
   ['offers', POPUP_OFFERS],
   ['terms', POPUP_TERMS],
@@ -363,12 +380,20 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
  * their own modules' routes.
  */
 @Module({
-  imports: [CatalogModule, SellersModule, IdentityModule, ListsModule, LanguagesModule],
+  imports: [
+    CatalogModule,
+    CertificationModule,
+    SellersModule,
+    IdentityModule,
+    ListsModule,
+    LanguagesModule,
+  ],
   controllers: [
     AdminStorefrontController,
     AdminNavigationController,
     AdminSlideController,
     AdminPopupController,
+    AdminShowcaseController,
     AdminSlideImageController,
     AdminSiteLogoController,
     AdminAppearanceLookController,
@@ -454,6 +479,17 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
       UpdateStorefrontPopupDraft,
       ViewStorefrontPopup,
       ViewPublishedStorefrontPopup,
+      ArchiveStorefrontShowcase,
+      ChangeStorefrontShowcaseWindow,
+      CountStorefrontShowcases,
+      CreateStorefrontShowcase,
+      DuplicateStorefrontShowcase,
+      ListStorefrontShowcases,
+      PauseStorefrontShowcase,
+      PublishStorefrontShowcase,
+      ResumeStorefrontShowcase,
+      UpdateStorefrontShowcaseDraft,
+      ViewStorefrontShowcase,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     registerSubscriptionsFrom('storefront', [SyncInfoPageTexts], (sync: SyncInfoPageTexts) =>
       infoPageTextsSubscriptions(sync),

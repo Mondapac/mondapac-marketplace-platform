@@ -1,0 +1,207 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import type {
+  ShowcaseListPage,
+  ShowcaseListRowView,
+} from '../application/use-cases/list-showcases.use-case';
+import type {
+  ShowcaseDetailView,
+  ShowcaseSummaryView,
+  ShowcaseVersionView,
+} from '../application/use-cases/view-showcase.use-case';
+
+// Bodies of the admin showcase routes (design v5). A showcase's settings are data: plain texts,
+// closed lists of choices, ids and colours; nothing in them is a URL or markup.
+
+const STATUSES = ['draft', 'scheduled', 'live', 'paused', 'ended', 'archived'];
+const CONTENTS = ['product', 'brand', 'category'];
+
+const iso = (value: { toString(): string } | null): string | null =>
+  value === null ? null : value.toString();
+
+export class ShowcaseSummaryBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: CONTENTS, description: 'Chosen on create; never changes.' })
+  content!: string;
+  @ApiProperty() internalName!: string;
+  @ApiProperty({
+    enum: STATUSES,
+    description: 'scheduled and ended follow from the window and the clock.',
+  })
+  status!: string;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) startsAt!: string | null;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) endsAt!: string | null;
+  @ApiProperty() hasDraft!: boolean;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+
+export class ShowcaseListRowBody extends ShowcaseSummaryBody {
+  @ApiProperty({ nullable: true, type: String }) layout!: string | null;
+  @ApiProperty({ nullable: true, type: String }) sourceKind!: string | null;
+  @ApiProperty({ description: 'Pages whose published version shows it.' })
+  publishedPages!: number;
+  @ApiProperty({ description: 'Pages whose draft holds it.' }) draftPages!: number;
+}
+
+export class ShowcaseListBody {
+  @ApiProperty({ type: [ShowcaseListRowBody] }) items!: ShowcaseListRowBody[];
+  @ApiProperty({ nullable: true, type: Number, description: 'Null with prev-next paging.' })
+  total!: number | null;
+  @ApiProperty() page!: number;
+  @ApiProperty() pageSize!: number;
+  @ApiProperty({ enum: ['pages', 'prev-next'] }) paging!: string;
+  @ApiProperty() hasNext!: boolean;
+  @ApiProperty({ enum: ['all', ...STATUSES] }) view!: string;
+}
+
+export class ShowcaseCountsBody {
+  @ApiProperty({
+    type: Object,
+    description: 'all, draft, scheduled, live, paused, ended and archived.',
+  })
+  counts!: Record<string, number>;
+}
+
+export class ShowcaseVersionBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() versionNo!: number;
+  @ApiProperty({
+    type: Object,
+    nullable: true,
+    description:
+      '{ title, subtitle, icon, showAll, source, filters, order, layout, limit, rows, card, ' +
+      'colour, perSellerLimit, fallback }; null when the stored settings no longer pass the schema.',
+  })
+  config!: object | null;
+  @ApiProperty({
+    type: Object,
+    description: '{ chosen: uuid[], pinned: uuid[], excluded: uuid[] }',
+  })
+  items!: object;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) publishedAt!: string | null;
+}
+
+export class ShowcaseDetailBody extends ShowcaseSummaryBody {
+  @ApiProperty({ type: ShowcaseVersionBody, nullable: true }) draft!: ShowcaseVersionBody | null;
+  @ApiProperty({ type: ShowcaseVersionBody, nullable: true }) live!: ShowcaseVersionBody | null;
+  @ApiProperty({
+    type: [Object],
+    description: '{ code, severity: block | warn, path }: a block check stops a publish.',
+  })
+  checks!: object[];
+  @ApiProperty({
+    type: [String],
+    description: 'Fields of the draft with a blocked word (a warning; the draft is saved).',
+  })
+  blockedFields!: string[];
+  @ApiProperty({
+    type: [Object],
+    description: '{ pageId, path, title, slot, position, state: draft | published, enabled }',
+  })
+  usedOn!: object[];
+  @ApiProperty({
+    type: [Object],
+    description: 'Newest first: { id, versionNo, updatedAt, publishedAt }',
+  })
+  versions!: object[];
+}
+
+export class ShowcaseCreateRequest {
+  @ApiProperty() internalName!: string;
+  @ApiProperty({ enum: CONTENTS }) content!: string;
+}
+
+export class ShowcaseDraftRequest {
+  @ApiPropertyOptional() internalName?: string;
+  @ApiProperty({ type: Object, description: 'The whole settings object.' }) config!: object;
+  @ApiPropertyOptional({ type: [String] }) chosen?: string[];
+  @ApiPropertyOptional({ type: [String] }) pinned?: string[];
+  @ApiPropertyOptional({ type: [String] }) excluded?: string[];
+  @ApiPropertyOptional({
+    type: Object,
+    description: '{ startsAt, endsAt } (ISO instants or null); only before the first publish.',
+  })
+  window?: object;
+}
+
+export class ShowcasePublishRequest {
+  @ApiProperty({ format: 'uuid', description: 'The draft version the admin reviewed.' })
+  versionId!: string;
+  @ApiProperty({
+    format: 'date-time',
+    description: "The draft's updatedAt as the admin saw it; a draft saved since is refused.",
+  })
+  updatedAt!: string;
+}
+
+export class ShowcaseWindowRequest {
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) startsAt!: string | null;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) endsAt!: string | null;
+}
+
+export function showcaseSummaryBody(view: ShowcaseSummaryView): ShowcaseSummaryBody {
+  return {
+    id: view.id,
+    content: view.content,
+    internalName: view.internalName,
+    status: view.status,
+    startsAt: iso(view.startsAt),
+    endsAt: iso(view.endsAt),
+    hasDraft: view.hasDraft,
+    updatedAt: view.updatedAt.toString(),
+  };
+}
+
+function rowBody(view: ShowcaseListRowView): ShowcaseListRowBody {
+  return {
+    ...showcaseSummaryBody(view),
+    layout: view.layout,
+    sourceKind: view.sourceKind,
+    publishedPages: view.publishedPages,
+    draftPages: view.draftPages,
+  };
+}
+
+export function showcaseListBody(page: ShowcaseListPage): ShowcaseListBody {
+  return {
+    items: page.items.map(rowBody),
+    total: page.total,
+    page: page.page,
+    pageSize: page.pageSize,
+    paging: page.paging,
+    hasNext: page.hasNext,
+    view: page.view,
+  };
+}
+
+function versionBody(version: ShowcaseVersionView): ShowcaseVersionBody {
+  return {
+    id: version.id,
+    versionNo: version.versionNo,
+    config: version.config,
+    items: {
+      chosen: [...version.items.chosen],
+      pinned: [...version.items.pinned],
+      excluded: [...version.items.excluded],
+    },
+    updatedAt: version.updatedAt.toString(),
+    publishedAt: iso(version.publishedAt),
+  };
+}
+
+export function showcaseDetailBody(view: ShowcaseDetailView): ShowcaseDetailBody {
+  return {
+    ...showcaseSummaryBody(view),
+    draft: view.draft === null ? null : versionBody(view.draft),
+    live: view.live === null ? null : versionBody(view.live),
+    checks: view.checks.map((check) => ({ ...check })),
+    blockedFields: [...view.blockedFields],
+    usedOn: view.usedOn.map((use) => ({ ...use })),
+    versions: view.versions.map((v) => ({
+      id: v.id,
+      versionNo: v.versionNo,
+      updatedAt: v.updatedAt.toString(),
+      publishedAt: iso(v.publishedAt),
+    })),
+  };
+}

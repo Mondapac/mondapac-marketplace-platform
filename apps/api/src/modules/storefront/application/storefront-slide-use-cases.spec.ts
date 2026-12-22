@@ -40,6 +40,7 @@ import { ViewStorefrontSlide } from './use-cases/view-slide.use-case';
 import { ViewStorefrontSlideOrder } from './use-cases/view-slide-order.use-case';
 import type { SlideOrderView } from './slide-order-flow';
 import { MemorySlideImageStore } from './slide-images/memory-slide-image-store';
+import { InMemoryShowcases } from './testing/in-memory-showcases';
 
 // The slide library use cases in memory on both Market fixtures, behind a gate that grants each
 // actor only its own keys: a reader sees slides; an editor also creates, changes, restores,
@@ -152,6 +153,8 @@ describe.each([
       outbox: undefined as never,
       pageTranslations: undefined as never,
       popups: undefined as never,
+      showcases: new InMemoryShowcases(),
+      claimTerms: undefined as never,
       offers: undefined as never,
       terms: undefined as never,
       blockedWords: { termsFor: () => blockedTerms },

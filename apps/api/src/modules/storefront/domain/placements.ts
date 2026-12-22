@@ -1,5 +1,6 @@
 import { at, isRecord, problem, type Problems } from './fields';
 import { isModuleKey, parseModuleConfig, type ModuleConfig, type ModuleKey } from './modules';
+import { MAX_SHOWCASES_PER_PAGE } from './showcases';
 import {
   MAX_MODULES_PER_SLOT,
   type DefaultPlacement,
@@ -28,6 +29,8 @@ export type PlacementFailure =
   | { readonly code: 'storefront.placement-not-found' }
   /** The slot already holds its maximum number of modules. */
   | { readonly code: 'storefront.slot-full' }
+  /** The page already holds {@link MAX_SHOWCASES_PER_PAGE} showcases. */
+  | { readonly code: 'storefront.page-showcases-full' }
   | { readonly code: 'validation.failed'; readonly fields: Problems };
 
 type Change =
@@ -222,6 +225,9 @@ export function addPlacement(
   }
   if (problems.length > 0 || !parsed.ok) return invalid(problems);
   if (current.length >= maxOf(slot)) return failed({ code: 'storefront.slot-full' });
+  if (input.module === 'showcase' && showcaseRefs(placements).length >= MAX_SHOWCASES_PER_PAGE) {
+    return failed({ code: 'storefront.page-showcases-full' });
+  }
   const next = [...current];
   next.splice(position as number, 0, {
     id,
@@ -411,4 +417,27 @@ function holdsPlaceholder(value: unknown, depth = 0): boolean {
   if (isRecord(value))
     return Object.values(value).some((entry) => holdsPlaceholder(entry, depth + 1));
   return false;
+}
+
+/** One `showcase` module of a version: where it sits and which showcase it names. */
+export interface ShowcaseRef {
+  readonly slotKey: string;
+  readonly index: number;
+  readonly placementId: string;
+  readonly showcaseId: string;
+  readonly enabled: boolean;
+}
+
+/** The `showcase` modules of a version, switched on or off, in slot order. */
+export function showcaseRefs(placements: Placements): ShowcaseRef[] {
+  const out: ShowcaseRef[] = [];
+  for (const [slotKey, list] of Object.entries(placements)) {
+    list.forEach((entry, index) => {
+      if (entry.module !== 'showcase') return;
+      const showcaseId = entry.config.showcaseId;
+      if (typeof showcaseId !== 'string') return;
+      out.push({ slotKey, index, placementId: entry.id, showcaseId, enabled: entry.enabled });
+    });
+  }
+  return out;
 }

@@ -51,6 +51,7 @@ import { ViewPublishedStorefrontNavigation } from './use-cases/view-published-na
 import { ViewPublishedStorefrontPage } from './use-cases/view-published-page.use-case';
 import { ViewServedPlacements } from './use-cases/view-served-placements.use-case';
 import { MemorySlideImageStore } from './slide-images/memory-slide-image-store';
+import { InMemoryShowcases } from './testing/in-memory-showcases';
 
 // The storefront use cases in memory on both Market fixtures, behind a gate that grants each
 // actor only its own keys: a content editor (read, edit, create, navigation edit) drafts pages
@@ -354,6 +355,8 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       pages,
       slides: new MemorySlides(),
       popups: undefined as never,
+      showcases: new InMemoryShowcases(),
+      claimTerms: undefined as never,
       offers: undefined as never,
       terms: undefined as never,
       blockedWords: { termsFor: () => blockedTerms },
@@ -1097,6 +1100,146 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
     });
     expect(await errorOf(run(CreateStorefrontPage, buyer, newPage))).toMatchObject({
       code: 'access.unauthenticated',
+    });
+  });
+  describe('showcases on pages (design v5, section 8)', () => {
+    const memory = () => deps.showcases as InMemoryShowcases;
+    const showcaseIn = async (
+      target: MarketContext,
+      n: number,
+      content: 'product' | 'brand' | 'category' = 'product',
+      state: 'draft' | 'live' | 'archived' = 'live',
+    ) => {
+      const showcaseId = id<'StorefrontShowcase'>(0x5c00 + n);
+      await memory().insertShowcase(target, {
+        id: showcaseId,
+        content,
+        internalName: `Showcase ${n}`,
+        state,
+        startsAt: null,
+        endsAt: null,
+        liveVersionId: null,
+        draftVersionId: null,
+        stateCounter: 0,
+        publishedAt: null,
+        createdAt: T0,
+        updatedAt: T0,
+      });
+      return showcaseId;
+    };
+    const showcaseModule = (showcaseId: string) => ({
+      module: 'showcase',
+      config: { showcaseId },
+    });
+    const addTo = (slot: string, showcaseId: string, page = 'home') =>
+      run(AddStorefrontModule, editor, { page, slot, body: showcaseModule(showcaseId) });
+
+    it('keeps the placement rows of the draft and published versions in step with the page', async () => {
+      const first = await showcaseIn(market, 1);
+      await value(addTo('main', first));
+      expect(memory().placements).toEqual([
+        expect.objectContaining({ showcaseId: first, versionState: 'draft', slotKey: 'main' }),
+      ]);
+      expect(await memory().isOnPublishedPage(market, first)).toBe(false);
+      await value(publish(admin, 'home'));
+      expect(memory().placements.map((p) => p.versionState)).toEqual(['published']);
+      expect(await memory().isOnPublishedPage(market, first)).toBe(true);
+      // The next draft starts from the published version: both hold it.
+      const second = await showcaseIn(market, 2);
+      await value(addTo('main', second));
+      expect(
+        memory()
+          .placements.map((p) => `${p.versionState}:${p.showcaseId === first ? 1 : 2}`)
+          .sort(),
+      ).toEqual(['draft:1', 'draft:2', 'published:1']);
+    });
+
+    it('refuses a showcase that is missing, of another Market or archived', async () => {
+      const otherMarket = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+      const foreign = await showcaseIn(otherMarket, 3);
+      const archived = await showcaseIn(market, 4, 'product', 'archived');
+      for (const [showcaseId, problem] of [
+        [id<'StorefrontShowcase'>(0x5cff), 'not-found'],
+        [foreign, 'not-found'],
+        [archived, 'archived'],
+      ] as const) {
+        const refused = (await errorOf(addTo('main', showcaseId))) as {
+          code: string;
+          fields: { path: string; code: string }[];
+        };
+        expect(refused.code).toBe('validation.failed');
+        expect(refused.fields.map((field) => field.code)).toEqual([problem]);
+        expect(refused.fields[0]!.path).toMatch(/^slots\.main\[\d+\]\.config\.showcaseId$/);
+      }
+      expect(memory().placements).toEqual([]);
+    });
+
+    it('puts only a category showcase in place of the home category strip', async () => {
+      const brands = await showcaseIn(market, 5, 'brand');
+      const categories = await showcaseIn(market, 6, 'category');
+      // The first change makes the draft (and its placement ids) from the template's defaults.
+      const home = await value<PageDetailView>(
+        run(AddStorefrontModule, editor, { page: 'home', slot: 'main', body: shelf }),
+      );
+      const strip = home.draft.placements.categories![0]!;
+      await value(
+        run(RemoveStorefrontModule, editor, {
+          page: 'home',
+          slot: 'categories',
+          placementId: strip.id,
+        }),
+      );
+      expect(await errorOf(addTo('categories', brands))).toEqual({
+        code: 'validation.failed',
+        fields: [
+          { path: 'slots.categories[0].config.showcaseId', code: 'needs-category-showcase' },
+        ],
+      });
+      await value(addTo('categories', categories));
+      expect(memory().placements).toEqual([
+        expect.objectContaining({ showcaseId: categories, slotKey: 'categories' }),
+      ]);
+    });
+
+    it('holds at most 8 showcases on one page', async () => {
+      for (let n = 0; n < 8; n += 1) await value(addTo('main', await showcaseIn(market, 0x10 + n)));
+      expect(await errorOf(addTo('main', await showcaseIn(market, 0x20)))).toEqual({
+        code: 'storefront.page-showcases-full',
+      });
+      expect(memory().placements).toHaveLength(8);
+    });
+
+    it('will not publish a page whose draft holds a showcase archived since', async () => {
+      const showcaseId = await showcaseIn(market, 7);
+      await value(addTo('main', showcaseId));
+      await memory().updateShowcase(
+        market,
+        showcaseId,
+        { state: 'archived' },
+        { at: T0, by: ADMIN },
+      );
+      const refused = await publish(admin, 'home');
+      const error = (refused.ok ? null : refused.error) as {
+        code: string;
+        fields: { code: string }[];
+      } | null;
+      expect(error?.code).toBe('validation.failed');
+      expect(error?.fields.map((field) => field.code)).toContain('archived');
+      // Other edits of the page still go through: a draft change checks only what it touches.
+      await value(run(AddStorefrontModule, editor, { page: 'home', slot: 'main', body: shelf }));
+    });
+
+    it('drops the rows of an archived page, so its showcases can be archived', async () => {
+      const created = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+      const pageId = created.id!;
+      const showcaseId = await showcaseIn(market, 8);
+      await value(addTo('main', showcaseId, pageId));
+      await value(publish(admin, pageId));
+      expect(await memory().isOnPublishedPage(market, showcaseId)).toBe(true);
+      await value(
+        run(ArchiveStorefrontPage, admin, { page: pageId, body: { redirectTo: '/offers' } }),
+      );
+      expect(memory().placements).toEqual([]);
     });
   });
 });
