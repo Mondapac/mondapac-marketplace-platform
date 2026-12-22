@@ -1140,6 +1140,10 @@ svg {
     gap: 8px;
     margin-top: 8px;
   }
+  .pl-swipe-nav button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
   .pl-swipe-nav button {
     min-height: 44px;
     min-width: 44px;

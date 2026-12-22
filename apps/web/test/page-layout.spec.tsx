@@ -348,3 +348,36 @@ describe('section backgrounds keep their contrast', () => {
     expect(css).toMatch(/\.pl-bg-brand\s*\{[^}]*var\(--sf-teal\)[^}]*var\(--sf-white\)/u);
   });
 });
+
+describe('the empty-search shelf', () => {
+  it('is titled Popular right now unless the admin gave a title', () => {
+    const shelf = (config: Record<string, unknown>) =>
+      homeFrom(
+        {
+          page: answer([{ id: 'p1', module: 'product-shelf', config }], null),
+          tree,
+          shelves: new Map([
+            [
+              'search/bestsellers?limit=12',
+              {
+                kind: 'ok',
+                body: { items: [{ offerId: 'o1', productId: 'p', name: 'Dates' }] },
+              },
+            ],
+          ]),
+        },
+        null,
+        null,
+        undefined,
+        { bestsellersTitle: 'Popular right now' },
+      ).sections;
+    const titles = (sections: ReturnType<typeof shelf>) =>
+      sections.map((s) => (s.kind === 'products' || s.kind === 'failed' ? s.title : undefined));
+    expect(titles(shelf({ source: { kind: 'bestsellers' }, limit: 12 }))).toContain(
+      'Popular right now',
+    );
+    expect(titles(shelf({ source: { kind: 'bestsellers' }, limit: 12, title: 'Mine' }))).toContain(
+      'Mine',
+    );
+  });
+});

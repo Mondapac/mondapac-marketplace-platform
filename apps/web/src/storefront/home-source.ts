@@ -484,6 +484,11 @@ export interface HomeFromOptions {
    * list of specials, so its shelf of specials is left out).
    */
   readonly skipShelfKinds?: readonly string[];
+  /**
+   * A title for a best sellers shelf the admin gave none, in place of "Best sellers" (an empty
+   * search shows that shelf as "Popular right now", so it is not read as a result).
+   */
+  readonly bestsellersTitle?: string;
 }
 
 const SELLERS_LIMIT_MAX = 12;
@@ -633,9 +638,16 @@ export function homeFrom(
         break;
       }
       case 'product-shelf': {
-        const plan = shelfPlan(m.config, categories, linked);
+        let plan = shelfPlan(m.config, categories, linked);
         if (plan === null) break;
         if (options.skipShelfKinds?.includes(plan.kind)) break;
+        if (
+          plan.kind === 'bestsellers' &&
+          options.bestsellersTitle !== undefined &&
+          textOf(m.config.title, 80) === undefined
+        ) {
+          plan = { ...plan, title: options.bestsellersTitle };
+        }
         const read = reads.shelves.get(plan.path);
         const cards = read?.kind === 'ok' ? cardsOf(read.body, categories.departments, photo) : [];
         if (cards.length > 0) {

@@ -139,7 +139,13 @@ async function readPageSections(
           photo,
           media,
           brands,
-          { firstBannerIsHero: false, skipShelfKinds: SKIP_SHELVES[page] ?? [] },
+          {
+            firstBannerIsHero: false,
+            skipShelfKinds: SKIP_SHELVES[page] ?? [],
+            ...(page === 'search' && slot === 'no-results'
+              ? { bestsellersTitle: 'Popular right now' }
+              : {}),
+          },
         );
         return [slot, { sections: content.sections, layout: content.layout ?? null }] as const;
       }),
