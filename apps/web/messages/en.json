@@ -2581,5 +2581,22 @@
       "message-length": "Your message is too short. Tell us a little more.",
       "other": "Check this field."
     }
+  },
+  "page-preview": {
+    "label": "Preview",
+    "draft": "Draft: buyers do not see this version yet.",
+    "published": "Published: what buyers see now.",
+    "links": "Links in this preview open the live site.",
+    "draft-showcases": "{count, plural, one {# draft showcase} other {# draft showcases}}: shown here, but buyers will not see {count, plural, one {it} other {them}} until {count, plural, one {it is} other {they are}} published.",
+    "hidden-showcase": "{name} ({status}): buyers see nothing here.",
+    "status": {
+      "scheduled": "not showing now",
+      "ended": "ended",
+      "paused": "paused",
+      "archived": "archived"
+    },
+    "ended-title": "This preview has ended",
+    "ended-body": "A preview link works once and for 15 minutes. Close this window and choose Preview again in the page editor.",
+    "failed": "The preview could not be loaded. Try again in a moment."
   }
 }

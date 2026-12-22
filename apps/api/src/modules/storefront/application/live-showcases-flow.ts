@@ -107,7 +107,7 @@ export async function allLiveShowcases(
 }
 
 /** The live ones of `showcases` with their live version, in the given order (inside a unit). */
-async function liveOf(
+export async function liveOf(
   deps: StorefrontDependencies,
   context: CallContext,
   showcases: readonly ShowcaseRecord[],

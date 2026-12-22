@@ -1,0 +1,236 @@
+'use client';
+
+import {
+  Banner,
+  Button,
+  PreviewModal,
+  SegmentedControl,
+  Spinner,
+  type PreviewSize,
+} from '@mondapac/ui';
+import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useCallback, useRef, useState } from 'react';
+import { callApi } from '../../api/client.ts';
+import { detailRef, pageApiPath, type PageDetail } from './page-types.ts';
+
+export type PreviewVersion = 'draft' | 'published';
+
+const SIZES: readonly PreviewSize[] = ['desktop', 'tablet', 'mobile'];
+
+/** The API's answer: a one-time address on the buyer site (15 minutes, one use). */
+interface PreviewLink {
+  readonly url: string;
+  readonly expiresAt: string;
+  readonly version: PreviewVersion;
+  readonly versionNo: number;
+}
+
+type Load =
+  | { readonly state: 'loading' }
+  | { readonly state: 'ready'; readonly url: string }
+  | { readonly state: 'failed'; readonly reason: 'unavailable' | 'not-available' | 'other' };
+
+export const previewPath = (page: string): string => `${pageApiPath(page)}/preview`;
+
+/**
+ * The pages the buyer site's preview route draws (the API decides too): landing pages, the home
+ * page and the information pages. Other system pages draw a list (a category, search) and have no
+ * preview yet.
+ */
+export const canPreviewPage = (page: PageDetail): boolean =>
+  page.status !== 'archived' &&
+  (page.kind === 'dynamic' || page.systemKey === 'home' || page.templateKey === 'system.info');
+
+/** The versions there are to preview: the draft (when there is one) and what buyers see. */
+export function previewVersions(page: PageDetail): PreviewVersion[] {
+  const versions: PreviewVersion[] = [];
+  if (page.hasDraft && page.draft.versionNo !== null) versions.push('draft');
+  if (page.publishedVersionNo !== null) versions.push('published');
+  return versions;
+}
+
+/**
+ * Only an address of the buyer site is framed or opened: http(s), with no user part. The admin's
+ * Content-Security-Policy frame-src (PANEL_STOREFRONT_ORIGIN) decides which origin may load.
+ */
+export function previewUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    if (url.username !== '' || url.password !== '') return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Preview, a secondary button beside Publish (page editor design section 6): the real buyer site in
+ * a frame at Desktop, Tablet or Phone width, of the draft or the published version. Each opening,
+ * each change of version and Open in new tab asks the API for a new one-time link: a link works
+ * once and for 15 minutes, so it is never reused.
+ */
+export function PagePreview({
+  page,
+  csrfToken,
+}: {
+  readonly page: PageDetail;
+  readonly csrfToken: string;
+}) {
+  const t = useTranslations('content.pages.preview');
+  const router = useRouter();
+  const versions = previewVersions(page);
+  const [open, setOpen] = useState(false);
+  const [version, setVersion] = useState<PreviewVersion>(versions[0] ?? 'published');
+  const [load, setLoad] = useState<Load>({ state: 'loading' });
+  const [tabProblem, setTabProblem] = useState(false);
+  // Only the latest request draws: a slow answer for an earlier version is dropped.
+  const latest = useRef(0);
+  const ref = detailRef(page);
+
+  const mint = useCallback(
+    async (chosen: PreviewVersion): Promise<string | (Load & { state: 'failed' }) | null> => {
+      const result = await callApi<PreviewLink>(
+        'POST',
+        previewPath(ref),
+        { version: chosen },
+        csrfToken,
+      );
+      if (result.ok) {
+        const url = previewUrl(result.body.url);
+        return url ?? { state: 'failed', reason: 'other' };
+      }
+      if (result.failure.status === 401) {
+        router.replace('/session-ended');
+        return null;
+      }
+      if (result.failure.code === 'storefront.preview-unavailable') {
+        return { state: 'failed', reason: 'unavailable' };
+      }
+      if (result.failure.code === 'storefront.preview-not-available') {
+        return { state: 'failed', reason: 'not-available' };
+      }
+      return { state: 'failed', reason: 'other' };
+    },
+    [csrfToken, ref, router],
+  );
+
+  const show = useCallback(
+    async (chosen: PreviewVersion) => {
+      const call = ++latest.current;
+      setVersion(chosen);
+      setTabProblem(false);
+      setLoad({ state: 'loading' });
+      const answer = await mint(chosen);
+      if (call !== latest.current || answer === null) return;
+      setLoad(typeof answer === 'string' ? { state: 'ready', url: answer } : answer);
+    },
+    [mint],
+  );
+
+  async function openInNewTab() {
+    setTabProblem(false);
+    // Opened at once, inside the press, so no popup blocker stops it; the address follows.
+    const tab = window.open('about:blank', '_blank');
+    if (tab === null) {
+      setTabProblem(true);
+      return;
+    }
+    tab.opener = null;
+    const answer = await mint(version);
+    if (typeof answer === 'string') {
+      tab.location.replace(answer);
+    } else {
+      tab.close();
+      if (answer !== null) setTabProblem(true);
+    }
+  }
+
+  function close() {
+    latest.current += 1;
+    setOpen(false);
+  }
+
+  if (!canPreviewPage(page) || versions.length === 0) return null;
+
+  return (
+    <>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setOpen(true);
+          void show(versions[0] ?? 'published');
+        }}
+      >
+        {t('open')}
+      </Button>
+      {open ? (
+        <PreviewModal<PreviewSize>
+          open
+          onClose={close}
+          title={t('title', { title: page.title })}
+          devices={SIZES}
+          labels={{
+            desktop: t('desktop'),
+            tablet: t('tablet'),
+            mobile: t('phone'),
+            device: t('device'),
+            close: t('close'),
+          }}
+          toolbar={
+            <>
+              {versions.length > 1 ? (
+                <SegmentedControl
+                  label={t('version')}
+                  value={version}
+                  options={versions.map((each) => ({ value: each, label: t(each) }))}
+                  onChange={(value) => void show(value as PreviewVersion)}
+                />
+              ) : (
+                <span className="text-sm text-fg-muted">{t(`only-${version}`)}</span>
+              )}
+              <Button variant="secondary" onClick={() => void openInNewTab()}>
+                {t('new-tab')}
+              </Button>
+            </>
+          }
+          unsavedNote={tabProblem ? undefined : t('one-use')}
+        >
+          {(size) => (
+            <div className="flex flex-col gap-3">
+              {tabProblem ? <Banner tone="critical">{t('new-tab-failed')}</Banner> : null}
+              {load.state === 'loading' ? (
+                <p
+                  role="status"
+                  className="m-0 flex h-[70dvh] items-center justify-center gap-2 text-sm text-fg-muted"
+                >
+                  <Spinner />
+                  {t('loading')}
+                </p>
+              ) : load.state === 'failed' ? (
+                <Banner tone={load.reason === 'not-available' ? 'info' : 'critical'}>
+                  {t(`failed-${load.reason}`)}
+                </Banner>
+              ) : (
+                <iframe
+                  // A new link draws a new frame; a change of size keeps the frame (the link is spent).
+                  key={load.url}
+                  src={load.url}
+                  title={t('frame', {
+                    title: page.title,
+                    size: t(size === 'mobile' ? 'phone' : size),
+                  })}
+                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                  referrerPolicy="no-referrer"
+                  className="block h-[70dvh] w-full rounded-md border border-line bg-surface"
+                />
+              )}
+            </div>
+          )}
+        </PreviewModal>
+      ) : null}
+    </>
+  );
+}

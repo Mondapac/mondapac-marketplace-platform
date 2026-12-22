@@ -1,0 +1,468 @@
+import { parseId, Temporal } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  SequenceIdGenerator,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
+import type { AuditWriter } from '../../../platform/audit/audit-writer';
+import type { AccessDeclaration } from '../../../platform/authz';
+import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
+import { loadMarketConfigs } from '../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { STOREFRONT_PAGE_READ } from '../contracts/permissions';
+import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
+import { defaultConfig, NO_ITEMS, storedConfig } from '../domain/showcases';
+import { RandomPagePreviewTokens } from '../infrastructure/random-page-preview-tokens';
+import type { PagePreviewDependencies } from './page-preview-flow';
+import type { PageRecord, VersionRecord } from './ports/page.repository';
+import type { PagePreviewRecord, PagePreviewRepository } from './ports/page-preview.repository';
+import { InMemoryShowcases } from './testing/in-memory-showcases';
+import { RedeemStorefrontPagePreview } from './use-cases/redeem-page-preview.use-case';
+import { StartStorefrontPagePreview } from './use-cases/start-page-preview.use-case';
+
+// The page preview (page editor PR 1.1) in memory on both Market fixtures: who may make a link,
+// which pages and versions it shows, that it is spent once, expires after 15 minutes, dies with
+// the admin's session or permission, never crosses a Market, and draws the page's showcases (live
+// ones as buyers see them, a never-published draft from its draft, others only as a note).
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const T0 = Temporal.Instant.from('2026-12-22T00:00:00Z');
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value as Id<T>;
+};
+const READER = id<'Account'>(0x5e);
+const NOBODY = id<'Account'>(0x0b);
+const SESSION = id<'Session'>(0x61);
+const LANDING = id<'StorefrontPage'>(0xd1);
+const CATEGORY = id<'StorefrontPage'>(0xd3);
+const DRAFT = id<'StorefrontPageVersion'>(0xd2);
+const PUBLISHED = id<'StorefrontPageVersion'>(0xd4);
+const LIVE_SHOWCASE = id<'StorefrontShowcase'>(0xa1);
+const DRAFT_SHOWCASE = id<'StorefrontShowcase'>(0xa2);
+const PAUSED_SHOWCASE = id<'StorefrontShowcase'>(0xa3);
+const ACTIONS = new Set<string>(STOREFRONT_AUDIT_ACTIONS.map((a) => a.action));
+
+class RecordingAudit implements AuditWriter {
+  readonly entries: AuditEntry[] = [];
+  record(_context: CallContext, entry: AuditEntry): Promise<void> {
+    if (!ACTIONS.has(entry.action)) throw new Error(`audit: unknown action ${entry.action}`);
+    this.entries.push(entry);
+    return Promise.resolve();
+  }
+}
+
+/** The links in memory, kept apart per Market like the table. */
+class InMemoryPreviews implements PagePreviewRepository {
+  readonly rows: (PagePreviewRecord & { marketId: string; hash: string })[] = [];
+  add(market: MarketContext, record: PagePreviewRecord, tokenHash: Uint8Array) {
+    this.rows.push({
+      ...record,
+      marketId: market.marketId,
+      hash: Buffer.from(tokenHash).toString('hex'),
+    });
+    return Promise.resolve();
+  }
+  redeem(market: MarketContext, tokenHash: Uint8Array, at: Temporal.Instant) {
+    const hash = Buffer.from(tokenHash).toString('hex');
+    const index = this.rows.findIndex(
+      (row) =>
+        row.marketId === market.marketId &&
+        row.hash === hash &&
+        row.redeemedAt === null &&
+        Temporal.Instant.compare(row.expiresAt, at) > 0,
+    );
+    if (index < 0) return Promise.resolve(null);
+    const spent = { ...this.rows[index]!, redeemedAt: at };
+    this.rows[index] = spent;
+    return Promise.resolve(spent);
+  }
+}
+
+const page = (over: Partial<PageRecord> & Pick<PageRecord, 'id'>): PageRecord => ({
+  kind: 'dynamic',
+  systemKey: null,
+  slug: 'eid-gifts',
+  templateKey: 'campaign-landing',
+  title: 'Eid gifts',
+  seo: {},
+  linked: null,
+  startsAt: null,
+  endsAt: null,
+  archivedAt: null,
+  archivedRedirect: null,
+  createdAt: T0,
+  updatedAt: T0,
+  ...over,
+});
+
+const showcaseModule = (n: number, showcaseId: string) => ({
+  id: `pl-${n}`,
+  module: 'showcase',
+  enabled: true,
+  config: { showcaseId },
+});
+
+const version = (over: Partial<VersionRecord> & Pick<VersionRecord, 'id'>): VersionRecord => ({
+  pageId: LANDING,
+  versionNo: 2,
+  state: 'draft',
+  placements: {
+    hero: [
+      {
+        id: 'pl-0',
+        module: 'banner',
+        enabled: true,
+        config: { title: 'Eid gifts', image: { ref: 'campaign-default', alt: 'Eid gifts' } },
+      },
+    ],
+    main: [
+      showcaseModule(1, LIVE_SHOWCASE),
+      showcaseModule(2, DRAFT_SHOWCASE),
+      showcaseModule(3, PAUSED_SHOWCASE),
+    ],
+  },
+  settings: null,
+  createdAt: T0,
+  createdBy: READER,
+  updatedAt: T0,
+  updatedBy: READER,
+  editedBy: [READER],
+  publishedAt: null,
+  ...over,
+});
+
+describe.each([
+  ['AU', 'ZZ'],
+  ['ZZ', 'AU'],
+] as const)('page preview in market %s (other market %s)', (code, otherCode) => {
+  const market = testMarketContext(code, 'default');
+  const otherMarket = testMarketContext(otherCode, 'default');
+  const clock = new FixedClock(T0);
+  const gate = createUseCaseGate(markets, {
+    check: (context: CallContext, declaration: AccessDeclaration) => {
+      const actor = context.actor;
+      const held = actor.kind === 'authenticated' && actor.accountId === READER;
+      const rule = declaration.rule;
+      const allowed =
+        rule.kind !== 'permissions' || (held && rule.allOf.includes(STOREFRONT_PAGE_READ.key));
+      return Promise.resolve(
+        allowed ? { allowed: true } : { allowed: false, denial: { code: 'access.denied' } },
+      );
+    },
+  });
+  const adminIn = (target: MarketContext, accountId: Id<'Account'>) =>
+    testCallContext(
+      target,
+      testAuthenticatedActor(target, {
+        population: 'admin',
+        accountId,
+        sessionId: SESSION,
+        sellerId: null,
+      }),
+      `pp-${accountId.slice(-4)}-${target.marketId.toLowerCase()}-abcd`,
+    );
+  const site = (target: MarketContext) => testCallContext(target, 'anonymous');
+  const reader = adminIn(market, READER);
+  const nobody = adminIn(market, NOBODY);
+
+  let previews: InMemoryPreviews;
+  let audit: RecordingAudit;
+  let showcases: InMemoryShowcases;
+  let pages: Map<string, { record: PageRecord; marketId: string; versions: VersionRecord[] }>;
+  let staffHolds: boolean;
+  let staffAsked: { accountId: string; sessionId: string }[];
+  let origin: string | null;
+  let start: StartStorefrontPagePreview;
+  let redeem: RedeemStorefrontPagePreview;
+
+  const putShowcase = (
+    showcaseId: Id<'StorefrontShowcase'>,
+    state: 'draft' | 'live' | 'paused',
+    name: string,
+  ) => {
+    const versionId = id<'StorefrontShowcaseVersion'>(
+      Number.parseInt(showcaseId.slice(-4), 16) + 0x100,
+    );
+    showcases.showcases.set(showcaseId, {
+      id: showcaseId,
+      content: 'product',
+      internalName: name,
+      state,
+      startsAt: null,
+      endsAt: null,
+      recurrence: null,
+      liveVersionId: state === 'draft' ? null : versionId,
+      draftVersionId: state === 'draft' ? versionId : null,
+      stateCounter: 1,
+      rowVersion: 1,
+      publishedAt: state === 'draft' ? null : T0,
+      createdAt: T0,
+      updatedAt: T0,
+      marketId: market.marketId,
+    });
+    showcases.versionRows.set(versionId, {
+      id: versionId,
+      showcaseId,
+      versionNo: 1,
+      layout: 'carousel',
+      sourceKind: 'specials',
+      config: storedConfig(defaultConfig('product')),
+      items: NO_ITEMS,
+      createdAt: T0,
+      updatedAt: T0,
+      updatedBy: READER,
+      publishedAt: state === 'draft' ? null : T0,
+      publishedBy: state === 'draft' ? null : READER,
+      marketId: market.marketId,
+    });
+  };
+
+  beforeEach(() => {
+    clock.set(T0);
+    previews = new InMemoryPreviews();
+    audit = new RecordingAudit();
+    showcases = new InMemoryShowcases();
+    staffHolds = true;
+    staffAsked = [];
+    origin = 'https://shop.example';
+    pages = new Map([
+      [
+        LANDING,
+        {
+          record: page({ id: LANDING }),
+          marketId: market.marketId,
+          versions: [
+            version({ id: DRAFT }),
+            version({ id: PUBLISHED, versionNo: 1, state: 'published', publishedAt: T0 }),
+          ],
+        },
+      ],
+      [
+        CATEGORY,
+        {
+          record: page({
+            id: CATEGORY,
+            kind: 'system',
+            systemKey: 'category',
+            slug: null,
+            templateKey: 'system.category',
+          }),
+          marketId: market.marketId,
+          versions: [
+            version({ id: id<'StorefrontPageVersion'>(0xd5), pageId: CATEGORY, placements: {} }),
+          ],
+        },
+      ],
+    ]);
+    putShowcase(LIVE_SHOWCASE, 'live', 'Weekend deals');
+    putShowcase(DRAFT_SHOWCASE, 'draft', 'Iftar favourites');
+    putShowcase(PAUSED_SHOWCASE, 'paused', 'Eid gifts');
+    const mine = (target: MarketContext, pageId: string) => {
+      const entry = pages.get(pageId);
+      return entry !== undefined && entry.marketId === target.marketId ? entry : null;
+    };
+    const deps = {
+      unitOfWork: new FakeUnitOfWork(),
+      showcases,
+      pages: {
+        findPage: (target: MarketContext, pageId: string) =>
+          Promise.resolve(mine(target, pageId)?.record ?? null),
+        findSystemPage: (target: MarketContext, key: string) =>
+          Promise.resolve(
+            [...pages.values()].find(
+              (entry) => entry.marketId === target.marketId && entry.record.systemKey === key,
+            )?.record ?? null,
+          ),
+        findDraft: (target: MarketContext, pageId: string) =>
+          Promise.resolve(mine(target, pageId)?.versions.find((v) => v.state === 'draft') ?? null),
+        findPublished: (target: MarketContext, pageId: string) =>
+          Promise.resolve(
+            mine(target, pageId)?.versions.find((v) => v.state === 'published') ?? null,
+          ),
+        findVersion: (target: MarketContext, pageId: string, versionId: string) =>
+          Promise.resolve(mine(target, pageId)?.versions.find((v) => v.id === versionId) ?? null),
+      },
+      audit,
+      previews,
+      previewTokens: new RandomPagePreviewTokens(),
+      previewSite: { originOf: () => origin },
+      previewStaff: {
+        stillHolds: (_context: CallContext, holder: { accountId: string; sessionId: string }) => {
+          staffAsked.push(holder);
+          return Promise.resolve(staffHolds);
+        },
+      },
+      ids: new SequenceIdGenerator(clock),
+      clock,
+    } as unknown as PagePreviewDependencies;
+    start = new StartStorefrontPagePreview(gate, deps);
+    redeem = new RedeemStorefrontPagePreview(gate, deps);
+  });
+
+  const tokenOf = (url: string) => new URL(url).searchParams.get('token');
+
+  async function started(version: 'draft' | 'published' = 'draft') {
+    const result = await start.execute(reader, { page: LANDING, body: { version } });
+    if (!result.ok) throw new Error(`not started: ${result.error.code}`);
+    return result.value;
+  }
+
+  it('makes a one-time link to the site, keeps only its hash and audits no token', async () => {
+    const link = await started();
+    expect(link.url.startsWith('https://shop.example/page-preview?token=mpp1_')).toBe(true);
+    expect(link.expiresAt.toString()).toBe('2026-12-22T00:15:00Z');
+    expect(link).toMatchObject({ version: 'draft', versionNo: 2 });
+    const token = tokenOf(link.url)!;
+    expect(previews.rows).toHaveLength(1);
+    expect(previews.rows[0]).toMatchObject({
+      pageId: LANDING,
+      versionId: DRAFT,
+      adminAccountId: READER,
+      adminSessionId: SESSION,
+    });
+    expect(JSON.stringify(previews.rows)).not.toContain(token);
+    expect(audit.entries).toHaveLength(1);
+    expect(audit.entries[0]).toMatchObject({ action: 'storefront.page.preview' });
+    expect(JSON.stringify(audit.entries)).not.toContain(token);
+  });
+
+  it('refuses an admin without the read key, a bad version and pages it cannot draw', async () => {
+    expect(
+      await start.execute(nobody, { page: LANDING, body: { version: 'draft' } }),
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'access.denied' },
+    });
+    expect(await start.execute(reader, { page: LANDING, body: { version: 'old' } })).toMatchObject({
+      ok: false,
+      error: { code: 'validation.failed' },
+    });
+    expect(
+      await start.execute(reader, { page: 'navigation', body: { version: 'draft' } }),
+    ).toMatchObject({ ok: false, error: { code: 'storefront.page-not-found' } });
+    // A system page drawn inside its own list, and one never edited (template defaults only).
+    expect(
+      await start.execute(reader, { page: CATEGORY, body: { version: 'draft' } }),
+    ).toMatchObject({ ok: false, error: { code: 'storefront.preview-not-available' } });
+    expect(await start.execute(reader, { page: 'home', body: { version: 'draft' } })).toMatchObject(
+      { ok: false, error: { code: 'storefront.preview-not-available' } },
+    );
+    pages.get(LANDING)!.versions = pages.get(LANDING)!.versions.filter((v) => v.state !== 'draft');
+    expect(
+      await start.execute(reader, { page: LANDING, body: { version: 'draft' } }),
+    ).toMatchObject({ ok: false, error: { code: 'storefront.preview-not-available' } });
+    origin = null;
+    expect(
+      await start.execute(reader, { page: LANDING, body: { version: 'published' } }),
+    ).toMatchObject({ ok: false, error: { code: 'storefront.preview-unavailable' } });
+    expect(previews.rows).toHaveLength(0);
+    expect(audit.entries).toHaveLength(0);
+  });
+
+  it('never finds a page of another Market', async () => {
+    const otherReader = adminIn(otherMarket, READER);
+    expect(
+      await start.execute(otherReader, { page: LANDING, body: { version: 'draft' } }),
+    ).toMatchObject({ ok: false, error: { code: 'storefront.page-not-found' } });
+  });
+
+  it('draws the draft with its showcases: live as buyers see it, a draft from its draft', async () => {
+    const token = tokenOf((await started()).url);
+    const read = await redeem.execute(site(market), { token });
+    if (!read.ok) throw new Error(read.error.code);
+    expect(read.value.version).toBe('draft');
+    expect(read.value.page).toMatchObject({
+      kind: 'dynamic',
+      slug: 'eid-gifts',
+      title: 'Eid gifts',
+      versionNo: 2,
+    });
+    expect(read.value.page.slots.find((slot) => slot.key === 'main')!.modules).toHaveLength(3);
+    expect(read.value.showcases.map((s) => s.id)).toEqual([LIVE_SHOWCASE, DRAFT_SHOWCASE]);
+    expect(read.value.notes).toEqual([
+      { id: DRAFT_SHOWCASE, name: 'Iftar favourites', status: 'draft', shown: true },
+      { id: PAUSED_SHOWCASE, name: 'Eid gifts', status: 'paused', shown: false },
+    ]);
+    expect(staffAsked).toEqual([{ accountId: READER, sessionId: SESSION }]);
+  });
+
+  it('shows the published version when asked, and the draft settings only on the draft', async () => {
+    pages.get(LANDING)!.versions[0] = version({
+      id: DRAFT,
+      settings: {
+        title: 'Eid gifts 2027',
+        slug: 'eid-2027',
+        seo: {},
+        linked: null,
+        startsAt: null,
+        endsAt: null,
+      },
+    });
+    const draft = await redeem.execute(site(market), { token: tokenOf((await started()).url) });
+    expect(draft).toMatchObject({ ok: true, value: { page: { title: 'Eid gifts 2027' } } });
+    const published = await redeem.execute(site(market), {
+      token: tokenOf((await started('published')).url),
+    });
+    expect(published).toMatchObject({
+      ok: true,
+      value: { version: 'published', page: { title: 'Eid gifts', versionNo: 1 } },
+    });
+  });
+
+  it('is spent by the first read, even a refused one', async () => {
+    const token = tokenOf((await started()).url);
+    expect((await redeem.execute(site(market), { token })).ok).toBe(true);
+    expect(await redeem.execute(site(market), { token })).toMatchObject({
+      ok: false,
+      error: { code: 'storefront.preview-invalid' },
+    });
+    const second = tokenOf((await started()).url);
+    staffHolds = false;
+    expect(await redeem.execute(site(market), { token: second })).toMatchObject({
+      ok: false,
+      error: { code: 'storefront.preview-invalid' },
+    });
+    staffHolds = true;
+    expect((await redeem.execute(site(market), { token: second })).ok).toBe(false);
+  });
+
+  it('expires after 15 minutes, and refuses malformed and other-Market tokens alike', async () => {
+    const late = tokenOf((await started()).url);
+    clock.set(T0.add({ minutes: 15 }));
+    expect(await redeem.execute(site(market), { token: late })).toMatchObject({
+      ok: false,
+      error: { code: 'storefront.preview-invalid' },
+    });
+    clock.set(T0);
+    const elsewhere = tokenOf((await started()).url);
+    expect(await redeem.execute(site(otherMarket), { token: elsewhere })).toMatchObject({
+      ok: false,
+      error: { code: 'storefront.preview-invalid' },
+    });
+    // Not spent by the other Market's attempt.
+    expect((await redeem.execute(site(market), { token: elsewhere })).ok).toBe(true);
+    for (const token of [undefined, 42, '', 'mpp1_short', `mlp1_${'a'.repeat(43)}`]) {
+      expect(await redeem.execute(site(market), { token })).toMatchObject({
+        ok: false,
+        error: { code: 'storefront.preview-invalid' },
+      });
+    }
+    expect(staffAsked).toHaveLength(1);
+  });
+
+  it('shows nothing once the version is retired', async () => {
+    const token = tokenOf((await started('published')).url);
+    pages.get(LANDING)!.versions[1] = version({ id: PUBLISHED, versionNo: 1, state: 'retired' });
+    expect(await redeem.execute(site(market), { token })).toMatchObject({
+      ok: false,
+      error: { code: 'storefront.preview-invalid' },
+    });
+  });
+});

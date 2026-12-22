@@ -4,6 +4,7 @@ import { Banner, Button, Dialog, TextField, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
+import { PagePreview, canPreviewPage, previewVersions } from './page-preview.tsx';
 import { archivePath, detailRef, publishPath, type PageDetail } from './page-types.ts';
 import {
   STALE_CODES,
@@ -34,7 +35,8 @@ export const canArchivePage = (page: PageDetail): boolean =>
 type Action = 'publish' | 'archive';
 
 /**
- * Publish and Archive, the two changes only a platform administrator may make (their keys are
+ * Preview, Publish and Archive. Preview needs only the read permission (page editor PR 1.1);
+ * Publish and Archive are the two changes only a platform administrator may make (their keys are
  * protected). Each asks first, says what buyers will see, and refuses nothing itself: the API
  * judges the key, the slot minimums and a draft that changed since it was reviewed.
  */
@@ -60,7 +62,8 @@ export function PageActions({
 
   const showPublish = canPublish && page.status !== 'archived';
   const showArchive = canArchive && canArchivePage(page);
-  if (!showPublish && !showArchive) return null;
+  const showPreview = canPreviewPage(page) && previewVersions(page).length > 0;
+  if (!showPublish && !showArchive && !showPreview) return null;
   // A legal page needs a second person (john's Q5): not an admin who changed its draft.
   const ownLegalDraft = page.legal === true && page.draft.editedByYou === true;
   const publishable = canPublishPage(page) && !ownLegalDraft;
@@ -113,6 +116,7 @@ export function PageActions({
             {t('archive')}
           </Button>
         ) : null}
+        {showPreview ? <PagePreview page={page} csrfToken={csrfToken} /> : null}
         {showPublish ? (
           <Button
             disabled={!publishable}

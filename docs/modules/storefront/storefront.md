@@ -735,3 +735,31 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - Offers, category, search, seller, sellers, product and cart draw every module their slots allow, in slot order, through `apps/web/src/storefront/page-sections.ts` (`loadPageSections`) and `LoadedShowcases` (now a slot of any module). Showcases keep their own pipeline (category, product, de-duplication, the 8 per page cap); banners (all promos, none the hero), shelves, text and questions are read and drawn as the home page draws them (`homeFrom` options `firstBannerIsHero`, `skipShelfKinds`, `views`).
 - Offers: the `main` slot sits under the list; a shelf of specials is not repeated there (the list is the specials). Search: the `top` slot (a banner) shows with every search; `no-results` only when nothing was found, so its default shelf of best sellers now shows. Sellers: the `top` slot above the list. The product `after-details` slot is still drawn by the product page's own render.
 - `express` is not drawn: the page does not exist yet, so the registry lists it as not offered. A page never holds more than 8 showcases whatever its slots add up to.
+
+## Page preview (page editor PR 1.1, 22 Dec 2026)
+
+The page editor's Preview shows the real buyer site, in a frame or a new tab, for the draft or the
+published version of one page (design `design/admin/page-editor/page-editor-fa.html` section 6).
+
+- Link: `POST storefront/admin/pages/:page/preview {version: draft|published}` (read permission
+  `storefront.page.read`) mints a one-time token (`mpp1_` + 43 characters) for the signed-in admin:
+  SHA-256 hash only in `storefront.page_previews`, bound to one page version, 15 minutes (a CHECK),
+  one use (a conditional UPDATE of `redeemed_at`), audited as `storefront.page.preview`. Answer:
+  `{url, expiresAt, version, versionNo}` with `no-store`; the url is the Market's first customer
+  origin + `/page-preview?token=...`. Refusals: `storefront.preview-not-available` 409 (no such
+  version, or a page the preview does not draw), `storefront.preview-unavailable` 503 (no customer
+  origin).
+- Read: the buyer site POSTs the token to `search/page-preview` (anonymous; the token never sits
+  in an API URL). It is spent before anything is read; the admin's session must still be live and
+  hold the read permission; a retired version reads as invalid. All failures answer alike
+  (`search.preview-invalid` 404). The answer is the public page shape, the page's showcases (a
+  never-published draft showcase drawn from its draft) and notes for the strip.
+- Pages drawn: home, landing pages and information pages. Other system pages have no Preview yet
+  (FE-20261222-page-preview-system-pages); the language choice waits for phase 5.1
+  (FE-20261222-page-preview-language). Earlier versions get a Preview in phase 4.2.
+- Headers of `/page-preview` only: `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`,
+  `Referrer-Policy: no-referrer`, and `frame-ancestors <admin origin>` from
+  `PAGE_PREVIEW_FRAME_ORIGINS` (`MARKET=origin`, https except *.localhost; empty: `'none'`). Every
+  other path keeps `frame-ancestors 'none'` and `X-Frame-Options: DENY`. The admin allows
+  `frame-src PANEL_STOREFRONT_ORIGIN` on the Content pages only; the frame is sandboxed and sends
+  no Referer. Production framing needs both origins on https; Open in new tab works without it.

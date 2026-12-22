@@ -111,6 +111,12 @@ import {
 } from './application/use-cases/list-personal-showcase.use-case';
 import { PersonalShowcaseController } from './presentation/personal-showcase.controller';
 import { PreviewShowcase } from './application/use-cases/preview-showcase.use-case';
+import {
+  ViewPagePreview,
+  type PagePreviewDependencies,
+} from './application/use-cases/view-page-preview.use-case';
+import { PAGE_PREVIEWS } from './application/ports/page-previews';
+import { PagePreviewController } from './presentation/page-preview.controller';
 import { CheckShowcaseHealth } from './application/use-cases/check-showcase-health.use-case';
 import { checkShowcaseHealthJob } from './presentation/jobs/check-showcase-health.job';
 import type { ShowcaseDependencies } from './application/showcase-dependencies';
@@ -254,6 +260,12 @@ const SHOWCASE_PORTS: readonly [keyof ShowcaseDependencies, InjectionToken][] = 
   ['tiles', SHOWCASE_TILES],
   ['cache', SHOWCASE_CACHE],
   ['clock', CLOCK],
+];
+
+/** The page preview (page editor PR 1.1) adds storefront's preview links to the showcase reads. */
+const PAGE_PREVIEW_PORTS: readonly [keyof PagePreviewDependencies, InjectionToken][] = [
+  ...SHOWCASE_PORTS,
+  ['previews', PAGE_PREVIEWS],
 ];
 
 /** The personal showcases (phase 5) add the shopper's signals to the showcase reads. */
@@ -413,6 +425,7 @@ function productDetailProvider<U>(
     ShowcaseController,
     PersonalShowcaseController,
     AdminShowcasePreviewController,
+    PagePreviewController,
     BoughtTogetherController,
     ProductDetailController,
     ForYouController,
@@ -428,6 +441,7 @@ function productDetailProvider<U>(
     shelfProvider(ListSpecials, SPECIALS_PORTS),
     shelfProvider(ListShowcases, SHOWCASE_PORTS),
     shelfProvider(PreviewShowcase, SHOWCASE_PORTS),
+    shelfProvider(ViewPagePreview, PAGE_PREVIEW_PORTS),
     shelfProvider(CheckShowcaseHealth, SHOWCASE_PORTS),
     shelfProvider(ListPersonalShowcase, PERSONAL_SHOWCASE_PORTS),
     shelfProvider(ListPersonalShowcaseGuest, PERSONAL_SHOWCASE_PORTS),

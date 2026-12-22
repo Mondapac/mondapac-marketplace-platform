@@ -61,4 +61,26 @@ describe('PreviewModal', () => {
     fireEvent.click(dialog, { clientX: 0, clientY: 0 });
     expect(onClose).toHaveBeenCalledTimes(3);
   });
+
+  it('offers the sizes asked for, Tablet at 768px, with the caller’s controls on the same row', () => {
+    render(
+      <PreviewModal<'desktop' | 'tablet' | 'mobile'>
+        open
+        onClose={() => {}}
+        title="Preview"
+        devices={['desktop', 'tablet', 'mobile']}
+        toolbar={<button type="button">Open in new tab</button>}
+        labels={{ ...labels, tablet: 'Tablet' }}
+      >
+        {(device) => <p data-testid="body">{device}</p>}
+      </PreviewModal>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Tablet' }));
+    expect(screen.getByTestId('body').textContent).toBe('tablet');
+    expect(screen.getByTestId('body').parentElement?.className).toContain('max-w-[768px]');
+    const group = screen.getByRole('group', { name: 'Preview size' });
+    expect(
+      group.parentElement?.contains(screen.getByRole('button', { name: 'Open in new tab' })),
+    ).toBe(true);
+  });
 });

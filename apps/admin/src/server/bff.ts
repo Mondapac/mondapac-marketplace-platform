@@ -4263,6 +4263,9 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/pages/:page/restore',
     'storefront/admin/pages/:page/publish',
     'storefront/admin/pages/:page/archive',
+    // A one-time preview link of the draft or the published version (page editor PR 1.1): the
+    // API mints it for a signed-in admin with the read permission; no-store either way.
+    'storefront/admin/pages/:page/preview',
     // A never-published Draft language removed (languages, ADR-0057).
     'languages/admin/languages/:language/remove',
     // Publish (two-step code, gate asked again on the server) and Turn off (a reason) of a

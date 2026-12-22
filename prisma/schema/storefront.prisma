@@ -38,6 +38,7 @@ model StorefrontPage {
   redirects        StorefrontRedirect[]
   /// Where this page holds a showcase (the projection of its versions' `showcase` modules).
   showcases        StorefrontShowcasePlacement[]
+  previews         StorefrontPagePreview[]
 
   /// The foreign-key target of the versions and redirects.
   @@unique([marketId, id])
@@ -74,11 +75,45 @@ model StorefrontPageVersion {
   publishedBy String?        @map("published_by") @db.Uuid
   page        StorefrontPage @relation(fields: [marketId, pageId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   showcases   StorefrontShowcasePlacement[]
+  previews    StorefrontPagePreview[]
 
   @@unique([marketId, pageId, versionNo])
   /// The target of showcase_placements' composite key (a placement row names its own page's version).
   @@unique([marketId, pageId, id])
   @@map("page_versions")
+  @@schema("storefront")
+}
+
+/// One page preview link (page editor design v5 section 6, PR 1.1): an admin's one-time token that
+/// lets the buyer site draw one version of one page (its draft or its published version) inside the
+/// admin's Preview window. Only the SHA-256 of the token is kept. Bound to the admin's account and
+/// session, the Market, the page and that version; valid 15 minutes; spent by the first read. The
+/// admin's session and permission are checked again when it is spent. Rows are never deleted by the API.
+model StorefrontPagePreview {
+  /// UUIDv7.
+  id             String                @id @db.Uuid
+  marketId       String                @map("market_id") @db.VarChar(8)
+  tenantId       String                @map("tenant_id")
+  pageId         String                @map("page_id") @db.Uuid
+  /// The version the link shows (a draft or the published version when the link was made).
+  versionId      String                @map("version_id") @db.Uuid
+  adminAccountId String                @map("admin_account_id") @db.Uuid
+  /// The admin session that made the link (an id, never the token).
+  adminSessionId String                @map("admin_session_id") @db.Uuid
+  /// SHA-256 of the one-time token (32 bytes, CHECK).
+  tokenHash      Bytes                 @map("token_hash") @db.ByteA
+  createdAt      DateTime              @map("created_at") @db.Timestamptz(6)
+  /// At most 15 minutes after `created_at` (CHECK).
+  expiresAt      DateTime              @map("expires_at") @db.Timestamptz(6)
+  /// Set once, by the first read; the link is single use.
+  redeemedAt     DateTime?             @map("redeemed_at") @db.Timestamptz(6)
+  page           StorefrontPage        @relation(fields: [marketId, pageId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  version        StorefrontPageVersion @relation(fields: [marketId, pageId, versionId], references: [marketId, pageId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, tokenHash])
+  @@index([marketId, pageId, versionId])
+  @@index([marketId, adminAccountId, createdAt(sort: Desc)])
+  @@map("page_previews")
   @@schema("storefront")
 }
 

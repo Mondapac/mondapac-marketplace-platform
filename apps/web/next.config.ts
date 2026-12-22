@@ -30,8 +30,14 @@ const config: NextConfig = {
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'X-Frame-Options', value: 'DENY' },
         ],
+      },
+      {
+        // Every page but the page preview (page editor PR 1.1), which an admin origin may frame:
+        // its Content-Security-Policy frame-ancestors (set in the proxy) decides there, and
+        // X-Frame-Options would forbid what that allows.
+        source: '/((?!page-preview).*)',
+        headers: [{ key: 'X-Frame-Options', value: 'DENY' }],
       },
     ]);
   },
