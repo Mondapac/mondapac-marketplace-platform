@@ -26,6 +26,7 @@ export function ShowcaseTileField({
   error,
   disabled,
   categories,
+  brandNames,
   onChange,
 }: {
   readonly kind: 'brand' | 'category';
@@ -35,6 +36,11 @@ export function ShowcaseTileField({
   readonly disabled: boolean;
   /** The category list, for `kind` category (the editor loads it). */
   readonly categories: CategoryChoices;
+  /** Names of brands by id (a lookup the editor runs, plus the brands picked in this visit). */
+  readonly brandNames: {
+    readonly nameOf: (id: string) => string | null;
+    readonly remember: (id: string, name: string) => void;
+  };
   readonly onChange: (ids: string[]) => void;
 }) {
   const t = useTranslations('content.showcases.editor.tiles');
@@ -42,7 +48,6 @@ export function ShowcaseTileField({
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<BrandsAnswer['items']>([]);
   const [failed, setFailed] = useState(false);
-  const [names, setNames] = useState<Readonly<Record<string, string>>>({});
   const latest = useRef(0);
   const full = ids.length >= max;
 
@@ -73,10 +78,11 @@ export function ShowcaseTileField({
     return choice === undefined ? null : choice.path.join(' › ');
   };
   const nameOf = (id: string): string =>
-    (kind === 'brand' ? names[id] : categoryName(id)) ?? t(`unnamed-${kind}`, { id: shortId(id) });
+    (kind === 'brand' ? brandNames.nameOf(id) : categoryName(id)) ??
+    t(`unnamed-${kind}`, { id: shortId(id) });
   const add = (id: string, name?: string) => {
     if (ids.includes(id) || full) return;
-    if (name !== undefined) setNames((previous) => ({ ...previous, [id]: name }));
+    if (name !== undefined) brandNames.remember(id, name);
     onChange([...ids, id]);
   };
   const move = (index: number, by: -1 | 1) => {
@@ -105,10 +111,10 @@ export function ShowcaseTileField({
             return (
               <li
                 key={id}
-                className="flex min-w-0 items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5"
+                className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5"
               >
                 <span className="w-6 shrink-0 text-sm text-fg-muted">{index + 1}</span>
-                <span className="min-w-0 flex-1 truncate text-sm text-fg">{name}</span>
+                <span className="min-w-[8rem] flex-1 break-words text-sm text-fg">{name}</span>
                 <Button
                   type="button"
                   variant="secondary"

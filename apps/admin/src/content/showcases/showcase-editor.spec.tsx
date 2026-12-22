@@ -279,4 +279,32 @@ describe('showcase editor', () => {
     expect(screen.getByLabelText('Category')).toBeTruthy();
     expect(screen.queryByText('Include subcategories')).toBeNull();
   });
+
+  it('names the chosen brands of a saved brand showcase', async () => {
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: { from: 'source', showcase: { items: [], tiles: [{ id: 'b1', name: 'Al Barakah' }] } },
+    });
+    mount(
+      undefined,
+      showcase({
+        content: 'brand',
+        draft: {
+          ...showcase().draft!,
+          config: {
+            ...config,
+            filters: null,
+            card: null,
+            layout: 'tile-row',
+            source: { kind: 'chosen' },
+          },
+          items: { chosen: ['b1'], pinned: [], excluded: [] },
+        },
+      }),
+    );
+    expect(await screen.findByText('Al Barakah')).toBeTruthy();
+    expect(call.mock.calls[0]?.[1]).toBe('search/admin/showcase-preview');
+    expect(call.mock.calls[0]?.[2]).toMatchObject({ content: 'brand', chosen: ['b1'] });
+  });
 });

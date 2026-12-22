@@ -183,6 +183,46 @@ window.fetch = ((input: string, init?: RequestInit) => {
       new Response(JSON.stringify({ filters: [], items: [] }), { status: 200 }),
     );
   }
+  if (path === 'catalog/admin/platform-products/category-picker') {
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          locale: 'en-AU',
+          choices: [
+            { id: 'c-1', level: 3, name: 'Dates', path: ['Pantry', 'Dates'] },
+            { id: 'c-2', level: 3, name: 'Rice', path: ['Pantry', 'Rice'] },
+            { id: 'c-3', level: 3, name: 'Olive oil', path: ['Pantry', 'Olive oil'] },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+  }
+  if (path === 'search/admin/showcase-preview' && view.includes('brand')) {
+    const tiles = [
+      { id: 'b-1', name: 'Al Barakah' },
+      { id: 'b-2', name: 'Sunrise Dates' },
+      { id: 'b-3', name: 'Golden Harvest' },
+      { id: 'b-4', name: 'Noor Foods' },
+    ];
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          from: 'source',
+          showcase: {
+            title: 'Brands we love',
+            subtitle: null,
+            layout: 'tile-row',
+            rows: null,
+            ranked: false,
+            items: [],
+            tiles,
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+  }
   if (path === 'search/admin/showcase-preview') {
     return Promise.resolve(
       new Response(
@@ -270,7 +310,7 @@ createRoot(document.getElementById('root')!).render(
                     publishedAt: '2026-12-20T00:00:00Z',
                   },
                 }
-              : view === 'editor-brand'
+              : view === 'editor-brand' || view === 'editor-brand-preview'
                 ? {
                     ...editorDetail,
                     content: 'brand',
@@ -289,8 +329,31 @@ createRoot(document.getElementById('root')!).render(
                       },
                       items: { chosen: ['b-1', 'b-2'], pinned: [], excluded: [] },
                     },
+                    checks: [],
                   }
-                : editorDetail
+                : view === 'editor-category'
+                  ? {
+                      ...editorDetail,
+                      content: 'category',
+                      internalName: 'Pantry categories',
+                      draft: {
+                        ...editorDetail.draft!,
+                        config: {
+                          ...editorDetail.draft!.config!,
+                          title: 'Shop the pantry',
+                          filters: null,
+                          card: null,
+                          fallback: null,
+                          order: 'source',
+                          layout: 'tile-row',
+                          source: { kind: 'chosen' },
+                          limit: 8,
+                        },
+                        items: { chosen: ['c-1', 'c-2'], pinned: [], excluded: [] },
+                      },
+                      checks: [],
+                    }
+                  : editorDetail
           }
           gates={{ edit: true, pause: true, publish: true }}
           canAddToPage
@@ -303,7 +366,7 @@ createRoot(document.getElementById('root')!).render(
           csrfToken="tok"
           onClose={noop}
         />
-      ) : view === 'convert' ? (
+      ) : view === 'convert' || view === 'convert-strip' ? (
         <ConvertToShowcaseDialog
           page={
             {
@@ -315,8 +378,17 @@ createRoot(document.getElementById('root')!).render(
           }
           pageRef="p1"
           slot="main"
-          placement={{ id: 's1', module: 'product-shelf', enabled: true, config: {} }}
-          shelfName="Product shelf"
+          placement={
+            view === 'convert-strip'
+              ? {
+                  id: 's1',
+                  module: 'category-circles',
+                  enabled: true,
+                  config: { categoryIds: ['c-1', 'c-2'] },
+                }
+              : { id: 's1', module: 'product-shelf', enabled: true, config: {} }
+          }
+          shelfName={view === 'convert-strip' ? 'Category circles' : 'Product shelf'}
           csrfToken="tok"
           command={{ run: noop, pending: false, problem: null, reset: noop } as never}
           onPage={noop}
