@@ -674,6 +674,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'catalog/admin/category-tree/import/apply',
     // Add an attribute as a draft (catalog, attributes package A2).
     'catalog/admin/attributes',
+    // Add an attribute set, from scratch or as a copy; it may wait for a second admin's approval
+    // (catalog, attributes A4).
+    'catalog/admin/feature-sets',
     // The Bulk action menu of the product list (catalog): Activate, Deactivate and Delete over
     // the chosen products (at most 200 ids) or the whole filter; the body is capped at 16 KB.
     'catalog/admin/products/bulk',

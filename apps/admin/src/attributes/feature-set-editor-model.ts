@@ -2,7 +2,7 @@
 // it, as pure functions: the editor component only calls these and renders. The API checks every
 // rule again; these keep the screen from offering what would be refused.
 
-import type { FeatureSetDetail, Localized, RequirementLevel } from './types.ts';
+import { textIn, type FeatureSetDetail, type Localized, type RequirementLevel } from './types.ts';
 
 export const CORE_GROUP = 'core';
 /** The core group's members are fixed by the API; the brand is always Required. */
@@ -12,6 +12,19 @@ export const CORE_REQUIRED: readonly string[] = ['brand'];
 export function isLevelLocked(group: EditorGroup, entry: EditorEntry): boolean {
   return group.groupCode === CORE_GROUP && CORE_REQUIRED.includes(entry.code);
 }
+
+/**
+ * The core group of a new set, as the API asks for it (`FEATURE_SET_CORE_ATTRIBUTES`): exactly
+ * these members, each with the level it starts at.
+ */
+export const CORE_ATTRIBUTES: readonly {
+  readonly code: string;
+  readonly level: RequirementLevel;
+}[] = [
+  { code: 'brand', level: 'required' },
+  { code: 'country-of-origin', level: 'recommended' },
+  { code: 'manufacturer', level: 'optional' },
+];
 
 export interface EditorEntry {
   readonly code: string;
@@ -83,6 +96,69 @@ export function toRequest(state: EditorState, version: number): EditRequest {
       names: filled(group.names),
       attributes: group.entries.map(({ code, level }) => ({ code, level })),
     })),
+  };
+}
+
+/** The groups of a new set, and the names of the copied set's attributes that are not in it. */
+export interface NewSetGroups {
+  readonly groups: EditRequest['groups'];
+  readonly leftOut: readonly string[];
+}
+
+/**
+ * The groups of a new set: the core group alone, or the groups, order and levels of the set it is
+ * copied from. The core group is always the one the API asks for, with the copied levels. An
+ * attribute that is no longer active cannot join a new set, so it is left out and named. A group
+ * with no name in the default language (an older set) is named by its code.
+ */
+export function newSetGroups(
+  source: FeatureSetDetail | null,
+  defaultLocale: string,
+  coreName: string,
+): NewSetGroups {
+  const copied = source === null ? [] : fromDetail(source).groups;
+  const status = new Map(
+    (source?.groups ?? []).flatMap((group) =>
+      group.attributes.map((entry) => [entry.code, entry.status] as const),
+    ),
+  );
+  const levels = new Map(
+    copied.flatMap((group) => group.entries.map((entry) => [entry.code, entry.level] as const)),
+  );
+  const coreCodes = new Set(CORE_ATTRIBUTES.map((entry) => entry.code));
+  const oldCore = copied.find(isCore);
+  const leftOut: string[] = [];
+  const named = (names: Localized, fallback: string): Localized => ({
+    [defaultLocale]: fallback,
+    ...filled(names),
+  });
+  const rest = copied.flatMap((group) => {
+    const attributes = group.entries.flatMap(({ code, level, names }) => {
+      if (coreCodes.has(code)) return [];
+      // The core group takes nothing beyond its fixed members.
+      if (status.get(code) !== 'active' || isCore(group)) {
+        leftOut.push(textIn(names, defaultLocale, defaultLocale, code));
+        return [];
+      }
+      return [{ code, level }];
+    });
+    return isCore(group)
+      ? []
+      : [{ groupCode: group.groupCode, names: named(group.names, group.groupCode), attributes }];
+  });
+  return {
+    groups: [
+      {
+        groupCode: CORE_GROUP,
+        names: named(oldCore?.names ?? {}, coreName),
+        attributes: CORE_ATTRIBUTES.map(({ code, level }) => ({
+          code,
+          level: CORE_REQUIRED.includes(code) ? 'required' : (levels.get(code) ?? level),
+        })),
+      },
+      ...rest,
+    ],
+    leftOut,
   };
 }
 

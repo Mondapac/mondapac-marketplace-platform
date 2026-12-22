@@ -630,7 +630,12 @@ export {
   type ExportFormat,
 } from './list/export-dialog.tsx';
 export { useRowSelection, type RowSelectionState } from './list/use-row-selection.ts';
-export { SuperList, type SuperListProps, type SuperListTool } from './list/super-list.tsx';
+export {
+  PageRowActions,
+  SuperList,
+  type SuperListProps,
+  type SuperListTool,
+} from './list/super-list.tsx';
 export {
   SuperTable,
   type SuperColumn,

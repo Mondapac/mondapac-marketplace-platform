@@ -349,6 +349,7 @@ describe('admin attribute reads over HTTP (integration)', () => {
       const csv = await http().get(`${ATTRIBUTES}/${PACK}/changes/export`).set(session).expect(200);
       expect(csv.headers['content-disposition']).toContain('attribute-changes-');
       expect(csv.headers['content-type']).toContain('text/csv');
+      const set = await http().get(`${FEATURE_SETS}/${FAMILY}`).set(session).expect(200);
       const sets = await http().get(FEATURE_SETS).set(session).expect(200);
       expect(sets.body).toEqual({
         items: [
@@ -364,10 +365,10 @@ describe('admin attribute reads over HTTP (integration)', () => {
           },
         ],
         truncated: false,
+        locales: (set.body as { locales: unknown }).locales,
         // Whether a new feature set waits for approval (Admin Inbox > System requests).
         review: { reviewed: false, risk: 'low' },
       });
-      const set = await http().get(`${FEATURE_SETS}/${FAMILY}`).set(session).expect(200);
       expect(set.body).toMatchObject({ code: 'default', groups: [{ groupCode: 'general' }] });
     });
 

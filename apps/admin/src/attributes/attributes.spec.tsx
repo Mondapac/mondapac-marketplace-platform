@@ -278,7 +278,11 @@ function spyOnAssign() {
 function mountSets(options: { canEdit?: boolean; initialId?: string | null } = {}) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <FeatureSetsView canEdit={options.canEdit ?? false} initialId={options.initialId ?? null} />
+      <FeatureSetsView
+        canEdit={options.canEdit ?? false}
+        initialId={options.initialId ?? null}
+        csrfToken="csrf-1"
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -850,21 +854,34 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
   it("lists attribute sets full width, each row a link to the set's own page", async () => {
     serve({
       'GET catalog/admin/feature-sets': ok({
-        items: [featureSet(50), featureSet(51, { status: 'archived' })],
+        items: [
+          featureSet(50, { names: { [locales.default]: 'Fresh meat' } }),
+          featureSet(51, { status: 'archived' }),
+        ],
         truncated: false,
+        locales,
       }),
     });
     mountSets();
     const list = await screen.findByRole('list', { name: 'Attribute sets' });
     expect(within(list).getByText('Archived')).toBeTruthy();
-    expect(within(list).getAllByText('1 group, 2 attributes')).toHaveLength(2);
+    // The name leads, with the code under it; a set with no name shows its code once.
+    expect(within(list).getByText('Fresh meat')).toBeTruthy();
+    expect(within(list).getByText('set-50 · 1 group, 2 attributes')).toBeTruthy();
+    expect(within(list).getByText('1 group, 2 attributes')).toBeTruthy();
     expect(
       within(list)
         .getByRole('link', { name: /set-50/ })
         .getAttribute('href'),
     ).toBe('/catalog/attribute-sets/set-50');
 
-    fireEvent.change(screen.getByLabelText('Search by code'), { target: { value: 'nothing' } });
+    const search = screen.getByLabelText('Search by name or code');
+    for (const text of ['fresh', 'set-50']) {
+      fireEvent.change(search, { target: { value: text } });
+      expect(screen.getAllByRole('link')).toHaveLength(1);
+      expect(screen.getByRole('link', { name: /Fresh meat/ })).toBeTruthy();
+    }
+    fireEvent.change(search, { target: { value: 'nothing' } });
     expect(screen.getByText('No attribute sets match this search.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByRole('list', { name: 'Attribute sets' })).toBeTruthy();
@@ -872,7 +889,7 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
 
   it("passes an old ?id= link on to the set's own page", async () => {
     serve({
-      'GET catalog/admin/feature-sets': ok({ items: [featureSet(50)], truncated: false }),
+      'GET catalog/admin/feature-sets': ok({ items: [featureSet(50)], truncated: false, locales }),
     });
     const replace = vi.fn();
     const original = Object.getOwnPropertyDescriptor(window, 'location');
@@ -889,7 +906,7 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
   it('shows a set without edit permission as a read-only table', async () => {
     serve({
       'GET catalog/admin/feature-sets/': ok(featureSetDetail(locales, 50)),
-      'GET catalog/admin/feature-sets': ok({ items: [featureSet(50)], truncated: false }),
+      'GET catalog/admin/feature-sets': ok({ items: [featureSet(50)], truncated: false, locales }),
     });
     render(
       <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -906,7 +923,7 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
   });
 
   it('says when an attribute set code is not in the Market', async () => {
-    serve({ 'GET catalog/admin/feature-sets': ok({ items: [], truncated: false }) });
+    serve({ 'GET catalog/admin/feature-sets': ok({ items: [], truncated: false, locales }) });
     render(
       <NextIntlClientProvider locale="en-AU" messages={messages}>
         <FeatureSetPage code="nope" canEdit csrfToken="csrf-1" />
@@ -925,13 +942,26 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     expect(
       await screen.findByText('We could not load the attribute sets. Try again.'),
     ).toBeTruthy();
-    answer = ok({ items: [], truncated: false });
+    answer = ok({ items: [], truncated: false, locales });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('No attribute sets yet.')).toBeTruthy();
     cleanup();
-    answer = ok({ items: [featureSet(50)], truncated: true });
+    answer = ok({ items: [featureSet(50)], truncated: true, locales });
     mountSets();
     expect(await screen.findByText('Only the first 500 attribute sets are shown.')).toBeTruthy();
+  });
+
+  it('offers Add attribute set to an editor only, and opens the dialog', async () => {
+    serve({
+      'GET catalog/admin/feature-sets': ok({ items: [featureSet(50)], truncated: false, locales }),
+    });
+    mountSets();
+    await screen.findByRole('list', { name: 'Attribute sets' });
+    expect(screen.queryByRole('button', { name: 'Add attribute set' })).toBeNull();
+    cleanup();
+    mountSets({ canEdit: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add attribute set' }));
+    expect(screen.getByRole('dialog', { name: 'Add attribute set' })).toBeTruthy();
   });
 
   it('brings the details into view on a narrow screen', async () => {

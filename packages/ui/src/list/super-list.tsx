@@ -130,7 +130,7 @@ function Tool({
 }
 
 /** The buttons of a list that sits under its page's own `PageHeader`: placed in that row. */
-function PageRowActions({ children }: { readonly children: ReactNode }) {
+export function PageRowActions({ children }: { readonly children: ReactNode }) {
   // Pending until the page's header is found: nothing is drawn in a row of its own meanwhile.
   const [target, setTarget] = useState<HTMLElement | null | 'none'>(null);
   useLayoutEffect(() => {
