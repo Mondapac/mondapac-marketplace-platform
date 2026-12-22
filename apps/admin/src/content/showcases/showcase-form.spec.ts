@@ -196,4 +196,58 @@ describe('showcase form', () => {
     expect(sameForm(base, formOf(detail(), ZONE))).toBe(true);
     expect(sameForm(base, { ...base, title: 'Other' })).toBe(false);
   });
+
+  it('writes the sources of a brand or category showcase', () => {
+    const brand = detail({
+      content: 'brand',
+      draft: {
+        ...detail().draft!,
+        config: {
+          ...config,
+          filters: null,
+          card: null,
+          fallback: null,
+          layout: 'tile-row',
+          source: { kind: 'chosen' },
+        },
+        items: { chosen: ['b1', 'b2'], pinned: [], excluded: [] },
+      },
+    });
+    const base = formOf(brand, ZONE);
+    expect(base.sourceKind).toBe('chosen');
+    const sent = requestOf(base, brand, ZONE);
+    expect(sent?.chosen).toEqual(['b1', 'b2']);
+    expect((sent?.config as ShowcaseConfig).filters).toBeNull();
+    expect((sent?.config as ShowcaseConfig).card).toBeNull();
+    const best = requestOf({ ...base, sourceKind: 'bestselling', rankWindow: '7d' }, brand, ZONE);
+    expect((best?.config as ShowcaseConfig).source).toEqual({ kind: 'bestselling', window: '7d' });
+    expect(best?.chosen).toEqual([]);
+    const category = { ...brand, content: 'category' as const };
+    const subs = requestOf(
+      { ...formOf(category, ZONE), sourceKind: 'subcategories', categoryId: 'c1' },
+      category,
+      ZONE,
+    );
+    expect((subs?.config as ShowcaseConfig).source).toEqual({
+      kind: 'subcategories',
+      categoryId: 'c1',
+    });
+  });
+
+  it('checks a brand or category showcase by its own rules', () => {
+    const base = {
+      ...formOf(detail(), ZONE),
+      layout: 'tile-row',
+      sourceKind: 'chosen',
+      chosen: [],
+    };
+    expect(validate(base, ZONE, 'brand').chosen).toBe('required');
+    expect(validate({ ...base, sourceKind: 'subcategories' }, ZONE, 'category').source).toBe(
+      'required',
+    );
+    // Categories show 4 to 16; brands 4 to 24.
+    const many = { ...base, chosen: ['a'], limit: '20' };
+    expect(validate(many, ZONE, 'category').limit).toBe('range');
+    expect(validate(many, ZONE, 'brand').limit).toBeUndefined();
+  });
 });

@@ -37,15 +37,21 @@ const NEW_PLACEMENT: Placement = {
 };
 
 /** The page editor's part: it holds the page and takes each answer's page, as the real one does. */
-function Harness({ run }: { readonly run: ReturnType<typeof vi.fn> }) {
-  const [page, setPage] = useState(pageWith([shelf, other]));
+function Harness({
+  run,
+  module = shelf,
+}: {
+  readonly run: ReturnType<typeof vi.fn>;
+  readonly module?: Placement;
+}) {
+  const [page, setPage] = useState(pageWith([module, other]));
   return (
     <ConvertToShowcaseDialog
       page={page}
       pageRef="p1"
       slot="main"
-      placement={shelf}
-      shelfName="Product shelf"
+      placement={module}
+      shelfName={module.module === 'product-shelf' ? 'Product shelf' : 'Category circles'}
       csrfToken="t"
       command={{ run, pending: false, problem: null, reset: vi.fn() } as never}
       onPage={setPage}
@@ -54,10 +60,10 @@ function Harness({ run }: { readonly run: ReturnType<typeof vi.fn> }) {
   );
 }
 
-function mount(run: ReturnType<typeof vi.fn>) {
+function mount(run: ReturnType<typeof vi.fn>, module?: Placement) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <Harness run={run} />
+      <Harness run={run} {...(module === undefined ? {} : { module })} />
     </NextIntlClientProvider>,
   );
 }
@@ -198,5 +204,38 @@ describe('convert again after a step failed', () => {
     await waitFor(() => expect(router.push).toHaveBeenCalled());
     expect(call).toHaveBeenCalledTimes(2);
     expect(run.mock.calls.filter((one) => one[0] === 'POST')).toHaveLength(1);
+  });
+});
+
+describe('convert the home category strip', () => {
+  it('makes a category showcase with the strip’s categories', async () => {
+    const strip: Placement = {
+      id: 'strip-1',
+      module: 'category-circles',
+      enabled: true,
+      config: { title: 'Shop', categoryIds: ['c1', 'c2', 'c3', 'c4'] },
+    };
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { id: SHOWCASE, draft: { config: { title: null, limit: 8, minimum: 4 } } },
+    });
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { id: SHOWCASE } });
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, page: pageWith([strip, other, NEW_PLACEMENT]) })
+      .mockResolvedValueOnce({ ok: true, page: pageWith([NEW_PLACEMENT, other, strip]) })
+      .mockResolvedValueOnce({ ok: true, page: pageWith([NEW_PLACEMENT, other]) });
+    mount(run, strip);
+    expect(screen.getByText(/category strip is removed/u)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Convert' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/content/showcases/${SHOWCASE}`));
+    expect(call.mock.calls[0]?.[2]).toMatchObject({ content: 'category' });
+    const saved = call.mock.calls[1]?.[2] as {
+      config: { source: unknown; limit: number };
+      chosen: string[];
+    };
+    expect(saved.config).toMatchObject({ source: { kind: 'chosen' }, limit: 4 });
+    expect(saved.chosen).toEqual(['c1', 'c2', 'c3', 'c4']);
   });
 });

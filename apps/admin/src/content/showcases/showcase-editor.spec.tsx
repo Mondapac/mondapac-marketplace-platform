@@ -228,4 +228,90 @@ describe('showcase editor', () => {
     expect(screen.queryByLabelText('Starts')).toBeNull();
     expect(screen.getByRole('button', { name: 'Change window' })).toBeTruthy();
   });
+
+  it('shows a brand showcase with its own sources and none of the product settings', () => {
+    mount(
+      undefined,
+      showcase({
+        content: 'brand',
+        draft: {
+          ...showcase().draft!,
+          config: {
+            ...config,
+            filters: null,
+            card: null,
+            layout: 'tile-row',
+            source: { kind: 'chosen' },
+          },
+          items: { chosen: [], pinned: [], excluded: [] },
+        },
+      }),
+    );
+    const source = screen.getByLabelText<HTMLSelectElement>('Where the brands come from');
+    expect([...source.options].map((option) => option.text)).toEqual([
+      'Brands I choose',
+      'Best selling brands',
+    ]);
+    expect(screen.getByText('Chosen brands')).toBeTruthy();
+    expect(screen.getByLabelText('Search brands by name')).toBeTruthy();
+    expect(screen.queryByText('On each card')).toBeNull();
+    expect(screen.queryByLabelText('Order')).toBeNull();
+    expect(screen.queryByText('Pinned first')).toBeNull();
+  });
+
+  it('shows a category showcase with subcategories of one category', () => {
+    mount(
+      undefined,
+      showcase({
+        content: 'category',
+        draft: {
+          ...showcase().draft!,
+          config: {
+            ...config,
+            filters: null,
+            card: null,
+            layout: 'tile-row',
+            source: { kind: 'subcategories', categoryId: 'c1' },
+          },
+          items: { chosen: [], pinned: [], excluded: [] },
+        },
+      }),
+    );
+    const source = screen.getByLabelText<HTMLSelectElement>('Where the categories come from');
+    expect([...source.options].map((option) => option.text)).toEqual([
+      'Categories I choose',
+      'Subcategories of one category',
+      'Best selling categories',
+    ]);
+    expect(screen.getByLabelText('Category')).toBeTruthy();
+    expect(screen.queryByText('Include subcategories')).toBeNull();
+  });
+
+  it('names the chosen brands of a saved brand showcase', async () => {
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: { from: 'source', showcase: { items: [], tiles: [{ id: 'b1', name: 'Al Barakah' }] } },
+    });
+    mount(
+      undefined,
+      showcase({
+        content: 'brand',
+        draft: {
+          ...showcase().draft!,
+          config: {
+            ...config,
+            filters: null,
+            card: null,
+            layout: 'tile-row',
+            source: { kind: 'chosen' },
+          },
+          items: { chosen: ['b1'], pinned: [], excluded: [] },
+        },
+      }),
+    );
+    expect(await screen.findByText('Al Barakah')).toBeTruthy();
+    expect(call.mock.calls[0]?.[1]).toBe('search/admin/showcase-preview');
+    expect(call.mock.calls[0]?.[2]).toMatchObject({ content: 'brand', chosen: ['b1'] });
+  });
 });

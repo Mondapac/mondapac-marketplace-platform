@@ -62,6 +62,17 @@ const all = [
     '#editor-live',
     (p) => p.getByRole('button', { name: 'Change window' }).waitFor(),
   ],
+  ['editor-brand', '#editor-brand', (p) => p.getByText('Chosen brands').waitFor()],
+  ['editor-category', '#editor-category', (p) => p.getByText('Chosen categories').waitFor()],
+  [
+    'editor-brand-preview',
+    '#editor-brand-preview',
+    async (p) => {
+      await p.getByRole('button', { name: 'Preview' }).click();
+      await p.getByText('Golden Harvest').waitFor();
+    },
+  ],
+  ['convert-strip', '#convert-strip', (p) => p.getByRole('button', { name: 'Convert' }).waitFor()],
   ['list-failed', '#list-failed', (p) => p.getByText('Not loaded').first().waitFor()],
   [
     'performance-unpublished',

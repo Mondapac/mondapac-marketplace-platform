@@ -4570,6 +4570,8 @@
         "section": {
           "content": "Content",
           "products": "Products",
+          "items-brand": "Brands",
+          "items-category": "Categories",
           "look": "Look",
           "card": "On each card",
           "where": "Where and when"
@@ -4743,6 +4745,44 @@
           "search-failed": "The search failed. Try again.",
           "no-results": "No product found.",
           "add": "Add"
+        },
+        "source-for": {
+          "brand": "Where the brands come from",
+          "category": "Where the categories come from"
+        },
+        "source-labels": {
+          "brand": {
+            "chosen": "Brands I choose",
+            "bestselling": "Best selling brands"
+          },
+          "category": {
+            "chosen": "Categories I choose",
+            "subcategories": "Subcategories of one category",
+            "bestselling": "Best selling categories"
+          }
+        },
+        "tiles": {
+          "label-brand": "Chosen brands",
+          "label-category": "Chosen categories",
+          "help": "Shown in this order. A brand or category with no products on sale is left out for buyers.",
+          "count": "{count} of {max}",
+          "empty": "None yet.",
+          "unnamed-brand": "Brand {id}",
+          "unnamed-category": "Category {id}",
+          "up": "Move {name} up",
+          "down": "Move {name} down",
+          "up-text": "Up",
+          "down-text": "Down",
+          "remove": "Remove {name}",
+          "remove-text": "Remove",
+          "full": "The list is full ({max}).",
+          "search-brand": "Search brands by name",
+          "search-failed": "The search failed. Try again.",
+          "add": "Add",
+          "add-category": "Add a category",
+          "choose-category": "Choose a category",
+          "loading": "Loading",
+          "categories-failed": "The categories could not be read. Reload the page to try again."
         },
         "brand": {
           "label": "Brand",
@@ -5468,6 +5508,7 @@
         "convert": {
           "title": "Convert “{name}” to a showcase",
           "body": "A draft showcase with the same source, title and size takes this place on the page draft. The shelf is removed from the draft.",
+          "body-strip": "A draft category showcase with the same categories and title takes this place on the page draft. The category strip is removed from the draft.",
           "note": "Buyers see no change until the showcase and the page are both published.",
           "cancel": "Cancel",
           "action": "Convert",
@@ -5475,8 +5516,8 @@
             "create": "The showcase could not be made. Nothing changed.",
             "save": "The showcase was made but its settings were not saved. Press Convert to try again; the page is unchanged.",
             "place": "The showcase was made, but it could not be added to the page. Press Convert to try again; the page is unchanged.",
-            "order": "The showcase was added after the shelf but could not be moved into its place. Both are on the page draft now. Press Convert to finish.",
-            "remove": "The showcase is in place, but the old shelf could not be removed. Press Convert to try again, or remove it by hand."
+            "order": "The showcase was added after the old module but could not be moved into its place. Both are on the page draft now. Press Convert to finish.",
+            "remove": "The showcase is in place, but the old module could not be removed. Press Convert to try again, or remove it by hand."
           }
         },
         "remove-title": "Remove {name}?",

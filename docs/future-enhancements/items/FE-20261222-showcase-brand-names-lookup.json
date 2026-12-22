@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-brand-names-lookup",
+  "area": "storefront",
+  "title": "Name a brand that has nothing on sale in the brand showcase list",
+  "desc": "Chosen brands are named through the admin preview, which answers only brands that sell something now; a chosen brand with nothing on sale shows by a short id after a reload. A read of brands by id (the same gap as showcase-item-names-lookup for products) would name every brand.",
+  "src": "Showcases phase 2 PR 3c (admin)",
+  "date": "2026-12-22",
+  "trig": "When admins report unreadable brand lists",
+  "prio": "پایین",
+  "status": "موکول"
+}

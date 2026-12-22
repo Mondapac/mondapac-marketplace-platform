@@ -29,12 +29,8 @@ export const detailPath = (showcaseId: string): string => `${SHOWCASES_API_PATH}
 
 export const SHOWCASE_CONTENTS = ['product', 'brand', 'category'] as const;
 export type ShowcaseContent = (typeof SHOWCASE_CONTENTS)[number];
-/**
- * What a new showcase can show for now. Brand and category showcases open for choice once their
- * preview and buyer read are built (phase 1 step 3 part 2), so no admin makes one that cannot be
- * previewed or shown.
- */
-export const CREATABLE_CONTENTS: readonly ShowcaseContent[] = ['product'];
+/** What a new showcase can show: products, brands and categories. */
+export const CREATABLE_CONTENTS: readonly ShowcaseContent[] = SHOWCASE_CONTENTS;
 export const SHOWCASE_LAYOUTS = [
   'carousel',
   'grid',
@@ -116,7 +112,12 @@ export const SUBTITLE_MAX = 120;
 export const MAX_PINNED = 6;
 export const MAX_EXCLUDED = 200;
 export const PRODUCT_LIMITS = { min: 4, max: 24 } as const;
+export const CATEGORY_LIMITS = { min: 4, max: 16 } as const;
 export const MAX_ROWS = 3;
+
+/** The sources the form offers for brand and category content (the API's BRAND_ and CATEGORY_SOURCES). */
+export const FORM_BRAND_SOURCES = ['chosen', 'bestselling'] as const;
+export const FORM_CATEGORY_SOURCES = ['chosen', 'subcategories', 'bestselling'] as const;
 
 /** The sources the form offers for product content (the API also knows `seller` and `page-context`). */
 export const FORM_PRODUCT_SOURCES = [

@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { ConvertToShowcaseDialog } from './convert-dialog.tsx';
-import { convertShelf } from './convert-shelf.ts';
+import { convertModule } from './convert-shelf.ts';
 import { ModuleEditDialog } from './module-edit-dialog.tsx';
 import { ModuleRow } from './module-row.tsx';
 import { PageActions } from './page-actions.tsx';
@@ -378,8 +378,7 @@ function SlotCard({
               onEdit={() => onEdit(placement)}
               onRemove={() => onRemove(placement)}
               {...(onConvert !== undefined &&
-              placement.module === 'product-shelf' &&
-              convertShelf(placement.config) !== null
+              convertModule(placement.module, placement.config) !== null
                 ? { onConvert: () => onConvert(placement) }
                 : {})}
             />
