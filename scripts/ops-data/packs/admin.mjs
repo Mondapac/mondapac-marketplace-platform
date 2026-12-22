@@ -85,7 +85,8 @@ async function ensureAdmin({ key, command, person, market, state, save, password
     if (outcome === 'exists') {
       throw new Error(
         'The database already has an admin that the loader did not create, so its authenticator ' +
-          'secret is unknown. Rebuild the database and run the loader again.',
+          'secret is unknown. Was its invitation opened in Mailpit before the loader was done? ' +
+          'Rebuild the database and run the loader again.',
       );
     }
     if (outcome !== 'issued') throw new Error(`${command}: ${outcome}`);

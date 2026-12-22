@@ -262,6 +262,10 @@ try {
   // The sample accounts share one known password; the pilot's accounts get a random one that the
   // handover throws away.
   if (pilot) state.password ??= `Aa1!${randomBytes(24).toString('base64url')}`;
+  if (pilot)
+    log(
+      'Until this window says Done: open no mail in Mailpit, do not sign in, do not run git pull.',
+    );
   const PASSWORD = pilot ? state.password : SAMPLE_PASSWORD;
   const save = () => writeState(market, state);
   save();
