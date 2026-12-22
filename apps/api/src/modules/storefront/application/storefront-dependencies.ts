@@ -9,6 +9,7 @@ import type { PageRepository } from './ports/page.repository';
 import type { LinkTargets } from './ports/link-targets';
 import type { PageTranslations } from './ports/page-translations';
 import type { PageSeeds } from './ports/page-seeds';
+import type { MarketZones } from './ports/market-zones';
 import type { SlideImageProcessor } from './ports/slide-image-processor';
 import type { SlideImageStore } from './ports/slide-image.store';
 import type { SiteLogoProcessor } from './ports/site-logo-processor';
@@ -61,6 +62,8 @@ export interface StorefrontDependencies {
   readonly pageTranslations: PageTranslations;
   /** The Market's starting texts of system pages (footer pages phase 1); absent: none. */
   readonly pageSeeds?: PageSeeds;
+  /** The Market's time zone, for a showcase's weekly recurrence (phase 5); absent: not shown. */
+  readonly zones?: MarketZones;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }

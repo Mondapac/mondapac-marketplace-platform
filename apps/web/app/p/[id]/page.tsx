@@ -1,8 +1,12 @@
 import { getLocale, getTranslations } from 'next-intl/server';
+import { cookies } from 'next/headers';
 import { Suspense } from 'react';
 import { LoadedShowcases } from '../../../src/home/loaded-showcases.tsx';
 import { loadFoodNames, loadProductFood } from '../../../src/product/food-facts-source.ts';
 import { ProductLoading, ProductPage } from '../../../src/product/product-page.tsx';
+import { ProductViewRecorder } from '../../../src/product/product-view-recorder.tsx';
+import { CONSENT_COOKIE, consentOf } from '../../../src/consent/consent.ts';
+import { storefrontApiConfig } from '../../../src/storefront/config.ts';
 import { loadProductReviews } from '../../../src/reviews/reviews-source.ts';
 import { JsonLd } from '../../../src/seo/json-ld.tsx';
 import {
@@ -108,7 +112,7 @@ async function ProductContent({
   readonly initialSellerId: string | undefined;
   readonly fromStoreLink: boolean;
 }) {
-  const [content, origin, t, reviews, food] = await Promise.all([
+  const [content, origin, t, reviews, food, jar] = await Promise.all([
     loadStorefrontContent(),
     requestOrigin(),
     getTranslations('catalog'),
@@ -117,7 +121,11 @@ async function ProductContent({
     loadProductReviews(product.id),
     // `hidden` while the Market's diet and allergen display switch is off (DA4).
     loadProductFood(product),
+    cookies(),
   ]);
+  // The view is told to the engagement API only once the buyer accepted Personalization.
+  const consent = consentOf(jar.get(CONSENT_COOKIE)?.value);
+  const recordView = storefrontApiConfig() !== null && consent?.personalization === true;
   // Asked only when the section shows (the switch is on), so a Market without it pays nothing.
   const foodNames = food.kind === 'hidden' ? undefined : await loadFoodNames(await getLocale());
   // The live tree's path of the product's category (top level first); the sample data has none,
@@ -164,6 +172,9 @@ async function ProductContent({
         productId={product.id}
         {...(category === undefined ? {} : { categorySlug: category.code })}
       />
+      {recordView && consent !== null ? (
+        <ProductViewRecorder productId={product.id} consent={consent} />
+      ) : null}
     </>
   );
 }

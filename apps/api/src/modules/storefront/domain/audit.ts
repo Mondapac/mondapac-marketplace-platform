@@ -449,7 +449,10 @@ export const StorefrontShowcaseResumed = defineAuditAction({
   after: { versionNo: auditField.integer() },
 });
 
-/** The window of a showcase changed; `live` says buyers could already see it. */
+/**
+ * The window of a showcase changed; `live` says buyers could already see it, `recurring` that a
+ * weekly recurrence (phase 5) holds after the change.
+ */
 export const StorefrontShowcaseWindowChanged = defineAuditAction({
   action: 'storefront.showcase.window-change',
   targetType: STOREFRONT_SHOWCASE_TARGET,
@@ -457,6 +460,7 @@ export const StorefrontShowcaseWindowChanged = defineAuditAction({
   after: {
     hasStart: auditField.boolean(),
     hasEnd: auditField.boolean(),
+    recurring: auditField.boolean(),
     live: auditField.boolean(),
   },
 });

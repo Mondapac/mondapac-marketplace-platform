@@ -80,6 +80,13 @@ describe('showcase ids of a page', () => {
   it('builds one read for all of them', () => {
     expect(showcasesPath([A, B])).toBe(`search/showcases?ids=${A},${B}`);
   });
+  it('asks for the titles in the buyer language, and never sends English or a malformed code', () => {
+    expect(showcasesPath([A], 'fa')).toBe(`search/showcases?ids=${A}&language=fa`);
+    expect(showcasesPath([A], 'en')).toBe(`search/showcases?ids=${A}`);
+    for (const language of ['FA', 'fa-IR', 'f', 'abcd', '../x']) {
+      expect(showcasesPath([A], language)).toBe(`search/showcases?ids=${A}`);
+    }
+  });
 });
 
 describe('showcases of an answer', () => {

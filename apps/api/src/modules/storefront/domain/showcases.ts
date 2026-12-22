@@ -12,6 +12,7 @@ import {
   wholeNumber,
   type Problems,
 } from './fields';
+import { parseRecurrence, recurrenceSlotAt, type ShowcaseRecurrence } from './showcase-recurrence';
 
 // Showcases («ویترین», design v5, john's «ساخت» 22 Dec 2026): one storefront library of product,
 // brand and category displays, each set up once in the admin CMS and placed on one or more pages.
@@ -800,6 +801,11 @@ export interface DraftInput {
 export interface ShowcaseWindow {
   readonly startsAt: Temporal.Instant | null;
   readonly endsAt: Temporal.Instant | null;
+  /**
+   * The weekly recurrence (phase 5): undefined leaves the stored one as it is, null removes it.
+   * With one the window needs an end date (checked against the result by the caller).
+   */
+  readonly recurrence?: ShowcaseRecurrence | null;
 }
 
 /** Parses an ISO instant with an offset; null when absent. */
@@ -829,9 +835,15 @@ export function parseWindow(
   path = 'window',
 ): Parsed<ShowcaseWindow> {
   const problems: Problems = [];
-  if (!closedObject(problems, path, value, ['startsAt', 'endsAt'])) return { ok: false, problems };
+  if (!closedObject(problems, path, value, ['startsAt', 'endsAt', 'recurrence'])) {
+    return { ok: false, problems };
+  }
   const startsAt = instantOf(problems, at(path, 'startsAt'), value.startsAt, parse);
   const endsAt = instantOf(problems, at(path, 'endsAt'), value.endsAt, parse);
+  const recurrence =
+    value.recurrence === undefined
+      ? undefined
+      : parseRecurrence(problems, at(path, 'recurrence'), value.recurrence);
   if (
     startsAt !== null &&
     endsAt !== null &&
@@ -839,7 +851,12 @@ export function parseWindow(
   ) {
     problem(problems, at(path, 'endsAt'), 'before-start');
   }
-  return problems.length > 0 ? { ok: false, problems } : { ok: true, value: { startsAt, endsAt } };
+  return problems.length > 0
+    ? { ok: false, problems }
+    : {
+        ok: true,
+        value: { startsAt, endsAt, ...(recurrence === undefined ? {} : { recurrence }) },
+      };
 }
 
 /** The whole draft body of `PUT storefront/admin/showcases/:id`. */
@@ -912,6 +929,35 @@ export function showcaseStatusOf(
     return 'scheduled';
   }
   return 'live';
+}
+
+/**
+ * Whether buyers see a showcase at `now`: live in its window and, with a weekly recurrence, inside
+ * one of its slots in the Market's time zone (`zone`). Without a zone a recurring showcase is not
+ * shown (fail closed). The admin status stays the window's: a recurring showcase between slots is
+ * still `live` there.
+ */
+export function showcaseShowsAt(
+  showcase: {
+    readonly state: StoredShowcaseState;
+    readonly startsAt: Temporal.Instant | null;
+    readonly endsAt: Temporal.Instant | null;
+    readonly recurrence: ShowcaseRecurrence | null;
+  },
+  now: Temporal.Instant,
+  zone: string | null,
+): { readonly shows: boolean; readonly endsAt: Temporal.Instant | null } {
+  if (showcaseStatusOf(showcase, now) !== 'live') return { shows: false, endsAt: null };
+  if (showcase.recurrence === null) return { shows: true, endsAt: showcase.endsAt };
+  if (zone === null) return { shows: false, endsAt: null };
+  const slot = recurrenceSlotAt(showcase.recurrence, now, zone);
+  if (!slot.active || slot.endsAt === null) return { shows: false, endsAt: null };
+  // The nearer of the slot's end and the window's end: the buyer cache never outlives either.
+  const endsAt =
+    showcase.endsAt !== null && showcase.endsAt.epochMilliseconds < slot.endsAt.epochMilliseconds
+      ? showcase.endsAt
+      : slot.endsAt;
+  return { shows: true, endsAt };
 }
 
 // ---- checks before a publish ----------------------------------------------------------------

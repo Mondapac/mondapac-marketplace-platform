@@ -5978,7 +5978,8 @@
     "after": {
       "hasEnd": "boolean",
       "hasStart": "boolean",
-      "live": "boolean"
+      "live": "boolean",
+      "recurring": "boolean"
     }
   },
   {

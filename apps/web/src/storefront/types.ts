@@ -288,7 +288,9 @@ export interface ShowcaseView {
     | 'top-rated'
     | 'featured'
     | 'brands'
-    | 'categories';
+    | 'categories'
+    | 'for-you'
+    | 'recently-viewed';
   readonly subtitle?: string;
   /** Name of a storefront icon, or absent for none. */
   readonly icon?: 'bolt' | 'tag' | 'spark' | 'leaf' | 'store';
@@ -303,6 +305,11 @@ export interface ShowcaseView {
   readonly items: readonly ShowcaseCard[];
   /** Brand and category content: the tiles (empty for products). */
   readonly tiles: readonly ShowcaseTile[];
+  /**
+   * A personal source (for you, recently viewed; phase 5): the shared answer holds the look only,
+   * and the cards are read for this buyer on the server (src/storefront/personal-showcase.ts).
+   */
+  readonly personal?: true;
 }
 
 export interface DeliveryArea {

@@ -4515,6 +4515,7 @@
           "body": "Draft v{version} becomes the version buyers see, once its window is open and a published page holds it. A published version cannot be edited; a later change starts a new draft.",
           "blocking": "Fix these before publishing:",
           "warnings": "Worth a look (these do not stop a publish):",
+          "untranslated": "The title has no reviewed translation in {languages}: buyers there see English until one is reviewed.",
           "pages": "{count, plural, =0 {It is on no page yet.} one {It is on # page.} other {It is on # pages.}}",
           "action": "Publish",
           "check": {
@@ -4873,6 +4874,9 @@
         "none": "Buyers would see nothing: too few products are found.",
         "fallback": "The main source has too few products, so the fallback shows.",
         "automatic-title": "Automatic title",
+        "language": "Title language",
+        "english": "English",
+        "language-note": "Only a reviewed translation of this exact English is shown; otherwise buyers see English.",
         "from": "From",
         "count": "{count, plural, one {# item} other {# items}}",
         "unsaved": "Shows your unsaved changes."
@@ -13923,6 +13927,12 @@
     "missing-option": "Missing: {language} ({count})",
     "add-category": "Add category",
     "clear-filters": "Clear filters",
+    "close-guard": {
+      "title": "Discard what you wrote?",
+      "body": "The text you typed is lost if you close this window.",
+      "keep": "Keep editing",
+      "discard": "Discard"
+    },
     "unknown-pick": "That category was not found. It may have been discarded or belong to another Market.",
     "row-menu": "Actions for {name}",
     "summary": {
@@ -13963,6 +13973,18 @@
       "note-add": "Category added.",
       "note-up": "Moved up.",
       "note-down": "Moved down.",
+      "note-placed": "Moved {name} to place {n} of {total}.",
+      "undo": "Undo",
+      "undone": "Move undone.",
+      "reorder": "Change order",
+      "undo-label": "Undo moving {name}",
+      "open-result": "Open {name}",
+      "drag-handle": "Drag to change the order of {name}",
+      "drag-help": "Drag a row by its handle to change its place among its siblings. With the keyboard, press Alt and the up or down arrow on a row.",
+      "drag-picked": "Picked up {name}.",
+      "drag-over": "{name} is over place {n} of {total}.",
+      "drag-dropped": "Dropped {name} at place {n} of {total}.",
+      "drag-cancelled": "{name} was not moved.",
       "reason-first": "Move up is off: this is the first category at its level.",
       "reason-last": "Move down is off: this is the last category at its level.",
       "reason-only": "Move is off: this is the only category at its level.",
@@ -14151,11 +14173,13 @@
       "title": {
         "move": "Move {name}",
         "merge": "Merge {name}",
+        "merge-into": "Merge {name} into {target}",
         "archive": "Archive {name}"
       },
       "action": {
         "move": "Move",
         "merge": "Merge",
+        "merge-into": "Merge {name} into {target}",
         "archive": "Archive"
       },
       "cancel": "Cancel",
@@ -14172,6 +14196,12 @@
       "search": "Find a category",
       "no-match": "No category matches.",
       "status-hidden": "Hidden",
+      "reason-current-parent": "Current parent. It's already here.",
+      "reason-too-deep": "Too deep. Categories can be at most {max} levels deep.",
+      "reason-products-upper": "Products can't sit here.",
+      "path-before": "Before",
+      "path-after": "After",
+      "blocked-other": "A rule on the server will refuse this change. Nothing was changed.",
       "impact-title": "What will change",
       "impact-loading": "Counting what this reaches…",
       "impact-error": "We couldn't count what this reaches. The change is still checked when you confirm it.",

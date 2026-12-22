@@ -297,7 +297,7 @@ describe('Move dialog', () => {
     // Pantry, Rice, Basmati and Oils are Pantry or below; Old is merged and Gone archived.
     const names = within(dialog)
       .getAllByRole('radio')
-      .map((radio) => radio.closest('label')?.textContent);
+      .map((radio) => radio.closest('label')?.querySelector('span > span')?.textContent);
     expect(names).toEqual(['Top level (department)', 'Drinks']);
   });
 
@@ -307,7 +307,7 @@ describe('Move dialog', () => {
     const dialog = await startDialog('Rice', 'Move…');
     const names = within(dialog)
       .getAllByRole('radio')
-      .map((radio) => radio.closest('label')?.textContent);
+      .map((radio) => radio.closest('label')?.querySelector('span > span')?.textContent);
     expect(names).toEqual(['Top level (department)', 'Pantry', 'Oils', 'Drinks']);
   });
 
@@ -511,7 +511,7 @@ describe('Merge dialog', () => {
     expect(within(dialog).queryByRole('radio', { name: 'Top level (department)' })).toBeNull();
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Oils' }));
     typeReason(dialog, REASON);
-    fireEvent.click(submitButton(dialog, 'Merge'));
+    fireEvent.click(submitButton(dialog, 'Merge Rice into Oils'));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]).toEqual([
       'POST',
@@ -809,7 +809,9 @@ describe('refusals', () => {
       const dialog = await startDialog(button === 'Archive…' ? 'Oils' : 'Rice', button);
       if (target !== null) fireEvent.click(within(dialog).getByRole('radio', { name: target }));
       typeReason(dialog, REASON);
-      fireEvent.click(submitButton(dialog, action));
+      fireEvent.click(
+        submitButton(dialog, action === 'Merge' ? `Merge Rice into ${target}` : action),
+      );
       const banner = await within(dialog).findByRole('alert');
       expect(within(banner).getByText(copy)).toBeTruthy();
     },
