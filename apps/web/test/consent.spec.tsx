@@ -8,7 +8,7 @@ import { ConsentBar } from '../src/consent/consent-bar.tsx';
 import { CONSENT_VERSION, consentOf, consentValue } from '../src/consent/consent.ts';
 import { CookieSettings } from '../src/consent/cookie-settings.tsx';
 import { saveConsent } from '../src/consent/save-consent.ts';
-import { ENGAGEMENT_CONSENT_HEADER, engagementRequest } from '../src/storefront/engagement.ts';
+import { productViewRequest } from '../src/storefront/engagement.ts';
 
 const nav = vi.hoisted(() => ({ pathname: '/' }));
 vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }));
@@ -62,17 +62,31 @@ describe('consent cookie value', () => {
   });
 });
 
-describe('engagement request', () => {
-  it('sends nothing without Personalization', () => {
-    expect(engagementRequest({ kind: 'view' }, null)).toBeNull();
+describe('product view request', () => {
+  const PRODUCT = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+  const on = { personalization: true, analytics: false };
+  const open = { csrfToken: null, privacyControl: false };
+
+  it('sends nothing without Personalization, with Global Privacy Control, or for a bad id', () => {
+    expect(productViewRequest(PRODUCT, null, open)).toBeNull();
     expect(
-      engagementRequest({ kind: 'view' }, { personalization: false, analytics: false }),
+      productViewRequest(PRODUCT, { personalization: false, analytics: true }, open),
     ).toBeNull();
+    expect(productViewRequest(PRODUCT, on, { csrfToken: null, privacyControl: true })).toBeNull();
+    expect(productViewRequest('../cart', on, open)).toBeNull();
   });
 
-  it('carries the consent header once accepted', () => {
-    const init = engagementRequest({ kind: 'view' }, { personalization: true, analytics: false });
-    expect(init?.headers).toMatchObject({ [ENGAGEMENT_CONSENT_HEADER]: 'granted' });
+  it('sends the product id only, and never claims consent itself (the relay adds it)', () => {
+    const init = productViewRequest(PRODUCT.toUpperCase(), on, {
+      csrfToken: 't0k',
+      privacyControl: false,
+    });
+    expect(JSON.parse(init?.body as string)).toEqual({
+      kind: 'product-viewed',
+      productId: PRODUCT,
+    });
+    expect(init?.headers).toEqual({ 'content-type': 'application/json', 'x-csrf-token': 't0k' });
+    expect(init?.credentials).toBe('same-origin');
   });
 });
 

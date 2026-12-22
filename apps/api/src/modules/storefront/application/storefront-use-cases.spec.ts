@@ -1128,6 +1128,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
         state,
         startsAt: null,
         endsAt: null,
+        recurrence: null,
         liveVersionId: null,
         draftVersionId: null,
         stateCounter: 0,

@@ -1,4 +1,5 @@
 import { isTimeZone } from '../format/instant.ts';
+import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { logoOf, type BrandImageSource } from './brands.ts';
 import { cardOf, isObject, safeHref, textOf } from './home-source.ts';
 import type { PhotoUrl } from './photos.ts';
@@ -61,9 +62,15 @@ export function showcaseIdsOf(
   return ids.slice(0, MAX_SHOWCASES_PER_PAGE);
 }
 
-/** The path of the one read a page makes for its showcases. */
-export const showcasesPath = (ids: readonly string[]): string =>
-  `search/showcases?ids=${ids.map(encodeURIComponent).join(',')}`;
+/**
+ * The path of the one read a page makes for its showcases. Another language asks for the admin's
+ * own titles in it: the API answers a Reviewed translation, else the English (showcases phase 2).
+ */
+export const showcasesPath = (ids: readonly string[], language: string = DEFAULT_LOCALE): string =>
+  `search/showcases?ids=${ids.map(encodeURIComponent).join(',')}` +
+  (language !== DEFAULT_LOCALE && /^[a-z]{2,3}$/u.test(language)
+    ? `&language=${encodeURIComponent(language)}`
+    : '');
 
 /** What the tiles need to draw: where brand logos and category pictures are served from. */
 export interface ShowcaseTileSources {
@@ -85,6 +92,8 @@ export interface ShowcaseLookups {
 const SOURCE_TITLE: Readonly<Record<string, string>> = {
   specials: 'Special prices',
   bestsellers: 'Best sellers',
+  'for-you': 'Picked for you',
+  'recently-viewed': 'Recently viewed',
   'new-arrivals': 'New arrivals',
   'top-rated': 'Top rated',
 };
@@ -156,7 +165,12 @@ function titleAndLink(
   }
   const link = SOURCE_LINK[kind];
   const titleKey: NonNullable<ShowcaseView['titleKey']> =
-    kind === 'specials' || kind === 'bestsellers' || kind === 'new-arrivals' || kind === 'top-rated'
+    kind === 'specials' ||
+    kind === 'bestsellers' ||
+    kind === 'new-arrivals' ||
+    kind === 'top-rated' ||
+    kind === 'for-you' ||
+    kind === 'recently-viewed'
       ? kind
       : 'featured';
   return {
@@ -318,8 +332,13 @@ export function showcasesOf(
     const ranked = layout === 'ranked-list' && raw.ranked === true && raw.from !== 'fallback';
     const items = content === 'product' ? cardsOf(raw.items, ranked, lookups, photo) : [];
     const tiles = content === 'product' ? [] : tilesOf(raw.tiles, content, tileSources);
+    // A personal source comes with no cards in the shared answer: kept as a place to fill.
+    const personal =
+      raw.personal === true &&
+      content === 'product' &&
+      (layout === 'carousel' || layout === 'grid');
     // A showcase with nothing to draw leaves no gap (the API omits one under its minimum too).
-    if (items.length === 0 && tiles.length === 0) continue;
+    if (items.length === 0 && tiles.length === 0 && !personal) continue;
     const rows =
       typeof raw.rows === 'number' && Number.isInteger(raw.rows) && raw.rows >= 1 && raw.rows <= 3
         ? raw.rows
@@ -353,6 +372,7 @@ export function showcasesOf(
       },
       items,
       tiles,
+      ...(personal ? { personal: true as const } : {}),
     });
   }
   return views;

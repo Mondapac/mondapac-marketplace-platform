@@ -14,7 +14,7 @@ import { Slider } from '../slider/slider.tsx';
 import { HomeSearch } from './home-search.tsx';
 import { ProductCard } from './product-card.tsx';
 import { SectionFailed } from './section-failed.tsx';
-import { ShowcaseSection } from './showcase-section.tsx';
+import { AnyShowcase } from './personal-showcase.tsx';
 import { ShowcaseTracker } from './showcase-tracker.tsx';
 
 /** The home page middle, in the order the content layout gives (admin-editable later). */
@@ -45,7 +45,7 @@ export function HomeSections({
       case 'showcase':
         return (
           <ShowcaseTracker key={index} showcaseId={section.view.id}>
-            <ShowcaseSection view={section.view} />
+            <AnyShowcase view={section.view} />
           </ShowcaseTracker>
         );
       case 'failed':

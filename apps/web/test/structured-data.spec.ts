@@ -15,6 +15,8 @@ const read = vi.hoisted((): { product?: unknown } => ({}));
 
 vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers(request.host === null ? {} : { host: request.host })),
+  // No consent cookie: the page records no product view (personal showcases, phase 5).
+  cookies: () => Promise.resolve({ get: () => undefined, getAll: () => [] }),
 }));
 vi.mock('next-intl/server', () => ({
   getLocale: () => Promise.resolve('en'),

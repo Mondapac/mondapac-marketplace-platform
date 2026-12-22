@@ -11,7 +11,7 @@ import {
   ShowcasePublishDialog,
 } from './showcase-dialogs.tsx';
 import { ShowcasesList, type ShowcaseDialog } from './showcases-list.tsx';
-import { SHOWCASE_PAGE_READY, gatesOf } from './showcase-types.ts';
+import { SHOWCASE_PAGE_READY, SHOWCASE_TRANSLATE_PERMISSION, gatesOf } from './showcase-types.ts';
 
 /**
  * The showcases of the Market (design v5): a super list with New showcase (a holder of
@@ -76,6 +76,7 @@ export function ShowcasesView({
                 csrfToken={csrfToken}
                 onClose={close}
                 onStale={stale}
+                canTranslate={permissionKeys.includes(SHOWCASE_TRANSLATE_PERMISSION)}
                 onDone={(detail) => {
                   close();
                   setNotice(null);

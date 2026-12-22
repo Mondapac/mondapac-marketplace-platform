@@ -2144,6 +2144,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(FeatureSetAdminList, {
       unitOfWork: true,
       attributeAdminReader: true,
+      policy: true,
       review: true,
     }),
     useCaseProvider(AttributeDefinitionCreate, ATTRIBUTE_CREATE_PORTS),

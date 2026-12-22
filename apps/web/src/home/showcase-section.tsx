@@ -39,7 +39,11 @@ export function ShowcaseSection({ view }: { readonly view: ShowcaseView }) {
                 ? t('showcase-brands')
                 : view.titleKey === 'categories'
                   ? t('showcase-categories')
-                  : t('showcase-featured');
+                  : view.titleKey === 'for-you'
+                    ? t('showcase-for-you')
+                    : view.titleKey === 'recently-viewed'
+                      ? t('showcase-recently-viewed')
+                      : t('showcase-featured');
   const shared = view.layout === 'deal-band' ? sharedEnd(view.items) : undefined;
   const style: CSSProperties | undefined =
     view.colour.preset === 'custom'

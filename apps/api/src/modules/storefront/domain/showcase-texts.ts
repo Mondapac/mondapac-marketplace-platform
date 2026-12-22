@@ -1,4 +1,4 @@
-import type { ShowcaseConfig } from './showcases';
+import { SUBTITLE_MAX, TITLE_MAX, type ShowcaseConfig } from './showcases';
 
 // The translation of a showcase's own words (showcases phase 2, design v5 section 5). The admin's
 // own title, subtitle and fallback title are English; each becomes a translatable text of the
@@ -51,6 +51,13 @@ export interface ShowcaseTranslatedTexts {
 }
 
 /**
+ * The longest translation a buyer is served, as a multiple of the English limit: a translation may
+ * run longer than its English, but the store's own limit (25,000) is far beyond a title's place on
+ * the page, so a longer one is not served and buyers see the English (review of PR 2038, Hassan).
+ */
+export const TRANSLATION_LENGTH_FACTOR = 2;
+
+/**
  * The texts of one showcase among the Reviewed texts read for a page, or null when none of its
  * own texts is translated. A translation of a text the live version no longer shows (an English
  * that is not set) is never served: only a set title, subtitle or fallback title is replaced.
@@ -62,14 +69,22 @@ export function translatedShowcaseTexts(
   texts: Readonly<Record<string, string>>,
 ): ShowcaseTranslatedTexts | null {
   const prefix = showcaseTextPrefix(showcaseId);
-  const pick = (english: string | null, key: string): string | undefined => {
+  const pick = (english: string | null, key: string, max: number): string | undefined => {
     if (english === null) return undefined;
     const text = texts[`${prefix}${key}`];
-    return typeof text === 'string' && text.trim() !== '' ? text : undefined;
+    return typeof text === 'string' &&
+      text.trim() !== '' &&
+      Array.from(text).length <= max * TRANSLATION_LENGTH_FACTOR
+      ? text
+      : undefined;
   };
-  const title = pick(config.title, SHOWCASE_TEXT_KEYS.title);
-  const subtitle = pick(config.subtitle, SHOWCASE_TEXT_KEYS.subtitle);
-  const fallbackTitle = pick(config.fallback?.title ?? null, SHOWCASE_TEXT_KEYS.fallbackTitle);
+  const title = pick(config.title, SHOWCASE_TEXT_KEYS.title, TITLE_MAX);
+  const subtitle = pick(config.subtitle, SHOWCASE_TEXT_KEYS.subtitle, SUBTITLE_MAX);
+  const fallbackTitle = pick(
+    config.fallback?.title ?? null,
+    SHOWCASE_TEXT_KEYS.fallbackTitle,
+    TITLE_MAX,
+  );
   if (title === undefined && subtitle === undefined && fallbackTitle === undefined) return null;
   return {
     language,
