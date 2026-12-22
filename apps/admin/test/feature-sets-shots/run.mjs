@@ -35,6 +35,7 @@ const browser = await chromium.launch(
 const views = [
   ['feature-sets', '?view=sets', 'text:packaged-food'],
   ['add', '?view=sets', 'text:packaged-food'],
+  ['add-error', '?view=sets', 'text:packaged-food'],
   ['attributes', '?view=attributes', 'text:Waiting for you'],
   ['edit', '?view=edit', 'text:Edit Packaged food'],
 ];
@@ -52,13 +53,16 @@ for (const scheme of ['light', 'dark']) {
         scheme,
       );
       await page.getByText(region.slice(5)).first().waitFor();
-      if (name === 'add') {
+      if (name.startsWith('add')) {
         await page.getByRole('button', { name: 'Add attribute set' }).click();
         await page.getByLabel('Name in English').fill('Fresh poultry');
         await page.getByRole('radio', { name: /A copy of another set/ }).check();
         await page.getByRole('combobox', { name: /Attribute set to copy/ }).click();
         await page.getByRole('option', { name: /Packaged food/ }).click();
         await page.getByText(/^Copies/).waitFor();
+        // Sent without the note: the dialog brings the field with the error into view.
+        if (name === 'add-error')
+          await page.getByRole('button', { name: 'Send for approval' }).click();
       }
       await page.waitForTimeout(500);
       const over = await page.evaluate(

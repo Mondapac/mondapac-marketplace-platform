@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
-import { expectToast } from '../../test/toast-spy.ts';
+import { expectFlash, expectNoToast, expectToast } from '../../test/toast-spy.ts';
 
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
@@ -962,6 +962,53 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
     mountSets({ canEdit: true });
     fireEvent.click(await screen.findByRole('button', { name: 'Add attribute set' }));
     expect(screen.getByRole('dialog', { name: 'Add attribute set' })).toBeTruthy();
+  });
+
+  it('adds a set at once where the catalogue is not reviewed, and says so on its own page', async () => {
+    serve({
+      'GET catalog/admin/feature-sets': ok({
+        items: [featureSet(50)],
+        truncated: false,
+        locales,
+        review: { reviewed: false },
+      }),
+      'POST catalog/admin/feature-sets': ok({ featureSet: { id: id(51), code: 'poultry' } }),
+    });
+    const { assign, restore } = spyOnAssign();
+    mountSets({ canEdit: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add attribute set' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByText(/approv/i)).toBeNull();
+    fireEvent.change(dialog.getByLabelText(/Name in/), { target: { value: 'Poultry' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Add attribute set' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/catalog/attribute-sets/poultry'));
+    expectFlash('Attribute set added.');
+    expectNoToast('info');
+    restore();
+  });
+
+  it('sends a set for approval where the catalogue is reviewed, and stays on the list', async () => {
+    serve({
+      'GET catalog/admin/feature-sets': ok({
+        items: [featureSet(50)],
+        truncated: false,
+        locales,
+        review: { reviewed: true },
+      }),
+      'POST catalog/admin/feature-sets': ok({ request: { id: id(9), number: 12 } }),
+    });
+    const { assign, restore } = spyOnAssign();
+    mountSets({ canEdit: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add attribute set' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/Nothing changes until another admin approves it/)).toBeTruthy();
+    fireEvent.change(dialog.getByLabelText(/Name in/), { target: { value: 'Poultry' } });
+    fireEvent.change(dialog.getByLabelText(/Note for reviewers/), { target: { value: 'New' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Send for approval' }));
+    await expectToast(/^Sent for approval \(SR-12\)/, 'info');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(assign).not.toHaveBeenCalled();
+    restore();
   });
 
   it('brings the details into view on a narrow screen', async () => {

@@ -99,9 +99,14 @@ export function toRequest(state: EditorState, version: number): EditRequest {
   };
 }
 
-/** The groups of a new set, and the names of the copied set's attributes that are not in it. */
+/** The groups of a new set, and what became of the copied set's. */
 export interface NewSetGroups {
   readonly groups: EditRequest['groups'];
+  /** How many groups and attributes come from the copied set. */
+  readonly copied: { readonly groups: number; readonly attributes: number };
+  /** How many core attributes the copied set does not hold, so the new one has more. */
+  readonly coreAdded: number;
+  /** The names of the copied set's attributes that are not in the new one. */
   readonly leftOut: readonly string[];
 }
 
@@ -146,7 +151,16 @@ export function newSetGroups(
       ? []
       : [{ groupCode: group.groupCode, names: named(group.names, group.groupCode), attributes }];
   });
+  const coreAdded = CORE_ATTRIBUTES.filter(({ code }) => !levels.has(code)).length;
   return {
+    copied: {
+      groups: rest.length + (oldCore === undefined ? 0 : 1),
+      attributes:
+        CORE_ATTRIBUTES.length -
+        coreAdded +
+        rest.reduce((count, group) => count + group.attributes.length, 0),
+    },
+    coreAdded,
     groups: [
       {
         groupCode: CORE_GROUP,

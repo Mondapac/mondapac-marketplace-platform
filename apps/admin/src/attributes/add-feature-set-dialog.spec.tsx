@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
+import { expectNoToast, expectToast } from '../../test/toast-spy.ts';
 
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
@@ -106,9 +107,14 @@ describe.each(MARKETS)('add an attribute set in market $name', ({ locales }) => 
 
   it('starts from scratch with only the core group, and opens the new set', async () => {
     show();
+    // Nothing on the screen speaks of approval where the Market does not review the catalogue.
+    expect(screen.queryByText(/approv/i)).toBeNull();
+    expect(screen.queryByLabelText(/Note/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send for approval' })).toBeNull();
     type(/Name in/, ' Poultry ');
     submit();
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('poultry'));
+    expectNoToast('info');
     expect(posted()).toEqual([
       [
         'POST',
@@ -137,7 +143,8 @@ describe.each(MARKETS)('add an attribute set in market $name', ({ locales }) => 
     type(/Name in/, 'Poultry');
     type(/^Code/, 'fresh-poultry');
     await pickSource();
-    expect(await screen.findByText('Copies 2 groups and 4 attributes.')).toBeTruthy();
+    expect(await screen.findByText('Copies 2 groups and 3 attributes.')).toBeTruthy();
+    expect(screen.getByText('Adds 1 Core attribute that every new set needs.')).toBeTruthy();
     expect(screen.getByText(/no longer in use: OLD-SEAL/)).toBeTruthy();
     submit();
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
@@ -182,16 +189,20 @@ describe.each(MARKETS)('add an attribute set in market $name', ({ locales }) => 
   it('asks for a note where the create waits for approval, and closes on the request', async () => {
     created = { ok: true, status: 202, body: { request: { id: ID, number: 12 } } };
     show(true);
+    expect(screen.queryByRole('button', { name: 'Add attribute set' })).toBeNull();
     expect(screen.getByText(/Nothing changes until another admin approves it/)).toBeTruthy();
     type(/Name in/, 'Poultry');
     submit('Send for approval');
     expect(screen.getByText(/Write a note for the reviewers/)).toBeTruthy();
+    // It is the last field, out of view on a phone: focus brings it into view.
+    expect(document.activeElement).toBe(screen.getByLabelText(/Note for reviewers/));
     expect(posted()).toEqual([]);
     type(/Note for reviewers/, 'New category');
     submit('Send for approval');
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(posted()[0]?.[2]).toMatchObject({ note: 'New category' });
     expect(onCreated).not.toHaveBeenCalled();
+    await expectToast(/^Sent for approval \(SR-12\)/, 'info');
   });
 
   it.each([

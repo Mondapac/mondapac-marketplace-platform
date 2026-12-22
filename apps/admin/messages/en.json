@@ -815,9 +815,7 @@
     "enrol": {
       "page-title": "Set up two-step verification – Admin account – MondaPac",
       "title": "Set up two-step verification",
-      "status": {
-        "checking": "Checking your link…"
-      },
+      "status": { "checking": "Checking your link…" },
       "rejected": {
         "body": "It may have expired or already been used. Sign in again and we'll send a new one."
       },
@@ -830,9 +828,7 @@
         "title": "Enter your password",
         "body": "Then you'll add a new key to your authenticator app."
       },
-      "secret": {
-        "title": "Add the key to your app"
-      }
+      "secret": { "title": "Add the key to your app" }
     },
     "common": {
       "account-type": {
@@ -17544,6 +17540,7 @@
         "source-error": "We could not load this attribute set.",
         "retry": "Try again",
         "copied": "Copies {groups, plural, one {# group} other {# groups}} and {attributes, plural, one {# attribute} other {# attributes}}.",
+        "core-added": "Adds {attributes, plural, one {# Core attribute} other {# Core attributes}} that every new set needs.",
         "left-out": "Not copied, because they are no longer in use: {attributes}",
         "error": {
           "invalid": "Some fields need a change.",
@@ -17573,6 +17570,7 @@
       "truncated": "Only the first 500 attribute sets are shown.",
       "edit": "Edit attribute set",
       "saved": "Attribute set saved.",
+      "added": "Attribute set added.",
       "editor": {
         "label": "Attribute set editor",
         "preview": {

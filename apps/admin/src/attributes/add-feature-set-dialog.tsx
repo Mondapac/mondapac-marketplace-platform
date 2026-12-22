@@ -137,10 +137,13 @@ export function AddFeatureSetDialog({
     }
     if (start === 'copy' && source === null) found['source'] = 'required';
     const sentNote = reviewed ? trimmedNote(note) : null;
+    const noteMissing = reviewed && sentNote === null;
+    // The note is last and can be out of view: named here too, so it takes the focus.
+    if (noteMissing) found['note'] = 'required';
     setProblem(null);
     setErrors(found);
-    setNoteError(reviewed && sentNote === null ? 'required' : null);
-    if (Object.keys(found).length > 0 || (reviewed && sentNote === null)) return;
+    setNoteError(noteMissing ? 'required' : null);
+    if (Object.keys(found).length > 0) return;
     const content = start === 'copy' ? copied : newSetGroups(null, locale, t('core-name'));
     if (content === null) return;
     busy.current = true;
@@ -170,6 +173,7 @@ export function AddFeatureSetDialog({
     }
     if (isNoteFailure(failure)) {
       setNoteError('rejected');
+      setErrors({ note: 'rejected' });
       return;
     }
     if (failure.code === 'feature-set.code-taken') {
@@ -268,12 +272,10 @@ export function AddFeatureSetDialog({
             />
             <div role="status" className="flex flex-col gap-2 text-sm text-fg-muted">
               {load.state === 'loading' ? t('source-loading') : null}
-              {copied === null
-                ? null
-                : t('copied', {
-                    groups: copied.groups.length,
-                    attributes: copied.groups.reduce((n, group) => n + group.attributes.length, 0),
-                  })}
+              {copied === null ? null : <p>{t('copied', copied.copied)}</p>}
+              {copied !== null && copied.coreAdded > 0 ? (
+                <p>{t('core-added', { attributes: copied.coreAdded })}</p>
+              ) : null}
               {copied !== null && copied.leftOut.length > 0 ? (
                 <Banner tone="attention">
                   {t('left-out', { attributes: copied.leftOut.join(', ') })}

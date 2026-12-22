@@ -8,6 +8,7 @@ import {
   LoadError,
   PageRowActions,
   TextField,
+  toast,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -102,7 +103,11 @@ export function FeatureSetsTab({
           reviewed={load.value.review?.reviewed === true}
           csrfToken={csrfToken}
           onClose={() => setAdding(false)}
-          onCreated={(code) => window.location.assign(featureSetPath(code))}
+          onCreated={(code) => {
+            // The set's own page, where its groups are edited, says it was added.
+            toast.flash('success', t('added'));
+            window.location.assign(featureSetPath(code));
+          }}
         />
       ) : null}
       <section
