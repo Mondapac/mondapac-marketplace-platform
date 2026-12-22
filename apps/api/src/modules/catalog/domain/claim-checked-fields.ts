@@ -429,6 +429,9 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   AllergenPresetRow: {
     noCustomerText: 'a category id, an allergen code and a mark',
   },
+  AllergenPresetRefusal: {
+    noCustomerText: 'a refusal code and the path and code of each refused field',
+  },
   EffectiveAllergenPreset: {
     noCustomerText: 'a category id and allergen codes of the Market list',
   },
