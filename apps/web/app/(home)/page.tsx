@@ -57,6 +57,7 @@ export default async function HomePage({
         sections={content.sections}
         categories={content.categories}
         sellers={content.sellers}
+        layout={content.layout}
       />
     </>
   );

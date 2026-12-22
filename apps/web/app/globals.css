@@ -1001,6 +1001,158 @@ svg {
   }
 }
 
+/*
+ * Sections and columns of a page (page editor design v5, 2.2). Columns sit side by side from 700px
+ * and stack in written order below it, so reading order never changes. Backgrounds are the site's
+ * own palette colours only; the text colour is set with them so the contrast holds.
+ */
+.pl-section {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+/* The page's own gap spaces sections; an information page is not a grid, so it spaces them here. */
+.info-page .pl-section + .pl-section {
+  margin-top: 28px;
+}
+.pl-sp-compact {
+  gap: 10px;
+}
+.pl-sp-roomy {
+  gap: 28px;
+}
+.pl-w-narrow {
+  max-width: 720px;
+  margin-inline: auto;
+  width: 100%;
+}
+.pl-w-full {
+  /* Edge to edge: a background reaches the sides of the page, the content keeps its padding. */
+  margin-inline: calc(var(--gl) * -1) calc(var(--gr) * -1);
+  padding-inline: var(--gl) var(--gr);
+}
+.pl-bg-tint,
+.pl-bg-brand {
+  padding: 20px var(--gr) 20px var(--gl);
+  border-radius: var(--sf-radius-tile);
+}
+.pl-w-full.pl-bg-tint,
+.pl-w-full.pl-bg-brand {
+  border-radius: 0;
+}
+.pl-bg-tint {
+  background: var(--sf-mist-soft);
+  color: var(--sf-ink);
+}
+.pl-bg-brand {
+  background: var(--sf-teal);
+  color: var(--sf-white);
+}
+.pl-bg-brand a {
+  color: inherit;
+}
+.pl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pl-head a {
+  flex: none;
+  color: var(--sf-teal);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pl-head h2 {
+  margin: 0;
+  font-size: calc(22px * var(--fs));
+  line-height: calc(28px * var(--fs));
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pl-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  min-width: 0;
+}
+.pl-col {
+  display: grid;
+  gap: 28px;
+  align-content: start;
+  min-width: 0;
+}
+@media (min-width: 700px) {
+  .pl-grid {
+    grid-template-columns: var(--pl-tracks);
+    gap: 24px;
+  }
+  .pl-col {
+    gap: 24px;
+  }
+  .pl-grid[data-columns='1'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Where each column holds a module, show them on or off by screen size. */
+@media (max-width: 699.98px) {
+  .pl-show-desktop {
+    display: none;
+  }
+  .pl-ph-two-per-row .pl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+@media (min-width: 700px) {
+  .pl-show-phone {
+    display: none;
+  }
+}
+/* A swiping section: one scrolling row on a phone, the next column partly visible. */
+.pl-swipe-nav {
+  display: none;
+}
+@media (max-width: 699.98px) {
+  .pl-swipe-row {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    overscroll-behavior-x: contain;
+  }
+  .pl-swipe-row:focus-visible {
+    outline: 2px solid var(--sf-teal);
+    outline-offset: 2px;
+  }
+  .pl-swipe-row .pl-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 84%;
+    gap: 12px;
+  }
+  .pl-swipe-row .pl-col {
+    scroll-snap-align: start;
+  }
+  .pl-swipe-nav {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .pl-swipe-nav button {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--sf-line);
+    border-radius: 999px;
+    background: var(--sf-white);
+    color: var(--sf-ink);
+    font: inherit;
+    cursor: pointer;
+  }
+}
+
 /* Promo banners */
 .promos {
   display: grid;

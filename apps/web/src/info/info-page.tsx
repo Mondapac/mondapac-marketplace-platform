@@ -3,6 +3,9 @@ import Link from 'next/link';
 import { Fragment, useId, type ReactNode } from 'react';
 import { formatInstantDay } from '../format/instant.ts';
 import { Icon } from '../icons/icon.tsx';
+import { LayoutSections } from '../home/layout-sections.tsx';
+import type { LayoutSection } from '../storefront/page-layout.ts';
+import type { HomeSection } from '../storefront/types.ts';
 import type {
   InfoBlock,
   InfoFaq,
@@ -156,6 +159,41 @@ export function InfoBody({
   );
 }
 
+/** The sections of a page that has a layout, in its sections and columns. */
+function InfoLayoutBody({
+  content,
+  layout,
+  faqLabel,
+}: {
+  readonly content: InfoPageContent;
+  readonly layout: readonly LayoutSection[];
+  readonly faqLabel: string;
+}) {
+  const placed: HomeSection[] = content.sections.map((section) => ({
+    kind: 'text',
+    section,
+    placement: section.id,
+  }));
+  if (content.faq !== null && content.faqId !== undefined) {
+    placed.push({ kind: 'faq', faq: content.faq, placement: content.faqId });
+  }
+  return (
+    <LayoutSections
+      layout={layout}
+      sections={placed}
+      draw={(drawn) =>
+        drawn.map((section, index) =>
+          section.kind === 'text' ? (
+            <InfoSectionView key={index} section={section.section} />
+          ) : section.kind === 'faq' ? (
+            <InfoFaqSection key={index} faq={section.faq} faqLabel={faqLabel} />
+          ) : null,
+        )
+      }
+    />
+  );
+}
+
 export async function InfoPage({
   name,
   content,
@@ -193,7 +231,11 @@ export async function InfoPage({
         </p>
       )}
       {top}
-      <InfoBody sections={content.sections} faq={content.faq} faqLabel={t('faq')} />
+      {content.layout === undefined ? (
+        <InfoBody sections={content.sections} faq={content.faq} faqLabel={t('faq')} />
+      ) : (
+        <InfoLayoutBody content={content} layout={content.layout} faqLabel={t('faq')} />
+      )}
       {bottom}
       {showHelp ? (
         <section className="info-help" aria-labelledby="info-help-title">

@@ -47,6 +47,9 @@ for (const [scenario, dir] of [
   ['landing', 'ltr'],
   ['brand', 'rtl'],
   ['landing', 'rtl'],
+  ['layout', 'ltr'],
+  ['layout', 'rtl'],
+  ['swipe', 'ltr'],
 ]) {
   for (const width of [1280, 375]) {
     const ctx = await browser.newContext({ viewport: { width, height: 800 } });

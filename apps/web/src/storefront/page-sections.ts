@@ -9,6 +9,7 @@ import { homeFrom, isObject, shelfPaths } from './home-source.ts';
 import { keepInfoAnswer } from './info-page-source.ts';
 import { loadPageShowcases } from './page-showcases.ts';
 import type { ShowcasePage } from './page-showcase-limits.ts';
+import type { LayoutSection } from './page-layout.ts';
 import type { HomeSection, ShowcaseView } from './types.ts';
 
 // The modules of a page that is not the home page (page editor design v5, phase 0): banner,
@@ -69,13 +70,28 @@ export function slotBody(
       module: 'showcase',
       config: { showcaseId: view.id },
     }));
+  // The slot's own sections and columns travel with it, so the built content carries them.
+  const stored =
+    isObject(layout) && isObject(layout.page) && isObject(layout.page.layout)
+      ? layout.page.layout[slot]
+      : undefined;
   return {
     kind: 'ok',
     body: {
       kind: 'page',
-      page: { linked: null, slots: [{ key: slot, modules: [...moved, ...modules] }] },
+      page: {
+        linked: null,
+        slots: [{ key: slot, modules: [...moved, ...modules] }],
+        ...(stored === undefined ? {} : { layout: { [slot]: stored } }),
+      },
     },
   };
+}
+
+/** What one slot of a page draws: its sections and, with a stored layout, the columns to put them in. */
+export interface SlotContent {
+  readonly sections: readonly HomeSection[];
+  readonly layout: readonly LayoutSection[] | null;
 }
 
 async function readPageSections(
@@ -84,7 +100,7 @@ async function readPageSections(
   language: string,
   productId: string | undefined,
   soldOut: boolean,
-): Promise<Readonly<Record<string, readonly HomeSection[]>>> {
+): Promise<Readonly<Record<string, SlotContent>>> {
   try {
     const layout = await apiGet<unknown>(`storefront/pages/${page}`, { share: keepInfoAnswer });
     if (layout.kind !== 'ok') return {};
@@ -125,11 +141,11 @@ async function readPageSections(
           brands,
           { firstBannerIsHero: false, skipShelfKinds: SKIP_SHELVES[page] ?? [] },
         );
-        return [slot, content.sections] as const;
+        return [slot, { sections: content.sections, layout: content.layout ?? null }] as const;
       }),
     );
-    const out: Record<string, readonly HomeSection[]> = {};
-    for (const [slot, sections] of built) if (sections.length > 0) out[slot] = sections;
+    const out: Record<string, SlotContent> = {};
+    for (const [slot, content] of built) if (content.sections.length > 0) out[slot] = content;
     return out;
   } catch {
     return {};
@@ -139,17 +155,17 @@ async function readPageSections(
 const readOnce = cache(readPageSections);
 
 /**
- * The sections of each module slot of a system page, ready to draw, in slot order. One request
- * reads them once even when a page asks for several slots.
+ * The content of each module slot of a system page, ready to draw. One request reads them once
+ * even when a page asks for several slots.
  */
-export const loadPageSections = async (
+export const loadPageSlots = async (
   page: SlotPage,
   options: {
     readonly categorySlug?: string;
     readonly productId?: string;
     readonly soldOut?: boolean;
   } = {},
-): Promise<Readonly<Record<string, readonly HomeSection[]>>> =>
+): Promise<Readonly<Record<string, SlotContent>>> =>
   readOnce(
     page,
     options.categorySlug,

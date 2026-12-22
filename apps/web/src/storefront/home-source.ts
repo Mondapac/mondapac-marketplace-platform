@@ -11,6 +11,7 @@ import { departmentsOf } from './departments.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
 import { showcaseIdsOf, showcasesOf, showcasesPath } from './showcase-source.ts';
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
+import { pageLayoutOf, type LayoutSection } from './page-layout.ts';
 import { emptySet, legacySlideOf, PLACEHOLDER_KEYS, slideSetOf } from './slides.ts';
 import type {
   CertificationBadge,
@@ -43,6 +44,8 @@ import type {
 
 export interface HomeContent {
   readonly sections: readonly HomeSection[];
+  /** The page's sections and columns (page editor 2.2); absent: draw `sections` one after another. */
+  readonly layout?: readonly LayoutSection[];
   readonly categories: readonly Category[];
   readonly sellers: readonly HomeSeller[];
 }
@@ -577,6 +580,9 @@ export function homeFrom(
   }
   const categories = categoriesOf(reads.tree.kind === 'ok' ? reads.tree.body : null);
   const linked = reads.page.kind === 'ok' ? linkedOf(reads.page.body) : null;
+  // A page with a stored layout: every section remembers the module it came from, and banners
+  // stay apart (each sits in its own column), so the layout can place them.
+  const layout = reads.page.kind === 'ok' ? pageLayoutOf(reads.page.body) : null;
   const sections: HomeSection[] = [];
   let shownCategories: readonly Category[] = [];
   let sellers: readonly HomeSeller[] = [];
@@ -594,6 +600,7 @@ export function homeFrom(
   const shownShowcases = new Set<string>();
   let shownFailedShowcases = false;
   for (const m of placed) {
+    const before = sections.length;
     switch (m.module) {
       case 'banner': {
         if (firstBannerIsHero && bannerCount === 0) {
@@ -606,7 +613,7 @@ export function homeFrom(
         const banner = bannerOf(m.config, m.id, false);
         if (banner === null) break;
         bannerCount += 1;
-        const last = sections.at(-1);
+        const last = layout === null ? sections.at(-1) : undefined;
         if (last?.kind === 'promos')
           sections[sections.length - 1] = { kind: 'promos', banners: [...last.banners, banner] };
         else sections.push({ kind: 'promos', banners: [banner] });
@@ -706,10 +713,20 @@ export function homeFrom(
       default:
         break;
     }
+    if (layout !== null) {
+      for (let i = before; i < sections.length; i += 1) {
+        sections[i] = { ...sections[i]!, placement: m.id };
+      }
+    }
   }
   // The library's slides win; else the old banner; else no hero.
   const hero = apiHero ?? legacy;
-  const content: HomeContent = { sections, categories: shownCategories, sellers };
+  const content: HomeContent = {
+    sections,
+    ...(layout === null ? {} : { layout }),
+    categories: shownCategories,
+    sellers,
+  };
   return hero === null ? content : withHero(content, hero);
 }
 
