@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-translation-publish-warning",
+  "area": "storefront",
+  "title": "Yellow publish warning when a showcase title has no reviewed translation",
+  "desc": "Design v5 section 5: a missing translation never blocks Publish but shows a yellow warning. Not built; the Translations line on the edit page shows the state instead.",
+  "src": "Showcases phase 2 translations (design v5 section 5)",
+  "date": "2026-12-22",
+  "trig": "Next showcase admin slice",
+  "prio": "متوسط",
+  "status": "موکول"
+}

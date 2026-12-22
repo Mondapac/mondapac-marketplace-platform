@@ -389,6 +389,15 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
             Object.fromEntries(Object.entries(all).filter(([key]) => key.startsWith(prefix))),
           );
         },
+        textsOf: (_context, language, prefixes) => {
+          const all = translations[language];
+          if (all === undefined) return Promise.resolve(null);
+          return Promise.resolve(
+            Object.fromEntries(
+              Object.entries(all).filter(([key]) => prefixes.some((p) => key.startsWith(p))),
+            ),
+          );
+        },
       },
       ids: new SequenceIdGenerator(clock),
       clock,
@@ -1122,6 +1131,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
         liveVersionId: null,
         draftVersionId: null,
         stateCounter: 0,
+        rowVersion: 1,
         publishedAt: null,
         createdAt: T0,
         updatedAt: T0,

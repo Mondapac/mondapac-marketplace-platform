@@ -45,6 +45,16 @@ export interface LanguagesFacade {
     language: string,
     prefix: string,
   ): Promise<Readonly<Record<string, string>> | null>;
+  /**
+   * {@link pageTexts} for up to 8 prefixes in one read (a storefront page's showcases,
+   * `showcase.<id>.`), by key; null as there, and for no prefix, more than 8 or one that is not a
+   * page's. Rule `anonymous`.
+   */
+  pageTextsOf(
+    context: CallContext,
+    language: string,
+    prefixes: readonly string[],
+  ): Promise<Readonly<Record<string, string>> | null>;
 }
 
 /** What a page sync answered. */

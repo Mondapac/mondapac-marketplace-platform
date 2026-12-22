@@ -525,7 +525,11 @@ live version.
 
 - **Route:** `GET search/showcases?ids=<id,...>&category=<id>` (customer population, anonymous,
   `no-store`). Only `ids` (1 to 8 distinct ids, as many as a page may hold) and the page's category
-  (for "this page" sources) are accepted; any other parameter is `400`. Rate class `public-showcases`
+  (for "this page" sources) are accepted, plus `language` (2 or 3 lowercase letters; showcases phase 2):
+  any other parameter is `400`. With `language`, the admin's own title and subtitle (and the fallback
+  source's own title while the fallback is shown) come in that language where its translation is
+  Reviewed (languages' page texts under `showcase.<id>.`, one read for all asked showcases, never
+  cached), else in English; an automatic title stays `null` and the site writes it from its texts. Rate class `public-showcases`
   (Market `requestLimits.publicShowcasesPerMinute`, AU 240 a minute, Redis counters). The answer lists
   the showcases that have something to show, in the asked order; an unknown, not-live, paused, ended or
   short showcase is simply absent (the same for all, so the answer does not tell them apart). The

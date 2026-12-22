@@ -1529,6 +1529,11 @@
     }
   },
   {
+    "type": "storefront.showcase-texts-changed.v1",
+    "aggregateType": "showcase",
+    "fields": {}
+  },
+  {
     "type": "storefront.seo-indexing-changed.v1",
     "aggregateType": "seo-settings",
     "fields": {

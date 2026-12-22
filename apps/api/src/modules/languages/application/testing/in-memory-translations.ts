@@ -207,7 +207,7 @@ export class InMemoryTranslations implements TranslationRepository {
   pageTexts(
     market: MarketContext,
     language: string,
-    prefix: string,
+    prefixes: readonly string[],
   ): Promise<ReadonlyMap<string, string>> {
     const keys = this.keysOf(market);
     return Promise.resolve(
@@ -218,7 +218,7 @@ export class InMemoryTranslations implements TranslationRepository {
             return (
               r.language === language &&
               r.status === 'reviewed' &&
-              r.key.startsWith(prefix) &&
+              prefixes.some((prefix) => r.key.startsWith(prefix)) &&
               key?.kind === 'page' &&
               key.state === 'active'
             );

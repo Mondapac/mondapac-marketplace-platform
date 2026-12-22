@@ -72,6 +72,7 @@ interface ShowcaseRow {
   readonly liveVersionId: string | null;
   readonly draftVersionId: string | null;
   readonly stateCounter: number;
+  readonly rowVersion: number;
   readonly publishedAt: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -88,6 +89,7 @@ const toShowcase = (row: ShowcaseRow): ShowcaseRecord => ({
   liveVersionId: row.liveVersionId as Id<'StorefrontShowcaseVersion'> | null,
   draftVersionId: row.draftVersionId as Id<'StorefrontShowcaseVersion'> | null,
   stateCounter: row.stateCounter,
+  rowVersion: row.rowVersion,
   publishedAt: maybeInstant(row.publishedAt),
   createdAt: toInstant(row.createdAt),
   updatedAt: toInstant(row.updatedAt),
@@ -225,6 +227,7 @@ export class PrismaShowcaseRepository implements ShowcaseRepository {
         liveVersionId: showcase.liveVersionId,
         draftVersionId: showcase.draftVersionId,
         stateCounter: showcase.stateCounter,
+        rowVersion: showcase.rowVersion,
         publishedAt: maybeDate(showcase.publishedAt),
         createdAt: toDate(showcase.createdAt),
         createdBy: by,

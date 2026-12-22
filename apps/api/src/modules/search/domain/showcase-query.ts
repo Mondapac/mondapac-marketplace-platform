@@ -3,8 +3,9 @@ import type { Id, Result } from '@mondapac/shared-kernel';
 import type { SearchValidationFailed } from './search-query';
 
 // The buyer read of showcases (design v5, section 8; Hassan, design review must 1): the request
-// names only showcase ids and the page's category. What each showcase shows (source, filters,
-// order, count, window) is read by the server from its live version; nothing else is accepted.
+// names only showcase ids, the page's category and the buyer's language. What each showcase shows
+// (source, filters, order, count, window) is read by the server from its live version; nothing
+// else is accepted.
 
 /** The most showcases one request answers: a page holds at most 8 (storefront's cap). */
 export const MAX_SHOWCASES_PER_REQUEST = 8;
@@ -15,17 +16,28 @@ export interface ShowcasesRequest {
   readonly ids?: string | undefined;
   /** The category of the page the showcases are on (the "this page" source), or absent. */
   readonly category?: string | undefined;
+  /**
+   * The buyer's language (`fa`, `ar`…), or absent: the admin's own titles then come in it where
+   * a Reviewed translation exists, else in English (showcases phase 2).
+   */
+  readonly language?: string | undefined;
 }
+
+/** A language code as the buyer site sends it. */
+const LANGUAGE = /^[a-z]{2,3}$/u;
 
 /** A checked request. */
 export interface ShowcasesQuery {
   readonly showcaseIds: readonly Id<'StorefrontShowcase'>[];
   readonly pageCategoryId: Id<'Category'> | null;
+  /** The buyer's language, or null: the English. */
+  readonly language: string | null;
 }
 
 /**
  * Checks a showcases request (pure): 1 to {@link MAX_SHOWCASES_PER_REQUEST} distinct canonical
- * UUIDs (comma-separated) and an optional category UUID. Field paths only, never the values.
+ * UUIDs (comma-separated), an optional category UUID and an optional language code (two or three
+ * lower-case letters). Field paths only, never the values.
  */
 export function parseShowcasesQuery(
   request: ShowcasesRequest,
@@ -44,8 +56,13 @@ export function parseShowcasesQuery(
     if (!parsed.ok) fields.push({ path: 'category', code: 'format' });
     else pageCategoryId = parsed.value;
   }
+  let language: string | null = null;
+  if (request.language !== undefined && request.language !== '') {
+    if (!LANGUAGE.test(request.language)) fields.push({ path: 'language', code: 'format' });
+    else language = request.language;
+  }
   if (fields.length > 0 || showcaseIds === null) return err({ code: 'validation.failed', fields });
-  return ok({ showcaseIds, pageCategoryId });
+  return ok({ showcaseIds, pageCategoryId, language });
 }
 
 /** A whole number of milliseconds a cached showcase answer is kept, at most (design section 8). */

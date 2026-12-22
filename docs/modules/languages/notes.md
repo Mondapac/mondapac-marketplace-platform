@@ -304,3 +304,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   reworded. The false positives stay (FE-20261206-language-claim-join-false-positives).
 - Deferred: the Import and Export items of the Translations header menu in the admin (the API exists, the
   panel has no button and the BFF does not relay the routes yet): FE-20261206-language-translations-file-menu.
+- Showcase texts (showcases phase 2, 22 Dec 2026): page keys also take the prefix
+  `showcase.<lowercase uuid>.`; storefront syncs them through `syncPageTexts`. `pageTextsOf(context,
+  language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREFIXES_READ`) read the
+  Reviewed texts of several showcases in one query; a fault answers `null`.

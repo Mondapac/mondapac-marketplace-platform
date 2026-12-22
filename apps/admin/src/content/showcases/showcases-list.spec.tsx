@@ -63,11 +63,25 @@ beforeEach(() => {
     Promise.resolve(
       String(path).includes('/counts')
         ? { ok: true, status: 200, body: { counts: { live: 1, draft: 1, all: 2 } } }
-        : {
-            ok: true,
-            status: 200,
-            body: { items, total: 2, page: 1, pageSize: 25, paging: 'pages', hasNext: false },
-          },
+        : String(path).startsWith('engagement/admin/showcase-stats')
+          ? {
+              ok: true,
+              status: 200,
+              body: {
+                from: '2026-11-23',
+                to: '2026-12-22',
+                truncated: false,
+                showcases: [
+                  { showcaseId: items[0]!.id, impressions: 12345, clicks: 67, days: [] },
+                  { showcaseId: items[1]!.id, impressions: 0, clicks: 0, days: [] },
+                ],
+              },
+            }
+          : {
+              ok: true,
+              status: 200,
+              body: { items, total: 2, page: 1, pageSize: 25, paging: 'pages', hasNext: false },
+            },
     ),
   );
 });
@@ -93,5 +107,30 @@ describe('showcases list', () => {
       ).toBe(true);
       expect(paths.some((p) => p.includes('storefront/admin/showcases/counts'))).toBe(true);
     });
+  });
+
+  it('shows Views and Clicks of the last 30 days from one read for the whole page', async () => {
+    mount([]);
+    expect((await screen.findAllByText('12,345')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('67').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('≈ Views (30d)').length).toBeGreaterThan(0);
+    const reads = call.mock.calls
+      .map((args) => String(args[1]))
+      .filter((p) => p.startsWith('engagement/admin/showcase-stats'));
+    expect(reads).toHaveLength(1);
+    const query = new URLSearchParams(reads[0]!.split('?')[1]);
+    expect(query.get('ids')!.split(',').sort()).toEqual(items.map((r) => r.id).sort());
+  });
+
+  it('says in words when the numbers could not be read, never zero', async () => {
+    const list = call.getMockImplementation()!;
+    call.mockImplementation((method, path, ...rest) =>
+      String(path).startsWith('engagement/admin/showcase-stats')
+        ? Promise.resolve({ ok: false, failure: { status: 500, code: 'internal' } })
+        : list(method, path, ...rest),
+    );
+    mount([]);
+    expect((await screen.findAllByText('Not loaded')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('12,345')).toBeNull();
   });
 });
