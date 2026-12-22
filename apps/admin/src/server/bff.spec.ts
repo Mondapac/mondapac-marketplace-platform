@@ -2963,6 +2963,21 @@ describe('relay of the storefront showcases', () => {
     }
   });
 
+  it('saves a showcase draft, changes its window, previews it and reads a page for Add to a page', async () => {
+    const base = `storefront/admin/showcases/${id}`;
+    for (const [method, path] of [
+      ['PUT', base],
+      ['PUT', `${base}/window`],
+      ['POST', 'search/admin/showcase-preview'],
+      ['GET', 'storefront/admin/pages'],
+      ['GET', `storefront/admin/pages/${id}`],
+      ['POST', `storefront/admin/pages/${id}/slots/main/modules`],
+    ] as const) {
+      const ok = upstreamOk();
+      expect((await relay(config, request(method, path), path.split('/'), ok)).status).toBe(200);
+    }
+  });
+
   it('refuses a showcase id that is not a UUID and an unknown action', async () => {
     for (const [method, path] of [
       ['GET', 'storefront/admin/showcases/not-an-id'],
@@ -3081,8 +3096,9 @@ describe('relay of the storefront slides', () => {
   it('keeps every other page shape closed', async () => {
     const base = 'storefront/admin/pages';
     for (const [method, path] of [
-      // One page is read by the page server, and a page is never deleted or replaced as a list.
-      ['GET', `${base}/${id}`],
+      // One page is read by the page server and, since the showcase page's Add to a page, by the
+      // browser too (the reader of a showcase asks for its slots); it is never deleted or replaced
+      // as a list.
       ['DELETE', `${base}/${id}`],
       ['PUT', base],
       ['POST', 'storefront/admin/catalogue'],

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-item-names-lookup",
+  "area": "storefront",
+  "title": "Names for the products of a showcase draft",
+  "desc": "The draft holds product ids only. The editor names them through the admin preview (listed products only); an unlisted product shows by a short id. A catalog lookup by ids (name, code, status) would name every product, and brands the same way.",
+  "src": "Showcases phase 2 PR 2 (admin showcase page)",
+  "date": "2026-12-22",
+  "trig": "When an admin cannot tell the products of a draft after a reload",
+  "prio": "متوسط",
+  "status": "موکول"
+}

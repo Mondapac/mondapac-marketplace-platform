@@ -11,6 +11,8 @@ import type {
   ShowcaseDetail,
   ShowcaseSummary,
 } from '../../src/content/showcases/showcase-types.ts';
+import { ShowcaseAddToPageDialog } from '../../src/content/showcases/showcase-add-to-page.tsx';
+import { ShowcaseEditor } from '../../src/content/showcases/showcase-editor.tsx';
 import { ShowcasesView } from '../../src/content/showcases/showcases-view.tsx';
 
 const row = (
@@ -48,14 +50,123 @@ const detail: ShowcaseDetail = {
   internalName: 'Winter fruit',
   status: 'draft',
   hasDraft: true,
-  draft: { id: 'v1', versionNo: 3, updatedAt: '2026-12-22T01:00:00Z', publishedAt: null },
+  draft: {
+    id: 'v1',
+    versionNo: 3,
+    updatedAt: '2026-12-22T01:00:00Z',
+    publishedAt: null,
+    config: null,
+    items: { chosen: [], pinned: [], excluded: [] },
+  },
   live: null,
   checks: [
     { code: 'title-claims-percent', severity: 'block', path: 'config.title' },
     { code: 'ranked-without-fallback', severity: 'warn', path: 'config.fallback' },
     { code: 'time-left-without-end', severity: 'warn', path: 'config.card.timeLeft' },
   ],
-  usedOn: [{ pageId: 'p1', state: 'draft' }],
+  usedOn: [
+    {
+      pageId: 'p1',
+      path: '/',
+      title: 'Home',
+      slot: 'main',
+      position: 1,
+      state: 'draft',
+      enabled: true,
+    },
+  ],
+};
+
+const editorConfig = {
+  title: 'Weekend deals',
+  subtitle: null,
+  icon: 'flame' as const,
+  showAll: { kind: 'auto' as const },
+  source: { kind: 'specials' },
+  filters: { specialsOnly: true, inStockOnly: true },
+  order: 'source' as const,
+  limit: 12,
+  minimum: 4,
+  perSellerLimit: 2,
+  fallback: { source: { kind: 'new-arrivals' }, title: null },
+  layout: 'carousel' as const,
+  rows: null,
+  colour: { preset: 'deal' as const },
+  cardSize: 'regular' as const,
+  card: {
+    discountBadge: true,
+    wasPrice: true,
+    timeLeft: true,
+    rating: true,
+    sellerName: false,
+    addToCart: true,
+    fewLeft: true,
+  },
+  devices: 'all' as const,
+};
+const editorDetail: ShowcaseDetail = {
+  id: '0190a000-0000-7000-8000-000000000001',
+  content: 'product',
+  internalName: 'Weekend deals',
+  status: 'draft',
+  hasDraft: true,
+  startsAt: null,
+  endsAt: null,
+  draft: {
+    id: 'v1',
+    versionNo: 2,
+    updatedAt: '2026-12-22T01:00:00Z',
+    publishedAt: null,
+    config: editorConfig,
+    items: {
+      chosen: [],
+      pinned: ['0190a000-0000-7000-8000-0000000000c1'],
+      excluded: ['0190a000-0000-7000-8000-0000000000c2'],
+    },
+  },
+  live: null,
+  checks: [{ code: 'ranked-without-fallback', severity: 'warn', path: 'config.fallback' }],
+  usedOn: [
+    {
+      pageId: 'p1',
+      path: '/',
+      title: 'Home',
+      slot: 'main',
+      position: 1,
+      state: 'draft',
+      enabled: true,
+    },
+  ],
+};
+const money = (cents: number) => ({ amount: String(cents), currency: 'AUD' });
+const previewItems = [
+  'Medjool dates 500 g',
+  'Halal beef mince 1 kg',
+  'Basmati rice 5 kg',
+  'Zamzam water 10 L',
+].map((name, index) => ({
+  productId: `0190a000-0000-7000-8000-0000000000c${index + 1}`,
+  name,
+  sellerName: 'Brisbane Halal Meats',
+  price: money(899 + index * 500),
+  priceFrom: false,
+  rank: null,
+  special: { regularPrice: money(1199 + index * 500) },
+}));
+const pageSummary = {
+  id: 'p1',
+  kind: 'system',
+  systemKey: 'home',
+  slug: null,
+  path: '/',
+  templateKey: 'home',
+  title: 'Home',
+  editLevel: 'full',
+  status: 'published',
+  hasDraft: false,
+  publishedVersionNo: 3,
+  publishedAt: null,
+  updatedAt: null,
 };
 
 const view = window.location.hash.slice(1);
@@ -64,6 +175,41 @@ window.fetch = ((input: string) => {
   if (path.startsWith('lists/')) {
     return Promise.resolve(
       new Response(JSON.stringify({ filters: [], items: [] }), { status: 200 }),
+    );
+  }
+  if (path === 'search/admin/showcase-preview') {
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          from: 'source',
+          showcase: {
+            title: 'Weekend deals',
+            subtitle: null,
+            layout: 'carousel',
+            rows: null,
+            ranked: false,
+            items: previewItems,
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+  }
+  if (path === 'storefront/admin/pages') {
+    return Promise.resolve(new Response(JSON.stringify({ pages: [pageSummary] }), { status: 200 }));
+  }
+  if (path.startsWith('storefront/admin/pages/')) {
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          ...pageSummary,
+          slots: [
+            { key: 'main', kind: 'free', modules: ['showcase'], min: 0, max: 20, width: 'full' },
+          ],
+          draft: { versionNo: 1, placements: {}, settings: null, updatedAt: null },
+        }),
+        { status: 200 },
+      ),
     );
   }
   const body = path.endsWith('/counts')
@@ -103,6 +249,34 @@ createRoot(document.getElementById('root')!).render(
         />
       ) : view === 'create' ? (
         <ShowcaseCreateDialog csrfToken="tok" onClose={noop} />
+      ) : view.startsWith('editor') ? (
+        <ShowcaseEditor
+          showcase={
+            view === 'editor-live'
+              ? {
+                  ...editorDetail,
+                  status: 'live',
+                  startsAt: '2026-12-20T00:00:00Z',
+                  live: {
+                    ...editorDetail.draft!,
+                    id: 'v0',
+                    versionNo: 1,
+                    publishedAt: '2026-12-20T00:00:00Z',
+                  },
+                }
+              : editorDetail
+          }
+          gates={{ edit: true, pause: true, publish: true }}
+          canAddToPage
+          csrfToken="tok"
+          zone="Australia/Brisbane"
+        />
+      ) : view === 'add-to-page' ? (
+        <ShowcaseAddToPageDialog
+          showcase={{ id: editorDetail.id, name: editorDetail.internalName }}
+          csrfToken="tok"
+          onClose={noop}
+        />
       ) : view === 'bulk' ? (
         <ShowcaseBulkDialog
           kind="archive"
