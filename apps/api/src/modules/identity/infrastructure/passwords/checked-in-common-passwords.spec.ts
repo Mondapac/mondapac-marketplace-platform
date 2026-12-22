@@ -47,6 +47,20 @@ describe('the checked-in common-password list (identity design 6.5)', () => {
     },
   );
 
+  it.each(['qwertyuiop', '0987654321', '1qazxsw23e', 'zaq12wsxcd', 'qweasdzxcv'])(
+    'refuses a keyboard walk of 10 characters: %s',
+    (plain) => {
+      expect(isCommon(plain)).toBe(true);
+    },
+  );
+
+  it.each(['12/05/1985', '1985-05-12', '05 12 1985', '1985051212', '0888879574', '۱۲/۰۵/۱۳۶۴'])(
+    'refuses a date or a number shorter than 15 characters: %s',
+    (plain) => {
+      expect(isCommon(plain)).toBe(true);
+    },
+  );
+
   it.each(['tram mango', 'quiet-otter', 'olive7river', 'nR7#kd2Vq9'])(
     'does not refuse an ordinary password of 10 or 11 characters: %s',
     (plain) => {

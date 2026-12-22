@@ -14,6 +14,14 @@ const MAX_CUT = 2;
 const MIN_CUT_LENGTH = 4;
 const MIN_CUT_SHARE = 0.4;
 
+/**
+ * Digits and separators alone, shorter than this many code points, are refused: a date, a phone
+ * number or another number (`12/05/1985`) is quickly guessed. Only a customer minimum below 15
+ * lets such a password reach this check.
+ */
+const MIN_NUMBER_LENGTH = 15;
+const ONLY_NUMBER = /^[\p{N}\p{P}\p{S}\s]*$/u;
+
 /** Splits the checked-in base lines (bases separated by single spaces) into one set. */
 function baseSet(lines: readonly string[]): ReadonlySet<string> {
   const set = new Set<string>();
@@ -31,6 +39,7 @@ function baseSet(lines: readonly string[]): ReadonlySet<string> {
  * - the same, with one or two letters cut from the ends of the base (`Password123456!x`);
  * - its base is one short unit repeated (`abcabcabc…`);
  * - it is one simple pattern: very few distinct characters, or a keyboard or alphabet walk.
+ * - it holds no letter and is shorter than 15 code points (a date or a phone number).
  * A base is compared only when it is a fair share of the password (see MIN_SHARE), or when the
  * digits and symbols around it are themselves a simple pattern.
  * Every place that sets a password (sign-up, invitations, reset, change; admin, seller and
@@ -51,6 +60,7 @@ export class CheckedInCommonPasswords implements CommonPasswordList {
   isCommon(comparable: string): boolean {
     if (this.#entries.has(comparable)) return true;
     if (isSimplePattern(comparable)) return true;
+    if ([...comparable].length < MIN_NUMBER_LENGTH && ONLY_NUMBER.test(comparable)) return true;
     // The share leaves whitespace out, and does not apply when what surrounds the word is
     // itself simple (`Dog12345678901234`, `P a s s w o r d 1 2 3 4 5 6`; Hassan, finding 7).
     const length = [...comparable.replace(/\s/gu, '')].length;
