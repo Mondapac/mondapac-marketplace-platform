@@ -780,11 +780,7 @@ export function configureApp(app: NestExpressApplication): void {
   // A buyer's photo of a shopping list takes its photo body, only when relayed by a BFF.
   app.useBodyParser('raw', {
     type: (request) =>
-      isListPhotoRequest(
-        request.method,
-        request.url,
-        clientAddressKeyIdOf(request) !== undefined,
-      ),
+      isListPhotoRequest(request.method, request.url, clientAddressKeyIdOf(request) !== undefined),
     limit: LIST_PHOTO_BODY_LIMIT,
     inflate: false,
   });

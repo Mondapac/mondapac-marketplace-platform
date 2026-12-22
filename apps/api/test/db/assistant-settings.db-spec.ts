@@ -256,6 +256,7 @@ describe.each(TEST_MARKETS)('assistant settings store in market %s (database)', 
         retentionDays: { customer: 30, guest: 30 },
         quickPrompts: code === 'ZZ' ? FixedQuickPrompts.JA : FixedQuickPrompts.EN,
         preview: false,
+        listPhoto: false,
       },
     });
   });
