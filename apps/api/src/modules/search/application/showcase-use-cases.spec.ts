@@ -668,6 +668,25 @@ describe.each([
     expect(await list({ ids: SHOWCASE_1 })).toEqual([]);
   });
 
+  it('keeps answers that depend on the page category apart, so made-up categories evict only those', async () => {
+    documentsFor(1, 2);
+    const small = new ShowcaseCache(10, 2);
+    deps = { ...deps, cache: small };
+    definitions.live_ = [
+      live(SHOWCASE_1, config()),
+      live(SHOWCASE_2, config({ source: { kind: 'page-context' } })),
+    ];
+    await list({ ids: `${SHOWCASE_1},${SHOWCASE_2}`, category: CATEGORY });
+    for (const n of [1, 2, 3]) {
+      await list({ ids: `${SHOWCASE_1},${SHOWCASE_2}`, category: id<'Category'>(0xf00 + n) });
+    }
+    expect(small.size('showcase')).toBe(1);
+    expect(small.size('page')).toBe(2);
+    // The shared answer is still served from the cache.
+    shelves.documents = [];
+    expect((await list({ ids: SHOWCASE_1 })).map((view) => view.id)).toEqual([SHOWCASE_1]);
+  });
+
   it('leaves out a showcase whose source cannot be read, and does not cache it', async () => {
     documentsFor(1, 2);
     ranks.failing = true;
@@ -704,6 +723,6 @@ describe.each([
       offer(2),
       offer(3),
     ]);
-    expect(deps.cache.size).toBe(0);
+    expect(deps.cache.size()).toBe(0);
   });
 });

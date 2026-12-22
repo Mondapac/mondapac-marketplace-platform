@@ -90,10 +90,11 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
     showcase: LiveShowcase,
     pageCategoryId: Id<'Category'> | null,
   ): Promise<BuiltProductShowcase | null> {
-    const page = usesPage(showcase) ? (pageCategoryId ?? '-') : '*';
+    const part = usesPage(showcase) ? 'page' : 'showcase';
+    const page = part === 'page' ? (pageCategoryId ?? '-') : '*';
     const key = `${showcase.id}:${showcase.versionId}:${showcase.stateCounter}:${page}`;
     const started = this.deps.clock.now().epochMilliseconds;
-    const cached = this.deps.cache.get<BuiltProductShowcase>(context.market, key, started);
+    const cached = this.deps.cache.get<BuiltProductShowcase>(context.market, part, key, started);
     if (cached !== undefined) return cached;
     const built = await buildProductShowcase(this.deps, context, {
       config: showcase.config,
@@ -106,7 +107,7 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
       ...(built.expiresAt === null ? [] : [built.expiresAt]),
       ...(showcase.endsAt === null ? [] : [showcase.endsAt.epochMilliseconds]),
     ];
-    this.deps.cache.set(context.market, key, built, Math.min(...ends), started);
+    this.deps.cache.set(context.market, part, key, built, Math.min(...ends), started);
     return built;
   }
 }

@@ -35,7 +35,7 @@ model SearchOfferDocument {
   indexedAt        DateTime                 @map("indexed_at") @db.Timestamptz(6)
   /// When the row was first written (the Offer listed on the storefront): inserted, never
   /// updated. Showcases' "New arrivals" source and "Newest" order read it.
-  listedAt         DateTime                 @map("listed_at") @db.Timestamptz(6)
+  listedAt         DateTime                 @default(now()) @map("listed_at") @db.Timestamptz(6)
 
   numbers  SearchOfferDocumentNumber[]
   variants SearchOfferVariantDocument[]
@@ -76,6 +76,7 @@ model SearchProductRating {
   syncedAt       DateTime @map("synced_at") @db.Timestamptz(6)
 
   @@id([marketId, productId])
+  @@index([marketId, bayesTimes1000(sort: Desc), ratingCount(sort: Desc), productId], map: "product_ratings_market_id_bayes_times_1000_rating_count_pro_idx")
   @@map("product_ratings")
   @@schema("search")
 }

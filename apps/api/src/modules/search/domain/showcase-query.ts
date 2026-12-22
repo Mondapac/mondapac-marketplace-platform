@@ -52,6 +52,8 @@ export function parseShowcasesQuery(
 export const SHOWCASE_CACHE_MS = 30_000;
 /** The most cached showcase answers kept per instance (oldest dropped first). */
 export const SHOWCASE_CACHE_ENTRIES = 2000;
+/** The small cache part of answers that depend on the page's category (\"this page\" sources). */
+export const SHOWCASE_PAGE_CACHE_ENTRIES = 200;
 
 /** How many candidates a source reads before checks, filters and the per-seller cap. */
 export const SHOWCASE_CANDIDATE_DEPTH = 120;
