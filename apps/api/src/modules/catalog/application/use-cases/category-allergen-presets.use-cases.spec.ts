@@ -220,6 +220,21 @@ describe.each(['AU', 'ZZ'] as const)('category allergen preset use cases in mark
     expect(rows).toHaveLength(1);
   });
 
+  it('gives the Tree nuts members the Market offers, in its order, and nothing it does not offer', async () => {
+    const { read } = build();
+    offered = ['peanut', 'walnut', 'milk', 'almond'];
+    const some = await read.execute(context(), { categoryId: cat(1) });
+    expect(some).toMatchObject({ ok: true });
+    if (!some.ok) throw new Error('unreachable');
+    expect(some.value.groups).toEqual({ 'tree-nuts': ['walnut', 'almond'] });
+    // `tree-nuts` is a shortcut only: it is never one of the codes a preset may name.
+    expect(some.value.offered).not.toContain('tree-nuts');
+    offered = ['peanut', 'milk'];
+    const none = await read.execute(context(), { categoryId: cat(1) });
+    if (!none.ok) throw new Error('unreachable');
+    expect(none.value.groups).toEqual({});
+  });
+
   it('clears a preset with two empty lists', async () => {
     const { set } = build();
     await set.execute(context(), { categoryId: cat(1), contains: ['milk'], mayContain: [] });

@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, Button, LoadError, Select } from '@mondapac/ui';
+import { Banner, Button, Dialog, LoadError, Select } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -42,6 +42,8 @@ export function CategoryAgeRulesSection({
   const [region, setRegion] = useState('');
   const [age, setAge] = useState(String(AGE_MINIMUMS[1]));
   const [note, setNote] = useState<string | null>(null);
+  // The place whose rule an admin is about to remove (null is the whole Market); undefined: none.
+  const [removing, setRemoving] = useState<string | null | undefined>(undefined);
   const path = `${API_CATEGORIES}/${category.id}/age-rules`;
   const editable = canEdit && (category.status === 'active' || category.status === 'hidden');
 
@@ -78,6 +80,7 @@ export function CategoryAgeRulesSection({
   async function remove(regionCode: string | null) {
     setNote(null);
     const answer = await call.run<AgeRulesBody>('POST', `${path}/remove`, { regionCode });
+    setRemoving(undefined);
     if (answer.ok && isRules(answer.body)) {
       setRules(answer.body);
       setNote(t('note-removed'));
@@ -89,7 +92,9 @@ export function CategoryAgeRulesSection({
       <h3 id="category-age-title" className="m-0 text-base font-semibold">
         {t('title')}
       </h3>
-      <p className="m-0 text-sm text-fg-muted">{t('help')}</p>
+      <p className="m-0 text-sm text-fg-muted">
+        {t('help')} {t('saves-at-once')}
+      </p>
       {load === 'loading' ? <p className="m-0 text-sm text-fg-muted">{t('loading')}</p> : null}
       {load === 'failed' ? (
         <LoadError
@@ -119,7 +124,7 @@ export function CategoryAgeRulesSection({
                       variant="secondary"
                       disabled={!editable || call.pending}
                       aria-label={t('remove-label', { where: where(rule.regionCode) })}
-                      onClick={() => void remove(rule.regionCode)}
+                      onClick={() => setRemoving(rule.regionCode)}
                     >
                       {t('remove')}
                     </Button>
@@ -166,6 +171,34 @@ export function CategoryAgeRulesSection({
         </div>
       ) : null}
       {note === null ? null : <Banner tone="success">{note}</Banner>}
+      {removing === undefined ? null : (
+        <Dialog
+          open
+          title={t('remove-title', { where: where(removing) })}
+          onClose={() => setRemoving(undefined)}
+          actions={
+            <>
+              <Button
+                variant="secondary"
+                disabled={call.pending}
+                onClick={() => setRemoving(undefined)}
+              >
+                {t('remove-cancel')}
+              </Button>
+              <Button
+                variant="destructive-solid"
+                loading={call.pending}
+                disabled={call.pending}
+                onClick={() => void remove(removing)}
+              >
+                {t('remove-confirm')}
+              </Button>
+            </>
+          }
+        >
+          {t('remove-body')}
+        </Dialog>
+      )}
     </section>
   );
 }

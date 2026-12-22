@@ -15,6 +15,8 @@ import {
   Tabs,
   tabIdOf,
   toast,
+  useMediaQuery,
+  WIDE_QUERY,
   type MenuItem,
 } from '@mondapac/ui';
 import { useRouter } from 'next/navigation';
@@ -103,6 +105,8 @@ export function CategoryPage({
   const tp = useTranslations('categories.page');
   const tl = useTranslations('load');
   const router = useRouter();
+  // From 640 px the header holds every button; below it View on site and Add subcategory move into More.
+  const wide = useMediaQuery(WIDE_QUERY);
   const [load, setLoad] = useState<Load>('loading');
   const [body, setBody] = useState<DetailBody | null>(null);
   const [tree, setTree] = useState<TreeBody | null>(null);
@@ -110,6 +114,9 @@ export function CategoryPage({
   const [form, setForm] = useState<EditForm | null>(null);
   const [open, setOpen] = useState<Open>(null);
   const [active, setActive] = useState('');
+  // Product rules and Attributes and filters keep their own rows; the page asks before they go.
+  const [rulesDirty, setRulesDirty] = useState(false);
+  const [linksDirty, setLinksDirty] = useState(false);
   const latest = useRef(0);
   const show = useCategoryCall(csrfToken);
 
@@ -158,7 +165,7 @@ export function CategoryPage({
     canEdit &&
     body !== null &&
     (body.category.status === 'active' || body.category.status === 'hidden');
-  const leave = useEditorLeave(dirty && editable, tp('page-name'));
+  const leave = useEditorLeave((dirty || rulesDirty || linksDirty) && editable, tp('page-name'));
 
   if (load === 'loading') {
     return <DetailSkeleton label={t('details.loading')} slowLabel={tl('slow')} rows={4} />;
@@ -189,6 +196,12 @@ export function CategoryPage({
     }
   };
   walk(category.id);
+  const nameOfId = (categoryId: string): string | undefined => {
+    const found = byId.get(categoryId);
+    return found === undefined
+      ? undefined
+      : (found.names.find((entry) => entry.locale === titleLocale)?.name ?? found.slug);
+  };
   const parent = category.parentId === null ? undefined : byId.get(category.parentId);
   const parentName =
     parent === undefined
@@ -245,16 +258,47 @@ export function CategoryPage({
     children: kids.length,
     actions: body.actions,
   });
-  const items: MenuItem[] = entries.map((entry) => ({
-    id: entry.kind,
-    label: tp(`more.${entry.kind}`),
-    tone: entry.tone,
-    disabled: entry.disabled,
-    ...(entry.disabled && entry.reason !== null
-      ? { reason: tp(`more-reason.${entry.reason}`, { count: kids.length }) }
-      : {}),
-    onSelect: () => ask(entry.kind),
-  }));
+  const moveProductsEntry = entries.find((entry) => entry.kind === 'move-products');
+  const viewSite =
+    isActive && storefrontOrigin !== null ? `${storefrontOrigin}/c/${category.slug}` : null;
+  const narrowItems: MenuItem[] = wide
+    ? []
+    : [
+        ...(viewSite === null
+          ? []
+          : [
+              {
+                id: 'view-site',
+                label: tp('view-site'),
+                onSelect: () => {
+                  window.open(viewSite, '_blank', 'noopener,noreferrer');
+                },
+              },
+            ]),
+        ...(editable
+          ? [
+              {
+                id: 'add-child',
+                label: tp('add-child'),
+                disabled: tree === null,
+                onSelect: () => ask('add-child'),
+              },
+            ]
+          : []),
+      ];
+  const items: MenuItem[] = [
+    ...narrowItems,
+    ...entries.map((entry) => ({
+      id: entry.kind,
+      label: tp(`more.${entry.kind}`),
+      tone: entry.tone,
+      disabled: entry.disabled,
+      ...(entry.disabled && entry.reason !== null
+        ? { reason: tp(`more-reason.${entry.reason}`, { count: kids.length }) }
+        : {}),
+      onSelect: () => ask(entry.kind),
+    })),
+  ];
 
   const ready = tree !== null;
   const actions = (
@@ -278,17 +322,12 @@ export function CategoryPage({
           </span>
         </div>
       ) : null}
-      {isActive && storefrontOrigin !== null ? (
-        <LinkButton
-          variant="secondary"
-          href={`${storefrontOrigin}/c/${category.slug}`}
-          target="_blank"
-          rel="noreferrer"
-        >
+      {wide && viewSite !== null ? (
+        <LinkButton variant="secondary" href={viewSite} target="_blank" rel="noreferrer">
           {tp('view-site')}
         </LinkButton>
       ) : null}
-      {editable ? (
+      {wide && editable ? (
         <Button variant="secondary" disabled={!ready} onClick={() => ask('add-child')}>
           {tp('add-child')}
         </Button>
@@ -297,10 +336,14 @@ export function CategoryPage({
     </>
   );
 
+  const marked = (value: PageTab): boolean =>
+    (value === 'details' && dirty) ||
+    (value === 'product-rules' && rulesDirty) ||
+    (value === 'attribute-links' && linksDirty);
   const tabs = PAGE_TABS.map((value) => ({
     id: value,
-    label: tp(`tab.${value}`) + (value === 'details' && dirty ? ' •' : ''),
-    ...(value === 'details' && dirty ? { srHint: tp('tab-unsaved') } : {}),
+    label: tp(`tab.${value}`) + (marked(value) ? ' •' : ''),
+    ...(marked(value) ? { srHint: tp('tab-unsaved') } : {}),
     help: CATEGORY_TAB_HELP[value],
   }));
   const target = category.mergedIntoId === null ? undefined : byId.get(category.mergedIntoId);
@@ -402,7 +445,14 @@ export function CategoryPage({
           />
         ) : null}
         {tab === 'attribute-links' ? (
-          <AttributeLinksTab categoryId={id} canEdit={canEdit} csrfToken={csrfToken} />
+          <AttributeLinksTab
+            categoryId={id}
+            canEdit={editable}
+            csrfToken={csrfToken}
+            direct
+            onDirty={setLinksDirty}
+            categoryName={nameOfId}
+          />
         ) : null}
         {tab === 'product-rules' ? (
           <div className="flex flex-col gap-6">
@@ -411,10 +461,29 @@ export function CategoryPage({
               category={category}
               canEdit={canEdit}
               csrfToken={csrfToken}
+              onDirty={setRulesDirty}
+              categoryName={nameOfId}
             />
           </div>
         ) : null}
-        {tab === 'products' ? <ProductsTab body={body} /> : null}
+        {tab === 'products' ? (
+          <ProductsTab
+            body={body}
+            viewProducts={`/catalog/products?categoryId=${category.id}`}
+            {...(canRestructure && entries.some((entry) => entry.kind === 'move-products')
+              ? {
+                  moveProducts: {
+                    disabled: moveProductsEntry?.disabled === true,
+                    reason:
+                      moveProductsEntry?.disabled === true && moveProductsEntry.reason !== null
+                        ? tp(`more-reason.${moveProductsEntry.reason}`, { count: kids.length })
+                        : null,
+                    onClick: () => ask('move-products'),
+                  },
+                }
+              : {})}
+          />
+        ) : null}
         {tab === 'history' ? (
           <CategoryRevisions
             categoryId={id}

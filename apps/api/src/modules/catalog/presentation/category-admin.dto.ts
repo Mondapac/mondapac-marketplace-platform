@@ -490,6 +490,14 @@ export class CategoryAllergenPresetBody {
     description: "The Market's allergen codes a preset may name, in the Market's order.",
   })
   offered!: string[];
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'array', items: { type: 'string' } },
+    description:
+      'Shortcut groups (for example tree-nuts) with the members the Market offers. A group is ' +
+      'never stored; each member is saved by its own code. Empty when the Market offers none.',
+  })
+  groups!: Record<string, string[]>;
   @ApiProperty({ type: CategoryAllergenPresetListBody, description: 'What the category holds.' })
   own!: CategoryAllergenPresetListBody;
   @ApiProperty({

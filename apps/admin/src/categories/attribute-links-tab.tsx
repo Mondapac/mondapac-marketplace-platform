@@ -96,10 +96,21 @@ export function AttributeLinksTab({
   categoryId,
   canEdit,
   csrfToken,
+  direct = false,
+  onDirty,
+  categoryName,
 }: {
   readonly categoryId: string;
   readonly canEdit: boolean;
   readonly csrfToken: string;
+  /**
+   * The category's own page: the editor is the tab itself (no Edit or Cancel button), and the
+   * page, not the editor, asks before unsaved links are left (`onDirty` tells it).
+   */
+  readonly direct?: boolean;
+  readonly onDirty?: (dirty: boolean) => void;
+  /** The name of a category by id, to say where an inherited set or filter comes from. */
+  readonly categoryName?: (id: string) => string | undefined;
 }) {
   const t = useTranslations('categories.links');
   const tl = useTranslations('load');
@@ -107,23 +118,26 @@ export function AttributeLinksTab({
   const [body, setBody] = useState<LinksBody | null>(null);
   const [editing, setEditing] = useState(false);
 
-  const fetchLinks = useCallback(async () => {
-    setLoad('loading');
-    const result = await callApi<LinksBody>(
-      'GET',
-      `catalog/admin/categories/${categoryId}/attribute-links`,
-    );
-    if (result.ok) {
-      setBody(result.body);
-      setLoad('ready');
-      return;
-    }
-    if (result.failure.status === 401) {
-      window.location.assign('/session-ended');
-      return;
-    }
-    setLoad(result.failure.status === 404 ? 'gone' : 'failed');
-  }, [categoryId]);
+  const fetchLinks = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setLoad('loading');
+      const result = await callApi<LinksBody>(
+        'GET',
+        `catalog/admin/categories/${categoryId}/attribute-links`,
+      );
+      if (result.ok) {
+        setBody(result.body);
+        setLoad('ready');
+        return;
+      }
+      if (result.failure.status === 401) {
+        window.location.assign('/session-ended');
+        return;
+      }
+      setLoad(result.failure.status === 404 ? 'gone' : 'failed');
+    },
+    [categoryId],
+  );
 
   useEffect(() => {
     void fetchLinks();
@@ -143,21 +157,27 @@ export function AttributeLinksTab({
       />
     );
   }
-  if (editing) {
+  if (editing || (direct && canEdit)) {
     return (
       <LinksEditor
+        // A new version (after a save) starts the editor from what is saved.
+        key={body.own?.version ?? 0}
         categoryId={categoryId}
         body={body}
         csrfToken={csrfToken}
+        direct={direct}
+        {...(onDirty === undefined ? {} : { onDirty })}
+        {...(categoryName === undefined ? {} : { categoryName })}
         onCancel={() => setEditing(false)}
         onSaved={() => {
           setEditing(false);
-          void fetchLinks();
+          void fetchLinks(direct);
         }}
       />
     );
   }
   const set = body.effective.featureSet;
+  const fromName = set === null || !set.inherited ? undefined : categoryName?.(set.fromCategoryId);
   return (
     <div className="flex flex-col gap-5">
       <section aria-label={t('feature-set')} className="flex flex-col gap-2">
@@ -168,6 +188,9 @@ export function AttributeLinksTab({
           <p className="flex flex-wrap items-center gap-2">
             <span className="font-medium wrap-anywhere text-fg">{set.code}</span>
             <Badge tone="neutral">{set.inherited ? t('inherited') : t('own')}</Badge>
+            {fromName === undefined ? null : (
+              <span className="text-sm text-fg-muted">{t('from', { name: fromName })}</span>
+            )}
           </p>
         )}
       </section>
@@ -191,7 +214,7 @@ export function AttributeLinksTab({
         )}
         <p className="text-sm text-fg-muted">{t('noindex')}</p>
       </section>
-      {canEdit ? (
+      {canEdit && !direct ? (
         <div>
           <Button onClick={() => setEditing(true)}>{t('edit')}</Button>
         </div>
@@ -204,12 +227,18 @@ function LinksEditor({
   categoryId,
   body,
   csrfToken,
+  direct,
+  onDirty,
+  categoryName,
   onCancel,
   onSaved,
 }: {
   readonly categoryId: string;
   readonly body: LinksBody;
   readonly csrfToken: string;
+  readonly direct: boolean;
+  readonly onDirty?: (dirty: boolean) => void;
+  readonly categoryName?: (id: string) => string | undefined;
   readonly onCancel: () => void;
   readonly onSaved: () => void;
 }) {
@@ -267,7 +296,7 @@ function LinksEditor({
     Number(noteError === 'required' && trimmedNote(note) === null);
   // Leaving with links that are not saved asks first (the dialog the settings pages use).
   const guard = useUnsavedChangesGuard(
-    count > 0,
+    count > 0 && !direct,
     {
       title: tr('settings.leave.title'),
       message: (info) => tr('settings.leave.message', { count: info.count, page: info.page }),
@@ -276,6 +305,12 @@ function LinksEditor({
     },
     { count, page: t('editor') },
   );
+
+  // On the category's own page the page asks before links that are not saved are left.
+  useEffect(() => {
+    onDirty?.(count > 0);
+  }, [count, onDirty]);
+  useEffect(() => () => onDirty?.(false), [onDirty]);
 
   function discard() {
     setOwn(body.own?.featureSetId != null);
@@ -355,6 +390,16 @@ function LinksEditor({
             <input type="radio" name="fs-mode" checked={own} onChange={() => setOwn(true)} />
             {t('use-own')}
           </label>
+          {!own && body.effective.featureSet !== null && body.effective.featureSet.inherited ? (
+            <p className="m-0 text-sm text-fg-muted">
+              {categoryName?.(body.effective.featureSet.fromCategoryId) === undefined
+                ? t('uses', { code: body.effective.featureSet.code })
+                : t('uses-from', {
+                    code: body.effective.featureSet.code,
+                    name: categoryName(body.effective.featureSet.fromCategoryId) ?? '',
+                  })}
+            </p>
+          ) : null}
           {own ? (
             <Select
               label={t('feature-set-select')}
@@ -464,11 +509,13 @@ function LinksEditor({
             disabled={pending}
           />
         ) : null}
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" disabled={pending} onClick={onCancel}>
-            {t('cancel')}
-          </Button>
-        </div>
+        {direct ? null : (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" disabled={pending} onClick={onCancel}>
+              {t('cancel')}
+            </Button>
+          </div>
+        )}
         <SaveBar
           count={count}
           summary={tr('settings.bar.summary', { count })}

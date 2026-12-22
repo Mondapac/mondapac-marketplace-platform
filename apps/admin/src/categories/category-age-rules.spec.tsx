@@ -39,6 +39,14 @@ function show(canEdit = true, status: 'active' | 'hidden' | 'archived' = 'active
 }
 
 describe('CategoryAgeRulesSection', () => {
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    };
+  });
   beforeEach(() => call.mockReset());
   afterEach(cleanup);
 
@@ -111,6 +119,15 @@ describe('CategoryAgeRulesSection', () => {
     await screen.findByText('Whole Market: 18+');
     call.mockResolvedValueOnce(answer(rules()));
     fireEvent.click(screen.getByRole('button', { name: 'Remove the rule for Whole Market' }));
+    // A removal is asked first; Cancel sends nothing.
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Remove the age rule for Whole Market?')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(call).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the rule for Whole Market' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove rule' }),
+    );
     expect(await screen.findByText('Age rule removed.')).toBeTruthy();
     expect(call).toHaveBeenLastCalledWith(
       'POST',
