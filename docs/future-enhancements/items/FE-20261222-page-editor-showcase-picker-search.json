@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-showcase-picker-search",
+  "area": "content",
+  "title": "Page editor showcase picker: server-side search beyond 100 showcases",
+  "desc": "The Add module Showcase picker reads the 100 most recent showcases and filters them by name in the browser. A library larger than that needs the list's q parameter, paging and the content filter in the picker.",
+  "src": "Page editor build PR 0.3 (22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "The showcase library passes 100 showcases",
+  "prio": "low",
+  "status": "موکول"
+}
