@@ -150,6 +150,10 @@ describe('parseAssistantSettings', () => {
     expect(parseAssistantSettings({ ...DEFAULT_ASSISTANT_SETTINGS, economicBasket: true })).toEqual(
       ok({ ...DEFAULT_ASSISTANT_SETTINGS, economicBasket: true }),
     );
+    // A panel that does not send it yet saves with the switch off.
+    const older: Record<string, unknown> = { ...DEFAULT_ASSISTANT_SETTINGS };
+    delete older.economicBasket;
+    expect(parseAssistantSettings(older)).toEqual(ok(DEFAULT_ASSISTANT_SETTINGS));
     for (const bad of ['true', 1, null]) {
       expect(
         parseAssistantSettings({ ...DEFAULT_ASSISTANT_SETTINGS, economicBasket: bad }),

@@ -212,7 +212,7 @@ export function parseAssistantSettings(
   // Absent reads as off: a panel that predates the switch still saves (Hassan, PR 2060).
   const dietBasket = raw.dietBasket === undefined ? false : raw.dietBasket;
   if (typeof dietBasket !== 'boolean') errors.push({ path: 'dietBasket', code: 'type' });
-  const economicBasket = raw.economicBasket;
+  const economicBasket = raw.economicBasket === undefined ? false : raw.economicBasket;
   if (typeof economicBasket !== 'boolean') errors.push({ path: 'economicBasket', code: 'type' });
   const welcome = parseWelcomeText(raw.welcomeText);
   if (!welcome.ok) errors.push(welcome.error);
