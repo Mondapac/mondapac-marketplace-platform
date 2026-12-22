@@ -190,6 +190,8 @@ export function dietFitOf(
   facts: DietFacts | undefined,
   constraint: DietConstraint,
 ): DietExclusion | null {
+  // Nothing left to check (every saved preference set aside): every product stays.
+  if (constraint.allergens.length === 0 && constraint.diets.length === 0) return null;
   if (facts === undefined || !facts.recorded) return 'not-recorded';
   let unknown = false;
   for (const { code } of constraint.allergens) {

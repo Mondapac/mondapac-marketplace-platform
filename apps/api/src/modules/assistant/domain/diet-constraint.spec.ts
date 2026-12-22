@@ -116,6 +116,12 @@ describe('dietFitOf', () => {
     expect(dietFitOf(reviewed(), only(['tree-nuts']))).toBe('not-recorded');
   });
 
+  it('keeps every product when every saved preference is set aside', () => {
+    const none: DietConstraint = { allergens: [], diets: [], relaxed: ['milk'] };
+    expect(dietFitOf(undefined, none)).toBeNull();
+    expect(dietFitOf({ recorded: false }, none)).toBeNull();
+  });
+
   it('needs the diet on reviewed facts', () => {
     expect(dietFitOf(reviewed(), only([], ['vegetarian']))).toBeNull();
     expect(dietFitOf(reviewed(), only([], ['low-sugar']))).toBe('not-matching');

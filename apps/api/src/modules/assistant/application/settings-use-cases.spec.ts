@@ -132,7 +132,11 @@ describe('parseAssistantSettings', () => {
     expect(parseAssistantSettings({ ...DEFAULT_ASSISTANT_SETTINGS, dietBasket: true })).toEqual(
       ok({ ...DEFAULT_ASSISTANT_SETTINGS, dietBasket: true }),
     );
-    for (const bad of ['true', 1, null, undefined]) {
+    // A panel that does not send it yet saves with the switch off.
+    const older: Record<string, unknown> = { ...DEFAULT_ASSISTANT_SETTINGS };
+    delete older.dietBasket;
+    expect(parseAssistantSettings(older)).toEqual(ok(DEFAULT_ASSISTANT_SETTINGS));
+    for (const bad of ['true', 1, null]) {
       expect(parseAssistantSettings({ ...DEFAULT_ASSISTANT_SETTINGS, dietBasket: bad })).toEqual({
         ok: false,
         error: [{ path: 'dietBasket', code: 'type' }],

@@ -202,7 +202,8 @@ export function parseAssistantSettings(
   }
   const basketProposals = raw.basketProposals;
   if (typeof basketProposals !== 'boolean') errors.push({ path: 'basketProposals', code: 'type' });
-  const dietBasket = raw.dietBasket;
+  // Absent reads as off: a panel that predates the switch still saves (Hassan, PR 2060).
+  const dietBasket = raw.dietBasket === undefined ? false : raw.dietBasket;
   if (typeof dietBasket !== 'boolean') errors.push({ path: 'dietBasket', code: 'type' });
   const welcome = parseWelcomeText(raw.welcomeText);
   if (!welcome.ok) errors.push(welcome.error);

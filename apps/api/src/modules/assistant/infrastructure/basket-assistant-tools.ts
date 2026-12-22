@@ -67,7 +67,7 @@ interface PlanDiet {
 }
 
 /** What the model reads of a plan: how many lines, never a product, store, price or total. */
-function summaryForModel(proposal: BasketProposal, diet: BasketDietSummary | null) {
+function summaryForModel(proposal: BasketProposal, diet: BasketDietSummary | null, asked: boolean) {
   const found = proposal.stores.reduce((sum, store) => sum + store.lines.length, 0);
   return {
     shownToBuyer: 'the basket card; the buyer decides what goes into the cart',
@@ -80,8 +80,9 @@ function summaryForModel(proposal: BasketProposal, diet: BasketDietSummary | nul
     ...(proposal.mode === 'single-store'
       ? { otherStoresShown: proposal.alternativeStores.length }
       : {}),
-    // Counts only: the model never learns which product fits which allergen or diet (R1, R13).
-    ...(diet === null
+    // Counts only, and only for a diet the buyer asked in this conversation: the model never
+    // learns which product fits what, nor anything of a saved profile (R1, R13; Hassan, PR 2060).
+    ...(diet === null || !asked
       ? {}
       : {
           dietFilterShownOnCard: true,
@@ -143,7 +144,7 @@ export class BasketAssistantTools implements AssistantTools {
       const units = await this.readUnitsWithin(context, offerIdsOf(planned.proposal));
       const proposal = attachSellUnits(planned.proposal, units);
       return {
-        forModel: JSON.stringify(summaryForModel(proposal, planned.diet)),
+        forModel: JSON.stringify(summaryForModel(proposal, planned.diet, request.diet !== null)),
         isError: false,
         cards: [
           planned.diet === null

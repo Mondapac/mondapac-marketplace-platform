@@ -493,6 +493,8 @@ describe.each(TEST_MARKET_IDS)('BasketAssistantTools diet basket in market %s', 
     );
     const outcome = await new BasketAssistantTools(inner, sources).run(buyer, request(null));
     expect(profileReads).toEqual([buyer]);
+    // Nothing of the saved profile reaches the model, not even counts.
+    expect(outcome.forModel).not.toMatch(/leftOut|diet/i);
     expect(outcome.cards[0]).toMatchObject({
       proposal: { stores: [{ lines: [{ offerId: 'o2' }] }] },
       diet: {
