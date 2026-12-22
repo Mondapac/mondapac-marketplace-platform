@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { directionOf, keyResult, nameOf, typeAhead, visibleRows } from './tree-model.ts';
+import {
+  ancestorIds,
+  directionOf,
+  keyResult,
+  nameOf,
+  typeAhead,
+  visibleRows,
+} from './tree-model.ts';
+import { TREE_VIEW_KEY, readTreeViewState, writeTreeViewState } from './tree-view-state.ts';
 import type { CategoryRow } from './types.ts';
 
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -137,5 +145,40 @@ describe('names and type-ahead', () => {
     expect(typeAhead(open, id(1), 'd', 'en')).toBe(id(5));
     expect(typeAhead(open, id(5), 'p', 'en')).toBe(id(1));
     expect(typeAhead(open, id(1), 'zz', 'en')).toBeNull();
+  });
+});
+
+describe('ancestorIds and the kept tree view', () => {
+  const rows = [
+    { id: 'a', parentId: null },
+    { id: 'b', parentId: 'a' },
+    { id: 'c', parentId: 'b' },
+  ] as unknown as Parameters<typeof ancestorIds>[0];
+
+  it('lists the branches above a category, nearest first, and none for a department or unknown id', () => {
+    expect(ancestorIds(rows, 'c')).toEqual(['b', 'a']);
+    expect(ancestorIds(rows, 'a')).toEqual([]);
+    expect(ancestorIds(rows, 'zzz')).toEqual([]);
+  });
+
+  it('reads back what it wrote and ignores damaged storage', () => {
+    const box = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => box.get(k) ?? null,
+      setItem: (k: string, v: string) => void box.set(k, v),
+    };
+    const state = {
+      q: 'rice',
+      status: 'hidden',
+      missing: '',
+      featureSet: '',
+      expanded: ['a'],
+    } as const;
+    writeTreeViewState(storage, state);
+    expect(readTreeViewState(storage)).toEqual(state);
+    box.set(TREE_VIEW_KEY, '{"q":1}');
+    expect(readTreeViewState(storage)).toBeNull();
+    box.set(TREE_VIEW_KEY, 'not json');
+    expect(readTreeViewState(storage)).toBeNull();
   });
 });

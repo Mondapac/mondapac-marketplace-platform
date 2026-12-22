@@ -1077,3 +1077,41 @@ version changes.
 - Details tab: one Save bar for the words (languages, short description, keywords, "List in the site menu", search engines). The image and the header toggle save at once and read the category again, keeping the typed text, the tab and the language, so the next Save names the new version.
 - Leave guard: `useUnsavedChangesGuard` (packages/ui) now returns `confirm(run)` besides `dialog`; the page uses it for a tab change, a menu action and the Change… button, links stay covered by the click listener. The URL name dialog asks before closing with a typed name.
 - Future items: FE-20261222-category-editor-bulk-work (bulk work and a table view), FE-20261222-category-editor-scheduled-visibility.
+
+## Category editor API (category editor design sections 5 and 6, PR 4, 2026-12-22)
+
+- `GET catalog/admin/categories/:id` answers each action as `{ allowed, denial?, details? }`, with
+  the exact reason: a missing key first (`access.permission-missing`, `details.missing` names the
+  keys; "Move its products…" needs `catalog.product.approve` beside restructure), then an acting-as
+  session, then the code the write itself answers (`category.not-editable` for merged or archived,
+  `category.depth-exceeded` with `max`, `category.already-hidden`, `category.not-hidden`,
+  `category.parent-hidden` with `parentId`, `category.required-locale-missing` with `locales`,
+  `category.reorder-edge` for an only child, `category.has-subcategories` with `count`,
+  `category.no-products`, `category.move-in-progress`, `category.not-discardable` with `because`).
+  New keys: `platform-category.create-child` and `platform-category.discard`. A hidden category is
+  edited, moved and shown like the writes allow (it was wrongly `category.not-active` before).
+  The page-level map of the tree read gives `details.missing` too.
+- `GET .../:id/impact` adds `blockers: [{ code, details? }]` for an archive, and for a move or merge
+  with `targetId`: the first refusal of the checks the change runs before its unit (the plan and
+  certification's `assertCategoriesRetirable`), e.g. `category.referenced-by-policy` with
+  `typeCodes`. An unreadable check is the blocker `category.check-unavailable` (fail closed).
+  Only a holder of `catalog.category-tree.restructure` gets `blockers` (a viewer sees the counts
+  only). Not bound by the 10 s of the counts. Advisory: the change checks again.
+- `POST .../:id/reorder` takes `{ index }` (0-based among live siblings) instead of `direction`:
+  the siblings in between shift by one, reusing their own positions (no other row moves); each
+  moved category gets a `reordered` revision. At most 100 shifted siblings
+  (`category.cascade-too-large`). Its review keeps `{ order, positions }` of the shifted part, and
+  a reject puts that order back while every id still holds the position the change gave it.
+- The admin products list, export, bulk selector and saved filters take
+  `includeSubcategories=true` with `categoryId`: the category, everything under it (any depth and
+  status) and the categories merged into those. Default stays exact.
+
+## Category editor tree page (category editor design section 3, PR 3, 2026-12-22)
+
+- The Categories tree page keeps title and buttons on one row: "Import and export" (Export CSV, Export XLSX, Import; the three-dot button under 1024 px, holders of the import key) and Add category. They are placed in the page header's slot (`PAGE_ACTIONS_ID`, now exported by `@mondapac/ui`).
+- The pane beside the tree is `CategorySummary`: no tabs and no field, so nothing can be lost. Edit category opens `/catalog/categories/:id`; Add subcategory, the Shown to buyers toggle (saves at once; Hide asks first) and the More menu use the same dialogs and rules as the category page. The old pane (`CategoryDetails`, `CategoryToolbar`, the Edit details dialog) is gone; the Details form lives on the page.
+- "To finish" lists a missing name in a required language, no image, no attribute set, and links to the page tab. Archived and merged categories list nothing.
+- Move up and Move down are in the row menu (picked row and the row under the pointer; not for merged or archived rows). A reviewed Market asks for a note, as before.
+- `?c=<id>` opens the branches above the category and scrolls its row into view; an unknown id says so and drops `?c`. The tree keeps its search, filters and open branches in `sessionStorage` (`mp-categories-tree-view`), and the category page's back link is `/catalog/categories?c=<id>`, so the way back restores branch, search and row.
+- More menu reasons come from the API's exact denial codes (`category.depth-exceeded` with `max`, `category.has-subcategories` with `count`, `category.no-products`, `category.move-in-progress`, `category.not-discardable`); an unknown code gets no line.
+- Review fixes of phase 1: a read-only text field has the subtle background (like the text area), "Use own" wording in both tabs, and Move its products shows how many products sit directly in the category.

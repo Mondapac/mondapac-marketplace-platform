@@ -464,7 +464,7 @@ export {
   type HelpLink,
   type HelpPanelProps,
 } from './help/help-panel.tsx';
-export { PageHeader, type PageHeaderProps } from './help/page-header.tsx';
+export { PageHeader, PAGE_ACTIONS_ID, type PageHeaderProps } from './help/page-header.tsx';
 export { Popover, type PopoverProps } from './overlay/popover.tsx';
 export {
   ColumnPickerPanel,

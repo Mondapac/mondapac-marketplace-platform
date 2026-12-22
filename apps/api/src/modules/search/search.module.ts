@@ -91,6 +91,12 @@ import {
   ShowcaseController,
 } from './presentation/showcase.controller';
 import { ListShowcases } from './application/use-cases/list-showcases.use-case';
+import { ListPersonalShowcaseGuest } from './application/use-cases/list-personal-showcase-guest.use-case';
+import {
+  ListPersonalShowcase,
+  type PersonalShowcaseDependencies,
+} from './application/use-cases/list-personal-showcase.use-case';
+import { PersonalShowcaseController } from './presentation/personal-showcase.controller';
 import { PreviewShowcase } from './application/use-cases/preview-showcase.use-case';
 import { CheckShowcaseHealth } from './application/use-cases/check-showcase-health.use-case';
 import { checkShowcaseHealthJob } from './presentation/jobs/check-showcase-health.job';
@@ -235,6 +241,12 @@ const SHOWCASE_PORTS: readonly [keyof ShowcaseDependencies, InjectionToken][] = 
   ['tiles', SHOWCASE_TILES],
   ['cache', SHOWCASE_CACHE],
   ['clock', CLOCK],
+];
+
+/** The personal showcases (phase 5) add the shopper's signals to the showcase reads. */
+const PERSONAL_SHOWCASE_PORTS: readonly [keyof PersonalShowcaseDependencies, InjectionToken][] = [
+  ...SHOWCASE_PORTS,
+  ['signals', PERSONAL_SIGNALS],
 ];
 
 /** The shelf use cases share their own dependency object. */
@@ -384,6 +396,7 @@ function productDetailProvider<U>(
     SearchController,
     ShelfController,
     ShowcaseController,
+    PersonalShowcaseController,
     AdminShowcasePreviewController,
     BoughtTogetherController,
     ProductDetailController,
@@ -401,6 +414,8 @@ function productDetailProvider<U>(
     shelfProvider(ListShowcases, SHOWCASE_PORTS),
     shelfProvider(PreviewShowcase, SHOWCASE_PORTS),
     shelfProvider(CheckShowcaseHealth, SHOWCASE_PORTS),
+    shelfProvider(ListPersonalShowcase, PERSONAL_SHOWCASE_PORTS),
+    shelfProvider(ListPersonalShowcaseGuest, PERSONAL_SHOWCASE_PORTS),
     shelfProvider(ListBoughtTogether),
     recommendationProvider(ListForYou),
     recommendationProvider(ListForYouGuest),

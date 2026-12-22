@@ -4,8 +4,11 @@ import {
   canDiscard,
   levelOf,
   planHide,
+  planPlace,
   planReorder,
   siblingNameClashes,
+  type PlaceMove,
+  type PlacePlan,
   type CategorySeo,
   type CategoryText,
   type EditableCategory,
@@ -394,4 +397,97 @@ export async function reorderInUnit(
     target,
     neighbour: neighbour.value,
   });
+}
+
+/** What a place change did: the category and the plan it wrote. */
+export interface Placed {
+  readonly category: CategoryWriteView;
+  readonly target: EditableCategory;
+  readonly plan: PlacePlan;
+}
+
+/**
+ * `platform-category.reorder` to a chosen place, inside the open unit: the category goes to
+ * `index` among its live siblings and the ones in between shift by one (category editor design
+ * section 3). Every category whose position changed gets a `reordered` revision and its event;
+ * the audit row is the acted-on category's.
+ */
+export async function placeInUnit(
+  deps: CoreDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+  nodes: readonly EditableCategory[],
+  targetId: Id<'Category'>,
+  index: number,
+  treeVersion: number,
+  requestId: Id<'SystemRequest'> | null,
+): Promise<Result<Placed, CategoryWriteFailure>> {
+  const target = nodes.find((node) => node.id === targetId);
+  if (target === undefined) return err({ code: 'category.not-found' });
+  const plan = planPlace(nodes, target, index);
+  if (!plan.ok) return plan;
+  const category = await applyPlacesInUnit(
+    deps,
+    context,
+    accountId,
+    target,
+    plan.value.moves,
+    treeVersion,
+    requestId,
+  );
+  return ok({
+    category,
+    target,
+    plan: plan.value,
+  });
+}
+
+/**
+ * Writes the new positions of siblings (a place change, or the revert of one that names its
+ * request): each moved category gets a `reordered` revision and its event, and `target` the audit
+ * row. A row no longer at the position it was read at is a `StaleAggregateError`.
+ */
+export async function applyPlacesInUnit(
+  deps: CoreDependencies,
+  context: CallContext,
+  accountId: Id<'Account'>,
+  target: EditableCategory,
+  moves: readonly PlaceMove[],
+  treeVersion: number,
+  requestId: Id<'SystemRequest'> | null,
+): Promise<CategoryWriteView> {
+  const { market } = context;
+  const { store, ids, clock } = deps;
+  const at = clock.now();
+  await store.setPositions(market, moves);
+  let version = target.version;
+  for (const { category } of moves) {
+    const next = await store.apply(market, {
+      category,
+      revisionId: ids.next<'CategoryRevision'>(),
+      kind: 'reordered',
+      texts: category.texts,
+      patch: {},
+      authorAccountId: accountId,
+      now: at,
+    });
+    if (category.id === target.id) version = next;
+    await announceChanged(deps, context, category.id, next);
+  }
+  const to = moves.find((move) => move.category.id === target.id)?.to ?? target.position;
+  await deps.audit.record(
+    context,
+    PlatformCategoryReorderedAudit.entry(target.id, {
+      before: { position: target.position },
+      after: { position: to, requestId },
+    }),
+  );
+  return {
+    id: target.id,
+    slug: target.slug,
+    status: target.status,
+    version,
+    revisionNo: target.revisionNo + 1,
+    treeVersion,
+  };
 }

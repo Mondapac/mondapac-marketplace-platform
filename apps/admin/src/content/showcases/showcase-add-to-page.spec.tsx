@@ -1,0 +1,130 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '../../../messages/en.json';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
+
+import { callApi } from '../../api/client.ts';
+import { ShowcaseAddToPageDialog } from './showcase-add-to-page.tsx';
+
+const call = vi.mocked(callApi);
+const SHOWCASE = '0190a000-0000-7000-8000-0000000000a1';
+const PAGE = '0190a000-0000-7000-8000-0000000000b2';
+
+const summary = (over: object) => ({
+  id: PAGE,
+  kind: 'custom',
+  systemKey: null,
+  slug: 'deals',
+  path: '/l/deals',
+  templateKey: 'landing',
+  title: 'Deals page',
+  editLevel: 'full',
+  status: 'published',
+  hasDraft: false,
+  publishedVersionNo: 1,
+  publishedAt: null,
+  updatedAt: null,
+  ...over,
+});
+
+const pageDetail = (showcases: number) => ({
+  ...summary({}),
+  slots: [
+    { key: 'main', kind: 'free', modules: ['showcase', 'text'], min: 0, max: 20, width: 'full' },
+    { key: 'results', kind: 'fixed', modules: [], min: 0, max: 0, width: 'full' },
+  ],
+  draft: {
+    versionNo: 1,
+    placements: {
+      main: Array.from({ length: showcases }, (_, index) => ({
+        id: `p${index}`,
+        module: 'showcase',
+        enabled: true,
+        config: {},
+      })),
+    },
+    settings: null,
+    updatedAt: null,
+  },
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+  call.mockImplementation((method, path) => {
+    if (method === 'GET' && path === 'storefront/admin/pages') {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        body: {
+          pages: [
+            summary({}),
+            summary({ id: 'x', title: 'Archived page', status: 'archived' }),
+            summary({ id: 'y', title: 'Locked page', editLevel: 'locked' }),
+          ],
+        },
+      });
+    }
+    if (method === 'GET') return Promise.resolve({ ok: true, status: 200, body: pageDetail(0) });
+    return Promise.resolve({ ok: true, status: 200, body: pageDetail(1) });
+  });
+});
+afterEach(cleanup);
+
+const mount = () =>
+  render(
+    <NextIntlClientProvider locale="en-AU" messages={messages}>
+      <ShowcaseAddToPageDialog
+        showcase={{ id: SHOWCASE, name: 'Deals' }}
+        csrfToken="t"
+        onClose={vi.fn()}
+      />
+    </NextIntlClientProvider>,
+  );
+
+describe('add to a page', () => {
+  it('offers only pages that take a change and adds the showcase to the one slot', async () => {
+    mount();
+    const select = await screen.findByLabelText<HTMLSelectElement>('Page');
+    expect([...select.options].map((option) => option.text)).toEqual([
+      'Choose a page',
+      'Deals page (/l/deals)',
+    ]);
+    fireEvent.change(select, { target: { value: PAGE } });
+    // The fixed slot is not offered, so the one free slot is chosen already.
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLSelectElement>('Place on the page').value).toBe('main'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByText(/Added to the page draft/u);
+    const post = call.mock.calls.find((args) => args[0] === 'POST');
+    expect(post?.[1]).toBe(`storefront/admin/pages/${PAGE}/slots/main/modules`);
+    expect(post?.[2]).toEqual({
+      module: 'showcase',
+      config: { showcaseId: SHOWCASE, categoryIds: [], includeSubcategories: true },
+    });
+  });
+
+  it('does not add a ninth showcase to a page', async () => {
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        method === 'GET' && path === 'storefront/admin/pages'
+          ? { ok: true, status: 200, body: { pages: [summary({})] } }
+          : { ok: true, status: 200, body: pageDetail(8) },
+      ),
+    );
+    mount();
+    fireEvent.change(await screen.findByLabelText('Page'), { target: { value: PAGE } });
+    expect(await screen.findByText(/already holds 8 showcases/u)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add' }).disabled).toBe(true);
+  });
+});

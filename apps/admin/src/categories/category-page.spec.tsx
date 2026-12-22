@@ -483,7 +483,7 @@ describe('category page tabs (phase 1, PR 2)', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Attributes and filters' }));
     expect(screen.queryByRole('button', { name: 'Edit attribute links' })).toBeNull();
     expect(await screen.findByText('Uses pantry, from Pantry.')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Use its own attribute set'));
+    fireEvent.click(screen.getByLabelText('Use own attribute set'));
     fireEvent.change(await screen.findByLabelText('Attribute set', { selector: 'select' }), {
       target: { value: 'fs2' },
     });
@@ -501,7 +501,7 @@ describe('category page tabs (phase 1, PR 2)', () => {
     page(2);
     await screen.findByRole('heading', { level: 1, name: 'Rice' });
     fireEvent.click(screen.getByRole('tab', { name: 'Product rules' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Set for this category' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use own for this category' }));
     expect(screen.getByRole('tab', { name: /Product rules/ }).textContent).toContain('•');
     fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
     expect(screen.getByText('Leave without saving?')).toBeTruthy();
@@ -543,5 +543,172 @@ describe('category page tabs (phase 1, PR 2)', () => {
     const list = screen.getByRole('menu');
     expect(within(list).getByRole('menuitem', { name: 'View on site' })).toBeTruthy();
     expect(within(list).getByRole('menuitem', { name: 'Add subcategory' })).toBeTruthy();
+  });
+});
+
+describe('category page Details save: reviews and refusals (moved from the tree pane)', () => {
+  /** Serves the pages with a review setting on the category read and a given answer to every write. */
+  function serveWith(write: ApiResult<unknown>, review?: { reviewed: boolean; risk: string }) {
+    call.mockImplementation((method: string, path: string) => {
+      if (method !== 'GET') return Promise.resolve(write);
+      if (path === 'catalog/admin/categories') return Promise.resolve(ok(tree()));
+      const found = rows.find((c) => path === `catalog/admin/categories/${c.id}`);
+      if (found === undefined) return Promise.resolve(ok(null));
+      return Promise.resolve(
+        ok(review === undefined ? detail(found) : { ...detail(found), review }),
+      );
+    });
+  }
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  const refused = (status: number, code: string, fields?: { path: string; code: string }[]) =>
+    ({
+      ok: false,
+      failure: { status, code, ...(fields === undefined ? {} : { details: { fields } }) },
+    }) as ApiResult<unknown>;
+
+  it('writes the Persian name right to left and marks the language Missing while it is empty', async () => {
+    serveWith(wrap(2, 4));
+    page(2);
+    await screen.findByRole('heading', { level: 1, name: 'Rice' });
+    const language = screen.getByLabelText<HTMLSelectElement>('Language');
+    expect(within(language).getByRole('option', { name: 'Persian · Missing' })).toBeTruthy();
+    fireEvent.change(language, { target: { value: 'fa' } });
+    const persian = screen.getByLabelText('Name (Persian)');
+    expect(persian.getAttribute('dir')).toBe('rtl');
+    fireEvent.change(persian, { target: { value: 'برنج' } });
+    save();
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0]![2]).toMatchObject({
+      version: 3,
+      texts: { en: { name: 'Rice' }, fa: { name: 'برنج', shortDescription: null, keywords: [] } },
+    });
+  });
+
+  it('sends no note where the save is not reviewed', async () => {
+    serveWith(wrap(2, 4), { reviewed: false, risk: 'low' });
+    page(2);
+    await screen.findByRole('heading', { level: 1, name: 'Rice' });
+    type('Long grain rice');
+    expect(screen.queryByLabelText('Note for reviewers')).toBeNull();
+    save();
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect('note' in (writes()[0]![2] as object)).toBe(false);
+  });
+
+  it('asks for a trimmed note where the save is reviewed, and says it was sent for review', async () => {
+    serveWith(
+      ok({
+        category: {
+          id: id(2),
+          slug: 'c-2',
+          status: 'active',
+          version: 4,
+          revisionNo: 2,
+          treeVersion: 8,
+        },
+        request: { id: 'r1', number: 41 },
+      }),
+      { reviewed: true, risk: 'medium' },
+    );
+    page(2);
+    await screen.findByRole('heading', { level: 1, name: 'Rice' });
+    type('Long grain rice');
+    save();
+    expect(writes()).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText('Note for reviewers'), {
+      target: { value: '  New aisle  ' },
+    });
+    save();
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0]![2]).toMatchObject({ note: 'New aisle' });
+    await expectToast('Sent for review (SR-41)', 'info');
+  });
+
+  it('shows a refused note at the note field only', async () => {
+    serveWith(refused(400, 'validation.failed', [{ path: 'note', code: 'required' }]), {
+      reviewed: true,
+      risk: 'medium',
+    });
+    page(2);
+    await screen.findByRole('heading', { level: 1, name: 'Rice' });
+    type('Long grain rice');
+    fireEvent.change(screen.getByLabelText('Note for reviewers'), { target: { value: 'Why' } });
+    save();
+    expect(await screen.findByText(/The note was refused/)).toBeTruthy();
+    expect(screen.queryByText(/Some fields need attention/)).toBeNull();
+  });
+
+  it.each(['en', 'fa', 'ar'])('shows a claim word refused in %s at that language', async (code) => {
+    serveWith(
+      refused(422, 'category.claim-word', [{ path: `texts.${code}.name`, code: 'claim-word' }]),
+    );
+    page(2);
+    await screen.findByRole('heading', { level: 1, name: 'Rice' });
+    type('Halal rice');
+    save();
+    expect(await screen.findAllByText(/names a certification or a similar claim/)).not.toHaveLength(
+      0,
+    );
+  });
+
+  it('marks the keywords field when a keyword is refused', async () => {
+    serveWith(
+      refused(422, 'category.claim-word', [{ path: 'texts.en.keywords.2', code: 'claim-word' }]),
+    );
+    page(2);
+    await screen.findByRole('heading', { level: 1, name: 'Rice' });
+    type('Long grain rice');
+    save();
+    const keywords = await screen.findByLabelText(/Keywords/);
+    await waitFor(() => expect(keywords.getAttribute('aria-invalid')).toBe('true'));
+  });
+
+  it('shows the search preview from the typed words', async () => {
+    serveWith(wrap(2, 4));
+    page(2);
+    await screen.findByRole('heading', { level: 1, name: 'Rice' });
+    fireEvent.change(screen.getByLabelText(/Search title/), { target: { value: 'Rice staples' } });
+    expect(screen.getByTestId('preview-title').textContent).toBe('Rice staples');
+    expect(screen.getByTestId('preview-url').textContent).toContain('/c/c-2');
+  });
+});
+
+describe('category page: exact reasons from the API', () => {
+  it('words a depth limit, a subcategory count and a move in progress under the item', async () => {
+    call.mockImplementation((method: string, path: string) => {
+      if (method !== 'GET') return Promise.resolve(wrap(2, 4));
+      if (path === 'catalog/admin/categories') return Promise.resolve(ok(tree()));
+      const found = rows.find((c) => path === `catalog/admin/categories/${c.id}`);
+      return Promise.resolve(
+        found === undefined
+          ? ok(null)
+          : ok(
+              detail(found, {
+                actions: {
+                  'platform-category.move': {
+                    allowed: false,
+                    denial: 'category.depth-exceeded',
+                    details: { max: 4 },
+                  },
+                  'platform-category.merge': {
+                    allowed: false,
+                    denial: 'category.has-subcategories',
+                    details: { count: 3 },
+                  },
+                  'platform-category.move-products': {
+                    allowed: false,
+                    denial: 'category.move-in-progress',
+                  },
+                },
+              }),
+            ),
+      );
+    });
+    page(2);
+    await screen.findByRole('heading', { level: 1, name: 'Rice' });
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Rice' }));
+    expect(screen.getByText('It would go deeper than 4 levels.')).toBeTruthy();
+    expect(screen.getByText('Move or archive its 3 subcategories first.')).toBeTruthy();
+    expect(screen.getByText('Another move of its products is still running.')).toBeTruthy();
   });
 });

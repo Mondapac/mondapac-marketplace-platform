@@ -117,6 +117,7 @@ beforeEach(() => {
   writes = [];
   writeAnswer = () => ok({ status: 'approved', version: 4 });
   window.history.replaceState(null, '', '/');
+  window.sessionStorage.clear();
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
   };

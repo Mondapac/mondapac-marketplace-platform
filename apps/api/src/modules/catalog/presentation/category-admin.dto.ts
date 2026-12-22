@@ -39,13 +39,62 @@ export class CategoryRowBody {
   @ApiProperty({ type: CategoryCountsBody }) counts!: CategoryCountsBody;
 }
 
+export class ActionAnswerDetailsBody {
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description: 'access.permission-missing: the permission keys the caller lacks.',
+  })
+  missing?: string[];
+  @ApiProperty({ required: false, description: "category.depth-exceeded: the Market's limit." })
+  max?: number;
+  @ApiProperty({
+    required: false,
+    description: 'category.parent-hidden: the category to show first.',
+  })
+  parentId?: string;
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description: 'category.required-locale-missing: the required locales with no name.',
+  })
+  locales?: string[];
+  @ApiProperty({ required: false, description: 'category.has-subcategories: live subcategories.' })
+  count?: number;
+  @ApiProperty({
+    required: false,
+    enum: ['not-hidden', 'seeded', 'shown', 'has-subcategories', 'has-products'],
+    description: 'category.not-discardable: the first rule that keeps the category.',
+  })
+  because?: string;
+}
+
 export class ActionAnswerBody {
   @ApiProperty() allowed!: boolean;
   @ApiProperty({
     required: false,
-    enum: ['access.permission-missing', 'access.acting-as-refused', 'category.not-active'],
+    description:
+      'Why it is not allowed: a missing key, an acting-as session, then the code the write itself ' +
+      'would answer. Advisory: the write checks everything again.',
+    enum: [
+      'access.permission-missing',
+      'access.acting-as-refused',
+      'category.not-editable',
+      'category.depth-exceeded',
+      'category.already-hidden',
+      'category.not-hidden',
+      'category.parent-hidden',
+      'category.required-locale-missing',
+      'category.reorder-edge',
+      'category.has-subcategories',
+      'category.no-products',
+      'category.move-in-progress',
+      'category.not-discardable',
+    ],
   })
   denial?: string;
+  @ApiProperty({ required: false, type: ActionAnswerDetailsBody })
+  details?: ActionAnswerDetailsBody;
 }
 
 /** A row of the admin list: the category and the feature set it ends up with (attributes A4). */
@@ -103,7 +152,7 @@ export class CategoryTreeBody {
   @ApiProperty({
     type: 'object',
     additionalProperties: { type: 'object' },
-    description: 'Action code to { allowed, denial? } for the page.',
+    description: 'Action code to { allowed, denial?, details? } for the page.',
   })
   actions!: Record<string, ActionAnswerBody>;
 }
@@ -171,7 +220,10 @@ export class CategoryDetailBody {
   @ApiProperty({
     type: 'object',
     additionalProperties: { type: 'object' },
-    description: 'Action code to { allowed, denial? } for this category.',
+    description:
+      'Action code to { allowed, denial?, details? } for this category: create-child, rename, ' +
+      'change-slug, reorder, hide, show, discard, move, merge, archive and move-products, each ' +
+      'with the exact reason it is refused.',
   })
   actions!: Record<string, ActionAnswerBody>;
   @ApiProperty({ type: CategoryEditDetailsBody, description: 'What the edit form starts from.' })
@@ -184,6 +236,35 @@ export class CategoryDetailBody {
       'Whether a details save is reviewed in this Market: the form then asks for a note.',
   })
   review!: CatalogueReviewBody;
+}
+
+export class ImpactBlockerBody {
+  @ApiProperty({
+    description: 'The refusal code the change would answer.',
+    enum: [
+      'category.not-editable',
+      'category.has-subcategories',
+      'category.only-platform-category',
+      'category.referenced-by-policy',
+      'category.check-unavailable',
+      'category.impact-too-large',
+      'category.cycle',
+      'category.depth-exceeded',
+      'category.sibling-name-taken',
+      'category.products-on-upper-level',
+      'category.move-unchanged',
+      'category.parent-not-found',
+      'category.target-not-found',
+    ],
+  })
+  code!: string;
+  @ApiProperty({
+    required: false,
+    type: Object,
+    description:
+      'Its numbers, as on the refusal: total, max, typeCodes (certificate types) or fields.',
+  })
+  details?: Record<string, unknown>;
 }
 
 export class CategoryImpactBody {
@@ -203,6 +284,16 @@ export class CategoryImpactBody {
     description: 'With `targetId`: published products whose feature set would change.',
   })
   featureSetChanges?: number;
+  @ApiProperty({
+    required: false,
+    type: [ImpactBlockerBody],
+    description:
+      'For an archive, and a move or merge with `targetId`: what would refuse the change now, as ' +
+      'the change checks it before writing (subcategories, depth, sibling names, products on an ' +
+      'upper level or with no other category, too many products, certificate rules that name a ' +
+      'category it retires). Empty when nothing does. Advisory: the change checks again.',
+  })
+  blockers?: ImpactBlockerBody[];
 }
 
 // Requests and answers of the tree editor (categories package C3a).
@@ -272,7 +363,13 @@ export class CategoryTreeVersionRequest {
 }
 
 export class CategoryReorderRequest extends CategoryTreeVersionRequest {
-  @ApiProperty({ enum: ['up', 'down'] }) direction!: string;
+  @ApiProperty({ required: false, enum: ['up', 'down'], description: 'One step; or give `index`.' })
+  direction?: string;
+  @ApiProperty({
+    required: false,
+    description: 'The place to go to, 0-based among the live siblings; or give `direction`.',
+  })
+  index?: number;
   @ApiProperty({ required: false, description: NOTE_DESCRIPTION }) note?: string;
 }
 

@@ -14,6 +14,11 @@ import {
   type BlockCountRepository,
 } from '../application/ports/block-count.repository';
 import { SERVED_PLACEMENTS, type ServedPlacements } from '../application/ports/served-placements';
+import { LIVE_SHOWCASE_IDS, type LiveShowcaseIds } from '../application/ports/live-showcases';
+import {
+  SHOWCASE_COUNT_REPOSITORY,
+  type ShowcaseCountRepository,
+} from '../application/ports/showcase-count.repository';
 import { STOREFRONT_FACADE, type StorefrontFacade } from '../../storefront';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { PUBLISHED_STORES, type PublishedStores } from '../application/ports/published-stores';
@@ -26,6 +31,8 @@ import { PrismaStoreFollowRepository } from './prisma-store-follow.repository';
 import { CryptoEngagementGuestTokens } from './crypto-guest-tokens';
 import { FacadeServedPlacements } from './facade-served-placements';
 import { PrismaBlockCountRepository } from './prisma-block-count.repository';
+import { FacadeLiveShowcases } from './facade-live-showcases';
+import { PrismaShowcaseCountRepository } from './prisma-showcase-count.repository';
 import { PrismaBehaviourEventRepository } from './prisma-behaviour-event.repository';
 import { PrismaPersonalizationSettingRepository } from './prisma-personalization-setting.repository';
 
@@ -54,6 +61,18 @@ export const engagementProviders: readonly FactoryProvider[] = [
     inject: [STOREFRONT_FACADE],
     useFactory: (storefront: StorefrontFacade): ServedPlacements =>
       new FacadeServedPlacements(storefront),
+  },
+  {
+    provide: SHOWCASE_COUNT_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ShowcaseCountRepository =>
+      new PrismaShowcaseCountRepository(prisma),
+  },
+  {
+    provide: LIVE_SHOWCASE_IDS,
+    inject: [STOREFRONT_FACADE],
+    useFactory: (storefront: StorefrontFacade): LiveShowcaseIds =>
+      new FacadeLiveShowcases(storefront),
   },
   {
     provide: STORE_FOLLOW_REPOSITORY,

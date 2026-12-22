@@ -559,6 +559,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
         photo: null,
         text: null,
         locale,
+        includeSubcategories: false,
       };
 
       const idsAll = await run(market, () => reader.ids(market, filter, 10));
@@ -611,6 +612,7 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
       photo: null,
       text: null,
       locale,
+      includeSubcategories: false,
     };
 
     expect(await run(market, () => reader.ids(market, filter, 10))).toEqual([withBrand.productId]);
@@ -694,6 +696,53 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
       all: 1,
       inactive: 0,
     });
+  });
+
+  it('filters by a category with its subcategories, at any depth, and what was merged into them', async () => {
+    const mine = seller();
+    const marker = `Sub${uuid7().slice(-8)}`;
+    const meat = await category(market, { [locale]: 'Meat' });
+    const beef = await category(market, { [locale]: 'Beef' });
+    const steaks = await category(market, { [locale]: 'Steaks' });
+    const oldCuts = await category(market, { [locale]: 'Old cuts' });
+    const bakery = await category(market, { [locale]: 'Bakery' });
+    // Meat > Beef > Steaks; Old cuts was merged into Steaks.
+    const under = (child: string, parent: string) =>
+      owner.query(
+        'UPDATE catalog.platform_categories SET parent_id = $3 WHERE market_id = $1 AND id = $2',
+        [market.marketId, child, parent],
+      );
+    await under(beef.id, meat.id);
+    await under(steaks.id, beef.id);
+    await owner.query(
+      `UPDATE catalog.platform_categories SET status = 'merged', merged_into_id = $3
+        WHERE market_id = $1 AND id = $2`,
+      [market.marketId, oldCuts.id, steaks.id],
+    );
+    const onMeat = await make({ sellerId: mine, name: `${marker} a`, categories: [meat] });
+    const onSteaks = await make({ sellerId: mine, name: `${marker} b`, categories: [steaks] });
+    const onOld = await make({ sellerId: mine, name: `${marker} c`, categories: [oldCuts] });
+    await make({ sellerId: mine, name: `${marker} d`, categories: [bakery] });
+
+    const ids = async (input: AdminProductsListInput) =>
+      (await ask({ q: marker, view: 'all', ...input })).items.map((i) => i.productId).sort();
+
+    // Exact by default: only what names the category itself.
+    expect(await ids({ categoryId: meat.id })).toEqual([onMeat.productId]);
+    expect(await ids({ categoryId: meat.id, includeSubcategories: 'true' })).toEqual(
+      [onMeat.productId, onSteaks.productId, onOld.productId].sort(),
+    );
+    expect(await ids({ categoryId: beef.id, includeSubcategories: 'true' })).toEqual(
+      [onSteaks.productId, onOld.productId].sort(),
+    );
+    expect(await ids({ categoryId: beef.id, includeSubcategories: 'false' })).toEqual([]);
+    // The tab counts follow it.
+    expect(
+      (await ask({ q: marker, view: 'all', categoryId: meat.id, includeSubcategories: 'true' }))
+        .counts,
+    ).toMatchObject({ all: 3 });
+    // A category with no subcategory gives what names it, nothing of a sibling branch.
+    expect(await ids({ categoryId: bakery.id, includeSubcategories: 'true' })).toHaveLength(1);
   });
 
   it('sorts by name (market collation, case-insensitive, nameless last), updated and created, and pages', async () => {

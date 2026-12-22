@@ -20,6 +20,11 @@ export interface AdminProductsFilter {
   readonly matches: readonly StateMatch[];
   readonly scope: ProductScope | null;
   readonly categoryId: Id<'Category'> | null;
+  /**
+   * With `categoryId`: the products of its subcategories too, at any depth and any status, and of
+   * the categories merged into one of them (their products resolve there).
+   */
+  readonly includeSubcategories: boolean;
   readonly typeCode: string | null;
   readonly sellerId: Id<'Seller'> | null;
   /** Only products whose `brand_id` is this brand; null for any brand. */

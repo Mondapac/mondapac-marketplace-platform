@@ -125,6 +125,11 @@
     "reason": "The storefront records what a guest viewed, searched for or added to the cart under the engagement guest cookie (30 days): a guest has no account or session; ids only, and Sec-GPC records nothing."
   },
   {
+    "name": "engagement.record-showcase-events",
+    "rule": "anonymous",
+    "reason": "The storefront reports that showcases (CMS > Showcases) were shown or clicked, for a visitor with no session: 1 to 16 events of showcase id and impression or click, naming at most 8 showcases, counted into one row per showcase and UTC day, only for a showcase that is live now (others are skipped without a sign). No session, cookie, address or user agent is read or kept; Sec-GPC: 1 counts nothing; always 204 and no-store; rate limited per origin."
+  },
+  {
     "name": "identity.accept-admin-invitation",
     "rule": "anonymous",
     "reason": "Admin invitation acceptance with the mailed token: the invitee has no session yet."
@@ -373,6 +378,11 @@
     "name": "search.list-for-you-guest",
     "rule": "anonymous",
     "reason": "The storefront for-you shelf for a guest: a guest has no account or session. The guest is the engagement guest cookie's token, read only with Engagement-Consent: granted and without Sec-GPC: 1; otherwise the shelf is the Market's best sellers. Offer ids, text and category ids only, each re-checked against catalog and sellers; no-store, never sets a cookie; rate limited per origin."
+  },
+  {
+    "name": "search.list-personal-showcase-guest",
+    "rule": "anonymous",
+    "reason": "One personal showcase (for you, recently viewed) filled for a guest: a guest has no account or session. The guest is the engagement guest cookie's token, read only with Engagement-Consent: granted and without Sec-GPC: 1; otherwise there are no views and the showcase is null. Only a live personal showcase is filled, never cached; cards re-checked against catalog and sellers, buyer prices only; no-store, never sets a cookie; rate limited per origin."
   },
   {
     "name": "search.list-recently-viewed-guest",

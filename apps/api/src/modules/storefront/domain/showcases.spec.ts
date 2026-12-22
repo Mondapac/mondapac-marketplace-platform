@@ -205,6 +205,56 @@ describe('showcase checks before a publish', () => {
       draftChecks(ranked, { chosen: [], pinned: [], excluded: [] }).map((c) => c.code),
     ).toEqual(['ranked-without-fallback', 'time-left-without-end']);
   });
+
+  it.each(['for-you', 'recently-viewed'] as const)(
+    'takes the personal source %s on a carousel or grid, with no shared settings',
+    (kind) => {
+      const personal = (overrides: Record<string, unknown> = {}) =>
+        product({ source: { kind }, ...overrides });
+      expect(problemsOf('product', personal())).toEqual([]);
+      expect(problemsOf('product', personal({ layout: 'grid', rows: 2 }))).toEqual([]);
+      expect(problemsOf('product', personal({ layout: 'deal-band' }))).toEqual([
+        'config.layout:not-allowed',
+      ]);
+      expect(problemsOf('product', personal({ layout: 'ranked-list' }))).toEqual([
+        'config.layout:not-allowed',
+        'config.layout:needs-bestsellers',
+      ]);
+      expect(problemsOf('product', personal({ order: 'cheapest' }))).toEqual([
+        'config.order:not-allowed',
+      ]);
+      expect(problemsOf('product', personal({ perSellerLimit: 2 }))).toEqual([
+        'config.perSellerLimit:not-allowed',
+      ]);
+      expect(
+        problemsOf(
+          'product',
+          personal({ fallback: { source: { kind: 'specials' }, title: null } }),
+        ),
+      ).toEqual(['config.fallback:not-allowed']);
+      expect(
+        problemsOf(
+          'product',
+          personal({
+            filters: { ...defaultConfig('product').filters, priceMax: 500 },
+          }),
+        ),
+      ).toEqual(['config.filters:not-allowed']);
+      // Never a fallback source, and never brand or category content.
+      expect(
+        problemsOf('product', product({ fallback: { source: { kind }, title: null } })),
+      ).toEqual(['config.fallback.source.kind:enum']);
+      expect(
+        problemsOf('brand', { ...storedConfig(defaultConfig('brand')), source: { kind } }),
+      ).toEqual(['config.source.kind:enum']);
+      const config = configOf('product', personal());
+      expect(draftChecks(config, { chosen: [], pinned: [], excluded: [] })).toContainEqual({
+        code: 'personal-shown-with-consent',
+        severity: 'warn',
+        path: 'config.source',
+      });
+    },
+  );
 });
 
 describe('showcase draft body', () => {
@@ -228,6 +278,16 @@ describe('showcase draft body', () => {
       parse,
     );
     expect(chosen.ok ? [] : chosen.problems).toEqual([{ path: 'excluded', code: 'not-allowed' }]);
+  });
+
+  it('neither pins nor leaves out products of a personal source', () => {
+    const config = product({ source: { kind: 'recently-viewed' } });
+    const pinned = parseDraft('product', body({ config, pinned: [ID(1)] }), parse);
+    expect(pinned.ok ? [] : pinned.problems).toEqual([{ path: 'pinned', code: 'not-allowed' }]);
+    const excluded = parseDraft('product', body({ config, excluded: [ID(2)] }), parse);
+    expect(excluded.ok ? [] : excluded.problems).toEqual([
+      { path: 'excluded', code: 'not-allowed' },
+    ]);
   });
 
   it('refuses duplicate ids, and hand-picked items on an automatic source', () => {

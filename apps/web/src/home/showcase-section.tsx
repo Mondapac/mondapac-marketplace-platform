@@ -5,7 +5,8 @@ import { formatMoney } from '../format/money.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
 import { Icon } from '../icons/icon.tsx';
 import type { CSSProperties } from 'react';
-import type { ShowcaseCard, ShowcaseView } from '../storefront/types.ts';
+import type { ShowcaseCard, ShowcaseTile, ShowcaseView } from '../storefront/types.ts';
+import { BrandLogo } from '../brands/brand-pictures.tsx';
 import { CardPhoto } from './card-photo.tsx';
 import { cardHref, ProductCard } from './product-card.tsx';
 import { ShowcaseRow } from './showcase-row.tsx';
@@ -13,9 +14,9 @@ import { ShowcaseTimer } from './showcase-timer.tsx';
 
 /**
  * One showcase of the library on the home page (CMS > Showcases): its head (icon, title, subtitle,
- * "Show all"), then the cards in one of four layouts. The look comes from the showcase itself: a
- * ready colour or a checked custom colour, regular or compact cards, and on which devices it shows.
- * The Tile row layout follows with brand and category showcases.
+ * "Show all"), then the cards in one of four layouts, or the tiles of a brand or category showcase
+ * (Tile row; categories also in Grid). The look comes from the showcase itself: a ready colour or a
+ * checked custom colour, regular or compact cards, and on which devices it shows.
  */
 export function ShowcaseSection({ view }: { readonly view: ShowcaseView }) {
   const t = useTranslations('home');
@@ -34,7 +35,11 @@ export function ShowcaseSection({ view }: { readonly view: ShowcaseView }) {
             ? tBrowse('new')
             : view.titleKey === 'top-rated'
               ? t('showcase-top-rated')
-              : t('showcase-featured');
+              : view.titleKey === 'brands'
+                ? t('showcase-brands')
+                : view.titleKey === 'categories'
+                  ? t('showcase-categories')
+                  : t('showcase-featured');
   const shared = view.layout === 'deal-band' ? sharedEnd(view.items) : undefined;
   const style: CSSProperties | undefined =
     view.colour.preset === 'custom'
@@ -85,7 +90,9 @@ export function ShowcaseSection({ view }: { readonly view: ShowcaseView }) {
   return (
     <section className={classes} style={style} aria-labelledby={headingId}>
       {head}
-      {view.layout === 'carousel' || view.layout === 'deal-band' ? (
+      {view.content !== 'product' ? (
+        <Tiles view={view} title={title} />
+      ) : view.layout === 'carousel' || view.layout === 'deal-band' ? (
         <ShowcaseRow label={title}>{cards}</ShowcaseRow>
       ) : view.layout === 'grid' ? (
         <ul className={`sc-grid sc-rows-${view.rows}`}>{cards}</ul>
@@ -93,6 +100,51 @@ export function ShowcaseSection({ view }: { readonly view: ShowcaseView }) {
         <Ranked view={view} />
       )}
     </section>
+  );
+}
+
+/**
+ * The tiles of a brand or category showcase. Every tile is a link to its page; the name is always
+ * written (a logo or picture alone is not a name). A Tile row slides sideways like the product row;
+ * a category Grid wraps. The list works without script.
+ */
+function Tiles({ view, title }: { readonly view: ShowcaseView; readonly title: string }) {
+  const tiles = view.tiles.map((tile) => (
+    <li key={tile.id}>
+      <TileLink tile={tile} content={view.content} />
+    </li>
+  ));
+  return view.layout === 'grid' ? (
+    <ul className={`sc-grid sc-tiles sc-rows-${view.rows}`}>{tiles}</ul>
+  ) : (
+    <ShowcaseRow label={title} tiles>
+      {tiles}
+    </ShowcaseRow>
+  );
+}
+
+function TileLink({
+  tile,
+  content,
+}: {
+  readonly tile: ShowcaseTile;
+  readonly content: ShowcaseView['content'];
+}) {
+  return (
+    <Link href={tile.href} className={`sc-tile sc-tile-${content}`}>
+      <span className="sc-tile-pic">
+        {content === 'brand' ? (
+          <BrandLogo name={tile.name} logo={tile.logo} size="lg" />
+        ) : tile.imageUrl !== undefined ? (
+          <img src={tile.imageUrl} alt="" loading="lazy" decoding="async" />
+        ) : (
+          <CategoryArt code={tile.code ?? ''} />
+        )}
+      </span>
+      <span className="sc-tile-name">
+        <bdi>{tile.name}</bdi>
+      </span>
+    </Link>
   );
 }
 

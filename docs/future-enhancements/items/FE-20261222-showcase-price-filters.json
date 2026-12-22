@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-price-filters",
+  "area": "storefront",
+  "title": "Price limits in the showcase editor",
+  "desc": "The API takes a lowest and highest price in minor units; the editor shows only the Specials and In stock switches. A price field needs the Market's currency decimals.",
+  "src": "Showcases phase 2 PR 2 (admin showcase page)",
+  "date": "2026-12-22",
+  "trig": "When admins ask to limit a showcase by price",
+  "prio": "پایین",
+  "status": "موکول"
+}

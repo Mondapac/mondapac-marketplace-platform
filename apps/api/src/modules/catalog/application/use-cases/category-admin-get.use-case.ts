@@ -16,6 +16,7 @@ import {
   requiredCategoryLocales,
   rowViewOf,
   type ActionMap,
+  type CategoryActionFacts,
   type CategoryActionProbes,
   type CategoryRowView,
   type ValidationFailure,
@@ -24,6 +25,8 @@ import { catalogueReview, type CatalogueReview } from '../catalogue-review';
 import type { SystemRequestRecorder } from '../../../system-requests';
 import type { AdminCategoryReader } from '../ports/admin-category.reader';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
+import type { CategoryEditStore } from '../ports/category-edit.store';
+import type { CategoryProductMoveStore } from '../ports/category-product-move.store';
 
 export interface CategoryAdminGetInput {
   readonly categoryId: unknown;
@@ -88,7 +91,14 @@ export interface CategoryAdminGetDependencies {
   readonly categoryProbes: CategoryActionProbes;
   /** Reads the review policy of area catalogue for the page. */
   readonly review: Pick<SystemRequestRecorder, 'areaPolicy'>;
+  /** Whether a category was ever shown and how many product revisions name it (Discard). */
+  readonly store: Pick<CategoryEditStore, 'discardFacts'>;
+  /** The products a "Move its products…" would move, and whether a move job is under way. */
+  readonly moveStore: Pick<CategoryProductMoveStore, 'countProducts' | 'listForSource'>;
 }
+
+/** The newest move jobs read to tell whether one is under way (one at a time per source). */
+const MOVE_JOBS_READ = 5;
 
 /**
  * `category-tree.admin-get` (categories package C1): one category of any status with its path, its
@@ -159,13 +169,26 @@ export class CategoryAdminGet extends UseCase<
         const detail = await adminCategoryReader.detail(market, id.value);
         const treeVersion = await adminCategoryReader.treeVersion(market);
         if (detail === null) return ok(null);
-        return ok({ nodes, counted, revisions, detail, treeVersion });
+        const discard = await this.deps.store.discardFacts(market, id.value);
+        const directProducts = await this.deps.moveStore.countProducts(market, id.value);
+        const jobs = await this.deps.moveStore.listForSource(market, id.value, MOVE_JOBS_READ);
+        const moveInProgress = jobs.some(
+          (job) => job.state === 'queued' || job.state === 'running',
+        );
+        return ok({
+          nodes,
+          counted,
+          revisions,
+          detail,
+          treeVersion,
+          serverFacts: { ...discard, directProducts, moveInProgress },
+        });
       },
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
     if (read.value === null) return err({ code: 'category.not-found' });
-    const { nodes, counted, revisions, detail, treeVersion } = read.value;
+    const { nodes, counted, revisions, detail, treeVersion, serverFacts } = read.value;
     let row;
     let path;
     try {
@@ -181,6 +204,26 @@ export class CategoryAdminGet extends UseCase<
     }
     if (row === undefined) return err({ code: 'category.not-found' });
     const required = requiredCategoryLocales(market, policy);
+    const missingLocales = required.filter((locale) => !row.names.some((n) => n.locale === locale));
+    const isLive = (node: { readonly status: string }) =>
+      node.status === 'active' || node.status === 'hidden';
+    const parent = nodes.find((node) => node.id === row.parentId);
+    const facts: CategoryActionFacts = {
+      status: row.status,
+      hiddenById: detail.hiddenById,
+      parentId: row.parentId,
+      parentStatus: parent?.status ?? null,
+      level: path.length,
+      maxDepth: policy.maxCategoryDepth(market),
+      liveChildren: nodes.filter((node) => node.parentId === row.id && isLive(node)).length,
+      anyChildren: nodes.filter((node) => node.parentId === row.id).length,
+      liveSiblings: nodes.filter(
+        (node) => node.parentId === row.parentId && node.id !== row.id && isLive(node),
+      ).length,
+      missingLocales,
+      createdByKind: detail.createdByKind,
+      ...serverFacts,
+    };
     return ok({
       category: rowViewOf(row),
       path: path.map((node) => ({
@@ -189,7 +232,7 @@ export class CategoryAdminGet extends UseCase<
         name: categoryNameIn(node.names, locales.default),
       })),
       requiredLocales: [...required],
-      missingLocales: required.filter((locale) => !row.names.some((n) => n.locale === locale)),
+      missingLocales,
       revisions: revisions.map((revision) => ({
         revisionNo: revision.revisionNo,
         changeKind: revision.changeKind,
@@ -200,7 +243,7 @@ export class CategoryAdminGet extends UseCase<
         createdAt: revision.createdAt.toString(),
       })),
       complete: counted.complete,
-      actions: await categoryActions(context, this.deps.categoryProbes, row.status),
+      actions: await categoryActions(context, this.deps.categoryProbes, facts),
       details: {
         texts: detail.texts,
         seo: detail.seo,

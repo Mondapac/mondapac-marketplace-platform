@@ -1,5 +1,6 @@
 import type { Id } from '@mondapac/shared-kernel';
 import {
+  isPersonalShowcaseSource,
   showcaseTextColourOf,
   type ShowcaseConfig,
   type ShowcaseContent,
@@ -38,6 +39,12 @@ export interface ShowcaseView {
   readonly card: ShowcaseConfig['card'];
   readonly devices: ShowcaseConfig['devices'];
   readonly ranked: boolean;
+  /**
+   * A personal source ("for you", "recently viewed"; showcases phase 5): the public answer gives
+   * the presentation only, with no items; the buyer site fills it for the buyer, with consent,
+   * from `GET search/showcases/:id/personal`, and draws nothing when that answer is empty.
+   */
+  readonly personal: boolean;
   /** Product content: the product cards; empty for brand and category content. */
   readonly items: readonly ShowcaseProductItem[];
   /** Brand and category content: the tiles; empty for product content. */
@@ -71,9 +78,29 @@ export function showcaseViewOf(
     card: config.card,
     devices: config.devices,
     ranked: built.ranked,
+    personal: !onFallback && isPersonalShowcaseSource(config.source.kind),
     items: built.items,
     tiles: [],
   };
+}
+
+/**
+ * The public view of a personal product showcase: how it looks, with no items. Nothing of any
+ * buyer is in it, so it is the same for everyone and may be kept like any other answer.
+ */
+export function personalShowcaseViewOf(
+  id: Id<'StorefrontShowcase'>,
+  config: ShowcaseConfig,
+): ShowcaseView {
+  return showcaseViewOf(id, config, {
+    from: 'source',
+    items: [],
+    limit: config.limit,
+    minimum: config.minimum,
+    ranked: false,
+    chosen: false,
+    expiresAt: null,
+  });
 }
 
 /** The view of a built brand or category showcase that is shown. */
@@ -103,6 +130,7 @@ export function tileShowcaseViewOf(
     card: null,
     devices: config.devices,
     ranked: false,
+    personal: false,
     items: [],
     tiles: built.tiles,
   };

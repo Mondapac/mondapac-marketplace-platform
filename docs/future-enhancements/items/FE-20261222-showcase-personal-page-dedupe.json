@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-personal-page-dedupe",
+  "area": "storefront",
+  "title": "Personal showcases join the page de-duplication",
+  "desc": "A personal showcase (for you, recently viewed) is filled for one buyer by its own request, after the page's shared answer, so a product it shows can also appear in another showcase of the same page. Leaving those out would need the page's other product ids in the personal request.",
+  "src": "Showcases phase 5 personal sources (docs/modules/search/search.md, Personal showcases)",
+  "date": "2026-12-22",
+  "trig": "Buyers or john report the same product twice on one page",
+  "prio": "پایین",
+  "status": "موکول"
+}

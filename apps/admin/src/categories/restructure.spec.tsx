@@ -152,11 +152,23 @@ async function pick(name: string) {
   fireEvent.click(items.find((el) => el.textContent?.startsWith(name))!);
   await screen.findByRole('heading', { name });
 }
-async function startDialog(name: string, button: string) {
+/** The summary's More menu words for the actions this file used to find as buttons. */
+const MENU_WORDS: Readonly<Record<string, string>> = {
+  'Move…': 'Move to another parent…',
+  'Merge…': 'Merge into another category…',
+  'Archive…': 'Archive…',
+};
+async function openMore(name: string) {
   await pick(name);
-  const trigger = await screen.findByRole('button', { name: button });
-  await waitFor(() => expect((trigger as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole('button', { name: `More actions for ${name}` }));
+}
+const menuItem = (button: string) =>
+  screen.getByRole('menuitem', { name: new RegExp(`^${MENU_WORDS[button] ?? button}`) });
+async function startDialog(name: string, button: string) {
+  await openMore(name);
+  const item = menuItem(button);
+  await waitFor(() => expect(item.getAttribute('aria-disabled')).toBeNull());
+  fireEvent.click(item);
   return screen.getByRole('dialog');
 }
 const typeReason = (dialog: HTMLElement, text: string) =>
@@ -167,6 +179,7 @@ const REASON = 'Reorganised after the supplier review.';
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/');
+  window.sessionStorage.clear();
   extraRows = [];
   call.mockReset();
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
@@ -200,22 +213,22 @@ describe('restructure model', () => {
 });
 
 describe('Move, Merge and Archive actions', () => {
-  it('shows the three actions with the restructure key, after the C3b actions', async () => {
+  it('lists the three actions in the More menu with the restructure key', async () => {
     serve();
     open();
-    await pick('Pantry');
-    for (const name of ['Move…', 'Merge…', 'Archive…']) {
-      expect(await screen.findByRole('button', { name })).toBeTruthy();
+    await openMore('Pantry');
+    for (const button of ['Move…', 'Merge…', 'Archive…']) {
+      expect(menuItem(button)).toBeTruthy();
     }
   });
 
-  it('hides them without the key', async () => {
+  it('leaves them out without the key', async () => {
     serve();
     open({ canRestructure: false });
-    await pick('Pantry');
-    expect(screen.getByRole('button', { name: 'Edit details' })).toBeTruthy();
-    for (const name of ['Move…', 'Merge…', 'Archive…']) {
-      expect(screen.queryByRole('button', { name })).toBeNull();
+    await openMore('Pantry');
+    expect(screen.getByRole('menuitem', { name: /^Change URL name/ })).toBeTruthy();
+    for (const name of ['Move to another parent…', 'Merge into another category…', 'Archive…']) {
+      expect(screen.queryByRole('menuitem', { name })).toBeNull();
     }
   });
 
@@ -224,8 +237,8 @@ describe('Move, Merge and Archive actions', () => {
       actions: { 'platform-category.move': { allowed: false, denial: 'category.not-active' } },
     });
     open();
-    await pick('Pantry');
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Move…' }).disabled).toBe(true);
+    await openMore('Pantry');
+    expect(menuItem('Move…').getAttribute('aria-disabled')).toBe('true');
   });
 });
 
@@ -233,53 +246,45 @@ describe('why an action is off, and hidden categories', () => {
   it.each([
     ['access.acting-as-refused', 'Not available while acting as a seller.'],
     ['category.not-active', 'Only live categories can be moved, merged or archived.'],
-  ])('%s: gives the reason as a description of the off buttons', async (denial, copy) => {
+    ['category.not-editable', 'Only live categories can be moved, merged or archived.'],
+  ])('%s: gives the reason under each off item', async (denial, copy) => {
     serve({
       actions: {
         'platform-category.move': { allowed: false, denial },
         'platform-category.merge': { allowed: false, denial },
-        'platform-category.archive': { allowed: false, denial },
       },
     });
     open();
-    await pick('Pantry');
-    const reason = await screen.findByText(copy);
-    for (const name of ['Move…', 'Merge…', 'Archive…']) {
-      const button = screen.getByRole<HTMLButtonElement>('button', { name });
-      expect(button.disabled).toBe(true);
-      expect(button.getAttribute('aria-describedby')).toBe(reason.id);
+    await openMore('Pantry');
+    for (const button of ['Move…', 'Merge…']) {
+      const item = menuItem(button);
+      expect(item.getAttribute('aria-disabled')).toBe('true');
+      expect(item.textContent).toContain(copy);
     }
   });
 
-  it('gives no reason line for a missing permission or when the actions are on', async () => {
+  it('gives no reason for a missing permission', async () => {
     serve({
       actions: {
         'platform-category.move': { allowed: false, denial: 'access.permission-missing' },
       },
     });
     open();
-    await pick('Pantry');
+    await openMore('Pantry');
     expect(screen.queryByText(/Not available while acting|Only live categories/)).toBeNull();
-    expect(
-      screen
-        .getByRole<HTMLButtonElement>('button', { name: 'Move…' })
-        .getAttribute('aria-describedby'),
-    ).toBeNull();
   });
 
-  it('turns the buttons on for a hidden category from the action map alone', async () => {
+  it('turns the actions on for a hidden category from the action map alone', async () => {
     extraRows = [row(8, null, 0, 'Seasonal', { status: 'hidden' })];
     serve();
     open();
-    await pick('Seasonal');
-    for (const name of ['Move…', 'Merge…', 'Archive…']) {
-      await waitFor(() =>
-        expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(false),
-      );
+    await openMore('Seasonal');
+    for (const button of ['Move…', 'Merge…']) {
+      expect(menuItem(button).getAttribute('aria-disabled')).toBeNull();
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Archive…' }));
+    fireEvent.click(menuItem('Merge…'));
     expect(
-      within(screen.getByRole('dialog')).getByRole('heading', { name: 'Archive Seasonal' }),
+      within(screen.getByRole('dialog')).getByRole('heading', { name: 'Merge Seasonal' }),
     ).toBeTruthy();
   });
 });
@@ -445,7 +450,7 @@ describe('What will change', () => {
       return Promise.resolve(ok(found === undefined ? null : detail(found)));
     });
     open();
-    const dialog = await startDialog('Rice', 'Archive…');
+    const dialog = await startDialog('Oils', 'Archive…');
     expect(await within(dialog).findByText(/We couldn't count what this reaches/)).toBeTruthy();
     typeReason(dialog, REASON);
     expect(submitButton(dialog, 'Archive').disabled).toBe(false);
@@ -493,7 +498,7 @@ describe('What will change: races and a rejected session', () => {
       return Promise.resolve(ok(found === undefined ? null : detail(found)));
     });
     open();
-    await startDialog('Rice', 'Archive…');
+    await startDialog('Oils', 'Archive…');
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/session-ended'));
   });
 });
@@ -800,7 +805,8 @@ describe('refusals', () => {
     async (button, action, target, code, details, copy) => {
       serve({ write: refused(409, code, details) });
       open();
-      const dialog = await startDialog('Rice', button);
+      // An archive with subcategories is off in the menu; the API's own refusal is read on Oils.
+      const dialog = await startDialog(button === 'Archive…' ? 'Oils' : 'Rice', button);
       if (target !== null) fireEvent.click(within(dialog).getByRole('radio', { name: target }));
       typeReason(dialog, REASON);
       fireEvent.click(submitButton(dialog, action));

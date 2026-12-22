@@ -62,7 +62,7 @@ export function brandImageBuilder(
   };
 }
 
-const logoOf = (
+export const logoOf = (
   id: unknown,
   alt: unknown,
   images: BrandImageSource,

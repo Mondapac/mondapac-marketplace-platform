@@ -2556,12 +2556,18 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     ),
     {
       provide: CATEGORY_ACTION_PROBES,
-      inject: [CategoryEditProbe, CategoryRestructureProbe, CategoryImportProbe],
+      inject: [
+        CategoryEditProbe,
+        CategoryRestructureProbe,
+        CategoryImportProbe,
+        ProductApproveProbe,
+      ],
       useFactory: (
         edit: CategoryEditProbe,
         restructure: CategoryRestructureProbe,
         importing: CategoryImportProbe,
-      ): CategoryActionProbes => ({ edit, restructure, importing }),
+        productApprove: ProductApproveProbe,
+      ): CategoryActionProbes => ({ edit, restructure, importing, productApprove }),
     },
     useCaseProvider(CategoryAdminTree, {
       unitOfWork: true,
@@ -2578,11 +2584,18 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       policy: true,
       categoryProbes: true,
       review: true,
+      store: true,
+      moveStore: true,
     }),
     useCaseProvider(CategoryImpact, {
       unitOfWork: true,
       adminCategoryReader: true,
       linkStore: true,
+      store: true,
+      restructure: true,
+      policy: true,
+      retirement: true,
+      categoryProbes: true,
     }),
     useCaseProvider(CategoryImportDryRun, {
       adminCategoryReader: true,

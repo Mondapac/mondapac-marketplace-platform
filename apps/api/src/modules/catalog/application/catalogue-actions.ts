@@ -111,6 +111,35 @@ export function reorderOf(values: unknown): ReorderValues | null {
   return neighbourId === null ? null : { position, neighbourId, neighbourPosition };
 }
 
+/**
+ * A move to a chosen place (review mode): the shifted part of the sibling list in one order (the
+ * old one before, the new one after) and the positions it shares, ascending: `order[i]` holds
+ * `positions[i]`. At most 100 ids, the list limit of a request's values.
+ */
+export interface PlaceValues {
+  readonly order: readonly Id<'Category'>[];
+  readonly positions: readonly number[];
+}
+
+export const placeValues = (values: PlaceValues): ChangeValues => ({
+  order: [...values.order],
+  positions: [...values.positions],
+});
+
+export function placeOf(values: unknown): PlaceValues | null {
+  if (!isRecord(values)) return null;
+  const { order, positions } = values;
+  if (!Array.isArray(order) || !Array.isArray(positions) || order.length !== positions.length) {
+    return null;
+  }
+  const ids = order.map((entry) => idOf<'Category'>(entry));
+  if (ids.length < 2 || ids.some((entry) => entry === null)) return null;
+  if (!positions.every((entry) => typeof entry === 'number' && Number.isInteger(entry))) {
+    return null;
+  }
+  return { order: ids as Id<'Category'>[], positions: positions as number[] };
+}
+
 // ---- attributes ------------------------------------------------------------------------------
 
 /** What an action on an attribute definition is compared with. */

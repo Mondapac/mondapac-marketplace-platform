@@ -81,6 +81,8 @@ export interface AdminProductsListInput {
   readonly scope?: unknown;
   readonly status?: unknown;
   readonly categoryId?: unknown;
+  /** `true`: with `categoryId`, its subcategories too (and what was merged into them). */
+  readonly includeSubcategories?: unknown;
   readonly typeCode?: unknown;
   readonly sellerId?: unknown;
   /** A brand id: only products whose brand is this brand. */
@@ -200,6 +202,7 @@ const KEYS = new Set<string>([
   'scope',
   'status',
   'categoryId',
+  'includeSubcategories',
   'typeCode',
   'sellerId',
   'brandId',
@@ -219,6 +222,8 @@ export interface ProductSelector {
   readonly scope: ProductScope | null;
   readonly status: AdminProductStatus | null;
   readonly categoryId: Id<'Category'> | null;
+  /** With `categoryId`: its subcategories too (category editor design section 4, Products tab). */
+  readonly includeSubcategories: boolean;
   readonly typeCode: string | null;
   readonly sellerId: Id<'Seller'> | null;
   readonly brandId: Id<'Brand'> | null;
@@ -257,8 +262,9 @@ function idOf<K extends string>(
 }
 
 /**
- * The selector part of a closed record: `view`, `q`, `scope`, `status`, `categoryId`, `typeCode`,
- * `sellerId`, `brandId` and `photo`, each checked as the list checks it. Keys of the record that are not selector
+ * The selector part of a closed record: `view`, `q`, `scope`, `status`, `categoryId`,
+ * `includeSubcategories` (`true` or `false`, only with `categoryId`), `typeCode`, `sellerId`,
+ * `brandId` and `photo`, each checked as the list checks it. Keys of the record that are not selector
  * keys are ignored here (the caller owns them).
  */
 export function parseSelector(
@@ -274,6 +280,21 @@ export function parseSelector(
   if (!status.ok) return status;
   const categoryId = idOf<'Category'>(at('categoryId'), record['categoryId']);
   if (!categoryId.ok) return categoryId;
+  const rawSubtree = record['includeSubcategories'];
+  let includeSubcategories = false;
+  if (!absent(rawSubtree)) {
+    if (
+      rawSubtree !== true &&
+      rawSubtree !== false &&
+      rawSubtree !== 'true' &&
+      rawSubtree !== 'false'
+    ) {
+      return invalid(at('includeSubcategories'), 'value');
+    }
+    includeSubcategories = rawSubtree === true || rawSubtree === 'true';
+    if (includeSubcategories && categoryId.value === null)
+      return invalid(at('categoryId'), 'required');
+  }
   const sellerId = idOf<'Seller'>(at('sellerId'), record['sellerId']);
   if (!sellerId.ok) return sellerId;
   const brandId = idOf<'Brand'>(at('brandId'), record['brandId']);
@@ -302,6 +323,7 @@ export function parseSelector(
     scope: scope.value,
     status: status.value,
     categoryId: categoryId.value,
+    includeSubcategories,
     typeCode,
     sellerId: sellerId.value,
     brandId: brandId.value,
@@ -321,6 +343,7 @@ export function filterOfSelector(
     ),
     scope: selector.scope,
     categoryId: selector.categoryId,
+    includeSubcategories: selector.includeSubcategories,
     typeCode: selector.typeCode,
     sellerId: selector.sellerId,
     brandId: selector.brandId,
