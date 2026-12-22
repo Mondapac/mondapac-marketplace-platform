@@ -415,8 +415,9 @@ nothing below runs and `plan_basket` plans as in stage 1.
   44 px button lines up on a phone), the two left-out counts, a link to save food preferences
   (`none`) or a sign-in note with a Sign in button that opens the sign-in dialog (`guest`), and the fixed line "Always check the label on the pack". Names come from
   `/api/food-names` (the Market's food words, public, no session), read once per page for every
-  card and kept by the browser for five minutes (`private, max-age=300`); a failed read is retried
-  by the next card, and meanwhile each code shows as words; a card whose `diet` is out of
+  card (again after a language change) and kept by the browser for five minutes (`private,
+  max-age=300`); a read with no words is 503 `no-store` and is retried by the next card, and
+  meanwhile each code shows as words; a card whose `diet` is out of
   shape is dropped whole. Screens: project files `design/buyer-assistant/stage5-shots/`.
 - **Admin**: Settings > Smart assistant row "Diet and allergy basket" (toggle, off by default).
 - Not built: saving the buyer's words as a profile from the chat

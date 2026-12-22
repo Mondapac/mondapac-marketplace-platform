@@ -32,8 +32,13 @@ const NO_NAMES: FoodNames = { allergens: {}, diets: {} };
  * card tries again.
  */
 let shared: Promise<FoodNames | null> | null = null;
+/** The page language the shared read was made in; a language change reads the words again. */
+let sharedLang: string | null = null;
 
 function readFoodNames(): Promise<FoodNames | null> {
+  const lang = typeof document === 'undefined' ? '' : document.documentElement.lang;
+  if (sharedLang !== lang) shared = null;
+  sharedLang = lang;
   shared ??= fetch('/api/food-names')
     .then((response) => (response.ok ? response.json() : null))
     .then((body: unknown) =>
@@ -97,8 +102,10 @@ export function BasketDietBlock({
       <ul className="ascb-chips">
         {allergies.map((entry) => (
           <li key={`a-${entry.code}`} className="ascb-chip">
-            {t('diet-no', { name: words.allergenName(entry.code) })}
-            {entry.source === 'profile' ? <small> · {t('diet-saved')}</small> : null}
+            <span>
+              {t('diet-no', { name: words.allergenName(entry.code) })}
+              {entry.source === 'profile' ? <small> · {t('diet-saved')}</small> : null}
+            </span>
           </li>
         ))}
         {preferences.map((entry) => (

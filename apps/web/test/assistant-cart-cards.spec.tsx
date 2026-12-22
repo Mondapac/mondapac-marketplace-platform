@@ -993,9 +993,9 @@ describe('the diet filter on the basket card', () => {
     const asked: string[] = [];
     wrap(<BasketProposalCardView card={card()} onAsk={(text) => asked.push(text)} />);
     await waitFor(() => expect(screen.getByText(/No milk/)).toBeTruthy());
-    const buttons = screen.getAllByRole('button', { name: /^Don't use .* for this list$/ });
+    const buttons = screen.getAllByRole('button', { name: /^Don't use for this list: / });
     expect(buttons).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: "Don't use peanut for this list" })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Don't use for this list: peanut" })).toBeNull();
     fireEvent.click(buttons[0]!);
     expect(asked).toEqual([
       'Plan my list again without my saved milk preference, for this list only.',
@@ -1011,7 +1011,7 @@ describe('the diet filter on the basket card', () => {
       />,
     );
     await waitFor(() => expect(screen.getByText('Gluten free')).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: "Don't use gluten free for this list" }));
+    fireEvent.click(screen.getByRole('button', { name: "Don't use for this list: gluten free" }));
     expect(asked).toEqual([
       'Plan my list again without my saved gluten free diet, for this list only.',
     ]);
@@ -1042,7 +1042,7 @@ describe('the diet filter on the basket card', () => {
     wrap(
       <BasketProposalCardView card={card({ profile: 'guest' })} onSignIn={() => (signIn += 1)} />,
     );
-    expect(screen.getByText(/Sign in to use your saved food preferences\./)).toBeTruthy();
+    expect(screen.getByText(/Have saved food preferences\?/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(signIn).toBe(1);
   });

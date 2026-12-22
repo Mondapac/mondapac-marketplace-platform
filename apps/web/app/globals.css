@@ -12630,6 +12630,9 @@ button.login {
   justify-content: space-between;
   padding-block: 0;
 }
+.ascb-chip-row > span {
+  padding-block: 4px;
+}
 .ascb-label {
   margin: 0;
   font-weight: 600;
