@@ -63,7 +63,15 @@ import {
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
 const ERROR = { type: Object };
 const SHOWCASE = { name: 'showcase', description: 'A showcase id.' };
-const DRAFT_FIELDS = ['internalName', 'config', 'chosen', 'pinned', 'excluded', 'window'];
+const DRAFT_FIELDS = [
+  'internalName',
+  'config',
+  'chosen',
+  'pinned',
+  'excluded',
+  'window',
+  'updatedAt',
+];
 const UNAUTHORIZED = { ...ERROR, description: 'access.unauthenticated or session.invalid' };
 const FORBIDDEN = { ...ERROR, description: 'access.denied or request.csrf' };
 const INVALID = { ...ERROR, description: 'validation.failed (details.fields)' };
@@ -291,7 +299,9 @@ export class AdminShowcaseController {
     summary: "Replace a showcase's draft (admin)",
     description:
       'Needs storefront.showcase.edit. The whole settings again. The one draft changes in place; ' +
-      'after a publish a new draft starts and buyers keep the live version. The window comes ' +
+      'after a publish a new draft starts and buyers keep the live version. `updatedAt` (the ' +
+      '`updatedAt` of the version the editor loaded) makes a save refused with 409 ' +
+      'storefront.showcase-draft-changed when someone saved since. The window comes ' +
       'with the draft only before the first publish. Audited.',
   })
   @ApiHeader(CSRF)

@@ -128,6 +128,8 @@ export function ShowcaseEditor({
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
+  /** Someone else saved the draft since this form was read: Reload shows theirs. */
+  const [stale, setStale] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [previewing, setPreviewing] = useState(false);
   const { choices, load: loadChoices } = useCategoryChoices();
@@ -222,6 +224,11 @@ export function ShowcaseEditor({
         const mapped = mapProblems(failure.details?.fields ?? []);
         if (Object.keys(mapped.fields).length > 0) failWith(mapped.fields);
         else setProblem(t('error.generic'));
+        return;
+      }
+      if (failure.code === 'storefront.showcase-draft-changed') {
+        setProblem(t('error.draft-changed'));
+        setStale(true);
         return;
       }
       setProblem(
@@ -402,7 +409,19 @@ export function ShowcaseEditor({
         onSubmit={(event) => void save(event)}
         className="flex min-w-0 flex-col gap-4"
       >
-        {problem === null ? null : <Banner tone="critical">{problem}</Banner>}
+        {problem === null ? null : (
+          <Banner tone="critical">
+            {problem}
+            {stale ? (
+              <>
+                {' '}
+                <Button type="button" variant="link" onClick={() => router.refresh()}>
+                  {t('reload')}
+                </Button>
+              </>
+            ) : null}
+          </Banner>
+        )}
         <fieldset disabled={!editable} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
           <Section id="showcase-content" title={t('section.content')}>
             <TextField

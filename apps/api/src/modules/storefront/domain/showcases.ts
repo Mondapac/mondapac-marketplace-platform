@@ -221,7 +221,15 @@ const CONFIG_KEYS = [
   'devices',
 ] as const;
 
-const DRAFT_KEYS = ['internalName', 'config', 'chosen', 'pinned', 'excluded', 'window'] as const;
+const DRAFT_KEYS = [
+  'internalName',
+  'config',
+  'chosen',
+  'pinned',
+  'excluded',
+  'window',
+  'updatedAt',
+] as const;
 
 /** The settings a new showcase starts with: nothing that needs a choice the admin has not made. */
 export function defaultConfig(content: ShowcaseContent): ShowcaseConfig {
@@ -688,6 +696,11 @@ export interface DraftInput {
   readonly items: ShowcaseItems;
   /** Undefined: unchanged. Only a never-published showcase takes its window with the draft. */
   readonly window?: ShowcaseWindow;
+  /**
+   * The `updatedAt` of the version the editor loaded (its draft, else its live version). When set and
+   * the version has changed since, the save is refused so two admins never overwrite each other.
+   */
+  readonly expectedUpdatedAt?: Temporal.Instant;
 }
 
 export interface ShowcaseWindow {
@@ -756,6 +769,8 @@ export function parseDraft(
     else window = parsed.value;
   }
   if (!config.ok || problems.length > 0) return { ok: false, problems: problems.slice(0, 20) };
+  const expected = instantOf(problems, 'updatedAt', body.updatedAt, parse);
+  if (problems.length > 0) return { ok: false, problems: problems.slice(0, 20) };
   const items = parseItems(content, config.value, body);
   if (!items.ok) return items;
   return {
@@ -765,6 +780,7 @@ export function parseDraft(
       config: config.value,
       items: items.value,
       ...(window === undefined ? {} : { window }),
+      ...(expected === null ? {} : { expectedUpdatedAt: expected }),
     },
   };
 }

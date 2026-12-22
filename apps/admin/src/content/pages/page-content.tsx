@@ -5,6 +5,8 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
+import { ConvertToShowcaseDialog } from './convert-dialog.tsx';
+import { convertShelf } from './convert-shelf.ts';
 import { ModuleEditDialog } from './module-edit-dialog.tsx';
 import { ModuleRow } from './module-row.tsx';
 import { PageActions } from './page-actions.tsx';
@@ -39,6 +41,7 @@ export function PageContent({
   canEdit,
   canPublish = false,
   canArchive = false,
+  canConvert = false,
   csrfToken,
   zone,
 }: {
@@ -46,6 +49,8 @@ export function PageContent({
   readonly canEdit: boolean;
   readonly canPublish?: boolean;
   readonly canArchive?: boolean;
+  /** The reader may edit showcases: a product shelf can be converted to one. */
+  readonly canConvert?: boolean;
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -58,6 +63,7 @@ export function PageContent({
   const [page, setPage] = useState(initial);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [removing, setRemoving] = useState<{ slot: string; placement: Placement } | null>(null);
+  const [converting, setConverting] = useState<{ slot: string; placement: Placement } | null>(null);
   const [saved, setSaved] = useState(false);
   const focusAfter = useRef<string | null>(null);
 
@@ -207,6 +213,14 @@ export function PageContent({
               command.reset();
               setRemoving({ slot: slot.key, placement });
             }}
+            {...(canConvert && slot.modules.includes('showcase')
+              ? {
+                  onConvert: (placement: Placement) => {
+                    command.reset();
+                    setConverting({ slot: slot.key, placement });
+                  },
+                }
+              : {})}
           />
         ))}
       </div>
@@ -223,6 +237,25 @@ export function PageContent({
           onClose={() => {
             command.reset();
             setEditing(null);
+          }}
+        />
+      )}
+      {converting === null ? null : (
+        <ConvertToShowcaseDialog
+          page={page}
+          pageRef={ref}
+          slot={converting.slot}
+          placement={converting.placement}
+          shelfName={moduleName(converting.placement.module)}
+          csrfToken={csrfToken}
+          command={command}
+          onPage={(next) => {
+            setPage(next);
+            setSaved(true);
+          }}
+          onClose={() => {
+            command.reset();
+            setConverting(null);
           }}
         />
       )}
@@ -277,6 +310,7 @@ function SlotCard({
   onToggle,
   onEdit,
   onRemove,
+  onConvert,
 }: {
   readonly slot: SlotDefinition;
   readonly label: string;
@@ -289,6 +323,7 @@ function SlotCard({
   readonly onToggle: (placement: Placement) => void;
   readonly onEdit: (placement: Placement) => void;
   readonly onRemove: (placement: Placement) => void;
+  readonly onConvert?: ((placement: Placement) => void) | undefined;
 }) {
   const t = useTranslations('content.pages.editor');
   const fixed = slot.kind === 'fixed';
@@ -342,6 +377,11 @@ function SlotCard({
               onToggle={() => onToggle(placement)}
               onEdit={() => onEdit(placement)}
               onRemove={() => onRemove(placement)}
+              {...(onConvert !== undefined &&
+              placement.module === 'product-shelf' &&
+              convertShelf(placement.config) !== null
+                ? { onConvert: () => onConvert(placement) }
+                : {})}
             />
           ))}
         </ol>

@@ -579,3 +579,13 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   products come from the preview: `FE-20261222-showcase-item-names-lookup`; also
   `FE-20261222-showcase-price-filters`, `FE-20261222-showcase-seller-and-page-sources` and
   `FE-20261222-showcase-preview-storefront-cards`.
+
+- Admin showcases phase 2 PR 3a: the page editor's More menu has `Convert to showcase` on a product shelf
+  (needs `storefront.showcase.edit`, and a slot that takes a `showcase` module): a draft product showcase
+  with the shelf's source, title and size is made, takes the shelf's place in the page draft and the shelf is
+  removed; nothing changes for buyers until the showcase and the page are both published. Sources with no
+  showcase equal (tag, recently viewed, for you, bought together) are not offered. A showcase module row has
+  `Open the showcase`. `PUT storefront/admin/showcases/:id` takes the optional `updatedAt` of the version the
+  editor loaded; a later save by someone else answers 409 `storefront.showcase-draft-changed` (a caller that
+  sends none keeps last-save-wins). Add to a page refuses a showcase the page draft already holds in the
+  panel only: `FE-20261222-showcase-page-duplicate-api`.
