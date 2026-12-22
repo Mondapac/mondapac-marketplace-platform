@@ -46,8 +46,8 @@ function answer(routes: Record<string, (method: string, body?: unknown) => unkno
 }
 
 const onChange = vi.fn();
-function mount(inputs: Record<string, unknown> = {}, categoryIds: readonly string[] = []) {
-  return render(
+function ui(inputs: Record<string, unknown> = {}, categoryIds: readonly string[] = []) {
+  return (
     <NextIntlClientProvider locale="en" messages={messages}>
       <FoodFactsCard
         productId="p1"
@@ -62,8 +62,12 @@ function mount(inputs: Record<string, unknown> = {}, categoryIds: readonly strin
         categoryName={(id) => `Cat ${id}`}
         onChange={onChange}
       />
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
   );
+}
+
+function mount(inputs: Record<string, unknown> = {}, categoryIds: readonly string[] = []) {
+  return render(ui(inputs, categoryIds));
 }
 
 beforeEach(() => {
@@ -279,14 +283,18 @@ describe('Still correct?', () => {
 
     it('asks for the presets of the product categories and applies only the two allergen lists', async () => {
       answer({ [`GET ${PRESETS}`]: () => body(['milk'], ['peanut']) });
-      mount({}, ['c1']);
-      await screen.findByText('Cat c1: Contains Milk; May contain Peanut.');
+      const view = mount({}, ['c1']);
+      await screen.findByText('Cat c1: Contains Milk. May contain Peanut.');
       fireEvent.click(screen.getByRole('button', { name: 'Use as starting point' }));
       expect(onChange).toHaveBeenCalledWith([
         { code: 'food-contains', value: ['milk'] },
         { code: 'food-may-contain', value: ['peanut'] },
       ]);
+      // The note shows while the form holds what was applied, and goes once the seller edits.
+      view.rerender(ui({ 'food-contains': ['milk'], 'food-may-contain': ['peanut'] }, ['c1']));
       expect(screen.getByText(/Category starting point applied/)).toBeTruthy();
+      view.rerender(ui({ 'food-contains': ['milk'] }, ['c1']));
+      expect(screen.queryByText(/Category starting point applied/)).toBeNull();
     });
 
     it('says it replaces the allergens already on the form', async () => {

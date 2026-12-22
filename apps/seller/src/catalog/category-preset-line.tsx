@@ -67,7 +67,7 @@ export function CategoryPresetLine({
 }) {
   const t = useTranslations('catalog.edit.food-preset');
   const [presets, setPresets] = useState<readonly CategoryPreset[]>([]);
-  const [applied, setApplied] = useState(false);
+  const [applied, setApplied] = useState<string | null>(null);
   const key = categoryIds.join(',');
 
   useEffect(() => {
@@ -98,8 +98,18 @@ export function CategoryPresetLine({
     foodFields.flatMap((field) => field.options).find((option) => option.code === code)?.labels[
       'en-AU'
     ] ?? code;
-  const words = (codes: readonly string[]) =>
-    codes.length === 0 ? t('none') : codes.map(nameOfCode).join(', ');
+  const words = (codes: readonly string[]) => codes.map(nameOfCode).join(', ');
+  // An empty list is left out, never written as "none": a preset says what to start from only.
+  const lineOf = (name: string, shown: { contains: string[]; mayContain: string[] }) =>
+    [
+      shown.contains.length === 0 ? null : t('line-contains', { contains: words(shown.contains) }),
+      shown.mayContain.length === 0
+        ? null
+        : t('line-may-contain', { mayContain: words(shown.mayContain) }),
+    ]
+      .filter((part) => part !== null)
+      .join(' ')
+      .replace(/^/, `${name}: `);
 
   return (
     <div className="flex flex-col gap-2" aria-label={t('title')} role="group">
@@ -108,13 +118,7 @@ export function CategoryPresetLine({
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {rows.map(({ preset, shown }) => (
           <li key={preset.categoryId} className="flex flex-wrap items-center gap-2 text-sm">
-            <span>
-              {t('line', {
-                category: nameOf(preset.categoryId),
-                contains: words(shown!.contains),
-                mayContain: words(shown!.mayContain),
-              })}
-            </span>
+            <span>{lineOf(nameOf(preset.categoryId), shown!)}</span>
             <Button
               variant="secondary"
               onClick={() => {
@@ -128,7 +132,7 @@ export function CategoryPresetLine({
                     value: shown!.mayContain.length === 0 ? undefined : [...shown!.mayContain],
                   },
                 ]);
-                setApplied(true);
+                setApplied(JSON.stringify([shown!.contains, shown!.mayContain]));
               }}
             >
               {hasCurrent ? t('replace') : t('apply')}
@@ -136,8 +140,10 @@ export function CategoryPresetLine({
           </li>
         ))}
       </ul>
-      {hasCurrent ? <p className="m-0 text-sm text-fg-muted">{t('replaces')}</p> : null}
-      {applied ? <Banner tone="attention">{t('applied')}</Banner> : null}
+      {hasCurrent ? <p className="m-0 text-sm text-attention-fg">{t('replaces')}</p> : null}
+      {applied === JSON.stringify([current.contains, current.mayContain]) ? (
+        <Banner tone="attention">{t('applied')}</Banner>
+      ) : null}
     </div>
   );
 }

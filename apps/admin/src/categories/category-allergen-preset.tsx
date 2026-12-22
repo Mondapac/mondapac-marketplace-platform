@@ -6,7 +6,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { CategoryProblemBanner } from './category-problem.tsx';
 import { useCategoryCall } from './use-category-call.ts';
-import { API_CATEGORIES, type AllergenPresetBody, type DetailBody } from './types.ts';
+import {
+  API_CATEGORIES,
+  type AllergenPresetBody,
+  type AllergenPresetLists,
+  type DetailBody,
+} from './types.ts';
 
 type Load = 'loading' | 'ready' | 'failed';
 type Mark = '' | 'contains' | 'may-contain';
@@ -101,8 +106,18 @@ export function CategoryAllergenPresetSection({
       JSON.stringify({ contains: view.own.contains, mayContain: view.own.mayContain });
   const hasOwn = view !== null && (view.own.contains.length > 0 || view.own.mayContain.length > 0);
   const inherited = view?.effective?.inherited === true ? view.effective : null;
-  const listText = (codes: readonly string[]) =>
-    codes.length === 0 ? t('inherited-none') : codes.map(wordsOf).join(', ');
+  // An empty list is left out, never written as "none".
+  const summaryOf = (from: AllergenPresetLists) =>
+    [
+      from.contains.length === 0
+        ? null
+        : t('inherited-contains', { list: from.contains.map(wordsOf).join(', ') }),
+      from.mayContain.length === 0
+        ? null
+        : t('inherited-may-contain', { list: from.mayContain.map(wordsOf).join(', ') }),
+    ]
+      .filter((part) => part !== null)
+      .join(' ');
 
   return (
     <section aria-labelledby="category-allergen-preset-title" className="flex flex-col gap-2">
@@ -123,10 +138,7 @@ export function CategoryAllergenPresetSection({
         <>
           {inherited !== null && !hasOwn ? (
             <p className="m-0 text-sm text-fg-muted">
-              {t('inherited', {
-                contains: listText(inherited.contains),
-                mayContain: listText(inherited.mayContain),
-              })}
+              {t('inherited', { summary: summaryOf(inherited) })}
             </p>
           ) : null}
           {view.effective === null && !hasOwn && !editable ? (
@@ -168,7 +180,7 @@ export function CategoryAllergenPresetSection({
               {hasOwn ? (
                 <Button
                   variant="secondary"
-                  disabled={call.pending}
+                  disabled={call.pending || changed}
                   onClick={() => void write({}, t('note-cleared'))}
                 >
                   {t('clear')}

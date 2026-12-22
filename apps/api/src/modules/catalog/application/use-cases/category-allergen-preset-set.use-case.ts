@@ -73,9 +73,11 @@ export class CategoryAllergenPresetSet extends UseCase<
             accountId,
             deps.clock.now(),
           );
+          const sameSet = (a: readonly string[], b: readonly string[]) =>
+            a.length === b.length && a.every((code) => b.includes(code));
           const same =
-            before.contains.join() === preset.value.contains.join() &&
-            before.mayContain.join() === preset.value.mayContain.join();
+            sameSet(before.contains, preset.value.contains) &&
+            sameSet(before.mayContain, preset.value.mayContain);
           if (!same) {
             await deps.audit.record(
               context,
@@ -94,6 +96,8 @@ export class CategoryAllergenPresetSet extends UseCase<
           const rows = await deps.presets.rowsOf(market, found.chain);
           return ok(viewFrom(id.value, offered, rows, found.chain));
         },
+        // Two admins setting one category at once must not merge into a preset neither chose.
+        { isolation: 'serializable' },
       );
     } catch {
       return err({ code: 'access.unavailable' });

@@ -109,7 +109,7 @@ describe('CategoryAllergenPresetSection', () => {
     );
     show();
     expect(await screen.findByText(/Products start from the preset of a parent/)).toBeTruthy();
-    expect(screen.getByText(/Milk Contains; none May contain/)).toBeTruthy();
+    expect(screen.getByText(/Contains Milk./)).toBeTruthy();
   });
 
   it('shows a failed read with a retry, never a half page', async () => {

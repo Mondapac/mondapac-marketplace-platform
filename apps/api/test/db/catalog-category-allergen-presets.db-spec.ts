@@ -108,6 +108,25 @@ describe.each(TEST_MARKETS)('catalog allergen preset store in market %s (databas
     expect(await read(market, () => store.rowsOf(market, []))).toEqual([]);
   });
 
+  it('keeps two overlapping serializable sets from merging into a preset neither chose', async () => {
+    const id = await addCategory(market);
+    const one = { contains: ['milk'], mayContain: ['soy'] };
+    const two = { contains: ['peanut'], mayContain: ['egg'] };
+    const set = (preset: typeof one) =>
+      db.unitOfWork.run(
+        market,
+        async () => ok(await store.replace(market, id, preset, ADMIN, T1)),
+        { isolation: 'serializable' },
+      );
+    await Promise.allSettled([set(one), set(two)]);
+    const rows = await read(market, () => store.rowsOf(market, [id]));
+    const held = {
+      contains: rows.filter((row) => row.mark === 'contains').map((row) => row.allergenCode),
+      mayContain: rows.filter((row) => row.mark === 'may-contain').map((row) => row.allergenCode),
+    };
+    expect([one, two]).toContainEqual(held);
+  });
+
   it('reads the chains of ancestors, self first, and nothing across Markets', async () => {
     const root = await addCategory(market);
     const child = await addCategory(market, root);
