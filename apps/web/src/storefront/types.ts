@@ -1267,6 +1267,8 @@ export type BuyerLocation = 'inside' | 'outside' | 'unknown';
 /** The sellers page's read: filters and sort as the URL gives them, and how many to return. */
 export interface SellerQuery {
   readonly filters: SellerFilters;
+  /** Text to find in the store name; absent for none. */
+  readonly search?: string | undefined;
   readonly sort: SellerSort;
   readonly limit: number;
 }
@@ -1294,6 +1296,8 @@ export interface SellerFacets {
   readonly freeDelivery?: number;
   /** Stores with a special price or an offer now. Absent when the read does not count them. */
   readonly offers?: number;
+  /** Stores the buyer follows. Only in a signed-in buyer's own read: a visitor has no such option. */
+  readonly following?: number;
   /** Only when the buyer's location is inside the delivery area. */
   readonly distances: readonly { readonly km: number; readonly count: number }[];
 }
@@ -1311,6 +1315,10 @@ export interface SellerResults {
   readonly sorts?: readonly SellerSort[];
   /** False when the read cannot filter yet: the page offers no filter. */
   readonly filtersOffered?: false;
+  /** The answer is this signed-in buyer's own (it knows what they follow): never shared. */
+  readonly personal?: true;
+  /** "Stores I follow" was asked without a session: no store is listed and the page offers sign-in. */
+  readonly signInToFollow?: true;
 }
 
 /**

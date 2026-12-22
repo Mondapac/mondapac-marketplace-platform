@@ -41,6 +41,7 @@ export default async function SellersRoute({ searchParams }: Props) {
   const asked = sellersStateOf(query, true);
   const results = await loadSellers({
     filters: asked.filters,
+    search: asked.search,
     sort: asked.sort,
     limit: asked.page * SELLERS_PAGE_SIZE,
   });

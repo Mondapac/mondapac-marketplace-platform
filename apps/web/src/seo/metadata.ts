@@ -5,7 +5,7 @@ import { headers } from 'next/headers';
 import { activeFilterCount, type ListingState } from '../catalog/listing-state.ts';
 import {
   DEFAULT_SELLER_SORT,
-  sellerFilterCount,
+  sellersNarrowed,
   type SellersState,
 } from '../sellers/sellers-state.ts';
 import { storefrontApiConfig, storefrontHostFor } from '../storefront/config.ts';
@@ -75,7 +75,7 @@ export function listingNoindex(state: ListingState): boolean {
 }
 
 export function sellersNoindex(state: SellersState): boolean {
-  return sellerFilterCount(state.filters) > 0 || state.sort !== DEFAULT_SELLER_SORT;
+  return sellersNarrowed(state) || state.sort !== DEFAULT_SELLER_SORT;
 }
 
 /** The origin of the listed host the request came to; none on sample data or an unknown host. */
