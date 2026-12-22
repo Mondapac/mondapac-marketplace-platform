@@ -91,7 +91,9 @@ describe('ShowcaseItemField', () => {
       expect.stringContaining('Honey'),
     ]);
     expect(screen.getByText('2 of 24')).toBeTruthy();
-    expect(screen.getByText('Showing 3 of 134. Type more to narrow it down.')).toBeTruthy();
+    expect(
+      screen.getByText('2 of 24 · Showing 3 of 134. Type more to narrow it down.'),
+    ).toBeTruthy();
     // Names come from the search itself: nothing is looked up again.
     expect(asked('ids=')).toEqual([]);
   });
@@ -120,6 +122,7 @@ describe('ShowcaseItemField', () => {
     expect(within(unnamed!).getByText('P-4')).toBeTruthy();
     expect(within(unnamed!).getByText('Not shown')).toBeTruthy();
     expect(within(unknown!).getByText('Product 0190a000')).toBeTruthy();
+    expect(within(unknown!).getByText('Not shown')).toBeTruthy();
   });
 
   it('moves and removes with named buttons, says so and keeps the focus in the list', async () => {
@@ -147,6 +150,51 @@ describe('ShowcaseItemField', () => {
     expect(rows()).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(changes.mock.calls).toEqual([[[id(1), id(3)]]]);
+  });
+
+  it('hands the ticks over when the page is left, and keeps a removal made meanwhile', async () => {
+    const { unmount } = render(<Field ids={[id(1)]} commitOnClose />);
+    await open();
+    fireEvent.click(screen.getByRole('option', { name: /Honey/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Red lentils' }));
+    expect(changes).not.toHaveBeenCalled();
+    unmount();
+    expect(changes.mock.calls).toEqual([[[id(3)]]]);
+  });
+
+  it('looks up more than 100 products in parts, and asks again after a failure', async () => {
+    call.mockResolvedValueOnce({ ok: false, failure: { code: 'x' } } as never);
+    const many = Array.from({ length: 101 }, (_, n) =>
+      n === 0 ? id(1) : `0190a000-0000-7000-8000-${String(n).padStart(12, '1')}`,
+    );
+    render(<Field ids={many} max={200} ordered={false} />);
+    await waitFor(() => expect(asked('ids=')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByText('Not shown')).toHaveLength(1));
+    expect(screen.queryByText('Red lentils')).toBeNull();
+    await open();
+    await screen.findByText('Red lentils', { selector: 'li *' });
+    expect(asked('ids=')).toHaveLength(3);
+  });
+
+  it('keeps the answer of the last text when an older one arrives later, and the earlier ticks', async () => {
+    let late: (value: unknown) => void = () => {};
+    render(<Field />);
+    await open();
+    fireEvent.click(screen.getByRole('option', { name: /Red lentils/ }));
+    const box = screen.getByRole('combobox', { name: 'Search products by name' });
+    const answer = (n: number, name: string) =>
+      ({ ok: true, status: 200, body: { items: [product(n, name)], total: 1 } }) as never;
+    call.mockImplementationOnce(() => new Promise((resolve) => (late = resolve)) as never);
+    fireEvent.change(box, { target: { value: 'da' } });
+    await waitFor(() => expect(asked('q=da')).toHaveLength(1));
+    call.mockResolvedValueOnce(answer(3, 'Honey'));
+    fireEvent.change(box, { target: { value: 'honey' } });
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+    late(answer(2, 'Dates'));
+    await Promise.resolve();
+    expect(screen.queryByRole('option', { name: /Dates/ })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: /Honey/ }));
+    expect(changes).toHaveBeenLastCalledWith([id(1), id(3)]);
   });
 
   it('never offers an excluded product, and says how many picks buyers see', async () => {

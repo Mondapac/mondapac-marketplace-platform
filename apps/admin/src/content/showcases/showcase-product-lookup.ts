@@ -24,10 +24,14 @@ export const thumbOf = (product: PickedProduct): string | null =>
 /**
  * The products behind `ids`: name, code, photo and state, from the product list's lookup by ids.
  * `remember` records rows the admin just saw (search results), so a product picked now needs no
- * lookup. An id the list does not hold stays unknown.
+ * lookup. `isMissing` tells an id the list does not hold (a discarded product); `retry` asks again
+ * for the ids of a failed lookup.
  */
 export function useProductLookup(ids: readonly string[]) {
   const [known, setKnown] = useState<ReadonlyMap<string, PickedProduct>>(new Map());
+  const [missing, setMissing] = useState<ReadonlySet<string>>(new Set());
+  const [attempt, setAttempt] = useState(0);
+  const failed = useRef(false);
   const asked = useRef(new Set<string>());
   const key = ids.join(',');
   const remember = (rows: readonly PickedProduct[]) =>
@@ -37,22 +41,36 @@ export function useProductLookup(ids: readonly string[]) {
       return next;
     });
   useEffect(() => {
-    const missing = ids.filter((id) => !known.has(id) && !asked.current.has(id));
-    for (const id of missing) asked.current.add(id);
-    for (let start = 0; start < missing.length; start += LOOKUP_CHUNK) {
-      const chunk = missing.slice(start, start + LOOKUP_CHUNK);
+    const wanted = ids.filter((id) => !known.has(id) && !asked.current.has(id));
+    for (const id of wanted) asked.current.add(id);
+    for (let start = 0; start < wanted.length; start += LOOKUP_CHUNK) {
+      const chunk = wanted.slice(start, start + LOOKUP_CHUNK);
       void callApi<ProductsPage>(
         'GET',
         `catalog/admin/products?view=all&ids=${chunk.join(',')}&pageSize=${LOOKUP_CHUNK}`,
       ).then((result) => {
-        if (result.ok) remember(result.body.items);
-        // A failed lookup is asked again when the list next changes.
-        else for (const id of chunk) asked.current.delete(id);
+        if (result.ok) {
+          const found = new Set(result.body.items.map((row) => row.productId));
+          remember(result.body.items);
+          setMissing((previous) => new Set([...previous, ...chunk.filter((id) => !found.has(id))]));
+          return;
+        }
+        failed.current = true;
+        for (const id of chunk) asked.current.delete(id);
       });
     }
     // `known` is read only to skip known ids; the lookup runs when the ids change.
-  }, [key]);
-  return { productOf: (id: string): PickedProduct | null => known.get(id) ?? null, remember };
+  }, [key, attempt]);
+  return {
+    productOf: (id: string): PickedProduct | null => known.get(id) ?? null,
+    isMissing: (id: string) => missing.has(id),
+    remember,
+    retry: () => {
+      if (!failed.current) return;
+      failed.current = false;
+      setAttempt((n) => n + 1);
+    },
+  };
 }
 
 /** Products the picker offers: the text's matches, or the latest changed ones for no text. */
@@ -62,7 +80,9 @@ export function useProductSearch() {
     readonly found: readonly PickedProduct[];
     readonly total: number | null;
     readonly more: boolean;
-  }>({ kind: 'loading', found: [], total: null, more: false });
+    /** The text `found` answers. */
+    readonly answers: string;
+  }>({ kind: 'loading', found: [], total: null, more: false, answers: '' });
   const [query, setQuery] = useState('');
   const latest = useRef(0);
   const search = async (text: string) => {
@@ -77,13 +97,14 @@ export function useProductSearch() {
     );
     if (ticket !== latest.current) return;
     if (!result.ok) {
-      setState({ kind: 'failed', found: [], total: null, more: false });
+      setState({ kind: 'failed', found: [], total: null, more: false, answers: q });
       return;
     }
     const { items, total, hasNext } = result.body;
     setState({
       kind: 'ready',
       found: items,
+      answers: q,
       total,
       more: hasNext ?? (total !== null && total > items.length),
     });

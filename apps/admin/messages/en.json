@@ -4765,13 +4765,13 @@
           "removed": "{name} removed.",
           "not-shown": "Not shown",
           "no-seller": "No seller yet",
-          "first-shown": "Buyers see the first {shown}. Raise Most items to show more.",
+          "first-shown": "Buyers see the first {shown}. To show more, raise “Most items”.",
           "more": "Showing {shown} of {total}. Type more to narrow it down.",
           "more-unknown": "Showing the first {shown}. Type more to narrow it down.",
           "search": "Search products by name",
           "searching": "Searching…",
           "search-failed": "The search failed. Try again.",
-          "no-results": "No product found."
+          "no-results": "No products found."
         },
         "source-for": {
           "brand": "Where the brands come from",

@@ -2,7 +2,7 @@
 
 import { SearchSelect, type SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useSelectLabels } from '../../attributes/select-labels.ts';
 import { PickedList } from './picked-list.tsx';
 import { shortId } from './showcase-names.ts';
@@ -55,21 +55,31 @@ export function ShowcaseItemField({
   // The ticks not handed over yet (`commitOnClose`), while the dropdown is open.
   const [draft, setDraft] = useState<readonly string[] | null>(null);
   const picks = draft ?? ids;
-  const { productOf, remember } = useProductLookup(picks);
+  const { productOf, isMissing, remember, retry } = useProductLookup(picks);
   const search = useProductSearch();
+
+  const handOver = (next: readonly string[] | null) => {
+    if (next !== null && next.join(',') !== ids.join(',')) onChange([...next]);
+  };
+  // Leaving the page with the dropdown open hands the ticks over too.
+  const leave = useRef(() => {});
+  leave.current = () => handOver(draft);
+  useEffect(() => () => leave.current(), []);
 
   const nameOf = (id: string, product: PickedProduct | null) =>
     product === null ? t('unnamed', { id: shortId(id) }) : (product.name ?? product.productCode);
-  const noteOf = (product: PickedProduct | null) =>
+  const noteOf = (id: string, product: PickedProduct | null) =>
     product === null
-      ? undefined
+      ? isMissing(id)
+        ? t('not-shown')
+        : undefined
       : product.status !== 'published' || product.name === null
         ? t('not-shown')
         : product.offerCount === 0
           ? t('no-seller')
           : undefined;
   const optionOf = (id: string, product: PickedProduct | null): SearchSelectOption => {
-    const note = noteOf(product);
+    const note = noteOf(id, product);
     return {
       value: id,
       label: nameOf(id, product),
@@ -82,7 +92,11 @@ export function ShowcaseItemField({
   const offered = search.found.filter((product) => !excludeIds.includes(product.productId));
   const shared = {
     options: offered.map((product) => optionOf(product.productId, product)),
-    onSearch: (text: string) => void search.search(text),
+    optionsFor: search.answers,
+    onSearch: (text: string) => {
+      retry();
+      void search.search(text);
+    },
     loading: search.kind === 'loading' && offered.length === 0,
     ...(search.kind === 'failed'
       ? { loadError: t('search-failed'), onRetry: () => void search.search(search.query) }
@@ -114,7 +128,7 @@ export function ShowcaseItemField({
     );
   }
 
-  const footer =
+  const more =
     search.kind === 'loading'
       ? t('searching')
       : search.kind === 'failed' || !search.more
@@ -122,6 +136,8 @@ export function ShowcaseItemField({
         : search.total === null
           ? t('more-unknown', { shown: search.found.length })
           : t('more', { shown: search.found.length, total: search.total });
+  const count = t('count', { count: picks.length, max });
+  const footer = more === '' ? count : `${count} · ${more}`;
 
   return (
     <div className="flex min-w-0 flex-col gap-2" role="group" aria-labelledby={headingId}>
@@ -129,9 +145,7 @@ export function ShowcaseItemField({
         <span id={headingId} className="text-sm font-medium text-fg">
           {label}
         </span>
-        <span aria-live="polite" className="shrink-0 text-sm text-fg-muted">
-          {t('count', { count: picks.length, max })}
-        </span>
+        <span className="shrink-0 text-sm text-fg-muted">{count}</span>
       </div>
       <div ref={picker}>
         <SearchSelect
@@ -154,9 +168,8 @@ export function ShowcaseItemField({
             else onChange(next);
           }}
           onClose={() => {
-            if (draft === null) return;
             setDraft(null);
-            if (draft.join(',') !== ids.join(',')) onChange([...draft]);
+            handOver(draft);
           }}
         />
       </div>
@@ -167,13 +180,14 @@ export function ShowcaseItemField({
             id,
             name: nameOf(id, product),
             image: product === null ? null : thumbOf(product),
-            note: noteOf(product),
+            note: noteOf(id, product),
           };
         })}
         ordered={ordered}
         disabled={disabled}
         emptyFocus={picker}
-        onChange={onChange}
+        // While ticks wait for the dropdown to close, a row's button changes those.
+        onChange={(next) => (draft === null ? onChange(next) : setDraft(next))}
       />
       {shown !== undefined && shown > 0 && picks.length > shown ? (
         <p className="m-0 text-sm text-fg-muted">{t('first-shown', { shown })}</p>

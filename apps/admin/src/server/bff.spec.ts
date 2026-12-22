@@ -4483,7 +4483,9 @@ describe('relay of the product list', () => {
     for (const ids of [many(2), many(100), many(101), 'nope', `${id},`]) {
       await relay(config, get(`catalog/admin/products?view=all&ids=${ids}`), path, upstream);
     }
-    const asked = upstream.mock.calls.map(([url]) => new URL(url as string).searchParams.get('ids'));
+    const asked = upstream.mock.calls.map(([url]) =>
+      new URL(url as string).searchParams.get('ids'),
+    );
     expect(asked).toEqual([many(2), many(100), null, null, null]);
   });
 

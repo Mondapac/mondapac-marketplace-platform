@@ -131,7 +131,7 @@ const all = [
     async (p) => {
       await p.getByRole('combobox', { name: 'Add to Chosen products' }).click();
       await p.getByRole('combobox', { name: 'Search products by name' }).fill('zzz');
-      await p.getByText('No product found.').waitFor();
+      await p.getByText('No products found.').waitFor();
     },
   ],
   ['convert-strip', '#convert-strip', (p) => p.getByRole('button', { name: 'Convert' }).waitFor()],

@@ -131,6 +131,32 @@ describe('SearchSelect as a picker (no chips, keepOrder, Done)', () => {
   });
 });
 
+describe('SearchSelect with a server search', () => {
+  it('ignores Enter until the options answer the typed text', () => {
+    for (const multiple of [true, false]) {
+      const onChange = vi.fn();
+      const shared = { label: 'Products', onSearch: () => {}, onChange, options: [lentils] };
+      const view = (optionsFor: string) =>
+        multiple ? (
+          <SearchSelect {...shared} multiple value={[]} optionsFor={optionsFor} />
+        ) : (
+          <SearchSelect {...shared} value={null} optionsFor={optionsFor} />
+        );
+      const { rerender, unmount } = render(view(''));
+      fireEvent.click(screen.getByRole('combobox', { name: 'Products' }));
+      const box = document.querySelector('input')!;
+      fireEvent.change(box, { target: { value: 'honey ' } });
+      fireEvent.keyDown(box, { key: 'Enter' });
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('listbox')).toBeTruthy();
+      rerender(view('honey'));
+      fireEvent.keyDown(box, { key: 'Enter' });
+      expect(onChange).toHaveBeenCalledTimes(1);
+      unmount();
+    }
+  });
+});
+
 describe('SearchSelect elsewhere', () => {
   it('still lists the picks first and shows them as chips by default', () => {
     render(

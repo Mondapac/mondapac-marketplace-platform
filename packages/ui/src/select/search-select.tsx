@@ -69,6 +69,11 @@ interface BaseProps {
   readonly hideLabel?: boolean;
   /** The options to show. With `onSearch` these are the server's answer for the current query. */
   readonly options: readonly SearchSelectOption[];
+  /**
+   * With `onSearch`: the query (trimmed) that `options` answer. Until it is the typed one, Enter
+   * does nothing, so it never picks a row of the last search.
+   */
+  readonly optionsFor?: string;
   readonly placeholder?: string;
   readonly help?: string;
   /** A validation error of the field. */
@@ -133,6 +138,7 @@ export function SearchSelect(props: SearchSelectProps) {
     label,
     hideLabel = false,
     options,
+    optionsFor,
     placeholder,
     help,
     error,
@@ -177,7 +183,6 @@ export function SearchSelect(props: SearchSelectProps) {
   // that dialog, or it opens behind it where it cannot be seen or clicked.
   const [host, setHost] = useState<HTMLElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const done = useRef<HTMLButtonElement>(null);
   const server = onSearch !== undefined;
 
   const searchable = showsSearch({
@@ -283,6 +288,7 @@ export function SearchSelect(props: SearchSelectProps) {
   const choose = (option: SearchSelectOption) => {
     if (option.disabled === true) return;
     if (props.multiple) {
+      if (atCap && !picked.some((p) => p.value === option.value)) return;
       props.onChange(togglePick(props.value, option, props.max));
       return;
     }
@@ -315,7 +321,8 @@ export function SearchSelect(props: SearchSelectProps) {
         setActive(edgeActive(rows, 'last'));
         break;
       case 'Enter': {
-        const row = rows[active];
+        const stale = server && optionsFor !== undefined && optionsFor !== query.trim();
+        const row = stale ? undefined : rows[active];
         if (row !== undefined) choose(row);
         break;
       }
@@ -323,11 +330,8 @@ export function SearchSelect(props: SearchSelectProps) {
         close(true);
         break;
       case 'Tab':
-        if (sheet && doneLabel !== undefined) {
-          // The phone sheet is modal: Tab stays in it, between the search box and Done.
-          done.current?.focus();
-          break;
-        }
+        // The modal phone sheet keeps Tab inside (onPopupKeyDown).
+        if (sheet && doneLabel !== undefined) return;
         // With a footer the list is a picker: focus goes back first, so Tab moves on from the field.
         close(doneLabel !== undefined);
         return;
@@ -335,6 +339,24 @@ export function SearchSelect(props: SearchSelectProps) {
         return;
     }
     event.preventDefault();
+  };
+
+  // A picker's list has buttons too (Done, Try again): Escape closes from them, and on a phone Tab
+  // goes round inside the modal sheet.
+  const onPopupKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (doneLabel === undefined || event.defaultPrevented) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close(true);
+    } else if (event.key === 'Tab' && sheet) {
+      event.preventDefault();
+      const stops = [
+        ...(popup.current?.querySelectorAll<HTMLElement>('input, button:not(:disabled)') ?? []),
+      ];
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      const step = event.shiftKey ? -1 : 1;
+      stops[(at + step + stops.length) % stops.length]?.focus();
+    }
   };
 
   const describedBy = [help ? helpId : null, error ? errorId : null].filter(Boolean).join(' ');
@@ -362,7 +384,7 @@ export function SearchSelect(props: SearchSelectProps) {
             onKeyDown={onKeyDown}
             // No ring on the field: the bar under it carries the focus (focus-within).
             style={{ outline: 'none' }}
-            className="h-(--mp-size-control) min-w-0 flex-1 bg-transparent text-fg"
+            className="h-(--mp-size-control) min-w-0 flex-1 bg-transparent text-fg placeholder:text-fg-muted"
           />
         </div>
       ) : null}
@@ -457,22 +479,7 @@ export function SearchSelect(props: SearchSelectProps) {
           <p aria-live="polite" className="m-0 min-w-0 text-xs text-fg-muted">
             {footer}
           </p>
-          <Button
-            ref={done}
-            type="button"
-            size="sm"
-            className="max-sm:min-h-11"
-            onClick={() => close(true)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                close(true);
-              } else if (event.key === 'Tab' && sheet) {
-                event.preventDefault();
-                (searchable ? input : trigger).current?.focus();
-              }
-            }}
-          >
+          <Button type="button" size="sm" className="max-sm:min-h-11" onClick={() => close(true)}>
             {doneLabel}
           </Button>
         </div>
@@ -568,6 +575,7 @@ export function SearchSelect(props: SearchSelectProps) {
               ) : null}
               <div
                 ref={popup}
+                onKeyDown={onPopupKeyDown}
                 role={sheet ? 'dialog' : undefined}
                 aria-modal={sheet || undefined}
                 aria-label={sheet ? label : undefined}
