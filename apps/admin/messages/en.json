@@ -4322,6 +4322,8 @@
         "failed": "The showcase could not be created. Try again in a moment."
       },
       "list": {
+        "title": "Showcases",
+        "no-access": "You do not have access to the showcases.",
         "intro": "Product, brand and category showcases that pages of the buyer site can hold. A showcase is published before buyers see it.",
         "tabs": "Showcase views",
         "tab": {
@@ -5083,6 +5085,8 @@
         "unknown": "Unknown"
       },
       "list": {
+        "title": "Popups",
+        "no-access": "You do not have access to the popups.",
         "intro": "Popups the buyer site shows by page, device and timing. Every change needs a second platform admin’s approval.",
         "tabs": "Popup views",
         "tab": {
