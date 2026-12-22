@@ -3,7 +3,8 @@ rem The first launch's database on this computer: one admin, one seller (AFG hyp
 rem the approved category tree, the default attributes and feature sets, the company details.
 rem Runbook: scripts\ops-data\PILOT.md.
 rem
-rem   scripts\pilot-local.bat           start everything on the pilot's data (nothing added, nothing deleted)
+rem   scripts\pilot-local.bat           start everything on the pilot's data (nothing added, nothing deleted);
+rem                                     also after a git pull: closes the old windows, migrates, builds
 rem   scripts\pilot-local.bat build     save a copy of the current data, DELETE all of it and build the pilot's
 rem                                     (asks for the admin's email and for a typed confirmation first)
 rem   scripts\pilot-local.bat continue  go on with a build whose loader window was closed or failed
@@ -31,11 +32,10 @@ if /i "%MODE%"=="build" goto :build
 if /i "%MODE%"=="undo" goto :undo
 node scripts\ops-data\ops.mjs check --pilot || goto :fail
 set "OPS_LOADER_ARGS=skip"
-if /i "%MODE%"=="start" goto :run
-call :askemail
-rem The build's windows may still be open: a second API or worker beside them could not start.
+if /i "%MODE%"=="continue" call :askemail
+if /i "%MODE%"=="continue" set "OPS_LOADER_ARGS=--profile pilot"
+rem Windows of an earlier start may still be open: a second API or worker beside them could not start.
 call :closewindows
-set "OPS_LOADER_ARGS=--profile pilot"
 goto :run
 
 :build
