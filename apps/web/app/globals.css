@@ -988,6 +988,19 @@ svg {
   }
 }
 
+/* The modules of a slot of another page: spaced like the sections of the home page */
+.page-showcases {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  min-width: 0;
+}
+@media (min-width: 700px) {
+  .page-showcases {
+    gap: 36px;
+  }
+}
+
 /* Promo banners */
 .promos {
   display: grid;
