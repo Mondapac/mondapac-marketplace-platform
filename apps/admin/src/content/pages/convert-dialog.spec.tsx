@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import placementBody from '../../../../../test/fixtures/showcase-placement-body.json';
 import messages from '../../../messages/en.json';
 
 const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
@@ -13,6 +14,11 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../../api/client.ts';
 import { ConvertToShowcaseDialog } from './convert-dialog.tsx';
 import type { PageDetail, Placement } from './page-types.ts';
+
+// One body for both sides: the API spec parses this same file (test/fixtures).
+const placementBody: unknown = JSON.parse(
+  readFileSync(join(process.cwd(), '../../test/fixtures/showcase-placement-body.json'), 'utf8'),
+);
 
 const call = vi.mocked(callApi);
 const SHOWCASE = '0190a000-0000-7000-8000-0000000000a1';
