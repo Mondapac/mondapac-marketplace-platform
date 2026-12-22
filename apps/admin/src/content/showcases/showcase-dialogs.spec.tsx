@@ -53,6 +53,127 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('publish dialog: translations of its own titles (design v5 section 5)', () => {
+  const withTitle = (): ShowcaseDetail => {
+    const base = detail();
+    return {
+      ...base,
+      draft: {
+        ...base.draft!,
+        config: { title: 'Weekend deals', subtitle: null, fallback: null } as never,
+      },
+    };
+  };
+  const LANGUAGES = {
+    languages: [
+      {
+        code: 'fa',
+        englishName: 'Persian',
+        nativeName: 'فارسی',
+        direction: 'rtl',
+        state: 'published',
+        percent: 40,
+      },
+      {
+        code: 'ar',
+        englishName: 'Arabic',
+        nativeName: 'العربية',
+        direction: 'rtl',
+        state: 'published',
+        percent: 0,
+      },
+      {
+        code: 'de',
+        englishName: 'German',
+        nativeName: 'Deutsch',
+        direction: 'ltr',
+        state: 'draft',
+        percent: 0,
+      },
+      {
+        code: 'ur',
+        englishName: 'Urdu',
+        nativeName: 'اردو',
+        direction: 'rtl',
+        state: 'turned-off',
+        percent: 0,
+      },
+    ],
+  };
+  const row = (status: string, english = 'Weekend deals') => ({
+    key: `showcase.${ID}.title`,
+    english,
+    status,
+    text: status === 'missing' ? null : 'x',
+    version: 1,
+    sensitive: false,
+  });
+  function answer(rows: Readonly<Record<string, readonly ReturnType<typeof row>[]>>) {
+    call.mockImplementation((method, path) => {
+      if (path === `storefront/admin/showcases/${ID}`) {
+        return Promise.resolve({ ok: true, status: 200, body: withTitle() } as never);
+      }
+      if (path === 'languages/admin/translation-list/languages') {
+        return Promise.resolve({ ok: true, status: 200, body: LANGUAGES } as never);
+      }
+      if (path.startsWith('languages/admin/translations?')) {
+        const language = new URLSearchParams(path.split('?')[1]).get('language')!;
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          body: { rows: rows[language] ?? [] },
+        } as never);
+      }
+      return Promise.resolve({ ok: false, status: 500, failure: { status: 500 } } as never);
+    });
+  }
+  const open = (canTranslate: boolean) =>
+    wrap(
+      <ShowcasePublishDialog
+        showcase={{ id: ID, name: 'Deals' }}
+        csrfToken="tok"
+        onClose={vi.fn()}
+        onDone={vi.fn()}
+        onStale={vi.fn()}
+        canTranslate={canTranslate}
+      />,
+    );
+
+  it('warns, without stopping the publish, for each language with no reviewed translation of this English', async () => {
+    answer({ fa: [row('reviewed')], ar: [row('missing')] });
+    open(true);
+    expect(await screen.findByText(/no reviewed translation in Arabic:/)).toBeTruthy();
+    expect(screen.queryByText(/Persian/)).toBeNull();
+    // German is still a draft language: it has no buyers, so it is not named.
+    expect(screen.queryByText(/German/)).toBeNull();
+    const publish = screen.getByRole<HTMLButtonElement>('button', { name: 'Publish' });
+    expect(publish.disabled).toBe(false);
+  });
+
+  it('counts a reviewed translation of an older English as missing (it turns English changed on publish)', async () => {
+    answer({ fa: [row('reviewed', 'Old deals')], ar: [row('reviewed')] });
+    open(true);
+    expect(await screen.findByText(/no reviewed translation in Persian:/)).toBeTruthy();
+  });
+
+  it('says nothing when every language is reviewed, and reads nothing without the translation key', async () => {
+    answer({ fa: [row('reviewed')], ar: [row('reviewed')] });
+    open(true);
+    await screen.findByRole('button', { name: 'Publish' });
+    await waitFor(() =>
+      expect(
+        call.mock.calls.filter(([, path]) => path.startsWith('languages/admin/translations?')),
+      ).toHaveLength(3),
+    );
+    expect(screen.queryByText(/no reviewed translation/)).toBeNull();
+    cleanup();
+    call.mockClear();
+    open(false);
+    await screen.findByText(/Draft v2 becomes/);
+    expect(call.mock.calls.some(([, path]) => path.startsWith('languages/'))).toBe(false);
+  });
+});
+
 describe('publish dialog', () => {
   it('sends the version and updatedAt it read, and starts on Cancel', async () => {
     call.mockResolvedValueOnce({ ok: true, status: 200, body: detail() });

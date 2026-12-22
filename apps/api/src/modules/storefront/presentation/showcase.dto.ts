@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { RECURRENCE_PRESETS } from '../domain/showcase-recurrence';
 import type {
   ShowcaseListPage,
   ShowcaseListRowView,
@@ -18,6 +19,23 @@ const CONTENTS = ['product', 'brand', 'category'];
 const iso = (value: { toString(): string } | null): string | null =>
   value === null ? null : value.toString();
 
+export class ShowcaseRecurrenceBody {
+  @ApiProperty({
+    enum: RECURRENCE_PRESETS,
+    description: 'ramadan and eid need the window start and end, which the admin enters.',
+  })
+  preset!: string;
+  @ApiProperty({ type: [Number], description: 'ISO weekdays, 1 Monday to 7 Sunday, sorted.' })
+  days!: number[];
+  @ApiProperty({ example: '18:00', description: 'Wall-clock start, HH:MM.' })
+  from!: string;
+  @ApiProperty({
+    example: '22:00',
+    description: 'Wall-clock end, HH:MM or 24:00; earlier than from: runs past midnight.',
+  })
+  to!: string;
+}
+
 export class ShowcaseSummaryBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ enum: CONTENTS, description: 'Chosen on create; never changes.' })
@@ -30,6 +48,12 @@ export class ShowcaseSummaryBody {
   status!: string;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) startsAt!: string | null;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) endsAt!: string | null;
+  @ApiProperty({
+    type: () => ShowcaseRecurrenceBody,
+    nullable: true,
+    description: "Weekly slots in the Market's time zone (phase 5); null: all through the window.",
+  })
+  recurrence!: ShowcaseRecurrenceBody | null;
   @ApiProperty() hasDraft!: boolean;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
 }
@@ -138,7 +162,9 @@ export class ShowcaseDraftRequest {
   @ApiPropertyOptional({ type: [String] }) excluded?: string[];
   @ApiPropertyOptional({
     type: Object,
-    description: '{ startsAt, endsAt } (ISO instants or null); only before the first publish.',
+    description:
+      '{ startsAt, endsAt, recurrence? } (ISO instants or null; recurrence as in the window ' +
+      'route); only before the first publish.',
   })
   window?: object;
   @ApiPropertyOptional({
@@ -162,6 +188,13 @@ export class ShowcasePublishRequest {
 export class ShowcaseWindowRequest {
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) startsAt!: string | null;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) endsAt!: string | null;
+  @ApiPropertyOptional({
+    type: () => ShowcaseRecurrenceBody,
+    nullable: true,
+    description:
+      'Absent: unchanged; null: removed. A recurrence needs endsAt (and startsAt for ramadan or eid).',
+  })
+  recurrence?: ShowcaseRecurrenceBody | null;
 }
 
 export function showcaseSummaryBody(view: ShowcaseSummaryView): ShowcaseSummaryBody {
@@ -172,6 +205,15 @@ export function showcaseSummaryBody(view: ShowcaseSummaryView): ShowcaseSummaryB
     status: view.status,
     startsAt: iso(view.startsAt),
     endsAt: iso(view.endsAt),
+    recurrence:
+      view.recurrence === null
+        ? null
+        : {
+            preset: view.recurrence.preset,
+            days: [...view.recurrence.days],
+            from: view.recurrence.from,
+            to: view.recurrence.to,
+          },
     hasDraft: view.hasDraft,
     updatedAt: view.updatedAt.toString(),
   };

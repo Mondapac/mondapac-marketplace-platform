@@ -32,7 +32,7 @@ export default async function FeatureSetsPage({
   const rawId = one(((await searchParams) ?? {}).id);
   const selectedId = rawId !== undefined && UUID.test(rawId) ? rawId : null;
   const title = t('attributes.feature-sets.title');
-  const { permissionKeys } = gate.session;
+  const { permissionKeys, csrfToken } = gate.session;
   return (
     <AdminShell session={gate.session} activeId="feature-sets" title={title}>
       <PageHeader title={title} />
@@ -40,6 +40,7 @@ export default async function FeatureSetsPage({
         <FeatureSetsView
           canEdit={permissionKeys.includes(EDIT_PERMISSION)}
           initialId={selectedId}
+          csrfToken={csrfToken}
         />
       ) : (
         <>

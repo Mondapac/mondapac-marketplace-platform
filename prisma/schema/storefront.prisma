@@ -648,6 +648,9 @@ model StorefrontShowcase {
   /// Either end may be open; when both are set, the end is after the start (CHECK).
   startsAt       DateTime?                     @map("starts_at") @db.Timestamptz(6)
   endsAt         DateTime?                     @map("ends_at") @db.Timestamptz(6)
+  /// Weekly recurrence in the Market's time zone ({preset, days, from, to}; showcases phase 5),
+  /// or null: shown all through the window. Needs `ends_at` (CHECK).
+  recurrence     Json?
   liveVersionId  String?                       @map("live_version_id") @db.Uuid
   draftVersionId String?                       @map("draft_version_id") @db.Uuid
   stateCounter   Int                           @default(0) @map("state_counter")

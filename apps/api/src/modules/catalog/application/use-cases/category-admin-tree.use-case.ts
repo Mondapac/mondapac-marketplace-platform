@@ -55,6 +55,8 @@ export interface CategoryAdminTreeOutput {
   readonly supportedLocales: readonly string[];
   /** The locales every category needs a name in. */
   readonly requiredLocales: readonly string[];
+  /** The Market's deepest category level (a department is level 1); a move or merge may not pass it. */
+  readonly maxDepth: number;
   /** False when the counts hit their time bound: they are then "at least". */
   readonly complete: boolean;
   /** Depth first, siblings in order; with `featureSetId`, only the rows whose effective set it is. */
@@ -199,6 +201,7 @@ export class CategoryAdminTree extends UseCase<
       defaultLocale: locales.default,
       supportedLocales: [...locales.supported],
       requiredLocales: [...requiredCategoryLocales(market, policy)],
+      maxDepth: policy.maxCategoryDepth(market),
       complete: counted.complete,
       categories,
       actions: await pageActions(context, this.deps.categoryProbes),

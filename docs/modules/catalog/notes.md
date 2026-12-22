@@ -58,7 +58,10 @@ and the attribute links of a category (`PUT catalog/admin/categories/:id/attribu
   dialogs of an attribute. A 202 shows "Sent for approval (SR-n)" and leaves the item as it is.
   Where an action only files a request its dialog says "Send for approval", says that nothing
   changes until another admin approves it, and shows no "can't be undone" line or terminal banner.
-  The panel has no feature-set create page yet.
+  The Attribute sets page adds a set from a dialog (22 Dec 2026): a name, an optional code, and a
+  start from scratch (the Core group only) or from a copy of an active set (its groups, order and
+  levels; attributes no longer active are left out and named). It sends the note where the area is
+  reviewed. The list answers `locales`, so the page shows and searches each set by its name.
 - Not hooked: the category-tree import and the attribute file import (see the system-requests
   notes); they run unreviewed.
 - Impact counts on the request's detail page (19 Nov 2026): the category and attribute appliers
@@ -1115,3 +1118,12 @@ version changes.
 - `?c=<id>` opens the branches above the category and scrolls its row into view; an unknown id says so and drops `?c`. The tree keeps its search, filters and open branches in `sessionStorage` (`mp-categories-tree-view`), and the category page's back link is `/catalog/categories?c=<id>`, so the way back restores branch, search and row.
 - More menu reasons come from the API's exact denial codes (`category.depth-exceeded` with `max`, `category.has-subcategories` with `count`, `category.no-products`, `category.move-in-progress`, `category.not-discardable`); an unknown code gets no line.
 - Review fixes of phase 1: a read-only text field has the subtle background (like the text area), "Use own" wording in both tabs, and Move its products shows how many products sit directly in the category.
+
+## Category editor drag (category editor design sections 3 and 6, PR 5, 2026-12-22)
+
+- Drag in the Categories tree changes the order among siblings only, never the parent (a parent change goes through the Move dialog). A handle on the picked row, the row under the pointer, and on every row for a coarse pointer (phone); it is not a tab stop. The drop sends `POST .../:id/reorder {index}` where `index` is the place of the row it was dropped on among live siblings (`dropIndex` in `restructure-model.ts`). The keyboard has Alt + Up / Down on a row (one step, `{direction}`) and the row menu's Move up / Move down. No drag while a search or filter lists part of a level.
+- A reviewed Market asks for a note on a drop and on Undo, as for any reorder. Undo sends `{index}` of the place the category came from; it is offered next to the status line until another write or until the tree version moves on (another admin changed the tree). An undone move is not undone again.
+- `GET /catalog/admin/categories` (the tree) now returns `maxDepth` (the Market's deepest level). The Move and Merge dialogs list the current parent, targets that would pass `maxDepth`, and targets that would put products on level 1 or 2 as off, with the reason; the API still checks them. A move shows the path before and after; a merge names both categories in its title and button; impact `blockers` are shown before the reason is written and keep the button off.
+- A dialog with text typed into it (Move, Merge, Archive, Add category, the note dialogs) asks "Discard what you wrote?" before closing (`close-guard.tsx`). After a move or merge the status line links to the result (Open Steaks, Open Beef cuts).
+- Future item: FE-20261222-category-drag-live-preview.
+- Future items from the PR 2054 reviews: FE-20261222-category-drag-real-browser-test, FE-20261222-category-undo-and-merge-polish.

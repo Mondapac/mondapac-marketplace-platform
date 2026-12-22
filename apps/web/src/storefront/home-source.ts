@@ -8,6 +8,7 @@ import { imageRefOf, imageRefsOf, photoSetOf, type PhotoUrl } from './photos.ts'
 import { departmentsOf } from './departments.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
 import { showcaseIdsOf, showcasesOf, showcasesPath } from './showcase-source.ts';
+import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { emptySet, legacySlideOf, PLACEHOLDER_KEYS, slideSetOf } from './slides.ts';
 import type {
   CertificationBadge,
@@ -655,6 +656,7 @@ export async function loadLayoutContent(
   mediaOrigin: string | null = storefrontApiConfig()?.imageOrigin ?? null,
   brandPictures: () => Promise<BrandImageSource> = brandImages,
   slides?: ApiRead<unknown>,
+  language: string = DEFAULT_LOCALE,
 ): Promise<HomeContent> {
   const tree = await read('catalog/categories');
   if (page.kind === 'off') return SAMPLE_HOME;
@@ -662,7 +664,7 @@ export async function loadLayoutContent(
   const showcaseIds = page.kind === 'ok' ? showcaseIdsOf(placedModules(page.body) ?? []) : [];
   const [answers, showcases] = await Promise.all([
     Promise.all(paths.map((path) => read(path))),
-    showcaseIds.length === 0 ? undefined : read(showcasesPath(showcaseIds)),
+    showcaseIds.length === 0 ? undefined : read(showcasesPath(showcaseIds, language)),
   ]);
   const shelves = new Map(paths.map((path, i) => [path, answers[i]!]));
   return homeFrom(
@@ -685,6 +687,7 @@ export async function loadHome(
   photos: () => Promise<PhotoUrl | null> = photoUrls,
   mediaOrigin: string | null = storefrontApiConfig()?.imageOrigin ?? null,
   brandPictures: () => Promise<BrandImageSource> = brandImages,
+  language: string = DEFAULT_LOCALE,
 ): Promise<HomeContent> {
   const [page, tree, slides] = await Promise.all([
     read('storefront/pages/home'),
@@ -696,7 +699,7 @@ export async function loadHome(
   const showcaseIds = page.kind === 'ok' ? showcaseIdsOf(placedModules(page.body) ?? []) : [];
   const [answers, showcases] = await Promise.all([
     Promise.all(paths.map((path) => read(path))),
-    showcaseIds.length === 0 ? undefined : read(showcasesPath(showcaseIds)),
+    showcaseIds.length === 0 ? undefined : read(showcasesPath(showcaseIds, language)),
   ]);
   const shelves = new Map(paths.map((path, i) => [path, answers[i]!]));
   return homeFrom(

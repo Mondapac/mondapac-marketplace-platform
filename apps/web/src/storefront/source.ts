@@ -131,7 +131,7 @@ export async function loadTileBackground(): Promise<string | null> {
  * URL. See ./home-source.ts.
  */
 export async function loadHomeContent(): Promise<HomeContent> {
-  return loadHome();
+  return loadHome(undefined, undefined, undefined, undefined, await getLocale());
 }
 
 /**

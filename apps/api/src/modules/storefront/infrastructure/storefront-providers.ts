@@ -36,6 +36,8 @@ import { SITE_BLOCKED_WORDS, type SiteBlockedWords } from '../application/ports/
 import { ContentFilter } from '../../../platform/content-filter/content-filter';
 import { POPUP_TERMS, type PopupTerms } from '../application/ports/popup-terms';
 import { IntlPopupTerms } from './intl-popup-terms';
+import { MARKET_ZONES, type MarketZones } from '../application/ports/market-zones';
+import { RegistryMarketZones } from './registry-market-zones';
 import { OffersRegistry } from './popup-offers-registry';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
@@ -176,6 +178,11 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     provide: POPUP_TERMS,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): PopupTerms => new IntlPopupTerms(markets),
+  },
+  {
+    provide: MARKET_ZONES,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): MarketZones => new RegistryMarketZones(markets),
   },
   {
     provide: SITE_BLOCKED_WORDS,
