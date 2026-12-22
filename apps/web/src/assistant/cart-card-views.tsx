@@ -12,6 +12,7 @@ import type { CardMoney } from './card-values.ts';
 import type {
   BasketLineView,
   BasketOptionView,
+  LineEconomyView,
   BasketProposalView,
   CartAction,
   CartSummary,
@@ -454,6 +455,8 @@ interface Row {
   readonly choices: readonly BasketOptionView[];
   /** The line came from the uncertain list: the buyer chose it. */
   readonly chosen: boolean;
+  /** Goal `cheapest`: the reasons, the unit price and the usual pick of the planner's pick. */
+  readonly economy: LineEconomyView | null;
 }
 
 type RowState = Readonly<
@@ -504,6 +507,7 @@ export function BasketProposalCardView({
         packs: line.quantity ?? 1,
         choices: line.alternatives,
         chosen: false,
+        economy: line.economy,
       })),
     );
     for (const line of card.uncertain)
@@ -514,6 +518,7 @@ export function BasketProposalCardView({
         packs: line.options[0]?.quantity ?? 1,
         choices: line.options.slice(1),
         chosen: false,
+        economy: null,
       });
     return rows.filter((row) => row.pick !== undefined).sort((a, b) => a.itemIndex - b.itemIndex);
   }, [card]);
@@ -523,11 +528,15 @@ export function BasketProposalCardView({
     () => new Set(card.uncertain.map((line) => line.itemIndex)),
     [card],
   );
-  const rows = base.map((row): Row & { readonly off: boolean } => {
+  const rows = base.map((row): Row & { readonly off: boolean; readonly keepsUsual: boolean } => {
     const edit = edits[row.itemIndex];
     const pick = edit?.pick ?? row.pick;
     const swapped = edit?.pick !== undefined;
-    const choices = [row.pick, ...row.choices].filter((option) => option.offerId !== pick.offerId);
+    const usual = row.economy?.usual ?? null;
+    // "Keep my brand" is a swap to the usual pick; it is not offered twice in the list.
+    const choices = [row.pick, ...row.choices].filter(
+      (option) => option.offerId !== pick.offerId && option.offerId !== usual?.offerId,
+    );
     return {
       ...row,
       pick,
@@ -539,8 +548,12 @@ export function BasketProposalCardView({
       ),
       chosen: swapped,
       off: edit?.off ?? (uncertainIndexes.has(row.itemIndex) && !swapped),
+      keepsUsual: usual !== null && swapped && pick.offerId === usual.offerId,
     };
   });
+  // The saving is the server's number for the list as planned: once the buyer changes the list it
+  // no longer applies, so it is not shown (the widget never works out a saving of its own).
+  const asPlanned = Object.keys(edits).length === 0;
   const active = rows.filter((row) => !row.off);
   const ready = active.filter((row) => addable(row.pick));
   const sellers = [...new Set(active.map((row) => row.pick.sellerId))];
@@ -662,6 +675,22 @@ export function BasketProposalCardView({
             {row.pick.sellerName ?? t('cart-store-unknown')}
             {row.pick.sizeNote === 'larger' ? ` · ${t('basket-larger')}` : ''}
           </small>
+          {row.economy !== null && !row.chosen ? (
+            <span className="ascb-why-chips">
+              {row.economy.reasons.map((reason) => (
+                <span key={reason} className="ascb-why-chip">
+                  {t(`basket-reason-${reason}`)}
+                </span>
+              ))}
+              {row.economy.unitPrice === null ? null : (
+                <small className="num">
+                  {t(`basket-unit-price-${row.economy.unitPrice.per}`, {
+                    price: money(row.economy.unitPrice.price),
+                  })}
+                </small>
+              )}
+            </span>
+          ) : null}
           <span className="num ascb-price">
             {row.pick.priceFrom
               ? t('price-from', { price: money(row.pick.price) })
@@ -731,6 +760,32 @@ export function BasketProposalCardView({
             </button>
           </div>
         )}
+        {row.economy?.usual && !row.off ? (
+          <label className="ascb-keep">
+            <span>
+              {t('basket-keep-usual')}
+              <small> · {row.economy.usual.name}</small>
+            </span>
+            <span className="ac-sw2">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={row.keepsUsual}
+                disabled={locked}
+                aria-label={`${t('basket-keep-usual')}: ${row.economy.usual.name}`}
+                onChange={(event) => {
+                  const usual = row.economy!.usual!;
+                  // Back to the planner's pick, or the usual one with its own packs.
+                  setEdits((current) => ({
+                    ...current,
+                    [row.itemIndex]: event.target.checked ? { pick: usual } : {},
+                  }));
+                }}
+              />
+              <i />
+            </span>
+          </label>
+        ) : null}
         {!row.off && !addable(row.pick) ? (
           <small className="ascb-why">{t('basket-cannot-add')}</small>
         ) : null}
@@ -780,6 +835,14 @@ export function BasketProposalCardView({
       {card.diet === null ? null : (
         <BasketDietBlock diet={card.diet} onAsk={onAsk} onNavigate={onNavigate} />
       )}
+      {card.goal === 'cheapest' ? <small className="asnote">{t('basket-economic')}</small> : null}
+      {card.budget === null ? null : (
+        <p className={card.budget.within ? 'asnote' : 'ascc-err'} role="status">
+          {t(card.budget.within ? 'basket-budget-within' : 'basket-budget-over', {
+            limit: money(card.budget.limit),
+          })}
+        </p>
+      )}
       {groups.map((group) => {
         const subtotal = subtotalOf(group.rows);
         return (
@@ -809,6 +872,17 @@ export function BasketProposalCardView({
         </div>
       ) : null}
 
+      {card.budget !== null && card.budget.left.length > 0 ? (
+        <div className="ascb-nf">
+          <b>{t('basket-budget-left')}</b>
+          <ul>
+            {card.budget.left.map((line) => (
+              <li key={line.itemIndex}>{line.wish}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {card.alternativeStores.length > 0 ? (
         <div className="ascb-nf">
           <b>{t('basket-other-stores')}</b>
@@ -827,6 +901,9 @@ export function BasketProposalCardView({
         </div>
       ) : null}
 
+      {card.savings !== null && asPlanned ? (
+        <p className="ascc-ok ascb-save">{t('basket-savings', { amount: money(card.savings) })}</p>
+      ) : null}
       {totals === null ? null : (
         <div className="ascc-total">
           <span>{t('cart-total')}</span>
