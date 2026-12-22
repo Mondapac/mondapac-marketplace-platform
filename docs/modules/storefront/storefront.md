@@ -647,5 +647,5 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   (order, filters, pins, exclusions, per-seller limit, card details, fallback) are not shown, matching the API, which refuses
   them. Preview lists the tile names. In the page editor, the home category strip converts to a category showcase when it names
   its own categories (a strip of the Market's top-level categories has no showcase equal and stays).
-  Deferred: `FE-20261222-showcase-category-picker-departments`, `FE-20261222-showcase-brand-names-lookup`,
+  Chosen brands are named through the preview (brands with something on sale). Deferred: `FE-20261222-showcase-category-picker-departments`, `FE-20261222-showcase-brand-names-lookup`,
   `FE-20261222-showcase-tiles-preview-pictures`.

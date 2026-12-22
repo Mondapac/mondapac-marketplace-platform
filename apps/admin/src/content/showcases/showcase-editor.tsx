@@ -43,7 +43,7 @@ import { ShowcaseTileField } from './showcase-tile-field.tsx';
 import { ShowcaseBrandField } from './showcase-brand-field.tsx';
 import { ShowcaseStatusBadge } from './showcase-labels.tsx';
 import { ShowcaseTranslationsLine } from './showcase-translations.tsx';
-import { useProductNames } from './showcase-names.ts';
+import { useBrandNames, useProductNames } from './showcase-names.ts';
 import { ShowcasePreview } from './showcase-preview.tsx';
 import { ShowcaseWindowDialog } from './showcase-window-dialog.tsx';
 import {
@@ -149,6 +149,11 @@ export function ShowcaseEditor({
   const dirty = !sameForm(form, baseline);
   const leaveGuard = useEditorLeaveGuard(dirty && gates.edit, t('form'));
   const needs = sourceNeeds(form.sourceKind, content);
+  const brandNames = useBrandNames(
+    form.chosen,
+    content === 'brand' && form.sourceKind === 'chosen',
+    csrfToken,
+  );
   const { nameOf, remember } = useProductNames(
     product ? [...form.chosen, ...form.pinned, ...form.excluded] : [],
     csrfToken,
@@ -578,6 +583,7 @@ export function ShowcaseEditor({
                 error={errorOf('chosen')}
                 disabled={!editable}
                 categories={choices}
+                brandNames={brandNames}
                 onChange={(chosen) => change({ chosen }, 'chosen')}
               />
             ) : null}
