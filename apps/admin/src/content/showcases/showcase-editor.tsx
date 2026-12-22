@@ -25,6 +25,8 @@ import { ShowcaseAddToPageDialog } from './showcase-add-to-page.tsx';
 import { ShowcaseConfirmDialog, ShowcasePublishDialog } from './showcase-dialogs.tsx';
 import {
   FORM_FALLBACK_SOURCES,
+  fallbackAfterSourceChange,
+  relatedFallbacksOf,
   formOf,
   hasErrors,
   hasRows,
@@ -58,6 +60,8 @@ import {
   FORM_BRAND_SOURCES,
   FORM_CATEGORY_SOURCES,
   FORM_PRODUCT_SOURCES,
+  FORM_RELATED_SOURCES,
+  isRelatedSource,
   MAX_EXCLUDED,
   MAX_PINNED,
   PRODUCT_LIMITS,
@@ -326,7 +330,7 @@ export function ShowcaseEditor({
 
   const sources = [
     ...(product
-      ? FORM_PRODUCT_SOURCES
+      ? [...FORM_PRODUCT_SOURCES, ...FORM_RELATED_SOURCES]
       : content === 'brand'
         ? FORM_BRAND_SOURCES
         : FORM_CATEGORY_SOURCES),
@@ -539,26 +543,31 @@ export function ShowcaseEditor({
                 value,
                 label: product ? t(`sources.${value}`) : t(`source-labels.${content}.${value}`),
                 disabled: value === 'seller' || value === 'page-context',
+                ...(isRelatedSource(value) ? { group: t('source-group.related') } : {}),
               }))}
               error={errorOf('source')}
               onChange={(event) => {
                 const kind = event.target.value;
+                const related = {
+                  fallbackKind: fallbackAfterSourceChange(form.fallbackKind, kind),
+                  hideWhenSoldOut: kind === 'bought-together' || form.hideWhenSoldOut,
+                };
                 // A personal source shows in a carousel or a grid, with no order or fallback.
                 // The other settings stay in the form (the note names what a save sets aside),
                 // so choosing another source again brings them back. Only a layout a personal
                 // source cannot take changes, and comes back the same way.
                 if (isPersonalSource(kind) && !PERSONAL_LAYOUTS.includes(form.layout)) {
                   setLayoutBeforePersonal(form.layout);
-                  change({ sourceKind: kind, layout: 'carousel' }, 'source', 'order');
+                  change({ sourceKind: kind, layout: 'carousel', ...related }, 'source', 'order');
                 } else if (
                   !isPersonalSource(kind) &&
                   layoutBeforePersonal !== null &&
                   form.layout === 'carousel'
                 ) {
-                  change({ sourceKind: kind, layout: layoutBeforePersonal }, 'source');
+                  change({ sourceKind: kind, layout: layoutBeforePersonal, ...related }, 'source');
                   setLayoutBeforePersonal(null);
                 } else {
-                  change({ sourceKind: kind }, 'source', 'order');
+                  change({ sourceKind: kind, ...related }, 'source', 'order');
                 }
               }}
             />
@@ -581,6 +590,23 @@ export function ShowcaseEditor({
                   </p>
                 ) : null}
               </Banner>
+            ) : null}
+            {product && isRelatedSource(form.sourceKind) ? (
+              <>
+                <Banner tone="info">{t('related-note')}</Banner>
+                <SwitchRow
+                  label={t('hide-when-sold-out')}
+                  help={t(
+                    form.sourceKind === 'bought-together'
+                      ? 'hide-when-sold-out-always'
+                      : 'hide-when-sold-out-help',
+                  )}
+                  checked={form.sourceKind === 'bought-together' || form.hideWhenSoldOut}
+                  disabled={!editable || form.sourceKind === 'bought-together'}
+                  changed={form.hideWhenSoldOut !== baseline.hideWhenSoldOut}
+                  onCheckedChange={(checked) => change({ hideWhenSoldOut: checked })}
+                />
+              </>
             ) : null}
             {needs.window ? (
               <Select
@@ -720,6 +746,11 @@ export function ShowcaseEditor({
                     ...FORM_FALLBACK_SOURCES.map((value) => ({
                       value,
                       label: t(`sources.${value}`),
+                    })),
+                    ...relatedFallbacksOf(form.sourceKind).map((value) => ({
+                      value,
+                      label: t(`sources.${value}`),
+                      group: t('source-group.related'),
                     })),
                     ...(form.fallbackKind === 'kept'
                       ? [{ value: 'kept', label: t('fallback-kept') }]
@@ -968,6 +999,9 @@ export function ShowcaseEditor({
         unsaved={dirty}
         showcaseId={detail.id}
         canTranslate={canTranslate}
+        related={
+          product && (isRelatedSource(form.sourceKind) || isRelatedSource(form.fallbackKind))
+        }
       />
       {dialog === 'publish' ? (
         <ShowcasePublishDialog

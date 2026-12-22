@@ -697,3 +697,7 @@ the browser: search reads it itself.
   `search/showcases` answer never builds a personal showcase (presentation only, `personal: true`,
   no items), so the shared 30-second cache holds nothing personal; the health job skips it and
   the admin preview answers `from: personal` with the look only.
+
+### Showcase preview with an open product (related products phase 2 PR 5)
+
+`POST search/admin/showcase-preview` takes an optional `product` (a product id; a bad id is `validation.failed` at `product`). The draft is then built as on that product's page: the product leaves every list, and a related source reads for it. Without `product` a related source finds nothing (as on a page without a product).
