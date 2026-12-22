@@ -3,6 +3,7 @@ import {
   formOf,
   hasErrors,
   mapProblems,
+  personalSetAside,
   requestOf,
   sameForm,
   validate,
@@ -156,6 +157,23 @@ describe('showcase form', () => {
     expect(body).toMatchObject({ chosen: [], pinned: [], excluded: [] });
     expect(validate({ ...form, layout: 'deal-band' }, ZONE, 'product').source).toBe('not-allowed');
     expect(validate({ ...form, layout: 'grid' }, ZONE, 'product').source).toBeUndefined();
+    expect(personalSetAside(form, config)).toEqual([
+      'per-seller',
+      'order',
+      'filters',
+      'fallback',
+      'pinned',
+      'excluded',
+    ]);
+    expect(
+      personalSetAside(
+        { ...base, order: 'source', fallbackKind: '', pinned: [], excluded: [] },
+        {
+          ...config,
+          filters: { ...config.filters!, sellerId: null },
+        },
+      ),
+    ).toEqual([]);
   });
 
   it('puts the source of the form where the kind needs its setting', () => {

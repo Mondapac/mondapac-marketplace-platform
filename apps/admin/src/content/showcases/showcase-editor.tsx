@@ -29,6 +29,7 @@ import {
   hasErrors,
   hasRows,
   mapProblems,
+  personalSetAside,
   requestOf,
   sameForm,
   sourceNeeds,
@@ -130,6 +131,8 @@ export function ShowcaseEditor({
   const formRef = useRef<HTMLFormElement>(null);
   const inFlight = useRef(false);
   const [detail, setDetail] = useState(showcase);
+  // The layout before a personal source changed it, to bring back if another source is chosen.
+  const [layoutBeforePersonal, setLayoutBeforePersonal] = useState<string | null>(null);
   const [baseline, setBaseline] = useState(() => formOf(showcase, zone));
   const [form, setForm] = useState<ShowcaseForm>(baseline);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -328,6 +331,9 @@ export function ShowcaseEditor({
       : []),
   ];
   const personal = product && isPersonalSource(form.sourceKind);
+  const setAside = personal
+    ? personalSetAside(form, (detail.draft ?? detail.live)?.config ?? null)
+    : [];
   const layoutOptions = (LAYOUTS[content] ?? []).map((value) => ({
     value,
     label: t(`layout.${value}`),
@@ -519,22 +525,44 @@ export function ShowcaseEditor({
               onChange={(event) => {
                 const kind = event.target.value;
                 // A personal source shows in a carousel or a grid, with no order or fallback.
-                change(
-                  isPersonalSource(kind)
-                    ? {
-                        sourceKind: kind,
-                        order: 'source',
-                        fallbackKind: '',
-                        perSellerLimit: '',
-                        ...(PERSONAL_LAYOUTS.includes(form.layout) ? {} : { layout: 'carousel' }),
-                      }
-                    : { sourceKind: kind },
-                  'source',
-                  'order',
-                );
+                // The other settings stay in the form (the note names what a save sets aside),
+                // so choosing another source again brings them back. Only a layout a personal
+                // source cannot take changes, and comes back the same way.
+                if (isPersonalSource(kind) && !PERSONAL_LAYOUTS.includes(form.layout)) {
+                  setLayoutBeforePersonal(form.layout);
+                  change({ sourceKind: kind, layout: 'carousel' }, 'source', 'order');
+                } else if (
+                  !isPersonalSource(kind) &&
+                  layoutBeforePersonal !== null &&
+                  form.layout === 'carousel'
+                ) {
+                  change({ sourceKind: kind, layout: layoutBeforePersonal }, 'source');
+                  setLayoutBeforePersonal(null);
+                } else {
+                  change({ sourceKind: kind }, 'source', 'order');
+                }
               }}
             />
-            {personal ? <Banner tone="info">{t('personal-note')}</Banner> : null}
+            {personal ? (
+              <Banner tone="info">
+                <p className="m-0">{t('personal-note')}</p>
+                {setAside.length > 0 ? (
+                  <p className="m-0 mt-2">
+                    {t('personal-set-aside', {
+                      list: setAside.map((key) => t(`set-aside.${key}`)).join(', '),
+                    })}
+                  </p>
+                ) : null}
+                {layoutBeforePersonal !== null ? (
+                  <p className="m-0 mt-2">
+                    {t('personal-layout', {
+                      from: t(`layout.${layoutBeforePersonal}`),
+                      to: t(`layout.${form.layout}`),
+                    })}
+                  </p>
+                ) : null}
+              </Banner>
+            ) : null}
             {needs.window ? (
               <Select
                 label={t('window')}

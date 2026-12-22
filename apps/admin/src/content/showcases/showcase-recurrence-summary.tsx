@@ -5,6 +5,9 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { inSlotNow, type ShowcaseRecurrence } from './showcase-recurrence.ts';
 
+const minutesOf = (time: string): number =>
+  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
 /**
  * The weekly recurrence of a published showcase in one line ("Repeats Sat, Sun 18:00–22:00"),
  * with a note while a live showcase is between its slots (buyers do not see it right now).
@@ -28,18 +31,19 @@ export function RecurrenceSummary({
   }, []);
   if (recurrence === null) return null;
   const days = recurrence.days.map((day) => t(`weekdays-short.${day}`)).join(', ');
-  const to = recurrence.to === '24:00' ? '00:00' : recurrence.to;
+  const preset = t(`presets.${recurrence.preset}`);
+  const hours =
+    recurrence.from === '00:00' && recurrence.to === '24:00'
+      ? t('all-day')
+      : recurrence.to === '24:00'
+        ? t('hours-to-end', { from: recurrence.from })
+        : minutesOf(recurrence.to) < minutesOf(recurrence.from)
+          ? t('hours-next-day', { from: recurrence.from, to: recurrence.to })
+          : t('hours', { from: recurrence.from, to: recurrence.to });
   const between = live && now !== null && !inSlotNow(recurrence, now, zone);
   return (
     <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-fg">
-      <span>
-        {t('summary', {
-          preset: t(`presets.${recurrence.preset}`),
-          days,
-          from: recurrence.from,
-          to,
-        })}
-      </span>
+      <span>{t('summary', { preset, days, hours })}</span>
       {between ? <Badge tone="neutral">{t('between-slots')}</Badge> : null}
     </p>
   );

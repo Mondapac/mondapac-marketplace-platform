@@ -117,6 +117,7 @@ const shots = [
     async (p) => {
       await p.getByRole('button', { name: 'Change window' }).click();
       await p.getByLabel('Saturday').waitFor();
+      await p.getByLabel('Saturday').scrollIntoViewIfNeeded();
     },
   ],
   ['convert', '#convert', (p) => p.getByRole('button', { name: 'Convert' }).waitFor()],
@@ -150,7 +151,11 @@ for (const scheme of ['light', 'dark']) {
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
-      await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`), fullPage: true });
+      // A dialog is shot as the screen shows it (a full page would show the page behind it).
+      await page.screenshot({
+        path: join(out, `${name}-${width}-${scheme}.png`),
+        fullPage: !name.startsWith('window'),
+      });
       await ctx.close();
     }
   }

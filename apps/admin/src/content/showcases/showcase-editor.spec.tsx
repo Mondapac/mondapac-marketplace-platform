@@ -234,6 +234,16 @@ describe('showcase editor', () => {
     expect((deals as HTMLOptionElement).disabled).toBe(true);
   });
 
+  it('names what a personal source sets aside and brings it back with another source', () => {
+    mount();
+    const source = screen.getByLabelText('Where the products come from');
+    fireEvent.change(screen.getByLabelText(/^Most per seller/u), { target: { value: '2' } });
+    fireEvent.change(source, { target: { value: 'for-you' } });
+    expect(screen.getByText(/Saving sets these aside: the most per seller/u)).toBeTruthy();
+    fireEvent.change(source, { target: { value: 'specials' } });
+    expect(screen.getByLabelText<HTMLInputElement>(/^Most per seller/u).value).toBe('2');
+  });
+
   it('shows a weekly repeat before the first publish, and its summary once live', () => {
     mount();
     fireEvent.click(screen.getByRole('switch', { name: 'Repeat weekly' }));
@@ -255,7 +265,7 @@ describe('showcase editor', () => {
         },
       }),
     );
-    expect(screen.getByText('Repeats weekly (Weekend): Sat, Sun, 00:00 to 00:00')).toBeTruthy();
+    expect(screen.getByText('Repeats weekly (Weekend): Sat, Sun, all day')).toBeTruthy();
   });
 
   it('shows a brand showcase with its own sources and none of the product settings', () => {

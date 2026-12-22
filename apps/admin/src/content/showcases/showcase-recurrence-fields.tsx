@@ -60,10 +60,11 @@ export function RecurrenceFields({
           />
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0" aria-describedby={daysLabel}>
             <legend className="mb-1 text-sm font-medium text-fg">{t('days')}</legend>
-            <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-0 sm:grid-cols-4 lg:gap-y-2">
               {WEEKDAYS.map((day) => (
                 <CheckboxRow
                   key={day}
+                  touch
                   label={t(`weekdays.${day}`)}
                   checked={value.days.includes(day)}
                   disabled={disabled}

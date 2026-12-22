@@ -4870,7 +4870,17 @@
         "fallback-none": "Nothing (hide the showcase)",
         "fallback-kept": "The fallback now set (kept)",
         "fallback-title": "Fallback title",
-        "personal-note": "Each buyer sees their own products, only if they agreed to personalization. Others never see this showcase, and nothing is kept in its place for them. It shows as a carousel or a grid, with no filters, order, fallback, pins or left-out products."
+        "personal-note": "Each buyer sees their own products, only if they agreed to personalization. Others never see this showcase, and nothing is kept in its place for them. It shows as a carousel or a grid, with no filters, order, fallback, pins or left-out products.",
+        "personal-set-aside": "Saving sets these aside: {list}. Choose another source before saving to keep them.",
+        "set-aside": {
+          "per-seller": "the most per seller",
+          "order": "the order",
+          "filters": "the filters",
+          "fallback": "the fallback source",
+          "pinned": "the pinned products",
+          "excluded": "the left-out products"
+        },
+        "personal-layout": "The layout changed from {from} to {to}."
       },
       "preview": {
         "title": "Preview",
@@ -4961,8 +4971,8 @@
         },
         "from": "From",
         "to": "To",
-        "to-help": "An end earlier than the start runs past midnight. 00:00 is the end of the day.",
-        "summary": "Repeats weekly ({preset}): {days}, {from} to {to}",
+        "to-help": "An end earlier than the start runs past midnight into the next day. 00:00 means the end of the day.",
+        "summary": "Repeats weekly ({preset}): {days}, {hours}",
         "between-slots": "Not showing right now: between its hours",
         "problem": {
           "days": "Choose at least one day.",
@@ -4973,7 +4983,11 @@
           "unreadable": "The saved repeat could not be read. Set it again.",
           "invalid": "Check the repeat.",
           "format": "Enter the hours as HH:MM."
-        }
+        },
+        "all-day": "all day",
+        "hours": "{from} to {to}",
+        "hours-to-end": "{from} to the end of the day",
+        "hours-next-day": "{from} to {to} the next day"
       }
     },
     "popups": {

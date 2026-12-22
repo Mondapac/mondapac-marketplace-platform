@@ -266,6 +266,26 @@ export function validate(form: ShowcaseForm, zone: string, content: string): Fie
   return found;
 }
 
+/** The settings a personal source sets aside on save (kept in the form until then). */
+export type SetAside = 'per-seller' | 'order' | 'filters' | 'fallback' | 'pinned' | 'excluded';
+
+export function personalSetAside(form: ShowcaseForm, base: ShowcaseConfig | null): SetAside[] {
+  const out: SetAside[] = [];
+  if (form.perSellerLimit.trim() !== '') out.push('per-seller');
+  if (form.order !== 'source') out.push('order');
+  const kept = (base?.filters ?? {}) as Record<string, unknown>;
+  const narrowed = ['categoryId', 'brandId', 'sellerId', 'priceMin', 'priceMax'].some(
+    (key) => kept[key] != null,
+  );
+  if (narrowed || form.specialsOnly || !form.inStockOnly || kept.includeSubcategories === false) {
+    out.push('filters');
+  }
+  if (form.fallbackKind !== '') out.push('fallback');
+  if (form.pinned.length > 0) out.push('pinned');
+  if (form.excluded.length > 0) out.push('excluded');
+  return out;
+}
+
 export const hasErrors = (errors: FieldErrors): boolean => Object.keys(errors).length > 0;
 
 function fallbackConfig(form: ShowcaseForm, base: ShowcaseConfig): ShowcaseConfig['fallback'] {
