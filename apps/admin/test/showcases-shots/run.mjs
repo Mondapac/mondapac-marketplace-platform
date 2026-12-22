@@ -74,7 +74,10 @@ const shots = [
     '#editor',
     async (p) => {
       await p.getByText(/Persian reviewed/).waitFor();
-      await p.getByRole('button', { name: /translations/i }).first().click();
+      await p
+        .getByRole('button', { name: /translations/i })
+        .first()
+        .click();
       await p.getByRole('dialog').waitFor();
     },
   ],
