@@ -22,11 +22,14 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiProduces,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
+import { writeChunks } from '../../../platform/list-export';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
@@ -36,6 +39,9 @@ import {
 import { AddStorefrontModule } from '../application/use-cases/add-module.use-case';
 import { ArchiveStorefrontPage } from '../application/use-cases/archive-page.use-case';
 import { CreateStorefrontPage } from '../application/use-cases/create-page.use-case';
+import { CountStorefrontPageRows } from '../application/use-cases/count-page-rows.use-case';
+import { ExportStorefrontPageRows } from '../application/use-cases/export-page-rows.use-case';
+import { ListStorefrontPageRows } from '../application/use-cases/list-page-rows.use-case';
 import { ListStorefrontPages } from '../application/use-cases/list-pages.use-case';
 import { PublishStorefrontPage } from '../application/use-cases/publish-page.use-case';
 import { RemoveStorefrontModule } from '../application/use-cases/remove-module.use-case';
@@ -53,12 +59,15 @@ import {
   CatalogueBody,
   NewPageRequest,
   PageDetailBody,
+  PageCountsBody,
   PageListBody,
+  PageRowsBody,
   ReorderRequest,
   RestoreRequest,
   UpdateModuleRequest,
   catalogueBody,
   detailBody,
+  pageRowsBody,
   summaryBody,
 } from './storefront.dto';
 
@@ -98,6 +107,9 @@ export class AdminStorefrontController {
   constructor(
     private readonly catalogue: ViewStorefrontCatalogue,
     private readonly list: ListStorefrontPages,
+    private readonly listRows: ListStorefrontPageRows,
+    private readonly countRows: CountStorefrontPageRows,
+    private readonly exportRows: ExportStorefrontPageRows,
     private readonly view: ViewStorefrontPage,
     private readonly create: CreateStorefrontPage,
     private readonly settings: UpdateStorefrontPageSettings,
@@ -155,6 +167,125 @@ export class AdminStorefrontController {
     return this.answer('storefront.list-pages-route', context, result, (pages) => ({
       pages: pages.map(summaryBody),
     }));
+  }
+
+  @Get('pages/list')
+  @ApiOperation({
+    summary: 'The pages of the Market, as a super list (admin)',
+    description:
+      'Needs storefront.page.read. The list query contract: `view` (all, or one status), `q` ' +
+      '(part of the title or address), `kind` (system or dynamic), `template`, `draft` (yes or ' +
+      'no), `updatedFrom` and `updatedTo` (ISO instants), `sort` (updated, title, status, ' +
+      'published, template, path), `direction`, `page`, `pageSize` and `paging` (pages or ' +
+      'prev-next). An unknown key is refused. The navigation is never a row.',
+  })
+  @ApiQuery({ name: 'view', required: false })
+  @ApiQuery({ name: 'q', required: false })
+  @ApiQuery({ name: 'kind', required: false })
+  @ApiQuery({ name: 'template', required: false })
+  @ApiQuery({ name: 'draft', required: false })
+  @ApiQuery({ name: 'updatedFrom', required: false })
+  @ApiQuery({ name: 'updatedTo', required: false })
+  @ApiQuery({ name: 'sort', required: false })
+  @ApiQuery({ name: 'direction', required: false })
+  @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'pageSize', required: false })
+  @ApiQuery({ name: 'paging', required: false })
+  @ApiOkResponse({ type: PageRowsBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async rows(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.listRows.execute(context, { query: request.query });
+    return this.answer('storefront.list-page-rows-route', context, result, pageRowsBody);
+  }
+
+  @Get('pages/counts')
+  @ApiOperation({
+    summary: 'How many pages each view holds (admin)',
+    description:
+      'Needs storefront.page.read. Under the same `q`, `kind`, `template`, `draft`, ' +
+      '`updatedFrom` and `updatedTo` as the list; the views are the tabs of the list.',
+  })
+  @ApiOkResponse({ type: PageCountsBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async counts(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.countRows.execute(context, { query: request.query });
+    return this.answer('storefront.count-page-rows-route', context, result, (counts) => ({
+      counts,
+    }));
+  }
+
+  @Get('pages/export')
+  @ApiOperation({
+    summary: 'The pages list as a CSV or XLSX file (admin)',
+    description:
+      'Needs storefront.page.read. `format` csv (default) or xlsx; `columns` adds template, ' +
+      'updated, published, draft (comma-separated); page, title, address, type and status are ' +
+      'always there. The pages are `ids` (comma-separated page ids or system page keys, at most ' +
+      '200; one that is not a page of the list refuses the whole file as not found) or the view, ' +
+      'filters and sort of the list, at most 10,000. Titles are text (a CSV cell that starts ' +
+      'like a formula is guarded).',
+  })
+  @ApiQuery({ name: 'format', required: false })
+  @ApiQuery({ name: 'columns', required: false })
+  @ApiQuery({ name: 'ids', required: false })
+  @ApiProduces('text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @ApiOkResponse({ description: 'pages-<date>.csv or pages-<date>.xlsx, as an attachment' })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'storefront.page-not-found' })
+  async download(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    const result = await this.exportRows.execute(context, { query: request.query });
+    this.#logger.log({
+      msg: 'storefront.export-page-rows-route',
+      outcome: result.ok ? 'ok' : result.error.code,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (!result.ok) {
+      const error = refusal(result.error, context, this.#logger);
+      response
+        .status(error.getStatus())
+        .setHeader('Cache-Control', 'no-store')
+        .json(error.getResponse());
+      return;
+    }
+    const { filename, contentType, chunks } = result.value;
+    response.status(200);
+    response.setHeader('Content-Type', contentType);
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      await writeChunks(response, chunks);
+    } catch {
+      // The status line is gone: end the connection, so the client sees a failed download.
+      this.#logger.warn({
+        msg: 'storefront.export-page-rows-route',
+        code: 'stream-failed',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+      response.destroy();
+    }
   }
 
   @Post('pages')

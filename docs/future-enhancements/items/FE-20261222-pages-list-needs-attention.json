@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-pages-list-needs-attention",
+  "area": "admin",
+  "title": "Needs attention filter on the Pages list",
+  "desc": "The Pages super list has no Needs attention filter: pages with a draft or ended showcase, a broken link or an empty module. It needs each page's module and showcase state, which the list route does not read yet (the list reads page rows and version summaries only).",
+  "src": "Page editor PR 3.2 (Pages super list), design section 7",
+  "date": "2026-12-22",
+  "trig": "When the page API can report showcase state and empty modules per page (phase 1.2 publish dialog or phase 2.1 layout)",
+  "prio": "متوسط",
+  "status": "موکول"
+}
