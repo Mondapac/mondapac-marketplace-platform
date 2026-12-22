@@ -18,7 +18,10 @@ interface Enrolment {
   readonly otpauthUri: string;
 }
 
-type Step = 'password' | 'secret' | 'codes';
+const STEPS = ['password', 'secret', 'codes'] as const;
+type Step = (typeof STEPS)[number];
+/** Why no more code can be entered: the link is used up, so only a new sign-in mails another. */
+type Ended = 'attempt' | 'locked';
 type Problem = { key: string; values?: Record<string, string | number> };
 
 /**
@@ -34,6 +37,7 @@ export function SecondFactorEnrolmentFlow() {
   const inFlight = useRef(false);
   const [step, setStep] = useState<Step>('password');
   const [rejected, setRejected] = useState(false);
+  const [ended, setEnded] = useState<Ended | null>(null);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [password, setPassword] = useState('');
@@ -127,14 +131,12 @@ export function SecondFactorEnrolmentFlow() {
         setCodeError('validation.code.required');
         return;
       }
-      // The attempt ended (expired, or too many wrong codes): a new key needs the password again.
+      // The attempt ended (expired, or too many wrong codes). The API used the link up when it
+      // accepted the password, so asking for the password again could never work.
       if (failure.code === 'challenge.rejected' || failure.code === 'second-factor.locked') {
         setEnrolment(null);
         setCode('');
-        setStep('password');
-        setProblem({
-          key: failure.code === 'challenge.rejected' ? 'enrol.restart' : 'second-factor.locked',
-        });
+        setEnded(failure.code === 'challenge.rejected' ? 'attempt' : 'locked');
         return;
       }
       fail(failure);
@@ -160,11 +162,28 @@ export function SecondFactorEnrolmentFlow() {
     );
   }
 
+  if (ended !== null) {
+    return (
+      <div className="flex flex-col gap-5">
+        <FocusHeading>{t('enrol.ended.title')}</FocusHeading>
+        <p className="text-fg-secondary">
+          {ended === 'locked' ? t('error.second-factor.locked') : t('enrol.ended.body')}
+        </p>
+        <Link href="/sign-in" className="text-sm text-link hover:underline">
+          {t('common.action.back-to-sign-in')}
+        </Link>
+      </div>
+    );
+  }
+
+  const stepLabel = t('enrol.step', { current: STEPS.indexOf(step) + 1, total: STEPS.length });
   const problemMessage = problem === null ? null : t(`error.${problem.key}`, problem.values);
 
   if (step === 'password') {
     return (
       <form onSubmit={(event) => void start(event)} noValidate className="flex flex-col gap-5">
+        <p className="text-sm text-fg-muted">{stepLabel}</p>
+        <FocusHeading takeFocus={false}>{t('enrol.password.title')}</FocusHeading>
         <p className="text-fg-secondary">{t('enrol.password.body')}</p>
         {problemMessage ? <ProblemBanner message={problemMessage} /> : null}
         <TextField
@@ -188,6 +207,7 @@ export function SecondFactorEnrolmentFlow() {
   if (step === 'secret' && enrolment !== null) {
     return (
       <form onSubmit={(event) => void confirm(event)} noValidate className="flex flex-col gap-5">
+        <p className="text-sm text-fg-muted">{stepLabel}</p>
         <FocusHeading>{t('enrol.secret.title')}</FocusHeading>
         <p className="text-fg-secondary">{t('accept.secret.body')}</p>
         {problemMessage ? <ProblemBanner message={problemMessage} /> : null}
@@ -212,6 +232,7 @@ export function SecondFactorEnrolmentFlow() {
   return (
     <RecoveryCodes
       codes={recoveryCodes}
+      step={stepLabel}
       onDone={() => router.replace('/sign-in?notice=two-step-ready')}
     />
   );

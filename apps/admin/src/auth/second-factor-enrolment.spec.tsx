@@ -61,6 +61,7 @@ describe('admin two-step verification set up from the mailed link', () => {
     mount();
     await enterPassword();
     expect(await screen.findByText('ABCD EFGH IJKL MNOP')).toBeTruthy();
+    expect(screen.getByText('Step 2 of 3')).toBeTruthy();
     expect(window.location.hash).toBe('');
     expect(call).toHaveBeenNthCalledWith(1, 'POST', 'identity/admin/second-factor/enrolment', {
       token: 'the-token',
@@ -116,7 +117,7 @@ describe('admin two-step verification set up from the mailed link', () => {
     );
   });
 
-  it('stays on the key after a wrong code, and starts again when the attempt ended', async () => {
+  it('stays on the key after a wrong code, and asks for a new sign-in when the attempt ended', async () => {
     call
       .mockResolvedValueOnce(started)
       .mockResolvedValueOnce(fail('second-factor.invalid'))
@@ -129,10 +130,21 @@ describe('admin two-step verification set up from the mailed link', () => {
     ).toBeTruthy();
     expect(screen.getByText('ABCD EFGH IJKL MNOP')).toBeTruthy();
     await enterCode('654321');
-    expect(
-      await screen.findByText('That setup key ended. Enter your password to get a new one.'),
-    ).toBeTruthy();
+    // The link was used up by the accepted password: no form is left, only the way to a new link.
+    expect(await screen.findByText('This setup has ended')).toBeTruthy();
     expect(screen.queryByText('ABCD EFGH IJKL MNOP')).toBeNull();
-    expect(screen.getByLabelText<HTMLInputElement>('Password').value).toBe('');
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Back to sign in' }).getAttribute('href')).toBe(
+      '/sign-in',
+    );
+  });
+
+  it('says so when wrong codes paused two-step sign-in', async () => {
+    call.mockResolvedValueOnce(started).mockResolvedValueOnce(fail('second-factor.locked'));
+    mount();
+    await enterPassword();
+    await enterCode();
+    expect(await screen.findByText('This setup has ended')).toBeTruthy();
+    expect(screen.getByText(/Two-step sign-in is paused for 24 hours/)).toBeTruthy();
   });
 });

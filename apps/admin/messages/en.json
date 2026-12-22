@@ -818,8 +818,14 @@
       "rejected": {
         "body": "It may have expired or already been used. Sign in again and we'll send a new one."
       },
+      "step": "Step {current} of {total}",
+      "ended": {
+        "title": "This setup has ended",
+        "body": "There were too many wrong codes, or the time ran out. Sign in again and we'll email you a new link."
+      },
       "password": {
-        "body": "Enter your password first. Then you'll add a new key to your authenticator app."
+        "title": "Enter your password",
+        "body": "Then you'll add a new key to your authenticator app."
       },
       "secret": { "title": "Add the key to your app" }
     },
@@ -876,8 +882,7 @@
         "locked": "Too many wrong codes. Two-step sign-in is paused for 24 hours. Reset your password to try again sooner."
       },
       "enrol": {
-        "password-incorrect": "That password is incorrect. Check it and try again.",
-        "restart": "That setup key ended. Enter your password to get a new one."
+        "password-incorrect": "That password is incorrect. Check it and try again."
       },
       "access": {
         "denied": "You don't have permission to do that."

@@ -68,9 +68,12 @@ export function SetupKey({
 /** Step 3 of A8: the ten recovery codes, shown once; the checkbox lets the admin go on. */
 export function RecoveryCodes({
   codes: recoveryCodes,
+  step,
   onDone,
 }: {
   readonly codes: readonly string[];
+  /** "Step 3 of 3", above the heading, when the flow counts its steps. */
+  readonly step?: string;
   readonly onDone: () => void;
 }) {
   const t = useTranslations('identity');
@@ -99,6 +102,7 @@ export function RecoveryCodes({
 
   return (
     <div className="flex flex-col gap-5">
+      {step === undefined ? null : <p className="text-sm text-fg-muted">{step}</p>}
       <FocusHeading>{t('accept.codes.title')}</FocusHeading>
       <p className="text-fg-secondary">{t('accept.codes.body')}</p>
       <ul
