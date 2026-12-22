@@ -550,7 +550,13 @@ export function sessionUpstreamHeaders(
   }
   const cookie = upstreamCookie(request.headers.get('cookie'), host.marketId, scope);
   if (cookie !== null) headers.set('cookie', cookie);
-  if (scope === 'engagement' && personalizationAccepted(request.headers.get('cookie'))) {
+  // Global Privacy Control wins over the cookie bar: no consent goes with it (the API records
+  // nothing under Sec-GPC: 1 either; this is the second layer).
+  if (
+    scope === 'engagement' &&
+    request.headers.get('sec-gpc') !== '1' &&
+    personalizationAccepted(request.headers.get('cookie'))
+  ) {
     headers.set(ENGAGEMENT_CONSENT, 'granted');
   }
   if (scope === 'assistant') {

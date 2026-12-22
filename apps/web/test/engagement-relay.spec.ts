@@ -130,6 +130,8 @@ describe.each(MARKETS)('engagement events relay in $marketId', (market) => {
       silent,
     );
     expect(calls[0]!.headers.get('sec-gpc')).toBe('1');
+    // And no consent goes with it, whatever sf-consent says.
+    expect(calls[0]!.headers.has('engagement-consent')).toBe(false);
   });
 
   it('refuses another site (CSRF), sending nothing', async () => {

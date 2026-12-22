@@ -1,9 +1,30 @@
 import { describe, expect, it, vi } from 'vitest';
+import type * as ConfigModule from '../src/storefront/config.ts';
 
+const request = vi.hoisted(() => ({
+  cookies: [] as { name: string; value: string }[],
+  headers: {},
+  live: true,
+}));
 vi.mock('server-only', () => ({}));
-vi.mock('next/headers', () => ({ cookies: vi.fn(), headers: vi.fn() }));
+vi.mock('next/headers', () => ({
+  cookies: () =>
+    Promise.resolve({
+      get: (name: string) => request.cookies.find((c) => c.name === name),
+      getAll: () => request.cookies,
+    }),
+  headers: () => Promise.resolve(new Headers(request.headers)),
+}));
+vi.mock('../src/storefront/config.ts', async (actual) => {
+  const real = await actual<typeof ConfigModule>();
+  const config = real.parseStorefrontApiConfig({
+    API_BASE_URL: 'http://localhost:3000',
+    STOREFRONT_HOSTS: 'http://storefront.localhost:3003=AU',
+  });
+  return { ...real, storefrontApiConfig: () => (request.live ? config : null) };
+});
 
-const { personalCookieHeader, personalReadAllowed, personalShowcaseOf } =
+const { personalCookieHeader, personalPlaceExpected, personalReadAllowed, personalShowcaseOf } =
   await import('../src/storefront/personal-showcase.ts');
 const { showcasesOf } = await import('../src/storefront/showcase-source.ts');
 
@@ -97,5 +118,34 @@ describe('the personal read', () => {
       personalShowcaseOf(filled, '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a00', LOOKUPS, null, 0),
     ).toBeNull();
     expect(personalShowcaseOf('not json', ID, LOOKUPS, null, 0)).toBeNull();
+  });
+});
+
+describe('whether the page keeps a place', () => {
+  const set = (cookies: Record<string, string>, headers: Record<string, string> = {}) => {
+    request.cookies = Object.entries(cookies).map(([name, value]) => ({ name, value }));
+    request.headers = { host: 'storefront.localhost:3003', ...headers };
+    request.live = true;
+  };
+
+  it('keeps one for a consenting buyer with a session or behaviour cookie', async () => {
+    set({ 'sf-consent': 'v2.p1.a0', '__Host-engagement-guest-AU': 'g' });
+    expect(await personalPlaceExpected()).toBe(true);
+    set({ 'sf-consent': 'v2.p1.a0', '__Host-session-customer-AU': 's' });
+    expect(await personalPlaceExpected()).toBe(true);
+  });
+
+  it('keeps none without consent, with GPC, without a cookie, off live or on another host', async () => {
+    set({ 'sf-consent': 'v2.p0.a0', '__Host-engagement-guest-AU': 'g' });
+    expect(await personalPlaceExpected()).toBe(false);
+    set({ 'sf-consent': 'v2.p1.a0', '__Host-engagement-guest-AU': 'g' }, { 'sec-gpc': '1' });
+    expect(await personalPlaceExpected()).toBe(false);
+    set({ 'sf-consent': 'v2.p1.a0', '__Host-cart-guest-AU': 'c' });
+    expect(await personalPlaceExpected()).toBe(false);
+    set({ 'sf-consent': 'v2.p1.a0', '__Host-engagement-guest-AU': 'g' }, { host: 'evil.example' });
+    expect(await personalPlaceExpected()).toBe(false);
+    set({ 'sf-consent': 'v2.p1.a0', '__Host-engagement-guest-AU': 'g' });
+    request.live = false;
+    expect(await personalPlaceExpected()).toBe(false);
   });
 });

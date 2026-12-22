@@ -11,19 +11,13 @@ async function Filled({ view }: { readonly view: ShowcaseView }) {
 /**
  * A personal showcase (for you, recently viewed): its cards are this buyer's, read on the server
  * while the page streams. A buyer who may get cards (Personalization accepted, no Global Privacy
- * Control, a session or behaviour cookie) sees its head with the place of one row kept while they
- * load, so the page does not jump; anyone else gets no place at all and no read.
+ * Control, a session or behaviour cookie) gets the place of the section kept (an empty block, no title, so
+ * nothing appears and vanishes) while they load, so the page does not jump; anyone else gets no place at all and no read.
  */
 export async function PersonalShowcase({ view }: { readonly view: ShowcaseView }) {
   if (!(await personalPlaceExpected())) return null;
   return (
-    <Suspense
-      fallback={
-        <div className="sc-wait" aria-busy="true">
-          <ShowcaseSection view={view} />
-        </div>
-      }
-    >
+    <Suspense fallback={<div className="sc-wait" aria-hidden="true" />}>
       <Filled view={view} />
     </Suspense>
   );
