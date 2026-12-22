@@ -3,9 +3,10 @@ import {
   showcaseTextColourOf,
   type ShowcaseConfig,
   type ShowcaseContent,
-  type ShowcaseProductSource,
+  type ShowcaseSource,
 } from '../../storefront';
 import type { BuiltProductShowcase, ShowcaseProductItem } from './showcase-products';
+import type { BuiltTileShowcase, ShowcaseTile } from './showcase-tiles';
 
 /**
  * What the buyer site draws of one showcase: how it looks (from the live version) and its items.
@@ -23,7 +24,7 @@ export interface ShowcaseView {
    * The source actually shown, for the automatic title and the automatic "Show all" link: its
    * kind and, where it has one, the window or the category, brand or seller id.
    */
-  readonly source: ShowcaseProductSource;
+  readonly source: ShowcaseSource;
   readonly icon: ShowcaseConfig['icon'];
   readonly showAll: ShowcaseConfig['showAll'];
   readonly layout: ShowcaseConfig['layout'];
@@ -37,7 +38,10 @@ export interface ShowcaseView {
   readonly card: ShowcaseConfig['card'];
   readonly devices: ShowcaseConfig['devices'];
   readonly ranked: boolean;
+  /** Product content: the product cards; empty for brand and category content. */
   readonly items: readonly ShowcaseProductItem[];
+  /** Brand and category content: the tiles; empty for product content. */
+  readonly tiles: readonly ShowcaseTile[];
 }
 
 /** The view of a built product showcase that is shown (never one that is hidden). */
@@ -54,7 +58,7 @@ export function showcaseViewOf(
     from: built.from,
     title: onFallback ? (config.fallback?.title ?? null) : config.title,
     subtitle: onFallback ? null : config.subtitle,
-    source: (onFallback ? config.fallback.source : config.source) as ShowcaseProductSource,
+    source: onFallback ? config.fallback.source : config.source,
     icon: config.icon,
     showAll: onFallback ? { kind: 'auto' } : config.showAll,
     layout: config.layout,
@@ -68,5 +72,38 @@ export function showcaseViewOf(
     devices: config.devices,
     ranked: built.ranked,
     items: built.items,
+    tiles: [],
+  };
+}
+
+/** The view of a built brand or category showcase that is shown. */
+export function tileShowcaseViewOf(
+  id: Id<'StorefrontShowcase'>,
+  content: 'brand' | 'category',
+  config: ShowcaseConfig,
+  built: BuiltTileShowcase,
+): ShowcaseView {
+  const colour = config.colour;
+  return {
+    id,
+    content,
+    from: 'source',
+    title: config.title,
+    subtitle: config.subtitle,
+    source: config.source,
+    icon: config.icon,
+    showAll: config.showAll,
+    layout: config.layout,
+    rows: config.rows,
+    colour:
+      colour.preset === 'custom'
+        ? { preset: 'custom', background: colour.background, text: showcaseTextColourOf(colour) }
+        : { preset: colour.preset },
+    cardSize: config.cardSize,
+    card: null,
+    devices: config.devices,
+    ranked: false,
+    items: [],
+    tiles: built.tiles,
   };
 }

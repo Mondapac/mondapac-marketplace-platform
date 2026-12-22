@@ -12,7 +12,13 @@ import type { AccessDeclaration } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import type { LiveShowcase, ShowcaseConfig, ShowcaseItems } from '../../storefront';
+import type { ShowcaseBrandCard, ShowcaseCategory } from '../../catalog';
+import type {
+  LiveShowcase,
+  ShowcaseConfig,
+  ShowcaseHealthReport,
+  ShowcaseItems,
+} from '../../storefront';
 import type { OfferHit } from '../domain/offer-document';
 import { parseShowcasesQuery, SHOWCASE_CACHE_MS } from '../domain/showcase-query';
 import { ConfigSearchPolicy } from '../infrastructure/config-search-policy';
@@ -21,6 +27,7 @@ import type { OfferSearchReader, OfferSearchRequest } from './ports/offer-search
 import type { HitSellUnits, OfferVariantReader } from './ports/offer-variant.reader';
 import type { ShelfDocumentsReader } from './ports/shelf-documents.reader';
 import type { ShelfSources, ShelfSpecial } from './ports/shelf-sources';
+import type { ShowcaseTiles } from './ports/showcase-tiles';
 import type {
   SalesRankPage,
   SalesRanks,
@@ -32,6 +39,7 @@ import type { ShowcaseDependencies } from './showcase-dependencies';
 import { dedupeShowcases, type BuiltProductShowcase } from './showcase-products';
 import { StubCardFacts } from './testing/stub-card-facts';
 import { ListShowcases, type ShowcaseView } from './use-cases/list-showcases.use-case';
+import { CheckShowcaseHealth } from './use-cases/check-showcase-health.use-case';
 import { PreviewShowcase } from './use-cases/preview-showcase.use-case';
 
 // The showcase reads (design v5, sections 5, 7 and 8) in memory, on both Market fixtures: the
@@ -159,6 +167,14 @@ class StubDefinitions implements ShowcaseDefinitions {
       ids.flatMap((wanted) => this.live_.filter((showcase) => showcase.id === wanted)),
     );
   }
+  allLive() {
+    return Promise.resolve(this.failing ? null : this.live_);
+  }
+  recorded: ShowcaseHealthReport[][] = [];
+  recordHealth(_context: CallContext, reports: readonly ShowcaseHealthReport[]) {
+    this.recorded.push([...reports]);
+    return Promise.resolve(reports.length);
+  }
 }
 
 class StubDocuments implements ShowcaseDocumentsReader {
@@ -188,6 +204,35 @@ class StubDocuments implements ShowcaseDocumentsReader {
         productIds.flatMap((p) => (this.stars.has(p) ? [[p, this.stars.get(p)!] as const] : [])),
       ),
     );
+  }
+}
+
+/** Catalog's brand cards (active, with a live product) and the live public category tree. */
+class StubTiles implements ShowcaseTiles {
+  brands = new Map<string, ShowcaseBrandCard>();
+  brandOf = new Map<Id<'Product'>, Id<'Brand'>>();
+  tree: ShowcaseCategory[] = [];
+  failing = false;
+  readonly asked: (readonly string[])[] = [];
+  brandCards(_context: CallContext, brandIds: readonly string[]) {
+    this.asked.push(brandIds);
+    if (this.failing) return Promise.resolve(null);
+    return Promise.resolve(
+      brandIds.flatMap((b) => (this.brands.has(b) ? [this.brands.get(b)!] : [])),
+    );
+  }
+  brandsOfProducts(_context: CallContext, productIds: readonly Id<'Product'>[]) {
+    if (this.failing) return Promise.resolve(null);
+    return Promise.resolve(
+      new Map(
+        productIds.flatMap((p) =>
+          this.brandOf.has(p) ? [[p, this.brandOf.get(p)!] as const] : [],
+        ),
+      ),
+    );
+  }
+  categories() {
+    return Promise.resolve(this.failing ? null : this.tree);
   }
 }
 
@@ -249,6 +294,7 @@ describe.each([
   let wasEligible: Set<Id<'Variant'>>;
   let brandProducts: Id<'Product'>[];
   let cards: StubCardFacts;
+  let tiles: StubTiles;
   let deps: ShowcaseDependencies;
 
   const price = (amount: bigint, inStock = true): HitSellUnits => ({
@@ -277,6 +323,7 @@ describe.each([
     wasEligible = new Set();
     brandProducts = [];
     cards = new StubCardFacts();
+    tiles = new StubTiles();
     const brands: BrandProducts = {
       productIdsOf: () => Promise.resolve({ productIds: [], truncated: false }),
       productIdsOfBrand: () => Promise.resolve({ productIds: brandProducts, truncated: false }),
@@ -310,6 +357,7 @@ describe.each([
       ranks,
       brands,
       documents,
+      tiles,
       cache: new ShowcaseCache(),
       clock,
     };
@@ -406,6 +454,18 @@ describe.each([
       config: {},
     });
     expect(denied).toEqual({ ok: false, error: { code: 'access.unauthenticated' } });
+  });
+
+  it("answers the API clock and the Market's time zone with the showcases", async () => {
+    const result = await new ListShowcases(gate, deps).execute(anonymous, { ids: SHOWCASE_1 });
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        now: T0,
+        timeZone: markets.get(market.marketId).timezone,
+        showcases: [],
+      },
+    });
   });
 
   it('builds a showcase from its live version, re-checked, newest first, cut to its count', async () => {
@@ -709,9 +769,9 @@ describe.each([
     const preview = new PreviewShowcase(gate, deps);
     const bad = await preview.execute(editor, { content: 'product', config: { layout: 'nope' } });
     expect(bad.ok).toBe(false);
-    expect(await preview.execute(editor, { content: 'brand', config: {} })).toEqual({
+    expect(await preview.execute(editor, { content: 'shop', config: {} })).toEqual({
       ok: false,
-      error: { code: 'validation.failed', fields: [{ path: 'content', code: 'not-supported' }] },
+      error: { code: 'validation.failed', fields: [{ path: 'content', code: 'value' }] },
     });
     const result = await preview.execute(editor, {
       content: 'product',
@@ -724,5 +784,271 @@ describe.each([
       offer(3),
     ]);
     expect(deps.cache.size()).toBe(0);
+  });
+  const brand = (n: number) => id<'Brand'>(0xb00 + n);
+  const brandCard = (n: number): ShowcaseBrandCard => ({
+    id: brand(n),
+    slug: `brand-${n}`,
+    name: `Brand ${n}`,
+    logoImageId: n % 2 === 0 ? null : `logo-${n}`,
+    logoAlt: n % 2 === 0 ? null : `Brand ${n} logo`,
+  });
+  const category = (n: number, extra: Partial<ShowcaseCategory> = {}): ShowcaseCategory => ({
+    id: id<'Category'>(0xc00 + n),
+    parentId: null,
+    slug: `category-${n}`,
+    name: `Category ${n}`,
+    depth: 0,
+    position: n,
+    imageUrl: n === 1 ? 'https://cdn.example/c1.webp' : null,
+    hasLiveProducts: true,
+    ...extra,
+  });
+  const tileConfig = (
+    content: 'brand' | 'category',
+    overrides: Partial<ShowcaseConfig> = {},
+  ): ShowcaseConfig =>
+    config({
+      source: { kind: 'chosen' },
+      filters: null,
+      layout: 'tile-row',
+      card: null,
+      limit: content === 'category' ? 8 : 12,
+      minimum: 2,
+      ...overrides,
+    });
+  const tileIds = (view: ShowcaseView | undefined) => view?.tiles.map((tile) => tile.id);
+
+  it('shows chosen brands in the admin order, only active ones with a live product, as logo tiles', async () => {
+    [1, 2, 3].forEach((n) => tiles.brands.set(brand(n), brandCard(n)));
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        tileConfig('brand', { title: 'Brands we love' }),
+        {
+          chosen: [brand(3), brand(9), brand(1), brand(2)],
+        },
+        { content: 'brand' },
+      ),
+    ];
+
+    const [view] = await list({ ids: SHOWCASE_1 });
+
+    expect(view?.content).toBe('brand');
+    expect(view?.card).toBeNull();
+    expect(view?.items).toEqual([]);
+    expect(view?.source).toEqual({ kind: 'chosen' });
+    expect(tileIds(view)).toEqual([brand(3), brand(1), brand(2)]);
+    expect(view?.tiles[1]).toEqual({
+      id: brand(1),
+      slug: 'brand-1',
+      name: 'Brand 1',
+      logoImageId: 'logo-1',
+      logoAlt: 'Brand 1 logo',
+      imageUrl: null,
+    });
+  });
+
+  it('ranks best-selling brands by their products in the first 100 ranks, a tie by the best rank', async () => {
+    documentsFor(1, 2, 3, 4, 5, 6);
+    hidden.add(offer(6));
+    // Brand 1: products 3 and 5; brand 2: products 1 and 4 (best rank 0); brand 3: product 2;
+    // product 6 (brand 4) is not visible, so brand 4 is not counted.
+    tiles.brandOf.set(product(1), brand(2));
+    tiles.brandOf.set(product(2), brand(3));
+    tiles.brandOf.set(product(3), brand(1));
+    tiles.brandOf.set(product(4), brand(2));
+    tiles.brandOf.set(product(5), brand(1));
+    tiles.brandOf.set(product(6), brand(4));
+    [1, 2, 3, 4].forEach((n) => tiles.brands.set(brand(n), brandCard(n)));
+    ranks.ranked.set('7d', [offer(1), offer(6), offer(2), offer(3), offer(4), offer(5)]);
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        tileConfig('brand', { source: { kind: 'bestselling', window: '7d' } }),
+        {},
+        { content: 'brand' },
+      ),
+    ];
+
+    const [view] = await list({ ids: SHOWCASE_1 });
+
+    expect(tileIds(view)).toEqual([brand(2), brand(1), brand(3)]);
+    expect(ranks.pages).toEqual([{ period: '7d', afterRank: 0, limit: 100 }]);
+    expect(view?.ranked).toBe(false);
+  });
+
+  it('hides a brand or category showcase under its minimum, with no fallback', async () => {
+    tiles.brands.set(brand(1), brandCard(1));
+    tiles.tree = [category(1), category(2, { hasLiveProducts: false })];
+    definitions.live_ = [
+      live(SHOWCASE_1, tileConfig('brand'), { chosen: [brand(1), brand(2)] }, { content: 'brand' }),
+      live(
+        SHOWCASE_2,
+        tileConfig('category'),
+        { chosen: [category(1).id, category(2).id] },
+        { content: 'category' },
+      ),
+    ];
+
+    expect(await list({ ids: `${SHOWCASE_1},${SHOWCASE_2}` })).toEqual([]);
+  });
+
+  it('shows chosen categories with live products, and subcategories in the tree order', async () => {
+    const parent = category(1);
+    tiles.tree = [
+      parent,
+      category(2),
+      category(3, { parentId: parent.id, position: 2 }),
+      category(4, { parentId: parent.id, position: 1 }),
+      category(5, { parentId: parent.id, position: 0, hasLiveProducts: false }),
+      category(6, { parentId: parent.id, position: 3 }),
+    ];
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        tileConfig('category'),
+        { chosen: [category(2).id, category(5).id, parent.id] },
+        { content: 'category' },
+      ),
+      live(
+        SHOWCASE_2,
+        tileConfig('category', {
+          source: { kind: 'subcategories', categoryId: parent.id },
+          layout: 'grid',
+          limit: 2,
+        }),
+        {},
+        { content: 'category' },
+      ),
+    ];
+
+    const [chosen, subcategories] = await list({ ids: `${SHOWCASE_1},${SHOWCASE_2}` });
+
+    expect(tileIds(chosen)).toEqual([category(2).id, parent.id]);
+    expect(chosen?.tiles[1]).toEqual({
+      id: parent.id,
+      slug: 'category-1',
+      name: 'Category 1',
+      logoImageId: null,
+      logoAlt: null,
+      imageUrl: 'https://cdn.example/c1.webp',
+    });
+    expect(tileIds(subcategories)).toEqual([category(4).id, category(3).id]);
+  });
+
+  it('ranks best-selling categories by their products in the window, never filled', async () => {
+    const [c1, c2, c3] = [category(1), category(2), category(3)];
+    tiles.tree = [c1, c2, c3, category(4)];
+    shelves.documents = [
+      hit(1, { categories: [c2.id] }),
+      hit(2, { categories: [c1.id, c2.id] }),
+      hit(3, { categories: [c3.id] }),
+    ];
+    ranks.ranked.set('30d', [offer(3), offer(1), offer(2)]);
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        tileConfig('category', { source: { kind: 'bestselling', window: '30d' } }),
+        {},
+        { content: 'category' },
+      ),
+    ];
+
+    const [view] = await list({ ids: SHOWCASE_1 });
+
+    expect(tileIds(view)).toEqual([c2.id, c3.id, c1.id]);
+  });
+
+  it('leaves out a tile showcase whose catalog read fails, and previews brand content', async () => {
+    tiles.brands.set(brand(1), brandCard(1));
+    tiles.brands.set(brand(2), brandCard(2));
+    tiles.failing = true;
+    definitions.live_ = [
+      live(SHOWCASE_1, tileConfig('brand'), { chosen: [brand(1), brand(2)] }, { content: 'brand' }),
+    ];
+    expect(await list({ ids: SHOWCASE_1 })).toEqual([]);
+    expect(deps.cache.size()).toBe(0);
+
+    tiles.failing = false;
+    const preview = new PreviewShowcase(gate, deps);
+    const result = await preview.execute(editor, {
+      content: 'brand',
+      config: { source: { kind: 'chosen' }, layout: 'tile-row', minimum: 2 },
+      chosen: [brand(2), brand(1)],
+    });
+    expect(result.ok && result.value.from).toBe('source');
+    expect(result.ok && tileIds(result.value.showcase ?? undefined)).toEqual([brand(2), brand(1)]);
+    expect(deps.cache.size()).toBe(0);
+  });
+  it('checks every live showcase under the system actor and records source, fallback or hidden', async () => {
+    const system = testCallContext(market, 'system', 'showcase-health-abcd');
+    documentsFor(1, 2, 3);
+    tiles.brands.set(brand(1), brandCard(1));
+    tiles.brands.set(brand(2), brandCard(2));
+    ranks.ranked.set('7d', [offer(1)]);
+    const S = (n: number) => id<'StorefrontShowcase'>(0x5e0 + n);
+    definitions.live_ = [
+      live(S(1), config()),
+      live(
+        S(2),
+        config({
+          source: { kind: 'bestsellers', window: '7d' },
+          layout: 'ranked-list',
+          fallback: { source: { kind: 'new-arrivals' }, title: null },
+        }),
+      ),
+      live(S(3), config({ source: { kind: 'bestsellers', window: '30d' } })),
+      live(S(4), config({ source: { kind: 'page-context' } })),
+      live(S(5), tileConfig('brand'), { chosen: [brand(1), brand(2)] }, { content: 'brand' }),
+      live(
+        S(6),
+        config({ source: { kind: 'category', categoryId: CATEGORY, includeSubcategories: true } }),
+      ),
+    ];
+    deps = {
+      ...deps,
+      categories: {
+        subtreeOf: (_context: CallContext, categoryId: Id<'Category'>) =>
+          Promise.resolve(categoryId === CATEGORY ? null : [categoryId]),
+      },
+    };
+
+    expect(await new CheckShowcaseHealth(gate, deps).execute(anonymous, {})).toEqual({
+      ok: false,
+      error: { code: 'access.denied' },
+    });
+    const result = await new CheckShowcaseHealth(gate, deps).execute(system, {});
+
+    expect(result).toEqual({
+      ok: true,
+      value: { checked: 5, skipped: 1, fallback: 1, hidden: 2, recorded: 5 },
+    });
+    const report = (n: number) => definitions.recorded[0]?.find((row) => row.showcaseId === S(n));
+    expect(report(1)).toEqual({
+      showcaseId: S(1),
+      versionId: id<'StorefrontShowcaseVersion'>(0x7e0),
+      stateCounter: 1,
+      shown: 'source',
+      reason: null,
+      itemCount: 3,
+    });
+    expect(report(2)).toMatchObject({ shown: 'fallback', reason: null, itemCount: 3 });
+    expect(report(3)).toMatchObject({ shown: 'hidden', reason: 'too-few', itemCount: 0 });
+    expect(report(4)).toBeUndefined();
+    expect(report(5)).toMatchObject({ shown: 'source', reason: null, itemCount: 2 });
+    expect(report(6)).toMatchObject({
+      shown: 'hidden',
+      reason: 'source-unavailable',
+      itemCount: 0,
+    });
+    // No cards are read for the check, and nothing is cached.
+    expect(deps.cache.size()).toBe(0);
+
+    definitions.failing = true;
+    expect(await new CheckShowcaseHealth(gate, deps).execute(system, {})).toEqual({
+      ok: false,
+      error: { code: 'search.unavailable' },
+    });
   });
 });

@@ -66,6 +66,8 @@ describe.each(TEST_MARKETS)('publishedProductImages in market %s', (code) => {
     dietFacts: undefined as never,
     dietFactsSystem: undefined as never,
     brandProductIds: undefined as never,
+    showcaseBrands: undefined as never,
+    showcaseBrandsSystem: undefined as never,
     publishedProduct: undefined as never,
     publishedProductImages: new PublishedProductImagesQuery(gate, {
       unitOfWork,

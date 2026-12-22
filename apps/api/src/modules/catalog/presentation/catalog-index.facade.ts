@@ -5,6 +5,8 @@ import type { SearchIndexStampQuery } from '../application/use-cases/search-inde
 import type { PublishedOfferIdsQuery } from '../application/use-cases/published-offer-ids.use-case';
 import type { CategoryTreeQuery } from '../application/use-cases/category-tree.use-case';
 import type { CategoryTreeSystemQuery } from '../application/use-cases/category-tree-system.use-case';
+import type { PublicCategoryTreeQuery } from '../application/use-cases/public-category-tree.use-case';
+import type { PublicCategoryTreeSystemQuery } from '../application/use-cases/public-category-tree-system.use-case';
 import type {
   CatalogBatchTooLarge,
   CatalogIndexFacade,
@@ -12,12 +14,16 @@ import type {
   CatalogValidationFailed,
   OfferSearchFactsMap,
   PublishedOfferIdsInput,
+  ShowcaseCategory,
 } from '../contracts';
 
 /** The `anonymous` / `system` pair behind {@link CatalogIndexFacade.categoryTree}. */
 export interface CategoryTreePair {
   readonly tree: CategoryTreeQuery;
   readonly treeSystem: CategoryTreeSystemQuery;
+  /** The public tree pair behind {@link CatalogIndexFacade.showcaseCategories}. */
+  readonly publicTree: PublicCategoryTreeQuery;
+  readonly publicTreeSystem: PublicCategoryTreeSystemQuery;
 }
 
 /**
@@ -73,6 +79,36 @@ export class CatalogIndexFacadeImplementation implements CatalogIndexFacade {
         name,
         depth,
       })),
+    } as const;
+  }
+
+  async showcaseCategories(
+    context: CallContext,
+    locale?: string,
+  ): Promise<
+    Result<readonly ShowcaseCategory[], { readonly code: 'catalog.categories-unavailable' }>
+  > {
+    const useCase =
+      context.actor.kind === 'system'
+        ? this.categories.publicTreeSystem
+        : this.categories.publicTree;
+    const result = await useCase.execute(context, locale === undefined ? {} : { locale });
+    if (!result.ok)
+      return { ok: false, error: { code: 'catalog.categories-unavailable' } } as const;
+    return {
+      ok: true,
+      value: result.value.categories.map(
+        ({ id, parentId, slug, name, depth, position, imageUrl, hasLiveProducts }) => ({
+          id,
+          parentId,
+          slug,
+          name,
+          depth,
+          position,
+          imageUrl,
+          hasLiveProducts,
+        }),
+      ),
     } as const;
   }
 }

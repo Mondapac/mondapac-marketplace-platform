@@ -32,8 +32,12 @@ export class FacadeBrandProducts implements BrandProducts {
     readonly truncated: boolean;
   } | null> {
     try {
-      const result = await this.catalog.brandProductIdsById(context, brandId);
-      return result.ok ? result.value : null;
+      // The showcase pair, so search's health job (the system actor) reads it too.
+      const result = await this.catalog.showcaseBrands(context, {
+        kind: 'brand-products',
+        brandId,
+      });
+      return result.ok && result.value.kind === 'brand-products' ? result.value.products : null;
     } catch {
       return null;
     }

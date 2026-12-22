@@ -297,6 +297,37 @@ export interface BrandProductIds {
   readonly truncated: boolean;
 }
 
+/** The most brand ids one {@link CatalogFacade.showcaseBrands} `cards` call takes. */
+export const MAX_SHOWCASE_BRAND_CARDS = 24;
+/** The most product ids one {@link CatalogFacade.showcaseBrands} `product-brands` call takes. */
+export const MAX_SHOWCASE_BRAND_PRODUCTS = 200;
+
+/** A brand tile of a storefront showcase: what a buyer sees of an active brand. */
+export interface ShowcaseBrandCard {
+  readonly id: Id<'Brand'>;
+  readonly slug: string;
+  readonly name: string;
+  readonly logoImageId: string | null;
+  readonly logoAlt: string | null;
+}
+
+/**
+ * The brand reads of a storefront showcase (showcases phase 1): `cards` the active brands among
+ * the ids that have a live product in the Market, in the asked order; `product-brands` the active
+ * brand of each live product; `brand-products` the live products of one active brand (like
+ * {@link CatalogFacade.brandProductIdsById}). Ids that are malformed, unknown, not active or
+ * without live products are absent, never an error.
+ */
+export type ShowcaseBrandsInput =
+  | { readonly kind: 'cards'; readonly brandIds: readonly string[] }
+  | { readonly kind: 'product-brands'; readonly productIds: readonly Id<'Product'>[] }
+  | { readonly kind: 'brand-products'; readonly brandId: string };
+
+export type ShowcaseBrandsAnswer =
+  | { readonly kind: 'cards'; readonly brands: readonly ShowcaseBrandCard[] }
+  | { readonly kind: 'product-brands'; readonly brands: ReadonlyMap<Id<'Product'>, Id<'Brand'>> }
+  | { readonly kind: 'brand-products'; readonly products: BrandProductIds };
+
 /** The most photos a product page shows (the library limit of a product is the same). */
 export const MAX_PUBLISHED_IMAGES = 8;
 
@@ -556,6 +587,17 @@ export interface CatalogFacade {
     context: CallContext,
     brandId: string,
   ): Promise<Result<BrandProductIds, AccessDenied | CatalogValidationFailed>>;
+
+  /**
+   * The brand reads of a storefront showcase ({@link ShowcaseBrandsInput}). An `anonymous` /
+   * `system` pair: a request reaches `catalog.showcase-brands`, the system actor (search's showcase
+   * health job) its twin `catalog.showcase-brands-system`; the answer is the same. Ids only and
+   * public brand fields. In-process only.
+   */
+  showcaseBrands(
+    context: CallContext,
+    input: ShowcaseBrandsInput,
+  ): Promise<Result<ShowcaseBrandsAnswer, AccessDenied | CatalogValidationFailed>>;
 
   /**
    * The photos of each requested product's PUBLISHED revision, in the revision's order, at most

@@ -1,5 +1,5 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { LiveShowcase } from '../../../storefront';
 import {
@@ -7,16 +7,21 @@ import {
   SHOWCASE_CACHE_MS,
   type ShowcasesRequest,
 } from '../../domain/showcase-query';
-import { showcaseViewOf, type ShowcaseView } from '../showcase-answer';
+import { showcaseViewOf, tileShowcaseViewOf, type ShowcaseView } from '../showcase-answer';
 import type { ShowcaseDependencies } from '../showcase-dependencies';
 import {
   buildProductShowcase,
   dedupeShowcases,
   type BuiltProductShowcase,
 } from '../showcase-products';
+import { buildTileShowcase, type BuiltTileShowcase } from '../showcase-tiles';
 import type { ShelfFailure } from './list-bestsellers.use-case';
 
 export interface ShowcasesPage {
+  /** The API's clock when the answer was made: the buyer site counts special timers from it. */
+  readonly now: Temporal.Instant;
+  /** The Market's IANA time zone: the buyer site writes end dates in it. */
+  readonly timeZone: string;
   /** The shown showcases, in the order asked; a hidden or not-live one is simply absent. */
   readonly showcases: readonly ShowcaseView[];
 }
@@ -41,7 +46,8 @@ const usesPage = (showcase: LiveShowcase): boolean =>
  * special or window end; the page de-duplication runs after the cache, in the order asked, so a
  * cached answer does not depend on the page. A showcase whose source cannot be read is left out
  * and not cached; if storefront cannot answer, the whole request is `search.unavailable`.
- * Brand and category showcases are not answered yet (showcases phase 1, PR 3b).
+ * Brand and category showcases answer tiles (catalog's active brands and live categories) with
+ * no fallback and no de-duplication; they are cached the same way under the showcase part.
  */
 export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, ShelfFailure> {
   static override readonly access: AccessDeclaration = {
@@ -67,21 +73,62 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
     if (live === null) return err({ code: 'search.unavailable' });
 
     const products = live.filter((showcase) => showcase.content === 'product');
-    const built = await Promise.all(
-      products.map((showcase) => this.productsOf(context, showcase, pageCategoryId)),
-    );
+    const [built, tiles] = await Promise.all([
+      Promise.all(products.map((showcase) => this.productsOf(context, showcase, pageCategoryId))),
+      Promise.all(live.map((showcase) => this.tilesOf(context, showcase))),
+    ]);
     const deduped = dedupeShowcases(built);
-    const showcases = products.flatMap((showcase, index) => {
+    const viewOf = new Map<Id<'StorefrontShowcase'>, ShowcaseView>();
+    products.forEach((showcase, index) => {
       const answer = deduped[index];
-      if (answer === null || answer === undefined || answer.from === 'none') return [];
-      return [
-        showcaseViewOf(showcase.id, showcase.config, {
-          ...answer,
-          from: answer.from,
-        }),
-      ];
+      if (answer === null || answer === undefined || answer.from === 'none') return;
+      viewOf.set(
+        showcase.id,
+        showcaseViewOf(showcase.id, showcase.config, { ...answer, from: answer.from }),
+      );
     });
-    return ok({ showcases });
+    live.forEach((showcase, index) => {
+      const answer = tiles[index];
+      if (showcase.content === 'product' || answer === null || answer === undefined) return;
+      if (answer.from === 'none') return;
+      viewOf.set(
+        showcase.id,
+        tileShowcaseViewOf(showcase.id, showcase.content, showcase.config, answer),
+      );
+    });
+    const showcases = live.flatMap((showcase) => {
+      const view = viewOf.get(showcase.id);
+      return view === undefined ? [] : [view];
+    });
+    return ok({
+      now: this.deps.clock.now(),
+      timeZone: this.deps.policy.settings(context.market).timeZone,
+      showcases,
+    });
+  }
+
+  /** A brand or category showcase's tiles, from the cache or built now; null for products. */
+  private async tilesOf(
+    context: CallContext,
+    showcase: LiveShowcase,
+  ): Promise<BuiltTileShowcase | null> {
+    if (showcase.content === 'product') return null;
+    const key = `${showcase.id}:${showcase.versionId}:${showcase.stateCounter}:*`;
+    const started = this.deps.clock.now().epochMilliseconds;
+    const cached = this.deps.cache.get<BuiltTileShowcase>(context.market, 'showcase', key, started);
+    if (cached !== undefined) return cached;
+    const built = await buildTileShowcase(this.deps, context, {
+      content: showcase.content,
+      config: showcase.config,
+      items: showcase.items,
+    });
+    if (built === null) return null;
+    const ends = [
+      started + SHOWCASE_CACHE_MS,
+      ...(showcase.endsAt === null ? [] : [showcase.endsAt.epochMilliseconds]),
+    ];
+    this.deps.cache.set(context.market, 'showcase', key, built, Math.min(...ends), started);
+    return built;
   }
 
   /** One showcase's answer, from the cache or built now (and cached when it could be built). */

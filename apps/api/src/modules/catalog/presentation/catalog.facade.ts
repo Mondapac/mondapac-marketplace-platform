@@ -14,6 +14,8 @@ import type { DietFactsQuery } from '../application/use-cases/diet-facts.use-cas
 import type { DietFactsSystemQuery } from '../application/use-cases/diet-facts-system.use-case';
 import type { PublishedProductQuery } from '../application/use-cases/published-product.use-case';
 import type { BrandProductIdsQuery } from '../application/use-cases/brand-product-ids.use-case';
+import type { ShowcaseBrandsQuery } from '../application/use-cases/showcase-brands.use-case';
+import type { ShowcaseBrandsSystemQuery } from '../application/use-cases/showcase-brands-system.use-case';
 import type { PublishedProductImagesQuery } from '../application/use-cases/published-product-images.use-case';
 import type { PendingProductRevisionsQuery } from '../application/use-cases/pending-product-revisions.use-case';
 import type { ProductsForLinkingQuery } from '../application/use-cases/products-for-linking.use-case';
@@ -35,6 +37,8 @@ import type {
   PublishedProduct,
   SellUnitKey,
   SellUnitLabelsMap,
+  ShowcaseBrandsAnswer,
+  ShowcaseBrandsInput,
   OfferShippingSafety,
 } from '../contracts/catalog.facade';
 
@@ -54,6 +58,8 @@ export interface CatalogFacadeUseCases {
   readonly dietFactsSystem: DietFactsSystemQuery;
   readonly publishedProduct: PublishedProductQuery;
   readonly brandProductIds: BrandProductIdsQuery;
+  readonly showcaseBrands: ShowcaseBrandsQuery;
+  readonly showcaseBrandsSystem: ShowcaseBrandsSystemQuery;
   readonly publishedProductImages: PublishedProductImagesQuery;
   readonly pendingProductRevisions: PendingProductRevisionsQuery;
   readonly sellerProductOwners: SellerProductOwnersQuery;
@@ -198,6 +204,18 @@ export class CatalogFacadeImplementation implements CatalogFacade {
     brandId: string,
   ): Promise<Result<BrandProductIds, AccessDenied | CatalogValidationFailed>> {
     return this.useCases.brandProductIds.execute(context, { brandId });
+  }
+
+  showcaseBrands(
+    context: CallContext,
+    input: ShowcaseBrandsInput,
+  ): Promise<Result<ShowcaseBrandsAnswer, AccessDenied | CatalogValidationFailed>> {
+    // The one decision of the facade: which of the pair. The gate still checks the rule.
+    const useCase =
+      context.actor.kind === 'system'
+        ? this.useCases.showcaseBrandsSystem
+        : this.useCases.showcaseBrands;
+    return useCase.execute(context, input);
   }
 
   publishedProductImages(

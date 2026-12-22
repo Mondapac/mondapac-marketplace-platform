@@ -75,11 +75,37 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
         pinned: true,
       },
     ],
+    tiles: [],
   };
+  const BRAND_VIEW = {
+    ...VIEW,
+    id: id<'StorefrontShowcase'>(0x5c9),
+    content: 'brand',
+    source: { kind: 'chosen' },
+    layout: 'tile-row',
+    card: null,
+    items: [],
+    tiles: [
+      {
+        id: id<'Brand'>(0xb1),
+        slug: 'saffron-co',
+        name: 'Saffron Co',
+        logoImageId: 'logo-1',
+        logoAlt: 'Saffron Co logo',
+        imageUrl: null,
+        status: 'must-not-appear',
+      },
+    ],
+  };
+  const NOW = '2026-12-22T07:30:00Z';
 
   beforeEach(async () => {
     calls = [];
-    next.list = ok({ showcases: [VIEW] });
+    next.list = ok({
+      now: Temporal.Instant.from(NOW),
+      timeZone: 'Australia/Brisbane',
+      showcases: [VIEW, BRAND_VIEW],
+    });
     next.preview = ok({ from: 'none', showcase: null });
     ({ app } = await createTestApp({
       override: (builder) =>
@@ -106,7 +132,11 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
     const shown: Record<string, unknown> = { ...VIEW };
     delete shown['internalName'];
     delete shown['items'];
+    const brandShown: Record<string, unknown> = { ...BRAND_VIEW };
+    delete brandShown['internalName'];
     expect(response.body).toEqual({
+      now: NOW,
+      timeZone: 'Australia/Brisbane',
       showcases: [
         {
           ...shown,
@@ -132,6 +162,19 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
               },
               rank: null,
               rating: null,
+            },
+          ],
+        },
+        {
+          ...brandShown,
+          tiles: [
+            {
+              id: id<'Brand'>(0xb1),
+              slug: 'saffron-co',
+              name: 'Saffron Co',
+              logoImageId: 'logo-1',
+              logoAlt: 'Saffron Co logo',
+              imageUrl: null,
             },
           ],
         },

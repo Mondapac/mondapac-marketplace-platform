@@ -97,6 +97,8 @@ import { PrismaProductRatingRepository } from './prisma-product-rating.repositor
 import { FacadeCategorySubtree } from './facade-category-subtree';
 import { FacadeProductImages } from './facade-product-images';
 import { FacadeBrandProducts } from './facade-brand-products';
+import { FacadeShowcaseTiles } from './facade-showcase-tiles';
+import { SHOWCASE_TILES, type ShowcaseTiles } from '../application/ports/showcase-tiles';
 import { FacadeStoreResolver } from './facade-store-resolver';
 import { PERSONAL_SIGNALS, type PersonalSignals } from '../application/ports/personal-signals';
 import { FacadePersonalSignals } from './facade-personal-signals';
@@ -300,6 +302,12 @@ export const searchProviders: readonly FactoryProvider[] = [
     provide: BRAND_PRODUCTS,
     inject: [CATALOG_FACADE],
     useFactory: (catalog: CatalogFacade): BrandProducts => new FacadeBrandProducts(catalog),
+  },
+  {
+    provide: SHOWCASE_TILES,
+    inject: [CATALOG_FACADE, CATALOG_INDEX_FACADE],
+    useFactory: (catalog: CatalogFacade, index: CatalogIndexFacade): ShowcaseTiles =>
+      new FacadeShowcaseTiles(catalog, index),
   },
   {
     provide: OFFER_SEARCH_INDEX,

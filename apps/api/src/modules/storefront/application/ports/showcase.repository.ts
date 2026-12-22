@@ -93,6 +93,25 @@ export interface ShowcaseUse extends ShowcasePlacementRow {
   readonly pageTitle: string;
 }
 
+/** What a live showcase showed buyers at the last health check (design v5, section 5). */
+export const SHOWCASE_SHOWN = ['source', 'fallback', 'hidden'] as const;
+export type ShowcaseShown = (typeof SHOWCASE_SHOWN)[number];
+export const SHOWCASE_HIDDEN_REASONS = ['too-few', 'source-unavailable'] as const;
+export type ShowcaseHiddenReason = (typeof SHOWCASE_HIDDEN_REASONS)[number];
+
+/** One showcase's row of `storefront.showcase_health`. */
+export interface ShowcaseHealthRow {
+  readonly showcaseId: Id<'StorefrontShowcase'>;
+  /** The live version and state counter that were checked. */
+  readonly versionId: Id<'StorefrontShowcaseVersion'>;
+  readonly stateCounter: number;
+  readonly shown: ShowcaseShown;
+  /** Exactly when hidden. */
+  readonly reason: ShowcaseHiddenReason | null;
+  readonly itemCount: number;
+  readonly checkedAt: Temporal.Instant;
+}
+
 /**
  * The showcases of one Market (`storefront.showcases`, `showcase_versions`,
  * `showcase_version_items`, `showcase_placements`). Every method runs inside the caller's unit of
@@ -193,6 +212,10 @@ export interface ShowcaseRepository {
     rows: readonly ShowcasePlacementRow[],
     nextId: () => string,
   ): Promise<void>;
+  /** The Market's health rows (one per checked showcase). */
+  healthRows(market: MarketContext): Promise<readonly ShowcaseHealthRow[]>;
+  /** Makes the Market's health rows exactly `rows` (search's 15-minute job). */
+  replaceHealth(market: MarketContext, rows: readonly ShowcaseHealthRow[]): Promise<void>;
 }
 
 export const SHOWCASE_REPOSITORY = Symbol('STOREFRONT_SHOWCASE_REPOSITORY');

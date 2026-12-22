@@ -16,6 +16,7 @@ export class ConfigSearchPolicy implements SearchPolicy {
       textSearchConfig: config.search?.textSearchConfig ?? DEFAULT_TEXT_SEARCH_CONFIG,
       locale: config.defaultLocale,
       currency: config.defaultCurrency,
+      timeZone: config.timezone,
       ratingBoost:
         boost === undefined || !boost.enabled
           ? null

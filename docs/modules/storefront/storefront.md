@@ -556,7 +556,22 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   screen reader gets text changing once a minute; at the end the timer leaves and the page refreshes. Percent
   off only from the regular price the API sent (rounded down), "Including GST" always. The old `product-shelf`
   and `category-circles` modules are unchanged. Register: `FE-20261222-showcase-home-*`, `FE-20261222-showcase-answer-server-clock-and-zone`. The timer counts on the server clock (`serverNow`) and writes the end date in the Market zone when the answer carries `now` and `timeZone`; the automatic title is written from the site texts (browse menu).
-
+- Health (phase 1 PR 3, part 2): table `storefront.showcase_health` (migration
+  `20261222060300_storefront_showcase_health`; key Market and showcase; the checked live version and
+  state counter, `shown` source | fallback | hidden, `reason` too-few | source-unavailable exactly
+  when hidden, `item_count` 0 to 24, `checked_at`; the app role may SELECT, INSERT and DELETE, never
+  UPDATE). Search's 15-minute job reads `liveShowcasesToCheck` (`storefront.live-showcases-to-check`,
+  system, every live showcase, oldest first, at most 1000) and calls `recordShowcaseHealth`
+  (`storefront.record-showcase-health`, system): malformed reports are refused whole; a report is kept
+  only while it names the showcase's current live version and state counter; the Market's rows are
+  replaced in one unit, so a showcase no longer reported loses its row. The system actor reads by id
+  through the twin `storefront.view-live-showcases-system`.
+- Admin list: each row has `health` (`shown`, `reason`, `itemCount`, `checkedAt`; null unless the
+  showcase is live and the row names its current version and state counter, so a pause, resume or
+  publish hides a stale row at once), `endsSoon` (live or scheduled, ending within 3 days) and
+  `needsAttention` (hidden or on its fallback at the last check, or ends soon). View
+  `needs-attention` lists those, and `counts['needs-attention']` counts them (a row is also counted
+  in its status view).
 - Admin Showcases list (phase 2 PR 1): `GET storefront/admin/showcases/export` (use case
   `storefront.export-showcases`, key `STOREFRONT_SHOWCASE_READ`) gives the list as CSV or XLSX: the
   chosen `ids` (at most 200; an unknown id refuses the file as not found) or the view, search,
@@ -565,4 +580,4 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   with the filters `content`, `layout`, `used`. The panel page `/content/showcases` (CMS ›
   Showcases) is a super list; its row commands are Publish (a dialog that reads the draft's
   checks and sends the version and `updatedAt` it read), Pause, Resume, Copy and Archive, and its
-  bulk actions are Pause and Archive. The "Needs attention" view comes with the health job.
+  bulk actions are Pause and Archive. The "Needs attention" view is served by the health rows above.

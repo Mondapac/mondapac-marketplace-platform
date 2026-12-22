@@ -278,6 +278,7 @@ import {
   BestSellingOffersQuery,
   type BestSellingOffersDependencies,
 } from './application/use-cases/best-selling-offers.use-case';
+import { SalesRankedOffersSystemQuery } from './application/use-cases/sales-ranked-offers-system.use-case';
 import { OrderingRankingFacadeImplementation } from './presentation/ordering-ranking.facade';
 import { ORDERING_AUDIT_ACTIONS } from './domain/audit';
 import { ORDERING_EVENTS } from './domain/events';
@@ -1147,6 +1148,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ranks: SalesRankedOffersDependencies['ranks'],
       ) => new SalesRankedOffersQuery(gate, { unitOfWork, ranks }),
     },
+    {
+      provide: SalesRankedOffersSystemQuery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, OFFER_SALES_RANK_STORE],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: SalesRankedOffersDependencies['unitOfWork'],
+        ranks: SalesRankedOffersDependencies['ranks'],
+      ) => new SalesRankedOffersSystemQuery(gate, { unitOfWork, ranks }),
+    },
     ...[
       CountLateDeliveries,
       CountPendingRefunds,
@@ -1248,12 +1258,24 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     },
     {
       provide: ORDERING_RANKING_FACADE,
-      inject: [BestSellingOffersQuery, BoughtTogetherQuery, SalesRankedOffersQuery],
+      inject: [
+        BestSellingOffersQuery,
+        BoughtTogetherQuery,
+        SalesRankedOffersQuery,
+        SalesRankedOffersSystemQuery,
+      ],
       useFactory: (
         bestSelling: BestSellingOffersQuery,
         boughtTogether: BoughtTogetherQuery,
         salesRanked: SalesRankedOffersQuery,
-      ) => new OrderingRankingFacadeImplementation(bestSelling, boughtTogether, salesRanked),
+        salesRankedSystem: SalesRankedOffersSystemQuery,
+      ) =>
+        new OrderingRankingFacadeImplementation(
+          bestSelling,
+          boughtTogether,
+          salesRanked,
+          salesRankedSystem,
+        ),
     },
     registerJobsFrom(
       'ordering',

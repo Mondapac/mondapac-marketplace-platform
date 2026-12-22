@@ -1250,6 +1250,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // draft version changes in place until it is published (a trigger then refuses every change);
     // a draft's item rows are replaced (deleted and inserted); the page placement projection is
     // rewritten with each page change.
+    // Showcases phase 1: the health rows of search's 15-minute job, replaced as a set.
+    'storefront.showcase_health': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.showcases': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [

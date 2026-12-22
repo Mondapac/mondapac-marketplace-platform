@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-brand-reads-explain",
+  "area": "storefront",
+  "title": "EXPLAIN the showcase brand reads on large data",
+  "desc": "The catalog reads behind brand showcases (liveBrandsByIds: up to 24 brands with a live product; brandIdsOfLiveProducts: the brands of up to 200 products) filter through live products and their published, listed Offers. They were checked only on test data. Mojtaba asked for an EXPLAIN on a catalog of realistic size (100k products, 300k Offers) and an index if either scans.",
+  "src": "PR 2025 review (Mojtaba), showcases phase 1 PR 3 part 2",
+  "date": "2026-12-22",
+  "trig": "Before the catalog passes about 20k live products, or if the 15-minute health job slows",
+  "prio": "متوسط",
+  "status": "موکول"
+}

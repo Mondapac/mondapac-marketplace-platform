@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-health-page-context",
+  "area": "storefront",
+  "title": "Health check for \"this page\" showcases",
+  "desc": "The 15-minute health job builds each live showcase without a page, so a showcase whose own source is \"this page\" (page-context) is not checked and shows no health in the admin list. Checking it per page that holds it (each placement's category) would catch a page where it is hidden.",
+  "src": "Showcases phase 1 PR 3, part 2 (search.check-showcase-health)",
+  "date": "2026-12-22",
+  "trig": "When admins use \"this page\" showcases on category pages and miss hidden ones",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -316,6 +316,63 @@ export class PrismaBrandReader implements BrandReader {
     return brand === null ? [] : this.liveProductsOf(market, brand.id, limit);
   }
 
+  async liveBrandsByIds(
+    market: MarketContext,
+    ids: readonly Id<'Brand'>[],
+  ): Promise<readonly BrandState[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.tx(market).catalogBrand.findMany({
+      where: { id: { in: [...new Set(ids)] }, status: 'active' },
+    });
+    if (rows.length === 0) return [];
+    const live = await this.prisma.tx(market).catalogProduct.findMany({
+      where: { ...this.liveProductWhere(market), brandId: { in: rows.map((row) => row.id) } },
+      distinct: ['brandId'],
+      select: { brandId: true },
+    });
+    const withProducts = new Set(live.map((row) => row.brandId));
+    return rows.filter((row) => withProducts.has(row.id)).map(brandStateOf);
+  }
+
+  async brandIdsOfLiveProducts(
+    market: MarketContext,
+    productIds: readonly Id<'Product'>[],
+  ): Promise<ReadonlyMap<Id<'Product'>, Id<'Brand'>>> {
+    if (productIds.length === 0) return new Map();
+    const rows = await this.prisma.tx(market).catalogProduct.findMany({
+      where: {
+        ...this.liveProductWhere(market),
+        id: { in: [...new Set(productIds)] },
+        brandId: { not: null },
+      },
+      select: { id: true, brandId: true },
+    });
+    const brandIds = [...new Set(rows.map((row) => row.brandId as string))];
+    const active = new Set(
+      (
+        await this.prisma.tx(market).catalogBrand.findMany({
+          where: { id: { in: brandIds }, status: 'active' },
+          select: { id: true },
+        })
+      ).map((row) => row.id),
+    );
+    return new Map(
+      rows
+        .filter((row) => active.has(row.brandId as string))
+        .map((row) => [row.id as Id<'Product'>, row.brandId as Id<'Brand'>] as const),
+    );
+  }
+
+  /** A live product in this Market: published, with an Offer on sale (the brand page's rule). */
+  private liveProductWhere(market: MarketContext) {
+    return {
+      marketId: market.marketId,
+      status: 'published',
+      publishedRevisionId: { not: null },
+      offers: { some: { marketId: market.marketId, status: 'published', listed: true } },
+    } as const;
+  }
+
   private async liveProductsOf(
     market: MarketContext,
     brandId: string,

@@ -12,6 +12,9 @@ import {
   type ShowcaseUse,
   type ShowcaseVersionRecord,
   type ShowcaseVersionSummary,
+  type ShowcaseHealthRow,
+  type ShowcaseHiddenReason,
+  type ShowcaseShown,
 } from '../application/ports/showcase.repository';
 import type {
   ItemRole,
@@ -426,6 +429,40 @@ export class PrismaShowcaseRepository implements ShowcaseRepository {
         placementId: row.placementId,
         sortOrder: row.sortOrder,
         enabled: row.enabled,
+      })),
+    });
+  }
+
+  async healthRows(market: MarketContext): Promise<readonly ShowcaseHealthRow[]> {
+    const rows = await this.prisma.tx(market).storefrontShowcaseHealth.findMany({
+      where: { marketId: market.marketId },
+    });
+    return rows.map((row) => ({
+      showcaseId: row.showcaseId as Id<'StorefrontShowcase'>,
+      versionId: row.versionId as Id<'StorefrontShowcaseVersion'>,
+      stateCounter: row.stateCounter,
+      shown: row.shown as ShowcaseShown,
+      reason: row.reason as ShowcaseHiddenReason | null,
+      itemCount: row.itemCount,
+      checkedAt: Temporal.Instant.fromEpochMilliseconds(row.checkedAt.getTime()),
+    }));
+  }
+
+  async replaceHealth(market: MarketContext, rows: readonly ShowcaseHealthRow[]): Promise<void> {
+    const tx = this.prisma.tx(market);
+    await tx.storefrontShowcaseHealth.deleteMany({ where: { marketId: market.marketId } });
+    if (rows.length === 0) return;
+    await tx.storefrontShowcaseHealth.createMany({
+      data: rows.map((row) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        showcaseId: row.showcaseId,
+        versionId: row.versionId,
+        stateCounter: row.stateCounter,
+        shown: row.shown,
+        reason: row.reason,
+        itemCount: row.itemCount,
+        checkedAt: new Date(row.checkedAt.epochMilliseconds),
       })),
     });
   }

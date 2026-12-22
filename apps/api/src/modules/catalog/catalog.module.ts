@@ -298,6 +298,7 @@ import { CategoryTreeQuery } from './application/use-cases/category-tree.use-cas
 import { CategoryTreeSystemQuery } from './application/use-cases/category-tree-system.use-case';
 import { CategorySlugResolveQuery } from './application/use-cases/category-slug-resolve.use-case';
 import { PublicCategoryTreeQuery } from './application/use-cases/public-category-tree.use-case';
+import { PublicCategoryTreeSystemQuery } from './application/use-cases/public-category-tree-system.use-case';
 import { PUBLIC_CATEGORY_READER } from './application/ports/public-category.reader';
 import { FOOD_VOCABULARY_READER } from './application/ports/food-vocabulary.reader';
 import { PublicFoodVocabularyQuery } from './application/use-cases/public-food-vocabulary.use-case';
@@ -627,6 +628,8 @@ import { UnlinkedBrandNamesList } from './application/use-cases/unlinked-brand-n
 import { BrandMergeQueueList } from './application/use-cases/brand-merge-queue-list.use-case';
 import { OwnBrandPropose } from './application/use-cases/own-brand-propose.use-case';
 import { BrandProductIdsQuery } from './application/use-cases/brand-product-ids.use-case';
+import { ShowcaseBrandsQuery } from './application/use-cases/showcase-brands.use-case';
+import { ShowcaseBrandsSystemQuery } from './application/use-cases/showcase-brands-system.use-case';
 import { PublicBrandQuery } from './application/use-cases/public-brand.use-case';
 import { PublicBrandsAzQuery } from './application/use-cases/public-brands-az.use-case';
 import { PublicPhotoTileQuery } from './application/use-cases/public-photo-tile.use-case';
@@ -2994,6 +2997,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       ids: true,
     }),
     useCaseProvider(BrandProductIdsQuery, { unitOfWork: true, brandReader: true }),
+    useCaseProvider(ShowcaseBrandsQuery, { unitOfWork: true, brandReader: true }),
+    useCaseProvider(ShowcaseBrandsSystemQuery, { unitOfWork: true, brandReader: true }),
     useCaseProvider(PublicBrandQuery, { unitOfWork: true, brandReader: true }),
     useCaseProvider(PublicBrandsAzQuery, { unitOfWork: true, brandReader: true }),
     useCaseProvider(PublicPhotoTileQuery, { unitOfWork: true, photoStudio: true }),
@@ -4599,6 +4604,12 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       publicCategories: true,
       policy: true,
     }),
+    useCaseProvider(PublicCategoryTreeSystemQuery, {
+      unitOfWork: true,
+      treeReader: true,
+      publicCategories: true,
+      policy: true,
+    }),
     useCaseProvider(CategorySlugResolveQuery, {
       unitOfWork: true,
       treeReader: true,
@@ -4689,6 +4700,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         DietFactsSystemQuery,
         PublishedProductQuery,
         BrandProductIdsQuery,
+        ShowcaseBrandsQuery,
+        ShowcaseBrandsSystemQuery,
         PublishedProductImagesQuery,
         PendingProductRevisionsQuery,
         SellerProductOwnersQuery,
@@ -4710,6 +4723,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         dietFactsSystem: DietFactsSystemQuery,
         publishedProduct: PublishedProductQuery,
         brandProductIds: BrandProductIdsQuery,
+        showcaseBrands: ShowcaseBrandsQuery,
+        showcaseBrandsSystem: ShowcaseBrandsSystemQuery,
         publishedProductImages: PublishedProductImagesQuery,
         pendingProductRevisions: PendingProductRevisionsQuery,
         sellerProductOwners: SellerProductOwnersQuery,
@@ -4731,6 +4746,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
           dietFactsSystem,
           publishedProduct,
           brandProductIds,
+          showcaseBrands,
+          showcaseBrandsSystem,
           publishedProductImages,
           pendingProductRevisions,
           sellerProductOwners,
@@ -4749,6 +4766,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         SearchIndexStampQuery,
         CategoryTreeQuery,
         CategoryTreeSystemQuery,
+        PublicCategoryTreeQuery,
+        PublicCategoryTreeSystemQuery,
       ],
       useFactory: (
         facts: OfferSearchFactsQuery,
@@ -4756,7 +4775,15 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         stamp: SearchIndexStampQuery,
         tree: CategoryTreeQuery,
         treeSystem: CategoryTreeSystemQuery,
-      ) => new CatalogIndexFacadeImplementation(facts, published, stamp, { tree, treeSystem }),
+        publicTree: PublicCategoryTreeQuery,
+        publicTreeSystem: PublicCategoryTreeSystemQuery,
+      ) =>
+        new CatalogIndexFacadeImplementation(facts, published, stamp, {
+          tree,
+          treeSystem,
+          publicTree,
+          publicTreeSystem,
+        }),
     },
     useCaseProvider(SearchFiltersQuery, {
       unitOfWork: true,

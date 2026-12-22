@@ -59,48 +59,54 @@ export class PublicCategoryTreeQuery extends UseCase<
     super(gate);
   }
 
-  protected async handle(
+  protected handle(
     context: CallContext,
     input: PublicCategoryTreeInput,
   ): Promise<Result<PublicCategoryTreeAnswer, PublicCategoryTreeFailure>> {
-    const { market } = context;
-    const locales = this.deps.policy.locales(market);
-    const locale =
-      input.locale !== undefined && locales.supported.includes(input.locale)
-        ? input.locale
-        : locales.default;
-    const read = await this.deps.unitOfWork.run(
-      market,
-      async () => {
-        const nodes = await this.deps.treeReader.nodes(market, MAX_TREE_NODES + 1);
-        const details = await this.deps.publicCategories.details(market, MAX_TREE_NODES + 1);
-        const liveCounts = await this.deps.publicCategories.liveProductCounts(
-          market,
-          MAX_TREE_NODES + 1,
-        );
-        return ok({ nodes, details, liveCounts });
-      },
-      { readOnly: true },
-    );
-    if (!read.ok) return err({ code: 'catalog.categories-unavailable' });
-    try {
-      const live = liveCategoryTree(read.value.nodes, locale, locales.default);
-      return ok({
+    return readPublicCategoryTree(this.deps, context, input);
+  }
+}
+
+/** The read behind `catalog.public-category-tree` and its `-system` twin (one read-only unit). */
+export async function readPublicCategoryTree(
+  deps: PublicCategoryTreeDependencies,
+  context: CallContext,
+  input: PublicCategoryTreeInput,
+): Promise<Result<PublicCategoryTreeAnswer, PublicCategoryTreeFailure>> {
+  const { market } = context;
+  const locales = deps.policy.locales(market);
+  const locale =
+    input.locale !== undefined && locales.supported.includes(input.locale)
+      ? input.locale
+      : locales.default;
+  const read = await deps.unitOfWork.run(
+    market,
+    async () => {
+      const nodes = await deps.treeReader.nodes(market, MAX_TREE_NODES + 1);
+      const details = await deps.publicCategories.details(market, MAX_TREE_NODES + 1);
+      const liveCounts = await deps.publicCategories.liveProductCounts(market, MAX_TREE_NODES + 1);
+      return ok({ nodes, details, liveCounts });
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return err({ code: 'catalog.categories-unavailable' });
+  try {
+    const live = liveCategoryTree(read.value.nodes, locale, locales.default);
+    return ok({
+      locale,
+      defaultLocale: locales.default,
+      categories: publicCategoryTree(
+        live,
+        read.value.details,
+        read.value.liveCounts,
         locale,
-        defaultLocale: locales.default,
-        categories: publicCategoryTree(
-          live,
-          read.value.details,
-          read.value.liveCounts,
-          locale,
-          locales.default,
-        ),
-      });
-    } catch (error) {
-      if (error instanceof CategoryTreeUnavailableError) {
-        return err({ code: 'catalog.categories-unavailable' });
-      }
-      throw error;
+        locales.default,
+      ),
+    });
+  } catch (error) {
+    if (error instanceof CategoryTreeUnavailableError) {
+      return err({ code: 'catalog.categories-unavailable' });
     }
+    throw error;
   }
 }

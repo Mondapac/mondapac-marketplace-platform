@@ -126,6 +126,24 @@ export interface BrandReader {
     limit: number,
   ): Promise<readonly Id<'Product'>[]>;
 
+  /**
+   * The active brands among these ids that have at least one live product in this Market (a
+   * showcase's brand tiles), in no particular order; any other id is absent.
+   */
+  liveBrandsByIds(
+    market: MarketContext,
+    ids: readonly Id<'Brand'>[],
+  ): Promise<readonly BrandState[]>;
+
+  /**
+   * The brand of each of these products that is live in this Market and names an ACTIVE brand (a
+   * best-selling brands showcase); any other product is absent.
+   */
+  brandIdsOfLiveProducts(
+    market: MarketContext,
+    productIds: readonly Id<'Product'>[],
+  ): Promise<ReadonlyMap<Id<'Product'>, Id<'Brand'>>>;
+
   /** Every active brand, at most `limit`, in no particular order. */
   publicActive(market: MarketContext, limit: number): Promise<readonly BrandState[]>;
 

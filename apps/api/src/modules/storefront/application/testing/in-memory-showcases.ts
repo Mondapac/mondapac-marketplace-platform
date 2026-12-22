@@ -1,6 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type {
+  ShowcaseHealthRow,
   ShowcaseChange,
   ShowcaseListRow,
   ShowcasePlacementRow,
@@ -301,6 +302,24 @@ export class InMemoryShowcases implements ShowcaseRepository {
         ...this.placements.filter((p) => !(p.marketId === market.marketId && p.pageId === pageId)),
         ...rows.map((row) => ({ ...row, marketId: market.marketId, pageId })),
       ];
+    });
+  }
+
+  readonly healthMarkets = new Map<string, ShowcaseHealthRow[]>();
+
+  healthRows(market: MarketContext): Promise<readonly ShowcaseHealthRow[]> {
+    return Promise.resolve(this.healthMarkets.get(market.marketId) ?? []);
+  }
+
+  replaceHealth(market: MarketContext, rows: readonly ShowcaseHealthRow[]): Promise<void> {
+    return Promise.resolve().then(() => {
+      for (const row of rows) {
+        const stored = this.showcases.get(row.showcaseId);
+        if (stored === undefined || stored.marketId !== market.marketId) {
+          throw new Error('health row for an unknown showcase');
+        }
+      }
+      this.healthMarkets.set(market.marketId, [...rows]);
     });
   }
 }
