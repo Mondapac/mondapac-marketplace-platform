@@ -21,7 +21,7 @@ const tree = () => (
     </StoreProvider>
   </NextIntlClientProvider>
 );
-const box = () => screen.getByRole('combobox') as HTMLInputElement;
+const box = () => screen.getByRole<HTMLInputElement>('combobox');
 
 beforeEach(() => {
   place.path = '/';
