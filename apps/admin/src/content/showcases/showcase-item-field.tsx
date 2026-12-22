@@ -38,6 +38,7 @@ export function ShowcaseItemField({
   nameOf,
   remember,
   onChange,
+  excludeIds = [],
 }: {
   readonly label: string;
   readonly help?: string;
@@ -50,6 +51,8 @@ export function ShowcaseItemField({
   readonly nameOf: (id: string) => string | null;
   readonly remember: (id: string, name: string) => void;
   readonly onChange: (ids: string[]) => void;
+  /** Products never offered as a pick (the product a related list belongs to). */
+  readonly excludeIds?: readonly string[];
 }) {
   const t = useTranslations('content.showcases.editor.items');
   const headingId = useId();
@@ -98,7 +101,9 @@ export function ShowcaseItemField({
     next.splice(target, 0, moved);
     onChange(next);
   };
-  const choices = found.filter((item) => !ids.includes(item.productId));
+  const choices = found.filter(
+    (item) => !ids.includes(item.productId) && !excludeIds.includes(item.productId),
+  );
 
   return (
     <div className="flex min-w-0 flex-col gap-2" role="group" aria-labelledby={headingId}>
