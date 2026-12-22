@@ -20,6 +20,8 @@ export type BrandSort = (typeof BRAND_SORTS)[number];
 
 /** The filter shared by a page read and its count. */
 export interface BrandPageFilter {
+  /** Only these brands (a lookup of ids the caller already holds); left out for any brand. */
+  readonly ids?: readonly Id<'Brand'>[] | null;
   readonly status: BrandStatus | null;
   /** Matches the name, the slug or an alias; case-insensitive. */
   readonly search: string | null;

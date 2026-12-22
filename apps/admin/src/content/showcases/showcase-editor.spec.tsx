@@ -322,7 +322,7 @@ describe('showcase editor', () => {
       'Best selling brands',
     ]);
     expect(screen.getByText('Chosen brands')).toBeTruthy();
-    expect(screen.getByLabelText('Search brands by name')).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Add to Chosen brands' })).toBeTruthy();
     expect(screen.queryByText('On each card')).toBeNull();
     expect(screen.queryByLabelText('Order')).toBeNull();
     expect(screen.queryByText('Pinned first')).toBeNull();
@@ -360,7 +360,12 @@ describe('showcase editor', () => {
     call.mockResolvedValue({
       ok: true,
       status: 200,
-      body: { from: 'source', showcase: { items: [], tiles: [{ id: 'b1', name: 'Al Barakah' }] } },
+      body: {
+        items: [
+          { id: 'b1', name: 'Al Barakah', status: 'active', logoImageId: null, productCount: 1 },
+        ],
+        total: 1,
+      },
     });
     mount(
       undefined,
@@ -380,8 +385,9 @@ describe('showcase editor', () => {
       }),
     );
     expect(await screen.findByText('Al Barakah')).toBeTruthy();
-    expect(call.mock.calls[0]?.[1]).toBe('search/admin/showcase-preview');
-    expect(call.mock.calls[0]?.[2]).toMatchObject({ content: 'brand', chosen: ['b1'] });
+    expect(call.mock.calls.map(([, path]) => path)).toEqual([
+      'catalog/admin/brands?ids=b1&pageSize=100',
+    ]);
   });
 
   describe('sources related to the open product', () => {

@@ -250,6 +250,13 @@ export class BrandAdminController {
       '`pageSize` and `limit` are 1 to 100. Each row names the `actions` the caller may run.',
   })
   @filterQueries()
+  @ApiQuery({
+    name: 'ids',
+    required: false,
+    description:
+      'Up to 100 brand ids, comma separated: only these brands (to name brands a form already ' +
+      'holds). An unknown id is left out.',
+  })
   @ApiQuery({ name: 'q', required: false })
   @ApiQuery({ name: 'search', required: false, deprecated: true, description: 'Older name of q.' })
   @ApiQuery({

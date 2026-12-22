@@ -15,6 +15,7 @@ import {
   type SortDirection,
   type StateMatch,
 } from '../ports/admin-products.reader';
+import { lookupIdsOf } from '../lists/lookup-ids';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { SellerNamesReader } from '../ports/seller-names.reader';
 import { invalid, type ValidationFailure } from '../own-reads/own-reads.shared';
@@ -74,8 +75,6 @@ export const DEFAULT_ADMIN_PAGE_SIZE = 25;
 export const MAX_ADMIN_PAGE_SIZE = 100;
 export const MAX_ADMIN_PAGE = 1000;
 export const SEARCH_MAX_LENGTH = 100;
-/** The most products one lookup by `ids` names: one full page. */
-export const MAX_LOOKUP_IDS = MAX_ADMIN_PAGE_SIZE;
 
 export interface AdminProductsListInput {
   readonly view?: unknown;
@@ -91,7 +90,7 @@ export interface AdminProductsListInput {
   readonly brandId?: unknown;
   /** `needs-attention`: published products whose shop photos carry a quality warning (photo studio 3d). */
   readonly photo?: unknown;
-  /** Product ids, comma separated: only these products (at most {@link MAX_LOOKUP_IDS}). */
+  /** Product ids, comma separated: only these products (at most 100). */
   readonly ids?: unknown;
   readonly sort?: unknown;
   readonly direction?: unknown;
@@ -267,21 +266,6 @@ function idOf<K extends string>(
   return parsed === null || !parsed.ok ? invalid(path, 'format') : ok(parsed.value);
 }
 
-/** The `ids` of a lookup: 1 to {@link MAX_LOOKUP_IDS} product ids, comma separated; null when absent. */
-function lookupIds(value: unknown): Result<readonly Id<'Product'>[] | null, ValidationFailure> {
-  if (absent(value)) return ok(null);
-  if (typeof value !== 'string') return invalid('ids', 'type');
-  const parts = value.split(',');
-  if (parts.length > MAX_LOOKUP_IDS) return invalid('ids', 'length');
-  const found: Id<'Product'>[] = [];
-  for (const part of parts) {
-    const parsed = parseId<'Product'>(part);
-    if (!parsed.ok) return invalid('ids', 'format');
-    found.push(parsed.value);
-  }
-  return ok(found);
-}
-
 /**
  * The selector part of a closed record: `view`, `q`, `scope`, `status`, `categoryId`,
  * `includeSubcategories` (`true` or `false`, only with `categoryId`), `typeCode`, `sellerId`,
@@ -384,8 +368,8 @@ function parse(input: unknown): Result<Parsed, ValidationFailure> {
 
   const selector = parseSelector(record);
   if (!selector.ok) return selector;
-  const productIds = lookupIds(record['ids']);
-  if (!productIds.ok) return productIds;
+  const productIds = lookupIdsOf<'Product'>(record['ids']);
+  if (!productIds.ok) return invalid('ids', productIds.error);
   const paged = parseListQuery(record, {
     sorts: ADMIN_PRODUCT_SORTS,
     defaultSort: 'updated',

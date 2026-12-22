@@ -451,7 +451,7 @@ export function SearchSelect(props: SearchSelectProps) {
                   index === active ? 'bg-muted' : '',
                 ].join(' ')}
               >
-                {row.image === undefined ? null : <ListThumb src={row.image} />}
+                {row.image === undefined ? null : <ListThumb src={row.image} fit={row.imageFit} />}
                 <span className="min-w-0 flex-1">
                   <span className={`block ${selected ? 'font-medium' : ''}`}>{row.label}</span>
                   {row.description === undefined ? null : (

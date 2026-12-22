@@ -258,15 +258,36 @@ window.fetch = ((input: string, init?: RequestInit) => {
           ];
     return Promise.resolve(new Response(JSON.stringify({ rows }), { status: 200 }));
   }
+  if (path === 'catalog/admin/brands') {
+    const query = new URLSearchParams(input.split('?')[1]);
+    const ids = query.get('ids')?.split(',');
+    const items = [
+      { id: 'b-1', name: 'Al Barakah', productCount: 14, logoImageId: 'photo-1' },
+      { id: 'b-2', name: 'Sunrise Dates', productCount: 6, logoImageId: 'photo-2' },
+      { id: 'b-3', name: 'Golden Harvest', productCount: 9, logoImageId: null },
+      { id: 'b-4', name: 'Noor Foods', productCount: 0, logoImageId: 'photo-4' },
+    ]
+      .filter((row) => ids === undefined || ids.includes(row.id))
+      .map((row) => ({ ...row, status: 'active' }));
+    return Promise.resolve(
+      new Response(JSON.stringify({ items, total: items.length }), { status: 200 }),
+    );
+  }
   if (path === 'catalog/admin/platform-products/category-picker') {
     return Promise.resolve(
       new Response(
         JSON.stringify({
           locale: 'en-AU',
           choices: [
-            { id: 'c-1', level: 3, name: 'Dates', path: ['Pantry', 'Dates'] },
-            { id: 'c-2', level: 3, name: 'Rice', path: ['Pantry', 'Rice'] },
-            { id: 'c-3', level: 3, name: 'Olive oil', path: ['Pantry', 'Olive oil'] },
+            { id: 'c-1', level: 3, name: 'Dates', path: ['Pantry', 'Dates'], status: 'active' },
+            { id: 'c-2', level: 3, name: 'Rice', path: ['Pantry', 'Rice'], status: 'active' },
+            {
+              id: 'c-3',
+              level: 3,
+              name: 'Olive oil',
+              path: ['Pantry', 'Olive oil'],
+              status: 'hidden',
+            },
           ],
         }),
         { status: 200 },

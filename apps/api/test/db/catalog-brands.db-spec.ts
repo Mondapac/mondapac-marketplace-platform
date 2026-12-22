@@ -586,6 +586,8 @@ describe.each(TEST_MARKETS)('catalog brands in market %s (database integration)'
         ).map((state) => state.id);
       expect(await names({ ...base, originCountry: 'NZ' })).toEqual([b]);
       expect(await inUnit(() => reader.count(market, { ...base, originCountry: 'AU' }))).toBe(1);
+      expect(await names({ ...base, ids: [c!, a!] })).toEqual([a, c]);
+      expect(await inUnit(() => reader.count(market, { ...base, ids: [c!, a!] }))).toBe(2);
       expect(await names({ ...base, createdFrom: T0.add({ hours: 1 }) })).toEqual([b, c]);
       expect(await names({ ...base, createdTo: T0.add({ hours: 1 }) })).toEqual([a]);
       expect(await names({ ...base, createdFrom: T0, createdTo: T0.add({ hours: 2 }) })).toEqual([

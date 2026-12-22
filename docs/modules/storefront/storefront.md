@@ -603,11 +603,15 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   products phase 4 adds two numbers to the same counts: a card put in the cart from the row
   (`data-cart-add` on the add buttons of `AddControl`, once per page view) and a view drawn from the
   row's fallback source (`ShowcaseView.fromFallback`, from the public answer's `from: 'fallback'`).
-- Product picker of the showcase page (22 Dec 2026, `showcase-item-field.tsx`): the shared
-  `SearchSelect` of `packages/ui` with photos, over the page instead of in it. It searches
-  `GET catalog/admin/products?view=active` (latest changed first with no text), ticks several
-  products at once, and names the ones a draft holds with the same route's `ids` (up to 100; view
-  `all`). `commitOnClose` hands the ticks over once, for a screen that saves each change.
+- Pickers of the showcase page (22 Dec 2026; `picker-field.tsx`, with one field each for products,
+  brands and categories): the shared `SearchSelect` of `packages/ui` with pictures, over the page
+  instead of in it, ticking several at once. Products search
+  `GET catalog/admin/products?view=active` (latest changed first with no text), brands
+  `GET catalog/admin/brands?status=active`; categories come from the category picker read and are
+  filtered in the page. The same two routes take `ids` (up to 100) to name what a draft holds,
+  whatever its state. The picks are ordered by a drag handle (mouse, touch, keyboard) or by Up and
+  Down buttons. `commitOnClose` hands the ticks over once, for a screen that saves each change (the
+  Related products card).
 - Admin Showcases list (phase 2 PR 1): `GET storefront/admin/showcases/export` (use case
   `storefront.export-showcases`, key `STOREFRONT_SHOWCASE_READ`) gives the list as CSV or XLSX: the
   chosen `ids` (at most 200; an unknown id refuses the file as not found) or the view, search,

@@ -88,16 +88,12 @@ describe('RelatedProductsCard', () => {
     show();
     await screen.findByText('Bread');
     next(answer(view([link(B, 'Butter'), link(A, 'Bread')])));
-    // Butter's first button is Up.
-    const butter = screen.getByText('Butter').closest('li') as HTMLElement;
-    fireEvent.click(within(butter).getAllByRole('button')[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Move Butter up' }));
     await waitFor(() => expect(puts()).toHaveLength(1));
     expect(puts()[0]).toEqual(['PUT', PATH, { linkedProductIds: [B, A] }, 'csrf']);
     await screen.findByText('Saved.');
     next(answer(view([link(B, 'Butter')])));
-    const bread = screen.getByText('Bread').closest('li') as HTMLElement;
-    const buttons = within(bread).getAllByRole('button');
-    fireEvent.click(buttons[buttons.length - 1]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Bread' }));
     await waitFor(() => expect(puts()).toHaveLength(2));
     expect(puts()[1]?.[2]).toEqual({ linkedProductIds: [B] });
     await waitFor(() => expect(screen.queryByText('Bread')).toBeNull());
@@ -126,6 +122,8 @@ describe('RelatedProductsCard', () => {
     expect(puts()).toHaveLength(0);
     next(answer(view([link(C, 'Draft cheese'), link(B, 'Butter')])));
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    // A browser drops the focus of a button that is switched off; jsdom keeps it.
+    (document.activeElement as HTMLElement).blur();
     // The picks stay on screen while they are saved.
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     await screen.findByText('Saved.');
@@ -161,9 +159,7 @@ describe('RelatedProductsCard', () => {
     await screen.findByText('Bread');
     next({ ok: false, failure: { status: 409, code: 'conflict.retry' } });
     next(answer(view([link(C, 'Cheese')])));
-    const bread = screen.getByText('Bread').closest('li') as HTMLElement;
-    const buttons = within(bread).getAllByRole('button');
-    fireEvent.click(buttons[buttons.length - 1]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Bread' }));
     await screen.findByText(/Someone else changed this list meanwhile/);
     await screen.findByText('Cheese');
     expect(screen.queryByText('Loading related products…')).toBeNull();

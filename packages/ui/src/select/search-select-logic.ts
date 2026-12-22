@@ -8,6 +8,8 @@ export interface SearchSelectOption {
   readonly description?: string;
   /** A small picture before the label: its URL, or null for the package tile. Left out: no picture. */
   readonly image?: string | null;
+  /** `contain` shows the whole picture (a logo) instead of filling the square. */
+  readonly imageFit?: 'cover' | 'contain';
   /** A short warning after the label, for example "No seller yet". */
   readonly note?: string;
   readonly disabled?: boolean;
