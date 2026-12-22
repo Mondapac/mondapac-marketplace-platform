@@ -545,8 +545,13 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   `storefront/pages/:key`.
 - Buyer home (showcases phase 3, `apps/web`): the home reads the ids of its `showcase` modules and asks
   `GET search/showcases?ids=...` once (`src/storefront/showcase-source.ts`, `home-source.ts`); each answer is
-  checked field by field and a showcase the answer lacks (or draws in a way not built yet: Tile row, brand and
-  category content) leaves no gap. A failed read shows one "didn't load" message. Layouts: carousel (row with
+  checked field by field and a showcase the answer lacks (or whose layout does not fit its content) leaves no
+  gap. Brand and category content (part 2): Tile row for brands and categories, Grid for categories; a tile
+  is a link built here from the slug (`/brands/<slug>`, `/c/<slug>`) with the brand's logo built from its image
+  id (monogram when none or it fails) or the category's own picture (only from the media origin or a site path,
+  else the built-in art); the name is always written. A category showcase in the home `categories` slot replaces
+  the category strip (the strip is drawn only for a `category-circles` module). Subcategories of one category
+  are titled with that category's name and link to it. A failed read shows one "didn't load" message. Layouts: carousel (row with
   arrows, native scroll, Tab brings a card into view), grid (rows x 2/3/4/6 columns), ranked list (real ordered
   list, three places a column for each row of the setting, 1/2/3 columns), deal band (side panel; one shared
   time only when every special ends at the same instant). Colours: ready presets or the checked custom colour

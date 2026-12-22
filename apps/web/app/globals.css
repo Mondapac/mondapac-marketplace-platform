@@ -14251,6 +14251,89 @@ button.login {
     display: none;
   }
 }
+/* Tile row and category grid: brand logos and category pictures, each with its name. The picture
+   sits on white so a logo reads on every ready or custom colour; the name takes the section's text
+   colour. Items are 96-112px wide in a row, which scrolls inside itself like the product row. */
+.sc-row-tiles > li {
+  flex: 0 0 96px;
+}
+.sc-tile {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  align-content: start;
+  text-align: center;
+  text-decoration: none;
+  color: var(--sc-fg);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(18px * var(--fs));
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  border-radius: var(--sf-radius-tile);
+}
+.sc-tile-pic {
+  inline-size: 76px;
+  block-size: 76px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--sf-mist-soft);
+  color: var(--sf-teal);
+  border: 1.5px solid transparent;
+}
+.sc-tile-category .sc-tile-pic {
+  border-radius: 50%;
+}
+.sc-tile-brand .sc-tile-pic {
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-white);
+  border-color: var(--sf-line);
+}
+.sc-tile-pic img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.sc-tile-brand .sc-tile-pic img {
+  object-fit: contain;
+}
+.sc-tile-pic .br-mark.lg {
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.sc-tile-pic .ico {
+  inline-size: 28px;
+  block-size: 28px;
+}
+.sc-tile-pic .vec {
+  inline-size: 72%;
+  block-size: 72%;
+}
+.sc-tile:hover .sc-tile-pic {
+  border-color: var(--sf-teal);
+}
+.sc-tile:focus-visible {
+  outline: 3px solid var(--sf-ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--sf-white);
+}
+.sc-tiles > li {
+  display: grid;
+  justify-items: center;
+}
+@media (min-width: 900px) {
+  .sc-row-tiles > li {
+    flex-basis: 112px;
+  }
+  .sc-tile-pic {
+    inline-size: 88px;
+    block-size: 88px;
+  }
+}
 /* Ranked list: 1, 2 and 3 columns, filled down each column, three places a column for each row
    of the setting (design: three rows in a column); places beyond that are left out. */
 .sc-rank {
