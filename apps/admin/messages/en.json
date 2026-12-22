@@ -5237,6 +5237,7 @@
         "columns": "Link columns",
         "bottom-bar": "Bottom bar"
       },
+      "preview-open": "Preview",
       "preview": {
         "title": "Preview",
         "mode": "Preview size",
