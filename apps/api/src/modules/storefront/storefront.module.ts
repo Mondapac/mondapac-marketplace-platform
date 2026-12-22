@@ -147,6 +147,7 @@ import { ArchiveStorefrontPopup } from './application/use-cases/archive-popup.us
 import { CreateStorefrontPopup } from './application/use-cases/create-popup.use-case';
 import { CountStorefrontPopups } from './application/use-cases/count-popups.use-case';
 import { ExportStorefrontPopups } from './application/use-cases/export-popups.use-case';
+import { ExportStorefrontShowcases } from './application/use-cases/export-showcases.use-case';
 import { ListStorefrontPopups } from './application/use-cases/list-popups.use-case';
 import { PauseStorefrontPopup } from './application/use-cases/pause-popup.use-case';
 import { ResumeStorefrontPopup } from './application/use-cases/resume-popup.use-case';
@@ -371,6 +372,19 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
     }),
 };
 
+/** The showcase export also needs the writer of the XLSX file, so it has its own provider. */
+const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
+  provide: ExportStorefrontShowcases,
+  inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token), SHEET_WRITER],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new ExportStorefrontShowcases(gate, {
+      ...(Object.fromEntries(
+        PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as StorefrontDependencies),
+      sheetWriter: values[PORTS.length] as SheetWriter,
+    }),
+};
+
 /**
  * Storefront: the content of the buyer site (content-management analysis, option 2; john 17 Oct).
  * Page templates, their slots and the closed module catalogue are code; admins fill the slots of
@@ -497,6 +511,7 @@ const exportPopupsProvider: FactoryProvider<ExportStorefrontPopups> = {
       infoPageTextsSubscriptions(sync),
     ),
     exportPopupsProvider,
+    exportShowcasesProvider,
     ...[
       ViewStorefrontFooter,
       SaveStorefrontFooterDraft,

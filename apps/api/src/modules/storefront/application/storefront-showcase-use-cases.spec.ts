@@ -31,6 +31,7 @@ import { ChangeStorefrontShowcaseWindow } from './use-cases/change-showcase-wind
 import { CountStorefrontShowcases } from './use-cases/count-showcases.use-case';
 import { CreateStorefrontShowcase } from './use-cases/create-showcase.use-case';
 import { DuplicateStorefrontShowcase } from './use-cases/duplicate-showcase.use-case';
+import { ExportStorefrontShowcases } from './use-cases/export-showcases.use-case';
 import { ListStorefrontShowcases } from './use-cases/list-showcases.use-case';
 import { PauseStorefrontShowcase } from './use-cases/pause-showcase.use-case';
 import { PublishStorefrontShowcase } from './use-cases/publish-showcase.use-case';
@@ -653,6 +654,47 @@ describe.each([
       expect(
         await errorOf(run(ListStorefrontShowcases, reader, { query: { html: '1' } })),
       ).toMatchObject({ code: 'validation.failed' });
+    });
+  });
+
+  describe('the library export', () => {
+    it('exports what the list shows, or the chosen ids, and guards a formula name', async () => {
+      const first = await value<ShowcaseDetailView>(
+        run(CreateStorefrontShowcase, editor, {
+          internalName: '=HYPERLINK("x")',
+          content: 'product',
+        }),
+      );
+      await made('brand', 'Other');
+      const exporter = new ExportStorefrontShowcases(gate, {
+        ...deps,
+        sheetWriter: undefined as never,
+      });
+      const text = async (query: object): Promise<string> => {
+        const answer = await exporter.execute(reader, { query });
+        if (!answer.ok) throw new Error(`refused: ${JSON.stringify(answer.error)}`);
+        let out = '';
+        for await (const chunk of answer.value.chunks) {
+          out += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+        }
+        return out;
+      };
+      const all = await text({ columns: 'layout,draft' });
+      expect(all.split('\n').filter((line) => line !== '').length).toBe(3);
+      expect(all).toContain(
+        'Showcase ID,Name,Content,Status,Starts (UTC),Ends (UTC),Layout,Has draft',
+      );
+      expect(all).toContain("'=HYPERLINK");
+      expect((await text({ ids: first.id })).includes('Other')).toBe(false);
+      expect((await text({ content: 'brand' })).includes('HYPERLINK')).toBe(false);
+      const missing = await exporter.execute(reader, {
+        query: { ids: '01990000-0000-7000-8000-0000000000aa' },
+      });
+      expect(missing).toMatchObject({ ok: false, error: NOT_FOUND });
+      expect(await exporter.execute(reader, { query: { html: '1' } })).toMatchObject({
+        ok: false,
+      });
+      expect(await exporter.execute(seller, { query: {} })).toMatchObject({ ok: false });
     });
   });
 

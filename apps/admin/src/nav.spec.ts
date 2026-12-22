@@ -45,12 +45,13 @@ describe('admin nav: CMS', () => {
     });
   });
 
-  it('holds Pages, Blog, Slides, Popups, Menus, Footer and Translations in this order', () => {
+  it('holds Pages, Blog, Slides, Popups, Showcases, Menus, Footer and Translations in this order', () => {
     expect(adminNav.items.filter((item) => item.group === 'cms').map((item) => item.id)).toEqual([
       'content',
       'blog',
       'slides',
       'popups',
+      'showcases',
       'menus',
       'footer',
       'translations',
@@ -242,6 +243,7 @@ describe('admin nav: daily work only', () => {
       'blog',
       'slides',
       'popups',
+      'showcases',
       'menus',
       'footer',
       'translations',
