@@ -508,6 +508,30 @@ model OrderingOfferPair {
   @@schema("ordering")
 }
 
+/// "Bought together" per PRODUCT (related products, phase 1 PR 4): the products that at least 3
+/// distinct buyer accounts bought on one paid order with this product over the last 90 days,
+/// counted at product level (all Offers of a product together, so a product sold by several sellers
+/// keeps its pairs). A derived table: the nightly job `ordering.rebuild-product-pairs` deletes a
+/// Market's rows and inserts the new ones; a row is never changed. Both directions are stored and
+/// each product keeps its top 24 partners, so a read is one primary-key range. Product ids and a
+/// buyer count only (buyer ids live in the job's memory): no account, customer, seller or amount;
+/// purchases by a seller's own team (for that seller's lines) and by platform staff are not
+/// counted. Plain ids, no foreign keys (the products are catalog's).
+model OrderingProductPair {
+  marketId        String   @map("market_id") @db.VarChar(8)
+  tenantId        String   @map("tenant_id")
+  productId       String   @map("product_id") @db.Uuid
+  pairedProductId String   @map("paired_product_id") @db.Uuid
+  /// The distinct buyer accounts that bought both products in one order each (3 or more, CHECK).
+  /// Never leaves ordering.
+  buyers          Int
+  computedAt      DateTime @map("computed_at") @db.Timestamptz(6)
+
+  @@id([marketId, productId, pairedProductId])
+  @@map("product_pairs")
+  @@schema("ordering")
+}
+
 /// The sales ranking of Offers (showcases phase 1): for each period (24h, 7d, 30d, ending at the
 /// rebuild), the Offers ranked by the distinct buyer accounts of their paid orders. A derived table:
 /// the job `ordering.rebuild-offer-sales-ranks` deletes a Market's rows and inserts the new ones

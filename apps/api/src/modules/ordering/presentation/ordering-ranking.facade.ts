@@ -1,6 +1,7 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { BestSellingOffersQuery } from '../application/use-cases/best-selling-offers.use-case';
 import type { BoughtTogetherQuery } from '../application/use-cases/bought-together.use-case';
+import type { ProductsBoughtTogetherQuery } from '../application/use-cases/products-bought-together.use-case';
 import type { SalesRankedOffersQuery } from '../application/use-cases/sales-ranked-offers.use-case';
 import type { SalesRankedOffersSystemQuery } from '../application/use-cases/sales-ranked-offers-system.use-case';
 import type { OrderingRankingFacade, SalesRankPeriod } from '../contracts';
@@ -12,6 +13,7 @@ export class OrderingRankingFacadeImplementation implements OrderingRankingFacad
     private readonly boughtTogetherQuery: BoughtTogetherQuery,
     private readonly salesRanked: SalesRankedOffersQuery,
     private readonly salesRankedSystem: SalesRankedOffersSystemQuery,
+    private readonly productsBoughtTogetherQuery: ProductsBoughtTogetherQuery,
   ) {}
 
   bestSellingOffers(context: CallContext, request: { readonly limit: number }) {
@@ -23,6 +25,13 @@ export class OrderingRankingFacadeImplementation implements OrderingRankingFacad
     request: { readonly offerId: Id<'Offer'>; readonly limit: number },
   ) {
     return this.boughtTogetherQuery.execute(context, request);
+  }
+
+  productsBoughtTogether(
+    context: CallContext,
+    request: { readonly productId: Id<'Product'>; readonly limit: number },
+  ) {
+    return this.productsBoughtTogetherQuery.execute(context, request);
   }
 
   salesRankedOffers(
