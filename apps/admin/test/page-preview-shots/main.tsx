@@ -54,7 +54,13 @@ createRoot(document.getElementById('root')!).render(
         zone="Australia/Brisbane"
         canEdit
         actions={
-          <PageActions page={detail} canPublish={admin} canArchive={admin} csrfToken="tok" />
+          <PageActions
+            page={detail}
+            canPublish={admin}
+            canArchive={admin}
+            csrfToken="tok"
+            zone="Australia/Brisbane"
+          />
         }
       />
     </main>
