@@ -171,8 +171,13 @@ const pageSummary = {
 };
 
 const view = window.location.hash.slice(1);
-window.fetch = ((input: string) => {
+window.fetch = ((input: string, init?: RequestInit) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
+  if (view === 'editor-conflict' && init?.method === 'PUT' && path.includes('/showcases/')) {
+    return Promise.resolve(
+      new Response(JSON.stringify({ code: 'storefront.showcase-draft-changed' }), { status: 409 }),
+    );
+  }
   if (path.startsWith('lists/')) {
     return Promise.resolve(
       new Response(JSON.stringify({ filters: [], items: [] }), { status: 200 }),

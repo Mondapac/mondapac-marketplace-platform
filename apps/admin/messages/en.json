@@ -4751,7 +4751,7 @@
         },
         "error": {
           "summary": "Some settings need a change. The first one is marked.",
-          "draft-changed": "Someone else saved this showcase after you opened it. Reload to see their changes; yours are not saved.",
+          "draft-changed": "Someone else saved this showcase after you opened it, so your changes were not saved. Reload shows their version and clears what you typed; copy anything you want to keep first.",
           "generic": "The showcase was not saved. Try again.",
           "generic-field": "Check this setting.",
           "network": "The showcase was not saved: no connection. Try again.",
@@ -5415,10 +5415,10 @@
           "action": "Convert",
           "failed": {
             "create": "The showcase could not be made. Nothing changed.",
-            "save": "The showcase was made but its settings were not saved. Open Showcases to finish or archive it; the page is unchanged.",
-            "place": "The showcase was made, but it could not be added to the page. The page is unchanged.",
-            "order": "The showcase was added after the shelf but could not be moved into its place. Both are on the page draft now.",
-            "remove": "The showcase is in place, but the old shelf could not be removed. Remove it by hand."
+            "save": "The showcase was made but its settings were not saved. Press Convert to try again; the page is unchanged.",
+            "place": "The showcase was made, but it could not be added to the page. Press Convert to try again; the page is unchanged.",
+            "order": "The showcase was added after the shelf but could not be moved into its place. Both are on the page draft now. Press Convert to finish.",
+            "remove": "The showcase is in place, but the old shelf could not be removed. Press Convert to try again, or remove it by hand."
           }
         },
         "remove-title": "Remove {name}?",

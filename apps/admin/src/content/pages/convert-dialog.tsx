@@ -9,6 +9,7 @@ import {
   SHOWCASES_API_PATH,
   detailPath,
   showcasePath,
+  type ShowcaseConfig,
   type ShowcaseDetail,
 } from '../showcases/showcase-types.ts';
 import { convertShelf, showcaseNameOf } from './convert-shelf.ts';
@@ -56,6 +57,15 @@ export function ConvertToShowcaseDialog({
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState<Step | null>(null);
   const inFlight = useRef(false);
+  /** What the tries so far have done, so another try carries on and makes nothing twice. */
+  const progress = useRef<{
+    showcaseId: string | null;
+    base: ShowcaseConfig | null;
+    saved: boolean;
+    ordered: boolean;
+  }>({ showcaseId: null, base: null, saved: false, ordered: false });
+  const latestPage = useRef(page);
+  latestPage.current = page;
 
   async function convert() {
     if (inFlight.current) return;
@@ -64,56 +74,84 @@ export function ConvertToShowcaseDialog({
     inFlight.current = true;
     setPending(true);
     setFailed(null);
+    const done = progress.current;
     const fail = (step: Step) => {
       setFailed(step);
       setPending(false);
       inFlight.current = false;
     };
-    const created = await callApi<ShowcaseDetail>(
-      'POST',
-      SHOWCASES_API_PATH,
-      {
-        internalName: showcaseNameOf(page.title, placement.config.title, shelfName),
-        content: 'product',
-      },
-      csrfToken,
-    );
-    if (!created.ok) return fail('create');
-    const base = created.body.draft?.config;
-    if (base == null) return fail('create');
-    const saved = await callApi<ShowcaseDetail>(
-      'PUT',
-      detailPath(created.body.id),
-      {
-        config: { ...base, ...converted.settings },
-        chosen: converted.chosen,
-        pinned: [],
-        excluded: [],
-      },
-      csrfToken,
-    );
-    if (!saved.ok) return fail('save');
-    const before = (page.draft.placements[slot] ?? []).map((entry) => entry.id);
-    const placed = await command.run('POST', slotModulesPath(pageRef, slot), {
-      module: 'showcase',
-      config: { showcaseId: created.body.id, categoryIds: [], includeSubcategories: true },
-    });
-    if (placed === null || !placed.ok) return fail('place');
-    onPage(placed.page);
-    const added = (placed.page.draft.placements[slot] ?? []).find(
-      (entry) => !before.includes(entry.id),
-    );
+    // The page as the last answer left it (a retry starts from what the earlier tries did).
+    let current = latestPage.current;
+    const slotOf = (from: PageDetail) => from.draft.placements[slot] ?? [];
+    if (done.showcaseId === null) {
+      const created = await callApi<ShowcaseDetail>(
+        'POST',
+        SHOWCASES_API_PATH,
+        {
+          internalName: showcaseNameOf(page.title, placement.config.title, shelfName),
+          content: 'product',
+        },
+        csrfToken,
+      );
+      if (!created.ok) return fail('create');
+      // Kept at once, so another try never makes a second showcase.
+      done.showcaseId = created.body.id;
+      done.base = created.body.draft?.config ?? null;
+    }
+    const showcaseId = done.showcaseId;
+    if (showcaseId === null) return fail('create');
+    if (!done.saved) {
+      if (done.base === null) return fail('create');
+      const saved = await callApi<ShowcaseDetail>(
+        'PUT',
+        detailPath(showcaseId),
+        {
+          config: { ...done.base, ...converted.settings },
+          chosen: converted.chosen,
+          pinned: [],
+          excluded: [],
+        },
+        csrfToken,
+      );
+      if (!saved.ok) return fail('save');
+      done.saved = true;
+    }
+    const holding = (from: PageDetail) =>
+      slotOf(from).find(
+        (entry) => entry.module === 'showcase' && entry.config.showcaseId === showcaseId,
+      );
+    let added = holding(current);
+    if (added === undefined) {
+      const before = slotOf(current).map((entry) => entry.id);
+      const placed = await command.run('POST', slotModulesPath(pageRef, slot), {
+        module: 'showcase',
+        config: { showcaseId, categoryIds: [], includeSubcategories: true },
+      });
+      if (placed === null || !placed.ok) return fail('place');
+      onPage(placed.page);
+      current = placed.page;
+      added = slotOf(current).find((entry) => !before.includes(entry.id));
+    }
     if (added === undefined) return fail('place');
-    const ordered = await command.run('PUT', slotOrderPath(pageRef, slot), {
-      placementIds: before.map((id) => (id === placement.id ? added.id : id)),
-    });
-    if (ordered === null || !ordered.ok) return fail('order');
-    onPage(ordered.page);
-    const removed = await command.run('DELETE', modulePath(pageRef, slot, placement.id));
-    if (removed === null || !removed.ok) return fail('remove');
-    onPage(removed.page);
+    const addedId = added.id;
+    if (slotOf(current).some((entry) => entry.id === placement.id)) {
+      if (!done.ordered) {
+        const ids = slotOf(current)
+          .map((entry) => entry.id)
+          .filter((id) => id !== addedId);
+        const ordered = await command.run('PUT', slotOrderPath(pageRef, slot), {
+          placementIds: ids.map((id) => (id === placement.id ? addedId : id)),
+        });
+        if (ordered === null || !ordered.ok) return fail('order');
+        onPage(ordered.page);
+        done.ordered = true;
+      }
+      const removed = await command.run('DELETE', modulePath(pageRef, slot, placement.id));
+      if (removed === null || !removed.ok) return fail('remove');
+      onPage(removed.page);
+    }
     inFlight.current = false;
-    router.push(showcasePath(created.body.id));
+    router.push(showcasePath(showcaseId));
   }
 
   return (
