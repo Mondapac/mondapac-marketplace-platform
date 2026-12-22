@@ -1,10 +1,20 @@
 'use client';
 
-import { Badge, Button, EmptyState, LoadError, TextField, DetailSkeleton } from '@mondapac/ui';
+import {
+  Badge,
+  Button,
+  DetailSkeleton,
+  EmptyState,
+  LoadError,
+  PageRowActions,
+  TextField,
+  toast,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { API_FEATURE_SETS, featureSetPath, type FeatureSetList } from './types.ts';
+import { AddFeatureSetDialog } from './add-feature-set-dialog.tsx';
+import { API_FEATURE_SETS, featureSetPath, textIn, type FeatureSetList } from './types.ts';
 
 type Load<T> =
   | { readonly state: 'loading' }
@@ -16,19 +26,25 @@ const ROW =
   'grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3 text-start hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
 
 /**
- * The Feature sets list, full width: every feature set (attribute family) of the Market, by code,
- * with its counts. A row opens the set's own page.
+ * The Feature sets list, full width: every feature set (attribute family) of the Market with its
+ * name, code and counts. The search reads both. A row opens the set's own page; an admin who can
+ * edit adds a set from the title row.
  */
 export function FeatureSetsTab({
   legacyId = null,
+  canEdit,
+  csrfToken,
 }: {
   /** An old `?id=` link: once the list is read, the page moves to that set's own page. */
   readonly legacyId?: string | null;
+  readonly canEdit: boolean;
+  readonly csrfToken: string;
 }) {
   const t = useTranslations('attributes.feature-sets');
   const tl = useTranslations('load');
   const [load, setLoad] = useState<Load<FeatureSetList>>({ state: 'loading' });
   const [search, setSearch] = useState('');
+  const [adding, setAdding] = useState(false);
 
   const fetchSets = useCallback(async () => {
     setLoad({ state: 'loading' });
@@ -54,14 +70,46 @@ export function FeatureSetsTab({
     if (row !== undefined) window.location.replace(featureSetPath(row.code));
   }, [legacyId, load]);
 
+  const locale = load.state === 'ready' ? load.value.locales.default : '';
+  const nameOf = (row: FeatureSetList['items'][number]) =>
+    textIn(row.names, locale, locale, row.code);
   const needle = search.trim().toLowerCase();
   const rows =
     load.state === 'ready'
-      ? load.value.items.filter((row) => needle === '' || row.code.toLowerCase().includes(needle))
+      ? load.value.items
+          .map((row) => ({ ...row, name: nameOf(row) }))
+          .filter(
+            (row) =>
+              needle === '' ||
+              [row.code, ...Object.values(row.names ?? {})].some((text) =>
+                text.toLowerCase().includes(needle),
+              ),
+          )
       : [];
 
   return (
     <div>
+      {canEdit && load.state === 'ready' ? (
+        <PageRowActions>
+          <Button onClick={() => setAdding(true)}>{t('add.open')}</Button>
+        </PageRowActions>
+      ) : null}
+      {adding && load.state === 'ready' ? (
+        <AddFeatureSetDialog
+          locales={load.value.locales}
+          sources={load.value.items
+            .filter((row) => row.status === 'active')
+            .map((row) => ({ id: row.id, code: row.code, name: nameOf(row) }))}
+          reviewed={load.value.review?.reviewed === true}
+          csrfToken={csrfToken}
+          onClose={() => setAdding(false)}
+          onCreated={(code) => {
+            // The set's own page, where its groups are edited, says it was added.
+            toast.flash('success', t('added'));
+            window.location.assign(featureSetPath(code));
+          }}
+        />
+      ) : null}
       <section
         aria-label={t('list-label')}
         className="flex min-w-0 flex-col rounded-lg border border-line bg-surface"
@@ -115,7 +163,7 @@ export function FeatureSetsTab({
               <li key={row.id}>
                 <a href={featureSetPath(row.code)} className={ROW}>
                   <span className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className="font-semibold wrap-anywhere text-fg">{row.code}</span>
+                    <span className="font-semibold wrap-anywhere text-fg">{row.name}</span>
                     {row.status !== 'active' ? (
                       <Badge tone="neutral">{t(`status.${row.status}`)}</Badge>
                     ) : null}
@@ -123,7 +171,8 @@ export function FeatureSetsTab({
                   <span className="text-sm whitespace-nowrap text-fg-muted">
                     {t('products', { count: row.productCount })}
                   </span>
-                  <span className="col-span-2 text-sm text-fg-muted">
+                  <span className="col-span-2 text-sm wrap-anywhere text-fg-muted">
+                    {row.name === row.code ? null : `${row.code} · `}
                     {t('counts', { groups: row.groupCount, attributes: row.attributeCount })}
                   </span>
                 </a>

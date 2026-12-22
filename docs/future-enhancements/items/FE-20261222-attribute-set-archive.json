@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-attribute-set-archive",
+  "area": "admin",
+  "title": "Attribute sets: archive a set",
+  "desc": "An attribute set can be added but not archived or deleted: neither the API nor the panel has it. Archive should be refused while a category links to the set, and wait for approval where the catalogue is reviewed.",
+  "src": "Attribute sets create dialog (john, 22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "when unused attribute sets pile up",
+  "prio": "پایین",
+  "status": "موکول"
+}

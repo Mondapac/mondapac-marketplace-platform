@@ -189,6 +189,8 @@ export interface AttributeDetail extends AttributeSummary {
 export interface FeatureSetRow {
   readonly id: string;
   readonly code: string;
+  /** The name per locale; empty for a set nobody named yet. */
+  readonly names?: Localized;
   readonly status: string;
   readonly revisionNo: number;
   readonly groupCount: number;
@@ -199,8 +201,15 @@ export interface FeatureSetRow {
 export interface FeatureSetList {
   readonly items: readonly FeatureSetRow[];
   readonly truncated: boolean;
+  readonly locales: MarketLocales;
   /** Whether a new feature set waits for another admin's approval (Admin Inbox > System requests). */
   readonly review?: { readonly reviewed: boolean; readonly risk: string };
+}
+
+/** What a create answers: the new set, or only the request that waits for a second admin. */
+export interface FeatureSetCreated {
+  readonly featureSet?: { readonly id: string; readonly code: string };
+  readonly request?: { readonly id: string; readonly number: number };
 }
 
 export type RequirementLevel = 'required' | 'recommended' | 'optional';

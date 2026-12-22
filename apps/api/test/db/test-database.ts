@@ -103,7 +103,8 @@ function exported(
     | 'TEST_BUYER_FIRST_DATABASE_URL'
     | 'TEST_BUYER_FIRST_OWNER_DATABASE_URL'
     | 'TEST_ABANDONED_CARTS_DATABASE_URL'
-    | 'TEST_ABANDONED_CARTS_OWNER_DATABASE_URL',
+    | 'TEST_ABANDONED_CARTS_OWNER_DATABASE_URL'
+    | 'TEST_FEATURE_SET_CREATE_DATABASE_URL',
 ): string {
   const url = process.env[name];
   if (!url) {
@@ -558,4 +559,12 @@ export function abandonedCartsTestDatabaseUrl(): string {
 
 export function abandonedCartsOwnerTestDatabaseUrl(): string {
   return exported('TEST_ABANDONED_CARTS_OWNER_DATABASE_URL');
+}
+
+/**
+ * The copy that catalog-feature-set-create-http.db-spec.ts turns the review of area catalogue off
+ * and on in (global-setup.ts), as the application login.
+ */
+export function featureSetCreateTestDatabaseUrl(): string {
+  return exported('TEST_FEATURE_SET_CREATE_DATABASE_URL');
 }
