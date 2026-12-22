@@ -1143,6 +1143,11 @@
   { "name": "search.list-recently-viewed-guest", "rule": "anonymous" },
   { "name": "search.list-showcases", "rule": "anonymous" },
   { "name": "search.list-specials", "rule": "anonymous" },
+  {
+    "name": "search.my-store-directory",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "search.purge-zero-result-queries", "rule": "system" },
   { "name": "search.rebuild-offer-index", "rule": "system" },
   { "name": "search.reindex-offer-attributes", "rule": "system" },

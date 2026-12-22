@@ -2,18 +2,26 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useOptimistic, useTransition } from 'react';
-import { FilterGroupView, FilterOption, FiltersDrawerFrame } from '../catalog/filters-drawer.tsx';
+import { useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import {
+  FilterGroupView,
+  FilterOption,
+  FilterSwitch,
+  FiltersDrawerFrame,
+} from '../catalog/filters-drawer.tsx';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import type { MinimumBucket, SellerFacets } from '../storefront/types.ts';
 import {
+  SEARCH_LENGTH,
   SELLER_SORTS,
+  searchTextOf,
   sellerFilterCount,
   sellersHref,
   withDistance,
   withSellerFlag,
+  withSellerSearch,
   withSellerSort,
   withSellerValue,
   withoutSellerFilters,
@@ -62,7 +70,137 @@ export function minimumLabel(
     : t('no-minimum');
 }
 
-type ChipIcon = 'check' | 'bolt' | 'store' | 'bag';
+type ChipIcon = 'check' | 'bolt' | 'store' | 'bag' | 'heart';
+
+/** How long after the last key the list follows what was typed. */
+const SEARCH_WAIT_MS = 350;
+
+/**
+ * "Search stores": finds a store by its name, together with the filters in use. The list follows
+ * the typing after a short wait (from the second character), at once on Enter.
+ */
+export function SellersSearch({
+  path,
+  state,
+}: {
+  readonly path: string;
+  readonly state: SellersState;
+}) {
+  const t = useTranslations('sellers');
+  const { apply } = useApply(path, state);
+  const applied = state.search ?? '';
+  const [text, setText] = useState(applied);
+  const input = useRef<HTMLInputElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The text the box last asked for: another value in the URL came from elsewhere (a removed chip,
+  // Back), so the box takes it over; its own answer never overwrites what is typed meanwhile.
+  const asked = useRef(applied);
+  // A filter changed during the wait is kept: the search is added to the state of that moment.
+  const latest = useRef(state);
+  latest.current = state;
+
+  useEffect(() => {
+    if (applied === asked.current) return;
+    clearTimeout(timer.current);
+    asked.current = applied;
+    setText(applied);
+  }, [applied]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const run = (typed: string) => {
+    clearTimeout(timer.current);
+    const next = searchTextOf(typed);
+    if ((next ?? '') === asked.current) return;
+    asked.current = next ?? '';
+    apply(withSellerSearch(latest.current, next));
+  };
+
+  return (
+    <form
+      className="shop-search sl-search"
+      role="search"
+      aria-label={t('search')}
+      action={path}
+      onSubmit={(event) => {
+        event.preventDefault();
+        run(text);
+      }}
+    >
+      <Icon name="search" />
+      <input
+        type="search"
+        name="q"
+        ref={input}
+        aria-label={t('search')}
+        placeholder={t('search')}
+        autoComplete="off"
+        enterKeyHint="search"
+        maxLength={SEARCH_LENGTH.max}
+        dir="auto"
+        value={text}
+        onChange={(event) => {
+          const typed = event.target.value;
+          setText(typed);
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => run(typed), SEARCH_WAIT_MS);
+        }}
+      />
+      {text === '' ? null : (
+        <button
+          type="button"
+          aria-label={t('clear-search')}
+          onClick={() => {
+            setText('');
+            run('');
+            input.current?.focus();
+          }}
+        >
+          <Icon name="close" />
+        </button>
+      )}
+    </form>
+  );
+}
+
+/** Sign-in for a visitor who opened a "Stores I follow" link. */
+export function FollowingSignIn() {
+  const t = useTranslations('sellers');
+  const { setLoginOpen } = useStore();
+  return (
+    <button className="btn" type="button" onClick={() => setLoginOpen(true)}>
+      {t('sign-in')}
+    </button>
+  );
+}
+
+/**
+ * Reads the page again when the buyer signs in or out here: signing in brings "Stores I follow",
+ * signing out takes the buyer's own list off the screen. Once per change, so a server that cannot
+ * tell the buyer yet is not asked in a loop.
+ */
+export function SellersSessionSync({ personal }: { readonly personal: boolean }) {
+  const router = useRouter();
+  const { live, sessionReady, customer } = useStore();
+  const signedIn = customer !== null;
+  const asked = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!live || !sessionReady) return;
+    if (signedIn === personal) {
+      asked.current = null;
+      return;
+    }
+    if (asked.current === signedIn) return;
+    asked.current = signedIn;
+    router.refresh();
+  }, [live, sessionReady, signedIn, personal, router]);
+  return null;
+}
+
+/** The count of followed stores to offer; none for a visitor, also right after signing out here. */
+function useFollowing(facets: SellerFacets): number | undefined {
+  const { live, sessionReady, customer } = useStore();
+  return live && sessionReady && customer === null ? undefined : facets.following;
+}
 
 export function SellersFilters({ path, state, facets, total, offered }: Props) {
   const t = useTranslations('catalog');
@@ -74,6 +212,7 @@ export function SellersFilters({ path, state, facets, total, offered }: Props) {
   const topCertificate = [...facets.certifications].sort((a, b) => b.count - a.count)[0];
   const methodCount = (id: string) => facets.delivery?.find((d) => d.id === id)?.count;
   const pickups = methodCount('pickup');
+  const following = useFollowing(facets);
   const sameDays = facets.delivery === undefined ? facets.sameDay : methodCount('same-day');
   const chip = (on: boolean, next: SellersState, icon: ChipIcon, label: string, n?: number) => (
     <button
@@ -138,6 +277,15 @@ export function SellersFilters({ path, state, facets, total, offered }: Props) {
           t('same-day'),
           sameDays,
         )}
+        {following === undefined
+          ? null
+          : chip(
+              current.filters.following,
+              withSellerFlag(current, 'following', !current.filters.following),
+              'heart',
+              ts('following'),
+              following,
+            )}
         <button
           className="chip all"
           type="button"
@@ -167,6 +315,7 @@ function SellersDrawer({ path, state, facets, total, offered }: Props) {
   const locale = useLocale();
   const { setFiltersOpen } = useStore();
   const { current, pending, apply } = useApply(path, state);
+  const following = useFollowing(facets);
   const deliveryCount = (method: string) =>
     facets.delivery?.find((d) => d.id === method)?.count ?? 0;
   const sorts = SELLER_SORTS.filter(
@@ -237,6 +386,16 @@ function SellersDrawer({ path, state, facets, total, offered }: Props) {
         </>
       }
     >
+      {following === undefined ? null : (
+        <FilterGroupView title={t('group-following')} open>
+          <FilterSwitch
+            label={t('following')}
+            count={following}
+            on={current.filters.following}
+            onChange={() => apply(withSellerFlag(current, 'following', !current.filters.following))}
+          />
+        </FilterGroupView>
+      )}
       {facets.distances.length > 0 ? (
         <FilterGroupView title={t('group-distance')} open>
           {facets.distances.map((d) => distance(d.km as Distance, d.count))}

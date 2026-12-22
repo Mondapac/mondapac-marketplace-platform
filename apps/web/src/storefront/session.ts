@@ -1,5 +1,5 @@
 import 'server-only';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import {
   CLIENT_ADDRESS_HEADER,
   MissingClientAddressError,
@@ -7,7 +7,7 @@ import {
 } from '@mondapac/panel-server';
 import type { ApiRead } from './api.ts';
 import { storefrontApiConfig, storefrontHostFor, type StorefrontApiConfig } from './config.ts';
-import { RELAY_TIMEOUT_MS, upstreamCookie } from './session-relay.ts';
+import { RELAY_TIMEOUT_MS, sessionCookieNames, upstreamCookie } from './session-relay.ts';
 
 // A page's read of the buyer's own session or cart, from a server component (storefront session
 // design 2). It sends the host Market's session and guest-cart cookies and nothing else, and it
@@ -19,6 +19,7 @@ export type SessionReadPath =
   | 'cart'
   | 'identity/customer/session'
   | 'orders?limit=100'
+  | `search/stores/directory/me?${string}`
   | 'orders/counts'
   | `orders/${string}`
   | `promotions/cashback/upcoming?orderId=${string}`;
@@ -40,9 +41,11 @@ export async function sessionGetWith<T>(
   nowMilliseconds: () => number = Date.now,
 ): Promise<ApiRead<T>> {
   if (config === null) return { kind: 'off' };
+  // What a buyer searched for or filters by is never logged.
+  const logged = path.startsWith('search/') ? path.split('?', 1)[0] : path;
   const host = storefrontHostFor(config, incoming.get('host'));
   if (host === undefined) {
-    log({ msg: 'storefront.session-read-unknown-host', path });
+    log({ msg: 'storefront.session-read-unknown-host', path: logged });
     return { kind: 'failed' };
   }
   try {
@@ -69,7 +72,7 @@ export async function sessionGetWith<T>(
     if (!response.ok) {
       // 401 is an ended or absent session: the page shows the guest state.
       if (response.status !== 401) {
-        log({ msg: 'storefront.session-read-refused', path, status: response.status });
+        log({ msg: 'storefront.session-read-refused', path: logged, status: response.status });
       }
       return { kind: 'failed', status: response.status };
     }
@@ -81,9 +84,17 @@ export async function sessionGetWith<T>(
         : error instanceof Error
           ? error.name
           : 'unknown';
-    log({ msg: 'storefront.session-read-failed', path, error: reason });
+    log({ msg: 'storefront.session-read-failed', path: logged, error: reason });
     return { kind: 'failed' };
   }
+}
+
+/** Whether this request carries the host Market's session cookie: without one no buyer can be read. */
+export async function hasSessionCookie(): Promise<boolean> {
+  const config = storefrontApiConfig();
+  if (config === null) return false;
+  const host = storefrontHostFor(config, (await headers()).get('host'));
+  return host !== undefined && (await cookies()).has(sessionCookieNames(host.marketId).session);
 }
 
 /** A GET of the buyer's session or cart for the current request. `off` while the API is off. */

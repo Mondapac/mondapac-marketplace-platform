@@ -363,6 +363,21 @@ A popup may advertise one offer: the Market's first-order discount or one platfo
 - Not here: showing a first-order or returning-customer offer only to eligible visitors (needs the
   customer's orders and a non-public answer); registered as a future enhancement.
 
+### Pages super list (page editor PR 3.2, 22 Dec 2026)
+
+Admin panel group Content, page **Pages** (`/content`). The list is a super list like Popups: views
+per status (all, draft, scheduled, published, ended, archived, template default) with counts, search
+(title and address), type, template, "has a draft" and last-change filters, sort, column picker,
+saved filters (list key `admin.storefront.pages`, personal and shared with `STOREFRONT_PAGE_EDIT`),
+row selection with CSV and XLSX export, the Market's list paging and the phone layout. New fixed
+routes `GET storefront/admin/pages/list`, `.../pages/counts` and `.../pages/export` (key
+`storefront.page.read`); the plain `GET storefront/admin/pages` stays for the navigation editor and
+the Add to a page dialog. Rows are read once (at most 500), filtered, ordered and cut in memory
+(`page-list-flow.ts`); the navigation is never a row. A page is picked by its id, or by its key
+when it is a system page never changed (export `ids` takes either). No migration, no new key.
+The row menu holds Edit or View and View on site (a page buyers can see now with a fixed address);
+Needs attention, Preview, Duplicate and bulk Archive are registered in `docs/future-enhancements`.
+
 ## Promotional popups (PR 3: buyer site render, 4 Dec 2026)
 
 Code: `apps/web/src/popup/` (`popup-page.ts` path to page kind, `popup-answer.ts` checks the API
