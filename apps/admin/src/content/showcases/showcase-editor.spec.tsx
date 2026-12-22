@@ -314,4 +314,74 @@ describe('showcase editor', () => {
     expect(call.mock.calls[0]?.[1]).toBe('search/admin/showcase-preview');
     expect(call.mock.calls[0]?.[2]).toMatchObject({ content: 'brand', chosen: ['b1'] });
   });
+
+  describe('sources related to the open product', () => {
+    const relatedDraft = (kind: string, extra: Partial<ShowcaseConfig> = {}) =>
+      showcase({
+        draft: { ...showcase().draft!, config: { ...config, source: { kind }, ...extra } },
+      });
+
+    it('lists them in their own group of the source select', () => {
+      mount();
+      const select = screen.getByLabelText('Where the products come from') as HTMLSelectElement;
+      const group = select.querySelector('optgroup');
+      expect(group?.label).toBe("Related to the product page's product");
+      expect([...group!.querySelectorAll('option')].map((option) => option.textContent)).toEqual([
+        'Similar products',
+        'More from the same brand',
+        'More from the same seller',
+        'Bought together',
+      ]);
+    });
+
+    it('shows no sold-out switch for another source, and one for a related source', () => {
+      mount();
+      expect(
+        screen.queryByRole('switch', { name: /Hide when the product is sold out/ }),
+      ).toBeNull();
+      cleanup();
+      mount(undefined, relatedDraft('similar', { hideWhenSoldOut: false }));
+      const toggle = screen.getByRole('switch', { name: /Hide when the product is sold out/ });
+      expect(toggle.getAttribute('aria-checked')).toBe('false');
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('keeps the switch on and fixed for "bought together"', () => {
+      mount(undefined, relatedDraft('bought-together', { hideWhenSoldOut: true }));
+      const toggle = screen.getByRole('switch', { name: /Hide when the product is sold out/ });
+      expect(toggle.getAttribute('aria-checked')).toBe('true');
+      expect((toggle as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('sends the switch with the related source on save', async () => {
+      call.mockResolvedValue({ ok: true, status: 200, body: relatedDraft('similar') } as never);
+      mount(undefined, relatedDraft('similar', { hideWhenSoldOut: false }));
+      fireEvent.click(screen.getByRole('switch', { name: /Hide when the product is sold out/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
+      await waitFor(() => expect(call).toHaveBeenCalled());
+      const body = call.mock.calls.find(([method]) => method === 'PUT')?.[2] as {
+        config: ShowcaseConfig;
+      };
+      expect(body.config.source).toEqual({ kind: 'similar' });
+      expect(body.config.hideWhenSoldOut).toBe(true);
+    });
+
+    it('drops a related fallback when the source is no longer related', () => {
+      mount(
+        undefined,
+        relatedDraft('similar', {
+          fallback: { source: { kind: 'same-seller' }, title: null },
+        }),
+      );
+      const fallback = screen.getByLabelText('If too few are found, show') as HTMLSelectElement;
+      expect(fallback.value).toBe('same-seller');
+      fireEvent.change(screen.getByLabelText('Where the products come from'), {
+        target: { value: 'bestsellers' },
+      });
+      expect((screen.getByLabelText('If too few are found, show') as HTMLSelectElement).value).toBe(
+        '',
+      );
+    });
+  });
 });

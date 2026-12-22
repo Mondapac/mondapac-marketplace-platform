@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  fallbackAfterSourceChange,
   formOf,
   hasErrors,
   mapProblems,
+  relatedFallbacksOf,
   requestOf,
   sameForm,
   validate,
@@ -249,5 +251,70 @@ describe('showcase form', () => {
     const many = { ...base, chosen: ['a'], limit: '20' };
     expect(validate(many, ZONE, 'category').limit).toBe('range');
     expect(validate(many, ZONE, 'brand').limit).toBeUndefined();
+  });
+
+  describe('related sources', () => {
+    const related = (kind: string, over: Partial<ShowcaseConfig> = {}) =>
+      detail({
+        draft: {
+          ...detail().draft!,
+          config: { ...config, source: { kind }, ...over },
+        },
+      });
+    const sentOf = (form: ShowcaseForm, from: ShowcaseDetail) =>
+      requestOf(form, from, ZONE)?.config as ShowcaseConfig;
+
+    it('writes the sold-out switch for a related source and leaves it out of any other', () => {
+      const similar = related('similar', { hideWhenSoldOut: false });
+      const form = formOf(similar, ZONE);
+      expect(form.hideWhenSoldOut).toBe(false);
+      expect(sentOf(form, similar).hideWhenSoldOut).toBe(false);
+      expect(sentOf({ ...form, hideWhenSoldOut: true }, similar).hideWhenSoldOut).toBe(true);
+      // Another source: the setting is not sent at all (the API refuses it there).
+      const plain = sentOf({ ...form, sourceKind: 'bestsellers' }, similar);
+      expect('hideWhenSoldOut' in plain).toBe(false);
+    });
+
+    it('always hides a "bought together" row when the product is sold out', () => {
+      const bought = related('bought-together', { hideWhenSoldOut: true });
+      const form = formOf(bought, ZONE);
+      expect(form.hideWhenSoldOut).toBe(true);
+      expect(sentOf({ ...form, hideWhenSoldOut: false }, bought).hideWhenSoldOut).toBe(true);
+      // A showcase saved before the switch existed still reads as on.
+      expect(formOf(related('bought-together'), ZONE).hideWhenSoldOut).toBe(true);
+      expect(formOf(related('similar'), ZONE).hideWhenSoldOut).toBe(false);
+    });
+
+    it('sends a related source as its bare kind', () => {
+      for (const kind of ['similar', 'same-brand', 'same-seller', 'bought-together']) {
+        const from = related(kind);
+        expect(sentOf(formOf(from, ZONE), from).source).toEqual({ kind });
+        expect(hasErrors(validate(formOf(from, ZONE), ZONE, 'product'))).toBe(false);
+      }
+    });
+
+    it('offers a related fallback only beside a related source, never "similar" for "bought together"', () => {
+      expect(relatedFallbacksOf('bestsellers')).toEqual([]);
+      expect(relatedFallbacksOf('similar')).toEqual(['similar', 'same-brand', 'same-seller']);
+      expect(relatedFallbacksOf('bought-together')).toEqual(['same-brand', 'same-seller']);
+      expect(fallbackAfterSourceChange('same-seller', 'bought-together')).toBe('same-seller');
+      expect(fallbackAfterSourceChange('similar', 'bought-together')).toBe('');
+      expect(fallbackAfterSourceChange('same-brand', 'bestsellers')).toBe('');
+      expect(fallbackAfterSourceChange('new-arrivals', 'bestsellers')).toBe('new-arrivals');
+      expect(fallbackAfterSourceChange('kept', 'bestsellers')).toBe('kept');
+    });
+
+    it('reads and writes a related fallback as a kind the form edits', () => {
+      const from = related('bought-together', {
+        hideWhenSoldOut: true,
+        fallback: { source: { kind: 'same-seller' }, title: 'More from this seller' },
+      });
+      const form = formOf(from, ZONE);
+      expect(form.fallbackKind).toBe('same-seller');
+      expect(sentOf(form, from).fallback).toEqual({
+        source: { kind: 'same-seller' },
+        title: 'More from this seller',
+      });
+    });
   });
 });

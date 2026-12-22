@@ -28,7 +28,7 @@ import { PreviewShowcase } from '../application/use-cases/preview-showcase.use-c
 import { fail } from './shelf-request';
 import { ShowcasePreviewBody, ShowcasesPageBody, showcaseBody } from './showcase.dto';
 
-const PREVIEW_FIELDS = ['content', 'config', 'chosen', 'pinned', 'excluded', 'category'];
+const PREVIEW_FIELDS = ['content', 'config', 'chosen', 'pinned', 'excluded', 'category', 'product'];
 
 const SHOWCASES_QUERY = ['ids', 'category', 'product', 'language'] as const;
 
@@ -167,10 +167,11 @@ export class AdminShowcasePreviewController {
     summary: 'Preview an unsaved showcase draft (admin)',
     description:
       'Needs storefront.showcase.edit. Body: `content`, `config`, `chosen`, `pinned`, `excluded` ' +
-      "(the draft, checked like a save) and optional `category` (a page's category, for the " +
+      "(the draft, checked like a save), optional `category` (a page's category, for the " +
       '"this page" source). Answers what buyers would see now: the same sources, checks, prices, ' +
       'fallback and ranks as the buyer read, never cached. `from: none` means buyers would see ' +
-      'nothing. Brand and category content answer tiles and have no fallback.',
+      'nothing. Brand and category content answer tiles and have no fallback. Optional `product`: ' +
+      'the product to imagine open on a product page, for the sources related to it.',
   })
   @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
   @ApiBody({ schema: { type: 'object' } })

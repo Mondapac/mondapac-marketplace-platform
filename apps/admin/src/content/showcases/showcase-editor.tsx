@@ -25,6 +25,8 @@ import { ShowcaseAddToPageDialog } from './showcase-add-to-page.tsx';
 import { ShowcaseConfirmDialog, ShowcasePublishDialog } from './showcase-dialogs.tsx';
 import {
   FORM_FALLBACK_SOURCES,
+  fallbackAfterSourceChange,
+  relatedFallbacksOf,
   formOf,
   hasErrors,
   hasRows,
@@ -55,6 +57,8 @@ import {
   FORM_BRAND_SOURCES,
   FORM_CATEGORY_SOURCES,
   FORM_PRODUCT_SOURCES,
+  FORM_RELATED_SOURCES,
+  isRelatedSource,
   MAX_EXCLUDED,
   MAX_PINNED,
   PRODUCT_LIMITS,
@@ -317,7 +321,7 @@ export function ShowcaseEditor({
 
   const sources = [
     ...(product
-      ? FORM_PRODUCT_SOURCES
+      ? [...FORM_PRODUCT_SOURCES, ...FORM_RELATED_SOURCES]
       : content === 'brand'
         ? FORM_BRAND_SOURCES
         : FORM_CATEGORY_SOURCES),
@@ -524,10 +528,39 @@ export function ShowcaseEditor({
                 value,
                 label: product ? t(`sources.${value}`) : t(`source-labels.${content}.${value}`),
                 disabled: value === 'seller' || value === 'page-context',
+                ...(isRelatedSource(value) ? { group: t('source-group.related') } : {}),
               }))}
               error={errorOf('source')}
-              onChange={(event) => change({ sourceKind: event.target.value }, 'source', 'order')}
+              onChange={(event) =>
+                change(
+                  {
+                    sourceKind: event.target.value,
+                    fallbackKind: fallbackAfterSourceChange(form.fallbackKind, event.target.value),
+                    hideWhenSoldOut:
+                      event.target.value === 'bought-together' || form.hideWhenSoldOut,
+                  },
+                  'source',
+                  'order',
+                )
+              }
             />
+            {product && isRelatedSource(form.sourceKind) ? (
+              <>
+                <Banner tone="info">{t('related-note')}</Banner>
+                <SwitchRow
+                  label={t('hide-when-sold-out')}
+                  help={t(
+                    form.sourceKind === 'bought-together'
+                      ? 'hide-when-sold-out-always'
+                      : 'hide-when-sold-out-help',
+                  )}
+                  checked={form.sourceKind === 'bought-together' || form.hideWhenSoldOut}
+                  disabled={!editable || form.sourceKind === 'bought-together'}
+                  changed={form.hideWhenSoldOut !== baseline.hideWhenSoldOut}
+                  onCheckedChange={(checked) => change({ hideWhenSoldOut: checked })}
+                />
+              </>
+            ) : null}
             {needs.window ? (
               <Select
                 label={t('window')}
@@ -666,6 +699,11 @@ export function ShowcaseEditor({
                     ...FORM_FALLBACK_SOURCES.map((value) => ({
                       value,
                       label: t(`sources.${value}`),
+                    })),
+                    ...relatedFallbacksOf(form.sourceKind).map((value) => ({
+                      value,
+                      label: t(`sources.${value}`),
+                      group: t('source-group.related'),
                     })),
                     ...(form.fallbackKind === 'kept'
                       ? [{ value: 'kept', label: t('fallback-kept') }]
@@ -901,6 +939,9 @@ export function ShowcaseEditor({
         unsaved={dirty}
         showcaseId={detail.id}
         canTranslate={canTranslate}
+        related={
+          product && (isRelatedSource(form.sourceKind) || isRelatedSource(form.fallbackKind))
+        }
       />
       {dialog === 'publish' ? (
         <ShowcasePublishDialog

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
@@ -154,5 +154,77 @@ describe('Preview language picker', () => {
     await screen.findAllByRole('heading', { name: 'Weekend deals' });
     expect(screen.queryByLabelText('Title language')).toBeNull();
     expect(call.mock.calls.some(([, path]) => path.startsWith('languages/'))).toBe(false);
+  });
+});
+
+describe('Preview of a row related to the open product', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    };
+  });
+  afterEach(cleanup);
+
+  const PRODUCT = '0190a000-0000-7000-8000-0000000000b1';
+  const open = () =>
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <ShowcasePreview
+          open
+          onClose={vi.fn()}
+          body={{ content: 'product', config: { source: { kind: 'similar' } } }}
+          csrfToken="tok"
+          unsaved={false}
+          related
+        />
+      </NextIntlClientProvider>,
+    );
+  const posted = () => call.mock.calls.filter(([method]) => method === 'POST');
+
+  it('asks for a product first and reads nothing until one is chosen', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: { items: [] } } as never);
+    open();
+    expect(await screen.findByText('Choose a product above to see this row.')).toBeTruthy();
+    expect(posted()).toHaveLength(0);
+  });
+
+  it('sends the chosen product with the draft, and asks again for another product', async () => {
+    call.mockImplementation((method) =>
+      Promise.resolve(
+        method === 'POST'
+          ? ({
+              ok: true,
+              status: 200,
+              body: {
+                from: 'source',
+                showcase: {
+                  title: 'Similar',
+                  subtitle: null,
+                  layout: 'carousel',
+                  rows: null,
+                  ranked: false,
+                  items: [],
+                },
+              },
+            } as never)
+          : ({
+              ok: true,
+              status: 200,
+              body: { items: [{ productId: PRODUCT, name: 'Red lentils', productCode: 'P1' }] },
+            } as never),
+      ),
+    );
+    open();
+    fireEvent.change((await screen.findAllByLabelText('Search products by name'))[0]!, {
+      target: { value: 'lentil' },
+    });
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Add' }))[0]!);
+    await waitFor(() => expect(posted()).toHaveLength(1));
+    expect(posted()[0]![2]).toMatchObject({ content: 'product', product: PRODUCT });
+    expect((await screen.findAllByText('Red lentils')).length).toBeGreaterThan(0);
   });
 });
