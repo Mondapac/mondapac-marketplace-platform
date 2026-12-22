@@ -234,6 +234,8 @@ describe.each(TEST_MARKET_IDS)('BasketAssistantTools in market %s', (marketCode)
       ],
       goal: 'cheapest',
       budget,
+      diet: null,
+      dietBasket: false,
     });
     const [card] = outcome.cards;
     if (card?.kind !== 'basket-proposal') throw new Error('no card');

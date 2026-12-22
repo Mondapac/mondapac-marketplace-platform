@@ -611,6 +611,8 @@ describe.each(TEST_MARKET_IDS)('assistant conversation use cases in market %s', 
                 { text: 'rice', quantity: 2, unit: 'kg', priority: 1 },
                 { text: 'milk', quantity: 1, unit: null, priority: 3 },
               ],
+              diet: null,
+              dietBasket: false,
             },
           ]);
         });
@@ -632,6 +634,8 @@ describe.each(TEST_MARKET_IDS)('assistant conversation use cases in market %s', 
               ],
               goal: 'cheapest',
               budget: 30,
+              diet: null,
+              dietBasket: false,
             },
           ]);
         });

@@ -305,6 +305,8 @@ describe(`list parsing of ${EVALUATION_VERSION} (plan_basket)`, () => {
         tool: 'plan_basket',
         ...item.input,
         items: item.input.items.map((line) => ({ ...line, unit: line.unit ?? null })),
+        diet: null,
+        dietBasket: false,
       });
       if (parsed?.tool !== 'plan_basket') throw new Error('not a plan');
       expect(linesAreBuyersOwn(parsed.items, [item.buyer])).toBe(true);

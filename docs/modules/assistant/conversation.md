@@ -556,13 +556,13 @@ list" on). While it is off the model gets the plain `plan_basket` declaration, a
   line back to a store already used, and the free-delivery amount of a seller is not counted;
   automatic cart promotions other than a special price are not applied in the plan; the end date of
   a special is not shown (search does not answer it).
-- Prompt `buyer-assistant-6` (the declarations changed): the evaluation set adds three economic
+- Prompt `buyer-assistant-7` (the declarations changed): the evaluation set adds three economic
   calls (English cheapest, English budget with priorities, Persian budget) and five invalid ones.
   A real-model evaluation is needed again before the assistant is switched on.
 
 ## Tables (Mojtaba's sign-off before merge)
 
-Migration `20261222120000_assistant_economic_basket_setting` adds `settings.economic_basket`
+Migration `20261222160000_assistant_economic_basket_setting` adds `settings.economic_basket`
 (boolean, default false; older versions read as off; the table stays insert-only).
 
 Migration `20261116210000_assistant_basket_proposals_setting` adds `settings.basket_proposals`
