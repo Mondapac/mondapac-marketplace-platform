@@ -37,7 +37,7 @@ import { adminPack } from './packs/admin.mjs';
 import { catalogPack } from './packs/catalog.mjs';
 import { certificatesPack } from './packs/certificates.mjs';
 import { contentPack } from './packs/content.mjs';
-import { handoverPack } from './packs/handover.mjs';
+import { finishHandover, handoverPack } from './packs/handover.mjs';
 import { languagesPack } from './packs/languages.mjs';
 import { ordersPack } from './packs/orders.mjs';
 import { backdateFirstRegularPrices } from './packs/price-history.mjs';
@@ -240,6 +240,12 @@ try {
         `${DATA_VERSION}. Rebuild the database (ops reset), delete .local/ops-data/ and run again.`,
     );
   }
+  if (pilot && state.admin?.email !== undefined && state.admin.email !== SCENARIO.admin.email) {
+    throw new Error(
+      'This build was started with another admin email; run it again with that one, or start over: ' +
+        'scripts\\pilot-local.bat build',
+    );
+  }
   state.dataVersion = DATA_VERSION;
   state.market = market;
   // The sample accounts share one known password; the pilot's accounts get a random one that the
@@ -273,6 +279,17 @@ try {
     reachable(`${MAILPIT}/api/v1/info`),
     60,
   );
+
+  // A pilot run that stopped inside the handover's last steps goes on there: the set-up's own
+  // admins no longer sign in, and every pack before it is done.
+  if (state.finishing !== undefined) {
+    log('[handover] Going on with the last steps');
+    await finishHandover({ scenario: SCENARIO, state, save, log });
+    log(`Done. State: .local/ops-data/${market}.json`);
+    await db.end();
+    releaseLock();
+    process.exit(0);
+  }
 
   log('[admin] Platform admin and reviewer admin');
   // Every pack signs in as the admins; the admin pack always runs, so --only catalog works too.

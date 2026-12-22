@@ -3,15 +3,19 @@
 // approves what waits for a second admin (System requests, maker-checker), with identity-admin
 // second-admin; each invitation is read from Mailpit and accepted with a TOTP second factor, like a
 // person would in the admin panel.
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ROOT } from '../guard.mjs';
 import { Session, adminSignIn, mailLink, totp } from '../lib.mjs';
 import { LOCAL } from '../state.mjs';
 
-/** Runs one identity-admin operator command; answers `{ status, out }` (0 done, 2 declined). */
-function runOperator(command, market, email) {
+/**
+ * Runs one identity-admin operator command; answers `{ status, out }` (0 done, 2 declined). Never
+ * spawnSync: the command takes seconds, and a blocked loader does not see the API close its idle
+ * connection, so the next request goes out on a dead one ("other side closed").
+ */
+async function runOperator(command, market, email) {
   const entry = resolve(ROOT, 'apps/api/dist/identity-admin.js');
   if (!existsSync(entry)) {
     throw new Error(
@@ -21,14 +25,21 @@ function runOperator(command, market, email) {
   // The API refuses to start with the migration role's URL in its environment.
   const env = { ...process.env };
   delete env.MIGRATION_DATABASE_URL;
-  const run = spawnSync(process.execPath, [entry, command, '--market', market, '--email', email], {
+  const child = spawn(process.execPath, [entry, command, '--market', market, '--email', email], {
     env: {
       MARKET_CONFIG_DIR: resolve(LOCAL, 'markets'),
       SERVICE_AREA_CONFIG_DIR: resolve(LOCAL, 'service-areas'),
       ...env,
       APP_ROLE: 'api',
     },
-    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const run = { status: null, stdout: '', stderr: '' };
+  child.stdout.setEncoding('utf8').on('data', (text) => (run.stdout += text));
+  child.stderr.setEncoding('utf8').on('data', (text) => (run.stderr += text));
+  run.status = await new Promise((done, failed) => {
+    child.on('error', failed);
+    child.on('close', done);
   });
   const out = run.stdout.trim().split('\n').pop() ?? '';
   if (run.status === 0 || run.status === 2) return { status: run.status, out };
@@ -37,16 +48,16 @@ function runOperator(command, market, email) {
   );
 }
 
-function operatorInvitation(command, market, email) {
-  const { status, out } = runOperator(command, market, email);
+async function operatorInvitation(command, market, email) {
+  const { status, out } = await runOperator(command, market, email);
   if (status === 0) return 'issued';
   return out.includes('first-admin.exists') ? 'exists' : `declined: ${out}`;
 }
 
-/** An operator command that must succeed (the pilot's handover resets the admin's authenticator). */
-export function operatorCommand(command, market, email) {
-  const { status, out } = runOperator(command, market, email);
-  if (status !== 0) throw new Error(`${command} declined: ${out}`);
+/** An operator command that must succeed, or be declined with `unless` (it was done before). */
+export async function operatorCommand(command, market, email, { unless }) {
+  const { status, out } = await runOperator(command, market, email);
+  if (status !== 0 && !out.includes(unless)) throw new Error(`${command} declined: ${out}`);
 }
 
 /**
@@ -70,7 +81,7 @@ async function ensureAdmin({ key, command, person, market, state, save, password
   let token;
   if (enrolment === undefined) {
     const since = Date.now() - 2000;
-    const outcome = operatorInvitation(command, market, email);
+    const outcome = await operatorInvitation(command, market, email);
     if (outcome === 'exists') {
       throw new Error(
         'The database already has an admin that the loader did not create, so its authenticator ' +

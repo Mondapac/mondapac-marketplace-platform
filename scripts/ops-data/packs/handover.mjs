@@ -7,7 +7,7 @@
 // The passwords and the authenticator secret of the set-up were random and local; they are removed
 // from the state file at the end, so nobody can sign in with them. Runs once: afterwards the loader
 // refuses to run again on this database.
-import { Session, freshCode } from '../lib.mjs';
+import { Session, adminSignIn, freshCode } from '../lib.mjs';
 import { operatorCommand } from './admin.mjs';
 import { approveOpen } from './requests.mjs';
 
@@ -69,10 +69,8 @@ async function adminAccounts(admin) {
   return rows;
 }
 
-export async function handoverPack({ admin, reviewer, scenario, state, save, log }) {
-  for (const area of scenario.reviewsOff) await approveOpen(reviewer, area, log);
-  await switchReviewsOff({ admin, reviewer, scenario, state, log });
-
+/** Disables the set-up reviewer and checks that one admin account is left. */
+async function disableReviewer({ admin, scenario, log }) {
   const team = await adminAccounts(admin);
   const helper = team.find((row) => row.email === scenario.reviewer.email);
   if (helper === undefined) throw new Error('the set-up reviewer is not in the admin team');
@@ -82,8 +80,13 @@ export async function handoverPack({ admin, reviewer, scenario, state, save, log
   if (active.length !== 1 || active[0].email !== scenario.admin.email)
     throw new Error(`expected one active admin account, found ${active.length}`);
   log('  the set-up reviewer is disabled; one admin account is active');
+}
 
-  operatorCommand('reset-admin-second-factor', scenario.market, scenario.admin.email);
+/** Hands the accounts over: a new authenticator, links to choose a password, no secret left. */
+async function handAccountsOver({ scenario, state, save, log }) {
+  await operatorCommand('reset-admin-second-factor', scenario.market, scenario.admin.email, {
+    unless: 'second-factor.none',
+  });
   await new Session('admin', scenario.market).ok('POST', '/identity/admin/password-reset-email', {
     email: scenario.admin.email,
   });
@@ -94,9 +97,38 @@ export async function handoverPack({ admin, reviewer, scenario, state, save, log
       { email: seller.email },
     );
   delete state.password;
+  delete state.finishing;
   for (const key of ['admin', 'reviewer']) state[key] = { accepted: true };
   state.handedOver = new Date().toISOString();
   save();
   log('  links to choose a password are in Mailpit (http://localhost:8025), valid for 60 minutes');
   log('  a link that ran out: use "Forgot password" on the sign-in page');
+}
+
+export async function handoverPack({ admin, reviewer, scenario, state, save, log }) {
+  for (const area of scenario.reviewsOff) await approveOpen(reviewer, area, log);
+  await switchReviewsOff({ admin, reviewer, scenario, state, log });
+  // From here the packs cannot run again (their two admins stop signing in), so a rerun goes on
+  // with finishHandover from the step saved here.
+  state.finishing = 'reviewer';
+  save();
+  await finishHandover({ admin, scenario, state, save, log });
+}
+
+/** The last steps, each safe to repeat. `admin` is signed in here when a rerun has no session. */
+export async function finishHandover({ admin, scenario, state, save, log }) {
+  if (state.finishing === 'reviewer') {
+    const session =
+      admin ??
+      (await adminSignIn(
+        scenario.admin.email,
+        state.password,
+        state.admin.secret,
+        scenario.market,
+      ));
+    await disableReviewer({ admin: session, scenario, log });
+    state.finishing = 'accounts';
+    save();
+  }
+  await handAccountsOver({ scenario, state, save, log });
 }
