@@ -675,6 +675,11 @@ the browser: search reads it itself.
   sources (category GIN `@>`/overlap with `LIMIT 200`, `(market_id, product_id)`, `(market_id,
   seller_id)`). The health job skips related showcases (no product to check).
 
+- **Picked (related products phase 5).** `picked` reads catalog's `pickedProducts` for the open
+  product (published, not paused links, in the admin's order) through `ShowcaseTiles`, then each
+  product's Offers like `chosen`; the open product and Offers a buyer may not see are left out. A
+  failed catalog read hides the row (fails closed).
+
 ## Personal showcases (showcases phase 5, 22 Dec 2026)
 
 - `GET search/showcases/:id/personal` (use cases `search.list-personal-showcase`, own-resources,

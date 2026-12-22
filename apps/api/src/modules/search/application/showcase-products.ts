@@ -136,6 +136,7 @@ const RELATED_KINDS: ReadonlySet<string> = new Set([
   'same-brand',
   'same-seller',
   'bought-together',
+  'picked',
 ]);
 const isRelated = (kind: string): boolean => RELATED_KINDS.has(kind);
 
@@ -286,6 +287,24 @@ async function relatedCandidates(
       return hits === UNAVAILABLE
         ? UNAVAILABLE
         : { candidates: groupedByProduct(hits, others, depth) };
+    }
+    case 'picked': {
+      // Picked for this product (phase 5): catalog's hand-ordered links, live products only, in
+      // the admin's order; search keeps those with an Offer a buyer may see.
+      const picked = await deps.tiles.pickedProducts(context, open.productId);
+      if (picked === null) return UNAVAILABLE;
+      const productIds = picked.filter((id) => id !== open.productId);
+      const hits = await read(scope, () =>
+        deps.shelves.byProductIds(market, productIds, OFFERS_PER_PRODUCT),
+      );
+      if (hits === UNAVAILABLE) return UNAVAILABLE;
+      return {
+        candidates: firstOfEachProduct(productIds, hits)
+          .map((offers) =>
+            offers.filter(others).map((hit) => ({ hit, special: null, pinned: false })),
+          )
+          .filter((group) => group.length > 0),
+      };
     }
     default: {
       // Bought together: ordering's product pairs, most buyers first.
@@ -519,6 +538,7 @@ async function sourceCandidates(
     case 'same-brand':
     case 'same-seller':
     case 'bought-together':
+    case 'picked':
       // Related to the open product (related products design v2); nothing on a page without one.
       return relatedCandidates(scope, source.kind, keep);
     case 'chosen': {

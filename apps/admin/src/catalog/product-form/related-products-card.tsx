@@ -111,6 +111,8 @@ export function RelatedProductsCard({
       setNote({ tone: 'ok', text: t('saved') });
       return;
     }
+    // Another admin saved the same list meanwhile: show theirs.
+    if (result.failure.code === 'conflict.retry') void load();
     const field = result.failure.details?.fields?.[0];
     const index = field?.path.startsWith('linkedProductIds.')
       ? Number(field.path.slice('linkedProductIds.'.length))

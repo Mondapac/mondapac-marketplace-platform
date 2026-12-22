@@ -1,6 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import { TransactionConflictError } from '../../../../platform/unit-of-work/errors';
 import { CATALOG_PLATFORM_PRODUCT_EDIT } from '../../contracts/permissions';
 import { ProductLinksChangedAudit } from '../../domain/audit';
 import {
@@ -108,7 +109,10 @@ export class ProductLinksSet extends UseCase<
         // Two admins saving one list at once must not merge into a list neither chose.
         { isolation: 'serializable' },
       );
-    } catch {
+    } catch (error) {
+      // Another admin's save kept winning after the unit's retries (Mojtaba, PR 2062 review):
+      // say so, so the card reads the list again, rather than "unavailable".
+      if (error instanceof TransactionConflictError) return err({ code: 'conflict.retry' });
       return err({ code: 'access.unavailable' });
     }
   }
