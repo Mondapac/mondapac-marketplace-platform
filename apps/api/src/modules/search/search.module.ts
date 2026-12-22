@@ -90,7 +90,7 @@ import { RecentlyViewedController } from './presentation/recently-viewed.control
 import { ProductDetailController } from './presentation/product-detail.controller';
 import { SearchController } from './presentation/search.controller';
 import { StoreDirectoryController } from './presentation/store-directory.controller';
-import { ListStoreDirectory } from './application/use-cases/list-store-directory.use-case';
+import { ListStoreDirectory } from './application/use-cases/store-directory.use-case';
 import {
   STORE_DIRECTORY_SOURCES,
   type StoreDirectorySources,

@@ -16,7 +16,7 @@ import { RateLimit } from '../../../platform/rate-limit/rate-limit.decorator';
 import {
   ListStoreDirectory,
   type StoreDirectoryRequest,
-} from '../application/use-cases/list-store-directory.use-case';
+} from '../application/use-cases/store-directory.use-case';
 import { DIRECTORY_DELIVERY_METHODS, DIRECTORY_SORTS } from '../domain/store-directory';
 import { StoreDirectoryPageBody, storeDirectoryBodyOf } from './store-directory.dto';
 
