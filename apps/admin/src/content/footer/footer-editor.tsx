@@ -12,6 +12,7 @@ import {
   Menu,
   PageHeader,
   SWITCH_CHANGED_RING,
+  IconChoiceGrid,
   Select,
   Switch,
   SwitchRow,
@@ -20,12 +21,14 @@ import {
   toast,
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
+import { SiteGlyph, type SiteIconKey } from '@mondapac/ui/site-icons';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { FormSaveBar } from '../../shared/form-save-bar.tsx';
 import { formatInstantInZone } from '../../shared/format.ts';
+import { SealGlyph } from '../../shared/seal-glyph.tsx';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { STALE_CODES, useFooterCommand, type FooterProblem } from './footer-command.ts';
 import {
@@ -562,6 +565,23 @@ function MoveButtons({
   );
 }
 
+/** The storefront draws each trust icon from one of its line icons; the seal is the certificate seal. */
+const TRUST_SHAPES: Readonly<Record<string, SiteIconKey>> = {
+  truck: 'truck',
+  receipt: 'receipt',
+  lock: 'lock',
+  support: 'chat',
+  returns: 'repeat',
+  local: 'store',
+  leaf: 'leaf',
+};
+
+function trustGlyph(icon: string) {
+  if (icon === 'seal') return <SealGlyph artworkKey="seal" small />;
+  const shape = Object.hasOwn(TRUST_SHAPES, icon) ? TRUST_SHAPES[icon] : undefined;
+  return shape === undefined ? undefined : <SiteGlyph name={shape} />;
+}
+
 function TrustSection({
   draft,
   baseline,
@@ -601,15 +621,19 @@ function TrustSection({
               className="flex min-w-0 flex-col gap-3 rounded-md border border-line p-3"
             >
               <div className="grid gap-4 sm:grid-cols-2">
-                <Select
-                  label={t('trust.icon')}
-                  value={item.icon}
-                  options={icons.map((icon) => ({
-                    value: icon,
-                    label: t(`icon.${icon}` as 'icon.seal'),
-                  }))}
-                  onChange={(event) => patch(index, { icon: event.target.value })}
-                />
+                <div className="sm:col-span-2">
+                  <IconChoiceGrid
+                    legend={t('trust.icon')}
+                    name={`trust-icon-${index}`}
+                    value={item.icon}
+                    options={icons.map((icon) => ({
+                      value: icon,
+                      label: t(`icon.${icon}` as 'icon.seal'),
+                      glyph: trustGlyph(icon),
+                    }))}
+                    onChange={(value) => patch(index, { icon: value })}
+                  />
+                </div>
                 <TextField
                   label={t('trust.item-title')}
                   value={item.title}

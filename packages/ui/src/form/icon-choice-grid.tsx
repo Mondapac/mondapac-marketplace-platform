@@ -20,6 +20,12 @@ export interface IconChoiceGridProps {
   readonly disabled?: boolean;
   /** Shown under the grid and read with the group. */
   readonly help?: string;
+  /** What is wrong with the choice; read with the group and shown under the grid. */
+  readonly error?: string | undefined;
+  /** A `data-field` name, so a form summary can move the focus to the group. */
+  readonly fieldName?: string;
+  /** Bigger tiles, for artwork that does not read at icon size (a certificate seal). */
+  readonly large?: boolean;
 }
 
 /**
@@ -35,14 +41,23 @@ export function IconChoiceGrid({
   onChange,
   disabled = false,
   help,
+  error,
+  fieldName,
+  large = false,
 }: IconChoiceGridProps) {
   const id = useId();
   const helpId = `${id}-help`;
+  const errorId = `${id}-error`;
+  const describedBy = [help === undefined ? null : helpId, error ? errorId : null]
+    .filter(Boolean)
+    .join(' ');
   return (
     <fieldset
       className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0"
       disabled={disabled}
-      aria-describedby={help === undefined ? undefined : helpId}
+      aria-describedby={describedBy === '' ? undefined : describedBy}
+      aria-invalid={error ? true : undefined}
+      {...(fieldName === undefined ? {} : { 'data-field': fieldName, tabIndex: -1 })}
     >
       <legend className="mb-1 text-sm font-medium text-fg">{legend}</legend>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
@@ -69,7 +84,11 @@ export function IconChoiceGrid({
                 }`}
               >
                 {option.glyph === undefined ? null : (
-                  <span className="flex size-7 items-center justify-center [&>svg]:size-6">
+                  <span
+                    className={`flex items-center justify-center ${
+                      large ? 'h-14 w-14 [&_svg]:h-14 [&_svg]:w-auto' : 'size-7 [&>svg]:size-6'
+                    }`}
+                  >
                     {option.glyph}
                   </span>
                 )}
@@ -84,6 +103,11 @@ export function IconChoiceGrid({
           {help}
         </p>
       )}
+      {error ? (
+        <p id={errorId} className="text-sm text-critical-fg">
+          {error}
+        </p>
+      ) : null}
     </fieldset>
   );
 }

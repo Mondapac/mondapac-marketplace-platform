@@ -152,6 +152,41 @@ describe('the navigation editor', () => {
     await expectToast('Saved to draft.', 'success');
   });
 
+  it('picks a rail icon from drawn shapes, and keeps a stored name the list lacks', async () => {
+    const base = nav();
+    const draft = base.draft;
+    const withTax: PageDetail = {
+      ...base,
+      draft: {
+        ...draft,
+        placements: {
+          ...draft.placements,
+          rail: draft.placements.rail!.map((entry, i) =>
+            i === 0 ? { ...entry, config: { ...entry.config, icon: 'tax' } } : entry,
+          ),
+        },
+      },
+    };
+    mount(withTax);
+    const groups = screen.getAllByRole('group', { name: 'Icon (optional)' });
+    // None, the stored "tax" (selected, no shape), and the 30 drawn icons.
+    const first = groups[0]!.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    expect(first).toHaveLength(32);
+    expect([...first].find((radio) => radio.checked)?.value).toBe('tax');
+    expect(groups[0]!.querySelectorAll('svg')).toHaveLength(30);
+    expect(within(groups[0]!).getByText(/"tax" is not in the list/)).toBeTruthy();
+    // The second entry had no icon: None is selected and nothing extra is offered.
+    expect(groups[1]!.querySelectorAll('input[type="radio"]')).toHaveLength(31);
+    fireEvent.click(within(groups[1]!).getByRole('radio', { name: 'Offers' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
+    await waitFor(() => expect(call.mock.calls.some(([method]) => method === 'PUT')).toBe(true));
+    const body = call.mock.calls.find(([method]) => method === 'PUT')?.[2] as {
+      slots: { rail: { config: { icon?: string } }[] };
+    };
+    // The stored name was not cleared; the picked icon was sent.
+    expect(body.slots.rail.map((entry) => entry.config.icon)).toEqual(['tax', 'tag']);
+  });
+
   it('adds, switches off and removes rows locally', () => {
     mount();
     fireEvent.click(

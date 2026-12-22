@@ -45,4 +45,18 @@ describe('IconChoiceGrid', () => {
     const id = /<fieldset[^>]*aria-describedby="([^"]+)"/u.exec(html)?.[1];
     expect(html).toContain(`<p id="${id}"`);
   });
+
+  it('shows an error under the grid, marks the group invalid and can take the focus by name', () => {
+    const html = render({ error: 'Choose one.', fieldName: 'icon' });
+    expect(html).toContain('Choose one.');
+    expect(html).toMatch(/<fieldset[^>]*aria-invalid="true"/u);
+    expect(html).toContain('data-field="icon"');
+    const id = /<fieldset[^>]*aria-describedby="([^"]+)"/u.exec(html)?.[1] ?? '';
+    expect(id).toContain('-error');
+  });
+
+  it('draws larger tiles for artwork that needs room', () => {
+    expect(render({ large: true })).toContain('h-14 w-14');
+    expect(render()).not.toContain('h-14 w-14');
+  });
 });

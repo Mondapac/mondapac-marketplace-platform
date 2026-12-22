@@ -1,7 +1,9 @@
 'use client';
 
-import { Select, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
+import { IconChoiceGrid, Select, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
+import { sealArt } from '@mondapac/ui/seal-art';
 import { useTranslations } from 'next-intl';
+import { SealGlyph } from '../../shared/seal-glyph.tsx';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 // The Rules and Wording fieldsets of the certificate type forms (the New type page and the change
@@ -134,18 +136,20 @@ export function RulesFields({
           onCheckedChange={(checked) => onChange({ autoApprove: checked })}
         />
       ) : null}
-      <Select
-        label={variant === 'new' ? tf('artwork') : td('icon')}
+      <IconChoiceGrid
+        legend={variant === 'new' ? tf('artwork') : td('icon')}
+        name="badge-artwork"
         value={value.icon}
-        onChange={(event) => onChange({ icon: event.target.value })}
+        large
+        onChange={(key) => onChange({ icon: key })}
         options={keys.map((key) => ({
           value: key,
           label: key === TEXT_ARTWORK ? tf('artwork-text') : key,
+          ...(sealArt(key) === null ? {} : { glyph: <SealGlyph artworkKey={key} /> }),
         }))}
-        {...(value.icon === '' ? { placeholder: tf('artwork-choose') } : {})}
         help={tf('artwork-help')}
         error={errors.icon}
-        {...fieldMark('icon')}
+        fieldName="icon"
       />
     </fieldset>
   );
