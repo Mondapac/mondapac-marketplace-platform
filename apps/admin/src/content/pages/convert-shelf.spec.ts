@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convertShelf, showcaseNameOf } from './convert-shelf.ts';
+import { convertCircles, convertModule, convertShelf, showcaseNameOf } from './convert-shelf.ts';
 
 describe('convert a shelf to a showcase', () => {
   it('maps the sources a showcase has an equal for', () => {
@@ -56,5 +56,31 @@ describe('convert a shelf to a showcase', () => {
     expect(showcaseNameOf('Home', 'Best sellers', 'Product shelf')).toBe('Home: Best sellers');
     expect(showcaseNameOf('Home', undefined, 'Product shelf')).toBe('Home: Product shelf');
     expect(showcaseNameOf('x'.repeat(100), 'y', 'z')).toHaveLength(80);
+  });
+});
+
+describe('convert the home category strip to a category showcase', () => {
+  const ids = ['c1', 'c2', 'c3', 'c4', 'c5'];
+  it('keeps the strip’s categories, in order, and its title', () => {
+    expect(convertCircles({ title: 'Shop', categoryIds: ids })).toEqual({
+      content: 'category',
+      settings: { title: 'Shop', source: { kind: 'chosen' }, limit: 5, minimum: 4 },
+      chosen: ids,
+    });
+  });
+  it('shows at least four places and a minimum no larger than the list', () => {
+    const two = convertCircles({ categoryIds: ['c1', 'c2'] });
+    expect(two?.settings).toMatchObject({ title: null, limit: 4, minimum: 2 });
+  });
+  it('leaves a strip of the Market’s top-level categories as it is', () => {
+    expect(convertCircles({})).toBeNull();
+    expect(convertCircles({ categoryIds: [] })).toBeNull();
+  });
+  it('picks the conversion by module', () => {
+    expect(convertModule('category-circles', { categoryIds: ids })?.content).toBe('category');
+    expect(convertModule('product-shelf', { source: { kind: 'specials' } })?.content).toBe(
+      'product',
+    );
+    expect(convertModule('banner', {})).toBeNull();
   });
 });

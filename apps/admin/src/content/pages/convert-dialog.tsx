@@ -12,7 +12,7 @@ import {
   type ShowcaseConfig,
   type ShowcaseDetail,
 } from '../showcases/showcase-types.ts';
-import { convertShelf, showcaseNameOf } from './convert-shelf.ts';
+import { convertModule, showcaseNameOf } from './convert-shelf.ts';
 import {
   modulePath,
   slotModulesPath,
@@ -69,7 +69,7 @@ export function ConvertToShowcaseDialog({
 
   async function convert() {
     if (inFlight.current) return;
-    const converted = convertShelf(placement.config);
+    const converted = convertModule(placement.module, placement.config);
     if (converted === null) return;
     inFlight.current = true;
     setPending(true);
@@ -89,7 +89,7 @@ export function ConvertToShowcaseDialog({
         SHOWCASES_API_PATH,
         {
           internalName: showcaseNameOf(page.title, placement.config.title, shelfName),
-          content: 'product',
+          content: converted.content,
         },
         csrfToken,
       );
@@ -173,7 +173,7 @@ export function ConvertToShowcaseDialog({
       }
     >
       <div className="flex flex-col gap-3">
-        <p className="m-0">{t('body')}</p>
+        <p className="m-0">{t(placement.module === 'category-circles' ? 'body-strip' : 'body')}</p>
         <p className="m-0 text-sm text-fg-muted">{t('note')}</p>
         {failed === null ? null : <Banner tone="critical">{t(`failed.${failed}`)}</Banner>}
       </div>

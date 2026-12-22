@@ -680,3 +680,12 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
   editor loaded; a later save by someone else answers 409 `storefront.showcase-draft-changed` (a caller that
   sends none keeps last-save-wins). Add to a page refuses a showcase the page draft already holds in the
   panel only: `FE-20261222-showcase-page-duplicate-api`.
+
+- Admin showcases phase 2 PR 3c: the create dialog offers brand and category content. A brand showcase takes
+  `Brands I choose` (a name search) or `Best selling brands` (a sales period); a category showcase takes
+  `Categories I choose`, `Subcategories of one category` or `Best selling categories`. The settings that belong to products only
+  (order, filters, pins, exclusions, per-seller limit, card details, fallback) are not shown, matching the API, which refuses
+  them. Preview lists the tile names. In the page editor, the home category strip converts to a category showcase when it names
+  its own categories (a strip of the Market's top-level categories has no showcase equal and stays).
+  Chosen brands are named through the preview (brands with something on sale). Deferred: `FE-20261222-showcase-category-picker-departments`, `FE-20261222-showcase-brand-names-lookup`,
+  `FE-20261222-showcase-tiles-preview-pictures`.

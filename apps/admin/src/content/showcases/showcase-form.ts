@@ -4,6 +4,7 @@ import {
   MAX_EXCLUDED,
   MAX_PINNED,
   MAX_ROWS,
+  CATEGORY_LIMITS,
   PRODUCT_LIMITS,
   SUBTITLE_MAX,
   TITLE_MAX,
@@ -173,12 +174,22 @@ const count = (text: string): number => [...text.trim()].length;
 export const hasRows = (layout: string): boolean => layout === 'grid' || layout === 'ranked-list';
 
 /** Which settings the chosen source asks for. */
-export const sourceNeeds = (kind: string) => ({
-  window: kind === 'bestsellers',
-  category: kind === 'category',
-  brand: kind === 'brand',
-  items: kind === 'chosen',
-});
+export const sourceNeeds = (kind: string, content: string = 'product') =>
+  content === 'product'
+    ? {
+        window: kind === 'bestsellers',
+        category: kind === 'category',
+        brand: kind === 'brand',
+        items: kind === 'chosen',
+      }
+    : {
+        // Brand and category showcases: best selling takes a window, a category's subcategories
+        // take the parent category, and a hand-made list takes the chosen brands or categories.
+        window: kind === 'bestselling',
+        category: kind === 'subcategories',
+        brand: false,
+        items: kind === 'chosen',
+      };
 
 /** The panel's own checks; an empty answer means the form may be sent. */
 export function validate(form: ShowcaseForm, zone: string, content: string): FieldErrors {
@@ -193,11 +204,11 @@ export function validate(form: ShowcaseForm, zone: string, content: string): Fie
   if (form.showAll === 'path' && !/^\/[^\s]*$/u.test(form.showAllPath.trim())) {
     found.showAllPath = 'format';
   }
-  const needs = sourceNeeds(form.sourceKind);
+  const needs = sourceNeeds(form.sourceKind, content);
   if (needs.category && form.categoryId === '') found.source = 'required';
   if (needs.brand && form.brandId === '') found.source = 'required';
   const limit = whole(form.limit);
-  const max = content === 'category' ? 16 : PRODUCT_LIMITS.max;
+  const max = content === 'category' ? CATEGORY_LIMITS.max : PRODUCT_LIMITS.max;
   if (limit === null) found.limit = 'number';
   else if (limit < PRODUCT_LIMITS.min || limit > max) found.limit = 'range';
   const minimum = whole(form.minimum);
@@ -251,7 +262,7 @@ function fallbackConfig(form: ShowcaseForm, base: ShowcaseConfig): ShowcaseConfi
 /** The settings the form puts back into the stored ones. */
 function configOf(form: ShowcaseForm, base: ShowcaseConfig, content: string): ShowcaseConfig {
   const product = content === 'product';
-  const needs = sourceNeeds(form.sourceKind);
+  const needs = sourceNeeds(form.sourceKind, content);
   const source =
     base.source.kind === form.sourceKind &&
     (form.sourceKind === 'seller' || form.sourceKind === 'page-context')
@@ -259,11 +270,13 @@ function configOf(form: ShowcaseForm, base: ShowcaseConfig, content: string): Sh
       : needs.window
         ? { kind: form.sourceKind, window: form.rankWindow as ShowcaseConfig['source']['window'] }
         : needs.category
-          ? {
-              kind: 'category',
-              categoryId: form.categoryId,
-              includeSubcategories: form.includeSubcategories,
-            }
+          ? product
+            ? {
+                kind: 'category',
+                categoryId: form.categoryId,
+                includeSubcategories: form.includeSubcategories,
+              }
+            : { kind: 'subcategories', categoryId: form.categoryId }
           : needs.brand
             ? { kind: 'brand', brandId: form.brandId }
             : { kind: form.sourceKind };
@@ -319,7 +332,7 @@ export function requestOf(
     updatedAt: loaded.updatedAt,
     internalName: form.internalName.trim(),
     config: configOf(form, base, detail.content),
-    chosen: sourceNeeds(form.sourceKind).items ? form.chosen : [],
+    chosen: sourceNeeds(form.sourceKind, detail.content).items ? form.chosen : [],
     pinned: form.pinned,
     excluded: form.excluded,
   };
