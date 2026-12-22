@@ -115,7 +115,28 @@ const faq: HomeSection = {
   },
 };
 
+const tile = (title: string, key: string | null, tone: 'tint' | 'brand' = 'tint') => ({
+  title,
+  href: '/offers',
+  tone,
+  ...(key === null ? {} : { picture: { src: `/placeholders/${key}.jpg`, alt: '' } }),
+});
+const tilesRow: HomeSection = {
+  kind: 'tiles',
+  view: 'row',
+  tiles: [
+    tile('Fresh fruit', 'apple'),
+    tile('Bakery', 'bread'),
+    tile('Dairy', 'cheese'),
+    tile('Poultry', 'chicken'),
+    tile('Offers', null, 'brand'),
+    tile('New', null),
+  ],
+};
+const tilesGrid: HomeSection = { ...tilesRow, view: 'grid', tiles: tilesRow.tiles.slice(0, 4) };
+
 const sections: Record<string, HomeSection[]> = {
+  tiles: [tilesRow, tilesGrid],
   home: [strip, text, imageText],
   brand: [brand(true, true), strip, imageText],
   plain: [brand(false, false), text],
