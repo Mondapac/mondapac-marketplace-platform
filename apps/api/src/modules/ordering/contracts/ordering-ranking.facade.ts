@@ -18,6 +18,8 @@ export const BESTSELLER_WINDOW_DAYS = 30;
 export const BOUGHT_TOGETHER_WINDOW_DAYS = 90;
 /** The most Offers one `boughtTogether` call answers; a larger `limit` is refused. */
 export const MAX_BOUGHT_TOGETHER = 24;
+/** The most products one `productsBoughtTogether` call answers; a larger `limit` is refused. */
+export const MAX_PRODUCTS_BOUGHT_TOGETHER = 24;
 /** The most Offers one ranking call answers; a larger `limit` is refused. */
 export const MAX_RANKED_OFFERS = 200;
 /** The most Offers one {@link OrderingRankingFacade.salesRankedOffers} page answers. */
@@ -67,6 +69,24 @@ export interface OrderingRankingFacade {
     context: CallContext,
     request: { readonly offerId: Id<'Offer'>; readonly limit: number },
   ): Promise<Result<readonly Id<'Offer'>[], RankingFailure>>;
+
+  /**
+   * The products most often on the same paid order as `productId` in the context's Market (related
+   * products phase 1, the showcase source `bought-together`), most distinct buyers first, ties by
+   * product id; at most `limit` (1 to {@link MAX_PRODUCTS_BOUGHT_TOGETHER}). Counted per product
+   * (all its Offers together) over the last {@link BOUGHT_TOGETHER_WINDOW_DAYS} days, as of the
+   * last nightly rebuild: only pairs that at least {@link BOUGHT_TOGETHER_MIN_BUYERS} distinct buyer
+   * accounts bought together (in one order each) exist; purchases by a seller's own team (of that
+   * seller's lines) and by platform staff, and lines of cancelled seller orders, are not counted.
+   * `productId` itself is never in the answer. An unknown product, or one without pairs, answers
+   * an empty list; a malformed id or `limit` is `validation.failed`. Product ids only: no count
+   * leaves ordering. Advisory: the caller picks and re-checks a sellable Offer of each product.
+   * Rule `anonymous`.
+   */
+  productsBoughtTogether(
+    context: CallContext,
+    request: { readonly productId: Id<'Product'>; readonly limit: number },
+  ): Promise<Result<readonly Id<'Product'>[], RankingFailure>>;
 
   /**
    * The sales ranking of one period (`24h`, `7d` or `30d`, ending at the last rebuild) of the

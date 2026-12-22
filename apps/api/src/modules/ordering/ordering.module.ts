@@ -260,6 +260,16 @@ import {
   type RebuildOfferPairsDependencies,
 } from './application/use-cases/rebuild-offer-pairs.use-case';
 import { rebuildOfferPairsJob } from './presentation/jobs/rebuild-offer-pairs.job';
+import { PRODUCT_PAIR_STORE } from './application/ports/product-pairs.store';
+import {
+  ProductsBoughtTogetherQuery,
+  type ProductsBoughtTogetherDependencies,
+} from './application/use-cases/products-bought-together.use-case';
+import {
+  RebuildProductPairs,
+  type RebuildProductPairsDependencies,
+} from './application/use-cases/rebuild-product-pairs.use-case';
+import { rebuildProductPairsJob } from './presentation/jobs/rebuild-product-pairs.job';
 import {
   OFFER_SALES_RANK_STORE,
   STAFF_TIES_READER,
@@ -1129,6 +1139,36 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ) => new RebuildOfferPairs(gate, { unitOfWork, pairs, clock }),
     },
     {
+      provide: ProductsBoughtTogetherQuery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, PRODUCT_PAIR_STORE],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: ProductsBoughtTogetherDependencies['unitOfWork'],
+        pairs: ProductsBoughtTogetherDependencies['pairs'],
+      ) => new ProductsBoughtTogetherQuery(gate, { unitOfWork, pairs }),
+    },
+    {
+      provide: RebuildProductPairs,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        OFFER_SALES_RANK_STORE,
+        PRODUCT_PAIR_STORE,
+        STAFF_TIES_READER,
+        ORDER_PRODUCTS,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: RebuildProductPairsDependencies['unitOfWork'],
+        orders: RebuildProductPairsDependencies['orders'],
+        pairs: RebuildProductPairsDependencies['pairs'],
+        staffTies: RebuildProductPairsDependencies['staffTies'],
+        products: RebuildProductPairsDependencies['products'],
+        clock: RebuildProductPairsDependencies['clock'],
+      ) => new RebuildProductPairs(gate, { unitOfWork, orders, pairs, staffTies, products, clock }),
+    },
+    {
       provide: RebuildOfferSalesRanks,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, OFFER_SALES_RANK_STORE, STAFF_TIES_READER, CLOCK],
       useFactory: (
@@ -1263,18 +1303,21 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         BoughtTogetherQuery,
         SalesRankedOffersQuery,
         SalesRankedOffersSystemQuery,
+        ProductsBoughtTogetherQuery,
       ],
       useFactory: (
         bestSelling: BestSellingOffersQuery,
         boughtTogether: BoughtTogetherQuery,
         salesRanked: SalesRankedOffersQuery,
         salesRankedSystem: SalesRankedOffersSystemQuery,
+        productsBoughtTogether: ProductsBoughtTogetherQuery,
       ) =>
         new OrderingRankingFacadeImplementation(
           bestSelling,
           boughtTogether,
           salesRanked,
           salesRankedSystem,
+          productsBoughtTogether,
         ),
     },
     registerJobsFrom(
@@ -1286,6 +1329,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         SettleRefunds,
         RebuildOfferPairs,
         RebuildOfferSalesRanks,
+        RebuildProductPairs,
         PurgeSettledShipTo,
         SettleStaleRedemptions,
         ExpireUnansweredOrders,
@@ -1300,6 +1344,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         refunds: SettleRefunds,
         pairs: RebuildOfferPairs,
         salesRanks: RebuildOfferSalesRanks,
+        productPairs: RebuildProductPairs,
         purgeShipTo: PurgeSettledShipTo,
         staleRedemptions: SettleStaleRedemptions,
         expireUnanswered: ExpireUnansweredOrders,
@@ -1313,6 +1358,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         settleRefundsJob(refunds),
         rebuildOfferPairsJob(pairs),
         rebuildOfferSalesRanksJob(salesRanks),
+        rebuildProductPairsJob(productPairs),
         purgeSettledShipToJob(purgeShipTo),
         settleStaleRedemptionsJob(staleRedemptions),
         expireUnansweredOrdersJob(expireUnanswered),

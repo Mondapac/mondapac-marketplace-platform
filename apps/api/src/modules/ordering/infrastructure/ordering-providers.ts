@@ -148,6 +148,11 @@ import {
 import { OFFER_PAIR_STORE, type OfferPairStore } from '../application/ports/offer-pairs.store';
 import { PrismaOfferPairStore } from './prisma-offer-pairs.store';
 import {
+  PRODUCT_PAIR_STORE,
+  type ProductPairStore,
+} from '../application/ports/product-pairs.store';
+import { PrismaProductPairStore } from './prisma-product-pairs.store';
+import {
   OFFER_SALES_RANK_STORE,
   STAFF_TIES_READER,
   type OfferSalesRankStore,
@@ -288,6 +293,11 @@ export const orderingProviders: readonly FactoryProvider[] = [
     provide: OFFER_PAIR_STORE,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): OfferPairStore => new PrismaOfferPairStore(prisma),
+  },
+  {
+    provide: PRODUCT_PAIR_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ProductPairStore => new PrismaProductPairStore(prisma),
   },
   {
     provide: OFFER_SALES_RANK_STORE,
