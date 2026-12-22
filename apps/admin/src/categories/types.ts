@@ -194,13 +194,24 @@ export interface DetailBody {
   readonly review?: CatalogueReview;
 }
 
+/** The tabs of a category's own page (the pane beside the tree keeps `DETAIL_TABS`). */
+export const PAGE_TABS = [
+  'details',
+  'attribute-links',
+  'product-rules',
+  'products',
+  'history',
+] as const;
+export type PageTab = (typeof PAGE_TABS)[number];
+
 export const DETAIL_TABS = ['details', 'attribute-links', 'products', 'history'] as const;
 export type DetailTab = (typeof DETAIL_TABS)[number];
 
 /** The tabs' names in the Help text. */
-export const CATEGORY_TAB_HELP: Readonly<Record<DetailTab, string>> = {
+export const CATEGORY_TAB_HELP: Readonly<Record<DetailTab | PageTab, string>> = {
   details: 'Details',
   'attribute-links': 'Attribute links',
+  'product-rules': 'Product rules',
   products: 'Products',
   history: 'History',
 };

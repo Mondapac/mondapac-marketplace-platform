@@ -1,10 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
 import type { FooterDocument, FooterLink, LinkStatus } from './footer-form.ts';
-
-type Mode = 'desktop' | 'mobile';
 
 /**
  * The footer as buyers will see it, drawn from the unsaved draft. A plain mock, not the site's own
@@ -14,13 +11,14 @@ type Mode = 'desktop' | 'mobile';
 export function FooterPreview({
   document,
   statusOf,
+  device,
 }: {
+  readonly device: 'desktop' | 'mobile';
   readonly document: FooterDocument;
   readonly statusOf: (link: FooterLink) => LinkStatus | null;
 }) {
   const t = useTranslations('content.footer.preview');
   const marks = useTranslations('content.footer.payment');
-  const [mode, setMode] = useState<Mode>('desktop');
   const trust = document.trustBar.shown ? document.trustBar.items.filter((item) => item.shown) : [];
   const columns = document.columns
     .map((column) => ({
@@ -28,25 +26,9 @@ export function FooterPreview({
       links: column.links.filter((link) => link.shown && statusOf(link) !== 'page-not-live'),
     }))
     .filter((column) => column.links.length > 0);
-  const phone = mode === 'mobile';
+  const phone = device === 'mobile';
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div role="group" aria-label={t('mode')} className="flex gap-2">
-        {(['desktop', 'mobile'] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={mode === value}
-            onClick={() => setMode(value)}
-            className={`rounded-md border px-3 py-1.5 text-sm ${
-              mode === value ? 'border-accent bg-accent/10 font-medium' : 'border-line'
-            }`}
-          >
-            {t(value)}
-          </button>
-        ))}
-      </div>
-      <p className="text-sm text-fg-muted">{t('note')}</p>
       <div
         data-testid="footer-preview"
         className={`overflow-hidden rounded-md border border-line bg-muted/40 text-sm ${

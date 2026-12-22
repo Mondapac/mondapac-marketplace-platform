@@ -2,28 +2,46 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
-import { CategoryPageView } from '../../src/categories/category-page-view.tsx';
+import { CategoryPage } from '../../src/categories/category-page.tsx';
 
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const row = (n: number, parent: number | null, depth: number, name: string, status = 'active') => ({
+const row = (
+  n: number,
+  parent: number | null,
+  depth: number,
+  name: string,
+  status = 'active',
+  extra: Record<string, unknown> = {},
+) => ({
   id: id(n),
   parentId: parent === null ? null : id(parent),
   slug: `c-${n}`,
   status,
-  mergedIntoId: null,
+  mergedIntoId: null as string | null,
   names: [{ locale: 'en', name }],
   depth,
   position: n,
   version: 3,
   counts: { liveProducts: 0, liveProductsDirect: 0, offers: 0 },
+  ...extra,
 });
 const rows = [
-  row(1, null, 0, 'Pantry'),
-  row(2, 1, 1, 'Rice'),
+  row(1, null, 0, 'Pantry', 'active', {
+    counts: { liveProducts: 12, liveProductsDirect: 0, offers: 20 },
+  }),
+  row(2, 1, 1, 'Rice', 'active', { counts: { liveProducts: 5, liveProductsDirect: 5, offers: 9 } }),
   row(3, 1, 1, 'Oils', 'hidden'),
-  row(5, 2, 2, 'Basmati'),
+  row(5, 3, 2, 'Olive oil', 'hidden'),
   row(4, null, 0, 'Drinks'),
+  row(7, null, 0, 'Old rice', 'merged', { mergedIntoId: id(2) }),
 ];
+const allowed = { allowed: true };
+const actions = {
+  'platform-category.move': allowed,
+  'platform-category.merge': allowed,
+  'platform-category.archive': allowed,
+  'platform-category.move-products': allowed,
+};
 const tree = {
   treeVersion: 7,
   defaultLocale: 'en',
@@ -40,9 +58,16 @@ const detail = (r: (typeof rows)[number]) => ({
   missingLocales: [],
   revisions: [],
   complete: true,
-  actions: {},
+  actions,
   details: {
-    texts: [{ locale: 'en', name: r.names[0]!.name, shortDescription: null, keywords: [] }],
+    texts: [
+      {
+        locale: 'en',
+        name: r.names[0]!.name,
+        shortDescription: 'Fresh pantry goods for every kitchen.',
+        keywords: ['pantry', 'staples'],
+      },
+    ],
     seo: { title: null, description: null, noindex: false },
     showInMenu: true,
     imageId: null,
@@ -51,8 +76,7 @@ const detail = (r: (typeof rows)[number]) => ({
   treeVersion: 7,
 });
 window.fetch = ((input: string) => {
-  const url = input;
-  const hit = rows.find((r) => url.endsWith(r.id));
+  const hit = rows.find((r) => String(input).endsWith(r.id));
   const body = hit ? detail(hit) : tree;
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 }) as typeof fetch;
@@ -61,7 +85,13 @@ const target = Number(new URLSearchParams(location.search).get('n') ?? '2');
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en" messages={messages}>
     <div className="mx-auto max-w-3xl p-4">
-      <CategoryPageView id={id(target)} canEdit csrfToken="tok" />
+      <CategoryPage
+        id={id(target)}
+        canEdit
+        canRestructure
+        csrfToken="tok"
+        storefrontOrigin="https://shop.example.test"
+      />
     </div>
   </NextIntlClientProvider>,
 );

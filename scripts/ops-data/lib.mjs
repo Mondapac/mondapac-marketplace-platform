@@ -56,6 +56,36 @@ const stepUpProofs = new WeakMap();
 const NOT_YET_STORED = new Set(['link.rejected', 'invitation.rejected']);
 
 /** One signed-in (or anonymous) client of one route population. */
+/** How long the loader waits for an API that restarts (a laptop compiles it again first). */
+const RESTART_SECONDS = Number(process.env.OPS_API_RESTART_SECONDS ?? 600);
+
+/**
+ * `fetch` that waits while the API restarts: `nest start --watch` stops it whenever a source file or
+ * a shared package changes. A refused connection never reached the API, so any request is safe to
+ * send again. A connection that broke later may have been handled: only a read is repeated.
+ */
+export async function fetchThroughRestart(url, init = {}, seconds = RESTART_SECONDS) {
+  const deadline = Date.now() + seconds * 1000;
+  for (let told = false; ; told = true) {
+    try {
+      return await fetch(url, init);
+    } catch (error) {
+      const code = error.cause?.code;
+      const read = (init.method ?? 'GET') === 'GET';
+      const broken = code === 'ECONNRESET' || code === 'UND_ERR_SOCKET';
+      if (code !== 'ECONNREFUSED' && !(read && broken)) throw error;
+      if (Date.now() >= deadline)
+        throw new Error(
+          `the API did not come back within ${seconds} s: look at the "MondaPac API" window, then run ` +
+            'the loader again (it goes on from here)',
+          { cause: error },
+        );
+      if (!told) console.log('  the API is not answering (is it restarting?); waiting for it');
+      await sleep(2000);
+    }
+  }
+}
+
 export class Session {
   constructor(population, market = MARKET) {
     this.population = population;
@@ -93,7 +123,7 @@ export class Session {
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (this.cookie) headers.cookie = this.cookie;
     if (this.csrf) headers['x-csrf-token'] = this.csrf;
-    const response = await fetch(API + path, {
+    const response = await fetchThroughRestart(API + path, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),

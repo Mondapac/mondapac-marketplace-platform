@@ -92,6 +92,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/popups',
     'storefront/admin/popups/counts',
     'storefront/admin/popups/export',
+    // The storefront showcases super list (storefront; query: `view`, `q`, `content`, `layout`,
+    // `used`, `sort`, `direction`, `page`, `pageSize`, `paging`), the tabs' counts and the export as
+    // a file. Fixed paths, so `counts` and `export` are never read as a showcase id (that route
+    // reads a UUID only).
+    'storefront/admin/showcases',
+    'storefront/admin/showcases/counts',
+    'storefront/admin/showcases/export',
     // The saved order of the live slides of one position (storefront), read-only (query:
     // `position`, `scope`, `scopeId`). A fixed path, so `order` is never read as a slide id: the
     // slide route reads a UUID only, and one slide is read by the page server.
@@ -628,6 +635,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/slides',
     // A new storefront popup, as a draft (storefront).
     'storefront/admin/popups',
+    // A new showcase, as a draft (storefront).
+    'storefront/admin/showcases',
     // A new storefront page from a template, as a draft (storefront).
     'storefront/admin/pages',
     // Admin store credit (wallet), behind a fresh two-step code.
@@ -986,6 +995,13 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/popups/:id/pause',
     'storefront/admin/popups/:id/resume',
     'storefront/admin/popups/:id/archive',
+    // A showcase's commands (storefront): publish the reviewed draft, pause, resume, archive and
+    // copy it as a new draft.
+    'storefront/admin/showcases/:id/publish',
+    'storefront/admin/showcases/:id/pause',
+    'storefront/admin/showcases/:id/resume',
+    'storefront/admin/showcases/:id/archive',
+    'storefront/admin/showcases/:id/duplicate',
     // Approve or reject another admin's credit request (wallet), behind a two-step code.
     'wallet/admin/credit-requests/:id/approve',
     'wallet/admin/credit-requests/:id/reject',
@@ -1149,6 +1165,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // The seller's commission rate and ledger, read from the seller review page.
   GET: [
+    // One showcase with its draft, checks and pages (storefront), read again by the Publish dialog.
+    'storefront/admin/showcases/:id',
     // One seller's extra categories, read again by the seller page card after a change (catalog,
     // business activities v2 phase 4).
     'catalog/admin/sellers/:id/category-exceptions',
@@ -1670,6 +1688,32 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'kind',
     'endsFrom',
     'endsTo',
+    'sort',
+    'direction',
+  ],
+  // The view, search, filters, sort and page mode of the Showcases super list, its counts and export.
+  'storefront/admin/showcases': [
+    'view',
+    'q',
+    'content',
+    'layout',
+    'used',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'storefront/admin/showcases/counts': ['q', 'content', 'layout', 'used'],
+  'storefront/admin/showcases/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'q',
+    'content',
+    'layout',
+    'used',
     'sort',
     'direction',
   ],

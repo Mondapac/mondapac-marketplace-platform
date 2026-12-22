@@ -1,6 +1,6 @@
 # Category dialog screenshots (not part of CI)
 
-A throwaway page that renders `CategoryPageView` with a mocked `/api/` and takes the dialog
+A throwaway page that renders `CategoryPage` with a mocked `/api/` and takes the dialog
 screenshots at 375 px in light and dark. Run from `apps/admin`:
 
     node test/category-shots/run.mjs <out-dir>

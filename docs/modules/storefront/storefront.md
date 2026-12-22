@@ -543,6 +543,7 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   in window, with the live version and `stateCounter`; search builds them (`GET search/showcases`, see
   `docs/modules/search/search.md` «Showcases read»). Presentation comes with that answer, not with
   `storefront/pages/:key`.
+- Landing pages `/l/<slug>` (showcases phase 4, `apps/web/app/l/[slug]`): reads `GET storefront/landing/<slug>` (`src/storefront/landing-source.ts`). A redirect answer goes only to a path of this site; unknown, draft and archived slugs are one 404. The modules the home draws (banner as hero, shelves, showcases, seller tiles) go through `loadLayoutContent` and `HomeSections` (own h1, no home search); text, image and text and questions follow (`landingTextOf`, `InfoBody`). Brand header, product spotlight and info strip are not drawn yet: `FE-20261222-landing-brand-header-spotlight-modules`.
 - Buyer home (showcases phase 3, `apps/web`): the home reads the ids of its `showcase` modules and asks
   `GET search/showcases?ids=...` once (`src/storefront/showcase-source.ts`, `home-source.ts`); each answer is
   checked field by field and a showcase the answer lacks (or whose layout does not fit its content) leaves no
@@ -576,3 +577,12 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   `needsAttention` (hidden or on its fallback at the last check, or ends soon). View
   `needs-attention` lists those, and `counts['needs-attention']` counts them (a row is also counted
   in its status view).
+- Admin Showcases list (phase 2 PR 1): `GET storefront/admin/showcases/export` (use case
+  `storefront.export-showcases`, key `STOREFRONT_SHOWCASE_READ`) gives the list as CSV or XLSX: the
+  chosen `ids` (at most 200; an unknown id refuses the file as not found) or the view, search,
+  filters and sort, at most 10,000. `columns` adds layout, pages, updated, draft. Saved filters
+  (personal; shared with `STOREFRONT_SHOWCASE_EDIT`) use list key `admin.storefront.showcases`
+  with the filters `content`, `layout`, `used`. The panel page `/content/showcases` (CMS ›
+  Showcases) is a super list; its row commands are Publish (a dialog that reads the draft's
+  checks and sends the version and `updatedAt` it read), Pause, Resume, Copy and Archive, and its
+  bulk actions are Pause and Archive. The "Needs attention" view is served by the health rows above.

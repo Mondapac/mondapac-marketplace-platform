@@ -2915,6 +2915,67 @@ describe('relay of the storefront popups', () => {
   });
 });
 
+describe('relay of the storefront showcases', () => {
+  const id = '0190a000-0000-7000-8000-000000000001';
+  const request = (method: string, path: string) =>
+    new Request(`http://admin.localhost:3002/api/${path}`, {
+      method,
+      headers: { ...sameOrigin, host: 'admin.localhost:3002' },
+      ...(method === 'GET' ? {} : { body: '{}' }),
+    });
+
+  it('reads the list, the counts and the export with only their query keys', async () => {
+    for (const [path, keep] of [
+      ['storefront/admin/showcases', 'view=live&q=sale&content=brand&used=unused'],
+      ['storefront/admin/showcases/counts', 'q=sale&layout=grid'],
+      ['storefront/admin/showcases/export', 'format=csv&view=live&content=product'],
+    ] as const) {
+      const upstream = upstreamOk();
+      const response = await relay(
+        config,
+        request('GET', `${path}?${keep}&x=1`),
+        path.split('/'),
+        upstream,
+      );
+      expect(response.status).toBe(200);
+      expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}?${keep}`);
+    }
+  });
+
+  it('reads one showcase for the Publish dialog', async () => {
+    const path = `storefront/admin/showcases/${id}`;
+    const upstream = upstreamOk();
+    expect((await relay(config, request('GET', path), path.split('/'), upstream)).status).toBe(200);
+  });
+
+  it('creates a showcase and moves it through its commands', async () => {
+    const base = `storefront/admin/showcases/${id}`;
+    for (const [method, path] of [
+      ['POST', 'storefront/admin/showcases'],
+      ['POST', `${base}/publish`],
+      ['POST', `${base}/pause`],
+      ['POST', `${base}/resume`],
+      ['POST', `${base}/archive`],
+      ['POST', `${base}/duplicate`],
+    ] as const) {
+      const ok = upstreamOk();
+      expect((await relay(config, request(method, path), path.split('/'), ok)).status).toBe(200);
+    }
+  });
+
+  it('refuses a showcase id that is not a UUID and an unknown action', async () => {
+    for (const [method, path] of [
+      ['GET', 'storefront/admin/showcases/not-an-id'],
+      ['POST', `storefront/admin/showcases/${id}/delete`],
+    ] as const) {
+      const ok = upstreamOk();
+      const response = await relay(config, request(method, path), path.split('/'), ok);
+      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(ok).not.toHaveBeenCalled();
+    }
+  });
+});
+
 describe('relay of the storefront slides', () => {
   const id = '0190a000-0000-7000-8000-000000000001';
   const request = (method: string, path: string, headers: Record<string, string> = sameOrigin) =>

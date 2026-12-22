@@ -1,6 +1,6 @@
 'use client';
 
-import { Button } from '@mondapac/ui';
+import { Button, LinkButton } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -17,7 +17,13 @@ import { RestructureDialog } from './restructure-dialog.tsx';
 import type { RestructureKind } from './restructure-model.ts';
 import { useCategoryCall } from './use-category-call.ts';
 import { CategoryProblemBanner } from './category-problem.tsx';
-import { API_CATEGORIES, type CategoryRow, type DetailBody, type WriteWrap } from './types.ts';
+import {
+  API_CATEGORIES,
+  CATEGORIES_PATH,
+  type CategoryRow,
+  type DetailBody,
+  type WriteWrap,
+} from './types.ts';
 
 type Open =
   | 'edit'
@@ -162,6 +168,9 @@ export function CategoryToolbar({
         </div>
       ) : null}
       <div className="flex flex-wrap gap-2" role="group" aria-label={t('label')}>
+        <LinkButton variant="secondary" href={`${CATEGORIES_PATH}/${category.id}`}>
+          {t('open-page')}
+        </LinkButton>
         <Button variant="secondary" disabled={!rename} onClick={() => setOpen('edit')}>
           {t('edit')}
         </Button>

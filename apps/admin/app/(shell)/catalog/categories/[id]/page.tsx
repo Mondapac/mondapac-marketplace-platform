@@ -2,13 +2,13 @@ import { LoadError, PageHeader } from '@mondapac/ui';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { CategoryPageView } from '../../../../../src/categories/category-page-view.tsx';
+import { CategoryPage as CategoryPageBody } from '../../../../../src/categories/category-page.tsx';
 import {
-  DETAIL_TABS,
+  PAGE_TABS,
   EDIT_PERMISSION,
   READ_PERMISSION,
   RESTRUCTURE_PERMISSION,
-  type DetailTab,
+  type PageTab,
 } from '../../../../../src/categories/types.ts';
 import {
   REVISION_GROUP_NAMES,
@@ -30,8 +30,8 @@ const one = (value: string | readonly string[] | undefined): string | undefined 
  */
 function openingOf(search: Search) {
   const tab = one(search['tab']);
-  const initialTab = (DETAIL_TABS as readonly string[]).includes(tab ?? '')
-    ? (tab as DetailTab)
+  const initialTab = (PAGE_TABS as readonly string[]).includes(tab ?? '')
+    ? (tab as PageTab)
     : undefined;
   if (initialTab !== 'history') return { initialTab };
   const view = one(search['view']) === 'changes' ? 'changes' : 'timeline';
@@ -78,11 +78,12 @@ export default async function CategoryPage({
     <AdminShell session={gate.session} activeId="categories" title={title}>
       <PageHeader title={title} className="mb-4" />
       {permissionKeys.includes(READ_PERMISSION) ? (
-        <CategoryPageView
+        <CategoryPageBody
           id={id}
           canEdit={permissionKeys.includes(EDIT_PERMISSION)}
           canRestructure={permissionKeys.includes(RESTRUCTURE_PERMISSION)}
           csrfToken={csrfToken}
+          storefrontOrigin={panelConfig().storefrontOrigin ?? null}
           historyList={{ paging, accountId: gate.session.accountId, marketId, csrfToken }}
           {...(opening.initialTab === undefined ? {} : { initialTab: opening.initialTab })}
           {...('initialHistory' in opening ? { initialHistory: opening.initialHistory } : {})}
