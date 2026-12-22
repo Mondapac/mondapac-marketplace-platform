@@ -36,6 +36,7 @@ const card = (n: number, over: Partial<ShowcaseCard> = {}): ShowcaseCard => ({
 });
 const view = (over: Partial<ShowcaseView> = {}): ShowcaseView => ({
   id: 'v1',
+  content: 'product',
   layout: 'carousel',
   title: 'Deals on groceries',
   rows: 1,
@@ -44,6 +45,7 @@ const view = (over: Partial<ShowcaseView> = {}): ShowcaseView => ({
   devices: 'all',
   card: { discountBadge: true, timeLeft: true, rating: true, addToCart: true },
   items: [card(1), card(2)],
+  tiles: [],
   ...over,
 });
 function show(v: ShowcaseView) {
@@ -255,5 +257,66 @@ describe('showcase section', () => {
     expect(previous.getAttribute('aria-disabled')).toBe('true');
     expect(previous.hasAttribute('disabled')).toBe(false);
     rect.mockRestore();
+  });
+
+  it('draws a brand Tile row as links with a logo or the monogram, and the name always', () => {
+    show(
+      view({
+        content: 'brand',
+        layout: 'tile-row',
+        title: 'Shop by brand',
+        items: [],
+        tiles: [
+          {
+            id: 'b1',
+            name: 'Saffron Co',
+            href: '/brands/saffron-co',
+            logo: { src: 'https://img.test/l.webp', width: 256, height: 256, alt: 'Saffron logo' },
+          },
+          { id: 'b2', name: 'Green Acre', href: '/brands/green-acre' },
+        ],
+      }),
+    );
+    const group = screen.getByRole('group', { name: 'Shop by brand' });
+    const links = within(group).getAllByRole('link');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      '/brands/saffron-co',
+      '/brands/green-acre',
+    ]);
+    expect(within(links[0]!).getByText('Saffron Co')).toBeTruthy();
+    expect(screen.getByAltText('Saffron logo')).toBeTruthy();
+    expect(within(links[1]!).getByText('GA')).toBeTruthy();
+  });
+
+  it('draws category tiles in a Tile row and in a Grid, with the built-in art when no picture', () => {
+    const tiles = [
+      { id: 'c1', name: 'Fresh meat', href: '/c/fresh-meat', code: 'fresh-meat' },
+      { id: 'c2', name: 'Bakery', href: '/c/bakery', code: 'bakery', imageUrl: '/x/bakery.webp' },
+    ];
+    const { container, unmount } = show(
+      view({ content: 'category', layout: 'tile-row', items: [], tiles }),
+    );
+    expect(container.querySelector('.sc-row-tiles')).not.toBeNull();
+    expect(container.querySelector('img[src="/x/bakery.webp"]')).not.toBeNull();
+    unmount();
+    const grid = show(view({ content: 'category', layout: 'grid', rows: 2, items: [], tiles }));
+    expect(grid.container.querySelector('ul.sc-grid.sc-tiles.sc-rows-2')).not.toBeNull();
+    expect(screen.getByRole('link', { name: /Fresh meat/u }).getAttribute('href')).toBe(
+      '/c/fresh-meat',
+    );
+  });
+
+  it('writes the automatic titles of brand and category showcases from the site texts', () => {
+    show(
+      view({
+        content: 'brand',
+        layout: 'tile-row',
+        titleKey: 'brands',
+        title: 'x',
+        items: [],
+        tiles: [{ id: 'b', name: 'A', href: '/brands/a' }],
+      }),
+    );
+    expect(screen.getByRole('heading', { name: 'Shop by brand' })).toBeTruthy();
   });
 });

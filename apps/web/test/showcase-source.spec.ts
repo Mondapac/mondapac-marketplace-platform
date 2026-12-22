@@ -282,6 +282,40 @@ describe('home with showcases', () => {
     expect(kinds(content.sections)).toEqual(['failed']);
   });
 
+  it('draws a category showcase in the categories slot instead of the strip', () => {
+    const content = homeFrom({
+      page: ok({
+        kind: 'page',
+        page: {
+          key: 'home',
+          versionNo: 1,
+          slots: [
+            {
+              key: 'categories',
+              kind: 'modules',
+              modules: [{ id: 'c', module: 'showcase', config: { showcaseId: A } }],
+            },
+          ],
+        },
+      }),
+      tree: { kind: 'failed' },
+      shelves: new Map(),
+      showcases: ok({
+        showcases: [
+          showcase({
+            content: 'category',
+            layout: 'tile-row',
+            source: { kind: 'chosen' },
+            items: [],
+            tiles: [{ id: CAT, slug: 'fresh-meat', name: 'Fresh meat', imageUrl: null }],
+          }),
+        ],
+      }),
+    });
+    expect(kinds(content.sections)).toEqual([`showcase:${A}`]);
+    expect(content.categories).toEqual([]);
+  });
+
   it('draws the old shelves and category strip as before', () => {
     const content = homeFrom({
       page: ok({
@@ -302,5 +336,146 @@ describe('home with showcases', () => {
       shelves: new Map(),
     });
     expect(kinds(content.sections)).toEqual(['failed']);
+  });
+});
+
+describe('brand and category showcases', () => {
+  const BRAND = '77777777-7777-4777-8777-777777777777';
+  const IMG = '88888888-8888-4888-8888-888888888888';
+  const tile = (over: Record<string, unknown> = {}) => ({
+    id: BRAND,
+    slug: 'saffron-co',
+    name: 'Saffron Co',
+    logoImageId: IMG,
+    logoAlt: 'Saffron logo',
+    imageUrl: null,
+    ...over,
+  });
+  const brandImages = (id: string) => ({
+    src: `https://img.test/${id}/l256.webp`,
+    width: 256,
+    height: 256,
+  });
+  const sources = { brandImages, media: 'https://img.test' };
+  const brandShowcase = (over: Record<string, unknown> = {}) =>
+    showcase({
+      content: 'brand',
+      layout: 'tile-row',
+      source: { kind: 'chosen' },
+      items: [],
+      tiles: [tile()],
+      ...over,
+    });
+
+  it('reads brand tiles: link and logo are built here from the slug and image id', () => {
+    const [view] = showcasesOf({ showcases: [brandShowcase()] }, lookups, null, undefined, sources);
+    expect(view?.content).toBe('brand');
+    expect(view?.titleKey).toBe('brands');
+    expect(view?.href).toBe('/brands');
+    expect(view?.tiles).toEqual([
+      {
+        id: BRAND,
+        name: 'Saffron Co',
+        href: '/brands/saffron-co',
+        logo: {
+          src: `https://img.test/${IMG}/l256.webp`,
+          width: 256,
+          height: 256,
+          alt: 'Saffron logo',
+        },
+      },
+    ]);
+  });
+
+  it('drops a tile with a bad slug or id, and a showcase left with no tile', () => {
+    const body = {
+      showcases: [
+        brandShowcase({ tiles: [tile({ slug: '../x' }), tile({ id: 'nope' })] }),
+        brandShowcase({ id: B, tiles: [tile(), tile()] }),
+      ],
+    };
+    const views = showcasesOf(body, lookups, null, undefined, sources);
+    expect(views.map((v) => v.id)).toEqual([B]);
+    expect(views[0]?.tiles).toHaveLength(1);
+  });
+
+  it('refuses a layout the content does not draw', () => {
+    expect(
+      showcasesOf(
+        { showcases: [brandShowcase({ layout: 'grid' })] },
+        lookups,
+        null,
+        undefined,
+        sources,
+      ),
+    ).toEqual([]);
+    expect(
+      showcasesOf(
+        { showcases: [showcase({ layout: 'tile-row' })] },
+        lookups,
+        null,
+        undefined,
+        sources,
+      ),
+    ).toEqual([]);
+  });
+
+  it('takes a category picture only from the media origin or the site, else the built-in art', () => {
+    const cat = (imageUrl: string | null, id: string) =>
+      tile({ id, slug: 'bakery', name: 'Bakery', logoImageId: null, imageUrl });
+    const [view] = showcasesOf(
+      {
+        showcases: [
+          showcase({
+            content: 'category',
+            layout: 'tile-row',
+            source: { kind: 'chosen' },
+            items: [],
+            tiles: [
+              cat('https://img.test/c/1.webp', BRAND),
+              cat('https://evil.test/c.webp', A),
+              cat('/art/c.webp', B),
+              cat(null, C),
+            ],
+          }),
+        ],
+      },
+      lookups,
+      null,
+      undefined,
+      sources,
+    );
+    expect(view?.tiles.map((t) => t.imageUrl)).toEqual([
+      'https://img.test/c/1.webp',
+      undefined,
+      '/art/c.webp',
+      undefined,
+    ]);
+    expect(view?.titleKey).toBe('categories');
+    expect(view?.tiles[0]?.href).toBe('/c/bakery');
+  });
+
+  it('titles subcategories of one category with that category and links it', () => {
+    const [view] = showcasesOf(
+      {
+        showcases: [
+          showcase({
+            content: 'category',
+            layout: 'grid',
+            rows: 2,
+            source: { kind: 'subcategories', categoryId: CAT },
+            items: [],
+            tiles: [tile({ logoImageId: null })],
+          }),
+        ],
+      },
+      lookups,
+      null,
+      undefined,
+      sources,
+    );
+    expect(view?.title).toBe('Fresh meat');
+    expect(view?.titleKey).toBeUndefined();
+    expect(view?.href).toBe('/c/fresh-meat');
   });
 });

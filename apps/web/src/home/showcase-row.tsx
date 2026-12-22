@@ -12,10 +12,13 @@ import { Icon } from '../icons/icon.tsx';
  */
 export function ShowcaseRow({
   label,
+  tiles = false,
   children,
 }: {
   /** The accessible name of the row (the showcase's title). */
   readonly label: string;
+  /** Tiles (brands, categories) instead of product cards: narrower items. */
+  readonly tiles?: boolean;
   readonly children: ReactNode;
 }) {
   const t = useTranslations('home');
@@ -62,7 +65,7 @@ export function ShowcaseRow({
           <Icon name="chevl" />
         </button>
       )}
-      <ul className="sc-row" ref={list} onScroll={measure}>
+      <ul className={tiles ? 'sc-row sc-row-tiles' : 'sc-row'} ref={list} onScroll={measure}>
         {children}
       </ul>
       {edges === null ? null : (
