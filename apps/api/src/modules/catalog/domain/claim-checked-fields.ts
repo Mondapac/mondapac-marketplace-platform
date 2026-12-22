@@ -815,7 +815,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   BrandProductIds: { noCustomerText: 'product ids and one flag; no text' },
   ShowcaseBrandCard: {
     noCustomerText:
-      'read copy of an active brand for a showcase tile: id, slug, the brand name and the logo alt text, already checked when written (see BrandState)',
+      'read copy of an active brand for a showcase tile: id, slug, the brand name and the logo alt text; admin-approved brand text, outside the claim-text control, like BrandState',
   },
   ShowcaseCategory: {
     noCustomerText:
