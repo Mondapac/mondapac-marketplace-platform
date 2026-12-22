@@ -11,10 +11,12 @@ import { FeatureSetsTab } from './feature-sets-tab.tsx';
 export function FeatureSetsView({
   canEdit,
   initialId,
+  csrfToken,
 }: {
   readonly canEdit: boolean;
   /** The feature set an old `?id=` address names. */
   readonly initialId: string | null;
+  readonly csrfToken: string;
 }) {
   const t = useTranslations('attributes');
   return (
@@ -24,7 +26,7 @@ export function FeatureSetsView({
           {t('view-only.body')}
         </Banner>
       )}
-      <FeatureSetsTab legacyId={initialId} />
+      <FeatureSetsTab legacyId={initialId} canEdit={canEdit} csrfToken={csrfToken} />
     </div>
   );
 }

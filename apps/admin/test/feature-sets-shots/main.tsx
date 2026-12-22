@@ -1,3 +1,4 @@
+import { PageHeader } from '@mondapac/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
@@ -11,6 +12,7 @@ const locales = { default: 'en-AU', supported: ['en-AU'] };
 const set = (n: number, code: string, status = 'active') => ({
   id: id(n),
   code,
+  names: { 'en-AU': code.replace('-', ' ').replace(/^./, (c) => c.toUpperCase()) },
   status,
   revisionNo: 1,
   groupCount: 2,
@@ -68,6 +70,8 @@ window.fetch = ((input: string) => {
         set(4, 'retired-set', 'archived'),
       ],
       truncated: false,
+      locales,
+      review: { reviewed: true, risk: 'medium' },
     };
   else if (path.startsWith('catalog/admin/feature-sets/')) body = detail;
   else if (path === 'catalog/admin/attributes' && !input.includes('status=active'))
@@ -102,11 +106,15 @@ createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <main className="mx-auto max-w-7xl p-4 md:p-6">
       {view === 'edit' ? <FeatureSetPage code="packaged-food" canEdit csrfToken="tok" /> : null}
-      <h1 className={`mb-3 text-2xl font-semibold ${view === 'edit' ? 'hidden' : ''}`}>
-        {view === 'attributes'
-          ? messages.attributes.title
-          : messages.attributes['feature-sets'].title}
-      </h1>
+      {view === 'edit' ? null : (
+        <PageHeader
+          title={
+            view === 'attributes'
+              ? messages.attributes.title
+              : messages.attributes['feature-sets'].title
+          }
+        />
+      )}
       {view === 'edit' ? null : view === 'attributes' ? (
         <AttributesView
           canEdit
@@ -119,7 +127,7 @@ createRoot(document.getElementById('root')!).render(
           zone="Australia/Brisbane"
         />
       ) : (
-        <FeatureSetsView canEdit initialId={null} />
+        <FeatureSetsView canEdit initialId={null} csrfToken="tok" />
       )}
     </main>
   </NextIntlClientProvider>,

@@ -7,7 +7,13 @@ import {
   SHOWCASE_CACHE_MS,
   type ShowcasesRequest,
 } from '../../domain/showcase-query';
-import { showcaseViewOf, tileShowcaseViewOf, type ShowcaseView } from '../showcase-answer';
+import { isPersonalShowcaseSource } from '../../../storefront';
+import {
+  personalShowcaseViewOf,
+  showcaseViewOf,
+  tileShowcaseViewOf,
+  type ShowcaseView,
+} from '../showcase-answer';
 import type { ShowcaseDependencies } from '../showcase-dependencies';
 import {
   buildProductShowcase,
@@ -48,6 +54,10 @@ const usesPage = (showcase: LiveShowcase): boolean =>
  * and not cached; if storefront cannot answer, the whole request is `search.unavailable`.
  * Brand and category showcases answer tiles (catalog's active brands and live categories) with
  * no fallback and no de-duplication; they are cached the same way under the showcase part.
+ *
+ * With the buyer's `language`, the admin's own title, subtitle and fallback title come in it where
+ * a translator's text is Reviewed (read fresh from storefront on every request, never cached
+ * here), else in English; an automatic title is worded by the buyer site from its own catalogue.
  */
 export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, ShelfFailure> {
   static override readonly access: AccessDeclaration = {
@@ -68,11 +78,17 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
   ): Promise<Result<ShowcasesPage, ShelfFailure>> {
     const query = parseShowcasesQuery(input);
     if (!query.ok) return query;
-    const { showcaseIds, pageCategoryId } = query.value;
-    const live = await this.deps.definitions.live(context, showcaseIds);
+    const { showcaseIds, pageCategoryId, language } = query.value;
+    const live = await this.deps.definitions.live(context, showcaseIds, language);
     if (live === null) return err({ code: 'search.unavailable' });
 
-    const products = live.filter((showcase) => showcase.content === 'product');
+    // A personal showcase is never built here: the public answer and its cache hold no buyer's
+    // products (showcases phase 5). It answers its presentation; the buyer site fills it.
+    const personal = (showcase: LiveShowcase) =>
+      showcase.content === 'product' && isPersonalShowcaseSource(showcase.config.source.kind);
+    const products = live.filter(
+      (showcase) => showcase.content === 'product' && !personal(showcase),
+    );
     const [built, tiles] = await Promise.all([
       Promise.all(products.map((showcase) => this.productsOf(context, showcase, pageCategoryId))),
       Promise.all(live.map((showcase) => this.tilesOf(context, showcase))),
@@ -84,16 +100,32 @@ export class ListShowcases extends UseCase<ShowcasesRequest, ShowcasesPage, Shel
       if (answer === null || answer === undefined || answer.from === 'none') return;
       viewOf.set(
         showcase.id,
-        showcaseViewOf(showcase.id, showcase.config, { ...answer, from: answer.from }),
+        showcaseViewOf(
+          showcase.id,
+          showcase.config,
+          { ...answer, from: answer.from },
+          showcase.translated,
+        ),
       );
     });
+    for (const showcase of live) {
+      if (personal(showcase)) {
+        viewOf.set(showcase.id, personalShowcaseViewOf(showcase.id, showcase.config));
+      }
+    }
     live.forEach((showcase, index) => {
       const answer = tiles[index];
       if (showcase.content === 'product' || answer === null || answer === undefined) return;
       if (answer.from === 'none') return;
       viewOf.set(
         showcase.id,
-        tileShowcaseViewOf(showcase.id, showcase.content, showcase.config, answer),
+        tileShowcaseViewOf(
+          showcase.id,
+          showcase.content,
+          showcase.config,
+          answer,
+          showcase.translated,
+        ),
       );
     });
     const showcases = live.flatMap((showcase) => {

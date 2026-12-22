@@ -90,6 +90,7 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'CATALOG_TREE');
   await createCopy(name, 'BUYER_FIRST');
   await createCopy(name, 'ABANDONED_CARTS');
+  await createCopy(name, 'FEATURE_SET_CREATE');
 }
 
 /**
@@ -186,6 +187,8 @@ export default async function globalSetup(): Promise<void> {
  * - `abandoned_carts`: reporting-abandoned-carts.db-spec.ts counts every abandoned cart of a Market
  *   (no lower bound on the last change), while other files insert and purge carts in both Markets in
  *   parallel, so none of them lives there.
+ * - `feature_set_create`: catalog-feature-set-create-http.db-spec.ts turns the review of area
+ *   catalogue off for a whole Market, while other files rely on it being on (the default).
  * Copied before any test connects, since a template must have no other session.
  */
 async function createCopy(
@@ -231,7 +234,8 @@ async function createCopy(
     | 'REPORTING_SELLER_KPIS'
     | 'CATALOG_TREE'
     | 'BUYER_FIRST'
-    | 'ABANDONED_CARTS',
+    | 'ABANDONED_CARTS'
+    | 'FEATURE_SET_CREATE',
 ): Promise<void> {
   const name = `${template}_${kind.toLowerCase()}`;
   const admin = new Client({ connectionString: migrationDatabaseUrl() });

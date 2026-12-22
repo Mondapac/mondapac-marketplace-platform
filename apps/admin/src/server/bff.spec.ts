@@ -2942,6 +2942,33 @@ describe('relay of the storefront showcases', () => {
     }
   });
 
+  it('reads the showcase numbers with only ids, from and to, and refuses a malformed id', async () => {
+    const ids = Array.from(
+      { length: 100 },
+      (_, n) => `0190a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`,
+    ).join(',');
+    const keep = new URLSearchParams({ ids, from: '2026-11-23', to: '2026-12-22' }).toString();
+    const path = 'engagement/admin/showcase-stats';
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      request('GET', `${path}?${keep}&x=1`),
+      path.split('/'),
+      upstream,
+    );
+    expect(response.status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}?${keep}`);
+    const refused = upstreamOk();
+    const bad = await relay(
+      config,
+      request('GET', `${path}?ids=${'-'.repeat(36)}&from=2026-11-23&to=2026-12-22`),
+      path.split('/'),
+      refused,
+    );
+    expect(bad.status).toBe(400);
+    expect(refused).not.toHaveBeenCalled();
+  });
+
   it('reads one showcase for the Publish dialog', async () => {
     const path = `storefront/admin/showcases/${id}`;
     const upstream = upstreamOk();
@@ -3430,6 +3457,7 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', `catalog/admin/attributes/${id}/archive-requests`],
     ['POST', `catalog/admin/attribute-archive-requests/${id}/confirm`],
     ['GET', 'catalog/admin/feature-sets'],
+    ['POST', 'catalog/admin/feature-sets'],
     ['GET', `catalog/admin/feature-sets/${id}`],
     ['PUT', `catalog/admin/feature-sets/${id}`],
     ['GET', `catalog/admin/categories/${id}/attribute-links`],
@@ -3534,7 +3562,6 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', `catalog/admin/attributes/${id}/archive`],
     ['GET', `catalog/admin/attributes/${id}/publish`],
     ['GET', 'catalog/admin/attributes/not-a-uuid'],
-    ['POST', 'catalog/admin/feature-sets'],
     ['GET', 'catalog/admin/feature-sets/not-a-uuid'],
     ['PUT', 'catalog/admin/feature-sets/not-a-uuid'],
     ['PUT', 'catalog/admin/feature-sets'],
@@ -4069,6 +4096,27 @@ describe('relay of the wallet and step-up routes', () => {
       `http://api.test/pricing/admin/price-holds/export?format=xlsx&columns=record-id%2Cwindow&ids=${id}&view=down`,
     );
     expect((await run('POST', 'pricing/admin/price-holds/list')).response.status).toBe(404);
+  });
+
+  it("passes one language's per-key list for a showcase's Translations window, in shape", async () => {
+    const prefix = 'showcase.01990000-0000-7000-8000-00000000aaaa.';
+    const list = await run(
+      'GET',
+      `languages/admin/translations?language=fa&area=showcase&search=${prefix}&pageSize=10&mine=true`,
+      readHeaders,
+    );
+    expect(list.upstream.mock.calls[0]?.[0]).toBe(
+      `http://api.test/languages/admin/translations?language=fa&area=showcase&search=${prefix}&pageSize=10`,
+    );
+    const dropped = await run(
+      'GET',
+      'languages/admin/translations?language=Persian&area=Show%20case&pageSize=500',
+      readHeaders,
+    );
+    expect(dropped.upstream.mock.calls[0]?.[0]).toBe(
+      'http://api.test/languages/admin/translations',
+    );
+    expect((await run('POST', 'languages/admin/translations')).response.status).toBe(404);
   });
 
   it('passes the Translations super list, its counts, languages and export in shape, dropping the rest', async () => {

@@ -4376,7 +4376,9 @@
           "pages": "Pages",
           "window": "Window",
           "updated": "Last updated",
-          "status": "Status"
+          "status": "Status",
+          "views": "≈ Views (30d)",
+          "clicks": "≈ Clicks (30d)"
         },
         "chip-search": "Search: {text}",
         "window": {
@@ -4708,6 +4710,7 @@
         "used-off": "switched off",
         "save": "Save to draft",
         "save-note": "Saving starts a draft. Buyers see it only after Publish.",
+        "reload": "Reload",
         "saved": "Saved as draft v{version}.",
         "done": {
           "publish": "“{name}” is published.",
@@ -4750,6 +4753,7 @@
         },
         "error": {
           "summary": "Some settings need a change. The first one is marked.",
+          "draft-changed": "Someone else saved this showcase after you opened it, so your changes were not saved. Reload shows their version and clears what you typed; copy anything you want to keep first.",
           "generic": "The showcase was not saved. Try again.",
           "generic-field": "Check this setting.",
           "network": "The showcase was not saved: no connection. Try again.",
@@ -4820,7 +4824,42 @@
         "fallback-help": "Shows instead when the main source finds fewer than the fewest items. Without one, the showcase is hidden.",
         "fallback-none": "Nothing (hide the showcase)",
         "fallback-kept": "The fallback now set (kept)",
-        "fallback-title": "Fallback title"
+        "fallback-title": "Fallback title",
+        "translations": {
+          "label": "Translations:",
+          "open": "Translations",
+          "loading": "reading…",
+          "failed": "could not be read. Try again shortly.",
+          "no-languages": "the Market has no other language yet.",
+          "automatic": "automatic titles use the site's own translations.",
+          "after-save": "save the draft to translate your own title.",
+          "after-publish": "your own title is translated once it is published.",
+          "no-access": "Translations: your role cannot translate texts.",
+          "language-state": "{language} {status}",
+          "status": {
+            "missing": "missing",
+            "draft": "draft",
+            "reviewed": "reviewed",
+            "needs-approval": "needs approval",
+            "changed": "English changed",
+            "obsolete": "no longer used"
+          },
+          "title": "Title and subtitle in other languages",
+          "kind": {
+            "title": "Title",
+            "subtitle": "Subtitle",
+            "fallback-title": "Title when too few products"
+          },
+          "english": "English:",
+          "add": "Add a translation",
+          "second-person": "A second person approves it",
+          "buyers-note": "Buyers see English until a translation is reviewed. A missing translation does not stop Publish.",
+          "unsaved": "These are the saved texts. Save the draft to translate your changes.",
+          "unsaved-published": "These are the live texts. Your changes are translated after Publish.",
+          "all-translations": "All texts in Content › Translations",
+          "cancel": "Cancel",
+          "save": "Save translations"
+        }
       },
       "preview": {
         "title": "Preview",
@@ -4851,6 +4890,7 @@
         "slot": "Place on the page",
         "choose-slot": "Choose a place",
         "no-slot": "This page has no place for a showcase.",
+        "duplicate": "This showcase is on this page already. Pick another page, or change it from the page.",
         "full": "This page already holds {max} showcases.",
         "added": "Added to the page draft.",
         "open-page": "Open the page",
@@ -4871,6 +4911,23 @@
         "save": "Save window",
         "format": "Enter a date and time.",
         "order": "The end must be after the start."
+      },
+      "stats": {
+        "title": "Performance",
+        "span-label": "Period",
+        "span": {
+          "7": "7 days",
+          "30": "30 days",
+          "90": "90 days"
+        },
+        "views": "Views",
+        "clicks": "Clicks",
+        "rate": "Click rate",
+        "loading": "Loading numbers",
+        "failed": "The numbers could not be loaded. Try again later.",
+        "failed-short": "Not loaded",
+        "not-published": "Buyers have not seen this showcase yet: the numbers start after it is published.",
+        "approximate": "≈ Approximate numbers, counted in UTC days: a view is the showcase half on screen once per page visit, a click is any link in it. Do not use them to rank, choose or pay."
       }
     },
     "popups": {
@@ -5402,6 +5459,22 @@
         "more": "More actions for {name}",
         "remove": "Remove",
         "remove-min": "This part needs at least {min}.",
+        "convert-menu": "Convert to showcase",
+        "open-showcase": "Open the showcase",
+        "convert": {
+          "title": "Convert “{name}” to a showcase",
+          "body": "A draft showcase with the same source, title and size takes this place on the page draft. The shelf is removed from the draft.",
+          "note": "Buyers see no change until the showcase and the page are both published.",
+          "cancel": "Cancel",
+          "action": "Convert",
+          "failed": {
+            "create": "The showcase could not be made. Nothing changed.",
+            "save": "The showcase was made but its settings were not saved. Press Convert to try again; the page is unchanged.",
+            "place": "The showcase was made, but it could not be added to the page. Press Convert to try again; the page is unchanged.",
+            "order": "The showcase was added after the shelf but could not be moved into its place. Both are on the page draft now. Press Convert to finish.",
+            "remove": "The showcase is in place, but the old shelf could not be removed. Press Convert to try again, or remove it by hand."
+          }
+        },
         "remove-title": "Remove {name}?",
         "remove-body": "It leaves the draft. Buyers see no change until the page is published.",
         "show-switch": "Show {name} to buyers",
@@ -5505,6 +5578,7 @@
           "category-circles": "Shop by category",
           "sellers-near-you": "Sellers near you",
           "product-shelf": "Product shelf",
+          "showcase": "Showcase",
           "info-strip": "Info strip",
           "text-block": "Text",
           "image-text": "Image and text",
@@ -17564,12 +17638,45 @@
       "no-access": "You do not have access to attribute sets. Ask a Platform Administrator if you need it.",
       "list-label": "Attribute sets",
       "filters": "Filter attribute sets",
-      "search": "Search by code",
+      "search": "Search by name or code",
       "loading": "Loading attribute sets",
       "load-error": "We could not load the attribute sets. Try again.",
       "empty": "No attribute sets yet.",
       "empty-filtered": "No attribute sets match this search.",
       "clear-search": "Clear search",
+      "add": {
+        "open": "Add attribute set",
+        "title": "Add attribute set",
+        "cancel": "Cancel",
+        "create": "Add attribute set",
+        "core-name": "Core",
+        "name": "Name in {language}",
+        "code": "Code",
+        "code-help": "Lower-case letters, digits and hyphens. It never changes. Left empty, it is made from the name.",
+        "code-taken": "Another attribute set has this code.",
+        "optional": "Optional",
+        "start": "Start from",
+        "scratch": "Scratch",
+        "scratch-help": "Only the Core group. You add groups and attributes next.",
+        "copy": "A copy of another set",
+        "copy-help": "The same groups, order and requirements. The other set doesn't change.",
+        "source": "Attribute set to copy",
+        "source-placeholder": "Choose an attribute set",
+        "source-loading": "Loading the attribute set",
+        "source-error": "We could not load this attribute set.",
+        "retry": "Try again",
+        "copied": "Copies {groups, plural, one {# group} other {# groups}} and {attributes, plural, one {# attribute} other {# attributes}}.",
+        "core-added": "Adds {attributes, plural, one {# Core attribute} other {# Core attributes}} that every new set needs.",
+        "left-out": "Not copied, because they are no longer in use: {attributes}",
+        "error": {
+          "invalid": "Some fields need a change.",
+          "refused": "This attribute set could not be added. Check the set you copy from.",
+          "too-large": "This set is too large to send for approval. Copy a smaller set, then add the rest in the editor.",
+          "denied": "You do not have permission to add attribute sets.",
+          "unavailable": "We could not reach the server. Try again.",
+          "unknown": "Something went wrong. Try again."
+        }
+      },
       "status": {
         "active": "Active",
         "archived": "Archived"
@@ -17589,6 +17696,7 @@
       "truncated": "Only the first 500 attribute sets are shown.",
       "edit": "Edit attribute set",
       "saved": "Attribute set saved.",
+      "added": "Attribute set added.",
       "editor": {
         "label": "Attribute set editor",
         "preview": {
@@ -22803,7 +22911,10 @@
       "catalog-feature-sets": {
         "title": "Attribute sets",
         "about": "An attribute set is the group of attributes a kind of product carries, linked to categories. Each attribute is required or optional.",
-        "good": ["Open a set to change its groups, their order and which details are required."],
+        "good": [
+          "Open a set to change its groups, their order and which details are required.",
+          "Add attribute set starts a new one from scratch or as a copy. Link it to a category under Categories > Attribute links."
+        ],
         "related": [
           {
             "label": "Attributes",

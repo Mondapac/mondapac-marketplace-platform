@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-stats-hot-row",
+  "area": "infra",
+  "title": "Spread hot showcase counter rows",
+  "desc": "All views of one showcase on one UTC day update one row (market, showcase, day); each home page view updates up to eight such rows in one transaction, so heavy traffic queues on row locks. If traffic grows, split the counter into hourly or sharded buckets summed on read.",
+  "src": "Showcases phase 5, Mojtaba's optional item 5 on PR 2032",
+  "date": "2026-12-22",
+  "trig": "When lock waits on engagement.showcase_counts show in monitoring, or before a large campaign",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -1,5 +1,6 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { ShowcaseTranslatedTexts } from '../domain/showcase-texts';
 import type { ShowcaseConfig, ShowcaseContent, ShowcaseItems } from '../domain/showcases';
 
 /**
@@ -17,6 +18,12 @@ export interface LiveShowcase {
   readonly endsAt: Temporal.Instant | null;
   readonly config: ShowcaseConfig;
   readonly items: ShowcaseItems;
+  /**
+   * The Reviewed translations of the admin's own title, subtitle and fallback title in the
+   * language asked (each absent where not Reviewed: the English shows), or null: no language
+   * asked, the default or an unpublished language, nothing translated, or a fault.
+   */
+  readonly translated: ShowcaseTranslatedTexts | null;
 }
 
 /** What search's health job found one live showcase showing (design v5, section 5). */
@@ -58,11 +65,13 @@ export interface StorefrontFacade {
    * scheduled, ended, unknown and other-Market showcase are all left out alike, so the caller
    * cannot tell them apart. For search's `GET search/showcases` (showcases phase 1). An
    * `anonymous` / `system` pair: the system actor (search's health job) reaches
-   * `storefront.view-live-showcases-system`.
+   * `storefront.view-live-showcases-system`. With a buyer `language`, each also carries the
+   * Reviewed translations of its own texts (showcases phase 2).
    */
   liveShowcases(
     context: CallContext,
     ids: readonly string[],
+    language?: string,
   ): Promise<Result<readonly LiveShowcase[], AccessDenied>>;
 
   /**

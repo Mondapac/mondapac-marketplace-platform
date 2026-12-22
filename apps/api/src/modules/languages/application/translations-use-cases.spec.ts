@@ -303,6 +303,50 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       }
     });
 
+    it("keeps a showcase's own texts under its id, read with up to 8 showcases at once", async () => {
+      const A = 'showcase.01990000-0000-7000-8000-00000000aaaa.';
+      const B = 'showcase.01990000-0000-7000-8000-00000000bbbb.';
+      ok(
+        await syncPage(A, [
+          { key: `${A}title`, english: 'Weekend deals' },
+          { key: `${A}fallback-title`, english: 'New arrivals' },
+        ]),
+      );
+      ok(await syncPage(B, [{ key: `${B}title`, english: 'Fresh picks' }]));
+      expect(store.keyRows.get(market.marketId)?.get(`${A}title`)).toMatchObject({
+        kind: 'page',
+        state: 'active',
+      });
+      for (const [key, text] of [
+        [`${A}title`, 'تخفیف‌های آخر هفته'],
+        [`${B}title`, 'منتخب تازه'],
+      ] as const) {
+        ok(await save({ language: 'fa', key, text, expectedVersion: 0 }));
+      }
+      // Page texts, never the site's catalogue.
+      expect(ok(await catalogue('fa'))?.messages).toEqual({});
+      const read = (prefixes: unknown) =>
+        new ReadPageTexts(gate, deps).execute(anonymous(), { language: 'fa', prefixes });
+      expect(ok(await read([A, B]))?.texts).toEqual({
+        [`${A}title`]: 'تخفیف‌های آخر هفته',
+        [`${B}title`]: 'منتخب تازه',
+      });
+      // A published title moves: its translation is Changed and English shows until reviewed.
+      ok(await syncPage(A, [{ key: `${A}title`, english: 'Weekend specials' }]));
+      expect(ok(await read([A]))?.texts).toEqual({});
+      // No prefix, more than 8, or one that is not a page's: nothing.
+      expect(ok(await read([]))).toBeNull();
+      expect(ok(await read(Array.from({ length: 9 }, () => A)))).toBeNull();
+      expect(ok(await read([A, 'header.']))).toBeNull();
+      // An upper-case or short id is not a showcase prefix.
+      expect(
+        failure(await syncPage('showcase.ABC.', [{ key: 'showcase.ABC.title', english: 'X' }])),
+      ).toMatchObject({ code: 'validation.failed' });
+      expect(
+        failure(await syncPage(A, [{ key: `${B}title`, english: 'Another showcase' }])),
+      ).toMatchObject({ code: 'validation.failed' });
+    });
+
     it('reads nothing for the default language, a language not Published or a bad prefix', async () => {
       ok(await syncPage('page.help.', HELP));
       addLanguage('ar', 'draft');

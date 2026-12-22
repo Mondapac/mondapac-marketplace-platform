@@ -25,4 +25,16 @@ export class FacadePageTranslations implements PageTranslations {
       return null;
     }
   }
+
+  async textsOf(
+    context: CallContext,
+    language: string,
+    prefixes: readonly string[],
+  ): Promise<Readonly<Record<string, string>> | null> {
+    try {
+      return await this.languages.pageTextsOf(context, language, prefixes);
+    } catch {
+      return null;
+    }
+  }
 }

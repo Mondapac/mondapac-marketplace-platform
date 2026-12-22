@@ -7,6 +7,12 @@ import messages from '../../../messages/en.json';
 const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
+// The Performance card reads engagement on its own (showcase-stats.spec.tsx); here it is a marker.
+vi.mock('./showcase-performance.tsx', () => ({
+  ShowcasePerformance: ({ showcaseId }: { showcaseId: string }) => (
+    <section aria-label="Performance">{showcaseId}</section>
+  ),
+}));
 vi.mock('../../catalog/product-form/category-choices.ts', () => ({
   useCategoryChoices: () => ({ choices: { state: 'idle' }, load: vi.fn() }),
 }));
@@ -106,6 +112,7 @@ describe('showcase editor', () => {
     for (const name of ['Preview', 'Add to a page', 'Publish']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
+    expect(screen.getByRole('region', { name: 'Performance' }).textContent).toBe(ID);
   });
 
   it('saves the whole draft with the changed title and shows the new version', async () => {
@@ -161,6 +168,24 @@ describe('showcase editor', () => {
     fireEvent.change(screen.getByLabelText(/^Title/u), { target: { value: 'Deals now' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
     expect(await screen.findByText(/The title is longer than 80/u)).toBeTruthy();
+  });
+
+  it('sends the updatedAt it read, and on a 409 says to reload and keeps the form', async () => {
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 409, code: 'storefront.showcase-draft-changed' },
+    });
+    mount();
+    fireEvent.change(screen.getByLabelText(/^Title/u), { target: { value: 'Mine' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save to draft' }));
+    expect(await screen.findByText(/Someone else saved this showcase/u)).toBeTruthy();
+    expect((call.mock.calls[0]?.[2] as { updatedAt: string }).updatedAt).toBe(
+      '2026-12-22T01:00:00Z',
+    );
+    // The admin's text is still in the form.
+    expect(screen.getByLabelText<HTMLInputElement>(/^Title/u).value).toBe('Mine');
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(router.refresh).toHaveBeenCalled();
   });
 
   it('shows a read-only form without the edit key', () => {

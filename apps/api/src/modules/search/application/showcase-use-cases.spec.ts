@@ -41,6 +41,9 @@ import { StubCardFacts } from './testing/stub-card-facts';
 import { ListShowcases, type ShowcaseView } from './use-cases/list-showcases.use-case';
 import { CheckShowcaseHealth } from './use-cases/check-showcase-health.use-case';
 import { PreviewShowcase } from './use-cases/preview-showcase.use-case';
+import { ListPersonalShowcase } from './use-cases/list-personal-showcase.use-case';
+import { ListPersonalShowcaseGuest } from './use-cases/list-personal-showcase-guest.use-case';
+import type { PersonalSignals, PersonalViews } from './ports/personal-signals';
 
 // The showcase reads (design v5, sections 5, 7 and 8) in memory, on both Market fixtures: the
 // request names only ids; each live showcase is built from its own source, re-checked, filtered,
@@ -106,7 +109,7 @@ class MemoryShelves implements ShelfDocumentsReader {
       ),
     );
   }
-  browseAll() {
+  browseAll(): Promise<readonly OfferHit[]> {
     return Promise.resolve([]);
   }
 }
@@ -129,7 +132,7 @@ class StubReader implements OfferSearchReader {
 class StubSources implements ShelfSources {
   specials_: ShelfSpecial[] | null = [];
   calls = 0;
-  bestSellingOfferIds() {
+  bestSellingOfferIds(): Promise<readonly Id<'Offer'>[] | null> {
     return Promise.resolve([]);
   }
   boughtTogetherOfferIds() {
@@ -160,8 +163,10 @@ class StubDefinitions implements ShowcaseDefinitions {
   live_: LiveShowcase[] = [];
   failing = false;
   readonly asked: (readonly string[])[] = [];
-  live(_context: CallContext, ids: readonly Id<'StorefrontShowcase'>[]) {
+  readonly languages: (string | null | undefined)[] = [];
+  live(_context: CallContext, ids: readonly Id<'StorefrontShowcase'>[], language?: string | null) {
     this.asked.push(ids);
+    this.languages.push(language);
     if (this.failing) return Promise.resolve(null);
     return Promise.resolve(
       ids.flatMap((wanted) => this.live_.filter((showcase) => showcase.id === wanted)),
@@ -413,6 +418,7 @@ describe.each([
     endsAt: null,
     config: settings,
     items: { chosen: [], pinned: [], excluded: [], ...items },
+    translated: null,
     ...extra,
   });
   const list = async (query: Record<string, string>) => {
@@ -429,11 +435,21 @@ describe.each([
     });
   };
 
-  it('takes only showcase ids (at most 8) and the page category', () => {
+  it("takes only showcase ids (at most 8), the page category and the buyer's language", () => {
     expect(parseShowcasesQuery({ ids: `${SHOWCASE_1},${SHOWCASE_2}` })).toEqual({
       ok: true,
-      value: { showcaseIds: [SHOWCASE_1, SHOWCASE_2], pageCategoryId: null },
+      value: { showcaseIds: [SHOWCASE_1, SHOWCASE_2], pageCategoryId: null, language: null },
     });
+    expect(parseShowcasesQuery({ ids: SHOWCASE_1, language: 'fa' })).toMatchObject({
+      ok: true,
+      value: { language: 'fa' },
+    });
+    for (const language of ['FA', 'fa-IR', 'f', 'abcd', '../x']) {
+      expect(parseShowcasesQuery({ ids: SHOWCASE_1, language })).toEqual({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'language', code: 'format' }] },
+      });
+    }
     const nine = [...Array(9).keys()].map((n) => id(0x5d0 + n)).join(',');
     for (const ids of [undefined, '', nine, 'x', `${SHOWCASE_1},${SHOWCASE_1}`]) {
       expect(parseShowcasesQuery({ ids }).ok).toBe(false);
@@ -557,6 +573,51 @@ describe.each([
     shelves.documents = [hit(1)];
     definitions.live_ = [live(SHOWCASE_1, settings, {}, { stateCounter: 2 })];
     expect(await list({ ids: SHOWCASE_1 })).toEqual([]);
+  });
+
+  it("shows the admin's own titles in the buyer's language only where Reviewed, else English", async () => {
+    documentsFor(1, 2, 3);
+    ranks.ranked.set('24h', [offer(1)]);
+    const own = config({ title: 'Just in', subtitle: 'Fresh today' });
+    const ranked = config({
+      source: { kind: 'bestsellers', window: '24h' },
+      layout: 'ranked-list',
+      rows: 1,
+      fallback: { source: { kind: 'new-arrivals' }, title: 'New this week' },
+    });
+    definitions.live_ = [
+      live(SHOWCASE_1, own, {}, { translated: { language: 'fa', title: 'تازه رسیده' } }),
+      live(
+        SHOWCASE_2,
+        ranked,
+        {},
+        { translated: { language: 'fa', fallbackTitle: 'تازه‌های هفته' } },
+      ),
+    ];
+
+    const [first, second] = await list({ ids: `${SHOWCASE_1},${SHOWCASE_2}`, language: 'fa' });
+
+    expect(definitions.languages.at(-1)).toBe('fa');
+    // The subtitle has no Reviewed translation: its English shows, never nothing.
+    expect(first).toMatchObject({ title: 'تازه رسیده', subtitle: 'Fresh today' });
+    // On a fallback, the fallback's own translated title, and no subtitle.
+    expect(second).toMatchObject({ from: 'fallback', title: 'تازه‌های هفته', subtitle: null });
+
+    // An automatic title stays automatic (null) even if a stray translation came back.
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        config(),
+        {},
+        { stateCounter: 2, translated: { language: 'fa', title: 'x' } },
+      ),
+    ];
+    const [automatic] = await list({ ids: SHOWCASE_1, language: 'fa' });
+    expect(automatic).toMatchObject({ title: null, subtitle: null });
+
+    // No language asked: storefront is asked for none.
+    await list({ ids: SHOWCASE_1 });
+    expect(definitions.languages.at(-1)).toBeNull();
   });
 
   it('shows a special with its end; the was price only when the rule allows and the card shows it', async () => {
@@ -1049,6 +1110,157 @@ describe.each([
     expect(await new CheckShowcaseHealth(gate, deps).execute(system, {})).toEqual({
       ok: false,
       error: { code: 'search.unavailable' },
+    });
+  });
+  describe('personal showcases (phase 5)', () => {
+    const CERTIFIED = id<'Category'>(0xcc);
+    let views: PersonalViews | null;
+    let certified: ReadonlySet<Id<'Category'>> | null;
+    let signalCalls: { consent: boolean; guestToken: string | null }[];
+    const signals: PersonalSignals = {
+      recentViews: (_context, privacy) => {
+        signalCalls.push({ consent: privacy.consent, guestToken: privacy.guestToken });
+        return Promise.resolve(views);
+      },
+      certifiedCategoryIds: () => Promise.resolve(certified),
+    };
+    const privacy = { globalPrivacyControl: false, consent: true, guestToken: 'guest-token' };
+    beforeEach(() => {
+      views = { productIds: [], categoryIds: [] };
+      certified = new Set([CERTIFIED]);
+      signalCalls = [];
+    });
+    const personal = async (showcaseId: string = SHOWCASE_1) => {
+      const result = await new ListPersonalShowcaseGuest(gate, { ...deps, signals }).execute(
+        anonymous,
+        { showcaseId, privacy },
+      );
+      if (!result.ok) throw new Error(JSON.stringify(result.error));
+      return result.value.showcase;
+    };
+
+    it('answers a personal showcase publicly with its look and no products, never built', async () => {
+      documentsFor(1, 2, 3, 4);
+      definitions.live_ = [
+        live(SHOWCASE_1, config({ source: { kind: 'recently-viewed' } })),
+        live(SHOWCASE_2, config()),
+      ];
+      shelves.reads.length = 0;
+      const [first, second] = await list({ ids: `${SHOWCASE_1},${SHOWCASE_2}` });
+      expect(first).toMatchObject({ id: SHOWCASE_1, personal: true, items: [], ranked: false });
+      expect(first?.source).toEqual({ kind: 'recently-viewed' });
+      // The other showcase is built as before and not de-duplicated against the personal one.
+      expect(second?.personal).toBe(false);
+      expect(offersOf(second)).toEqual([offer(1), offer(2), offer(3), offer(4)]);
+      expect(signalCalls).toEqual([]);
+    });
+
+    it('fills "recently viewed" for the shopper, newest view first, re-checked', async () => {
+      documentsFor(1, 2, 3, 4, 5);
+      hidden.add(offer(2));
+      definitions.live_ = [live(SHOWCASE_1, config({ source: { kind: 'recently-viewed' } }))];
+      views = { productIds: [product(4), product(2), product(1), product(3)], categoryIds: [] };
+      const shown = await personal();
+      expect(shown).toMatchObject({ id: SHOWCASE_1, personal: true, from: 'source' });
+      expect(offersOf(shown ?? undefined)).toEqual([offer(4), offer(1), offer(3)]);
+      expect(shown?.items[0]?.price).toEqual({ amount: 400n, currency });
+      expect(signalCalls).toEqual([{ consent: true, guestToken: 'guest-token' }]);
+      // Nothing personal is ever kept in the shared answer cache.
+      expect(deps.cache.size()).toBe(0);
+    });
+
+    it('fills "for you" only from the categories viewed, a certified category never a signal', async () => {
+      shelves.documents = [
+        hit(1, { categories: [OTHER_CATEGORY] }),
+        hit(2, { categories: [CATEGORY] }),
+        hit(3, { categories: [CERTIFIED] }),
+        hit(4, { categories: [CATEGORY] }),
+      ];
+      for (const n of [1, 2, 3, 4]) sellUnits.units.set(offer(n), price(100n));
+      shelves.browseAll = () => Promise.resolve(shelves.documents);
+      sources.bestSellingOfferIds = () => Promise.resolve([offer(4), offer(1), offer(3)]);
+      definitions.live_ = [live(SHOWCASE_1, config({ source: { kind: 'for-you' } }))];
+      views = { productIds: [], categoryIds: [CATEGORY, CERTIFIED] };
+      expect(offersOf((await personal()) ?? undefined)).toEqual([offer(4), offer(2)]);
+      // Without the list of certified categories no category is safe: nothing is shown.
+      certified = null;
+      expect(await personal()).toBeNull();
+    });
+
+    it('shows nothing without views (no consent, Global Privacy Control, switch off), alike', async () => {
+      documentsFor(1, 2, 3);
+      definitions.live_ = [
+        live(SHOWCASE_1, config({ source: { kind: 'for-you' } })),
+        live(SHOWCASE_2, config({ source: { kind: 'recently-viewed' } })),
+      ];
+      sources.bestSellingOfferIds = () => Promise.resolve([offer(1), offer(2), offer(3)]);
+      expect(await personal(SHOWCASE_1)).toBeNull();
+      expect(await personal(SHOWCASE_2)).toBeNull();
+      // Under the minimum it is hidden too, never filled with other products.
+      views = { productIds: [product(1)], categoryIds: [] };
+      expect(await personal(SHOWCASE_2)).toBeNull();
+    });
+
+    it('fills only a live personal showcase; any other id is null, a bad id 400', async () => {
+      documentsFor(1, 2, 3);
+      definitions.live_ = [live(SHOWCASE_1, config())];
+      views = { productIds: [product(1), product(2)], categoryIds: [] };
+      expect(await personal(SHOWCASE_1)).toBeNull();
+      expect(await personal(SHOWCASE_2)).toBeNull();
+      expect(signalCalls).toEqual([]);
+      const bad = await new ListPersonalShowcaseGuest(gate, { ...deps, signals }).execute(
+        anonymous,
+        { showcaseId: 'x', privacy },
+      );
+      expect(bad).toEqual({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'id', code: 'format' }] },
+      });
+    });
+
+    it('is unavailable when the views or the showcase cannot be read', async () => {
+      definitions.live_ = [live(SHOWCASE_1, config({ source: { kind: 'recently-viewed' } }))];
+      views = null;
+      const run = () =>
+        new ListPersonalShowcaseGuest(gate, { ...deps, signals }).execute(anonymous, {
+          showcaseId: SHOWCASE_1,
+          privacy,
+        });
+      expect(await run()).toEqual({ ok: false, error: { code: 'search.unavailable' } });
+      views = { productIds: [], categoryIds: [] };
+      definitions.failing = true;
+      expect(await run()).toEqual({ ok: false, error: { code: 'search.unavailable' } });
+    });
+
+    it("is the customer's own read; the guest read is anonymous", () => {
+      expect(ListPersonalShowcase.access).toEqual({
+        name: 'search.list-personal-showcase',
+        rule: { kind: 'own-resources' },
+        whenSellerNotApproved: 'deny',
+      });
+      expect(ListPersonalShowcaseGuest.access).toEqual({
+        name: 'search.list-personal-showcase-guest',
+        rule: { kind: 'anonymous' },
+      });
+    });
+
+    it('previews a personal draft with its look only, and the health check skips it', async () => {
+      const preview = await new PreviewShowcase(gate, deps).execute(editor, {
+        content: 'product',
+        // A personal source keeps the default filters (in stock only); anything else is refused.
+        config: {
+          ...config({ source: { kind: 'for-you' } }),
+          filters: { ...config().filters!, inStockOnly: true },
+        },
+      });
+      expect(preview.ok && preview.value.from).toBe('personal');
+      expect(preview.ok && preview.value.showcase?.items).toEqual([]);
+      definitions.live_ = [live(SHOWCASE_1, config({ source: { kind: 'for-you' } }))];
+      const system = testCallContext(market, 'system', 'showcase-health-personal');
+      expect(await new CheckShowcaseHealth(gate, deps).execute(system, {})).toEqual({
+        ok: true,
+        value: { checked: 0, skipped: 1, fallback: 0, hidden: 0, recorded: 0 },
+      });
     });
   });
 });

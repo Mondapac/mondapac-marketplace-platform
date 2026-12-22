@@ -58,7 +58,10 @@ and the attribute links of a category (`PUT catalog/admin/categories/:id/attribu
   dialogs of an attribute. A 202 shows "Sent for approval (SR-n)" and leaves the item as it is.
   Where an action only files a request its dialog says "Send for approval", says that nothing
   changes until another admin approves it, and shows no "can't be undone" line or terminal banner.
-  The panel has no feature-set create page yet.
+  The Attribute sets page adds a set from a dialog (22 Dec 2026): a name, an optional code, and a
+  start from scratch (the Core group only) or from a copy of an active set (its groups, order and
+  levels; attributes no longer active are left out and named). It sends the note where the area is
+  reviewed. The list answers `locales`, so the page shows and searches each set by its name.
 - Not hooked: the category-tree import and the attribute file import (see the system-requests
   notes); they run unreviewed.
 - Impact counts on the request's detail page (19 Nov 2026): the category and attribute appliers

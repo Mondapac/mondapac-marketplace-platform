@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-translation-sync-lag",
+  "area": "storefront",
+  "title": "Showcase texts reach translators a moment after save or publish",
+  "desc": "Texts sync through the outbox subscriber, so for a few seconds after publish the Translations window and buyers may show the previous English key set. Acceptable now; a synchronous sync would remove the gap.",
+  "src": "Showcases phase 2 translations (design v5 section 5)",
+  "date": "2026-12-22",
+  "trig": "If translators report confusion",
+  "prio": "متوسط",
+  "status": "موکول"
+}

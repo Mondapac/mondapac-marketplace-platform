@@ -19,6 +19,11 @@ export interface ShowcaseRecord {
   readonly draftVersionId: Id<'StorefrontShowcaseVersion'> | null;
   /** Rises on every publish, pause, resume, archive and window change (the buyer cache key). */
   readonly stateCounter: number;
+  /**
+   * The row's version: 1 for a new showcase, raised by every lock (`lockShowcase`), so inside a
+   * locked unit it is the version of that change (the showcase's outbox events number with it).
+   */
+  readonly rowVersion: number;
   readonly publishedAt: Temporal.Instant | null;
   readonly createdAt: Temporal.Instant;
   readonly updatedAt: Temporal.Instant;

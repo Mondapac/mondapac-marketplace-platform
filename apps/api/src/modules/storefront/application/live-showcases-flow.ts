@@ -1,6 +1,11 @@
 import { ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { LiveShowcase } from '../contracts/storefront.facade';
+import {
+  showcaseTextPrefix,
+  showcaseTextsOf,
+  translatedShowcaseTexts,
+} from '../domain/showcase-texts';
 import { MAX_SHOWCASES_PER_PAGE, readConfig, showcaseStatusOf } from '../domain/showcases';
 import type { ShowcaseRecord } from './ports/showcase.repository';
 import { MAX_SHOWCASES_LISTED } from './showcase-flow';
@@ -10,9 +15,47 @@ import type { StorefrontDependencies } from './storefront-dependencies';
  * The live showcases among `ids` (at most {@link MAX_SHOWCASES_PER_PAGE}; anything else or a
  * malformed id is simply not found), in the order asked. A draft, paused, archived, scheduled,
  * ended, unknown or other-Market showcase is left out, all alike: the caller cannot tell them
- * apart (Hassan, design review must 1). One read-only unit.
+ * apart (Hassan, design review must 1). One read-only unit; then, with a buyer `language`, one
+ * read of the Reviewed translations of their own texts (showcases phase 2).
  */
 export async function liveShowcases(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: { readonly ids: readonly string[]; readonly language?: unknown },
+): Promise<Result<readonly LiveShowcase[], never>> {
+  const read = await liveShowcasesRead(deps, context, input);
+  if (!read.ok) return read;
+  return ok(await withTranslations(deps, context, read.value, input?.language));
+}
+
+/** A language code as the buyer site sends it. */
+const LANGUAGE = /^[a-z]{2,3}$/u;
+
+/**
+ * The showcases with the Reviewed translations of their own texts in `language`, read in one
+ * request for all of them, after the read unit. No language, the default or an unpublished one, or
+ * a fault leaves every showcase untranslated (the English, the safe value).
+ */
+async function withTranslations(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  showcases: readonly LiveShowcase[],
+  language: unknown,
+): Promise<readonly LiveShowcase[]> {
+  if (typeof language !== 'string' || !LANGUAGE.test(language)) return showcases;
+  const prefixes = showcases
+    .filter((showcase) => showcaseTextsOf(showcase.id, showcase.config).length > 0)
+    .map((showcase) => showcaseTextPrefix(showcase.id));
+  if (prefixes.length === 0) return showcases;
+  const texts = await deps.pageTranslations.textsOf(context, language, prefixes);
+  if (texts === null) return showcases;
+  return showcases.map((showcase) => ({
+    ...showcase,
+    translated: translatedShowcaseTexts(showcase.id, showcase.config, language, texts),
+  }));
+}
+
+async function liveShowcasesRead(
   deps: StorefrontDependencies,
   context: CallContext,
   input: { readonly ids: readonly string[] },
@@ -94,6 +137,7 @@ async function liveOf(
       endsAt: showcase.endsAt,
       config,
       items: version.items,
+      translated: null,
     });
   }
   return answer;

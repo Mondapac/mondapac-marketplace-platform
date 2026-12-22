@@ -79,6 +79,7 @@ describe.each(TEST_MARKETS)('storefront showcase store in market %s (database)',
     liveVersionId: null,
     draftVersionId: null,
     stateCounter: 0,
+    rowVersion: 1,
     publishedAt: null,
     createdAt: T0,
     updatedAt: T0,
@@ -263,6 +264,41 @@ describe.each(TEST_MARKETS)('storefront showcase store in market %s (database)',
       await owner.end();
     }
   });
+
+  it.each(['for-you', 'recently-viewed'] as const)(
+    'stores a draft with the personal source %s, and no unknown source kind',
+    async (kind) => {
+      const { showcase, versionId } = await withDraft();
+      const personal = { ...config, source: { kind } };
+      await value(market, () =>
+        showcases.updateDraftVersion(
+          market,
+          showcase,
+          versionId,
+          {
+            layout: 'carousel',
+            sourceKind: kind,
+            config: storedConfig(personal),
+            items: { chosen: [], pinned: [], excluded: [] },
+          },
+          stamp(1),
+        ),
+      );
+      expect(
+        await value(market, () => showcases.findVersion(market, showcase.id, versionId)),
+      ).toMatchObject({ sourceKind: kind });
+      expect(
+        await codeOf(
+          sql.query(
+            `UPDATE storefront.showcase_versions
+                SET source_kind = 'everyone', config = jsonb_set(config, '{source,kind}', '"everyone"')
+              WHERE id = $1`,
+            [versionId],
+          ),
+        ),
+      ).toBe(CHECK);
+    },
+  );
 
   it('keeps the CHECKs: the layout matches the stored settings, a live showcase has a version', async () => {
     const { showcase, versionId } = await withDraft();

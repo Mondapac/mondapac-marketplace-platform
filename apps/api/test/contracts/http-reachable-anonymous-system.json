@@ -380,6 +380,11 @@
     "reason": "The storefront for-you shelf for a guest: a guest has no account or session. The guest is the engagement guest cookie's token, read only with Engagement-Consent: granted and without Sec-GPC: 1; otherwise the shelf is the Market's best sellers. Offer ids, text and category ids only, each re-checked against catalog and sellers; no-store, never sets a cookie; rate limited per origin."
   },
   {
+    "name": "search.list-personal-showcase-guest",
+    "rule": "anonymous",
+    "reason": "One personal showcase (for you, recently viewed) filled for a guest: a guest has no account or session. The guest is the engagement guest cookie's token, read only with Engagement-Consent: granted and without Sec-GPC: 1; otherwise there are no views and the showcase is null. Only a live personal showcase is filled, never cached; cards re-checked against catalog and sellers, buyer prices only; no-store, never sets a cookie; rate limited per origin."
+  },
+  {
     "name": "search.list-recently-viewed-guest",
     "rule": "anonymous",
     "reason": "The storefront recently-viewed shelf for a guest: a guest has no account or session. The guest is the engagement guest cookie's token, read only with Engagement-Consent: granted and without Sec-GPC: 1; otherwise the list is empty. Offer ids, text and category ids only, each re-checked against catalog and sellers; no-store, never sets a cookie; rate limited per origin."
