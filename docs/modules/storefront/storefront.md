@@ -543,3 +543,16 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   in window, with the live version and `stateCounter`; search builds them (`GET search/showcases`, see
   `docs/modules/search/search.md` «Showcases read»). Presentation comes with that answer, not with
   `storefront/pages/:key`.
+- Buyer home (showcases phase 3, `apps/web`): the home reads the ids of its `showcase` modules and asks
+  `GET search/showcases?ids=...` once (`src/storefront/showcase-source.ts`, `home-source.ts`); each answer is
+  checked field by field and a showcase the answer lacks (or draws in a way not built yet: Tile row, brand and
+  category content) leaves no gap. A failed read shows one "didn't load" message. Layouts: carousel (row with
+  arrows, native scroll, Tab brings a card into view), grid (rows x 2/3/4/6 columns), ranked list (real ordered
+  list, three places a column for each row of the setting, 1/2/3 columns), deal band (side panel; one shared
+  time only when every special ends at the same instant). Colours: ready presets or the checked custom colour
+  as `--sc-bg` / `--sc-fg`; cards keep their own ink. Countdown only from the special's real end
+  (`ShowcaseTimer`: end date until the last 24 hours, then `22h 32m left`, last hour `32m 29s left`); a
+  screen reader gets text changing once a minute; at the end the timer leaves and the page refreshes. Percent
+  off only from the regular price the API sent (rounded down), "Including GST" always. The old `product-shelf`
+  and `category-circles` modules are unchanged. Register: `FE-20261222-showcase-home-*`, `FE-20261222-showcase-answer-server-clock-and-zone`. The timer counts on the server clock (`serverNow`) and writes the end date in the Market zone when the answer carries `now` and `timeZone`; the automatic title is written from the site texts (browse menu).
+

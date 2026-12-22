@@ -5,15 +5,43 @@ import { formatMoney } from '../format/money.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
 import { CardStars } from '../reviews/card-stars.tsx';
 import { productHref, productQuery } from '../storefront/links.ts';
-import type { ShelfCard } from '../storefront/types.ts';
+import { averageOf } from '../reviews/reviews-model.ts';
+import { Stars } from '../reviews/stars.tsx';
+import type { ShelfCard, ShowcaseCard, ShowcaseCardOptions } from '../storefront/types.ts';
 import { AddControl } from './add-control.tsx';
 import { CardPhoto } from './card-photo.tsx';
+import { ShowcaseTimer } from './showcase-timer.tsx';
+
+/** The whole percent a special saves, rounded down so a card never claims more than it saves. */
+export function percentOff(product: ShelfCard): number | undefined {
+  const { price, wasPrice } = product;
+  if (price === undefined || wasPrice === undefined || wasPrice.amount <= price.amount)
+    return undefined;
+  const percent = Math.floor(((wasPrice.amount - price.amount) * 100) / wasPrice.amount);
+  return percent >= 1 ? percent : undefined;
+}
+
+/** The page a card opens (the same for a shelf, a showcase and a ranked row). */
+export function cardHref(product: ShelfCard, sellerId?: string): string {
+  return `${productHref(product.id, product.name)}${productQuery({
+    variantId: product.variantId,
+    sellerId,
+    offerSellerId: product.sellerId,
+  })}`;
+}
 
 export function ProductCard({
   product,
   sellerId,
+  showcase,
 }: {
-  readonly product: ShelfCard;
+  readonly product: ShelfCard | ShowcaseCard;
+  /**
+   * Set by a showcase: its card switches. The card then shows the percent off (when the was-price
+   * rule gave a regular price), the time left of the special's real end, the average rating the
+   * showcase carried and the add button only as the switches say.
+   */
+  readonly showcase?: ShowcaseCardOptions | undefined;
   /**
    * The store the card is listed in: the product page then opens on this seller's offer. Without
    * it, the card opens on the seller of the Offer it shows (the card's own `sellerId`, `?o=`).
@@ -26,11 +54,11 @@ export function ProductCard({
   const special = product.onSpecial === true || product.wasPrice !== undefined;
   const { price } = product;
   // A search result a filter narrowed to one variant opens on it (variants V8).
-  const href = `${productHref(product.id, product.name)}${productQuery({
-    variantId: product.variantId,
-    sellerId,
-    offerSellerId: product.sellerId,
-  })}`;
+  const href = cardHref(product, sellerId);
+  const extra: ShowcaseCard = product;
+  const percent = showcase?.discountBadge === true ? percentOff(product) : undefined;
+  const showBadge = special && (showcase === undefined || showcase.discountBadge);
+  const rating = extra.rating;
   return (
     <article className="pc">
       <div className="tile">
@@ -39,7 +67,15 @@ export function ProductCard({
         ) : (
           <CategoryArt code={product.category} />
         )}
-        {special ? <span className="badge">{t('special-price')}</span> : null}
+        {showBadge ? (
+          <span className="badge">
+            {percent === undefined ? (
+              t('special-price')
+            ) : (
+              <bdi>{t('percent-off', { percent })}</bdi>
+            )}
+          </span>
+        ) : null}
         {product.certifications.length === 0 ? null : (
           // One seal per certificate type the Offer holds (halal, vegan, ...), stacked in a corner.
           <span className="seals">
@@ -48,7 +84,9 @@ export function ProductCard({
             ))}
           </span>
         )}
-        {price === undefined ? null : <AddControl product={{ ...product, price }} href={href} />}
+        {price === undefined || showcase?.addToCart === false ? null : (
+          <AddControl product={{ ...product, price }} href={href} />
+        )}
       </div>
       {price === undefined ? null : (
         <>
@@ -66,6 +104,13 @@ export function ProductCard({
             ) : null}
           </div>
           <div className="gst">{t('including-gst')}</div>
+          {showcase?.timeLeft === true && extra.specialEndsAt !== undefined ? (
+            <ShowcaseTimer
+              endsAt={extra.specialEndsAt}
+              serverNow={showcase.serverNow}
+              timeZone={showcase.timeZone}
+            />
+          ) : null}
         </>
       )}
       <h3 className="nm">
@@ -74,10 +119,30 @@ export function ProductCard({
         </Link>
       </h3>
       {product.sellerName === '' ? null : <div className="by">{product.sellerName}</div>}
-      <CardStars productId={product.id} />
+      {showcase === undefined ? (
+        <CardStars productId={product.id} />
+      ) : showcase.rating && rating !== undefined ? (
+        <ShowcaseStars average={rating.average} count={rating.count} />
+      ) : null}
       {product.lowStock !== undefined ? (
         <div className="low">{t('only-left', { count: product.lowStock })}</div>
       ) : null}
     </article>
+  );
+}
+
+/** The rating line of a showcase card, from the average the showcase carried. */
+function ShowcaseStars({ average, count }: { readonly average: number; readonly count: number }) {
+  const t = useTranslations('reviews');
+  const locale = useLocale();
+  const times100 = Math.round(average * 100);
+  const text = averageOf(times100, locale);
+  return (
+    <div className="rv-cardline">
+      <Stars value={times100 / 100} label={t('average-label', { average: text })} />
+      <span className="num" aria-label={t('card-count', { count })}>
+        {text} ({count})
+      </span>
+    </div>
   );
 }

@@ -82,7 +82,16 @@
     "section-failed": "This section didn't load.",
     "section-failed-label": "Section that didn't load",
     "section-retry": "Try again",
-    "section-retrying": "Loading…"
+    "section-retrying": "Loading…",
+    "percent-off": "{percent}% off",
+    "ends-on": "Ends {date}",
+    "left-hours": "{hours}h {minutes}m left",
+    "left-minutes": "{minutes}m {seconds}s left",
+    "showcase-top-rated": "Top rated",
+    "showcase-featured": "Featured products",
+    "left-under-hour": "Less than an hour left",
+    "products-previous": "Previous products: {title}",
+    "products-next": "Next products: {title}"
   },
   "slider": {
     "slide-of": "{n} of {total}",

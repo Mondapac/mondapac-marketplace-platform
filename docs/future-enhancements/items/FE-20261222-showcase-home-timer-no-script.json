@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-home-timer-no-script",
+  "area": "storefront",
+  "title": "Showcase countdown without script",
+  "desc": "The time left draws only in the browser (buyer clock and time zone), so a buyer without script sees no end date or countdown. A server-drawn end date would need the Market time zone on the buyer site.",
+  "src": "Showcases phase 3 (buyer site home), design v5 section 5; build brief handoffs/showcases/build-brief.md",
+  "date": "2026-12-22",
+  "trig": "When the buyer site knows the Market time zone",
+  "prio": "پایین",
+  "status": "موکول"
+}

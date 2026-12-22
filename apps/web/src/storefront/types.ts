@@ -207,6 +207,8 @@ export type HomeSection =
   | { readonly kind: 'promos'; readonly banners: readonly PromoBanner[] }
   | { readonly kind: 'categories' }
   | { readonly kind: 'sellers'; readonly title: string; readonly href: string }
+  /** A showcase of the library (CMS > Showcases), checked and shaped in ./showcase-source.ts. */
+  | { readonly kind: 'showcase'; readonly view: ShowcaseView }
   /**
    * A section whose read failed (refused, too slow, unreachable): the page says so with Try
    * again instead of leaving it out. `title` and `href` when the layout names them; a section
@@ -219,6 +221,62 @@ export type HomeSection =
       readonly href: string;
       readonly products: readonly ShelfCard[];
     };
+
+/** The layouts the buyer site draws today (Tile row follows with brand and category content). */
+export type ShowcaseLayout = 'carousel' | 'grid' | 'ranked-list' | 'deal-band';
+
+/** The ready colours of the library; `custom` carries a checked background and text colour. */
+export type ShowcaseColour =
+  | { readonly preset: 'plain' | 'framed' | 'soft' | 'brand' | 'deal' | 'dark' }
+  | { readonly preset: 'custom'; readonly background: string; readonly text: string };
+
+/** The card details an admin can switch off (design v5, "On each card"). */
+export interface ShowcaseCardOptions {
+  readonly discountBadge: boolean;
+  readonly timeLeft: boolean;
+  readonly rating: boolean;
+  readonly addToCart: boolean;
+  /**
+   * The server's clock when the page was drawn (milliseconds): the timer counts from it, never from
+   * the buyer's device clock, which may be wrong.
+   */
+  readonly serverNow?: number;
+  /** The Market's IANA time zone, for the end date; absent uses the buyer's own zone. */
+  readonly timeZone?: string;
+}
+
+/** A card of a showcase: a shelf card with the facts a showcase adds. */
+export type ShowcaseCard = ShelfCard & {
+  /** 1-based place on a ranked list. */
+  readonly rank?: number;
+  /** When the special ends (ISO instant): the only time a countdown may show. */
+  readonly specialEndsAt?: string;
+  readonly rating?: { readonly average: number; readonly count: number };
+};
+
+/** One showcase as the buyer site draws it. */
+export interface ShowcaseView {
+  readonly id: string;
+  readonly layout: ShowcaseLayout;
+  readonly title: string;
+  /**
+   * Set when the title is the automatic one: the section then writes it from the site's own
+   * translated texts (`title` stays as the English fallback).
+   */
+  readonly titleKey?: 'specials' | 'bestsellers' | 'new-arrivals' | 'top-rated' | 'featured';
+  readonly subtitle?: string;
+  /** Name of a storefront icon, or absent for none. */
+  readonly icon?: 'bolt' | 'tag' | 'spark' | 'leaf' | 'store';
+  /** Internal path or https link of "Show all"; absent shows no link. */
+  readonly href?: string;
+  /** Rows of a grid or ranked list (1 to 3). */
+  readonly rows: number;
+  readonly colour: ShowcaseColour;
+  readonly compact: boolean;
+  readonly devices: 'all' | 'phone' | 'desktop';
+  readonly card: ShowcaseCardOptions;
+  readonly items: readonly ShowcaseCard[];
+}
 
 export interface DeliveryArea {
   readonly label: string;

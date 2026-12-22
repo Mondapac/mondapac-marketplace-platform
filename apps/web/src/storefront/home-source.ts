@@ -6,6 +6,7 @@ import { photoUrls } from './photo-source.ts';
 import { imageRefOf, imageRefsOf, photoSetOf, type PhotoUrl } from './photos.ts';
 import { departmentsOf } from './departments.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
+import { showcaseIdsOf, showcasesOf, showcasesPath } from './showcase-source.ts';
 import { emptySet, legacySlideOf, PLACEHOLDER_KEYS, slideSetOf } from './slides.ts';
 import type {
   CertificationBadge,
@@ -125,6 +126,8 @@ export function categoriesOf(body: unknown): {
   readonly slugs: ReadonlyMap<string, string>;
   /** The department slug of each category id: a card's `category` (see ./departments.ts). */
   readonly departments: ReadonlyMap<string, string>;
+  /** The name of each category id (a showcase's automatic title). */
+  readonly names: ReadonlyMap<string, string>;
 } {
   const rows: LiveCategory[] = [];
   if (isObject(body) && Array.isArray(body.categories)) {
@@ -148,7 +151,12 @@ export function categoriesOf(body: unknown): {
         .filter((k) => k.parentId === c.id)
         .map((k) => ({ code: k.slug, name: k.name })),
     }));
-  return { top, slugs: new Map(rows.map((c) => [c.id, c.slug])), departments: departmentsOf(rows) };
+  return {
+    top,
+    slugs: new Map(rows.map((c) => [c.id, c.slug])),
+    departments: departmentsOf(rows),
+    names: new Map(rows.map((c) => [c.id, c.name])),
+  };
 }
 
 /** A certification type code, as the product page checks it. */
@@ -437,6 +445,8 @@ export interface HomeReads {
   readonly shelves: ReadonlyMap<string, ApiRead<unknown>>;
   /** `GET storefront/slides?position=home.hero`; absent in a caller that does not read it. */
   readonly slides?: ApiRead<unknown>;
+  /** `GET search/showcases?ids=...` for the showcases the layout holds; absent when it holds none. */
+  readonly showcases?: ApiRead<unknown>;
 }
 
 const SELLERS_LIMIT_MAX = 12;
@@ -533,6 +543,12 @@ export function homeFrom(
   let sellers: readonly HomeSeller[] = [];
   let bannerCount = 0;
   let legacy: SlideSet | null = null;
+  const showcaseViews =
+    reads.showcases?.kind === 'ok'
+      ? showcasesOf(reads.showcases.body, categories, photo, Date.now())
+      : [];
+  const shownShowcases = new Set<string>();
+  let shownFailedShowcases = false;
   for (const m of placed) {
     switch (m.module) {
       case 'banner': {
@@ -591,6 +607,24 @@ export function homeFrom(
         sections.push({ kind: 'sellers', title, href: '/sellers' });
         break;
       }
+      case 'showcase': {
+        // One read answers every showcase of the page; a showcase the answer lacks leaves no gap.
+        const read = reads.showcases;
+        if (read === undefined || read.kind === 'off') break;
+        if (read.kind === 'failed') {
+          // One "didn't load" message for the first showcase, never one per showcase.
+          if (!shownFailedShowcases) sections.push({ kind: 'failed' });
+          shownFailedShowcases = true;
+          break;
+        }
+        const id = typeof m.config.showcaseId === 'string' ? m.config.showcaseId.toLowerCase() : '';
+        const view = showcaseViews.find((v) => v.id === id);
+        if (view !== undefined && !shownShowcases.has(id)) {
+          shownShowcases.add(id);
+          sections.push({ kind: 'showcase', view });
+        }
+        break;
+      }
       default:
         break;
     }
@@ -617,7 +651,15 @@ export async function loadHome(
   ]);
   if (page.kind === 'off') return SAMPLE_HOME;
   const paths = shelfPaths(page, tree);
-  const answers = await Promise.all(paths.map((path) => read(path)));
+  const showcaseIds = page.kind === 'ok' ? showcaseIdsOf(placedModules(page.body) ?? []) : [];
+  const [answers, showcases] = await Promise.all([
+    Promise.all(paths.map((path) => read(path))),
+    showcaseIds.length === 0 ? undefined : read(showcasesPath(showcaseIds)),
+  ]);
   const shelves = new Map(paths.map((path, i) => [path, answers[i]!]));
-  return homeFrom({ page, tree, shelves, slides }, await photos(), mediaOrigin);
+  return homeFrom(
+    { page, tree, shelves, slides, ...(showcases === undefined ? {} : { showcases }) },
+    await photos(),
+    mediaOrigin,
+  );
 }
