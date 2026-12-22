@@ -10,7 +10,8 @@ import {
 
 // Counts how often a showcase is shown and clicked (showcases phase 5), around the section the
 // showcase draws, without changing it. Shown: once per page view, when half of it has been on
-// screen (a showcase hidden on this device is never shown). Clicked: any link inside it.
+// screen (a showcase hidden on this device is never shown). Clicked: any link inside it, by the
+// main button (a ctrl or cmd click too) or the middle one (a link opened in a new tab).
 
 let reporter: ReturnType<typeof createShowcaseReporter> | null = null;
 function report(event: ShowcaseEvent) {
@@ -44,14 +45,16 @@ export function ShowcaseTracker({
     observer.observe(section);
     return () => observer.disconnect();
   }, [showcaseId]);
+  const clicked = (target: EventTarget | null) => {
+    if ((target as Element | null)?.closest?.('a[href]')) report({ showcaseId, type: 'click' });
+  };
   return (
     <div
       ref={box}
       className="sc-track"
-      onClickCapture={(event) => {
-        if ((event.target as Element | null)?.closest?.('a[href]')) {
-          report({ showcaseId, type: 'click' });
-        }
+      onClickCapture={(event) => clicked(event.target)}
+      onAuxClickCapture={(event) => {
+        if (event.button === 1) clicked(event.target);
       }}
     >
       {children}

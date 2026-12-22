@@ -27,7 +27,9 @@ import { panelHeaders, TEST_MARKETS } from './support/test-config';
 // is skipped with the same answer, `Sec-GPC: 1` counts nothing, closed bodies and the bounds are
 // 400, nothing of the body is logged, and the route is on the checked-in anonymous list.
 // GET /engagement/admin/showcase-stats with the use case stubbed: the admin session, the query
-// handed over as sent, the answer shape, `no-store` and the status of each refusal.
+// handed over as sent, the answer shape, `no-store` and the status of each refusal; then with the
+// real use case: an admin holding `storefront.showcase.read` reads the stored counts, an admin
+// without it gets 403, no admin session (none, or a customer's cookie) gets 401.
 
 const START = Temporal.Instant.from('2026-12-22T09:00:00Z');
 const LIFETIME = { idleTimeoutSeconds: 3600, absoluteLifetimeSeconds: 7200 };
@@ -200,23 +202,45 @@ describe.each(TEST_MARKETS)('showcase stats route in market %s', (code) => {
   const marketOf = () => testMarketContext(code, PLATFORM_TENANT_ID);
   const clock = new FixedClock(START);
 
-  async function boot() {
+  /** With `real`, the real use case over counts in memory (its access rule over HTTP). */
+  async function boot(real?: { readonly counts: InMemoryShowcaseCounts; readonly role?: string }) {
     ({ app } = await createTestApp({
       panelOrigins: true,
-      override: (builder) =>
-        fakes
-          .override(builder)
-          .overrideProvider(CLOCK)
-          .useValue(clock)
-          .overrideProvider(ViewShowcaseStats)
-          .useValue({
-            execute: (_c: unknown, input: unknown) => {
-              calls.push(input);
-              return Promise.resolve(next);
-            },
-          }),
+      override: (builder) => {
+        const base = fakes.override(builder).overrideProvider(CLOCK).useValue(clock);
+        return real === undefined
+          ? base.overrideProvider(ViewShowcaseStats).useValue({
+              execute: (_c: unknown, input: unknown) => {
+                calls.push(input);
+                return Promise.resolve(next);
+              },
+            })
+          : base
+              .overrideProvider(SHOWCASE_COUNT_REPOSITORY)
+              .useValue(real.counts)
+              .overrideProvider(LIVE_SHOWCASE_IDS)
+              .useValue(new FakeLiveShowcases());
+      },
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'sc-seed-0001'), {});
+    const role =
+      real?.role === undefined
+        ? undefined
+        : [...fakes.roles.values()].find(
+            (r) => r.marketId === code && r.scope === 'platform' && r.seedCode === real.role,
+          );
+    if (real?.role !== undefined && role === undefined) throw new Error('no such seed role');
+    if (role !== undefined) {
+      fakes.seedAssignment({
+        id: id<'RoleAssignment'>(0xe101),
+        marketId,
+        accountId: ADMIN,
+        roleId: role.id,
+        assignedByAccountId: null,
+        assignedAt: START,
+        version: 1,
+      });
+    }
     fakes.seedAccount({
       id: ADMIN,
       marketId,
@@ -335,5 +359,52 @@ describe.each(TEST_MARKETS)('showcase stats route in market %s', (code) => {
     expect(answer.status).toBe(status);
     expect(answer.headers['cache-control']).toBe('no-store');
     expect(answer.body).toEqual(body);
+  });
+
+  describe('with the real use case and access rule', () => {
+    const counts = () => {
+      const store = new InMemoryShowcaseCounts();
+      void store.increment(marketOf(), day('2026-12-02'), START, [
+        { showcaseId: DEALS, impressions: 4, clicks: 1 },
+      ]);
+      return store;
+    };
+
+    it('answers an admin holding storefront.showcase.read with the stored counts', async () => {
+      await boot({ counts: counts(), role: 'platform-administrator' });
+      const answer = await get(
+        `?ids=${DEALS},${BEST}&from=2026-12-01&to=2026-12-02`,
+        adminSession(),
+      );
+      expect(answer.status).toBe(200);
+      expect(answer.body).toMatchObject({
+        truncated: false,
+        showcases: [
+          { showcaseId: DEALS, impressions: 4, clicks: 1 },
+          { showcaseId: BEST, impressions: 0, clicks: 0, days: [] },
+        ],
+      });
+    });
+
+    it('answers 403 access.denied to an admin without storefront.showcase.read', async () => {
+      await boot({ counts: counts() });
+      const answer = await get(`?ids=${DEALS}&from=2026-12-01&to=2026-12-02`, adminSession());
+      expect(answer.status).toBe(403);
+      expect(answer.body).toMatchObject({ code: 'access.denied' });
+      expect(answer.headers['cache-control']).toBe('no-store');
+    });
+
+    it('answers 401 without an admin session, a customer session cookie included', async () => {
+      await boot({ counts: counts(), role: 'platform-administrator' });
+      const session = adminSession();
+      for (const headers of [
+        {},
+        { cookie: session.cookie.replace('session-admin', 'session-customer') },
+      ]) {
+        const answer = await get(`?ids=${DEALS}&from=2026-12-01&to=2026-12-02`, headers);
+        expect(answer.status).toBe(401);
+        expect(answer.body).toMatchObject({ code: 'access.unauthenticated' });
+      }
+    });
   });
 });

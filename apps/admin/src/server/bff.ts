@@ -99,6 +99,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/showcases',
     'storefront/admin/showcases/counts',
     'storefront/admin/showcases/export',
+    // How often showcases were shown and clicked per UTC day (engagement; query: `ids`, `from`,
+    // `to`; key storefront.showcase.read): the list's Views and Clicks and the Performance card.
+    'engagement/admin/showcase-stats',
     // The saved order of the live slides of one position (storefront), read-only (query:
     // `position`, `scope`, `scopeId`). A fixed path, so `order` is never read as a slide id: the
     // slide route reads a UUID only, and one slide is read by the page server.
@@ -1723,6 +1726,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'direction',
   ],
   'storefront/admin/slides/order': ['position', 'scope', 'scopeId'],
+  'engagement/admin/showcase-stats': ['ids', 'from', 'to'],
   'blog/admin/media': ['page'],
   // The view, search, filters and page mode of the Blog posts super list.
   'blog/admin/posts': [
@@ -2562,6 +2566,12 @@ const ACCOUNT_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   direction: /^(asc|desc)$/,
 };
 const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
+  // The showcases of a list page and a span of UTC days (strict: a malformed value refuses).
+  'engagement/admin/showcase-stats': {
+    ids: /^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$/i,
+    from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+    to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+  },
   'sellers/admin/service-areas/history': {
     area: /^[a-z0-9][a-z0-9-]{0,63}$/,
   },
@@ -4024,6 +4034,8 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'security/admin/alerts/export:ids': 7400,
   'reviews/admin/moderation/export:ids': 7400,
   'catalog/admin/attributes:search': 120,
+  // 100 showcase ids of 36 characters and 99 commas.
+  'engagement/admin/showcase-stats:ids': 3700,
 };
 
 /**
@@ -4071,6 +4083,8 @@ function badScope(method: string, target: string, requestUrl: string): boolean {
  * a wider file than the one asked for.
  */
 const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
+  // The showcase numbers: a bad id or day refuses, never reads other showcases or days.
+  'engagement/admin/showcase-stats',
   // A bad period or day refuses: the file is never the default period when a range was asked.
   'reporting/admin/daily/export',
   'payments/admin/connected-accounts/export',
