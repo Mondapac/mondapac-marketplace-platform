@@ -204,3 +204,10 @@ job's own PostgreSQL, a Mailpit container, and the built API and worker (`MAIL_C
 `OBJECT_STORE_*` and `CATALOG_SEED_JOBS_OFF` as above). A change to the API that the loader no
 longer fits turns that pull request red. The API and worker logs are printed when it fails. The
 orders pack runs only where a Stripe test key exists (future enhancements register, FE-141).
+
+## The pilot profile (the first launch)
+
+`index.mjs --profile pilot` builds a different database: the one the first launch starts from, with one
+admin, one seller and 50 products (`scenarios/AU/pilot.mjs`). It runs only in a database marked
+`pilot`, with the worker's catalog seed jobs on, and ends with the pack `handover`. The commands of
+`ops-local.bat` refuse that database. `scripts\pilot-local.bat` runs it: see [PILOT.md](PILOT.md).

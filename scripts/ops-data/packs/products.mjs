@@ -54,6 +54,7 @@ const HANDLING = {
   meals: 'PREPARED',
   'sweets-and-snacks': 'PREPARED',
   drinks: 'SEALED_ORIGINAL',
+  freezer: 'SEALED_ORIGINAL',
   household: 'SEALED_ORIGINAL',
 };
 
@@ -93,13 +94,17 @@ async function ensureProduct(admin, product, scenario, categoryIds, state, save)
     categoryIds: [categoryIds.get(product.category)],
     taxCategoryCode: product.tax,
     // Shipping and safety (core group phase 1): the storage temperature is required at submit.
-    storageTemperature: product.storage === 'pantry' ? 'ambient' : product.storage,
+    storageTemperature:
+      product.storage === null || product.storage === 'pantry' ? 'ambient' : product.storage,
     dangerousGoods: 'none',
     attributeValues: {
       brand: product.brand,
       'country-of-origin': originCode(product.origin),
-      storage: product.storage,
+      ...(product.storage === null ? {} : { storage: product.storage }),
+      ...product.attributes,
     },
+    // A feature set may offer more option attributes than the product varies on.
+    ...(product.variants === null ? {} : { variantAxes: [product.variantAttribute] }),
     imageIds: created.imageId === null ? [] : [created.imageId],
     variants:
       product.variants === null
@@ -268,6 +273,7 @@ async function ensureStockAndPrices(session, seller, offers, state, scenario) {
 /** One regular price rise above the jump threshold: the platform holds it for the admin. */
 async function heldPrice(sessions, offersBySeller, scenario, state, log) {
   const { held } = scenario;
+  if (held === null) return;
   const session = sessions.get(held.seller);
   const offer = offersBySeller.get(held.seller)?.find((item) => item.product.key === held.product);
   if (!session || !offer) return;

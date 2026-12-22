@@ -986,3 +986,195 @@ describe('the ops-data AU business details', () => {
     expect(isKnownCountry(business['business-address-country']!)).toBe(true);
   });
 });
+
+describe('the ops-data pilot profile (the first launch)', () => {
+  const PILOT = `
+    import { SCENARIO } from './scripts/ops-data/scenarios/AU/index.mjs';
+    import { pilotProfile, PILOT_PACKS } from './scripts/ops-data/scenarios/AU/pilot.mjs';
+    const pilot = pilotProfile(SCENARIO, { adminEmail: 'launch-admin@mondapac.example' });
+  `;
+  interface SeedFile {
+    categories: { slug: string; parentSlug: string | null }[];
+    attributes: {
+      definitions: { code: string; canBeFilter?: boolean; options?: { code: string }[] }[];
+      families: { code: string }[];
+    };
+  }
+  const seed = JSON.parse(
+    readFileSync(path.join(REPO_ROOT, 'config/catalog-seed/AU.json'), 'utf8'),
+  ) as SeedFile;
+  interface Pilot {
+    admin: { email: string };
+    reviewer: { email: string };
+    sellers: { displayName?: string; name?: string; activity: string }[];
+    products: {
+      key: string;
+      category: string;
+      variantAttribute: string;
+      variants: [string, string][] | null;
+      attributes: Record<string, string>;
+    }[];
+    offers: Record<
+      string,
+      { product: string; price: number | number[]; stock: number | number[] }[]
+    >;
+    activities: { code: string; departments: string[] }[];
+    catalog: { links: { category: string; featureSet: string; filters: string[] }[] };
+  }
+  const load = (): Pilot => {
+    const answer = run(`${PILOT}
+      console.log(JSON.stringify(pilot, (key, value) => (value instanceof Set ? [...value] : value)));`);
+    return JSON.parse(answer.out) as Pilot;
+  };
+
+  it('has one seller, AFG hypermarket with the activity Grocery, and 50 products in its departments', () => {
+    const pilot = load();
+    expect(pilot.sellers).toHaveLength(1);
+    expect(JSON.stringify(pilot.sellers[0])).toContain('AFG hypermarket');
+    expect(pilot.sellers[0]!.activity).toBe('grocery');
+    expect(pilot.products).toHaveLength(50);
+    expect(new Set(pilot.products.map((product) => product.key)).size).toBe(50);
+
+    const parentOf = new Map(seed.categories.map((row) => [row.slug, row.parentSlug]));
+    const pathOf = (slug: string): string[] => {
+      const parent = parentOf.get(slug);
+      return parent === null || parent === undefined ? [slug] : [...pathOf(parent), slug];
+    };
+    const parents = new Set(seed.categories.map((row) => row.parentSlug));
+    const grocery = pilot.activities.find((activity) => activity.code === 'grocery')!;
+    const wrong = pilot.products.filter((product) => {
+      const at = pathOf(product.category);
+      return (
+        !parentOf.has(product.category) ||
+        parents.has(product.category) ||
+        at.length < 3 ||
+        !grocery.departments.includes(at[0]!)
+      );
+    });
+    expect(wrong.map((product) => product.key)).toEqual([]);
+  });
+
+  it('sells every product, with a price and stock for each variant', () => {
+    const pilot = load();
+    const offers = new Map(pilot.offers['afg']!.map((offer) => [offer.product, offer]));
+    expect(offers.size).toBe(50);
+    for (const product of pilot.products) {
+      const offer = offers.get(product.key)!;
+      for (const value of [offer.price, offer.stock]) {
+        const values = Array.isArray(value) ? value : [value];
+        expect([product.key, values.length]).toEqual([product.key, product.variants?.length ?? 1]);
+        expect(values.every((one) => Number.isInteger(one) && one > 0)).toBe(true);
+      }
+    }
+  });
+
+  it('uses only attributes, options and feature sets the catalogue seed creates', () => {
+    const pilot = load();
+    const attributes = new Map(seed.attributes.definitions.map((row) => [row.code, row]));
+    const options = (code: string) => (attributes.get(code)?.options ?? []).map((row) => row.code);
+    const problems: string[] = [];
+    for (const product of pilot.products) {
+      for (const [option] of product.variants ?? [])
+        if (!options(product.variantAttribute).includes(option))
+          problems.push(`${product.key}: ${product.variantAttribute}=${option}`);
+      for (const [code, option] of Object.entries(product.attributes))
+        if (!options(code).includes(option)) problems.push(`${product.key}: ${code}=${option}`);
+    }
+    const families = new Set(seed.attributes.families.map((row) => row.code));
+    for (const link of pilot.catalog.links) {
+      if (!families.has(link.featureSet)) problems.push(`${link.category}: ${link.featureSet}`);
+      for (const filter of link.filters)
+        if (attributes.get(filter)?.canBeFilter !== true)
+          problems.push(`${link.category}: filter ${filter}`);
+    }
+    const departments = seed.categories.filter((row) => row.parentSlug === null);
+    for (const { slug } of departments)
+      if (!pilot.catalog.links.some((link) => link.category === slug))
+        problems.push(`${slug}: no feature set`);
+    expect(problems).toEqual([]);
+  });
+
+  it('carries no claim term in any text', () => {
+    const types = (
+      JSON.parse(
+        readFileSync(path.join(REPO_ROOT, 'config/certification-seed/AU.json'), 'utf8'),
+      ) as { types: { code: string; locales: Record<string, { claimTerms: string[] }> }[] }
+    ).types;
+    const vocabulary = prepareVocabulary(
+      types.map((type) => ({
+        typeCode: type.code as never,
+        terms: Object.values(type.locales).flatMap((locale) => locale.claimTerms),
+      })),
+    );
+    const texts: string[] = [];
+    const walk = (value: unknown): void => {
+      if (typeof value === 'string') texts.push(value);
+      else if (value !== null && typeof value === 'object') Object.values(value).forEach(walk);
+    };
+    walk(load());
+    expect(texts.length).toBeGreaterThan(300);
+    const hits: string[] = [];
+    for (let i = 0; i < texts.length; i += 100) {
+      const batch = texts.slice(i, i + 100);
+      matchClaimTerms(batch, vocabulary).forEach((matches, j) => {
+        if (matches.length > 0) hits.push(batch[j]!);
+      });
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it('takes the admin address from outside only, and refuses a missing or malformed one', () => {
+    expect(load().admin.email).toBe('launch-admin@mondapac.example');
+    for (const value of ['undefined', "''", "'not an address'", "'a@b'", "'a@b.c & del'"]) {
+      const answer = run(`
+        import { pilotAdminEmail } from './scripts/ops-data/pilot-email.mjs';
+        pilotAdminEmail(${value}); console.log('allowed');`);
+      expect(answer.status).not.toBe(0);
+      expect(answer.out).toContain('PILOT_ADMIN_EMAIL is not set');
+    }
+  });
+
+  it('keeps the two markers apart: neither tool accepts the other database', () => {
+    const check = (value: string, expected: string) =>
+      run(`import * as guard from './scripts/ops-data/guard.mjs';
+        const db = { query: async () => ({ rows: [{ setconfig: ['mondapac.env=${value}'] }] }) };
+        await guard.assertDatabaseMarker(db, guard.${expected}); console.log('allowed');`);
+    expect(check('pilot', 'DB_MARKER_PILOT').out).toContain('allowed');
+    expect(check('ops-test', 'DB_MARKER_VALUE').out).toContain('allowed');
+    expect(check('ops-test', 'DB_MARKER_PILOT').status).not.toBe(0);
+    expect(check('pilot', 'DB_MARKER_VALUE').status).not.toBe(0);
+  });
+
+  it('never lets an operational test command replace the pilot database', () => {
+    const answer = run(`
+      import { kindOf, refusalOf } from './scripts/ops-data/ops.mjs';
+      const state = (marker, tables, exists = true) => ({ exists, marker, tables });
+      const kinds = [state(null, 0, false), state(null, 0), state('ops-test', 9), state('pilot', 9), state(null, 9), state('x', 9)].map(kindOf);
+      const ask = (options) => ['none', 'ops', 'pilot', 'other'].map((kind) => refusalOf(kind, options));
+      console.log(JSON.stringify({ kinds, plain: ask({}), forced: ask({ replaceUnmarked: true }), pilot: ask({ pilot: true }) }));
+    `);
+    expect(JSON.parse(answer.out)).toEqual({
+      kinds: ['none', 'none', 'ops', 'pilot', 'other', 'other'],
+      plain: [null, null, 4, 3],
+      forced: [null, null, 4, null],
+      pilot: [3, 3, null, 3],
+    });
+  });
+
+  it('undoes to the newest copy that was not the pilot’s own', () => {
+    const answer = run(`
+      import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+      import { tmpdir } from 'node:os';
+      import { join } from 'node:path';
+      import { newestReplaced } from './scripts/ops-data/ops.mjs';
+      const d = mkdtempSync(join(tmpdir(), 'pilot-backups-'));
+      let none; try { newestReplaced(d); none = 'found'; } catch { none = 'none'; }
+      for (const [name, kind] of [['2026-01', 'other'], ['2026-02', 'ops'], ['2026-03', 'pilot'], ['2026-04', null]]) {
+        mkdirSync(join(d, name));
+        if (kind) writeFileSync(join(d, name, 'meta.json'), JSON.stringify({ kind }));
+      }
+      console.log(none, newestReplaced(d).directory.endsWith('2026-02'));
+    `);
+    expect(answer.out.trim()).toBe('none true');
+  });
+});

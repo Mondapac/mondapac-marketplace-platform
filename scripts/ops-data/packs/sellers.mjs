@@ -98,7 +98,10 @@ async function decide(admin, reviewer, seller, scenario, state, log) {
       `reject ${seller.key}`,
     );
   } else {
-    await setMainActivity(admin, state.admin.secret, row.sellerId, scenario.locale);
+    await setMainActivity(admin, state.admin.secret, row.sellerId, scenario.locale, {
+      activities: scenario.activities,
+      code: seller.activity,
+    });
     await admin.ok('PUT', `/sellers/admin/${row.sellerId}/review/manual-register-check`, {
       revisionId,
       observedOutcome: 'active',

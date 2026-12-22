@@ -32,3 +32,8 @@ group second, names on every group and a `level` on every attribute. At most the
 `maxVariantAttributes` (AU 2) of a set may be variant options, so the two a buyer picks by vary and
 the rest are information and filters. The sets of `AU.json` come from the owner's approved workbook
 of 2026-12-22. Which category uses which set is not seeded: an admin links it on the category page.
+
+Left for later (register: `docs/future-enhancements`): the attribute "feeding" (grass-fed, grain-fed)
+is a claim and waits for its certificate rule; the storefront has no picture of its own for the
+department Freezer; the link from a department to its feature set and filters is not seeded, so a
+hosted launch sets it in the admin panel.

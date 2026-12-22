@@ -1,0 +1,85 @@
+# The first launch's database (pilot data)
+
+What `scripts\pilot-local.bat build` does to the database on the owner's computer, how to undo it,
+and what a person must still replace before the first real sale. The data is
+`scenarios/AU/pilot.mjs`; the category tree, attributes and feature sets come from
+`config/catalog-seed/AU.json`.
+
+**It deletes everything in the local database.** Run it only on the owner's word. It refuses any
+database that is not on this computer.
+
+## What you get
+
+| Part            | Content                                                                             |
+| --------------- | ----------------------------------------------------------------------------------- |
+| Admin           | One active Platform Administrator, with the email you type                          |
+| Seller          | One approved seller, AFG hypermarket, main activity Grocery, one stock location     |
+| Products        | 50 published products with prices and stock                                         |
+| Categories      | The approved tree of 206 categories                                                 |
+| Attributes      | 46 attributes, 9 feature sets, and a feature set with filters on every department   |
+| Company details | Business details of MONDA PAC PTY LTD                                               |
+| Storefront      | Home page, menu and one welcome slide                                               |
+| Left out        | Buyers, orders, reviews, promotions, blog posts, languages, sample sellers and files |
+
+The admin list also shows a disabled account, "Set-up reviewer". It approved the set-up as the second
+person, cannot sign in, and stays because the platform never deletes an account.
+
+## Build
+
+1. `git pull` on `main`.
+2. Run `scripts\pilot-local.bat build`.
+3. Type the email of the admin account.
+4. Type `DELETE`. Before that, nothing has changed.
+5. The script saves a copy of the current data in `.local\pilot-backups`, reads it back, and only then
+   empties the database. If the copy fails, it stops and nothing is deleted.
+6. Wait until the "MondaPac operational data" window says Done. It waits out the API's rate limits, so
+   it takes several minutes.
+
+If that window is closed or fails: `scripts\pilot-local.bat continue`, with the same email. It creates
+only what is missing.
+
+## First sign-in
+
+The accounts have a random password nobody knows. The loader's last step mails a password link to the
+admin and to the seller's owner; on this computer the mail is in Mailpit (http://localhost:8025).
+
+1. Open the link sent to the admin's address and choose a password.
+2. Sign in at http://admin.localhost:3002 and set up an authenticator app.
+3. Do the same for the seller at http://seller.localhost:3001 (`owner@afg-hypermarket.example`).
+
+After that the loader refuses to write to this database again.
+
+## Daily use
+
+`scripts\pilot-local.bat` starts everything on the data that is there. `scripts\ops-local.bat` refuses
+a pilot database and changes nothing.
+
+## Undo
+
+`scripts\pilot-local.bat undo`, then type `UNDO`. It saves a copy of the pilot's data and brings back
+the newest copy taken before a pilot build. Files of old products (photos, documents) are not deleted
+by a build, so they are there again. The scripts never delete a copy; remove old folders in
+`.local\pilot-backups` by hand.
+
+## Working with one admin
+
+A change in some areas needs a second admin's approval. With one admin it would wait for ever, so the
+build switches this review off for people, money, delivery, catalogue and certification. When a second
+admin joins, switch it on again in the admin panel under the approval settings.
+
+One rule has no switch: a legal page (Terms, Privacy, Seller terms) and a pop-up go live only when a
+second admin publishes them. One admin alone can publish the home page, slides, the menu and the other
+pages.
+
+## Replace before the first real sale
+
+Placeholders in a valid form, not facts:
+
+- Seller: owner name, sign-in email, phone, ABN and street address.
+- Products: every price, stock level, brand, country of origin and milk source.
+- Products: photos, ingredients and allergens, where empty.
+
+## Left for later
+
+In the register (`docs/future-enhancements`): legal pages and pop-ups with one admin, and moving the
+operational test scenario to the approved category tree.

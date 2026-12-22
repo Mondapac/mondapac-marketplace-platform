@@ -14,6 +14,8 @@ rem Optional argument "ops": the operational test environment (scripts\ops-local
 rem scripts\ops-data fills the database through the API instead of the demo seed, the catalog seed jobs stay
 rem off, the database gets the operational test marker, and the local Market file raises the sign-up and
 rem sign-in limits of this machine and switches on refunds (test-mode Stripe key only).
+rem Optional argument "pilot": the first launch's database (scripts\pilot-local.bat starts it): as "ops", but the
+rem database must carry the pilot marker and the worker's catalog seed jobs run, as they do on a hosted launch.
 rem The Market is AU, the first Market (HOSTED_MARKETS in .env.example and PANEL_HOSTS in
 rem apps\seller\.env.example name it too; change all three together for another Market).
 setlocal
@@ -23,6 +25,13 @@ set "SEED=0"
 if /i "%~1"=="seed" set "SEED=1"
 set "OPS=0"
 if /i "%~1"=="ops" set "OPS=1"
+set "PILOT=0"
+set "PILOTFLAG="
+if /i "%~1"=="pilot" (
+  set "OPS=1"
+  set "PILOT=1"
+  set "PILOTFLAG=--pilot"
+)
 rem The buyer site's slot in the local demo: its origin is allowed for customer requests.
 set "STOREFRONT_ORIGIN=http://storefront.localhost:3003"
 echo Buyer site (when started): %STOREFRONT_ORIGIN%  (or http://localhost:3003)
@@ -105,8 +114,8 @@ if "%OPS%"=="1" (
   rem Refunds move money: switched on only when .env holds a test-mode Stripe key.
   findstr /r /b /c:"STRIPE_SECRET_KEY=[sr]k_test_" ".env" >nul 2>nul && set "LOCAL_REFUND_CREDIT=1"
   rem Marks only a database that is already marked or holds no tables (not the demo's).
-  node scripts\ops-data\ops.mjs check || goto :fail
-  node scripts\ops-data\mark-database.mjs || goto :fail
+  node scripts\ops-data\ops.mjs check %PILOTFLAG% || goto :fail
+  node scripts\ops-data\mark-database.mjs %PILOTFLAG% || goto :fail
 )
 node scripts\dev-panels-market.mjs "%MARKET%" || goto :fail
 rem The catalog refuses every text until the Market has a claim vocabulary; this writes the demo's.
@@ -116,7 +125,7 @@ echo [4/5] Starting the API and the worker in their own windows
 set "MARKET_CONFIG_DIR=%CD%\.local\markets"
 set "SERVICE_AREA_CONFIG_DIR=%CD%\.local\service-areas"
 rem The loader builds the catalog through the admin API; the worker must not seed the starter tree first.
-if "%OPS%"=="1" set "CATALOG_SEED_JOBS_OFF=catalog.seed-category-tree,catalog.seed-attributes,catalog.seed-cultures"
+if "%OPS%"=="1" if "%PILOT%"=="0" set "CATALOG_SEED_JOBS_OFF=catalog.seed-category-tree,catalog.seed-attributes,catalog.seed-cultures"
 rem Type-checking the API takes about 2.7 GB of heap, more than Node's default limit on an 8 GB
 rem machine ("JavaScript heap out of memory", exit code 134). Raise the limit for the API window and
 rem the worker's build only (the API's dev script also passes it to the nest CLI, which type-checks
@@ -176,7 +185,8 @@ echo   Admin panel  : http://admin.localhost:3002
 echo   Buyer site   : %STOREFRONT_ORIGIN%  (or http://localhost:3003 if that name does not open)
 echo   Mail (Mailpit): http://localhost:8025
 if "%SEED%"=="1" echo   Sample logins : .local\demo-credentials.txt  (written when the demo data window says Done)
-if "%OPS%"=="1" echo   Sample logins : scripts\ops-data\README.md  (the loader window says Done when the data is ready)
+if "%PILOT%"=="1" echo   Sign-in      : scripts\ops-data\PILOT.md  (the password link is in Mailpit when the loader window says Done)
+if "%OPS%"=="1" if "%PILOT%"=="0" echo   Sample logins : scripts\ops-data\README.md  (the loader window says Done when the data is ready)
 echo To stop: close the windows, then run "docker compose down" (add -v to wipe the demo data).
 echo (The windows inherit MARKET_CONFIG_DIR and SERVICE_AREA_CONFIG_DIR from this one; the API and the worker build also a larger Node heap.)
 pause

@@ -4,7 +4,12 @@
 // loader's reviewer admin is that second admin; the author never approves their own request.
 
 /** Every write in a reviewed area carries a note (Admin Inbox, reviewed after). */
-export const NOTE = 'Operational test data (scripts/ops-data)';
+export let NOTE = 'Operational test data (scripts/ops-data)';
+
+/** A profile with its own wording sets it once, before the first pack runs. */
+export function useNote(text) {
+  NOTE = text;
+}
 
 /**
  * Collects a 202 answer (the request it filed) or an already-pending refusal (an earlier run filed

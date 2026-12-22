@@ -10,7 +10,8 @@ import { ROOT } from '../guard.mjs';
 import { Session, adminSignIn, mailLink, totp } from '../lib.mjs';
 import { LOCAL } from '../state.mjs';
 
-function operatorInvitation(command, market, email) {
+/** Runs one identity-admin operator command; answers `{ status, out }` (0 done, 2 declined). */
+function runOperator(command, market, email) {
   const entry = resolve(ROOT, 'apps/api/dist/identity-admin.js');
   if (!existsSync(entry)) {
     throw new Error(
@@ -30,11 +31,22 @@ function operatorInvitation(command, market, email) {
     encoding: 'utf8',
   });
   const out = run.stdout.trim().split('\n').pop() ?? '';
-  if (run.status === 0) return 'issued';
-  if (run.status === 2) return out.includes('first-admin.exists') ? 'exists' : `declined: ${out}`;
+  if (run.status === 0 || run.status === 2) return { status: run.status, out };
   throw new Error(
     `${command} failed (exit ${run.status}): ${run.stderr.split('\n').slice(-4).join(' | ')}`,
   );
+}
+
+function operatorInvitation(command, market, email) {
+  const { status, out } = runOperator(command, market, email);
+  if (status === 0) return 'issued';
+  return out.includes('first-admin.exists') ? 'exists' : `declined: ${out}`;
+}
+
+/** An operator command that must succeed (the pilot's handover resets the admin's authenticator). */
+export function operatorCommand(command, market, email) {
+  const { status, out } = runOperator(command, market, email);
+  if (status !== 0) throw new Error(`${command} declined: ${out}`);
 }
 
 /**

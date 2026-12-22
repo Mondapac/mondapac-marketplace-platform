@@ -4,7 +4,8 @@
 //   1. NODE_ENV is unset, development or test (the demo seed's strict rule, unchanged);
 //   2. the API, the mail catcher and the database are on this machine;
 //   3. the database carries the operational test marker in its database-level settings
-//      (ALTER DATABASE ... SET mondapac.env = 'ops-test', no migration, no table);
+//      (ALTER DATABASE ... SET mondapac.env = 'ops-test', no migration, no table); the pilot
+//      profile asks for its own marker, 'pilot', so neither tool ever writes to the other's data;
 //   4. a Stripe key, when one is set, is a test-mode key (sk_test_ or rk_test_).
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -15,6 +16,8 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 /** The database-level setting that marks an operational test database, and its one value. */
 export const DB_MARKER_SETTING = 'mondapac.env';
 export const DB_MARKER_VALUE = 'ops-test';
+/** The marker of the first launch's database (the loader's pilot profile, scripts/pilot-local.bat). */
+export const DB_MARKER_PILOT = 'pilot';
 
 /** Reads the repository's `.env` without overriding variables already set (as the API does). */
 export function loadDotEnv() {
@@ -83,10 +86,17 @@ export async function readDatabaseMarker(db) {
   return null;
 }
 
-/** Throws unless the connected database carries the operational test marker (guard 3). */
-export async function assertDatabaseMarker(db) {
+/** Throws unless the connected database carries the expected marker, by default the operational test one (guard 3). */
+export async function assertDatabaseMarker(db, expected = DB_MARKER_VALUE) {
   const marker = await readDatabaseMarker(db);
-  if (marker !== DB_MARKER_VALUE) {
+  if (marker !== expected && expected === DB_MARKER_PILOT) {
+    throw new Error(
+      'This script refuses to run:\n  - the database is not marked as the pilot database ' +
+        `(${DB_MARKER_SETTING} = '${DB_MARKER_PILOT}'${marker === null ? '' : `; it has '${marker}'`}).\n` +
+        '    The pilot database is built from empty by: scripts\\pilot-local.bat build',
+    );
+  }
+  if (marker !== expected) {
     throw new Error(
       'This script refuses to run:\n  - the database has no operational test marker ' +
         `(${DB_MARKER_SETTING} = '${DB_MARKER_VALUE}'${marker === null ? '' : `; it has '${marker}'`}).\n` +

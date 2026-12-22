@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-freezer-department-art",
+  "area": "storefront",
+  "title": "تصویر دپارتمان Freezer",
+  "desc": "آیکن تصویری مخصوص دپارتمان جدید Freezer در category-art.tsx نیست و آیکن عمومی نشان داده می‌شود.",
+  "src": "config/catalog-seed/README.md (Left for later)",
+  "date": "2026-12-22",
+  "trig": "پیش از راه‌اندازی عمومی",
+  "prio": "پایین",
+  "status": "موکول"
+}

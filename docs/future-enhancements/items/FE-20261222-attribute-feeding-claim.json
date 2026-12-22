@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-attribute-feeding-claim",
+  "area": "catalog",
+  "title": "ویژگی نوع تغذیهٔ دام (Grass-fed و Grain-fed)",
+  "desc": "این ویژگی یک ادعا است و به گواهی یا قانون ادعا نیاز دارد؛ در ویژگی‌های پیش‌فرض گذاشته نشد.",
+  "src": "config/catalog-seed/README.md (Left for later)",
+  "date": "2026-12-22",
+  "trig": "تصمیم دربارهٔ گواهی ادعاهای گوشت",
+  "prio": "متوسط",
+  "status": "موکول"
+}
