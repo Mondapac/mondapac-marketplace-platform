@@ -333,6 +333,18 @@ DELETE and UPDATE of `minimum_age`, `updated_by`, `updated_at` only. Products in
 category and its ancestors (the code walks the tree; no recursive SQL). No revisions: the audit log
 (`catalog.platform-category.age-rule-changed`) is the history.
 
+`category_allergen_presets` (diet and allergen DA3 part 5b, migration
+`20261222040000_catalog_category_allergen_presets`): the allergens an admin sets on a platform
+category as a starting point for its food products. `(market_id, category_id, allergen_code)`
+primary key (FK to `platform_categories`, `RESTRICT`); `mark` CHECK in (`contains`,
+`may-contain`); `allergen_code` `^[a-z][a-z0-9-]{0,62}$` (checked against the Market's active
+allergen list by the use case); `tenant_id`; `created_by`, `created_at`, `updated_by`,
+`updated_at`. Grants: SELECT, INSERT, DELETE and UPDATE of `mark`, `updated_by`, `updated_at` only.
+The nearest category in the ancestor chain that has a row for a code the Market still offers gives
+its preset whole (no merge, no recursive SQL). No revisions: the audit log
+(`catalog.platform-category.allergen-preset-changed`) records that a preset changed and the counts
+before and after (audit vocabulary has no code list), not which allergens. Sets run serializable.
+
 `category_attribute_links` (root, attributes A4, categories C8): `(market_id, category_id)` primary
 key (one link per platform category, FK `RESTRICT`); `published_revision_id` (same-category FK to
 the revision); `version`; `created_at`. `category_attribute_link_revisions` (insert-only, the

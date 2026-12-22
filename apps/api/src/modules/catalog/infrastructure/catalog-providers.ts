@@ -481,6 +481,11 @@ import { PrismaBrandImageStore } from './prisma-brand-image.store';
 import { PrismaCategoryImageStore } from './prisma-category-image.store';
 import { SharpBrandImageProcessor } from './sharp-brand-image-processor';
 import { PrismaCategoryAgeRuleStore } from './prisma-category-age-rule.store';
+import { PrismaCategoryAllergenPresetStore } from './prisma-category-allergen-preset.store';
+import {
+  CATEGORY_ALLERGEN_PRESET_STORE,
+  type CategoryAllergenPresetStore,
+} from '../application/ports/category-allergen-preset.store';
 import { ConfigAgeRuleRegions } from './config-age-rule-regions';
 import {
   AGE_RULE_REGIONS,
@@ -1001,6 +1006,12 @@ export const catalogProviders: readonly Provider[] = [
   {
     provide: BRAND_IMAGE_PROCESSOR,
     useFactory: (): BrandImageProcessor => new SharpBrandImageProcessor(),
+  },
+  {
+    provide: CATEGORY_ALLERGEN_PRESET_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CategoryAllergenPresetStore =>
+      new PrismaCategoryAllergenPresetStore(prisma),
   },
   {
     provide: CATEGORY_AGE_RULE_STORE,

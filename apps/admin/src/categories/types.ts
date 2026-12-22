@@ -143,6 +143,21 @@ export interface AgeRulesBody {
   readonly effective: readonly AgeRule[];
 }
 
+/** The allergens of a category preset (apps/api CategoryAllergenPresetListBody). */
+export interface AllergenPresetLists {
+  readonly contains: readonly string[];
+  readonly mayContain: readonly string[];
+}
+
+/** The allergen preset of a category (apps/api CategoryAllergenPresetBody). */
+export interface AllergenPresetBody {
+  readonly categoryId: string;
+  readonly offered: readonly string[];
+  readonly own: AllergenPresetLists;
+  readonly effective:
+    (AllergenPresetLists & { readonly categoryId: string; readonly inherited: boolean }) | null;
+}
+
 /** The ages a rule may name (apps/api AGE_RULE_MINIMUMS). */
 export const AGE_MINIMUMS = [16, 18, 21] as const;
 

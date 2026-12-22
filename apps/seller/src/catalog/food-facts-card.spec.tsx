@@ -46,22 +46,28 @@ function answer(routes: Record<string, (method: string, body?: unknown) => unkno
 }
 
 const onChange = vi.fn();
-function mount(inputs: Record<string, never> = {}) {
-  return render(
+function ui(inputs: Record<string, unknown> = {}, categoryIds: readonly string[] = []) {
+  return (
     <NextIntlClientProvider locale="en" messages={messages}>
       <FoodFactsCard
         productId="p1"
         fields={FIELDS}
-        inputs={inputs}
+        inputs={inputs as never}
         defaultLocale="en-AU"
         refused={[]}
         issues={[]}
         netQuantity={null}
         csrfToken="tok"
+        categoryIds={categoryIds}
+        categoryName={(id) => `Cat ${id}`}
         onChange={onChange}
       />
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
   );
+}
+
+function mount(inputs: Record<string, unknown> = {}, categoryIds: readonly string[] = []) {
+  return render(ui(inputs, categoryIds));
 }
 
 beforeEach(() => {
@@ -263,5 +269,62 @@ describe('Still correct?', () => {
     mount();
     await waitFor(() => expect(call).toHaveBeenCalled());
     expect(screen.queryByRole('button', { name: 'Still correct?' })).toBeNull();
+  });
+
+  describe('category starting point', () => {
+    const PRESETS = 'catalog/seller/food-facts/category-presets?categoryIds=c1';
+    const body = (contains: string[], mayContain: string[]) => ({
+      ok: true,
+      status: 200,
+      body: {
+        presets: [{ categoryId: 'c1', sourceCategoryId: 'c0', contains, mayContain }],
+      },
+    });
+
+    it('asks for the presets of the product categories and applies only the two allergen lists', async () => {
+      answer({ [`GET ${PRESETS}`]: () => body(['milk'], ['peanut']) });
+      const view = mount({}, ['c1']);
+      await screen.findByText('Cat c1: Contains Milk. May contain Peanut.');
+      fireEvent.click(screen.getByRole('button', { name: 'Use as starting point' }));
+      expect(onChange).toHaveBeenCalledWith([
+        { code: 'food-contains', value: ['milk'] },
+        { code: 'food-may-contain', value: ['peanut'] },
+      ]);
+      // The note shows while the form holds what was applied, and goes once the seller edits.
+      view.rerender(ui({ 'food-contains': ['milk'], 'food-may-contain': ['peanut'] }, ['c1']));
+      expect(screen.getByText(/Category starting point applied/)).toBeTruthy();
+      view.rerender(ui({ 'food-contains': ['milk'] }, ['c1']));
+      expect(screen.queryByText(/Category starting point applied/)).toBeNull();
+    });
+
+    it('says it replaces the allergens already on the form', async () => {
+      answer({ [`GET ${PRESETS}`]: () => body(['milk'], []) });
+      mount({ 'food-contains': ['peanut'] }, ['c1']);
+      fireEvent.click(await screen.findByRole('button', { name: 'Replace allergens' }));
+      expect(screen.getByText('This replaces the allergens now on the form.')).toBeTruthy();
+      expect(onChange).toHaveBeenCalledWith([
+        { code: 'food-contains', value: ['milk'] },
+        { code: 'food-may-contain', value: undefined },
+      ]);
+    });
+
+    it('offers nothing for an allergen this form does not offer, or a failed read', async () => {
+      answer({ [`GET ${PRESETS}`]: () => body(['gluten'], []) });
+      mount({}, ['c1']);
+      await waitFor(() => expect(call).toHaveBeenCalledWith('GET', PRESETS));
+      expect(screen.queryByText('Category starting point')).toBeNull();
+      cleanup();
+      answer({});
+      mount({}, ['c1']);
+      await waitFor(() => expect(call).toHaveBeenCalled());
+      expect(screen.queryByText('Category starting point')).toBeNull();
+    });
+
+    it('does not ask when the product has no category yet', async () => {
+      answer({});
+      mount({}, []);
+      await waitFor(() => expect(call).toHaveBeenCalled());
+      expect(call).not.toHaveBeenCalledWith('GET', expect.stringContaining('category-presets'));
+    });
   });
 });

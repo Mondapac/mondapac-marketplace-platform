@@ -78,6 +78,16 @@ const views = [
     },
   ],
   ['seller-food-verify', 'food', 'Still correct?'],
+  ['seller-food-preset', 'food', 'Category starting point'],
+  [
+    'seller-food-preset-applied',
+    'food',
+    'Category starting point',
+    async (page) => {
+      await page.getByRole('button', { name: 'Replace allergens' }).click();
+      await page.getByText('Category starting point applied').waitFor();
+    },
+  ],
   ['seller-edit', 'edit', 'Sella basmati rice'],
   ['seller-edit-paused', 'paused', 'Mondapac paused this product.'],
   ['seller-add-empty', 'add', 'Your offer'],

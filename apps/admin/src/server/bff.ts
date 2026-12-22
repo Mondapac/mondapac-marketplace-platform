@@ -1040,6 +1040,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Set a category's minimum buyer age for the whole Market or one region (catalog, core group
     // phase 4).
     'catalog/admin/categories/:id/age-rules',
+    // Set or clear the allergens a food category starts its products from (diet and allergen
+    // plan, DA3 part 5b).
+    'catalog/admin/categories/:id/allergen-preset',
     'identity/admin/roles/:id',
     // A saved view of the order list: its name and who can use it (ordering).
     // A saved view of the customer list (customers).
@@ -1175,6 +1178,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/categories/:id/impact',
     // The age rules of one category, its own and inherited (catalog, core group phase 4).
     'catalog/admin/categories/:id/age-rules',
+    // The allergen preset of one category, its own and inherited (diet and allergen plan, DA3 5b).
+    'catalog/admin/categories/:id/allergen-preset',
     // The state and counts of the jobs that move a category's products (catalog, categories C5a).
     'catalog/admin/categories/:id/move-products',
     // One seller's shelves, every status (catalog, categories C9a), read-only.

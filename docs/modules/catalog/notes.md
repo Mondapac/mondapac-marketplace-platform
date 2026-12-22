@@ -1055,3 +1055,17 @@ and while the stack has no `FOOD_BARCODE_USER_AGENT`.
   per locale (future enhancements register).
 - **Not yet.** Servings per package (variant net quantity ÷ serving size, `servingsPerPackage`)
   and the reviewed label photo are not answered yet (future enhancements register).
+
+## Category allergen presets (diet and allergen plan, DA3 part 5b, 2026-12-22)
+
+A starting point, never a statement. An admin marks allergens Contains or May contain on a
+platform category (`GET/PUT catalog/admin/categories/:id/allergen-preset`, keys
+`catalog.category-tree.view` and `.edit`, no acting-as; PUT replaces both lists, two empty lists
+clear it; an archived category is refused). The nearest category in the chain (itself, then its
+parents) that holds any rows gives its preset whole. A seller's Food facts card asks
+`GET catalog/seller/food-facts/category-presets?categoryIds=a,b` (key `catalog.own-product.edit`,
+at most 10 ids) and shows "Use as starting point". Pressing it sets only the two allergen lists
+(it says so when it replaces ones already there); diet ticks and "Allergen statement complete" are
+never filled, and "None" is never written. Nothing is saved until the seller saves the product.
+Codes the Market no longer offers are left out of both views. No product revision or category
+version changes.

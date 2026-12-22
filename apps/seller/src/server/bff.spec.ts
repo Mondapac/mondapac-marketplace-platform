@@ -3047,6 +3047,35 @@ describe('relay food label paths (diet and allergen DA3 part 5b)', () => {
     }
   });
 
+  it('passes the category presets read with at most 10 category ids and no other key', async () => {
+    const id = (n: number) => `01990000-0000-7000-8000-0000000000${String(10 + n)}`;
+    const path = ['catalog', 'seller', 'food-facts', 'category-presets'];
+    const ten = Array.from({ length: 10 }, (_, n) => id(n)).join(',');
+    const url = (query: string) => `http://seller.localhost:3001/api/${path.join('/')}?${query}`;
+    const ok = upstreamOk();
+    expect(
+      (
+        await relay(
+          config,
+          new Request(url(`categoryIds=${ten}`), { headers: sameOrigin }),
+          path,
+          ok,
+        )
+      ).status,
+    ).toBe(200);
+    expect(String((ok.mock.calls[0] as unknown[])[0])).toContain('categoryIds=');
+    const eleven = `${ten},${id(10)}`;
+    const refused = upstreamOk();
+    const answered = await relay(
+      config,
+      new Request(url(`categoryIds=${eleven}`), { headers: sameOrigin }),
+      path,
+      refused,
+    );
+    expect(answered.status).toBe(200);
+    expect(String((refused.mock.calls[0] as unknown[])[0])).not.toContain('categoryIds');
+  });
+
   it('passes the status read and both "Still correct?" calls', async () => {
     const read = upstreamOk();
     expect((await relay(config, get(labelPath), labelPath, read)).status).toBe(200);

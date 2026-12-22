@@ -457,3 +457,46 @@ export class CategoryAgeRulesBody {
   })
   effective!: CategoryAgeRuleBody[];
 }
+
+export class CategoryAllergenPresetSetRequest {
+  @ApiProperty({
+    type: [String],
+    description: "Allergen codes of the Market's active list that the category marks Contains.",
+  })
+  contains!: string[];
+  @ApiProperty({
+    type: [String],
+    description: 'Allergen codes marked May contain. No code may be in both lists.',
+  })
+  mayContain!: string[];
+}
+
+export class CategoryAllergenPresetListBody {
+  @ApiProperty({ type: [String] }) contains!: string[];
+  @ApiProperty({ type: [String] }) mayContain!: string[];
+}
+
+export class CategoryEffectiveAllergenPresetBody extends CategoryAllergenPresetListBody {
+  @ApiProperty({ format: 'uuid', description: 'The category that carries the preset.' })
+  categoryId!: string;
+  @ApiProperty({ description: 'True when an ancestor of this category carries it.' })
+  inherited!: boolean;
+}
+
+export class CategoryAllergenPresetBody {
+  @ApiProperty({ format: 'uuid' }) categoryId!: string;
+  @ApiProperty({
+    type: [String],
+    description: "The Market's allergen codes a preset may name, in the Market's order.",
+  })
+  offered!: string[];
+  @ApiProperty({ type: CategoryAllergenPresetListBody, description: 'What the category holds.' })
+  own!: CategoryAllergenPresetListBody;
+  @ApiProperty({
+    type: CategoryEffectiveAllergenPresetBody,
+    nullable: true,
+    description:
+      'The preset a product here starts from: own, else the nearest ancestor. Null: none.',
+  })
+  effective!: CategoryEffectiveAllergenPresetBody | null;
+}

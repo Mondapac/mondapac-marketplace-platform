@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-category-allergen-preset-seller-check",
+  "area": "catalog",
+  "title": "Warn a seller when a product's allergens differ from its category preset",
+  "desc": "The preset is only offered as a starting point. A later check may tell a seller, before publishing, that a product leaves out an allergen its category usually carries. Needs a wording decision (no allergy advice) before building.",
+  "src": "docs/modules/catalog/notes.md",
+  "date": "2026-12-22",
+  "trig": "After the label read is switched on and sellers use the presets",
+  "prio": "پایین",
+  "status": "موکول"
+}
