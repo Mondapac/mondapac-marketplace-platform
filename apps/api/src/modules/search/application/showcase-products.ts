@@ -8,12 +8,17 @@ import type {
 } from '../../storefront';
 import type { OfferHit } from '../domain/offer-document';
 import {
+  BOUGHT_TOGETHER_LIMIT,
   OFFERS_PER_PRODUCT,
+  OPEN_PRODUCT_OFFERS,
   SALES_RANK_PAGE,
   SALES_RANK_READ_LIMIT,
   SHOWCASE_CANDIDATE_DEPTH,
+  SIMILAR_CANDIDATE_CAP,
+  SIMILAR_MIN_PRODUCTS,
 } from '../domain/showcase-query';
 import { matchVariants } from '../domain/variant-match';
+import type { HitSellUnits } from './ports/offer-variant.reader';
 import { withCardFacts, type CardFacts } from './card-facts';
 import type { ShelfSpecial } from './ports/shelf-sources';
 import { withPrimaryImages } from './product-images';
@@ -107,6 +112,236 @@ interface Scope {
   readonly excludeProductId: Id<'Product'> | null;
   /** Only on the personal showcase route; null everywhere else (a personal source is empty). */
   readonly personal: PersonalCandidates | null;
+  /** The open product's facts, read once per build and only by a related source. */
+  open?: Promise<OpenProduct | null | Unavailable>;
+}
+
+/**
+ * What search knows of the product a buyer has open (related products design v2, sections 3 and
+ * 6), read on the server from its own documents and pricing's units: never from the browser. The
+ * featured Offer is the one the product page puts first (the lowest unit price, ties by Offer id;
+ * without any price, the lowest Offer id). Null for an unknown product or one with no Offer a buyer
+ * may see (hidden, archived, its sellers not allowed to sell): all alike, the related rows are empty.
+ */
+interface OpenProduct {
+  readonly productId: Id<'Product'>;
+  readonly categoryIds: readonly Id<'Category'>[];
+  readonly sellerId: Id<'Seller'>;
+  readonly price: Money | null;
+  readonly facetCodes: ReadonlySet<string>;
+}
+
+const RELATED_KINDS: ReadonlySet<string> = new Set([
+  'similar',
+  'same-brand',
+  'same-seller',
+  'bought-together',
+]);
+const isRelated = (kind: string): boolean => RELATED_KINDS.has(kind);
+
+/** The lowest price of a document's units, or null (none in stock with a price). */
+function priceOf(units: HitSellUnits | undefined): Money | null {
+  if (units === undefined) return null;
+  return matchVariants({ ...units, groups: [], price: null }).price?.from ?? null;
+}
+
+/** Lowest price first (no price last), ties by Offer id. */
+function cheapestFirst<T extends { readonly hit: OfferHit }>(
+  entries: readonly T[],
+  units: ReadonlyMap<Id<'Offer'>, HitSellUnits>,
+): T[] {
+  return [...entries].sort(
+    (a, b) =>
+      compareAmounts(priceOf(units.get(a.hit.offerId)), priceOf(units.get(b.hit.offerId))) ||
+      (a.hit.offerId < b.hit.offerId ? -1 : a.hit.offerId > b.hit.offerId ? 1 : 0),
+  );
+}
+
+/** The open product's facts (memoised on the scope). */
+function openProductOf(scope: Scope): Promise<OpenProduct | null | Unavailable> {
+  return (scope.open ??= readOpenProduct(scope));
+}
+
+async function readOpenProduct(scope: Scope): Promise<OpenProduct | null | Unavailable> {
+  const productId = scope.excludeProductId;
+  if (productId === null) return null;
+  const { deps, context } = scope;
+  const { market } = context;
+  const hits = await read(scope, () =>
+    deps.shelves.byProductId(market, productId, OPEN_PRODUCT_OFFERS),
+  );
+  if (hits === UNAVAILABLE) return UNAVAILABLE;
+  const own = hits.filter((hit) => hit.productId === productId);
+  if (own.length === 0) return null;
+  const visible = await deps.visibility.visible(context, own);
+  if (visible === null) return UNAVAILABLE;
+  const shown = own.filter((hit) => visible.has(hit.offerId));
+  if (shown.length === 0) return null;
+  const units = await read(scope, () =>
+    deps.sellUnits.sellUnitsOf(
+      market,
+      shown.map((hit) => hit.offerId),
+    ),
+  );
+  if (units === UNAVAILABLE) return UNAVAILABLE;
+  const featured = cheapestFirst(
+    shown.map((hit) => ({ hit })),
+    units,
+  )[0]!.hit;
+  return {
+    productId,
+    categoryIds: featured.categoryIds,
+    sellerId: featured.sellerId,
+    price: priceOf(units.get(featured.offerId)),
+    facetCodes: new Set(units.get(featured.offerId)?.facetCodes ?? []),
+  };
+}
+
+/** Candidate groups, one per product in first-seen order (each group that product's Offers). */
+function groupedByProduct(
+  hits: readonly OfferHit[],
+  keep: (hit: OfferHit) => boolean,
+  depth: number,
+): Candidate[][] {
+  const groups = new Map<Id<'Product'>, Candidate[]>();
+  for (const hit of hits) {
+    if (!keep(hit)) continue;
+    const group = groups.get(hit.productId);
+    const candidate = { hit, special: null, pinned: false };
+    if (group !== undefined) group.push(candidate);
+    else if (groups.size < depth) groups.set(hit.productId, [candidate]);
+  }
+  return [...groups.values()];
+}
+
+/**
+ * The candidates of a related source (design v2, sections 3.1 and 3.2), grouped by product: one
+ * card per product is chosen later (its cheapest Offer that can be shown). The open product itself
+ * is left out by the caller. A product nobody may see gives no candidates (the row is hidden).
+ */
+async function relatedCandidates(
+  scope: Scope,
+  kind: string,
+  keep: (hit: OfferHit) => boolean,
+): Promise<{ readonly candidates: Candidate[][] } | Unavailable> {
+  const { deps, context } = scope;
+  const { market } = context;
+  const depth = SHOWCASE_CANDIDATE_DEPTH;
+  const open = await openProductOf(scope);
+  if (open === UNAVAILABLE) return UNAVAILABLE;
+  if (open === null) return { candidates: [] };
+  const others = (hit: OfferHit) => hit.productId !== open.productId && keep(hit);
+  switch (kind) {
+    case 'similar': {
+      // The deepest of the product's live categories; its parent's subtree when it holds too
+      // few other products. At most {@link SIMILAR_CANDIDATE_CAP} candidate Offers each read.
+      const tree = await deps.tiles.categories(context);
+      if (tree === null) return UNAVAILABLE;
+      const byId = new Map(tree.map((node) => [node.id, node] as const));
+      const own = open.categoryIds
+        .map((id) => byId.get(id))
+        .filter((node) => node !== undefined)
+        .sort((a, b) => b.depth - a.depth || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      const deepest = own[0];
+      if (deepest === undefined) return { candidates: [] };
+      const searchIn = (categoryIds: readonly Id<'Category'>[]) =>
+        read(scope, () =>
+          deps.reader.search(market, {
+            textSearchConfig: deps.policy.settings(market).textSearchConfig,
+            text: null,
+            categoryIds,
+            limit: SIMILAR_CANDIDATE_CAP,
+            offset: 0,
+          }),
+        );
+      let hits = await searchIn([deepest.id]);
+      if (hits === UNAVAILABLE) return UNAVAILABLE;
+      const products = new Set(hits.filter(others).map((hit) => hit.productId));
+      if (products.size < SIMILAR_MIN_PRODUCTS && deepest.parentId !== null) {
+        const wider = await categoriesOf(scope, deepest.parentId, true);
+        if (wider === UNAVAILABLE) return UNAVAILABLE;
+        hits = await searchIn(wider);
+        if (hits === UNAVAILABLE) return UNAVAILABLE;
+      }
+      return { candidates: groupedByProduct(hits, others, depth) };
+    }
+    case 'same-brand': {
+      const brands = await deps.tiles.brandsOfProducts(context, [open.productId]);
+      if (brands === null) return UNAVAILABLE;
+      const brandId = brands.get(open.productId);
+      if (brandId === undefined) return { candidates: [] };
+      const brand = await deps.brands.productIdsOfBrand(context, brandId);
+      if (brand === null) return UNAVAILABLE;
+      const hits = await read(scope, () =>
+        deps.shelves.browseByProducts(market, brand.productIds, null, depth * 2, 0),
+      );
+      return hits === UNAVAILABLE
+        ? UNAVAILABLE
+        : { candidates: groupedByProduct(hits, others, depth) };
+    }
+    case 'same-seller': {
+      const hits = await read(scope, () =>
+        deps.shelves.browseBySeller(market, open.sellerId, null, depth * 2, 0),
+      );
+      return hits === UNAVAILABLE
+        ? UNAVAILABLE
+        : { candidates: groupedByProduct(hits, others, depth) };
+    }
+    default: {
+      // Bought together: ordering's product pairs, most buyers first.
+      const paired = await deps.ranks.boughtTogether(
+        context,
+        open.productId,
+        BOUGHT_TOGETHER_LIMIT,
+      );
+      if (paired === null) return UNAVAILABLE;
+      const productIds = paired.filter((id) => id !== open.productId);
+      const hits = await read(scope, () =>
+        deps.shelves.byProductIds(market, productIds, OFFERS_PER_PRODUCT),
+      );
+      if (hits === UNAVAILABLE) return UNAVAILABLE;
+      return {
+        candidates: firstOfEachProduct(productIds, hits)
+          .map((offers) =>
+            offers.filter(others).map((hit) => ({ hit, special: null, pinned: false })),
+          )
+          .filter((group) => group.length > 0),
+      };
+    }
+  }
+}
+
+/**
+ * The order of "similar" (design v2, section 3.1): shared facets (attributes, brand, country) and
+ * a price within half to twice the open product's, most first; the approved diet and free-from
+ * facets the open product holds break ties only (never a claim on a card); then the source order.
+ */
+function similarOrder(
+  open: OpenProduct,
+  entries: readonly Priced[],
+  units: ReadonlyMap<Id<'Offer'>, HitSellUnits>,
+): Priced[] {
+  const food = (code: string) =>
+    code.startsWith('food-diet=') || code.startsWith('food-free-from=');
+  const scored = entries.map((entry, index) => {
+    let shared = 0;
+    let diet = 0;
+    for (const code of units.get(entry.candidate.hit.offerId)?.facetCodes ?? []) {
+      if (!open.facetCodes.has(code)) continue;
+      if (food(code)) diet += 1;
+      else if (!code.startsWith('food-')) shared += 1;
+    }
+    const near =
+      open.price !== null &&
+      entry.price !== null &&
+      entry.price.currency === open.price.currency &&
+      entry.price.amount * 2n >= open.price.amount &&
+      entry.price.amount <= open.price.amount * 2n;
+    return { entry, score: shared + (near ? 1 : 0), diet, index };
+  });
+  return scored
+    .sort((a, b) => b.score - a.score || b.diet - a.diet || a.index - b.index)
+    .map((row) => row.entry);
 }
 
 /** The categories a category id covers: it and its live subcategories, or itself alone. */
@@ -284,9 +519,8 @@ async function sourceCandidates(
     case 'same-brand':
     case 'same-seller':
     case 'bought-together':
-      // Related to the open product (related products design v2): read in search from phase 1
-      // PR 3. Until then, and on any page without a product, they find nothing (hidden).
-      return { candidates: [] };
+      // Related to the open product (related products design v2); nothing on a page without one.
+      return relatedCandidates(scope, source.kind, keep);
     case 'chosen': {
       // Hand-picked products, in the admin's order; the filters do not narrow them.
       const productIds = items.chosen as readonly Id<'Product'>[];
@@ -391,22 +625,39 @@ async function listOf(
   ]);
   if (visible === null) return UNAVAILABLE;
 
+  // A related source shows each product by its cheapest Offer that can be shown (ties by Offer
+  // id), so its units are read for every visible Offer of the group (design v2, section 3.2).
+  const related = isRelated(source.kind);
+  let groupUnits: ReadonlyMap<Id<'Offer'>, HitSellUnits> | null = null;
+  if (related) {
+    const read_ = await read(scope, () =>
+      deps.sellUnits.sellUnitsOf(market, [
+        ...new Set(all.filter((c) => visible.has(c.hit.offerId)).map((c) => c.hit.offerId)),
+      ]),
+    );
+    if (read_ === UNAVAILABLE) return UNAVAILABLE;
+    groupUnits = read_;
+  }
+
   // One shown Offer per product: the first of its group that can be shown.
   const seenProducts = new Set<Id<'Product'>>();
   const shown: Candidate[] = [];
   for (const group of groups) {
-    const first = group.find((candidate) => visible.has(candidate.hit.offerId));
+    const showable = group.filter((candidate) => visible.has(candidate.hit.offerId));
+    const first = groupUnits === null ? showable[0] : cheapestFirst(showable, groupUnits)[0];
     if (first === undefined || seenProducts.has(first.hit.productId)) continue;
     seenProducts.add(first.hit.productId);
     shown.push(first);
   }
 
-  const units = await read(scope, () =>
-    deps.sellUnits.sellUnitsOf(
-      market,
-      shown.map((candidate) => candidate.hit.offerId),
-    ),
-  );
+  const units =
+    groupUnits ??
+    (await read(scope, () =>
+      deps.sellUnits.sellUnitsOf(
+        market,
+        shown.map((candidate) => candidate.hit.offerId),
+      ),
+    ));
   if (units === UNAVAILABLE) return UNAVAILABLE;
   let onSpecial: ReadonlyMap<Id<'Offer'>, ShelfSpecial> | null = null;
   if (filters?.specialsOnly === true) {
@@ -460,7 +711,11 @@ async function listOf(
   // The order, after the pins (a stable sort: ties keep the source's order).
   const pins = priced.filter((entry) => entry.candidate.pinned);
   let rest = priced.filter((entry) => !entry.candidate.pinned);
-  if (config.order === 'cheapest') {
+  if (source.kind === 'similar' && config.order === 'source') {
+    const open = await openProductOf(scope);
+    if (open === UNAVAILABLE) return UNAVAILABLE;
+    if (open !== null) rest = similarOrder(open, rest, units);
+  } else if (config.order === 'cheapest') {
     rest = [...rest].sort((a, b) => compareAmounts(a.price, b.price));
   } else if (config.order === 'ending-soonest') {
     const end = (entry: Priced) =>

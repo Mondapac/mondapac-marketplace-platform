@@ -12,7 +12,14 @@ import {
   type ShowcaseConfig,
   type ShowcaseDetail,
   type ShowcaseItems,
+  isPersonalSource,
 } from './showcase-types.ts';
+import {
+  recurrenceBodyOf,
+  recurrenceFormOf,
+  recurrenceProblem,
+  type RecurrenceForm,
+} from './showcase-recurrence.ts';
 
 // The showcase editor's form: what the admin types, the checks the panel makes before sending
 // (the API checks everything again) and the body of `PUT storefront/admin/showcases/:id`. The parts
@@ -55,6 +62,8 @@ export interface ShowcaseForm {
   /** Local date and time in the editor's zone; "" is no limit. */
   readonly startsAt: string;
   readonly endsAt: string;
+  /** Repeat weekly (phase 5); sent with the window before the first publish. */
+  readonly recurrence: RecurrenceForm;
 }
 
 export type FormField =
@@ -73,6 +82,7 @@ export type FormField =
   | 'excluded'
   | 'chosen'
   | 'window'
+  | 'repeat'
   | 'order';
 
 export type FieldCode =
@@ -86,6 +96,12 @@ export type FieldCode =
   | 'order'
   | 'needs-specials'
   | 'not-allowed'
+  | 'days'
+  | 'time'
+  | 'same'
+  | 'needs-end'
+  | 'needs-start'
+  | 'unreadable'
   | 'invalid';
 export type FieldErrors = Partial<Record<FormField, FieldCode>>;
 
@@ -159,6 +175,7 @@ export function formOf(detail: ShowcaseDetail, zone: string): ShowcaseForm {
     excluded: [...items.excluded],
     startsAt: detail.startsAt == null ? '' : instantToLocal(detail.startsAt, zone),
     endsAt: detail.endsAt == null ? '' : instantToLocal(detail.endsAt, zone),
+    recurrence: recurrenceFormOf(detail.recurrence),
   };
 }
 
@@ -241,7 +258,32 @@ export function validate(form: ShowcaseForm, zone: string, content: string): Fie
   if (form.order !== 'source' && form.layout === 'ranked-list') found.order = 'not-allowed';
   if (form.startsAt !== '' && localToInstant(form.startsAt, zone) === null) found.window = 'format';
   if (form.endsAt !== '' && localToInstant(form.endsAt, zone) === null) found.window = 'format';
+  const repeat = recurrenceProblem(form.recurrence, form);
+  if (repeat !== null) found.repeat = repeat;
+  if (isPersonalSource(form.sourceKind) && !['carousel', 'grid'].includes(form.layout)) {
+    found.source = 'not-allowed';
+  }
   return found;
+}
+
+/** The settings a personal source sets aside on save (kept in the form until then). */
+export type SetAside = 'per-seller' | 'order' | 'filters' | 'fallback' | 'pinned' | 'excluded';
+
+export function personalSetAside(form: ShowcaseForm, base: ShowcaseConfig | null): SetAside[] {
+  const out: SetAside[] = [];
+  if (form.perSellerLimit.trim() !== '') out.push('per-seller');
+  if (form.order !== 'source') out.push('order');
+  const kept = (base?.filters ?? {}) as Record<string, unknown>;
+  const narrowed = ['categoryId', 'brandId', 'sellerId', 'priceMin', 'priceMax'].some(
+    (key) => kept[key] != null,
+  );
+  if (narrowed || form.specialsOnly || !form.inStockOnly || kept.includeSubcategories === false) {
+    out.push('filters');
+  }
+  if (form.fallbackKind !== '') out.push('fallback');
+  if (form.pinned.length > 0) out.push('pinned');
+  if (form.excluded.length > 0) out.push('excluded');
+  return out;
 }
 
 export const hasErrors = (errors: FieldErrors): boolean => Object.keys(errors).length > 0;
@@ -281,6 +323,27 @@ function configOf(form: ShowcaseForm, base: ShowcaseConfig, content: string): Sh
             ? { kind: 'brand', brandId: form.brandId }
             : { kind: form.sourceKind };
   const per = form.perSellerLimit.trim();
+  // A personal source takes the default filters and order, no per-seller limit and no fallback.
+  if (product && isPersonalSource(form.sourceKind)) {
+    return {
+      ...configOf({ ...form, sourceKind: 'specials' }, base, content),
+      source: { kind: form.sourceKind },
+      order: 'source',
+      perSellerLimit: null,
+      // The API takes only the default filters here (nothing kept from an earlier source).
+      filters: {
+        categoryId: null,
+        includeSubcategories: true,
+        brandId: null,
+        sellerId: null,
+        priceMin: null,
+        priceMax: null,
+        specialsOnly: false,
+        inStockOnly: true,
+      },
+      fallback: null,
+    };
+  }
   return {
     ...base,
     title: form.title.trim() === '' ? null : form.title.trim(),
@@ -333,8 +396,9 @@ export function requestOf(
     internalName: form.internalName.trim(),
     config: configOf(form, base, detail.content),
     chosen: sourceNeeds(form.sourceKind, detail.content).items ? form.chosen : [],
-    pinned: form.pinned,
-    excluded: form.excluded,
+    // A personal source takes no pins or exclusions (each buyer's own products).
+    pinned: isPersonalSource(form.sourceKind) ? [] : form.pinned,
+    excluded: isPersonalSource(form.sourceKind) ? [] : form.excluded,
   };
   if (detail.live === null) {
     const starts = form.startsAt === '' ? null : localToInstant(form.startsAt, zone);
@@ -342,7 +406,7 @@ export function requestOf(
     if ((form.startsAt !== '' && starts === null) || (form.endsAt !== '' && ends === null)) {
       return null;
     }
-    body.window = { startsAt: starts, endsAt: ends };
+    body.window = { startsAt: starts, endsAt: ends, recurrence: recurrenceBodyOf(form.recurrence) };
   }
   return body;
 }
@@ -372,6 +436,11 @@ const API_FIELDS: Readonly<Record<string, FormField>> = {
   window: 'window',
   'window.startsAt': 'window',
   'window.endsAt': 'window',
+  'window.recurrence': 'repeat',
+  'window.recurrence.preset': 'repeat',
+  'window.recurrence.days': 'repeat',
+  'window.recurrence.from': 'repeat',
+  'window.recurrence.to': 'repeat',
 };
 
 const API_CODES: Readonly<Record<string, FieldCode>> = {
@@ -383,6 +452,11 @@ const API_CODES: Readonly<Record<string, FieldCode>> = {
   contrast: 'contrast',
   'needs-specials': 'needs-specials',
   'not-allowed': 'not-allowed',
+  'required-with-recurrence': 'needs-end',
+  'required-with-preset': 'needs-start',
+  'same-as-from': 'same',
+  duplicate: 'days',
+  unreadable: 'unreadable',
 };
 
 /** What the API refused, as marks on the form's fields; a problem on no field is `other`. */
