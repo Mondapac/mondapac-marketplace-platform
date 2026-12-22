@@ -143,6 +143,17 @@ granted` or a well-formed cookie. Reads only: no event, no token, no cookie. Two
   not sortable or exported (`FE-20261222-showcase-stats-list-sort`); daily chart
   `FE-20261222-showcase-stats-daily-chart`; hot counter rows under heavy traffic
   `FE-20261222-showcase-stats-hot-row`.
+- Related products phase 4 (PR 7, migration `20261222100000_engagement_showcase_cart_adds`): two
+  more counters on the same row, `cart_adds` and `fallback_impressions` (CHECK `>= 0`, and
+  `fallback_impressions <= impressions`; column UPDATE grant added, `expected-privileges.ts`).
+  Event type `cart-add` = a card of the showcase was put in the cart: the buyer site sends it
+  once per showcase and page view (it counts page visits that led to a basket, not units), with
+  no product, cart or account. An `impression` event may carry `fallback: true` (only an
+  impression may; anything else is `validation.failed`): the row was drawn from the showcase's
+  fallback source, counted in `impressions` too. The admin read answers `cartAdds` and
+  `fallbackImpressions` per showcase and day. Admin: Showcases list columns Shown on fallback
+  (a share of views; default on) and Cart adds (optional), and both on the Performance card.
+  Same rules as before: aggregate, approximate, never a ranking input.
 - Job `engagement.purge-expired-showcase-counts`, daily per Market (rule `system`): rows older than
   13 months.
 - Buyer web: `src/home/showcase-tracker.tsx` wraps each showcase section of the home; shown = half

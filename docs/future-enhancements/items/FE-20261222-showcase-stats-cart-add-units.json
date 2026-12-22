@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-stats-cart-add-units",
+  "area": "storefront",
+  "title": "Cart-add stats by units and by card",
+  "desc": "The related-products cart-add number counts a page visit that put a card of the row in the cart, once per showcase and visit, with no product. Units added, which card, and revenue by row are not counted. If the admin needs 'does Bought together sell more', add per-visit units or a per-product count (aggregate, no buyer id) and review the privacy impact first.",
+  "src": "Related products phase 4 (PR 7)",
+  "date": "2026-12-22",
+  "trig": "When the admin asks for units or revenue per related row, or to compare rows by sales",
+  "prio": "پایین",
+  "status": "موکول"
+}

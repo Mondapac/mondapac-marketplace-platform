@@ -11,7 +11,9 @@ import {
 // Counts how often a showcase is shown and clicked (showcases phase 5), around the section the
 // showcase draws, without changing it. Shown: once per page view, when half of it has been on
 // screen (a showcase hidden on this device is never shown). Clicked: any link inside it, by the
-// main button (a ctrl or cmd click too) or the middle one (a link opened in a new tab).
+// main button (a ctrl or cmd click too) or the middle one (a link opened in a new tab). Cart add
+// (related products phase 4): the add button of a card inside it (`data-cart-add`), once per page
+// view, never with the product. An impression of a row drawn from its fallback source says so.
 
 let reporter: ReturnType<typeof createShowcaseReporter> | null = null;
 function report(event: ShowcaseEvent) {
@@ -24,19 +26,23 @@ function report(event: ShowcaseEvent) {
 
 export function ShowcaseTracker({
   showcaseId,
+  fromFallback = false,
   children,
 }: {
   readonly showcaseId: string;
+  /** The row is drawn from the showcase's fallback source. */
+  readonly fromFallback?: boolean;
   readonly children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const cartAdded = useRef(false);
   useEffect(() => {
     const section = box.current?.firstElementChild;
     if (!section || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.5)) {
-          report({ showcaseId, type: 'impression' });
+          report({ showcaseId, type: 'impression', ...(fromFallback ? { fallback: true } : {}) });
           observer.disconnect();
         }
       },
@@ -44,9 +50,15 @@ export function ShowcaseTracker({
     );
     observer.observe(section);
     return () => observer.disconnect();
-  }, [showcaseId]);
+  }, [showcaseId, fromFallback]);
   const clicked = (target: EventTarget | null) => {
-    if ((target as Element | null)?.closest?.('a[href]')) report({ showcaseId, type: 'click' });
+    const element = target as Element | null;
+    if (element?.closest?.('a[href]')) report({ showcaseId, type: 'click' });
+    const add = element?.closest?.('[data-cart-add]');
+    if (add && add.getAttribute('aria-disabled') !== 'true' && !cartAdded.current) {
+      cartAdded.current = true;
+      report({ showcaseId, type: 'cart-add' });
+    }
   };
   return (
     <div

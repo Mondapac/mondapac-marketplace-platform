@@ -1,12 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
-import {
-  BLOCK_EVENT_TYPES,
-  dayOf,
-  idOf,
-  type BlockEventType,
-  type BlockFieldProblem,
-} from './block-count';
+import { dayOf, idOf, type BlockFieldProblem } from './block-count';
 
 // Showcase counts (showcases phase 5, stats). How often each showcase of the library (CMS >
 // Showcases) was shown and clicked, as two numbers per (Market, showcase, UTC day), wherever it is
@@ -14,8 +8,12 @@ import {
 // who sent it (no account, guest token, cookie, IP address or user agent is read or kept). The
 // numbers are for the admin only; they never feed a ranking, a source or a payout (design section 8).
 
-export const SHOWCASE_EVENT_TYPES = BLOCK_EVENT_TYPES;
-export type ShowcaseEventType = BlockEventType;
+// `cart-add` (related products phase 4): a card of the showcase was put in the cart. Counted as
+// one number per showcase and day, never with a product, account or cart. An `impression` may say
+// it was drawn from the showcase's fallback source (`fallback: true`), counted again in
+// `fallbackImpressions` so the admin sees how often the main source had too few products.
+export const SHOWCASE_EVENT_TYPES = ['impression', 'click', 'cart-add'] as const;
+export type ShowcaseEventType = (typeof SHOWCASE_EVENT_TYPES)[number];
 
 /** The most events one request may carry (8 showcases, each shown and clicked). */
 export const MAX_SHOWCASE_EVENTS = 16;
@@ -32,12 +30,14 @@ export const SHOWCASE_COUNT_RETENTION = { months: 13 } as const;
 /** The only field of the request body. */
 export const SHOWCASE_REQUEST_FIELDS: readonly string[] = ['events'];
 /** The fields of one event; any other is refused. */
-export const SHOWCASE_EVENT_FIELDS: readonly string[] = ['showcaseId', 'type'];
+export const SHOWCASE_EVENT_FIELDS: readonly string[] = ['showcaseId', 'type', 'fallback'];
 
 /** One reported event: a showcase was shown or clicked. */
 export interface ShowcaseEvent {
   readonly showcaseId: Id<'StorefrontShowcase'>;
   readonly type: ShowcaseEventType;
+  /** An impression of the fallback source; false for every other event. */
+  readonly fallback: boolean;
 }
 
 const isEventType = (value: unknown): value is ShowcaseEventType =>
@@ -78,11 +78,18 @@ export function readShowcaseEvents(
     const type = record.type;
     if (type === undefined) fields.push({ path: at('type'), code: 'required' });
     else if (!isEventType(type)) fields.push({ path: at('type'), code: 'one-of' });
+    // `fallback` is a boolean, and only an impression may carry it as true.
+    const fallback = record.fallback;
+    if (fallback !== undefined && typeof fallback !== 'boolean') {
+      fields.push({ path: at('fallback'), code: 'type' });
+    } else if (fallback === true && type !== 'impression') {
+      fields.push({ path: at('fallback'), code: 'impression-only' });
+    }
     if (showcaseId === null || !isEventType(type)) return;
-    const key = `${showcaseId}|${type}`;
+    const key = `${showcaseId}|${type}|${fallback === true}`;
     if (seen.has(key)) return;
     seen.add(key);
-    kept.push({ showcaseId, type });
+    kept.push({ showcaseId, type, fallback: fallback === true });
   });
   if (fields.length > 0) return { ok: false, fields };
   if (new Set(kept.map((event) => event.showcaseId)).size > MAX_SHOWCASES_PER_REQUEST) {
@@ -96,15 +103,29 @@ export interface ShowcaseCountIncrement {
   readonly showcaseId: Id<'StorefrontShowcase'>;
   readonly impressions: number;
   readonly clicks: number;
+  readonly cartAdds: number;
+  /** Of `impressions`, those drawn from the fallback source. */
+  readonly fallbackImpressions: number;
 }
 
 /** Groups the events by showcase, ordered by id so concurrent requests lock rows alike. */
 export function showcaseIncrementsOf(events: readonly ShowcaseEvent[]): ShowcaseCountIncrement[] {
-  const byShowcase = new Map<string, { impressions: number; clicks: number }>();
+  const byShowcase = new Map<
+    string,
+    { impressions: number; clicks: number; cartAdds: number; fallbackImpressions: number }
+  >();
   for (const event of events) {
-    const row = byShowcase.get(event.showcaseId) ?? { impressions: 0, clicks: 0 };
-    if (event.type === 'impression') row.impressions += 1;
-    else row.clicks += 1;
+    const row = byShowcase.get(event.showcaseId) ?? {
+      impressions: 0,
+      clicks: 0,
+      cartAdds: 0,
+      fallbackImpressions: 0,
+    };
+    if (event.type === 'impression') {
+      row.impressions += 1;
+      if (event.fallback) row.fallbackImpressions += 1;
+    } else if (event.type === 'click') row.clicks += 1;
+    else row.cartAdds += 1;
     byShowcase.set(event.showcaseId, row);
   }
   return [...byShowcase.entries()]
@@ -138,6 +159,8 @@ export interface ShowcaseCountRow {
   readonly day: Temporal.PlainDate;
   readonly impressions: number;
   readonly clicks: number;
+  readonly cartAdds: number;
+  readonly fallbackImpressions: number;
 }
 
 /** One showcase's numbers over the span: the totals and each day that has a count. */
@@ -145,10 +168,14 @@ export interface ShowcaseStats {
   readonly showcaseId: string;
   readonly impressions: number;
   readonly clicks: number;
+  readonly cartAdds: number;
+  readonly fallbackImpressions: number;
   readonly days: readonly {
     readonly day: Temporal.PlainDate;
     readonly impressions: number;
     readonly clicks: number;
+    readonly cartAdds: number;
+    readonly fallbackImpressions: number;
   }[];
 }
 
@@ -217,7 +244,15 @@ export function showcaseStatsOf(
       showcaseId,
       impressions: sorted.reduce((sum, row) => sum + row.impressions, 0),
       clicks: sorted.reduce((sum, row) => sum + row.clicks, 0),
-      days: sorted.map(({ day, impressions, clicks }) => ({ day, impressions, clicks })),
+      cartAdds: sorted.reduce((sum, row) => sum + row.cartAdds, 0),
+      fallbackImpressions: sorted.reduce((sum, row) => sum + row.fallbackImpressions, 0),
+      days: sorted.map(({ day, impressions, clicks, cartAdds, fallbackImpressions }) => ({
+        day,
+        impressions,
+        clicks,
+        cartAdds,
+        fallbackImpressions,
+      })),
     };
   });
 }

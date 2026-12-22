@@ -147,8 +147,16 @@ export const pageBlockStatsBody = (view: BlockStatsView): PageBlockStatsBody => 
 export class ShowcaseEventRequest {
   @ApiProperty({ format: 'uuid', description: 'The showcase (CMS > Showcases) that was shown.' })
   showcaseId!: string;
-  @ApiProperty({ enum: SHOWCASE_EVENT_TYPES })
+  @ApiProperty({
+    enum: SHOWCASE_EVENT_TYPES,
+    description: 'cart-add: a card of the showcase was put in the cart (no product is named).',
+  })
   type!: string;
+  @ApiProperty({
+    required: false,
+    description: 'true on an impression drawn from the showcase fallback source.',
+  })
+  fallback?: boolean;
 }
 
 export class ShowcaseEventsRequest {
@@ -161,6 +169,13 @@ export class ShowcaseEventsRequest {
   events!: ShowcaseEventRequest[];
 }
 
+export class ShowcaseDayBody extends BlockDayBody {
+  @ApiProperty({ description: 'Cards put in the cart from the showcase.' })
+  cartAdds!: number;
+  @ApiProperty({ description: 'Of impressions, those drawn from the fallback source.' })
+  fallbackImpressions!: number;
+}
+
 export class ShowcaseStatsBody {
   @ApiProperty({ format: 'uuid' })
   showcaseId!: string;
@@ -168,8 +183,15 @@ export class ShowcaseStatsBody {
   impressions!: number;
   @ApiProperty({ description: 'Times clicked over the span.' })
   clicks!: number;
-  @ApiProperty({ type: [BlockDayBody], description: 'Only the days that have a count, in order.' })
-  days!: BlockDayBody[];
+  @ApiProperty({ description: 'Cards put in the cart from the showcase over the span.' })
+  cartAdds!: number;
+  @ApiProperty({ description: 'Of impressions, those drawn from the fallback source.' })
+  fallbackImpressions!: number;
+  @ApiProperty({
+    type: [ShowcaseDayBody],
+    description: 'Only the days that have a count, in order.',
+  })
+  days!: ShowcaseDayBody[];
 }
 
 export class ShowcaseStatsListBody {
@@ -197,10 +219,14 @@ export const showcaseStatsListBody = (view: ShowcaseStatsView): ShowcaseStatsLis
     showcaseId: entry.showcaseId,
     impressions: entry.impressions,
     clicks: entry.clicks,
+    cartAdds: entry.cartAdds,
+    fallbackImpressions: entry.fallbackImpressions,
     days: entry.days.map((d) => ({
       day: d.day.toString(),
       impressions: d.impressions,
       clicks: d.clicks,
+      cartAdds: d.cartAdds,
+      fallbackImpressions: d.fallbackImpressions,
     })),
   })),
 });

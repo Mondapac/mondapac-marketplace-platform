@@ -42,11 +42,15 @@ export class PrismaShowcaseCountRepository implements ShowcaseCountRepository {
           day: toDay(day),
           impressions: row.impressions,
           clicks: row.clicks,
+          cartAdds: row.cartAdds,
+          fallbackImpressions: row.fallbackImpressions,
           updatedAt: toDate(at),
         },
         update: {
           impressions: { increment: row.impressions },
           clicks: { increment: row.clicks },
+          cartAdds: { increment: row.cartAdds },
+          fallbackImpressions: { increment: row.fallbackImpressions },
           updatedAt: toDate(at),
         },
       });
@@ -67,7 +71,14 @@ export class PrismaShowcaseCountRepository implements ShowcaseCountRepository {
         showcaseId: { in: [...showcaseIds] },
         day: { gte: toDay(from), lte: toDay(to) },
       },
-      select: { showcaseId: true, day: true, impressions: true, clicks: true },
+      select: {
+        showcaseId: true,
+        day: true,
+        impressions: true,
+        clicks: true,
+        cartAdds: true,
+        fallbackImpressions: true,
+      },
       orderBy: [{ showcaseId: 'asc' }, { day: 'asc' }],
       take: limit,
     });
@@ -76,6 +87,8 @@ export class PrismaShowcaseCountRepository implements ShowcaseCountRepository {
       day: Temporal.PlainDate.from(row.day.toISOString().slice(0, 10)),
       impressions: row.impressions,
       clicks: row.clicks,
+      cartAdds: row.cartAdds,
+      fallbackImpressions: row.fallbackImpressions,
     }));
   }
 

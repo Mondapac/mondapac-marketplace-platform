@@ -373,6 +373,7 @@ export function showcasesOf(
       items,
       tiles,
       ...(personal ? { personal: true as const } : {}),
+      ...(raw.from === 'fallback' ? { fromFallback: true as const } : {}),
     });
   }
   return views;

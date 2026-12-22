@@ -72,8 +72,22 @@ beforeEach(() => {
                 to: '2026-12-22',
                 truncated: false,
                 showcases: [
-                  { showcaseId: items[0]!.id, impressions: 12345, clicks: 67, days: [] },
-                  { showcaseId: items[1]!.id, impressions: 0, clicks: 0, days: [] },
+                  {
+                    showcaseId: items[0]!.id,
+                    impressions: 12345,
+                    clicks: 67,
+                    cartAdds: 9,
+                    fallbackImpressions: 3086,
+                    days: [],
+                  },
+                  {
+                    showcaseId: items[1]!.id,
+                    impressions: 0,
+                    clicks: 0,
+                    cartAdds: 0,
+                    fallbackImpressions: 0,
+                    days: [],
+                  },
                 ],
               },
             }
@@ -114,6 +128,9 @@ describe('showcases list', () => {
     expect((await screen.findAllByText('12,345')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('67').length).toBeGreaterThan(0);
     expect(screen.getAllByText('≈ Views (30d)').length).toBeGreaterThan(0);
+    // Shown on fallback is a share of views: 3,086 of 12,345; none when there were no views.
+    expect(screen.getAllByText('≈ Shown on fallback (30d)').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('25%').length).toBeGreaterThan(0);
     const reads = call.mock.calls
       .map((args) => String(args[1]))
       .filter((p) => p.startsWith('engagement/admin/showcase-stats'));

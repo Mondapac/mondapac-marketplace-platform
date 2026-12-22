@@ -44,7 +44,11 @@ export function HomeSections({
         return <Sellers key={index} title={section.title} href={section.href} sellers={sellers} />;
       case 'showcase':
         return (
-          <ShowcaseTracker key={index} showcaseId={section.view.id}>
+          <ShowcaseTracker
+            key={index}
+            showcaseId={section.view.id}
+            fromFallback={section.view.fromFallback === true}
+          >
             <AnyShowcase view={section.view} />
           </ShowcaseTracker>
         );

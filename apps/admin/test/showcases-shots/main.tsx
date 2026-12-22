@@ -300,6 +300,8 @@ window.fetch = ((input: string, init?: RequestInit) => {
       // The draft editor shows a showcase buyers have not seen: zeros.
       impressions: n === 1 || view === 'editor' ? 0 : 18_420 - n * 2_315,
       clicks: n === 1 || view === 'editor' ? 0 : 612 - n * 71,
+      cartAdds: n === 1 || view === 'editor' ? 0 : 96 - n * 11,
+      fallbackImpressions: n === 1 || view === 'editor' ? 0 : 3_100 - n * 400,
       days: [],
     }));
     return Promise.resolve(

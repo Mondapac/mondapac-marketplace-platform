@@ -75,9 +75,14 @@ describe.each([['AU'], ['ZZ']] as const)('showcase counts in market %s', (code) 
   let record: RecordShowcaseEvents;
   let purge: PurgeExpiredShowcaseCounts;
   let stats: ViewShowcaseStats;
-  const event = (type: 'impression' | 'click', showcaseId: string = DEALS) => ({
+  const event = (
+    type: 'impression' | 'click' | 'cart-add',
+    showcaseId: string = DEALS,
+    fallback?: boolean,
+  ) => ({
     showcaseId,
     type,
+    ...(fallback === undefined ? {} : { fallback }),
   });
   const rows = () => [...counts.rows.values()].filter((row) => row.marketId === code);
 
@@ -120,6 +125,52 @@ describe.each([['AU'], ['ZZ']] as const)('showcase counts in market %s', (code) 
       ['2026-12-22', 2, 1],
       ['2026-12-23', 0, 1],
     ]);
+  });
+
+  it('counts cart adds and fallback impressions as their own numbers, never with a person', async () => {
+    const result = await record.execute(anonymous, {
+      events: [
+        event('impression', DEALS, true),
+        event('impression', BEST, false),
+        event('impression', BEST, true),
+        event('cart-add'),
+        event('cart-add', DEALS, undefined),
+      ],
+      ...quiet,
+    });
+    expect(result).toEqual({ ok: true, value: { recorded: true } });
+    // A fallback impression is an impression too; the same event twice in a request counts once.
+    expect(
+      rows().map((row) => [row.showcaseId, row.impressions, row.fallbackImpressions, row.cartAdds]),
+    ).toEqual([
+      [DEALS, 1, 1, 1],
+      [BEST, 2, 1, 0],
+    ]);
+    const read = await stats.execute(admin(ANALYST), {
+      query: { ids: `${DEALS},${BEST}`, from: '2026-12-22', to: '2026-12-22' },
+    });
+    expect(read.ok && read.value.showcases.map((s) => [s.cartAdds, s.fallbackImpressions])).toEqual(
+      [
+        [1, 1],
+        [0, 1],
+      ],
+    );
+  });
+
+  it('refuses a fallback flag that is not a boolean or is on anything but an impression', async () => {
+    for (const bad of [
+      { showcaseId: DEALS, type: 'click', fallback: true },
+      { showcaseId: DEALS, type: 'cart-add', fallback: true },
+      { showcaseId: DEALS, type: 'impression', fallback: 'yes' },
+    ]) {
+      const result = await record.execute(anonymous, { events: [bad], ...quiet });
+      expect(result.ok).toBe(false);
+    }
+    expect(rows()).toEqual([]);
+    // A click with fallback: false is harmless and counts as a click.
+    expect(
+      (await record.execute(anonymous, { events: [event('click', DEALS, false)], ...quiet })).ok,
+    ).toBe(true);
   });
 
   it('counts identical events of one request once and asks storefront once', async () => {
@@ -202,7 +253,9 @@ describe.each([['AU'], ['ZZ']] as const)('showcase counts in market %s', (code) 
 
   it('purges counts older than 13 months, in this Market only', async () => {
     const day = (value: string) => Temporal.PlainDate.from(value);
-    const one = [{ showcaseId: DEALS, impressions: 1, clicks: 0 }];
+    const one = [
+      { showcaseId: DEALS, impressions: 1, clicks: 0, cartAdds: 0, fallbackImpressions: 0 },
+    ];
     await counts.increment(market, day('2025-11-21'), T0, one);
     await counts.increment(market, day('2025-11-22'), T0, one);
     await counts.increment(other, day('2025-11-21'), T0, one);
@@ -221,17 +274,17 @@ describe.each([['AU'], ['ZZ']] as const)('showcase counts in market %s', (code) 
 
     beforeEach(async () => {
       await counts.increment(market, day('2026-12-21'), T0, [
-        { showcaseId: DEALS, impressions: 10, clicks: 2 },
+        { showcaseId: DEALS, impressions: 10, clicks: 2, cartAdds: 0, fallbackImpressions: 0 },
       ]);
       await counts.increment(market, day('2026-12-20'), T0, [
-        { showcaseId: DEALS, impressions: 5, clicks: 1 },
-        { showcaseId: BEST, impressions: 3, clicks: 0 },
+        { showcaseId: DEALS, impressions: 5, clicks: 1, cartAdds: 0, fallbackImpressions: 0 },
+        { showcaseId: BEST, impressions: 3, clicks: 0, cartAdds: 0, fallbackImpressions: 0 },
       ]);
       await counts.increment(market, day('2026-11-30'), T0, [
-        { showcaseId: DEALS, impressions: 99, clicks: 9 },
+        { showcaseId: DEALS, impressions: 99, clicks: 9, cartAdds: 0, fallbackImpressions: 0 },
       ]);
       await counts.increment(other, day('2026-12-21'), T0, [
-        { showcaseId: PAUSED, impressions: 7, clicks: 7 },
+        { showcaseId: PAUSED, impressions: 7, clicks: 7, cartAdds: 0, fallbackImpressions: 0 },
       ]);
     });
 

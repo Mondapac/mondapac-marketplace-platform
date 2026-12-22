@@ -193,6 +193,11 @@ describe('showcases of an answer', () => {
         (i) => i.rank,
       ),
     ).toEqual([undefined, undefined]);
+    // The view says it was drawn from the fallback (the stats count those views apart).
+    expect(
+      showcasesOf({ showcases: [ranked({ from: 'fallback' })] }, lookups)[0]?.fromFallback,
+    ).toBe(true);
+    expect(showcasesOf({ showcases: [ranked()] }, lookups)[0]?.fromFallback).toBeUndefined();
     expect(
       showcasesOf({ showcases: [ranked({ layout: 'grid' })] }, lookups)[0]?.items.map(
         (i) => i.rank,

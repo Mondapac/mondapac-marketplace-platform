@@ -310,6 +310,8 @@ export interface ShowcaseView {
    * and the cards are read for this buyer on the server (src/storefront/personal-showcase.ts).
    */
   readonly personal?: true;
+  /** The row is drawn from the showcase's fallback source (the main one had too few). */
+  readonly fromFallback?: true;
 }
 
 export interface DeliveryArea {

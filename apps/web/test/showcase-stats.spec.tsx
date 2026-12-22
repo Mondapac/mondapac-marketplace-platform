@@ -50,6 +50,27 @@ describe('showcase event batches', () => {
   });
 });
 
+describe('showcase event kinds', () => {
+  it('keeps a fallback impression apart from a plain one, and drops a fallback flag from other events', () => {
+    expect(
+      showcaseBatches([
+        { showcaseId: A, type: 'impression' },
+        { showcaseId: A, type: 'impression', fallback: true },
+        { showcaseId: A, type: 'impression', fallback: true },
+        { showcaseId: A, type: 'click', fallback: true },
+        { showcaseId: A, type: 'cart-add' },
+      ]),
+    ).toEqual([
+      [
+        { showcaseId: A, type: 'impression' },
+        { showcaseId: A, type: 'impression', fallback: true },
+        { showcaseId: A, type: 'click' },
+        { showcaseId: A, type: 'cart-add' },
+      ],
+    ]);
+  });
+});
+
 describe('the showcase reporter', () => {
   const setup = (privacyControl = false) => {
     const sent: { path: string; init: RequestInit }[] = [];
@@ -205,6 +226,60 @@ describe('the showcase tracker', () => {
       { events: [{ showcaseId: A, type: 'impression' }] },
       { events: [{ showcaseId: A, type: 'click' }] },
       { events: [{ showcaseId: A, type: 'click' }] },
+    ]);
+    vi.useRealTimers();
+  });
+
+  it('reports a cart add once per page view, and says when the row came from its fallback', async () => {
+    const observers: { callback: IntersectionObserverCallback }[] = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          observers.push({ callback });
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.useFakeTimers();
+    const { ShowcaseTracker } = await import('../src/home/showcase-tracker.tsx');
+    const view = render(
+      <ShowcaseTracker showcaseId={A} fromFallback>
+        <section>
+          <button type="button" data-cart-add="">
+            Add
+          </button>
+          <button type="button" data-cart-add="" aria-disabled="true">
+            Add offline
+          </button>
+          <button type="button">Other</button>
+        </section>
+      </ShowcaseTracker>,
+    );
+    act(() => {
+      observers[0]!.callback(
+        [{ isIntersecting: true, intersectionRatio: 0.6 } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      );
+    });
+    act(() => {
+      vi.advanceTimersByTime(FLUSH_DELAY_MS);
+    });
+    fireEvent.click(view.getByText('Other'));
+    fireEvent.click(view.getByText('Add offline'));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(view.getByText('Add'));
+    fireEvent.click(view.getByText('Add'));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const bodies = fetchMock.mock.calls.map(
+      (call) => JSON.parse((call as unknown as [string, RequestInit])[1].body as string) as unknown,
+    );
+    expect(bodies).toEqual([
+      { events: [{ showcaseId: A, type: 'impression', fallback: true }] },
+      { events: [{ showcaseId: A, type: 'cart-add' }] },
     ]);
     vi.useRealTimers();
   });
