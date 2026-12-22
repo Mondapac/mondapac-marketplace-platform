@@ -46,7 +46,7 @@ const row = (
   depth,
   position: n,
   version: 3,
-  counts: { liveProducts: 0, liveProductsDirect: 0, offers: 0 },
+  counts: { liveProducts: 0, liveProductsDirect: 4, offers: 0 },
   ...over,
 });
 // Pantry (1) > Rice (2) > Basmati (5), Pantry > Oils (3); Drinks (4) > Tea (6) > Green (7, hidden);
@@ -582,15 +582,19 @@ describe('the Move products… button of the category page', () => {
       value: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
     });
     window.history.replaceState(null, '', '/');
+    window.sessionStorage.clear();
   });
 
-  it('opens the dialog from the page and returns focus to the row when it closes', async () => {
+  const moreItem = async (name: RegExp) => {
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for Rice' }));
+    return screen.findByRole('menuitem', { name });
+  };
+
+  it('opens the dialog from the More menu', async () => {
     serveTree(actions(true));
     view(<CategoriesView canEdit canRestructure csrfToken="tok" />);
     await pick('Rice');
-    const trigger = await screen.findByRole('button', { name: 'Move products…' });
-    await waitFor(() => expect((trigger as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(trigger);
+    fireEvent.click(await moreItem(/^Move its products/));
     expect(
       within(screen.getByRole('dialog')).getByRole('heading', { name: 'Move products of Rice' }),
     ).toBeTruthy();
@@ -598,20 +602,19 @@ describe('the Move products… button of the category page', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('is off when the action is not allowed, and hidden without the restructure key', async () => {
+  it('is off when the action is not allowed, and left out without the restructure key', async () => {
     serveTree(actions(false));
     view(<CategoriesView canEdit canRestructure csrfToken="tok" />);
     await pick('Rice');
-    const trigger = await screen.findByRole<HTMLButtonElement>('button', {
-      name: 'Move products…',
-    });
-    expect(trigger.disabled).toBe(true);
+    const item = await moreItem(/^Move its products/);
+    expect(item.getAttribute('aria-disabled')).toBe('true');
     cleanup();
     serveTree(actions(true));
     view(<CategoriesView canEdit canRestructure={false} csrfToken="tok" />);
     await pick('Rice');
-    await screen.findByRole('button', { name: 'Edit details' });
-    expect(screen.queryByRole('button', { name: 'Move products…' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for Rice' }));
+    await screen.findByRole('menuitem', { name: /^Change URL name/ });
+    expect(screen.queryByRole('menuitem', { name: /^Move its products/ })).toBeNull();
   });
 });
 

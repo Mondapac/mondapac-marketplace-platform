@@ -46,6 +46,7 @@ export default async function CategoriesPage() {
           canEdit={permissionKeys.includes(EDIT_PERMISSION)}
           canRestructure={permissionKeys.includes(RESTRUCTURE_PERMISSION)}
           canImport={permissionKeys.includes(IMPORT_PERMISSION)}
+          storefrontOrigin={panelConfig().storefrontOrigin ?? null}
           csrfToken={gate.session.csrfToken}
           paging={paging}
           accountId={gate.session.accountId}

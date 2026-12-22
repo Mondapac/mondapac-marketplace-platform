@@ -90,7 +90,8 @@ function serve(
 ) {
   call.mockImplementation((method: string, path: string) => {
     if (method !== 'GET') return Promise.resolve(writeAnswer);
-    if (path === 'catalog/admin/categories') return Promise.resolve(ok(tree()));
+    if (path === 'catalog/admin/categories')
+      return Promise.resolve(ok(review === undefined ? tree() : { ...tree(), review }));
     const found = tree().categories.find((c) => path === `catalog/admin/categories/${c.id}`);
     return Promise.resolve(
       found === undefined
@@ -124,6 +125,19 @@ const view = (ui: React.ReactElement) =>
     </NextIntlClientProvider>,
   );
 
+/** An action of the summary's More menu, found by the start of its words. */
+async function more(name: RegExp) {
+  fireEvent.click(await screen.findByRole('button', { name: /^More actions for/ }));
+  fireEvent.click(await screen.findByRole('menuitem', { name }));
+}
+/** Move up or Move down from the picked row's own menu. */
+async function rowMove(rowName: string, name: RegExp) {
+  fireEvent.click(await screen.findByRole('button', { name: `Actions for ${rowName}` }));
+  const item = await screen.findByRole('menuitem', { name });
+  fireEvent.click(item);
+}
+const shownToggle = () => screen.findByRole('switch', { name: /Shown to buyers/ });
+
 async function pick(name: string) {
   const items = await screen.findAllByRole('treeitem');
   fireEvent.click(items.find((el) => el.textContent?.includes(name))!);
@@ -132,6 +146,7 @@ async function pick(name: string) {
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/');
+  window.sessionStorage.clear();
   call.mockReset();
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
@@ -186,92 +201,6 @@ describe('category editor (C3b)', () => {
     expect(writes()).toHaveLength(0);
   });
 
-  it('edits details with the category version; Persian fields read right to left and are marked Missing when empty', async () => {
-    serve();
-    view(<CategoriesView canEdit csrfToken="tok" />);
-    await pick('Pantry');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
-    const dialog = screen.getByRole('dialog');
-    const language = within(dialog).getByLabelText<HTMLSelectElement>('Language');
-    expect(within(language).getByRole('option', { name: 'Persian · Missing' })).toBeTruthy();
-    fireEvent.change(language, { target: { value: 'fa' } });
-    const persian = within(dialog).getByLabelText('Name (Persian)');
-    expect(persian.getAttribute('dir')).toBe('rtl');
-    fireEvent.change(persian, { target: { value: 'خشکبار' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(writes()).toHaveLength(1));
-    const [method, path, body] = writes()[0]!;
-    expect(method).toBe('PATCH');
-    expect(path).toBe(`catalog/admin/categories/${id(1)}`);
-    expect(body).toMatchObject({
-      version: 3,
-      texts: {
-        en: { name: 'Pantry' },
-        fa: { name: 'خشکبار', shortDescription: null, keywords: [] },
-      },
-    });
-  });
-
-  describe('review note on a details save', () => {
-    const save = () => {
-      const dialog = screen.getByRole('dialog');
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-      return dialog;
-    };
-
-    it('shows no note field and sends none when the save is not reviewed', async () => {
-      serve(ok(written), { reviewed: false, risk: 'low' });
-      view(<CategoriesView canEdit csrfToken="tok" />);
-      await pick('Pantry');
-      fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
-      expect(screen.queryByLabelText('Note for reviewers')).toBeNull();
-      save();
-      await waitFor(() => expect(writes()).toHaveLength(1));
-      expect('note' in (writes()[0]![2] as object)).toBe(false);
-    });
-
-    it('requires a trimmed note when reviewed, and says the change was sent for review', async () => {
-      serve(ok({ ...written, request: { id: 'r1', number: 41 } }), {
-        reviewed: true,
-        risk: 'medium',
-      });
-      view(<CategoriesView canEdit csrfToken="tok" />);
-      await pick('Pantry');
-      fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
-      save();
-      expect(writes()).toHaveLength(0);
-      fireEvent.change(screen.getByLabelText('Note for reviewers'), {
-        target: { value: '  New aisle  ' },
-      });
-      save();
-      await waitFor(() => expect(writes()).toHaveLength(1));
-      expect(writes()[0]![2]).toMatchObject({ note: 'New aisle' });
-      await expectToast('Sent for review (SR-41)', 'info');
-    });
-
-    it('shows a 400 on note on the note field', async () => {
-      serve(
-        {
-          ok: false,
-          failure: {
-            status: 400,
-            code: 'validation.failed',
-            details: { fields: [{ path: 'note', code: 'required' }] },
-          },
-        },
-        { reviewed: true, risk: 'medium' },
-      );
-      view(<CategoriesView canEdit csrfToken="tok" />);
-      await pick('Pantry');
-      fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
-      fireEvent.change(screen.getByLabelText('Note for reviewers'), { target: { value: 'Why' } });
-      const dialog = save();
-      expect(await within(dialog).findByText(/The note was refused/)).toBeTruthy();
-      // The refusal of the note alone is not also a banner above the form.
-      expect(within(dialog).queryByText(/Some fields need attention/)).toBeNull();
-    });
-  });
-
   describe('system requests: structure changes (area catalogue)', () => {
     const reviewed = { reviewed: true, risk: 'medium' };
 
@@ -279,7 +208,7 @@ describe('category editor (C3b)', () => {
       serve({ ok: true, status: 202, body: { request: { id: 'r9', number: 12 } } }, reviewed);
       view(<CategoriesView canEdit csrfToken="tok" />);
       await pick('Oils');
-      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      await more(/^Discard/);
       const dialog = screen.getByRole('dialog');
       // It only files a request: the wording says so, and promises nothing final.
       expect(
@@ -312,7 +241,7 @@ describe('category editor (C3b)', () => {
       serve({ ok: true, status: 200, body: written });
       view(<CategoriesView canEdit csrfToken="tok" />);
       await pick('Oils');
-      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      await more(/^Discard/);
       const dialog = screen.getByRole('dialog');
       expect(within(dialog).queryByLabelText('Note for reviewers')).toBeNull();
       // Unreviewed: the wording is the discard's own, final one.
@@ -338,7 +267,7 @@ describe('category editor (C3b)', () => {
       );
       view(<CategoriesView canEdit csrfToken="tok" />);
       await pick('Oils');
-      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      await more(/^Discard/);
       const dialog = screen.getByRole('dialog');
       fireEvent.change(within(dialog).getByLabelText('Note for reviewers'), {
         target: { value: 'Never used' },
@@ -353,7 +282,7 @@ describe('category editor (C3b)', () => {
       serve(ok({ ...written, request: { id: 'r2', number: 44 } }), reviewed);
       view(<CategoriesView canEdit csrfToken="tok" />);
       await pick('Rice');
-      fireEvent.click(screen.getByRole('button', { name: 'Move down' }));
+      await rowMove('Rice', /^Move down/);
       const dialog = screen.getByRole('dialog');
       expect(writes()).toHaveLength(0);
       fireEvent.click(within(dialog).getByRole('button', { name: 'Move down' }));
@@ -385,7 +314,7 @@ describe('category editor (C3b)', () => {
       );
       view(<CategoriesView canEdit csrfToken="tok" />);
       await pick('Rice');
-      fireEvent.click(screen.getByRole('button', { name: 'Move down' }));
+      await rowMove('Rice', /^Move down/);
       const dialog = screen.getByRole('dialog');
       fireEvent.change(within(dialog).getByLabelText('Note for reviewers'), {
         target: { value: 'Rice after oils' },
@@ -404,7 +333,7 @@ describe('category editor (C3b)', () => {
       serve({ ok: false, failure: { status: 409, code: 'category.reorder-edge' } }, reviewed);
       view(<CategoriesView canEdit csrfToken="tok" />);
       await pick('Rice');
-      fireEvent.click(screen.getByRole('button', { name: 'Move down' }));
+      await rowMove('Rice', /^Move down/);
       const dialog = screen.getByRole('dialog');
       fireEvent.change(within(dialog).getByLabelText('Note for reviewers'), {
         target: { value: 'Rice after oils' },
@@ -414,25 +343,11 @@ describe('category editor (C3b)', () => {
     });
   });
 
-  it('shows the search preview from the typed words', async () => {
-    serve();
-    view(<CategoriesView canEdit csrfToken="tok" />);
-    await pick('Pantry');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
-    const dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Search engines' }));
-    fireEvent.change(within(dialog).getByLabelText(/Search title/), {
-      target: { value: 'Pantry staples' },
-    });
-    expect(within(dialog).getByTestId('preview-title').textContent).toBe('Pantry staples');
-    expect(within(dialog).getByTestId('preview-url').textContent).toBe('www.example.com/c/c-1');
-  });
-
   it('asks before Hide, then sends the tree version', async () => {
     serve();
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Pantry');
-    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    fireEvent.click(await shownToggle());
     const dialog = screen.getByRole('dialog');
     // Pantry has Rice (active) and Oils (already hidden): Hide reaches only the active one.
     expect(within(dialog).getByText('Also hides 1 subcategory.')).toBeTruthy();
@@ -451,22 +366,41 @@ describe('category editor (C3b)', () => {
     serve();
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Oils');
-    expect(screen.getByRole('button', { name: 'Show' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
+    expect((await shownToggle()).getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: /^More actions for/ }));
+    expect(screen.getByRole('menuitem', { name: /^Discard/ })).toBeTruthy();
     cleanup();
     serve();
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Pantry');
-    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Show' })).toBeNull();
+    expect((await shownToggle()).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: /^More actions for/ }));
+    expect(screen.queryByRole('menuitem', { name: /^Discard/ })).toBeNull();
+  });
+
+  it('turns a hidden category on at once, with the tree version', async () => {
+    serve();
+    view(<CategoriesView canEdit csrfToken="tok" />);
+    await pick('Oils');
+    fireEvent.click(await shownToggle());
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0]).toEqual([
+      'POST',
+      `catalog/admin/categories/${id(3)}/show`,
+      { treeVersion: 7 },
+      'tok',
+    ]);
   });
 
   it('disables Move up on the first sibling and Move down on the last, and sends the direction', async () => {
     serve();
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Rice');
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Move up' }).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Move down' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Rice' }));
+    expect(screen.getByRole('menuitem', { name: /^Move up/ }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Move down/ }));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0]).toEqual([
       'POST',
@@ -493,13 +427,13 @@ describe('category editor (C3b)', () => {
     expect(screen.getByText('برنج').getAttribute('dir')).toBe('auto');
   });
 
-  it('says why Move is off at the edge, and links the reason to the disabled button', async () => {
+  it('says why Move is off at the edge, under the disabled item', async () => {
     serve();
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Rice');
-    const reason = screen.getByText('Move up is off: this is the first category at its level.');
-    expect(screen.getByRole('button', { name: 'Move up' }).getAttribute('aria-describedby')).toBe(
-      reason.id,
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Rice' }));
+    expect(screen.getByRole('menuitem', { name: /^Move up/ }).textContent).toContain(
+      'Move up is off: this is the first category at its level.',
     );
   });
 
@@ -507,7 +441,7 @@ describe('category editor (C3b)', () => {
     serve();
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Rice');
-    fireEvent.click(screen.getByRole('button', { name: 'Move down' }));
+    await rowMove('Rice', /^Move down/);
     expect(await screen.findByText('Moved down.')).toBeTruthy();
     expect(screen.getAllByRole('status').map((el) => el.textContent)).toContain('Moved down.');
     await waitFor(() => expect(document.activeElement?.getAttribute('data-row-id')).toBe(id(2)));
@@ -517,7 +451,7 @@ describe('category editor (C3b)', () => {
     serve();
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Rice');
-    fireEvent.click(screen.getByRole('button', { name: 'Change URL name' }));
+    await more(/^Change URL name/);
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/search engines need time/)).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('URL name'), {
@@ -528,72 +462,25 @@ describe('category editor (C3b)', () => {
     expect(writes()[0]![2]).toEqual({ slug: 'basmati-rice', treeVersion: 7 });
   });
 
-  it('on a stale write says so and offers to read again; field problems show at the field', async () => {
+  it('on a stale write says so and offers to read again', async () => {
     serve({ ok: false, failure: { status: 409, code: 'conflict.stale' } });
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Pantry');
-    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    fireEvent.click(await shownToggle());
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Hide' }));
     expect(await screen.findByText('The tree changed since you opened it. Reload.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Read again' })).toBeTruthy();
-    cleanup();
-
-    serve({
-      ok: false,
-      failure: {
-        status: 422,
-        code: 'category.claim-word',
-        details: { fields: [{ path: 'texts.en.name', code: 'claim-word' }] },
-      },
-    });
-    view(<CategoriesView canEdit csrfToken="tok" />);
-    await pick('Pantry');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
-    const dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(
-      await within(dialog).findAllByText(/names a certification or a similar claim/),
-    ).not.toHaveLength(0);
-  });
-
-  it('says "Someone changed this category. Reload." when a details save is stale', async () => {
-    serve({ ok: false, failure: { status: 409, code: 'conflict.stale' } });
-    view(<CategoriesView canEdit csrfToken="tok" />);
-    await pick('Pantry');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
-    const dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText('Someone changed this category. Reload.')).toBeTruthy();
   });
 
   it('shows the refusal while acting as someone else', async () => {
     serve({ ok: false, failure: { status: 403, code: 'access.acting-as-refused' } });
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Pantry');
-    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    fireEvent.click(await shownToggle());
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Hide' }));
     expect(
       await screen.findByText('Categories can not be changed while acting as someone else.'),
     ).toBeTruthy();
-  });
-
-  it.each(['fa', 'ar'])('shows a claim word refused in %s at that language field', async (code) => {
-    serve({
-      ok: false,
-      failure: {
-        status: 422,
-        code: 'category.claim-word',
-        details: { fields: [{ path: `texts.${code}.name`, code: 'claim-word' }] },
-      },
-    });
-    view(<CategoriesView canEdit csrfToken="tok" />);
-    await pick('Pantry');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
-    const dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(
-      await within(dialog).findAllByText(/names a certification or a similar claim/),
-    ).not.toHaveLength(0);
   });
 
   it('sends a rejected session to sign-in from a write', async () => {
@@ -602,7 +489,7 @@ describe('category editor (C3b)', () => {
     serve({ ok: false, failure: { status: 401, code: 'auth.required' } });
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Pantry');
-    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    fireEvent.click(await shownToggle());
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Hide' }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/session-ended'));
     vi.unstubAllGlobals();
@@ -618,9 +505,8 @@ describe('category editor (C3b)', () => {
     });
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Rice');
-    const down = screen.getByRole('button', { name: 'Move down' });
-    fireEvent.click(down);
-    fireEvent.click(down);
+    await rowMove('Rice', /^Move down/);
+    await rowMove('Rice', /^Move down/);
     await waitFor(() => expect(writes()).toHaveLength(1));
     finish(ok(written));
   });
@@ -643,16 +529,15 @@ describe('category editor (C3b)', () => {
     );
   });
 
-  it('shows the change buttons off to a reader', async () => {
+  it('gives a reader the summary but nothing that changes the category', async () => {
     serve();
     view(<CategoriesView canEdit={false} />);
     await pick('Pantry');
-    // The buttons stay, all off, so a reader sees what an editor can do.
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Edit details' }).disabled).toBe(
-      true,
-    );
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Hide' }).disabled).toBe(true);
+    expect((await shownToggle()).hasAttribute('disabled')).toBe(true);
     expect(screen.queryByRole('button', { name: 'Add category' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add subcategory' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Actions for Pantry' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Edit category' })).toBeTruthy();
   });
 
   it('after Add child, opens the parent and picks the new category', async () => {
@@ -660,7 +545,7 @@ describe('category editor (C3b)', () => {
     serveGrowing(added, ok({ category: { ...written.category, id: id(9) } }));
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Rice');
-    fireEvent.click(screen.getByRole('button', { name: 'Add child' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add subcategory' }));
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Name (English)'), {
       target: { value: 'Basmati' },
@@ -676,7 +561,7 @@ describe('category editor (C3b)', () => {
     serve({ ok: false, failure: { status: 409, code: 'category.reorder-edge' } });
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Rice');
-    fireEvent.click(screen.getByRole('button', { name: 'Move down' }));
+    await rowMove('Rice', /^Move down/);
     expect(await screen.findByText(/already at the end/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Read again' })).toBeTruthy();
   });
@@ -685,44 +570,10 @@ describe('category editor (C3b)', () => {
     serve({ ok: false, failure: { status: 409, code: 'category.not-discardable' } });
     view(<CategoriesView canEdit csrfToken="tok" />);
     await pick('Oils');
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await more(/^Discard/);
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard' }));
     expect(await screen.findByText(/Only a hidden category that never went live/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Read again' })).toBeTruthy();
-  });
-
-  it('shows a keyword problem at the keywords field and opens the search tab for a search word', async () => {
-    serve({
-      ok: false,
-      failure: {
-        status: 422,
-        code: 'category.claim-word',
-        details: { fields: [{ path: 'texts.en.keywords.2', code: 'claim-word' }] },
-      },
-    });
-    view(<CategoriesView canEdit csrfToken="tok" />);
-    await pick('Pantry');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
-    let dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    const keywords = await within(dialog).findByLabelText(/Keywords/);
-    await waitFor(() => expect(keywords.getAttribute('aria-invalid')).toBe('true'));
-    cleanup();
-
-    serve({
-      ok: false,
-      failure: {
-        status: 422,
-        code: 'validation.failed',
-        details: { fields: [{ path: 'seo.title', code: 'format' }] },
-      },
-    });
-    view(<CategoriesView canEdit csrfToken="tok" />);
-    await pick('Pantry');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit details' }));
-    dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByLabelText(/Search title/)).toBeTruthy();
   });
 
   it('keeps the picked category in the address and opens it from the address', async () => {
@@ -747,5 +598,102 @@ describe('category editor (C3b)', () => {
     });
     await waitFor(() => expect(screen.queryByText('Rice')).toBeNull());
     await waitFor(() => expect(document.activeElement?.getAttribute('role')).toBe('treeitem'));
+  });
+
+  describe('direct link and the way back', () => {
+    const deep = () => row(9, 2, 2, 'Basmati');
+    function serveDeep() {
+      call.mockImplementation((method: string, path: string) => {
+        if (method !== 'GET') return Promise.resolve(ok(written));
+        const all = [...tree().categories, deep()];
+        if (path === 'catalog/admin/categories')
+          return Promise.resolve(ok({ ...tree(), categories: all }));
+        const found = all.find((c) => path === `catalog/admin/categories/${c.id}`);
+        return Promise.resolve(found === undefined ? ok(null) : ok(detail(found)));
+      });
+    }
+
+    it('opens the branches above the category of the address and shows its summary', async () => {
+      serveDeep();
+      window.history.replaceState(null, '', `/?c=${id(9)}`);
+      view(<CategoriesView canEdit csrfToken="tok" />);
+      expect(await screen.findByRole('heading', { name: 'Basmati' })).toBeTruthy();
+      const names = screen.getAllByRole('treeitem').map((el) => el.textContent);
+      expect(names).toContainEqual(expect.stringContaining('Basmati'));
+      const selected = screen.getAllByRole('treeitem').filter((el) => el.ariaSelected === 'true');
+      expect(selected.map((el) => el.textContent)).toEqual([expect.stringContaining('Basmati')]);
+    });
+
+    it('says so when the address names a category that is not there, and clears it', async () => {
+      serveDeep();
+      window.history.replaceState(null, '', `/?c=${id(77)}`);
+      view(<CategoriesView canEdit csrfToken="tok" />);
+      expect(await screen.findByText(/That category was not found/)).toBeTruthy();
+      expect(new URLSearchParams(window.location.search).get('c')).toBeNull();
+    });
+
+    it('brings back the search and the open branches after the way out and back', async () => {
+      serveDeep();
+      const first = view(<CategoriesView canEdit csrfToken="tok" />);
+      await screen.findAllByRole('treeitem');
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search categories' }), {
+        target: { value: 'Rice' },
+      });
+      await waitFor(() => expect(screen.queryByText('Drinks')).toBeNull());
+      first.unmount();
+      view(<CategoriesView canEdit csrfToken="tok" />);
+      await screen.findAllByRole('treeitem');
+      expect(
+        screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search categories' }).value,
+      ).toBe('Rice');
+      expect(screen.queryByText('Drinks')).toBeNull();
+    });
+  });
+
+  it('lists what a category still lacks in the To finish box, and hides the box when nothing is missing', async () => {
+    call.mockImplementation((method: string, path: string) => {
+      if (method !== 'GET') return Promise.resolve(ok(written));
+      if (path === 'catalog/admin/categories') return Promise.resolve(ok(tree()));
+      const found = tree().categories.find((c) => path === `catalog/admin/categories/${c.id}`);
+      if (found === undefined) return Promise.resolve(ok(null));
+      const body = detail(found);
+      return Promise.resolve(
+        ok(
+          found.id === id(1)
+            ? { ...body, missingLocales: ['fa'] }
+            : {
+                ...body,
+                details: { ...body.details, imageId: 'img-1' },
+                category: { ...found, featureSetId: 'fs', featureSetCode: 'dry' },
+              },
+        ),
+      );
+    });
+    view(<CategoriesView canEdit csrfToken="tok" />);
+    await pick('Pantry');
+    const box = await screen.findByRole('region', { name: 'To finish' });
+    expect(
+      within(box).getByRole('link', { name: 'Name missing in Persian' }).getAttribute('href'),
+    ).toBe(`/catalog/categories/${id(1)}?tab=details`);
+    expect(within(box).getByRole('link', { name: 'No image yet' })).toBeTruthy();
+    expect(within(box).getByRole('link', { name: 'No attribute set' }).getAttribute('href')).toBe(
+      `/catalog/categories/${id(1)}?tab=attribute-links`,
+    );
+    await pick('Rice');
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'To finish' })).toBeNull());
+  });
+
+  it('gives no row menu to a merged category, and picking by the menu does not pick the row', async () => {
+    serve();
+    view(<CategoriesView canEdit csrfToken="tok" />);
+    await pick('Pantry');
+    expect(screen.queryByRole('button', { name: 'Actions for Rice' })).toBeNull();
+    fireEvent.mouseEnter(
+      screen.getAllByRole('treeitem').find((el) => el.textContent?.includes('Rice'))!,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for Rice' }));
+    // The menu is open, and Pantry is still the picked category.
+    expect(screen.getByRole('menuitem', { name: /^Move down/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Pantry' })).toBeTruthy();
   });
 });

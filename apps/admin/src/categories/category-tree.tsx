@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Icon } from '@mondapac/ui';
+import { Badge, Icon, Menu } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -11,7 +11,7 @@ import {
   type TreeKey,
   type VisibleRow,
 } from './tree-model.ts';
-import type { CategoryStatus } from './types.ts';
+import type { CategoryRow, CategoryStatus } from './types.ts';
 
 const STATUS_TONE: Record<CategoryStatus, 'success' | 'neutral' | 'attention'> = {
   active: 'success',
@@ -39,6 +39,17 @@ export interface CategoryTreeProps {
   readonly onSelect: (id: string) => void;
   readonly onExpand: (id: string, open: boolean) => void;
   readonly onExpandSiblings: (id: string) => void;
+  /**
+   * The row menu (Move up, Move down) on the picked row and the row under the pointer; absent for a
+   * reader and for a status that cannot be reordered. `edge` says where the row sits among its
+   * siblings in the whole tree, not only among those a filter lists.
+   */
+  readonly rowMenu?: {
+    readonly allowed: (row: CategoryRow) => boolean;
+    readonly edge: (id: string) => { readonly first: boolean; readonly last: boolean };
+    readonly onMove: (id: string, direction: 'up' | 'down') => void;
+    readonly busy: boolean;
+  };
 }
 
 /**
@@ -55,9 +66,11 @@ export function CategoryTree({
   onSelect,
   onExpand,
   onExpandSiblings,
+  rowMenu,
 }: CategoryTreeProps) {
   const t = useTranslations('categories');
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [hoverId, setHoverId] = useState<string | null>(null);
   const typed = useRef({ text: '', at: 0 });
   const root = useRef<HTMLUListElement>(null);
   const moveDom = useRef(false);
@@ -151,6 +164,8 @@ export function CategoryTree({
               }
             }}
             onClick={() => onSelect(row.id)}
+            onMouseEnter={() => setHoverId(row.id)}
+            onMouseLeave={() => setHoverId((was) => (was === row.id ? null : was))}
             style={{ paddingInlineStart: `${row.depth * 1.25 + 0.5}rem` }}
             className={[
               'flex min-h-11 cursor-pointer items-center gap-2 border-b border-line py-1 pe-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
@@ -186,6 +201,47 @@ export function CategoryTree({
             <span className="shrink-0 text-sm text-fg-muted">
               {countText(row.counts.liveProducts)}
             </span>
+            {rowMenu !== undefined && rowMenu.allowed(row) && (selected || hoverId === row.id) ? (
+              // The menu is its own control: a click or key in it never picks the row.
+              <span
+                role="presentation"
+                className="shrink-0"
+                onClick={(event) => event.stopPropagation()}
+                onKeyDown={(event) => event.stopPropagation()}
+              >
+                <Menu
+                  label={t('row-menu', { name })}
+                  items={[
+                    {
+                      id: 'up',
+                      label: t('toolbar.move-up'),
+                      disabled: rowMenu.busy || rowMenu.edge(row.id).first,
+                      ...(rowMenu.edge(row.id).first
+                        ? {
+                            reason: rowMenu.edge(row.id).last
+                              ? t('toolbar.reason-only')
+                              : t('toolbar.reason-first'),
+                          }
+                        : {}),
+                      onSelect: () => rowMenu.onMove(row.id, 'up'),
+                    },
+                    {
+                      id: 'down',
+                      label: t('toolbar.move-down'),
+                      disabled: rowMenu.busy || rowMenu.edge(row.id).last,
+                      ...(rowMenu.edge(row.id).last
+                        ? {
+                            reason: rowMenu.edge(row.id).first
+                              ? t('toolbar.reason-only')
+                              : t('toolbar.reason-last'),
+                          }
+                        : {}),
+                      onSelect: () => rowMenu.onMove(row.id, 'down'),
+                    },
+                  ]}
+                />
+              </span>
+            ) : null}
           </li>
         );
       })}

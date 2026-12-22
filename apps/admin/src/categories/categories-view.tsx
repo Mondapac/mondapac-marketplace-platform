@@ -6,19 +6,32 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { API_FEATURE_SETS, type FeatureSetList } from '../attributes/types.ts';
-import { CategoryDetails } from './category-details.tsx';
-import { CreateCategoryDialog } from './category-dialogs.tsx';
+import { CreateCategoryDialog, ReviewNoteDialog } from './category-dialogs.tsx';
+import { CategoryProblemBanner } from './category-problem.tsx';
+import { CategorySummary } from './category-summary.tsx';
 import { CategoryTree } from './category-tree.tsx';
-import { TreeFileActions } from './import/tree-file-actions.tsx';
+import { TreeHeaderActions } from './tree-header-actions.tsx';
 import { languageName } from '../business-activities/activity-form.ts';
+import { useSentForReview } from '../shared/review-note.tsx';
 import { Button } from '@mondapac/ui';
-import { branchIds, indexOf, isFiltering, missingCounts, visibleRows } from './tree-model.ts';
+import {
+  ancestorIds,
+  branchIds,
+  indexOf,
+  isFiltering,
+  missingCounts,
+  visibleRows,
+} from './tree-model.ts';
+import { readTreeViewState, writeTreeViewState } from './tree-view-state.ts';
+import { useCategoryCall } from './use-category-call.ts';
 import {
   API_CATEGORIES,
   CATEGORIES_PATH,
   STATUS_FILTERS,
+  type CategoryRow,
   type StatusFilter,
   type TreeBody,
+  type WriteWrap,
 } from './types.ts';
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -26,15 +39,18 @@ type Load = 'loading' | 'ready' | 'failed';
 const WIDE = '(min-width: 1024px)';
 
 /**
- * The category tree of the Market with the details of the picked category beside it. Read only:
- * a reader and an editor see the same page today. From 1024 px the details sit in a third column;
- * below it the tree takes the width and a pick opens the details as a page of their own.
+ * The category tree of the Market with a summary of the picked category beside it. The summary has
+ * nothing to type; editing is the category's own page. From 1024 px the summary sits in a third
+ * column; below it the tree takes the width and a pick opens the category's page. The picked
+ * category is kept in the address (`?c=<id>`): a link opens its branch and brings the row into
+ * view, and the way back from the category's page restores the branch, the search and the row.
  */
 export function CategoriesView({
   canEdit,
   canRestructure = false,
   csrfToken = '',
   canImport = false,
+  storefrontOrigin = null,
 }: {
   readonly canEdit: boolean;
   /** `catalog.category-tree.import`: Export the tree and Import from a file. */
@@ -42,6 +58,8 @@ export function CategoriesView({
   /** `catalog.category-tree.restructure`: Move, Merge and Archive. */
   readonly canRestructure?: boolean;
   readonly csrfToken?: string;
+  /** The storefront's address, for View on site in the summary; null where it is not configured. */
+  readonly storefrontOrigin?: string | null;
 }) {
   const t = useTranslations('categories');
   const tl = useTranslations('load');
@@ -62,9 +80,14 @@ export function CategoriesView({
       // A browser that refuses the address change still has the pick in the page.
     }
   };
+  // The address's pick is read once; it is opened (branch, scroll) when the tree arrives.
+  const fromAddress = useRef<string | null>(null);
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('c');
-    if (wanted !== null && UUID_SHAPE.test(wanted)) setSelectedId(wanted);
+    if (wanted !== null && UUID_SHAPE.test(wanted)) {
+      fromAddress.current = wanted;
+      setSelectedId(wanted);
+    }
   }, []);
   const [typed, setTyped] = useState('');
   const [q, setQ] = useState('');
@@ -73,7 +96,28 @@ export function CategoriesView({
   const [featureSet, setFeatureSet] = useState('');
   const [sets, setSets] = useState<FeatureSetList['items']>([]);
   const [adding, setAdding] = useState(false);
+  const [reordering, setReordering] = useState<{
+    readonly id: string;
+    readonly direction: 'up' | 'down';
+  } | null>(null);
+  const [unknownPick, setUnknownPick] = useState(false);
   const [version, setVersion] = useState(0);
+  const move = useCategoryCall(csrfToken);
+  const sentForReview = useSentForReview();
+  // What the admin had open when they left for a category page comes back with them.
+  const restored = useRef(false);
+  useEffect(() => {
+    const kept = readTreeViewState(window.sessionStorage);
+    if (kept !== null) {
+      setTyped(kept.q);
+      setQ(kept.q.trim());
+      setStatus(kept.status);
+      setMissing(kept.missing);
+      setFeatureSet(kept.featureSet);
+      setExpanded(new Set(kept.expanded));
+    }
+    restored.current = true;
+  }, []);
   const latest = useRef(0);
   // What the last write says (read out politely, also shown), and the row to focus once the tree
   // has been read again.
@@ -138,6 +182,7 @@ export function CategoriesView({
     [rows, tree],
   );
   const list = useMemo(() => visibleRows(rows, expanded, filter), [rows, expanded, filter]);
+  const indexed = useMemo(() => indexOf(rows), [rows]);
 
   // After a write the tree is read again: focus goes to the row the admin worked on (the moved
   // one, the new one, the one whose dialog closed). A row that is gone gets no focus.
@@ -148,6 +193,43 @@ export function CategoriesView({
     focusAfter.current = null;
     document.querySelector<HTMLElement>(`[data-row-id="${id}"]`)?.focus();
   }, [list, load]);
+
+  // The pick of a link: open the branches above it, then bring its row into view, once.
+  const scrollTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (load !== 'ready' || tree === null) return;
+    const wanted = fromAddress.current;
+    if (wanted === null) return;
+    fromAddress.current = null;
+    if (!tree.categories.some((row) => row.id === wanted)) {
+      setUnknownPick(true);
+      choose(null);
+      return;
+    }
+    const above = ancestorIds(tree.categories, wanted);
+    if (above.length > 0) setExpanded((previous) => new Set([...previous, ...above]));
+    scrollTo.current = wanted;
+    // `choose` only writes the address; the effect is for the tree that has just arrived.
+  }, [load, tree]);
+  useEffect(() => {
+    const id = scrollTo.current;
+    if (id === null || load !== 'ready') return;
+    scrollTo.current = null;
+    const row = document.querySelector<HTMLElement>(`[data-row-id="${id}"]`);
+    if (typeof row?.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' });
+  }, [list, load]);
+
+  // Keep what is open for the way back from a category page.
+  useEffect(() => {
+    if (load !== 'ready' || !restored.current) return;
+    writeTreeViewState(window.sessionStorage, {
+      q: typed,
+      status,
+      missing,
+      featureSet,
+      expanded: [...expanded],
+    });
+  }, [load, typed, status, missing, featureSet, expanded]);
 
   const countText = (n: number): string =>
     tree?.complete === false && n > 0 ? t('at-least', { n }) : String(n);
@@ -164,6 +246,33 @@ export function CategoriesView({
     if (parentId !== null) setOpen(parentId, true);
     choose(id);
     changed(t('toolbar.note-add'), id);
+  }
+  async function reorder(
+    id: string,
+    direction: 'up' | 'down',
+    note?: string,
+  ): Promise<'done' | 'note-refused'> {
+    const answer = await move.run<WriteWrap>('POST', `${API_CATEGORIES}/${id}/reorder`, {
+      direction,
+      treeVersion: tree?.treeVersion ?? 0,
+      ...(note === undefined ? {} : { note }),
+    });
+    // A refused note stays in the note dialog, on its field, so it can be written again.
+    if (!answer.ok && note !== undefined && answer.problem?.fields['note'] !== undefined) {
+      move.clear();
+      return 'note-refused';
+    }
+    setReordering(null);
+    // A refusal stays in view with a button to read again; reading at once would clear it.
+    if (answer.ok) {
+      sentForReview(answer.body);
+      changed(t(direction === 'up' ? 'toolbar.note-up' : 'toolbar.note-down'), id);
+    }
+    return 'done';
+  }
+  function askReorder(id: string, direction: 'up' | 'down') {
+    if (tree?.review?.reviewed === true) setReordering({ id, direction });
+    else void reorder(id, direction);
   }
   function pick(id: string) {
     if (typeof window.matchMedia === 'function' && !window.matchMedia(WIDE).matches) {
@@ -210,8 +319,17 @@ export function CategoriesView({
 
   return (
     <div className="flex flex-col gap-4">
-      {canImport ? <TreeFileActions /> : null}
+      <TreeHeaderActions canImport={canImport} canAdd={canEdit} onAdd={() => setAdding(true)} />
       {canEdit ? null : <Banner tone="info">{t('view-only')}</Banner>}
+      {unknownPick ? <Banner tone="attention">{t('unknown-pick')}</Banner> : null}
+      <CategoryProblemBanner problem={move.problem} />
+      {move.problem?.reload === true ? (
+        <div>
+          <Button variant="secondary" onClick={() => changed()}>
+            {t('toolbar.reload')}
+          </Button>
+        </div>
+      ) : null}
       {tree.complete ? null : <Banner tone="info">{t('counts-partial')}</Banner>}
       <p role="status" className="m-0 min-h-5 text-sm text-fg-muted">
         {note}
@@ -271,13 +389,6 @@ export function CategoriesView({
               </div>
             )}
           </div>
-          {canEdit ? (
-            <div>
-              <Button variant="secondary" onClick={() => setAdding(true)}>
-                {t('add-category')}
-              </Button>
-            </div>
-          ) : null}
           {list.length === 0 ? (
             <EmptyState
               icon="layout"
@@ -300,6 +411,24 @@ export function CategoriesView({
                 onSelect={pick}
                 onExpand={setOpen}
                 onExpandSiblings={openSiblings}
+                {...(canEdit
+                  ? {
+                      rowMenu: {
+                        allowed: (row: CategoryRow) =>
+                          row.status === 'active' || row.status === 'hidden',
+                        edge: (id: string) => {
+                          const row = indexed.byId.get(id);
+                          const siblings = indexed.children.get(row?.parentId ?? null) ?? [];
+                          return {
+                            first: siblings[0]?.id === id,
+                            last: siblings[siblings.length - 1]?.id === id,
+                          };
+                        },
+                        onMove: askReorder,
+                        busy: move.pending,
+                      },
+                    }
+                  : {})}
               />
             </div>
           )}
@@ -312,19 +441,29 @@ export function CategoriesView({
           {selectedId === null ? (
             <p className="text-fg-muted">{t('details.pick')}</p>
           ) : (
-            <CategoryDetails
+            <CategorySummary
               key={`${selectedId}-${version}`}
               id={selectedId}
               tree={tree}
               canEdit={canEdit}
               canRestructure={canRestructure}
               csrfToken={csrfToken}
+              storefrontOrigin={storefrontOrigin}
               onChanged={changed}
               onCreated={created}
             />
           )}
         </aside>
       </div>
+      {reordering !== null ? (
+        <ReviewNoteDialog
+          title={t(reordering.direction === 'up' ? 'toolbar.move-up' : 'toolbar.move-down')}
+          action={t(reordering.direction === 'up' ? 'toolbar.move-up' : 'toolbar.move-down')}
+          pending={move.pending}
+          onClose={() => setReordering(null)}
+          onSubmit={(note) => reorder(reordering.id, reordering.direction, note)}
+        />
+      ) : null}
       {adding ? (
         <CreateCategoryDialog
           reviewed={tree.review?.reviewed === true}
