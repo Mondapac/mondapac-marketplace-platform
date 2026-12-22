@@ -49,7 +49,35 @@ const openCopy = async (page) => {
   await page.getByRole('button', { name: 'Copy from another product…' }).click();
   await page.getByText('Sella basmati rice 5 kg').waitFor();
 };
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+const openLabel = async (page) => {
+  await page.getByRole('button', { name: 'Read from label photo…' }).click();
+  await page.getByText('Choose a photo').waitFor();
+};
+const readLabel = async (page) => {
+  await openLabel(page);
+  await page
+    .locator('#food-label-photo')
+    .setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: PNG });
+  await page.getByRole('button', { name: 'Use these values' }).waitFor();
+};
 const views = [
+  ['seller-food-label-pick', 'food', 'Food facts', openLabel],
+  ['seller-food-label-confirm', 'food', 'Food facts', readLabel],
+  [
+    'seller-food-label-applied',
+    'food',
+    'Food facts',
+    async (page) => {
+      await readLabel(page);
+      await page.getByRole('button', { name: 'Use these values' }).click();
+      await page.getByRole('heading', { name: 'Food facts' }).scrollIntoViewIfNeeded();
+    },
+  ],
+  ['seller-food-verify', 'food', 'Still correct?'],
   ['seller-edit', 'edit', 'Sella basmati rice'],
   ['seller-edit-paused', 'paused', 'Mondapac paused this product.'],
   ['seller-add-empty', 'add', 'Your offer'],
@@ -100,7 +128,10 @@ for (const scheme of ['light', 'dark']) {
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
       const file = join(out, `${name}-${width}-${scheme}.png`);
-      await page.screenshot({ path: file, fullPage: !name.startsWith('seller-food-copy') });
+      await page.screenshot({
+        path: file,
+        fullPage: !name.startsWith('seller-food-copy') && !name.startsWith('seller-food-label'),
+      });
       await ctx.close();
     }
   }

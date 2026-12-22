@@ -146,17 +146,49 @@ const crackers = {
     },
   },
 };
-const foodAnswer = (url: string): unknown =>
-  url.includes('catalog/seller/products?')
-    ? ownProducts
-    : url.includes(`catalog/seller/products/${id(2)}`)
-      ? crackers
-      : null;
-window.fetch = (input) =>
+const labelDraft = {
+  contains: ['milk', 'sesame'],
+  mayContain: ['peanut'],
+  ingredients: 'Rice flour, whole milk powder, sesame seeds, salt.',
+  basis: 'per-100g',
+  nutrition: {
+    energy: 1620,
+    protein: 7.5,
+    fatTotal: 9,
+    fatSaturated: 3,
+    carbohydrate: 62,
+    sugars: 4,
+    sodium: 310,
+  },
+  servingSize: 30,
+  promptVersion: 'shots',
+};
+const foodAnswer = (url: string, method: string): unknown =>
+  url.includes('food-facts/label-read')
+    ? method === 'POST'
+      ? labelDraft
+      : { available: true, reason: null, resetZone: 'Australia/Brisbane' }
+    : url.includes('/food-verification')
+      ? {
+          factsHash: 'h1',
+          verifiedAt: '2025-12-02T00:00:00Z',
+          source: 'publish',
+          dueAt: '2026-12-02T00:00:00Z',
+          due: true,
+        }
+      : url.includes('catalog/seller/products?')
+        ? ownProducts
+        : url.includes(`catalog/seller/products/${id(2)}`)
+          ? crackers
+          : null;
+window.fetch = (input, init) =>
   Promise.resolve(
     new Response(
       JSON.stringify(
-        foodAnswer(String(input instanceof Request ? input.url : input)) ??
+        foodAnswer(
+          String(input instanceof Request ? input.url : input),
+          init?.method ?? (input instanceof Request ? input.method : 'GET'),
+        ) ??
           (String(input instanceof Request ? input.url : input).includes('category-picker')
             ? { locale: 'en-AU', choices: pickerChoices }
             : { images: [] }),
