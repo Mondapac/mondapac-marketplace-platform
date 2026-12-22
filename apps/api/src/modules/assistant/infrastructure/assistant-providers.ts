@@ -1,4 +1,10 @@
 import { ok, type Id } from '@mondapac/shared-kernel';
+import {
+  LIST_PHOTO_PREPARER,
+  LIST_PHOTO_RUNTIME,
+  type ListPhotoRuntime,
+} from '../application/ports/list-photo';
+import { SharpListPhotoPreparer } from './sharp-list-photo-preparer';
 import type { FactoryProvider } from '@nestjs/common';
 import { CART_ASSISTANT_FACADE, type CartAssistantFacade } from '../../cart';
 import {
@@ -76,6 +82,7 @@ import {
   GatewayAssistantRuntime,
   GatewaySellerAssistantRuntime,
   GatewaySellerFileRuntime,
+  GatewayListPhotoRuntime,
 } from './gateway-assistant-runtime';
 import { PRICING_SELLER_ASSISTANT_FACADE, type PricingSellerAssistantFacade } from '../../pricing';
 import {
@@ -165,6 +172,12 @@ export const assistantProviders: readonly FactoryProvider[] = [
     inject: [AiGateway],
     useFactory: (gateway: AiGateway): SellerFileRuntime => new GatewaySellerFileRuntime(gateway),
   },
+  {
+    provide: LIST_PHOTO_RUNTIME,
+    inject: [AiGateway],
+    useFactory: (gateway: AiGateway): ListPhotoRuntime => new GatewayListPhotoRuntime(gateway),
+  },
+  { provide: LIST_PHOTO_PREPARER, useFactory: () => new SharpListPhotoPreparer() },
   {
     provide: PRICE_LIST_SOURCE,
     inject: [

@@ -1,7 +1,13 @@
 import type { CallContext, Id, MarketId } from '@mondapac/shared-kernel';
 import type { AiGateway } from '../../../platform/ai/ai-gateway';
 import type { ModelRequest } from '../../../platform/ai/model-provider';
-import { BUYER_CHAT, SELLER_CHAT, SELLER_READ_FILE } from '../contracts/ai-capabilities';
+import {
+  BUYER_CHAT,
+  BUYER_READ_LIST,
+  SELLER_CHAT,
+  SELLER_READ_FILE,
+} from '../contracts/ai-capabilities';
+import type { ListPhotoRuntime } from '../application/ports/list-photo';
 import type {
   SellerAssistantRuntime,
   SellerFileRuntime,
@@ -110,6 +116,34 @@ export class GatewaySellerFileRuntime implements SellerFileRuntime {
     timeoutMs: number,
   ): Promise<ModelAnswer> {
     const run = await this.gateway.run(SELLER_READ_FILE, context, request, { sellerId, timeoutMs });
+    if (run.ok) return { ok: true, turn: run.turn, costMicroUsd: run.costMicroUsd };
+    const failure =
+      run.reason === 'off'
+        ? 'not-configured'
+        : run.reason === 'timeout'
+          ? 'timeout'
+          : 'unavailable';
+    return { ok: false, failure, costMicroUsd: run.costMicroUsd };
+  }
+}
+
+/**
+ * {@link ListPhotoRuntime} on the same gateway, as the `assistant.buyer-read-list` capability (the
+ * `vision` task type, buyer population, no tools; ADR-0062). The photo travels as one `media` block
+ * of a JPEG; the gateway refuses a file on any capability that is not `vision`, counts the page at
+ * its fixed weight and reserves the most the call can cost before it is sent.
+ */
+export class GatewayListPhotoRuntime implements ListPhotoRuntime {
+  constructor(private readonly gateway: AiGateway) {}
+
+  async availability(context: CallContext): Promise<RuntimeAvailability> {
+    const status = await this.gateway.status(BUYER_READ_LIST, context, {});
+    if (status.on) return 'on';
+    return status.reason === 'over-budget' ? 'over-budget' : 'off';
+  }
+
+  async read(context: CallContext, request: ModelRequest, timeoutMs: number): Promise<ModelAnswer> {
+    const run = await this.gateway.run(BUYER_READ_LIST, context, request, { timeoutMs });
     if (run.ok) return { ok: true, turn: run.turn, costMicroUsd: run.costMicroUsd };
     const failure =
       run.reason === 'off'

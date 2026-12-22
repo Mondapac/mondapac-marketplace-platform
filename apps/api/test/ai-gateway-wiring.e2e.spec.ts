@@ -36,6 +36,7 @@ describe('AI Gateway wiring (platform-ai.md section 4; ADR-0019 decision 7)', ()
     const registry = app.get(CapabilityRegistry);
     expect(registry.ids()).toEqual([
       'assistant.buyer-chat',
+      'assistant.buyer-read-list',
       'assistant.seller-chat',
       'assistant.seller-extract',
       'assistant.seller-read-file',

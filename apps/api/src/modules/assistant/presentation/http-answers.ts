@@ -55,6 +55,11 @@ export const ASSISTANT_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'price-list.mapping-invalid': 422,
   'price-list.mapping-needs-product-column': 422,
   'price-list.mapping-needs-price-or-stock': 422,
+  // A buyer's photo of a shopping list (stage 3): the switch or its limit is off; the model's
+  // answer was not a list, or there was none. The photo's own codes are mapped by the controller.
+  'assistant.photo-off': 403,
+  'assistant.photo-unreadable': 422,
+  'assistant.photo-empty': 422,
 });
 
 export function fail(status: number, code: string, details?: object): HttpException {

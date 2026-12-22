@@ -124,6 +124,9 @@ describe('parseAssistantSettings', () => {
       basketProposals: false,
       dietBasket: false,
       economicBasket: false,
+      listPhotos: false,
+      guestPhotoLimit: 2,
+      customerPhotoLimit: 5,
       welcomeText: null,
     });
   });
@@ -547,6 +550,7 @@ describe.each(TEST_MARKET_IDS)('assistant settings use cases in market %s', (cod
       retentionDays: null,
       quickPrompts: [],
       preview: false,
+      listPhoto: false,
     };
     // The fake answers each fixture's default: English for AU, Japanese for ZZ.
     const EN = code === 'ZZ' ? FixedQuickPrompts.JA : FixedQuickPrompts.EN;
@@ -566,6 +570,7 @@ describe.each(TEST_MARKET_IDS)('assistant settings use cases in market %s', (cod
           retentionDays: { customer: 30, guest: 30 },
           quickPrompts: EN,
           preview: false,
+          listPhoto: false,
         }),
       );
       await set(on({ welcomeText: 'Hi' }), 1);
@@ -578,6 +583,7 @@ describe.each(TEST_MARKET_IDS)('assistant settings use cases in market %s', (cod
           retentionDays: { customer: 30, guest: 30 },
           quickPrompts: EN,
           preview: false,
+          listPhoto: false,
         }),
       );
     });
@@ -647,6 +653,7 @@ describe.each(TEST_MARKET_IDS)('assistant settings use cases in market %s', (cod
       retentionDays: null,
       quickPrompts: [],
       preview: false,
+      listPhoto: false,
     };
     const tokenOf = async () => {
       const issued = await issue();
@@ -706,6 +713,7 @@ describe.each(TEST_MARKET_IDS)('assistant settings use cases in market %s', (cod
           retentionDays: { customer: 30, guest: 30 },
           quickPrompts: EN,
           preview: true,
+          listPhoto: false,
         }),
       );
       // No visitor key is needed, and a percentage rollout lets the token in too.

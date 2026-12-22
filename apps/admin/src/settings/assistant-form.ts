@@ -16,6 +16,8 @@ export const BOUNDS = Object.freeze({
   audiencePercent: { min: 1, max: 100 },
   guestMessageLimit: { min: 5, max: 60 },
   customerMessageLimit: { min: 5, max: 120 },
+  guestPhotoLimit: { min: 0, max: 20 },
+  customerPhotoLimit: { min: 0, max: 20 },
   welcomeTextLength: 200,
 });
 
@@ -40,6 +42,10 @@ export interface AssistantForm {
   readonly dietBasket: boolean;
   /** "Economic basket" switch; off by default. */
   readonly economicBasket: boolean;
+  /** "Read photo of a list" switch; off by default. */
+  readonly listPhotos: boolean;
+  readonly guestPhotoLimit: string;
+  readonly customerPhotoLimit: string;
   readonly welcomeText: string;
 }
 
@@ -49,6 +55,8 @@ export type FieldKey =
   | 'scope'
   | 'guestMessageLimit'
   | 'customerMessageLimit'
+  | 'guestPhotoLimit'
+  | 'customerPhotoLimit'
   | 'supportHandoff'
   | 'welcomeText';
 
@@ -57,6 +65,8 @@ const FIELD_KEYS: readonly FieldKey[] = [
   'scope',
   'guestMessageLimit',
   'customerMessageLimit',
+  'guestPhotoLimit',
+  'customerPhotoLimit',
   'supportHandoff',
   'welcomeText',
 ];
@@ -76,6 +86,9 @@ export function formOf(settings: AssistantSettings): AssistantForm {
     basketProposals: settings.basketProposals,
     dietBasket: settings.dietBasket,
     economicBasket: settings.economicBasket,
+    listPhotos: settings.listPhotos,
+    guestPhotoLimit: String(settings.guestPhotoLimit),
+    customerPhotoLimit: String(settings.customerPhotoLimit),
     welcomeText: settings.welcomeText ?? '',
   };
 }
@@ -110,6 +123,10 @@ export function settingsOf(
   if (guestMessageLimit === null) invalid.push('guestMessageLimit');
   const customerMessageLimit = wholeIn(form.customerMessageLimit, BOUNDS.customerMessageLimit);
   if (customerMessageLimit === null) invalid.push('customerMessageLimit');
+  const guestPhotoLimit = wholeIn(form.guestPhotoLimit, BOUNDS.guestPhotoLimit);
+  if (guestPhotoLimit === null) invalid.push('guestPhotoLimit');
+  const customerPhotoLimit = wholeIn(form.customerPhotoLimit, BOUNDS.customerPhotoLimit);
+  if (customerPhotoLimit === null) invalid.push('customerPhotoLimit');
   if (unavailable.supportHandoff.includes(form.supportHandoff)) invalid.push('supportHandoff');
   const text = form.welcomeText.normalize('NFC').trim();
   if (FORBIDDEN_TEXT.test(text) || Array.from(text).length > BOUNDS.welcomeTextLength) {
@@ -132,6 +149,9 @@ export function settingsOf(
       basketProposals: form.basketProposals,
       dietBasket: form.dietBasket,
       economicBasket: form.economicBasket,
+      listPhotos: form.listPhotos,
+      guestPhotoLimit: guestPhotoLimit!,
+      customerPhotoLimit: customerPhotoLimit!,
       welcomeText: text === '' ? null : text,
     },
   };

@@ -37,6 +37,9 @@ const DEFAULTS: AssistantSettings = {
   basketProposals: false,
   dietBasket: false,
   economicBasket: false,
+  listPhotos: false,
+  guestPhotoLimit: 2,
+  customerPhotoLimit: 5,
   welcomeText: null,
 };
 // Same as the API's UNAVAILABLE_OPTIONS: cart suggestions are selectable since S1-B1.
@@ -79,8 +82,9 @@ describe('AssistantSettingsPanel', () => {
     expect(screen.getByLabelText<HTMLSelectElement>('Show to').value).toBe('internal');
     expect(screen.getByLabelText<HTMLSelectElement>('What it can do').value).toBe('read-only');
     expect(screen.getByLabelText<HTMLInputElement>('Messages per guest').value).toBe('20');
-    // The status card and the four switch rows (basket, diet, economic and the assistant) say Off.
-    expect(screen.getAllByText('Off')).toHaveLength(5);
+    // The status card and the five switch rows (basket, diet, economic, list photo and the
+    // assistant) say Off.
+    expect(screen.getAllByText('Off')).toHaveLength(6);
     // Nothing changed: no save bar.
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
   });
@@ -162,6 +166,37 @@ describe('AssistantSettingsPanel', () => {
     await waitFor(() =>
       expect(isOn(screen.getByLabelText('Basket proposals from a list'))).toBe(true),
     );
+  });
+
+  it('saves "Read photo of a list" and its two limits, off by default (stage 3)', async () => {
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: answer({ listPhotos: true, guestPhotoLimit: 0 }, { version: 1 }),
+    });
+    mount(answer());
+    expect(isOn(screen.getByLabelText('Read photo of a list'))).toBe(false);
+    fireEvent.click(screen.getByLabelText('Read photo of a list'));
+    fireEvent.change(screen.getByLabelText('Photos of a list per guest'), {
+      target: { value: '0' },
+    });
+    save();
+    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
+    expect(call).toHaveBeenCalledWith(
+      'PUT',
+      'assistant/admin/settings',
+      { expectedVersion: 0, settings: { ...DEFAULTS, listPhotos: true, guestPhotoLimit: 0 } },
+      'csrf',
+    );
+  });
+
+  it('refuses a photo limit above 20 before sending', () => {
+    mount(answer());
+    fireEvent.change(screen.getByLabelText('Photos of a list per customer'), {
+      target: { value: '21' },
+    });
+    save();
+    expect(call).not.toHaveBeenCalled();
   });
 
   it('saves the cart suggestions scope', async () => {

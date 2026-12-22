@@ -10,6 +10,11 @@
     "reason": "Agent join, first step, with the invitation link token and the join code: the invitee has no account or session yet."
   },
   {
+    "name": "assistant.read-guest-list-photo",
+    "rule": "anonymous",
+    "reason": "A guest's photo of a shopping list for the buyer assistant (stage 3, ADR-0062): a guest has no account or session. Nothing is stored; the Market switch and the guest photo limit (off and 2 per hour by default) decide, counted per origin and per assistant guest cookie before the photo is decoded, and the BFF client-address proof is needed for the large body."
+  },
+  {
     "name": "assistant.send-guest-message",
     "rule": "anonymous",
     "reason": "A guest's message to the buyer assistant: a guest has no account or session. The conversation answers only the assistant's own guest cookie that started it; Market settings decide whether guests may chat (off by default), and per-origin and per-guest message limits apply."

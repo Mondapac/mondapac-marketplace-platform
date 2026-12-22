@@ -41,6 +41,8 @@ import {
   RecordingOutbox,
   SequenceGuestTokens,
   UtcCalendar,
+  FakeListPhotoPreparer,
+  FakeListPhotoRuntime,
 } from './testing/assistant-fakes';
 import { ReadSellerPriceList } from './use-cases/read-seller-price-list.use-case';
 
@@ -170,6 +172,8 @@ describe.each(TEST_MARKET_IDS)('seller price list reader in market %s', (code) =
       sellerEntitlements: entitlements,
       sellerRuntime: new FakeSellerRuntime(),
       sellerFileRuntime: new FakeSellerFileRuntime(),
+      listPhotoRuntime: new FakeListPhotoRuntime(),
+      listPhotoPreparer: new FakeListPhotoPreparer(),
       sellerTools: new FakeSellerTools(),
       changeSets: new MemoryChangeSets(),
       changeSetAccess: new FixedChangeSetAccess(),

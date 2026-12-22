@@ -87,6 +87,10 @@ it('maps every refusal code of the assistant routes to its exact status', () => 
     'assistant.paused': 503,
     'assistant.preview-unavailable': 503,
     'assistant.unavailable': 503,
+    // The photo of a list (stage 3, ADR-0062).
+    'assistant.photo-off': 403,
+    'assistant.photo-unreadable': 422,
+    'assistant.photo-empty': 422,
     // The seller assistant (seller assistant phase 0): Login as Seller, a plan without it, the
     // team's month used up.
     'access.acting-as-refused': 403,

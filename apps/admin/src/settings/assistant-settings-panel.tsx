@@ -58,6 +58,8 @@ const FIELD_LABEL: Record<FieldKey, string> = {
   scope: 'scope.label',
   guestMessageLimit: 'guest-limit.label',
   customerMessageLimit: 'customer-limit.label',
+  guestPhotoLimit: 'guest-photo-limit.label',
+  customerPhotoLimit: 'customer-photo-limit.label',
   supportHandoff: 'support.label',
   welcomeText: 'welcome.label',
 };
@@ -68,6 +70,8 @@ const TYPED_KEYS: ReadonlySet<keyof AssistantForm> = new Set<keyof AssistantForm
   'welcomeText',
   'guestMessageLimit',
   'customerMessageLimit',
+  'guestPhotoLimit',
+  'customerPhotoLimit',
 ]);
 
 /** Form keys whose API field has another name (none since the spend caps went, AI Gateway G4d2). */
@@ -90,6 +94,9 @@ const CHANGE_LABEL: Record<keyof AssistantForm, string> = {
   basketProposals: 'basket.label',
   dietBasket: 'diet-basket.label',
   economicBasket: 'economic.label',
+  listPhotos: 'photo.label',
+  guestPhotoLimit: 'guest-photo-limit.label',
+  customerPhotoLimit: 'customer-photo-limit.label',
   welcomeText: 'welcome.label',
 };
 /** Fields whose value is one of a fixed set, with the message group naming each choice. */
@@ -475,6 +482,20 @@ export function AssistantSettingsPanel({
             onCheckedChange={(checked) => set('economicBasket', checked)}
           />
         </SettingRow>
+        <SettingRow
+          settingId="assistant-list-photos"
+          label={t(`${P}.photo.label`)}
+          help={t(`${P}.photo.help`)}
+          changed={changed('listPhotos')}
+        >
+          <SettingSwitch
+            name="listPhotos"
+            onText={t(`${P}.status.on`)}
+            offText={t(`${P}.status.off`)}
+            checked={form.listPhotos}
+            onCheckedChange={(checked) => set('listPhotos', checked)}
+          />
+        </SettingRow>
         <SettingRow label={t(`${P}.language.label`)} changed={changed('replyLanguage')}>
           <SettingSelect
             name="replyLanguage"
@@ -544,6 +565,38 @@ export function AssistantSettingsPanel({
             value={form.customerMessageLimit}
             onChange={(event) => set('customerMessageLimit', event.target.value)}
             onBlur={() => leave('customerMessageLimit')}
+          />
+        </SettingRow>
+        <SettingRow
+          id={rowId('guestPhotoLimit')}
+          label={t(`${P}.guest-photo-limit.label`)}
+          help={t(`${P}.photo-limit-help`, BOUNDS.guestPhotoLimit)}
+          changed={changed('guestPhotoLimit')}
+          error={errorOf('guestPhotoLimit')}
+        >
+          <SettingInput
+            name="guestPhotoLimit"
+            inputMode="numeric"
+            autoComplete="off"
+            value={form.guestPhotoLimit}
+            onChange={(event) => set('guestPhotoLimit', event.target.value)}
+            onBlur={() => leave('guestPhotoLimit')}
+          />
+        </SettingRow>
+        <SettingRow
+          id={rowId('customerPhotoLimit')}
+          label={t(`${P}.customer-photo-limit.label`)}
+          help={t(`${P}.photo-limit-help`, BOUNDS.customerPhotoLimit)}
+          changed={changed('customerPhotoLimit')}
+          error={errorOf('customerPhotoLimit')}
+        >
+          <SettingInput
+            name="customerPhotoLimit"
+            inputMode="numeric"
+            autoComplete="off"
+            value={form.customerPhotoLimit}
+            onChange={(event) => set('customerPhotoLimit', event.target.value)}
+            onBlur={() => leave('customerPhotoLimit')}
           />
         </SettingRow>
       </SettingsSection>
@@ -687,11 +740,17 @@ function summaryRows(
       label: t(`${P}.economic.label`),
       value: t(`${P}.status.${settings.economicBasket ? 'on' : 'off'}`),
     },
+    {
+      label: t(`${P}.photo.label`),
+      value: t(`${P}.status.${settings.listPhotos ? 'on' : 'off'}`),
+    },
     { label: t(`${P}.language.label`), value: t(`${P}.language.${settings.replyLanguage}`) },
     { label: t(`${P}.welcome.label`), value: settings.welcomeText },
     { label: t(`${P}.users.label`), value: t(`${P}.users.${settings.users}`) },
     { label: t(`${P}.guest-limit.label`), value: String(settings.guestMessageLimit) },
     { label: t(`${P}.customer-limit.label`), value: String(settings.customerMessageLimit) },
+    { label: t(`${P}.guest-photo-limit.label`), value: String(settings.guestPhotoLimit) },
+    { label: t(`${P}.customer-photo-limit.label`), value: String(settings.customerPhotoLimit) },
     { label: t(`${P}.retention.label`), value: t(`${P}.retention.${settings.retention}`) },
     { label: t(`${P}.support.label`), value: t(`${P}.support.${settings.supportHandoff}`) },
   ];

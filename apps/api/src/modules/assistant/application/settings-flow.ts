@@ -101,6 +101,11 @@ export interface StorefrontAssistantView {
    * for every other visitor, and while the assistant is off.
    */
   readonly preview: boolean;
+  /**
+   * The widget offers "Photo of a list" (stage 3): "Read photo of a list" and "Basket proposals
+   * from a list" are on and the reader's gateway status is on. False while off for this visitor.
+   */
+  readonly listPhoto: boolean;
 }
 
 export const STOREFRONT_OFF: StorefrontAssistantView = Object.freeze({
@@ -111,6 +116,7 @@ export const STOREFRONT_OFF: StorefrontAssistantView = Object.freeze({
   retentionDays: null,
   quickPrompts: Object.freeze([]),
   preview: false,
+  listPhoto: false,
 });
 
 // The key a storefront visitor sends to keep one rollout bucket (the widget's random id).
@@ -292,6 +298,11 @@ export async function viewStorefrontAssistant(
     },
     quickPrompts: deps.quickPrompts.forBuyer(context.market, lang),
     preview,
+    listPhoto:
+      settings.listPhotos &&
+      settings.basketProposals &&
+      (settings.customerPhotoLimit > 0 || settings.guestPhotoLimit > 0) &&
+      (await deps.listPhotoRuntime.availability(context)) === 'on',
   });
 }
 
