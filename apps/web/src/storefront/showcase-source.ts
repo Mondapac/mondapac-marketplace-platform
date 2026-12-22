@@ -96,6 +96,10 @@ const SOURCE_TITLE: Readonly<Record<string, string>> = {
   'recently-viewed': 'Recently viewed',
   'new-arrivals': 'New arrivals',
   'top-rated': 'Top rated',
+  similar: 'Similar products',
+  'same-brand': 'More from this brand',
+  'same-seller': 'More from this seller',
+  'bought-together': 'Usually bought together',
 };
 const SOURCE_LINK: Readonly<Record<string, string>> = {
   specials: '/offers',
@@ -170,7 +174,11 @@ function titleAndLink(
     kind === 'new-arrivals' ||
     kind === 'top-rated' ||
     kind === 'for-you' ||
-    kind === 'recently-viewed'
+    kind === 'recently-viewed' ||
+    kind === 'similar' ||
+    kind === 'same-brand' ||
+    kind === 'same-seller' ||
+    kind === 'bought-together'
       ? kind
       : 'featured';
   return {
@@ -373,7 +381,9 @@ export function showcasesOf(
       items,
       tiles,
       ...(personal ? { personal: true as const } : {}),
+      ...(typeof source.kind === 'string' ? { sourceKind: source.kind } : {}),
       ...(raw.from === 'fallback' ? { fromFallback: true as const } : {}),
+      ...(raw.hideWhenSoldOut === true ? { hideWhenSoldOut: true as const } : {}),
     });
   }
   return views;

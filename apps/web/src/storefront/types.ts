@@ -290,7 +290,13 @@ export interface ShowcaseView {
     | 'brands'
     | 'categories'
     | 'for-you'
-    | 'recently-viewed';
+    | 'recently-viewed'
+    // Related products (the product page; related products design v2).
+    | 'similar'
+    | 'similar-in-stock'
+    | 'same-brand'
+    | 'same-seller'
+    | 'bought-together';
   readonly subtitle?: string;
   /** Name of a storefront icon, or absent for none. */
   readonly icon?: 'bolt' | 'tag' | 'spark' | 'leaf' | 'store';
@@ -310,8 +316,15 @@ export interface ShowcaseView {
    * and the cards are read for this buyer on the server (src/storefront/personal-showcase.ts).
    */
   readonly personal?: true;
-  /** The row is drawn from the showcase's fallback source (the main one had too few). */
+  /**
+   * The kind of the source the cards come from (the fallback's on a fallback), as the API names
+   * it; the product page tells its related rows by it.
+   */
+  readonly sourceKind?: string;
+  /** True when the cards are the showcase's fallback, not its own source. */
   readonly fromFallback?: true;
+  /** A related row the product page hides while no seller has the open product in stock. */
+  readonly hideWhenSoldOut?: true;
 }
 
 export interface DeliveryArea {

@@ -510,10 +510,57 @@ describe.each(TEST_MARKET_IDS)('assistant conversation use cases in market %s', 
                 { text: 'rice', quantity: 2, unit: 'kg' },
                 { text: 'milk', quantity: 1, unit: null },
               ],
+              diet: null,
+              dietBasket: false,
             },
           },
         ]);
         expect(reply.ok).toBe(true);
+      });
+
+      it('offers and runs a diet only while the "Diet and allergy basket" switch is on', async () => {
+        const DIET = { ...LIST, diet: { avoid_allergens: ['peanut'], diets: ['vegetarian'] } };
+        settings.current = on({ basketProposals: true });
+        runtime.script.push(
+          answer({ calls: [{ id: 'c1', name: 'plan_basket', input: DIET }] }),
+          answer({ text: 'Sorry.' }),
+        );
+        await asCustomer('rice 2kg, milk, no peanuts');
+        const declared = runtime.requests[0]!.tools.find((tool) => tool.name === 'plan_basket')!;
+        expect(JSON.stringify(declared.inputSchema)).not.toContain('avoid_allergens');
+        expect(tools.runs).toEqual([]);
+
+        settings.current = on({ basketProposals: true, dietBasket: true });
+        runtime.script.push(
+          answer({ calls: [{ id: 'c2', name: 'plan_basket', input: DIET }] }),
+          answer({ text: 'See the card.' }),
+        );
+        await asCustomer('rice 2kg, milk, no peanuts');
+        const withDiet = runtime.requests
+          .at(-2)!
+          .tools.find((tool) => tool.name === 'plan_basket')!;
+        expect(JSON.stringify(withDiet.inputSchema)).toContain('avoid_allergens');
+        expect(tools.runs.map((run) => run.request)).toEqual([
+          expect.objectContaining({
+            tool: 'plan_basket',
+            diet: { avoidAllergens: ['peanut'], diets: ['vegetarian'], relax: [] },
+            dietBasket: true,
+          }),
+        ]);
+      });
+
+      it('never lets the model switch the diet basket on', async () => {
+        settings.current = on({ basketProposals: true });
+        runtime.script.push(
+          answer({
+            calls: [{ id: 'c1', name: 'plan_basket', input: { ...LIST, dietBasket: true } }],
+          }),
+          answer({ text: 'See the card.' }),
+        );
+        await asCustomer('rice 2kg, milk');
+        expect(tools.runs.map((run) => run.request)).toEqual([
+          expect.objectContaining({ diet: null, dietBasket: false }),
+        ]);
       });
 
       it('refuses lines the buyer did not write, and a second plan in one turn', async () => {

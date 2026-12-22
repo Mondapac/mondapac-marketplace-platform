@@ -1,8 +1,7 @@
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Crumbs } from '../catalog/results.tsx';
-import { ProductCard } from '../home/product-card.tsx';
-import { Icon } from '../icons/icon.tsx';
 import { categoryHref } from '../storefront/links.ts';
 import type { Category, ProductDetail, ProductSpecification } from '../storefront/types.ts';
 import { FirstReviewInvite } from '../reviews/first-review-invite.tsx';
@@ -25,9 +24,9 @@ import {
 } from './selected-offer.tsx';
 
 // The product page of the approved design (v8): breadcrumb, title, gallery and the buy box (a
-// sticky right column from 1000px), then certificates, details, specifications, other sellers and
-// similar products. Under 1000px the buy box is in the flow and a sticky buy bar sits above the
-// bottom tab bar until the end of the product section.
+// sticky right column from 1000px), then certificates, details, specifications and other sellers. Under 1000px the buy box is in the flow and a sticky buy bar sits above the
+// bottom tab bar until the end of the product section. Related products (the `after-details` slot)
+// come after other sellers and before the reviews; the ones below the reviews are drawn by the route.
 
 interface SpecGroup {
   readonly code: string | undefined;
@@ -59,9 +58,10 @@ export function ProductPage({
   fromStoreLink = true,
   food = { kind: 'hidden' },
   foodNames = { allergens: {}, diets: {} },
+  related,
 }: {
   readonly product: ProductDetail;
-  /** The category "Show all" of similar products opens: the product's own (deepest) one. */
+  /** The product's own (deepest) category. */
   readonly category: Pick<Category, 'code' | 'name'> | undefined;
   /** The category path of the breadcrumb, top level first; absent shows `category` alone. */
   readonly trail?: readonly Pick<Category, 'code' | 'name'>[];
@@ -70,6 +70,11 @@ export function ProductPage({
    * count of zero only the "Be the first to review" invite is drawn, and only for a buyer who may.
    */
   readonly reviews?: ProductReviewsData | null;
+  /**
+   * The related products row after the details and other sellers, before the reviews (the
+   * `after-details` slot), already read; absent draws nothing and holds no place.
+   */
+  readonly related?: ReactNode;
   /** The Variant the link names (`?v=`), already checked; absent opens the default Variant. */
   readonly initialVariantId?: string | undefined;
   /** The seller the link names (`?s=`), already checked; its offer opens in the buy box. */
@@ -160,6 +165,16 @@ export function ProductPage({
             <SelectedOtherSellers />
           </div>
         </div>
+        {related === undefined ? null : (
+          <>
+            {reviews === null || reviews.summary.count === 0 ? null : (
+              <a className="rel-skip" href="#reviews">
+                {t('skip-to-reviews')}
+              </a>
+            )}
+            {related}
+          </>
+        )}
         {reviews === null ? null : reviews.summary.count === 0 ? (
           <FirstReviewInvite productId={product.id} section />
         ) : (
@@ -181,27 +196,6 @@ export function ProductPage({
             </p>
           </>
         )}
-        {product.similar.length > 0 ? (
-          <section className="sec">
-            <div className="sech">
-              <h2>{t('similar')}</h2>
-              {category ? (
-                <Link
-                  href={categoryHref(category.code)}
-                  aria-label={t('show-all-similar', { category: category.name })}
-                >
-                  {t('show-all')}
-                  <Icon name="chevr" />
-                </Link>
-              ) : null}
-            </div>
-            <div className="srow2">
-              {product.similar.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
-          </section>
-        ) : null}
         <SelectedBuyBar />
       </SelectedOffer>
     </SellerCards>

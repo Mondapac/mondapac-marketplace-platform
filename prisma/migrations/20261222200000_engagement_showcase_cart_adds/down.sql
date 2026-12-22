@@ -1,4 +1,4 @@
--- Reverses 20261222100000_engagement_showcase_cart_adds: the grant, the checks, then the columns.
+-- Reverses 20261222200000_engagement_showcase_cart_adds: the grant, the checks, then the columns.
 -- The two numbers are aggregate counts only; dropping them loses that history and nothing depends on it.
 SET lock_timeout = '5s';
 

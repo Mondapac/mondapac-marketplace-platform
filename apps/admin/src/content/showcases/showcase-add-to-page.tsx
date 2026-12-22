@@ -52,6 +52,7 @@ export function ShowcaseAddToPageDialog({
   readonly onClose: () => void;
 }) {
   const t = useTranslations('content.showcases.add-to-page');
+  const slotNames = useTranslations('content.pages.editor.slot');
   const [load, setLoad] = useState<Load>('loading');
   const [pages, setPages] = useState<readonly PageSummary[]>([]);
   const [pageKey, setPageKey] = useState('');
@@ -136,13 +137,15 @@ export function ShowcaseAddToPageDialog({
     setProblem(
       code === 'network'
         ? t('problem.network')
-        : code === 'storefront.showcase-limit' || code === 'storefront.page-module-limit'
-          ? t('problem.limit')
-          : result.failure.status === 403
-            ? t('problem.denied')
-            : result.failure.status === 409
-              ? t('problem.changed')
-              : t('problem.generic'),
+        : result.failure.details?.fields?.some((field) => field.code === 'needs-product-page')
+          ? t('problem.product-only')
+          : code === 'storefront.showcase-limit' || code === 'storefront.page-module-limit'
+            ? t('problem.limit')
+            : result.failure.status === 403
+              ? t('problem.denied')
+              : result.failure.status === 409
+                ? t('problem.changed')
+                : t('problem.generic'),
     );
   }
 
@@ -208,7 +211,10 @@ export function ShowcaseAddToPageDialog({
                 label={t('slot')}
                 value={slot}
                 placeholder={t('choose-slot')}
-                options={slots.map((entry) => ({ value: entry.key, label: entry.key }))}
+                options={slots.map((entry) => ({
+                  value: entry.key,
+                  label: slotNames.has(entry.key) ? slotNames(entry.key) : entry.key,
+                }))}
                 onChange={(event) => setSlot(event.target.value)}
               />
             ) : null}

@@ -6,6 +6,7 @@ import {
   MAX_ROWS,
   CATEGORY_LIMITS,
   PRODUCT_LIMITS,
+  isRelatedSource,
   SUBTITLE_MAX,
   TITLE_MAX,
   type CardDetail,
@@ -44,6 +45,8 @@ export interface ShowcaseForm {
   readonly fallbackTitle: string;
   readonly specialsOnly: boolean;
   readonly inStockOnly: boolean;
+  /** Related sources: hide the row while the open product is sold out everywhere. */
+  readonly hideWhenSoldOut: boolean;
   readonly order: string;
   readonly limit: string;
   readonly minimum: string;
@@ -120,6 +123,23 @@ export const FORM_FALLBACK_SOURCES = [
   'top-rated',
 ] as const;
 
+/**
+ * The fallbacks a related source may use (design v2): the complement of "bought together" is the
+ * same seller's products, never a substitute ("similar"). Offered only beside a related source.
+ */
+export const relatedFallbacksOf = (sourceKind: string): readonly string[] =>
+  sourceKind === 'bought-together'
+    ? ['same-brand', 'same-seller']
+    : isRelatedSource(sourceKind)
+      ? ['similar', 'same-brand', 'same-seller']
+      : [];
+
+/** The fallback kind a form keeps when its source changes: a related one only beside a related source. */
+export const fallbackAfterSourceChange = (fallbackKind: string, sourceKind: string): string =>
+  isRelatedSource(fallbackKind) && !relatedFallbacksOf(sourceKind).includes(fallbackKind)
+    ? ''
+    : fallbackKind;
+
 const fallbackOf = (config: ShowcaseConfig | null) =>
   (config?.fallback ?? null) as {
     source: { kind: string; window?: string };
@@ -129,7 +149,10 @@ const fallbackSource = (config: ShowcaseConfig | null) => fallbackOf(config)?.so
 const fallbackKindOf = (config: ShowcaseConfig | null): string => {
   const source = fallbackSource(config);
   if (source === null) return '';
-  return (FORM_FALLBACK_SOURCES as readonly string[]).includes(source.kind) ? source.kind : 'kept';
+  return (FORM_FALLBACK_SOURCES as readonly string[]).includes(source.kind) ||
+    isRelatedSource(source.kind)
+    ? source.kind
+    : 'kept';
 };
 const filtersOf = (config: ShowcaseConfig | null) =>
   (config?.filters ?? {}) as { specialsOnly?: boolean; inStockOnly?: boolean };
@@ -158,6 +181,7 @@ export function formOf(detail: ShowcaseDetail, zone: string): ShowcaseForm {
     fallbackTitle: fallbackOf(config)?.title ?? '',
     specialsOnly: filtersOf(config).specialsOnly === true,
     inStockOnly: filtersOf(config).inStockOnly !== false,
+    hideWhenSoldOut: config?.hideWhenSoldOut ?? source?.kind === 'bought-together',
     order: config?.order ?? 'source',
     limit: String(config?.limit ?? 12),
     minimum: String(config?.minimum ?? 4),
@@ -323,6 +347,11 @@ function configOf(form: ShowcaseForm, base: ShowcaseConfig, content: string): Sh
             ? { kind: 'brand', brandId: form.brandId }
             : { kind: form.sourceKind };
   const per = form.perSellerLimit.trim();
+  // The sold-out switch belongs to related rows only; "bought together" always hides (nothing to add).
+  const rest = Object.fromEntries(
+    Object.entries(base).filter(([key]) => key !== 'hideWhenSoldOut'),
+  ) as unknown as ShowcaseConfig;
+  const related = product && isRelatedSource(form.sourceKind);
   // A personal source takes the default filters and order, no per-seller limit and no fallback.
   if (product && isPersonalSource(form.sourceKind)) {
     return {
@@ -345,7 +374,10 @@ function configOf(form: ShowcaseForm, base: ShowcaseConfig, content: string): Sh
     };
   }
   return {
-    ...base,
+    ...rest,
+    ...(related
+      ? { hideWhenSoldOut: form.sourceKind === 'bought-together' || form.hideWhenSoldOut }
+      : {}),
     title: form.title.trim() === '' ? null : form.title.trim(),
     subtitle: form.subtitle.trim() === '' ? null : form.subtitle.trim(),
     icon: form.icon as ShowcaseConfig['icon'],

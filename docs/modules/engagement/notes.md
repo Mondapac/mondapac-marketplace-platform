@@ -143,7 +143,7 @@ granted` or a well-formed cookie. Reads only: no event, no token, no cookie. Two
   not sortable or exported (`FE-20261222-showcase-stats-list-sort`); daily chart
   `FE-20261222-showcase-stats-daily-chart`; hot counter rows under heavy traffic
   `FE-20261222-showcase-stats-hot-row`.
-- Related products phase 4 (PR 7, migration `20261222100000_engagement_showcase_cart_adds`): two
+- Related products phase 4 (PR 7, migration `20261222200000_engagement_showcase_cart_adds`): two
   more counters on the same row, `cart_adds` and `fallback_impressions` (CHECK `>= 0`, and
   `fallback_impressions <= impressions`; column UPDATE grant added, `expected-privileges.ts`).
   Event type `cart-add` = a press of a card's add button that the cart on screen took (not confirmed by the server, so the admin calls it "cart add taps"): the buyer site sends it

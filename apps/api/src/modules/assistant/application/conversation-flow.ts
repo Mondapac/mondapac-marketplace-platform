@@ -257,7 +257,11 @@ async function runModel(
       {
         system: instructionsFor(settings.replyLanguage, settings.scope),
         messages,
-        tools: toolDeclarationsFor(settings.scope, settings.basketProposals),
+        tools: toolDeclarationsFor(
+          settings.scope,
+          settings.basketProposals,
+          settings.basketProposals && settings.dietBasket,
+        ),
         maxOutputTokens: MAX_OUTPUT_TOKENS,
       },
       Math.min(MODEL_TIMEOUT_MS, left),
@@ -296,7 +300,11 @@ async function runModel(
       // A tool the Market's settings do not offer is refused even if the model asks for it.
       const refusedPlan =
         request?.tool === 'plan_basket' &&
-        (!settings.basketProposals || planned || !linesAreBuyersOwn(request.items, buyerTexts));
+        (!settings.basketProposals ||
+          planned ||
+          !linesAreBuyersOwn(request.items, buyerTexts) ||
+          // A diet only while the Market's "Diet and allergy basket" switch is on (stage 5).
+          (request.diet !== null && !settings.dietBasket));
       if (request?.tool === 'plan_basket' && !refusedPlan) planned = true;
       if (request === null || refusedPlan) {
         results.push({
@@ -307,7 +315,13 @@ async function runModel(
         });
         continue;
       }
-      const outcome = await deps.tools.run(context, request);
+      const outcome = await deps.tools.run(
+        context,
+        // The switch is the Market's, never the model's: the parser always leaves it off.
+        request.tool === 'plan_basket'
+          ? { ...request, dietBasket: settings.basketProposals && settings.dietBasket }
+          : request,
+      );
       showCards(outcome.cards);
       for (const notice of outcome.notices) turn.notices.add(notice);
       if (outcome.noResults === true) turn.emptySearch = true;

@@ -9,6 +9,13 @@ import {
 } from '../domain/basket-units';
 import { planBasket, type BasketItem, type BasketProposal } from '../domain/plan-basket';
 import { normaliseText } from '../domain/pack-size';
+import {
+  applyDietConstraint,
+  dietConstraintOf,
+  type BasketDietSummary,
+  type DietConstraint,
+  type DietRequest,
+} from '../domain/diet-constraint';
 import type { ToolRequest } from '../domain/tools';
 
 /** Lines are searched this many at a time, and the whole plan is cut after this long. */
@@ -41,8 +48,26 @@ const failed: ToolOutcome = Object.freeze({
   notices: ['tool-failed' as const],
 });
 
+/** A diet was asked but the Market shows no food facts to buyers (or the switch is off). */
+const dietUnavailable: ToolOutcome = Object.freeze({
+  forModel: JSON.stringify({
+    error:
+      'diet and allergy filters are not available in this store; say so, plan nothing, and give ' +
+      'no advice about allergens or diets',
+  }),
+  isError: true,
+  cards: [],
+  notices: [],
+});
+
+/** The diet part of a plan: the constraint, and whose profile it used. */
+interface PlanDiet {
+  readonly constraint: DietConstraint;
+  readonly profile: BasketDietSummary['profile'];
+}
+
 /** What the model reads of a plan: how many lines, never a product, store, price or total. */
-function summaryForModel(proposal: BasketProposal) {
+function summaryForModel(proposal: BasketProposal, diet: BasketDietSummary | null, asked: boolean) {
   const found = proposal.stores.reduce((sum, store) => sum + store.lines.length, 0);
   return {
     shownToBuyer: 'the basket card; the buyer decides what goes into the cart',
@@ -55,6 +80,16 @@ function summaryForModel(proposal: BasketProposal) {
     ...(proposal.mode === 'single-store'
       ? { otherStoresShown: proposal.alternativeStores.length }
       : {}),
+    // Counts only, and only for a diet the buyer asked in this conversation: the model never
+    // learns which product fits what, nor anything of a saved profile (R1, R13; Hassan, PR 2060).
+    ...(diet === null || !asked
+      ? {}
+      : {
+          dietFilterShownOnCard: true,
+          leftOutForMissingFoodData: diet.excludedNotRecorded,
+          leftOutNotMatching: diet.excludedNotMatching,
+          note: 'never say a product is free of anything or fits a diet; the card asks the buyer to check the label',
+        }),
   };
 }
 
@@ -77,6 +112,8 @@ export class BasketAssistantTools implements AssistantTools {
 
   async run(context: CallContext, request: ToolRequest): Promise<ToolOutcome> {
     if (request.tool !== 'plan_basket') return this.inner.run(context, request);
+    // A diet only with the Market's switch on (the conversation refuses it before; defence in depth).
+    if (!request.dietBasket && request.diet !== null) return dietUnavailable;
     if (this.running >= MAX_CONCURRENT_PLANS) return failed;
     const budget = budgetOf(context);
     const mine = this.runningBy.get(budget.key) ?? 0;
@@ -93,17 +130,27 @@ export class BasketAssistantTools implements AssistantTools {
           resolve(null);
         }, this.timeoutMs);
       });
-      const planned = await Promise.race([this.plan(context, request.items, state), timeout]);
+      const work = (async () => {
+        const diet = await this.dietOf(context, request.diet, request.dietBasket);
+        if (diet === 'failed' || diet === 'unavailable') return diet;
+        return this.plan(context, request.items, state, diet);
+      })();
+      const planned = await Promise.race([work, timeout]);
       clearTimeout(timer);
-      if (planned === null) return failed;
+      if (planned === 'unavailable') return dietUnavailable;
+      if (planned === null || planned === 'failed') return failed;
       // The sell units have a budget of their own: a slow read leaves units out of the card,
       // it never turns a plan that is done into a failure.
-      const units = await this.readUnitsWithin(context, offerIdsOf(planned));
-      const proposal = attachSellUnits(planned, units);
+      const units = await this.readUnitsWithin(context, offerIdsOf(planned.proposal));
+      const proposal = attachSellUnits(planned.proposal, units);
       return {
-        forModel: JSON.stringify(summaryForModel(proposal)),
+        forModel: JSON.stringify(summaryForModel(proposal, planned.diet, request.diet !== null)),
         isError: false,
-        cards: [{ kind: 'basket-proposal', proposal }],
+        cards: [
+          planned.diet === null
+            ? { kind: 'basket-proposal', proposal }
+            : { kind: 'basket-proposal', proposal, diet: planned.diet },
+        ],
         notices: [],
       };
     } catch {
@@ -118,11 +165,38 @@ export class BasketAssistantTools implements AssistantTools {
     }
   }
 
+  /**
+   * The diet part of a plan (stage 5), or null when there is none: the Market's switch is off, or
+   * nothing is asked and nothing is saved. With the switch on, a signed-in buyer's saved profile
+   * (DA5) always applies, its allergies included, even when the buyer asked for no diet now.
+   * `failed`: the profile could not be read (fail closed: never plan as if none were saved).
+   * `unavailable`: a diet was asked but the Market shows no food facts to buyers.
+   */
+  private async dietOf(
+    context: CallContext,
+    request: DietRequest | null,
+    dietBasket: boolean,
+  ): Promise<PlanDiet | null | 'failed' | 'unavailable'> {
+    if (!dietBasket) return null;
+    if (!(await this.sources.foodDisplay(context))) return request === null ? null : 'unavailable';
+    let saved = null;
+    let profile: BasketDietSummary['profile'] = 'guest';
+    if (context.actor.kind === 'authenticated') {
+      const read = await this.sources.foodProfile(context);
+      if (!read.ok) return 'failed';
+      saved = read.value;
+      profile = saved === null ? 'none' : 'used';
+    }
+    const constraint = dietConstraintOf(saved, request);
+    return constraint === null ? null : { constraint, profile };
+  }
+
   private async plan(
     context: CallContext,
     items: readonly BasketItem[],
     state: { stopped: boolean },
-  ): Promise<BasketProposal | null> {
+    diet: PlanDiet | null,
+  ): Promise<{ proposal: BasketProposal; diet: BasketDietSummary | null } | null | 'failed'> {
     // One search per distinct line text; a repeated line reuses it.
     const keyOf = (item: BasketItem) => normaliseText(item.text).trim();
     const distinct = new Map<string, string>();
@@ -143,8 +217,25 @@ export class BasketAssistantTools implements AssistantTools {
       if (!answer.ok) return null;
       candidates.push(answer.value);
     }
+    let filtered: typeof candidates = candidates;
+    let summary: BasketDietSummary | null = null;
+    if (diet !== null) {
+      if (state.stopped) return null;
+      // Every result of every line is checked before the planner sees it (fail closed).
+      const facts = await this.sources.dietFacts(
+        context,
+        candidates.flatMap((results) => results.map((candidate) => candidate.offerId)),
+      );
+      if (!facts.ok) return 'failed';
+      const applied = applyDietConstraint(candidates, facts.value, diet.constraint, diet.profile);
+      filtered = [...applied.candidates];
+      summary = applied.summary;
+    }
     const mode = await this.sources.cartMode(context);
-    return planBasket({ items, candidates, mode, goal: 'best-match' });
+    return {
+      proposal: planBasket({ items, candidates: filtered, mode, goal: 'best-match' }),
+      diet: summary,
+    };
   }
 
   /**

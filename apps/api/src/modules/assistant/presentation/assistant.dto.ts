@@ -58,6 +58,14 @@ export class AssistantSettingsFields {
   })
   basketProposals!: boolean;
   @ApiProperty({
+    type: Boolean,
+    description:
+      "Diet and allergy basket: a basket plan leaves out products by the buyer's allergens and " +
+      "diets, from recorded and reviewed food facts only, and applies a signed-in buyer's saved " +
+      'food preferences. Default false. Works only with basketProposals.',
+  })
+  dietBasket!: boolean;
+  @ApiProperty({
     nullable: true,
     type: String,
     maxLength: BOUNDS.welcomeTextLength,

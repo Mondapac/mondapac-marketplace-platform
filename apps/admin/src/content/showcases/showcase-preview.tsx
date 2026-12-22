@@ -9,6 +9,7 @@ import {
   useShowcaseTranslations,
   type ShowcaseLanguageTexts,
 } from './showcase-translations.tsx';
+import { ShowcaseItemField } from './showcase-item-field.tsx';
 import { PREVIEW_API_PATH } from './showcase-types.ts';
 
 interface Money {
@@ -41,6 +42,7 @@ interface PreviewAnswer {
 
 type Load =
   | { readonly state: 'loading' }
+  | { readonly state: 'pick' }
   | { readonly state: 'failed'; readonly invalid: boolean }
   | { readonly state: 'ready'; readonly answer: PreviewAnswer };
 
@@ -89,6 +91,7 @@ export function ShowcasePreview({
   unsaved,
   showcaseId,
   canTranslate = false,
+  related = false,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
@@ -99,11 +102,17 @@ export function ShowcasePreview({
   /** With the translation key, a language picker shows the title as that language's buyers see it. */
   readonly showcaseId?: string;
   readonly canTranslate?: boolean;
+  /**
+   * The showcase follows the product a buyer has open (a related source): the preview asks which
+   * product to imagine open, and reads the rows for it.
+   */
+  readonly related?: boolean;
 }) {
   const t = useTranslations('content.showcases.preview');
   const locale = useLocale();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [language, setLanguage] = useState('');
+  const [product, setProduct] = useState<{ id: string; name: string } | null>(null);
   const translations = useShowcaseTranslations(
     showcaseId ?? '',
     open && canTranslate && showcaseId !== undefined,
@@ -117,9 +126,14 @@ export function ShowcasePreview({
       setLoad({ state: 'failed', invalid: true });
       return;
     }
+    if (related && product === null) {
+      setLoad({ state: 'pick' });
+      return;
+    }
     let current = true;
     setLoad({ state: 'loading' });
-    void callApi<PreviewAnswer>('POST', PREVIEW_API_PATH, body, csrfToken).then((result) => {
+    const sent = related && product !== null ? { ...body, product: product.id } : body;
+    void callApi<PreviewAnswer>('POST', PREVIEW_API_PATH, sent, csrfToken).then((result) => {
       if (!current) return;
       if (result.ok) setLoad({ state: 'ready', answer: result.body });
       else {
@@ -129,10 +143,12 @@ export function ShowcasePreview({
     return () => {
       current = false;
     };
-    // The preview is read once per opening; the body is the form at that moment.
-  }, [open]);
+    // The preview is read once per opening (and again for another product); the body is the form
+    // at that moment.
+  }, [open, product]);
 
-  const draw = (device: PreviewDevice) => {
+  const drawAnswer = (device: PreviewDevice) => {
+    if (load.state === 'pick') return <Banner tone="info">{t('pick-product-first')}</Banner>;
     if (load.state === 'loading') return <p className="text-sm text-fg-muted">{t('loading')}</p>;
     if (load.state === 'failed') {
       return <Banner tone="critical">{t(load.invalid ? 'invalid' : 'failed')}</Banner>;
@@ -227,6 +243,31 @@ export function ShowcasePreview({
       </div>
     );
   };
+
+  const draw = (device: PreviewDevice) => (
+    <div className="flex min-w-0 flex-col gap-4">
+      {related ? (
+        <ShowcaseItemField
+          label={t('open-product')}
+          help={t('open-product-help')}
+          ids={product === null ? [] : [product.id]}
+          max={1}
+          ordered={false}
+          disabled={false}
+          nameOf={(id) => (product?.id === id ? product.name : null)}
+          remember={(id, name) => setProduct({ id, name })}
+          onChange={(ids) => {
+            const [id] = ids;
+            // remember() has named the product already when its name is known.
+            setProduct((previous) =>
+              id === undefined ? null : previous?.id === id ? previous : { id, name: '' },
+            );
+          }}
+        />
+      ) : null}
+      {drawAnswer(device)}
+    </div>
+  );
 
   return (
     <PreviewModal

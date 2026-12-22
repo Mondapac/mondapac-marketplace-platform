@@ -289,6 +289,16 @@ window.fetch = ((input: string, init?: RequestInit) => {
       ),
     );
   }
+  if (path === 'catalog/admin/products') {
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          items: [{ productId: 'p-1', name: 'Medjool dates 500 g', productCode: 'P1' }],
+        }),
+        { status: 200 },
+      ),
+    );
+  }
   if (path === 'engagement/admin/showcase-stats') {
     if (view === 'list-failed') {
       return Promise.resolve(new Response(JSON.stringify({ code: 'internal' }), { status: 500 }));
@@ -448,7 +458,22 @@ createRoot(document.getElementById('root')!).render(
                         },
                         checks: [],
                       }
-                    : editorDetail
+                    : view === 'editor-related' || view === 'editor-related-preview'
+                      ? {
+                          ...editorDetail,
+                          internalName: 'More like this',
+                          draft: {
+                            ...editorDetail.draft!,
+                            config: {
+                              ...editorDetail.draft!.config!,
+                              title: 'Similar products',
+                              source: { kind: 'similar' },
+                              hideWhenSoldOut: false,
+                              fallback: { source: { kind: 'same-seller' }, title: null },
+                            },
+                          },
+                        }
+                      : editorDetail
           }
           gates={{ edit: true, pause: true, publish: true }}
           canAddToPage

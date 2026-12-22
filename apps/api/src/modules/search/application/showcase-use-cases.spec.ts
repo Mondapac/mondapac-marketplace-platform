@@ -728,6 +728,8 @@ describe.each([
 
       expect(offersOf(view)).toEqual([offer(4), offer(2)]);
       expect(view!.from).toBe('source');
+      // The buyer site hides this row on a product no seller has in stock.
+      expect(view!.hideWhenSoldOut).toBe(true);
       expect(ranks.pairsAsked).toEqual([{ productId: product(1), limit: 24 }]);
 
       // Too few real pairs: its complement, the same seller, under its own title.
@@ -1143,6 +1145,27 @@ describe.each([
       offer(3),
     ]);
     expect(deps.cache.size()).toBe(0);
+  });
+
+  it('previews as if a product were open: that product leaves the row, a bad id is refused', async () => {
+    documentsFor(1, 2, 3, 4, 5);
+    const preview = new PreviewShowcase(gate, deps);
+    const draft = {
+      content: 'product',
+      config: { ...config({ source: { kind: 'new-arrivals' } }), filters: null },
+    };
+    const bad = await preview.execute(editor, { ...draft, product: 'nope' });
+    expect(bad).toEqual({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'product', code: 'format' }] },
+    });
+    const open = await preview.execute(editor, { ...draft, product: product(2) });
+    expect(open.ok && open.value.showcase?.items.map((item) => item.offerId)).toEqual([
+      offer(1),
+      offer(3),
+      offer(4),
+      offer(5),
+    ]);
   });
   const brand = (n: number) => id<'Brand'>(0xb00 + n);
   const brandCard = (n: number): ShowcaseBrandCard => ({

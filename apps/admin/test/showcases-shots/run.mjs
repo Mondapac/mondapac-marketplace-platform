@@ -72,6 +72,26 @@ const all = [
       await p.getByText('Golden Harvest').waitFor();
     },
   ],
+  [
+    'editor-related',
+    '#editor-related',
+    async (p) => {
+      await p.getByRole('switch', { name: /Hide when the product is sold out/ }).waitFor();
+      await p.getByRole('switch', { name: /Hide when the product is sold out/ }).click();
+    },
+  ],
+  [
+    'editor-related-preview',
+    '#editor-related-preview',
+    async (p) => {
+      await p.getByRole('button', { name: 'Preview' }).click();
+      await p.getByText('Choose a product above to see this row.').waitFor();
+      const dialog = p.getByRole('dialog');
+      await dialog.getByLabel('Search products by name').first().fill('dates');
+      await dialog.getByRole('button', { name: 'Add', exact: true }).first().click();
+      await p.getByText('Medjool dates 500 g').first().waitFor();
+    },
+  ],
   ['convert-strip', '#convert-strip', (p) => p.getByRole('button', { name: 'Convert' }).waitFor()],
   ['list-failed', '#list-failed', (p) => p.getByText('Not loaded').first().waitFor()],
   [
