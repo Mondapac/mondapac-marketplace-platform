@@ -47,6 +47,7 @@ import { directionOf, indexOf } from './tree-model.ts';
 import {
   API_CATEGORIES,
   CATEGORIES_PATH,
+  CATEGORY_TAB_HELP,
   PAGE_TABS,
   type CategoryStatus,
   type DetailBody,
@@ -300,7 +301,7 @@ export function CategoryPage({
     id: value,
     label: tp(`tab.${value}`) + (value === 'details' && dirty ? ' •' : ''),
     ...(value === 'details' && dirty ? { srHint: tp('tab-unsaved') } : {}),
-    help: value === 'attribute-links' ? 'Attribute links' : tp(`tab.${value}`),
+    help: CATEGORY_TAB_HELP[value],
   }));
   const target = category.mergedIntoId === null ? undefined : byId.get(category.mergedIntoId);
 
@@ -316,9 +317,11 @@ export function CategoryPage({
           actions={actions}
           className="w-full"
         />
-        <p className="m-0 text-sm text-fg-muted">
-          {body.path.map((entry) => entry.name ?? entry.slug).join(' › ')}
-        </p>
+        {body.path.length > 1 ? (
+          <p className="m-0 text-sm text-fg-muted">
+            {body.path.map((entry) => entry.name ?? entry.slug).join(' › ')}
+          </p>
+        ) : null}
       </div>
       {canEdit ? null : <Banner tone="info">{t('view-only')}</Banner>}
       {category.status === 'merged' ? (

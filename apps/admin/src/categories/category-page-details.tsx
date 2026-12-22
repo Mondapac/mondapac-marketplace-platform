@@ -201,7 +201,7 @@ export function CategoryDetailsPanel({
           </Card>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <Card title={t('image')}>
+          <Card>
             <CategoryImageSection
               body={body}
               canEdit={canEdit}

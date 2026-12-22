@@ -208,9 +208,10 @@ export const DETAIL_TABS = ['details', 'attribute-links', 'products', 'history']
 export type DetailTab = (typeof DETAIL_TABS)[number];
 
 /** The tabs' names in the Help text. */
-export const CATEGORY_TAB_HELP: Readonly<Record<DetailTab, string>> = {
+export const CATEGORY_TAB_HELP: Readonly<Record<DetailTab | PageTab, string>> = {
   details: 'Details',
   'attribute-links': 'Attribute links',
+  'product-rules': 'Product rules',
   products: 'Products',
   history: 'History',
 };
