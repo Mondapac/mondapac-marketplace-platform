@@ -39,6 +39,7 @@ import {
   type ShowcaseForm,
 } from './showcase-form.ts';
 import { ShowcaseItemField } from './showcase-item-field.tsx';
+import { ShowcaseTileField } from './showcase-tile-field.tsx';
 import { ShowcaseBrandField } from './showcase-brand-field.tsx';
 import { ShowcaseStatusBadge } from './showcase-labels.tsx';
 import { useProductNames } from './showcase-names.ts';
@@ -48,6 +49,9 @@ import {
   CARD_DETAILS,
   CARD_SIZES,
   COLOUR_PRESETS,
+  CATEGORY_LIMITS,
+  FORM_BRAND_SOURCES,
+  FORM_CATEGORY_SOURCES,
   FORM_PRODUCT_SOURCES,
   MAX_EXCLUDED,
   MAX_PINNED,
@@ -140,15 +144,15 @@ export function ShowcaseEditor({
   const product = content === 'product';
   const dirty = !sameForm(form, baseline);
   const leaveGuard = useEditorLeaveGuard(dirty && gates.edit, t('form'));
-  const needs = sourceNeeds(form.sourceKind);
+  const needs = sourceNeeds(form.sourceKind, content);
   const { nameOf, remember } = useProductNames(
-    [...form.chosen, ...form.pinned, ...form.excluded],
+    product ? [...form.chosen, ...form.pinned, ...form.excluded] : [],
     csrfToken,
   );
 
   useEffect(() => {
-    if (needs.category) loadChoices();
-  }, [needs.category, loadChoices]);
+    if (needs.category || (needs.items && content === 'category')) loadChoices();
+  }, [needs.category, needs.items, content, loadChoices]);
   useEffect(() => {
     if (focusRequest === 0) return;
     formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -302,7 +306,11 @@ export function ShowcaseEditor({
   })();
 
   const sources = [
-    ...FORM_PRODUCT_SOURCES,
+    ...(product
+      ? FORM_PRODUCT_SOURCES
+      : content === 'brand'
+        ? FORM_BRAND_SOURCES
+        : FORM_CATEGORY_SOURCES),
     ...(detail.draft?.config?.source.kind === 'seller' ||
     detail.draft?.config?.source.kind === 'page-context'
       ? [detail.draft.config.source.kind]
@@ -321,7 +329,7 @@ export function ShowcaseEditor({
       (value !== 'source' && (!product || form.layout === 'ranked-list')),
   }));
   const windowOpen = detail.live === null;
-  const range = content === 'category' ? 16 : PRODUCT_LIMITS.max;
+  const range = content === 'category' ? CATEGORY_LIMITS.max : PRODUCT_LIMITS.max;
 
   return (
     <div className="flex flex-col gap-4">
@@ -482,19 +490,17 @@ export function ShowcaseEditor({
           </Section>
 
           <Section id="showcase-products" title={t('section.products')}>
-            {product ? (
-              <Select
-                label={t('source')}
-                value={form.sourceKind}
-                options={sources.map((value) => ({
-                  value,
-                  label: t(`sources.${value}`),
-                  disabled: value === 'seller' || value === 'page-context',
-                }))}
-                error={errorOf('source')}
-                onChange={(event) => change({ sourceKind: event.target.value }, 'source', 'order')}
-              />
-            ) : null}
+            <Select
+              label={t('source')}
+              value={form.sourceKind}
+              options={sources.map((value) => ({
+                value,
+                label: product ? t(`sources.${value}`) : t(`source-labels.${content}.${value}`),
+                disabled: value === 'seller' || value === 'page-context',
+              }))}
+              error={errorOf('source')}
+              onChange={(event) => change({ sourceKind: event.target.value }, 'source', 'order')}
+            />
             {needs.window ? (
               <Select
                 label={t('window')}
@@ -525,12 +531,14 @@ export function ShowcaseEditor({
                 {choices.state === 'failed' ? (
                   <Banner tone="critical">{t('categories-failed')}</Banner>
                 ) : null}
-                <SwitchRow
-                  label={t('include-subcategories')}
-                  checked={form.includeSubcategories}
-                  changed={form.includeSubcategories !== baseline.includeSubcategories}
-                  onCheckedChange={(checked) => change({ includeSubcategories: checked })}
-                />
+                {product ? (
+                  <SwitchRow
+                    label={t('include-subcategories')}
+                    checked={form.includeSubcategories}
+                    changed={form.includeSubcategories !== baseline.includeSubcategories}
+                    onCheckedChange={(checked) => change({ includeSubcategories: checked })}
+                  />
+                ) : null}
               </>
             ) : null}
             {needs.brand ? (
@@ -541,7 +549,18 @@ export function ShowcaseEditor({
                 onChange={(brandId) => change({ brandId }, 'source')}
               />
             ) : null}
-            {needs.items ? (
+            {needs.items && !product ? (
+              <ShowcaseTileField
+                kind={content === 'brand' ? 'brand' : 'category'}
+                ids={form.chosen}
+                max={content === 'category' ? CATEGORY_LIMITS.max : PRODUCT_LIMITS.max}
+                error={errorOf('chosen')}
+                disabled={!editable}
+                categories={choices}
+                onChange={(chosen) => change({ chosen }, 'chosen')}
+              />
+            ) : null}
+            {needs.items && product ? (
               <ShowcaseItemField
                 label={t('items.chosen')}
                 help={t('items.chosen-help')}
@@ -586,13 +605,15 @@ export function ShowcaseEditor({
                 }
               />
             ) : null}
-            <Select
-              label={t('order-label')}
-              value={form.order}
-              options={orderOptions}
-              error={errorOf('order')}
-              onChange={(event) => change({ order: event.target.value }, 'order')}
-            />
+            {product ? (
+              <Select
+                label={t('order-label')}
+                value={form.order}
+                options={orderOptions}
+                error={errorOf('order')}
+                onChange={(event) => change({ order: event.target.value }, 'order')}
+              />
+            ) : null}
             {product ? (
               <>
                 <SwitchRow

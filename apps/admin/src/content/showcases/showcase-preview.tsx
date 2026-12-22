@@ -26,6 +26,8 @@ interface PreviewShowcase {
   readonly rows: number | null;
   readonly ranked: boolean;
   readonly items: readonly PreviewItem[];
+  /** Brand and category content: the names that would show (no pictures here). */
+  readonly tiles?: readonly { readonly id: string; readonly name: string }[];
 }
 interface PreviewAnswer {
   readonly from: 'source' | 'fallback' | 'none';
@@ -96,6 +98,7 @@ export function ShowcasePreview({
     const { answer } = load;
     if (answer.showcase === null) return <Banner tone="info">{t('none')}</Banner>;
     const shown = answer.showcase;
+    const tiles = shown.tiles ?? [];
     const columns = device === 'mobile' ? 2 : 6;
     return (
       <div
@@ -108,6 +111,21 @@ export function ShowcasePreview({
             <p className="m-0 text-sm text-fg-muted">{shown.subtitle}</p>
           )}
         </div>
+        {tiles.length > 0 ? (
+          <ul
+            className="m-0 grid list-none gap-3 p-0"
+            style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+          >
+            {tiles.map((tile) => (
+              <li
+                key={tile.id}
+                className="flex min-w-0 items-center justify-center rounded-md border border-line p-3 text-center"
+              >
+                <span className="line-clamp-2 text-sm font-medium text-fg">{tile.name}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <ul
           className="m-0 grid list-none gap-3 p-0"
           style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
@@ -138,7 +156,9 @@ export function ShowcasePreview({
             </li>
           ))}
         </ul>
-        <p className="m-0 text-sm text-fg-muted">{t('count', { count: shown.items.length })}</p>
+        <p className="m-0 text-sm text-fg-muted">
+          {t('count', { count: tiles.length > 0 ? tiles.length : shown.items.length })}
+        </p>
       </div>
     );
   };

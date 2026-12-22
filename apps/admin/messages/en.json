@@ -4741,6 +4741,40 @@
           "no-results": "No product found.",
           "add": "Add"
         },
+        "source-labels": {
+          "brand": {
+            "chosen": "Brands I choose",
+            "bestselling": "Best selling brands"
+          },
+          "category": {
+            "chosen": "Categories I choose",
+            "subcategories": "Subcategories of one category",
+            "bestselling": "Best selling categories"
+          }
+        },
+        "tiles": {
+          "label-brand": "Chosen brands",
+          "label-category": "Chosen categories",
+          "help": "Shown in this order. A brand or category with no products on sale is left out for buyers.",
+          "count": "{count} of {max}",
+          "empty": "None yet.",
+          "unnamed-brand": "Brand {id}",
+          "unnamed-category": "Category {id}",
+          "up": "Move {name} up",
+          "down": "Move {name} down",
+          "up-text": "Up",
+          "down-text": "Down",
+          "remove": "Remove {name}",
+          "remove-text": "Remove",
+          "full": "The list is full ({max}).",
+          "search-brand": "Search brands by name",
+          "search-failed": "The search failed. Try again.",
+          "add": "Add",
+          "add-category": "Add a category",
+          "choose-category": "Choose a category",
+          "loading": "Loading",
+          "categories-failed": "The categories could not be read. Reload the page to try again."
+        },
         "brand": {
           "label": "Brand",
           "none": "No brand chosen.",
