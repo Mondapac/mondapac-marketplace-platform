@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-home-reserved-height",
+  "area": "storefront",
+  "title": "Reserved height for a loading showcase",
+  "desc": "The home draws showcases with the page (no streaming), so there is no placeholder; if showcases move to a streamed read, hold each showcase height to keep the page from jumping.",
+  "src": "Showcases phase 3 (buyer site home), design v5 section 5; build brief handoffs/showcases/build-brief.md",
+  "date": "2026-12-22",
+  "trig": "If the home streams its showcases",
+  "prio": "پایین",
+  "status": "موکول"
+}

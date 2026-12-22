@@ -13987,3 +13987,425 @@ button.login {
 .cfood-live {
   display: contents;
 }
+
+/* Showcases (CMS > Showcases): one section of the library on a page. The ready colours and a
+   checked custom colour set --sc-bg and --sc-fg; cards stay white inside a coloured section. */
+.sc {
+  --sc-bg: transparent;
+  --sc-fg: var(--sf-ink);
+  --sc-gap: 12px;
+  color: var(--sc-fg);
+  margin-block: 24px;
+}
+.sc-plain {
+  --sc-bg: transparent;
+}
+.sc-framed {
+  --sc-bg: var(--sf-white);
+  border: 1px solid var(--sf-line);
+}
+.sc-soft {
+  --sc-bg: var(--sf-mist-soft);
+}
+.sc-brand {
+  --sc-bg: var(--sf-teal);
+  --sc-fg: var(--sf-white);
+}
+.sc-deal {
+  --sc-bg: var(--sf-saffron);
+  --sc-fg: var(--sf-on-accent);
+}
+.sc-dark {
+  --sc-bg: var(--sf-ink);
+  --sc-fg: var(--sf-white);
+}
+.sc-custom {
+  /* --sc-bg and --sc-fg come from the showcase's own checked colours (inline). */
+  border: 0;
+}
+.sc:not(.sc-plain) {
+  background: var(--sc-bg);
+  border-radius: var(--sf-radius-tile);
+  padding: 16px;
+}
+.sc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 14px;
+}
+.sc-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.sc-title .ico {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.sc-title h2 {
+  font-size: calc(22px * var(--fs));
+  line-height: calc(28px * var(--fs));
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sc-sub {
+  flex-basis: 100%;
+  order: 3;
+  margin: 0;
+  opacity: 0.85;
+}
+.sc-time {
+  font-weight: 700;
+  min-height: 1.3em;
+  display: block;
+}
+.sc-head > .sc-time {
+  flex: none;
+}
+.sc-all {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  font-weight: 700;
+  color: var(--sc-fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sc-plain .sc-all,
+.sc-framed .sc-all,
+.sc-soft .sc-all {
+  color: var(--sf-teal);
+  text-decoration: none;
+}
+.sc-all .ico {
+  width: 16px;
+  height: 16px;
+}
+.sc-row-wrap {
+  position: relative;
+}
+.sc-row,
+.sc-grid,
+.sc-rank {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sc-row {
+  /* The row clips its absolutely placed children too (screen-reader text), in either direction. */
+  position: relative;
+  display: flex;
+  gap: var(--sc-gap);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 4px;
+  padding-block-end: 6px;
+  overscroll-behavior-x: contain;
+}
+.sc-row > li {
+  flex: 0 0 calc((100% - var(--sc-gap) * 1.4) / 2.4);
+  scroll-snap-align: start;
+  min-width: 0;
+}
+.sc-row > li > .pc {
+  height: 100%;
+}
+@media (min-width: 700px) {
+  .sc-row > li {
+    flex-basis: calc((100% - var(--sc-gap) * 2.4) / 3.4);
+  }
+}
+@media (min-width: 900px) {
+  .sc-row > li {
+    flex-basis: calc((100% - var(--sc-gap) * 4.4) / 5.4);
+  }
+}
+@media (min-width: 1340px) {
+  .sc-row > li {
+    flex-basis: calc((100% - var(--sc-gap) * 5.4) / 6.4);
+  }
+}
+.sc-compact .sc-row > li {
+  flex-basis: calc((100% - var(--sc-gap) * 2.4) / 3.4);
+}
+@media (min-width: 900px) {
+  .sc-compact .sc-row > li {
+    flex-basis: calc((100% - var(--sc-gap) * 6.4) / 7.4);
+  }
+}
+.sc-arrow {
+  position: absolute;
+  inset-block-start: 38%;
+  z-index: 3;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--sf-line);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  display: none;
+  place-items: center;
+  box-shadow: 0 2px 8px var(--sf-shadow-soft);
+  cursor: pointer;
+}
+.sc-arrow:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.sc-arrow .ico {
+  width: 20px;
+  height: 20px;
+}
+.sc-prev {
+  inset-inline-start: -8px;
+}
+.sc-next {
+  inset-inline-end: -8px;
+}
+@media (hover: hover) and (min-width: 700px) {
+  .sc-arrow {
+    display: grid;
+  }
+}
+/* Grid: 2, 3, 4 and 6 columns; the rows setting decides how many cards show. */
+.sc-grid {
+  display: grid;
+  gap: 20px 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sc-grid > li {
+  min-width: 0;
+}
+.sc-grid > li > .pc {
+  height: 100%;
+}
+/* Cards beyond rows x columns are left out at each width (ranges never overlap). */
+@media (max-width: 699.98px) {
+  .sc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sc-grid.sc-rows-1 > li:nth-child(n + 3) {
+    display: none;
+  }
+  .sc-grid.sc-rows-2 > li:nth-child(n + 5) {
+    display: none;
+  }
+  .sc-grid.sc-rows-3 > li:nth-child(n + 7) {
+    display: none;
+  }
+}
+@media (min-width: 700px) and (max-width: 899.98px) {
+  .sc-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sc-grid.sc-rows-1 > li:nth-child(n + 4) {
+    display: none;
+  }
+  .sc-grid.sc-rows-2 > li:nth-child(n + 7) {
+    display: none;
+  }
+  .sc-grid.sc-rows-3 > li:nth-child(n + 10) {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (max-width: 1339.98px) {
+  .sc-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .sc-grid.sc-rows-1 > li:nth-child(n + 5) {
+    display: none;
+  }
+  .sc-grid.sc-rows-2 > li:nth-child(n + 9) {
+    display: none;
+  }
+  .sc-grid.sc-rows-3 > li:nth-child(n + 13) {
+    display: none;
+  }
+}
+@media (min-width: 1340px) {
+  .sc-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .sc-grid.sc-rows-1 > li:nth-child(n + 7) {
+    display: none;
+  }
+  .sc-grid.sc-rows-2 > li:nth-child(n + 13) {
+    display: none;
+  }
+  .sc-grid.sc-rows-3 > li:nth-child(n + 19) {
+    display: none;
+  }
+}
+/* Ranked list: 1, 2 and 3 columns, filled down each column, three places a column for each row
+   of the setting (design: three rows in a column); places beyond that are left out. */
+.sc-rank {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 8px 24px;
+}
+.sc-rank.sc-rows-1 {
+  grid-template-rows: repeat(3, auto);
+}
+.sc-rank.sc-rows-2 {
+  grid-template-rows: repeat(6, auto);
+}
+.sc-rank.sc-rows-3 {
+  grid-template-rows: repeat(9, auto);
+}
+@media (max-width: 699.98px) {
+  .sc-rank {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+  .sc-rank.sc-rows-1 > li:nth-child(n + 4) {
+    display: none;
+  }
+  .sc-rank.sc-rows-2 > li:nth-child(n + 7) {
+    display: none;
+  }
+  .sc-rank.sc-rows-3 > li:nth-child(n + 10) {
+    display: none;
+  }
+}
+@media (min-width: 700px) and (max-width: 899.98px) {
+  .sc-rank {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sc-rank.sc-rows-1 > li:nth-child(n + 7) {
+    display: none;
+  }
+  .sc-rank.sc-rows-2 > li:nth-child(n + 13) {
+    display: none;
+  }
+  .sc-rank.sc-rows-3 > li:nth-child(n + 19) {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .sc-rank {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sc-rank.sc-rows-1 > li:nth-child(n + 10) {
+    display: none;
+  }
+  .sc-rank.sc-rows-2 > li:nth-child(n + 19) {
+    display: none;
+  }
+  .sc-rank.sc-rows-3 > li:nth-child(n + 28) {
+    display: none;
+  }
+}
+.sc-rank > li {
+  display: grid;
+  grid-template-columns: auto 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: var(--sf-radius-card);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  border: 1px solid var(--sf-line);
+}
+.sc-rank > li:not(:has(.sc-n)) {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+.sc-n {
+  min-inline-size: 1.4em;
+  text-align: center;
+  font-weight: 800;
+  font-size: calc(18px * var(--fs));
+  color: var(--sf-teal);
+}
+.sc-thumb {
+  position: relative;
+  inline-size: 64px;
+  block-size: 64px;
+  border-radius: 4px;
+  background: var(--sf-surface);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--sf-lagoon);
+}
+.sc-thumb .photo {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.sc-thumb .vec {
+  width: 60%;
+  height: 60%;
+}
+.sc-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.sc-name {
+  color: var(--sf-ink);
+  font-weight: 600;
+  text-decoration: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sc-name:hover {
+  text-decoration: underline;
+}
+.sc-info .pr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+/* Deal band: the head becomes a side panel beside the sliding cards on a wide screen. */
+.sc-l-deal-band {
+  --sc-gap: 12px;
+}
+@media (min-width: 900px) {
+  .sc-l-deal-band {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .sc-l-deal-band .sc-head {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-bottom: 0;
+  }
+  .sc-l-deal-band .sc-title {
+    flex: none;
+  }
+}
+/* Where the showcase shows. A hidden showcase leaves no gap. */
+@media (max-width: 899.98px) {
+  .sc-only-desktop {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .sc-only-phone {
+    display: none;
+  }
+}
+/* Cards keep their own ink on the white card, whatever colour the section has. */
+.sc .pc,
+.sc .sc-rank > li {
+  color: var(--sf-ink);
+}
+.sc .rv-cardline {
+  flex-wrap: wrap;
+  column-gap: 6px;
+}

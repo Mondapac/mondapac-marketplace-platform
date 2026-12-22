@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-home-tile-row",
+  "area": "storefront",
+  "title": "Tile row layout and category showcase on the buyer home",
+  "desc": "Draw brand and category showcases (Tile row, category Grid) and let a category showcase replace the category strip. Waits for phase 1 part 2 (brand and category content in search/showcases); until then the home leaves them out.",
+  "src": "Showcases phase 3 (buyer site home), design v5 section 5; build brief handoffs/showcases/build-brief.md",
+  "date": "2026-12-22",
+  "trig": "After phase 1 part 2 of showcases merges",
+  "prio": "متوسط",
+  "status": "موکول"
+}
