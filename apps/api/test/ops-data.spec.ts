@@ -1211,6 +1211,33 @@ describe('the ops-data pilot profile (the first launch)', () => {
     expect(answer.out).toContain('did not come back within 0 s');
   });
 
+  it('goes on with an admin invitation an earlier run issued, and with nothing else', () => {
+    const answer = run(`
+      import { invitationOutcome } from './scripts/ops-data/packs/admin.mjs';
+      const said = (outcome) => ({ status: 2, out: JSON.stringify({ command: 'first-admin', outcome }) });
+      console.log([
+        invitationOutcome({ status: 0, out: '' }),
+        invitationOutcome(said('invitation.already-pending')),
+        invitationOutcome(said('first-admin.exists')),
+        invitationOutcome(said('email.invalid')).split(':')[0],
+      ].join(' '));
+    `);
+    expect(answer.out).toContain('issued pending exists declined');
+  });
+
+  it('runs the API of a loader without a watcher, from the build the worker shares', () => {
+    const lines = readFileSync(path.join(REPO_ROOT, 'scripts/dev-local.bat'), 'utf8').split(
+      /\r?\n/,
+    );
+    const from = lines.findIndex((line) => line.includes('start "MondaPac API"')) - 1;
+    expect(lines.slice(from, from + 4)).toEqual([
+      'if "%OPS%"=="1" (',
+      expect.stringContaining('dev-worker.mjs api"'),
+      expect.stringContaining('dev-worker.mjs worker --built"'),
+      ') else (',
+    ]);
+  });
+
   it('undoes to the newest copy that was not the pilot’s own', () => {
     const answer = run(`
       import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';

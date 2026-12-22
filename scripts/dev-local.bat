@@ -134,9 +134,16 @@ rem 8 GB machine lets the heaps grow and is the likely cause of the paging under
 rem transaction timed out (Prisma P2028, BUG-019). dev-worker.mjs runs the built worker without it.
 set "BASE_NODE_OPTIONS=%NODE_OPTIONS%"
 set "NODE_OPTIONS=%NODE_OPTIONS% --max-old-space-size=6144"
-start "MondaPac API" /d "%CD%" cmd /k "pnpm dev"
-rem The worker builds the API once; wait so it does not race the API watcher that cleans dist.
-start "MondaPac worker" /d "%CD%" cmd /k "timeout /t 60 /nobreak && pnpm dev:worker"
+rem With a loader ("ops", "pilot") the API runs without a watcher, from one build the worker shares: the
+rem worker's own build would make the watcher restart the API in the middle of the loader's work.
+if "%OPS%"=="1" (
+  start "MondaPac API" /d "%CD%" cmd /k "node scripts\dev-worker.mjs api"
+  start "MondaPac worker" /d "%CD%" cmd /k "node scripts\dev-worker.mjs worker --built"
+) else (
+  start "MondaPac API" /d "%CD%" cmd /k "pnpm dev"
+  rem The worker builds the API once; wait so it does not race the API watcher that cleans dist.
+  start "MondaPac worker" /d "%CD%" cmd /k "timeout /t 60 /nobreak && pnpm dev:worker"
+)
 set "NODE_OPTIONS=%BASE_NODE_OPTIONS%"
 
 echo [5/5] Starting the seller and admin panels and the buyer site in their own windows

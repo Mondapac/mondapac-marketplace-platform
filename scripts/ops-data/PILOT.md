@@ -43,8 +43,10 @@ seconds. If it gives up, look for an error in the "MondaPac worker" window.
 
 Until it says Done, do not run `git pull`, do not open the admin's invitation in Mailpit and do not sign
 in to the panel. The build accepts that invitation itself and signs in as that admin: when someone else
-accepts it first, the build cannot go on and has to start again (`build`). A pull restarts the API; the
-build waits up to 10 minutes for it.
+accepts it first, the build cannot go on and has to start again (`build`).
+
+The API and the worker run from one build, without a watcher: a change to the code reaches them only
+after a new start (`scripts\pilot-local.bat`).
 
 ## First sign-in
 
