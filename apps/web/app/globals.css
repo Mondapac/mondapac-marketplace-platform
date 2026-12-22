@@ -14271,6 +14271,12 @@ button.login {
   overflow-wrap: anywhere;
   border-radius: var(--sf-radius-tile);
 }
+.sc-tile-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .sc-tile-pic {
   inline-size: 76px;
   block-size: 76px;

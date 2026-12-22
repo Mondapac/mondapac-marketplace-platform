@@ -1,5 +1,5 @@
 import { isTimeZone } from '../format/instant.ts';
-import { logoOf, NO_BRAND_IMAGES, type BrandImageSource } from './brands.ts';
+import { logoOf, type BrandImageSource } from './brands.ts';
 import { cardOf, isObject, safeHref, textOf } from './home-source.ts';
 import type { PhotoUrl } from './photos.ts';
 import type {
@@ -72,7 +72,8 @@ export interface ShowcaseTileSources {
   readonly media: string | null;
 }
 
-const NO_TILE_SOURCES: ShowcaseTileSources = { brandImages: NO_BRAND_IMAGES, media: null };
+// Not built from `brands.ts` at load: that module and home-source import each other.
+const NO_TILE_SOURCES: ShowcaseTileSources = { brandImages: () => undefined, media: null };
 
 /** What the automatic title and link need from the live category tree. */
 export interface ShowcaseLookups {
