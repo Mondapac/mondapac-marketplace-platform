@@ -53,7 +53,21 @@ export const PRODUCT_SOURCES = [
   'seller',
   'chosen',
   'page-context',
+  'for-you',
+  'recently-viewed',
 ] as const;
+/**
+ * The personal product sources (showcases phase 5, design section 8): filled for one buyer from
+ * the existing personal shelves ("for you", "recently viewed"), only with that buyer's consent,
+ * through search's own personal showcase route. The public answer and its shared cache never hold
+ * their products: they carry the presentation only.
+ */
+export const PERSONAL_SOURCES = ['for-you', 'recently-viewed'] as const;
+export type PersonalSourceKind = (typeof PERSONAL_SOURCES)[number];
+export const isPersonalSource = (kind: string): kind is PersonalSourceKind =>
+  (PERSONAL_SOURCES as readonly string[]).includes(kind);
+/** The layouts a personal source takes: no ranks, no deal band (it has no shared special end). */
+export const PERSONAL_LAYOUTS = ['carousel', 'grid'] as const;
 export const BRAND_SOURCES = ['chosen', 'bestselling'] as const;
 export const CATEGORY_SOURCES = ['chosen', 'subcategories', 'bestselling'] as const;
 export type SourceKind =
@@ -105,7 +119,10 @@ export const MAX_SHOWCASES_PER_PAGE = 8;
 export const MIN_TEXT_CONTRAST = 4.5;
 
 export type ProductSource =
-  | { readonly kind: 'specials' | 'new-arrivals' | 'top-rated' | 'chosen' | 'page-context' }
+  | {
+      readonly kind:
+        'specials' | 'new-arrivals' | 'top-rated' | 'chosen' | 'page-context' | PersonalSourceKind;
+    }
   | { readonly kind: 'bestsellers'; readonly window: RankWindow }
   | {
       readonly kind: 'category';
@@ -318,7 +335,9 @@ function sourceOf(
   const kinds: readonly string[] =
     content === 'product'
       ? fallback
-        ? PRODUCT_SOURCES.filter((kind) => kind !== 'chosen' && kind !== 'page-context')
+        ? PRODUCT_SOURCES.filter(
+            (kind) => kind !== 'chosen' && kind !== 'page-context' && !isPersonalSource(kind),
+          )
         : PRODUCT_SOURCES
       : content === 'brand'
         ? BRAND_SOURCES
@@ -571,6 +590,22 @@ export function parseConfig(
     }
   }
 
+  // A personal source is one buyer's own shelf: no shared filters, order, seller cap or fallback
+  // (a fallback would show a non-personal list under a personal title), carousel or grid only.
+  if (source !== null && isPersonalSource(source.kind)) {
+    if (layout !== null && !(PERSONAL_LAYOUTS as readonly string[]).includes(layout)) {
+      problem(problems, at(path, 'layout'), 'not-allowed');
+    }
+    if (order !== null && order !== 'source') problem(problems, at(path, 'order'), 'not-allowed');
+    if (perSellerLimit !== null) problem(problems, at(path, 'perSellerLimit'), 'not-allowed');
+    if (value.fallback !== undefined && value.fallback !== null) {
+      problem(problems, at(path, 'fallback'), 'not-allowed');
+    }
+    if (filters !== null && JSON.stringify(filters) !== JSON.stringify(defaultFilters())) {
+      problem(problems, at(path, 'filters'), 'not-allowed');
+    }
+  }
+
   // Rank numbers only for products really sold in the window (design section 7).
   if (layout === 'ranked-list' && source !== null && source.kind !== 'bestsellers') {
     problem(problems, at(path, 'layout'), 'needs-bestsellers');
@@ -675,6 +710,11 @@ export function parseItems(
     problem(problems, 'pinned', 'not-allowed');
   }
   if (excluded.length > 0 && isChosen) problem(problems, 'excluded', 'not-allowed');
+  // A personal source is the buyer's own: the admin neither pins nor leaves out products in it.
+  if (isPersonalSource(config.source.kind)) {
+    if (pinned.length > 0) problem(problems, 'pinned', 'not-allowed');
+    if (excluded.length > 0) problem(problems, 'excluded', 'not-allowed');
+  }
   const seen = new Set<string>(pinned);
   if (excluded.some((id) => seen.has(id))) problem(problems, 'excluded', 'duplicate');
   return problems.length > 0
@@ -895,6 +935,11 @@ export function itemChecks(config: ShowcaseConfig, items: ShowcaseItems): Showca
     config.fallback === null
   ) {
     out.push({ code: 'ranked-without-fallback', severity: 'warn', path: 'config.fallback' });
+  }
+  // Information only: a personal showcase shows only to a buyer who allowed personalization
+  // and has viewed products; everyone else sees nothing in its place.
+  if (isPersonalSource(config.source.kind)) {
+    out.push({ code: 'personal-shown-with-consent', severity: 'warn', path: 'config.source' });
   }
   if (
     config.card?.timeLeft === true &&

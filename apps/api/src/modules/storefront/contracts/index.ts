@@ -9,6 +9,7 @@ export {
 // The closed showcase settings (design v5): search builds a showcase's products from them and the
 // admin preview parses an unsaved draft with the same schema the save uses.
 export {
+  isPersonalSource as isPersonalShowcaseSource,
   MAX_SHOWCASES_PER_PAGE,
   parseConfig as parseShowcaseConfig,
   parseItems as parseShowcaseItems,
