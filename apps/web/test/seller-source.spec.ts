@@ -263,14 +263,13 @@ describe('sellers page read from the directory', () => {
 
   it('always names the sort, and leaves free delivery out while the Market gives none (null)', async () => {
     const { body } = directory(1);
-    const { offers: _, ...facets } = body.facets;
     reads.answers = [
       {
         kind: 'ok',
         body: {
           ...body,
           items: [entry('s-0', { freeDeliveryOver: null })],
-          facets: { ...facets, freeDelivery: null },
+          facets: { ...body.facets, freeDelivery: null, offers: undefined },
         },
       },
     ];
@@ -382,7 +381,7 @@ describe('sample mode (API off)', () => {
 });
 
 // The two bodies below were written by the real controller of `GET search/stores/directory`
-// (PR 2081, its HTTP test with both Market fixtures, AU and the synthetic ZZ), so the page's parser
+// (its HTTP test with both Market fixtures, AU and the synthetic ZZ), so the page's parser
 // is checked against what the API sends, not against a made-up shape.
 describe('sellers page read of the API-written directory body', () => {
   it.each(['AU', 'ZZ'])('reads the body of Market %s', async (market) => {
@@ -399,12 +398,15 @@ describe('sellers page read of the API-written directory body', () => {
       delivery: ['pickup'],
       ratings: { satisfaction: 95, count: 20 },
       productCount: 7,
+      freeDeliveryOver: { amount: 5000, currency: market === 'AU' ? 'AUD' : 'JPY' },
       newStore: true,
     });
     expect(results.total).toBe(1);
     expect(results.all).toBe(3);
     expect(results.facets.topRated).toBe(1);
     expect(results.facets.delivery).toHaveLength(4);
+    expect(results.facets).toMatchObject({ freeDelivery: 1, offers: 0 });
+    expect(results.sorts[0]).toBe('recommended');
     expect(results.facets.minimums.map((m) => m.id)).toEqual(['none', 'le-3000']);
   });
 });

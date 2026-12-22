@@ -300,6 +300,28 @@ function compareStores(
   }
 }
 
+/** A store as answered: named field by field, so its popularity and offers never leave. */
+function listed(store: DirectoryStore, now: Temporal.Instant): DirectoryPage['items'][number] {
+  return {
+    sellerId: store.sellerId,
+    slug: store.slug,
+    name: store.name,
+    serviceAreaCode: store.serviceAreaCode,
+    serviceAreaName: store.serviceAreaName,
+    sellingSince: store.sellingSince,
+    firstApprovedAt: store.firstApprovedAt,
+    ...(store.minimumOrder === undefined ? {} : { minimumOrder: store.minimumOrder }),
+    logo: store.logo,
+    activities: store.activities,
+    certifications: store.certifications,
+    delivery: store.delivery,
+    rating: store.rating,
+    productCount: store.productCount,
+    freeDeliveryOver: store.freeDeliveryOver,
+    newStore: isNewStore(store, now),
+  };
+}
+
 /**
  * The page of the directory for a query: the matching stores in the sort's order (ties by slug,
  * so pages are stable), the matching count, every option of every group with its count under the
@@ -317,12 +339,7 @@ export function directoryPage(
   const matching = stores.filter((store) => passes(store, filters, now, null));
   const sorted = [...matching].sort(compareStores(query.sort, now));
   const start = (query.page - 1) * query.pageSize;
-  const items = sorted
-    .slice(start, start + query.pageSize)
-    .map(({ popularity: _popularity, hasOffers: _hasOffers, ...store }) => ({
-      ...store,
-      newStore: isNewStore(store, now),
-    }));
+  const items = sorted.slice(start, start + query.pageSize).map((store) => listed(store, now));
 
   const under = (group: Group) => stores.filter((store) => passes(store, filters, now, group));
   const typeNames = new Map<string, string>();
