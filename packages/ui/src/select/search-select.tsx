@@ -103,6 +103,8 @@ export interface SearchSelectSingleProps extends BaseProps {
   readonly onChange: (value: SearchSelectOption | null) => void;
   /** A first row that clears the choice, with this text. */
   readonly clearLabel?: string;
+  /** The closed field shows the pick's picture, description and note too, not only its label. */
+  readonly detailed?: boolean;
 }
 
 export interface SearchSelectMultiProps extends BaseProps {
@@ -361,6 +363,7 @@ export function SearchSelect(props: SearchSelectProps) {
 
   const describedBy = [help ? helpId : null, error ? errorId : null].filter(Boolean).join(' ');
   const summary = multiple ? null : (picked[0]?.label ?? null);
+  const detail = !props.multiple && props.detailed === true ? props.value : null;
   const activeId = open && active >= 0 ? `${id}-opt-${active}` : undefined;
 
   const body: ReactNode = (
@@ -451,7 +454,7 @@ export function SearchSelect(props: SearchSelectProps) {
                   index === active ? 'bg-muted' : '',
                 ].join(' ')}
               >
-                {row.image === undefined ? null : <ListThumb src={row.image} />}
+                {row.image === undefined ? null : <ListThumb src={row.image} fit={row.imageFit} />}
                 <span className="min-w-0 flex-1">
                   <span className={`block ${selected ? 'font-medium' : ''}`}>{row.label}</span>
                   {row.description === undefined ? null : (
@@ -546,9 +549,24 @@ export function SearchSelect(props: SearchSelectProps) {
           // The frame carries the focus ring; the global :focus-visible rule would add a second one.
           style={{ outline: 'none' }}
         >
-          <span className={summary === null ? 'text-fg-muted' : 'truncate'}>
-            {summary ?? (chips && picked.length > 0 ? '' : (placeholder ?? labels.none))}
-          </span>
+          {detail === null ? (
+            <span className={summary === null ? 'text-fg-muted' : 'truncate'}>
+              {summary ?? (chips && picked.length > 0 ? '' : (placeholder ?? labels.none))}
+            </span>
+          ) : (
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              {detail.image === undefined ? null : (
+                <ListThumb src={detail.image} fit={detail.imageFit} />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block break-words">{detail.label}</span>
+                {detail.description === undefined ? null : (
+                  <span className="block text-xs text-fg-muted">{detail.description}</span>
+                )}
+              </span>
+              {detail.note === undefined ? null : <Badge tone="attention">{detail.note}</Badge>}
+            </span>
+          )}
           <Icon name="chevron-down" className="text-icon" />
         </button>
         {name === undefined

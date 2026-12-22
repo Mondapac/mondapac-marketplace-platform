@@ -298,6 +298,7 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
   #matching(market: MarketContext, filter: BrandPageFilter): BrandState[] {
     const search = filter.search?.toLowerCase() ?? null;
     return [...this.brands.values()]
+      .filter((row) => filter.ids == null || filter.ids.includes(row.id))
       .filter((row) => filter.status === null || row.status === filter.status)
       .filter((row) => !filter.onlyWithoutLogo || row.logoImageId === null)
       .filter((row) => !filter.onlyProposedBySellers || row.proposedBySellerId !== null)

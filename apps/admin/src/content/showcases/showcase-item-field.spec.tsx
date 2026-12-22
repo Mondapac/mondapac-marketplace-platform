@@ -121,7 +121,7 @@ describe('ShowcaseItemField', () => {
     expect(within(dates!).getByText('No seller yet')).toBeTruthy();
     expect(within(unnamed!).getByText('P-4')).toBeTruthy();
     expect(within(unnamed!).getByText('Not shown')).toBeTruthy();
-    expect(within(unknown!).getByText('Product 0190a000')).toBeTruthy();
+    expect(within(unknown!).getByText('Product 00000009')).toBeTruthy();
     expect(within(unknown!).getByText('Not shown')).toBeTruthy();
   });
 
@@ -139,6 +139,36 @@ describe('ShowcaseItemField', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('combobox', { name: 'Add to Chosen products' }),
     );
+  });
+
+  it('has a drag handle on each row only where the order matters and there is something to order', async () => {
+    const { unmount } = render(<Field ids={[id(1), id(3)]} />);
+    await screen.findByText('Honey');
+    expect(screen.getAllByRole('button', { name: /^Drag .* to change the order$/ })).toHaveLength(
+      2,
+    );
+    unmount();
+    const unordered = render(<Field ids={[id(1), id(3)]} ordered={false} />);
+    await screen.findByText('Honey');
+    expect(screen.queryByRole('button', { name: /^Drag|^Move/ })).toBeNull();
+    unordered.unmount();
+    render(<Field ids={[id(1)]} />);
+    await screen.findByText('Red lentils');
+    expect(screen.queryByRole('button', { name: /^Drag/ })).toBeNull();
+  });
+
+  it('sends the ticks and the row button pressed over them as one change', async () => {
+    render(<Field ids={[id(1)]} commitOnClose />);
+    await open();
+    fireEvent.click(screen.getByRole('option', { name: /Honey/ }));
+    // A real press: the mousedown closes the dropdown before the click lands.
+    const button = screen.getByRole('button', { name: 'Remove Red lentils' });
+    fireEvent.mouseDown(button);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    fireEvent.mouseUp(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(changes).toHaveBeenCalled());
+    expect(changes.mock.calls).toEqual([[[id(3)]]]);
   });
 
   it('hands the ticks over once, when the list closes, for a caller that saves each change', async () => {

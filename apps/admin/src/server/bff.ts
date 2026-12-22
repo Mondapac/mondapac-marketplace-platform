@@ -2193,6 +2193,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'onlyWithoutLogo',
     'onlyWithoutProducts',
     'onlyProposedBySellers',
+    'ids',
     'search',
     'afterId',
     'limit',
@@ -3729,6 +3730,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     onlyWithoutLogo: /^(true|false)$/,
     onlyWithoutProducts: /^(true|false)$/,
     onlyProposedBySellers: /^(true|false)$/,
+    // The names and logos of brands a form holds.
+    ids: LOOKUP_IDS,
     limit: /^[0-9]{1,3}$/,
     afterId: UUID,
     // The search text: no control characters (a newline would pass a plain `.`), up to 100.
@@ -4035,6 +4038,7 @@ const QUERY_VALUE_MAX = 512;
 /** A longer value for a key that carries a list: 200 ids of 36 characters and 199 commas. */
 const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'catalog/admin/products:ids': 3700,
+  'catalog/admin/brands:ids': 3700,
   'catalog/admin/products/export:ids': 7400,
   'ordering/admin/orders/export:ids': 3700,
   'ordering/admin/documents/export:ids': 7400,

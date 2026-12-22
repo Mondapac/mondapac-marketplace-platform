@@ -22,11 +22,13 @@ import {
   brandIdOf,
   brandListFilterOf,
   closedInput,
+  invalid,
   viewOf,
   type BrandView,
   type ValidationFailure,
 } from '../brands/brand-views';
 import { readCatalogListInput } from '../lists/catalog-list-input';
+import { lookupIdsOf } from '../lists/lookup-ids';
 import { BRAND_SORTS, type BrandReader, type BrandRowStats } from '../ports/brand.reader';
 
 /** The highest page number: 100 pages of 100 stay within the paged rows cap. */
@@ -52,6 +54,8 @@ export const BRAND_ACTION_RULES: readonly RowActionRule<Pick<BrandState, 'status
 ];
 
 export interface BrandListInput {
+  /** Brand ids, comma separated: only these brands (at most 100). Not part of the export's filter. */
+  readonly ids?: unknown;
   readonly status?: unknown;
   /** ISO 3166-1 alpha-2 (uppercase), exact match. */
   readonly originCountry?: unknown;
@@ -168,6 +172,7 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
     }
     const body = closedInput(input, [
       ...BRAND_FILTER_KEYS,
+      'ids',
       'q',
       'search',
       'afterId',
@@ -181,6 +186,8 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
     if (!body.ok) return body;
     const filtered = brandListFilterOf(body.value);
     if (!filtered.ok) return filtered;
+    const ids = lookupIdsOf<'Brand'>(body.value['ids']);
+    if (!ids.ok) return invalid('ids', ids.error);
     const read = readCatalogListInput(body.value, {
       sorts: BRAND_SORTS,
       defaultSort: 'name',
@@ -195,7 +202,7 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
     });
     if (!read.ok) return read;
     const { market } = context;
-    const filter = { ...filtered.value, search: read.value.q };
+    const filter = { ...filtered.value, search: read.value.q, ids: ids.value };
     const unit = await this.deps.unitOfWork.run(
       market,
       async (): Promise<Result<BrandPageRead, never>> => {

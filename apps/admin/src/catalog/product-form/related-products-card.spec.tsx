@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
@@ -48,10 +48,18 @@ describe('RelatedProductsCard', () => {
   // The card's own calls take the queued answers; the picker's reads of the catalogue answer here.
   const queue: ApiResult<unknown>[] = [];
   let catalogue: readonly object[] = [];
+  // Holds a save open until a test lets it go.
+  let saving: Promise<void> = Promise.resolve();
+  const holdSave = () => {
+    let release = () => {};
+    saving = new Promise((resolve) => (release = resolve));
+    return () => release();
+  };
   const next = (result: ApiResult<unknown>) => queue.push(result);
   beforeEach(() => {
     queue.length = 0;
     catalogue = [];
+    saving = Promise.resolve();
     window.matchMedia = ((query: string) => ({
       matches: false,
       media: query,
@@ -59,13 +67,15 @@ describe('RelatedProductsCard', () => {
       removeEventListener: () => {},
     })) as unknown as typeof window.matchMedia;
     call.mockReset();
-    call.mockImplementation((_method, path) =>
-      Promise.resolve(
+    call.mockImplementation(async (method, path) => {
+      const result = await Promise.resolve(
         (path.startsWith('catalog/admin/products?')
           ? answer({ items: path.includes('ids=') ? [] : catalogue, total: catalogue.length })
           : queue.shift()) as never,
-      ),
-    );
+      );
+      if (method === 'PUT') await saving;
+      return result;
+    });
   });
   afterEach(cleanup);
 
@@ -88,16 +98,12 @@ describe('RelatedProductsCard', () => {
     show();
     await screen.findByText('Bread');
     next(answer(view([link(B, 'Butter'), link(A, 'Bread')])));
-    // Butter's first button is Up.
-    const butter = screen.getByText('Butter').closest('li') as HTMLElement;
-    fireEvent.click(within(butter).getAllByRole('button')[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Move Butter up' }));
     await waitFor(() => expect(puts()).toHaveLength(1));
     expect(puts()[0]).toEqual(['PUT', PATH, { linkedProductIds: [B, A] }, 'csrf']);
     await screen.findByText('Saved.');
     next(answer(view([link(B, 'Butter')])));
-    const bread = screen.getByText('Bread').closest('li') as HTMLElement;
-    const buttons = within(bread).getAllByRole('button');
-    fireEvent.click(buttons[buttons.length - 1]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Bread' }));
     await waitFor(() => expect(puts()).toHaveLength(2));
     expect(puts()[1]?.[2]).toEqual({ linkedProductIds: [B] });
     await waitFor(() => expect(screen.queryByText('Bread')).toBeNull());
@@ -126,6 +132,8 @@ describe('RelatedProductsCard', () => {
     expect(puts()).toHaveLength(0);
     next(answer(view([link(C, 'Draft cheese'), link(B, 'Butter')])));
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    // A browser drops the focus of a button that is switched off; jsdom keeps it.
+    (document.activeElement as HTMLElement).blur();
     // The picks stay on screen while they are saved.
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     await screen.findByText('Saved.');
@@ -133,6 +141,75 @@ describe('RelatedProductsCard', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('combobox', { name: 'Add to Picked products' }),
     );
+  });
+
+  it('gives the focus back to the row in use after each save: a dropped handle, a pressed button', async () => {
+    // Rows of 50 px one under the other, for the drag to measure.
+    const rects = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function rect(this: HTMLElement) {
+        const row = this.closest('li');
+        const at = row === null ? 0 : [...row.parentElement!.children].indexOf(row);
+        return new DOMRect(0, at * 50, 300, 50);
+      });
+    // A browser drops the focus of a button that is switched off; jsdom keeps it.
+    const dropFocus = () => (document.activeElement as HTMLElement).blur();
+    const listed = [link(A, 'Bread'), link(B, 'Butter')];
+    next(answer(view(listed)));
+    show();
+    await screen.findByText('Bread');
+    const handle = screen.getByRole('button', { name: /^Drag Bread/ });
+    handle.focus();
+    const pause = () => act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    fireEvent.keyDown(handle, { code: 'Space' });
+    await pause();
+    fireEvent.keyDown(document, { code: 'ArrowDown' });
+    await pause();
+    next(answer(view([...listed].reverse())));
+    let release = holdSave();
+    fireEvent.keyDown(document, { code: 'Space' });
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    dropFocus();
+    release();
+    expect(puts()[0]?.[2]).toEqual({ linkedProductIds: [B, A] });
+    await screen.findByText('Saved.');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Drag Bread/ }));
+
+    catalogue = [found(C, 'Draft cheese')];
+    await openPicker();
+    fireEvent.click(screen.getByRole('option', { name: /Draft cheese/ }));
+    const remove = screen.getByRole('button', { name: 'Remove Butter' });
+    fireEvent.mouseDown(remove);
+    remove.focus();
+    fireEvent.mouseUp(remove);
+    next(answer(view([link(A, 'Bread'), link(C, 'Draft cheese')])));
+    release = holdSave();
+    fireEvent.click(remove);
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    dropFocus();
+    release();
+    expect(puts()[1]?.[2]).toEqual({ linkedProductIds: [A, C] });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove Bread' })),
+    );
+    rects.mockRestore();
+  });
+
+  it('leaves the focus with someone who moved on while the last removal is saved', async () => {
+    next(answer(view([link(A, 'Bread')])));
+    show();
+    const remove = await screen.findByRole('button', { name: 'Remove Bread' });
+    const other = document.body.appendChild(document.createElement('input'));
+    remove.focus();
+    next(answer(view([])));
+    const release = holdSave();
+    fireEvent.click(remove);
+    await waitFor(() => expect(puts()).toHaveLength(1));
+    other.focus();
+    release();
+    await screen.findByText('Saved.');
+    expect(document.activeElement).toBe(other);
+    other.remove();
   });
 
   it('never offers the product itself, and explains a refused add', async () => {
@@ -161,9 +238,7 @@ describe('RelatedProductsCard', () => {
     await screen.findByText('Bread');
     next({ ok: false, failure: { status: 409, code: 'conflict.retry' } });
     next(answer(view([link(C, 'Cheese')])));
-    const bread = screen.getByText('Bread').closest('li') as HTMLElement;
-    const buttons = within(bread).getAllByRole('button');
-    fireEvent.click(buttons[buttons.length - 1]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Bread' }));
     await screen.findByText(/Someone else changed this list meanwhile/);
     await screen.findByText('Cheese');
     expect(screen.queryByText('Loading related products…')).toBeNull();

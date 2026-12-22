@@ -1433,6 +1433,14 @@ describe('relay of the brands list', () => {
     expect(upstream.mock.calls[0]?.[0]).toBe(
       'http://api.test/catalog/admin/brands?status=draft&originCountry=NZ&q=Halal+Co&page=2&pageSize=50&paging=pages&sort=name&direction=asc',
     );
+    const byIds = upstreamOk();
+    const ids = (count: number) =>
+      Array.from({ length: count }, () => '0190a000-0000-7000-8000-000000000001').join(',');
+    await relay(config, get(`?ids=${ids(100)}`), path, byIds);
+    await relay(config, get(`?ids=${ids(101)}`), path, byIds);
+    expect(byIds.mock.calls.map(([url]) => new URL(url as string).searchParams.get('ids'))).toEqual(
+      [ids(100), null],
+    );
     const refused = upstreamOk();
     await relay(config, get(`?q=a%0Ab&search=${'x'.repeat(101)}&status=active`), path, refused);
     expect(refused.mock.calls[0]?.[0]).toBe('http://api.test/catalog/admin/brands?status=active');
