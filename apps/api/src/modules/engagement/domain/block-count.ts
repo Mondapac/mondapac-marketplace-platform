@@ -92,7 +92,7 @@ export function readBlockEvents(
   return fields.length > 0 ? { ok: false, fields } : { ok: true, events: kept };
 }
 
-function idOf<K extends string>(
+export function idOf<K extends string>(
   value: unknown,
   path: string,
   fields: BlockFieldProblem[],
@@ -188,7 +188,11 @@ export const MIN_STATS_YEAR = 2000;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-function dayOf(value: unknown, path: string, fields: BlockFieldProblem[]) {
+export function dayOf(
+  value: unknown,
+  path: string,
+  fields: BlockFieldProblem[],
+): Temporal.PlainDate | null {
   if (value === undefined) {
     fields.push({ path, code: 'required' });
     return null;

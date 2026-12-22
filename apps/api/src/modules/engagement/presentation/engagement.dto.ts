@@ -1,7 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { BLOCK_EVENT_TYPES, MAX_BLOCK_EVENTS, MAX_STATS_DAYS } from '../domain/block-count';
+import {
+  MAX_SHOWCASE_EVENTS,
+  MAX_SHOWCASE_STATS_DAYS,
+  MAX_SHOWCASES_PER_REQUEST,
+  SHOWCASE_EVENT_TYPES,
+} from '../domain/showcase-count';
 import { BEHAVIOUR_KINDS, MAX_SEARCH_QUERY_LENGTH } from '../domain/behaviour-event';
 import type { BlockStatsView } from '../application/use-cases/view-block-stats.use-case';
+import type { ShowcaseStatsView } from '../application/use-cases/view-showcase-stats.use-case';
 import type { PersonalizationView } from '../application/use-cases/view-personalization.use-case';
 import type { MyStoresPage } from '../application/use-cases/list-my-stores.use-case';
 import type { FollowState } from '../application/use-cases/view-store-follow.use-case';
@@ -130,6 +137,67 @@ export const pageBlockStatsBody = (view: BlockStatsView): PageBlockStatsBody => 
     impressions: block.impressions,
     clicks: block.clicks,
     days: block.days.map((d) => ({
+      day: d.day.toString(),
+      impressions: d.impressions,
+      clicks: d.clicks,
+    })),
+  })),
+});
+
+export class ShowcaseEventRequest {
+  @ApiProperty({ format: 'uuid', description: 'The showcase (CMS > Showcases) that was shown.' })
+  showcaseId!: string;
+  @ApiProperty({ enum: SHOWCASE_EVENT_TYPES })
+  type!: string;
+}
+
+export class ShowcaseEventsRequest {
+  @ApiProperty({
+    type: [ShowcaseEventRequest],
+    minItems: 1,
+    maxItems: MAX_SHOWCASE_EVENTS,
+    description: `Identical events of one request count once; at most ${MAX_SHOWCASES_PER_REQUEST} showcases.`,
+  })
+  events!: ShowcaseEventRequest[];
+}
+
+export class ShowcaseStatsBody {
+  @ApiProperty({ format: 'uuid' })
+  showcaseId!: string;
+  @ApiProperty({ description: 'Times shown over the span.' })
+  impressions!: number;
+  @ApiProperty({ description: 'Times clicked over the span.' })
+  clicks!: number;
+  @ApiProperty({ type: [BlockDayBody], description: 'Only the days that have a count, in order.' })
+  days!: BlockDayBody[];
+}
+
+export class ShowcaseStatsListBody {
+  @ApiProperty({ format: 'date' })
+  from!: string;
+  @ApiProperty({
+    format: 'date',
+    description: `At most ${MAX_SHOWCASE_STATS_DAYS} days after from.`,
+  })
+  to!: string;
+  @ApiProperty({ description: 'true: the span holds more rows than one read loads.' })
+  truncated!: boolean;
+  @ApiProperty({
+    type: [ShowcaseStatsBody],
+    description: 'One entry per asked showcase, in the order asked; zeros when it has no count.',
+  })
+  showcases!: ShowcaseStatsBody[];
+}
+
+export const showcaseStatsListBody = (view: ShowcaseStatsView): ShowcaseStatsListBody => ({
+  from: view.from.toString(),
+  to: view.to.toString(),
+  truncated: view.truncated,
+  showcases: view.showcases.map((entry) => ({
+    showcaseId: entry.showcaseId,
+    impressions: entry.impressions,
+    clicks: entry.clicks,
+    days: entry.days.map((d) => ({
       day: d.day.toString(),
       impressions: d.impressions,
       clicks: d.clicks,

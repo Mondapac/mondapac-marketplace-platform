@@ -1,5 +1,7 @@
 import type { Id } from '@mondapac/shared-kernel';
 import {
+  CATEGORY_PLACE_MAX,
+  planPlace,
   canDiscard,
   isCategorySlug,
   levelOf,
@@ -318,6 +320,49 @@ describe('planReorder', () => {
     expect(planReorder(nodes, nodes[4]!, 'down')).toEqual({
       ok: false,
       error: { code: 'category.reorder-edge' },
+    });
+  });
+});
+
+describe('planPlace', () => {
+  const nodes = [
+    node(1, null),
+    node(2, 1, { position: 0 }),
+    node(3, 1, { position: 4, status: 'hidden' }),
+    node(4, 1, { position: 5, status: 'archived' }),
+    node(5, 1, { position: 7 }),
+  ];
+  it('moves to a place among live siblings, reusing the positions of the shifted part', () => {
+    const plan = planPlace(nodes, nodes[4]!, 0);
+    expect(plan.ok && plan.value.after).toEqual([nodes[4]!.id, nodes[1]!.id, nodes[2]!.id]);
+    expect(plan.ok && plan.value.positions).toEqual([0, 4, 7]);
+    expect(plan.ok && plan.value.moves.map((m) => [m.category.id, m.to])).toEqual([
+      [nodes[4]!.id, 0],
+      [nodes[1]!.id, 4],
+      [nodes[2]!.id, 7],
+    ]);
+  });
+  it('refuses the same place, a place out of range and a retired category', () => {
+    expect(planPlace(nodes, nodes[1]!, 0)).toEqual({
+      ok: false,
+      error: { code: 'category.move-unchanged' },
+    });
+    expect(planPlace(nodes, nodes[1]!, 3)).toMatchObject({
+      ok: false,
+      error: { code: 'validation.failed' },
+    });
+    expect(planPlace(nodes, nodes[3]!, 0)).toEqual({
+      ok: false,
+      error: { code: 'category.not-editable' },
+    });
+  });
+  it('refuses more shifted siblings than a review can list', () => {
+    const many = Array.from({ length: CATEGORY_PLACE_MAX + 1 }, (_, n) =>
+      node(100 + n, 1, { position: n }),
+    );
+    expect(planPlace(many, many[CATEGORY_PLACE_MAX]!, 0)).toEqual({
+      ok: false,
+      error: { code: 'category.cascade-too-large', max: CATEGORY_PLACE_MAX },
     });
   });
 });

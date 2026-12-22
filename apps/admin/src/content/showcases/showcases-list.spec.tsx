@@ -79,8 +79,8 @@ describe('showcases list', () => {
     expect((await screen.findAllByText('Weekend specials')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Top brands').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: 'New showcase' }).length).toBeGreaterThan(0);
-    // The showcase page is not built yet (PR 2): no link leads to it.
-    expect(document.querySelector('a[href^="/content/showcases/"]')).toBeNull();
+    // The showcase page exists: each name leads to it.
+    expect(document.querySelector('a[href^="/content/showcases/"]')).not.toBeNull();
   });
 
   it('asks the showcases route for the list and the counts', async () => {

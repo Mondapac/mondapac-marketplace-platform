@@ -158,6 +158,7 @@ export class AdminProductBulkController {
   @ApiQuery({ name: 'scope', required: false })
   @ApiQuery({ name: 'status', required: false })
   @ApiQuery({ name: 'categoryId', required: false })
+  @ApiQuery({ name: 'includeSubcategories', required: false, enum: ['true', 'false'] })
   @ApiQuery({ name: 'typeCode', required: false })
   @ApiQuery({ name: 'sellerId', required: false })
   @ApiQuery({ name: 'brandId', required: false })
