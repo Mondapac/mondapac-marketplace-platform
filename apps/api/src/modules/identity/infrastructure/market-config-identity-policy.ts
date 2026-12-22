@@ -23,8 +23,13 @@ import type { ThrottleRule } from '../domain/throttle';
 export class MarketConfigIdentityPolicy implements IdentityMarketPolicy, LinkTargets {
   constructor(private readonly markets: MarketRegistry) {}
 
-  passwordRules(market: MarketContext): PasswordRules {
-    return this.markets.get(market.marketId).identity.password;
+  passwordRules(market: MarketContext, population: Population): PasswordRules {
+    const { minLength, maxLength, customerMinLength } = this.markets.get(market.marketId).identity
+      .password;
+    return {
+      minLength: population === 'customer' ? (customerMinLength ?? minLength) : minLength,
+      maxLength,
+    };
   }
 
   marketTimezone(market: MarketContext): string {

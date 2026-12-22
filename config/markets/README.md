@@ -44,7 +44,8 @@ while the assistant is off.
   of an origin is shared by every Market of the Region Stack; the request's Market chooses
   only the limit.
 - `identity`: the identity policy section (identity design 8.5 and 15). `password.minLength`
-  (at least 15) and `password.maxLength` (64 to 128), counted in code points after Unicode
+  (at least 15), the optional `password.customerMinLength` (at least 10 and at most
+  `minLength`; a lower minimum for customers only, 10 for AU) and `password.maxLength` (64 to 128), counted in code points after Unicode
   NFKC (identity design 6.5); `existingAccountNoticeHours` (1 to 168; 24 for AU), the least
   time between two "you already have an account" notices to one account (identity design 6.7).
   Slice 2 adds `sessions.customer` (`idleTimeoutMinutes` and `absoluteLifetimeMinutes`, idle at

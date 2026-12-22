@@ -161,7 +161,7 @@ export class StartAdminInvitationAcceptance extends UseCase<
         // invitation cannot probe the rules without bound. In-memory work only.
         const checked = checkNewPassword(
           input.password,
-          policy.passwordRules(market),
+          policy.passwordRules(market, 'admin'),
           { email: invitation.state.email!.normalized, displayName: displayName.value },
           (comparable) => this.deps.commonPasswords.isCommon(comparable),
         );

@@ -435,10 +435,20 @@ const identitySchema = z
         minLength: z.number().int().min(15).max(128),
         /** Code points after NFKC; at most 128, so the raw-input bound of 1024 bytes holds. */
         maxLength: z.number().int().min(64).max(128),
+        /**
+         * A lower minimum for customer passwords only; absent: `minLength`. Never below 10 (owner
+         * decision 2026-12-22, a recorded deviation from the 15 of SP 800-63B-4). Lowering the
+         * bound also needs MIN_LENGTH in scripts/generate-common-passwords.mjs and a new list.
+         */
+        customerMinLength: z.number().int().min(10).max(128).optional(),
       })
       .refine((password) => password.minLength <= password.maxLength, {
         message: 'minLength must not exceed maxLength',
         path: ['minLength'],
+      })
+      .refine(({ customerMinLength, minLength }) => (customerMinLength ?? minLength) <= minLength, {
+        message: 'customerMinLength must not exceed minLength',
+        path: ['customerMinLength'],
       }),
     /**
      * The "you already have an account" notice goes to one account at most once in this many

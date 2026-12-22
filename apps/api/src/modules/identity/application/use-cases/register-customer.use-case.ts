@@ -129,7 +129,7 @@ export class RegisterCustomer extends UseCase<
     // A customer has no display name, so only the email is compared (identity design 6.5).
     const checked = checkNewPassword(
       input.password,
-      policy.passwordRules(market),
+      policy.passwordRules(market, 'customer'),
       { email: email.value.normalized, displayName: null },
       (comparable) => this.deps.commonPasswords.isCommon(comparable),
     );

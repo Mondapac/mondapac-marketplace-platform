@@ -230,6 +230,26 @@ describe('loadMarketConfigs', () => {
       /identity\.password\.minLength/,
     ],
     [
+      'a customer password minimum below 10',
+      {
+        identity: {
+          ...IDENTITY,
+          password: { minLength: 15, maxLength: 128, customerMinLength: 9 },
+        },
+      },
+      /identity\.password\.customerMinLength/,
+    ],
+    [
+      'a customer password minimum above the minimum',
+      {
+        identity: {
+          ...IDENTITY,
+          password: { minLength: 15, maxLength: 128, customerMinLength: 16 },
+        },
+      },
+      /customerMinLength must not exceed minLength/,
+    ],
+    [
       'a password maximum above 128',
       { identity: { ...IDENTITY, password: { minLength: 15, maxLength: 1024 } } },
       /identity\.password\.maxLength/,

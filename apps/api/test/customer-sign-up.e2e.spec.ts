@@ -307,22 +307,22 @@ describe('POST /identity/customer/sign-up (integration)', () => {
     expect(state.hashed).toBe(0);
   });
 
-  // Sajad G1: the length boundaries of each Market over HTTP (AU 15..128, ZZ 16..100), and the
+  // Sajad G1: the length boundaries of each Market over HTTP (AU customers 10..128, ZZ 16..100), and the
   // 1024-byte bound of the raw input. The passwords are slices of a passphrase, so none is on
   // the common list.
   describe.each([
-    { code: 'AU', min: 15, max: 128 },
+    { code: 'AU', min: 10, max: 128 },
     { code: 'ZZ', min: 16, max: 100 },
   ])('password length boundaries in $code', ({ code, min, max }) => {
     const ofLength = (length: number) =>
-      'lantern harbour biscuit quietly folding maps '.repeat(30).slice(0, length);
+      'quiet otter biscuit lantern folding maps '.repeat(30).slice(0, length);
     const LENGTH_REFUSED = {
       statusCode: 400,
       code: 'password.rejected',
       details: { rule: 'length' },
     };
 
-    it.each([14, 15, 16, 100, 101, 128, 129])('%i characters', async (length) => {
+    it.each([9, 10, 11, 15, 16, 100, 101, 128, 129])('%i characters', async (length) => {
       await boot();
 
       const response = await signUp(code, { email: 'len@example.com', password: ofLength(length) });
