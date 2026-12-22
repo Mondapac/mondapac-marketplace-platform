@@ -7,7 +7,11 @@ import messages from '../../../messages/en.json';
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
-import { ShowcaseTranslationsLine, languageStatus } from './showcase-translations.tsx';
+import {
+  ShowcaseTranslationsLine,
+  languageStatus,
+  type ShowcaseTranslationRow,
+} from './showcase-translations.tsx';
 
 const call = vi.mocked(callApi);
 const ID = '0190a000-0000-7000-8000-0000000000a1';
@@ -33,7 +37,13 @@ const LANGUAGES = {
     },
   ],
 };
-const row = (key: string, english: string, status: string, text: string | null, version = 0) => ({
+const row = (
+  key: string,
+  english: string,
+  status: ShowcaseTranslationRow['status'],
+  text: string | null,
+  version = 0,
+) => ({
   key: `${P}${key}`,
   english,
   status,
