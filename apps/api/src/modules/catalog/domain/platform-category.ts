@@ -4,7 +4,7 @@ import {
   CATEGORY_KEYWORDS_MAX,
   CATEGORY_SHORT_DESCRIPTION_MAX,
   isCategoryPlainText,
-} from './category-edit';
+} from './category-text';
 import type { Id, MarketId, PendingEvent, Result, Temporal } from '@mondapac/shared-kernel';
 import { PlatformCategoryCreated } from './events';
 

@@ -1,5 +1,12 @@
-import { err, ok, parsePlainText } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
+import {
+  CATEGORY_KEYWORD_MAX,
+  CATEGORY_KEYWORDS_MAX,
+  CATEGORY_NAME_MAX,
+  CATEGORY_SHORT_DESCRIPTION_MAX,
+  isCategoryPlainText,
+} from './category-text';
 import type { CategoryStatus } from './platform-category';
 
 // The pure rules of the category tree editor (categories package C3a; plan sections 4 and 8a).
@@ -8,10 +15,6 @@ import type { CategoryStatus } from './platform-category';
 
 export const CATEGORY_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const LOCALE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2}|-[0-9]{3})?$/;
-export const CATEGORY_NAME_MAX = 120;
-export const CATEGORY_SHORT_DESCRIPTION_MAX = 300;
-export const CATEGORY_KEYWORDS_MAX = 20;
-export const CATEGORY_KEYWORD_MAX = 40;
 export const CATEGORY_SEO_TITLE_MAX = 60;
 export const CATEGORY_SEO_DESCRIPTION_MAX = 160;
 /** The most categories one Hide or Show may touch in one unit. */
@@ -78,7 +81,6 @@ export type CategoryEditRefusal =
 const invalid = (path: string, code: string): Result<never, CategoryEditRefusal> =>
   err({ code: 'validation.failed', fields: [{ path, code }] });
 
-const CONTROL = /[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
 /**
  * The search-result fields and the slug are English (decision 14), so they must be written in the
  * Latin script: a letter of any other script is refused. Digits, punctuation, symbols and spaces
@@ -87,20 +89,6 @@ const CONTROL = /[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
 const NON_ENGLISH = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
 /** The locale whose vocabulary checks the search-result fields and the slug. */
 export const SEARCH_TEXT_LOCALE = 'en';
-
-const lengthOf = (value: string): number => [...value].length;
-
-/** One line of plain text of 1 to `max` characters, with no outer space and no hidden character. */
-export function isCategoryPlainText(value: unknown, max: number): value is string {
-  return (
-    typeof value === 'string' &&
-    value === value.trim() &&
-    lengthOf(value) >= 1 &&
-    lengthOf(value) <= max &&
-    !CONTROL.test(value) &&
-    parsePlainText(value).ok
-  );
-}
 
 /** A slug of the address: lower-case words with single hyphens, 2 to 80 characters. */
 export const isCategorySlug = (value: unknown): value is string =>

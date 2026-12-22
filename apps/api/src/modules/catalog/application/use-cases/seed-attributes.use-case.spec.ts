@@ -255,12 +255,10 @@ describe.each(TEST_MARKETS)('SeedAttributes in market %s', (code) => {
     );
     const definitions: AttributeDefinition[] = [];
     const families: AttributeFamily[] = [];
-    const { addDefinition, addFamily } = s.attributes;
-    s.attributes.addDefinition = (m, d) => (
-      definitions.push(d),
-      addDefinition.call(s.attributes, m, d)
-    );
-    s.attributes.addFamily = (m, f) => (families.push(f), addFamily.call(s.attributes, m, f));
+    const addDefinition = s.attributes.addDefinition.bind(s.attributes);
+    const addFamily = s.attributes.addFamily.bind(s.attributes);
+    s.attributes.addDefinition = (m, d) => (definitions.push(d), addDefinition(m, d));
+    s.attributes.addFamily = (m, f) => (families.push(f), addFamily(m, f));
 
     await expect(s.useCase.execute(system(), {})).resolves.toMatchObject({ ok: true });
     expect(definitions.map((d) => d.state.display.canBeFilter)).toEqual([false, false, true]);
