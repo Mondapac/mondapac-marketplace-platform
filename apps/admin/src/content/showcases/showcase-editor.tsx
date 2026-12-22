@@ -4,6 +4,7 @@ import {
   BackLink,
   Banner,
   Button,
+  IconChoiceGrid,
   Menu,
   PageHeader,
   Select,
@@ -12,6 +13,7 @@ import {
   toast,
   type MenuItem,
 } from '@mondapac/ui';
+import { ShowcaseGlyph } from '@mondapac/ui/showcase-icons';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -492,11 +494,17 @@ export function ShowcaseEditor({
               }
               csrfToken={csrfToken}
             />
-            <Select
-              label={t('icon')}
+            <IconChoiceGrid
+              legend={t('icon')}
+              name="showcase-icon"
               value={form.icon}
-              options={SHOWCASE_ICONS.map((value) => ({ value, label: t(`icons.${value}`) }))}
-              onChange={(event) => change({ icon: event.target.value })}
+              help={t('icon-help')}
+              options={SHOWCASE_ICONS.map((value) => ({
+                value,
+                label: t(`icons.${value}`),
+                ...(value === 'none' ? {} : { glyph: <ShowcaseGlyph name={value} /> }),
+              }))}
+              onChange={(value) => change({ icon: value })}
             />
             <Select
               label={t('show-all')}

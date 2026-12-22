@@ -81,7 +81,7 @@ const detail: ShowcaseDetail = {
 const editorConfig = {
   title: 'Weekend deals',
   subtitle: null,
-  icon: 'flame' as const,
+  icon: 'gift' as const,
   showAll: { kind: 'auto' as const },
   source: { kind: 'specials' },
   filters: { specialsOnly: true, inStockOnly: true },

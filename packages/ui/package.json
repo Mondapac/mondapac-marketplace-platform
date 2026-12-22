@@ -7,6 +7,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./showcase-icons": "./src/showcase-icons/showcase-icons.tsx",
     "./navigation-progress": "./src/loading/navigation-progress.tsx",
     "./styles.css": "./src/styles.css"
   },

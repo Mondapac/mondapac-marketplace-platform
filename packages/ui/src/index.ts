@@ -132,6 +132,11 @@ export {
   type SegmentedOption,
 } from './form/segmented-control.tsx';
 export { ChoiceChips, type ChoiceChipOption, type ChoiceChipsProps } from './form/choice-chips.tsx';
+export {
+  IconChoiceGrid,
+  type IconChoiceGridProps,
+  type IconChoiceOption,
+} from './form/icon-choice-grid.tsx';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './form/radio-group.tsx';
 export { ActionRow, type ActionRowProps } from './form/action-row.tsx';
 export { FieldAction, type FieldActionProps } from './form/field-action.tsx';

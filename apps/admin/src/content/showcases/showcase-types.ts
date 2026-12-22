@@ -1,3 +1,4 @@
+import { SHOWCASE_ICON_KEYS } from '@mondapac/ui/showcase-icons';
 import type { ShowcaseRecurrence } from './showcase-recurrence.ts';
 // The showcases as the admin panel reads them (apps/api storefront module:
 // admin-showcase.controller.ts, showcase.dto.ts and domain/showcases.ts). The permission keys,
@@ -93,7 +94,8 @@ export interface ShowcaseVersion {
 
 export const RANK_WINDOWS = ['24h', '7d', '30d'] as const;
 export type RankWindow = (typeof RANK_WINDOWS)[number];
-export const SHOWCASE_ICONS = ['none', 'flame', 'percent', 'star', 'new', 'brand'] as const;
+/** "none" plus the catalogue the storefront draws (packages/ui showcase-icons). */
+export const SHOWCASE_ICONS = ['none', ...SHOWCASE_ICON_KEYS] as const;
 export const SHOWCASE_ORDERS = ['source', 'ending-soonest', 'cheapest', 'newest'] as const;
 export const COLOUR_PRESETS = ['plain', 'framed', 'soft', 'brand', 'deal', 'dark'] as const;
 export const CARD_SIZES = ['regular', 'compact'] as const;

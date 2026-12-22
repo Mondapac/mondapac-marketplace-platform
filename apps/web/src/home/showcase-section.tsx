@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { formatMoney } from '../format/money.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
 import { Icon } from '../icons/icon.tsx';
+import { ShowcaseGlyph } from '@mondapac/ui/showcase-icons';
 import type { CSSProperties } from 'react';
 import type { ShowcaseCard, ShowcaseTile, ShowcaseView } from '../storefront/types.ts';
 import { BrandLogo } from '../brands/brand-pictures.tsx';
@@ -73,7 +74,7 @@ export function ShowcaseSection({ view }: { readonly view: ShowcaseView }) {
   const head = (
     <div className="sc-head">
       <div className="sc-title">
-        {view.icon === undefined ? null : <Icon name={view.icon} />}
+        {view.icon === undefined ? null : <ShowcaseGlyph name={view.icon} className="ico" />}
         <h2 id={headingId}>{title}</h2>
       </div>
       {view.subtitle === undefined ? null : <p className="sc-sub">{view.subtitle}</p>}

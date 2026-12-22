@@ -92,6 +92,16 @@ describe('showcase settings', () => {
     ]);
   });
 
+  it('takes the icons of the picker, keeps the old keys, and refuses any other name', () => {
+    for (const icon of ['flame', 'percent', 'star', 'new', 'brand', 'gift', 'spices', 'none']) {
+      expect(problemsOf('product', product({ icon }))).toEqual([]);
+    }
+    expect(configOf('product', product({ icon: 'gift' })).icon).toBe('gift');
+    for (const icon of ['bolt', 'Flame', '', 7, null]) {
+      expect(problemsOf('product', product({ icon })).length).toBeGreaterThan(0);
+    }
+  });
+
   it('shows rank numbers only for products really sold in a window', () => {
     expect(problemsOf('product', product({ layout: 'ranked-list' }))).toEqual([]);
     expect(
