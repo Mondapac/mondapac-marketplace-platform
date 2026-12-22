@@ -24,6 +24,8 @@ export interface AdminCategoryDetailRecord {
   readonly imageId: string | null;
   /** The category whose Hide cascaded to this one; null when hidden on its own or not hidden. */
   readonly hiddenById: Id<'Category'> | null;
+  /** Who created it: only an admin-created category can be discarded. */
+  readonly createdByKind: 'seed' | 'admin';
 }
 
 /** The facts the counts are built from, and whether the read finished inside its time bound. */

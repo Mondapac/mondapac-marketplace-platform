@@ -13,6 +13,7 @@ import type {
   SortDirection,
 } from '../application/ports/admin-products.reader';
 import { productWithWarnedPhoto } from './photo-attention.where';
+import { categorySubtreeIds } from '../domain/category-admin-tree';
 import type { ProductScope, ProductStatus } from '../domain/product';
 import type { TopicStatus } from '../domain/topic';
 
@@ -38,12 +39,18 @@ const viaShownRevision = (
   ],
 });
 
+/** The most category ids one subtree filter names: a whole Market tree is far below it. */
+const SUBTREE_MAX = 10_000;
+
 function whereOf(
   market: MarketContext,
   filter: AdminProductsFilter,
+  categoryIds: readonly string[] | null,
 ): Prisma.CatalogProductWhereInput {
   const and: Prisma.CatalogProductWhereInput[] = [];
-  if (filter.categoryId !== null) {
+  if (categoryIds !== null) {
+    and.push(viaShownRevision({ categories: { some: { categoryId: { in: [...categoryIds] } } } }));
+  } else if (filter.categoryId !== null) {
     and.push(viaShownRevision({ categories: { some: { categoryId: filter.categoryId } } }));
   }
   // The photo condition holds published, not paused products only: on another tab it matches none.
@@ -87,14 +94,40 @@ interface Picked {
 export class PrismaAdminProductsReader implements AdminProductsReader {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * The category ids a subtree filter names (the category, everything under it and what was merged
+   * into it), read in the caller's unit; null for an exact or no category filter.
+   */
+  async #subtree(market: MarketContext, filter: AdminProductsFilter): Promise<string[] | null> {
+    if (filter.categoryId === null || !filter.includeSubcategories) return null;
+    const edges = await this.prisma.tx(market).catalogPlatformCategory.findMany({
+      where: { marketId: market.marketId },
+      select: { id: true, parentId: true, mergedIntoId: true },
+      take: SUBTREE_MAX,
+    });
+    return categorySubtreeIds(edges, filter.categoryId);
+  }
+
+  async #where(
+    market: MarketContext,
+    filter: AdminProductsFilter,
+  ): Promise<Prisma.CatalogProductWhereInput> {
+    return whereOf(market, filter, await this.#subtree(market, filter));
+  }
+
   async counts(
     market: MarketContext,
     filters: readonly AdminProductsFilter[],
   ): Promise<readonly number[]> {
     const tx = this.prisma.tx(market);
     const counts: number[] = [];
+    // The tabs share one selector: the subtree is read once per category asked.
+    const subtrees = new Map<string, Promise<string[] | null>>();
     for (const filter of filters) {
-      counts.push(await tx.catalogProduct.count({ where: whereOf(market, filter) }));
+      const key = `${filter.categoryId ?? ''}/${filter.includeSubcategories}`;
+      if (!subtrees.has(key)) subtrees.set(key, this.#subtree(market, filter));
+      const where = whereOf(market, filter, await subtrees.get(key)!);
+      counts.push(await tx.catalogProduct.count({ where }));
     }
     return counts;
   }
@@ -104,8 +137,9 @@ export class PrismaAdminProductsReader implements AdminProductsReader {
     filter: AdminProductsFilter,
     limit: number,
   ): Promise<readonly Id<'Product'>[]> {
+    const where = await this.#where(market, filter);
     const rows = await this.prisma.tx(market).catalogProduct.findMany({
-      where: whereOf(market, filter),
+      where,
       select: { id: true },
       orderBy: [{ lastChangedAt: 'desc' }, { id: 'desc' }],
       take: limit,
@@ -188,7 +222,7 @@ export class PrismaAdminProductsReader implements AdminProductsReader {
     page: { readonly offset: number; readonly limit: number },
   ): Promise<AdminProductsPageResult> {
     const tx = this.prisma.tx(market);
-    const where = whereOf(market, filter);
+    const where = await this.#where(market, filter);
     const { direction } = order;
     let picked: Picked[];
     if (order.sort === 'name') {

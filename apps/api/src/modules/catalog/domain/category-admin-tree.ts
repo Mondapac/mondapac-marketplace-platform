@@ -253,3 +253,41 @@ export function categoryImpact(
   for (const node of nodes) if (node.id !== id && chainOf(node.id).includes(id)) descendants += 1;
   return { products, directProducts, offers, listedOffers, offersWithActiveTag, descendants };
 }
+
+/** A category as the subtree read needs it: its parent and, when merged, where it went. */
+export interface SubtreeEdge {
+  readonly id: string;
+  readonly parentId: string | null;
+  readonly mergedIntoId: string | null;
+}
+
+/**
+ * A category and everything under it, at any depth and in any status, plus every category merged
+ * into one of those (directly or along a chain): the products naming any of them belong to the
+ * subtree (category editor design section 4, the products filter with subcategories). The root
+ * first; empty when the root is unknown.
+ */
+export function categorySubtreeIds(edges: readonly SubtreeEdge[], rootId: string): string[] {
+  if (!edges.some((edge) => edge.id === rootId)) return [];
+  const children = new Map<string, string[]>();
+  const mergedFrom = new Map<string, string[]>();
+  for (const edge of edges) {
+    if (edge.parentId !== null) {
+      children.set(edge.parentId, [...(children.get(edge.parentId) ?? []), edge.id]);
+    }
+    if (edge.mergedIntoId !== null) {
+      mergedFrom.set(edge.mergedIntoId, [...(mergedFrom.get(edge.mergedIntoId) ?? []), edge.id]);
+    }
+  }
+  const found = new Set<string>([rootId]);
+  const queue = [rootId];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    for (const next of [...(children.get(id) ?? []), ...(mergedFrom.get(id) ?? [])]) {
+      if (found.has(next)) continue;
+      found.add(next);
+      queue.push(next);
+    }
+  }
+  return [...found];
+}

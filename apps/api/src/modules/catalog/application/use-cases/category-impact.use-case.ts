@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { categoryImpact, type CategoryImpactCounts } from '../../domain/category-admin-tree';
@@ -11,9 +11,21 @@ import {
   categoryIdOf,
   closedInput,
   invalid,
+  type CategoryActionProbes,
   type ValidationFailure,
 } from '../categories/category-admin-views';
-import { featureSetChanges } from '../../domain/category-restructure';
+import {
+  featureSetChanges,
+  planArchive,
+  planMerge,
+  planMove,
+} from '../../domain/category-restructure';
+import {
+  clearRestructure,
+  type CategoryRestructureFailure,
+  type RestructureCheckDependencies,
+  type RestructureSpec,
+} from '../categories/category-restructure';
 import type { AdminCategoryReader } from '../ports/admin-category.reader';
 import type { CategoryAttributeLinkStore } from '../ports/category-attribute-link.store';
 
@@ -36,6 +48,21 @@ export interface CategoryImpactOutput extends CategoryImpactCounts {
    * amendments, C4). "At least" too when `complete` is false.
    */
   readonly featureSetChanges?: number;
+  /**
+   * What would refuse the change now, as the change itself checks it before writing (category
+   * editor design section 6): the plan on the tree (subcategories, depth, sibling names, products
+   * on an upper level, the only category of a product, too many products) and the certificate rules
+   * that name a category it retires. Given for an archive and for a move or merge with a target,
+   * to a holder of `catalog.category-tree.restructure`; empty when nothing refuses it. Not bound by
+   * the 10 seconds of the counts: it is the change's own check. Advisory: the change checks again.
+   */
+  readonly blockers?: readonly ImpactBlocker[];
+}
+
+/** One reason a change would be refused: the refusal code of the change and its numbers. */
+export interface ImpactBlocker {
+  readonly code: string;
+  readonly details?: Readonly<Record<string, unknown>>;
 }
 
 export type CategoryImpactFailure =
@@ -49,6 +76,27 @@ export interface CategoryImpactDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly adminCategoryReader: AdminCategoryReader;
   readonly linkStore: Pick<CategoryAttributeLinkStore, 'all'>;
+  /** The reads and the certificate check a change runs before its unit (it writes nothing). */
+  readonly store: RestructureCheckDependencies['store'];
+  readonly restructure: RestructureCheckDependencies['restructure'];
+  readonly policy: RestructureCheckDependencies['policy'];
+  readonly retirement: RestructureCheckDependencies['retirement'];
+  /**
+   * Whether the caller holds `catalog.category-tree.restructure`: only who may run the change is
+   * told what blocks it (the certificate type codes of a rule are not for a viewer).
+   */
+  readonly categoryProbes: Pick<CategoryActionProbes, 'restructure'>;
+}
+
+/** The refusals a blocker never reports: they are about the request, not the change. */
+const NOT_BLOCKERS = new Set(['category.not-found', 'validation.failed', 'access.denied']);
+
+/** A refusal of the plan or of the certificate check as a blocker: its code and its numbers. */
+function blockerOf(failure: CategoryRestructureFailure): ImpactBlocker {
+  // The tree or the certificate check could not be read: the change would fail closed too.
+  if (failure.code === 'access.unavailable') return { code: 'category.check-unavailable' };
+  const { code, ...details } = failure as { code: string } & Record<string, unknown>;
+  return Object.keys(details).length === 0 ? { code } : { code, details };
 }
 
 /**
@@ -139,30 +187,64 @@ export class CategoryImpact extends UseCase<
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
     if (read.value === null) return err({ code: 'category.not-found' });
+    let answer: CategoryImpactOutput;
     try {
       const { nodes, counted, links } = read.value;
       const counts = categoryImpact(nodes, id.value, counted.facts);
       if (target === null || links === null || action === 'archive') {
-        return ok({ ...counts, action, complete: counted.complete });
+        answer = { ...counts, action, complete: counted.complete };
+      } else {
+        if (target.id !== null && !nodes.some((node) => node.id === target.id)) {
+          return err({ code: 'category.not-found' });
+        }
+        const families = new Map(links.map((link) => [link.categoryId as string, link.familyId]));
+        const changes = featureSetChanges(
+          nodes,
+          id.value,
+          action,
+          target.id,
+          (categoryId) => families.get(categoryId),
+          counted.facts,
+        );
+        answer = { ...counts, action, complete: counted.complete, featureSetChanges: changes };
       }
-      if (target.id !== null && !nodes.some((node) => node.id === target.id)) {
-        return err({ code: 'category.not-found' });
-      }
-      const families = new Map(links.map((link) => [link.categoryId as string, link.familyId]));
-      const changes = featureSetChanges(
-        nodes,
-        id.value,
-        action,
-        target.id,
-        (categoryId) => families.get(categoryId),
-        counted.facts,
-      );
-      return ok({ ...counts, action, complete: counted.complete, featureSetChanges: changes });
     } catch (error) {
       if (error instanceof CategoryTreeUnavailableError) {
         return err({ code: 'catalog.categories-unavailable' });
       }
       throw error;
     }
+    if (action !== 'archive' && target === null) return ok(answer);
+    // A viewer sees the counts; the blockers are for who may make the change.
+    const mayRestructure = await this.deps.categoryProbes.restructure.execute(context, {});
+    if (!mayRestructure.ok) return ok(answer);
+    // The checks the change runs before its unit, with no unit open (the certificate check opens
+    // its own): the first refusal is the blocker, as the change would answer it.
+    const blockers = await this.#blockers(context, id.value, action, target?.id ?? null);
+    return ok({ ...answer, blockers });
+  }
+
+  async #blockers(
+    context: CallContext,
+    categoryId: Id<'Category'>,
+    action: CategoryImpactAction,
+    targetId: string | null,
+  ): Promise<readonly ImpactBlocker[]> {
+    const maxDepth = this.deps.policy.maxCategoryDepth(context.market);
+    const target = targetId as Id<'Category'> | null;
+    const plan: RestructureSpec['plan'] =
+      action === 'archive'
+        ? (nodes, node, read) => planArchive(nodes, node, read.archiveProducts)
+        : action === 'move'
+          ? (nodes, node, read) => planMove(nodes, node, target, maxDepth, read.directProducts)
+          : (nodes, node, read) =>
+              planMerge(nodes, node, target as Id<'Category'>, maxDepth, read.directProducts);
+    const cleared = await clearRestructure(this.deps, context, {
+      targetId: categoryId,
+      kind: action,
+      plan,
+    });
+    if (cleared.ok || NOT_BLOCKERS.has(cleared.error.code)) return [];
+    return [blockerOf(cleared.error)];
   }
 }

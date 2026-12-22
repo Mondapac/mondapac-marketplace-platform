@@ -158,6 +158,22 @@ export class MemoryCategoryEditStore implements CategoryEditStore {
     this.rows.set(b.id, { ...second, position: first.position });
     return Promise.resolve();
   }
+
+  setPositions(
+    _m: MarketContext,
+    moves: readonly { readonly category: EditableCategory; readonly to: number }[],
+  ) {
+    for (const { category } of moves) {
+      const row = this.rows.get(category.id)!;
+      if (row.position !== category.position) {
+        return Promise.reject(new StaleAggregateError('platform-category', category.id));
+      }
+    }
+    for (const { category, to } of moves) {
+      this.rows.set(category.id, { ...this.rows.get(category.id)!, position: to });
+    }
+    return Promise.resolve();
+  }
 }
 
 /** The tree version row in memory, with the guarded bump of the SQL repository. */

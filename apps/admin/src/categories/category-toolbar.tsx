@@ -146,6 +146,7 @@ export function CategoryToolbar({
   const denialCopy: Record<string, string> = {
     'access.acting-as-refused': t('restructure-reason-acting-as'),
     'category.not-active': t('restructure-reason-not-active'),
+    'category.not-editable': t('restructure-reason-not-active'),
   };
   const reasons = new Set<string>();
   for (const kind of ['move', 'merge', 'archive', 'move-products'] as const) {
