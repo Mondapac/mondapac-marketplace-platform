@@ -17,6 +17,7 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { RateLimit } from '../../../platform/rate-limit/rate-limit.decorator';
 import { recentViewsRequestOf } from '../../engagement';
 import { ListPersonalShowcaseGuest } from '../application/use-cases/list-personal-showcase-guest.use-case';
 import { ListPersonalShowcase } from '../application/use-cases/list-personal-showcase.use-case';
@@ -29,7 +30,8 @@ import { PersonalShowcasePageBody, showcaseBody } from './showcase.dto';
  * cookie; never a query or body field. The public `search/showcases` answer gives such a showcase
  * with no items; the buyer site asks here, only after the buyer accepted Personalization. Under
  * Global Privacy Control, with the customer's switch off, for a guest without
- * `Engagement-Consent: granted`, or with no views, `showcase` is null. `no-store`; never cached;
+ * `Engagement-Consent: granted`, or with no views, `showcase` is null. Rate class
+ * `public-showcases`, like the public read. `no-store`; never cached;
  * no cookie is set, extended or cleared; the cookie is never logged.
  */
 @ApiTags('search')
@@ -44,6 +46,8 @@ export class PersonalShowcaseController {
   ) {}
 
   @Get(':id/personal')
+  // Several uncached reads per call: the showcases read's own per-origin class (Hassan, PR 2045).
+  @RateLimit('public-showcases')
   @ReadsSession()
   @ApiOperation({
     summary: 'One personal showcase, filled for this shopper (customer or guest)',

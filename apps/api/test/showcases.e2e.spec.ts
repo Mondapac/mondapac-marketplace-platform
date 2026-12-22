@@ -6,6 +6,10 @@ import { ListShowcases } from '../src/modules/search/application/use-cases/list-
 import { PreviewShowcase } from '../src/modules/search/application/use-cases/preview-showcase.use-case';
 import { ListPersonalShowcase } from '../src/modules/search/application/use-cases/list-personal-showcase.use-case';
 import { ListPersonalShowcaseGuest } from '../src/modules/search/application/use-cases/list-personal-showcase-guest.use-case';
+import { Logger } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { RATE_LIMIT_CLASS } from '../src/platform/rate-limit/rate-limit.decorator';
+import { PersonalShowcaseController } from '../src/modules/search/presentation/personal-showcase.controller';
 import { createTestApp } from './support/test-app';
 import { TEST_MARKETS } from './support/test-config';
 
@@ -281,6 +285,14 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
       });
     });
 
+    it("is in the showcases read's own rate-limit class", () => {
+      const handler = Object.getOwnPropertyDescriptor(
+        PersonalShowcaseController.prototype,
+        'personal',
+      )?.value as () => unknown;
+      expect(new Reflector().get(RATE_LIMIT_CLASS, handler)).toBe('public-showcases');
+    });
+
     it('takes no query field: the shopper never comes from the request', async () => {
       const response = await get(`${PATH}?guestToken=x&accountId=y`);
 
@@ -294,11 +306,21 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
       next.personal = err({ code: 'validation.failed', fields: [{ path: 'id', code: 'format' }] });
       const invalid = await get('/search/showcases/x/personal');
       next.personal = err({ code: 'search.unavailable' });
-      const unavailable = await get(PATH);
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const unavailable = await get(PATH).set({
+        'engagement-consent': 'granted',
+        cookie: GUEST_COOKIE,
+      });
 
       expect(invalid.status).toBe(400);
       expect(unavailable.status).toBe(503);
       expect(unavailable.headers['cache-control']).toBe('no-store');
+      // The refusal is logged data-free: never the guest cookie or its token.
+      const logged = JSON.stringify(warn.mock.calls);
+      warn.mockRestore();
+      expect(logged).toContain('search.personal-showcase-refused');
+      expect(logged).not.toContain('g'.repeat(43));
+      expect(logged).not.toContain('engagement-guest');
     });
   });
 });

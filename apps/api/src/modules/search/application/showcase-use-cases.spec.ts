@@ -1124,6 +1124,9 @@ describe.each([
       definitions.live_ = [live(SHOWCASE_1, config({ source: { kind: 'for-you' } }))];
       views = { productIds: [], categoryIds: [CATEGORY, CERTIFIED] };
       expect(offersOf((await personal()) ?? undefined)).toEqual([offer(4), offer(2)]);
+      // Without the list of certified categories no category is safe: nothing is shown.
+      certified = null;
+      expect(await personal()).toBeNull();
     });
 
     it('shows nothing without views (no consent, Global Privacy Control, switch off), alike', async () => {
