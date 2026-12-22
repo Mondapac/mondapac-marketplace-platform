@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-related-products-co-viewed",
+  "area": "storefront",
+  "title": "Related products: viewers of this also viewed",
+  "desc": "A product page row of products other buyers viewed with this one. Needs a new aggregate co-view table (no buyer id) built from consented view events, and Hassan's privacy review.",
+  "src": "Related products design v2, section 12 (22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "When john asks for a co-view row and enough consented view data exists",
+  "prio": "پایین",
+  "status": "موکول"
+}

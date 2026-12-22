@@ -438,7 +438,12 @@ describe.each([
   it("takes only showcase ids (at most 8), the page category and the buyer's language", () => {
     expect(parseShowcasesQuery({ ids: `${SHOWCASE_1},${SHOWCASE_2}` })).toEqual({
       ok: true,
-      value: { showcaseIds: [SHOWCASE_1, SHOWCASE_2], pageCategoryId: null, language: null },
+      value: {
+        showcaseIds: [SHOWCASE_1, SHOWCASE_2],
+        pageCategoryId: null,
+        excludeProductId: null,
+        language: null,
+      },
     });
     expect(parseShowcasesQuery({ ids: SHOWCASE_1, language: 'fa' })).toMatchObject({
       ok: true,
@@ -482,6 +487,77 @@ describe.each([
         showcases: [],
       },
     });
+  });
+
+  it("takes the product page's own product as one product id, else 400", () => {
+    expect(parseShowcasesQuery({ ids: SHOWCASE_1, product: product(1) })).toMatchObject({
+      ok: true,
+      value: { excludeProductId: product(1) },
+    });
+    expect(parseShowcasesQuery({ ids: SHOWCASE_1, product: 'x' })).toEqual({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'product', code: 'format' }] },
+    });
+  });
+
+  it("leaves the page's own product out of every showcase, from the cache too", async () => {
+    documentsFor(1, 2, 3, 4, 5, 6);
+    definitions.live_ = [live(SHOWCASE_1, config({ title: 'Just in' }))];
+
+    expect(offersOf((await list({ ids: SHOWCASE_1 }))[0])).toEqual([
+      offer(1),
+      offer(2),
+      offer(3),
+      offer(4),
+    ]);
+    // Same version and counter: this read is answered from the cache, then the product is dropped.
+    const [view] = await list({ ids: SHOWCASE_1, product: product(1) });
+    expect(offersOf(view)).toEqual([offer(2), offer(3), offer(4), offer(5)]);
+    // An unknown product changes nothing; the cache still holds the whole answer.
+    expect(offersOf((await list({ ids: SHOWCASE_1, product: product(99) }))[0])).toEqual([
+      offer(1),
+      offer(2),
+      offer(3),
+      offer(4),
+    ]);
+  });
+
+  it('keeps a full row full, and counts a ranked list again from 1', async () => {
+    documentsFor(1, 2, 3, 4, 5, 6);
+    ranks.ranked.set(
+      '7d',
+      [1, 2, 3, 4, 5, 6].map((n) => offer(n)),
+    );
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        config({ source: { kind: 'bestsellers', window: '7d' }, layout: 'ranked-list', limit: 4 }),
+      ),
+    ];
+    await list({ ids: SHOWCASE_1 });
+    const [view] = await list({ ids: SHOWCASE_1, product: product(2) });
+    expect(offersOf(view)).toEqual([offer(1), offer(3), offer(4), offer(5)]);
+    expect(view!.items.map((item) => item.rank)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('leaves a pinned product out too, and builds again without it when the row would be short', async () => {
+    documentsFor(1, 2, 3, 4);
+    definitions.live_ = [live(SHOWCASE_1, config({ limit: 4 }), { pinned: [product(3)] })];
+    const first = await list({ ids: SHOWCASE_1 });
+    expect(offersOf(first[0])?.[0]).toEqual(offer(3));
+    // Four products, a row of four: removing the pin leaves three, so it is built again (not
+    // cached) and shows the three left, over the minimum.
+    const [view] = await list({ ids: SHOWCASE_1, product: product(3) });
+    expect(offersOf(view)).toEqual([offer(1), offer(2), offer(4)]);
+  });
+
+  it('hides a showcase the page product would leave under its minimum', async () => {
+    documentsFor(1, 2);
+    definitions.live_ = [live(SHOWCASE_1, config())];
+    expect(offersOf((await list({ ids: SHOWCASE_1 }))[0])).toEqual([offer(1), offer(2)]);
+
+    // Two products, minimum two: without the page's own product only one is left.
+    expect(await list({ ids: SHOWCASE_1, product: product(1) })).toEqual([]);
   });
 
   it('builds a showcase from its live version, re-checked, newest first, cut to its count', async () => {

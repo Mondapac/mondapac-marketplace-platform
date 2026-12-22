@@ -10,6 +10,8 @@ export {
 // admin preview parses an unsaved draft with the same schema the save uses.
 export {
   isPersonalSource as isPersonalShowcaseSource,
+  isRelatedSource as isRelatedShowcaseSource,
+  RELATED_SOURCES as RELATED_SHOWCASE_SOURCES,
   MAX_SHOWCASES_PER_PAGE,
   parseConfig as parseShowcaseConfig,
   parseItems as parseShowcaseItems,

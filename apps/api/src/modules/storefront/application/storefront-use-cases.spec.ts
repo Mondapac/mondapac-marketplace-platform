@@ -28,6 +28,7 @@ import {
   STOREFRONT_PAGE_READ,
 } from '../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
+import { defaultConfig, storedConfig, type SourceKind } from '../domain/showcases';
 import type { PageDetailView } from './page-flow';
 import type { PageRecord, PageRepository, Stamp, VersionRecord } from './ports/page.repository';
 import type { StorefrontDependencies } from './storefront-dependencies';
@@ -1210,6 +1211,72 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       expect(memory().placements).toEqual([
         expect.objectContaining({ showcaseId: categories, slotKey: 'categories' }),
       ]);
+    });
+
+    it('places a showcase with a source related to the open product only on the product page', async () => {
+      // Related products design v2, section 7: "similar", "same brand", "same seller" and "bought
+      // together" need the product a buyer has open, as a source or as a fallback.
+      const related = async (
+        n: number,
+        config: Record<string, unknown>,
+        state: 'draft' | 'live',
+      ) => {
+        const showcaseId = await showcaseIn(market, n);
+        const versionId = id<'StorefrontShowcaseVersion'>(0x5d00 + n);
+        const stored = { ...storedConfig(defaultConfig('product')), ...config };
+        await memory().insertVersion(
+          market,
+          {
+            id: versionId,
+            showcaseId,
+            versionNo: 1,
+            content: 'product',
+            layout: 'carousel',
+            sourceKind: (stored.source as { kind: SourceKind }).kind,
+            config: stored,
+            items: { chosen: [], pinned: [], excluded: [] },
+          },
+          { at: T0, by: ADMIN },
+        );
+        await memory().updateShowcase(
+          market,
+          showcaseId,
+          state === 'draft' ? { draftVersionId: versionId } : { liveVersionId: versionId },
+          { at: T0, by: ADMIN },
+        );
+        return showcaseId;
+      };
+      const similar = await related(0x30, { source: { kind: 'similar' } }, 'draft');
+      const fallsBack = await related(
+        0x31,
+        { fallback: { source: { kind: 'same-seller' }, title: null } },
+        'live',
+      );
+      for (const showcaseId of [similar, fallsBack]) {
+        const refused = (await errorOf(addTo('main', showcaseId))) as {
+          code: string;
+          fields: { path: string; code: string }[];
+        };
+        expect(refused.code).toBe('validation.failed');
+        expect(refused.fields.map((field) => field.code)).toEqual(['needs-product-page']);
+        expect(refused.fields[0]!.path).toMatch(/^slots\.main\[\d+\]\.config\.showcaseId$/);
+      }
+      expect(memory().placements).toEqual([]);
+      // On the product page: the new slot before the reviews (one showcase) and the old one below.
+      await value(addTo('after-details', similar, 'product'));
+      await value(addTo('below', fallsBack, 'product'));
+      expect(
+        memory()
+          .placements.map((p) => p.slotKey)
+          .sort(),
+      ).toEqual(['after-details', 'below']);
+      const plain = await showcaseIn(market, 0x32);
+      // One showcase only before the reviews.
+      expect(await errorOf(addTo('after-details', plain, 'product'))).toEqual({
+        code: 'storefront.slot-full',
+      });
+      await value(publish(admin, 'product'));
+      expect(memory().placements.filter((p) => p.versionState === 'published')).toHaveLength(2);
     });
 
     it('holds at most 8 showcases on one page', async () => {

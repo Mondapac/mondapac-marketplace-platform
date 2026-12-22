@@ -93,6 +93,9 @@ export interface ShowcasePlacementRow {
   readonly enabled: boolean;
 }
 
+/** The most placements `usesOf` reads; a showcase used more often is read as cut there. */
+export const SHOWCASE_USES_READ_LIMIT = 200;
+
 /** Where a showcase is placed, with the page's own facts (same module). */
 export interface ShowcaseUse extends ShowcasePlacementRow {
   readonly pageId: Id<'StorefrontPage'>;
@@ -204,7 +207,10 @@ export interface ShowcaseRepository {
     stamp: ShowcaseStamp,
   ): Promise<void>;
 
-  /** Where the showcase is placed (draft and published page versions), with the page's facts. */
+  /**
+   * Where the showcase is placed (draft and published page versions), with the page's facts; at
+   * most {@link SHOWCASE_USES_READ_LIMIT}.
+   */
   usesOf(
     market: MarketContext,
     showcaseId: Id<'StorefrontShowcase'>,

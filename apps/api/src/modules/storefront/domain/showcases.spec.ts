@@ -13,8 +13,11 @@ import {
   parseNewShowcase,
   parseWindow,
   readConfig,
+  RELATED_SOURCES,
   showcaseStatusOf,
+  SOURCE_KINDS,
   storedConfig,
+  usesRelatedSource,
   type ShowcaseConfig,
   type ShowcaseContent,
 } from './showcases';
@@ -255,6 +258,89 @@ describe('showcase checks before a publish', () => {
       });
     },
   );
+});
+
+describe('sources related to the open product (related products design v2)', () => {
+  it.each(['similar', 'same-brand', 'same-seller'] as const)(
+    'takes %s with the sold-out switch off by default, and as a fallback',
+    (kind) => {
+      expect(configOf('product', product({ source: { kind } })).hideWhenSoldOut).toBe(false);
+      expect(
+        configOf('product', product({ source: { kind }, hideWhenSoldOut: true })).hideWhenSoldOut,
+      ).toBe(true);
+      expect(problemsOf('product', product({ source: { kind }, hideWhenSoldOut: 'yes' }))).toEqual([
+        'config.hideWhenSoldOut:type',
+      ]);
+      expect(
+        problemsOf('product', product({ fallback: { source: { kind }, title: null } })),
+      ).toEqual([]);
+      expect(
+        problemsOf('brand', { ...storedConfig(defaultConfig('brand')), source: { kind } }),
+      ).toEqual(['config.source.kind:enum']);
+    },
+  );
+
+  it('always hides "bought together" for a sold-out product and never falls back to "similar"', () => {
+    const bought = (overrides: Record<string, unknown> = {}) =>
+      product({ source: { kind: 'bought-together' }, ...overrides });
+    expect(configOf('product', bought()).hideWhenSoldOut).toBe(true);
+    expect(problemsOf('product', bought({ hideWhenSoldOut: false }))).toEqual([
+      'config.hideWhenSoldOut:always-on',
+    ]);
+    expect(
+      problemsOf('product', bought({ fallback: { source: { kind: 'similar' }, title: null } })),
+    ).toEqual(['config.fallback.source.kind:not-allowed']);
+    // Its fallback is its complement, the same seller, under its own title.
+    expect(
+      problemsOf(
+        'product',
+        bought({ fallback: { source: { kind: 'same-seller' }, title: 'More from this store' } }),
+      ),
+    ).toEqual([]);
+    // "Bought together" is a title for real pairs only: never a fallback.
+    expect(
+      problemsOf(
+        'product',
+        product({ fallback: { source: { kind: 'bought-together' }, title: null } }),
+      ),
+    ).toEqual(['config.fallback.source.kind:enum']);
+  });
+
+  it('keeps the sold-out switch to related sources and leaves other settings unchanged', () => {
+    expect(problemsOf('product', product({ hideWhenSoldOut: true }))).toEqual([
+      'config.hideWhenSoldOut:not-allowed',
+    ]);
+    expect(problemsOf('product', product({ hideWhenSoldOut: null }))).toEqual([]);
+    expect('hideWhenSoldOut' in configOf('product', product())).toBe(false);
+    // A related fallback does not make the switch the showcase's own.
+    expect(
+      'hideWhenSoldOut' in
+        configOf('product', product({ fallback: { source: { kind: 'similar' }, title: null } })),
+    ).toBe(false);
+  });
+
+  it('knows which settings need the product page', () => {
+    expect(usesRelatedSource(configOf('product', product()))).toBe(false);
+    expect(usesRelatedSource(configOf('product', product({ source: { kind: 'similar' } })))).toBe(
+      true,
+    );
+    expect(
+      usesRelatedSource(
+        configOf('product', product({ fallback: { source: { kind: 'same-brand' }, title: null } })),
+      ),
+    ).toBe(true);
+    expect(SOURCE_KINDS).toEqual(expect.arrayContaining([...RELATED_SOURCES]));
+  });
+
+  it('gives the product page one showcase slot before the reviews, and keeps the one below', () => {
+    const slots = templateOf('system.product').slots.map((slot) => [slot.key, slot.max]);
+    expect(slots).toEqual([
+      ['details', 0],
+      ['after-details', 1],
+      ['below', 3],
+    ]);
+    expect(templateOf('system.product').slots[1]!.modules).toEqual(['showcase']);
+  });
 });
 
 describe('showcase draft body', () => {

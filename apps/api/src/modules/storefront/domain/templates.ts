@@ -205,7 +205,14 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     key: 'system.product',
     scope: 'system',
     linkable: [],
-    slots: [fixed('details'), slot('below', ['product-shelf', 'showcase', 'banner'], 0, 3)],
+    // `after-details` (related products design v2, john's Q1, 22 Dec 2026): one showcase after
+    // the details and other sellers, before the reviews, drawn in the page's own server render.
+    // `below` stays after the reviews.
+    slots: [
+      fixed('details'),
+      slot('after-details', ['showcase'], 0, 1),
+      slot('below', ['product-shelf', 'showcase', 'banner'], 0, 3),
+    ],
     defaults: () => ({}),
   },
   {

@@ -169,6 +169,7 @@ async function ProductContent({
       <LoadedShowcases
         page="product"
         slot="below"
+        productId={product.id}
         {...(category === undefined ? {} : { categorySlug: category.code })}
       />
       {recordView && consent !== null ? (

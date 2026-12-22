@@ -395,6 +395,38 @@ describe.each([
       });
     });
 
+    it('publishes a related source only while the showcase stands on the product page alone', async () => {
+      // Related products design v2, section 7: the page side refuses the same placement.
+      const showcase = await made();
+      await onPublishedPage(showcase.id);
+      const similar = await value<ShowcaseDetailView>(
+        saved(showcase.id, { config: config({ source: { kind: 'similar' } }) }),
+      );
+      const check = { code: 'needs-product-page', severity: 'block', path: 'config.source.kind' };
+      expect(similar.checks).toContainEqual(check);
+      expect(
+        await errorOf(
+          run(PublishStorefrontShowcase, admin, { showcase: showcase.id, body: review(similar) }),
+        ),
+      ).toEqual({ code: 'storefront.showcase-checks-failed', checks: [check] });
+      // Moved to the product page, it publishes.
+      showcases.pages.set(PAGE, {
+        pageKind: 'system',
+        systemKey: 'product',
+        slug: null,
+        pageTitle: 'Product',
+      });
+      const onProduct = await value<ShowcaseDetailView>(
+        run(ViewStorefrontShowcase, editor, { showcase: showcase.id }),
+      );
+      expect(onProduct.checks).not.toContainEqual(check);
+      const live = await published(onProduct);
+      expect(live.live!.config).toMatchObject({
+        source: { kind: 'similar' },
+        hideWhenSoldOut: false,
+      });
+    });
+
     it('refuses a save when the draft was saved by someone else since the editor loaded it', async () => {
       const showcase = await made();
       const loaded = showcase.draft!.updatedAt.toString();

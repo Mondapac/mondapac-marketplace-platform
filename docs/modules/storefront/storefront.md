@@ -543,7 +543,7 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   in window, with the live version and `stateCounter`; search builds them (`GET search/showcases`, see
   `docs/modules/search/search.md` «Showcases read»). Presentation comes with that answer, not with
   `storefront/pages/:key`.
-- Other pages (showcases phase 4, `apps/web`): category (top and bottom slots), product (below), Offers (top), search without results (no-results), cart (below-cart, one) and the seller store (below-header) read their layout `GET storefront/pages/<key>`, pick the `showcase` modules of those slots and ask `GET search/showcases?ids=...&category=...` once per page (`src/storefront/page-showcases.ts`, `page-showcase-source.ts`, `src/home/loaded-showcases.tsx`). The category page and the product page pass their own category, so a "this page" source shows that category's products; a failed read draws nothing and never blocks the page. Each slot streams in behind its own `Suspense` (empty fallback), the layout and category tree reads go through the short page-read cache and one request reads them once (`React.cache`). Only `showcase` modules of those slots are drawn; the other modules of a slot (the search page's default best-sellers shelf, banners, text) are not, yet. On search the slot shows only on the Products tab with zero products. Checkout, order confirmation and account stay locked. Register: `FE-20261222-showcase-seller-store-own-products`, `FE-20261222-showcase-product-page-brand-seller-source`, `FE-20261222-showcase-deliverable-to-buyer-area`.
+- Other pages (showcases phase 4, `apps/web`): category (top and bottom slots), product (below), Offers (top), search without results (no-results), cart (below-cart, one) and the seller store (below-header) read their layout `GET storefront/pages/<key>`, pick the `showcase` modules of those slots and ask `GET search/showcases?ids=...&category=...` once per page (`src/storefront/page-showcases.ts`, `page-showcase-source.ts`, `src/home/loaded-showcases.tsx`). The category page and the product page pass their own category, so a "this page" source shows that category's products; the product page also passes its own product (`product=<id>`, only when it is a UUID) and the API leaves it out of every showcase on the page, pinned and hand-picked too (related products phase 0; a cached answer is cut after the cache read and built again, uncached, when too few remain); a failed read draws nothing and never blocks the page. Each slot streams in behind its own `Suspense` (empty fallback), the layout and category tree reads go through the short page-read cache and one request reads them once (`React.cache`). Only `showcase` modules of those slots are drawn; the other modules of a slot (the search page's default best-sellers shelf, banners, text) are not, yet. On search the slot shows only on the Products tab with zero products. Checkout, order confirmation and account stay locked. Register: `FE-20261222-showcase-seller-store-own-products`, `FE-20261222-showcase-product-page-brand-seller-source`, `FE-20261222-showcase-deliverable-to-buyer-area`.
 - Landing pages `/l/<slug>` (showcases phase 4, `apps/web/app/l/[slug]`): reads `GET storefront/landing/<slug>` (`src/storefront/landing-source.ts`). A redirect answer goes only to a path of this site; unknown, draft and archived slugs are one 404. The modules the home draws (banner as hero, shelves, showcases, seller tiles) go through `loadLayoutContent` and `HomeSections` (own h1, no home search); text, image and text and questions follow (`landingTextOf`, `InfoBody`). Brand header, product spotlight and info strip are not drawn yet: `FE-20261222-landing-brand-header-spotlight-modules`. An old or archived slug is a permanent (308) redirect, and a redirect back to the same slug is a 404; a page with no title uses the site title as its h1 and leaves the name out of the metadata. Showcases on the other pages are wrapped in `ShowcaseTracker` like the home's (phase 5 stats). Brand and category showcases on these pages and on landing pages read brand pictures like the home. A whole-page failure notice for a landing page: `FE-20261222-landing-brand-images-and-fail-page`.
 - Buyer home (showcases phase 3, `apps/web`): the home reads the ids of its `showcase` modules and asks
   `GET search/showcases?ids=...` once (`src/storefront/showcase-source.ts`, `home-source.ts`); each answer is
@@ -629,6 +629,32 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   and no items; `GET search/showcases/:id/personal` fills it for one buyer (see
   `docs/modules/search/search.md` «Personal showcases»). The buyer site part follows in its own PR.
   Register: `FE-20261222-showcase-personal-page-dedupe`.
+
+## Showcases: sources related to the open product (related products phase 1 PR 2, 22 Dec 2026)
+
+Design: `/mnt/project-files/design/storefront/related-products/related-products-design-fa.html` (v2).
+- Product sources `similar`, `same-brand`, `same-seller`, `bought-together` (`RELATED_SOURCES`, group
+  "Related to this product"; migration `20261222090000_storefront_showcase_related_sources` widens the
+  `source_kind` check, with `down.sql` and its runbook). Search fills them only for the product a buyer
+  has open (phase 1 PR 3; until then they find nothing and the row is hidden), reading the product's
+  brand, featured seller and facets itself.
+- Placement rule (application layer, like the old shelf's `bought-together` pairing): a showcase whose
+  draft or live version uses a related source, as its source or its fallback, stands only on a page of
+  the `system.product` template. A page draft change, a version restore and a page publish refuse it
+  elsewhere (`needs-product-page` on `slots.<slot>[i].config.showcaseId`); a showcase publish is blocked
+  by the check `needs-product-page` while any page of another template holds it (the editor's checks
+  show it first). Both sides run under the showcase row lock.
+- Settings: `hideWhenSoldOut` (toggle) exists only with a related source: hide the row while no seller
+  has the open product in stock. Default off; always on for `bought-together` (`always-on` otherwise).
+  `bought-together` never falls back to `similar` (a complement is not a substitute); its fallback is
+  `same-seller` under its own title. `bought-together` is never a fallback (that title is for real
+  pairs only). Health checks skip related sources (they depend on the open product).
+- Template `system.product`: new slot `after-details` (0-1, `showcase` only) after the details and
+  other sellers, before the reviews (john's Q1); `below` (0-3) stays after the reviews. The buyer site
+  draws `after-details` in phase 3.
+- Register (design section 12): `FE-20261222-related-products-co-viewed`,
+  `FE-20261222-related-products-add-all-to-cart`, `FE-20261222-related-products-seller-picks`,
+  `FE-20261222-related-products-diet-preference-badge`.
 
   bulk actions are Pause and Archive. The "Needs attention" view comes with the health job.
 
