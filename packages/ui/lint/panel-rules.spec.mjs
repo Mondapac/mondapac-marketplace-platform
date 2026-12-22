@@ -35,6 +35,7 @@ describe('panel lint rules', () => {
     ['<a className="-ml-2" />', 'logical-properties-only'],
     ['<a className={`px-2 pr-3 ${x}`} />', 'logical-properties-only'],
     ['<a dangerouslySetInnerHTML={{ __html: x }} />', 'no-raw-html'],
+    ["new Intl.DisplayNames(['en'], { type: 'region' }).of(code);", 'country-names-are-data'],
   ])('refuses %s', (code, rule) => {
     expect(lint(code)).toContain(rule);
   });
@@ -46,6 +47,7 @@ describe('panel lint rules', () => {
     'const order = "Order #123";',
     'const url = "/settings#section";',
     '<a className="bg-transparent px-3 py-2 border border-line" />',
+    "new Intl.DisplayNames(['en'], { type: 'language' }).of(locale);",
   ])('allows %s', (code) => {
     expect(lint(code)).toEqual([]);
   });

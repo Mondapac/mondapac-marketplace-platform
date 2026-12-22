@@ -143,6 +143,8 @@ export function countryValueOf(typed: string): string | null {
   if (text === '') return NONE;
   if (!/^[A-Z]{2}$/.test(text) || ['ZZ', 'EU', 'UN'].includes(text)) return null;
   try {
+    // Only whether the code has a name is asked, as the API does; the name is never shown.
+    // eslint-disable-next-line no-restricted-syntax
     const names = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
     return names.of(text) === undefined ? null : text;
   } catch {

@@ -5,6 +5,7 @@ import {
   Badge,
   Banner,
   Button,
+  COUNTRY_OPTIONS,
   Card,
   FileButton,
   FilterChip,
@@ -17,7 +18,7 @@ import {
 } from '@mondapac/ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
 import { FormSaveBar, useEditorLeaveGuard } from '../shared/form-save-bar.tsx';
 import { When } from '../shared/when.tsx';
@@ -38,7 +39,6 @@ import {
   type FieldErrors,
   type FieldName,
 } from './brand-form.ts';
-import { COUNTRY_CODES } from './country-codes.ts';
 import {
   ALIAS_MAX,
   ALT_MAX,
@@ -153,14 +153,6 @@ export function BrandPage({
   const [uploading, setUploading] = useState<BrandSlot | null>(null);
   const [dialog, setDialog] = useState<PageDialog | null>(null);
   const call = useBrandCall(csrfToken);
-  const names = useMemo(() => new Intl.DisplayNames(['en'], { type: 'region' }), []);
-  const countries = useMemo(
-    () =>
-      COUNTRY_CODES.map((code) => ({ value: code, label: names.of(code) ?? code })).sort((a, b) =>
-        a.label.localeCompare(b.label, 'en'),
-      ),
-    [names],
-  );
 
   const contentDirty = !sameContent(form, baseline);
   const aliasesDirty = !sameAliases(form.aliases, baseline.aliases);
@@ -511,7 +503,7 @@ export function BrandPage({
                 value={form.originCountry}
                 disabled={!editable}
                 error={errorOf('originCountry')}
-                options={[{ value: '', label: t('origin-none') }, ...countries]}
+                options={[{ value: '', label: t('origin-none') }, ...COUNTRY_OPTIONS]}
                 onChange={(event) => set('originCountry', event.target.value)}
               />
             </Card>
