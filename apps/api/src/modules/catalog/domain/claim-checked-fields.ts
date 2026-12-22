@@ -813,6 +813,14 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText: 'a family group code and its PublishedSpecification rows',
   },
   BrandProductIds: { noCustomerText: 'product ids and one flag; no text' },
+  ShowcaseBrandCard: {
+    noCustomerText:
+      'read copy of an active brand for a showcase tile: id, slug, the brand name and the logo alt text, already checked when written (see BrandState)',
+  },
+  ShowcaseCategory: {
+    noCustomerText:
+      'public tree view for a showcase tile: ids, slug and one published category name, already claim-checked when written, with numbers, a flag and the image URL',
+  },
   BrandPictureView: {
     noCustomerText: 'a picture id, its pixel size and code-built paths; no text',
   },
