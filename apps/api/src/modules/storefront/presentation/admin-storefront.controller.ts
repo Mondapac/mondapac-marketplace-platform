@@ -446,7 +446,8 @@ export class AdminStorefrontController {
   })
   @ApiConflictResponse({
     ...ERROR,
-    description: 'storefront.page-locked or storefront.page-archived',
+    description:
+      'storefront.page-locked, storefront.page-archived or storefront.layout-changed (the draft changed after layoutRevision)',
   })
   async restoreVersion(
     @Call() context: CallContext,
@@ -456,10 +457,10 @@ export class AdminStorefrontController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['versionId']);
+    const invalid = closedBody(request, body, ['versionId', 'layoutRevision']);
     if (invalid !== null) throw invalid;
-    const versionId = (body as { versionId?: unknown }).versionId;
-    const result = await this.restore.execute(context, { page, versionId });
+    const { versionId, layoutRevision } = body as { versionId?: unknown; layoutRevision?: unknown };
+    const result = await this.restore.execute(context, { page, versionId, layoutRevision });
     return this.answer('storefront.restore-page-version-route', context, result, detailBody);
   }
 

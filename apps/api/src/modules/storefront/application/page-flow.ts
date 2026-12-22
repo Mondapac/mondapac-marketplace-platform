@@ -500,7 +500,8 @@ async function detailOf(
             placements: draftView,
             layout: draftLayout,
             layoutStored: base?.layout != null,
-            layoutRevision: 1,
+            // The revision the draft will start at, so the first change from this view matches.
+            layoutRevision: await firstLayoutRevision(deps, context, page.id),
             settings: null,
             updatedAt: null,
             editedByYou: false,
@@ -629,6 +630,18 @@ function startingPlacements(
     : placementsFrom(template, seed, nextId);
 }
 
+/**
+ * The layout revision a new draft of the page starts at: above every revision any earlier
+ * version reached, so an editor still holding a revision from an earlier draft gets 409.
+ */
+async function firstLayoutRevision(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  pageId: Id<'StorefrontPage'>,
+): Promise<number> {
+  return (await deps.pages.lastLayoutRevision(context.market, pageId)) + 1;
+}
+
 /** The page's draft, created from the published version (or its starting text) if none. */
 async function draftOf(
   deps: StorefrontDependencies,
@@ -657,11 +670,12 @@ async function draftOf(
   const layout = content?.layout ?? null;
   const id = deps.ids.next<'StorefrontPageVersion'>();
   const versionNo = (await deps.pages.lastVersionNo(market, page.id)) + 1;
+  const layoutRevision = await firstLayoutRevision(deps, context, page.id);
   const stored = storedPlacements(placements);
   const keptLayout = layout === null ? null : storedLayout(layout);
   await deps.pages.insertDraft(
     market,
-    { id, pageId: page.id, versionNo, placements: stored, layout: keptLayout },
+    { id, pageId: page.id, versionNo, placements: stored, layout: keptLayout, layoutRevision },
     stamp,
   );
   return {
@@ -673,7 +687,7 @@ async function draftOf(
       state: 'draft',
       placements: stored,
       layout: keptLayout,
-      layoutRevision: 1,
+      layoutRevision,
       settings: null,
       createdAt: stamp.at,
       createdBy: stamp.by,
@@ -1048,7 +1062,11 @@ export function setLayout(
 export async function restoreVersion(
   deps: StorefrontDependencies,
   context: CallContext,
-  input: { readonly page: unknown; readonly versionId: unknown },
+  input: {
+    readonly page: unknown;
+    readonly versionId: unknown;
+    readonly layoutRevision?: unknown;
+  },
   navigation = false,
 ): Promise<Result<PageDetailView, PageFailure>> {
   const admin = adminOf(context);
@@ -1058,6 +1076,8 @@ export async function restoreVersion(
   const parsed =
     typeof input?.versionId === 'string' ? parseId<'StorefrontPageVersion'>(input.versionId) : null;
   if (parsed === null || !parsed.ok) return err(invalid('versionId'));
+  const expected = expectedRevision(input?.layoutRevision, 'layoutRevision');
+  if (typeof expected === 'object') return err(expected);
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<PageDetailView, PageFailure>(context.market, async () => {
     const locked = await lockForChange(deps, context, ref, stamp, navigation);
@@ -1074,6 +1094,9 @@ export async function restoreVersion(
       placements: before,
       layout: layoutBefore,
     } = await draftOf(deps, context, locked.page, template, stamp);
+    if (expected !== undefined && expected !== draft.layoutRevision) {
+      return err({ code: 'storefront.layout-changed' } as const);
+    }
     // Every restored module's revision goes above the draft's, so an editor holding the draft's
     // revision can never match a module the restore replaced.
     const seen = new Map(

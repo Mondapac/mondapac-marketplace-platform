@@ -125,6 +125,11 @@ export interface PageRepository {
   findDraft(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<VersionRecord | null>;
   findPublished(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<VersionRecord | null>;
   lastVersionNo(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<number>;
+  /**
+   * The highest layout revision any version of the page reached (0 for none). A new draft
+   * starts above it, so a revision an editor read from an earlier draft never matches again.
+   */
+  lastLayoutRevision(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<number>;
   insertDraft(
     market: MarketContext,
     draft: {
@@ -134,6 +139,8 @@ export interface PageRepository {
       readonly placements: Record<string, unknown>;
       /** Absent: no layout (one column, as before). */
       readonly layout?: Record<string, unknown> | null;
+      /** The draft's first layout revision; absent: 1. */
+      readonly layoutRevision?: number;
     },
     stamp: Stamp,
   ): Promise<void>;

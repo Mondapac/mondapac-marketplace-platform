@@ -191,6 +191,14 @@ export class LayoutRequest {
 
 export class RestoreRequest {
   @ApiProperty({ format: 'uuid' }) versionId!: string;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    minimum: 1,
+    description:
+      "The draft's layout revision the editor last read; when sent and the draft changed since, 409 storefront.layout-changed.",
+  })
+  layoutRevision?: number;
 }
 
 export class ArchiveRequest {

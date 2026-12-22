@@ -183,6 +183,23 @@ describe.each(TEST_MARKETS)('storefront page store in market %s (database)', (co
       layout: null,
       layoutRevision: 3,
     });
+    // The highest revision the page reached, in its own Market only.
+    expect(await value(market, () => pages.lastLayoutRevision(market, page.id))).toBe(3);
+    expect(await value(other, () => pages.lastLayoutRevision(other, page.id))).toBe(0);
+    // A new draft can start above it.
+    const next = dynamicPage();
+    await insert(next);
+    const started = ids.next<'StorefrontPageVersion'>();
+    await value(market, () =>
+      pages.insertDraft(
+        market,
+        { id: started, pageId: next.id, versionNo: 1, placements: { main: [] }, layoutRevision: 7 },
+        stamp(5),
+      ),
+    );
+    expect(await value(market, () => pages.findDraft(market, next.id))).toMatchObject({
+      layoutRevision: 7,
+    });
     // The database keeps an object layout and a revision of at least 1.
     expect(
       await code_(

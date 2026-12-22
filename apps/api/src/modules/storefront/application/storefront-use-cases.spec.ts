@@ -213,6 +213,16 @@ class MemoryPages implements PageRepository {
       ),
     );
   }
+  lastLayoutRevision(_m: MarketContext, pageId: Id<'StorefrontPage'>) {
+    return Promise.resolve(
+      Math.max(
+        0,
+        ...[...this.versionRows.values()]
+          .filter((v) => v.pageId === pageId)
+          .map((v) => v.layoutRevision),
+      ),
+    );
+  }
   async insertDraft(
     m: MarketContext,
     draft: Parameters<PageRepository['insertDraft']>[1],
@@ -222,7 +232,7 @@ class MemoryPages implements PageRepository {
     this.versionRows.set(draft.id, {
       ...draft,
       layout: draft.layout ?? null,
-      layoutRevision: 1,
+      layoutRevision: draft.layoutRevision ?? 1,
       state: 'draft',
       settings: null,
       createdAt: stamp.at,
@@ -974,6 +984,43 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages and navigation in mar
       expect(home.page.slots.find((slot) => slot.key === 'main')!.modules.map((m) => m.id)).toEqual(
         [s1, b, extra],
       );
+    });
+
+    it('starts a new draft above every earlier revision, so a revision from the old draft is stale', async () => {
+      const { added, s1, s2, near, b } = await homeWithBanner();
+      const base = added.draft.layout as unknown as Sections;
+      const main = [
+        section(uuid(1), 'two-thirds-one-third', [[s1], [b]]),
+        section(uuid(2), 'one', [[s2]]),
+        section(uuid(3), 'halves', [[near], []]),
+      ];
+      await value(setLayout('home', 2, { ...base, main }));
+      const published = await value<PageDetailView>(publish(admin, 'home'));
+      const v1 = published.versions.find((v) => v.state === 'published')!;
+      // No draft now: the view answers the revision the next draft starts at.
+      const view = await value<PageDetailView>(run(ViewStorefrontPage, editor, { page: 'home' }));
+      expect(view.draft.versionNo).toBeNull();
+      expect(view.draft.layoutRevision).toBe(4);
+      // An editor still holding revision 3 of the published draft is refused, not overwritten.
+      const swapped = [main[1], main[0], main[2]];
+      expect(await errorOf(setLayout('home', 3, { ...base, main: swapped }))).toEqual({
+        code: 'storefront.layout-changed',
+      });
+      const restore = (layoutRevision: unknown) =>
+        run(RestoreStorefrontPageVersion, editor, {
+          page: 'home',
+          versionId: v1.id,
+          layoutRevision,
+        });
+      expect(await errorOf(restore(3))).toEqual({ code: 'storefront.layout-changed' });
+      expect(await errorOf(restore('x'))).toMatchObject({ code: 'validation.failed' });
+      const restored = await value<PageDetailView>(restore(4));
+      expect(restored.draft.layoutRevision).toBe(5);
+      expect(restored.draft.layout!.main!.map((entry) => entry.id)).toEqual([
+        uuid(1),
+        uuid(2),
+        uuid(3),
+      ]);
     });
 
     it('refuses a shown section with nothing visible at publish, and columns a page does not allow', async () => {

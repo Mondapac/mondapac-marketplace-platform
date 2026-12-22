@@ -294,6 +294,14 @@ export class PrismaPageRepository implements PageRepository {
     return row?.versionNo ?? 0;
   }
 
+  async lastLayoutRevision(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<number> {
+    const result = await this.prisma.tx(market).storefrontPageVersion.aggregate({
+      where: { marketId: market.marketId, pageId },
+      _max: { layoutRevision: true },
+    });
+    return result._max.layoutRevision ?? 0;
+  }
+
   async insertDraft(
     market: MarketContext,
     draft: Parameters<PageRepository['insertDraft']>[1],
@@ -309,6 +317,7 @@ export class PrismaPageRepository implements PageRepository {
         state: 'draft',
         placements: draft.placements as object,
         ...(draft.layout ? { layout: draft.layout as object } : {}),
+        ...(draft.layoutRevision !== undefined ? { layoutRevision: draft.layoutRevision } : {}),
         createdAt: toDate(stamp.at),
         createdBy: stamp.by,
         updatedAt: toDate(stamp.at),
