@@ -517,3 +517,54 @@ to 35 days here but reaches the dashboard only when ten distinct customers searc
 - **Not here.** Allergen groups such as tree nuts as one Free from value (register
   `FE-20261220-food-free-from-allergen-groups`); the buyer's allergy check and the storefront
   wording (DA4).
+
+## Showcases read (showcases phase 1 PR 3, part 1: product showcases, 22 Dec 2026)
+
+Design: `design/storefront/showcases/showcases-design-fa.html` (v5, sections 5, 7 and 8). The buyer
+site asks for the showcases of one page at once; search builds each from the storefront's live
+version. Brand and category showcases and the health view come in part 2.
+
+- **Route:** `GET search/showcases?ids=<id,...>&category=<id>` (customer population, anonymous,
+  `no-store`). Only `ids` (1 to 8 distinct ids, as many as a page may hold) and the page's category
+  (for "this page" sources) are accepted; any other parameter is `400`. Rate class `public-showcases`
+  (Market `requestLimits.publicShowcasesPerMinute`, AU 240 a minute, Redis counters). The answer lists
+  the showcases that have something to show, in the asked order; an unknown, not-live, paused, ended or
+  short showcase is simply absent (the same for all, so the answer does not tell them apart).
+- **Definitions:** storefront's `StorefrontFacade.liveShowcases` (use case
+  `storefront.view-live-showcases`, anonymous, one read-only unit) answers only showcases that are live
+  in their window now, with the live version's closed config, its items and the `stateCounter`. A
+  failed read is `search.unavailable` (503). Each answer carries the showcase's presentation (title,
+  subtitle, icon, "see all", layout, rows, colours, card size, card toggles, devices) so the buyer site
+  needs no second read; custom colours come with the text colour the save check chose.
+- **Sources:** `specials` (pricing's specials in force, up to 200), `bestsellers` (ordering's
+  `salesRankedOffers` for the window, paged in rank order until 120 Offers pass the filters or the 5000
+  ranks end; never filled with unsold Offers; rank numbers only on a `ranked-list` layout built from its
+  own source), `new-arrivals` (the new `offer_documents.listed_at`, newest first), `top-rated` (the
+  product rating table; empty while reviews are off), `category` (subtree optional), `brand` (catalog's
+  `brandProductIdsById`, live products only), `seller`, `chosen` (admin order, filters ignored) and
+  `page-context` (only with the page's category; none without it). Every candidate is re-checked with
+  catalog and sellers (visibility) like the shelves; deleted or archived targets drop out on read.
+- **Shape:** pins first, excluded products dropped, filters (category, brand, seller, price range,
+  specials only, in stock only), one Offer per product, order (`source`, `ending-soonest`,
+  `cheapest`, `newest`), a per-seller cap, then the showcase's count. Under its minimum the fallback
+  source is built instead, with the fallback's own title, never ranked; if that is short too the
+  showcase is absent. Card facts as on the shelves; a special shows its real end; the was price only
+  when the was-price rule allows it and the card shows a was price or a discount badge; seller name,
+  few-left and rating only when their card toggle is on.
+- **Page de-duplication:** after the cache, in the asked order, a product already shown higher on the
+  page is left out of a lower showcase, unless that would take it under its minimum. Ranked, chosen
+  and pinned items are never removed.
+- **Cache:** each built showcase is kept in memory per API process for 30 s under
+  `showcaseId:versionId:stateCounter:page` (page only for "this page" sources), so a publish, pause or
+  resume is a new key at once; never past the nearest special end or the showcase's end. A showcase
+  whose source failed is left out and not cached. At most 2000 entries.
+- **Admin preview:** `POST search/admin/showcase-preview` (permission `storefront.showcase.edit`, JSON
+  only, closed body `content`, `config`, `chosen`, `pinned`, `excluded`, `category`) builds an unsaved
+  draft with the same save checks, never cached; answers `{ from, showcase }`. Brand and category
+  content answers `400` `content: not-supported` until part 2.
+- **listed_at:** migration `20261222060100_search_offer_listed_at` adds `offer_documents.listed_at`
+  (set on insert only, backfilled from `indexed_at`; no UPDATE grant) and the index
+  `(market_id, listed_at DESC, offer_id)`. An Offer that leaves the index and comes back is listed anew.
+- **Deferred:** a cache shared between API instances (FE-20261222-showcase-shared-answer-cache), a
+  deeper filtered scan of the ranks (FE-20261222-showcase-deeper-rank-scan), keeping the first listing
+  time when an Offer returns to the index (FE-20261222-showcase-listed-at-on-return).

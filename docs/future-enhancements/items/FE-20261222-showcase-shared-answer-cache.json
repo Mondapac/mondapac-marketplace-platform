@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-shared-answer-cache",
+  "area": "storefront",
+  "title": "Showcase answers cached across API instances",
+  "desc": "The search/showcases answer is cached 30 s in memory per API process. With several instances each builds its own copy, so load scales with instances and two instances may differ for up to 30 s. A shared cache (Redis) keyed the same way would build each showcase once.",
+  "src": "Showcases phase 1 PR 3 (search/showcases)",
+  "date": "2026-12-22",
+  "trig": "When the API runs more than one instance or showcase builds show in latency",
+  "prio": "متوسط",
+  "status": "موکول"
+}

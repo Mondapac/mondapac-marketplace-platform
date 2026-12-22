@@ -433,6 +433,18 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     );
   }
 
+  liveProductIdsById(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    limit: number,
+  ): Promise<readonly Id<'Product'>[]> {
+    const brand = this.brands.get(brandId);
+    if (brand === undefined || brand.status !== 'active') return Promise.resolve([]);
+    return Promise.resolve(
+      (this.liveProducts.get(`${market.marketId}:${brand.id}`) ?? []).slice(0, limit),
+    );
+  }
+
   publicActive(_market: MarketContext, limit: number): Promise<readonly BrandState[]> {
     return Promise.resolve(
       [...this.brands.values()]

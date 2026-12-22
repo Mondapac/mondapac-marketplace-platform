@@ -1,0 +1,709 @@
+import { parseId, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
+import type { AccessDeclaration } from '../../../platform/authz';
+import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
+import { loadMarketConfigs } from '../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import type { LiveShowcase, ShowcaseConfig, ShowcaseItems } from '../../storefront';
+import type { OfferHit } from '../domain/offer-document';
+import { parseShowcasesQuery, SHOWCASE_CACHE_MS } from '../domain/showcase-query';
+import { ConfigSearchPolicy } from '../infrastructure/config-search-policy';
+import type { BrandProducts } from './ports/brand-products';
+import type { OfferSearchReader, OfferSearchRequest } from './ports/offer-search.reader';
+import type { HitSellUnits, OfferVariantReader } from './ports/offer-variant.reader';
+import type { ShelfDocumentsReader } from './ports/shelf-documents.reader';
+import type { ShelfSources, ShelfSpecial } from './ports/shelf-sources';
+import type {
+  SalesRankPage,
+  SalesRanks,
+  ShowcaseDefinitions,
+  ShowcaseDocumentsReader,
+} from './ports/showcase-sources';
+import { ShowcaseCache } from './showcase-cache';
+import type { ShowcaseDependencies } from './showcase-dependencies';
+import { dedupeShowcases, type BuiltProductShowcase } from './showcase-products';
+import { StubCardFacts } from './testing/stub-card-facts';
+import { ListShowcases, type ShowcaseView } from './use-cases/list-showcases.use-case';
+import { PreviewShowcase } from './use-cases/preview-showcase.use-case';
+
+// The showcase reads (design v5, sections 5, 7 and 8) in memory, on both Market fixtures: the
+// request names only ids; each live showcase is built from its own source, re-checked, filtered,
+// ordered and capped; a short source falls back (own title, no ranks) or hides; a ranked list is
+// only ordering's sales ranks, never filled; the page de-duplication runs in the order asked; the
+// answer is cached under the live version and state counter, never past a special's end.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const T0 = Temporal.Instant.from('2026-12-22T00:00:00Z');
+
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value as Id<T>;
+};
+const offer = (n: number) => id<'Offer'>(0x1000 + n);
+const product = (n: number) => id<'Product'>(0x900 + n);
+const variant = (n: number) => id<'Variant'>(0x2000 + n);
+const SELLER_A = id<'Seller'>(0x51);
+const SELLER_B = id<'Seller'>(0x52);
+const CATEGORY = id<'Category'>(0xca);
+const OTHER_CATEGORY = id<'Category'>(0xcb);
+const SHOWCASE_1 = id<'StorefrontShowcase'>(0x5c1);
+const SHOWCASE_2 = id<'StorefrontShowcase'>(0x5c2);
+const EDITOR = id<'Account'>(0xed);
+
+const hit = (
+  n: number,
+  {
+    seller = SELLER_A,
+    categories = [CATEGORY],
+  }: { seller?: Id<'Seller'>; categories?: Id<'Category'>[] } = {},
+): OfferHit => ({
+  offerId: offer(n),
+  productId: product(n),
+  sellerId: seller,
+  name: `Product ${n.toString().padStart(3, '0')}`,
+  shortText: null,
+  categoryIds: categories,
+  rank: 0,
+});
+
+class MemoryShelves implements ShelfDocumentsReader {
+  documents: OfferHit[] = [];
+  readonly reads: string[] = [];
+  byOfferIds(_market: MarketContext, offerIds: readonly Id<'Offer'>[]) {
+    this.reads.push('byOfferIds');
+    return Promise.resolve(this.documents.filter((d) => offerIds.includes(d.offerId)));
+  }
+  byProductId() {
+    return Promise.resolve([]);
+  }
+  browseBySeller(_market: MarketContext, sellerId: Id<'Seller'>) {
+    return Promise.resolve(this.documents.filter((d) => d.sellerId === sellerId));
+  }
+  browseByProducts(_market: MarketContext, productIds: readonly Id<'Product'>[]) {
+    return Promise.resolve(this.documents.filter((d) => productIds.includes(d.productId)));
+  }
+  byProductIds(_market: MarketContext, productIds: readonly Id<'Product'>[], perProduct: number) {
+    return Promise.resolve(
+      productIds.flatMap((productId) =>
+        this.documents.filter((d) => d.productId === productId).slice(0, perProduct),
+      ),
+    );
+  }
+  browseAll() {
+    return Promise.resolve([]);
+  }
+}
+
+class StubReader implements OfferSearchReader {
+  readonly requests: OfferSearchRequest[] = [];
+  constructor(private readonly shelves: MemoryShelves) {}
+  search(_market: MarketContext, request: OfferSearchRequest) {
+    this.requests.push(request);
+    const wanted = request.categoryIds === null ? null : new Set(request.categoryIds);
+    return Promise.resolve(
+      this.shelves.documents
+        .filter((d) => wanted === null || d.categoryIds.some((c) => wanted.has(c)))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .slice(0, request.limit),
+    );
+  }
+}
+
+class StubSources implements ShelfSources {
+  specials_: ShelfSpecial[] | null = [];
+  calls = 0;
+  bestSellingOfferIds() {
+    return Promise.resolve([]);
+  }
+  boughtTogetherOfferIds() {
+    return Promise.resolve([]);
+  }
+  specials() {
+    this.calls += 1;
+    return Promise.resolve(this.specials_);
+  }
+}
+
+/** Ordering's ranks of each period, paged like the facade (`afterRank`, `limit`). */
+class StubRanks implements SalesRanks {
+  ranked = new Map<string, Id<'Offer'>[]>();
+  failing = false;
+  readonly pages: { period: string; afterRank: number; limit: number }[] = [];
+  page(_context: CallContext, period: string, afterRank: number, limit: number) {
+    this.pages.push({ period, afterRank, limit });
+    if (this.failing) return Promise.resolve(null);
+    const all = this.ranked.get(period) ?? [];
+    const offerIds = all.slice(afterRank, afterRank + limit);
+    const next = afterRank + limit < all.length ? afterRank + limit : null;
+    return Promise.resolve({ offerIds, nextAfterRank: next } satisfies SalesRankPage);
+  }
+}
+
+class StubDefinitions implements ShowcaseDefinitions {
+  live_: LiveShowcase[] = [];
+  failing = false;
+  readonly asked: (readonly string[])[] = [];
+  live(_context: CallContext, ids: readonly Id<'StorefrontShowcase'>[]) {
+    this.asked.push(ids);
+    if (this.failing) return Promise.resolve(null);
+    return Promise.resolve(
+      ids.flatMap((wanted) => this.live_.filter((showcase) => showcase.id === wanted)),
+    );
+  }
+}
+
+class StubDocuments implements ShowcaseDocumentsReader {
+  listed = new Map<Id<'Offer'>, number>();
+  topRated: Id<'Product'>[] = [];
+  stars = new Map<Id<'Product'>, { count: number; sum: number }>();
+  constructor(private readonly shelves: MemoryShelves) {}
+  newest(_market: MarketContext, _categoryIds: unknown, limit: number) {
+    const at = (d: OfferHit) => this.listed.get(d.offerId) ?? 0;
+    return Promise.resolve(
+      [...this.shelves.documents].sort((a, b) => at(b) - at(a)).slice(0, limit),
+    );
+  }
+  listedAt(_market: MarketContext, offerIds: readonly Id<'Offer'>[]) {
+    return Promise.resolve(
+      new Map(
+        offerIds.flatMap((o) => (this.listed.has(o) ? [[o, this.listed.get(o)!] as const] : [])),
+      ),
+    );
+  }
+  topRatedProductIds(_market: MarketContext, limit: number) {
+    return Promise.resolve(this.topRated.slice(0, limit));
+  }
+  ratings(_market: MarketContext, productIds: readonly Id<'Product'>[]) {
+    return Promise.resolve(
+      new Map(
+        productIds.flatMap((p) => (this.stars.has(p) ? [[p, this.stars.get(p)!] as const] : [])),
+      ),
+    );
+  }
+}
+
+class StubSellUnits implements OfferVariantReader {
+  units = new Map<Id<'Offer'>, HitSellUnits>();
+  sellUnitsOf(_market: MarketContext, offerIds: readonly Id<'Offer'>[]) {
+    return Promise.resolve(
+      new Map(
+        offerIds.flatMap((o) => (this.units.has(o) ? [[o, this.units.get(o)!] as const] : [])),
+      ),
+    );
+  }
+  unitsWithGtin() {
+    return Promise.resolve([]);
+  }
+  hitsOf() {
+    return Promise.resolve([]);
+  }
+}
+
+describe.each([
+  ['AU', 'AUD'],
+  ['ZZ', 'JPY'],
+] as const)('storefront showcases read in market %s', (code, currency) => {
+  const market = testMarketContext(code, 'default');
+  const gate = createUseCaseGate(markets, {
+    check: (context: CallContext, declaration: AccessDeclaration) => {
+      const rule = declaration.rule;
+      const held =
+        context.actor.kind === 'authenticated' && context.actor.accountId === EDITOR
+          ? ['storefront.showcase.edit']
+          : [];
+      const allowed = rule.kind !== 'permissions' || rule.allOf.every((key) => held.includes(key));
+      return Promise.resolve(
+        allowed ? { allowed: true } : { allowed: false, denial: { code: 'access.denied' } },
+      );
+    },
+  });
+  const anonymous = testCallContext(market, 'anonymous', 'showcase-anon-abcd');
+  const editor = testCallContext(
+    market,
+    testAuthenticatedActor(market, {
+      population: 'admin',
+      accountId: EDITOR,
+      sessionId: id<'Session'>(0x61),
+      sellerId: null,
+    }),
+    'showcase-editor-abcd',
+  );
+
+  let clock: FixedClock;
+  let shelves: MemoryShelves;
+  let sources: StubSources;
+  let ranks: StubRanks;
+  let definitions: StubDefinitions;
+  let documents: StubDocuments;
+  let sellUnits: StubSellUnits;
+  let hidden: Set<Id<'Offer'>>;
+  let wasEligible: Set<Id<'Variant'>>;
+  let brandProducts: Id<'Product'>[];
+  let cards: StubCardFacts;
+  let deps: ShowcaseDependencies;
+
+  const price = (amount: bigint, inStock = true): HitSellUnits => ({
+    facetCodes: [],
+    variants: [
+      {
+        variantId: variant(0),
+        position: 0,
+        facetCodes: [],
+        gtin: null,
+        inStock,
+        price: { amount, currency },
+      },
+    ],
+  });
+
+  beforeEach(() => {
+    clock = new FixedClock(T0);
+    shelves = new MemoryShelves();
+    sources = new StubSources();
+    ranks = new StubRanks();
+    definitions = new StubDefinitions();
+    documents = new StubDocuments(shelves);
+    sellUnits = new StubSellUnits();
+    hidden = new Set();
+    wasEligible = new Set();
+    brandProducts = [];
+    cards = new StubCardFacts();
+    const brands: BrandProducts = {
+      productIdsOf: () => Promise.resolve({ productIds: [], truncated: false }),
+      productIdsOfBrand: () => Promise.resolve({ productIds: brandProducts, truncated: false }),
+    };
+    deps = {
+      unitOfWork: new FakeUnitOfWork(),
+      reader: new StubReader(shelves),
+      shelves,
+      sources,
+      visibility: {
+        visible: (_context, offers) =>
+          Promise.resolve(
+            new Set(offers.filter((o) => !hidden.has(o.offerId)).map((o) => o.offerId)),
+          ),
+      },
+      policy: new ConfigSearchPolicy(markets),
+      variants: {
+        published: (_context, offerIds) =>
+          Promise.resolve(
+            new Map(offerIds.map((o) => [o, new Set([variant(0), variant(1)])] as const)),
+          ),
+      },
+      sellUnits,
+      images: { of: () => Promise.resolve(new Map()) },
+      categories: { subtreeOf: (_context, categoryId) => Promise.resolve([categoryId]) },
+      cards,
+      wasPrice: {
+        eligible: (_context, unit) => Promise.resolve(wasEligible.has(unit.variantId)),
+      },
+      definitions,
+      ranks,
+      brands,
+      documents,
+      cache: new ShowcaseCache(),
+      clock,
+    };
+  });
+
+  const config = (overrides: Partial<ShowcaseConfig> = {}): ShowcaseConfig => ({
+    title: null,
+    subtitle: null,
+    icon: 'none',
+    showAll: { kind: 'auto' },
+    source: { kind: 'new-arrivals' },
+    filters: {
+      categoryId: null,
+      includeSubcategories: true,
+      brandId: null,
+      sellerId: null,
+      priceMin: null,
+      priceMax: null,
+      specialsOnly: false,
+      inStockOnly: false,
+    },
+    order: 'source',
+    limit: 4,
+    minimum: 2,
+    perSellerLimit: null,
+    fallback: null,
+    layout: 'carousel',
+    rows: null,
+    colour: { preset: 'plain' },
+    cardSize: 'regular',
+    card: {
+      discountBadge: true,
+      wasPrice: true,
+      timeLeft: true,
+      rating: true,
+      sellerName: true,
+      addToCart: true,
+      fewLeft: true,
+    },
+    devices: 'all',
+    ...overrides,
+  });
+  const live = (
+    showcaseId: Id<'StorefrontShowcase'>,
+    settings: ShowcaseConfig,
+    items: Partial<ShowcaseItems> = {},
+    extra: Partial<LiveShowcase> = {},
+  ): LiveShowcase => ({
+    id: showcaseId,
+    content: 'product',
+    versionId: id<'StorefrontShowcaseVersion'>(0x7e0),
+    stateCounter: 1,
+    endsAt: null,
+    config: settings,
+    items: { chosen: [], pinned: [], excluded: [], ...items },
+    ...extra,
+  });
+  const list = async (query: Record<string, string>) => {
+    const result = await new ListShowcases(gate, deps).execute(anonymous, query);
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    return result.value.showcases;
+  };
+  const offersOf = (view: ShowcaseView | undefined) => view?.items.map((item) => item.offerId);
+  const documentsFor = (...numbers: number[]) => {
+    shelves.documents = numbers.map((n) => hit(n));
+    numbers.forEach((n, index) => {
+      documents.listed.set(offer(n), 1000 - index);
+      sellUnits.units.set(offer(n), price(BigInt(100 * (index + 1))));
+    });
+  };
+
+  it('takes only showcase ids (at most 8) and the page category', () => {
+    expect(parseShowcasesQuery({ ids: `${SHOWCASE_1},${SHOWCASE_2}` })).toEqual({
+      ok: true,
+      value: { showcaseIds: [SHOWCASE_1, SHOWCASE_2], pageCategoryId: null },
+    });
+    const nine = [...Array(9).keys()].map((n) => id(0x5d0 + n)).join(',');
+    for (const ids of [undefined, '', nine, 'x', `${SHOWCASE_1},${SHOWCASE_1}`]) {
+      expect(parseShowcasesQuery({ ids }).ok).toBe(false);
+    }
+    expect(parseShowcasesQuery({ ids: SHOWCASE_1, category: 'drop table' })).toEqual({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'category', code: 'format' }] },
+    });
+  });
+
+  it('is the anonymous rule; the preview needs storefront.showcase.edit', async () => {
+    expect(ListShowcases.access).toEqual({
+      name: 'search.list-showcases',
+      rule: { kind: 'anonymous' },
+    });
+    const denied = await new PreviewShowcase(gate, deps).execute(anonymous, {
+      content: 'product',
+      config: {},
+    });
+    expect(denied).toEqual({ ok: false, error: { code: 'access.unauthenticated' } });
+  });
+
+  it('builds a showcase from its live version, re-checked, newest first, cut to its count', async () => {
+    documentsFor(1, 2, 3, 4, 5, 6);
+    hidden.add(offer(2));
+    cards.sellerNames.set(SELLER_A, { storeName: 'Kedron Farms' });
+    documents.stars.set(product(1), { count: 3, sum: 13 });
+    definitions.live_ = [live(SHOWCASE_1, config({ title: 'Just in' }))];
+
+    const [view] = await list({ ids: SHOWCASE_1 });
+
+    expect(offersOf(view)).toEqual([offer(1), offer(3), offer(4), offer(5)]);
+    expect(view).toMatchObject({ id: SHOWCASE_1, from: 'source', title: 'Just in', ranked: false });
+    expect(view!.items[0]).toMatchObject({
+      sellerName: 'Kedron Farms',
+      price: { amount: 100n, currency },
+      rating: { average: 4.3, count: 3 },
+      rank: null,
+      special: null,
+    });
+  });
+
+  it('leaves out an unknown or not-live showcase and one with too few products, alike', async () => {
+    documentsFor(1);
+    definitions.live_ = [live(SHOWCASE_1, config())];
+    expect(await list({ ids: `${SHOWCASE_2},${SHOWCASE_1}` })).toEqual([]);
+    definitions.failing = true;
+    const result = await new ListShowcases(gate, deps).execute(anonymous, { ids: SHOWCASE_1 });
+    expect(result).toEqual({ ok: false, error: { code: 'search.unavailable' } });
+  });
+
+  it('ranks only Offers that sold, filtered over every rank, never filled with unsold ones', async () => {
+    shelves.documents = [
+      ...[...Array(1500).keys()].map((n) => hit(n + 100, { categories: [OTHER_CATEGORY] })),
+      hit(1),
+      hit(2),
+      hit(3),
+    ];
+    for (const d of shelves.documents) sellUnits.units.set(d.offerId, price(500n));
+    ranks.ranked.set('7d', [
+      ...[...Array(1500).keys()].map((n) => offer(n + 100)),
+      offer(2),
+      offer(1),
+    ]);
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        config({
+          source: { kind: 'bestsellers', window: '7d' },
+          layout: 'ranked-list',
+          rows: 1,
+          filters: { ...config().filters!, categoryId: CATEGORY },
+        }),
+      ),
+    ];
+
+    const [view] = await list({ ids: SHOWCASE_1 });
+
+    // Product 3 is in the category but never sold: it is not ranked, and nothing fills the list.
+    expect(offersOf(view)).toEqual([offer(2), offer(1)]);
+    expect(view!.items.map((item) => item.rank)).toEqual([1, 2]);
+    expect(view!.ranked).toBe(true);
+    expect(ranks.pages.map((page) => page.afterRank)).toEqual([0, 1000]);
+  });
+
+  it('falls back to its fallback source under the minimum, with its own title and no ranks', async () => {
+    documentsFor(1, 2, 3);
+    ranks.ranked.set('24h', [offer(1)]);
+    const settings = config({
+      source: { kind: 'bestsellers', window: '24h' },
+      layout: 'ranked-list',
+      rows: 1,
+      fallback: { source: { kind: 'new-arrivals' }, title: 'New this week' },
+    });
+    definitions.live_ = [live(SHOWCASE_1, settings)];
+
+    const [view] = await list({ ids: SHOWCASE_1 });
+
+    expect(view).toMatchObject({
+      from: 'fallback',
+      title: 'New this week',
+      source: { kind: 'new-arrivals' },
+      ranked: false,
+    });
+    expect(offersOf(view)).toEqual([offer(1), offer(2), offer(3)]);
+    expect(view!.items.every((item) => item.rank === null)).toBe(true);
+
+    // A fallback that is short too hides the showcase.
+    shelves.documents = [hit(1)];
+    definitions.live_ = [live(SHOWCASE_1, settings, {}, { stateCounter: 2 })];
+    expect(await list({ ids: SHOWCASE_1 })).toEqual([]);
+  });
+
+  it('shows a special with its end; the was price only when the rule allows and the card shows it', async () => {
+    documentsFor(1, 2);
+    const ENDS = T0.add({ hours: 5 });
+    sources.specials_ = [1, 2].map((n) => ({
+      offerId: offer(n),
+      variantId: variant(1),
+      price: { amount: 800n, currency },
+      regularPrice: { amount: 1000n, currency },
+      taxInclusive: true,
+      endsAt: ENDS,
+    }));
+    wasEligible.add(variant(1));
+    definitions.live_ = [live(SHOWCASE_1, config({ source: { kind: 'specials' } }))];
+
+    const [view] = await list({ ids: SHOWCASE_1 });
+    expect(view!.items[0]).toMatchObject({
+      price: { amount: 800n, currency },
+      cartVariantId: variant(1),
+      special: { variantId: variant(1), regularPrice: { amount: 1000n, currency }, endsAt: ENDS },
+    });
+
+    const noWas = config({
+      source: { kind: 'specials' },
+      card: { ...config().card!, wasPrice: false, discountBadge: false },
+    });
+    definitions.live_ = [live(SHOWCASE_1, noWas, {}, { stateCounter: 2 })];
+    const [plain] = await list({ ids: SHOWCASE_1 });
+    expect(plain!.items[0]!.special).toMatchObject({ regularPrice: null, endsAt: ENDS });
+  });
+
+  it('puts pins first, leaves out excluded products, caps each seller and orders by price', async () => {
+    shelves.documents = [
+      hit(1),
+      hit(2),
+      hit(3, { seller: SELLER_B }),
+      hit(4, { seller: SELLER_B }),
+      hit(5),
+    ];
+    [500n, 100n, 300n, 200n, 400n].forEach((amount, index) =>
+      sellUnits.units.set(offer(index + 1), price(amount)),
+    );
+    definitions.live_ = [
+      live(SHOWCASE_1, config({ order: 'cheapest', perSellerLimit: 2, limit: 4 }), {
+        pinned: [product(5)],
+        excluded: [product(2)],
+      }),
+    ];
+
+    const [view] = await list({ ids: SHOWCASE_1 });
+
+    // Pin 5 (seller A) first; then cheapest: 4 (B), 3 (B), 1 (A); 2 is left out.
+    expect(offersOf(view)).toEqual([offer(5), offer(4), offer(3), offer(1)]);
+    expect(view!.items[0]!.pinned).toBe(true);
+  });
+
+  it('keeps hand-picked products in the admin order, without the filters', async () => {
+    documentsFor(1, 2, 3);
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        config({
+          source: { kind: 'chosen' },
+          filters: { ...config().filters!, categoryId: OTHER_CATEGORY },
+        }),
+        { chosen: [product(3), product(1)] },
+      ),
+    ];
+    expect(offersOf((await list({ ids: SHOWCASE_1 }))[0])).toEqual([offer(3), offer(1)]);
+  });
+
+  it('shows "this page" products only with the page category', async () => {
+    shelves.documents = [hit(1), hit(2), hit(3, { categories: [OTHER_CATEGORY] })];
+    for (const n of [1, 2, 3]) sellUnits.units.set(offer(n), price(100n));
+    definitions.live_ = [live(SHOWCASE_1, config({ source: { kind: 'page-context' } }))];
+    expect(await list({ ids: SHOWCASE_1 })).toEqual([]);
+    const [view] = await list({ ids: SHOWCASE_1, category: CATEGORY });
+    expect(offersOf(view)).toEqual([offer(1), offer(2)]);
+  });
+
+  it('reads a brand source by the brand id, through catalog', async () => {
+    documentsFor(1, 2, 3);
+    brandProducts = [product(2), product(3)];
+    definitions.live_ = [
+      live(SHOWCASE_1, config({ source: { kind: 'brand', brandId: id<'Brand'>(0xb1) } })),
+    ];
+    expect(offersOf((await list({ ids: SHOWCASE_1 }))[0])).toEqual([offer(2), offer(3)]);
+  });
+
+  it('leaves out of a lower showcase what an upper one shows, unless that takes it under its minimum', async () => {
+    documentsFor(1, 2, 3, 4, 5, 6, 7, 8);
+    definitions.live_ = [
+      live(SHOWCASE_1, config({ limit: 4 })),
+      live(SHOWCASE_2, config({ limit: 4 })),
+    ];
+    const [upper, lower] = await list({ ids: `${SHOWCASE_1},${SHOWCASE_2}` });
+    expect(offersOf(upper)).toEqual([offer(1), offer(2), offer(3), offer(4)]);
+    expect(offersOf(lower)).toEqual([offer(5), offer(6), offer(7), offer(8)]);
+
+    // The other order of the same ids de-duplicates the other way, from the same cached answers.
+    const [first, second] = await list({ ids: `${SHOWCASE_2},${SHOWCASE_1}` });
+    expect(first!.id).toBe(SHOWCASE_2);
+    expect(offersOf(second)).toEqual([offer(5), offer(6), offer(7), offer(8)]);
+  });
+
+  it('keeps duplicates rather than fall under the minimum; ranked lists keep theirs', () => {
+    const item = (n: number, pinned = false) =>
+      ({ productId: product(n), pinned }) as unknown as BuiltProductShowcase['items'][number];
+    const built = (
+      numbers: number[],
+      extra: Partial<BuiltProductShowcase> = {},
+    ): BuiltProductShowcase => ({
+      from: 'source',
+      items: numbers.map((n) => item(n)),
+      limit: 3,
+      minimum: 2,
+      ranked: false,
+      chosen: false,
+      expiresAt: null,
+      ...extra,
+    });
+    const [, short, ranked] = dedupeShowcases([
+      built([1, 2, 3]),
+      built([1, 2, 9]),
+      built([3, 1, 2], { ranked: true }),
+    ]);
+    expect(short!.items.map((i) => i.productId)).toEqual([product(1), product(2), product(9)]);
+    expect(ranked!.items.map((i) => i.productId)).toEqual([product(3), product(1), product(2)]);
+  });
+
+  it('caches each answer 30 s under its version and state counter, never past a special end', async () => {
+    documentsFor(1, 2);
+    definitions.live_ = [live(SHOWCASE_1, config())];
+    await list({ ids: SHOWCASE_1 });
+    const reads = shelves.reads.length + (deps.reader as StubReader).requests.length;
+    shelves.documents = [];
+    expect(offersOf((await list({ ids: SHOWCASE_1 }))[0])).toEqual([offer(1), offer(2)]);
+
+    // A pause and resume (a new state counter) is a new key at once.
+    definitions.live_ = [live(SHOWCASE_1, config(), {}, { stateCounter: 2 })];
+    expect(await list({ ids: SHOWCASE_1 })).toEqual([]);
+    expect(shelves.reads.length + (deps.reader as StubReader).requests.length).toBe(reads);
+
+    documentsFor(1, 2);
+    definitions.live_ = [live(SHOWCASE_1, config(), {}, { stateCounter: 3 })];
+    await list({ ids: SHOWCASE_1 });
+    clock.set(T0.add({ milliseconds: SHOWCASE_CACHE_MS }));
+    shelves.documents = [];
+    expect(await list({ ids: SHOWCASE_1 })).toEqual([]);
+
+    // A special ending in 5 s keeps the answer 5 s, not 30.
+    clock.set(T0);
+    documentsFor(1, 2);
+    sources.specials_ = [1, 2].map((n) => ({
+      offerId: offer(n),
+      variantId: variant(1),
+      price: { amount: 800n, currency },
+      regularPrice: { amount: 1000n, currency },
+      taxInclusive: true,
+      endsAt: T0.add({ seconds: 5 }),
+    }));
+    definitions.live_ = [
+      live(SHOWCASE_1, config({ source: { kind: 'specials' } }), {}, { stateCounter: 4 }),
+    ];
+    await list({ ids: SHOWCASE_1 });
+    clock.set(T0.add({ seconds: 5 }));
+    sources.specials_ = [];
+    expect(await list({ ids: SHOWCASE_1 })).toEqual([]);
+  });
+
+  it('leaves out a showcase whose source cannot be read, and does not cache it', async () => {
+    documentsFor(1, 2);
+    ranks.failing = true;
+    definitions.live_ = [
+      live(SHOWCASE_1, config({ source: { kind: 'bestsellers', window: '30d' } })),
+      live(SHOWCASE_2, config()),
+    ];
+    const views = await list({ ids: `${SHOWCASE_1},${SHOWCASE_2}` });
+    expect(views.map((view) => view.id)).toEqual([SHOWCASE_2]);
+    ranks.failing = false;
+    ranks.ranked.set('30d', [offer(1), offer(2)]);
+    expect((await list({ ids: `${SHOWCASE_1},${SHOWCASE_2}` })).map((view) => view.id)).toEqual([
+      SHOWCASE_1,
+      SHOWCASE_2,
+    ]);
+  });
+
+  it('previews an unsaved draft with the save schema, never cached', async () => {
+    documentsFor(1, 2, 3);
+    const preview = new PreviewShowcase(gate, deps);
+    const bad = await preview.execute(editor, { content: 'product', config: { layout: 'nope' } });
+    expect(bad.ok).toBe(false);
+    expect(await preview.execute(editor, { content: 'brand', config: {} })).toEqual({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'content', code: 'not-supported' }] },
+    });
+    const result = await preview.execute(editor, {
+      content: 'product',
+      config: { ...config({ source: { kind: 'new-arrivals' } }), filters: null },
+    });
+    expect(result.ok && result.value.from).toBe('source');
+    expect(result.ok && result.value.showcase?.items.map((item) => item.offerId)).toEqual([
+      offer(1),
+      offer(2),
+      offer(3),
+    ]);
+    expect(deps.cache.size).toBe(0);
+  });
+});

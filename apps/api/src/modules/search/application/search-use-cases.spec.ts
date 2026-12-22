@@ -374,6 +374,9 @@ class StubStores implements StoreResolver {
 }
 
 class StubBrands implements BrandProducts {
+  productIdsOfBrand() {
+    return Promise.resolve(null);
+  }
   brands = new Map<string, { productIds: Id<'Product'>[]; truncated: boolean }>();
   failing = false;
   readonly asked: string[] = [];

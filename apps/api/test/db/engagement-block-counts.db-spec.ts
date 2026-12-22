@@ -10,6 +10,7 @@ import { PrismaBlockCountRepository } from '../../src/modules/engagement/infrast
 import type { PageRecord } from '../../src/modules/storefront/application/ports/page.repository';
 import type { StorefrontDependencies } from '../../src/modules/storefront/application/storefront-dependencies';
 import { ViewServedPlacements } from '../../src/modules/storefront/application/use-cases/view-served-placements.use-case';
+import { ViewLiveShowcases } from '../../src/modules/storefront/application/use-cases/view-live-showcases.use-case';
 import { PrismaPageRepository } from '../../src/modules/storefront/infrastructure/prisma-page.repository';
 import { StorefrontFacadeImplementation } from '../../src/modules/storefront/presentation/storefront.facade';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -76,6 +77,7 @@ describe.each(TEST_MARKETS)('block counts in market %s (database)', (code) => {
     } as unknown as StorefrontDependencies;
     const facade = new StorefrontFacadeImplementation(
       new ViewServedPlacements(gate, storefrontDeps),
+      new ViewLiveShowcases(gate, storefrontDeps),
     );
     return new RecordBlockEvents(gate, {
       unitOfWork: db.unitOfWork,

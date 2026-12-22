@@ -33,6 +33,9 @@ model SearchOfferDocument {
   cultureCodes     String[]                 @default([]) @map("culture_codes")
   /// The last write of this row; a rebuild deletes the rows it did not touch.
   indexedAt        DateTime                 @map("indexed_at") @db.Timestamptz(6)
+  /// When the row was first written (the Offer listed on the storefront): inserted, never
+  /// updated. Showcases' "New arrivals" source and "Newest" order read it.
+  listedAt         DateTime                 @map("listed_at") @db.Timestamptz(6)
 
   numbers  SearchOfferDocumentNumber[]
   variants SearchOfferVariantDocument[]
@@ -40,6 +43,8 @@ model SearchOfferDocument {
   @@id([marketId, offerId])
   @@index([marketId, productId])
   @@index([marketId, sellerId])
+  /// Showcases' newest first.
+  @@index([marketId, listedAt(sort: Desc), offerId])
   /// The text query (websearch_to_tsquery) and the category filter (@>).
   @@index([searchVector], type: Gin, map: "offer_documents_search_vector_idx")
   @@index([categoryIds], type: Gin, map: "offer_documents_category_ids_idx")

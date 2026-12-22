@@ -3,7 +3,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type { ShelfDocumentsReader } from '../application/ports/shelf-documents.reader';
 import type { OfferHit } from '../domain/offer-document';
 
-const SELECT = {
+export const SELECT = {
   offerId: true,
   productId: true,
   sellerId: true,
@@ -21,7 +21,7 @@ type Row = {
   categoryIds: string[];
 };
 
-const hitOf = (row: Row): OfferHit => ({
+export const hitOf = (row: Row): OfferHit => ({
   offerId: row.offerId as Id<'Offer'>,
   productId: row.productId as Id<'Product'>,
   sellerId: row.sellerId as Id<'Seller'>,

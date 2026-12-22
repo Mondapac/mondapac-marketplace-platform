@@ -119,6 +119,13 @@ export interface BrandReader {
     limit: number,
   ): Promise<readonly Id<'Product'>[]>;
 
+  /** Like {@link liveProductIds}, for the active brand with this id (a showcase names brands by id). */
+  liveProductIdsById(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    limit: number,
+  ): Promise<readonly Id<'Product'>[]>;
+
   /** Every active brand, at most `limit`, in no particular order. */
   publicActive(market: MarketContext, limit: number): Promise<readonly BrandState[]>;
 

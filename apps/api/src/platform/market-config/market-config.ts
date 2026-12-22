@@ -130,6 +130,8 @@ const requestLimitsSchema = z.strictObject({
   publicSearchPerMinute: perMinute,
   /** Routes marked `@RateLimit('public-catalogue')`: the buyer-site translation catalogue. */
   publicCataloguePerMinute: perMinute,
+  /** Routes marked `@RateLimit('public-showcases')`: the storefront showcases read. */
+  publicShowcasesPerMinute: perMinute,
   /** Every other market-scoped route. */
   defaultPerMinute: perMinute,
 });

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-deeper-rank-scan",
+  "area": "storefront",
+  "title": "Best-seller showcases filtered over more ranks",
+  "desc": "A filtered best-seller showcase pages ordering's ranks until 120 Offers pass the filters, over at most 5000 ranks per window. A narrow category whose sales rank below 5000 shows nothing. A per-category rank (or a deeper table) would cover it.",
+  "src": "Showcases phase 1 PR 3 (search/showcases)",
+  "date": "2026-12-22",
+  "trig": "When a Market ranks more than 5000 Offers in a window",
+  "prio": "پایین",
+  "status": "موکول"
+}

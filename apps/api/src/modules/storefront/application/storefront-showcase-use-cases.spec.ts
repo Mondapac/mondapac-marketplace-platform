@@ -37,6 +37,7 @@ import { PublishStorefrontShowcase } from './use-cases/publish-showcase.use-case
 import { ResumeStorefrontShowcase } from './use-cases/resume-showcase.use-case';
 import { UpdateStorefrontShowcaseDraft } from './use-cases/update-showcase-draft.use-case';
 import { ViewStorefrontShowcase } from './use-cases/view-showcase.use-case';
+import { ViewLiveShowcases, type LiveShowcase } from './use-cases/view-live-showcases.use-case';
 
 // The showcase use cases in memory on both Market fixtures, behind a gate that grants each actor
 // only its own keys (design v5, section 8): a reader sees the library; an editor creates, changes
@@ -475,6 +476,69 @@ describe.each([
       expect(counter()).toBe(3);
       await value(saved(showcase.id, { config: config({ title: 'Later' }) }));
       expect(counter()).toBe(3);
+    });
+  });
+
+  describe('the buyer read of live showcases (search, phase 1 PR 3)', () => {
+    const anonymous = () =>
+      testCallContext(market, 'anonymous', `sc-anon-${code.toLowerCase()}-abcd`);
+    const liveOf = (ids: readonly string[]) =>
+      value<readonly LiveShowcase[]>(run(ViewLiveShowcases, anonymous(), { ids }));
+
+    it('answers only live showcases inside their window, in the order asked, all others alike', async () => {
+      const first = await published(await made('product', 'First'));
+      const second = await published(await made('product', 'Second'));
+      const draft = await made('product', 'Draft');
+      const paused = await published(await made('product', 'Paused'));
+      await value(run(PauseStorefrontShowcase, pauser, { showcase: paused.id }));
+      const ending = await published(await made('product', 'Ending'));
+      await value(
+        run(ChangeStorefrontShowcaseWindow, admin, {
+          showcase: ending.id,
+          body: { startsAt: null, endsAt: T0.add({ hours: 1 }).toString() },
+        }),
+      );
+
+      const live = await liveOf([second.id, draft.id, paused.id, 'not-an-id', first.id, ending.id]);
+      expect(live.map((showcase) => showcase.id)).toEqual([second.id, first.id, ending.id]);
+      expect(live[0]).toMatchObject({
+        content: 'product',
+        versionId: second.live!.id,
+        stateCounter: 1,
+        endsAt: null,
+        items: { chosen: [], pinned: [], excluded: [] },
+      });
+      expect(live[2]!.endsAt).toEqual(T0.add({ hours: 1 }));
+
+      clock.set(T0.add({ hours: 2 }));
+      expect((await liveOf([ending.id, first.id])).map((showcase) => showcase.id)).toEqual([
+        first.id,
+      ]);
+    });
+
+    it('never answers another Market, and reads at most 8 ids', async () => {
+      const own = await published(await made());
+      const other = await value<ShowcaseDetailView>(
+        run(CreateStorefrontShowcase, actorIn(otherMarket, EDITOR), {
+          internalName: 'Other',
+          content: 'product',
+        }),
+      );
+      expect((await liveOf([other.id, own.id])).map((showcase) => showcase.id)).toEqual([own.id]);
+      const nine = [...Array(8).keys()].map((n) => id(0x700 + n) as string);
+      expect(await liveOf([...nine, own.id])).toEqual([]);
+    });
+
+    it('reads in one read-only unit, as the anonymous rule', async () => {
+      expect(ViewLiveShowcases.access).toEqual({
+        name: 'storefront.view-live-showcases',
+        rule: { kind: 'anonymous' },
+      });
+      const showcase = await published(await made());
+      const unitOfWork = deps.unitOfWork as FakeUnitOfWork;
+      unitOfWork.units.length = 0;
+      await liveOf([showcase.id]);
+      expect(unitOfWork.units).toEqual([{ market: code, options: { readOnly: true } }]);
     });
   });
 

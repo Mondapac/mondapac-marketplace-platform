@@ -44,6 +44,7 @@ const VALID = {
     publicMediaPerMinute: 1500,
     publicSearchPerMinute: 120,
     publicCataloguePerMinute: 120,
+    publicShowcasesPerMinute: 240,
     defaultPerMinute: 300,
   },
   allowedOrigins: {
@@ -216,6 +217,7 @@ describe('loadMarketConfigs', () => {
           publicMediaPerMinute: 1500,
           publicSearchPerMinute: 120,
           publicCataloguePerMinute: 120,
+          publicShowcasesPerMinute: 240,
           defaultPerMinute: 300,
         },
       },

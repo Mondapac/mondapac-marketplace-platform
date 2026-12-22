@@ -15,6 +15,9 @@ import { Reflector } from '@nestjs/core';
  * - `public-catalogue`: the anonymous buyer-site translation catalogue (`GET languages/catalogue`
  *   routes, ADR-0057 decision 10): the site reads it at most once per few seconds per instance,
  *   but each body is large, so its limit is tuned apart from the default. 120 a minute for AU.
+ * - `public-showcases`: the anonymous storefront showcases read (`GET search/showcases`): one call
+ *   per page view answers up to 8 showcases, from a 30-second server cache, so it is tuned apart
+ *   from the text search (design v5 section 8; Hassan, design review better 1). 240 a minute for AU.
  * - `default`: every other market-scoped route. 300 a minute for AU.
  *
  * A new class names its store in `RATE_LIMIT_STORE_OF` (ADR-0054; it does not compile until it
@@ -29,6 +32,7 @@ export const RATE_LIMIT_CLASSES = [
   'public-media',
   'public-search',
   'public-catalogue',
+  'public-showcases',
   'default',
 ] as const;
 export type RateLimitClass = (typeof RATE_LIMIT_CLASSES)[number];

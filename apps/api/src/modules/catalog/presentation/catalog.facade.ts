@@ -193,6 +193,13 @@ export class CatalogFacadeImplementation implements CatalogFacade {
     return this.useCases.brandProductIds.execute(context, { slug });
   }
 
+  brandProductIdsById(
+    context: CallContext,
+    brandId: string,
+  ): Promise<Result<BrandProductIds, AccessDenied | CatalogValidationFailed>> {
+    return this.useCases.brandProductIds.execute(context, { brandId });
+  }
+
   publishedProductImages(
     context: CallContext,
     productIds: readonly Id<'Product'>[],

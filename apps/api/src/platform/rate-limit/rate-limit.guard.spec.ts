@@ -332,3 +332,41 @@ describe('RateLimitGuard public-catalogue class (ADR-0057 decision 10)', () => {
     await expect(guard.canActivate(contextFor(request))).resolves.toBe(true);
   });
 });
+
+@RateLimit('public-showcases')
+class ShowcasesController {
+  handle(this: void): void {}
+}
+
+describe('RateLimitGuard public-showcases class (showcases design v5, section 8)', () => {
+  const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+  const limits = markets.get(testMarketContext('ZZ', 'default').marketId).requestLimits;
+  const showcasesContext = (request: object): ExecutionContext =>
+    ({
+      ...(contextFor(request) as unknown as object),
+      getClass: () => ShowcasesController,
+      getHandler: () => ShowcasesController.prototype.handle,
+    }) as unknown as ExecutionContext;
+
+  it('has its own limit and its own counter, apart from the default class', async () => {
+    expect(limits.publicShowcasesPerMinute).toBeLessThan(limits.defaultPerMinute);
+    const guard = new RateLimitGuard(
+      new Reflector(),
+      markets,
+      new MemoryRateLimitCounters(),
+      testAppConfig(),
+    );
+    const request = resolvedRequest('203.0.113.71');
+    attachMarketContext(request, testMarketContext('ZZ', 'default'));
+
+    for (let i = 0; i < limits.publicShowcasesPerMinute; i += 1) {
+      await expect(guard.canActivate(showcasesContext(request))).resolves.toBe(true);
+    }
+    const refused = await guard.canActivate(showcasesContext(request)).then(
+      () => 200,
+      (error: unknown) => (error instanceof HttpException ? error.getStatus() : -1),
+    );
+    expect(refused).toBe(429);
+    await expect(guard.canActivate(contextFor(request))).resolves.toBe(true);
+  });
+});

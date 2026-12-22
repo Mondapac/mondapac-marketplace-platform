@@ -549,6 +549,15 @@ export interface CatalogFacade {
   ): Promise<Result<BrandProductIds, AccessDenied | CatalogValidationFailed>>;
 
   /**
+   * Like {@link brandProductIds}, for the ACTIVE brand with this id (a showcase names its brand by
+   * id). A malformed, unknown, draft or archived id is the same empty answer. Rule `anonymous`.
+   */
+  brandProductIdsById(
+    context: CallContext,
+    brandId: string,
+  ): Promise<Result<BrandProductIds, AccessDenied | CatalogValidationFailed>>;
+
+  /**
    * The photos of each requested product's PUBLISHED revision, in the revision's order, at most
    * {@link MAX_PUBLISHED_IMAGES} per product and 200 products (refused whole above). Rule
    * `anonymous`: only a product whose status is `published` with a published revision is answered,

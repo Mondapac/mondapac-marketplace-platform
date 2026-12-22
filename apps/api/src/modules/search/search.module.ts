@@ -85,6 +85,20 @@ import { ProductDetailController } from './presentation/product-detail.controlle
 import { SearchController } from './presentation/search.controller';
 import { BoughtTogetherController } from './presentation/bought-together.controller';
 import { ShelfController } from './presentation/shelf.controller';
+import {
+  AdminShowcasePreviewController,
+  ShowcaseController,
+} from './presentation/showcase.controller';
+import { ListShowcases } from './application/use-cases/list-showcases.use-case';
+import { PreviewShowcase } from './application/use-cases/preview-showcase.use-case';
+import type { ShowcaseDependencies } from './application/showcase-dependencies';
+import {
+  SALES_RANKS,
+  SHOWCASE_DEFINITIONS,
+  SHOWCASE_DOCUMENTS_READER,
+} from './application/ports/showcase-sources';
+import { SHOWCASE_CACHE } from './application/showcase-cache';
+import { StorefrontModule } from '../storefront';
 import { catalogIndexSubscriptions } from './presentation/subscribers/catalog-index.subscriptions';
 import { namesIndexSubscriptions } from './presentation/subscribers/names-index.subscriptions';
 import { sellerAccessIndexSubscriptions } from './presentation/subscribers/seller-access-index.subscriptions';
@@ -206,6 +220,17 @@ const SHELF_PORTS: readonly [keyof ShelfDependencies, InjectionToken][] = [
 const SPECIALS_PORTS: readonly [keyof SpecialsDependencies, InjectionToken][] = [
   ...SHELF_PORTS,
   ['wasPrice', WAS_PRICE_CHECK],
+];
+
+/** The showcase reads add storefront's definitions, the ranks, brands, own reads and the cache. */
+const SHOWCASE_PORTS: readonly [keyof ShowcaseDependencies, InjectionToken][] = [
+  ...SPECIALS_PORTS,
+  ['definitions', SHOWCASE_DEFINITIONS],
+  ['ranks', SALES_RANKS],
+  ['brands', BRAND_PRODUCTS],
+  ['documents', SHOWCASE_DOCUMENTS_READER],
+  ['cache', SHOWCASE_CACHE],
+  ['clock', CLOCK],
 ];
 
 /** The shelf use cases share their own dependency object. */
@@ -349,10 +374,13 @@ function productDetailProvider<U>(
     EngagementModule,
     CertificationModule,
     ReviewsModule,
+    StorefrontModule,
   ],
   controllers: [
     SearchController,
     ShelfController,
+    ShowcaseController,
+    AdminShowcasePreviewController,
     BoughtTogetherController,
     ProductDetailController,
     ForYouController,
@@ -366,6 +394,8 @@ function productDetailProvider<U>(
     ),
     shelfProvider(ListBestsellers),
     shelfProvider(ListSpecials, SPECIALS_PORTS),
+    shelfProvider(ListShowcases, SHOWCASE_PORTS),
+    shelfProvider(PreviewShowcase, SHOWCASE_PORTS),
     shelfProvider(ListBoughtTogether),
     recommendationProvider(ListForYou),
     recommendationProvider(ListForYouGuest),

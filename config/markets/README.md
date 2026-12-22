@@ -38,7 +38,8 @@ while the assistant is off.
   20 for AU) and `publicMediaPerMinute` (the anonymous buyer photo route; 1500 for AU),
   `publicSearchPerMinute` (the storefront product and store search, `GET search/products` and
   `GET search/stores`; 120 for AU), `publicCataloguePerMinute` (the buyer-site translation
-  catalogue, `GET languages/catalogue/...`; 120 for AU) and `defaultPerMinute`
+  catalogue, `GET languages/catalogue/...`; 120 for AU), `publicShowcasesPerMinute` (the
+  storefront showcases read, `GET search/showcases`; 240 for AU) and `defaultPerMinute`
   (every other market-scoped route; 300 for AU). The counter
   of an origin is shared by every Market of the Region Stack; the request's Market chooses
   only the limit.
