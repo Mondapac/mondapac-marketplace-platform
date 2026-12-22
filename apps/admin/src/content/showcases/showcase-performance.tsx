@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   PERFORMANCE_SPANS,
   clickRate,
+  fallbackRate,
   readShowcaseStats,
   statsSpan,
   type PerformanceSpan,
@@ -21,7 +22,7 @@ export function ShowcaseStatCell({
 }: {
   readonly store: ShowcaseStatsStore;
   readonly showcaseId: string;
-  readonly kind: 'impressions' | 'clicks';
+  readonly kind: 'impressions' | 'clicks' | 'cartAdds' | 'fallbackRate';
 }) {
   const t = useTranslations('content.showcases.stats');
   const locale = useLocale();
@@ -43,6 +44,18 @@ export function ShowcaseStatCell({
     return (
       <span className="text-sm text-fg-muted" title={t('failed')}>
         {t('failed-short')}
+      </span>
+    );
+  }
+  if (kind === 'fallbackRate') {
+    const share = fallbackRate(value);
+    return (
+      <span className="tabular-nums">
+        {share === null
+          ? '-'
+          : new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(
+              share,
+            )}
       </span>
     );
   }
@@ -86,6 +99,7 @@ export function ShowcasePerformance({
   const pending = loaded === null || loaded.span !== span;
   const stats = pending ? null : loaded.stats;
   const rate = stats === null ? null : clickRate(stats);
+  const fallback = stats === null ? null : fallbackRate(stats);
 
   return (
     <section
@@ -107,12 +121,17 @@ export function ShowcasePerformance({
       {!pending && stats === null ? (
         <p className="m-0 text-sm text-fg-muted">{t('failed')}</p>
       ) : (
-        <dl className="m-0 grid grid-cols-3 gap-4">
+        <dl className="m-0 grid grid-cols-2 gap-4 sm:grid-cols-3">
           {(
             [
               ['views', stats === null ? null : numbers.format(stats.impressions)],
               ['clicks', stats === null ? null : numbers.format(stats.clicks)],
               ['rate', stats === null ? null : rate === null ? '-' : percent.format(rate)],
+              ['cart-adds', stats === null ? null : numbers.format(stats.cartAdds)],
+              [
+                'fallback',
+                stats === null ? null : fallback === null ? '-' : percent.format(fallback),
+              ],
             ] as const
           ).map(([key, value]) => (
             <div key={key} className="flex min-w-0 flex-col gap-1">

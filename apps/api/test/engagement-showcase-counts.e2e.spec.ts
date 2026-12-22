@@ -133,6 +133,26 @@ describe('showcase counts over HTTP', () => {
       expect(live.asked).toEqual([]);
     });
 
+    it('counts a cart add and a fallback impression, and refuses a fallback flag on a click', async () => {
+      await boot(code);
+      const counted = await http()
+        .post(PATH)
+        .set(base)
+        .send({ events: [event({ fallback: true }), event({ type: 'cart-add' })] });
+      expect(counted.status).toBe(204);
+      expect(rows().map((row) => [row.impressions, row.fallbackImpressions, row.cartAdds])).toEqual(
+        [[1, 1, 1]],
+      );
+      const refused = await http()
+        .post(PATH)
+        .set(base)
+        .send({ events: [event({ type: 'click', fallback: true })] });
+      expect(refused.body).toMatchObject({
+        statusCode: 400,
+        details: { fields: [{ path: 'events.0.fallback', code: 'impression-only' }] },
+      });
+    });
+
     it('answers 400 for a malformed body and its bounds, naming keys never values', async () => {
       await boot(code);
       const unknownKey = await http()
@@ -296,12 +316,33 @@ describe.each(TEST_MARKETS)('showcase stats route in market %s', (code) => {
           showcaseId: DEALS,
           impressions: 8,
           clicks: 1,
+          cartAdds: 2,
+          fallbackImpressions: 3,
           days: [
-            { day: day('2026-12-01'), impressions: 3, clicks: 0 },
-            { day: day('2026-12-02'), impressions: 5, clicks: 1 },
+            {
+              day: day('2026-12-01'),
+              impressions: 3,
+              clicks: 0,
+              cartAdds: 0,
+              fallbackImpressions: 3,
+            },
+            {
+              day: day('2026-12-02'),
+              impressions: 5,
+              clicks: 1,
+              cartAdds: 2,
+              fallbackImpressions: 0,
+            },
           ],
         },
-        { showcaseId: BEST, impressions: 0, clicks: 0, days: [] },
+        {
+          showcaseId: BEST,
+          impressions: 0,
+          clicks: 0,
+          cartAdds: 0,
+          fallbackImpressions: 0,
+          days: [],
+        },
       ],
     });
   });
@@ -326,12 +367,21 @@ describe.each(TEST_MARKETS)('showcase stats route in market %s', (code) => {
           showcaseId: DEALS,
           impressions: 8,
           clicks: 1,
+          cartAdds: 2,
+          fallbackImpressions: 3,
           days: [
-            { day: '2026-12-01', impressions: 3, clicks: 0 },
-            { day: '2026-12-02', impressions: 5, clicks: 1 },
+            { day: '2026-12-01', impressions: 3, clicks: 0, cartAdds: 0, fallbackImpressions: 3 },
+            { day: '2026-12-02', impressions: 5, clicks: 1, cartAdds: 2, fallbackImpressions: 0 },
           ],
         },
-        { showcaseId: BEST, impressions: 0, clicks: 0, days: [] },
+        {
+          showcaseId: BEST,
+          impressions: 0,
+          clicks: 0,
+          cartAdds: 0,
+          fallbackImpressions: 0,
+          days: [],
+        },
       ],
     });
   });
@@ -365,7 +415,7 @@ describe.each(TEST_MARKETS)('showcase stats route in market %s', (code) => {
     const counts = () => {
       const store = new InMemoryShowcaseCounts();
       void store.increment(marketOf(), day('2026-12-02'), START, [
-        { showcaseId: DEALS, impressions: 4, clicks: 1 },
+        { showcaseId: DEALS, impressions: 4, clicks: 1, cartAdds: 0, fallbackImpressions: 0 },
       ]);
       return store;
     };
@@ -380,8 +430,15 @@ describe.each(TEST_MARKETS)('showcase stats route in market %s', (code) => {
       expect(answer.body).toMatchObject({
         truncated: false,
         showcases: [
-          { showcaseId: DEALS, impressions: 4, clicks: 1 },
-          { showcaseId: BEST, impressions: 0, clicks: 0, days: [] },
+          { showcaseId: DEALS, impressions: 4, clicks: 1, cartAdds: 0, fallbackImpressions: 0 },
+          {
+            showcaseId: BEST,
+            impressions: 0,
+            clicks: 0,
+            cartAdds: 0,
+            fallbackImpressions: 0,
+            days: [],
+          },
         ],
       });
     });

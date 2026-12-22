@@ -102,8 +102,11 @@ describe.each(TEST_MARKETS)('showcase counts in market %s (database)', (code) =>
         day: string;
         impressions: number;
         clicks: number;
+        cart_adds: number;
+        fallback_impressions: number;
       }>(
-        `SELECT market_id, to_char(day, 'YYYY-MM-DD') AS day, impressions, clicks
+        `SELECT market_id, to_char(day, 'YYYY-MM-DD') AS day, impressions, clicks,
+                cart_adds, fallback_impressions
            FROM engagement.showcase_counts WHERE showcase_id = $1 ORDER BY market_id, day`,
         [showcaseId],
       )
@@ -114,8 +117,9 @@ describe.each(TEST_MARKETS)('showcase counts in market %s (database)', (code) =>
     const best = liveShowcase(code);
     await record().execute(anonymous, {
       events: [
-        { showcaseId: deals, type: 'impression' },
+        { showcaseId: deals, type: 'impression', fallback: true },
         { showcaseId: deals, type: 'click' },
+        { showcaseId: deals, type: 'cart-add' },
         { showcaseId: best, type: 'impression' },
       ],
       ...quiet,
@@ -128,11 +132,32 @@ describe.each(TEST_MARKETS)('showcase counts in market %s (database)', (code) =>
     await record().execute(anonymous, { events: [{ showcaseId: deals, type: 'click' }], ...quiet });
 
     expect(await rowsOf(deals)).toEqual([
-      { market_id: code, day: '2026-12-22', impressions: 2, clicks: 1 },
-      { market_id: code, day: '2026-12-23', impressions: 0, clicks: 1 },
+      {
+        market_id: code,
+        day: '2026-12-22',
+        impressions: 2,
+        clicks: 1,
+        cart_adds: 1,
+        fallback_impressions: 1,
+      },
+      {
+        market_id: code,
+        day: '2026-12-23',
+        impressions: 0,
+        clicks: 1,
+        cart_adds: 0,
+        fallback_impressions: 0,
+      },
     ]);
     expect(await rowsOf(best)).toEqual([
-      { market_id: code, day: '2026-12-22', impressions: 1, clicks: 0 },
+      {
+        market_id: code,
+        day: '2026-12-22',
+        impressions: 1,
+        clicks: 0,
+        cart_adds: 0,
+        fallback_impressions: 0,
+      },
     ]);
   });
 
@@ -258,6 +283,22 @@ describe.each(TEST_MARKETS)('showcase counts in market %s (database)', (code) =>
     ).toBe(CHECK);
     expect(
       await code_(
+        sql.query('UPDATE engagement.showcase_counts SET cart_adds = -1 WHERE showcase_id = $1', [
+          showcase,
+        ]),
+      ),
+    ).toBe(CHECK);
+    // A fallback impression is an impression: more of them than impressions is refused.
+    expect(
+      await code_(
+        sql.query(
+          'UPDATE engagement.showcase_counts SET fallback_impressions = impressions + 1 WHERE showcase_id = $1',
+          [showcase],
+        ),
+      ),
+    ).toBe(CHECK);
+    expect(
+      await code_(
         owner.query(
           "UPDATE engagement.showcase_counts SET market_id = 'au' WHERE showcase_id = $1",
           [showcase],
@@ -269,8 +310,10 @@ describe.each(TEST_MARKETS)('showcase counts in market %s (database)', (code) =>
         WHERE table_schema = 'engagement' AND table_name = 'showcase_counts' ORDER BY column_name`,
     );
     expect(columns.rows.map((row) => row.column_name)).toEqual([
+      'cart_adds',
       'clicks',
       'day',
+      'fallback_impressions',
       'impressions',
       'market_id',
       'showcase_id',

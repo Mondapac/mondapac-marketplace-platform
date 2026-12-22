@@ -18,11 +18,17 @@ export interface ShowcaseStatsDay {
   readonly day: string;
   readonly impressions: number;
   readonly clicks: number;
+  readonly cartAdds: number;
+  readonly fallbackImpressions: number;
 }
 export interface ShowcaseStats {
   readonly showcaseId: string;
   readonly impressions: number;
   readonly clicks: number;
+  /** Cards put in the cart from the showcase (once per page visit). */
+  readonly cartAdds: number;
+  /** Of `impressions`, those drawn from the fallback source. */
+  readonly fallbackImpressions: number;
   readonly days: readonly ShowcaseStatsDay[];
 }
 interface StatsAnswer {
@@ -62,6 +68,14 @@ export async function readShowcaseStats(
 /** Clicks as a share of views, or null when there were no views (a rate of nothing means nothing). */
 export function clickRate(stats: { readonly impressions: number; readonly clicks: number }) {
   return stats.impressions > 0 ? stats.clicks / stats.impressions : null;
+}
+
+/** The share of views drawn from the fallback source, or null when there were no views. */
+export function fallbackRate(stats: {
+  readonly impressions: number;
+  readonly fallbackImpressions: number;
+}) {
+  return stats.impressions > 0 ? stats.fallbackImpressions / stats.impressions : null;
 }
 
 export type StatsValue = ShowcaseStats | 'loading' | 'failed';

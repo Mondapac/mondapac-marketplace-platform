@@ -11,6 +11,8 @@ export interface InMemoryShowcaseCount {
   readonly day: string;
   impressions: number;
   clicks: number;
+  cartAdds: number;
+  fallbackImpressions: number;
   updatedAt: Temporal.Instant;
 }
 
@@ -35,10 +37,14 @@ export class InMemoryShowcaseCounts implements ShowcaseCountRepository {
         day: day.toString(),
         impressions: 0,
         clicks: 0,
+        cartAdds: 0,
+        fallbackImpressions: 0,
         updatedAt: at,
       };
       current.impressions += row.impressions;
       current.clicks += row.clicks;
+      current.cartAdds += row.cartAdds;
+      current.fallbackImpressions += row.fallbackImpressions;
       current.updatedAt = at;
       this.rows.set(key, current);
     }
@@ -73,6 +79,8 @@ export class InMemoryShowcaseCounts implements ShowcaseCountRepository {
           day: T.PlainDate.from(row.day),
           impressions: row.impressions,
           clicks: row.clicks,
+          cartAdds: row.cartAdds,
+          fallbackImpressions: row.fallbackImpressions,
         })),
     );
   }

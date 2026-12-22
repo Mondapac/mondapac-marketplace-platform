@@ -11,7 +11,11 @@ export function PageShowcases({ views }: { readonly views: readonly ShowcaseView
   return (
     <div className="page-showcases">
       {views.map((view) => (
-        <ShowcaseTracker key={view.id} showcaseId={view.id}>
+        <ShowcaseTracker
+          key={view.id}
+          showcaseId={view.id}
+          fromFallback={view.fromFallback === true}
+        >
           <AnyShowcase view={view} />
         </ShowcaseTracker>
       ))}

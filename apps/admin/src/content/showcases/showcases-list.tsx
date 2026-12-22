@@ -213,6 +213,8 @@ export function ShowcasesList({
           };
         case 'views':
         case 'clicks':
+        case 'cart-adds':
+        case 'fallback':
           return {
             id,
             header,
@@ -220,7 +222,15 @@ export function ShowcasesList({
               <ShowcaseStatCell
                 store={stats}
                 showcaseId={row.id}
-                kind={id === 'views' ? 'impressions' : 'clicks'}
+                kind={
+                  id === 'views'
+                    ? 'impressions'
+                    : id === 'clicks'
+                      ? 'clicks'
+                      : id === 'cart-adds'
+                        ? 'cartAdds'
+                        : 'fallbackRate'
+                }
               />
             ),
           };
@@ -283,10 +293,21 @@ export function ShowcasesList({
         'window',
         'views',
         'clicks',
+        'cart-adds',
+        'fallback',
         'updated',
         'status',
       ],
-      defaultColumns: ['content', 'layout', 'pages', 'window', 'views', 'clicks', 'status'],
+      defaultColumns: [
+        'content',
+        'layout',
+        'pages',
+        'window',
+        'views',
+        'clicks',
+        'fallback',
+        'status',
+      ],
       columnDefs,
       rowActions,
       ...(SHOWCASE_PAGE_READY

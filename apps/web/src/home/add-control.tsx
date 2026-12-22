@@ -62,6 +62,7 @@ export function AddControl({
         ref={addRef}
         className="addb one ctl"
         type="button"
+        data-cart-add=""
         aria-disabled={off}
         aria-label={t('add', { name: product.name })}
         onClick={() => {
@@ -94,6 +95,7 @@ export function AddControl({
       <button
         ref={plusRef}
         type="button"
+        data-cart-add=""
         aria-label={full ? t('max-reached') : t('increase')}
         aria-disabled={off}
         disabled={full}

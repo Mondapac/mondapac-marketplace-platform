@@ -4382,7 +4382,9 @@
           "updated": "Last updated",
           "status": "Status",
           "views": "≈ Views (30d)",
-          "clicks": "≈ Clicks (30d)"
+          "clicks": "≈ Clicks (30d)",
+          "cart-adds": "≈ Cart add taps (30d)",
+          "fallback": "≈ Shown on fallback (30d)"
         },
         "chip-search": "Search: {text}",
         "window": {
@@ -5001,11 +5003,13 @@
         "views": "Views",
         "clicks": "Clicks",
         "rate": "Click rate",
+        "cart-adds": "Cart add taps",
+        "fallback": "Shown on fallback",
         "loading": "Loading numbers",
         "failed": "The numbers could not be loaded. Try again later.",
         "failed-short": "Not loaded",
         "not-published": "Buyers have not seen this showcase yet: the numbers start after it is published.",
-        "approximate": "≈ Approximate numbers, counted in UTC days: a view is the showcase half on screen once per page visit, a click is any link in it. Do not use them to rank, choose or pay."
+        "approximate": "≈ Approximate numbers, counted in UTC days: a view is the showcase half on screen once per page visit, a click is any link in it, a cart add tap is a press of the add button of one of its cards that the cart on screen took (once per page visit, not confirmed by the server), and “shown on fallback” is the share of views where the main source had too few products. Do not use them to rank, choose or pay."
       },
       "recurrence": {
         "repeat": "Repeat weekly",

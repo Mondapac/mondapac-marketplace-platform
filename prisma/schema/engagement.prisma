@@ -85,6 +85,10 @@ model EngagementShowcaseCount {
   day         DateTime @db.Date
   impressions Int      @default(0)
   clicks      Int      @default(0)
+  /// Cards put in the cart from the showcase (related products phase 4); no product or buyer kept.
+  cartAdds    Int      @default(0) @map("cart_adds")
+  /// Of `impressions`, those drawn from the showcase's fallback source.
+  fallbackImpressions Int @default(0) @map("fallback_impressions")
   updatedAt   DateTime @map("updated_at") @db.Timestamptz(6)
 
   @@id([marketId, showcaseId, day])

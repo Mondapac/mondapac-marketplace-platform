@@ -1,8 +1,9 @@
 // How the buyer site reports that a showcase was shown or clicked (showcases phase 5): aggregate
 // counts only, through the same-origin relay to `POST engagement/showcases`, which carries no
 // cookie and keeps nothing about the buyer. A showcase is counted as shown once per page view,
-// when at least half of it has been on screen; a click is any link inside it. Events wait a moment
-// so one request carries the page's showcases; a click is sent at once (the page is leaving).
+// when at least half of it has been on screen; a click is any link inside it; a cart add is the add button of one of its cards, counted once per
+// page view (the row led to a basket, not how many units). Events wait a moment
+// so one request carries the page's showcases; a click or cart add is sent at once (the page may be leaving).
 // Nothing is sent when the browser asks not to be tracked (Global Privacy Control).
 
 export const SHOWCASE_EVENTS_PATH = '/api/engagement/showcases';
@@ -14,11 +15,13 @@ export const FLUSH_DELAY_MS = 1500;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type ShowcaseEventType = 'impression' | 'click';
+export type ShowcaseEventType = 'impression' | 'click' | 'cart-add';
 
 export interface ShowcaseEvent {
   readonly showcaseId: string;
   readonly type: ShowcaseEventType;
+  /** On an impression: the row was drawn from the showcase's fallback source. */
+  readonly fallback?: boolean;
 }
 
 /** The request bodies for the queued events: identical events once, within the API's limits. */
@@ -27,10 +30,16 @@ export function showcaseBatches(events: readonly ShowcaseEvent[]): ShowcaseEvent
   const seen = new Set<string>();
   for (const event of events) {
     if (!UUID.test(event.showcaseId)) continue;
+    const fallback = event.type === 'impression' && event.fallback === true;
+    // One showcase is shown once per request, from its source or its fallback: the first wins.
     const key = `${event.showcaseId.toLowerCase()}|${event.type}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    unique.push({ showcaseId: event.showcaseId.toLowerCase(), type: event.type });
+    unique.push({
+      showcaseId: event.showcaseId.toLowerCase(),
+      type: event.type,
+      ...(fallback ? { fallback: true } : {}),
+    });
   }
   const batches: ShowcaseEvent[][] = [];
   let batch: ShowcaseEvent[] = [];
@@ -89,7 +98,7 @@ export function createShowcaseReporter(
     report(event: ShowcaseEvent) {
       if (options.privacyControl) return;
       queued.push(event);
-      if (event.type === 'click') {
+      if (event.type !== 'impression') {
         flush();
         return;
       }
