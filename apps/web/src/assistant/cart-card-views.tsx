@@ -481,11 +481,14 @@ export function BasketProposalCardView({
   card,
   onNavigate,
   onAsk,
+  onSignIn,
 }: {
   readonly card: BasketProposalView;
   readonly onNavigate?: () => void;
   /** Sends a buyer message (the diet filter's "set aside" asks for a new plan). */
   readonly onAsk?: (text: string) => void;
+  /** Opens sign-in for a guest (the diet filter's saved-preferences line). */
+  readonly onSignIn?: () => void;
 }) {
   const t = useTranslations('assistant');
   const money = useMoney();
@@ -778,7 +781,12 @@ export function BasketProposalCardView({
     <section className="ascc ascb" aria-label={t('basket-title', { count: card.itemCount })}>
       <p className="ascc-t">{t('basket-title', { count: card.itemCount })}</p>
       {card.diet === null ? null : (
-        <BasketDietBlock diet={card.diet} onAsk={onAsk} onNavigate={onNavigate} />
+        <BasketDietBlock
+          diet={card.diet}
+          onAsk={onAsk}
+          onNavigate={onNavigate}
+          onSignIn={onSignIn}
+        />
       )}
       {groups.map((group) => {
         const subtotal = subtotalOf(group.rows);

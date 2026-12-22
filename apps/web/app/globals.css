@@ -12623,6 +12623,13 @@ button.login {
 .ascb-chip-off {
   border-style: dashed;
 }
+/* A chip with a "Don't use for this list" button takes the whole width, so on a phone every such
+   chip is one even row with the button at its end (44 px target from .aslk). */
+.ascb-chip-row {
+  flex-basis: 100%;
+  justify-content: space-between;
+  padding-block: 0;
+}
 .ascb-label {
   margin: 0;
   font-weight: 600;

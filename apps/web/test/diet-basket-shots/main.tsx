@@ -96,7 +96,7 @@ createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
     <StoreProvider live={true} initialLiveCart={null}>
       <main className="asw" style={{ maxInlineSize: 420, margin: '16px auto', padding: '0 12px' }}>
-        <BasketProposalCardView card={card} onAsk={() => undefined} />
+        <BasketProposalCardView card={card} onAsk={() => undefined} onSignIn={() => undefined} />
       </main>
     </StoreProvider>
   </NextIntlClientProvider>,

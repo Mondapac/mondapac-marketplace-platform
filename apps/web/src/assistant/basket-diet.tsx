@@ -26,18 +26,40 @@ const DIET_CODES: readonly string[] = [
 
 const NO_NAMES: FoodNames = { allergens: {}, diets: {} };
 
-/** The Market's food words, read once per card from `/api/food-names` (public, no session). */
+/**
+ * One read of the Market's food words per page load, shared by every basket card (the route itself
+ * also lets the browser keep the answer for a few minutes). A failed read is not kept, so the next
+ * card tries again.
+ */
+let shared: Promise<FoodNames | null> | null = null;
+
+function readFoodNames(): Promise<FoodNames | null> {
+  shared ??= fetch('/api/food-names')
+    .then((response) => (response.ok ? response.json() : null))
+    .then((body: unknown) =>
+      body === null ? null : foodNamesOf({ ...(body as object), texts: undefined }),
+    )
+    .catch(() => null)
+    .then((read) => {
+      if (read === null) shared = null;
+      return read;
+    });
+  return shared;
+}
+
+/** Tests only: forget the shared read, so each test answers it afresh. */
+export function forgetFoodNames(): void {
+  shared = null;
+}
+
+/** The Market's food words from `/api/food-names` (public, no session). */
 function useFoodNames(): FoodNames {
   const [names, setNames] = useState<FoodNames>(NO_NAMES);
   useEffect(() => {
     let current = true;
-    void fetch('/api/food-names', { cache: 'no-store' })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body: unknown) => {
-        const read = foodNamesOf({ ...(body as object), texts: undefined });
-        if (current && read !== null) setNames(read);
-      })
-      .catch(() => undefined);
+    void readFoodNames().then((read) => {
+      if (current && read !== null) setNames(read);
+    });
     return () => {
       current = false;
     };
@@ -45,15 +67,21 @@ function useFoodNames(): FoodNames {
   return names;
 }
 
+/** A word with its first letter in capitals, for a chip that starts with the name itself. */
+const capitalised = (word: string) => word.charAt(0).toLocaleUpperCase() + word.slice(1);
+
 export function BasketDietBlock({
   diet,
   onAsk,
   onNavigate,
+  onSignIn,
 }: {
   readonly diet: BasketDietView;
   /** Sends a message to the assistant as the buyer (a new plan); absent: no set-aside buttons. */
   readonly onAsk?: (text: string) => void;
   readonly onNavigate?: () => void;
+  /** Opens the sign-in dialog for a guest; absent: the guest line has no button. */
+  readonly onSignIn?: () => void;
 }) {
   const t = useTranslations('assistant');
   const words = useFoodWords(useFoodNames());
@@ -74,9 +102,11 @@ export function BasketDietBlock({
           </li>
         ))}
         {preferences.map((entry) => (
-          <li key={`p-${entry.code}`} className="ascb-chip">
-            {t('diet-no', { name: words.allergenName(entry.code) })}
-            <small> · {t('diet-preference')}</small>
+          <li key={`p-${entry.code}`} className={onAsk ? 'ascb-chip ascb-chip-row' : 'ascb-chip'}>
+            <span>
+              {t('diet-no', { name: words.allergenName(entry.code) })}
+              <small> · {t('diet-preference')}</small>
+            </span>
             {onAsk ? (
               <button
                 type="button"
@@ -92,18 +122,25 @@ export function BasketDietBlock({
           </li>
         ))}
         {diet.diets.map((entry) => (
-          <li key={`d-${entry.code}`} className="ascb-chip">
-            {words.dietName(entry.code)}
+          <li
+            key={`d-${entry.code}`}
+            className={
+              onAsk && entry.source === 'profile' ? 'ascb-chip ascb-chip-row' : 'ascb-chip'
+            }
+          >
+            <span>
+              {capitalised(words.dietName(entry.code))}
+              {entry.source === 'profile' ? <small> · {t('diet-saved')}</small> : null}
+            </span>
             {entry.source === 'profile' ? (
               <>
-                <small> · {t('diet-saved')}</small>
                 {onAsk ? (
                   <button
                     type="button"
                     className="aslk"
                     aria-label={t('diet-set-aside-label', { name: words.dietName(entry.code) })}
                     onClick={() =>
-                      onAsk(t('diet-set-aside-ask', { name: words.dietName(entry.code) }))
+                      onAsk(t('diet-set-aside-ask-diet', { name: words.dietName(entry.code) }))
                     }
                   >
                     {t('diet-set-aside')}
@@ -133,7 +170,14 @@ export function BasketDietBlock({
           </Link>
         </small>
       ) : diet.profile === 'guest' ? (
-        <small>{t('diet-guest')}</small>
+        <small>
+          {t('diet-guest')}{' '}
+          {onSignIn ? (
+            <button type="button" className="aslk" onClick={onSignIn}>
+              {t('diet-sign-in')}
+            </button>
+          ) : null}
+        </small>
       ) : null}
       <p className="ascb-label">{t('diet-check-label')}</p>
     </div>

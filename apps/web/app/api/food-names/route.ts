@@ -13,6 +13,8 @@ export async function GET() {
   const names = await loadFoodNames(await getLocale());
   return Response.json(
     { allergens: names.allergens, diets: names.diets, groups: names.groups ?? {} },
-    { headers: { 'cache-control': 'no-store' } },
+    // The words follow the buyer's locale cookie, so only the buyer's own browser keeps them, for
+    // five minutes; nothing of the buyer is in them.
+    { headers: { 'cache-control': 'private, max-age=300', vary: 'cookie' } },
   );
 }

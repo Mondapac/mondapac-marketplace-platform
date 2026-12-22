@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-diet-basket-rtl-text-check",
+  "area": "assistant",
+  "title": "Check the diet basket chips with Persian and Arabic text",
+  "desc": "Stage 5 review (Reza): the diet basket block was shot in RTL with English words only, because the storefront assistant texts exist only in English. Chip direction and buttons are right, but line breaks of real Persian or Arabic allergen and diet names were not seen. Shoot and check the block once those translations exist.",
+  "src": "Assistant stage 5 review, PR 2063, 2026-12-22",
+  "date": "2026-12-22",
+  "trig": "When the assistant texts and food words are translated into Persian or Arabic",
+  "prio": "پایین",
+  "status": "موکول"
+}
