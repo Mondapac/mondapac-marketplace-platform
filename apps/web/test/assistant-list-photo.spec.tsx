@@ -344,4 +344,66 @@ describe('the list photo in the widget', () => {
       ).toBe(true),
     );
   });
+
+  it('clears the file input at once, so the page keeps no hold on the photo', async () => {
+    // The shrinking never finishes: the input must be cleared before anything is awaited.
+    const photo = {
+      shrink: vi.fn<PhotoApi['shrink']>(() => new Promise(() => undefined)),
+      read: vi.fn<PhotoApi['read']>(),
+    };
+    renderWidget(photo);
+    const input = document.querySelector<HTMLInputElement>('[data-as=photo-input]')!;
+    let cleared = false;
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: () => '',
+      set: (value: string) => {
+        if (value === '') cleared = true;
+      },
+    });
+    await pick();
+    expect(cleared).toBe(true);
+    expect(photo.read).not.toHaveBeenCalled();
+  });
+
+  it('stops Add a line at 40 lines, and holds back a list over 1000 characters', async () => {
+    const long: ReadList = {
+      lines: Array.from({ length: 40 }, (_, at) => ({
+        text: `product number ${at} ${'x'.repeat(10)}`,
+        quantity: null,
+        unit: null,
+        unsure: false,
+      })),
+      truncated: true,
+    };
+    renderWidget(photoApi({ ok: true, list: long }));
+    await pick();
+    const check = await screen.findByRole('group', { name: 'This is how I read your list' });
+    expect(within(check).queryByRole('button', { name: 'Add a line' })).toBeNull();
+    expect(within(check).getByText('Only the first 40 lines were read.')).toBeTruthy();
+    expect(within(check).getByText(/too long for one message/)).toBeTruthy();
+    expect(
+      within(check).getByRole<HTMLButtonElement>('button', { name: 'Find these 40 products' })
+        .disabled,
+    ).toBe(true);
+    // Removing lines brings it under the limit; focus moves to the next line.
+    for (let n = 0; n < 15; n += 1) {
+      fireEvent.click(within(check).getByRole('button', { name: 'Remove line 1' }));
+    }
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(check).getByLabelText('Line 1')),
+    );
+    expect(within(check).queryByText(/too long for one message/)).toBeNull();
+    expect(within(check).getByRole('button', { name: 'Add a line' })).toBeTruthy();
+    expect(within(check).getByLabelText('Line 1').getAttribute('dir')).toBe('auto');
+    // Removing the last line moves focus to the one before it.
+    fireEvent.click(within(check).getByRole('button', { name: 'Remove line 25' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(check).getByLabelText('Line 24')),
+    );
+    expect(
+      within(check).getByRole<HTMLButtonElement>('button', { name: 'Find these 24 products' })
+        .disabled,
+    ).toBe(false);
+  });
 });

@@ -89,6 +89,7 @@ export function ListPhotoCheck({
                     else box.current.delete(row.key);
                   }}
                   type="text"
+                  dir="auto"
                   value={row.value}
                   maxLength={LIST_LINE_MAX + 25}
                   aria-label={t('photo-line-label', { n: at + 1 })}
