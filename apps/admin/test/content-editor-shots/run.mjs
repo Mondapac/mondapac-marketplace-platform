@@ -341,7 +341,82 @@ const contentShots = [
     (p) => p.getByText(/view this page but not change/).waitFor(),
   ],
 ];
-const shots = process.env.NAV_ONLY ? navShots : process.env.SC_ONLY ? scShots : contentShots;
+const sectionOf = (p, name) =>
+  p.getByRole('region', { name: 'Main' }).getByRole('listitem', { name, exact: true });
+const lyShots = [
+  ['ly', '#ly', (p) => p.getByRole('heading', { name: 'Deals and dates' }).waitFor()],
+  [
+    'ly-settings',
+    '#ly',
+    async (p) => {
+      await sectionOf(p, 'Deals and dates')
+        .getByRole('button', { name: /^Settings/ })
+        .click();
+      await p.getByText('Section title').first().waitFor();
+    },
+  ],
+  [
+    'ly-add-section',
+    '#ly',
+    async (p) => {
+      await p.getByRole('button', { name: 'Add section' }).nth(2).click();
+      await p.getByRole('menuitem', { name: 'Four columns' }).waitFor();
+    },
+  ],
+  [
+    'ly-add-module',
+    '#ly',
+    async (p) => {
+      await sectionOf(p, 'Section 3').getByRole('button', { name: 'Add module' }).first().click();
+      await p.getByRole('menuitem', { name: 'Image and text' }).waitFor();
+    },
+  ],
+  [
+    'ly-move-to',
+    '#ly',
+    async (p) => {
+      await sectionOf(p, 'Section 2')
+        .getByRole('button', { name: /^More actions for Text/ })
+        .click();
+      await p.getByRole('menuitem', { name: 'Move to…' }).click();
+      await p.getByRole('heading', { name: /^Move Text to/ }).waitFor();
+    },
+  ],
+  [
+    'ly-stale',
+    '#ly-stale',
+    async (p) => {
+      await sectionOf(p, 'Section 2')
+        .getByRole('button', { name: /^Section actions/ })
+        .click();
+      await p.getByRole('menuitem', { name: 'Move up' }).click();
+      await p.getByText(/layout changed since you opened it/).waitFor();
+    },
+  ],
+  [
+    'ly-undo',
+    '#ly',
+    async (p) => {
+      await sectionOf(p, 'Section 2')
+        .getByRole('button', { name: /^Section actions/ })
+        .click();
+      await p.getByRole('menuitem', { name: 'Move up' }).click();
+      await p.getByRole('button', { name: /^Undo:/ }).waitFor();
+    },
+  ],
+  [
+    'ly-readonly',
+    '#ly-readonly',
+    (p) => p.getByRole('heading', { name: 'Deals and dates' }).waitFor(),
+  ],
+];
+const shots = process.env.LY_ONLY
+  ? lyShots
+  : process.env.NAV_ONLY
+    ? navShots
+    : process.env.SC_ONLY
+      ? scShots
+      : contentShots;
 for (const scheme of process.env.SCHEMES?.split(',') ?? ['light', 'dark']) {
   for (const width of process.env.WIDTHS?.split(',').map(Number) ?? [1280, 768, 375]) {
     for (const [name, hash, ready] of shots) {

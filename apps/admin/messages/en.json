@@ -5865,7 +5865,10 @@
           "stale": "This page changed since you opened it. Reload it and try again.",
           "network": "No connection. Your changes are still here; try again.",
           "denied": "You don’t have permission to change pages.",
-          "save": "The change could not be saved. Try again."
+          "save": "The change could not be saved. Try again.",
+          "layout-changed": "The page layout changed since you opened it (another change or another editor). Reload it and try again.",
+          "sections-full": "This page has the most sections it can hold.",
+          "modules-full": "This page has the most modules it can hold."
         },
         "source-name-bestsellers": "Bestsellers",
         "source-name-specials": "Specials",
@@ -5877,7 +5880,105 @@
         "source-name-recently-viewed": "Recently viewed",
         "source-name-for-you": "For you",
         "source-name-bought-together": "Bought together",
-        "tab-versions": "Versions"
+        "tab-versions": "Versions",
+        "layout": {
+          "hint": "Drag a module by its grip, or use the module menu: Move to… does everything dragging does.",
+          "locked-block": "Locked block: this part of the page is filled by the app and keeps its place.",
+          "slot-count": "{count, plural, one {# module} other {# modules}} (up to {max})",
+          "slot-count-min": "{count, plural, one {# module} other {# modules}} (at least {min}, up to {max})",
+          "slot-empty": "No sections yet. Add a section, then add modules to its columns.",
+          "add-section": "Add section",
+          "sections-full": "This part holds at most {max} sections.",
+          "section-n": "Section {number}",
+          "column-n": "Column {number}",
+          "column-empty": "No modules in this column.",
+          "add-module-here": "Add module",
+          "column-full": "A column holds at most {max} modules.",
+          "slot-full": "No room for another module on this page.",
+          "hidden": "Hidden",
+          "shown-switch": "Show {name}",
+          "settings": "Settings",
+          "section-more": "Section actions for {name}",
+          "move-up": "Move up",
+          "move-down": "Move down",
+          "move-to": "Move to…",
+          "move-to-title": "Move {name} to",
+          "current": "current place",
+          "no-destination": "There is no column this module can move to.",
+          "remove-section": "Remove section",
+          "remove-section-full": "Remove its modules first.",
+          "cancel": "Cancel",
+          "drag-handle": "Drag {name}",
+          "drag-start": "Picked up {name}. Move with the arrow keys, drop with Space, cancel with Escape.",
+          "drag-cancel": "Move of {name} cancelled.",
+          "moved-by": "{name} moved to place {position} of {count}.",
+          "moved-to": "{name} moved to {place}.",
+          "undone": "Undone: {label}",
+          "not-allowed-here": "{name} cannot go there.",
+          "optional": "optional",
+          "preset-legend": "Layout",
+          "preset": {
+            "one": "One column",
+            "halves": "Two columns, halves",
+            "two-thirds-one-third": "Two columns, two thirds and one third",
+            "one-third-two-thirds": "Two columns, one third and two thirds",
+            "thirds": "Three columns",
+            "quarters": "Four columns"
+          },
+          "preset-blocked": "{module} would not fit.",
+          "width-legend": "Width",
+          "width": {
+            "full": "Full width",
+            "content": "Content width",
+            "narrow": "Narrow"
+          },
+          "background-legend": "Background",
+          "background": {
+            "none": "None",
+            "tint": "Tint",
+            "brand": "Brand"
+          },
+          "spacing-legend": "Spacing",
+          "spacing": {
+            "compact": "Compact",
+            "normal": "Normal",
+            "roomy": "Roomy"
+          },
+          "title-label": "Section title",
+          "see-all-label": "See all link (site page)",
+          "see-all-help": "A page of this site, such as /offers. The label is fixed and translated.",
+          "see-all-needs-title": "Give the section a title first.",
+          "see-all-invalid": "Use a path of this site that starts with one /, such as /offers.",
+          "show-on-legend": "Show on",
+          "show-on": {
+            "all": "All devices",
+            "desktop": "Desktop only",
+            "phone": "Phones only"
+          },
+          "on-phones-legend": "On phones",
+          "on-phones": {
+            "stack": "Stack, in column order",
+            "two-per-row": "Two per row",
+            "swipe": "Swipe row"
+          },
+          "swipe-needs-banners": "A swipe row is only for banners.",
+          "too-narrow": {
+            "full": "Needs the full width.",
+            "two-thirds": "Product grids need at least two thirds of the width.",
+            "half": "Needs at least half of the width.",
+            "third": "Needs at least a third of the width.",
+            "quarter": "Needs at least a quarter of the width."
+          },
+          "undo": {
+            "none": "Nothing to undo",
+            "button": "Undo: {label}",
+            "move": "Moving {name}",
+            "remove": "Removing {name}",
+            "section": "Changing {name}",
+            "add-section": "Adding a section",
+            "remove-section": "Removing {name}"
+          }
+        }
       },
       "settings": {
         "page-title": "Page: settings",

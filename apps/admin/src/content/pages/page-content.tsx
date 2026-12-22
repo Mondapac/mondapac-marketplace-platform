@@ -3,7 +3,7 @@
 import { ActionMenu, Banner, Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
 import { ConvertToShowcaseDialog } from './convert-dialog.tsx';
 import { convertModule } from './convert-shelf.ts';
@@ -12,10 +12,14 @@ import { ModuleRow } from './module-row.tsx';
 import { PageActions } from './page-actions.tsx';
 import { isEditableModule, moved } from './module-schema.ts';
 import { PageEditorHeader } from './page-editor-header.tsx';
+import { locate, type Target } from './layout-ops.ts';
+import type { Layout } from './layout-types.ts';
+import { SectionEditor, type SectionActions } from './section-editor.tsx';
 import { useShowcaseInfo, type ShowcaseRowInfo } from './showcase-info.ts';
 import { ShowcasePickerDialog } from './showcase-picker.tsx';
 import {
   detailRef,
+  draftLayoutPath,
   isReadOnlyPage,
   modulePath,
   slotModulesPath,
@@ -31,7 +35,36 @@ type Editing = {
   readonly module: string;
   /** The module being changed; null: a module being added. */
   readonly placement: Placement | null;
+  /** In a section: the column a new module goes to. */
+  readonly target?: Target;
 };
+
+/** One step of this session that Undo can take back (the last 20). */
+type HistoryEntry =
+  | { readonly kind: 'layout'; readonly label: string; readonly previous: Layout }
+  | {
+      readonly kind: 'remove';
+      readonly label: string;
+      readonly oldId: string;
+      readonly slot: string;
+      readonly module: string;
+      readonly config: Readonly<Record<string, unknown>>;
+      readonly target: Target;
+    };
+const HISTORY_MAX = 20;
+
+const replaceId = (layout: Layout, from: string, to: string): Layout =>
+  Object.fromEntries(
+    Object.entries(layout).map(([slot, sections]) => [
+      slot,
+      sections.map((section) => ({
+        ...section,
+        columns: section.columns.map((column) => ({
+          modules: column.modules.map((id) => (id === from ? to : id)),
+        })),
+      })),
+    ]),
+  );
 
 /**
  * The Content tab of the page editor: the slots of the page's template in order, and in each the
@@ -71,6 +104,12 @@ export function PageContent({
   const [converting, setConverting] = useState<{ slot: string; placement: Placement } | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [history, setHistory] = useState<readonly HistoryEntry[]>([]);
+  const [announcement, setAnnouncement] = useState('');
+  const [refusal, setRefusal] = useState<{ key: string; values?: Record<string, string> } | null>(
+    null,
+  );
+  const layoutT = useTranslations('content.pages.editor');
   const showcaseInfo = useShowcaseInfo(page, canReadShowcases);
   const focusAfter = useRef<string | null>(null);
 
@@ -92,6 +131,28 @@ export function PageContent({
     (first !== null && !first.disabled ? first : other)?.focus();
   }, [page]);
 
+  const layout = page.draft.layout ?? null;
+  const rules = page.layoutRules ?? null;
+  const sectioned = layout !== null && rules !== null;
+  const layoutRevision = page.draft.layoutRevision ?? 1;
+  const placementMap = useMemo(() => {
+    const map = new Map<string, { slot: string; placement: Placement }>();
+    for (const [slot, list] of Object.entries(page.draft.placements)) {
+      for (const placement of list) map.set(placement.id, { slot, placement });
+    }
+    return map;
+  }, [page.draft.placements]);
+
+  // The first press of a move key lands on the grip of the moved module in its new place.
+  useEffect(() => {
+    const wanted = focusAfter.current;
+    if (wanted === null || !wanted.startsWith('placement:')) return;
+    focusAfter.current = null;
+    document
+      .querySelector<HTMLElement>(`[data-placement="${wanted.slice(10)}"] [data-drag]`)
+      ?.focus();
+  }, [page]);
+
   async function write(
     method: 'POST' | 'PUT' | 'DELETE',
     path: string,
@@ -100,6 +161,7 @@ export function PageContent({
     const result = await command.run(method, path, body);
     if (result === null) return false;
     if (!result.ok) {
+      if (STALE_CODES.has(result.problem.code)) setHistory([]);
       // The page changed under the editor: the dialog closes and the banner offers the reload.
       if (STALE_CODES.has(result.problem.code)) {
         setEditing(null);
@@ -126,21 +188,189 @@ export function PageContent({
 
   async function save(config: Record<string, unknown>) {
     if (editing === null) return;
+    setRefusal(null);
+    const section =
+      editing.target === undefined
+        ? undefined
+        : layout?.[editing.target.slot]?.[editing.target.section];
     const done =
       editing.placement === null
         ? await write('POST', slotModulesPath(ref, editing.slot), {
             module: editing.module,
             config,
+            ...(sectioned
+              ? {
+                  layoutRevision,
+                  ...(editing.target !== undefined && section !== undefined
+                    ? {
+                        target: {
+                          sectionId: section.id,
+                          column: editing.target.column,
+                          index: editing.target.index,
+                        },
+                      }
+                    : {}),
+                }
+              : {}),
           })
-        : await write('PUT', modulePath(ref, editing.slot, editing.placement.id), { config });
+        : await write('PUT', modulePath(ref, editing.slot, editing.placement.id), {
+            config,
+            ...(sectioned && editing.placement.revision !== undefined
+              ? { revision: editing.placement.revision }
+              : {}),
+          });
     if (done) setEditing(null);
   }
 
   async function remove() {
     if (removing === null) return;
-    const done = await write('DELETE', modulePath(ref, removing.slot, removing.placement.id));
-    if (done) setRemoving(null);
+    setRefusal(null);
+    const at = sectioned && layout !== null ? locate(layout, removing.placement.id) : null;
+    const done = await write(
+      'DELETE',
+      `${modulePath(ref, removing.slot, removing.placement.id)}${
+        sectioned ? `?layoutRevision=${layoutRevision}` : ''
+      }`,
+    );
+    if (done) {
+      if (at !== null) {
+        const gone = removing;
+        setHistory((list) =>
+          [
+            ...list,
+            {
+              kind: 'remove' as const,
+              label: layoutT('layout.undo.remove', { name: moduleName(gone.placement.module) }),
+              oldId: gone.placement.id,
+              slot: gone.slot,
+              module: gone.placement.module,
+              config: gone.placement.config,
+              target: at,
+            },
+          ].slice(-HISTORY_MAX),
+        );
+      }
+      setRemoving(null);
+    }
   }
+
+  async function applyLayout(next: Layout, label: string, focusId?: string) {
+    if (layout === null || command.pending) return;
+    setRefusal(null);
+    if (focusId !== undefined) focusAfter.current = `placement:${focusId}`;
+    const done = await write('PUT', draftLayoutPath(ref), { layoutRevision, layout: next });
+    if (done) {
+      setHistory((list) =>
+        [...list, { kind: 'layout' as const, label, previous: layout }].slice(-HISTORY_MAX),
+      );
+      if (focusId === undefined) focusAfter.current = null;
+    } else focusAfter.current = null;
+  }
+
+  async function undo() {
+    const last = history.at(-1);
+    if (last === undefined || layout === null) return;
+    setRefusal(null);
+    if (last.kind === 'layout') {
+      const done = await write('PUT', draftLayoutPath(ref), {
+        layoutRevision,
+        layout: last.previous,
+      });
+      if (done) {
+        setHistory((list) => list.slice(0, -1));
+        setAnnouncement(layoutT('layout.undone', { label: last.label }));
+      }
+      return;
+    }
+    const section = layout[last.target.slot]?.[last.target.section];
+    const before = new Set(placementMap.keys());
+    const result = await command.run('POST', slotModulesPath(ref, last.slot), {
+      module: last.module,
+      config: last.config,
+      layoutRevision,
+      ...(section === undefined
+        ? {}
+        : {
+            target: {
+              sectionId: section.id,
+              column: last.target.column,
+              index: last.target.index,
+            },
+          }),
+    });
+    if (result === null || !result.ok) return;
+    const fresh = Object.values(result.page.draft.placements)
+      .flat()
+      .find((entry) => !before.has(entry.id));
+    setPage(result.page);
+    // Earlier steps name the old id of this module; it has a new one now.
+    setHistory((list) =>
+      list
+        .slice(0, -1)
+        .map((entry) =>
+          entry.kind === 'layout' && fresh !== undefined
+            ? { ...entry, previous: replaceId(entry.previous, last.oldId, fresh.id) }
+            : entry,
+        ),
+    );
+    setAnnouncement(layoutT('layout.undone', { label: last.label }));
+  }
+
+  const sectionActions: SectionActions | null =
+    layout !== null && rules !== null
+      ? {
+          layout,
+          rules,
+          slots: page.slots,
+          placements: placementMap,
+          editable: !readOnly,
+          busy: command.pending,
+          moduleName,
+          slotLabel: (key) => (slotNames.has(key) ? slotNames(key) : key),
+          addable: (slot) => [
+            ...(canReadShowcases && slot.modules.includes('showcase') ? ['showcase'] : []),
+            ...slot.modules.filter((m) => isEditableModule(m) && m !== 'product-shelf'),
+          ],
+          showcaseInfo,
+          canConvert,
+          canConvertPlacement: (placement) =>
+            convertModule(placement.module, placement.config) !== null,
+          announce: setAnnouncement,
+          onLayout: (next, label, focusId) => void applyLayout(next, label, focusId),
+          onAddModule: (slot, target, module) => {
+            command.reset();
+            setRefusal(null);
+            if (module === 'showcase') {
+              setPicking(slot);
+              return;
+            }
+            setEditing({ slot, module, placement: null, target });
+          },
+          onToggle: (placement) =>
+            void write(
+              'PUT',
+              modulePath(ref, placementMap.get(placement.id)?.slot ?? '', placement.id),
+              {
+                enabled: !placement.enabled,
+                ...(placement.revision === undefined ? {} : { revision: placement.revision }),
+              },
+            ),
+          onEdit: (slot, placement) => {
+            command.reset();
+            setEditing({ slot, module: placement.module, placement });
+          },
+          onRemove: (slot, placement) => {
+            command.reset();
+            setRemoving({ slot, placement });
+          },
+          onConvert: (slot, placement) => {
+            command.reset();
+            setConverting({ slot, placement });
+          },
+          onRefused: (key, values) =>
+            setRefusal({ key, ...(values === undefined ? {} : { values }) }),
+        }
+      : null;
 
   const stale = command.problem !== null && STALE_CODES.has(command.problem.code);
   // A refusal of a dialog is shown in it; the rest are shown above the slots.
@@ -185,58 +415,81 @@ export function PageContent({
         )}
       />
       <p role="status" className="sr-only" aria-live="polite">
-        {saved ? t('saved') : ''}
+        {announcement !== '' ? announcement : saved ? t('saved') : ''}
       </p>
+      {refusal === null ? null : (
+        <Banner tone="attention">{layoutT(refusal.key, refusal.values)}</Banner>
+      )}
+      {sectioned && !readOnly ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-fg-muted">{t('layout.hint')}</p>
+          <Button
+            variant="secondary"
+            disabled={command.pending || history.length === 0}
+            onClick={() => void undo()}
+          >
+            {history.length === 0
+              ? t('layout.undo.none')
+              : t('layout.undo.button', { label: history.at(-1)?.label ?? '' })}
+          </Button>
+        </div>
+      ) : null}
       {page.kind === 'system' ? (
         <p className="rounded-md border border-dashed border-line px-3 py-2 text-sm text-fg-muted">
           {t('locked-row')}
         </p>
       ) : null}
-      <div className="flex flex-col gap-4">
-        {page.slots.map((slot) => (
-          <SlotCard
-            key={slot.key}
-            slot={slot}
-            label={slotNames.has(slot.key) ? slotNames(slot.key) : slot.key}
-            placements={page.draft.placements[slot.key] ?? []}
-            moduleName={moduleName}
-            editable={!readOnly}
-            busy={command.pending}
-            canPickShowcase={canReadShowcases}
-            showcaseInfo={showcaseInfo}
-            onAdd={(module) => {
-              command.reset();
-              if (module === 'showcase') {
-                setPicking(slot.key);
-                return;
-              }
-              setEditing({ slot: slot.key, module, placement: null });
-            }}
-            onMove={(index, by) => move(slot.key, page.draft.placements[slot.key] ?? [], index, by)}
-            onToggle={(placement) =>
-              void write('PUT', modulePath(ref, slot.key, placement.id), {
-                enabled: !placement.enabled,
-              })
-            }
-            onEdit={(placement) => {
-              command.reset();
-              setEditing({ slot: slot.key, module: placement.module, placement });
-            }}
-            onRemove={(placement) => {
-              command.reset();
-              setRemoving({ slot: slot.key, placement });
-            }}
-            {...(canConvert && slot.modules.includes('showcase')
-              ? {
-                  onConvert: (placement: Placement) => {
-                    command.reset();
-                    setConverting({ slot: slot.key, placement });
-                  },
+      {sectionActions !== null ? (
+        <SectionEditor a={sectionActions} />
+      ) : (
+        <div className="flex flex-col gap-4">
+          {page.slots.map((slot) => (
+            <SlotCard
+              key={slot.key}
+              slot={slot}
+              label={slotNames.has(slot.key) ? slotNames(slot.key) : slot.key}
+              placements={page.draft.placements[slot.key] ?? []}
+              moduleName={moduleName}
+              editable={!readOnly}
+              busy={command.pending}
+              canPickShowcase={canReadShowcases}
+              showcaseInfo={showcaseInfo}
+              onAdd={(module) => {
+                command.reset();
+                if (module === 'showcase') {
+                  setPicking(slot.key);
+                  return;
                 }
-              : {})}
-          />
-        ))}
-      </div>
+                setEditing({ slot: slot.key, module, placement: null });
+              }}
+              onMove={(index, by) =>
+                move(slot.key, page.draft.placements[slot.key] ?? [], index, by)
+              }
+              onToggle={(placement) =>
+                void write('PUT', modulePath(ref, slot.key, placement.id), {
+                  enabled: !placement.enabled,
+                })
+              }
+              onEdit={(placement) => {
+                command.reset();
+                setEditing({ slot: slot.key, module: placement.module, placement });
+              }}
+              onRemove={(placement) => {
+                command.reset();
+                setRemoving({ slot: slot.key, placement });
+              }}
+              {...(canConvert && slot.modules.includes('showcase')
+                ? {
+                    onConvert: (placement: Placement) => {
+                      command.reset();
+                      setConverting({ slot: slot.key, placement });
+                    },
+                  }
+                : {})}
+            />
+          ))}
+        </div>
+      )}
       {editing === null ? null : (
         <ModuleEditDialog
           // A new key per module, so each starts from its own settings.
