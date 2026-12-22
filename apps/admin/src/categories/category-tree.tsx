@@ -127,7 +127,7 @@ function RowDnd({
           transform: CSS.Translate.toString(drag.transform),
           position: 'relative',
           zIndex: 10,
-          opacity: 0.9,
+          boxShadow: '0 4px 14px rgb(0 0 0 / 0.25)',
         }
       : undefined,
     dragging: drag.isDragging,
@@ -353,9 +353,13 @@ export function CategoryTree({
                   style={{ paddingInlineStart: `${row.depth * 1.25 + 0.5}rem`, ...frame.style }}
                   className={[
                     'flex min-h-11 cursor-pointer items-center gap-2 border-b border-line py-1 pe-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
-                    selected || frame.dragging ? 'bg-selected font-medium' : 'hover:bg-muted',
-                    indicator === 'before' ? 'border-t-2 border-t-accent' : '',
-                    indicator === 'after' ? '-mb-px border-b-2 border-b-accent' : '',
+                    frame.dragging
+                      ? 'bg-surface font-medium'
+                      : selected
+                        ? 'bg-selected font-medium'
+                        : 'hover:bg-muted',
+                    indicator === 'before' ? 'border-t-4 border-t-accent' : '',
+                    indicator === 'after' ? '-mb-0.5 border-b-4 border-b-accent' : '',
                   ].join(' ')}
                 >
                   {hasChildren ? (

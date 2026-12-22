@@ -170,7 +170,7 @@ export function TargetPicker({
                 {t('top')}
               </span>
               {reasons?.has(TOP) === true ? (
-                <span id={`${group}-${TOP}`} className="text-sm text-fg-muted">
+                <span id={`${group}-${TOP}`} className="text-sm text-fg">
                   {reasons.get(TOP)}
                 </span>
               ) : null}
@@ -205,7 +205,7 @@ export function TargetPicker({
                   {choice.label}
                 </span>
                 {why === undefined ? null : (
-                  <span id={`${group}-${choice.id}`} className="text-sm text-fg-muted">
+                  <span id={`${group}-${choice.id}`} className="text-sm text-fg">
                     {why}
                   </span>
                 )}
