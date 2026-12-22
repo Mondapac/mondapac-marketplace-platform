@@ -1,3 +1,4 @@
+import { pageLayoutOf, type LayoutSection } from './page-layout.ts';
 import 'server-only';
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { apiGet, type ApiRead, type ReadOptions } from './api.ts';
@@ -74,6 +75,10 @@ export interface InfoPageContent {
   readonly description?: string;
   readonly sections: readonly InfoSection[];
   readonly faq: InfoFaq | null;
+  /** The placement id of the questions module; set with `layout`. */
+  readonly faqId?: string;
+  /** The page's sections and columns (page editor 2.2); absent: sections in order, then questions. */
+  readonly layout?: readonly LayoutSection[];
 }
 
 export type InfoRead =
@@ -223,6 +228,7 @@ export function infoPageOf(body: unknown): InfoPageContent | null {
   if (typeof versionNo !== 'number' || !Number.isInteger(versionNo) || versionNo < 1) return null;
   const sections: InfoSection[] = [];
   let faq: InfoFaq | null = null;
+  let faqId: string | null = null;
   for (const slot of arrayOf(page.slots, 4)) {
     if (!isObject(slot)) continue;
     for (const placed of arrayOf(slot.modules, MAX_SECTIONS + 1)) {
@@ -237,6 +243,7 @@ export function infoPageOf(body: unknown): InfoPageContent | null {
         if (section !== null) sections.push(section);
       } else if (slot.key === 'faq' && placed.module === 'faq' && faq === null) {
         faq = faqOf(placed.config);
+        if (faq !== null) faqId = id;
       }
     }
   }
@@ -246,12 +253,15 @@ export function infoPageOf(body: unknown): InfoPageContent | null {
       ? page.publishedAt
       : null;
   const description = isObject(page.seo) ? textOf(page.seo.description, 300) : undefined;
+  const layout = pageLayoutOf(body);
   return {
     versionNo,
     publishedAt,
     ...(description === undefined ? {} : { description }),
     sections: sections.slice(0, MAX_SECTIONS),
     faq,
+    ...(layout === null ? {} : { layout }),
+    ...(layout === null || faqId === null ? {} : { faqId }),
   };
 }
 

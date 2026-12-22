@@ -43,6 +43,7 @@ export default async function LandingRoute({ params }: Props) {
       sections={landing.content.sections}
       categories={landing.content.categories}
       sellers={landing.content.sellers}
+      layout={landing.content.layout}
       heading={landing.title === '' ? home('title') : landing.title}
     />
   );

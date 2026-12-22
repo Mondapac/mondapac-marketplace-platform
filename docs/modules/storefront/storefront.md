@@ -584,7 +584,7 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   with a config; subscriber `storefront.sync-showcase-texts` (system) re-reads the showcase and syncs
   the live version's texts (the draft's while never published; none once archived), so a live
   showcase's English changes for translators only when it is published. `liveShowcases(context, ids,
-  language?)` adds `translated` (Reviewed texts only, one `pageTextsOf` read for all ids). Admin: a
+language?)` adds `translated` (Reviewed texts only, one `pageTextsOf` read for all ids). Admin: a
   "Translations:" line under Subtitle on the edit page and the Translations window (save needs
   `languages.translation.edit`; it uses the languages save route with `expectedVersion`). With that
   key the Publish window adds a warning (never a block) naming each language with no Reviewed
@@ -660,6 +660,7 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
 ## Showcases: sources related to the open product (related products phase 1 PR 2, 22 Dec 2026)
 
 Design: `/mnt/project-files/design/storefront/related-products/related-products-design-fa.html` (v2).
+
 - Product sources `similar`, `same-brand`, `same-seller`, `bought-together` (`RELATED_SOURCES`, group
   "Related to this product"; migration `20261222090000_storefront_showcase_related_sources` widens the
   `source_kind` check, with `down.sql` and its runbook). Search fills them only for the product a buyer
@@ -747,7 +748,7 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 
 ### Page editor phase 0: the other pages draw their modules (PR 0.2, 22 Dec 2026)
 
-- Offers, category, search, seller, sellers, product and cart draw every module their slots allow, in slot order, through `apps/web/src/storefront/page-sections.ts` (`loadPageSections`) and `LoadedShowcases` (now a slot of any module). Showcases keep their own pipeline (category, product, de-duplication, the 8 per page cap); banners (all promos, none the hero), shelves, text and questions are read and drawn as the home page draws them (`homeFrom` options `firstBannerIsHero`, `skipShelfKinds`, `views`).
+- Offers, category, search, seller, sellers, product and cart draw every module their slots allow, in slot order, through `apps/web/src/storefront/page-sections.ts` (`loadPageSlots`) and `LoadedShowcases` (now a slot of any module). Showcases keep their own pipeline (category, product, de-duplication, the 8 per page cap); banners (all promos, none the hero), shelves, text and questions are read and drawn as the home page draws them (`homeFrom` options `firstBannerIsHero`, `skipShelfKinds`, `views`).
 - Offers: the `main` slot sits under the list; a shelf of specials is not repeated there (the list is the specials). Search: the `top` slot (a banner) shows with every search; `no-results` only when nothing was found, so its default shelf of best sellers now shows. Sellers: the `top` slot above the list. The product `after-details` slot is still drawn by the product page's own render.
 - `express` is not drawn: the page does not exist yet, so the registry lists it as not offered. A page never holds more than 8 showcases whatever its slots add up to.
 
@@ -769,3 +770,11 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - The buyer read adds `layout` (shown sections only) next to `slots`; `slots` keeps layout order and
   leaves out modules of hidden sections, so an older buyer site still shows the right modules.
 - Full contract for PR 2.2 and 2.3: /mnt/project-files/handoffs/page-editor/layout-api.md.
+### Page editor phase 2: the buyer site draws sections and columns (PR 2.2, 22 Dec 2026)
+
+- Contract: `handoffs/page-editor/layout-api.md` (PR 2.1). `GET storefront/pages/<key>` carries `page.layout` (per slot: sections with `preset`, `width`, `background`, `spacing`, `title`, `seeAll`, `showOn`, `onPhones` and `columns[].modules` placement ids) next to `page.slots`. `layout` null or absent: every page is drawn one module after another as before; this PR changes nothing for such a page.
+- `apps/web/src/storefront/page-layout.ts` checks the answer and never trusts it: an unknown preset, a column count the preset does not have, `narrow` beside columns, a background outside `none|tint|brand`, more than 3 modules in a column, a placement twice, or a "See all" that is not an internal path (or has no title) makes the section (and so the whole page) fall back to plain order, never half-way. "See all" is a fixed translated label with the section title as its accessible name.
+- `homeFrom` tags each drawn section with the placement id it came from (only on a page with a layout) and keeps banners apart then. `apps/web/src/home/layout-sections.tsx` puts them in sections and columns: reading order is DOM order is column order, on phones too; an empty column leaves no hole (the others share the width by their shares); a section whose modules drew nothing leaves no title. The home slider and a related row the product page moved into a slot are not in the layout and come first, as before. Home, landing, information pages (`InfoPageContent.layout`, `faqId`) and every module slot of the other pages (`loadPageSlots` returns `{ sections, layout }`) use it.
+- Phones (below 700px): columns stack; `two-per-row` is two grid columns; `swipe` is one scrolling row (`home/swipe-row.tsx`: scroll-snap, the next column partly visible, focusable, Previous and Next buttons that switch off at the row ends; it works without JavaScript). `showOn` hides by CSS. Backgrounds use only the site's own colours (`--sf-mist-soft` with ink text, `--sf-teal` with white text).
+- Section title translation stays as written until PR 5.1. Register: `FE-20261222-page-layout-hero-in-layout`.
+- The best sellers shelf on an empty search (`search` slot `no-results`) is titled «Popular right now» unless the admin gave it a title; closes the title half of `FE-20261222-page-editor-offers-main-label-and-empty-search-title` (the Offers slot label stays for the admin PR).
