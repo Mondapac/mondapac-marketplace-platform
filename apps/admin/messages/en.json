@@ -5450,6 +5450,7 @@
         "convert": {
           "title": "Convert “{name}” to a showcase",
           "body": "A draft showcase with the same source, title and size takes this place on the page draft. The shelf is removed from the draft.",
+          "body-strip": "A draft category showcase with the same categories and title takes this place on the page draft. The category strip is removed from the draft.",
           "note": "Buyers see no change until the showcase and the page are both published.",
           "cancel": "Cancel",
           "action": "Convert",
@@ -5457,8 +5458,8 @@
             "create": "The showcase could not be made. Nothing changed.",
             "save": "The showcase was made but its settings were not saved. Press Convert to try again; the page is unchanged.",
             "place": "The showcase was made, but it could not be added to the page. Press Convert to try again; the page is unchanged.",
-            "order": "The showcase was added after the shelf but could not be moved into its place. Both are on the page draft now. Press Convert to finish.",
-            "remove": "The showcase is in place, but the old shelf could not be removed. Press Convert to try again, or remove it by hand."
+            "order": "The showcase was added after the old module but could not be moved into its place. Both are on the page draft now. Press Convert to finish.",
+            "remove": "The showcase is in place, but the old module could not be removed. Press Convert to try again, or remove it by hand."
           }
         },
         "remove-title": "Remove {name}?",

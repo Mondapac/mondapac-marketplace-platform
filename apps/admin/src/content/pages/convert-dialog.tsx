@@ -173,7 +173,7 @@ export function ConvertToShowcaseDialog({
       }
     >
       <div className="flex flex-col gap-3">
-        <p className="m-0">{t('body')}</p>
+        <p className="m-0">{t(placement.module === 'category-circles' ? 'body-strip' : 'body')}</p>
         <p className="m-0 text-sm text-fg-muted">{t('note')}</p>
         {failed === null ? null : <Banner tone="critical">{t(`failed.${failed}`)}</Banner>}
       </div>

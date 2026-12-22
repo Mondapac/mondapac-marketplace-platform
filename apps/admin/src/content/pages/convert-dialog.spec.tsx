@@ -227,6 +227,7 @@ describe('convert the home category strip', () => {
       .mockResolvedValueOnce({ ok: true, page: pageWith([NEW_PLACEMENT, other, strip]) })
       .mockResolvedValueOnce({ ok: true, page: pageWith([NEW_PLACEMENT, other]) });
     mount(run, strip);
+    expect(screen.getByText(/category strip is removed/u)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Convert' }));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/content/showcases/${SHOWCASE}`));
     expect(call.mock.calls[0]?.[2]).toMatchObject({ content: 'category' });
