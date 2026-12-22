@@ -207,4 +207,53 @@ describe('showcase section', () => {
     expect(section.style.getPropertyValue('--sc-bg')).toBe('#5B2A86');
     expect(section.className).toContain('sc-only-desktop');
   });
+
+  it('counts on the server clock, not the device clock', () => {
+    // The device clock says 09:00; the server said 10:30 when the page was drawn.
+    const serverNow = Date.parse('2026-12-28T10:30:00Z');
+    const card1 = card(1, { specialEndsAt: '2026-12-28T12:00:00Z', onSpecial: true });
+    const { container } = show(
+      view({
+        items: [card1],
+        card: { discountBadge: true, timeLeft: true, rating: true, addToCart: true, serverNow },
+      }),
+    );
+    act(() => undefined);
+    expect(container.querySelector('.sc-time [aria-hidden]')?.textContent).toBe('1h 30m left');
+  });
+
+  it('writes the end date in the Market zone', () => {
+    const { container } = show(
+      view({
+        items: [card(1, { specialEndsAt: '2026-12-30T23:30:00Z', onSpecial: true })],
+        card: {
+          discountBadge: true,
+          timeLeft: true,
+          rating: true,
+          addToCart: true,
+          timeZone: 'Australia/Brisbane',
+        },
+      }),
+    );
+    act(() => undefined);
+    expect(container.querySelector('.sc-time [aria-hidden]')?.textContent).toBe('Ends 31 Dec');
+  });
+
+  it('writes the automatic title from the site texts, and the admin title as written', () => {
+    show(view({ title: 'Special prices', titleKey: 'specials' }));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(messages.browse.specials);
+    cleanup();
+    show(view({ title: 'Weekend deals' }));
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Weekend deals');
+  });
+
+  it('keeps the focus on an arrow that has nothing more to show (aria-disabled, not disabled)', () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1000);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
+    show(view());
+    const previous = screen.getByRole('button', { name: /Previous products/u });
+    expect(previous.getAttribute('aria-disabled')).toBe('true');
+    expect(previous.hasAttribute('disabled')).toBe(false);
+    rect.mockRestore();
+  });
 });

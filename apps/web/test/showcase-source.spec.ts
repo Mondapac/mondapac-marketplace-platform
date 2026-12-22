@@ -95,6 +95,28 @@ describe('showcases of an answer', () => {
     expect(byCategory?.href).toBe('/c/fresh-meat');
   });
 
+  it('marks the automatic title so the page writes it from the site texts', () => {
+    const [auto] = showcasesOf({ showcases: [showcase()] }, lookups);
+    expect(auto?.titleKey).toBe('specials');
+    const [own] = showcasesOf({ showcases: [showcase({ title: 'Mine' })] }, lookups);
+    expect(own?.titleKey).toBeUndefined();
+  });
+
+  it('carries the server clock and the Market zone, the answer own clock first', () => {
+    const [drawn] = showcasesOf({ showcases: [showcase()] }, lookups, null, 1_700_000_000_000);
+    expect(drawn?.card.serverNow).toBe(1_700_000_000_000);
+    const [own] = showcasesOf(
+      { now: '2026-12-28T10:00:00Z', timeZone: 'Australia/Brisbane', showcases: [showcase()] },
+      lookups,
+      null,
+      1,
+    );
+    expect(own?.card.serverNow).toBe(Date.parse('2026-12-28T10:00:00Z'));
+    expect(own?.card.timeZone).toBe('Australia/Brisbane');
+    const [bad] = showcasesOf({ timeZone: 'Mars/Base', showcases: [showcase()] }, lookups);
+    expect(bad?.card.timeZone).toBeUndefined();
+  });
+
   it('takes the admin title, a site path for Show all, and drops another site', () => {
     const [own] = showcasesOf(
       {

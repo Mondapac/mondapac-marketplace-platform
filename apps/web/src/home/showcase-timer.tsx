@@ -3,16 +3,25 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { endDateOf, tickMs, timeLeftOf, type TimeLeft } from './showcase-time.ts';
+import { endDateOf, nextChangeIn, timeLeftOf, type TimeLeft } from './showcase-time.ts';
 
 /**
  * The time left of a special, from its real end (`endsAt`, an ISO instant). It draws only in the
- * browser (the buyer's clock and time zone), so the page never flashes a wrong time; before it
- * does, the `<time>` element holds the end. The ticking text is hidden from a screen reader, which
+ * browser, so the page never flashes a wrong time; before it does, the `<time>` element holds the
+ * end. It counts on the server's clock (`serverNow`, taken once when the page loads, so a wrong
+ * device clock does not matter) and writes the end date in the Market's time zone when it is known. The ticking text is hidden from a screen reader, which
  * reads a text that changes once a minute instead of every second. When the end passes the timer
  * leaves and the page asks for fresh prices (a special price is never kept past its end).
  */
-export function ShowcaseTimer({ endsAt }: { readonly endsAt: string }) {
+export function ShowcaseTimer({
+  endsAt,
+  serverNow,
+  timeZone,
+}: {
+  readonly endsAt: string;
+  readonly serverNow?: number | undefined;
+  readonly timeZone?: string | undefined;
+}) {
   const t = useTranslations('home');
   const locale = useLocale();
   const router = useRouter();
@@ -22,8 +31,10 @@ export function ShowcaseTimer({ endsAt }: { readonly endsAt: string }) {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let refreshed = false;
+    // The gap between the server's clock and this device's, fixed once at the start.
+    const skew = serverNow === undefined ? 0 : serverNow - Date.now();
     const run = () => {
-      const current = Date.now();
+      const current = Date.now() + skew;
       const state = timeLeftOf(end, current);
       setNow(current);
       if (state.mode === 'ended') {
@@ -33,14 +44,13 @@ export function ShowcaseTimer({ endsAt }: { readonly endsAt: string }) {
         }
         return;
       }
-      const wait = tickMs(state) ?? 60_000;
-      timer = setTimeout(run, wait - (Date.now() % wait) + 5);
+      timer = setTimeout(run, nextChangeIn(state, end - current) ?? 60_000);
     };
     run();
     return () => {
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [end, router]);
+  }, [end, router, serverNow]);
   // The text a screen reader gets: set once a minute at most, never every second.
   const text = left === null || left.mode === 'ended' ? '' : label(left);
   const spoken =
@@ -50,7 +60,7 @@ export function ShowcaseTimer({ endsAt }: { readonly endsAt: string }) {
         ? t('left-under-hour')
         : text;
   function label(state: TimeLeft): string {
-    if (state.mode === 'date') return t('ends-on', { date: endDateOf(end, locale) });
+    if (state.mode === 'date') return t('ends-on', { date: endDateOf(end, locale, timeZone) });
     if (state.mode === 'hours') {
       return t('left-hours', { hours: state.hours, minutes: state.minutes });
     }

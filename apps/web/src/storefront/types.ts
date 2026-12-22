@@ -236,6 +236,13 @@ export interface ShowcaseCardOptions {
   readonly timeLeft: boolean;
   readonly rating: boolean;
   readonly addToCart: boolean;
+  /**
+   * The server's clock when the page was drawn (milliseconds): the timer counts from it, never from
+   * the buyer's device clock, which may be wrong.
+   */
+  readonly serverNow?: number;
+  /** The Market's IANA time zone, for the end date; absent uses the buyer's own zone. */
+  readonly timeZone?: string;
 }
 
 /** A card of a showcase: a shelf card with the facts a showcase adds. */
@@ -252,6 +259,11 @@ export interface ShowcaseView {
   readonly id: string;
   readonly layout: ShowcaseLayout;
   readonly title: string;
+  /**
+   * Set when the title is the automatic one: the section then writes it from the site's own
+   * translated texts (`title` stays as the English fallback).
+   */
+  readonly titleKey?: 'specials' | 'bestsellers' | 'new-arrivals' | 'top-rated' | 'featured';
   readonly subtitle?: string;
   /** Name of a storefront icon, or absent for none. */
   readonly icon?: 'bolt' | 'tag' | 'spark' | 'leaf' | 'store';

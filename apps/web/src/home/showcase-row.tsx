@@ -56,8 +56,8 @@ export function ShowcaseRow({
           type="button"
           className="sc-arrow sc-prev"
           aria-label={t('products-previous', { title: label })}
-          disabled={!edges.start}
-          onClick={() => move(-1)}
+          aria-disabled={!edges.start}
+          onClick={() => edges.start && move(-1)}
         >
           <Icon name="chevl" />
         </button>
@@ -70,8 +70,8 @@ export function ShowcaseRow({
           type="button"
           className="sc-arrow sc-next"
           aria-label={t('products-next', { title: label })}
-          disabled={!edges.end}
-          onClick={() => move(1)}
+          aria-disabled={!edges.end}
+          onClick={() => edges.end && move(1)}
         >
           <Icon name="chevr" />
         </button>

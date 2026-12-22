@@ -544,7 +544,9 @@ export function homeFrom(
   let bannerCount = 0;
   let legacy: SlideSet | null = null;
   const showcaseViews =
-    reads.showcases?.kind === 'ok' ? showcasesOf(reads.showcases.body, categories, photo) : [];
+    reads.showcases?.kind === 'ok'
+      ? showcasesOf(reads.showcases.body, categories, photo, Date.now())
+      : [];
   const shownShowcases = new Set<string>();
   let shownFailedShowcases = false;
   for (const m of placed) {

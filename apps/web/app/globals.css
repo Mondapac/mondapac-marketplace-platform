@@ -14157,9 +14157,15 @@ button.login {
   box-shadow: 0 2px 8px var(--sf-shadow-soft);
   cursor: pointer;
 }
-.sc-arrow:disabled {
+.sc-arrow[aria-disabled='true'] {
   opacity: 0.45;
   cursor: default;
+}
+.sc-arrow:focus-visible,
+.sc-all:focus-visible {
+  outline: 3px solid var(--sf-ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--sf-white);
 }
 .sc-arrow .ico {
   width: 20px;
@@ -14408,4 +14414,17 @@ button.login {
 .sc .rv-cardline {
   flex-wrap: wrap;
   column-gap: 6px;
+}
+/* Reza's review: the price note stays readable on a showcase card, and a whole ranked row opens
+   the product (the name link covers the row). */
+.sc .gst {
+  font-size: calc(12px * var(--fs));
+}
+.sc-rank > li {
+  position: relative;
+}
+.sc-name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }

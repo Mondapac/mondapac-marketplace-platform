@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-showcase-answer-server-clock-and-zone",
+  "area": "storefront",
+  "title": "Server clock and Market time zone in the showcases answer",
+  "desc": "search/showcases should carry the API clock (now, ISO) and the Market IANA time zone (timeZone). The buyer home already reads both when present: the timer counts on the server clock and the end date is written in the Market zone. Until then it uses the web server's render time and the buyer's own zone.",
+  "src": "PR 2022 review (Sajad, Reza); showcases phase 3",
+  "date": "2026-12-22",
+  "trig": "Next change to search/showcases (phase 1 part 2)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

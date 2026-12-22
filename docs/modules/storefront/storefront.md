@@ -554,4 +554,5 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   (`ShowcaseTimer`: end date until the last 24 hours, then `22h 32m left`, last hour `32m 29s left`); a
   screen reader gets text changing once a minute; at the end the timer leaves and the page refreshes. Percent
   off only from the regular price the API sent (rounded down), "Including GST" always. The old `product-shelf`
-  and `category-circles` modules are unchanged. Register: `FE-20261222-showcase-home-*`.
+  and `category-circles` modules are unchanged. Register: `FE-20261222-showcase-home-*`, `FE-20261222-showcase-answer-server-clock-and-zone`. The timer counts on the server clock (`serverNow`) and writes the end date in the Market zone when the answer carries `now` and `timeZone`; the automatic title is written from the site texts (browse menu).
+

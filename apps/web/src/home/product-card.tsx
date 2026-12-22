@@ -69,7 +69,11 @@ export function ProductCard({
         )}
         {showBadge ? (
           <span className="badge">
-            {percent === undefined ? t('special-price') : t('percent-off', { percent })}
+            {percent === undefined ? (
+              t('special-price')
+            ) : (
+              <bdi>{t('percent-off', { percent })}</bdi>
+            )}
           </span>
         ) : null}
         {product.certifications.length === 0 ? null : (
@@ -101,7 +105,11 @@ export function ProductCard({
           </div>
           <div className="gst">{t('including-gst')}</div>
           {showcase?.timeLeft === true && extra.specialEndsAt !== undefined ? (
-            <ShowcaseTimer endsAt={extra.specialEndsAt} />
+            <ShowcaseTimer
+              endsAt={extra.specialEndsAt}
+              serverNow={showcase.serverNow}
+              timeZone={showcase.timeZone}
+            />
           ) : null}
         </>
       )}

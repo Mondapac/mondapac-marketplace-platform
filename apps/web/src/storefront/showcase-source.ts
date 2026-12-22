@@ -1,3 +1,4 @@
+import { isTimeZone } from '../format/instant.ts';
 import { cardOf, isObject, safeHref, textOf } from './home-source.ts';
 import type { PhotoUrl } from './photos.ts';
 import type { ShowcaseCard, ShowcaseColour, ShowcaseLayout, ShowcaseView } from './types.ts';
@@ -97,7 +98,11 @@ function toggle(card: unknown, key: string): boolean {
 function titleAndLink(
   source: Readonly<Record<string, unknown>>,
   lookups: ShowcaseLookups,
-): { readonly title: string; readonly href?: string } {
+): {
+  readonly title: string;
+  readonly titleKey?: NonNullable<ShowcaseView['titleKey']>;
+  readonly href?: string;
+} {
   const kind = typeof source.kind === 'string' ? source.kind : '';
   const categoryId = typeof source.categoryId === 'string' ? source.categoryId : undefined;
   if (kind === 'category' && categoryId !== undefined) {
@@ -108,8 +113,13 @@ function titleAndLink(
     };
   }
   const link = SOURCE_LINK[kind];
+  const titleKey: NonNullable<ShowcaseView['titleKey']> =
+    kind === 'specials' || kind === 'bestsellers' || kind === 'new-arrivals' || kind === 'top-rated'
+      ? kind
+      : 'featured';
   return {
     title: SOURCE_TITLE[kind] ?? 'Featured products',
+    titleKey,
     ...(link === undefined ? {} : { href: link }),
   };
 }
@@ -188,9 +198,16 @@ export function showcasesOf(
   body: unknown,
   lookups: ShowcaseLookups,
   photo: PhotoUrl | null = null,
+  /** The server's clock (ms) when the page was drawn, unless the answer carries its own. */
+  serverNow?: number,
 ): ShowcaseView[] {
   if (!isObject(body) || !Array.isArray(body.showcases)) return [];
   const views: ShowcaseView[] = [];
+  // An answer that carries the API's own clock (`now`) and the Market's zone (`timeZone`) wins.
+  const answerNow = typeof body.now === 'string' ? Date.parse(body.now) : Number.NaN;
+  const now = Number.isNaN(answerNow) ? serverNow : answerNow;
+  const timeZone =
+    typeof body.timeZone === 'string' && isTimeZone(body.timeZone) ? body.timeZone : undefined;
   for (const raw of body.showcases as unknown[]) {
     if (!isObject(raw) || typeof raw.id !== 'string' || !UUID.test(raw.id)) continue;
     if (raw.content !== 'product' || typeof raw.layout !== 'string' || !LAYOUTS.has(raw.layout)) {
@@ -215,6 +232,9 @@ export function showcasesOf(
       id: raw.id.toLowerCase(),
       layout,
       title: textOf(raw.title, 80) ?? auto.title,
+      ...(textOf(raw.title, 80) === undefined && auto.titleKey !== undefined
+        ? { titleKey: auto.titleKey }
+        : {}),
       ...(subtitle === undefined ? {} : { subtitle }),
       ...(icon === undefined ? {} : { icon }),
       ...(href === undefined ? {} : { href }),
@@ -227,6 +247,8 @@ export function showcasesOf(
         timeLeft: toggle(raw.card, 'timeLeft'),
         rating: toggle(raw.card, 'rating'),
         addToCart: toggle(raw.card, 'addToCart'),
+        ...(now === undefined ? {} : { serverNow: now }),
+        ...(timeZone === undefined ? {} : { timeZone }),
       },
       items,
     });

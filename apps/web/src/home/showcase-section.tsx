@@ -19,7 +19,22 @@ import { ShowcaseTimer } from './showcase-timer.tsx';
  */
 export function ShowcaseSection({ view }: { readonly view: ShowcaseView }) {
   const t = useTranslations('home');
+  const tBrowse = useTranslations('browse');
   const headingId = `${useId()}-sc`;
+  // The automatic title comes from the site's own translated texts (the browse menu's, for the
+  // sources it names); an admin's own title is shown as written.
+  const title =
+    view.titleKey === undefined
+      ? view.title
+      : view.titleKey === 'specials'
+        ? tBrowse('specials')
+        : view.titleKey === 'bestsellers'
+          ? tBrowse('best-sellers')
+          : view.titleKey === 'new-arrivals'
+            ? tBrowse('new')
+            : view.titleKey === 'top-rated'
+              ? t('showcase-top-rated')
+              : t('showcase-featured');
   const shared = view.layout === 'deal-band' ? sharedEnd(view.items) : undefined;
   const style: CSSProperties | undefined =
     view.colour.preset === 'custom'
@@ -40,16 +55,18 @@ export function ShowcaseSection({ view }: { readonly view: ShowcaseView }) {
     <div className="sc-head">
       <div className="sc-title">
         {view.icon === undefined ? null : <Icon name={view.icon} />}
-        <h2 id={headingId}>{view.title}</h2>
+        <h2 id={headingId}>{title}</h2>
       </div>
       {view.subtitle === undefined ? null : <p className="sc-sub">{view.subtitle}</p>}
-      {shared === undefined || !view.card.timeLeft ? null : <ShowcaseTimer endsAt={shared} />}
+      {shared === undefined || !view.card.timeLeft ? null : (
+        <ShowcaseTimer
+          endsAt={shared}
+          serverNow={view.card.serverNow}
+          timeZone={view.card.timeZone}
+        />
+      )}
       {view.href === undefined ? null : (
-        <Link
-          className="sc-all"
-          href={view.href}
-          aria-label={t('show-all-of', { title: view.title })}
-        >
+        <Link className="sc-all" href={view.href} aria-label={t('show-all-of', { title })}>
           {t('show-all')}
           <Icon name="chevr" />
         </Link>
@@ -69,7 +86,7 @@ export function ShowcaseSection({ view }: { readonly view: ShowcaseView }) {
     <section className={classes} style={style} aria-labelledby={headingId}>
       {head}
       {view.layout === 'carousel' || view.layout === 'deal-band' ? (
-        <ShowcaseRow label={view.title}>{cards}</ShowcaseRow>
+        <ShowcaseRow label={title}>{cards}</ShowcaseRow>
       ) : view.layout === 'grid' ? (
         <ul className={`sc-grid sc-rows-${view.rows}`}>{cards}</ul>
       ) : (

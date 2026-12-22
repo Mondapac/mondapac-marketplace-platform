@@ -33,14 +33,25 @@ export function timeLeftOf(endsAt: number, now: number): TimeLeft {
 }
 
 /** The end date as "28 Dec" (day first), in the buyer's own time zone, Latin digits. */
-export function endDateOf(endsAt: number, locale: string): string {
+export function endDateOf(endsAt: number, locale: string, timeZone?: string): string {
   const parts = new Intl.DateTimeFormat(intlLocale(locale), {
     day: 'numeric',
     month: 'short',
+    ...(timeZone === undefined ? {} : { timeZone }),
   }).formatToParts(new Date(endsAt));
   const day = parts.find((p) => p.type === 'day')?.value ?? '';
   const month = parts.find((p) => p.type === 'month')?.value ?? '';
   return `${day} ${month}`;
+}
+
+/**
+ * Milliseconds until the text next changes: the next whole minute (second in the last hour) of
+ * time left, so the change falls on a real boundary of the end time, not on the clock's minute.
+ */
+export function nextChangeIn(left: TimeLeft, remaining: number): number | null {
+  const step = tickMs(left);
+  if (step === null) return null;
+  return (remaining % step || step) + 5;
 }
 
 /** How often the text changes: every second in the last hour, else once a minute. */

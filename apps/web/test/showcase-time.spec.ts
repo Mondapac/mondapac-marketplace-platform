@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endDateOf, tickMs, timeLeftOf } from '../src/home/showcase-time.ts';
+import { endDateOf, nextChangeIn, tickMs, timeLeftOf } from '../src/home/showcase-time.ts';
 
 const END = Date.parse('2026-12-28T10:00:00Z');
 const HOUR = 3_600_000;
@@ -35,5 +35,17 @@ describe('time left of a special', () => {
   });
   it('writes the date with Latin digits', () => {
     expect(endDateOf(Date.parse('2026-12-28T12:00:00Z'), 'en')).toMatch(/28/u);
+  });
+  it('writes the end date in the Market zone when it is known', () => {
+    const late = Date.parse('2026-12-28T23:30:00Z');
+    expect(endDateOf(late, 'en', 'UTC')).toBe('28 Dec');
+    expect(endDateOf(late, 'en', 'Australia/Brisbane')).toBe('29 Dec');
+  });
+  it('changes on a boundary of the time left, not of the clock minute', () => {
+    const now = END - (2 * HOUR + 30_000 + 7_000);
+    const left = timeLeftOf(END, now);
+    // 2h 0m 37s left: the text next changes when 37 s have passed (the minute turns).
+    expect(nextChangeIn(left, END - now)).toBe(37_000 + 5);
+    expect(nextChangeIn(timeLeftOf(END, END), 0)).toBeNull();
   });
 });
