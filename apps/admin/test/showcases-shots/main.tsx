@@ -192,7 +192,7 @@ window.fetch = ((input: string) => {
         englishName: 'Arabic',
         nativeName: 'العربية',
         direction: 'rtl',
-        state: 'draft',
+        state: 'published',
         percent: 0,
       },
     ];
@@ -265,7 +265,9 @@ window.fetch = ((input: string) => {
       ? { counts: { all: 0 } }
       : { counts: { all: 6, draft: 1, scheduled: 1, live: 2, paused: 1, ended: 1, archived: 0 } }
     : path.includes('/showcases/')
-      ? detail
+      ? view === 'publish-tr'
+        ? editorDetail
+        : detail
       : {
           items: view === 'empty' ? [] : items,
           total: view === 'empty' ? 0 : items.length,
@@ -287,7 +289,16 @@ const noop = () => undefined;
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <main className="mx-auto max-w-7xl p-4 md:p-6">
-      {view === 'publish' ? (
+      {view === 'publish-tr' ? (
+        <ShowcasePublishDialog
+          showcase={{ id: editorDetail.id, name: editorDetail.internalName }}
+          csrfToken="tok"
+          onClose={noop}
+          onDone={noop}
+          onStale={noop}
+          canTranslate
+        />
+      ) : view === 'publish' ? (
         <ShowcasePublishDialog
           showcase={{ id: detail.id, name: detail.internalName }}
           csrfToken="tok"

@@ -845,6 +845,8 @@ export function ShowcaseEditor({
         body={previewBody}
         csrfToken={csrfToken}
         unsaved={dirty}
+        showcaseId={detail.id}
+        canTranslate={canTranslate}
       />
       {dialog === 'publish' ? (
         <ShowcasePublishDialog
@@ -853,6 +855,7 @@ export function ShowcaseEditor({
           onClose={() => setDialog(null)}
           onStale={() => router.refresh()}
           onDone={done('publish')}
+          canTranslate={canTranslate}
         />
       ) : null}
       {dialog === 'pause' || dialog === 'resume' || dialog === 'archive' ? (
