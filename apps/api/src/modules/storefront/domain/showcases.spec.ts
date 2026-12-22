@@ -479,7 +479,8 @@ describe('the body the admin panel sends to place a showcase', () => {
   it('is accepted by the parser (the panel specs assert they send this exact body)', () => {
     const body = JSON.parse(
       readFileSync(join(process.cwd(), '../../test/fixtures/showcase-placement-body.json'), 'utf8'),
-    ) as { module: string; config: unknown };
+    ) as { module: 'showcase'; config: unknown };
+    expect(body.module).toBe('showcase');
     expect(parseModuleConfig(body.module, body.config).ok).toBe(true);
   });
 
