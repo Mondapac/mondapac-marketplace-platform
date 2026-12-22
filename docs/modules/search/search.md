@@ -103,7 +103,14 @@ PostgreSQL full-text search only (ADR-0004 decision 1); Elasticsearch needs a ne
   seller's Offers, one that shares it with an admin account for none (identity's
   `customerAccountsTiedToStaff`, rule `system`, account and seller ids only; if it fails the run fails and
   the old ranking stays). The job holds buyer ids in memory only; the table keeps a buyer count for its
-  CHECK and support, which never leaves ordering. No public request counts orders. Measured on 150k paid
+  CHECK and support, which never leaves ordering. No public request counts orders. A sale shows in the
+  ranking up to 15 minutes late. A refunded order still counts unless its seller order was cancelled. The
+  tie is by sign-in address only: a seller who buys from three accounts on other addresses is still
+  ranked (stronger ties are FE-20261222-sales-rank-stronger-self-purchase-ties). One run per job and Market
+  at a time (the scheduler's advisory lock); two overlapping runs would collide on the unique key and the
+  later one fails, leaving the earlier ranking. The table is rewritten about 96 times a day (some
+  thousands of rows), so its dead rows are left to autovacuum; the counter refuses a run past 4 million
+  (Offer, buyer) entries (a few hundred MB at worst; about 100 MB measured at 150k paid orders). Measured on 150k paid
   orders in 30 days (600k in all, 3 lines each): about 15 s per run, about 5 s of it in PostgreSQL, the
   read under 1 ms in PostgreSQL. The showcases search route (phase 1 PR 3) filters categories over
   every kept rank.

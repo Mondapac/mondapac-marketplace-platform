@@ -312,11 +312,17 @@ export class PrismaAccountRepository implements AccountRepository {
         account: { marketId: market.marketId, population: 'seller' },
       },
       select: { sellerId: true, account: { select: { emailNormalized: true } } },
+      // Bounded: one more than the ceiling tells that it was passed.
+      take: MAX_STAFF_TIED_ACCOUNTS + 1,
     });
     const admins = await tx.identityAccount.findMany({
       where: { marketId: market.marketId, population: 'admin' },
       select: { emailNormalized: true },
+      take: MAX_STAFF_TIED_ACCOUNTS + 1,
     });
+    if (members.length > MAX_STAFF_TIED_ACCOUNTS || admins.length > MAX_STAFF_TIED_ACCOUNTS) {
+      throw new Error('identity: too many staff accounts to tie');
+    }
     /** Address to the sellers it is a team member of; `null` in the set marks an admin address. */
     const tiesByAddress = new Map<string, Set<string | null>>();
     const tie = (address: string, sellerId: string | null) => {
