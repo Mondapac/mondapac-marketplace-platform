@@ -27,8 +27,8 @@ export interface SettingsHubGroup {
 
 /**
  * The Settings hub: one card per group, one link per page the caller may open, at most two cards
- * to a row at every width. The cards flow down two columns, so a short card sits under a short one
- * and leaves no gap beside a tall one (the cards read down the left column, then down the right). A link may carry one short line saying what its page sets, which on a
+ * to a row at every width. The cards flow down two columns, so a short card sits under a short
+ * one and leaves no gap beside a tall one (they read down the left column, then the right). A link may carry one short line saying what its page sets, which on a
  * phone makes the hub the settings list. A link of a page the caller can only view carries a "View only" chip;
  * every link ends with a chevron. A group with no visible link is not drawn (the app's
  * `visibleSettings` leaves it out); the page shows the no-access state when nothing is left.

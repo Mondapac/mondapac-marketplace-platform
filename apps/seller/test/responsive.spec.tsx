@@ -498,8 +498,9 @@ describe('settings navigation', () => {
 
   it('puts the hub cards on one column on phones and two from 640px, never three', () => {
     const hub = read('../../packages/ui/src/settings/settings-hub.tsx');
-    expect(hub).toContain('grid-cols-1');
-    expect(hub).toContain('sm:grid-cols-2');
-    expect(hub).not.toContain('grid-cols-3');
+    expect(hub).toContain('columns-1');
+    expect(hub).toContain('sm:columns-2');
+    expect(hub).not.toContain('columns-3');
+    expect(hub).toContain('break-inside-avoid');
   });
 });
