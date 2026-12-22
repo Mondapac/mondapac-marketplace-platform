@@ -428,7 +428,7 @@ nothing below runs and `plan_basket` plans as in stage 1.
 ## Buyer services (stage 4: delivery area, ratings, offers)
 
 Source: stages 2–5 build brief, stage 4. Each tool has its own admin switch, off by default
-(`deliveryAreaCheck`, `reviewSummaries`, `offersList`). While a switch is off its tool is not sent
+(`deliveryAreaCheck`, `reviewSummaries`, `offersList`, `orderStatus`). While a switch is off its tool is not sent
 to the model, its rule is not in the instructions, and a call the model makes anyway is refused
 before anything runs. All three are READ tools in `infrastructure/service-assistant-tools.ts`,
 which wraps the other tools; each facade is called with the buyer's `CallContext` unchanged.
@@ -453,13 +453,25 @@ which wraps the other tools; each facade is called with the buyer's `CallContext
   `offers { sellerId, offers: [{ promotionId, reward, cap, minSpend, endsAt, timeZone, audience,
   oncePerCustomer, limitedAreas, limitedItems }] }`; Money as a string of minor units on the
   wire. Nothing is applied; no code is shown. The model reads how many only.
+- **`order_status { reference? }`** (switch `orderStatus`, migration 20261222211000; Hassan):
+  `OrderingFacade.ownOrderStatuses` (new, use case `ordering.own-order-statuses`, rule
+  `own-resources`): the session's own account only, the newest 5 of the newest 20 orders, or the
+  one among them with `reference` (another buyer's reference answers an empty card, like an
+  unknown one). A `reference` must appear in what the buyer wrote in this conversation, or the
+  call is refused before anything runs. A guest gets the account page link and the
+  `orders-sign-in` notice; nothing is read. Card `order-status { reference, orders: [{ orderId,
+  reference, status, placedAt, parts: [{ sellerId, storeName, stage, deliveryMethod }] }] }`; the
+  storefront links each order to its page. Never an amount, an address, a pickup code, a tracking
+  link, a line or a payment detail, and nothing is changed. The model reads references,
+  statuses, stages and store names (as seller text), never the order id.
 - **Reply guard**: besides money, stock and delivery words, a discount percentage ("20% off",
   "save 15%", "۲۰ درصد تخفیف") and a star figure ("4.5 stars", "rated 4.8", "4/5") are dropped
   with the `see-cards` notice. A plain percentage ("2% milk") stays.
-- **History** keeps these cards as their kind only (`delivery-area`, `rating`, `offers`) and does
+- **History** keeps these cards as their kind only (`delivery-area`, `rating`, `offers`,
+  `order-status`) and does
   not replay them: they are live answers.
 - Prompt version `buyer-assistant-7`; evaluation cases `delivery-area-*`, `review-summary-*`,
-  `list-offers-*`. A real-model evaluation is needed before any of the three switches is turned on.
+  `list-offers-*`, `order-status-*`. A real-model evaluation is needed before any of the three switches is turned on.
 - **Later** (future enhancements register): FE-20261222-assistant-offers-store-campaigns (co-funded
   campaigns a store opted in to), FE-20261222-assistant-delivery-area-name-locale (area name in
   the buyer's language).

@@ -33,6 +33,7 @@ SELECT and INSERT only) and one `assistant.settings.changed` audit row (versions
 | `deliveryAreaCheck`           | true / false: `check_delivery_area`, a postcode answer on a card (stage 4)          | false                     |
 | `reviewSummaries`             | true / false: `review_summary`, the rating card of a product or store (stage 4)     | false                     |
 | `offersList`                  | true / false: `list_offers`, the live automatic offers on a card (stage 4)          | false                     |
+| `orderStatus`                 | true / false: `order_status`, a signed-in buyer's own orders on a card (stage 4)    | false                     |
 | `welcomeText`                 | null, or 1 to 200 characters without control characters, bidi overrides, `<` or `>` | null (storefront default) |
 
 The database CHECKs repeat these bounds.
@@ -40,7 +41,7 @@ The database CHECKs repeat these bounds.
 `basketProposals` is required like every field: a PUT without it answers 400 (a breaking change for
 any client but the admin panel, which carries it; its switch comes with S1-F2). The same holds for
 the three buyer service switches of stage 4 (`deliveryAreaCheck`, `reviewSummaries`, `offersList`,
-migration 20261222210000); their rows are in the same panel section.
+migration 20261222210000) and `orderStatus` (migration 20261222211000); their rows are in the same panel section.
 
 ## Spend caps (AI Gateway G4d2)
 

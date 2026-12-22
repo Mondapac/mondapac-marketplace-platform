@@ -107,6 +107,13 @@ export class AssistantSettingsFields {
   })
   offersList!: boolean;
   @ApiProperty({
+    type: Boolean,
+    description:
+      "Order status: the assistant may show a signed-in buyer's own orders and where they " +
+      'stand, on a card. Never another buyer, never a change. Default false.',
+  })
+  orderStatus!: boolean;
+  @ApiProperty({
     nullable: true,
     type: String,
     maxLength: BOUNDS.welcomeTextLength,

@@ -16,6 +16,7 @@ import {
   type CatalogSellerAssistantFacade,
 } from '../../catalog';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
+import { ORDERING_FACADE, type OrderingFacade } from '../../ordering';
 import { PROMOTIONS_FACADE, type PromotionsFacade } from '../../promotions';
 import { REVIEWS_FACADE, type ReviewsFacade } from '../../reviews';
 import { SHIPPING_FACADE, type ShippingFacade } from '../../shipping';
@@ -252,6 +253,7 @@ export const assistantProviders: readonly FactoryProvider[] = [
       SHIPPING_FACADE,
       REVIEWS_FACADE,
       PROMOTIONS_FACADE,
+      ORDERING_FACADE,
     ],
     useFactory: (
       search: SearchAssistantFacade,
@@ -266,6 +268,7 @@ export const assistantProviders: readonly FactoryProvider[] = [
       shipping: ShippingFacade,
       reviews: ReviewsFacade,
       promotions: PromotionsFacade,
+      ordering: OrderingFacade,
     ): AssistantTools =>
       // The buyer service tools (stage 4) wrap the rest. `plan_basket` wraps the read tools: the
       // list is searched with the buyer's own context and the Market's cart mode comes from
@@ -311,6 +314,7 @@ export const assistantProviders: readonly FactoryProvider[] = [
         sellers,
         reviews,
         promotions,
+        ordering,
       ),
   },
   {

@@ -300,7 +300,55 @@ export interface SellerCustomerOrders {
 
 export type SellerCustomerOrdersFailure = AccessDenied | { readonly code: 'validation.failed' };
 
+/**
+ * Where one of the signed-in customer's own orders stands, for the buyer assistant's
+ * `order_status` tool (stage 4): the status, when it was placed and the stage of each seller's
+ * part with the public store name. Never an amount, an address, a pickup code, a tracking link,
+ * a line or a payment detail.
+ */
+export interface OwnOrderStatus {
+  readonly orderId: Id<'Order'>;
+  /** The reference people see (`MP-7K3D-9QXA`). */
+  readonly reference: string;
+  /** `cancelled` also for a paid order an admin cancelled. */
+  readonly status: 'pending-payment' | 'confirmed' | 'cancelled';
+  readonly placedAt: Temporal.Instant;
+  readonly parts: readonly {
+    readonly sellerId: Id<'Seller'>;
+    readonly storeName: string | null;
+    /** Null for a part of an order nobody paid. */
+    readonly stage:
+      | 'awaiting-acceptance'
+      | 'preparing'
+      | 'ready'
+      | 'shipped'
+      | 'delivered'
+      | 'rejected'
+      | 'expired'
+      | 'cancelled'
+      | null;
+    readonly deliveryMethod: string;
+  }[];
+}
+
+export type OwnOrderStatusesFailure =
+  | AccessDenied
+  | { readonly code: 'validation.failed' }
+  /** A read failed: the caller fails closed and guesses nothing. */
+  | { readonly code: 'ordering.unavailable' };
+
 export interface OrderingFacade {
+  /**
+   * The signed-in customer's own newest orders (at most 5 of the newest 20), or the one among
+   * them with `reference`, as {@link OwnOrderStatus} (rule `own-resources`; the account comes from
+   * the session only). Another buyer's reference answers like an unknown one: an empty list.
+   * Read only. In-process.
+   */
+  ownOrderStatuses(
+    context: CallContext,
+    request: { readonly reference: string | null },
+  ): Promise<Result<readonly OwnOrderStatus[], OwnOrderStatusesFailure>>;
+
   /** Rule `system`: one customer's confirmed-order totals per seller (customers phase 3). */
   customerSellerStats(
     context: CallContext,

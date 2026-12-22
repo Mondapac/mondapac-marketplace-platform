@@ -83,6 +83,11 @@ export interface AssistantSettings {
   readonly deliveryAreaCheck: boolean;
   readonly reviewSummaries: boolean;
   readonly offersList: boolean;
+  /**
+   * "Order status" (`order_status`, stage 4 S4-2): a signed-in buyer may see where their own
+   * orders stand. Off by default. Read only; never another buyer's order.
+   */
+  readonly orderStatus: boolean;
   /** null: the storefront shows its own default welcome text. */
   readonly welcomeText: string | null;
 }
@@ -107,6 +112,7 @@ export const SETTING_FIELDS = [
   'deliveryAreaCheck',
   'reviewSummaries',
   'offersList',
+  'orderStatus',
   'welcomeText',
 ] as const satisfies readonly (keyof AssistantSettings)[];
 
@@ -131,11 +137,17 @@ export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings = Object.freeze({
   deliveryAreaCheck: false,
   reviewSummaries: false,
   offersList: false,
+  orderStatus: false,
   welcomeText: null,
 });
 
 /** The buyer service switches (stage 4): booleans, every one required in a full settings object. */
-export const SERVICE_FIELDS = ['deliveryAreaCheck', 'reviewSummaries', 'offersList'] as const;
+export const SERVICE_FIELDS = [
+  'deliveryAreaCheck',
+  'reviewSummaries',
+  'offersList',
+  'orderStatus',
+] as const;
 
 export const BOUNDS = Object.freeze({
   audiencePercent: { min: 1, max: 100 },

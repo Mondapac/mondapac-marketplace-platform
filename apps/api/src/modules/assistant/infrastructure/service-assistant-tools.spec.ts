@@ -1,7 +1,12 @@
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
-import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import {
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_IDS } from '../../../../test/support/test-config';
+import type { OrderingFacade, OwnOrderStatus } from '../../ordering';
 import type { PromotionsFacade, PublicOffer } from '../../promotions';
 import type { ProductRatingSummary, ReviewsFacade, SellerRatingSummary } from '../../reviews';
 import type { SellersFacade } from '../../sellers';
@@ -31,6 +36,7 @@ interface Fakes {
   product?: Partial<ProductRatingSummary> | 'disabled' | 'fail';
   seller?: Partial<SellerRatingSummary>;
   offers?: readonly PublicOffer[] | 'disabled' | 'fail';
+  orders?: readonly OwnOrderStatus[] | 'denied' | 'fail';
 }
 
 function setUp(fakes: Fakes = {}) {
@@ -39,6 +45,7 @@ function setUp(fakes: Fakes = {}) {
     inner: [] as ToolRequest[],
     offersAsked: [] as { sellerId: Id<'Seller'> | null }[],
     serve: [] as [string | null, string | null][],
+    ordersAsked: [] as { context: CallContext; reference: string | null }[],
   };
   const inner: AssistantTools = {
     run: (_context, request) => {
@@ -141,7 +148,27 @@ function setUp(fakes: Fakes = {}) {
       return Promise.resolve({ ok: true, value: fakes.offers ?? [] });
     },
   } as unknown as PromotionsFacade;
-  const tools = new ServiceAssistantTools(inner, shipping, areas, sellers, reviews, promotions);
+  const ordering = {
+    ownOrderStatuses: (context: CallContext, request: { reference: string | null }) => {
+      seen.ordersAsked.push({ context, reference: request.reference });
+      if (fakes.orders === 'denied') {
+        return Promise.resolve({ ok: false, error: { code: 'access.denied' } });
+      }
+      if (fakes.orders === 'fail') {
+        return Promise.resolve({ ok: false, error: { code: 'ordering.search-unavailable' } });
+      }
+      return Promise.resolve({ ok: true, value: fakes.orders ?? [] });
+    },
+  } as unknown as OrderingFacade;
+  const tools = new ServiceAssistantTools(
+    inner,
+    shipping,
+    areas,
+    sellers,
+    reviews,
+    promotions,
+    ordering,
+  );
   return { tools, seen };
 }
 
@@ -353,6 +380,107 @@ describe.each(TEST_MARKET_IDS)('ServiceAssistantTools in market %s', (marketCode
       const down = await setUp({ offers: 'fail' }).tools.run(context, {
         tool: 'list_offers',
         sellerId: null,
+      });
+      expect(down).toMatchObject({ isError: true, notices: ['tool-failed'] });
+    });
+  });
+  describe('order_status', () => {
+    const ORDER = '0190a4b0-0000-7000-8000-0000000000d1';
+    const market = testMarketContext(marketCode, 'default');
+    const customer: CallContext = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'customer',
+        accountId: id<'Account'>('0190a4b0-0000-7000-8000-0000000000e1'),
+        sessionId: id<'Session'>('0190a4b0-0000-7000-8000-0000000000e2'),
+        sellerId: null,
+      }),
+      'order-status-customer',
+    );
+    const status: OwnOrderStatus = {
+      orderId: id<'Order'>(ORDER),
+      reference: 'MP-7K3D-9QXA',
+      status: 'confirmed',
+      placedAt: Temporal.Instant.from('2026-12-20T01:00:00Z'),
+      parts: [
+        {
+          sellerId: id<'Seller'>(SELLER),
+          storeName: 'Fresh Farm',
+          stage: 'preparing',
+          deliveryMethod: 'instant',
+        },
+      ],
+    };
+
+    it('shows a guest the sign-in link and reads nothing', async () => {
+      const { tools, seen } = setUp({ orders: [status] });
+      const outcome = await tools.run(context, { tool: 'order_status', reference: null });
+      expect(outcome).toMatchObject({
+        isError: true,
+        cards: [{ kind: 'page', page: 'account' }],
+        notices: ['orders-sign-in'],
+      });
+      expect(seen.ordersAsked).toEqual([]);
+    });
+
+    it("reads the signed-in buyer's own orders with the buyer's context unchanged", async () => {
+      const { tools, seen } = setUp({ orders: [status] });
+      const outcome = await tools.run(customer, {
+        tool: 'order_status',
+        reference: 'MP-7K3D-9QXA',
+      });
+      expect(seen.ordersAsked).toEqual([{ context: customer, reference: 'MP-7K3D-9QXA' }]);
+      expect(outcome.cards).toEqual([
+        {
+          kind: 'order-status',
+          reference: 'MP-7K3D-9QXA',
+          orders: [
+            {
+              orderId: ORDER,
+              reference: 'MP-7K3D-9QXA',
+              status: 'confirmed',
+              placedAt: '2026-12-20T01:00:00Z',
+              parts: [
+                {
+                  sellerId: SELLER,
+                  storeName: 'Fresh Farm',
+                  stage: 'preparing',
+                  deliveryMethod: 'instant',
+                },
+              ],
+            },
+          ],
+        },
+      ]);
+      // The model reads references, statuses and stages; the store name as seller text.
+      expect(JSON.parse(outcome.forModel)).toMatchObject({
+        orders: [
+          {
+            reference: 'MP-7K3D-9QXA',
+            status: 'confirmed',
+            parts: [{ store: '<<seller-text Fresh Farm seller-text>>', stage: 'preparing' }],
+          },
+        ],
+      });
+      expect(outcome.forModel).not.toContain(ORDER);
+    });
+
+    it('answers an empty card for no match, sign-in for a refused read, and failed on a fault', async () => {
+      const empty = await setUp({ orders: [] }).tools.run(customer, {
+        tool: 'order_status',
+        reference: 'MP-0000-0000',
+      });
+      expect(empty.cards).toEqual([
+        { kind: 'order-status', reference: 'MP-0000-0000', orders: [] },
+      ]);
+      const denied = await setUp({ orders: 'denied' }).tools.run(customer, {
+        tool: 'order_status',
+        reference: null,
+      });
+      expect(denied.notices).toEqual(['orders-sign-in']);
+      const down = await setUp({ orders: 'fail' }).tools.run(customer, {
+        tool: 'order_status',
+        reference: null,
       });
       expect(down).toMatchObject({ isError: true, notices: ['tool-failed'] });
     });

@@ -203,6 +203,20 @@ interface Turn {
  * shows their cards, for at most four calls and 25 seconds. A failed or slow provider ends the
  * turn with the `unavailable` notice and the support card; a refusal with `refused`.
  */
+/**
+ * Whether the buyer typed this order reference as a whole token: "AB-12" is not in "XAB-123"
+ * (Hassan, PR 2070). Letters, digits and dashes are token characters.
+ */
+function typedReference(line: string, reference: string): boolean {
+  const upper = line.toUpperCase();
+  for (let at = upper.indexOf(reference); at !== -1; at = upper.indexOf(reference, at + 1)) {
+    const before = upper[at - 1] ?? ' ';
+    const after = upper[at + reference.length] ?? ' ';
+    if (!/[A-Z0-9-]/.test(before) && !/[A-Z0-9-]/.test(after)) return true;
+  }
+  return false;
+}
+
 async function runModel(
   deps: AssistantDependencies,
   context: CallContext,
@@ -316,7 +330,13 @@ async function runModel(
           (request.diet !== null && !settings.dietBasket));
       if (request?.tool === 'plan_basket' && !refusedPlan) planned = true;
       // A buyer service whose admin switch is off (stage 4) is refused the same way.
-      const refusedService = request !== null && !serviceOffered(request.tool, settings);
+      // An order reference must be one the buyer wrote, never one from a tool result (S4-2).
+      const refusedService =
+        request !== null &&
+        (!serviceOffered(request.tool, settings) ||
+          (request.tool === 'order_status' &&
+            request.reference !== null &&
+            !buyerTexts.some((line) => typedReference(line, request.reference!))));
       if (request === null || refusedPlan || refusedService) {
         results.push({
           type: 'tool-result',

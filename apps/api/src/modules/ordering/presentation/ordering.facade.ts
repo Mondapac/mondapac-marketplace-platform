@@ -3,6 +3,7 @@ import type { CancelPayment } from '../application/use-cases/cancel-payment.use-
 import type { MyDeliveredSellerOrders } from '../application/use-cases/my-delivered-seller-orders.use-case';
 import type { OrderPaymentRefQuery } from '../application/use-cases/order-payment-ref.use-case';
 import type { DeliveredSellerOrderFactsQuery } from '../application/use-cases/delivered-seller-order-facts.use-case';
+import type { OwnOrderStatuses } from '../application/use-cases/own-order-statuses.use-case';
 import type { CustomerOrderAccountsQuery } from '../application/use-cases/customer-order-accounts.use-case';
 import type { CustomerOrderStatsQuery } from '../application/use-cases/customer-order-stats.use-case';
 import type { CustomerSellerStatsQuery } from '../application/use-cases/customer-seller-stats.use-case';
@@ -22,7 +23,14 @@ import type { SellerHealthCountsQuery } from '../application/use-cases/seller-he
 import type { RefundNoticeQuery } from '../application/use-cases/refund-notice.use-case';
 import type { ShipmentNoticeQuery } from '../application/use-cases/shipment-notice.use-case';
 import type { ConfirmPayment } from '../application/use-cases/confirm-payment.use-case';
-import type { AuthorisedPayment, OrderingFacade } from '../contracts';
+import { err, type Result } from '@mondapac/shared-kernel';
+import type { AccessDenied } from '../../../platform/authz';
+import type {
+  AuthorisedPayment,
+  OrderingFacade,
+  OwnOrderStatus,
+  OwnOrderStatusesFailure,
+} from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to one use case each, so the gate runs. */
 export class OrderingFacadeImplementation implements OrderingFacade {
@@ -47,7 +55,22 @@ export class OrderingFacadeImplementation implements OrderingFacade {
     private readonly customerSellers: CustomerSellerStatsQuery,
     private readonly sellerCustomerOrdersQuery: SellerCustomerOrdersQuery,
     private readonly deliveredFacts: DeliveredSellerOrderFactsQuery,
+    private readonly ownStatuses: OwnOrderStatuses,
   ) {}
+
+  async ownOrderStatuses(
+    context: CallContext,
+    request: { readonly reference: string | null },
+  ): Promise<Result<readonly OwnOrderStatus[], OwnOrderStatusesFailure>> {
+    const read = await this.ownStatuses.execute(context, request);
+    if (read.ok) return read;
+    const code = read.error.code;
+    if (code === 'validation.failed') return err({ code });
+    if (code.startsWith('access.') && code !== 'access.unavailable') {
+      return err(read.error as AccessDenied);
+    }
+    return err({ code: 'ordering.unavailable' });
+  }
 
   deliveredSellerOrderFacts(
     context: CallContext,

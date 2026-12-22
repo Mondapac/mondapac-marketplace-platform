@@ -251,6 +251,7 @@ export class FacadeAssistantTools implements AssistantTools {
       case 'check_delivery_area':
       case 'review_summary':
       case 'list_offers':
+      case 'order_status':
         // The buyer service tools run in ServiceAssistantTools, which wraps this one.
         return failed;
       case 'open_support_form': {

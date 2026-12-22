@@ -100,6 +100,7 @@ const CHANGE_LABEL: Record<keyof AssistantForm, string> = {
   deliveryAreaCheck: 'delivery-area.label',
   reviewSummaries: 'review-summaries.label',
   offersList: 'offers.label',
+  orderStatus: 'order-status.label',
   welcomeText: 'welcome.label',
 };
 /** Fields whose value is one of a fixed set, with the message group naming each choice. */
@@ -538,6 +539,19 @@ export function AssistantSettingsPanel({
             onCheckedChange={(checked) => set('offersList', checked)}
           />
         </SettingRow>
+        <SettingRow
+          label={t(`${P}.order-status.label`)}
+          help={t(`${P}.order-status.help`)}
+          changed={changed('orderStatus')}
+        >
+          <SettingSwitch
+            name="orderStatus"
+            onText={t(`${P}.status.on`)}
+            offText={t(`${P}.status.off`)}
+            checked={form.orderStatus}
+            onCheckedChange={(checked) => set('orderStatus', checked)}
+          />
+        </SettingRow>
         <SettingRow label={t(`${P}.language.label`)} changed={changed('replyLanguage')}>
           <SettingSelect
             name="replyLanguage"
@@ -797,6 +811,10 @@ function summaryRows(
     {
       label: t(`${P}.offers.label`),
       value: t(`${P}.status.${settings.offersList ? 'on' : 'off'}`),
+    },
+    {
+      label: t(`${P}.order-status.label`),
+      value: t(`${P}.status.${settings.orderStatus ? 'on' : 'off'}`),
     },
     { label: t(`${P}.language.label`), value: t(`${P}.language.${settings.replyLanguage}`) },
     { label: t(`${P}.welcome.label`), value: settings.welcomeText },

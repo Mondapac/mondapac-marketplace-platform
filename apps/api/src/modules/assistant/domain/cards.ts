@@ -69,6 +69,7 @@ export type AssistantCard =
   | DeliveryAreaCard
   | RatingCard
   | OffersCard
+  | OrderStatusCard
   | { readonly kind: 'page'; readonly page: SitePage; readonly categoryId: string | null }
   | { readonly kind: 'support'; readonly email: string | null };
 
@@ -115,6 +116,30 @@ export interface RatingCard {
   readonly histogram: readonly [number, number, number, number, number] | null;
   /** False: the storefront shows "no reviews yet" (or "not enough ratings yet" for a store). */
   readonly shown: boolean;
+}
+
+/**
+ * The signed-in buyer's own orders and where they stand (stage 4, `order_status`), as ordering
+ * answered them for the session's account. No amount, address, pickup code, tracking link or
+ * line: the order page (`/account/orders/<orderId>`, built by the storefront) has those.
+ */
+export interface OrderStatusCard {
+  readonly kind: 'order-status';
+  /** The reference asked for, or null for the newest orders. */
+  readonly reference: string | null;
+  readonly orders: readonly {
+    readonly orderId: string;
+    readonly reference: string;
+    readonly status: 'pending-payment' | 'confirmed' | 'cancelled';
+    /** ISO instant. */
+    readonly placedAt: string;
+    readonly parts: readonly {
+      readonly sellerId: string;
+      readonly storeName: string | null;
+      readonly stage: string | null;
+      readonly deliveryMethod: string;
+    }[];
+  }[];
 }
 
 /** One automatic offer a buyer may be told about (promotions' public facts, no code). */
@@ -250,6 +275,8 @@ export interface CartCard {
  * - `support-form-not-ready`: the in-window support form is not built yet (plan section 11).
  * - `cart-sign-in`: the buyer's cart can be read here only when signed in; the cart page link
  *   follows.
+ * - `orders-sign-in`: a buyer's orders can be shown here only when signed in; the account page
+ *   link follows (stage 4, `order_status`).
  * - `unavailable`: the model could not answer; the storefront offers its normal search.
  * - `refused`: the model declined; the support card follows.
  * - `tool-failed`: a store read failed; nothing was guessed.
@@ -262,6 +289,7 @@ export type AssistantNotice =
   | 'cart-actions-not-ready'
   | 'support-form-not-ready'
   | 'cart-sign-in'
+  | 'orders-sign-in'
   | 'unavailable'
   | 'refused'
   | 'tool-failed'
@@ -281,7 +309,10 @@ export const cardRefOf = (card: AssistantCard): string =>
         ? `seller:${card.sellerId}`
         : card.kind === 'basket-proposal'
           ? 'basket'
-          : card.kind === 'delivery-area' || card.kind === 'rating' || card.kind === 'offers'
+          : card.kind === 'delivery-area' ||
+              card.kind === 'rating' ||
+              card.kind === 'offers' ||
+              card.kind === 'order-status'
             ? // Live answers: history keeps the kind only and does not replay them.
               card.kind
             : card.kind === 'page'

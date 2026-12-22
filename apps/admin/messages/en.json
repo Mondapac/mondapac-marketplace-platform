@@ -6451,6 +6451,10 @@
         "label": "Current offers",
         "help": "Off by default. Lets the assistant show the platform's live automatic offers (discounts that need no code), for the whole store or for one store, on a card. It never shows or applies a discount code; discounts apply in the cart at checkout."
       },
+      "order-status": {
+        "label": "Order status",
+        "help": "Off by default. Lets a signed-in buyer ask the assistant where their own orders stand: a card with each order's reference, status and the stage of each store's part, linking to the order page. It never shows another buyer's order, an amount or an address, and never cancels, refunds or changes anything."
+      },
       "welcome": {
         "label": "Welcome message",
         "help": "Up to {max} characters. Leave it empty to use the storefront's default text.",

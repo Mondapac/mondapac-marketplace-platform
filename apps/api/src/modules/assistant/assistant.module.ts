@@ -31,6 +31,7 @@ import { MembershipsModule } from '../memberships';
 import { PricingModule } from '../pricing';
 import { InventoryModule } from '../inventory';
 import { CustomersModule } from '../customers';
+import { OrderingModule } from '../ordering';
 import { PromotionsModule } from '../promotions';
 import { ReviewsModule } from '../reviews';
 import { ShippingModule } from '../shipping';
@@ -202,6 +203,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ShippingModule,
     ReviewsModule,
     PromotionsModule,
+    // Order status (stage 4 S4-2): the buyer's own orders, read only.
+    OrderingModule,
   ],
   controllers: [
     AdminAssistantSettingsController,

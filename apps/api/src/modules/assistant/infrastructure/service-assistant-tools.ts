@@ -1,5 +1,6 @@
 import { parseId } from '@mondapac/shared-kernel';
 import type { CallContext } from '@mondapac/shared-kernel';
+import type { OrderingFacade } from '../../ordering';
 import type { PromotionsFacade, PublicOffer } from '../../promotions';
 import type { ReviewsFacade } from '../../reviews';
 import type { SellersFacade } from '../../sellers';
@@ -11,6 +12,7 @@ import type {
   DeliveryAreaCard,
   OfferLine,
   OffersCard,
+  OrderStatusCard,
   RatingCard,
 } from '../domain/cards';
 import type { ToolRequest } from '../domain/tools';
@@ -47,6 +49,31 @@ const switchedOff = (what: string): ToolOutcome => ({
   notices: [],
 });
 
+const ACCOUNT_PAGE: AssistantCard = Object.freeze({
+  kind: 'page',
+  page: 'account',
+  categoryId: null,
+});
+
+/** Only a signed-in customer's orders are read here: anyone else gets the account page link. */
+const signInForOrders: ToolOutcome = Object.freeze({
+  forModel: JSON.stringify({
+    error:
+      "only a signed-in buyer's orders can be shown here; the sign-in link is shown. Do not " +
+      'guess anything about an order.',
+  }),
+  isError: true,
+  cards: [ACCOUNT_PAGE],
+  notices: ['orders-sign-in' as const],
+});
+
+/** The refusals of an orders read that mean "not a signed-in customer" (not a failed read). */
+const NOT_SIGNED_IN: ReadonlySet<string> = new Set([
+  'access.unauthenticated',
+  'access.denied',
+  'access.seller-not-approved',
+]);
+
 const offerLineOf = (offer: PublicOffer): OfferLine | null =>
   offer.ref.kind !== 'promotion'
     ? null
@@ -79,13 +106,15 @@ export class ServiceAssistantTools implements AssistantTools {
     private readonly sellers: SellersFacade,
     private readonly reviews: ReviewsFacade,
     private readonly promotions: PromotionsFacade,
+    private readonly ordering: OrderingFacade,
   ) {}
 
   async run(context: CallContext, request: ToolRequest): Promise<ToolOutcome> {
     if (
       request.tool !== 'check_delivery_area' &&
       request.tool !== 'review_summary' &&
-      request.tool !== 'list_offers'
+      request.tool !== 'list_offers' &&
+      request.tool !== 'order_status'
     ) {
       return this.inner.run(context, request);
     }
@@ -97,6 +126,8 @@ export class ServiceAssistantTools implements AssistantTools {
           return await this.rating(context, request.subject, request.id);
         case 'list_offers':
           return await this.offers(context, request.sellerId);
+        case 'order_status':
+          return await this.orders(context, request.reference);
       }
     } catch {
       return failed;
@@ -220,6 +251,50 @@ export class ServiceAssistantTools implements AssistantTools {
       shownToBuyer: card.shown
         ? 'the rating card with the stars; do not quote or judge them'
         : 'the rating card saying there are no ratings to show yet',
+    });
+  }
+
+  /**
+   * The signed-in buyer's own orders (S4-2, Hassan): ordering reads them for the session's account
+   * only; the model's `reference` narrows among them and never reaches another buyer's order (an
+   * unknown or foreign reference is an empty card). The model reads references, statuses and
+   * stages only: never an amount, address, code, link or line.
+   */
+  private async orders(context: CallContext, reference: string | null): Promise<ToolOutcome> {
+    if (context.actor.kind !== 'authenticated') return signInForOrders;
+    const read = await this.ordering.ownOrderStatuses(context, { reference });
+    if (!read.ok) return NOT_SIGNED_IN.has(read.error.code) ? signInForOrders : failed;
+    const card: OrderStatusCard = {
+      kind: 'order-status',
+      reference,
+      orders: read.value.map((order) => ({
+        orderId: order.orderId,
+        reference: order.reference,
+        status: order.status,
+        placedAt: order.placedAt.toString(),
+        parts: order.parts.map((part) => ({
+          sellerId: part.sellerId,
+          storeName: part.storeName,
+          stage: part.stage,
+          deliveryMethod: part.deliveryMethod,
+        })),
+      })),
+    };
+    return shown(card, {
+      orders: card.orders.map((order) => ({
+        reference: order.reference,
+        status: order.status,
+        parts: order.parts.map((part) => ({
+          store: sellerText(part.storeName, SHORT_LIMIT),
+          stage: part.stage,
+        })),
+      })),
+      shownToBuyer:
+        card.orders.length > 0
+          ? 'the order status card with a link to each order; it changes nothing'
+          : reference === null
+            ? 'the order status card saying there are no orders yet'
+            : 'the order status card saying none of their recent orders has that reference',
     });
   }
 

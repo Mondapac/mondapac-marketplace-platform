@@ -50,6 +50,7 @@ export interface AssistantForm {
   readonly deliveryAreaCheck: boolean;
   readonly reviewSummaries: boolean;
   readonly offersList: boolean;
+  readonly orderStatus: boolean;
   readonly welcomeText: string;
 }
 
@@ -96,6 +97,7 @@ export function formOf(settings: AssistantSettings): AssistantForm {
     deliveryAreaCheck: settings.deliveryAreaCheck,
     reviewSummaries: settings.reviewSummaries,
     offersList: settings.offersList,
+    orderStatus: settings.orderStatus,
     welcomeText: settings.welcomeText ?? '',
   };
 }
@@ -162,6 +164,7 @@ export function settingsOf(
       deliveryAreaCheck: form.deliveryAreaCheck,
       reviewSummaries: form.reviewSummaries,
       offersList: form.offersList,
+      orderStatus: form.orderStatus,
       welcomeText: text === '' ? null : text,
     },
   };

@@ -144,6 +144,7 @@ describe('parseToolCall (R9: model output is schema-validated)', () => {
       deliveryAreaCheck: true,
       reviewSummaries: false,
       offersList: true,
+      orderStatus: false,
     }).map((tool) => tool.name);
     expect(names).toContain('check_delivery_area');
     expect(names).toContain('list_offers');
@@ -188,6 +189,14 @@ describe('parseToolCall (R9: model output is schema-validated)', () => {
         sellerId: SELLER,
       });
       expect(parseToolCall('list_offers', { seller_id: 'nope' })).toBeNull();
+      expect(parseToolCall('order_status', {})).toEqual({ tool: 'order_status', reference: null });
+      expect(parseToolCall('order_status', { reference: ' mp-7k3d-9qxa ' })).toEqual({
+        tool: 'order_status',
+        reference: 'MP-7K3D-9QXA',
+      });
+      for (const bad of ['x', 'MP 7K3D', '<b>MP-1</b>', 42, 'MP-7K3D-9QXA; drop']) {
+        expect(parseToolCall('order_status', { reference: bad })).toBeNull();
+      }
     });
   });
 
