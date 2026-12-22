@@ -2253,8 +2253,8 @@
     "photo-message-lead": "Please find these products from my shopping list:",
     "photo-note-unreadable": "I could not read that photo. Try again with the whole list in view, in good light.",
     "photo-note-empty": "I found no shopping list in that photo. You can type your list instead.",
-    "photo-note-file": "This photo cannot be used. Try a JPEG, PNG or WebP photo.",
-    "photo-note-type": "This file type cannot be used. Try a JPEG, PNG or WebP photo.",
+    "photo-note-file": "This photo cannot be used. Try another photo from your camera or gallery.",
+    "photo-note-type": "This file cannot be opened here. Try another photo from your camera or gallery.",
     "photo-note-too-large": "This photo is too large. Try a photo under 8 MB.",
     "photo-note-too-small": "This photo is too small to read. Try a closer photo.",
     "photo-note-error": "Reading photos is not available right now. You can type your list instead."
