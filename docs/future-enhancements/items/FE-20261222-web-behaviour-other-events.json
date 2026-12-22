@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-web-behaviour-other-events",
+  "area": "storefront",
+  "title": "Buyer site reports more shopping behaviour",
+  "desc": "The buyer site reports only product views to the engagement API (personal showcases, phase 5). Category views, searches and add-to-cart could feed 'Picked for you' too, under the same consent and GPC rules.",
+  "src": "docs/modules/engagement/notes.md (Buyer site wiring: product views and personal showcases)",
+  "date": "2026-12-22",
+  "trig": "'Picked for you' is empty or weak for buyers who browse without opening products",
+  "prio": "پایین",
+  "status": "موکول"
+}
