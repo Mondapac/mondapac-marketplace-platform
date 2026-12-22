@@ -1,6 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useId, type ReactNode } from 'react';
 import { formatInstantDay } from '../format/instant.ts';
 import { Icon } from '../icons/icon.tsx';
 import type {
@@ -69,7 +69,8 @@ function Block({ block }: { readonly block: InfoBlock }) {
   }
 }
 
-function Section({ section }: { readonly section: InfoSection }) {
+/** One text or image-and-text section, as an information page draws it. */
+export function InfoSectionView({ section }: { readonly section: InfoSection }) {
   if (section.kind === 'text') {
     return (
       <section className="info-text">
@@ -102,6 +103,38 @@ function Section({ section }: { readonly section: InfoSection }) {
   );
 }
 
+/** The questions as native details elements, which open and close without JavaScript. */
+export function InfoFaqSection({
+  faq,
+  faqLabel,
+}: {
+  readonly faq: InfoFaq;
+  readonly faqLabel: string;
+}) {
+  // One id per list: a page may hold several question modules.
+  const titleId = useId();
+  return (
+    <section className="info-faq" aria-labelledby={titleId}>
+      <h2 id={titleId} dir="auto">
+        {faq.title ?? faqLabel}
+      </h2>
+      <div className="sg-faq">
+        {faq.items.map((item, i) => (
+          <details key={i}>
+            <summary dir="auto">
+              {item.question}
+              <Icon name="chevd" />
+            </summary>
+            <p dir="auto">
+              <Spans spans={item.answer} />
+            </p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** The sections of a page in order, then its questions as native details (no script needed). */
 export function InfoBody({
   sections,
@@ -116,28 +149,9 @@ export function InfoBody({
   return (
     <>
       {sections.map((section) => (
-        <Section key={section.id} section={section} />
+        <InfoSectionView key={section.id} section={section} />
       ))}
-      {faq === null ? null : (
-        <section className="info-faq" aria-labelledby="info-faq-title">
-          <h2 id="info-faq-title" dir="auto">
-            {faq.title ?? faqLabel}
-          </h2>
-          <div className="sg-faq">
-            {faq.items.map((item, i) => (
-              <details key={i}>
-                <summary dir="auto">
-                  {item.question}
-                  <Icon name="chevd" />
-                </summary>
-                <p dir="auto">
-                  <Spans spans={item.answer} />
-                </p>
-              </details>
-            ))}
-          </div>
-        </section>
-      )}
+      {faq === null ? null : <InfoFaqSection faq={faq} faqLabel={faqLabel} />}
     </>
   );
 }

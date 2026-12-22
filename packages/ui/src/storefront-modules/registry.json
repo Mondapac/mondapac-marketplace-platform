@@ -1,0 +1,320 @@
+{
+  "comment": "One list of which module a page may hold, with each slot's cap and each module's minimum width (page editor design v5, phase 0). The API templates, the admin panel and the buyer site read it; tests turn any difference red. Navigation modules (nav-link, nav-category) belong to the navigation page and are not here.",
+  "modules": {
+    "banner": {
+      "minWidth": "full"
+    },
+    "category-circles": {
+      "minWidth": "full"
+    },
+    "sellers-near-you": {
+      "minWidth": "half"
+    },
+    "product-shelf": {
+      "minWidth": "full"
+    },
+    "showcase": {
+      "minWidth": "full"
+    },
+    "info-strip": {
+      "minWidth": "full"
+    },
+    "text-block": {
+      "minWidth": "third"
+    },
+    "image-text": {
+      "minWidth": "half"
+    },
+    "faq": {
+      "minWidth": "third"
+    },
+    "brand-header": {
+      "minWidth": "full"
+    },
+    "product-spotlight": {
+      "minWidth": "half"
+    }
+  },
+  "pages": {
+    "system.home": {
+      "route": "/",
+      "slots": [
+        {
+          "key": "top",
+          "modules": ["banner"],
+          "min": 0,
+          "max": 5
+        },
+        {
+          "key": "categories",
+          "modules": ["category-circles", "showcase"],
+          "min": 0,
+          "max": 1
+        },
+        {
+          "key": "main",
+          "modules": ["product-shelf", "showcase", "banner", "sellers-near-you", "image-text"],
+          "min": 1,
+          "max": 12
+        },
+        {
+          "key": "end",
+          "modules": ["info-strip", "text-block", "image-text"],
+          "min": 0,
+          "max": 3
+        }
+      ],
+      "fixed": []
+    },
+    "system.offers": {
+      "route": "/offers",
+      "slots": [
+        {
+          "key": "top",
+          "modules": ["banner", "showcase"],
+          "min": 0,
+          "max": 3
+        },
+        {
+          "key": "main",
+          "modules": ["product-shelf", "showcase", "banner"],
+          "min": 1,
+          "max": 12
+        }
+      ],
+      "fixed": []
+    },
+    "system.express": {
+      "route": "/express",
+      "slots": [
+        {
+          "key": "top",
+          "modules": ["banner"],
+          "min": 0,
+          "max": 3
+        },
+        {
+          "key": "main",
+          "modules": ["product-shelf", "showcase", "banner"],
+          "min": 1,
+          "max": 12
+        }
+      ],
+      "fixed": []
+    },
+    "system.category": {
+      "route": "/c/:category",
+      "slots": [
+        {
+          "key": "top",
+          "modules": ["banner", "text-block", "showcase"],
+          "min": 0,
+          "max": 2
+        },
+        {
+          "key": "bottom",
+          "modules": ["product-shelf", "showcase", "text-block", "faq"],
+          "min": 0,
+          "max": 3
+        }
+      ],
+      "fixed": ["listing"]
+    },
+    "system.search": {
+      "route": "/search",
+      "slots": [
+        {
+          "key": "top",
+          "modules": ["banner"],
+          "min": 0,
+          "max": 1
+        },
+        {
+          "key": "no-results",
+          "modules": ["product-shelf", "showcase", "text-block"],
+          "min": 0,
+          "max": 2
+        }
+      ],
+      "fixed": ["results"]
+    },
+    "system.product": {
+      "route": "/p/:product",
+      "slots": [
+        {
+          "key": "after-details",
+          "modules": ["showcase"],
+          "min": 0,
+          "max": 1
+        },
+        {
+          "key": "below",
+          "modules": ["product-shelf", "showcase", "banner"],
+          "min": 0,
+          "max": 3
+        }
+      ],
+      "fixed": ["details"]
+    },
+    "system.sellers": {
+      "route": "/sellers",
+      "slots": [
+        {
+          "key": "top",
+          "modules": ["banner", "text-block"],
+          "min": 0,
+          "max": 2
+        }
+      ],
+      "fixed": ["list"]
+    },
+    "system.seller": {
+      "route": "/s/:seller",
+      "slots": [
+        {
+          "key": "below-header",
+          "modules": ["banner", "text-block", "showcase"],
+          "min": 0,
+          "max": 2
+        }
+      ],
+      "fixed": ["header", "products"]
+    },
+    "system.cart": {
+      "route": "/cart",
+      "slots": [
+        {
+          "key": "below-cart",
+          "modules": ["product-shelf", "showcase", "banner"],
+          "min": 0,
+          "max": 1
+        }
+      ],
+      "fixed": ["cart"]
+    },
+    "campaign-landing": {
+      "route": "/l/:slug",
+      "slots": [
+        {
+          "key": "hero",
+          "modules": ["banner"],
+          "min": 1,
+          "max": 1
+        },
+        {
+          "key": "benefits",
+          "modules": ["info-strip"],
+          "min": 0,
+          "max": 1
+        },
+        {
+          "key": "main",
+          "modules": ["product-shelf", "showcase", "banner", "image-text", "text-block"],
+          "min": 1,
+          "max": 8
+        },
+        {
+          "key": "bottom",
+          "modules": ["faq", "text-block"],
+          "min": 0,
+          "max": 2
+        }
+      ],
+      "fixed": []
+    },
+    "brand-page": {
+      "route": "/l/:slug",
+      "slots": [
+        {
+          "key": "header",
+          "modules": ["brand-header"],
+          "min": 1,
+          "max": 1
+        },
+        {
+          "key": "main",
+          "modules": ["product-shelf", "showcase", "banner", "image-text"],
+          "min": 1,
+          "max": 8
+        },
+        {
+          "key": "about",
+          "modules": ["image-text", "text-block"],
+          "min": 0,
+          "max": 3
+        }
+      ],
+      "fixed": []
+    },
+    "product-spotlight": {
+      "route": "/l/:slug",
+      "slots": [
+        {
+          "key": "hero",
+          "modules": ["product-spotlight"],
+          "min": 1,
+          "max": 1
+        },
+        {
+          "key": "details",
+          "modules": ["text-block", "image-text", "info-strip"],
+          "min": 0,
+          "max": 4
+        },
+        {
+          "key": "related",
+          "modules": ["product-shelf", "showcase"],
+          "min": 0,
+          "max": 2
+        },
+        {
+          "key": "faq",
+          "modules": ["faq"],
+          "min": 0,
+          "max": 1
+        }
+      ],
+      "fixed": []
+    },
+    "info-page": {
+      "route": "/l/:slug",
+      "slots": [
+        {
+          "key": "body",
+          "modules": ["text-block", "image-text"],
+          "min": 1,
+          "max": 10
+        },
+        {
+          "key": "faq",
+          "modules": ["faq"],
+          "min": 0,
+          "max": 1
+        }
+      ],
+      "fixed": []
+    },
+    "system.info": {
+      "route": "/help …",
+      "slots": [
+        {
+          "key": "body",
+          "modules": ["text-block", "image-text"],
+          "min": 1,
+          "max": 10
+        },
+        {
+          "key": "faq",
+          "modules": ["faq"],
+          "min": 0,
+          "max": 1
+        }
+      ],
+      "fixed": []
+    }
+  },
+  "notOffered": {
+    "system.express": "The page /express does not exist yet; its template is kept but a page editor must not promise it (design v5, 0.2).",
+    "product-spotlight": "Product spotlight pages are not drawn on the buyer site yet; not offered for new pages until they are (design v5, section 13)."
+  }
+}

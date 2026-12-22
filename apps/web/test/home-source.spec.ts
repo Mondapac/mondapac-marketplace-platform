@@ -161,11 +161,13 @@ describe('home source: real data', () => {
     ]);
 
     // The layout's first banner is the hero's stand-in while the library holds no live slide.
+    // The benefits strip at the end is drawn too (page editor phase 0).
     expect(home.sections.map((s) => s.kind)).toEqual([
       'hero',
       'categories',
       'products',
       'products',
+      'strip',
     ]);
     expect(home.sections[0]).toEqual({
       kind: 'hero',
@@ -272,7 +274,7 @@ describe('home source: empty data', () => {
   it('leaves out every empty section, with no sample categories or shelves', async () => {
     serve(EMPTY);
     const home = await loadWith();
-    expect(home.sections.map((s) => s.kind)).toEqual(['hero']);
+    expect(home.sections.map((s) => s.kind)).toEqual(['hero', 'strip']);
     expect(home.categories).toEqual([]);
   });
 
@@ -316,6 +318,7 @@ describe('home source: API error', () => {
       ['products', 'Best sellers'],
       ['failed', 'Special prices this week'],
       ['failed', 'Sellers near you'],
+      ['strip', ''],
     ]);
     expect(result.sections.find((s) => s.kind === 'failed' && s.title !== undefined)).toEqual({
       kind: 'failed',
@@ -607,6 +610,7 @@ describe('home source: the hero slider', () => {
       'categories',
       'products',
       'products',
+      'strip',
     ]);
   });
 

@@ -2,19 +2,15 @@ import 'server-only';
 import { apiGet, type ApiRead } from './api.ts';
 import { getLocale } from 'next-intl/server';
 import { isObject, loadLayoutContent, textOf, safeHref, type HomeContent } from './home-source.ts';
-import {
-  keepInfoAnswer,
-  landingTextOf,
-  type InfoFaq,
-  type InfoSection,
-} from './info-page-source.ts';
+import { keepInfoAnswer } from './info-page-source.ts';
 
 // A landing page, `/l/<slug>` (showcases phase 4). The Content editor builds and publishes it from
 // a template (campaign landing, brand page, product spotlight, information page); the buyer site
 // reads `GET storefront/landing/<slug>`: the live layout, or where an old or archived slug goes.
-// The modules the home page draws (banner, shelves, showcases, seller tiles) are drawn the same
-// way; the text modules (text, image and text, questions) follow them. A module the buyer site
-// does not draw yet (brand header, product spotlight, info strip) is left out, never half drawn.
+// Every module is drawn in the order of the layout, the way the home page draws them: banner,
+// shelves (a linked shelf reads the page's linked category), showcases, seller tiles, benefits
+// strip, brand header, text, image and text, and questions. A product spotlight is not drawn yet,
+// so its template is not offered to new pages (see the shared module registry).
 
 export type LandingRead =
   | {
@@ -23,8 +19,6 @@ export type LandingRead =
       readonly description?: string;
       readonly noindex: boolean;
       readonly content: HomeContent;
-      readonly sections: readonly InfoSection[];
-      readonly faq: InfoFaq | null;
     }
   /** An old or archived slug: the site path it now lives at. */
   | { readonly kind: 'redirect'; readonly to: string }
@@ -72,17 +66,14 @@ export async function loadLanding(slug: string): Promise<LandingRead> {
   }
   const facts = landingFrom(answer.body);
   if ('kind' in facts) return facts;
-  const [content] = await Promise.all([
-    loadLayoutContent(
-      answer,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      await getLocale(),
-    ),
-  ]);
-  const text = landingTextOf(answer.body);
-  return { kind: 'page', ...facts, content, ...text };
+  const content = await loadLayoutContent(
+    answer,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    await getLocale(),
+  );
+  return { kind: 'page', ...facts, content };
 }

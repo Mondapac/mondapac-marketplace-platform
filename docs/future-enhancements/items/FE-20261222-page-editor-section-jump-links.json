@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261222-page-editor-section-jump-links",
+  "area": "storefront",
+  "title": "Jump links to sections on long pages",
+  "desc": "Useful, but depends on the base layout (phase 2).",
+  "src": "Page editor design v5, section 13 (john, 22 Dec 2026)",
+  "date": "2026-12-22",
+  "trig": "After sections and columns are built",
+  "prio": "پایین",
+  "status": "موکول"
+}

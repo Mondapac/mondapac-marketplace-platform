@@ -1,7 +1,7 @@
 import 'server-only';
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { apiGet, type ApiRead, type ReadOptions } from './api.ts';
-import { isObject, safeHref, textOf } from './home-source.ts';
+import { isObject, safeHref, textOf } from './checks.ts';
 import type { KeepRule } from './page-read-cache.ts';
 import { PLACEHOLDER_KEYS } from './slides.ts';
 
@@ -103,7 +103,7 @@ export function spansOf(value: unknown): InfoSpan[] {
   });
 }
 
-function blocksOf(value: unknown): InfoBlock[] {
+export function blocksOf(value: unknown): InfoBlock[] {
   return arrayOf(value, MAX_BLOCKS).flatMap((entry): InfoBlock[] => {
     if (!isObject(entry)) return [];
     if (entry.type === 'heading') {
@@ -125,7 +125,10 @@ function blocksOf(value: unknown): InfoBlock[] {
   });
 }
 
-function imageTextOf(id: string, config: Readonly<Record<string, unknown>>): InfoSection | null {
+export function imageTextOf(
+  id: string,
+  config: Readonly<Record<string, unknown>>,
+): InfoSection | null {
   const heading = textOf(config.heading, 120);
   const body = spansOf(config.body);
   if (heading === undefined && body.length === 0) return null;
@@ -147,7 +150,7 @@ function imageTextOf(id: string, config: Readonly<Record<string, unknown>>): Inf
   };
 }
 
-function faqOf(config: Readonly<Record<string, unknown>>): InfoFaq | null {
+export function faqOf(config: Readonly<Record<string, unknown>>): InfoFaq | null {
   const items = arrayOf(config.items, MAX_FAQ_ITEMS).flatMap((entry) => {
     if (!isObject(entry)) return [];
     const question = textOf(entry.question, 200);
@@ -157,6 +160,54 @@ function faqOf(config: Readonly<Record<string, unknown>>): InfoFaq | null {
   if (items.length === 0) return null;
   const title = textOf(config.title, 80);
   return title === undefined ? { items } : { title, items };
+}
+
+/** The icons of an info strip, as the API's module catalogue names them. */
+export const STRIP_ICONS = ['delivery', 'tax', 'certified', 'support', 'returns', 'local'] as const;
+export type StripIcon = (typeof STRIP_ICONS)[number];
+
+export interface StripItem {
+  readonly icon: StripIcon;
+  /** The admin's own words; absent: the site's translated wording for the icon. */
+  readonly text?: string;
+  readonly href?: string;
+}
+
+/** The items of an info strip: a known icon, optional text and an optional safe link. */
+export function stripOf(config: Readonly<Record<string, unknown>>): StripItem[] {
+  return arrayOf(config.items, 4).flatMap((entry): StripItem[] => {
+    if (!isObject(entry)) return [];
+    const icon = STRIP_ICONS.find((known) => known === entry.icon);
+    if (icon === undefined) return [];
+    const text = textOf(entry.text, 80);
+    const href = safeHref(entry.href);
+    return [
+      { icon, ...(text === undefined ? {} : { text }), ...(href === undefined ? {} : { href }) },
+    ];
+  });
+}
+
+export interface BrandHeader {
+  readonly name: string;
+  readonly description?: string;
+  readonly logo?: { readonly src: string; readonly alt: string };
+}
+
+/** A brand header: the brand's name, a short text and a ready-made picture (never an outside URL). */
+export function brandHeaderOf(config: Readonly<Record<string, unknown>>): BrandHeader | null {
+  const name = textOf(config.name, 80);
+  if (name === undefined) return null;
+  const description = textOf(config.description, 300);
+  const logo = isObject(config.logo) ? config.logo : undefined;
+  const ref = logo?.ref;
+  const alt = textOf(logo?.alt, 160);
+  return {
+    name,
+    ...(description === undefined ? {} : { description }),
+    ...(typeof ref === 'string' && PLACEHOLDER_KEYS.has(ref) && alt !== undefined
+      ? { logo: { src: `/placeholders/${ref}.jpg`, alt } }
+      : {}),
+  };
 }
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/u;
@@ -202,37 +253,6 @@ export function infoPageOf(body: unknown): InfoPageContent | null {
     sections: sections.slice(0, MAX_SECTIONS),
     faq,
   };
-}
-
-/**
- * The text modules (text-block, image-text, faq) of a landing page, in page order, whichever slot
- * holds them (a landing page has no fixed body slot). Same checks as {@link infoPageOf}.
- */
-export function landingTextOf(body: unknown): {
-  readonly sections: readonly InfoSection[];
-  readonly faq: InfoFaq | null;
-} {
-  const sections: InfoSection[] = [];
-  let faq: InfoFaq | null = null;
-  if (!isObject(body) || body.kind !== 'page' || !isObject(body.page)) return { sections, faq };
-  for (const slot of arrayOf(body.page.slots, 8)) {
-    if (!isObject(slot)) continue;
-    for (const placed of arrayOf(slot.modules, MAX_SECTIONS + 1)) {
-      if (!isObject(placed) || !isObject(placed.config)) continue;
-      const id = typeof placed.id === 'string' && ID.test(placed.id) ? placed.id : null;
-      if (id === null) continue;
-      if (placed.module === 'text-block') {
-        const blocks = blocksOf(placed.config.blocks);
-        if (blocks.length > 0) sections.push({ kind: 'text', id, blocks });
-      } else if (placed.module === 'image-text') {
-        const section = imageTextOf(id, placed.config);
-        if (section !== null) sections.push(section);
-      } else if (placed.module === 'faq' && faq === null) {
-        faq = faqOf(placed.config);
-      }
-    }
-  }
-  return { sections: sections.slice(0, MAX_SECTIONS), faq };
 }
 
 /** Kept by the short page-read cache: a page, or the storefront's own "no such page". */
