@@ -11,6 +11,7 @@
 // For the first launch's database (scripts/pilot-local.bat, scripts/ops-data/PILOT.md):
 //
 //   node scripts/ops-data/ops.mjs check --pilot               exit 3 unless this is the pilot's database
+//   node scripts/ops-data/ops.mjs check --before-pilot        check the admin's email and say what a build would delete
 //   node scripts/ops-data/ops.mjs wipe --pilot --confirmed    save a copy, then empty database marked `pilot`
 //   node scripts/ops-data/ops.mjs undo-pilot --confirmed      save a copy, then bring back what the pilot replaced
 //
@@ -47,7 +48,7 @@ import {
   assertStripeTestKey,
   loadDotEnv,
 } from './guard.mjs';
-import { beginReset, endReset, unlock } from './lock.mjs';
+import { acquireRun, beginReset, endReset, unlock } from './lock.mjs';
 import { pilotAdminEmail } from './pilot-email.mjs';
 import { STATE_DIR } from './state.mjs';
 
@@ -329,6 +330,39 @@ export function newestReplaced(directory = PILOT_BACKUPS) {
   throw new Error(`There is no copy of the data from before the pilot in ${directory}.`);
 }
 
+const KIND_WORDS = {
+  none: 'nothing yet',
+  ops: 'the operational test data (scripts\\ops-local.bat)',
+  pilot: "an earlier build of the pilot's data",
+  other: 'other data, for example the demo or data entered by hand',
+};
+
+/** The accounts, products and orders a pilot build would delete, by a name a person reads. */
+function contentsOf(name) {
+  const tables = {
+    accounts: 'identity.accounts',
+    products: 'catalog.products',
+    orders: 'ordering.orders',
+  };
+  return Object.entries(tables).map(([label, table]) => {
+    const [found] = query(name, `SELECT to_regclass('${table}') IS NOT NULL`);
+    return {
+      label,
+      count: found === 't' ? Number(query(name, `SELECT count(*) FROM ${table}`)[0]) : 0,
+    };
+  });
+}
+
+/** `check --before-pilot`: the email is valid, and what a build would delete. Changes nothing. */
+function describeBeforePilot(name) {
+  pilotAdminEmail(process.env.PILOT_ADMIN_EMAIL);
+  const state = inspect(name);
+  console.log(`The database "${name}" holds ${KIND_WORDS[kindOf(state)]}.`);
+  if (state.tables === 0) return;
+  const counts = contentsOf(name).map(({ label, count }) => `${count} ${label}`);
+  console.log(`A build deletes all of it, among it: ${counts.join(', ')}.`);
+}
+
 /** `wipe --pilot` and `undo-pilot`: a copy first, always; then the database is replaced. */
 function pilotCommand(command, name, confirmed) {
   const state = inspect(name);
@@ -341,6 +375,8 @@ function pilotCommand(command, name, confirmed) {
   if (command === 'undo-pilot' && kind !== 'pilot')
     throw new Error(`The database "${name}" is not the pilot's; there is nothing to undo.`);
   const replaced = command === 'undo-pilot' ? newestReplaced() : null;
+  // Refuses while a loader, a refresh or a reset runs; given back when this process ends.
+  acquireRun(STATE_DIR, `${command} of the pilot database`);
   // A build that stopped before the migrations left no table, so there is nothing to copy.
   if (state.tables > 0) saveBeforePilot(name, kind);
   recreateDatabase(name);
@@ -391,6 +427,7 @@ async function main() {
       // check --fast: also check that a backup exists and matches this code (before windows close)
       fast: { type: 'boolean', default: false },
       pilot: { type: 'boolean', default: false },
+      'before-pilot': { type: 'boolean', default: false },
       confirmed: { type: 'boolean', default: false },
     },
   });
@@ -417,6 +454,11 @@ async function main() {
   });
   assertStripeTestKey(process.env.STRIPE_SECRET_KEY);
   const name = databaseName(url);
+
+  if (command === 'check' && values['before-pilot']) {
+    describeBeforePilot(name);
+    return;
+  }
 
   if (command === 'undo-pilot' || (command === 'wipe' && values.pilot)) {
     pilotCommand(command, name, values.confirmed);

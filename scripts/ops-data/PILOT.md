@@ -28,7 +28,7 @@ person, cannot sign in, and stays because the platform never deletes an account.
 
 1. `git pull` on `main`.
 2. Run `scripts\pilot-local.bat build`.
-3. Type the email of the admin account.
+3. Type the email of the admin account. The script checks it and says what the database holds now.
 4. Type `DELETE`. Before that, nothing has changed.
 5. The script saves a copy of the current data in `.local\pilot-backups`, reads it back, and only then
    empties the database. If the copy fails, it stops and nothing is deleted.
@@ -69,7 +69,8 @@ by a build, so they are there again. The scripts never delete a copy; remove old
 
 A change in some areas needs a second admin's approval. With one admin it would wait for ever, so the
 build switches this review off for people, money, delivery, catalogue and certification. When a second
-admin joins, switch it on again in the admin panel under the approval settings.
+admin joins, and in any case before the first payout to a seller, switch it on again in the admin
+panel under the approval settings.
 
 One rule has no switch: a legal page (Terms, Privacy, Seller terms) and a pop-up go live only when a
 second admin publishes them. One admin alone can publish the home page, slides, the menu and the other
@@ -77,7 +78,8 @@ pages.
 
 ## Replace before the first real sale
 
-Placeholders in a valid form, not facts:
+Placeholders in a valid form, not facts. Do not put this database on a public site before they are
+replaced: the 50 products are published, so buyers could order them.
 
 - Seller: owner name, sign-in email, phone, ABN and street address.
 - Products: every price, stock level, brand, country of origin and milk source.

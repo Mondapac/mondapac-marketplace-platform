@@ -42,6 +42,8 @@ echo This DELETES every account, seller, product, buyer and order in the databas
 echo builds the first launch's data. A copy of the current data is saved in .local\pilot-backups first.
 echo.
 call :askemail
+node scripts\ops-data\ops.mjs check --before-pilot || goto :fail
+echo.
 set "ANSWER="
 set /p "ANSWER=Type DELETE to go on: "
 if not "%ANSWER%"=="DELETE" goto :nothing

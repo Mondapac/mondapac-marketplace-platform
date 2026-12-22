@@ -1161,6 +1161,30 @@ describe('the ops-data pilot profile (the first launch)', () => {
     });
   });
 
+  it('replaces nothing while a loader runs, and says so', () => {
+    const answer = run(`
+      import { mkdtempSync, writeFileSync } from 'node:fs';
+      import { tmpdir } from 'node:os';
+      import { join } from 'node:path';
+      import { acquireRun } from './scripts/ops-data/lock.mjs';
+      const d = mkdtempSync(join(tmpdir(), 'pilot-lock-'));
+      writeFileSync(join(d, 'lock.json'), JSON.stringify({ kind: 'run', command: 'the loader', pid: process.ppid }));
+      acquireRun(d, 'wipe of the pilot database'); console.log('replaced');
+    `);
+    expect(answer.status).not.toBe(0);
+    expect(answer.out).toContain('the loader is running');
+    expect(answer.out).not.toContain('replaced');
+    // The commands take the same lock before the first copy and the first delete.
+    const ops = readFileSync(path.resolve(REPO_ROOT, 'scripts/ops-data/ops.mjs'), 'utf8');
+    const pilot = ops.slice(
+      ops.indexOf('function pilotCommand('),
+      ops.indexOf('function readBackup('),
+    );
+    expect(pilot.indexOf('acquireRun(')).toBeGreaterThan(-1);
+    expect(pilot.indexOf('acquireRun(')).toBeLessThan(pilot.indexOf('saveBeforePilot('));
+    expect(pilot.indexOf('acquireRun(')).toBeLessThan(pilot.indexOf('recreateDatabase('));
+  });
+
   it('undoes to the newest copy that was not the pilot’s own', () => {
     const answer = run(`
       import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
