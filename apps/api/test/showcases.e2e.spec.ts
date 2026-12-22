@@ -4,6 +4,8 @@ import type { Id } from '@mondapac/shared-kernel';
 import request from 'supertest';
 import { ListShowcases } from '../src/modules/search/application/use-cases/list-showcases.use-case';
 import { PreviewShowcase } from '../src/modules/search/application/use-cases/preview-showcase.use-case';
+import { ListPersonalShowcase } from '../src/modules/search/application/use-cases/list-personal-showcase.use-case';
+import { ListPersonalShowcaseGuest } from '../src/modules/search/application/use-cases/list-personal-showcase-guest.use-case';
 import { createTestApp } from './support/test-app';
 import { TEST_MARKETS } from './support/test-config';
 
@@ -49,6 +51,7 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
     card: { discountBadge: true, wasPrice: true, timeLeft: true },
     devices: 'all',
     ranked: false,
+    personal: false,
     internalName: 'must-not-appear',
     items: [
       {
@@ -107,13 +110,22 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
       showcases: [VIEW, BRAND_VIEW],
     });
     next.preview = ok({ from: 'none', showcase: null });
+    next.personal = ok({
+      now: Temporal.Instant.from(NOW),
+      timeZone: 'Australia/Brisbane',
+      showcase: { ...VIEW, source: { kind: 'recently-viewed' }, personal: true },
+    });
     ({ app } = await createTestApp({
       override: (builder) =>
         builder
           .overrideProvider(ListShowcases)
           .useValue(stub('list'))
           .overrideProvider(PreviewShowcase)
-          .useValue(stub('preview')),
+          .useValue(stub('preview'))
+          .overrideProvider(ListPersonalShowcase)
+          .useValue(stub('personal-customer'))
+          .overrideProvider(ListPersonalShowcaseGuest)
+          .useValue(stub('personal')),
     }));
   });
   afterEach(async () => {
@@ -220,5 +232,73 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
 
     expect([401, 403]).toContain(response.status);
     expect(calls).toEqual([]);
+  });
+
+  describe('GET /search/showcases/:id/personal (phase 5)', () => {
+    const PATH = `/search/showcases/${SHOWCASE}/personal`;
+    const GUEST_COOKIE = `__Host-engagement-guest-${code}=${'g'.repeat(43)}`;
+
+    it('fills a guest from the headers and the guest cookie only, no-store, setting no cookie', async () => {
+      const response = await get(PATH).set({
+        'engagement-consent': 'granted',
+        cookie: GUEST_COOKIE,
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['set-cookie']).toBeUndefined();
+      expect(calls).toEqual([
+        {
+          route: 'personal',
+          actor: 'anonymous',
+          input: {
+            showcaseId: SHOWCASE,
+            privacy: { globalPrivacyControl: false, consent: true, guestToken: 'g'.repeat(43) },
+          },
+        },
+      ]);
+      const body = response.body as { showcase: Record<string, unknown> };
+      expect(body.showcase).toMatchObject({ id: SHOWCASE, personal: true });
+      expect(body.showcase['internalName']).toBeUndefined();
+      expect((body.showcase['items'] as { price: unknown }[])[0]?.price).toEqual({
+        amount: '800',
+        currency,
+      });
+    });
+
+    it('passes Global Privacy Control and a missing consent on as they are', async () => {
+      next.personal = ok({
+        now: Temporal.Instant.from(NOW),
+        timeZone: 'Australia/Brisbane',
+        showcase: null,
+      });
+      const response = await get(PATH).set({ 'sec-gpc': '1', cookie: GUEST_COOKIE });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ now: NOW, timeZone: 'Australia/Brisbane', showcase: null });
+      expect(calls[0]?.input).toMatchObject({
+        privacy: { globalPrivacyControl: true, consent: false },
+      });
+    });
+
+    it('takes no query field: the shopper never comes from the request', async () => {
+      const response = await get(`${PATH}?guestToken=x&accountId=y`);
+
+      expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({ code: 'validation.failed' });
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(calls).toEqual([]);
+    });
+
+    it('maps the refusals: validation 400, unavailable 503', async () => {
+      next.personal = err({ code: 'validation.failed', fields: [{ path: 'id', code: 'format' }] });
+      const invalid = await get('/search/showcases/x/personal');
+      next.personal = err({ code: 'search.unavailable' });
+      const unavailable = await get(PATH);
+
+      expect(invalid.status).toBe(400);
+      expect(unavailable.status).toBe(503);
+      expect(unavailable.headers['cache-control']).toBe('no-store');
+    });
   });
 });

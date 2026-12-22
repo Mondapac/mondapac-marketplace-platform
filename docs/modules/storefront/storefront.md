@@ -582,3 +582,15 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   Showcases) is a super list; its row commands are Publish (a dialog that reads the draft's
   checks and sends the version and `updatedAt` it read), Pause, Resume, Copy and Archive, and its
   bulk actions are Pause and Archive. The "Needs attention" view is served by the health rows above.
+
+## Showcases: personal sources (phase 5, 22 Dec 2026)
+
+- Product sources `for-you` and `recently-viewed` (`PERSONAL_SOURCES`, migration
+  `20261222080000_storefront_showcase_personal_sources` widens the `source_kind` check). Carousel or
+  grid only; default filters, order `source`, no per-seller cap, no fallback, no pins or left-out
+  products. Publish check `personal-shown-with-consent` (warning): only buyers who allowed
+  personalization and have views see it.
+- The public `search/showcases` answer and its cache give such a showcase with `personal: true`
+  and no items; `GET search/showcases/:id/personal` fills it for one buyer (see
+  `docs/modules/search/search.md` «Personal showcases»). The buyer site part follows in its own PR.
+  Register: `FE-20261222-showcase-personal-page-dedupe`.
