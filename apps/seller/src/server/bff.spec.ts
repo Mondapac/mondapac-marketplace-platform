@@ -3022,6 +3022,31 @@ describe('relay food label paths (diet and allergen DA3 part 5b)', () => {
     expect(upstream).not.toHaveBeenCalled();
   });
 
+  it('refuses other methods and shapes of the same routes', async () => {
+    const refused: [string, string[]][] = [
+      ['PUT', labelPath],
+      ['DELETE', labelPath],
+      ['POST', ['catalog', 'seller', 'products', PRODUCT, 'food-verification']],
+      ['PUT', ['catalog', 'seller', 'products', PRODUCT, 'food-verification', 'confirm']],
+      ['GET', ['catalog', 'seller', 'products', PRODUCT, 'food-verification', 'confirm']],
+    ];
+    for (const [method, path] of refused) {
+      const upstream = upstreamOk();
+      const response = await relay(
+        config,
+        new Request(`http://seller.localhost:3001/api/${path.join('/')}`, {
+          method,
+          headers: sameOrigin,
+          ...(method === 'GET' ? {} : { body: '{}' }),
+        }),
+        path,
+        upstream,
+      );
+      expect(response.status).toBe(404);
+      expect(upstream).not.toHaveBeenCalled();
+    }
+  });
+
   it('passes the status read and both "Still correct?" calls', async () => {
     const read = upstreamOk();
     expect((await relay(config, get(labelPath), labelPath, read)).status).toBe(200);

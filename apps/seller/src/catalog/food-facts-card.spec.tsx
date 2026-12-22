@@ -117,6 +117,63 @@ describe('Read from label photo', () => {
     expect(screen.getAllByText('Read from label').length).toBeGreaterThan(0);
   });
 
+  const readWith = async (body: object, inputs: Record<string, never> = {}) => {
+    answer({
+      [`GET ${READ}`]: () => ({ ok: true, status: 200, body: { available: true, reason: null } }),
+      [`POST ${READ}`]: () => ({ ok: true, status: 200, body }),
+    });
+    mount(inputs);
+    fireEvent.click(await screen.findByRole('button', { name: /Read from label photo/ }));
+    fireEvent.change(document.getElementById('food-label-photo')!, {
+      target: { files: [new File(['x'], 'l.jpg', { type: 'image/jpeg' })] },
+    });
+    return within(await screen.findByRole('dialog'));
+  };
+  const EMPTY = {
+    contains: [],
+    mayContain: [],
+    ingredients: null,
+    basis: null,
+    nutrition: {},
+    servingSize: null,
+  };
+
+  it('lists only what will be applied, never an allergen the form does not offer', async () => {
+    mount();
+    const dialog = await readWith({
+      ...EMPTY,
+      contains: ['milk', 'lupin'],
+      mayContain: ['peanut'],
+    });
+    await dialog.findByText('This is what was read from the photo.');
+    expect(dialog.getByText('Milk')).toBeTruthy();
+    expect(dialog.queryByText(/lupin/i)).toBeNull();
+  });
+
+  it('says which allergens it replaces, and that it keeps them when none was read', async () => {
+    let dialog = await readWith({ ...EMPTY, contains: ['milk'] }, {
+      'food-may-contain': ['peanut'],
+    } as never);
+    await dialog.findByText(/These replace the allergens now on this form/);
+    expect(dialog.getByText(/May contain Peanut/)).toBeTruthy();
+    cleanup();
+    dialog = await readWith({ ...EMPTY, ingredients: 'Salt' }, {
+      'food-may-contain': ['peanut'],
+    } as never);
+    await dialog.findByText(/allergen marks on this form stay as they are/);
+    fireEvent.click(dialog.getByRole('button', { name: 'Use these values' }));
+    const codes = (onChange.mock.calls.at(-1)![0] as { code: string }[]).map((c) => c.code);
+    expect(codes).toEqual(['food-ingredients']);
+  });
+
+  it('drops the mark of a value the seller changes afterwards', async () => {
+    const dialog = await readWith({ ...EMPTY, ingredients: 'Salt' });
+    fireEvent.click(await dialog.findByRole('button', { name: 'Use these values' }));
+    expect(screen.getByText(/Read from the label photo/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Ingredients/), { target: { value: 'Salt, oil' } });
+    expect(screen.queryByText(/Read from the label photo/)).toBeNull();
+  });
+
   it('tells a photo with nothing to read in words and keeps the form untouched', async () => {
     answer({
       [`GET ${READ}`]: () => ({ ok: true, status: 200, body: { available: true, reason: null } }),
@@ -183,6 +240,22 @@ describe('Still correct?', () => {
         'tok',
       ),
     );
+  });
+
+  it('keeps the line when the re-read after a 409 fails', async () => {
+    let reads = 0;
+    answer({
+      [`GET ${VERIFY}`]: () =>
+        ++reads === 1 ? view() : { ok: false, failure: { status: 503, code: 'x' } },
+      [`POST ${VERIFY}/confirm`]: () => ({
+        ok: false,
+        failure: { status: 409, code: 'catalog.food-facts-changed' },
+      }),
+    });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Still correct?' }));
+    await screen.findByText(/changed since this page opened/);
+    expect(screen.getByRole('button', { name: 'Still correct?' })).toBeTruthy();
   });
 
   it('shows nothing for a product without published food facts', async () => {

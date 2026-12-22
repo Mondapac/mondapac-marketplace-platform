@@ -126,6 +126,14 @@ export function FoodFactsCard({
           foodFields={fields}
           defaultLocale={defaultLocale}
           csrfToken={csrfToken}
+          current={{
+            contains: Array.isArray(inputs['food-contains'])
+              ? (inputs['food-contains'] as string[])
+              : [],
+            mayContain: Array.isArray(inputs['food-may-contain'])
+              ? (inputs['food-may-contain'] as string[])
+              : [],
+          }}
           onClose={() => setReading(false)}
           onApply={(application) => {
             setReading(false);

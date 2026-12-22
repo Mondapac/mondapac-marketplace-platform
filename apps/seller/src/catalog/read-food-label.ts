@@ -37,9 +37,22 @@ const NUTRIENT_KEYS: readonly (readonly [string, string])[] = [
   ['sodium', NUTRIENT_CODES[6]],
 ];
 
+/** What applying a reading will really put on the form (never more than the form offers). */
+export interface LabelSummary {
+  readonly contains: readonly string[];
+  readonly mayContain: readonly string[];
+  /** True when the allergen lists are replaced (the label named at least one allergen). */
+  readonly allergensReplaced: boolean;
+  readonly ingredients: string | null;
+  readonly basis: string | null;
+  readonly nutritionRows: number;
+  readonly servingSize: number | null;
+}
+
 export interface LabelApplication {
   readonly changes: readonly FoodChange[];
   readonly marks: LabelMarks;
+  readonly summary: LabelSummary;
 }
 
 const list = (codes: readonly string[]) => (codes.length === 0 ? undefined : [...codes]);
@@ -61,6 +74,9 @@ export function labelApplication(
   const changes: FoodChange[] = [];
   const fields: string[] = [];
   let allergens: string[] = [];
+  let shownContains: string[] = [];
+  let shownMay: string[] = [];
+  let nutritionRows = 0;
   if (has(FOOD_FIELDS.contains) && has(FOOD_FIELDS.mayContain)) {
     const contains = draft.contains.filter((code) => offered(FOOD_FIELDS.contains).has(code));
     const mayContain = draft.mayContain.filter((code) => offered(FOOD_FIELDS.mayContain).has(code));
@@ -70,6 +86,8 @@ export function labelApplication(
         { code: FOOD_FIELDS.mayContain, value: list(mayContain) },
       );
       allergens = [...contains, ...mayContain];
+      shownContains = contains;
+      shownMay = mayContain;
     }
   }
   if (draft.ingredients !== null && has(FOOD_FIELDS.ingredients)) {
@@ -84,14 +102,31 @@ export function labelApplication(
       if (!has(code)) continue;
       const value = draft.nutrition[key] ?? null;
       changes.push({ code, value: value === null ? undefined : String(value) });
-      if (value !== null) fields.push(code);
+      if (value !== null) {
+        fields.push(code);
+        nutritionRows += 1;
+      }
     }
   }
   if (draft.servingSize !== null && has(FOOD_FIELDS.servingSize)) {
     changes.push({ code: FOOD_FIELDS.servingSize, value: String(draft.servingSize) });
     fields.push(FOOD_FIELDS.servingSize);
   }
-  return changes.length === 0 ? null : { changes, marks: { allergens, fields } };
+  if (changes.length === 0) return null;
+  const has_ = (code: string) => fields.includes(code);
+  return {
+    changes,
+    marks: { allergens, fields },
+    summary: {
+      contains: shownContains,
+      mayContain: shownMay,
+      allergensReplaced: allergens.length > 0,
+      ingredients: has_(FOOD_FIELDS.ingredients) ? draft.ingredients : null,
+      basis: has_(FOOD_FIELDS.basis) ? draft.basis : null,
+      nutritionRows,
+      servingSize: has_(FOOD_FIELDS.servingSize) ? draft.servingSize : null,
+    },
+  };
 }
 
 const listOf = (values: FoodValues, code: string): readonly string[] => {

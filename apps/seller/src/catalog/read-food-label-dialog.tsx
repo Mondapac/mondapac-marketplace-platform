@@ -2,7 +2,7 @@
 
 import { Banner, Button, Dialog, FOOD_FIELDS } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { preparePhoto } from './photo-prepare.ts';
 import {
@@ -16,11 +16,7 @@ import type { FormField } from './types.ts';
 type Step =
   | { readonly kind: 'pick' }
   | { readonly kind: 'reading' }
-  | {
-      readonly kind: 'confirm';
-      readonly draft: LabelDraft;
-      readonly application: LabelApplication;
-    };
+  | { readonly kind: 'confirm'; readonly application: LabelApplication };
 
 const labelOf = (map: Readonly<Record<string, string>>, locale: string, fallback: string) =>
   map[locale] ?? Object.values(map)[0] ?? fallback;
@@ -35,12 +31,18 @@ export function ReadFoodLabelDialog({
   foodFields,
   defaultLocale,
   csrfToken,
+  current,
   onApply,
   onClose,
 }: {
   readonly foodFields: readonly FormField[];
   readonly defaultLocale: string;
   readonly csrfToken: string;
+  /** The allergens now on the form: a reading that names allergens replaces both lists. */
+  readonly current: {
+    readonly contains: readonly string[];
+    readonly mayContain: readonly string[];
+  };
   readonly onApply: (application: LabelApplication) => void;
   readonly onClose: () => void;
 }) {
@@ -48,6 +50,12 @@ export function ReadFoodLabelDialog({
   const [step, setStep] = useState<Step>({ kind: 'pick' });
   const [problem, setProblem] = useState<string | null>(null);
   const reads = useRef(0);
+  const body = useRef<HTMLDivElement>(null);
+  // Each step takes focus on its text, so a keyboard or screen reader user is not left on a control
+  // that just left the page.
+  useEffect(() => {
+    if (step.kind !== 'pick' || problem !== null || reads.current > 0) body.current?.focus();
+  }, [step.kind, problem]);
 
   async function read(file: File | undefined) {
     if (file === undefined || step.kind === 'reading') return;
@@ -81,7 +89,7 @@ export function ReadFoodLabelDialog({
       setStep({ kind: 'pick' });
       return;
     }
-    setStep({ kind: 'confirm', draft: result.body, application });
+    setStep({ kind: 'confirm', application });
   }
 
   const close = () => {
@@ -99,8 +107,16 @@ export function ReadFoodLabelDialog({
 
   const confirming = step.kind === 'confirm';
   const reading = step.kind === 'reading';
-  const found =
-    confirming && step.application.changes.some((change) => change.code === FOOD_FIELDS.contains);
+  const summary = confirming ? step.application.summary : null;
+  const unit = summary?.basis === 'per-100ml' ? 'mL' : 'g';
+  const nowOnForm =
+    current.contains.length + current.mayContain.length > 0
+      ? t('current-allergens', {
+          contains: current.contains.length === 0 ? t('no-allergen') : names(current.contains),
+          mayContain:
+            current.mayContain.length === 0 ? t('no-allergen') : names(current.mayContain),
+        })
+      : null;
   return (
     <Dialog
       open
@@ -120,70 +136,73 @@ export function ReadFoodLabelDialog({
         </>
       }
     >
-      {confirming ? (
-        <div className="flex flex-col gap-3">
+      {summary !== null ? (
+        <div ref={body} tabIndex={-1} className="flex flex-col gap-3 outline-none">
           <p className="m-0 text-sm">{t('found')}</p>
           <dl className="m-0 flex flex-col gap-2 text-sm">
-            {found ? (
-              <>
-                <div>
-                  <dt className="font-medium">{t('contains')}</dt>
-                  <dd className="m-0">
-                    {step.draft.contains.length === 0
-                      ? t('none-named')
-                      : names(step.draft.contains)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-medium">{t('may-contain')}</dt>
-                  <dd className="m-0">
-                    {step.draft.mayContain.length === 0
-                      ? t('none-named')
-                      : names(step.draft.mayContain)}
-                  </dd>
-                </div>
-              </>
-            ) : null}
-            {step.draft.ingredients === null ? null : (
+            <div>
+              <dt className="font-medium">{t('contains')}</dt>
+              <dd className="m-0">
+                {summary.contains.length === 0 ? t('no-allergen') : names(summary.contains)}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-medium">{t('may-contain')}</dt>
+              <dd className="m-0">
+                {summary.mayContain.length === 0 ? t('no-allergen') : names(summary.mayContain)}
+              </dd>
+            </div>
+            {summary.ingredients === null ? null : (
               <div>
                 <dt className="font-medium">{t('ingredients')}</dt>
-                <dd className="m-0 line-clamp-4 wrap-anywhere">{step.draft.ingredients}</dd>
+                <dd className="m-0 line-clamp-4 wrap-anywhere">{summary.ingredients}</dd>
               </div>
             )}
-            {step.draft.basis === null ? null : (
+            {summary.basis === null ? null : (
               <div>
                 <dt className="font-medium">{t('nutrition')}</dt>
                 <dd className="m-0">
-                  {t('nutrition-rows', {
-                    count: Object.values(step.draft.nutrition).filter((v) => v !== null).length,
-                  })}
+                  {t('nutrition-rows', { count: summary.nutritionRows, unit })}
                 </dd>
               </div>
             )}
-            {step.draft.servingSize === null ? null : (
+            {summary.servingSize === null ? null : (
               <div>
                 <dt className="font-medium">{t('serving')}</dt>
                 <dd className="m-0" dir="ltr">
-                  {step.draft.servingSize}
+                  {summary.servingSize} {unit}
                 </dd>
               </div>
             )}
           </dl>
+          {summary.allergensReplaced ? (
+            nowOnForm === null ? null : (
+              <Banner tone="attention">
+                {t('replaces')} {nowOnForm}
+              </Banner>
+            )
+          ) : (
+            <p className="m-0 text-sm text-fg-muted">{t('allergens-kept')}</p>
+          )}
           <Banner tone="attention">{t('check')}</Banner>
           <p className="m-0 text-sm text-fg-muted">{t('not-filled')}</p>
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div ref={body} tabIndex={-1} className="flex flex-col gap-3 outline-none">
           <p className="m-0 text-sm text-fg-secondary">{t('intro')}</p>
           <p className="m-0 text-sm text-fg-muted">{t('privacy')}</p>
-          {problem === null ? null : <Banner tone="critical">{t(`error.${problem}`)}</Banner>}
+          {problem === null ? null : (
+            <div role="alert">
+              <Banner tone="critical">{t(`error.${problem}`)}</Banner>
+            </div>
+          )}
           <div>
             <input
               id="food-label-photo"
               type="file"
               accept="image/jpeg,image/png,image/webp"
               className="peer sr-only"
-              disabled={reading}
+              aria-disabled={reading ? true : undefined}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = '';

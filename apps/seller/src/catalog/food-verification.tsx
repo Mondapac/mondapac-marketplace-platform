@@ -21,7 +21,7 @@ const isVerification = (body: unknown): body is FoodVerification =>
   typeof (body as FoodVerification).due === 'boolean';
 
 const dateOf = (iso: string) =>
-  new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(iso));
+  new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' }).format(new Date(iso));
 
 /**
  * "Still correct?" on the Food facts card (diet and allergen DA2 part 4 and DA3 part 5b): when the
@@ -45,7 +45,8 @@ export function FoodVerificationLine({
 
   const load = useCallback(async () => {
     const result = await callApi<FoodVerification>('GET', base);
-    setState(result?.ok === true && isVerification(result.body) ? result.body : null);
+    // A failed re-read keeps the line the seller already has; only the first read hides it.
+    if (result?.ok === true && isVerification(result.body)) setState(result.body);
   }, [base]);
 
   useEffect(() => {
@@ -71,9 +72,13 @@ export function FoodVerificationLine({
       csrfToken,
     );
     setBusy(false);
-    if (result.ok) {
+    if (result.ok && isVerification(result.body)) {
       setState(result.body);
       toast.success(t('done'));
+      return;
+    }
+    if (result.ok) {
+      setProblem('failed');
       return;
     }
     if (result.failure.code === 'catalog.food-facts-changed') {
