@@ -348,7 +348,9 @@ function configOf(form: ShowcaseForm, base: ShowcaseConfig, content: string): Sh
             : { kind: form.sourceKind };
   const per = form.perSellerLimit.trim();
   // The sold-out switch belongs to related rows only; "bought together" always hides (nothing to add).
-  const { hideWhenSoldOut: _kept, ...rest } = base;
+  const rest = Object.fromEntries(
+    Object.entries(base).filter(([key]) => key !== 'hideWhenSoldOut'),
+  ) as unknown as ShowcaseConfig;
   const related = product && isRelatedSource(form.sourceKind);
   // A personal source takes the default filters and order, no per-seller limit and no fallback.
   if (product && isPersonalSource(form.sourceKind)) {

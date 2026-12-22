@@ -392,7 +392,7 @@ describe('showcase editor', () => {
 
     it('lists them in their own group of the source select', () => {
       mount();
-      const select = screen.getByLabelText('Where the products come from') as HTMLSelectElement;
+      const select = screen.getByLabelText<HTMLSelectElement>('Where the products come from');
       const group = select.querySelector('optgroup');
       expect(group?.label).toBe("Related to the product page's product");
       expect([...group!.querySelectorAll('option')].map((option) => option.textContent)).toEqual([
@@ -443,14 +443,12 @@ describe('showcase editor', () => {
           fallback: { source: { kind: 'same-seller' }, title: null },
         }),
       );
-      const fallback = screen.getByLabelText('If too few are found, show') as HTMLSelectElement;
+      const fallback = screen.getByLabelText<HTMLSelectElement>('If too few are found, show');
       expect(fallback.value).toBe('same-seller');
       fireEvent.change(screen.getByLabelText('Where the products come from'), {
         target: { value: 'bestsellers' },
       });
-      expect((screen.getByLabelText('If too few are found, show') as HTMLSelectElement).value).toBe(
-        '',
-      );
+      expect(screen.getByLabelText<HTMLSelectElement>('If too few are found, show').value).toBe('');
     });
   });
 });
