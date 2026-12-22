@@ -138,7 +138,7 @@ const scShots = [
     async (p) => {
       await openPicker(p);
       await p.getByLabel(/Weekend deals/).check({ force: true });
-      await p.getByRole('button', { name: 'Add 1 showcase' }).click();
+      await p.getByRole('button', { name: 'Add showcase' }).click();
       await p.getByText(/That place is full/).waitFor();
     },
   ],
