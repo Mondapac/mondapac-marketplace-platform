@@ -38,6 +38,7 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
       (over.certification ?? {}) as CertificationFacade,
       (over.shipping ?? {}) as ShippingFacade,
       (over.reviews ?? {}) as ReviewsFacade,
+      { settings: () => ({ locale: code === 'AU' ? 'en' : 'ja' }) } as never,
     );
 
   beforeEach(() => {
@@ -78,8 +79,22 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
           expect(filter).toEqual({ status: 'active' });
           return Promise.resolve(
             ok([
-              { code: 'halal', locales: { en: { name: 'Halal' } } },
-              { code: 'vegan', locales: { fr: { name: 'Végane' } } },
+              {
+                code: 'halal',
+                verificationMode: 'THIRD_PARTY_DOCUMENT',
+                locales: { en: { name: 'Halal' }, ja: { name: 'ハラール' } },
+              },
+              {
+                code: 'vegan',
+                verificationMode: 'THIRD_PARTY_DOCUMENT',
+                locales: { fr: { name: 'Végane' } },
+              },
+              // CERT-24: a self-declared type is a seller claim, never shown as checked.
+              {
+                code: 'local',
+                verificationMode: 'SELF_DECLARATION',
+                locales: { en: { name: 'Local' } },
+              },
             ]),
           );
         },
@@ -92,7 +107,7 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
           asked = codes;
           return Promise.resolve(
             ok([
-              { sellerId: a, validTypeCodes: ['halal', 'kosher'] },
+              { sellerId: a, validTypeCodes: ['halal', 'kosher', 'local'] },
               { sellerId: b, validTypeCodes: [] },
             ]),
           );
@@ -105,7 +120,7 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
     expect(asked).toEqual(['halal', 'vegan']);
     expect(held).toEqual(
       new Map([
-        [a, [{ code: 'halal', name: 'Halal' }]],
+        [a, [{ code: 'halal', name: code === 'AU' ? 'Halal' : 'ハラール' }]],
         [b, []],
       ]),
     );
@@ -116,7 +131,15 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
     const sources = sourcesWith({
       certification: {
         certificationTypes: () =>
-          Promise.resolve(ok([{ code: 'halal', locales: { en: { name: 'Halal' } } }])),
+          Promise.resolve(
+            ok([
+              {
+                code: 'halal',
+                verificationMode: 'THIRD_PARTY_DOCUMENT',
+                locales: { en: { name: 'Halal' } },
+              },
+            ]),
+          ),
         sellerValidCertificateTypes: () =>
           Promise.resolve(err({ code: 'certification.unavailable' })),
       } as never,
@@ -151,7 +174,7 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
     expect(await sources.delivery(context, [a])).toEqual(new Map([[a, ['pickup', 'same-day']]]));
   });
 
-  it('gives a rating only at the minimum of ratings, and null while reviews are off', async () => {
+  it('gives a rating only at the minimum of ratings, off while reviews are off, null on a fault', async () => {
     const summaries = new Map([
       [a, { meetsMinimum: true, averageTimes100: 460, satisfiedBps: 9450, count: 20 }],
       [b, { meetsMinimum: false, averageTimes100: 500, satisfiedBps: 10000, count: 1 }],
@@ -174,7 +197,14 @@ describe.each(['AU', 'ZZ'] as const)('store directory sources in market %s', (co
         sellerSummary: () => Promise.resolve(err({ code: 'reviews.disabled' })),
       } as never,
     });
-    expect(await off.ratings(context, [a, b])).toBeNull();
+    expect(await off.ratings(context, [a, b])).toBe('off');
+
+    const failing = sourcesWith({
+      reviews: {
+        sellerSummary: () => Promise.resolve(err({ code: 'reviews.unavailable' })),
+      } as never,
+    });
+    expect(await failing.ratings(context, [a, b])).toBeNull();
   });
 
   it('answers null for the stores when sellers refuses or throws', async () => {

@@ -50,12 +50,13 @@ export interface StoreDirectorySources {
 
   /**
    * The public rating of each seller that has the Market's minimum of ratings (reviews); a seller
-   * under it is absent. `null`: ratings are off in the Market or reviews could not answer.
+   * under it is absent. `'off'`: reviews are switched off in the Market (`reviews.disabled`).
+   * `null`: reviews could not answer now (degraded: no store shows a rating, ratings stay on).
    */
   ratings(
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
-  ): Promise<ReadonlyMap<Id<'Seller'>, DirectoryRating> | null>;
+  ): Promise<ReadonlyMap<Id<'Seller'>, DirectoryRating> | 'off' | null>;
 }
 
 export const STORE_DIRECTORY_SOURCES = Symbol('STORE_DIRECTORY_SOURCES');

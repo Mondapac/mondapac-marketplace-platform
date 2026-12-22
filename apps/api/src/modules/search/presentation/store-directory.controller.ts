@@ -83,7 +83,8 @@ export function storeDirectoryRequestOf(query: Record<string, unknown>): StoreDi
  * The buyer site's store directory (storefront sellers page filters, phase 1). No session is
  * read: the actor is the Market's anonymous actor and the Market is the request's. In the
  * `public-search` rate-limit class, like the store search. Not cacheable: whether a store may sell
- * is re-read at most a minute later.
+ * is re-read within about 90 seconds (sellers' 30 s set under search's 60 s composition; 5 s when
+ * a source other than sellers failed).
  */
 @ApiTags('search')
 @RoutePopulation('customer')

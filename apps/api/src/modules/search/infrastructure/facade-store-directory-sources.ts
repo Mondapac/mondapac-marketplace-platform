@@ -5,6 +5,7 @@ import type { ReviewsFacade } from '../../reviews';
 import type { SellersFacade } from '../../sellers';
 import type { ShippingFacade } from '../../shipping';
 import type { DirectoryDeliveryMethod, DirectoryRating } from '../domain/store-directory';
+import type { SearchPolicy } from '../application/ports/search-policy';
 import type {
   DirectorySourceStore,
   StoreDirectorySources,
@@ -44,6 +45,7 @@ export class FacadeStoreDirectorySources implements StoreDirectorySources {
     private readonly certification: CertificationFacade,
     private readonly shipping: ShippingFacade,
     private readonly reviews: ReviewsFacade,
+    private readonly policy: SearchPolicy,
   ) {}
 
   async stores(context: CallContext): Promise<readonly DirectorySourceStore[] | null> {
@@ -103,11 +105,16 @@ export class FacadeStoreDirectorySources implements StoreDirectorySources {
     try {
       const types = await this.certification.certificationTypes(context, { status: 'active' });
       if (!types.ok) return null;
+      const locale = this.policy.settings(context.market).locale;
+      // CERT-24: a self-declared type is a seller claim, not a certificate the platform checked,
+      // so only third-party document types are shown (as on the product page's seller basis).
       const names = new Map(
-        types.value.map((type) => {
-          const text = type.locales['en'] ?? Object.values(type.locales)[0];
-          return [String(type.code), text?.name ?? String(type.code)] as const;
-        }),
+        types.value
+          .filter((type) => type.verificationMode === 'THIRD_PARTY_DOCUMENT')
+          .map((type) => {
+            const text = type.locales[locale] ?? Object.values(type.locales)[0];
+            return [String(type.code), text?.name ?? String(type.code)] as const;
+          }),
       );
       const held = new Map<Id<'Seller'>, { code: string; name: string }[]>();
       if (names.size === 0) return held;
@@ -165,9 +172,10 @@ export class FacadeStoreDirectorySources implements StoreDirectorySources {
   async ratings(
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
-  ): Promise<ReadonlyMap<Id<'Seller'>, DirectoryRating> | null> {
+  ): Promise<ReadonlyMap<Id<'Seller'>, DirectoryRating> | 'off' | null> {
     const ratings = new Map<Id<'Seller'>, DirectoryRating>();
     let failed = false;
+    let off = false;
     let next = 0;
     const work = async (): Promise<void> => {
       while (!failed && next < sellerIds.length) {
@@ -175,6 +183,7 @@ export class FacadeStoreDirectorySources implements StoreDirectorySources {
         const answer = await this.reviews.sellerSummary(context, sellerId);
         if (!answer.ok) {
           failed = true;
+          off = answer.error.code === 'reviews.disabled';
           return;
         }
         const summary = answer.value;
@@ -194,7 +203,9 @@ export class FacadeStoreDirectorySources implements StoreDirectorySources {
     } catch {
       return null;
     }
-    // Reviews off in the Market (`reviews.disabled`) or a failed read: no store shows a rating.
+    // Reviews off in the Market (`reviews.disabled`) turns ratings off; any other failure is a
+    // degraded read: no store shows a rating now.
+    if (off) return 'off';
     return failed ? null : ratings;
   }
 }

@@ -42,7 +42,7 @@ import { SHOWCASE_TILES } from './application/ports/showcase-tiles';
 import { STORE_RESOLVER } from './application/ports/store-resolver';
 import { PERSONAL_SIGNALS } from './application/ports/personal-signals';
 import { PUBLIC_VISIBILITY } from './application/ports/public-visibility';
-import { SEARCH_POLICY } from './application/ports/search-policy';
+import { SEARCH_POLICY, type SearchPolicy } from './application/ports/search-policy';
 import { ZERO_RESULT_LOG, type ZeroResultLog } from './application/ports/zero-result-log';
 import { SELLER_ELIGIBILITY } from './application/ports/seller-eligibility';
 import { SELL_UNIT_STATES } from './application/ports/sell-unit-states';
@@ -450,6 +450,7 @@ function productDetailProvider<U>(
         CERTIFICATION_FACADE,
         SHIPPING_FACADE,
         REVIEWS_FACADE,
+        SEARCH_POLICY,
       ],
       useFactory: (
         sellers: SellersFacade,
@@ -457,8 +458,16 @@ function productDetailProvider<U>(
         certification: CertificationFacade,
         shipping: ShippingFacade,
         reviews: ReviewsFacade,
+        policy: SearchPolicy,
       ): StoreDirectorySources =>
-        new FacadeStoreDirectorySources(sellers, activities, certification, shipping, reviews),
+        new FacadeStoreDirectorySources(
+          sellers,
+          activities,
+          certification,
+          shipping,
+          reviews,
+          policy,
+        ),
     },
     {
       provide: ListStoreDirectory,

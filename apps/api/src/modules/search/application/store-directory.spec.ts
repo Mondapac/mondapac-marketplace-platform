@@ -16,6 +16,7 @@ import type { DirectorySourceStore, StoreDirectorySources } from './ports/store-
 import type { StoreDocumentRepository } from './ports/store-document.repository';
 import {
   ListStoreDirectory,
+  STORE_DIRECTORY_DEGRADED_TTL_MS,
   STORE_DIRECTORY_TTL_MS,
 } from './use-cases/list-store-directory.use-case';
 
@@ -43,7 +44,7 @@ class FakeSources implements StoreDirectorySources {
   activityNamesAnswer: 'ok' | 'fail' = 'ok';
   certs: Map<Id<'Seller'>, { code: string; name: string }[]> | null = new Map();
   deliveryMap: Map<Id<'Seller'>, DirectoryDeliveryMethod[]> | null = new Map();
-  ratingMap: Map<Id<'Seller'>, DirectoryRating> | null = new Map();
+  ratingMap: Map<Id<'Seller'>, DirectoryRating> | 'off' | null = new Map();
   storeCalls = 0;
   contexts: CallContext[] = [];
 
@@ -286,7 +287,7 @@ describe.each([
   });
 
   it('with ratings off: no rating anywhere, no Top rated, and a rating filter is refused', async () => {
-    sources.ratingMap = null;
+    sources.ratingMap = 'off';
     const result = await useCase.execute(anonymous, {});
     if (!result.ok) throw new Error(result.error.code);
     expect(result.value.items.every((s) => s.rating === null)).toBe(true);
@@ -327,6 +328,22 @@ describe.each([
       ok: false,
       error: { code: 'search.unavailable' },
     });
+  });
+
+  it('keeps ratings on when reviews fail, and reuses that degraded set only for 5 seconds', async () => {
+    sources.ratingMap = null;
+    const result = await useCase.execute(anonymous, { rating: '4' });
+    if (!result.ok) throw new Error(result.error.code);
+    expect(result.value.total).toBe(0);
+    expect(result.value.sorts).toContain('top-rated');
+    clock.advance(Temporal.Duration.from({ milliseconds: STORE_DIRECTORY_DEGRADED_TTL_MS }));
+    await useCase.execute(anonymous, {});
+    expect(sources.storeCalls).toBe(2);
+  });
+
+  it('shares one composition between concurrent cold requests', async () => {
+    await Promise.all([useCase.execute(anonymous, {}), useCase.execute(anonymous, {})]);
+    expect(sources.storeCalls).toBe(1);
   });
 
   it('reuses the composed set for a minute, then reads again', async () => {

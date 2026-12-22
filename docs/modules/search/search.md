@@ -713,9 +713,15 @@ activity labels (archived ones left out), certification `sellerValidCertificateT
 active types (the canonical valid-now measure; a store fact, never an Offer claim), shipping
 `deliveryAvailability` (a method counts if open now or closed only by today's cut-off) and
 reviews `sellerSummary` (only at the Market's minimum of ratings; reviews off means no rating
-anywhere, no `top-rated` sort and a `rating` filter refused with `ratings-off`). The Offer count
-comes from search's own store read model. Only sellers failing fails the read
-(`search.unavailable`); any other source failing shows that group empty.
+anywhere, no `top-rated` sort and a `rating` filter refused with `ratings-off`). Certification
+labels are third-party document types only (CERT-24: a self-declaration is a seller claim and is
+not shown as a checked certificate); the label says what the store holds, never anything about
+an Offer. The Offer count comes from search's own store read model. Only sellers failing fails
+the read (`search.unavailable`); any other source failing shows that group empty and the
+composition is reused for 5 s only (a reviews fault keeps ratings on). Concurrent cold requests
+share one composition per Market (single flight), in both caches. Known cost: reviews answers one
+seller per call (up to 1000 calls at concurrency 8 per cold composition); a batch
+`sellerSummaries` in reviews is the follow-up (Mojtaba, DB review of PR 2081).
 
 Filters: `type` (any), `cert` (all), `delivery` (any), `min` (`none` or `le-<minor units>`,
 buckets from the stores' own minimums: up to three distinct values, else the 25th, 50th and 75th

@@ -113,6 +113,8 @@ export class InMemoryStoreImages implements StoreImageRepository {
     market: MarketContext,
     sellerIds: readonly Id<'Seller'>[],
   ): Promise<ReadonlyMap<Id<'Seller'>, { id: Id<'StoreImage'>; width: number; height: number }>> {
+    // The same cap as the Prisma repository, so a caller that forgets to batch fails here too.
+    if (sellerIds.length > 100) return Promise.reject(new RangeError('logosOf: at most 100 ids'));
     const found = new Map<Id<'Seller'>, { id: Id<'StoreImage'>; width: number; height: number }>();
     for (const sellerId of sellerIds) {
       const logo = this.current.get(this.at(market, sellerId, 'logo'));

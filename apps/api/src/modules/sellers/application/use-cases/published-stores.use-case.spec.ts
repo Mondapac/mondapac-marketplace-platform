@@ -921,6 +921,35 @@ describe.each([
       ).not.toContain('Held Secret');
     });
 
+    it('reads logos and activities 100 sellers at a time, past 100 stores', async () => {
+      const sellers = Array.from({ length: 101 }, (_, n) =>
+        addStore(`store-${n}`, `Store ${n}`, '2026-01-10T00:00:00Z'),
+      );
+      const last = sellers[100]!;
+      const logo = await setImage(last, 'logo');
+
+      const result = await directory.execute(anonymous(), {});
+      if (!result.ok) throw new Error(result.error.code);
+
+      expect(result.value).toHaveLength(101);
+      expect(result.value.find((entry) => entry.sellerId === last)!.logo).toEqual({
+        id: logo.id,
+        width: 512,
+        height: 512,
+      });
+      expect(activityReads).toBe(2);
+    });
+
+    it('shares one read between concurrent cold requests', async () => {
+      addStore('alpha-market', 'Alpha', '2026-01-10T00:00:00Z');
+      const [first, second] = await Promise.all([
+        directory.execute(anonymous(), {}),
+        directory.execute(anonymous(), {}),
+      ]);
+      expect(first).toEqual(second);
+      expect(activityReads).toBe(1);
+    });
+
     it('reuses the set for 30 seconds, then reads again', async () => {
       addStore('alpha-market', 'Alpha', '2026-01-10T00:00:00Z');
       await directory.execute(anonymous(), {});

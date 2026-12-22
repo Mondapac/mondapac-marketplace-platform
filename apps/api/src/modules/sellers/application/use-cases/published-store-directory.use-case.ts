@@ -3,6 +3,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { allActivityIds } from '../../domain/seller-business-activities';
 import type { PublishedStoreDirectoryEntry } from '../../domain/published-store';
+import type { StoreImageRef } from '../../domain/store-image';
 import type { SellerBusinessActivityRepository } from '../ports/seller-business-activity.repository';
 import {
   eligibleOnly,
@@ -18,8 +19,8 @@ import {
 /** How long one Market's directory is reused: the same window as the public store list. */
 export const PUBLISHED_STORE_DIRECTORY_TTL_MS = 30_000;
 
-/** At most this many sellers per read of the activity assignments. */
-const ACTIVITY_BATCH = 100;
+/** At most this many sellers per read of the logos and of the activity assignments. */
+const SELLER_BATCH = 100;
 
 export interface PublishedStoreDirectoryDependencies extends PublishedStoresDependencies {
   readonly businessActivities: SellerBusinessActivityRepository;
@@ -50,6 +51,11 @@ export class PublishedStoreDirectory extends UseCase<
     string,
     { readonly at: number; readonly entries: readonly PublishedStoreDirectoryEntry[] }
   >();
+  /** One read per Market at a time: concurrent cold requests share it (single flight). */
+  readonly #inFlight = new Map<
+    string,
+    Promise<Result<readonly PublishedStoreDirectoryEntry[], PublishedStoresUnavailable>>
+  >();
 
   constructor(
     gate: UseCaseGate,
@@ -62,7 +68,7 @@ export class PublishedStoreDirectory extends UseCase<
     context: CallContext,
   ): Promise<Result<readonly PublishedStoreDirectoryEntry[], PublishedStoresUnavailable>> {
     const now = this.deps.clock.now().epochMilliseconds;
-    const key = context.market.marketId;
+    const key = `${context.market.marketId}:${context.market.tenantId}`;
     const cached = this.#cache.get(key);
     if (
       cached !== undefined &&
@@ -71,10 +77,22 @@ export class PublishedStoreDirectory extends UseCase<
     ) {
       return ok(cached.entries);
     }
-    const read = await failClosed(context, 'published-store-directory', () => this.#read(context));
-    if (!read.ok) return err(read.error);
-    this.#cache.set(key, { at: now, entries: read.value });
-    return ok(read.value);
+    const running = this.#inFlight.get(key);
+    if (running !== undefined) return running;
+    const flight = (async () => {
+      try {
+        const read = await failClosed(context, 'published-store-directory', () =>
+          this.#read(context),
+        );
+        if (!read.ok) return err(read.error);
+        this.#cache.set(key, { at: now, entries: read.value });
+        return ok(read.value);
+      } finally {
+        this.#inFlight.delete(key);
+      }
+    })();
+    this.#inFlight.set(key, flight);
+    return flight;
   }
 
   async #read(context: CallContext): Promise<readonly PublishedStoreDirectoryEntry[]> {
@@ -94,10 +112,13 @@ export class PublishedStoreDirectory extends UseCase<
     const published = await publishedStoresOf(this.deps, context, eligible);
     const sellerIds = eligible.map((store) => store.sellerId);
     // Clear data only: the logo refs and the activity ids, nothing decrypted.
-    const logos = await this.deps.publishedContent.logosOf(context, sellerIds);
+    const logos = new Map<Id<'Seller'>, StoreImageRef>();
     const activities = new Map<Id<'Seller'>, readonly Id<'BusinessActivity'>[]>();
-    for (let at = 0; at < sellerIds.length; at += ACTIVITY_BATCH) {
-      const batch = sellerIds.slice(at, at + ACTIVITY_BATCH);
+    for (let at = 0; at < sellerIds.length; at += SELLER_BATCH) {
+      const batch = sellerIds.slice(at, at + SELLER_BATCH);
+      for (const [sellerId, logo] of await this.deps.publishedContent.logosOf(context, batch)) {
+        logos.set(sellerId, logo);
+      }
       const held = await this.deps.unitOfWork.run(
         context.market,
         async () => ok(await this.deps.businessActivities.find(context.market, batch)),

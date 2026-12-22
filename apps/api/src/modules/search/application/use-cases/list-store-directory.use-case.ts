@@ -22,6 +22,9 @@ import type { StoreDocumentRepository } from '../ports/store-document.repository
 /** How long one Market's composed directory is reused across requests. */
 export const STORE_DIRECTORY_TTL_MS = 60_000;
 
+/** How long a degraded composition (a source other than sellers failed) is reused. */
+export const STORE_DIRECTORY_DEGRADED_TTL_MS = 5_000;
+
 /** The query as the transport hands it over: comma lists and numbers, not yet checked. */
 export interface StoreDirectoryRequest {
   readonly type?: string | undefined;
@@ -74,6 +77,8 @@ function listOf(
 interface Composed {
   readonly stores: readonly DirectoryStore[];
   readonly ratingsOn: boolean;
+  /** A source other than sellers failed: reused only briefly. */
+  readonly degraded: boolean;
 }
 
 /**
@@ -98,6 +103,7 @@ export class ListStoreDirectory extends UseCase<
   };
 
   readonly #cache = new Map<string, { readonly at: number; readonly composed: Composed }>();
+  readonly #inFlight = new Map<string, Promise<Composed | null>>();
 
   constructor(
     gate: UseCaseGate,
@@ -168,11 +174,32 @@ export class ListStoreDirectory extends UseCase<
 
   async #composed(context: CallContext): Promise<Composed | null> {
     const now = this.deps.clock.now().epochMilliseconds;
-    const key = context.market.marketId;
+    const key = `${context.market.marketId}:${context.market.tenantId}`;
     const cached = this.#cache.get(key);
-    if (cached !== undefined && now - cached.at >= 0 && now - cached.at < STORE_DIRECTORY_TTL_MS) {
-      return cached.composed;
+    if (cached !== undefined) {
+      const age = now - cached.at;
+      const ttl = cached.composed.degraded
+        ? STORE_DIRECTORY_DEGRADED_TTL_MS
+        : STORE_DIRECTORY_TTL_MS;
+      if (age >= 0 && age < ttl) return cached.composed;
     }
+    // One composition per Market at a time: concurrent cold requests share it (single flight).
+    const running = this.#inFlight.get(key);
+    if (running !== undefined) return running;
+    const flight = (async () => {
+      try {
+        const composed = await this.#compose(context);
+        if (composed !== null) this.#cache.set(key, { at: now, composed });
+        return composed;
+      } finally {
+        this.#inFlight.delete(key);
+      }
+    })();
+    this.#inFlight.set(key, flight);
+    return flight;
+  }
+
+  async #compose(context: CallContext): Promise<Composed | null> {
     const sources = this.deps.directorySources;
     const stores = await sources.stores(context);
     if (stores === null) return null;
@@ -187,8 +214,17 @@ export class ListStoreDirectory extends UseCase<
       sources.ratings(context, sellerIds),
       this.#productCounts(context, sellerIds),
     ]);
-    const composed: Composed = {
-      ratingsOn: ratings !== null,
+    // Only reviews switched off turns ratings off; a failed read shows no rating but keeps the
+    // rating filter and order (they then match or rank nothing) instead of refusing them.
+    const ratingMap = ratings === 'off' ? null : ratings;
+    return {
+      ratingsOn: ratings !== 'off',
+      degraded:
+        names === null ||
+        certificates === null ||
+        delivery === null ||
+        ratings === null ||
+        counts === null,
       stores: stores.map((store): DirectoryStore => ({
         sellerId: store.sellerId,
         slug: store.slug,
@@ -205,19 +241,17 @@ export class ListStoreDirectory extends UseCase<
         }),
         certifications: certificates?.get(store.sellerId) ?? [],
         delivery: delivery === null ? null : (delivery.get(store.sellerId) ?? []),
-        rating: ratings?.get(store.sellerId) ?? null,
-        productCount: counts.get(store.sellerId) ?? 0,
+        rating: ratingMap?.get(store.sellerId) ?? null,
+        productCount: counts?.get(store.sellerId) ?? 0,
       })),
     };
-    this.#cache.set(key, { at: now, composed });
-    return composed;
   }
 
   /** Indexed (sellable) Offers per store from search's own read model; none when it cannot answer. */
   async #productCounts(
     context: CallContext,
     sellerIds: readonly DirectoryStore['sellerId'][],
-  ): Promise<ReadonlyMap<DirectoryStore['sellerId'], number>> {
+  ): Promise<ReadonlyMap<DirectoryStore['sellerId'], number> | null> {
     if (sellerIds.length === 0) return new Map();
     try {
       const read = await this.deps.unitOfWork.run(
@@ -225,9 +259,9 @@ export class ListStoreDirectory extends UseCase<
         async () => ok(await this.deps.storeDocuments.offerCounts(context.market, sellerIds)),
         { readOnly: true },
       );
-      return read.ok ? read.value : new Map();
+      return read.ok ? read.value : null;
     } catch {
-      return new Map();
+      return null;
     }
   }
 }
