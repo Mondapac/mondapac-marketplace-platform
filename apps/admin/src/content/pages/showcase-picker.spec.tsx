@@ -173,6 +173,15 @@ describe('the Showcase picker', () => {
     );
   });
 
+  it('does not add a choice that a search has hidden', async () => {
+    call.mockResolvedValue(library());
+    await openPicker();
+    fireEvent.click(screen.getByLabelText(/Weekend deals/u));
+    fireEvent.change(screen.getByLabelText('Search showcases'), { target: { value: 'eid' } });
+    const add = screen.getByRole('button', { name: 'Add 1 showcase' }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+  });
+
   it('cannot choose a showcase that is on the page already', async () => {
     call.mockResolvedValue(library());
     await openPicker(withShowcases(true), 'Main');

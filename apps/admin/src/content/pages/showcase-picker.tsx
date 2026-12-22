@@ -139,7 +139,7 @@ export function ShowcasePickerDialog({
   }
 
   async function add() {
-    if (inFlight.current || chosen === '') return;
+    if (inFlight.current || !canAdd) return;
     inFlight.current = true;
     setPending(true);
     setProblem(null);
@@ -178,16 +178,19 @@ export function ShowcasePickerDialog({
       made.current = id;
     }
     const placed = await place(id);
-    inFlight.current = false;
-    setPending(false);
-    if (!placed) {
-      setProblem((earlier) => `${t('made-not-placed')} ${earlier ?? ''}`.trim());
+    if (placed) {
+      // Stays busy until the editor opens: a second press must not place it again.
+      router.push(showcasePath(id));
       return;
     }
-    router.push(showcasePath(id));
+    inFlight.current = false;
+    setPending(false);
+    setProblem((earlier) => `${t('made-not-placed')} ${earlier ?? ''}`.trim());
   }
 
-  const canAdd = chosen !== '' && !full && !pending;
+  // A choice that a search has hidden, or that cannot be chosen, is not added.
+  const chosenOption = options.find((option) => option.value === chosen);
+  const canAdd = chosenOption !== undefined && !chosenOption.disabled && !full && !pending;
   return (
     <Dialog
       open
@@ -220,7 +223,7 @@ export function ShowcasePickerDialog({
           <>
             <TextField
               label={t('name')}
-              help={t('name-help')}
+              help={t('name-help', { kind: categoryOnly ? 'category' : 'product' })}
               value={name}
               maxLength={NAME_MAX}
               error={nameError ?? undefined}

@@ -5657,7 +5657,7 @@
           "no-match": "No showcase has that name.",
           "more": "Showing the {shown} most recent showcases. Search by name, or open the showcase and add it to the page from there.",
           "name": "Name",
-          "name-help": "For your team only; buyers do not see it. You choose the products and the look next.",
+          "name-help": "{kind, select, category {Makes a draft category showcase} other {Makes a draft product showcase}} for your team only; buyers do not see the name. You choose the content and the look next.",
           "name-required": "Enter a name.",
           "on-page": "On this page already",
           "category-only": "This place takes category showcases only",

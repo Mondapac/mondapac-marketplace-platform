@@ -68,8 +68,8 @@ export function ModuleRow({
         </p>
         {summary === '' ? null : <p className="break-words text-sm text-fg-muted">{summary}</p>}
         {showcase === undefined ? null : showcase.reason !== null ? (
-          <p className="break-words text-sm font-medium text-fg">
-            {t(`showcase-row.not-shown.${showcase.reason}`)}
+          <p className="m-0">
+            <Badge tone="attention">{t(`showcase-row.not-shown.${showcase.reason}`)}</Badge>
           </p>
         ) : showcase.count === null ? null : (
           <p className="break-words text-sm text-fg-muted">

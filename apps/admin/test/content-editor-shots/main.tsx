@@ -216,6 +216,67 @@ const tree = {
 };
 
 const view = window.location.hash.slice(1);
+
+// "Add module > Showcase" (page editor 0.3): a library of showcases and a page that holds some.
+const lib = (
+  n: number,
+  name: string,
+  status: string,
+  layout: string,
+  health: unknown,
+  content = 'product',
+) => ({
+  id: `0190a000-0000-7000-8000-0000000001${n}0`,
+  content,
+  internalName: name,
+  status,
+  layout,
+  health,
+});
+const library = [
+  lib(1, 'Iftar favourites', 'live', 'carousel', { shown: 'source', reason: null, itemCount: 12 }),
+  lib(2, 'Weekend deals', 'live', 'deal-band', { shown: 'source', reason: null, itemCount: 8 }),
+  lib(3, 'Eid gifts', 'draft', 'grid', null),
+  lib(4, 'Spring picks', 'paused', 'carousel', null),
+  lib(5, 'Lunar New Year', 'scheduled', 'grid', null),
+  lib(6, 'Dates and nuts', 'live', 'ranked-list', {
+    shown: 'hidden',
+    reason: 'too-few',
+    itemCount: 0,
+  }),
+  lib(
+    7,
+    'Halal brands',
+    'live',
+    'tile-row',
+    { shown: 'fallback', reason: null, itemCount: 5 },
+    'category',
+  ),
+];
+const scAt = (n: number, key: number) => at(`s${n}`, 'showcase', { showcaseId: library[key]!.id });
+const scPage = (ids: number[], more = 0): PageDetail => ({
+  ...landing,
+  slots: landing.slots.map((entry) =>
+    entry.key === 'main'
+      ? { ...entry, modules: [...entry.modules, 'showcase'], max: 12 }
+      : entry.key === 'benefits'
+        ? { ...entry, modules: [...entry.modules, 'showcase'] }
+        : entry,
+  ),
+  draft: {
+    ...landing.draft,
+    placements: {
+      ...landing.draft.placements,
+      main: [
+        ...ids.map((key, n) => scAt(n, key)),
+        ...Array.from({ length: more }, (_, n) =>
+          at(`x${n}`, 'showcase', { showcaseId: `0190a000-0000-7000-8000-0000000009${n}0` }),
+        ),
+      ],
+    },
+  },
+});
+
 const refuse = (code: string, status: number, fields?: unknown) =>
   Promise.resolve(
     new Response(
@@ -227,6 +288,28 @@ const refuse = (code: string, status: number, fields?: unknown) =>
   );
 window.fetch = ((input: string, init?: RequestInit) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
+  if (view.startsWith('sc-')) {
+    if (init?.method !== undefined && init.method !== 'GET') {
+      if (view === 'sc-add-error' && path.endsWith('/modules')) {
+        return refuse('storefront.slot-full', 409);
+      }
+      if (view === 'sc-new-error' && path === 'storefront/admin/showcases') {
+        return refuse('x', 500);
+      }
+      return Promise.resolve(new Response(JSON.stringify(scPage([0])), { status: 200 }));
+    }
+    if (path === 'storefront/admin/showcases') {
+      if (view === 'sc-load-failed') return refuse('x', 500);
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ items: view === 'sc-empty' ? [] : library, total: library.length }),
+          {
+            status: 200,
+          },
+        ),
+      );
+    }
+  }
   if (init?.method !== undefined && init.method !== 'GET') {
     if (view === 'edit-errors') {
       return refuse('validation.failed', 400, [
@@ -275,13 +358,23 @@ const screen = view.startsWith('nav')
       ? 'versions'
       : 'content';
 const admin = view.startsWith('publish') || view.startsWith('admin') || screen === 'versions';
-const detail = view.endsWith('system')
-  ? system
-  : view === 'admin-nodraft'
-    ? { ...landing, hasDraft: false }
-    : view === 'versions-empty'
-      ? { ...landing, versions: [] }
-      : landing;
+const scDetail = !view.startsWith('sc-')
+  ? null
+  : view === 'sc-rows'
+    ? scPage([0, 1, 2, 3, 4, 5, 6])
+    : view === 'sc-full'
+      ? scPage([0, 1], 6)
+      : scPage([0]);
+const detail =
+  scDetail !== null
+    ? scDetail
+    : view.endsWith('system')
+      ? system
+      : view === 'admin-nodraft'
+        ? { ...landing, hasDraft: false }
+        : view === 'versions-empty'
+          ? { ...landing, versions: [] }
+          : landing;
 const canEdit = !view.includes('readonly');
 const withPending: PageDetail =
   view === 'settings-pending'
@@ -329,6 +422,8 @@ createRoot(document.getElementById('root')!).render(
           canEdit={canEdit}
           canPublish={admin}
           canArchive={admin}
+          canConvert={view !== 'sc-readonly-create'}
+          canReadShowcases={view.startsWith('sc-')}
           csrfToken="tok"
           zone={zone}
         />
