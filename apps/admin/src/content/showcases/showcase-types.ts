@@ -1,3 +1,4 @@
+import type { ShowcaseRecurrence } from './showcase-recurrence.ts';
 // The showcases as the admin panel reads them (apps/api storefront module:
 // admin-showcase.controller.ts, showcase.dto.ts and domain/showcases.ts). The permission keys,
 // paths and closed lists of the screens live here, once.
@@ -128,7 +129,15 @@ export const FORM_PRODUCT_SOURCES = [
   'category',
   'brand',
   'chosen',
+  // Personal sources (phase 5): filled for each buyer who agreed to personalization.
+  'for-you',
+  'recently-viewed',
 ] as const;
+
+/** The personal sources: carousel or grid only, no filters, order, fallback, pins or exclusions. */
+export const PERSONAL_SOURCES: readonly string[] = ['for-you', 'recently-viewed'];
+export const PERSONAL_LAYOUTS: readonly string[] = ['carousel', 'grid'];
+export const isPersonalSource = (kind: string): boolean => PERSONAL_SOURCES.includes(kind);
 
 /**
  * The sources related to the product page's own product (the API's RELATED_SHOWCASE_SOURCES). They
@@ -215,6 +224,8 @@ export interface ShowcaseDetail {
   readonly hasDraft: boolean;
   readonly startsAt?: string | null;
   readonly endsAt?: string | null;
+  /** The weekly recurrence on the Market's clock (phase 5); null or absent: none. */
+  readonly recurrence?: ShowcaseRecurrence | null;
   readonly updatedAt?: string;
   readonly draft: ShowcaseVersionFull | null;
   readonly live: ShowcaseVersionFull | null;

@@ -132,6 +132,38 @@ const all = [
     },
   ],
   [
+    'editor-repeat',
+    '#editor',
+    async (p) => {
+      await p.getByRole('switch', { name: 'Repeat weekly' }).click();
+      await p.getByLabel('Kind').selectOption('ramadan');
+      await p.getByLabel('Monday').waitFor();
+    },
+  ],
+  [
+    'editor-personal',
+    '#editor',
+    async (p) => {
+      await p.getByLabel('Where the products come from').selectOption('for-you');
+      await p.getByText(/Each buyer sees their own products/u).waitFor();
+    },
+  ],
+  [
+    'editor-live-repeat',
+    '#editor-live-repeat',
+    (p) => p.getByText('Not showing right now: between its hours').waitFor(),
+  ],
+  [
+    'window-repeat',
+    '#editor-live-repeat',
+    async (p) => {
+      await p.getByRole('button', { name: 'Change window' }).click();
+      await p.getByLabel('Saturday').waitFor();
+      await p.getByLabel('Saturday').scrollIntoViewIfNeeded();
+    },
+  ],
+  ['convert', '#convert', (p) => p.getByRole('button', { name: 'Convert' }).waitFor()],
+  [
     'add-to-page',
     '#add-to-page',
     async (p) => {
@@ -144,6 +176,7 @@ const shots = only ? all.filter(([name]) => only.includes(name)) : all;
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 375]) {
     for (const [name, hash, ready] of shots) {
+      if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) continue;
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
@@ -161,7 +194,11 @@ for (const scheme of ['light', 'dark']) {
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
-      await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`), fullPage: true });
+      // A dialog is shot as the screen shows it (a full page would show the page behind it).
+      await page.screenshot({
+        path: join(out, `${name}-${width}-${scheme}.png`),
+        fullPage: !name.startsWith('window'),
+      });
       await ctx.close();
     }
   }

@@ -31,6 +31,7 @@ import {
   hasErrors,
   hasRows,
   mapProblems,
+  personalSetAside,
   requestOf,
   sameForm,
   sourceNeeds,
@@ -49,6 +50,8 @@ import { useBrandNames, useProductNames } from './showcase-names.ts';
 import { ShowcasePerformance } from './showcase-performance.tsx';
 import { ShowcasePreview } from './showcase-preview.tsx';
 import { ShowcaseWindowDialog } from './showcase-window-dialog.tsx';
+import { RecurrenceFields } from './showcase-recurrence-fields.tsx';
+import { RecurrenceSummary } from './showcase-recurrence-summary.tsx';
 import {
   CARD_DETAILS,
   CARD_SIZES,
@@ -71,6 +74,8 @@ import {
   TITLE_MAX,
   detailPath,
   showcasePath,
+  PERSONAL_LAYOUTS,
+  isPersonalSource,
   type ShowcaseDetail,
   type ShowcaseGates,
 } from './showcase-types.ts';
@@ -135,6 +140,8 @@ export function ShowcaseEditor({
   const formRef = useRef<HTMLFormElement>(null);
   const inFlight = useRef(false);
   const [detail, setDetail] = useState(showcase);
+  // The layout before a personal source changed it, to bring back if another source is chosen.
+  const [layoutBeforePersonal, setLayoutBeforePersonal] = useState<string | null>(null);
   const [baseline, setBaseline] = useState(() => formOf(showcase, zone));
   const [form, setForm] = useState<ShowcaseForm>(baseline);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -199,6 +206,8 @@ export function ShowcaseEditor({
     if (code === undefined) return undefined;
     return t.has(`error.${field}.${code}`) ? messageFor(field, code) : t(`error.generic-field`);
   };
+
+  const repeatProblem = errors.repeat ?? null;
 
   function failWith(found: FieldErrors) {
     setErrors(found);
@@ -330,10 +339,16 @@ export function ShowcaseEditor({
       ? [detail.draft.config.source.kind]
       : []),
   ];
+  const personal = product && isPersonalSource(form.sourceKind);
+  const setAside = personal
+    ? personalSetAside(form, (detail.draft ?? detail.live)?.config ?? null)
+    : [];
   const layoutOptions = (LAYOUTS[content] ?? []).map((value) => ({
     value,
     label: t(`layout.${value}`),
-    disabled: value === 'ranked-list' && form.sourceKind !== 'bestsellers',
+    disabled:
+      (value === 'ranked-list' && form.sourceKind !== 'bestsellers') ||
+      (personal && !PERSONAL_LAYOUTS.includes(value)),
   }));
   const orderOptions = SHOWCASE_ORDERS.map((value) => ({
     value,
@@ -531,19 +546,51 @@ export function ShowcaseEditor({
                 ...(isRelatedSource(value) ? { group: t('source-group.related') } : {}),
               }))}
               error={errorOf('source')}
-              onChange={(event) =>
-                change(
-                  {
-                    sourceKind: event.target.value,
-                    fallbackKind: fallbackAfterSourceChange(form.fallbackKind, event.target.value),
-                    hideWhenSoldOut:
-                      event.target.value === 'bought-together' || form.hideWhenSoldOut,
-                  },
-                  'source',
-                  'order',
-                )
-              }
+              onChange={(event) => {
+                const kind = event.target.value;
+                const related = {
+                  fallbackKind: fallbackAfterSourceChange(form.fallbackKind, kind),
+                  hideWhenSoldOut: kind === 'bought-together' || form.hideWhenSoldOut,
+                };
+                // A personal source shows in a carousel or a grid, with no order or fallback.
+                // The other settings stay in the form (the note names what a save sets aside),
+                // so choosing another source again brings them back. Only a layout a personal
+                // source cannot take changes, and comes back the same way.
+                if (isPersonalSource(kind) && !PERSONAL_LAYOUTS.includes(form.layout)) {
+                  setLayoutBeforePersonal(form.layout);
+                  change({ sourceKind: kind, layout: 'carousel', ...related }, 'source', 'order');
+                } else if (
+                  !isPersonalSource(kind) &&
+                  layoutBeforePersonal !== null &&
+                  form.layout === 'carousel'
+                ) {
+                  change({ sourceKind: kind, layout: layoutBeforePersonal, ...related }, 'source');
+                  setLayoutBeforePersonal(null);
+                } else {
+                  change({ sourceKind: kind, ...related }, 'source', 'order');
+                }
+              }}
             />
+            {personal ? (
+              <Banner tone="info">
+                <p className="m-0">{t('personal-note')}</p>
+                {setAside.length > 0 ? (
+                  <p className="m-0 mt-2">
+                    {t('personal-set-aside', {
+                      list: setAside.map((key) => t(`set-aside.${key}`)).join(', '),
+                    })}
+                  </p>
+                ) : null}
+                {layoutBeforePersonal !== null ? (
+                  <p className="m-0 mt-2">
+                    {t('personal-layout', {
+                      from: t(`layout.${layoutBeforePersonal}`),
+                      to: t(`layout.${form.layout}`),
+                    })}
+                  </p>
+                ) : null}
+              </Banner>
+            ) : null}
             {product && isRelatedSource(form.sourceKind) ? (
               <>
                 <Banner tone="info">{t('related-note')}</Banner>
@@ -653,7 +700,7 @@ export function ShowcaseEditor({
                 onChange={(event) => change({ minimum: event.target.value }, 'minimum')}
               />
             </div>
-            {product ? (
+            {product && !personal ? (
               <TextField
                 label={t('per-seller')}
                 optionalLabel={t('optional')}
@@ -666,7 +713,7 @@ export function ShowcaseEditor({
                 }
               />
             ) : null}
-            {product ? (
+            {product && !personal ? (
               <Select
                 label={t('order-label')}
                 value={form.order}
@@ -675,7 +722,7 @@ export function ShowcaseEditor({
                 onChange={(event) => change({ order: event.target.value }, 'order')}
               />
             ) : null}
-            {product ? (
+            {product && !personal ? (
               <>
                 <SwitchRow
                   label={t('specials-only')}
@@ -864,9 +911,17 @@ export function ShowcaseEditor({
                     label={t('ends')}
                     type="datetime-local"
                     value={form.endsAt}
-                    onChange={(event) => change({ endsAt: event.target.value }, 'window')}
+                    onChange={(event) => change({ endsAt: event.target.value }, 'window', 'repeat')}
                   />
                 </div>
+                <RecurrenceFields
+                  value={form.recurrence}
+                  baseline={baseline.recurrence}
+                  zone={zone}
+                  problem={repeatProblem}
+                  disabled={!editable}
+                  onChange={(recurrence) => change({ recurrence }, 'repeat')}
+                />
               </>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -884,6 +939,11 @@ export function ShowcaseEditor({
                             : shortInstantInZone(detail.endsAt, locale, zone),
                       })}
                 </p>
+                <RecurrenceSummary
+                  recurrence={detail.recurrence ?? null}
+                  live={detail.status === 'live'}
+                  zone={zone}
+                />
                 {gates.publish && !archived ? (
                   <Button type="button" variant="secondary" onClick={() => setDialog('window')}>
                     {t('change-window')}
