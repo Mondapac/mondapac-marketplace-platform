@@ -255,6 +255,7 @@ model CatalogPlatformCategory {
   businessActivities            CatalogBusinessActivityCategory[]    @relation("ActivityCategory")
   sellerExceptions              CatalogCategoryException[]     @relation("SellerCategoryException")
   ageRules                      CatalogCategoryAgeRule[]
+  allergenPresets               CatalogCategoryAllergenPreset[]
   cultureMarks                  CatalogCultureCategory[]             @relation("CultureCategory")
   slugHistory                   CatalogPlatformCategorySlugHistory[]
   catalogCategoryAttributeLinks CatalogCategoryAttributeLink[]
@@ -2978,6 +2979,27 @@ model CatalogCategoryAgeRule {
   @@id([marketId, categoryId, regionCode])
   @@index([marketId, regionCode])
   @@map("category_age_rules")
+  @@schema("catalog")
+}
+
+/// A starting allergen mark of a category (diet and allergen DA3 part 5b): "dairy: milk Contains".
+/// Offered to the seller of a product in the category, never applied by itself and never "None".
+/// A category with any row gives its whole preset; a subcategory replaces its parent's. The CHECKs
+/// and the grants are hand-written in the migration.
+model CatalogCategoryAllergenPreset {
+  marketId     String                  @map("market_id") @db.VarChar(8)
+  tenantId     String                  @map("tenant_id")
+  categoryId   String                  @map("category_id") @db.Uuid
+  allergenCode String                  @map("allergen_code")
+  mark         String
+  createdBy    String                  @map("created_by") @db.Uuid
+  createdAt    DateTime                @map("created_at") @db.Timestamptz(6)
+  updatedBy    String                  @map("updated_by") @db.Uuid
+  updatedAt    DateTime                @map("updated_at") @db.Timestamptz(6)
+  category     CatalogPlatformCategory @relation(fields: [marketId, categoryId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, categoryId, allergenCode])
+  @@map("category_allergen_presets")
   @@schema("catalog")
 }
 

@@ -5432,6 +5432,20 @@
     }
   },
   {
+    "action": "catalog.platform-category.allergen-preset-changed",
+    "targetType": "catalog.platform-category",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "containsCount": "integer",
+      "mayContainCount": "integer"
+    },
+    "after": {
+      "containsCount": "integer",
+      "mayContainCount": "integer"
+    }
+  },
+  {
     "action": "catalog.platform-category.age-rule-changed",
     "targetType": "catalog.platform-category",
     "targetId": "id",

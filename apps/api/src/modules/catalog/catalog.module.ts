@@ -768,6 +768,14 @@ import {
   AGE_RULE_REGIONS,
   CATEGORY_AGE_RULE_STORE,
 } from './application/ports/category-age-rule.store';
+import { CATEGORY_ALLERGEN_PRESET_STORE } from './application/ports/category-allergen-preset.store';
+import { CategoryAllergenPresetRead } from './application/use-cases/category-allergen-preset-read.use-case';
+import { CategoryAllergenPresetSet } from './application/use-cases/category-allergen-preset-set.use-case';
+import { OwnCategoryAllergenPresets } from './application/use-cases/own-category-allergen-presets.use-case';
+import {
+  AdminCategoryAllergenPresetController,
+  FoodCategoryPresetsController,
+} from './presentation/food-category-presets.controller';
 import { CategoryImageRead } from './application/use-cases/category-image-read.use-case';
 import { CategoryImageRemove } from './application/use-cases/category-image-remove.use-case';
 import { CategoryImageSet } from './application/use-cases/category-image-set.use-case';
@@ -1088,6 +1096,7 @@ const PORT = {
   brandPicker: BRAND_PICKER,
   brandImageProcessor: BRAND_IMAGE_PROCESSOR,
   ageRules: CATEGORY_AGE_RULE_STORE,
+  presets: CATEGORY_ALLERGEN_PRESET_STORE,
   ageRuleRegions: AGE_RULE_REGIONS,
   restructure: CATEGORY_RESTRUCTURE_STORE,
   retirement: CATEGORY_RETIREMENT_CHECK,
@@ -1487,6 +1496,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     CategoryProposalAdminController,
     OwnDescriptionWriterController,
     FoodLabelReadController,
+    FoodCategoryPresetsController,
+    AdminCategoryAllergenPresetController,
     FoodBarcodeController,
     AdminDescriptionWriterController,
     OwnBusinessActivitiesController,
@@ -1701,6 +1712,27 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       products: true,
       aiSuggestions: true,
       ids: true,
+    }),
+    useCaseProvider(CategoryAllergenPresetRead, {
+      unitOfWork: true,
+      presets: true,
+      dietFactsReader: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(CategoryAllergenPresetSet, {
+      unitOfWork: true,
+      presets: true,
+      dietFactsReader: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(OwnCategoryAllergenPresets, {
+      unitOfWork: true,
+      presets: true,
+      dietFactsReader: true,
+      audit: true,
+      clock: true,
     }),
     useCaseProvider(OwnFoodLabelReadStatus, {
       unitOfWork: true,

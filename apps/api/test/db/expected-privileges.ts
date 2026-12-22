@@ -1895,6 +1895,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['minimum_age', 'updated_at', 'updated_by'],
     },
+    'catalog.category_allergen_presets': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['mark', 'updated_at', 'updated_by'],
+    },
     'catalog.business_activity_categories': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [],

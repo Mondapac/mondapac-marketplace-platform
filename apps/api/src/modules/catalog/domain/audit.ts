@@ -592,6 +592,19 @@ export const PlatformCategoryAgeRuleChangedAudit = defineAuditAction({
 });
 
 /**
+ * An admin set, changed or cleared the allergen preset of a category (diet and allergen DA3 part
+ * 5b). Counts only: how many allergens the preset marked Contains and May contain before and after
+ * (the allergen codes are in the table; the audit vocabulary has no text field).
+ */
+export const PlatformCategoryAllergenPresetChangedAudit = defineAuditAction({
+  action: 'catalog.platform-category.allergen-preset-changed',
+  targetType: CATALOG_PLATFORM_CATEGORY_TARGET,
+  actors: ['authenticated'],
+  before: { containsCount: auditField.integer(), mayContainCount: auditField.integer() },
+  after: { containsCount: auditField.integer(), mayContainCount: auditField.integer() },
+});
+
+/**
  * An admin moved a category with its subtree under a new parent (categories C4a; catalog design
  * 4.6, C-8: every move is an audited entry path). Ids, levels and counts only; the reason note is
  * on the category revision (`reasonGiven`), never here.
@@ -1512,6 +1525,7 @@ export const CATALOG_AUDIT_ACTIONS = [
   PlatformCategoryDiscardedAudit,
   PlatformCategoryImageChangedAudit,
   PlatformCategoryAgeRuleChangedAudit,
+  PlatformCategoryAllergenPresetChangedAudit,
   ProductImageDeletedAudit,
   ProductImageStudioChoiceAudit,
   ProductImageStudioReprocessAudit,

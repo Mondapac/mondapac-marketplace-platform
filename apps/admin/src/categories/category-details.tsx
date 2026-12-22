@@ -11,6 +11,7 @@ import type {
   RevisionHistoryView,
 } from '../shared/revision-history/revision-history.tsx';
 import { CategoryAgeRulesSection } from './category-age-rules.tsx';
+import { CategoryAllergenPresetSection } from './category-allergen-preset.tsx';
 import { CategoryImageSection } from './category-image.tsx';
 import { CategoryRevisions } from './category-revisions.tsx';
 import { CategoryToolbar } from './category-toolbar.tsx';
@@ -318,6 +319,7 @@ function DetailsTab({
         onChanged={(note) => onChanged(note, category.id)}
       />
       <CategoryAgeRulesSection category={category} canEdit={canEdit} csrfToken={csrfToken} />
+      <CategoryAllergenPresetSection category={category} canEdit={canEdit} csrfToken={csrfToken} />
     </div>
   );
 }

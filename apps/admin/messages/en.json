@@ -13100,6 +13100,28 @@
       "note-removed": "Age rule removed.",
       "read-only": "You can view the age rules but not change them."
     },
+    "allergen-preset": {
+      "title": "Allergen starting point",
+      "help": "For food categories. A seller can apply this to a new product as a starting point, then check it against the pack. It is never saved on a product until the seller saves, and an allergen left unmarked is not \"None\".",
+      "loading": "Reading the allergen preset…",
+      "load-error": "The allergen preset could not be read.",
+      "retry": "Try again",
+      "label": "Allergen preset of this category",
+      "allergen-label": "{allergen}",
+      "mark-none": "Not in the preset",
+      "mark-contains": "Contains",
+      "mark-may-contain": "May contain",
+      "inherited": "No preset on this category. Products start from the preset of a parent category: {contains} Contains; {mayContain} May contain.",
+      "inherited-none": "none",
+      "no-preset": "No preset applies to this category.",
+      "save": "Save preset",
+      "clear": "Clear preset",
+      "reload": "Read again",
+      "note-saved": "Allergen preset saved.",
+      "note-cleared": "Allergen preset cleared.",
+      "unchanged": "Nothing to save yet.",
+      "read-only": "You can view the allergen preset but not change it."
+    },
     "image": {
       "title": "Image",
       "label": "Change the image",

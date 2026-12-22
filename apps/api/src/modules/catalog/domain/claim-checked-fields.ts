@@ -423,6 +423,15 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   EffectiveAgeRule: {
     noCustomerText: 'a category id, a region code of the Market and an age number',
   },
+  AllergenPreset: {
+    noCustomerText: 'allergen codes of the Market list, chosen by an admin',
+  },
+  AllergenPresetRow: {
+    noCustomerText: 'a category id, an allergen code and a mark',
+  },
+  EffectiveAllergenPreset: {
+    noCustomerText: 'a category id and allergen codes of the Market list',
+  },
   // Risk-based Offer approval slice 6: the post-publication review row. Ids, codes, counts and
   // instants; the decision note is an admin's text, shown to admins only, never to a customer.
   OfferPostReviewState: {
