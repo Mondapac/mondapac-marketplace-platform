@@ -346,7 +346,12 @@ describe('the list photo in the widget', () => {
   });
 
   it('clears the file input at once, so the page keeps no hold on the photo', async () => {
-    renderWidget(photoApi({ ok: true, list: LIST }));
+    // The shrinking never finishes: the input must be cleared before anything is awaited.
+    const photo = {
+      shrink: vi.fn<PhotoApi['shrink']>(() => new Promise(() => undefined)),
+      read: vi.fn<PhotoApi['read']>(),
+    };
+    renderWidget(photo);
     const input = document.querySelector<HTMLInputElement>('[data-as=photo-input]')!;
     let cleared = false;
     Object.defineProperty(input, 'value', {
@@ -358,7 +363,7 @@ describe('the list photo in the widget', () => {
     });
     await pick();
     expect(cleared).toBe(true);
-    await screen.findByRole('group', { name: 'This is how I read your list' });
+    expect(photo.read).not.toHaveBeenCalled();
   });
 
   it('stops Add a line at 40 lines, and holds back a list over 1000 characters', async () => {
@@ -389,8 +394,15 @@ describe('the list photo in the widget', () => {
       expect(document.activeElement).toBe(within(check).getByLabelText('Line 1')),
     );
     expect(within(check).queryByText(/too long for one message/)).toBeNull();
+    expect(within(check).getByRole('button', { name: 'Add a line' })).toBeTruthy();
+    expect(within(check).getByLabelText('Line 1').getAttribute('dir')).toBe('auto');
+    // Removing the last line moves focus to the one before it.
+    fireEvent.click(within(check).getByRole('button', { name: 'Remove line 25' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(check).getByLabelText('Line 24')),
+    );
     expect(
-      within(check).getByRole<HTMLButtonElement>('button', { name: 'Find these 25 products' })
+      within(check).getByRole<HTMLButtonElement>('button', { name: 'Find these 24 products' })
         .disabled,
     ).toBe(false);
   });
