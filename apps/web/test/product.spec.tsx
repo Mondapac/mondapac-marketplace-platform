@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { ProductPage } from '../src/product/product-page.tsx';
@@ -29,13 +30,17 @@ async function product(id: string): Promise<ProductDetail> {
   return found;
 }
 
-async function renderPage(id = 'whole-chicken') {
+async function renderPage(id = 'whole-chicken', related?: ReactNode) {
   const detail = await product(id);
   const category = SAMPLE_CONTENT.categories.find((c) => c.code === detail.category);
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider>
-        <ProductPage product={detail} category={category} />
+        <ProductPage
+          product={detail}
+          category={category}
+          {...(related === undefined ? {} : { related })}
+        />
       </StoreProvider>
     </NextIntlClientProvider>,
   );
@@ -78,7 +83,19 @@ describe('product page', () => {
     expect(within(photo).getByRole('img', { name: 'Halal certified' })).toBeTruthy();
     expect(screen.getByText(/Issued to Kedron Halal Butchers/)).toBeTruthy();
     expect(screen.getByText('Weight')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Similar products' })).toBeTruthy();
+    // The old always-empty "Similar products" section is gone: related rows are showcases now.
+    expect(screen.queryByRole('heading', { name: 'Similar products' })).toBeNull();
+  });
+
+  it('draws the related row it is given and holds no place when it has none', async () => {
+    layout(true);
+    const { unmount } = await renderPage('whole-chicken', <section aria-label="Related row" />);
+    expect(screen.getByRole('region', { name: 'Related row' })).toBeTruthy();
+    // No reviews to skip to: no skip link either.
+    expect(screen.queryByRole('link', { name: 'Skip to reviews' })).toBeNull();
+    unmount();
+    await renderPage();
+    expect(screen.queryByRole('region', { name: 'Related row' })).toBeNull();
   });
 
   it('switches the photo from a thumbnail', async () => {

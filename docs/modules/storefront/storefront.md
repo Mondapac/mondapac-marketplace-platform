@@ -650,8 +650,17 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
   `same-seller` under its own title. `bought-together` is never a fallback (that title is for real
   pairs only). Health checks skip related sources (they depend on the open product).
 - Template `system.product`: new slot `after-details` (0-1, `showcase` only) after the details and
-  other sellers, before the reviews (john's Q1); `below` (0-3) stays after the reviews. The buyer site
-  draws `after-details` in phase 3.
+  other sellers, before the reviews (john's Q1); `below` (0-3) stays after the reviews.
+- Buyer site (phase 3 PR 6): one showcases read answers both slots (page de-duplication runs after-details
+  first). `after-details` is drawn in the product page's own render with a 300 ms budget (a late or empty
+  read draws nothing and nothing is inserted later); `below` streams in as before and reuses the same read.
+  The public answer carries `hideWhenSoldOut`; `apps/web/src/storefront/related-rows.ts` holds the page
+  rules: a product no seller has in stock (every offer at `lowStock` 0) drops the rows that hide when sold
+  out ("bought together" always) and moves the first own-source `similar` row up to `after-details`, titled
+  "Similar products in stock"; a phone draws three related rows at most (the fourth is desktop only).
+  "Skip to reviews" precedes the row when the page has reviews. The old always-empty `similar` section of
+  the product page is gone. Removed-product page Similar with the API on: `FE-20261222-related-removed-product-similar`;
+  late row: `FE-20261222-related-after-details-late-row`.
 - Register (design section 12): `FE-20261222-related-products-co-viewed`,
   `FE-20261222-related-products-add-all-to-cart`, `FE-20261222-related-products-seller-picks`,
   `FE-20261222-related-products-diet-preference-badge`.

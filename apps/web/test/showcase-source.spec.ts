@@ -486,3 +486,49 @@ describe('brand and category showcases', () => {
     expect(view?.href).toBe('/c/fresh-meat');
   });
 });
+
+describe('related products rows (product page)', () => {
+  it('words a related source by its own automatic title and keeps what the page decides by', () => {
+    const [view] = showcasesOf(
+      {
+        showcases: [
+          showcase({
+            source: { kind: 'bought-together' },
+            hideWhenSoldOut: true,
+            items: [item(1), item(2), item(3), item(4)],
+          }),
+        ],
+      },
+      lookups,
+    );
+    expect(view).toMatchObject({
+      title: 'Usually bought together',
+      titleKey: 'bought-together',
+      sourceKind: 'bought-together',
+      hideWhenSoldOut: true,
+    });
+    expect(view?.fromFallback).toBeUndefined();
+  });
+
+  it('marks a fallback and leaves the switch out when the API does not set it', () => {
+    const [view] = showcasesOf(
+      {
+        showcases: [
+          showcase({
+            from: 'fallback',
+            title: 'More from this store',
+            source: { kind: 'same-seller' },
+          }),
+        ],
+      },
+      lookups,
+    );
+    expect(view).toMatchObject({
+      title: 'More from this store',
+      sourceKind: 'same-seller',
+      fromFallback: true,
+    });
+    expect(view?.titleKey).toBeUndefined();
+    expect(view?.hideWhenSoldOut).toBeUndefined();
+  });
+});

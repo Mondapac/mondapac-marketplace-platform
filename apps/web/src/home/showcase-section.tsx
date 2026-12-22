@@ -43,7 +43,17 @@ export function ShowcaseSection({ view }: { readonly view: ShowcaseView }) {
                     ? t('showcase-for-you')
                     : view.titleKey === 'recently-viewed'
                       ? t('showcase-recently-viewed')
-                      : t('showcase-featured');
+                      : view.titleKey === 'similar'
+                        ? t('showcase-similar')
+                        : view.titleKey === 'similar-in-stock'
+                          ? t('showcase-similar-in-stock')
+                          : view.titleKey === 'same-brand'
+                            ? t('showcase-same-brand')
+                            : view.titleKey === 'same-seller'
+                              ? t('showcase-same-seller')
+                              : view.titleKey === 'bought-together'
+                                ? t('showcase-bought-together')
+                                : t('showcase-featured');
   const shared = view.layout === 'deal-band' ? sharedEnd(view.items) : undefined;
   const style: CSSProperties | undefined =
     view.colour.preset === 'custom'
